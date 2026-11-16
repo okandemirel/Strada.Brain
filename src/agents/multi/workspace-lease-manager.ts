@@ -386,7 +386,7 @@ export function isAlreadyGone(err: unknown): boolean {
  *  cross-process signal for "this lease belongs to a LIVE process". */
 const LEASE_OWNER_FILE = ".strada-lease-owner.json";
 /** Files the manager itself writes at the lease root; `git add -A` in a worktree sweeps them into the agent's commits. */
-const LEASE_SIDECAR_FILES = new Set([".strada-lease-owner.json", ".strada-lease-seed.json"]);
+export const LEASE_SIDECAR_FILES: ReadonlySet<string> = new Set([".strada-lease-owner.json", ".strada-lease-seed.json"]);
 /**
  * The seed maps and seed HEAD, written BESIDE the lease at acquire so that a
  * crashed or restarted owner's work can still be committed by the rules the

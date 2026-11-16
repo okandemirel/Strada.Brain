@@ -40,7 +40,7 @@ import type {
   LoopRecoveryBrief,
   LoopRecoveryReviewDecision,
 } from "./autonomy/loop-recovery-review.js";
-import type { VerifierPipelineResult } from "./autonomy/verifier-pipeline.js";
+import type { ToolsRootDeps, VerifierPipelineResult } from "./autonomy/verifier-pipeline.js";
 import type {
   TaskClassification,
   VerifierDecision,
@@ -138,7 +138,7 @@ export interface ToolExecutionOptions {
  * Shared dependency interface carrying orchestrator capabilities as callbacks.
  * Created once per loop invocation and passed to all intervention functions.
  */
-export interface InterventionDeps {
+export interface InterventionDeps extends ToolsRootDeps {
   // Provider routing
   readonly getReviewerAssignment: (
     identityKey: string,
@@ -1298,7 +1298,7 @@ export async function resolveVerifierIntervention(
     logEntries,
     chatId: params.chatId,
     taskStartedAtMs: params.taskStartedAtMs,
-    buildToolsAvailable, availableToolNames: params.availableToolNames, projectPath: deps.projectPath,
+    buildToolsAvailable, availableToolNames: params.availableToolNames, projectPath: deps.projectPath, toolsRoot: deps.toolsRoot,
   });
   const boundaryDecision = decideInteractionBoundary({
     prompt: params.prompt,
