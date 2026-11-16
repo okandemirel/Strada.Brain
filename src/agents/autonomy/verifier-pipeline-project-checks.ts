@@ -30,10 +30,15 @@
  * where a runner collects from a folder of documents (a tests/ directory, a
  * Unity ProjectSettings/).
  *
+ * The tree read is the one the run's tools write in: a goal node's workspace
+ * lease, else the project root (QA of #41, 2026-11-16: a node made app.js
+ * through shell_exec in its lease, and the root held only README.md).
+ *
  * The whole tree is read. The only folders not entered are the version-control
  * stores in {@link SKIPPED_DIRS}, which hold history, not the working tree a
  * check reads, and this assistant's own store at the root ({@link BRAIN_STORE_DIR});
- * the record and the notice name each one met. Dependency and build folders are entered: a generic name like
+ * the lease manager's own files at the root are not read either. The record
+ * and the notice name each one met. Dependency and build folders are entered: a generic name like
  * build/ or Library/ hid tools/build/package.json and Library/Library.csproj
  * (QA of #41, 2026-11-16). A scan that reaches a limit ({@link SCAN_LIMITS}),
  * cannot read a directory, or meets a linked directory it does not follow is
@@ -44,6 +49,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { extname, join } from "node:path";
 import { hasDotnetProjectFile } from "../dotnet-project-presence.js";
+import { LEASE_SIDECAR_FILES } from "../multi/workspace-lease-manager.js";
 
 /** What the project tree holds that shell_exec could check, what was looked for, and how much was read. */
 export interface ProjectCheckRecord {
@@ -94,12 +100,20 @@ export const SKIPPED_DIRS: readonly string[] = [".git", ".hg", ".svn"];
  */
 export const BRAIN_STORE_DIR = ".strada";
 
-/** What the record says is never entered. */
-export const NOT_ENTERED: readonly string[] = [...SKIPPED_DIRS, `${BRAIN_STORE_DIR}/ at the root`];
+/**
+ * What the record says is never read. The lease files are those the workspace
+ * lease manager writes at a lease's root (LEASE_SIDECAR_FILES: who owns it, and
+ * its seed): the tree read is the one the run's tools write in, for a goal node
+ * its lease, and golden run 4's lease held .strada-lease-owner.json beside the notes.
+ */
+export const NOT_ENTERED: readonly string[] = [
+  ...SKIPPED_DIRS, `${BRAIN_STORE_DIR}/ at the root`, ...[...LEASE_SIDECAR_FILES].map((name) => `${name} at the root`),
+];
 
-/** Why a folder the scan met was not entered: a version-control store, or this assistant's own store. */
-export function notEnteredAs(path: string): "version control" | "brain store" {
-  return SKIPPED_DIRS.includes(path.split("/").at(-1) ?? "") ? "version control" : "brain store";
+/** Why something the scan met was not read: a version-control store, this assistant's own store, or the lease's own files. */
+export function notEnteredAs(path: string): "version control" | "brain store" | "lease bookkeeping" {
+  const name = path.split("/").at(-1) ?? "";
+  return SKIPPED_DIRS.includes(name) ? "version control" : LEASE_SIDECAR_FILES.has(name) ? "lease bookkeeping" : "brain store";
 }
 
 /** Extensions of documents and images: nothing builds, runs or tests them. */
@@ -285,7 +299,8 @@ export function measureProjectChecks(
     for (const entry of entries) {
       const path = join(dir, entry.name);
       const childRel = rel ? `${rel}/${entry.name}` : entry.name;
-      if (SKIPPED_DIRS.includes(entry.name) || (rel === "" && entry.name === BRAIN_STORE_DIR && entry.isDirectory())) {
+      const atRoot = rel === "";
+      if (SKIPPED_DIRS.includes(entry.name) || (atRoot && entry.name === BRAIN_STORE_DIR && entry.isDirectory()) || (atRoot && LEASE_SIDECAR_FILES.has(entry.name) && entry.isFile())) {
         notEntered.push(childRel);
         continue;
       }

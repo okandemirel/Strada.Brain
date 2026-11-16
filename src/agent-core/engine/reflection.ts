@@ -30,7 +30,7 @@ import type { ConfidenceEstimator } from "../routing/confidence-estimator.js";
 import type { ClarificationContext } from "../../agents/orchestrator-clarification.js";
 import type { TaskManager } from "../../tasks/task-manager.js";
 import { userExplicitlyAskedForPlan, draftLooksLikeInternalPlanArtifact } from "../../agents/autonomy/index.js";
-import { takeUnverifiedNotice, withUnverifiedNotice } from "../../agents/autonomy/verifier-pipeline-unverifiable.js";
+import { takeUnverifiedNotice, withToolsRoot, withUnverifiedNotice } from "../../agents/autonomy/verifier-pipeline-unverifiable.js";
 import { applyVisibleResponseContract } from "../../agents/orchestrator-text-utils.js";
 import {
   handleInteractiveEndTurn,
@@ -142,7 +142,8 @@ export function buildReflectionCoreContext(
     taskStartedAtMs: runCtx.taskStartedAtMs,
     currentToolNames: runCtx.lastToolNames,
     currentAssignment: runCtx.lastAssignment as SupervisorAssignment,
-    interventionDeps: deps.buildInterventionDeps(() => runCtx.systemPrompt),
+    // The verifier reads the tree the run's tools write in: its lease, else the project root.
+    interventionDeps: withToolsRoot(deps.buildInterventionDeps(() => runCtx.systemPrompt), runCtx.workspaceLease?.path),
     session: runCtx.session,
     recordPhaseOutcome: (p) => recordPhaseOutcome(deps, p),
     buildPhaseOutcomeTelemetry: (p) => buildPhaseOutcomeTelemetryModel(p),

@@ -30,8 +30,11 @@ import { NODE_SCOPE_MARKER } from "./node-tool-offer.js";
 import { fileOnPath } from "./completion-review-answers.js";
 import { BRAIN_STORE_DIR, INERT_KINDS, SCAN_LIMITS, SKIPPED_DIRS, inertKind, measureProjectChecks } from "./verifier-pipeline-project-checks.js";
 import { PROJECT_DATA_DIR } from "../../core/database-backup.js";
+import { LEASE_SIDECAR_FILES } from "../multi/workspace-lease-manager.js";
 import { planVerifierPipeline, resetNoWorkEvidenceGates } from "./verifier-pipeline.js";
-import { draftClaimsCheckPassed, takeUnverifiedNotice, unverifiedNotice, withUnverifiedNotice } from "./verifier-pipeline-unverifiable.js";
+import {
+  draftClaimsCheckPassed, takeUnverifiedNotice, unverifiedNotice, withToolsRoot, withUnverifiedNotice, type ToolsRoot,
+} from "./verifier-pipeline-unverifiable.js";
 
 const sandbox = mkdtempSync(join(tmpdir(), "unverifiable-failure-"));
 const project = join(sandbox, "project");
@@ -102,6 +105,13 @@ const LISTED = { content: "README.md\nmain.js\nnotes" };
 /** A command over a document that failed at run time, and the same command once the document is there. */
 const MISSING = { content: "cat: notes/lantern.txt: No such file or directory", isError: true };
 const READ_BACK = { content: "LANTERN" };
+/** A program made through shell_exec, which names no path: it crashes, is written again, and the same command runs (QA 2026-11-16). */
+const SHELL_MADE_PROGRAM: readonly Call[] = [
+  ["shell_exec", "printf 'console.log(lantern.glow)' > app.js", { content: "" }],
+  ["shell_exec", "node app.js", CRASHED],
+  ["shell_exec", "printf 'console.log(\"lantern lit\")' > app.js", { content: "" }],
+  ["shell_exec", "node app.js", RAN],
+];
 
 /**
  * A tool, its path (or command for shell_exec), what it reported when the call is not run for real, and
@@ -164,6 +174,11 @@ async function verdictAfter(options: {
   /** The run's start: two verdicts with the same start are the same run. */
   startedAt?: number;
   lastVerificationAt?: number | null;
+  /**
+   * Where the run's tools wrote, as the engine passes it: the project root by
+   * default (a run with no lease, whose calls ran there). null passes none.
+   */
+  toolsRoot?: ToolsRoot | null;
 }) {
   const task = options.task ?? TASK;
   const root = options.projectPath && existsSync(options.projectPath) ? options.projectPath : project;
@@ -175,7 +190,7 @@ async function verdictAfter(options: {
       options.tools,
       options.projectPath === null ? undefined : (options.projectPath ?? project),
       options.logEntries,
-      { startedAt: options.startedAt, lastVerificationAt: options.lastVerificationAt },
+      { startedAt: options.startedAt, lastVerificationAt: options.lastVerificationAt, toolsRoot: options.toolsRoot },
     ),
     state,
   });
@@ -187,7 +202,7 @@ function pipelineInputs(
   tools: readonly string[] | undefined,
   projectPath: string | undefined,
   logEntries: readonly LogEntry[] = [],
-  run: { readonly startedAt?: number; readonly lastVerificationAt?: number | null } = {},
+  run: { readonly startedAt?: number; readonly lastVerificationAt?: number | null; readonly toolsRoot?: ToolsRoot | null } = {},
 ): Omit<Parameters<typeof planVerifierPipeline>[0], "state"> {
   return {
     prompt: task,
@@ -208,6 +223,9 @@ function pipelineInputs(
     buildToolsAvailable: true,
     availableToolNames: tools,
     projectPath,
+    ...(run.toolsRoot === null || (run.toolsRoot === undefined && projectPath === undefined)
+      ? {}
+      : { toolsRoot: run.toolsRoot ?? { path: projectPath!, source: "the project root (the run has no lease)" as const } }),
   };
 }
 
@@ -261,7 +279,7 @@ describe("a re-run failure in a run whose registry holds no check tool", () => {
         directoriesRead: expect.any(Number),
         filesRead: expect.any(Number),
         limits: SCAN_LIMITS,
-        skipped: [...SKIPPED_DIRS, ".strada/ at the root"],
+        skipped: [...SKIPPED_DIRS, ".strada/ at the root", ".strada-lease-owner.json at the root", ".strada-lease-seed.json at the root"],
         notEntered: [],
         looked: expect.arrayContaining(["package.json (test/build/check/lint scripts)", "Makefile (test/build/check targets)", "pyproject.toml", "go.mod"]),
         found: [],
@@ -270,6 +288,9 @@ describe("a re-run failure in a run whose registry holds no check tool", () => {
         otherFiles: [],
         otherWrites: [],
       },
+      // The tree read is the one the calls ran in, and the engine said so.
+      treeRead: "the project root (the run has no lease)",
+      pathlessWriters: [],
     });
     const check = plan.checks.find((c) => c.name === "unverifiable-failure");
     expect(check?.status).toBe("issues");
@@ -322,6 +343,43 @@ describe("a re-run failure in a run whose registry holds no check tool", () => {
     expect(plan.evidence.unverifiableDecision?.notice).toMatch(
       /; not read: \.git, which is version control and \.strada, which is Strada\.Brain's own store\)\.$/,
     );
+  });
+
+  it("does not read the lease manager's own files at the root of a lease, and says so", async () => {
+    const lease = rootWith({ ".strada-lease-owner.json": "{\"pid\":1}\n", ".strada-lease-seed.json": "{}\n" });
+    const plan = await verdictAfter({ draft: DONE, tools: NO_CHECK_TOOLS, projectPath: lease, toolsRoot: { path: lease, source: "the run's workspace lease" } });
+
+    expect([...LEASE_SIDECAR_FILES].sort()).toEqual([".strada-lease-owner.json", ".strada-lease-seed.json"]);
+    expect(plan.evidence.verificationTooling?.projectChecks).toMatchObject({
+      notEntered: [".strada-lease-owner.json", ".strada-lease-seed.json"],
+      otherFiles: [],
+    });
+    expect(plan.initialDecision).toBe("approve");
+    expect(plan.evidence.unverifiableDecision?.notice).toContain(
+      "; not read: .strada-lease-owner.json, which is the workspace lease's own record and .strada-lease-seed.json, which is the workspace lease's own record).",
+    );
+  });
+
+  it("reads a file of that name below the root: only the lease root's are the manager's", async () => {
+    const plan = await verdictAfter({ draft: DONE, tools: NO_CHECK_TOOLS, projectPath: rootWith({ "app/.strada-lease-owner.json": "{}\n" }) });
+
+    expect(plan.evidence.verificationTooling?.projectChecks).toMatchObject({ notEntered: [], otherFiles: ["app/.strada-lease-owner.json"] });
+    expect(plan.initialDecision).toBe("continue");
+  });
+
+  it("withToolsRoot tells the run loop's deps where its tools write, and keeps a live getter live", () => {
+    let prompt = "first";
+    const deps = { projectPath: "/work/project", get systemPrompt(): string { return prompt; } };
+    const leased = withToolsRoot(deps, "/work/leases/node-1");
+    prompt = "second";
+
+    expect(leased.systemPrompt).toBe("second");
+    expect(leased.toolsRoot).toEqual({ path: "/work/leases/node-1", source: "the run's workspace lease" });
+    expect(withToolsRoot({ projectPath: "/work/project" }, undefined).toolsRoot).toEqual({
+      path: "/work/project",
+      source: "the project root (the run has no lease)",
+    });
+    expect(withToolsRoot({}, undefined)).not.toHaveProperty("toolsRoot");
   });
 
   it("enters a folder of that name below the root: only the root's is this assistant's", async () => {
@@ -813,6 +871,82 @@ describe("what still waits for a verification, whatever the draft says", () => {
     expect(rowOf(plan, "a tool that runs a check is offered")?.effect).toBe("unknown: keeps the gate");
     expect(rowOf(plan, "the project declares a check shell_exec could run")?.effect).toBe("unknown: keeps the gate");
     expect(plan.gate).toContain("[TARGETED VERIFICATION REQUIRED]");
+  });
+
+  it("a program shell_exec made, in a tree not known to be the one read: the record cannot see it (QA 2026-11-16)", async () => {
+    // A goal node runs its tools in its own lease; here nothing says where they ran, and the root read holds README.md alone.
+    const startedAt = Date.now() - 56_000;
+    const root = rootWith({});
+    const plan = await verdictAfter({
+      calls: SHELL_MADE_PROGRAM,
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: root,
+      toolsRoot: null,
+      startedAt,
+    });
+
+    expect(existsSync(join(root, "app.js"))).toBe(false);
+    expect(plan.evidence.recentFailureRetries).toEqual({ rerun: 1, rewritten: 0 });
+    expect(plan.evidence.verificationTooling).toMatchObject({
+      treeRead: "the orchestrator's project root; where the tools write was not passed in",
+      pathlessWriters: ["shell_exec"],
+      projectChecks: { root, otherFiles: [], otherWrites: [] },
+    });
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({
+      value: expect.stringContaining("was read, but nothing says the tools wrote there, and shell_exec wrote in this run without naming a path"),
+      effect: "unknown: keeps the gate",
+    });
+    expect(plan.initialDecision).toBe("continue");
+    expect(plan.gate).toContain("[TARGETED VERIFICATION REQUIRED]");
+    expect(plan.gate).not.toContain(NO_VERIFICATION_TOOL);
+    expect(takeUnverifiedNotice(CHAT, startedAt)).toBeUndefined();
+  });
+
+  it("the tree the tools wrote in is read, not the project root: a lease holding the program keeps the gate", async () => {
+    const lease = rootWith({ "app.js": "console.log('lantern lit');\n" });
+    const plan = await verdictAfter({
+      calls: SHELL_MADE_PROGRAM,
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: rootWith({}),
+      toolsRoot: { path: lease, source: "the run's workspace lease" },
+    });
+
+    expect(plan.evidence.verificationTooling).toMatchObject({
+      treeRead: "the run's workspace lease",
+      projectChecks: { root: lease, otherFiles: ["app.js"] },
+    });
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({
+      value: "holds files of a kind that may carry a check: app.js",
+      effect: "keeps the gate",
+    });
+    expect(plan.gate).toContain("[TARGETED VERIFICATION REQUIRED]");
+  });
+
+  it("a command shell_exec ran again in a lease of documents opens, and the record names the lease it read", async () => {
+    const startedAt = Date.now() - 57_000;
+    const lease = rootWith({ "notes/lantern.txt": "LANTERN\n" });
+    const plan = await verdictAfter({
+      calls: [
+        ["shell_exec", "cat notes/lantern.txt", MISSING],
+        ["file_write", "notes/lantern.txt"],
+        ["shell_exec", "cat notes/lantern.txt", READ_BACK],
+      ],
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: rootWith({}),
+      toolsRoot: { path: lease, source: "the run's workspace lease" },
+      startedAt,
+    });
+
+    expect(plan.evidence.verificationTooling).toMatchObject({
+      treeRead: "the run's workspace lease",
+      pathlessWriters: ["shell_exec"],
+      projectChecks: { root: lease, otherFiles: [], kindsSeen: [".md", ".txt"] },
+    });
+    expect(plan.initialDecision).toBe("approve");
+    expect(takeUnverifiedNotice(CHAT, startedAt)).toMatch(/^Not verified: shell_exec failed \(cat: notes\/lantern\.txt: No such file or directory\)/);
   });
 
   it("a command that crashed and was never run again, though the same tool later succeeded with another command", async () => {

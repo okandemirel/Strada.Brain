@@ -29,6 +29,7 @@
  */
 
 import { MUTATION_TOOLS, PROGRESS_MUTATION_TOOLS, runsVerificationCheck } from "./constants.js";
+import { conformanceProjectPath } from "./strada-conformance.js";
 import type { StepResult } from "../agent-state.js";
 import { isNodeScopedTask, selectNodeTools } from "./node-tool-offer.js";
 import { sanitizePromptInjection } from "../../security/prompt-injection.js";
@@ -46,6 +47,43 @@ export interface VerificationToolingRecord {
   readonly checkTools: readonly string[];
   /** What the project tree holds for shell_exec to check; null when shell_exec is not offered. */
   readonly projectChecks: ProjectCheckRecord | null;
+  /** Which tree `projectChecks.root` is: the one the run's tools write in, or a root not known to be it. */
+  readonly treeRead: ToolsRoot["source"] | typeof ROOT_NOT_PASSED;
+  /** Writers that succeeded in this run naming no path (shell_exec): what they made is only in the tree they ran in. */
+  readonly pathlessWriters: readonly string[];
+}
+
+/**
+ * Where the run's tools resolve paths: executeToolCalls gives them the run's
+ * workspace lease, else the project root. A goal node runs in a lease of its
+ * own, so a file it made through shell_exec is in the lease and not in the
+ * project root (QA of #41, 2026-11-16: the scan read the root, found only
+ * README.md, and the exit opened over an app.js the node had made).
+ */
+export interface ToolsRoot {
+  readonly path: string;
+  readonly source: "the run's workspace lease" | "the project root (the run has no lease)";
+}
+
+/** What an intervention's deps carry about it: set by the engine for each run loop (agent-core reflection.ts). */
+export interface ToolsRootDeps {
+  /** Absent when the deps were built outside a run loop: then nothing says the root read is where the tools wrote. */
+  readonly toolsRoot?: ToolsRoot;
+}
+
+const ROOT_NOT_PASSED = "the orchestrator's project root; where the tools write was not passed in" as const;
+
+/**
+ * The run loop's deps, told where its tools write (the same choice as
+ * executeToolCalls and the conformance guard: the lease, else the project
+ * root). Assigned onto the fresh deps object, not spread: its systemPrompt
+ * is a live getter.
+ */
+export function withToolsRoot<T extends { readonly projectPath?: string }>(deps: T, leasePath: string | undefined): T & ToolsRootDeps {
+  const path = conformanceProjectPath(leasePath, deps.projectPath);
+  if (path === undefined) return deps;
+  const source: ToolsRoot["source"] = leasePath !== undefined ? "the run's workspace lease" : "the project root (the run has no lease)";
+  return Object.assign(deps, { toolsRoot: { path, source } });
 }
 
 /**
@@ -70,22 +108,24 @@ export function offerUnknownBecause(toolNames: readonly string[] | undefined, ta
 const LEAVES_A_FILE = (tool: string): boolean => MUTATION_TOOLS.has(tool) && tool !== "file_delete" && tool !== "file_delete_directory";
 
 /**
- * Null when the offer or, with shell_exec offered, the project root cannot be
- * read: the ordinary gates apply. The paths this run's writers wrote (the
- * steps' target paths) are judged by kind with the tree: a lease the tools
- * write in may not be the root that is read.
+ * Null when the offer or, with shell_exec offered, the tree cannot be read:
+ * the ordinary gates apply. `root` is the tree to read: the caller passes the
+ * one the run's tools write in when it knows it (`toolsRoot`, which the record
+ * names), else the project root. The paths this run's writers named (the
+ * steps' target paths) are judged by kind with the tree.
  */
 export function measureVerificationTooling(
   toolNames: readonly string[] | undefined,
   taskDescription: string,
-  projectPath?: string,
+  root?: string,
   steps: readonly StepResult[] = [],
+  toolsRoot?: ToolsRoot,
 ): VerificationToolingRecord | null {
   if (!toolNames || offerUnknownBecause(toolNames, taskDescription) !== null) return null;
   let projectChecks: ProjectCheckRecord | null = null;
   if (toolNames.includes("shell_exec")) {
     const writes = steps.flatMap((s) => (s.success && s.targetPath !== undefined && LEAVES_A_FILE(s.toolName) ? [s.targetPath] : []));
-    projectChecks = projectPath ? measureProjectChecks(projectPath, undefined, undefined, writes) : null;
+    projectChecks = root ? measureProjectChecks(root, undefined, undefined, writes) : null;
     if (!projectChecks) return null;
   }
   return {
@@ -93,6 +133,8 @@ export function measureVerificationTooling(
     offered: toolNames.length,
     checkTools: toolNames.filter(runsVerificationCheck),
     projectChecks,
+    treeRead: toolsRoot?.source ?? ROOT_NOT_PASSED,
+    pathlessWriters: [...new Set(steps.flatMap((s) => (s.success && s.targetPath === undefined && MUTATION_TOOLS.has(s.toolName) ? [s.toolName] : [])))],
   };
 }
 
@@ -173,18 +215,29 @@ function projectRow(
   const base = {
     input: "the project declares a check shell_exec could run",
     source:
-      "the project tree (measureProjectChecks: every directory but the version-control stores in SKIPPED_DIRS, within SCAN_LIMITS): " +
-      "its manifests, and the kind of every file it holds and every file this run wrote; it allows only when each file is of a kind in INERT_KINDS",
-    whenUnknown: "no root, an unreadable root, or an incomplete scan (a limit reached, a directory unreadable, a linked directory) keeps the gate",
+      "the tree the run's tools write in, its workspace lease or the project root (measureProjectChecks: every directory but the " +
+      "version-control stores in SKIPPED_DIRS, within SCAN_LIMITS): its manifests, and the kind of every file it holds and every " +
+      "file this run wrote; it allows only when each file is of a kind in INERT_KINDS",
+    whenUnknown:
+      "no root, an unreadable root, an incomplete scan (a limit reached, a directory unreadable, a linked directory), or a root " +
+      "not known to be the tools' after a writer that names no path ran, keeps the gate",
   };
   if (offerUnknownBecause(toolNames, taskDescription)) return { ...base, value: "not read: the offer itself is unknown", effect: KEEPS };
   if (!toolNames?.includes("shell_exec")) return { ...base, value: "shell_exec is not offered: nothing could run one", effect: "allows" };
   const checks = tooling?.projectChecks;
-  if (!checks) return { ...base, value: projectPath ? "the project root could not be read" : "no project root was passed in", effect: KEEPS };
+  if (!tooling || !checks) return { ...base, value: projectPath ? "the project root could not be read" : "no project root was passed in", effect: KEEPS };
   if (checks.found.length > 0) return { ...base, value: `declares ${checks.found.join(", ")}`, effect: "keeps the gate" };
   const others = [...checks.otherFiles, ...checks.otherWrites.map((path) => `${path} (written by this run)`)];
   if (others.length > 0) {
     return { ...base, value: `holds files of a kind that may carry a check: ${others.join(", ")}`, effect: "keeps the gate" };
+  }
+  if (tooling.treeRead === ROOT_NOT_PASSED && tooling.pathlessWriters.length > 0) {
+    return {
+      ...base,
+      value: `${checks.root} was read, but nothing says the tools wrote there, and ${tooling.pathlessWriters.join(", ")} ` +
+        "wrote in this run without naming a path: what it made is only in the tree it ran in",
+      effect: KEEPS,
+    };
   }
   if (checks.incomplete) {
     return { ...base, value: `the scan is incomplete after ${checks.directoriesRead} directories: ${checks.incomplete}`, effect: KEEPS };
@@ -306,6 +359,12 @@ interface Words {
   readonly claim: string;
 }
 
+/** Why the scan did not read something, in each language. */
+const NOT_READ_AS: Readonly<Record<SupervisorFeedbackLanguage, Readonly<Record<ReturnType<typeof notEnteredAs>, string>>>> = {
+  en: { "version control": "version control", "brain store": "Strada.Brain's own store", "lease bookkeeping": "the workspace lease's own record" },
+  tr: { "version control": "sürüm denetimi", "brain store": "Strada.Brain'in kendi deposu", "lease bookkeeping": "çalışma alanı kiralamasının kendi kaydı" },
+};
+
 /** The notice's words, in the languages the system speaks to the user (supervisor-feedback.ts detects which). */
 const NOTICE: Readonly<Record<SupervisorFeedbackLanguage, Words>> = {
   en: {
@@ -328,7 +387,7 @@ const NOTICE: Readonly<Record<SupervisorFeedbackLanguage, Words>> = {
           ` (the whole tree was read, up to ${scan.limits.entries} entries and ${scan.limits.depth} levels deep` +
           (scan.notEntered.length > 0
             ? `; not read: ${listOf(scan.notEntered.map((path) =>
-              `${path}, which is ${notEnteredAs(path) === "version control" ? "version control" : "Strada.Brain's own store"}`), "and")})`
+              `${path}, which is ${NOT_READ_AS.en[notEnteredAs(path)]}`), "and")})`
             : ")")
         : ""),
     why: (nothing) => `Nothing here could check the result: ${nothing}.`,
@@ -353,7 +412,7 @@ const NOTICE: Readonly<Record<SupervisorFeedbackLanguage, Words>> = {
           ` (ağacın tamamı okundu, en çok ${scan.limits.entries} girdi ve ${scan.limits.depth} düzey derinliğe kadar` +
           (scan.notEntered.length > 0
             ? `; ${listOf(scan.notEntered.map((path) =>
-              `${notEnteredAs(path) === "version control" ? "sürüm denetimi" : "Strada.Brain'in kendi deposu"} olan ${path}`), "ve")} okunmadı)`
+              `${NOT_READ_AS.tr[notEnteredAs(path)]} olan ${path}`), "ve")} okunmadı)`
             : ")")
         : ""),
     why: (nothing) => `Sonucu burada hiçbir şey denetleyemedi: ${nothing}.`,

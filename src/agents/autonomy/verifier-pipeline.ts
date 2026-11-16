@@ -23,9 +23,11 @@ import {
   resetUnverifiableState,
   unverifiableFailureCheck,
   unverifiableRunKey,
+  type ToolsRoot,
   type UnverifiableDecision,
   type VerificationToolingRecord,
 } from "./verifier-pipeline-unverifiable.js";
+export type { ToolsRootDeps } from "./verifier-pipeline-unverifiable.js";
 
 export type VerifierName =
   | "build"
@@ -111,9 +113,12 @@ function planVerifierChecks(params: {
   buildToolsAvailable?: boolean;
   /** The tools this run was offered: the record "nothing here can verify" is read from. */
   availableToolNames?: readonly string[];
-  /** The project root, whose manifests say whether shell_exec has a check to run. */
+  /** The orchestrator's project root: the tree read when `toolsRoot` is not passed. */
   projectPath?: string;
+  /** Where the run's tools write (its lease, else the project root): the tree the exit reads and measures paths in. */
+  toolsRoot?: ToolsRoot;
 }): VerifierPipelinePlan {
+  const root = params.toolsRoot?.path ?? params.projectPath;
   const collected = collectVerifierPipelineEvidence({
     state: params.state,
     task: params.task,
@@ -123,7 +128,7 @@ function planVerifierChecks(params: {
     taskStartedAtMs: params.taskStartedAtMs,
     draft: params.draft,
     conformanceGate: params.conformanceGate,
-    projectPath: params.projectPath,
+    projectPath: root,
   });
   // A failure answered by a later success in a run where nothing can check
   // it: decided from the record, one row per input, the draft never opening it
@@ -131,7 +136,7 @@ function planVerifierChecks(params: {
   // is scanned only then: a verdict with no open failure needs none of it.
   const runKey = unverifiableRunKey(params.chatId, params.taskStartedAtMs);
   const tooling = collected.recentFailures.length > 0
-    ? measureVerificationTooling(params.availableToolNames, params.state.taskDescription, params.projectPath, params.state.stepResults)
+    ? measureVerificationTooling(params.availableToolNames, params.state.taskDescription, root, params.state.stepResults, params.toolsRoot)
     : undefined;
   const decision = tooling !== undefined
     ? decideUnverifiableExit({
@@ -139,7 +144,7 @@ function planVerifierChecks(params: {
       tooling,
       toolNames: params.availableToolNames,
       taskDescription: params.state.taskDescription,
-      projectPath: params.projectPath,
+      projectPath: root,
       lastVerificationAt: params.verificationState.lastVerificationAt,
       draft: params.draft,
       runKey,

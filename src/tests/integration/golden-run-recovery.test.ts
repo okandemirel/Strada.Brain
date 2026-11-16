@@ -334,9 +334,10 @@ const UNDER_A_FILE = "README.md/kappa.txt";
  * was answered by a write of the same file name under notes/, and that
  * nothing here could check. Built from the record: both targets, the error
  * (its code is the platform's), README.md measured to be a file in the
- * project, the tool count (the registry's), and the scan of the project tree:
- * the project root holds README.md alone (the notes are in the worker's lease,
- * and were recorded as .txt writes), and the vault's .strada/ is not entered.
+ * lease, the tool count (the registry's), and the scan of the tree the node's
+ * tools wrote in, its workspace lease: README.md and the note, and the lease
+ * manager's owner file, which is not read. Read in the project root instead,
+ * the scan would find README.md alone (the note is not published yet).
  */
 const notVerifiedUnder = (answer: string, name: string, tail = ""): RegExp =>
   new RegExp(
@@ -344,8 +345,8 @@ const notVerifiedUnder = (answer: string, name: string, tail = ""): RegExp =>
       "\\(Error: could not write file \\(E[A-Z]+\\)\\): README\\.md is a file, so that path cannot exist\\. " +
       `Then file_write wrote notes/${escapeRegExp(name)}, the same file name in another directory\\. Nothing here could check ` +
       "the result: none of the \\d+ available tools runs a build or a test, and the project holds nothing a check could run on: " +
-      "its one file, in one directory, is a \\.md file \\(the whole tree was read, up to 20000 entries and 12 levels deep; " +
-      "not read: \\.strada, which is Strada\\.Brain's own store\\)\\." +
+      "its 2 files, in 2 directories, are all \\.md or \\.txt files \\(the whole tree was read, up to 20000 entries and 12 levels deep; " +
+      "not read: \\.strada-lease-owner\\.json, which is the workspace lease's own record\\)\\." +
       `${escapeRegExp(tail)}$`,
   );
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
