@@ -255,7 +255,10 @@ export async function judgeFixCommit({ repo = REPO, sha, run = runVitest, nodeMo
  * its own message, so a test or a Fix-Unguarded: line in a LATER commit clears
  * nothing: the fix commit itself has to carry it. The range is what is not on
  * main yet, so that commit can still be rewritten before the push; the
- * commands below need no editor. A branch already pushed is not force-pushed.
+ * commands below need no editor. They rebase with --rebase-merges because a
+ * branch takes main by merge: a plain rebase drops that merge and copies main's
+ * commits onto the branch as new commits. A branch already pushed is not
+ * force-pushed.
  *
  * @param {Array<{ sha: string; subject: string }>} unguarded
  */
@@ -267,7 +270,7 @@ export function remedy(unguarded) {
     "test, then:",
   ];
   for (const { sha } of unguarded) {
-    lines.push(`  git commit --fixup=${sha.slice(0, 12)} && git rebase --autosquash ${sha.slice(0, 12)}~1`);
+    lines.push(`  git commit --fixup=${sha.slice(0, 12)} && git rebase --autosquash --rebase-merges ${sha.slice(0, 12)}~1`);
   }
   lines.push(
     "When the fix truly cannot be tested, that commit's own message says why in a line",
@@ -278,10 +281,12 @@ export function remedy(unguarded) {
     const at = sha.slice(0, 12);
     lines.push(
       `  { git log -1 --format='amend! %s%n%n%B' ${at}; echo 'Fix-Unguarded: <why>'; } > "$TMPDIR/msg" &&`,
-      `    git commit --allow-empty -F "$TMPDIR/msg" && git rebase --autosquash ${at}~1`,
+      `    git commit --allow-empty -F "$TMPDIR/msg" && git rebase --autosquash --rebase-merges ${at}~1`,
     );
   }
   lines.push(
+    "--rebase-merges keeps a merge of main a merge; without it main's commits are copied onto the branch.",
+    "A merge whose conflicts you resolved stops the rebase there: resolve it again, then git rebase --continue.",
     "Never force-push a branch you already pushed: push the rewritten commits to a new branch.",
     "docs/contracts/fix-needs-a-red-test.md",
   );
