@@ -19,6 +19,7 @@ import type {
   ExecutionPhase,
 } from "./routing-types.js";
 import { ROUTING_PRESETS } from "./routing-presets.js";
+import { FreeSeatsFirst } from "./free-seats-first.js";
 import type { ProviderCapabilities } from "../../agents/providers/provider.interface.js";
 import type { ProviderCatalogSnapshot } from "../../agents/providers/provider-catalog.js";
 import {
@@ -179,6 +180,7 @@ export class ProviderRouter {
 
   private readonly phaseSwitching: boolean;
   private readonly providerHealth?: ProviderHealthRef;
+  private readonly freeSeats = new FreeSeatsFirst("provider-router");
 
   /**
    * Attach a TierRouter instance for delegation-aware tier resolution.
@@ -334,9 +336,9 @@ export class ProviderRouter {
       projectWorldFingerprint?: string;
     } = {},
   ): string[] {
-    const { pool: available } = this.getAvailableProviders(options);
-    if (available.length <= 1) {
-      return available.map((p) => p.name);
+    const { pool: available, held } = this.getAvailableProviders(options);
+    if (available.length + held.length <= 1) {
+      return [...available, ...held].map((p) => p.name);
     }
 
     const trajectorySignals = this.getTrajectorySignalsForTask(
@@ -353,19 +355,16 @@ export class ProviderRouter {
       };
     }
 
+    // Ranked within each group: held paid seats end the chain, as its backup.
+    const rank = (group: readonly AvailableProvider[]): string[] => group
+      .map((entry) => ({ name: entry.name, score: this.scoreProvider(entry, task, weights, group, phase, options.identityKey, trajectorySignals) }))
+      .sort((a, b) => b.score - a.score).map((s) => s.name);
     this.snapshotMemo = new Map();
-    let scored: Array<{ name: string; score: number }>;
     try {
-      scored = available.map((entry) => ({
-        name: entry.name,
-        score: this.scoreProvider(entry, task, weights, available, phase, options.identityKey, trajectorySignals),
-      }));
+      return [...rank(available), ...rank(held)];
     } finally {
       this.snapshotMemo = null;
     }
-
-    scored.sort((a, b) => b.score - a.score);
-    return scored.map((s) => s.name);
   }
 
   /**
@@ -555,7 +554,7 @@ export class ProviderRouter {
   private getAvailableProviders(options: {
     identityKey?: string;
     allowedProviderNames?: readonly string[];
-  }): { pool: AvailableProvider[]; note: string | null } {
+  }): { pool: AvailableProvider[]; held: AvailableProvider[]; note: string | null } {
     const allowedNames = options.allowedProviderNames
       ? new Set(options.allowedProviderNames.map((name) => name.trim().toLowerCase()).filter(Boolean))
       : null;
@@ -576,14 +575,13 @@ export class ProviderRouter {
     // route — the chain would skip it and a sibling's work would be credited to
     // it. When EVERY candidate is cooling the pool is kept whole rather than
     // routing to nobody, and the decision says so; the chain then measures and
-    // reports the outage itself.
-    if (!this.providerHealth) return { pool, note: null };
-    const live = pool.filter((entry) => this.providerHealth!.isAvailable(entry.name));
-    if (live.length > 0) return { pool: live, note: null };
-    return {
-      pool,
-      note: "every candidate is cooling — health gate not applied, the provider chain will report the outage",
-    };
+    // reports the outage itself. Then free seats first (free-seats-first.ts).
+    const live = this.providerHealth ? pool.filter((entry) => this.providerHealth!.isAvailable(entry.name)) : pool;
+    if (live.length === 0) {
+      return { pool, held: [], note: "every candidate is cooling — health gate not applied, the provider chain will report the outage" };
+    }
+    const { chosen, held, note } = this.freeSeats.split(pool, live, (entry) => ({ name: entry.name, model: entry.defaultModel }));
+    return { pool: chosen, held, note };
   }
 
   private getDefaultAvailableProviders(): AvailableProvider[] {
