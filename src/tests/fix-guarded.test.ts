@@ -77,6 +77,33 @@ function commit(files: Record<string, string | null>, message: string): string {
 }
 
 const judge = (sha: string) => guard.judgeFixCommit({ repo: fixture, sha, nodeModules: join(REPO, "node_modules") });
+const noGitEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+/** The gate's command over `base..head` in the fixture. */
+const runGate = (base: string, head: string) =>
+  spawnSync(process.execPath, [SCRIPT, "--base", base, "--head", head], { cwd: fixture, env: noGitEnv(), encoding: "utf8" });
+/** One remedy line exactly as the gate printed it, in a shell, with no editor. */
+function shell(line: string): void {
+  const r = spawnSync("sh", ["-c", line], {
+    cwd: fixture,
+    encoding: "utf8",
+    env: {
+      ...noGitEnv(),
+      GIT_EDITOR: "false",
+      GIT_AUTHOR_NAME: "fixture",
+      GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+      GIT_COMMITTER_NAME: "fixture",
+      GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+    },
+  });
+  expect(r.status, `${line}\n${r.stderr}`).toBe(0);
+}
+/** The printed remedies: the fixup line, and the amend! line pair joined into one command. */
+function printedRemedies(stderr: string): { fixup: string; amend: (why: string) => string } {
+  const printed = stderr.split("\n").map((l) => l.trim());
+  const fixup = printed.find((l) => l.startsWith("git commit --fixup="))!;
+  const at = printed.findIndex((l) => l.startsWith("{ git log -1 --format='amend!"));
+  return { fixup, amend: (why) => `${printed[at]} ${printed[at + 1]}`.replace("<why>", why) };
+}
 const testOf = (body: string) => `import { expect, it } from "vitest";\n${body}\n`;
 
 const shas: Record<string, string> = {};
@@ -311,14 +338,11 @@ describe("a fix commit carries a test that turns red when the fix is undone (doc
   });
 
   it("fails the command over a range with an unguarded fix, naming it, and passes a range with none", () => {
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
-    const run = (base: string, head: string) =>
-      spawnSync(process.execPath, [SCRIPT, "--base", base, "--head", head], { cwd: fixture, env, encoding: "utf8" });
-    const red = run(`${shas.noTest}~1`, shas.noTest!);
+    const red = runGate(`${shas.noTest}~1`, shas.noTest!);
     expect(red.status).toBe(1);
     expect(red.stderr).toContain("changes src/add.ts and touches no test file");
     expect(red.stderr).toContain("docs/contracts/fix-needs-a-red-test.md");
-    const green = run(`${shas.typeOnly}~1`, shas.saidWhy!);
+    const green = runGate(`${shas.typeOnly}~1`, shas.saidWhy!);
     expect(green.status, green.stdout + green.stderr).toBe(0);
     expect(green.stdout).toContain("5 fix commit(s), 0 unguarded");
   });
@@ -326,48 +350,68 @@ describe("a fix commit carries a test that turns red when the fix is undone (doc
   it(
     "judges each fix commit by itself: a test in a later commit clears nothing, and the rewrite the message prints does",
     () => {
-      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
-      const run = (base: string, head: string) =>
-        spawnSync(process.execPath, [SCRIPT, "--base", base, "--head", head], { cwd: fixture, env, encoding: "utf8" });
       const before = `${shas.lateFix}~1`;
-      const red = run(before, shas.lateTest!);
+      const red = runGate(before, shas.lateTest!);
       expect(red.status).toBe(1);
       expect(red.stderr).toContain("changes src/late.ts and touches no test file");
       expect(red.stderr).toContain("a test or a Fix-Unguarded: line in a later commit clears nothing");
       expect(red.stderr).not.toContain("in a new commit");
 
-      // Each remedy exactly as printed, with no editor.
-      const shell = (line: string) => {
-        const r = spawnSync("sh", ["-c", line], {
-          cwd: fixture,
-          encoding: "utf8",
-          env: {
-            ...env,
-            GIT_EDITOR: "false",
-            GIT_AUTHOR_NAME: "fixture",
-            GIT_AUTHOR_EMAIL: "fixture@example.invalid",
-            GIT_COMMITTER_NAME: "fixture",
-            GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-          },
-        });
-        expect(r.status, `${line}\n${r.stderr}`).toBe(0);
-      };
-      const printed = red.stderr.split("\n").map((l) => l.trim());
-      const fixup = printed.find((l) => l.startsWith("git commit --fixup="))!;
+      const { fixup, amend } = printedRemedies(red.stderr);
       git(fixture, ["checkout", "-q", "-B", "with-test", shas.lateTest!]);
       git(fixture, ["reset", "-q", "--soft", "HEAD~1"]); // the test, staged
       shell(fixup);
-      const tested = run(before, "HEAD");
+      const tested = runGate(before, "HEAD");
       expect(tested.status, tested.stdout + tested.stderr).toBe(0);
       expect(tested.stdout).toContain("1 fix commit(s), 0 unguarded");
 
-      const amend = printed.findIndex((l) => l.startsWith("{ git log -1 --format='amend!"));
       git(fixture, ["checkout", "-q", "-B", "with-line", shas.lateTest!]);
-      shell(`${printed[amend]} ${printed[amend + 1]}`.replace("<why>", "no machine here can tell the two apart, said for the fixture."));
-      const said = run(before, "HEAD");
+      shell(amend("no machine here can tell the two apart, said for the fixture."));
+      const said = runGate(before, "HEAD");
       expect(said.status, said.stdout + said.stderr).toBe(0);
       expect(said.stdout).toContain("1 fix commit(s), 0 unguarded");
       expect(git(fixture, ["log", "-1", "--format=%B", "HEAD~1"])).toMatch(/^fix\(late\): late adds one\n[\s\S]*^Fix-Unguarded: no machine/m);
+      git(fixture, ["checkout", "-q", "main"]);
+    },
+    CHILD_RUNS_TIMEOUT_MS,
+  );
+
+  it(
+    "keeps a branch that merged main as it is when the printed rewrite runs: main's commits are not copied onto it",
+    () => {
+      // The branch takes main by merge (the board's workers do), so main moved on after the fix and came in by a merge.
+      const before = `${shas.lateFix}~1`;
+      git(fixture, ["checkout", "-q", "-B", "trunk", before]);
+      const trunk = commit({ "docs/trunk.md": "# trunk moved on\n" }, "chore(trunk): main moves on");
+      git(fixture, ["checkout", "-q", "-B", "merged", shas.lateFix!]);
+      git(fixture, ["merge", "-q", "--no-ff", "-m", "Merge trunk into merged", trunk]);
+      const merged = git(fixture, ["rev-parse", "HEAD"]);
+      const red = runGate(trunk, merged);
+      expect(red.status).toBe(1);
+      expect(red.stderr).toContain("changes src/late.ts and touches no test file");
+      const { fixup, amend } = printedRemedies(red.stderr);
+
+      /** Main stays merged into the branch, and the branch's own commits are the fix and the merge, as before. */
+      const expectBranchKept = () => {
+        expect(git(fixture, ["merge-base", trunk, "HEAD"])).toBe(trunk);
+        expect(git(fixture, ["rev-list", "--count", `${trunk}..HEAD`])).toBe("2");
+        expect(git(fixture, ["log", "--no-merges", "--format=%s", `${trunk}..HEAD`])).toBe("fix(late): late adds one");
+      };
+
+      git(fixture, ["checkout", "-q", "-B", "merged-with-test", merged]);
+      git(fixture, ["checkout", shas.lateTest!, "--", "src/late.test.ts"]); // the test, staged
+      shell(fixup);
+      const tested = runGate(trunk, "HEAD");
+      expect(tested.status, tested.stdout + tested.stderr).toBe(0);
+      expect(tested.stdout).toContain("1 fix commit(s), 0 unguarded");
+      expectBranchKept();
+
+      git(fixture, ["checkout", "-q", "-B", "merged-with-line", merged]);
+      shell(amend("no machine here can tell the two apart, said for the fixture."));
+      const said = runGate(trunk, "HEAD");
+      expect(said.status, said.stdout + said.stderr).toBe(0);
+      expect(said.stdout).toContain("1 fix commit(s), 0 unguarded");
+      expectBranchKept();
       git(fixture, ["checkout", "-q", "main"]);
     },
     CHILD_RUNS_TIMEOUT_MS,

@@ -93,10 +93,17 @@ commits costs nothing.
   yet, so the fix commit can still be rewritten before the push. The gate
   prints the commands for each commit it names, and they need no editor:
   - the test: stage it, then
-    `git commit --fixup=<sha> && git rebase --autosquash <sha>~1`;
+    `git commit --fixup=<sha> && git rebase --autosquash --rebase-merges <sha>~1`;
   - the line: an `amend!` commit whose body is the fix commit's message with
     the line added, made from `git log -1 --format='amend! %s%n%n%B' <sha>`,
     then the same rebase.
+
+  The rebase keeps merges (`--rebase-merges`) because a branch takes main by
+  merge: a plain `rebase --autosquash` drops the merge and copies main's
+  commits onto the branch under new shas, so they would reach main twice and
+  the gate would judge them as the branch's own (a fixture pins this). A merge
+  whose conflicts were resolved by hand is merged again and stops the rebase
+  there: resolve it again, then `git rebase --continue`.
 
   A follow-up commit with the test is not enough (a fixture pins this). A
   commit already on main is never amended, and a branch already pushed is
@@ -175,7 +182,7 @@ measurement, each a rule above and a fixture in the detector: a type-only edit
 averages between 6 and 128: a median of 15 s per guarded commit and 207 s
 for the largest (`7ee94099`, 36 files, 19 reverts). A branch without fix
 commits adds nothing to the "fix guarded" gate. The detector's own test runs
-ten child vitests on a fixture repository and adds 16–20 s to the "contract
+twelve child vitests on a fixture repository and adds 16–20 s to the "contract
 detectors" gate.
 
 **Mutations**, each made in the script, run against the detector, and undone:
@@ -194,3 +201,7 @@ detectors" gate.
   turn the gate green);
 - the printed fixup without its `rebase --autosquash`: the same case red, as
   the fix commit stays unguarded.
+- `--rebase-merges` taken out of the printed fixup's rebase, and, separately,
+  out of the `amend!` one: "keeps a branch that merged main as it is …" red,
+  as main is no longer merged into the rewritten branch and its commit is
+  copied onto it (QA, 2026-11-16: the branch takes main by merge).
