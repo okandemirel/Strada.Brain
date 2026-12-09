@@ -49,7 +49,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { extname, join } from "node:path";
 import { hasDotnetProjectFile } from "../dotnet-project-presence.js";
-import { LEASE_SIDECAR_FILES } from "../multi/workspace-lease-manager.js";
+import { LEASE_SIDECAR_FILES } from "../multi/workspace-lease-sidecar-files.js";
 
 /** What the project tree holds that shell_exec could check, what was looked for, and how much was read. */
 export interface ProjectCheckRecord {

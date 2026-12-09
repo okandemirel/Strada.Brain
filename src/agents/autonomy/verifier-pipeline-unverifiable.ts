@@ -80,6 +80,8 @@ const ROOT_NOT_PASSED = "the orchestrator's project root; where the tools write 
  * is a live getter.
  */
 export function withToolsRoot<T extends { readonly projectPath?: string }>(deps: T, leasePath: string | undefined): T & ToolsRootDeps {
+  // Deps nobody built (an engine stub's buildInterventionDeps returns nothing) have nothing to carry it.
+  if (deps === undefined || deps === null) return deps;
   const path = conformanceProjectPath(leasePath, deps.projectPath);
   if (path === undefined) return deps;
   const source: ToolsRoot["source"] = leasePath !== undefined ? "the run's workspace lease" : "the project root (the run has no lease)";
