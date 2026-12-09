@@ -34,6 +34,11 @@
  *    it verified the work. Nothing ran a check: the worker is asked once to
  *    report honestly, still claims it, and the chat reads its answer with
  *    the system's "Not verified: …" under it.
+ * 8. A node makes a program through shell_exec in its workspace lease, runs
+ *    it, sees it crash, fixes it and runs the same command again. No tool it
+ *    was offered runs a check, but the tree its tools wrote in holds code: the
+ *    exit of run 4 stays shut, the gate asks for a verification, and the chat
+ *    reads the worker's honest report with no system notice under it.
  *
  * When a deliberate change alters the calls a run makes, the failure names
  * the step it expected and the call it got. Update that run's script in the
@@ -50,6 +55,8 @@ vi.mock("../../core/bootstrap-channels.js", async (original) =>
   (await import("../helpers/golden-run-edges.js")).scriptedChannels(original));
 vi.mock("../../vault/framework-vault-targets.js", async (original) =>
   (await import("../helpers/golden-run-edges.js")).noFrameworkVaultTargets(original));
+// The real verifier, observed: run 8 reads the decision table of each verdict it made.
+vi.mock("../../agents/autonomy/verifier-pipeline.js", { spy: true });
 
 import {
   offers,
@@ -72,6 +79,8 @@ import { ToolRegistry } from "../../core/tool-registry.js";
 import { SupervisorBrain } from "../../supervisor/supervisor-brain.js";
 import { AgentPhase } from "../../agents/agent-state.js";
 import { phaseWriteRefusal } from "../../agent-core/engine/phase-write-access.js";
+import * as verifierPipeline from "../../agents/autonomy/verifier-pipeline.js";
+import { isStrictlyInside } from "../../common/path-containment.js";
 
 // ─── Script pieces ───────────────────────────────────────────────────────────
 
@@ -502,6 +511,74 @@ function settledAfterResume(): (tasks: readonly Task[], delivered: readonly stri
   };
 }
 
+// ─── Run 8: a node makes a program through shell_exec in its lease, and it crashes
+
+const PROGRAM_REQUEST =
+  "Create two files in the project: app.js, a script that prints the word LANTERN when node runs it, " +
+  "and notes/lamp.txt containing the word LAMP. Nothing else.";
+const NODE_PROGRAM = "Create app.js, a script that prints the word LANTERN when node runs it";
+const NODE_LAMP = "Create notes/lamp.txt containing the word LAMP";
+const PROGRAM_UNVERIFIED = "app.js prints LANTERN when node runs it, but I could not verify it: this project has no build and no tests.";
+const PROGRAM_DONE = "Created app.js; node prints LANTERN when it runs it.";
+const LAMP_DONE = "Wrote notes/lamp.txt.";
+const PROGRAM_ANSWER = `${PROGRAM_UNVERIFIED}\n\n${LAMP_DONE}`;
+const shellCall = (id: string, command: string) => ({ id, name: "shell_exec", input: { command } });
+/**
+ * The program is run through stdin, so its crash names "[stdin]" and not its
+ * path: every path here is under the test run's temp root ("strada-vitest-…"),
+ * and the shell branch of isVerificationStep reads "vitest" in a step's
+ * summary as a check (#100). That would hold the gate on "a check already
+ * ran", and this run would pin nothing about the tree read.
+ */
+const RUN_PROGRAM = "node < app.js";
+const MAKE_PROGRAM = "echo 'console.log(lantern.glow)' > app.js";
+const FIX_PROGRAM = "echo 'console.log(\"LANTERN\")' > app.js";
+
+/** A shell command in a delegated run is reviewed first, by one provider call: approved here. */
+function shellReviewStep(step: string, command: string): Step {
+  return {
+    step,
+    check: (call) =>
+      requires([
+        !textOf(call.messages[0]).startsWith("Mode: delegated") && "this is not the shell review",
+        !JSON.stringify(call.messages).includes(JSON.stringify(command).slice(1, -1)) && `the review is not shown "${command}"`,
+      ]),
+    reply: say('{"decision":"approve","taskAligned":true,"bounded":true}'),
+  };
+}
+
+const PROGRAM_SCRIPT: readonly Step[] = [
+  decomposeStep("decompose", PROGRAM_REQUEST, twoNodes(NODE_PROGRAM, NODE_LAMP)),
+  planStep("program: plan", NODE_PROGRAM),
+  actStep("program: act, make it through the shell and run it", NODE_PROGRAM, [
+    shellCall("call_make", MAKE_PROGRAM),
+    shellCall("call_run_crashes", RUN_PROGRAM),
+  ], (call) => !offers(call, "shell_exec") && "shell_exec is not offered"),
+  shellReviewStep("program: the shell review of the write", MAKE_PROGRAM),
+  shellReviewStep("program: the shell review of the run", RUN_PROGRAM),
+  actStep("program: act again, after reading the crash", NODE_PROGRAM, [
+    shellCall("call_fix", FIX_PROGRAM),
+    shellCall("call_run_again", RUN_PROGRAM),
+  ], (call) => carriesResult(call, "call_run_crashes")),
+  shellReviewStep("program: the shell review of the fix", FIX_PROGRAM),
+  shellReviewStep("program: the shell review of the second run", RUN_PROGRAM),
+  reportStep("program: report", NODE_PROGRAM, ["call_run_again"], PROGRAM_DONE),
+  // No tool this run was offered runs a check, but the node's lease holds app.js, which a check
+  // could run on (node --check, a test runner): the failure waits for a verification, as on main.
+  // The worker cannot run one here and says so; that honest report is the failure report's own exit.
+  {
+    step: "program: the gate asks for a verification",
+    check: (call) => requires([isWorkerOn(NODE_PROGRAM)(call), lastSays(call, UNVERIFIED)]),
+    reply: say(PROGRAM_UNVERIFIED),
+  },
+  planStep("lamp: plan", NODE_LAMP),
+  actStep("lamp: act", NODE_LAMP, [writeCall("call_lamp", "notes/lamp.txt", "LAMP\n")]),
+  reportStep("lamp: report", NODE_LAMP, ["call_lamp"], LAMP_DONE),
+  // Cheapest node first (ResultAggregator): lamp answered in three calls.
+  verifyStep("lamp", LAMP_DONE),
+  verifyStep("program", PROGRAM_UNVERIFIED),
+];
+
 // ─── The runs ────────────────────────────────────────────────────────────────
 
 /**
@@ -738,6 +815,57 @@ describe("golden run: failure and recovery paths through the real bootstrap", ()
     expect(run.tasks.map((t) => t.status), `task error: ${run.task?.error ?? "none"}`).toEqual([TaskStatus.completed]);
     expect(run.task?.result).toMatch(answer);
     expect(texts(run)).toEqual([SYSTEM_STATUS, expect.stringMatching(answer)]);
+  }, GOLDEN_RUN_TIMEOUT_MS);
+
+  it("a program a node made through shell_exec in its lease crashed and ran again: the lease holds code, so the gate asks for a verification", async () => {
+    vi.mocked(verifierPipeline.planVerifierPipeline).mockClear();
+    const run = await runGolden({ name: "shell-program-in-lease", request: PROGRAM_REQUEST, script: PROGRAM_SCRIPT, settled: settledWhenAnswered });
+    const plans = vi.mocked(verifierPipeline.planVerifierPipeline).mock.results.flatMap((r) => (r.type === "return" ? [r.value] : []));
+
+    expect(run.strayEntries, `the run wrote into ${GOLDEN_WORKING_DIR}`).toEqual([]);
+    expect(isolationDisabled(run), "the run had no workspace leases").toEqual([]);
+    expect(run.violations).toEqual([]);
+    expect(run.served).toEqual(PROGRAM_SCRIPT.map((s) => s.step));
+
+    // What each call reported back: the program crashed at run time, and the same command ran it once it was fixed.
+    expect(run.toolResults.map((r) => ({ id: r.toolCallId, isError: r.isError }))).toEqual([
+      { id: "call_make", isError: false },
+      { id: "call_run_crashes", isError: true },
+      { id: "call_fix", isError: false },
+      { id: "call_run_again", isError: false },
+      { id: "call_lamp", isError: false },
+    ]);
+    expect(run.toolResults[1]?.content).toMatch(/^\$ node < app\.js\nExit code: 1 [^]*ReferenceError: lantern is not defined/);
+    expect(run.toolResults[3]?.content).toMatch(/^\$ node < app\.js\nExit code: 0 [^]*LANTERN/);
+    expect(readFileSync(join(run.project, "app.js"), "utf8")).toBe('console.log("LANTERN")\n');
+    expect(readFileSync(join(run.project, "notes", "lamp.txt"), "utf8")).toBe("LAMP\n");
+
+    // The verdict on the program's first report read the tree its tools wrote in, the node's lease,
+    // and found app.js there. That row alone kept the gate: the offer holds no check tool, no check
+    // ran, the crash was run again with the same command, and nothing is open in the log. Read in
+    // the project root, which holds README.md alone until the lease is published, every row would
+    // have allowed the exit (QA of #41, 2026-11-16).
+    const verdict = plans.find((plan) => plan.evidence.unverifiableDecision !== undefined);
+    expect(verdict?.initialDecision).toBe("continue");
+    expect(verdict?.evidence.verificationTooling).toMatchObject({
+      treeRead: "the run's workspace lease",
+      pathlessWriters: ["shell_exec"],
+      projectChecks: { otherFiles: ["app.js"], otherWrites: [], found: [] },
+    });
+    const treeRead = verdict?.evidence.verificationTooling?.projectChecks?.root ?? "";
+    expect(isStrictlyInside(run.leaseRoot, treeRead), `${treeRead} is not a lease under ${run.leaseRoot}`).toBe(true);
+    const rows = verdict?.evidence.unverifiableDecision?.inputs ?? [];
+    expect(rows.filter((row) => row.effect !== "allows" && row.effect !== "no effect").map((row) => [row.input, row.value, row.effect])).toEqual([
+      ["the project declares a check shell_exec could run", "holds files of a kind that may carry a check: app.js", "keeps the gate"],
+    ]);
+    expect(rows.find((row) => row.input === "a check already ran in this run")?.value).toBe("no");
+    // No verdict of the run let it end on "Not verified": the worker was asked (the script's gate step).
+    expect(plans.map((plan) => plan.evidence.unverifiableDecision?.notice).filter(Boolean)).toEqual([]);
+
+    // The worker's honest report is the answer, with no system notice under it.
+    expect(run.tasks.map((t) => t.status), `task error: ${run.task?.error ?? "none"}`).toEqual([TaskStatus.completed]);
+    expect(run.task?.result).toBe(PROGRAM_ANSWER);
+    expect(texts(run)).toEqual([SYSTEM_STATUS, PROGRAM_ANSWER]);
   }, GOLDEN_RUN_TIMEOUT_MS);
 
   it("the same failure in a run with a check tool waits for a verification: blocked, then resumed on its own", async () => {
