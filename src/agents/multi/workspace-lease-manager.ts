@@ -11,6 +11,7 @@ import { markCaptureEntry, pruneCaptureEntries } from "./capture-retention.js";
 import { appendLeaseLedger, isSystemOwnedCheckPath, systemOwnedDeletionReason } from "./system-owned-path.js";
 import { isFrameworkPackagePath, isUnityManifestPath, stradaManifestChangeRefusal } from "../../security/framework-package-path.js";
 import { isDerivedBuildOutput } from "./derived-build-output.js";
+import { LEASE_SIDECAR_FILES } from "./workspace-lease-sidecar-files.js";
 import {
   changeReviewDir,
   hashFile,
@@ -385,8 +386,6 @@ export function isAlreadyGone(err: unknown): boolean {
 /** Ownership sidecar written into every lease dir at acquire — the only
  *  cross-process signal for "this lease belongs to a LIVE process". */
 const LEASE_OWNER_FILE = ".strada-lease-owner.json";
-/** Files the manager itself writes at the lease root; `git add -A` in a worktree sweeps them into the agent's commits. */
-export const LEASE_SIDECAR_FILES: ReadonlySet<string> = new Set([".strada-lease-owner.json", ".strada-lease-seed.json"]);
 /**
  * The seed maps and seed HEAD, written BESIDE the lease at acquire so that a
  * crashed or restarted owner's work can still be committed by the rules the

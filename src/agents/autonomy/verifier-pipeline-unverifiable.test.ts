@@ -30,7 +30,7 @@ import { NODE_SCOPE_MARKER } from "./node-tool-offer.js";
 import { fileOnPath } from "./completion-review-answers.js";
 import { BRAIN_STORE_DIR, INERT_KINDS, SCAN_LIMITS, SKIPPED_DIRS, inertKind, measureProjectChecks } from "./verifier-pipeline-project-checks.js";
 import { PROJECT_DATA_DIR } from "../../core/database-backup.js";
-import { LEASE_SIDECAR_FILES } from "../multi/workspace-lease-manager.js";
+import { LEASE_SIDECAR_FILES } from "../multi/workspace-lease-sidecar-files.js";
 import { planVerifierPipeline, resetNoWorkEvidenceGates } from "./verifier-pipeline.js";
 import {
   draftClaimsCheckPassed, takeUnverifiedNotice, unverifiedNotice, withToolsRoot, withUnverifiedNotice, type ToolsRoot,
@@ -380,6 +380,8 @@ describe("a re-run failure in a run whose registry holds no check tool", () => {
       source: "the project root (the run has no lease)",
     });
     expect(withToolsRoot({}, undefined)).not.toHaveProperty("toolsRoot");
+    // An engine stub whose buildInterventionDeps returns nothing: nothing to tell, and nothing thrown.
+    expect(withToolsRoot(undefined as unknown as { readonly projectPath?: string }, "/work/leases/node-1")).toBeUndefined();
   });
 
   it("enters a folder of that name below the root: only the root's is this assistant's", async () => {
