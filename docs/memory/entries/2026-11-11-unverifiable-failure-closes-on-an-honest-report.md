@@ -35,6 +35,7 @@ Pinned:
 - golden run 4: no ask, the notice is under the node's answer;
 - golden run 5: a check tool is registered, and block and resume still hold;
 - golden run 7: a claimed check is asked once, then the notice;
+- golden run 8: a node makes a program through shell_exec in its lease, it crashes and the same command runs it again; the decision table reads the lease, finds app.js there, and that row alone keeps the gate (the run is spied on, `vi.mock(..., { spy: true })`, to read it). The program is run through stdin so its trace names no temp path (#100);
 - `src/agents/autonomy/verifier-pipeline-unverifiable.test.ts`: every row in both directions;
 - `src/agent-core/engine/reflection.unverified-notice.test.ts`: the interactive, background and reflection boundaries.
 
