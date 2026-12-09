@@ -10,6 +10,186 @@
     ],
     "reason": "The advisory (zod memory exhaustion on oversized constrained collections) covers every zod release below 4.6.6, so every zod 3. The Teams SDK bundles zod ^3.23.8: botbuilder 4.23.3, the latest release on 2026-11-04 (registry last modified 2025-08-27), and botframework-schema both depend on it, and npm's only offered fix is a semver-major downgrade to botbuilder 4.13.6. Forcing zod 4 into the SDK is untested against a live Teams bot. Exposure is limited to deployments that enable the Teams channel: src/core/bootstrap-channels.ts loads src/channels/teams/channel.ts, and botbuilder with it, through a dynamic import only for channel type 'teams'. Brain's own zod is 4.6.7 and is NOT covered by this exception. Re-check at expiry: a botbuilder release on zod >= 4.6.6, or a decision to override.",
     "added": "2026-11-04",
-    "expires": "2026-12-04"
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-25mm-r35j-6hgm",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-mhqm-9wj8-w7r4",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-jmj2-9c5q-vw73",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-hqgx-p3r3-2cfg",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-gvrf-jx37-rjv5",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-6wwr-g865-f46r",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-4pf9-5fpx-xmr6",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-3wwj-8j6r-q339",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-98v3-7xjr-fg83",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-wpwg-r92p-fjjh",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-rgjp-p5j7-w36x",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-qv2w-fc3h-pm27",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-mpg7-vg3p-wc3m",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-ffhw-4r4q-5cwv",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-7c32-79xj-j3jp",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-72fp-85cc-g945",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-xm6h-2993-3ch9",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
+  },
+  {
+    "project": ".",
+    "advisory": "GHSA-9hmx-4f52-v64x",
+    "nodes": [
+      "node_modules/onnxruntime-node/node_modules/tar"
+    ],
+    "reason": "These node-tar advisories cover every tar release up to 8.0.1; the fix is tar 8.1.0, a rewrite whose tar.t() returns a Promise instead of a stream and which needs Node >= 22 (Brain supports ^20.19). Brain's only tar is onnxruntime-node 1.21.0's (via @huggingface/transformers 3.8.1, which pins it): it depends on tar ^7.0.1 and uses it in script/install.js alone, which runs only on Linux x64 to fetch CUDA EP binaries, lists the archive with tar.t and writes matching files by basename, so the path/symlink-escape class does not reach the disk. An override to tar ^8.1.0 was tried on 2026-12-03 and reverted: install.js's res.pipe(tar.t({...})) throws 'dest.on is not a function' on tar 8 and works on tar 7.5.24. Re-check at expiry: an onnxruntime-node (or transformers) release on tar >= 8.1.0, then upgrade and delete this exception.",
+    "added": "2026-12-03",
+    "expires": "2027-01-04"
   }
 ]
