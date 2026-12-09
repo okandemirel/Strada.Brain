@@ -1,0 +1,124 @@
+name: Publish to npm
+
+# Publishes the version package.json carries to the npm registry, with
+# provenance, then installs it back from the registry and checks it.
+#
+# Manual (Actions → Publish to npm → Run workflow, on main) or on a published
+# GitHub release. Never on push: the Version Bump workflow bumps the patch
+# version after every green CI run, and a publish per commit would flood the
+# registry.
+#
+# Only a commit the Version Bump workflow wrote is published. That workflow
+# bumps only a commit CI verified green, so a publish never ships an unverified
+# tree and never re-runs the 10-minute suite here.
+#
+# Needs the repository secret NPM_TOKEN: an npm granular access token with
+# read-and-write access to strada-brain (to "All packages" for the first
+# publish, before the package exists), with 2FA bypass if the npm account
+# requires 2FA for writes.
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web-portal/package-lock.json
+
+      - name: Decide what to publish
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF_NAME" != "main" ]; then
+            echo "::error::Run this workflow on main, not $REF_NAME."
+            exit 1
+          fi
+          if [ "$EVENT" = "release" ] && [ "${RELEASE_TAG#v}" != "$VERSION" ]; then
+            echo "::error::Release tag $RELEASE_TAG does not match package.json version $VERSION."
+            exit 1
+          fi
+          SUBJECT=$(git log -1 --format=%s)
+          if [ "$SUBJECT" != "chore: bump version to v${VERSION} [skip ci]" ]; then
+            echo "::error::HEAD is not the Version Bump commit for v${VERSION} (it is: $SUBJECT). Wait for CI and the Version Bump workflow to finish, then run this again."
+            exit 1
+          fi
+          if npm view "strada-brain@$VERSION" version >/dev/null 2>&1; then
+            echo "::notice title=Nothing to publish::strada-brain@$VERSION is already on npm."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.plan.outputs.publish == 'true'
+        run: npm ci
+
+      - name: Install portal dependencies
+        if: steps.plan.outputs.publish == 'true'
+        run: npm ci --prefix web-portal
+
+      # npm drops a published package's `overrides`; npm-shrinkwrap.json carries
+      # them into consumers' installs. prepublishOnly refuses a publish without a
+      # matching one (scripts/ci/check-publish-lock.mjs).
+      - name: Write npm-shrinkwrap.json
+        if: steps.plan.outputs.publish == 'true'
+        run: npm shrinkwrap
+
+      - name: Publish
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::The NPM_TOKEN repository secret is not set."
+            exit 1
+          fi
+          # The token is read from the environment; it is never written to disk.
+          echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$RUNNER_TEMP/publish.npmrc"
+          npm publish --provenance --access public --userconfig "$RUNNER_TEMP/publish.npmrc"
+
+      - name: Install it back from the registry and check it
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            npm view "strada-brain@$VERSION" version >/dev/null 2>&1 && break
+            echo "strada-brain@$VERSION not visible yet (attempt $attempt); waiting"
+            sleep 15
+          done
+          PREFIX="$RUNNER_TEMP/strada-global"
+          npm install -g --prefix "$PREFIX" --no-audit --no-fund "strada-brain@$VERSION"
+          INSTALLED=$("$PREFIX/bin/strada" --version)
+          if [ "$INSTALLED" != "$VERSION" ]; then
+            echo "::error::The installed CLI reports $INSTALLED, expected $VERSION."
+            exit 1
+          fi
+          node scripts/release/verify-installed-shrinkwrap.mjs "$PREFIX/lib/node_modules/strada-brain"
