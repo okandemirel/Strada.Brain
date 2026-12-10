@@ -1037,6 +1037,53 @@ describe("what still waits for a verification, whatever the draft says", () => {
     expect(takeUnverifiedNotice(CHAT, startedAt)).toBeUndefined();
   });
 
+  it("a lease of documents whose project root holds code keeps the gate", async () => {
+    const startedAt = Date.now() - 61_000;
+    const root = rootWith({ "README.md": "# Lantern\n", "app.js": "console.log(\"LANTERN\");\n" });
+    const plan = await verdictAfter({
+      calls: LEASE_OF_DOCUMENTS_CALLS,
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: root,
+      toolsRoot: { path: rootWith({ "notes/lantern.txt": "LANTERN\n" }), source: "the run's workspace lease" },
+      startedAt,
+    });
+
+    expect(plan.evidence.verificationTooling?.projectChecks).toMatchObject({ otherFiles: [], found: [] });
+    expect(plan.evidence.verificationTooling?.projectRootChecks).toMatchObject({ root, found: [], otherFiles: ["app.js"] });
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({
+      value: "the project root the lease was copied from holds files of a kind that may carry a check: app.js",
+      effect: "keeps the gate",
+    });
+    expect(plan.initialDecision).toBe("continue");
+    expect(plan.gate).toContain("[TARGETED VERIFICATION REQUIRED]");
+    expect(takeUnverifiedNotice(CHAT, startedAt)).toBeUndefined();
+  });
+
+  it("a lease of documents whose project root is deeper than the scan's limit keeps the gate", async () => {
+    const startedAt = Date.now() - 62_000;
+    const deep = Array.from({ length: SCAN_LIMITS.depth + 1 }, (_, i) => `d${i + 1}`).join("/");
+    const plan = await verdictAfter({
+      calls: LEASE_OF_DOCUMENTS_CALLS,
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: rootWith({ [`${deep}/`]: "" }),
+      toolsRoot: { path: rootWith({ "notes/lantern.txt": "LANTERN\n" }), source: "the run's workspace lease" },
+      startedAt,
+    });
+    const copied = plan.evidence.verificationTooling?.projectRootChecks;
+
+    expect(copied).toMatchObject({ found: [], otherFiles: [], incomplete: `${deep}/ is deeper than ${SCAN_LIMITS.depth} levels` });
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({
+      value:
+        `the scan of the project root the lease was copied from is incomplete after ${copied?.directoriesRead} directories: ` +
+        `${deep}/ is deeper than ${SCAN_LIMITS.depth} levels`,
+      effect: "unknown: keeps the gate",
+    });
+    expect(plan.initialDecision).toBe("continue");
+    expect(takeUnverifiedNotice(CHAT, startedAt)).toBeUndefined();
+  });
+
   it("a lease of documents copied from a root of documents opens, and the notice names both trees", async () => {
     // This harness runs the calls in projectPath, so the root holds the written note as well as its image.
     const startedAt = Date.now() - 60_000;
