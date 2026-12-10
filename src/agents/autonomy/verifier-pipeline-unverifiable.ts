@@ -28,6 +28,7 @@
  * records the alternatives.
  */
 
+import { resolve } from "node:path";
 import { MUTATION_TOOLS, PROGRESS_MUTATION_TOOLS, runsVerificationCheck } from "./constants.js";
 import { conformanceProjectPath } from "./strada-conformance.js";
 import type { StepResult } from "../agent-state.js";
@@ -51,6 +52,13 @@ export interface VerificationToolingRecord {
   readonly treeRead: ToolsRoot["source"] | typeof ROOT_NOT_PASSED;
   /** Writers that succeeded in this run naming no path (shell_exec): what they made is only in the tree they ran in. */
   readonly pathlessWriters: readonly string[];
+  /**
+   * When the tools write in a lease, the project root it was copied from (InterventionDeps.projectPath), as passed in,
+   * and its scan (null: not passed in, or not readable). A lease leaves things out: a copy lease skips top-level
+   * Library, obj, node_modules, dist and the like, a worktree lease skips ignored files. Absent without a lease.
+   */
+  readonly projectRoot?: string;
+  readonly projectRootChecks?: ProjectCheckRecord | null;
 }
 
 /**
@@ -122,13 +130,20 @@ export function measureVerificationTooling(
   root?: string,
   steps: readonly StepResult[] = [],
   toolsRoot?: ToolsRoot,
+  /** The orchestrator's project root: read too when the tools write in a lease other than it. */
+  projectRoot?: string,
 ): VerificationToolingRecord | null {
   if (!toolNames || offerUnknownBecause(toolNames, taskDescription) !== null) return null;
   let projectChecks: ProjectCheckRecord | null = null;
+  let copiedFrom: Pick<VerificationToolingRecord, "projectRoot" | "projectRootChecks"> = {};
   if (toolNames.includes("shell_exec")) {
     const writes = steps.flatMap((s) => (s.success && s.targetPath !== undefined && LEAVES_A_FILE(s.toolName) ? [s.targetPath] : []));
     projectChecks = root ? measureProjectChecks(root, undefined, undefined, writes) : null;
     if (!projectChecks) return null;
+    const leased = toolsRoot?.source === "the run's workspace lease";
+    if (leased && (projectRoot === undefined || resolve(projectRoot) !== resolve(projectChecks.root))) {
+      copiedFrom = { ...(projectRoot !== undefined ? { projectRoot } : {}), projectRootChecks: projectRoot ? measureProjectChecks(projectRoot) : null };
+    }
   }
   return {
     source: "tool registry offered to this turn",
@@ -137,6 +152,7 @@ export function measureVerificationTooling(
     projectChecks,
     treeRead: toolsRoot?.source ?? ROOT_NOT_PASSED,
     pathlessWriters: [...new Set(steps.flatMap((s) => (s.success && s.targetPath === undefined && MUTATION_TOOLS.has(s.toolName) ? [s.toolName] : [])))],
+    ...copiedFrom,
   };
 }
 
@@ -217,12 +233,12 @@ function projectRow(
   const base = {
     input: "the project declares a check shell_exec could run",
     source:
-      "the tree the run's tools write in, its workspace lease or the project root (measureProjectChecks: every directory but the " +
-      "version-control stores in SKIPPED_DIRS, within SCAN_LIMITS): its manifests, and the kind of every file it holds and every " +
-      "file this run wrote; it allows only when each file is of a kind in INERT_KINDS",
+      "the tree the run's tools write in, its workspace lease or the project root, and with a lease the project root it was copied " +
+      "from too (measureProjectChecks: every directory but the version-control stores in SKIPPED_DIRS, within SCAN_LIMITS): their " +
+      "manifests, and the kind of every file they hold and every file this run wrote; it allows only when each file is of a kind in INERT_KINDS",
     whenUnknown:
-      "no root, an unreadable root, an incomplete scan (a limit reached, a directory unreadable, a linked directory), or a root " +
-      "not known to be the tools' after a writer that names no path ran, keeps the gate",
+      "no root, an unreadable root, an incomplete scan (a limit reached, a directory unreadable, a linked directory), a root " +
+      "not known to be the tools' after a writer that names no path ran, or a lease whose project root cannot be read, keeps the gate",
   };
   if (offerUnknownBecause(toolNames, taskDescription)) return { ...base, value: "not read: the offer itself is unknown", effect: KEEPS };
   if (!toolNames?.includes("shell_exec")) return { ...base, value: "shell_exec is not offered: nothing could run one", effect: "allows" };
@@ -244,13 +260,30 @@ function projectRow(
   if (checks.incomplete) {
     return { ...base, value: `the scan is incomplete after ${checks.directoriesRead} directories: ${checks.incomplete}`, effect: KEEPS };
   }
+  const copied = tooling.projectRootChecks;
+  if (copied !== undefined) {
+    const from = "the project root the lease was copied from";
+    if (copied === null) return { ...base, value: `${from}, ${tooling.projectRoot ?? "not passed in"}, could not be read`, effect: KEEPS };
+    if (copied.found.length > 0) return { ...base, value: `${from} declares ${copied.found.join(", ")}`, effect: "keeps the gate" };
+    if (copied.otherFiles.length > 0) {
+      return { ...base, value: `${from} holds files of a kind that may carry a check: ${copied.otherFiles.join(", ")}`, effect: "keeps the gate" };
+    }
+    if (copied.incomplete) {
+      return { ...base, value: `the scan of ${from} is incomplete after ${copied.directoriesRead} directories: ${copied.incomplete}`, effect: KEEPS };
+    }
+  }
   return {
     ...base,
-    value: `all ${checks.filesRead} files, in all ${checks.directoriesRead} directories, are of kinds that carry no check ` +
-      `(${checks.kindsSeen.join(", ") || "none"}); not entered: ${checks.notEntered.join(", ") || "nothing"} ` +
-      `(limits: ${checks.limits.entries} entries, ${checks.limits.depth} levels)`,
+    value: inertTree(checks) + (copied ? `; in the project root the lease was copied from, ${inertTree(copied)}` : ""),
     effect: "allows",
   };
+}
+
+/** "all 2 files, in all 2 directories, are of kinds that carry no check (.md, .txt); not entered: … (limits: …)" */
+function inertTree(checks: ProjectCheckRecord): string {
+  return `all ${checks.filesRead} files, in all ${checks.directoriesRead} directories, are of kinds that carry no check ` +
+    `(${checks.kindsSeen.join(", ") || "none"}); not entered: ${checks.notEntered.join(", ") || "nothing"} ` +
+    `(limits: ${checks.limits.entries} entries, ${checks.limits.depth} levels)`;
 }
 
 /**
@@ -325,14 +358,15 @@ export function decideUnverifiableExit(params: {
   const offered = params.toolNames?.length ?? 0;
   const shellOffered = params.toolNames?.includes("shell_exec") === true;
   const scan = params.tooling?.projectChecks ?? undefined;
+  const rootScan = params.tooling?.projectRootChecks ?? undefined;
   const language = detectSupervisorFeedbackLanguage(params.prompt);
   return {
     opens,
     inputs: [...deciding, claimRow],
     ask,
-    nothingCanCheck: NOTICE.en.nothing(offered, shellOffered, scan),
+    nothingCanCheck: NOTICE.en.nothing(offered, shellOffered, scan, rootScan),
     ...(opens && !ask
-      ? { notice: unverifiedNotice(evidence.recentFailureAnswers ?? [], { offered, shellOffered, scan }, claims, language) }
+      ? { notice: unverifiedNotice(evidence.recentFailureAnswers ?? [], { offered, shellOffered, scan, rootScan }, claims, language) }
       : {}),
   };
 }
@@ -356,7 +390,8 @@ interface Words {
   readonly samePath: (call: string, error: string, tool: string, path: string) => string;
   readonly sameName: (call: string, error: string, tool: string, path: string, blockedBy: string) => string;
   readonly earlier: (n: number) => string;
-  readonly nothing: (offered: number, shellOffered: boolean, scan?: ProjectCheckRecord) => string;
+  /** `rootScan`: with a lease, the project root it was copied from; the sentence then names both trees. */
+  readonly nothing: (offered: number, shellOffered: boolean, scan?: ProjectCheckRecord, rootScan?: ProjectCheckRecord) => string;
   readonly why: (nothing: string) => string;
   readonly claim: string;
 }
@@ -376,21 +411,13 @@ const NOTICE: Readonly<Record<SupervisorFeedbackLanguage, Words>> = {
     sameName: (call, error, tool, path, blockedBy) =>
       `${call} failed (${error}): ${blockedBy} is a file, so that path cannot exist. Then ${tool} wrote ${path}, the same file name in another directory.`,
     earlier: (n) => `${n} earlier failed step(s) are not listed.`,
-    nothing: (offered, shellOffered, scan) =>
+    nothing: (offered, shellOffered, scan, rootScan) =>
       `none of the ${offered} available tools runs a build or a test` +
       (shellOffered && scan
-        ? ", and the project holds nothing a check could run on: " +
-          (scan.filesRead === 0
-            ? "it holds no file"
-            : scan.filesRead === 1
-              ? `its one file, in ${count(scan.directoriesRead, "directory", "directories")}, is a ${listOf(scan.kindsSeen, "or")} file`
-              : `its ${scan.filesRead} files, in ${count(scan.directoriesRead, "directory", "directories")}, are all ` +
-                `${listOf(scan.kindsSeen, "or")} files`) +
-          ` (the whole tree was read, up to ${scan.limits.entries} entries and ${scan.limits.depth} levels deep` +
-          (scan.notEntered.length > 0
-            ? `; not read: ${listOf(scan.notEntered.map((path) =>
-              `${path}, which is ${NOT_READ_AS.en[notEnteredAs(path)]}`), "and")})`
-            : ")")
+        ? rootScan
+          ? ", and neither the run's workspace nor the project it was copied from holds anything a check could run on: " +
+            `in the workspace, ${treeInEnglish(scan)}; in the project, ${treeInEnglish(rootScan)}`
+          : `, and the project holds nothing a check could run on: ${treeInEnglish(scan)}`
         : ""),
     why: (nothing) => `Nothing here could check the result: ${nothing}.`,
     claim: "The report above mentions a check, but no check ran in this run.",
@@ -402,20 +429,13 @@ const NOTICE: Readonly<Record<SupervisorFeedbackLanguage, Words>> = {
     sameName: (call, error, tool, path, blockedBy) =>
       `${call} başarısız oldu (${error}): ${blockedBy} bir dosya, bu yüzden o yol var olamaz. Ardından ${tool} aynı adlı dosyayı başka bir dizine yazdı: ${path}.`,
     earlier: (n) => `Daha önceki ${n} başarısız adım listelenmedi.`,
-    nothing: (offered, shellOffered, scan) =>
+    nothing: (offered, shellOffered, scan, rootScan) =>
       `sunulan ${offered} aracın hiçbiri derleme ya da test çalıştırmıyor` +
       (shellOffered && scan
-        ? " ve projede bir denetimin üzerinde koşabileceği hiçbir şey yok: " +
-          (scan.filesRead === 0
-            ? "projede hiç dosya yok"
-            : scan.filesRead === 1
-              ? `${scan.directoriesRead} dizindeki tek dosya bir ${listOf(scan.kindsSeen, "ya da")} dosyası`
-              : `${scan.directoriesRead} dizindeki ${scan.filesRead} dosyanın hepsi ${listOf(scan.kindsSeen, "ya da")} dosyası`) +
-          ` (ağacın tamamı okundu, en çok ${scan.limits.entries} girdi ve ${scan.limits.depth} düzey derinliğe kadar` +
-          (scan.notEntered.length > 0
-            ? `; ${listOf(scan.notEntered.map((path) =>
-              `${NOT_READ_AS.tr[notEnteredAs(path)]} olan ${path}`), "ve")} okunmadı)`
-            : ")")
+        ? rootScan
+          ? " ve ne çalışmanın çalışma alanında ne de onun kopyalandığı projede bir denetimin üzerinde koşabileceği bir şey var: " +
+            `çalışma alanında ${treeInTurkish(scan, "hiç dosya yok")}; projede ${treeInTurkish(rootScan, "hiç dosya yok")}`
+          : ` ve projede bir denetimin üzerinde koşabileceği hiçbir şey yok: ${treeInTurkish(scan, "projede hiç dosya yok")}`
         : ""),
     why: (nothing) => `Sonucu burada hiçbir şey denetleyemedi: ${nothing}.`,
     claim: "Yukarıdaki rapor bir denetimden söz ediyor, ama bu çalışmada hiçbir denetim koşmadı.",
@@ -432,6 +452,33 @@ function count(n: number, one: string, many: string): string {
 /** ".md", ".txt" → ".md or .txt"; three or more take commas before the last word. */
 function listOf(items: readonly string[], word: string): string {
   return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}`;
+}
+
+/** "its 2 files, in 2 directories, are all .md or .txt files (the whole tree was read, …; not read: …)" */
+function treeInEnglish(scan: ProjectCheckRecord): string {
+  const dirs = count(scan.directoriesRead, "directory", "directories");
+  return (scan.filesRead === 0
+    ? "it holds no file"
+    : scan.filesRead === 1
+      ? `its one file, in ${dirs}, is a ${listOf(scan.kindsSeen, "or")} file`
+      : `its ${scan.filesRead} files, in ${dirs}, are all ${listOf(scan.kindsSeen, "or")} files`) +
+    ` (the whole tree was read, up to ${scan.limits.entries} entries and ${scan.limits.depth} levels deep` +
+    (scan.notEntered.length > 0
+      ? `; not read: ${listOf(scan.notEntered.map((path) => `${path}, which is ${NOT_READ_AS.en[notEnteredAs(path)]}`), "and")})`
+      : ")");
+}
+
+/** "2 dizindeki 2 dosyanın hepsi .md ya da .txt dosyası (ağacın tamamı okundu, …; … okunmadı)"; `empty` when it holds no file. */
+function treeInTurkish(scan: ProjectCheckRecord, empty: string): string {
+  return (scan.filesRead === 0
+    ? empty
+    : scan.filesRead === 1
+      ? `${scan.directoriesRead} dizindeki tek dosya bir ${listOf(scan.kindsSeen, "ya da")} dosyası`
+      : `${scan.directoriesRead} dizindeki ${scan.filesRead} dosyanın hepsi ${listOf(scan.kindsSeen, "ya da")} dosyası`) +
+    ` (ağacın tamamı okundu, en çok ${scan.limits.entries} girdi ve ${scan.limits.depth} düzey derinliğe kadar` +
+    (scan.notEntered.length > 0
+      ? `; ${listOf(scan.notEntered.map((path) => `${NOT_READ_AS.tr[notEnteredAs(path)]} olan ${path}`), "ve")} okunmadı)`
+      : ")");
 }
 
 /** One failure and what answered it, as recorded: the failed call's target, its error, and the answering call's target. */
@@ -452,7 +499,7 @@ function answerSentence(answer: FailureAnswer, words: Words): string {
  */
 export function unverifiedNotice(
   answers: readonly FailureAnswer[],
-  offer: { readonly offered: number; readonly shellOffered: boolean; readonly scan?: ProjectCheckRecord },
+  offer: { readonly offered: number; readonly shellOffered: boolean; readonly scan?: ProjectCheckRecord; readonly rootScan?: ProjectCheckRecord },
   draftClaimsCheck: boolean,
   language: SupervisorFeedbackLanguage,
 ): string {
@@ -462,7 +509,7 @@ export function unverifiedNotice(
     words.head,
     ...shown.map((answer) => answerSentence(answer, words)),
     answers.length > shown.length ? words.earlier(answers.length - shown.length) : "",
-    words.why(words.nothing(offer.offered, offer.shellOffered, offer.scan)),
+    words.why(words.nothing(offer.offered, offer.shellOffered, offer.scan, offer.rootScan)),
     draftClaimsCheck ? words.claim : "",
   ].filter(Boolean).join(" ");
 }

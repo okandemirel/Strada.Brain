@@ -55,10 +55,10 @@ import { LEASE_SIDECAR_FILES } from "../multi/workspace-lease-sidecar-files.js";
 export interface ProjectCheckRecord {
   readonly source: "project tree";
   /**
-   * The root read: the orchestrator's project root (InterventionDeps.projectPath;
-   * for a delegated run, its workspace lease). When a run's tools write into a
-   * lease cut from that root, the lease is a copy; the files the run wrote are
-   * judged from the record too (`otherWrites`).
+   * The root read: the tree the run's tools write in (its workspace lease, else
+   * the project root), or, as `projectRootChecks`, the project root a lease was
+   * copied from. The files the run's writers named are judged from the record
+   * too (`otherWrites`).
    */
   readonly root: string;
   /** Directories read, the root included. */

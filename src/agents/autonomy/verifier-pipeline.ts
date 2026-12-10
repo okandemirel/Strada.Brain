@@ -136,7 +136,7 @@ function planVerifierChecks(params: {
   // is scanned only then: a verdict with no open failure needs none of it.
   const runKey = unverifiableRunKey(params.chatId, params.taskStartedAtMs);
   const tooling = collected.recentFailures.length > 0
-    ? measureVerificationTooling(params.availableToolNames, params.state.taskDescription, root, params.state.stepResults, params.toolsRoot)
+    ? measureVerificationTooling(params.availableToolNames, params.state.taskDescription, root, params.state.stepResults, params.toolsRoot, params.projectPath)
     : undefined;
   const decision = tooling !== undefined
     ? decideUnverifiableExit({
