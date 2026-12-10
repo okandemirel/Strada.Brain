@@ -25,6 +25,7 @@ import { publishableFiles, readPublishableText } from "./helpers/publishable-fil
 const PROVIDER_KEY_PATTERNS = [
   "openai_project_key",
   "openai_api_key",
+  "opencode_api_key",
   "anthropic_api_key",
   "github_token",
   "github_pat",

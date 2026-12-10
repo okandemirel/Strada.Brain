@@ -180,3 +180,25 @@ describe("pattern precision (SEC-9)", () => {
     );
   });
 });
+
+describe("opencode_api_key — oc_sk_ prefixed keys in free text", () => {
+  const key = fakeKey("oc_sk_", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4");
+
+  it("redacts a bare key and keys inside prose", () => {
+    for (const text of [
+      key,
+      `provider said: ${key} rejected`,
+      `Authorization header held ${key}`,
+    ]) {
+      const out = sanitizeSecrets(text);
+      expect(out).not.toContain(key);
+      expect(out).toContain("[REDACTED_OPENCODE_KEY]");
+    }
+  });
+
+  it("does not match inside a longer word", () => {
+    const text = `see foo${key} and task-${"a".repeat(24)}`;
+    expect(sanitizeSecrets(text)).toContain(`foo${key}`);
+    expect(sanitizeSecrets(text)).toContain(`task-${"a".repeat(24)}`);
+  });
+});
