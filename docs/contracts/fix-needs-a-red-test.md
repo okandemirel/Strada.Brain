@@ -7,7 +7,7 @@ keywords: ["fix", "regression test", "mutation", "revert the fix", "red test", "
 related: ["test-integrity", "governance", "wall-clock-assertions"]
 single_producer: {"file": "scripts/ci/check-fix-guarded.mjs", "exports": ["planFixCommit", "judgeFixCommit", "classifyPath"]}
 rules:
-  [{"id": "fix-has-a-red-test", "severity": "error", "text": "A fix(...) commit that changes source code touches a test file vitest runs, those tests pass as the commit leaves them, and putting back any one of its source files as the parent had it turns them red; a fix that cannot be tested says why in a Fix-Unguarded: line of that commit.", "detector": {"kind": "vitest", "file": "src/tests/fix-guarded.test.ts"}}]
+  [{"id": "fix-has-a-red-test", "severity": "error", "text": "A fix(...) commit that changes source code touches a test file vitest runs, those tests pass as the commit leaves them, and putting back any one of its source files as the parent had it turns them red; a fix that cannot be tested says why in a Fix-Unguarded: trailer of that commit, in its message's last paragraph (the trailer block).", "detector": {"kind": "vitest", "file": "src/tests/fix-guarded.test.ts"}}]
 ---
 # A fix needs a test that turns red when the fix is undone
 
@@ -51,10 +51,15 @@ a gate that runs before the push.
 4. **The exemptions,** each a stated rule:
    - **No source code changed:** docs only, config only, tests only, or
      types and comments only. Nothing can be reverted.
-   - **`Fix-Unguarded: <a sentence>`** in that fix commit's own message (ten
-     or more characters after the colon, like `Test-Weakened:`). The sentence
-     is the review: there is no other. The line in a later commit's message
-     does not count.
+   - **`Fix-Unguarded: <a sentence>`** as a trailer of that fix commit's own
+     message (ten or more characters after the colon, like `Test-Weakened:`).
+     The sentence is the review: there is no other. It counts only in the
+     trailer block, the message's last paragraph when every line of it is a
+     `Token: value` trailer or an indented continuation, beside
+     `Co-Authored-By:` and the rest. A body line that wraps so it begins
+     with the word is prose, not the exemption (board task #83: such a line
+     silently exempted its fix). The line in a later commit's message does
+     not count.
 5. **A test to run.** The commit must touch (add, change or rename) a test
    file vitest runs: `src/**/*.test.ts` or `tests/**/*.test.ts`. Without one
    it is a finding.
@@ -87,7 +92,9 @@ commits costs nothing.
 - **When a fix truly cannot be tested** (a platform the machine does not
   have, a timing fix that only load shows), put
   `Fix-Unguarded: <why no test can tell the fixed code from the old>` in that
-  fix commit's own message.
+  fix commit's own message, in its last paragraph with the other trailers
+  (no blank line between it and `Co-Authored-By:`), or as a last paragraph
+  of its own.
 - **When the gate names a commit, rewrite that commit, not the branch's
   future.** The gate judges `<base>..HEAD`, the commits that are not on main
   yet, so the fix commit can still be rewritten before the push. The gate
@@ -118,7 +125,7 @@ commits costs nothing.
 
 ## Don't
 
-- Commit a `fix(...)` that changes source code with no test file, or with a test that stays green when any of its source files is put back as it was, without a `Fix-Unguarded:` line in that commit. {#fix-has-a-red-test}
+- Commit a `fix(...)` that changes source code with no test file, or with a test that stays green when any of its source files is put back as it was, without a `Fix-Unguarded:` trailer in that commit's last paragraph. {#fix-has-a-red-test}
 - Satisfy `Fix-Unguarded:` with a word. It needs a sentence a reviewer can
   check.
 - Rename a fix to `chore:` or `refactor:` to get past the gate.
@@ -197,6 +204,9 @@ detectors" gate.
 - the "touches no test file" check removed: four cases red;
 - the tree not restored between reverts (reverts pile up): the #56 case red;
 - the `Fix-Unguarded:` line ignored: the trailer case and the command case red;
+- the `Fix-Unguarded:` line read anywhere in the message again (the trailer
+  block not asked for): "reads Fix-Unguarded: only as a trailer of the
+  message's last paragraph …" red, its #83 fixture judged exempt;
 - type-only changes not recognised: the exemption case and the command case red;
 - the first run with the fix in place skipped: "names a fix whose own test
   fails with the fix in place" red;

@@ -36,6 +36,7 @@ interface Verdict {
 interface Guard {
   FIX_SUBJECT: RegExp;
   UNGUARDED_TRAILER: RegExp;
+  trailerBlock(message: string): string;
   classifyPath(file: string): string;
   childEnv(env: Record<string, string | undefined>): Record<string, string | undefined>;
   emittedCode(text: string | null, file: string): Promise<string>;
@@ -174,6 +175,11 @@ beforeAll(() => {
   shas.saidAWord = commit(
     { "src/shout.ts": "export const shout = (s: string): string => s.toUpperCase();\n" },
     "fix(shout): back to plain\n\nFix-Unguarded: ok\n",
+  );
+  // Board task #83: a wrapped body line began with the word, and the gate read it as the exemption.
+  shas.wrappedWord = commit(
+    { "src/shout.ts": "export const shout = (s: string): string => s.toUpperCase() + \"!\";\n" },
+    "fix(shout): shout ends loud\n\nThe gate prints how to put the\nFix-Unguarded: line into the fix commit itself, and this body only quotes it.\n\nCo-Authored-By: fixture <fixture@example.invalid>\n",
   );
   shas.notFix = commit({ "src/add.ts": "export const add = (a: number, b: number): number => a + b;\n" }, "feat(add): add is plain again");
   // A fix with no test, then the test in a commit of its own: the fix commit is still judged alone.
@@ -331,6 +337,21 @@ describe("a fix commit carries a test that turns red when the fix is undone (doc
   it("exempts a fix that says why in a Fix-Unguarded: sentence, and not one that says a word", async () => {
     expect(await judge(shas.saidWhy!)).toMatchObject({ judged: false, why: expect.stringMatching(/^exempt: Fix-Unguarded: the test machine/) });
     expect((await judge(shas.saidAWord!)).findings).toEqual([expect.stringMatching(/touches no test file/)]);
+  });
+
+  it("reads Fix-Unguarded: only as a trailer of the message's last paragraph, never from a line of the body", async () => {
+    expect((await judge(shas.wrappedWord!)).findings).toEqual([expect.stringMatching(/touches no test file/)]);
+    const why = "Fix-Unguarded: the test machine runs one locale, where both spellings give the same text.";
+    const exempt = (message: string) =>
+      guard.planFixCommit({ subject: "fix: a", message, changes: [{ status: "M", path: "src/a.ts", oldPath: "src/a.ts" }] }).judged === false;
+    expect(exempt(`fix: a\n\nBody.\n\n${why}\nCo-Authored-By: x <x@example.invalid>\n`)).toBe(true);
+    expect(exempt(`fix: a\r\n\r\nBody.\r\n\r\nCo-Authored-By: x <x@example.invalid>\r\n${why}\r\n\r\n`)).toBe(true);
+    expect(exempt(`fix: a\n\n${why}\n  and it wraps onto an indented line\n`)).toBe(true);
+    // Not the last paragraph, or a last paragraph that is prose: no trailer.
+    expect(exempt(`fix: a\n\n${why}\n\nCo-Authored-By: x <x@example.invalid>\n`)).toBe(false);
+    expect(exempt(`fix: a\n\nThe gate prints how to put the\n${why}\n`)).toBe(false);
+    expect(exempt(`${why}\n`)).toBe(false);
+    expect(guard.trailerBlock("fix: a\n\nBody.\n\nA-B: c\nD: e\n\n")).toBe("A-B: c\nD: e");
   });
 
   it("does not judge a commit that is not a fix", async () => {
