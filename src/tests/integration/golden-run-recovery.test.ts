@@ -820,7 +820,12 @@ describe("golden run: failure and recovery paths through the real bootstrap", ()
     expect(texts(run)).toEqual([SYSTEM_STATUS, expect.stringMatching(answer)]);
   }, GOLDEN_RUN_TIMEOUT_MS);
 
-  it("a program a node made through shell_exec in its lease crashed and ran again: the lease holds code, so the gate asks for a verification", async () => {
+  // Not on Windows: shell_exec hands a command to the platform's own shell as written (cmd.exe there,
+  // shell-exec.ts resolvePlatformShell), and these commands are POSIX shell. cmd's echo keeps the
+  // quotes, so app.js would hold a bare string that never crashes, and this run would pin nothing.
+  // The lease row is pinned on every platform by the unit test "the tree the tools wrote in is read,
+  // not the project root: a lease holding the program keeps the gate", and runs 4 and 7 read the lease too.
+  it.skipIf(process.platform === "win32")("a program a node made through shell_exec in its lease crashed and ran again: the lease holds code, so the gate asks for a verification", async () => {
     vi.mocked(verifierPipeline.planVerifierPipeline).mockClear();
     const run = await runGolden({ name: "shell-program-in-lease", request: PROGRAM_REQUEST, script: PROGRAM_SCRIPT, settled: settledWhenAnswered });
     const plans = vi.mocked(verifierPipeline.planVerifierPipeline).mock.results.flatMap((r) => (r.type === "return" ? [r.value] : []));
