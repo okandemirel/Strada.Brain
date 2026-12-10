@@ -556,6 +556,23 @@ describe("the notice the run's answer carries", () => {
     expect(unverifiedNotice([answer], { offered: 7, shellOffered: true, scan }, false, language).endsWith(` ${tail}`)).toBe(true);
   });
 
+  it.each([
+    ["en", "and neither the run's workspace nor the project it was copied from holds anything a check could run on: " +
+      "in the workspace, its 2 files, in 2 directories, are all .md or .txt files (the whole tree was read, up to 20000 entries " +
+      "and 12 levels deep); in the project, its one file, in one directory, is a .md file (the whole tree was read, up to 20000 " +
+      "entries and 12 levels deep; not read: .strada, which is Strada.Brain's own store)."],
+    ["tr", "ve ne çalışmanın çalışma alanında ne de onun kopyalandığı projede bir denetimin üzerinde koşabileceği bir şey var: " +
+      "çalışma alanında 2 dizindeki 2 dosyanın hepsi .md ya da .txt dosyası (ağacın tamamı okundu, en çok 20000 girdi ve 12 düzey " +
+      "derinliğe kadar); projede 1 dizindeki tek dosya bir .md dosyası (ağacın tamamı okundu, en çok 20000 girdi ve 12 düzey " +
+      "derinliğe kadar; Strada.Brain'in kendi deposu olan .strada okunmadı)."],
+  ] as const)("with a lease, says what it read in the lease and in the project it was copied from (%s)", (language, tail) => {
+    const scan = measureProjectChecks(rootWith({ "notes/lantern.txt": "LANTERN\n" }))!;
+    const rootScan = measureProjectChecks(rootWith({ ".strada/vault/index.db": "SQLite format 3\n" }))!;
+    const answer = { tool: "shell_exec", error: "exit 1", kind: "rerun" as const };
+
+    expect(unverifiedNotice([answer], { offered: 7, shellOffered: true, scan, rootScan }, false, language).endsWith(` ${tail}`)).toBe(true);
+  });
+
   it("lists the last three failures and counts the earlier ones", () => {
     const answer = { tool: "shell_exec", error: "exit 1", kind: "rerun" as const };
     const notice = unverifiedNotice([answer, answer, answer, answer], { offered: 4, shellOffered: false }, true, "en");
@@ -948,6 +965,83 @@ describe("what still waits for a verification, whatever the draft says", () => {
     });
     expect(plan.initialDecision).toBe("approve");
     expect(takeUnverifiedNotice(CHAT, startedAt)).toMatch(/^Not verified: shell_exec failed \(cat: notes\/lantern\.txt: No such file or directory\)/);
+  });
+
+  // A lease is a copy that leaves things out: a copy lease skips top-level folders such as Library,
+  // obj, node_modules and dist (workspace-lease-manager.ts), and a worktree lease skips ignored files.
+  // A check the project root declares there is not in the lease, so the root is read too.
+  const LEASE_OF_DOCUMENTS_CALLS: readonly Call[] = [
+    ["shell_exec", "cat notes/lantern.txt", MISSING],
+    ["file_write", "notes/lantern.txt"],
+    ["shell_exec", "cat notes/lantern.txt", READ_BACK],
+  ];
+
+  it("a lease of documents whose project root holds a check the copy left out keeps the gate", async () => {
+    const startedAt = Date.now() - 58_000;
+    const root = rootWith({ "Library/Library.csproj": "<Project Sdk=\"Microsoft.NET.Sdk\" />\n" });
+    const plan = await verdictAfter({
+      calls: LEASE_OF_DOCUMENTS_CALLS,
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: root,
+      toolsRoot: { path: rootWith({ "notes/lantern.txt": "LANTERN\n" }), source: "the run's workspace lease" },
+      startedAt,
+    });
+
+    expect(plan.evidence.verificationTooling?.projectChecks).toMatchObject({ otherFiles: [], found: [] });
+    expect(plan.evidence.verificationTooling?.projectRootChecks).toMatchObject({ root, found: ["Library/*.sln / *.csproj"] });
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({
+      value: "the project root the lease was copied from declares Library/*.sln / *.csproj",
+      effect: "keeps the gate",
+    });
+    expect(plan.initialDecision).toBe("continue");
+    expect(plan.gate).toContain("[TARGETED VERIFICATION REQUIRED]");
+    expect(takeUnverifiedNotice(CHAT, startedAt)).toBeUndefined();
+  });
+
+  it("a lease of documents whose project root cannot be read keeps the gate", async () => {
+    const startedAt = Date.now() - 59_000;
+    const plan = await verdictAfter({
+      calls: LEASE_OF_DOCUMENTS_CALLS,
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: join(sandbox, "no-such-project"),
+      toolsRoot: { path: rootWith({ "notes/lantern.txt": "LANTERN\n" }), source: "the run's workspace lease" },
+      startedAt,
+    });
+
+    expect(plan.evidence.verificationTooling?.projectRootChecks).toBeNull();
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({
+      value: `the project root the lease was copied from, ${join(sandbox, "no-such-project")}, could not be read`,
+      effect: "unknown: keeps the gate",
+    });
+    expect(plan.initialDecision).toBe("continue");
+    expect(takeUnverifiedNotice(CHAT, startedAt)).toBeUndefined();
+  });
+
+  it("a lease of documents copied from a root of documents opens, and the notice names both trees", async () => {
+    // This harness runs the calls in projectPath, so the root holds the written note as well as its image.
+    const startedAt = Date.now() - 60_000;
+    const plan = await verdictAfter({
+      calls: LEASE_OF_DOCUMENTS_CALLS,
+      draft: NOT_VERIFIED,
+      tools: NO_CHECK_TOOLS,
+      projectPath: rootWith({ "docs/map.png": "PNG\n" }),
+      toolsRoot: { path: rootWith({ "notes/lantern.txt": "LANTERN\n" }), source: "the run's workspace lease" },
+      startedAt,
+    });
+
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({ effect: "allows" });
+    expect(plan.initialDecision).toBe("approve");
+    expect(takeUnverifiedNotice(CHAT, startedAt)).toMatch(
+      new RegExp(
+        "Nothing here could check the result: none of the \\d+ available tools runs a build or a test, and neither the run's " +
+          "workspace nor the project it was copied from holds anything a check could run on: in the workspace, its 2 files, " +
+          "in 2 directories, are all \\.md or \\.txt files \\(the whole tree was read, up to 20000 entries and 12 levels deep\\); " +
+          "in the project, its 3 files, in 3 directories, are all \\.md, \\.png or \\.txt files \\(the whole tree was read, up to 20000 " +
+          "entries and 12 levels deep\\)\\.$",
+      ),
+    );
   });
 
   it("a command that crashed and was never run again, though the same tool later succeeded with another command", async () => {

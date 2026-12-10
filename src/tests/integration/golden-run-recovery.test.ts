@@ -46,7 +46,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 vi.mock("../../agents/providers/provider-registry.js", async (original) =>
@@ -345,17 +345,20 @@ const UNDER_A_FILE = "README.md/kappa.txt";
  * (its code is the platform's), README.md measured to be a file in the
  * lease, the tool count (the registry's), and the scan of the tree the node's
  * tools wrote in, its workspace lease: README.md and the note, and the lease
- * manager's owner file, which is not read. Read in the project root instead,
- * the scan would find README.md alone (the note is not published yet).
+ * manager's owner file, which is not read. The project root the lease was
+ * copied from is read too, since a lease leaves things out: README.md alone
+ * (the note is not published yet), and the vault's .strada, not entered.
  */
 const notVerifiedUnder = (answer: string, name: string, tail = ""): RegExp =>
   new RegExp(
     `^${escapeRegExp(answer)}\\n\\nNot verified: file_write README\\.md/${escapeRegExp(name)} failed ` +
       "\\(Error: could not write file \\(E[A-Z]+\\)\\): README\\.md is a file, so that path cannot exist\\. " +
       `Then file_write wrote notes/${escapeRegExp(name)}, the same file name in another directory\\. Nothing here could check ` +
-      "the result: none of the \\d+ available tools runs a build or a test, and the project holds nothing a check could run on: " +
-      "its 2 files, in 2 directories, are all \\.md or \\.txt files \\(the whole tree was read, up to 20000 entries and 12 levels deep; " +
-      "not read: \\.strada-lease-owner\\.json, which is the workspace lease's own record\\)\\." +
+      "the result: none of the \\d+ available tools runs a build or a test, and neither the run's workspace nor the project it was " +
+      "copied from holds anything a check could run on: in the workspace, its 2 files, in 2 directories, are all \\.md or \\.txt " +
+      "files \\(the whole tree was read, up to 20000 entries and 12 levels deep; not read: \\.strada-lease-owner\\.json, which is the " +
+      "workspace lease's own record\\); in the project, its one file, in one directory, is a \\.md file \\(the whole tree was read, " +
+      "up to 20000 entries and 12 levels deep; not read: \\.strada, which is Strada\\.Brain's own store\\)\\." +
       `${escapeRegExp(tail)}$`,
   );
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -851,7 +854,11 @@ describe("golden run: failure and recovery paths through the real bootstrap", ()
       treeRead: "the run's workspace lease",
       pathlessWriters: ["shell_exec"],
       projectChecks: { otherFiles: ["app.js"], otherWrites: [], found: [] },
+      // The project root holds README.md alone: read without the lease, nothing would have kept the gate.
+      projectRootChecks: { otherFiles: [], found: [], kindsSeen: [".md"] },
     });
+    // The orchestrator passes the project root in its real spelling (/private/var for /var on macOS).
+    expect(realpathSync(verdict?.evidence.verificationTooling?.projectRootChecks?.root ?? "")).toBe(realpathSync(run.project));
     const treeRead = verdict?.evidence.verificationTooling?.projectChecks?.root ?? "";
     expect(isStrictlyInside(run.leaseRoot, treeRead), `${treeRead} is not a lease under ${run.leaseRoot}`).toBe(true);
     const rows = verdict?.evidence.unverifiableDecision?.inputs ?? [];
