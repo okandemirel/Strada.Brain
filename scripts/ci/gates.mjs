@@ -58,6 +58,8 @@ export const DETECTORS = [
   "src/agents/providers/billed-call-tripwire.test.ts",
   // Scans every script and src file, so `vitest related` never selects it.
   "src/tests/integration/entry-guard-symlink.test.ts",
+  // provider-key-literals: reads every publishable file and imports none of the tests it guards.
+  "src/tests/provider-key-literals.test.ts",
 ];
 
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";

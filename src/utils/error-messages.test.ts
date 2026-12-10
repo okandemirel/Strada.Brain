@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyErrorMessage, classifyTaskErrorMessage, describeToolError } from "./error-messages.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 const NETWORK = "Could not connect to the AI provider. Please check your network connection and whether the service is running.";
 const AUTH = "Authentication failed with the AI provider. Please check your API key configuration.";
@@ -90,7 +91,7 @@ describe("describeToolError: a tool's failure is never an AI-provider category",
     expect(describeToolError(new TypeError("fetch failed"))).toBe("fetch failed");
     expect(describeToolError(new Error("ENOENT: no such file or directory, open 'Assets/Scripts/Networking/PlayerSync.cs'")))
       .toContain("Networking/PlayerSync.cs");
-    expect(describeToolError(new Error("token is sk-ant-abcdefghijklmnop"))).not.toContain("sk-ant-abcdefghijklmnop");
+    expect(describeToolError(new Error("token is " + fakeKey("sk-ant-", "abcdefghijklmnop")))).not.toContain(fakeKey("sk-ant-", "abcdefghijklmnop"));
   });
 
   it("says something when the thrown value carries no message", () => {

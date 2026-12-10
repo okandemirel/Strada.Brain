@@ -8,6 +8,7 @@ import {
   createSanitizationReport,
   type SanitizeOptions,
 } from "./secret-sanitizer.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 describe("SecretSanitizer", () => {
   let sanitizer: SecretSanitizer;
@@ -19,7 +20,7 @@ describe("SecretSanitizer", () => {
   describe("OpenAI API Keys", () => {
     it("should redact standard OpenAI API keys", () => {
       // Use a longer key that matches the 20+ char requirement
-      const content = "My API key is sk-abcdefghijklmnopqrstuvwxyz123456";
+      const content = "My API key is " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -28,7 +29,7 @@ describe("SecretSanitizer", () => {
     });
 
     it("should redact OpenAI project keys", () => {
-      const content = "Project key: sk-proj-abcdefghijklmnopqrstuvwxyz123456789";
+      const content = "Project key: " + fakeKey("sk-proj-", "abcdefghijklmnopqrstuvwxyz123456789");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -36,7 +37,7 @@ describe("SecretSanitizer", () => {
     });
 
     it("should handle multiple OpenAI keys", () => {
-      const content = "Keys: sk-abcdefghijklmnopqrstuvwxyz123456 and sk-zyxwvutsrqponmlkjihgfedcba654321";
+      const content = "Keys: " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456") + " and " + fakeKey("sk-", "zyxwvutsrqponmlkjihgfedcba654321");
       const result = sanitizer.sanitize(content);
       
       expect(result.stats.totalMatches).toBe(2);
@@ -46,7 +47,7 @@ describe("SecretSanitizer", () => {
 
   describe("GitHub Tokens", () => {
     it("should redact GitHub personal access tokens (ghp_)", () => {
-      const content = "Token: ghp_abcdefghijklmnopqrstuvwxyz123456";
+      const content = "Token: " + fakeKey("ghp_", "abcdefghijklmnopqrstuvwxyz123456");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -54,7 +55,7 @@ describe("SecretSanitizer", () => {
     });
 
     it("should redact GitHub OAuth tokens (gho_)", () => {
-      const content = "OAuth: gho_abcdefghijklmnopqrstuvwxyz123456";
+      const content = "OAuth: " + fakeKey("gho_", "abcdefghijklmnopqrstuvwxyz123456");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -62,7 +63,7 @@ describe("SecretSanitizer", () => {
     });
 
     it("should redact GitHub fine-grained PATs", () => {
-      const content = "PAT: github_pat_abcdefghijklmnopqrstuvwxyz_123456789abcdefghijklmnopqrstuvwxyz";
+      const content = "PAT: " + fakeKey("github_pat_", "abcdefghijklmnopqrstuvwxyz_123456789abcdefghijklmnopqrstuvwxyz");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -72,7 +73,7 @@ describe("SecretSanitizer", () => {
 
   describe("Slack Tokens", () => {
     it("should redact Slack bot tokens (xoxb-)", () => {
-      const content = "Bot token: xoxb-fake-token-for-test";
+      const content = "Bot token: " + fakeKey("xoxb-", "fake-token-for-test");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -80,7 +81,7 @@ describe("SecretSanitizer", () => {
     });
 
     it("should redact Slack user tokens (xoxp-)", () => {
-      const content = "User token: xoxp-fake-token-for-test";
+      const content = "User token: " + fakeKey("xoxp-", "fake-token-for-test");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -88,7 +89,7 @@ describe("SecretSanitizer", () => {
     });
 
     it("should redact Slack webhooks", () => {
-      const content = "Webhook: https://hooks.slack.com/services/TFAKE/BFAKE/XXXXXXXXXXXX";
+      const content = "Webhook: " + fakeKey("https://hooks.slack.com/services/", "TFAKE/BFAKE/XXXXXXXXXXXX");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -128,7 +129,7 @@ MIIEpQIBAAKCAQEA0Z3VS5JJcds3xfn/ygWyF8PbnGy0AHB7MhgwMbRvI0MBZhpJ
 
     it("should redact OpenSSH private keys", () => {
       const content = `-----BEGIN OPENSSH PRIVATE KEY-----
-b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+b3BlbnNzaC1rZXktdj${fakeKey("EAA", "AAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW")}
 -----END OPENSSH PRIVATE KEY-----`;
       const result = sanitizer.sanitize(content);
       
@@ -219,7 +220,7 @@ MHQCAQEEIBkMCxBh8rS2CBwI6MQkGRL0M0R0RLzBFXu0GHZdypPCoAcGBSuBBAAK
   describe("AWS Credentials", () => {
     it("should redact AWS Access Key IDs", () => {
       // Note: AWS key inside an env value may be caught by env_value first
-      const content = "Key: AKIAIOSFODNN7EXAMPLE";
+      const content = "Key: " + fakeKey("AKIA", "IOSFODNN7EXAMPLE");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -237,14 +238,14 @@ MHQCAQEEIBkMCxBh8rS2CBwI6MQkGRL0M0R0RLzBFXu0GHZdypPCoAcGBSuBBAAK
 
   describe("Environment Variables", () => {
     it("should redact .env values", () => {
-      const content = `API_KEY=sk-abcdefghijklmnopqrstuvwxyz123456
+      const content = `API_KEY=${fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456")}
 SECRET_TOKEN=mysecrettoken123
 DB_PASSWORD=supersecret`;
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
       // Values should be redacted (either by specific pattern or env_value)
-      expect(result.content).not.toContain("sk-abcdefghijklmnopqrstuvwxyz123456");
+      expect(result.content).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456"));
       expect(result.content).not.toContain("mysecrettoken123");
       expect(result.content).not.toContain("supersecret");
       // Check KEY=[REDACTED] format
@@ -257,7 +258,7 @@ DB_PASSWORD=supersecret`;
     it("should redact Discord bot tokens", () => {
       // Discord token format - when embedded in env var, env_value may match first
       // Test with standalone token format
-      const content = "Bot token is NzAwMDAwMDAwMDAwMDAwMDAwN2FiY2Rl.ZZZZZZ.xxxxxxxxxxxxxxxxxxxx for app";
+      const content = "Bot token is " + fakeKey("N", "zAwMDAwMDAwMDAwMDAwMDAwN2FiY2Rl.ZZZZZZ.xxxxxxxxxxxxxxxxxxxx") + " for app";
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -269,7 +270,7 @@ DB_PASSWORD=supersecret`;
     it("should redact Telegram bot tokens", () => {
       // Telegram token format: \d{8,10}:[a-zA-Z0-9_-]{20}
       // When in env format, env_value may match first - test standalone
-      const content = "Bot token: 1234567890:ABCdefGHIjklMNOpqrsTUVwxyz12345";
+      const content = "Bot token: " + fakeKey("1234567890:", "ABCdefGHIjklMNOpqrsTUVwxyz12345");
       const result = sanitizer.sanitize(content);
       
       expect(result.wasSanitized).toBe(true);
@@ -300,24 +301,24 @@ DB_PASSWORD=supersecret`;
   describe("Multiple Secrets", () => {
     it("should handle multiple different secret types", () => {
       const content = `
-        OpenAI: sk-abcdefghijklmnopqrstuvwxyz123456
-        GitHub: ghp_abcdefghijklmnopqrstuvwxyz123456
-        Slack: xoxb-fake-token-for-test
+        OpenAI: ${fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456")}
+        GitHub: ${fakeKey("ghp_", "abcdefghijklmnopqrstuvwxyz123456")}
+        Slack: ${fakeKey("xoxb-", "fake-token-for-test")}
         Password: secret12345
       `;
       const result = sanitizer.sanitize(content);
       
       expect(result.stats.totalMatches).toBeGreaterThanOrEqual(3);
-      expect(result.content).not.toContain("sk-abcdefghijklmnopqrstuvwxyz123456");
-      expect(result.content).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz123456");
-      expect(result.content).not.toContain("xoxb-1234567890");
+      expect(result.content).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456"));
+      expect(result.content).not.toContain(fakeKey("ghp_", "abcdefghijklmnopqrstuvwxyz123456"));
+      expect(result.content).not.toContain(fakeKey("xoxb-", "1234567890"));
     });
   });
 
   describe("containsSecrets", () => {
     it("should return true when secrets are present", () => {
-      expect(sanitizer.containsSecrets("Key: sk-abc123def456ghi789jkl012mno345pqr678stu")).toBe(true);
-      expect(sanitizer.containsSecrets("Token: ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")).toBe(true);
+      expect(sanitizer.containsSecrets("Key: " + fakeKey("sk-", "abc123def456ghi789jkl012mno345pqr678stu"))).toBe(true);
+      expect(sanitizer.containsSecrets("Token: " + fakeKey("ghp_", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"))).toBe(true);
     });
 
     it("should return false when no secrets are present", () => {
@@ -348,7 +349,7 @@ DB_PASSWORD=supersecret`;
       const sanitizer = new SecretSanitizer({
         excludePatterns: ["openai_api_key"],
       });
-      const content = "Key: sk-abcdefghijklmnopqrstuvwxyz123456";
+      const content = "Key: " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456");
       const result = sanitizer.sanitize(content);
       
       // Should NOT be redacted by openai_api_key since it's excluded
@@ -381,7 +382,7 @@ DB_PASSWORD=supersecret`;
 
   describe("Statistics", () => {
     it("should track bytes removed correctly", () => {
-      const content = "sk-abcdefghijklmnopqrstuvwxyz123456";
+      const content = fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456");
       const result = sanitizer.sanitize(content);
 
       // Original: ~37 chars, Redacted: ~21 chars
@@ -405,9 +406,9 @@ DB_PASSWORD=supersecret`;
 
     it("should track matches by pattern", () => {
       const content = `
-        sk-abcdefghijklmnopqrstuvwxyz123456
-        sk-zyxwvutsrqponmlkjihgfedcba654321
-        ghp_abcdefghijklmnopqrstuvwxyz123456
+        ${fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456")}
+        ${fakeKey("sk-", "zyxwvutsrqponmlkjihgfedcba654321")}
+        ${fakeKey("ghp_", "abcdefghijklmnopqrstuvwxyz123456")}
       `;
       const result = sanitizer.sanitize(content);
       
@@ -418,14 +419,14 @@ DB_PASSWORD=supersecret`;
 
   describe("Convenience Functions", () => {
     it("sanitizeSecrets should work without creating instance", () => {
-      const content = "Key: sk-abcdefghijklmnopqrstuvwxyz123456";
+      const content = "Key: " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456");
       const result = sanitizeSecrets(content);
       
       expect(result).toContain("[REDACTED_OPENAI_KEY]");
     });
 
     it("hasSecrets should detect secrets", () => {
-      expect(hasSecrets("Key: sk-abcdefghijklmnopqrstuvwxyz123456")).toBe(true);
+      expect(hasSecrets("Key: " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456"))).toBe(true);
       expect(hasSecrets("normal text")).toBe(false);
     });
   });
@@ -433,8 +434,8 @@ DB_PASSWORD=supersecret`;
   describe("createSanitizationReport", () => {
     it("should aggregate stats from multiple results", () => {
       const results = [
-        sanitizer.sanitize("sk-abcdefghijklmnopqrstuvwxyz123456"),
-        sanitizer.sanitize("ghp_abcdefghijklmnopqrstuvwxyz123456"),
+        sanitizer.sanitize(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456")),
+        sanitizer.sanitize(fakeKey("ghp_", "abcdefghijklmnopqrstuvwxyz123456")),
         sanitizer.sanitize("normal text"),
       ];
       
@@ -487,7 +488,7 @@ DB_PASSWORD=supersecret`;
     });
 
     it("should handle secrets at boundaries", () => {
-      const content = `start sk-abc123def456ghi789jkl012mno345pqr678stu end`;
+      const content = `start ${fakeKey("sk-", "abc123def456ghi789jkl012mno345pqr678stu")} end`;
       const result = sanitizer.sanitize(content);
 
       expect(result.content).toContain("[REDACTED_OPENAI_KEY]");
@@ -500,7 +501,7 @@ DB_PASSWORD=supersecret`;
         user: {
           id: 42,
           name: "okan",
-          apiKey: "sk-abcdefghijklmnopqrstuvwxyz123456",
+          apiKey: fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz123456"),
         },
         active: true,
         quota: null,
@@ -509,7 +510,7 @@ DB_PASSWORD=supersecret`;
 
       expect(out.user.id).toBe(42);
       expect(out.user.name).toBe("okan");
-      expect(out.user.apiKey).not.toContain("sk-abcdefghijklmnopqrstuvwxyz");
+      expect(out.user.apiKey).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz"));
       expect(out.user.apiKey).toContain("[REDACTED");
       expect(out.active).toBe(true);
       expect(out.quota).toBeNull();
@@ -518,7 +519,7 @@ DB_PASSWORD=supersecret`;
     it("walks arrays and redacts string elements in place", () => {
       const input = [
         "plain text",
-        "key=sk-abcdefghijklmnopqrstuvwxyz999",
+        "key=" + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz999"),
         { nested: "Bearer abcdefghijklmnopqrstuvwxyz123" },
         123,
         null,
@@ -526,7 +527,7 @@ DB_PASSWORD=supersecret`;
       const out = sanitizeSecretsDeep(input) as typeof input;
 
       expect(out[0]).toBe("plain text");
-      expect(out[1]).not.toContain("sk-abcdefghijklmnopqrstuvwxyz");
+      expect(out[1]).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz"));
       expect((out[2] as { nested: string }).nested).toContain("[REDACTED]");
       expect(out[3]).toBe(123);
       expect(out[4]).toBeNull();
@@ -542,7 +543,7 @@ DB_PASSWORD=supersecret`;
 
     it("tolerates cyclic references without exploding the stack", () => {
       interface Node { name: string; next?: Node }
-      const a: Node = { name: "leaked sk-abcdefghijklmnopqrstuvwxyz1234" };
+      const a: Node = { name: "leaked " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz1234") };
       a.next = a; // cycle back to self
 
       const out = sanitizeSecretsDeep(a) as Node;
