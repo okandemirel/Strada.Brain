@@ -43,6 +43,24 @@ import { fileURLToPath } from "node:url";
 
 export const TRAILER = /^Test-Weakened:[ \t]*\S.{9,}$/m;
 
+/** A trailer line, `Token: value`, or an indented continuation of the one above. */
+const TRAILER_LINE = /^(?:[A-Za-z0-9-]+:[ \t]|[ \t]+\S)/;
+
+/**
+ * The message's trailer block, as git reads one: its last paragraph, when that
+ * is not the subject and every line of it is a trailer; otherwise "". A prose
+ * line that wraps so it starts with `Fix-Unguarded:`, `Test-Weakened:` or
+ * `Governance-Change:` (board tasks #83, #128) is no trailer: read anywhere in
+ * the body, it silently excused its commit.
+ */
+export function trailerBlock(message) {
+  const paragraphs = message.replace(/\r\n?/g, "\n").trim().split(/\n[ \t]*\n/);
+  if (paragraphs.length < 2) return "";
+  const last = paragraphs[paragraphs.length - 1];
+  const lines = last.split("\n");
+  return /^[A-Za-z0-9-]+:/.test(lines[0]) && lines.every((l) => TRAILER_LINE.test(l)) ? last : "";
+}
+
 const TEST_PATH = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 /** Not source: a change here does not justify rewriting an assertion. */
 const NOT_SOURCE = /(?:^docs\/|\.md$)/;
@@ -204,8 +222,9 @@ export function judgeCommit({ message, files, sourceChanged, pins, changedPaths 
     ...findWeakening({ files, sourceChanged }),
     ...pins.flatMap(({ pin, before, after }) => pinLoosening(pin, before, after)),
   ];
-  const m = TRAILER.exec(message);
-  const g = GOVERNANCE_TRAILER.exec(message);
+  const block = trailerBlock(message);
+  const m = TRAILER.exec(block);
+  const g = GOVERNANCE_TRAILER.exec(block);
   return { findings, justification: m ? m[0] : null, governed: governedChanges(changedPaths), governanceReason: g ? g[0] : null };
 }
 

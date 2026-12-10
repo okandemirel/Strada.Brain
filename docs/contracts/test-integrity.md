@@ -51,7 +51,9 @@ also holds the tree itself:
   - change it in a commit of its own;
   - in that commit's message, say what the old assertion measured and why
     that was not the contract;
-  - add a trailer line `Test-Weakened: <that, in a sentence>`.
+  - add a trailer line `Test-Weakened: <that, in a sentence>`. It counts only
+    in the message's trailer block (its last paragraph, every line a
+    `Token: value`); the same words on a line in the body excuse nothing.
 - **Prefer adding a case to rewriting one.** A platform difference is a new
   case with a stated condition. Do not loosen an assertion that every
   platform shares.
