@@ -33,6 +33,7 @@ alerts to close the next one unread, and the next one may be a real key.
   learns a provider, this guard enforces that provider too.
 - **Which entries are provider keys:** `PROVIDER_KEY_PATTERNS` in the
   detector. They are `openai_project_key`, `openai_api_key`,
+  `opencode_api_key`,
   `anthropic_api_key`, `github_token`, `github_pat`, `slack_token`,
   `slack_webhook`, `aws_access_key`, `groq_api_key`, `gcp_api_key`,
   `azure_key`, `discord_token`, `telegram_token` and `whatsapp_token`. A

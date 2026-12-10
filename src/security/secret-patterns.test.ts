@@ -182,23 +182,23 @@ describe("pattern precision (SEC-9)", () => {
 });
 
 describe("opencode_api_key — oc_sk_ prefixed keys in free text", () => {
-  const fakeKey = ["oc", "sk", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"].join("_");
+  const key = fakeKey("oc_sk_", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4");
 
   it("redacts a bare key and keys inside prose", () => {
     for (const text of [
-      fakeKey,
-      `provider said: ${fakeKey} rejected`,
-      `Authorization header held ${fakeKey}`,
+      key,
+      `provider said: ${key} rejected`,
+      `Authorization header held ${key}`,
     ]) {
       const out = sanitizeSecrets(text);
-      expect(out).not.toContain(fakeKey);
+      expect(out).not.toContain(key);
       expect(out).toContain("[REDACTED_OPENCODE_KEY]");
     }
   });
 
   it("does not match inside a longer word", () => {
-    const text = `see foo${fakeKey} and task-${"a".repeat(24)}`;
-    expect(sanitizeSecrets(text)).toContain(`foo${fakeKey}`);
+    const text = `see foo${key} and task-${"a".repeat(24)}`;
+    expect(sanitizeSecrets(text)).toContain(`foo${key}`);
     expect(sanitizeSecrets(text)).toContain(`task-${"a".repeat(24)}`);
   });
 });
