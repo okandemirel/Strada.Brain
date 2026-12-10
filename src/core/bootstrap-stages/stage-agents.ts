@@ -29,7 +29,6 @@ import type { WorkspaceLeaseManager } from "../../agents/multi/workspace-lease-m
 import { createWorkspaceLeaseManager } from "./workspace-lease-setup.js";
 import type { SupervisorBrain } from "../../supervisor/supervisor-brain.js";
 import type { IAIProvider } from "../../agents/providers/provider.interface.js";
-import type { UnifiedBudgetManager } from "../../budget/unified-budget-manager.js";
 import type { TierRouter } from "../../agents/multi/delegation/tier-router.js";
 import type { ModelTier } from "../../agents/multi/delegation/delegation-types.js";
 import { estimateCostWithCache } from "../../budget/cost-model.js";
@@ -357,8 +356,6 @@ export async function initializeMemoryConsolidationStage(
     learningEventBus?: IEventBus<LearningEventMap>;
     heartbeatLoop: Pick<HeartbeatLoop, "setConsolidationEngine">;
     daemonContext: import("../../daemon/daemon-cli.js").DaemonContext;
-    /** Books each summary's spend against the daemon's allowance. */
-    unifiedBudgetManager?: Pick<UnifiedBudgetManager, "recordCost">;
     /** Resolves memory.consolidation.modelTier to a "provider:model" spec. */
     tierRouter?: Pick<TierRouter, "resolveProviderSpec">;
     /** Receives a startup notice the operator must act on. */
