@@ -107,6 +107,7 @@ const SKIP_BASELINE: Readonly<Record<string, number>> = {
   "src/skills/bundled/file-utils/file-utils.test.ts": 3,
   "src/tests/integration/entry-guard-symlink.test.ts": 1,
   "src/tests/integration/file-build-flow.test.ts": 1,
+  "src/tests/integration/golden-run-recovery.test.ts": 1,
   "src/tests/integration/index-cli.test.ts": 2,
   "src/tests/integration/source-launcher.test.ts": 7,
   "src/tests/integration/strada-unity-fixture.test.ts": 1,
