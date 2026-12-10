@@ -417,6 +417,46 @@ describe("a fix commit carries a test that turns red when the fix is undone (doc
     CHILD_RUNS_TIMEOUT_MS,
   );
 
+  it(
+    "prints the rewrites of two unguarded fixes newest first, so running them in the order printed clears both",
+    () => {
+      // Each rewrite gives every later commit a new sha: an older fix cleared first leaves the next line naming a commit
+      // that is gone, and its `<sha>~1` puts the untested older fix back under the branch.
+      git(fixture, ["checkout", "-q", "-B", "two-fixes", "main"]);
+      const start = commit(
+        { "src/one.ts": "export const one = (): number => 0;\n", "src/two.ts": "export const two = (): number => 0;\n" },
+        "chore: one and two start wrong",
+      );
+      const first = commit({ "src/one.ts": "export const one = (): number => 1;\n" }, "fix(one): one is one");
+      const second = commit({ "src/two.ts": "export const two = (): number => 2;\n" }, "fix(two): two is two");
+      const red = runGate(start, second);
+      expect(red.status).toBe(1);
+      expect(red.stderr).toContain("changes src/one.ts and touches no test file");
+      expect(red.stderr).toContain("changes src/two.ts and touches no test file");
+
+      const printed = red.stderr.split("\n").map((l) => l.trim());
+      const fixups = printed.filter((l) => l.startsWith("git commit --fixup="));
+      const amends = printed.filter((l) => l.startsWith("{ git log -1 --format='amend!"));
+      const named = (lines: string[]) => lines.map((l) => (l.includes(first.slice(0, 12)) ? "one" : l.includes(second.slice(0, 12)) ? "two" : "?"));
+      expect(named(fixups)).toEqual(["two", "one"]);
+      expect(named(amends)).toEqual(["two", "one"]);
+
+      const testFor = { one: `import { one } from "./one.js";\nit("is one", () => { expect(one()).toBe(1); });`, two: `import { two } from "./two.js";\nit("is two", () => { expect(two()).toBe(2); });` };
+      for (const line of fixups) {
+        const which = named([line])[0] as "one" | "two";
+        writeFileSync(join(fixture, `src/${which}.test.ts`), testOf(testFor[which]));
+        git(fixture, ["add", "--", `src/${which}.test.ts`]);
+        shell(line);
+      }
+      const cleared = runGate(start, "HEAD");
+      expect(cleared.status, cleared.stdout + cleared.stderr).toBe(0);
+      expect(cleared.stdout).toContain("2 fix commit(s), 0 unguarded");
+      expect(git(fixture, ["log", "--format=%s", `${start}..HEAD`])).toBe("fix(two): two is two\nfix(one): one is one");
+      git(fixture, ["checkout", "-q", "main"]);
+    },
+    CHILD_RUNS_TIMEOUT_MS,
+  );
+
   it("gates.mjs runs this script over the branch, and a change to the script is governed", async () => {
     const gates = readFileSync(join(REPO, "scripts/ci/gates.mjs"), "utf8");
     expect(gates).toContain('"scripts/ci/check-fix-guarded.mjs", "--base", base');

@@ -258,18 +258,22 @@ export async function judgeFixCommit({ repo = REPO, sha, run = runVitest, nodeMo
  * commands below need no editor. They rebase with --rebase-merges because a
  * branch takes main by merge: a plain rebase drops that merge and copies main's
  * commits onto the branch as new commits. A branch already pushed is not
- * force-pushed.
+ * force-pushed. The commands come newest first: a rewrite gives every later
+ * commit a new sha, so after an older fix is cleared the next line would name
+ * a commit that is gone, and its `<sha>~1` would put the untested older fix
+ * back under the branch.
  *
- * @param {Array<{ sha: string; subject: string }>} unguarded
+ * @param {Array<{ sha: string; subject: string }>} unguarded oldest first, as the range lists them
  */
 export function remedy(unguarded) {
+  const newestFirst = [...unguarded].reverse();
   const lines = [
     "A fix commit above has no test that fails without it. Each fix commit is judged alone, by its own",
     "diff and its own message: a test or a Fix-Unguarded: line in a later commit clears nothing. These",
     "commits are not on main yet, so put the test into the fix commit itself before you push. Stage the",
-    "test, then:",
+    "test, then (newest commit first, in the order below: a rewrite changes every later commit's sha):",
   ];
-  for (const { sha } of unguarded) {
+  for (const { sha } of newestFirst) {
     lines.push(`  git commit --fixup=${sha.slice(0, 12)} && git rebase --autosquash --rebase-merges ${sha.slice(0, 12)}~1`);
   }
   lines.push(
@@ -277,7 +281,7 @@ export function remedy(unguarded) {
     "  Fix-Unguarded: <why no test can tell the fixed code from the old>",
     "which you add with an amend! commit, whose body becomes the fix commit's whole message:",
   );
-  for (const { sha } of unguarded) {
+  for (const { sha } of newestFirst) {
     const at = sha.slice(0, 12);
     lines.push(
       `  { git log -1 --format='amend! %s%n%n%B' ${at}; echo 'Fix-Unguarded: <why>'; } > "$TMPDIR/msg" &&`,
@@ -321,7 +325,7 @@ if (isDirectExecution()) {
       console.log(`check-fix-guarded: base ${base} is not a commit here; using ${fallback}`);
       base = fallback;
     }
-    shas = git(repo, ["rev-list", "--reverse", "--no-merges", `${base}..${head}`]).split("\n").filter(Boolean);
+    shas = git(repo, ["rev-list", "--reverse", "--topo-order", "--no-merges", `${base}..${head}`]).split("\n").filter(Boolean);
   }
   let fixes = 0;
   let seconds = 0;

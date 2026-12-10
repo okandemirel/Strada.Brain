@@ -105,6 +105,11 @@ commits costs nothing.
   whose conflicts were resolved by hand is merged again and stops the rebase
   there: resolve it again, then `git rebase --continue`.
 
+  With more than one commit named, the commands come newest first, and run in
+  that order. A rewrite gives every later commit a new sha: clear an older
+  fix first and the next line names a commit that is gone, whose `<sha>~1`
+  puts the untested older fix back under the branch (a fixture pins this).
+
   A follow-up commit with the test is not enough (a fixture pins this). A
   commit already on main is never amended, and a branch already pushed is
   never force-pushed: push the rewritten commits to a new branch.
@@ -182,7 +187,7 @@ measurement, each a rule above and a fixture in the detector: a type-only edit
 averages between 6 and 128: a median of 15 s per guarded commit and 207 s
 for the largest (`7ee94099`, 36 files, 19 reverts). A branch without fix
 commits adds nothing to the "fix guarded" gate. The detector's own test runs
-twelve child vitests on a fixture repository and adds 16–20 s to the "contract
+sixteen child vitests on a fixture repository and adds 16–22 s to the "contract
 detectors" gate.
 
 **Mutations**, each made in the script, run against the detector, and undone:
@@ -205,3 +210,7 @@ detectors" gate.
   out of the `amend!` one: "keeps a branch that merged main as it is …" red,
   as main is no longer merged into the rewritten branch and its commit is
   copied onto it (QA, 2026-11-16: the branch takes main by merge).
+- the commands printed oldest first again: "prints the rewrites of two
+  unguarded fixes newest first …" red; with that case's order check taken out
+  as well, its gate run stays red, "1 unguarded", the old untested fix back on
+  the branch.
