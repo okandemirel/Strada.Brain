@@ -82,6 +82,13 @@ export const DEFAULT_SECRET_PATTERNS: SecretPattern[] = [
   },
   { name: "openai_api_key", pattern: buildKeyPattern("sk-", "\\-"), redaction: "[REDACTED_OPENAI_KEY]" },
   {
+    // The project's own OpenCode key shape (oc_sk_ prefix). The dashed openai
+    // pattern never matched it, so a bare key in free text passed unredacted.
+    name: "opencode_api_key",
+    pattern: buildKeyPattern("oc_sk_", "\\-"),
+    redaction: "[REDACTED_OPENCODE_KEY]",
+  },
+  {
     name: "github_token",
     pattern: /gh[pousr]_[a-zA-Z0-9]{20,}/g,
     redaction: "[REDACTED_GITHUB_TOKEN]",
