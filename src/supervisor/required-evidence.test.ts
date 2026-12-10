@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { summarizeToolArgs } from "../agents/orchestrator-tool-execution.js";
 import { MAX_SESSIONS_PER_RUN } from "../campaign/producer-evidence.js";
 import { describeEvidenceShortfall, missingRequiredEvidence, requiredToolsInPrompt, requiredToolArguments, sessionsSatisfy, thresholdLoopTools, REQUIRED_EVIDENCE_PREFIX } from "./required-evidence.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 describe("required evidence named by the task", () => {
   it("the trace's argument copy is capped, deep-redacted, and never throws (Codex 2026-09-11 D#1, D#15, D#16)", () => {
@@ -19,7 +20,7 @@ describe("required evidence named by the task", () => {
     // NESTED credentials, and credentials inside ordinary values (D#1).
     const nested = summarizeToolArgs({
       headers: { Authorization: "OPAQUE-NESTED-CREDENTIAL-0001" },
-      env: [{ name: "API_KEY", value: "sk-FAKE-SECRET-VALUE-5678" }],
+      env: [{ name: "API_KEY", value: fakeKey("sk-", "FAKE-SECRET-VALUE-5678") }],
       command: "curl --token FAKE-SECRET-VALUE-9012 https://x",
     })!;
     expect(nested).not.toContain("OPAQUE-NESTED-CREDENTIAL-0001");

@@ -160,6 +160,12 @@ const MULTI_PROVIDERS = [
   },
 ];
 
+// ollama prices at $0 (src/common/cost-model.ts), so free seats first (task #101)
+// routes every task to it while it is live. The cases that measure scoring
+// between seats (preset weights, reflection diversity, the health gate) run on
+// the priced seats; provider-router-free-seats.test.ts holds the free-first rule.
+const PRICED_PROVIDERS = MULTI_PROVIDERS.filter((provider) => provider.name !== "ollama");
+
 const planningTask: TaskClassification = {
   type: "planning",
   complexity: "complex",
@@ -253,7 +259,7 @@ describe("ProviderRouter", () => {
 
   describe("multi-provider selection", () => {
     it("selects a capable provider for planning tasks", () => {
-      const manager = createMockManager(MULTI_PROVIDERS);
+      const manager = createMockManager(PRICED_PROVIDERS);
       const router = new ProviderRouter(manager, "performance");
 
       const decision = router.resolve(planningTask);
@@ -264,7 +270,7 @@ describe("ProviderRouter", () => {
     });
 
     it("selects a cheap provider for simple questions in budget mode", () => {
-      const manager = createMockManager(MULTI_PROVIDERS);
+      const manager = createMockManager(PRICED_PROVIDERS);
       const router = new ProviderRouter(manager, "budget");
 
       const decision = router.resolve(simpleTask);
@@ -668,7 +674,7 @@ describe("ProviderRouter", () => {
 
   describe("preset switching", () => {
     it("changes behavior when preset is switched", () => {
-      const manager = createMockManager(MULTI_PROVIDERS);
+      const manager = createMockManager(PRICED_PROVIDERS);
       const router = new ProviderRouter(manager, "budget");
 
       const budgetDecision = router.resolve(codeGenTask);
@@ -693,7 +699,7 @@ describe("ProviderRouter", () => {
 
   describe("phase diversity", () => {
     it("boosts diversity for reflecting phase", () => {
-      const manager = createMockManager(MULTI_PROVIDERS);
+      const manager = createMockManager(PRICED_PROVIDERS);
       const router = new ProviderRouter(manager, "balanced");
 
       // First resolve sets lastExecutingProvider
@@ -1043,7 +1049,7 @@ describe("ProviderRouter — dynamic behavioral profiles (Tier 2)", () => {
 // provider that produced nothing.
 describe("ProviderRouter — provider health gate", () => {
   it("drops a provider in cooldown from the candidate pool", () => {
-    const manager = createMockManager(MULTI_PROVIDERS);
+    const manager = createMockManager(PRICED_PROVIDERS);
     // Without health, "performance" + planning picks claude (see the multi-provider suite).
     const baseline = new ProviderRouter(manager, "performance").resolve(planningTask);
     expect(baseline.provider).toBe("claude");

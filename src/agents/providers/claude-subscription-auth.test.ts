@@ -9,6 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClaudeProvider } from "./claude.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 vi.mock("../../utils/logger.js", () => {
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -51,10 +52,10 @@ const ask = (p: ClaudeProvider) => p.chat("sys", [{ role: "user", content: "hi" 
 
 describe("Claude subscription requests", () => {
   it("carry the OAuth beta header and only the bearer credential", async () => {
-    await ask(new ClaudeProvider({ mode: "claude-subscription", authToken: "sk-ant-oat01-subscription" }));
+    await ask(new ClaudeProvider({ mode: "claude-subscription", authToken: fakeKey("sk-ant-oat01-", "subscription") }));
 
     const headers = sentHeaders();
-    expect(headers.get("authorization")).toBe("Bearer sk-ant-oat01-subscription");
+    expect(headers.get("authorization")).toBe("Bearer " + fakeKey("sk-ant-oat01-", "subscription"));
     expect(headers.get("anthropic-beta") ?? "").toContain("oauth-2025-04-20");
     expect(headers.get("x-api-key")).toBeNull();
   });

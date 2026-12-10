@@ -69,13 +69,8 @@ export function getUnpricedProvidersSeen(): readonly string[] {
  * this replaces was the entire signal that a price was unknown (audited 2026-09-02).
  */
 export function resolveCostRates(provider: string, model?: string): ResolvedCostRates {
-  if (model && FREE_MODEL_ID.test(model)) {
-    return { input: 0, output: 0, source: "free-model" };
-  }
-  const table = PROVIDER_COSTS[provider];
-  if (table) {
-    return { ...table, source: "table" };
-  }
+  const known = knownCostRates(provider, model);
+  if (known) return known;
   if (!unpricedProvidersSeen.has(provider)) {
     unpricedProvidersSeen.add(provider);
     getLoggerSafe().warn("Unpriced provider — spend is being estimated at the fallback rate, not measured", {
@@ -86,6 +81,30 @@ export function resolveCostRates(provider: string, model?: string): ResolvedCost
     });
   }
   return { ...DEFAULT_COST, source: "fallback" };
+}
+
+/** The rates resolveCostRates would give from evidence (a "-free" id or the table); null when only the fallback would. */
+function knownCostRates(provider: string, model?: string): ResolvedCostRates | null {
+  if (model && FREE_MODEL_ID.test(model)) {
+    return { input: 0, output: 0, source: "free-model" };
+  }
+  const table = PROVIDER_COSTS[provider];
+  return table ? { ...table, source: "table" } : null;
+}
+
+/**
+ * Does a call on this seat cost nothing? The one answer routing reads
+ * (ProviderRouter, the supervisor's ProviderAssigner), from the same rates the
+ * rate limiter and the cost ledger price with: a "-free"/":free" model id, or a
+ * provider whose table rate is 0 (local ollama, a flat-fee account marked by
+ * {@link markProviderFlatFee}). An unpriced provider is paid: its price is not
+ * known, so it is never treated as free, and asking does not warn or join
+ * {@link getUnpricedProvidersSeen} — considering a seat is not spending on it.
+ * Read at decision time, because bootstrap may mark a provider flat-fee.
+ */
+export function isFreeSeat(provider: string, model?: string): boolean {
+  const rates = knownCostRates(provider, model);
+  return rates !== null && rates.input === 0 && rates.output === 0;
 }
 
 /**

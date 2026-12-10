@@ -5,6 +5,7 @@ import {
   sanitizePromptInjection,
   sanitizeRetrievalContent,
 } from "./prompt-injection.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 describe("prompt-injection", () => {
   describe("sanitizePromptInjection / detectPromptInjection", () => {
@@ -266,10 +267,10 @@ describe("prompt-injection", () => {
     });
 
     it("redacts embedded API keys during injection sanitation", () => {
-      const leaked = "harmless prefix sk-abcdefghijklmnopqrstuvwxyz1234567890 trailing words";
+      const leaked = "harmless prefix " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz1234567890") + " trailing words";
       const cleaned = sanitizePromptInjection(leaked);
       expect(cleaned).toContain("[REDACTED]");
-      expect(cleaned).not.toContain("sk-abcdefghijklmnopqrstuvwxyz1234567890");
+      expect(cleaned).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz1234567890"));
     });
 
     it("returns clean-unchanged for benign long text (flagged=false)", () => {
@@ -322,8 +323,8 @@ describe("prompt-injection", () => {
     });
 
     it("still redacts a real sk- key at a word boundary", () => {
-      const out = sanitizeRetrievalContent("token is sk-9f1c0e7a4b6d2385wxyz ok", "unit-test");
-      expect(out).not.toContain("sk-9f1c0e7a4b6d2385wxyz");
+      const out = sanitizeRetrievalContent("token is " + fakeKey("sk-", "9f1c0e7a4b6d2385wxyz") + " ok", "unit-test");
+      expect(out).not.toContain(fakeKey("sk-", "9f1c0e7a4b6d2385wxyz"));
     });
 
     it("warns via logger when carriers are detected", () => {

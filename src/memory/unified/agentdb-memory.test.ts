@@ -6,6 +6,7 @@ import { createLogger } from "../../utils/logger.js";
 import { AgentDBMemory, _setNowFn, _resetNowFn } from "./agentdb-memory.js";
 import { AgentDBAdapter } from "./agentdb-adapter.js";
 import { MemoryTier } from "./unified-memory.interface.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 // Initialize logger for tests
 beforeAll(() => {
@@ -885,7 +886,7 @@ describe("AgentDBMemory", () => {
 
   describe("secret sanitization (write paths)", () => {
     it("redacts OpenAI API keys embedded in note content before persisting", async () => {
-      const leakedKey = "sk-proj-abc123DEF456ghi789JKL012mno345PQR678stu901VWX234";
+      const leakedKey = fakeKey("sk-proj-", "abc123DEF456ghi789JKL012mno345PQR678stu901VWX234");
       const content = `Here is my API key: ${leakedKey} — do not leak.`;
 
       const stored = await memory.storeNote(content, [], MemoryTier.Persistent);
@@ -903,7 +904,7 @@ describe("AgentDBMemory", () => {
     });
 
     it("redacts secrets in conversation user/assistant messages stored via storeConversation", async () => {
-      const leakedKey = "sk-proj-abc123DEF456ghi789JKL012mno345PQR678stu901VWX234";
+      const leakedKey = fakeKey("sk-proj-", "abc123DEF456ghi789JKL012mno345PQR678stu901VWX234");
       const summary = `User leaked ${leakedKey} while asking a question`;
 
       const entry = await memory.storeConversation(
@@ -946,7 +947,7 @@ describe("AgentDBMemory", () => {
       const secretMod = await import("../../security/secret-sanitizer.js");
       const spy = vi.spyOn(secretMod, "sanitizeSecrets");
       try {
-        const leaked = "sk-proj-doubleCheckABC123DEF456ghi789JKL012mno345PQR678stu";
+        const leaked = fakeKey("sk-proj-", "doubleCheckABC123DEF456ghi789JKL012mno345PQR678stu");
         const content = `secret=${leaked}`;
         const stored = await memory.storeNote(content, [], MemoryTier.Persistent);
 

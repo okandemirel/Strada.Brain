@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDescriptorsOn } from "../../tests/helpers/open-handles.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 describe("LearningStorage", () => {
   let storage: LearningStorage;
@@ -1263,7 +1264,7 @@ describe("LearningStorage", () => {
   // ───────────────────────────────────────────────────────────────────────────
 
   describe("secret sanitization (write paths)", () => {
-    const leakedOpenAIKey = "sk-proj-abc123DEF456ghi789JKL012mno345PQR678stu901VWX234";
+    const leakedOpenAIKey = fakeKey("sk-proj-", "abc123DEF456ghi789JKL012mno345PQR678stu901VWX234");
 
     it("redacts API keys from observation input/output/correction on immediate write", () => {
       const obs: Observation = {

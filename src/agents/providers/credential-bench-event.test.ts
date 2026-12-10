@@ -4,6 +4,7 @@ import { FallbackChainProvider } from "./fallback-chain.js";
 import { recordProviderHealthFailure } from "../orchestrator-runtime-utils.js";
 import { buildProviderBenchNotice } from "../../tasks/provider-bench-notice.js";
 import type { IAIProvider, ProviderResponse } from "./provider.interface.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 vi.mock("../../utils/logger.js", () => {
   const spies = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -43,10 +44,10 @@ describe("ProviderHealthRegistry credential bench event", () => {
   });
 
   it("carries a known 'nobody left' as null, and masks secrets in the reason", () => {
-    registry.recordCredentialRejected("alpha", "401 key sk-abcdefghijklmnopqrstuvwxyz0123456789ABCD rejected", null);
+    registry.recordCredentialRejected("alpha", "401 key " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz0123456789ABCD") + " rejected", null);
     expect(heard).toHaveLength(1);
     expect(heard[0]!.continuingOn).toBeNull();
-    expect(heard[0]!.reason).not.toContain("sk-abcdefghijklmnopqrstuvwxyz");
+    expect(heard[0]!.reason).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz"));
   });
 
   it("a listener that throws never stops the bench, and a later listener still hears it", () => {
