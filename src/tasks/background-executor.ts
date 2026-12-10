@@ -23,7 +23,7 @@ import type {
 import { getTaskConversationKey, TaskStatus } from "./types.js";
 import { markSystemInterruption, SHUTDOWN_ABORT_REASON } from "./interruption.js";
 import { announceBlockedOnce } from "./block-announcement.js";
-import { judgePublication, type LeaseCommitResult } from "./publication.js";
+import { judgePublication, recorderOutputIn, type LeaseCommitResult } from "./publication.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync } from "node:fs";
@@ -86,6 +86,7 @@ import { estimateCostWithCache } from "../budget/cost-model.js";
 import type { BudgetTracker } from "../daemon/budget/budget-tracker.js";
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import { getLogger } from "../utils/logger.js";
+import { keepLeaseForSalvage } from "../agents/multi/kept-lease.js";
 import { summariseNodeOutcomes } from "./node-outcome-summary.js";
 import { decideAutoResume, type AutoResumeState , decideMissionKeepAlive, MAX_MISSION_RETRIES, missionRetryBackoffMs, stripRetryMachinery, withGoalResume, submitPromisedResume, type GoalResumeNext } from "./auto-resume.js";
 
@@ -1690,7 +1691,7 @@ export class BackgroundExecutor {
             // ONE ADJUDICATOR for both publication paths: each had its own
             // rules, and both accepted a partial publication in which the
             // file the task was about conflicted (Codex 2026-09-12 AE#4).
-            const verdict = judgePublication(raw as LeaseCommitResult);
+            const verdict = judgePublication(raw as LeaseCommitResult, recorderOutputIn(managedWorkspaceLease.path, raw.conflicts ?? []));
             if (verdict.loss !== undefined) publicationLoss = verdict.loss;
             if (verdict.note !== undefined) publicationNote = verdict.note;
           })
@@ -1705,10 +1706,7 @@ export class BackgroundExecutor {
           // commit unfinished those bytes exist nowhere else — the worker's
           // work was discarded and the task still reported success (Codex
           // 2026-09-11 N#1). The boot salvage pass picks up what is left here.
-          getLogger().error("Workspace lease NOT released — its work has not been published", {
-            workspace: managedWorkspaceLease.path,
-            reason: publicationLoss,
-          });
+          keepLeaseForSalvage(managedWorkspaceLease, "Workspace lease NOT released — its work has not been published", { workspace: managedWorkspaceLease.path, reason: publicationLoss });
         } else {
           await managedWorkspaceLease.release().catch((err) => {
             getLogger().warn("Workspace lease release failed", { error: err instanceof Error ? err.message : String(err) });
@@ -2289,7 +2287,7 @@ export class BackgroundExecutor {
             // THE SAME ADJUDICATOR the worker envelope uses (AE#4): nothing
             // published, a partial publication, an unpreserved conflict and a
             // failed write are all work that did not reach the project.
-            const verdict = judgePublication(raw as LeaseCommitResult);
+            const verdict = judgePublication(raw as LeaseCommitResult, recorderOutputIn(taskWorkspaceLease!.path, raw.conflicts ?? []));
             if (verdict.loss !== undefined) taskPublicationLoss = verdict.loss;
             // …AND THE NOTE REACHES THE PERSON TOO. The worker envelope
             // appends it to the output; this path dropped it, so a task whose
@@ -2307,10 +2305,7 @@ export class BackgroundExecutor {
       if (taskPublicationLoss !== undefined) {
         // NOT RELEASED, and NOT a completed task. release() deletes the lease
         // directory, and the work exists nowhere else (Codex 2026-09-11 O#1).
-        getLogger().error("Task workspace lease NOT released — its work has not been published", {
-          taskId: task.id,
-          reason: taskPublicationLoss,
-        });
+        if (taskWorkspaceLease) keepLeaseForSalvage(taskWorkspaceLease, "Task workspace lease NOT released — its work has not been published", { taskId: task.id, reason: taskPublicationLoss });
         // The monitor was told the request succeeded while its files sat in a
         // lease nobody published (Codex 2026-09-12 Q#8).
         requestFailed = true;
