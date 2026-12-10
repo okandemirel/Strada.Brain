@@ -15,6 +15,7 @@ import type {
 } from "./supervisor-types.js";
 import { canonicalizeProviderName } from "../agents/providers/provider-identity.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
+import { FreeSeatsFirst } from "../agent-core/routing/free-seats-first.js";
 
 // =============================================================================
 // PROVIDER DESCRIPTOR
@@ -64,6 +65,7 @@ function defaultLiveness(providerName: string): boolean {
 export class ProviderAssigner {
   private readonly providers: readonly ProviderDescriptor[];
   private readonly historyMap: Map<string, Map<string, number>> = new Map();
+  private readonly freeSeats = new FreeSeatsFirst("supervisor");
 
   /**
    * Asked at assignment time whether a provider can be given work right now.
@@ -334,9 +336,15 @@ export class ProviderAssigner {
   // PRIVATE HELPERS
   // ---------------------------------------------------------------------------
 
-  /** Filter to providers that are healthy in the descriptor AND live right now. */
+  /**
+   * Providers that are healthy in the descriptor AND live right now — and of
+   * those, only the free seats while one is live (free-seats-first.ts). The
+   * diversity cap then spreads nodes across the free seats; it can no longer
+   * push the overflow onto a paid one.
+   */
   private getHealthyProviders(): ProviderDescriptor[] {
-    return this.providers.filter((p) => p.healthy !== false && this.isLive(p.name));
+    const live = this.providers.filter((p) => p.healthy !== false && this.isLive(p.name));
+    return this.freeSeats.split(this.providers, live, (p) => p).chosen;
   }
 
   /** Get success rate for a provider across given tags */
