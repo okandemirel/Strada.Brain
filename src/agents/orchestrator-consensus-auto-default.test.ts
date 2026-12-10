@@ -11,13 +11,12 @@ vi.mock("../utils/logger.js", () => ({
 }));
 
 /**
- * Locks what the DEFAULT CONSENSUS_MODE=auto actually does, so the README and
- * the config description cannot drift from it again: the task classifier reads
- * the user's PROMPT and never yields "critical" / "destructive-operation", and
- * both consensus gates (tool turn and text-only) require one of those. So the
- * second opinion is sought only in CONSENSUS_MODE=always. If the classifier
- * starts producing critical prompts, this test goes red and the docs must be
- * revisited together with the cost decision.
+ * Locks what each CONSENSUS_MODE does on a destructive tool turn, so the README and .env.example
+ * cannot drift from it again. The tool-turn gate (orchestrator-loop-shared.ts) reads the CALL
+ * (classifyToolCall) and only the modes in TOOL_TURN_CONSENSUS_MODES reach the reviewer:
+ * "critical-only" and "always" do, the default "auto" does not (an owner cost decision: a paid
+ * reviewer call on every low-confidence destructive turn of every default run). If "auto" is added
+ * to that set, the auto tests go red and the docs must be revisited with the cost decision.
  */
 const DESTRUCTIVE_PROMPTS = [
   "delete all the build artifacts and force push the cleaned history to origin",
@@ -25,7 +24,7 @@ const DESTRUCTIVE_PROMPTS = [
   "silinmesi gereken tüm dosyaları sil ve git push --force ile gönder",
 ];
 
-function ctx(mode: "auto" | "always", prompt: string) {
+function ctx(mode: "auto" | "critical-only" | "always", prompt: string) {
   const verify = vi.fn().mockResolvedValue({ agreed: true, strategy: "review", originalProvider: "p1" });
   const manager = new ConsensusManager({ mode });
   vi.spyOn(manager, "verify").mockImplementation(verify);
@@ -63,20 +62,22 @@ describe("CONSENSUS_MODE=auto (the default) on a destructive tool turn", () => {
       expect(verify).not.toHaveBeenCalled();
     });
   }
+});
 
-  it("the classifier never marks a prompt critical, which is why", () => {
-    const classifier = new TaskClassifier();
-    for (const prompt of DESTRUCTIVE_PROMPTS) {
-      expect(classifier.classify(prompt).criticality).not.toBe("critical");
-    }
-  });
+describe("the modes the docs name for turning review on", () => {
+  for (const mode of ["critical-only", "always"] as const) {
+    it(`CONSENSUS_MODE=${mode} calls the reviewer on the same destructive tool turn`, async () => {
+      const { ctx: c, verify } = ctx(mode, DESTRUCTIVE_PROMPTS[0]!);
+      expect(c.toolCalls.length).toBeGreaterThan(0);
+      await runConsensusIfAvailable(c as never);
+      expect(verify).toHaveBeenCalledTimes(1);
+    });
+  }
 
-  it("CONSENSUS_MODE=always does call the reviewer on the same turn (the documented way to turn it on)", async () => {
-    // always still passes the tool-turn gate only for critical prompts, so the
-    // same prompt is skipped there too; the reviewer runs on non-tool turns.
-    const { ctx: c, verify } = ctx("always", DESTRUCTIVE_PROMPTS[0]!);
-    c.toolCalls = [];
+  it("a non-destructive tool turn is not reviewed even in always", async () => {
+    const { ctx: c, verify } = ctx("always", "read the readme");
+    c.toolCalls = [{ id: "t2", name: "file_read", input: { path: "README.md" } }];
     await runConsensusIfAvailable(c as never);
-    expect(verify).toHaveBeenCalledTimes(1);
+    expect(verify).not.toHaveBeenCalled();
   });
 });
