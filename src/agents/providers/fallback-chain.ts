@@ -9,8 +9,9 @@ import type {
   ProviderCallOptions,
 } from "./provider.interface.js";
 import type { MessageContent, TokenUsage } from "./provider-core.interface.js";
-import { LostUsage } from "./lost-usage.js";
+import { LostUsage, forgetBilledUsage } from "./lost-usage.js";
 import { supportsStreaming } from "./provider.interface.js";
+import { billedChat } from "./billed-call.js";
 import { getLogger } from "../../utils/logger.js";
 import { usageFields } from "./provider-call-log.js";
 import { ProviderHealthRegistry } from "./provider-health.js";
@@ -841,8 +842,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         // hand the waiters a failure the provider never made.
         const probe = (async () => {
           try {
-            await provider.chat(
-              "Reply with OK",
+            await billedChat(provider, { purpose: "provider-health-probe", ownerless: "daemon" }, "Reply with OK",
               [{ role: "user", content: "health check" }] as ConversationMessage[],
               [], // no tools
               { signal: AbortSignal.timeout(this.probeBudgetFor(provider)) },
@@ -859,7 +859,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
               this.recordClassifiedFailure(health, provider, probeErr, probeMsg);
             }
             logger.warn("Provider health probe failed, skipping", { provider: provider.name, error: sanitizeSecrets(probeMsg) });
-            throw probeErr;
+            throw forgetBilledUsage(probeErr); // billedChat billed it; the chain may rethrow it as lastError
           }
           health.recordSuccess(provider.name, "probe");
           logger.info("Provider health probe succeeded (probe-only recovery)", { provider: provider.name });

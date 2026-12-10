@@ -13,8 +13,8 @@
  *   2. Its changed files are sorted (classifyPath): test files, source files
  *      of the root package, and the rest (docs, config, the web portal, assets).
  *      A fix with no source file (docs only, config only, tests only) is exempt
- *      by rule, and so is one whose message carries a `Fix-Unguarded:` line
- *      with a sentence of reason.
+ *      by rule, and so is one whose message carries a `Fix-Unguarded:` trailer
+ *      with a sentence of reason, in the message's last paragraph (trailerBlock).
  *   3. Otherwise the commit must touch a test file vitest runs (src/ or tests/).
  *   4. In a temporary worktree at the commit, those tests run once as the
  *      commit left them (they must pass), then once per source file with only
@@ -33,7 +33,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isTestPath } from "./check-test-integrity.mjs";
+import { isTestPath, trailerBlock } from "./check-test-integrity.mjs";
+
+export { trailerBlock };
 
 /** `fix:`, `fix(scope):`, `fix!:`, any case, spaces around the tokens; never `fixup!` or `Fix the …`. */
 export const FIX_SUBJECT = /^\s*fix\s*(?:\([^()\r\n]*\)\s*)?!?\s*:/i;
@@ -110,7 +112,7 @@ export function planFixCommit({ subject, message, changes }) {
     const named = skipped.map((s) => `${s.path} ${s.why}`).join("; ");
     return { judged: false, why: `exempt: no source file changes its code (${kinds}${named ? `; ${named}` : ""})` };
   }
-  const trailer = UNGUARDED_TRAILER.exec(message);
+  const trailer = UNGUARDED_TRAILER.exec(trailerBlock(message));
   if (trailer) return { judged: false, why: `exempt: ${trailer[0]}` };
   if (tests.length === 0) {
     return {
@@ -277,7 +279,7 @@ export function remedy(unguarded) {
     lines.push(`  git commit --fixup=${sha.slice(0, 12)} && git rebase --autosquash --rebase-merges ${sha.slice(0, 12)}~1`);
   }
   lines.push(
-    "When the fix truly cannot be tested, that commit's own message says why in a line",
+    "When the fix truly cannot be tested, that commit's own message says why in a trailer (its last paragraph)",
     "  Fix-Unguarded: <why no test can tell the fixed code from the old>",
     "which you add with an amend! commit, whose body becomes the fix commit's whole message:",
   );

@@ -209,6 +209,14 @@ describe("the commit layer names a test bent to green (docs/contracts/test-integ
     expect(guard.judgeCommit({ ...input, message: "fix: x\n\nthe test was wrong\n" }).justification).toBeNull();
   });
 
+  it("reads Test-Weakened: only in the trailer block, not on a body line", () => {
+    const input = { files: [change(null)], sourceChanged: true, pins: [] };
+    const wrapped = "fix: drop the v1 parser\n\nThe old parser was dropped and the text wrapped so that\nTest-Weakened: the v1 parser and its tests are gone.\nAnd the body goes on.\n\nRefs: #1\n";
+    expect(guard.judgeCommit({ ...input, message: wrapped }).justification).toBeNull();
+    const trailer = "fix: drop the v1 parser\n\nBody.\n\nRefs: #1\nTest-Weakened: the v1 parser and its tests are gone.\n";
+    expect(guard.judgeCommit({ ...input, message: trailer }).justification).toMatch(/^Test-Weakened: the v1 parser/);
+  });
+
   it("names every loosened pin, and no tightened one", () => {
     const [baseline, skips, none, counts] = guard.PINS;
     expect(guard.pinLoosening(baseline!, { "a.ts": 1 }, { "a.ts": 2, "b.ts": 1 })).toEqual([

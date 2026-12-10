@@ -37,7 +37,9 @@ judges each commit against it.
 
 - **Explain a change to a governed file in the commit itself.** Add a line
   `Governance-Change: <what rule changes, and why the old one was wrong or
-  incomplete>`. This line is the review: there is no other.
+  incomplete>`, in the message's trailer block (its last paragraph, every line a
+  `Token: value`); the same words on a body line do not count. This line is
+  the review: there is no other.
 - **Expect a checker change to apply from the next push.** The push that
   carries a change to the checker is judged by the old checker. That is
   intended.
