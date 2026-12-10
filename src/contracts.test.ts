@@ -17,7 +17,7 @@ const REPO = fileURLToPath(new URL("..", import.meta.url));
 const CONTRACTS_DIR = join(REPO, "docs", "contracts");
 
 /** Pinned: move these only in the same change that adds, retires or downgrades a rule. */
-const PINNED = { contracts: 11, active: 11, rules: 12, errorRules: 12 };
+const PINNED = { contracts: 12, active: 12, rules: 13, errorRules: 13 };
 
 interface Rule {
   id: string;

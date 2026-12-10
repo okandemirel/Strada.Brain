@@ -10,6 +10,7 @@ import {
   setSanitizationCallback,
   stringifyRedacted,
 } from "./secret-patterns.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 afterEach(() => {
   setSanitizationCallback(null);
@@ -66,12 +67,12 @@ describe("applySecretPatterns — multi-match function redactions (Bug 1)", () =
   });
 
   it("still flags a real OpenAI key at a word boundary", () => {
-    const input = "key: sk-2b4261e9f03c17f4abcdefgh";
+    const input = "key: " + fakeKey("sk-", "2b4261e9f03c17f4abcdefgh");
 
     const { content } = applySecretPatterns(input, DEFAULT_SECRET_PATTERNS, MAX_OUTPUT_LENGTH);
 
     expect(content).toContain("[REDACTED_OPENAI_KEY]");
-    expect(content).not.toContain("sk-2b4261e9f03c17f4abcdefgh");
+    expect(content).not.toContain(fakeKey("sk-", "2b4261e9f03c17f4abcdefgh"));
   });
 });
 
@@ -111,7 +112,7 @@ describe("sanitizeSecretsQuiet vs sanitizeSecrets metric emission (Bug 3)", () =
 // SEC-3: storage paths redact without the display cap, and structured data is
 // redacted per value so the stored JSON still parses.
 describe("redaction for stored data (SEC-3)", () => {
-  const key = "sk-proj-abc123DEF456ghi789JKL012mno345PQR678stu901VWX234";
+  const key = fakeKey("sk-proj-", "abc123DEF456ghi789JKL012mno345PQR678stu901VWX234");
 
   it("redactSecrets redacts but never truncates", () => {
     const long = `${"x".repeat(20_000)} ${key}`;
@@ -168,7 +169,7 @@ describe("pattern precision (SEC-9)", () => {
     ["-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIFHDBOBgkqhkiG9w0BBQ0w\n-----END ENCRYPTED PRIVATE KEY-----", "MIIFHDBOBgkqhkiG9w0BBQ0w"],
     ["postgres://admin:p@ss@db.internal:5432/app", "ss@db"],
     ['password = "hunter2hunter2hunter2hunter2"', "hunter2hunter2"],
-    ["Bot token is NzAwMDAwMDAwMDAwMDAwMDAwN2FiY2Rl.ZZZZZZ.xxxxxxxxxxxxxxxxxxxx for app", "NzAwMDAw"],
+    ["Bot token is " + fakeKey("N", "zAwMDAwMDAwMDAwMDAwMDAwN2FiY2Rl.ZZZZZZ.xxxxxxxxxxxxxxxxxxxx") + " for app", "NzAwMDAw"],
   ])("redacts key material: %s", (input, secretPart) => {
     expect(redact(input)).not.toContain(secretPart);
   });

@@ -61,6 +61,8 @@ export const DETECTORS = [
   "src/tests/integration/entry-guard-symlink.test.ts",
   // fix-needs-a-red-test: imports only the script it pins, which src/ never imports.
   "src/tests/fix-guarded.test.ts",
+  // provider-key-literals: reads every publishable file and imports none of the tests it guards.
+  "src/tests/provider-key-literals.test.ts",
 ];
 
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
