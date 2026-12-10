@@ -69,6 +69,13 @@ describe("a change to the rules says why (docs/contracts/governance.md)", () => 
     expect(said.governanceReason).toMatch(/^Governance-Change: the audit step/);
   });
 
+  it("reads Governance-Change: only in the trailer block, not on a body line", () => {
+    const wrapped = "ci: tweak\n\nThe step changed and the text wrapped so that\nGovernance-Change: the audit step now allows dated exceptions.\nAnd the body goes on.\n\nRefs: #1\n";
+    expect(judge(wrapped, [".github/workflows/ci.yml"]).governanceReason).toBeNull();
+    const trailer = "ci: tweak\n\nBody.\n\nRefs: #1\nGovernance-Change: the audit step now allows dated exceptions.\n";
+    expect(judge(trailer, [".github/workflows/ci.yml"]).governanceReason).toMatch(/^Governance-Change: the audit/);
+  });
+
   it("CI judges a push with the checker from its base commit, not from the push", () => {
     const ci = readFileSync(join(REPO, ".github/workflows/ci.yml"), "utf8");
     expect(ci).toContain('git show "$BASE_SHA:$GUARD"');

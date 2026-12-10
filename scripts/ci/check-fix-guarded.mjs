@@ -33,28 +33,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isTestPath } from "./check-test-integrity.mjs";
+import { isTestPath, trailerBlock } from "./check-test-integrity.mjs";
+
+export { trailerBlock };
 
 /** `fix:`, `fix(scope):`, `fix!:`, any case, spaces around the tokens; never `fixup!` or `Fix the …`. */
 export const FIX_SUBJECT = /^\s*fix\s*(?:\([^()\r\n]*\)\s*)?!?\s*:/i;
 /** The explicit exemption, like Test-Weakened: it needs a sentence a reviewer can check. */
 export const UNGUARDED_TRAILER = /^Fix-Unguarded:[ \t]*\S.{9,}$/m;
-/** A trailer line, `Token: value`, or an indented continuation of the one above. */
-const TRAILER_LINE = /^(?:[A-Za-z0-9-]+:[ \t]|[ \t]+\S)/;
-
-/**
- * The message's trailer block, as git reads one: its last paragraph, when that
- * is not the subject and every line of it is a trailer; otherwise "". A prose
- * line that wraps so it starts with `Fix-Unguarded:` (board task #83) is no
- * trailer: read anywhere in the body, it silently exempted its fix.
- */
-export function trailerBlock(message) {
-  const paragraphs = message.replace(/\r\n?/g, "\n").trim().split(/\n[ \t]*\n/);
-  if (paragraphs.length < 2) return "";
-  const last = paragraphs[paragraphs.length - 1];
-  const lines = last.split("\n");
-  return /^[A-Za-z0-9-]+:/.test(lines[0]) && lines.every((l) => TRAILER_LINE.test(l)) ? last : "";
-}
 
 const DOC = /(?:^docs\/|\.(?:md|mdx|txt)$)/i;
 const CONFIG =
