@@ -347,7 +347,7 @@ describe("a re-run failure in a run whose registry holds no check tool", () => {
 
   it("does not read the lease manager's own files at the root of a lease, and says so", async () => {
     const lease = rootWith({ ".strada-lease-owner.json": "{\"pid\":1}\n", ".strada-lease-seed.json": "{}\n" });
-    const plan = await verdictAfter({ draft: DONE, tools: NO_CHECK_TOOLS, projectPath: lease, toolsRoot: { path: lease, source: "the run's workspace lease" } });
+    const plan = await verdictAfter({ draft: DONE, tools: NO_CHECK_TOOLS, projectPath: rootWith({}), toolsRoot: { path: lease, source: "the run's workspace lease" } });
 
     expect([...LEASE_SIDECAR_FILES].sort()).toEqual([".strada-lease-owner.json", ".strada-lease-seed.json"]);
     expect(plan.evidence.verificationTooling?.projectChecks).toMatchObject({
@@ -356,8 +356,26 @@ describe("a re-run failure in a run whose registry holds no check tool", () => {
     });
     expect(plan.initialDecision).toBe("approve");
     expect(plan.evidence.unverifiableDecision?.notice).toContain(
-      "; not read: .strada-lease-owner.json, which is the workspace lease's own record and .strada-lease-seed.json, which is the workspace lease's own record).",
+      "; not read: .strada-lease-owner.json, which is the workspace lease's own record and .strada-lease-seed.json, which is the workspace lease's own record);",
     );
+  });
+
+  // A delegated orchestrator is rooted in a lease (delegation-manager.ts): its projectPath is the copy, and its run has
+  // no lease of its own, so the engine says the tools write in "the project root". The lease's own record gives it away.
+  it.each([
+    ["a delegated run's root, which is a lease", "the project root (the run has no lease)"],
+    ["a lease read as its own root", "the run's workspace lease"],
+  ] as const)("a lease read with no project root it was copied from keeps the gate: %s", async (_shape, source) => {
+    const lease = rootWith({ ".strada-lease-owner.json": "{\"pid\":1}\n" });
+    const plan = await verdictAfter({ draft: DONE, tools: NO_CHECK_TOOLS, projectPath: lease, toolsRoot: { path: lease, source } });
+
+    expect(plan.evidence.verificationTooling).not.toHaveProperty("projectRootChecks");
+    expect(rowOf(plan, "the project declares a check shell_exec could run")).toMatchObject({
+      value: `${lease} is a workspace lease (it holds .strada-lease-owner.json), and the project root it was copied from was not read: ` +
+        "what the copy left out is unknown",
+      effect: "unknown: keeps the gate",
+    });
+    expect(plan.initialDecision).toBe("continue");
   });
 
   it("reads a file of that name below the root: only the lease root's are the manager's", async () => {

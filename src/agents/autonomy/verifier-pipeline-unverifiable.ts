@@ -238,7 +238,8 @@ function projectRow(
       "manifests, and the kind of every file they hold and every file this run wrote; it allows only when each file is of a kind in INERT_KINDS",
     whenUnknown:
       "no root, an unreadable root, an incomplete scan (a limit reached, a directory unreadable, a linked directory), a root " +
-      "not known to be the tools' after a writer that names no path ran, or a lease whose project root cannot be read, keeps the gate",
+      "not known to be the tools' after a writer that names no path ran, or a lease whose project root cannot be read or was not " +
+      "read, keeps the gate",
   };
   if (offerUnknownBecause(toolNames, taskDescription)) return { ...base, value: "not read: the offer itself is unknown", effect: KEEPS };
   if (!toolNames?.includes("shell_exec")) return { ...base, value: "shell_exec is not offered: nothing could run one", effect: "allows" };
@@ -261,6 +262,18 @@ function projectRow(
     return { ...base, value: `the scan is incomplete after ${checks.directoriesRead} directories: ${checks.incomplete}`, effect: KEEPS };
   }
   const copied = tooling.projectRootChecks;
+  // A tree with the lease manager's own record at its root is a lease, a copy that leaves things out. A delegated
+  // orchestrator is rooted in one (delegation-manager.ts), so its run has no lease of its own and the tree it reads
+  // looks like the project root: unless the root it was copied from was read too, what the copy left out is unknown.
+  const leaseFiles = checks.notEntered.filter((path) => notEnteredAs(path) === "lease bookkeeping");
+  if (copied === undefined && leaseFiles.length > 0) {
+    return {
+      ...base,
+      value: `${checks.root} is a workspace lease (it holds ${leaseFiles.join(", ")}), and the project root it was copied from ` +
+        "was not read: what the copy left out is unknown",
+      effect: KEEPS,
+    };
+  }
   if (copied !== undefined) {
     const from = "the project root the lease was copied from";
     if (copied === null) return { ...base, value: `${from}, ${tooling.projectRoot ?? "not passed in"}, could not be read`, effect: KEEPS };
