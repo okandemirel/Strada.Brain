@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ARCHIVE_DAY_CAP, ARCHIVE_KEEP_DAYS, archiveToolFailure, toolFailureArchiveRoot } from "./tool-failure-archive.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 const roots: string[] = [];
 afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
@@ -61,7 +62,7 @@ describe("archiveToolFailure", () => {
 
   it("redacts credentials in both the input and the result", () => {
     const root = freshRoot();
-    const key = "sk-ant-api03-SECRETSECRETSECRETSECRET";
+    const key = fakeKey("sk-ant-api03-", "SECRETSECRETSECRETSECRET");
     const file = archiveToolFailure(
       { tool: "shell_exec", chatId: "c", input: { command: `curl -H 'Authorization: Bearer ${key}'` }, content: `Error: 401 for key ${key}` },
       root,
@@ -118,13 +119,13 @@ describe("archiveToolFailure", () => {
 
   it("redacts with the logger's pattern set, before any cut, and never truncates the result", () => {
     const root = freshRoot();
-    const key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\n-----END OPENSSH PRIVATE KEY-----";
+    const key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdj" + fakeKey("EAA", "AAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW") + "\n-----END OPENSSH PRIVATE KEY-----";
     const long = "y".repeat(12_000) + " password=hunter2secret " + "z".repeat(12_000);
     const file = archiveToolFailure(
       // JSON.stringify(input, null, 2) puts the key at text offset 3993, so a
       // 4000-char cut made before redaction keeps "sk-ant-" — too short for the
       // key pattern to catch afterwards, long enough to name the vendor.
-      { tool: "shell_exec", chatId: "c", input: { command: "x".repeat(3_976) + " sk-ant-api03-SECRETSECRETSECRETSECRET" }, content: `${key}\n${long}` },
+      { tool: "shell_exec", chatId: "c", input: { command: "x".repeat(3_976) + " " + fakeKey("sk-ant-api03-", "SECRETSECRETSECRETSECRET") }, content: `${key}\n${long}` },
       root,
     );
     const text = readFileSync(file!, "utf8");

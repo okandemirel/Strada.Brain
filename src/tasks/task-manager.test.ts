@@ -8,6 +8,7 @@ import { TaskStorage } from "./task-storage.js";
 import { TaskStatus, type Task } from "./types.js";
 import { createLogger } from "../utils/logger.js";
 import type { GoalNode, GoalTree, GoalNodeId } from "../goals/types.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 function buildTask(overrides: Partial<Task> = {}): Task {
   const now = Date.now();
@@ -770,7 +771,7 @@ describe("one bad listener does not silence the others (Codex 2026-09-12 T#9)", 
       updateResult: vi.fn(),
     } as any;
     const manager = new TaskManager(storage, {} as any);
-    const key = "sk-proj-abc123DEF456ghi789JKL012mno345PQR678stu901VWX234";
+    const key = fakeKey("sk-proj-", "abc123DEF456ghi789JKL012mno345PQR678stu901VWX234");
     const answer = `${"All tests pass.\n".repeat(1000)}key was ${key}`;
     let emitted = "";
     manager.on("task:completed", (_id: unknown, result: string) => { emitted = result; });

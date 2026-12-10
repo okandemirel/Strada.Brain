@@ -12,13 +12,14 @@ import { Orchestrator } from "./orchestrator.js";
 import { SessionManager, type Session } from "./orchestrator-session-manager.js";
 import { createMockChannel, createMockProvider } from "../test-helpers.js";
 import { createLogger } from "../utils/logger.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 beforeAll(() => {
   createLogger("error", "test.log");
 });
 
 const LEAKY_ERROR =
-  "401 Unauthorized: invalid x-api-key sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123 for org acme-prod " +
+  "401 Unauthorized: invalid x-api-key " + fakeKey("sk-ant-api03-", "abcdefghijklmnopqrstuvwxyz0123") + " for org acme-prod " +
   "request_id=req_42 " + "x".repeat(2_000);
 
 function orchestrator() {
@@ -66,7 +67,7 @@ describe("provider-failure notice (ORC-21)", () => {
     expect(left).toHaveLength(1);
     const text = String(left[0]!.content);
     expect(text).toContain("claude");
-    expect(text).not.toContain("sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123");
+    expect(text).not.toContain(fakeKey("sk-ant-api03-", "abcdefghijklmnopqrstuvwxyz0123"));
     expect(text.length).toBeLessThan(700);
     orch.dispose();
   });

@@ -26,6 +26,7 @@ import {
 } from "./terminal-wizard.js";
 import { SETUP_DEFAULT_ENV_KEYS } from "./setup-wizard.js";
 import { persistSetup } from "./setup-env-persistence.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 describe("generateEnvContent", () => {
   it("uses EMBEDDING_PROVIDER for Gemini and aligns dashboard port defaults", () => {
@@ -66,14 +67,14 @@ describe("generateEnvContent", () => {
       provider: "openai",
       openaiAuthMode: "chatgpt-subscription",
       embeddingProvider: "openai",
-      embeddingApiKey: "sk-proj-openai-embed-key",
+      embeddingApiKey: fakeKey("sk-proj-", "openai-embed-key"),
       channel: "web",
       language: "en",
     });
 
     expect(content).toContain("OPENAI_AUTH_MODE=chatgpt-subscription");
     expect(content).toContain("PROVIDER_CHAIN=openai");
-    expect(content).toContain("OPENAI_API_KEY='sk-proj-openai-embed-key'");
+    expect(content).toContain("OPENAI_API_KEY='" + fakeKey("sk-proj-", "openai-embed-key") + "'");
   });
 
   it("supports Claude subscription mode with a bearer auth token", () => {
@@ -139,7 +140,7 @@ describe("generateEnvContent", () => {
         openai: "chatgpt-subscription",
       },
       embeddingProvider: "openai",
-      embeddingApiKey: "sk-proj-openai-embed-key",
+      embeddingApiKey: fakeKey("sk-proj-", "openai-embed-key"),
       channel: "web",
       language: "en",
     });
@@ -148,7 +149,7 @@ describe("generateEnvContent", () => {
     expect(content).toContain("OPENAI_AUTH_MODE=chatgpt-subscription");
     expect(content).toContain("GEMINI_API_KEY='AIza-gemini-response-key'");
     expect(content).toContain("QWEN_API_KEY='sk-qwen-key'");
-    expect(content).toContain("OPENAI_API_KEY='sk-proj-openai-embed-key'");
+    expect(content).toContain("OPENAI_API_KEY='" + fakeKey("sk-proj-", "openai-embed-key") + "'");
   });
 });
 

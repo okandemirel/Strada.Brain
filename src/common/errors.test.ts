@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setupGlobalErrorHandlers } from "./errors.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 // The unhandled-rejection handler printed the raw Error with console.error,
 // past the logger's redaction format, so a key in a rejection's message or
@@ -18,7 +19,7 @@ describe("setupGlobalErrorHandlers", () => {
     const printed = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const onError = vi.fn();
     setupGlobalErrorHandlers(onError);
-    const secret = "sk-ant-api03-CANARYSECRETVALUE1234567890abcdefXYZ";
+    const secret = fakeKey("sk-ant-api03-", "CANARYSECRETVALUE1234567890abcdefXYZ");
 
     process.emit("unhandledRejection", new Error(`provider rejected key ${secret}`), Promise.resolve());
 
