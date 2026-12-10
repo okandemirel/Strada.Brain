@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SlackChannel } from "../app.js";
 import { detectCampaignIntent } from "../../../campaign/campaign-intake.js";
 import type { IncomingMessage } from "../../channel-messages.interface.js";
+import { fakeKey } from "../../../tests/helpers/fake-key.js";
 
 vi.mock("../../../utils/logger.js", () => ({
   getLoggerSafe: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
@@ -40,7 +41,7 @@ describe("SlackChannel files reach campaign intake or the user is told", () => {
   beforeEach(() => {
     mockDownloadMedia.mockReset();
     channel = new SlackChannel({
-      botToken: "xoxb-test-token",
+      botToken: fakeKey("xoxb-", "test-token"),
       signingSecret: "test-secret",
       appToken: "xapp-test-token",
       socketMode: true,

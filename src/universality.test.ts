@@ -16,10 +16,9 @@
  * Without them the scans are skipped, saying why.
  */
 import { describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { localFixturePath, missingLocalFixture, REPO_ROOT } from "./tests/helpers/local-fixtures.js";
+import { existsSync, readFileSync } from "node:fs";
+import { localFixturePath, missingLocalFixture } from "./tests/helpers/local-fixtures.js";
+import { publishableFiles, readPublishableText as readText } from "./tests/helpers/publishable-files.js";
 import {
   compileTerms,
   quotedLines,
@@ -33,35 +32,6 @@ import {
  * checkout that has one keeps its coverage through the rename.
  */
 const TERMS_FILES = ["product-terms.txt", "vehicle-terms.txt"] as const;
-
-/**
- * Every file git would publish from this checkout: tracked, and new ones not
- * ignored. Regular files only: a submodule is its own repository, and a
- * symlink (a worktree's node_modules) points outside this one.
- */
-function publishableFiles(): string[] | undefined {
-  try {
-    const out = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    return [...new Set(out.split("\0").filter(Boolean))].filter((f) => {
-      try {
-        return lstatSync(join(REPO_ROOT, f)).isFile();
-      } catch {
-        return false;
-      }
-    });
-  } catch {
-    return undefined;
-  }
-}
-
-function readText(file: string): string | undefined {
-  const text = readFileSync(join(REPO_ROOT, file), "utf8");
-  return text.includes("\0") ? undefined : text;
-}
 
 function localTerms(): { terms: ProductTerms | undefined; path: string | undefined } {
   for (const name of TERMS_FILES) {

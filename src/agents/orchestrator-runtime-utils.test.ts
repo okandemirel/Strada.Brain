@@ -13,6 +13,7 @@ import {
 } from "./orchestrator-runtime-utils.js";
 import type { ProviderResponse } from "./providers/provider-core.interface.js";
 import { AgentPhase, type AgentState } from "./agent-state.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 function makeResponse(overrides: Partial<ProviderResponse> = {}): ProviderResponse {
   return {
@@ -101,14 +102,14 @@ describe("orchestrator-runtime-utils", () => {
 
     expect(
       sanitizeEventInput({
-        apiKey: "sk-secret-secret-secret",
+        apiKey: fakeKey("sk-", "secret-secret-secret"),
       }),
     ).toEqual({
       apiKey: "[REDACTED]",
     });
 
     expect(
-      sanitizeToolResult("token sk-secret-secret-secret value", 18),
+      sanitizeToolResult("token " + fakeKey("sk-", "secret-secret-secret") + " value", 18),
     ).toContain("[REDACTED]");
   });
 
@@ -154,8 +155,8 @@ describe("orchestrator-runtime-utils", () => {
     });
 
     it("file_read: still redacts a secret-shaped value, and says the file still holds it", () => {
-      const out = sanitizeToolResult('    1 | key = "sk-abcdefghijklmnopqrstuvwx";\r\n', undefined, "file_read");
-      expect(out).not.toContain("sk-abcdefghijklmnopqrstuvwx");
+      const out = sanitizeToolResult('    1 | key = "' + fakeKey('sk-', 'abcdefghijklmnopqrstuvwx') + '";\r\n', undefined, "file_read");
+      expect(out).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwx"));
       expect(out).toContain('key = "[REDACTED]";\r\n');
       expect(out).toMatch(/never write \[REDACTED\] back/);
     });
@@ -176,7 +177,7 @@ describe("orchestrator-runtime-utils", () => {
 
     it("file_read: still redacts keys with the shape real ones have", () => {
       const keys = [
-        "sk-proj-4fK9xQ2mZ7pL1vB8nR3tY6wE0aS5dG",
+        fakeKey("sk-proj-", "4fK9xQ2mZ7pL1vB8nR3tY6wE0aS5dG"),
         "key-3ax6xnjp29jd6fds4gc373sgvjxteol0",
         "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0",
         "api_key=Zx81kq0Lw2mN7bV4cT9rP3sY",

@@ -11,6 +11,7 @@ import {
   type DevKnowledgeNoteWriter,
 } from './dev-knowledge-writer.js';
 import type { IVault } from './vault.interface.js';
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 vi.mock('../utils/logger.js', () => ({
   getLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
@@ -34,7 +35,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe('composeCompletionNote', () => {
   it('redacts secrets from the note body and its file name (MEM-21)', () => {
     // A key shape the prompt-injection pass alone does not catch.
-    const key = 'AKIAIOSFODNN7EXAMPLE';
+    const key = fakeKey('AKIA', 'IOSFODNN7EXAMPLE');
     const { relPath, content } = composeCompletionNote({
       goal: `Upload the build with access key ${key}`,
       success: false,

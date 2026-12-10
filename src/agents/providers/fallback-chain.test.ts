@@ -5,6 +5,7 @@ import { ProviderHealthRegistry } from "./provider-health.js";
 import { QuotaExhaustedError } from "../../common/fetch-with-retry.js";
 import { resolveCostRates } from "../../common/cost-model.js";
 import type { IAIProvider, ConversationMessage, ToolDefinition } from "./provider.interface.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 const loggerSpies = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 vi.mock("../../utils/logger.js", () => ({
@@ -1470,10 +1471,10 @@ describe("describeCoolingChain", () => {
   it("keeps a secret out of the cause it quotes", () => {
     const said = describeCoolingChain(
       [{ name: "worker" }],
-      () => ({ cooldownUntil: now + 60_000, lastError: "401 for key sk-abcdefghijklmnopqrstuvwxyz0123456789" }),
+      () => ({ cooldownUntil: now + 60_000, lastError: "401 for key " + fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz0123456789") }),
       now,
     );
-    expect(said).not.toContain("sk-abcdefghijklmnopqrstuvwxyz0123456789");
+    expect(said).not.toContain(fakeKey("sk-", "abcdefghijklmnopqrstuvwxyz0123456789"));
     expect(said).toContain("1m left");
   });
 });

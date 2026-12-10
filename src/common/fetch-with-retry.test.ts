@@ -6,6 +6,7 @@ import {
   QuotaExhaustedError,
   type BackoffInfo,
 } from "./fetch-with-retry.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 // Suppress logger output during tests
 vi.mock("../utils/logger.js", () => ({
@@ -459,7 +460,7 @@ describe("fetchWithRetry — 429 diagnostics surfacing", () => {
             "x-ratelimit-remaining-tokens": "42",
             "x-concurrency-limit": "3",
             // These must NOT be surfaced:
-            authorization: "Bearer sk-secret-token-should-never-leak",
+            authorization: "Bearer " + fakeKey("sk-", "secret-token-should-never-leak"),
             "x-api-key": "sk-another-secret",
           },
         }),
@@ -493,7 +494,7 @@ describe("fetchWithRetry — 429 diagnostics surfacing", () => {
     expect(headers).not.toHaveProperty("authorization");
     expect(headers).not.toHaveProperty("x-api-key");
     const serialized = JSON.stringify(info.rateLimit);
-    expect(serialized).not.toContain("sk-secret-token-should-never-leak");
+    expect(serialized).not.toContain(fakeKey("sk-", "secret-token-should-never-leak"));
     expect(serialized).not.toContain("sk-another-secret");
 
     // Body is captured but truncated to <= 500 chars.

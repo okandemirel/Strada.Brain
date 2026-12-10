@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { setupShutdownHandlers, type ShutdownLog } from "./shutdown-handlers.js";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 class FakeProcess extends EventEmitter {
   readonly exits: number[] = [];
@@ -73,7 +74,7 @@ describe("setupShutdownHandlers (COR-19)", () => {
 
   it("reports each rejection once, with secrets redacted", () => {
     const { proc, logged } = install(new Promise(() => undefined));
-    const secret = "sk-ant-api03-CANARYSECRETVALUE1234567890abcdefXYZ";
+    const secret = fakeKey("sk-ant-api03-", "CANARYSECRETVALUE1234567890abcdefXYZ");
 
     proc.emit("unhandledRejection", new Error(`provider rejected key ${secret}`));
 

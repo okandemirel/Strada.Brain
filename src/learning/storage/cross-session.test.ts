@@ -12,6 +12,7 @@ import type { Instinct, InstinctId, InstinctStatus } from "../types.js";
 import type { TimestampMs } from "../../types/index.js";
 import type { IEventBus } from "../../core/event-bus.js";
 import type { ScopeContext } from "../matching/pattern-matcher.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 // =============================================================================
 // Task 1: Types, Config, and Event Bus contracts
@@ -24,7 +25,7 @@ describe("CrossSessionConfig", () => {
 
   it("should parse defaults correctly", () => {
     const result = validateConfig({
-      anthropicApiKey: "sk-test-key-000000000000000000000000000000000000000000000000",
+      anthropicApiKey: fakeKey("sk-", "test-key-000000000000000000000000000000000000000000000000"),
       unityProjectPath: process.cwd(),
     });
 
@@ -43,7 +44,7 @@ describe("CrossSessionConfig", () => {
 
   it("should accept STRADA_INSTINCT_MAX_AGE_DAYS env var override", () => {
     const result = validateConfig({
-      anthropicApiKey: "sk-test-key-000000000000000000000000000000000000000000000000",
+      anthropicApiKey: fakeKey("sk-", "test-key-000000000000000000000000000000000000000000000000"),
       unityProjectPath: process.cwd(),
       crossSessionMaxAgeDays: "60",
     });
@@ -58,7 +59,7 @@ describe("CrossSessionConfig", () => {
     for (const filter of ["project-only", "project+universal", "all"] as const) {
       resetConfigCache();
       const result = validateConfig({
-        anthropicApiKey: "sk-test-key-000000000000000000000000000000000000000000000000",
+        anthropicApiKey: fakeKey("sk-", "test-key-000000000000000000000000000000000000000000000000"),
         unityProjectPath: process.cwd(),
         crossSessionScopeFilter: filter,
       });

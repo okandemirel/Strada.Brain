@@ -1,6 +1,6 @@
 {
   "name": "strada-brain",
-  "version": "4.2.991",
+  "version": "4.2.993",
   "description": "AI-powered Unity development assistant for Strada.Core framework projects",
   "type": "module",
   "main": "dist/index.js",
@@ -159,6 +159,12 @@
     "esbuild": "0.28.1",
     "undici": "^6.28.1",
     "sharp": "^0.35.5",
+    "@huggingface/transformers": {
+      "onnxruntime-node": {
+        ".": "1.23.2",
+        "adm-zip": "^0.6.1"
+      }
+    },
     "@azure/msal-node": {
       "uuid": "^11.1.1"
     },

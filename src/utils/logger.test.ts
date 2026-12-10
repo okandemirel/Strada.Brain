@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 // We need to test the actual logger module, but it has a singleton.
 // Reset the module between tests.
@@ -21,7 +22,7 @@ describe("logger", () => {
     const { createLogger } = await import("./logger.js");
     const logger = createLogger("info", logFile);
 
-    const canary = "sk-ant-api03-CANARYSECRETVALUE1234567890abcdefXYZ";
+    const canary = fakeKey("sk-ant-api03-", "CANARYSECRETVALUE1234567890abcdefXYZ");
     logger.info("provider configured", { apiKey: canary, nested: { inner: canary } });
     logger.info(`bare message containing ${canary} inline`);
 
@@ -184,7 +185,7 @@ describe("logger", () => {
     });
     logger.info("env-meta", {
       chatId: "chat-5678",
-      OPENAI_API_KEY: "sk-abcdef0123456789abcdef0123",
+      OPENAI_API_KEY: fakeKey("sk-", "abcdef0123456789abcdef0123"),
     });
     await new Promise((resolve) => setImmediate(resolve));
 
@@ -206,7 +207,7 @@ describe("logger", () => {
     expect(envEntry!.meta!.chatId).toBe("chat-5678");
     expect(envEntry!.meta).toHaveProperty("OPENAI_API_KEY");
     const envStr = JSON.stringify(envEntry!.meta);
-    expect(envStr).not.toContain("sk-abcdef0123456789abcdef0123");
+    expect(envStr).not.toContain(fakeKey("sk-", "abcdef0123456789abcdef0123"));
   });
 
   // The shared redaction format walked meta as plain JSON: a cycle overflowed
