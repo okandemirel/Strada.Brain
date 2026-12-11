@@ -13,17 +13,25 @@
  * A bulk writer does one of two things this test can see: it takes the
  * project write lock (acquireProjectWriteLock), which every bulk writer holds
  * so that two of them never interleave in one tree, or it publishes a lease
- * (WorkspaceLeaseManager.commitLease). This test parses every source file
- * under src/ (TypeScript AST: comments and strings do not count) and finds
- * the top-level function or class method around each such call. That
- * function must also call the point, or be listed below with the reason it
- * need not. The list only shrinks: an entry whose function now calls the
- * point, or no longer writes, is red until it is taken off.
+ * (WorkspaceLeaseManager.commitLease). The file tools and the Strada code
+ * generators take neither: in a run without a lease they change the checkout
+ * itself (board task #144). What each of them does is ask the path guard for
+ * a target to write (validatePath with `write: true`), so that call counts as
+ * a write too; a file tool calls indexRunFileChanges, which decides for the
+ * run whether its root is the checkout. This test parses every source file under
+ * src/ (TypeScript AST: comments and strings do not count) and finds the
+ * top-level function or class method around each such call. That function
+ * must also call the point, or be listed below with the reason it need not.
+ * The list only shrinks: an entry whose function now calls the point, or no
+ * longer writes, is red until it is taken off.
  *
- * What it cannot see: a writer that takes neither the lock nor a lease (an
- * agent's own file tools in a run without a lease, a person's editor, the
- * Unity editor); a call to the point made somewhere that does not run after
- * the write; and code outside src/.
+ * What it cannot see: a writer that takes no lock, publishes no lease and
+ * asks the path guard for no write target (shell_exec, git tools, the Unity
+ * editor and the MCP tools that drive it, a person's editor; among the
+ * built-in tools scene binding, the generated-asset tools and browser
+ * downloads, none of which wrote a .cs file when #144 looked); a call to the
+ * point made somewhere that does not run after the write; and code outside
+ * src/.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -33,7 +41,9 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, "..", "..");
 const WRITES = new Set(["acquireProjectWriteLock", "commitLease"]);
-const THE_POINT = new Set(["indexChangedFiles", "indexPublishedFiles"]);
+/** validatePath(…, { write: true }): the path guard asked for a target to write in the project. */
+const WRITE_CHECK = "validatePath";
+const THE_POINT = new Set(["indexChangedFiles", "indexPublishedFiles", "indexRunFileChanges"]);
 
 /**
  * Bulk writers that do not update the code index, keyed "<file under src>#<function>",
@@ -51,12 +61,29 @@ const UNROUTED: Readonly<Record<string, string>> = {
     "KNOWN GAP: writes the campaign's acceptance checks (Assets/StradaAcceptance) into the checkout before committing them",
   "campaign/campaign-manager.ts#CampaignManager.acceptanceGateDeps":
     "KNOWN GAP: the acceptance gate restores and removes its acceptance checks in the checkout under this lock",
+  // Found when the scan began to count write targets (board #144): each generates .cs files into the run's root.
+  "agents/tools/strada/component-create.ts#ComponentCreateTool.execute":
+    "KNOWN GAP: writes a generated component .cs into the run's root; in a run without a lease that is the checkout",
+  "agents/tools/strada/mediator-create.ts#MediatorCreateTool.execute":
+    "KNOWN GAP: writes a generated mediator .cs into the run's root; in a run without a lease that is the checkout",
+  "agents/tools/strada/module-create.ts#ModuleCreateTool.execute":
+    "KNOWN GAP: writes a generated module's .cs files into the run's root; in a run without a lease that is the checkout",
+  "agents/tools/strada/system-create.ts#SystemCreateTool.execute":
+    "KNOWN GAP: writes a generated system .cs into the run's root; in a run without a lease that is the checkout",
 };
 
 interface Writer {
   /** "<file under src>#<function>" */
   readonly key: string;
   readonly callsThePoint: boolean;
+}
+
+/** Whether `call` asks the path guard for a target to write: an object literal argument holds `write: true`. */
+function isWriteCheck(call: ts.CallExpression): boolean {
+  return call.arguments.some((arg) =>
+    ts.isObjectLiteralExpression(arg) &&
+    arg.properties.some((p) => ts.isPropertyAssignment(p) && p.name.getText() === "write" && p.initializer.kind === ts.SyntaxKind.TrueKeyword),
+  );
 }
 
 function calleeName(call: ts.CallExpression): string | undefined {
@@ -104,7 +131,8 @@ export function bulkWriters(file: string, source: string): Writer[] {
       const name = calleeName(node);
       const unit = unitOf(node);
       if (name !== undefined && unit !== undefined) {
-        if (WRITES.has(name) && !writersIn.includes(unit)) writersIn.push(unit);
+        const writes = WRITES.has(name) || (name === WRITE_CHECK && isWriteCheck(node));
+        if (writes && !writersIn.includes(unit)) writersIn.push(unit);
         if (THE_POINT.has(name)) units.set(unit, true);
       }
     }
@@ -125,11 +153,11 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("every bulk writer of the project updates the code index (lease-code-index.ts)", () => {
-  it("each function in src/ that takes the project write lock or publishes a lease calls the point, or is listed with its reason", () => {
+  it("each function in src/ that takes the project write lock, publishes a lease or validates a write target calls the point, or is listed with its reason", () => {
     const writers: Writer[] = [];
     for (const full of sourceFiles(SRC)) {
       const source = readFileSync(full, "utf8");
-      if (!source.includes("acquireProjectWriteLock") && !source.includes("commitLease")) continue;
+      if (!source.includes("acquireProjectWriteLock") && !source.includes("commitLease") && !source.includes(WRITE_CHECK)) continue;
       writers.push(...bulkWriters(relative(SRC, full).split(sep).join("/"), source));
     }
     const keys = writers.map((w) => w.key);
@@ -140,6 +168,11 @@ describe("every bulk writer of the project updates the code index (lease-code-in
       "agents/multi/workspace-lease-manager.ts#WorkspaceLeaseManager.salvageOrphanedLeases",
       "agents/multi/workspace-change-review.ts#applyUndo",
       "tasks/background-executor.ts#BackgroundExecutor.integrateMilestoneBranches",
+      "agents/tools/file-write.ts#FileWriteTool.execute",
+      "agents/tools/file-edit.ts#FileEditTool.execute",
+      "agents/tools/file-manage.ts#FileDeleteTool.execute",
+      "agents/tools/file-manage.ts#FileRenameTool.execute",
+      "agents/tools/file-manage.ts#FileDeleteDirectoryTool.execute",
     ]) {
       expect(writers.find((w) => w.key === routed), `${routed} is found and calls the point`).toEqual({ key: routed, callsThePoint: true });
     }
@@ -169,11 +202,31 @@ describe("every bulk writer of the project updates the code index (lease-code-in
         private async publish() { const r = await this.commitLease(); return "commitLease"; }
         private async commitLease() { return []; }
       }
+      class LabelPrinterTool {
+        async execute(input: Record<string, unknown>, context: ToolContext) {
+          const target = await validatePath(context.projectPath, String(input.path), { allowMissingParents: true, write: true });
+          return target;
+        }
+      }
+      class LabelPrinterIndexedTool {
+        async execute(input: Record<string, unknown>, context: ToolContext) {
+          const target = await validatePath(context.projectPath, String(input.path), { write: true });
+          await indexRunFileChanges(context, [String(input.path)]);
+          return target;
+        }
+      }
+      class LabelReaderTool {
+        async execute(input: Record<string, unknown>, context: ToolContext) {
+          return validatePath(context.projectPath, String(input.path), { write: false });
+        }
+      }
     `;
     expect(bulkWriters("invented/snapshots.ts", source)).toEqual([
       { key: "invented/snapshots.ts#restoreSnapshot", callsThePoint: false },
       { key: "invented/snapshots.ts#restoreSnapshotIndexed", callsThePoint: true },
       { key: "invented/snapshots.ts#Publisher.publish", callsThePoint: false },
+      { key: "invented/snapshots.ts#LabelPrinterTool.execute", callsThePoint: false },
+      { key: "invented/snapshots.ts#LabelPrinterIndexedTool.execute", callsThePoint: true },
     ]);
   });
 });
