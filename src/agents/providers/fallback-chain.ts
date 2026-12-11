@@ -21,6 +21,7 @@ import { QuotaExhaustedError, QUOTA_EXHAUSTED_PHRASE, sleep, parseResetDurationM
 import type { BackoffInfo } from "../../common/fetch-with-retry.js";
 import { CODEX_MODEL_UNSUPPORTED_RE } from "./codex-model-rejection.js";
 import { MODEL_UNSUPPORTED_RE, httpStatusOf, reportsHttpStatus } from "./provider-error-status.js";
+import { isFreeSeat } from "../../common/cost-model.js";
 
 /**
  * Check whether a provider error is likely caused by the request itself
@@ -35,6 +36,16 @@ import { MODEL_UNSUPPORTED_RE, httpStatusOf, reportsHttpStatus } from "./provide
  * the loop still saw the provider cooled → attempted=0 abort). Noise-scale vs the 60s wait bound.
  */
 const RECOVERY_WAIT_SLACK_MS = 10;
+
+/** Image blocks the user turns of a conversation carry. */
+function countImages(messages: readonly ConversationMessage[]): number {
+  let images = 0;
+  for (const msg of messages) {
+    if (msg.role !== "user" || typeof msg.content === "string") continue;
+    for (const block of msg.content as MessageContent[]) if (block.type === "image") images++;
+  }
+  return images;
+}
 
 /** Regex for provider-specific reasoning protocol errors that should fall through */
 const REASONING_CONTENT_RE = /reasoning_content/i;
@@ -330,8 +341,38 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
   }
 
   /**
+   * The order members are asked in. A request that carries an image goes to the
+   * members that can see it first, in chain order, and the blind ones stay
+   * behind them as the last resort. Without this a free text-only head answered
+   * every image request with the image stripped, and a vision seat further down
+   * (paid, say) was never asked (owner's decision on task #125: open it only
+   * when the request really carries an image). One line says so whenever the
+   * reorder puts a seeing member ahead of a blind one.
+   */
+  private attemptOrder(messages: ConversationMessage[], label: string): number[] {
+    const inChainOrder = this.providers.map((_, i) => i);
+    if (countImages(messages) === 0) return inChainOrder;
+    const seeing = inChainOrder.filter((i) => this.providers[i]!.capabilities.vision);
+    const blind = inChainOrder.filter((i) => !this.providers[i]!.capabilities.vision);
+    if (seeing.length === 0 || blind.length === 0 || seeing[0]! < blind[0]!) return inChainOrder;
+    getLogger().info(`Request carries an image; vision-capable seats go ahead of the blind ones (${label})`, {
+      seeing: seeing.map((i) => this.seatOf(i)),
+      skipped: blind.filter((i) => i < seeing[0]!).map((i) => this.seatOf(i).provider),
+    });
+    return [...seeing, ...blind];
+  }
+
+  /** Seat, model and whether a call on it is free (cost-model's isFreeSeat), for the log. */
+  private seatOf(i: number): { provider: string; model?: string; paid: boolean } {
+    const provider = this.attemptMeta[i]?.provider ?? this.providers[i]!.name;
+    const model = this.attemptMeta[i]?.model || undefined;
+    return { provider, model, paid: !isFreeSeat(provider, model) };
+  }
+
+  /**
    * Strip image content blocks from messages when the target provider
-   * doesn't support vision. Text-only content is preserved as-is.
+   * doesn't support vision. Text-only content is preserved as-is. The caller
+   * logs a warning when this removes anything: the member answers blind.
    */
   private stripImages(
     messages: ConversationMessage[],
@@ -724,7 +765,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
       ctl: AttemptControl,
     ) => Promise<ProviderResponse>,
     messages: ConversationMessage[],
-    index: number,
+    later: readonly IAIProvider[],
     label: string,
     externalSignal?: AbortSignal,
   ): Promise<ProviderResponse> {
@@ -735,9 +776,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         throw error;
       }
       const health = ProviderHealthRegistry.getInstance();
-      const somewhereToFallTo = this.providers
-        .slice(index + 1)
-        .some((p) => health.isAvailable(p.name));
+      const somewhereToFallTo = later.some((p) => health.isAvailable(p.name));
       if (somewhereToFallTo) {
         throw error;
       }
@@ -811,8 +850,12 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
       }
     }
 
-    for (let i = 0; i < this.providers.length; i++) {
+    const order = this.attemptOrder(messages, label);
+    for (let pos = 0; pos < order.length; pos++) {
+      const i = order[pos]!;
       const provider = this.providers[i]!;
+      // The members still to ask, in the order they will be asked.
+      const later = order.slice(pos + 1).map((j) => this.providers[j]!);
 
       // The caller's own signal is dead — the orchestrator's stall watchdog
       // aborts the signal it composes over the external one and leaves the
@@ -914,8 +957,16 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         }
 
         const safeMessages = this.stripImages(messages, provider);
+        const imagesRemoved = provider.capabilities.vision ? 0 : countImages(messages);
+        if (imagesRemoved > 0) {
+          logger.warn(`Image removed: the member answering cannot see it and runs without it (${label})`, {
+            provider: provider.name,
+            model: this.attemptMeta[i]?.model || undefined,
+            imagesRemoved,
+          });
+        }
         let response = await this.attemptSurvivingOneStall(
-          provider, attempt, safeMessages, i, label, externalSignal,
+          provider, attempt, safeMessages, later, label, externalSignal,
         );
         // A resolved-but-empty response (no text AND no tool calls) is NOT a
         // success: a silently-empty provider must not short-circuit the chain and
@@ -930,9 +981,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
           // 2026-08-22, a run died on a burst of empty answers within seconds from
           // the only live provider, and a direct probe minutes later got a
           // normal reply. The condition was transient and had already passed.
-          const somewhereToFallTo = this.providers
-            .slice(i + 1)
-            .some((p) => health.isAvailable(p.name));
+          const somewhereToFallTo = later.some((p) => health.isAvailable(p.name));
           if (somewhereToFallTo) {
             if (response.usage) addLost(i, response.usage);
             throw new Error(`Provider "${provider.name}" returned an empty response (no text or tool calls)`);
@@ -1140,7 +1189,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
           throw attachLost(error);
         }
 
-        const remaining = this.providers.slice(i + 1).filter((p) => health.isAvailable(p.name));
+        const remaining = later.filter((p) => health.isAvailable(p.name));
 
         // Same dead signal as the check at the top of the loop. Stopping here
         // keeps the logs below from announcing a sibling that will not be asked.
