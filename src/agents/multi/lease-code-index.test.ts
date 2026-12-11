@@ -18,7 +18,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { basename, join, sep } from "node:path";
 import { tmpdir } from "node:os";
@@ -26,6 +26,9 @@ import { WorkspaceLeaseManager, type WorkspaceLease } from "./workspace-lease-ma
 import { checkoutCodeIndex, indexPublishedFiles } from "./lease-code-index.js";
 import { applyUndo } from "./workspace-change-review.js";
 import { CodeSearchTool } from "../tools/code-search.js";
+import { FileWriteTool } from "../tools/file-write.js";
+import { FileEditTool } from "../tools/file-edit.js";
+import { FileDeleteDirectoryTool, FileDeleteTool, FileRenameTool } from "../tools/file-manage.js";
 import { RAGPipeline } from "../../rag/rag-pipeline.js";
 import { FileVectorStore } from "../../rag/vector-store.js";
 import type { IEmbeddingProvider } from "../../rag/rag.interface.js";
@@ -363,6 +366,86 @@ describe("a lease's publication updates the shared code index", () => {
     } finally {
       await executor.shutdown();
     }
+  }, 60_000);
+
+  // Board task #144: a run that works in the checkout itself (no lease, e.g.
+  // workspacePolicy "none", or a chat run) changes it with its own file tools.
+  // Measured before the fix: right after file_write returned, code_search did
+  // not find the new file, and an edited file answered with its old content,
+  // until the next start or a rag_index.
+  it("a run without a lease: what file_write writes is in code_search as soon as the tool returns, under the checkout's path", async () => {
+    const COOLING_REL = "Assets/Scripts/Kitchen/CoolingRack.cs";
+    const written = await new FileWriteTool().execute({ path: PROOFER_REL, content: PROOFER }, rootContext());
+    expect(written.isError).toBeFalsy();
+    // The real spelling of the checkout (macOS: /private/var for /var) keys no twin.
+    const real = join(realpathSync(projectDir), COOLING_REL);
+    const cooling = csClass("CoolingRack", "        // Loaves cool on the rack after the oven.\n        public const int Slots = 8;");
+    expect((await new FileWriteTool().execute({ path: real, content: cooling }, rootContext())).isError).toBeFalsy();
+
+    const inRoot = await new CodeSearchTool(rag).execute({ query: "proof dough" }, rootContext());
+    expect(inRoot.content).toContain(`### [CLASS] ${join(projectDir, PROOFER_REL)}:L`);
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL, COOLING_REL));
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  it("a run without a lease: a file_edit answers with the new content as soon as the tool returns", async () => {
+    const edited = await new FileEditTool().execute(
+      { path: MIXER_REL, old_string: "FlourPerBatch = 900", new_string: "FlourPerBatch = 1200" },
+      rootContext(),
+    );
+    expect(edited.isError).toBeFalsy();
+
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+    const text = await indexedText();
+    expect(text).toContain("FlourPerBatch = 1200");
+    expect(text).not.toContain("FlourPerBatch = 900");
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  it("a run without a lease: file_rename moves a file in the index, file_delete and file_delete_directory take files out", async () => {
+    const MOVED_REL = "Assets/Scripts/Bakery/DoughMixer.cs";
+    const PANTRY_REL = "Assets/Scripts/Pantry";
+    const renamed = await new FileRenameTool().execute({ old_path: MIXER_REL, new_path: MOVED_REL }, rootContext());
+    expect(renamed.isError).toBeFalsy();
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MOVED_REL));
+
+    const deleted = await new FileDeleteTool().execute({ path: OVEN_REL }, rootContext());
+    expect(deleted.isError).toBeFalsy();
+    expect(indexedPaths()).toEqual(checkoutPaths(MOVED_REL));
+
+    write(projectDir, `${PANTRY_REL}/FlourBin.cs`, csClass("FlourBin", "        public const int FlourSacks = 6;"));
+    write(projectDir, `${PANTRY_REL}/Shelves/DoughTubs.cs`, csClass("DoughTubs", "        public const int DoughTubs = 4;"));
+    await rag.indexProject(projectDir);
+    expect(indexedPaths()).toEqual(checkoutPaths(MOVED_REL, `${PANTRY_REL}/FlourBin.cs`, `${PANTRY_REL}/Shelves/DoughTubs.cs`));
+    const removed = await new FileDeleteDirectoryTool().execute({ path: PANTRY_REL }, rootContext());
+    expect(removed.isError).toBeFalsy();
+    expect(indexedPaths()).toEqual(checkoutPaths(MOVED_REL));
+
+    const inRoot = await new CodeSearchTool(rag).execute({ query: "oven loaves tray" }, rootContext());
+    expect(inRoot.content).not.toContain("OvenRules.cs");
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  it("a run in a lease: its file tools leave the index alone, and the lease's publication brings the files in", async () => {
+    const lease = await acquire();
+    // As the orchestrator builds a leased run's tool context: its root is the lease, its project the checkout.
+    const inLease = createToolContext({ projectPath: lease.path, workingDirectory: lease.path, sourceProjectPath: projectDir });
+    expect((await new FileWriteTool().execute({ path: PROOFER_REL, content: PROOFER }, inLease)).isError).toBeFalsy();
+    expect((await new FileEditTool().execute(
+      { path: MIXER_REL, old_string: "FlourPerBatch = 900", new_string: "FlourPerBatch = 1200" },
+      inLease,
+    )).isError).toBeFalsy();
+
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+    expect(await indexedText()).toContain("FlourPerBatch = 900");
+
+    const result = await lease.commit();
+    // file_write gave the new asset its .meta; the index takes only the .cs.
+    expect(result.written.map(posix).sort()).toEqual([MIXER_REL, PROOFER_REL, `${PROOFER_REL}.meta`].sort());
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL));
+    expect(await indexedText()).toContain("FlourPerBatch = 1200");
+    await lease.release();
+    expect(warnings).toEqual([]);
   }, 60_000);
 
   it("a manager with no code index publishes as before and touches no index", async () => {

@@ -6,6 +6,7 @@ import { validatePath } from "../../security/path-guard.js";
 import { manifestWriteRefusal } from "../../security/framework-package-path.js";
 import { openNoFollow } from "../../security/open-no-follow.js";
 import { GIT_INTERNALS_ERROR, isGitInternalsPath } from "./git-internals-guard.js";
+import { indexRunFileChanges } from "../multi/lease-code-index.js";
 import {
   generateUnityGuid,
   generateMetaContent,
@@ -108,6 +109,9 @@ export class FileWriteTool implements ITool {
           // EEXIST: .meta already exists — skip silently
         }
       }
+
+      // In the checkout itself (no lease), code_search finds it before the next call.
+      await indexRunFileChanges(context, [pathCheck.fullPath]);
 
       const lineCount = content.split("\n").length;
       const metaMsg = metaGenerated ? " (+.meta)" : "";
