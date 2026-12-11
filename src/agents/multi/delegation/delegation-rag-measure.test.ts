@@ -1,20 +1,21 @@
 /**
  * Code context (ragPipeline) in a delegated run: cost and benefit, measured.
  *
- * A delegated orchestrator is built without the root's ragPipeline. With RAG
- * on, the delegate still has the same index on demand: code_search is one of
+ * A delegated orchestrator was built without the root's ragPipeline. With RAG
+ * on, the delegate still had the same index on demand: code_search is one of
  * the parent tools it inherits (tool-registry registers it whenever a pipeline
- * exists). Passing ragPipeline would add the retrieved code to the system
- * prompt of EVERY worker call instead. This file runs the same tasks in both
+ * exists). Passing ragPipeline adds the retrieved code to the system prompt of
+ * EVERY worker call. Measured on a real model (2026-12-11, docs/memory entry
+ * 2026-12-11-a-delegate-gets-the-code-context.md), the owner chose to pass it:
+ * DelegationManager now takes the root's pipeline. This file runs the same tasks in both
  * arms through the real DelegationManager -> real Orchestrator -> real V2
  * runner, with real read-only tools (file_read, grep_search, glob_search,
  * list_directory, code_search) and a real RAGPipeline over a small invented
  * C# project:
  *
- *   tools  — what a delegate gets today: the tools, code_search included.
- *   rag    — the same, plus ragPipeline handed to the delegated construction
- *            through the shared deps the delegated site spreads (no source
- *            change is needed to measure it).
+ *   tools  — what a delegate got before: the tools, code_search included.
+ *   rag    — the same, plus ragPipeline handed to DelegationManager, as
+ *            stage-agents hands it the root's.
  *
  * Per run it records the provider calls, the input and output tokens the
  * provider REPORTED, the wall time, the RAG searches, and whether the answer
@@ -528,10 +529,8 @@ describe("ragPipeline in a delegated run (measured)", () => {
       stradaDeps: { coreInstalled: false, corePath: null, modulesInstalled: false, modulesPath: null, warnings: [] } as never,
       parentTools: toolRegistry.getAllTools(),
       toolMetadataByName: toolRegistry.getMetadataMap(),
-      sharedOrchestratorDeps: {
-        ...sharedDeps(),
-        ...(arm === "rag" ? { ragPipeline: countedRag() } : {}),
-      } as SharedOrchestratorDeps,
+      sharedOrchestratorDeps: sharedDeps(),
+      ...(arm === "rag" ? { ragPipeline: countedRag() } : {}),
       // The anonymous free tier accepts any bearer; a real key is used when one is set.
       apiKeys: { opencode: process.env["OPENCODE_API_KEY"] || "public" },
       // OPENCODE_BASE_URL selects Go (https://opencode.ai/zen/go/v1) as in production; unset = Zen.

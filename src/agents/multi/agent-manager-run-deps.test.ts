@@ -421,7 +421,8 @@ describe("per-agent Orchestrator construction (tripwire over the construction si
  *
  * Each "measured" reason is what delegation/delegation-root-deps-measure.test.ts
  * saw when the option was handed to a real delegated run (2 provider calls,
- * ~13,800 input tokens, a 24,775-char system prompt without it). That file
+ * ~13,800 input tokens, a 24,775-char system prompt without it). ragPipeline
+ * left this list in #66, on delegation/delegation-rag-measure.test.ts' live run. That file
  * cannot see whether a real model answers better with the option, only what
  * the run sends, calls and writes.
  */
@@ -437,17 +438,17 @@ const DELEGATE_EXEMPT: Record<string, string> = {
     "measured: recall is scoped to the person, so a delegate ('sub-agent') finds none of the user's memory and its " +
     "prompt is unchanged; what it does instead is file its brief and answer in the user's memory DB, twice per run " +
     "(two conversation entries under its delegation chat, three embedding calls), where nothing reads them",
-  ragPipeline:
-    "measured: one search per run, which embeds the query itself, and the code context rides on every worker call " +
-    "(+5,392 chars, ~1,350 tokens per call for six ~890-char chunks; RAG_CONTEXT_MAX_TOKENS caps it at 4,000 tokens " +
-    "per call). The delegate reads code with its tools; whether the context is worth that is the owner's cost call",
+  // ragPipeline is passed since #66: measured on a real model, the code context saved a search turn
+  // (docs/memory/entries/2026-12-11-a-delegate-gets-the-code-context.md).
   embeddingProvider:
-    "measured: one embedding of the whole brief per run, read by nothing a delegate has (no memoryManager, no " +
-    "ragPipeline); the prompt and the provider calls are unchanged",
+    "measured: one embedding of the whole brief per run; beside ragPipeline the code search reuses it instead of " +
+    "embedding the query itself, so the run still makes one embedding call; the prompt and the provider calls are " +
+    "unchanged",
   reRetrievalConfig:
     "measured: beside the delegate's instinct retriever it re-asks that retriever once five iterations in, and the " +
-    "insights it gets are already in the prompt (0 tokens, 0 provider calls, same answer); its memory and RAG " +
-    "refreshes need options a delegate does not have",
+    "insights it gets are already in the prompt (0 tokens, 0 provider calls, same answer); its memory refresh needs " +
+    "an option a delegate does not have; its mid-run code re-search, possible since ragPipeline is passed, is not " +
+    "measured",
   goalDecomposer:
     "measured: one extra LLM call per delegation (+2,562 tokens on a ~13,900-token run), all of it charged to the " +
     "delegation's budget since its calls bill through the run's usage hook (task #67); the answer is the same",
