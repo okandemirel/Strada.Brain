@@ -13,7 +13,7 @@ import { isRagIndexableFile, RAG_INDEXABLE_EXTENSIONS } from "../../rag/rag.inte
 const LEASE_NOTE =
   " (indexed from the project this workspace lease was copied from, not from the lease: " +
   "the code index is shared and holds that project's files, so this lease's own edits " +
-  "become searchable when the lease publishes them into that project, which updates the index)";
+  "become searchable only after the lease publishes them and the project is indexed again, at the next start or by a later rag_index)";
 
 /**
  * Tool that allows the LLM to trigger RAG indexing.
@@ -112,8 +112,8 @@ export class RAGIndexTool implements ITool {
         return {
           content:
             `Not indexed: ${filePath} is in this workspace lease but not yet in the project it was copied from. ` +
-            "The code index is shared and holds that project's files; this lease's own files become searchable when " +
-            "the lease publishes them into that project, which updates the index.",
+            "The code index is shared and holds that project's files; this lease's own files become searchable only after " +
+            "the lease publishes them and the project is indexed again, at the next start or by a later rag_index.",
         };
       }
       return {

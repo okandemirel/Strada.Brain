@@ -49,7 +49,8 @@ import {
   TaskStorage,
 } from "../../tasks/index.js";
 import { chatChannelAccessFromConfig, chatInstanceAuthority } from "../../tasks/command-handler.js";
-import { workspaceLeaseManagerOrNone } from "./workspace-lease-setup.js";
+import type { WorkspaceLeaseManager } from "../../agents/multi/workspace-lease-manager.js";
+import { createWorkspaceLeaseManager } from "./workspace-lease-setup.js";
 
 export function initializeRuntimeStateStage(
   params: {
@@ -272,8 +273,6 @@ export async function initializeTaskRuntimeStage(
      * + attribution) for the progress reporter that sends it.
      */
     runResponses?: import("../../tasks/progress-reporter.js").StagedRunResponses;
-    /** The shared code index: a task's lease that publishes into the project updates it. */
-    ragPipeline?: import("../../rag/rag.interface.js").IRAGPipeline;
   },
   deps: TaskRuntimeStageDeps = {},
 ): Promise<TaskRuntimeStageResult> {
@@ -286,12 +285,14 @@ export async function initializeTaskRuntimeStage(
   taskStorage.initialize();
   params.logger.info("Task storage initialized", { dbPath: taskDbPath });
 
-  const workspaceLeaseManager = workspaceLeaseManagerOrNone(
-    params.config.unityProjectPath,
-    params.logger,
-    "Workspace isolation disabled for background executor",
-    params.ragPipeline,
-  );
+  let workspaceLeaseManager: WorkspaceLeaseManager | undefined;
+  try {
+    workspaceLeaseManager = createWorkspaceLeaseManager(params.config.unityProjectPath);
+  } catch (error) {
+    params.logger.warn("Workspace isolation disabled for background executor", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 
   const backgroundExecutorOptions: ConstructorParameters<typeof BackgroundExecutor>[0] = {
     orchestrator: params.orchestrator,

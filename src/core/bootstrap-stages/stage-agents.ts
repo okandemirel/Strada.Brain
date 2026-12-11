@@ -25,7 +25,8 @@ import type { AgentId } from "../../agents/multi/agent-types.js";
 import type { StradaDepsStatus } from "../../config/strada-deps.js";
 import { collectApiKeys } from "../../rag/embeddings/embedding-resolver.js";
 import { collectProviderCredentials } from "../provider-config.js";
-import { workspaceLeaseManagerOrNone } from "./workspace-lease-setup.js";
+import type { WorkspaceLeaseManager } from "../../agents/multi/workspace-lease-manager.js";
+import { createWorkspaceLeaseManager } from "./workspace-lease-setup.js";
 import type { SupervisorBrain } from "../../supervisor/supervisor-brain.js";
 import type { IAIProvider } from "../../agents/providers/provider.interface.js";
 import type { TierRouter } from "../../agents/multi/delegation/tier-router.js";
@@ -205,12 +206,14 @@ export async function initializeMultiAgentDelegationStage(
     const delegationTypes = params.config.delegation.types.length > 0
       ? [...params.config.delegation.types]
       : [...(deps.defaultDelegationTypes ?? DEFAULT_DELEGATION_TYPES)];
-    const workspaceLeaseManager = workspaceLeaseManagerOrNone(
-      params.config.unityProjectPath,
-      params.logger,
-      "Workspace isolation disabled for delegation manager",
-      params.ragPipeline,
-    );
+    let workspaceLeaseManager: WorkspaceLeaseManager | undefined;
+    try {
+      workspaceLeaseManager = createWorkspaceLeaseManager(params.config.unityProjectPath);
+    } catch (error) {
+      params.logger.warn("Workspace isolation disabled for delegation manager", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
 
     const delegationManagerOptions = {
       authorizedPathsStore,
