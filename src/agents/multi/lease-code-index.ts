@@ -168,7 +168,9 @@ export async function indexRunFileChanges(
 ): Promise<void> {
   const index = checkoutCodeIndex(run.projectPath);
   if (!index) return;
+  // Filtered first: a directory delete names up to 2000 files, and each mapping reads the disk.
   const changed = touched
+    .filter(isRagIndexableFile)
     .map((path) => projectRelativeTarget(run.projectPath, path))
     .filter((rel): rel is string => rel !== undefined);
   await indexChangedFiles(index, run.projectPath, changed, RUN_FILE_TOOL, waitMs);
