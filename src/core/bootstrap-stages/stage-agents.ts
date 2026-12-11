@@ -209,6 +209,7 @@ export async function initializeMultiAgentDelegationStage(
       params.config.unityProjectPath,
       params.logger,
       "Workspace isolation disabled for delegation manager",
+      params.ragPipeline,
     );
 
     const delegationManagerOptions = {
