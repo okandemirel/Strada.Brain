@@ -4,8 +4,11 @@ import { RAGIndexTool } from "./rag-index.js";
 import { createToolContext } from "../../test-helpers.js";
 import type { IRAGPipeline, IndexingStats, RAGSearchResult } from "../../rag/rag.interface.js";
 
+// No workspace lease here: rag-index-lease.test.ts runs the tool in a real one.
 vi.mock("../../security/path-guard.js", () => ({
   validatePath: vi.fn().mockResolvedValue({ valid: true, fullPath: "/test/project" }),
+  leaseOwnerRootOf: vi.fn().mockReturnValue(undefined),
+  projectRelativeTarget: vi.fn(),
 }));
 
 vi.mock("node:fs/promises", () => ({

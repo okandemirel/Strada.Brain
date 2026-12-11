@@ -1,12 +1,33 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
-import { validatePath } from "../../security/path-guard.js";
+import { leaseOwnerRootOf, projectRelativeTarget, validatePath } from "../../security/path-guard.js";
 import type { ITool, ToolContext, ToolExecutionResult } from "./tool.interface.js";
 import type { IRAGPipeline } from "../../rag/rag.interface.js";
 import { isRagIndexableFile, RAG_INDEXABLE_EXTENSIONS } from "../../rag/rag.interface.js";
 
 /**
+ * Appended to what the tool reports in a workspace lease, so the run knows
+ * which tree it indexed (see {@link RAGIndexTool}).
+ */
+const LEASE_NOTE =
+  " (indexed from the project this workspace lease was copied from, not from the lease: " +
+  "the code index is shared and holds that project's files, so this lease's own edits " +
+  "become searchable once the lease publishes them)";
+
+/**
  * Tool that allows the LLM to trigger RAG indexing.
+ *
+ * THE INDEX IS SHARED; A LEASE IS NOT. One pipeline serves every run of the
+ * process, and it holds the checkout bootstrap indexed. A run in a workspace
+ * lease works in a copy elsewhere that is deleted when the lease ends.
+ * Indexing that copy put lease paths into the index (and indexProject drops
+ * what its glob did not see, so every checkout path went), and once the lease
+ * was released the root run and later delegates were shown files that no
+ * longer exist (measured, board task #138). So a lease run indexes the
+ * checkout its owner file names, whole or file by file, with that checkout's
+ * content under that checkout's paths. code_search shows those paths to the
+ * lease relative to its root (chunkPathForRun), as it does for bootstrap's.
  *
  * Run without arguments for a full incremental project index.
  * Pass a file_path to re-index a single file after edits.
@@ -55,7 +76,21 @@ export class RAGIndexTool implements ITool {
       return { content: `Error: ${pathCheck.error}`, isError: true };
     }
 
-    const absolutePath = resolve(context.projectPath, filePath);
+    // In a lease: the checkout's copy of the file, at the same project-relative
+    // path, whichever spelling validatePath accepted (relative, the lease's
+    // absolute path, or the checkout's own).
+    const checkout = leaseOwnerRootOf(context.projectPath);
+    let absolutePath = resolve(context.projectPath, filePath);
+    let leaseCopy: string | undefined;
+    if (checkout !== undefined) {
+      const rel = projectRelativeTarget(context.projectPath, filePath);
+      if (rel === undefined) {
+        return { content: `Error: not a file in the project: ${filePath}`, isError: true };
+      }
+      absolutePath = resolve(checkout, rel);
+      leaseCopy = resolve(context.projectPath, rel);
+    }
+    const note = checkout === undefined ? "" : LEASE_NOTE;
 
     // indexFile returns 0 both for "unchanged" and for "no chunker for this
     // extension"; the tool used to report the second as "no changes detected",
@@ -73,6 +108,13 @@ export class RAGIndexTool implements ITool {
     try {
       content = await readFile(absolutePath, "utf-8");
     } catch {
+      if (leaseCopy !== undefined && existsSync(leaseCopy)) {
+        return {
+          content:
+            `Not indexed: ${filePath} is in this workspace lease but not yet in the project it was copied from. ` +
+            "The code index is shared and holds that project's files; this lease's own files become searchable once the lease publishes them.",
+        };
+      }
       return {
         content: `Error: file not found or unreadable: ${filePath}`,
         isError: true,
@@ -84,12 +126,12 @@ export class RAGIndexTool implements ITool {
 
       if (chunksIndexed === 0) {
         return {
-          content: `Skipped: no changes detected in ${filePath}`,
+          content: `Skipped: no changes detected in ${filePath}${note}`,
         };
       }
 
       return {
-        content: `Indexed ${chunksIndexed} chunk(s) from ${filePath}`,
+        content: `Indexed ${chunksIndexed} chunk(s) from ${filePath}${note}`,
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -102,7 +144,8 @@ export class RAGIndexTool implements ITool {
 
   private async indexProject(context: ToolContext): Promise<ToolExecutionResult> {
     try {
-      const stats = await this.rag.indexProject(context.projectPath);
+      const checkout = leaseOwnerRootOf(context.projectPath);
+      const stats = await this.rag.indexProject(checkout ?? context.projectPath);
 
       const changed =
         stats.changedFiles !== undefined ? ` (${stats.changedFiles} changed)` : "";
@@ -119,7 +162,7 @@ export class RAGIndexTool implements ITool {
       return {
         content:
           `Indexed project: ${stats.totalFiles} file(s)${changed}, ` +
-          `${stats.totalChunks} chunk(s) in ${duration}s${emptyNote}`,
+          `${stats.totalChunks} chunk(s) in ${duration}s${emptyNote}${checkout === undefined ? "" : LEASE_NOTE}`,
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
