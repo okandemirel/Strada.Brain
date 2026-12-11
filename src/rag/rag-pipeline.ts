@@ -75,6 +75,22 @@ export class RAGPipeline implements IRAGPipeline {
   /** Every project root indexProject has walked; chunk paths sit under these. */
   private readonly indexedRoots = new Set<string>();
 
+  /**
+   * ONE UPDATE OF A FILE AT A TIME, IN THE ORDER THEY WERE ASKED FOR.
+   *
+   * Bootstrap's indexProject runs in the background while the same boot
+   * salvages crashed leases into the checkout, and runs publish into it. The
+   * walk read a file, embedded it, and stored what it had read: a newer
+   * version published and indexed meanwhile was overwritten with the old one,
+   * and a file an undo had removed came back (board task #141, measured in
+   * rag-pipeline-concurrent-index.test.ts). Now every update of a file waits
+   * for the one asked before it, and the walk reads the file in its own turn.
+   */
+  private readonly fileUpdates = new Map<string, Promise<unknown>>();
+  /** Per file, the number of the last update asked for it (`asked` counts them all). */
+  private readonly lastAsked = new Map<string, number>();
+  private asked = 0;
+
   private stats: IndexingStats = {
     totalFiles: 0,
     totalChunks: 0,
@@ -250,7 +266,24 @@ export class RAGPipeline implements IRAGPipeline {
     if (!isRagIndexableFile(filePath)) {
       return 0;
     }
+    return this.inTurn(filePath, () => this.indexContent(filePath, content));
+  }
 
+  /** Run `update` once every update of `filePath` asked for before it has settled (see fileUpdates). */
+  private inTurn<T>(filePath: string, update: () => Promise<T>): Promise<T> {
+    this.asked += 1;
+    this.lastAsked.set(filePath, this.asked);
+    const previous = this.fileUpdates.get(filePath);
+    const run = previous ? previous.then(update) : update();
+    const settled = run.then(() => undefined, () => undefined);
+    this.fileUpdates.set(filePath, settled);
+    void settled.then(() => {
+      if (this.fileUpdates.get(filePath) === settled) this.fileUpdates.delete(filePath);
+    });
+    return run;
+  }
+
+  private async indexContent(filePath: string, content: string): Promise<number> {
     const contentHash = hashContent(content);
 
     // Skip unchanged files.
@@ -323,8 +356,10 @@ export class RAGPipeline implements IRAGPipeline {
   }
 
   async removeFile(filePath: string): Promise<void> {
-    await this.removeByFile(filePath);
-    this.fileHashes.delete(filePath);
+    await this.inTurn(filePath, async () => {
+      await this.removeByFile(filePath);
+      this.fileHashes.delete(filePath);
+    });
   }
 
   private async removeByFile(filePath: string): Promise<void> {
@@ -339,6 +374,8 @@ export class RAGPipeline implements IRAGPipeline {
     const startTime = Date.now();
     const logger = getLogger();
     this.indexedRoots.add(resolve(projectPath));
+    // Updates asked for after this point are newer than anything the glob below sees.
+    const began = this.asked;
 
     // The glob must match what indexFile accepts. It had drifted to twelve
     // extensions while indexFile only ever chunked .cs, so every .ts/.md/.json
@@ -365,8 +402,8 @@ export class RAGPipeline implements IRAGPipeline {
 
     for (const filePath of files) {
       try {
-        const content = await readFile(filePath, "utf8");
-        const indexed = await this.indexFile(filePath, content);
+        // Read in this file's turn: an update asked for before it has landed, one asked after it lands after.
+        const indexed = await this.inTurn(filePath, async () => this.indexContent(filePath, await readFile(filePath, "utf8")));
         if (indexed > 0) {
           changedFiles++;
         }
@@ -380,13 +417,20 @@ export class RAGPipeline implements IRAGPipeline {
     // A FILE THAT IS GONE MUST STOP ANSWERING. Indexing only walked what
     // exists, so a deleted file's vectors stayed in the store and kept being
     // retrieved as the project's code (Codex 2026-09-13 AG#14).
+    // ...BUT ONLY WHAT IS GONE. The glob is as old as the walk: a file
+    // published, salvaged or put back while it ran is not in it, and its
+    // update, asked for after the walk began, stands (board task #141).
     const present = new Set(files);
     let removedFiles = 0;
     for (const indexed of [...this.fileHashes.keys()]) {
       if (present.has(indexed)) continue;
+      if ((this.lastAsked.get(indexed) ?? 0) > began) continue;
       try {
-        await this.removeByFile(indexed);
-        this.fileHashes.delete(indexed);
+        // An update asked for from here on lands after this removal.
+        await this.inTurn(indexed, async () => {
+          await this.removeByFile(indexed);
+          this.fileHashes.delete(indexed);
+        });
         removedFiles++;
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : String(err);
