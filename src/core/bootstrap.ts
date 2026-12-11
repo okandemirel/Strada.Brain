@@ -1706,6 +1706,7 @@ async function bootstrapImpl(
     toolRegistry,
     // LRN-20b: background answers carry their run's warning footer and attribution.
     runResponses: learningResult.pipeline?.getResponseAttributions(),
+    ragPipeline,
   });
   commandHandler.setVaultRegistry(vaultRegistry);
   if (taskStorage) {

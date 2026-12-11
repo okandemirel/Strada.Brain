@@ -23,6 +23,7 @@ import {
 } from "./workspace-change-review.js";
 import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 export type { WorkspaceCommitResult } from "./workspace-commit-result.js";
+import { indexPublishedFiles, type PublishedCodeIndex } from "./lease-code-index.js";
 
 export type WorkspaceLeaseKind = "git-worktree" | "temp-copy";
 
@@ -111,6 +112,8 @@ export interface WorkspaceLeaseManagerOptions {
   readonly additionalExcludes?: readonly string[];
   /** How long publication waits for the project write lock before reporting the commit unfinished. */
   readonly projectLockTimeoutMs?: number;
+  /** The shared code index: a commit into the project updates it with what it published (lease-code-index.ts). */
+  readonly codeIndex?: PublishedCodeIndex;
 }
 
 const DEFAULT_LEASE_ROOT = join(os.tmpdir(), "strada-workspaces");
@@ -614,6 +617,7 @@ export class WorkspaceLeaseManager {
   private readonly replayedLeaseCommits = new Map<string, Set<string>>();
   private readonly worktreeTimeoutMs: number;
   private readonly projectLockTimeoutMs: number;
+  private readonly codeIndex?: PublishedCodeIndex;
   /** Leases whose commit list could not be read in full; their replay may not move HEAD. */
   private readonly unreadableLeaseCommits = new Set<string>();
   private readonly submoduleTimeoutMs: number;
@@ -662,6 +666,7 @@ export class WorkspaceLeaseManager {
     this.commandRunner = options.commandRunner ?? runProcess;
     this.worktreeTimeoutMs = options.worktreeTimeoutMs ?? DEFAULT_WORKTREE_TIMEOUT_MS;
     this.projectLockTimeoutMs = options.projectLockTimeoutMs ?? 300_000;
+    this.codeIndex = options.codeIndex;
     this.submoduleTimeoutMs = options.submoduleTimeoutMs ?? DEFAULT_SUBMODULE_TIMEOUT_MS;
     this.fallbackExcludes = options.additionalExcludes?.length
       ? new Set([...BASE_FALLBACK_COPY_EXCLUDES, ...options.additionalExcludes])
@@ -998,8 +1003,8 @@ export class WorkspaceLeaseManager {
 
     let released = false;
     const lease: WorkspaceLease = {
-      commit: async () =>
-        this.commitLease(sourceRoot, workspacePath, leaseSeed, sourceSeed, seedHead, join(
+      commit: async () => {
+        const result = await this.commitLease(sourceRoot, workspacePath, leaseSeed, sourceSeed, seedHead, join(
           // ALWAYS the project, never the source: a lease derived from another
           // lease quarantined its conflicts inside the PARENT workspace, which
           // release() then deleted — the losing writer's work vanished with
@@ -1008,7 +1013,10 @@ export class WorkspaceLeaseManager {
           ".strada",
           "lease-conflicts",
           id.slice(0, 8),
-        )),
+        ));
+        await indexPublishedFiles(this.codeIndex, workspacePath, sourceRoot, result);
+        return result;
+      },
       id,
       kind,
       sourceRoot,
