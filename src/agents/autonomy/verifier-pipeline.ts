@@ -16,6 +16,18 @@ import {
 } from "./completion-review.js";
 import { MAX_UNITY_ERROR_ATTEMPTS, type VerificationState } from "./self-verification.js";
 import { FAILED_TERMINAL_KEYS, systemStampsIn } from "./terminal-outcome.js";
+import {
+  measureVerificationTooling,
+  decideUnverifiableExit,
+  recordUnverifiedNotice,
+  resetUnverifiableState,
+  unverifiableFailureCheck,
+  unverifiableRunKey,
+  type ToolsRoot,
+  type UnverifiableDecision,
+  type VerificationToolingRecord,
+} from "./verifier-pipeline-unverifiable.js";
+export type { ToolsRootDeps } from "./verifier-pipeline-unverifiable.js";
 
 export type VerifierName =
   | "build"
@@ -24,7 +36,8 @@ export type VerifierName =
   | "logs"
   | "completion-review"
   | "unity-console"
-  | "same-error-repeat";
+  | "same-error-repeat"
+  | "unverifiable-failure";
 
 export type VerifierCheckStatus = "clean" | "issues" | "not_applicable";
 export type VerifierPipelineDecision = "approve" | "continue" | "replan";
@@ -44,6 +57,10 @@ export interface VerifierPipelineEvidence extends CompletionReviewEvidence {
   readonly conformanceRequired: boolean;
   readonly consecutiveSameErrors: number;
   readonly repeatedErrorSignature: string | null;
+  /** What the run's tool registry said about verification; null when it could not be measured, absent when no failure was open. */
+  readonly verificationTooling?: VerificationToolingRecord | null;
+  /** Every input of the unverifiable-failure exit, what was read and what it decided; set when a failure is open. */
+  readonly unverifiableDecision?: UnverifiableDecision;
 }
 
 export interface VerifierPipelinePlan {
@@ -66,7 +83,23 @@ export interface VerifierPipelineResult {
   readonly stageResults?: readonly CompletionReviewStageResult[];
 }
 
-export function planVerifierPipeline(params: {
+/**
+ * The plan, and the notice the run's final answer carries: set only by a
+ * verdict that lets the run end (approve) with the unverifiable-failure exit
+ * open, cleared by every other verdict.
+ */
+export function planVerifierPipeline(params: PlanVerifierPipelineParams): VerifierPipelinePlan {
+  const plan = planVerifierChecks(params);
+  recordUnverifiedNotice(
+    unverifiableRunKey(params.chatId, params.taskStartedAtMs),
+    plan.initialDecision === "approve" ? plan.evidence.unverifiableDecision?.notice : undefined,
+  );
+  return plan;
+}
+
+type PlanVerifierPipelineParams = Parameters<typeof planVerifierChecks>[0];
+
+function planVerifierChecks(params: {
   prompt: string;
   draft: string;
   state: AgentState;
@@ -78,8 +111,15 @@ export function planVerifierPipeline(params: {
   chatId: string;
   taskStartedAtMs: number;
   buildToolsAvailable?: boolean;
+  /** The tools this run was offered: the record "nothing here can verify" is read from. */
+  availableToolNames?: readonly string[];
+  /** The orchestrator's project root: the tree read when `toolsRoot` is not passed. */
+  projectPath?: string;
+  /** Where the run's tools write (its lease, else the project root): the tree the exit reads and measures paths in. */
+  toolsRoot?: ToolsRoot;
 }): VerifierPipelinePlan {
-  const evidence = collectVerifierPipelineEvidence({
+  const root = params.toolsRoot?.path ?? params.projectPath;
+  const collected = collectVerifierPipelineEvidence({
     state: params.state,
     task: params.task,
     verificationState: params.verificationState,
@@ -88,7 +128,35 @@ export function planVerifierPipeline(params: {
     taskStartedAtMs: params.taskStartedAtMs,
     draft: params.draft,
     conformanceGate: params.conformanceGate,
+    projectPath: root,
   });
+  // A failure answered by a later success in a run where nothing can check
+  // it: decided from the record, one row per input, the draft never opening it
+  // (verifier-pipeline-unverifiable.ts says when, and why). The project tree
+  // is scanned only then: a verdict with no open failure needs none of it.
+  const runKey = unverifiableRunKey(params.chatId, params.taskStartedAtMs);
+  const tooling = collected.recentFailures.length > 0
+    ? measureVerificationTooling(params.availableToolNames, params.state.taskDescription, root, params.state.stepResults, params.toolsRoot, params.projectPath)
+    : undefined;
+  const decision = tooling !== undefined
+    ? decideUnverifiableExit({
+      evidence: collected,
+      tooling,
+      toolNames: params.availableToolNames,
+      taskDescription: params.state.taskDescription,
+      projectPath: root,
+      lastVerificationAt: params.verificationState.lastVerificationAt,
+      draft: params.draft,
+      runKey,
+      prompt: params.prompt,
+    })
+    : undefined;
+  const evidence: VerifierPipelineEvidence = {
+    ...collected,
+    ...(tooling !== undefined ? { verificationTooling: tooling } : {}),
+    ...(decision ? { unverifiableDecision: decision } : {}),
+  };
+  const unverifiable = decision?.opens === true ? decision : null;
 
   const checks: VerifierCheck[] = [];
   // Exhausted debt takes the gating path whatever the tooling says: with the
@@ -106,9 +174,11 @@ export function planVerifierPipeline(params: {
   // completion over unreproduced failures precisely when nothing could have
   // verified it. Keep it active; the honest terminal failure report remains the
   // one accepted way out when the tooling truly cannot come back.
-  const targetedCheck = params.buildToolsAvailable === false && evidence.hasTerminalFailureReport
-    ? null
-    : buildTargetedReproVerifierCheck(evidence);
+  const targetedCheck = unverifiable
+    ? unverifiableFailureCheck(unverifiable, evidence, runKey)
+    : params.buildToolsAvailable === false && evidence.hasTerminalFailureReport
+      ? null
+      : buildTargetedReproVerifierCheck(evidence);
   if (targetedCheck) {
     checks.push(targetedCheck);
   }
@@ -130,7 +200,7 @@ export function planVerifierPipeline(params: {
     checks.push(sameErrorCheck);
   }
 
-  const unverifiedFailureCheck = buildUnverifiedFailureVerifierCheck(evidence);
+  const unverifiedFailureCheck = unverifiable ? null : buildUnverifiedFailureVerifierCheck(evidence);
   if (unverifiedFailureCheck) {
     checks.push(unverifiedFailureCheck);
   }
@@ -376,6 +446,7 @@ function buildFailureWithoutAttemptGate(evidence: VerifierPipelineEvidence): str
 const noWorkGateEmissions = new Map<string, number>();
 /** Test hook: forget every run's no-work gate count. */
 export function resetNoWorkEvidenceGates(): void {
+  resetUnverifiableState();
   zeroAttemptFailureGates.clear();
   unpaidDebtGateEmissions.clear();
   noWorkGateEmissions.clear();
@@ -424,6 +495,8 @@ export function collectVerifierPipelineEvidence(params: {
   taskStartedAtMs: number;
   draft: string;
   conformanceGate: string | null;
+  /** The root the run's tools write in: where a failed write is measured. */
+  projectPath?: string;
 }): VerifierPipelineEvidence {
   // Detect consecutive same errors — SINCE THE LAST REPAIR. Successful steps
   // were filtered out before the streak was counted, so three identical
@@ -469,6 +542,7 @@ export function collectVerifierPipelineEvidence(params: {
       logEntries: params.logEntries,
       chatId: params.chatId,
       taskStartedAtMs: params.taskStartedAtMs,
+      projectPath: params.projectPath,
     }),
     task: params.task,
     hasTerminalFailureReport: isTerminalFailureReport(params.draft),
@@ -786,7 +860,9 @@ function buildVerifierPipelineGate(
     : "[VERIFIER PIPELINE] Internal verification is not clean yet.";
   const tail = decision === "replan"
     ? "Preserve the useful evidence, discard the failing approach, create a new plan, and continue only after the new path has a clean verifier result."
-    : "Continue internally. Resolve the failing verifier checks, rerun the relevant verification, and only then declare the task complete.";
+    : checks.every((check) => check.name === "unverifiable-failure")
+      ? "Nothing can be verified here: rewrite the report without claiming a check, and finish."
+      : "Continue internally. Resolve the failing verifier checks, rerun the relevant verification, and only then declare the task complete.";
 
   return [
     header,

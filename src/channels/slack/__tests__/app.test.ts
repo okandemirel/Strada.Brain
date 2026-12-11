@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from "vitest";
 import { createLogger } from "../../../utils/logger.js";
 import { SlackChannel } from "../app.js";
+import { fakeKey } from "../../../tests/helpers/fake-key.js";
 
 // Initialize logger before any tests run
 beforeAll(() => {
@@ -76,7 +77,7 @@ vi.mock("../../../utils/media-processor.js", () => ({
 describe("SlackChannel", () => {
   let channel: SlackChannel;
   const mockConfig = {
-    botToken: "xoxb-test-token",
+    botToken: fakeKey("xoxb-", "test-token"),
     signingSecret: "test-secret",
     appToken: "xapp-test-token",
     socketMode: true,
@@ -749,7 +750,7 @@ describe("SlackChannel file extraction", () => {
   let capturedMessageCallback: ((args: { message: any; say: any }) => Promise<void>) | null = null;
 
   const mockConfig = {
-    botToken: "xoxb-test-token",
+    botToken: fakeKey("xoxb-", "test-token"),
     signingSecret: "test-secret",
     appToken: "xapp-test-token",
     socketMode: true,
@@ -940,7 +941,7 @@ describe("SlackChannel file extraction", () => {
     await capturedMessageCallback!({ message, say });
 
     expect(mockDownloadMedia).toHaveBeenCalledWith("https://files.slack.com/secret", {
-      headers: { Authorization: "Bearer xoxb-test-token" },
+      headers: { Authorization: "Bearer " + fakeKey("xoxb-", "test-token") },
     });
   });
 
@@ -1117,7 +1118,7 @@ describe("SlackChannel file extraction", () => {
 // posted as, and a reaction is reported by the ts of the message it is on.
 describe("SlackChannel response attribution (LRN-20b)", () => {
   const config = {
-    botToken: "xoxb-test-token",
+    botToken: fakeKey("xoxb-", "test-token"),
     signingSecret: "test-secret",
     appToken: "xapp-test-token",
     socketMode: true,

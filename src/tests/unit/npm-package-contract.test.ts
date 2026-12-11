@@ -60,6 +60,9 @@ describe.skipIf(process.platform === "win32")("npm pack contents", () => {
       "dist/skills/bundled/hello-world/SKILL.md",
       "dist/dashboard/templates/dashboard.js",
       "scripts/source-launcher.mjs",
+      // The publish guard makes a publish write it; `files` must also ship it,
+      // or the overrides it carries never reach a consumer's install.
+      "npm-shrinkwrap.json",
     ];
     const excluded = [
       "dist/tests/helpers/mock-provider.js",
@@ -86,6 +89,13 @@ describe.skipIf(process.platform === "win32")("npm pack contents", () => {
 
   it("does not rely on a root .npmignore, which `files` overrides", () => {
     expect(existsSync(path.join(repoRoot, ".npmignore"))).toBe(false);
+  });
+
+  it("names the GitHub repository, which npm provenance matches against the publishing workflow", () => {
+    const pkg = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")) as {
+      repository?: { url?: string };
+    };
+    expect(pkg.repository?.url).toBe("git+https://github.com/okandemirel/Strada.Brain.git");
   });
 });
 

@@ -7,6 +7,7 @@
  * caller maps back to the loop control flow (`continue`, `return`, etc.).
  */
 
+import type { ParentRunScope } from "../agent-core/runner/agent-runner.js";
 import type { AgentState } from "./agent-state.js";
 import type { ConversationMessage, ProviderResponse } from "./providers/provider.interface.js";
 import type {
@@ -28,13 +29,17 @@ import type {
   LoopRecoveryIntervention,
   WorkerRunCollector,
 } from "./orchestrator-intervention-pipeline.js";
+import {
+  runBgLoopRecovery as runBgLoopRecoveryWith,
+  runInteractiveLoopRecovery,
+  type LoopRecoveryKind,
+} from "./orchestrator-loop-recovery-call.js";
 import type { ClarificationContext } from "./orchestrator-clarification.js";
 import { isTerminalFailureReport } from "./autonomy/verifier-pipeline.js";
 import {
   decideUserVisibleBoundary as decideUserVisibleBoundaryHelper,
 } from "./orchestrator-clarification.js";
 import {
-  handleBackgroundLoopRecovery as handleBackgroundLoopRecoveryPipeline,
   resolveVerifierIntervention as resolveVerifierInterventionPipeline,
   resolveDraftClarificationIntervention as resolveDraftClarificationInterventionPipeline,
   resolveVisibleDraftDecision as resolveVisibleDraftDecisionPipeline,
@@ -146,6 +151,8 @@ export interface EndTurnCoreContext {
   readonly recordPhaseOutcome: (params: RecordPhaseOutcomeParams) => void;
   readonly buildPhaseOutcomeTelemetry: (params: BuildPhaseOutcomeTelemetryParams) => PhaseOutcomeTelemetry | undefined;
   readonly usageHandler: ((usage: TaskUsageEvent) => void) | undefined;
+  /** The calling run's scope, lent to a loop-recovery delegate (see ParentRunScope). */
+  readonly parentRun?: ParentRunScope;
 }
 
 export interface BgEndTurnContext extends EndTurnCoreContext {
@@ -189,13 +196,6 @@ export interface InteractiveEndTurnContext extends EndTurnCoreContext {
   readonly profileLanguage: string | undefined;
   readonly progressAssessmentEnabled?: boolean;
   readonly controlLoopTracker?: ControlLoopTracker;
-  // Consensus-related — type-erased to avoid coupling to ProviderCapabilities/ConfidenceEstimator
-  readonly runTextConsensusIfCritical: (params: {
-    agentState: AgentState;
-    responseText: string;
-    prompt: string;
-    providerName: string;
-  }) => Promise<void>;
 }
 
 // ─── Private helper: applyBgLoopRecoveryResult ─────────────────────────────────
@@ -251,75 +251,10 @@ function applyBgLoopRecoveryResult(
   return { flow: "continue", newState: agentState };
 }
 
-// ─── Background loop recovery pipeline call helper ─────────────────────────────
-
-async function runBgLoopRecovery(
-  ctx: BgEndTurnContext,
-  agentState: AgentState,
-  kind: Parameters<typeof handleBackgroundLoopRecoveryPipeline>[0]["kind"],
-  reason: string,
-  gate: string | undefined,
-): Promise<LoopRecoveryIntervention> {
-  return handleBackgroundLoopRecoveryPipeline({
-    chatId: ctx.chatId,
-    identityKey: ctx.identityKey,
-    prompt: ctx.prompt,
-    title: ctx.progressTitle,
-    language: ctx.progressLanguage,
-    state: agentState,
-    strategy: ctx.executionStrategy,
-    tracker: ctx.controlLoopTracker,
-    executionJournal: ctx.executionJournal,
-    kind,
-    reason,
-    gate,
-    iteration: ctx.iteration,
-    availableToolNames: ctx.currentToolNames,
-    selfVerification: ctx.selfVerification,
-    usageHandler: ctx.usageHandler,
-    onProgress: ctx.emitProgress,
-    session: ctx.session,
-    workerCollector: ctx.workerCollector,
-    workspaceLease: ctx.workspaceLease,
-    daemonMode: ctx.daemonMode ?? false,
-    progressAssessmentEnabled: ctx.progressAssessmentEnabled,
-    taskStartedAtMs: ctx.taskStartedAtMs,
-  }, ctx.interventionDeps);
-}
-
-async function runInteractiveLoopRecovery(
-  ctx: InteractiveEndTurnContext,
-  agentState: AgentState,
-  kind: Parameters<typeof handleBackgroundLoopRecoveryPipeline>[0]["kind"],
-  reason: string,
-  gate: string | undefined,
-): Promise<LoopRecoveryIntervention | null> {
-  if (!ctx.controlLoopTracker) {
-    return null;
-  }
-
-  return handleBackgroundLoopRecoveryPipeline({
-    chatId: ctx.chatId,
-    identityKey: ctx.identityKey,
-    prompt: ctx.prompt,
-    title: ctx.prompt.replace(/\s+/g, " ").trim().slice(0, 80) || "Task",
-    state: agentState,
-    strategy: ctx.executionStrategy,
-    tracker: ctx.controlLoopTracker,
-    executionJournal: ctx.executionJournal,
-    kind,
-    reason,
-    gate,
-    iteration: agentState.iteration,
-    availableToolNames: ctx.currentToolNames,
-    selfVerification: ctx.selfVerification,
-    usageHandler: ctx.usageHandler,
-    onProgress: () => {},
-    session: ctx.session,
-    progressAssessmentEnabled: ctx.progressAssessmentEnabled,
-    taskStartedAtMs: ctx.taskStartedAtMs,
-  }, ctx.interventionDeps);
-}
+/** A loop-recovery call after its context: the state, the kind, the reason and the gate. */
+type LoopRecoveryCall = [agentState: AgentState, kind: LoopRecoveryKind, reason: string, gate: string | undefined];
+const runBgLoopRecovery = (ctx: BgEndTurnContext, ...call: LoopRecoveryCall) =>
+  runBgLoopRecoveryWith(ctx, ctx.daemonMode ?? false, ...call);
 
 // ─── Background end-turn handler ────────────────────────────────────────────────
 
@@ -839,20 +774,6 @@ export async function handleInteractiveEndTurn(
     return { flow: "continue", newState };
   }
 
-  // 3. Consensus for text-only responses on critical tasks
-  if (ctx.responseText) {
-    try {
-      await ctx.runTextConsensusIfCritical({
-        agentState,
-        responseText: ctx.responseText,
-        prompt: ctx.prompt,
-        providerName: ctx.currentAssignment.providerName,
-      });
-    } catch {
-      // Consensus failure is non-fatal
-    }
-  }
-
   // 4. Visibility decision pipeline
   if (ctx.responseText) {
     const visibilityDecision = await resolveVisibleDraftDecisionPipeline({
@@ -891,8 +812,7 @@ export async function handleInteractiveEndTurn(
           newState: transitionToVerifierReplanModel(agentState, ctx.responseText),
         };
       }
-      ctx.session.messages.push({ role: "assistant", content: ctx.responseText });
-      ctx.session.messages.push({ role: "user", content: loopRecovery?.gate ?? visibilityDecision.gate });
+      pushContinuationMessages(ctx, loopRecovery?.gate ?? visibilityDecision.gate);
       return { flow: "continue", newState: agentState };
     }
 

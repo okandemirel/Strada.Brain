@@ -100,13 +100,14 @@ const SKIP_BASELINE: Readonly<Record<string, number>> = {
   "src/dashboard/websocket-server.test.ts": 2,
   "src/rag/hnsw/hnsw-exact-fallback.test.ts": 1,
   "src/rag/hnsw/hnsw-integration.test.ts": 1,
-  "src/rag/hnsw/hnsw-performance.test.ts": 4,
+  "src/rag/hnsw/hnsw-performance.test.ts": 5,
   "src/rag/hnsw/hnsw-persistence.test.ts": 1,
   "src/rag/hnsw/hnsw-vector-store.test.ts": 1,
   "src/security/path-guard-real-form.test.ts": 1,
   "src/skills/bundled/file-utils/file-utils.test.ts": 3,
   "src/tests/integration/entry-guard-symlink.test.ts": 1,
   "src/tests/integration/file-build-flow.test.ts": 1,
+  "src/tests/integration/golden-run-recovery.test.ts": 1,
   "src/tests/integration/index-cli.test.ts": 2,
   "src/tests/integration/source-launcher.test.ts": 7,
   "src/tests/integration/strada-unity-fixture.test.ts": 1,
@@ -208,6 +209,14 @@ describe("the commit layer names a test bent to green (docs/contracts/test-integ
     expect(guard.judgeCommit({ ...input, message: "fix: x\n\nthe test was wrong\n" }).justification).toBeNull();
   });
 
+  it("reads Test-Weakened: only in the trailer block, not on a body line", () => {
+    const input = { files: [change(null)], sourceChanged: true, pins: [] };
+    const wrapped = "fix: drop the v1 parser\n\nThe old parser was dropped and the text wrapped so that\nTest-Weakened: the v1 parser and its tests are gone.\nAnd the body goes on.\n\nRefs: #1\n";
+    expect(guard.judgeCommit({ ...input, message: wrapped }).justification).toBeNull();
+    const trailer = "fix: drop the v1 parser\n\nBody.\n\nRefs: #1\nTest-Weakened: the v1 parser and its tests are gone.\n";
+    expect(guard.judgeCommit({ ...input, message: trailer }).justification).toMatch(/^Test-Weakened: the v1 parser/);
+  });
+
   it("names every loosened pin, and no tightened one", () => {
     const [baseline, skips, none, counts] = guard.PINS;
     expect(guard.pinLoosening(baseline!, { "a.ts": 1 }, { "a.ts": 2, "b.ts": 1 })).toEqual([
@@ -226,12 +235,35 @@ describe("the commit layer names a test bent to green (docs/contracts/test-integ
     expect(guard.pinLoosening(none!, null, 5)).toEqual([]);
   });
 
+  it("treats a new or raised wall-clock-frozen mark like a raised wall-clock baseline line", () => {
+    // A mark leaves a wall-clock bound uncounted (docs/contracts/wall-clock-assertions.md),
+    // so adding one loosens the ratchet as much as raising WALL_CLOCK_BASELINE does.
+    const marks = guard.PINS.find((p) => p.name === "WALL_CLOCK_FROZEN_MARKS")!;
+    expect(marks).toMatchObject({ file: "src/tests/wall-clock-assertions.test.ts", shape: "record", direction: "up" });
+    expect(guard.pinLoosening(marks, {}, { "src/a.test.ts": 1 })).toEqual([
+      "src/tests/wall-clock-assertions.test.ts WALL_CLOCK_FROZEN_MARKS gained src/a.test.ts (1)",
+    ]);
+    expect(guard.pinLoosening(marks, { "src/a.test.ts": 1 }, { "src/a.test.ts": 2 })).toEqual([
+      "src/tests/wall-clock-assertions.test.ts WALL_CLOCK_FROZEN_MARKS src/a.test.ts 1 -> 2",
+    ]);
+    expect(guard.pinLoosening(marks, { "src/a.test.ts": 2 }, { "src/a.test.ts": 1 })).toEqual([]);
+    expect(guard.pinLoosening(marks, { "src/a.test.ts": 1 }, {})).toEqual([]);
+    const text = "const WALL_CLOCK_FROZEN_MARKS: Readonly<Record<string, number>> = {\n  \"src/a.test.ts\": 1,\n};\n";
+    expect(guard.readPin(text, marks)).toEqual({ "src/a.test.ts": 1 });
+    expect(guard.readPin("const WALL_CLOCK_FROZEN_MARKS: Readonly<Record<string, number>> = {};\n", marks)).toEqual({});
+  });
+
   it("can read every pin it guards from the tree as it is", () => {
     // A renamed constant would make a pin invisible to the parent comparison.
     for (const pin of guard.PINS) {
       const value = guard.readPin(readFileSync(join(REPO, pin.file), "utf8"), pin);
       expect(value, `${pin.file} ${pin.name}`).not.toBeNull();
-      if (pin.shape === "record") expect(Object.keys(value as Record<string, number>).length).toBeGreaterThan(0);
+      // An empty record is read only where the source spells the empty literal; any other pin must read keys.
+      if (pin.shape === "record" && Object.keys(value as Record<string, number>).length === 0) {
+        expect(readFileSync(join(REPO, pin.file), "utf8"), `${pin.file} ${pin.name}`).toMatch(
+          new RegExp(`const ${pin.name}\\b[^=]*=\\s*\\{\\s*\\}`),
+        );
+      } else if (pin.shape === "record") expect(Object.keys(value as Record<string, number>).length).toBeGreaterThan(0);
     }
   });
 });

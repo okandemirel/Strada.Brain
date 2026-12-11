@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
 import { TaskExecutionStore } from "./task-execution-store.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 describe("TaskExecutionStore", () => {
   let db: Database.Database;
@@ -53,7 +54,7 @@ describe("TaskExecutionStore", () => {
   });
 
   it("stores summaries and snapshots with secrets redacted (MEM-21)", () => {
-    const token = "ghp_abcdefghijklmnopqrstuvwxyz123456";
+    const token = fakeKey("ghp_", "abcdefghijklmnopqrstuvwxyz123456");
     store.updateSessionSummary(
       "user-1",
       `User pasted ${token} while configuring the CI upload.`,

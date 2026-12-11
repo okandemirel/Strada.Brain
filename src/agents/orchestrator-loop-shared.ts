@@ -22,9 +22,13 @@ import type {
 } from "../agent-core/routing/routing-types.js";
 import type { SupervisorAssignment, SupervisorExecutionStrategy } from "./orchestrator-supervisor-routing.js";
 import type { ConfidenceEstimator } from "../agent-core/routing/confidence-estimator.js";
+import type { ConsensusConfig } from "../agent-core/routing/consensus-manager.js";
+import type { TaskClassifier } from "../agent-core/routing/task-classifier.js";
 import type { MemoryRefresher } from "./memory-refresher.js";
 import type { ProviderResponse } from "./providers/provider.interface.js";
 import { getLoggerSafe } from "../utils/logger.js";
+import type { PhaseCallSplit } from "../agent-core/engine/phase-write-access.js";
+import { pushSystemTurn } from "./orchestrator-session-manager-task-turn.js";
 
 /**
  * The first clause of a prompt — the ≤2s intent-ack fallback shared by the v1 port's
@@ -49,7 +53,15 @@ export function firstClause(prompt: string): string {
 export interface ExecuteAndTrackToolsParams {
   chatId: string;
   responseText: string;
+  /** The calls that run. Only these are executed and tracked. */
   toolCalls: ToolCall[];
+  /**
+   * The model turn's calls as the spine split them by phase, when it did
+   * (agent-core/engine/phase-write-access.ts): the assistant turn carries every call the model
+   * made (`asMade`), and a refused one is answered in the session by its refusal and reaches no
+   * tracker. Absent, the turn's calls are `toolCalls`.
+   */
+  split?: PhaseCallSplit;
   session: { messages: ConversationMessage[] };
   executeToolCalls: (chatId: string, toolCalls: ToolCall[], opts: Record<string, unknown>) => Promise<ToolResult[]>;
   executeOptions: Record<string, unknown>;
@@ -75,37 +87,42 @@ export async function executeAndTrackTools(
     chatId,
     responseText,
     toolCalls,
+    split,
     session,
     executeToolCalls,
     executeOptions,
     trackingParams,
   } = params;
+  const asMade = split?.asMade ?? toolCalls;
 
-  // Push the assistant message with tool_calls into the session
+  // Push the assistant message with tool_calls into the session: every call the model made.
   session.messages.push({
     role: "assistant",
     content: responseText,
-    tool_calls: toolCalls,
+    tool_calls: [...asMade],
   });
 
   let toolResults: ToolResult[] | undefined;
   try {
-    // Execute all tool calls
-    toolResults = await executeToolCalls(chatId, toolCalls, executeOptions);
+    // Execute the calls that run; a turn whose every call was refused runs and tracks nothing.
+    toolResults = toolCalls.length > 0 ? await executeToolCalls(chatId, toolCalls, executeOptions) : [];
 
     // Autonomy tracking
-    trackAndRecordToolResults({
-      chatId,
-      toolCalls,
-      toolResults,
-      ...trackingParams,
-    });
+    if (toolCalls.length > 0) {
+      trackAndRecordToolResults({
+        chatId,
+        toolCalls,
+        toolResults,
+        ...trackingParams,
+      });
+    }
   } catch (error) {
     // The tool_use turn is already in the session, and sessions persist: left
     // without its tool_result, every later request on the chat is rejected.
-    // Answer every call id — with the real result where one exists — then let
-    // the caller see the failure.
-    session.messages.push({ role: "user", content: toolResultsOrFailure(toolCalls, toolResults, error) });
+    // Answer every call id — with the real result or the refusal where one
+    // exists — then let the caller see the failure.
+    const answered = [...(toolResults ?? []), ...(split?.refusals.values() ?? [])];
+    session.messages.push({ role: "user", content: toolResultsOrFailure(asMade, answered, error) });
     throw error;
   }
 
@@ -244,7 +261,7 @@ export interface ConsensusContext {
   consensusManager: ConsensusVerificationParams["consensusManager"];
   confidenceEstimator: ConfidenceEstimator;
   providerManager: { listAvailable(): unknown[] };
-  taskClassifier: { classify(prompt: string): TaskClassification };
+  taskClassifier: Pick<TaskClassifier, "classify" | "classifyToolCall">;
   prompt: string;
   responseText: string;
   toolCalls: readonly ToolCall[];
@@ -267,11 +284,32 @@ export interface ConsensusContext {
 }
 
 /**
- * Classifies the task, estimates confidence, and runs consensus verification
- * if the necessary services are available.
- *
- * This encapsulates the identical 20-line param-assembly + call pattern
- * that appears in both the BG and Interactive tool-execution paths.
+ * The consensus modes an owner turns on by name. "auto" is CONSENSUS_MODE's default
+ * (config-schema.ts), and under it a tool turn has never been reviewed: the gate below read the
+ * prompt's class, which is never critical. Opening it for "auto" would start a paid reviewer call
+ * on every low-confidence destructive turn of every default run, so the default stays as it was.
+ */
+const TOOL_TURN_CONSENSUS_MODES: ReadonlySet<ConsensusConfig["mode"]> = new Set(["always", "critical-only"]);
+
+/**
+ * What a tool turn is reviewed as: the first call that ran which the classifier rates critical
+ * (classifyToolCall: a destructive tool), or nothing. The PROMPT's class gated this before, and
+ * TaskClassifier.classify never rates a prompt critical — so no tool turn reached the
+ * ConsensusManager, in any mode. The call is what ran, in any language the prompt was written in.
+ */
+function criticalToolTurnClass(ctx: ConsensusContext): TaskClassification | undefined {
+  if (!TOOL_TURN_CONSENSUS_MODES.has(ctx.consensusManager.mode)) return undefined;
+  for (const tc of ctx.toolCalls) {
+    const callClass = ctx.taskClassifier.classifyToolCall(tc.name, tc.input);
+    if (callClass.criticality === "critical" || callClass.type === "destructive-operation") return callClass;
+  }
+  return undefined;
+}
+
+/**
+ * Classifies the step, estimates confidence, and runs consensus verification
+ * if the necessary services are available. A tool turn is classified by its
+ * calls (criticalToolTurnClass); a turn with no calls by its prompt.
  *
  * Non-fatal: any error is caught and swallowed.
  */
@@ -281,14 +319,8 @@ export async function runConsensusIfAvailable(
   if (!ctx.consensusManager || !ctx.confidenceEstimator) return undefined;
 
   try {
-    const taskClass = ctx.taskClassifier.classify(ctx.prompt);
-    if (
-      ctx.toolCalls.length > 0 &&
-      taskClass.criticality !== "critical" &&
-      taskClass.type !== "destructive-operation"
-    ) {
-      return undefined;
-    }
+    const taskClass = ctx.toolCalls.length > 0 ? criticalToolTurnClass(ctx) : ctx.taskClassifier.classify(ctx.prompt);
+    if (taskClass === undefined) return undefined;
     const confidence = ctx.confidenceEstimator.estimate({
       task: taskClass,
       providerName: ctx.currentAssignment.providerName,
@@ -358,7 +390,8 @@ export const MAX_TOKENS_CONTINUATION_GATE =
 
 /**
  * Appends the current assistant response (if any) and a user continuation gate
- * into the session message list.
+ * into the session message list. The gate is a system turn (pushSystemTurn):
+ * the model reads it, the reads of what the user last said pass over it.
  *
  * Shared between orchestrator-reflection-handler and orchestrator-end-turn-handler.
  */
@@ -369,5 +402,5 @@ export function pushContinuationMessages(
   if (ctx.responseText) {
     ctx.session.messages.push({ role: "assistant", content: ctx.responseText });
   }
-  ctx.session.messages.push({ role: "user", content: gate });
+  pushSystemTurn(ctx.session.messages, gate);
 }

@@ -94,6 +94,7 @@ import { NotificationRouter } from "../daemon/reporting/notification-router.js";
 import { DigestReporter } from "../daemon/reporting/digest-reporter.js";
 import type { DaemonEventMap } from "../daemon/daemon-events.js";
 import { DaemonStorage } from "../daemon/daemon-storage.js";
+import { wireSpendCounters } from "./bootstrap-spend-counters.js";
 import { createProjectHistoryRecorder } from "../history/project-history-recorder.js";
 import { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
@@ -1533,6 +1534,12 @@ async function bootstrapImpl(
     // No bus: no tool result reaches learning. No retriever: no instinct is used.
     eventEmitter: learningResult.eventBus,
     instinctRetriever,
+    // The dashboard's counters: without them a run's tool calls and tokens never reach /api/metrics.
+    metrics,
+    // The daily token quota and budget caps: without it a delegate's spend never counted toward them.
+    rateLimiter,
+    // Task-metric rows (learning_stats, the dashboard's task metrics); a delegate's only as a subtask.
+    metricsRecorder,
     trajectoryReplayRetriever,
     // THE PIPELINE THE RUN TALKS TO. Without these two the orchestrator holds
     // nulls: guidance exposure ("this rule was in the prompt"), run credit
@@ -1579,16 +1586,13 @@ async function bootstrapImpl(
     readOnly: config.security.readOnlyMode,
     requireConfirmation: config.security.requireEditConfirmation,
     memoryManager,
-    metrics,
     ragPipeline,
-    rateLimiter,
     defaultLanguage: config.language,
     streamInitialTimeoutMs: config.llmStreamInitialTimeoutMs,
     streamStallTimeoutMs: config.llmStreamStallTimeoutMs,
     streamingEnabled: config.streamingEnabled,
     stradaDeps,
     stradaConfig: config.strada,
-    metricsRecorder,
     goalDecomposer,
     interruptedGoalTrees,
     getIdentityState: identityManager ? () => identityManager!.getState() : undefined,
@@ -1865,19 +1869,15 @@ async function bootstrapImpl(
     dashboard.setUnifiedBudgetManager(sharedUnifiedBudgetManager);
   }
 
-  // Rate limits the dashboard saved are policy, not a stored note: apply them
-  // to the limiter this boot constructed from config, and hand the dashboard
-  // the live limiter so a later POST changes what is enforced immediately
-  // (item 2.7 — the stored override was written, read back by the GET, and
-  // never enforced by anything).
-  if (rateLimiter) {
-    const { applyStoredRateLimitOverrides } = await import("../security/rate-limiter.js");
-    applyStoredRateLimitOverrides(rateLimiter, sharedDaemonStorage, logger);
-    // The spend caps count from the durable ledger, not from zero, so a
-    // restart does not hand out a fresh day's budget (SEC-21).
-    rateLimiter.seedSpend(sharedUnifiedBudgetManager);
-    dashboard?.setRateLimiter(rateLimiter);
-  }
+  // The rate limiter's saved policy and seeded caps, and the ledger every direct provider call bills.
+  wireSpendCounters({
+    rateLimiter,
+    metrics,
+    overrides: sharedDaemonStorage,
+    ledger: sharedUnifiedBudgetManager,
+    dashboard,
+    logger,
+  });
 
   // Initialize daemon heartbeat loop (if daemon mode enabled)
   if (options.daemonMode) {
@@ -2032,10 +2032,7 @@ async function bootstrapImpl(
         providerManager,
         toolRegistry,
         channel,
-        metrics,
         ragPipeline,
-        rateLimiter,
-        metricsRecorder,
         goalDecomposer,
         identityManager,
         cachedEmbeddingProvider,
@@ -2133,7 +2130,6 @@ async function bootstrapImpl(
         learningEventBus: learningResult.eventBus,
         heartbeatLoop,
         daemonContext: daemonContext!,
-        unifiedBudgetManager,
         tierRouter: delegationManager?.getTierRouter(),
         onDegraded: (notice) => startupNotices.push(notice),
       });

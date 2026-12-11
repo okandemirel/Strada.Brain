@@ -13,12 +13,13 @@ import { AgentDBMemory } from "./agentdb-memory.js";
 import { AgentDBAdapter } from "./agentdb-adapter.js";
 import { MemoryTier } from "./unified-memory.interface.js";
 import type { MemoryId, TimestampMs } from "../../types/index.js";
+import { fakeKey } from "../../tests/helpers/fake-key.js";
 
 beforeAll(() => {
   createLogger("error", "test.log");
 });
 
-const GITHUB_TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz123456";
+const GITHUB_TOKEN = fakeKey("ghp_", "abcdefghijklmnopqrstuvwxyz123456");
 
 let dir: string;
 const open: AgentDBMemory[] = [];

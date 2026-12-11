@@ -34,6 +34,7 @@ import type { ModelGateway } from "../model/model-gateway.js";
 import type { PolicySeed } from "../control/policy.js";
 import type { HealthCore } from "../control/failure-ledger.js";
 import { isBenign, type CancelReason } from "../control/index.js";
+import { runBudget } from "../control/budget-scope.js";
 import type { TerminalStatus } from "../runner/index.js";
 import type {
   OrchestratorPort,
@@ -110,6 +111,8 @@ export interface PortDeps extends ToolTurnDeps {
   }): void;
   mapTerminalReasonToMessageKey(reason: string | undefined, status: TerminalStatus | undefined): MessageKey | undefined;
   createGateway(): ModelGateway;
+  /** The tool-call gate's phase rule (the orchestrator's phaseRefuses); the port hands it to the spine. */
+  phaseRefuses(toolName: string, phase: AgentPhase): boolean;
 }
 
 /**
@@ -375,12 +378,15 @@ export function createAgentCorePort(
           session: c.session,
           agentState: params.agentState,
           signal: params.signal,
+          // The plan's calls are this run's spend, billed like its model turns (task #67).
+          onUsage: c.onUsage,
         });
       },
 
       // ── F. tool execution (the bound FULL TOOL TURN; see portExecuteToolTurn) ────────────────
       executeToolCalls: (async (...args: unknown[]) =>
         engine.portExecuteToolTurn(args, ctx())) as ExecuteToolCallsFn,
+      phaseRefuses: (toolName, phase) => deps.phaseRefuses(toolName, phase),
 
       // ── G. limits / config (1:1) ─────────────────────────────────────────────────────────────
       getInteractiveIterationLimit: () => engine.getInteractiveIterationLimit(),
@@ -391,7 +397,13 @@ export function createAgentCorePort(
         deps.portOnEpochRollover(continued, epoch, agentState, ctx()),
       getLiveInteractiveTokenBudget: () => engine.getLiveInteractiveTokenBudget(),
       getLiveOutputTokenCap: () => engine.getLiveOutputTokenCap(),
-      renderInteractiveBudgetExceeded: () => engine.portRenderInteractiveBudgetExceeded(ctx()),
+      renderInteractiveBudgetExceeded: () => {
+        // The gate stopped on the run's Budget, which every call of the run debits — decomposition,
+        // reviews and consensus as well as model turns (task #87): the notice reports that spend.
+        const c = ctx();
+        c.cumulativeOutputTokens = runBudget()?.spentOutputTokens() ?? c.cumulativeOutputTokens;
+        return engine.portRenderInteractiveBudgetExceeded(c);
+      },
       // Mid-task /token raise: bridge the run to UnifiedBudgetManager config changes (no-op when unwired).
       onBudgetConfigChanged: (listener) =>
         deps.unifiedBudgetManager()?.onConfigUpdated?.(listener) ?? (() => {}),

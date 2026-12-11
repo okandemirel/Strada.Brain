@@ -273,6 +273,7 @@ describe("handleBgEndTurn", () => {
     expect((ctx.session as any).messages).toContainEqual({
       role: "user",
       content: "[VISIBILITY LOOP] Continue internally.",
+      systemTurn: true,
     });
 
     vi.restoreAllMocks();
@@ -307,7 +308,6 @@ describe("handleInteractiveEndTurn", () => {
       systemPrompt: "test",
       defaultLanguage: "en",
       profileLanguage: undefined,
-      runTextConsensusIfCritical: vi.fn(async () => {}),
     };
 
     // Mock clarification to return passthrough (no intervention)
@@ -355,7 +355,6 @@ describe("handleInteractiveEndTurn", () => {
       systemPrompt: "test",
       defaultLanguage: "en",
       profileLanguage: "tr",
-      runTextConsensusIfCritical: vi.fn(async () => {}),
     };
 
     const originalModule = await import("./orchestrator-intervention-pipeline.js");
@@ -402,7 +401,6 @@ describe("handleInteractiveEndTurn", () => {
       systemPrompt: "test",
       defaultLanguage: "en",
       profileLanguage: undefined,
-      runTextConsensusIfCritical: vi.fn(async () => {}),
     };
 
     const originalModule = await import("./orchestrator-intervention-pipeline.js");
@@ -454,7 +452,6 @@ describe("handleInteractiveEndTurn", () => {
         hardCapReplan: 5,
         hardCapBlock: 8,
       } as any,
-      runTextConsensusIfCritical: vi.fn(async () => {}),
     };
 
     const originalModule = await import("./orchestrator-intervention-pipeline.js");
@@ -475,6 +472,62 @@ describe("handleInteractiveEndTurn", () => {
       expect(result.newState.phase).toBe(AgentPhase.REPLANNING);
     }
     expect(ctx.session.messages[1].content).toBe("[LOOP RECOVERY] Switch to tool execution.");
+
+    vi.restoreAllMocks();
+  });
+
+  it("hands the run's scope to loop recovery, so its delegate runs inside the run", async () => {
+    const agentState = createInitialState();
+    const parentRun = { signal: new AbortController().signal } as unknown as NonNullable<InteractiveEndTurnContext["parentRun"]>;
+    const ctx: InteractiveEndTurnContext = {
+      chatId: "test-chat",
+      identityKey: "test-user",
+      prompt: "test prompt",
+      responseText: "some draft",
+      responseUsage: undefined,
+      executionStrategy: makeMinimalStrategy(),
+      executionJournal: {
+        recordVerifierResult: vi.fn(),
+      } as any,
+      selfVerification: makeMinimalSelfVerification(),
+      stradaConformance: {} as any,
+      taskStartedAtMs: Date.now(),
+      currentToolNames: [],
+      currentAssignment: makeMinimalAssignment(),
+      interventionDeps: makeMinimalInterventionDeps(),
+      session: makeMinimalSession(),
+      usageHandler: undefined,
+      recordPhaseOutcome: vi.fn(),
+      buildPhaseOutcomeTelemetry: vi.fn(),
+      systemPrompt: "test",
+      defaultLanguage: "en",
+      profileLanguage: undefined,
+      progressAssessmentEnabled: false,
+      parentRun,
+      controlLoopTracker: {
+        getConsecutiveTextOnlyGates: vi.fn().mockReturnValue(1),
+        recordGate: vi.fn().mockReturnValue(null),
+        markRecoveryAttempt: vi.fn().mockReturnValue(1),
+        hardCapReplan: 5,
+        hardCapBlock: 8,
+      } as any,
+      runTextConsensusIfCritical: vi.fn(async () => {}),
+    };
+
+    const originalModule = await import("./orchestrator-intervention-pipeline.js");
+    vi.spyOn(originalModule, "resolveDraftClarificationIntervention").mockResolvedValueOnce({
+      kind: "continue",
+      gate: "Please continue working on this.",
+    } as any);
+    const recoverySpy = vi.spyOn(originalModule, "handleBackgroundLoopRecovery").mockResolvedValueOnce({
+      action: "replan",
+      gate: "[LOOP RECOVERY] Switch to tool execution.",
+      summary: "Clarification loop detected.",
+    } as any);
+
+    await handleInteractiveEndTurn(agentState, ctx);
+
+    expect(recoverySpy.mock.calls[0]![0].parentRun).toBe(parentRun);
 
     vi.restoreAllMocks();
   });

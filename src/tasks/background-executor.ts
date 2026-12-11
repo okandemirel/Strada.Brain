@@ -22,7 +22,8 @@ import type {
 } from "./types.js";
 import { getTaskConversationKey, TaskStatus } from "./types.js";
 import { markSystemInterruption, SHUTDOWN_ABORT_REASON } from "./interruption.js";
-import { judgePublication, type LeaseCommitResult } from "./publication.js";
+import { announceBlockedOnce } from "./block-announcement.js";
+import { judgePublication, recorderOutputIn, type LeaseCommitResult } from "./publication.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync } from "node:fs";
@@ -31,6 +32,7 @@ import { resolveConversationScope } from "../agents/orchestrator-text-utils.js";
 import { subscribeTaskLiveness } from "../agents/liveness-hub.js";
 import { withRunDesignDoc, type RunDesignDoc } from "../agents/autonomy/run-design-doc.js";
 import { withRunProvenance } from "../learning/run-provenance.js";
+import { withRunBudget } from "../agent-core/control/budget-scope.js";
 import {
   deriveTestVerdict,
   runIntegrityOfNodes,
@@ -84,8 +86,9 @@ import { estimateCostWithCache } from "../budget/cost-model.js";
 import type { BudgetTracker } from "../daemon/budget/budget-tracker.js";
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import { getLogger } from "../utils/logger.js";
+import { keepLeaseForSalvage } from "../agents/multi/kept-lease.js";
 import { summariseNodeOutcomes } from "./node-outcome-summary.js";
-import { decideAutoResume, type AutoResumeState , decideMissionKeepAlive, MAX_MISSION_RETRIES, missionRetryBackoffMs, stripRetryMachinery, withGoalResume, type GoalResumeNext } from "./auto-resume.js";
+import { decideAutoResume, type AutoResumeState , decideMissionKeepAlive, MAX_MISSION_RETRIES, missionRetryBackoffMs, stripRetryMachinery, withGoalResume, submitPromisedResume, type GoalResumeNext } from "./auto-resume.js";
 
 // Shared outage measurement (also used by goal auto-resume and campaign
 // self-revival); re-exported so existing importers keep their path.
@@ -1403,15 +1406,14 @@ export class BackgroundExecutor {
         },
       };
 
-      // Set for every task, campaign or not: a task submitted from inside
-      // another one (a retry, a resumed goal) starts here in that task's
-      // context, whose document must not carry over.
-      // The run's identity rides with its document: what this task learns must
-      // record which task learned it and, when it serves one, which campaign —
-      // measured 2026-10-14, ten instincts were learned with no origin at all.
+      // Set for every task, campaign or not: a task submitted from inside another one (a retry,
+      // a resumed goal, a goal block a run handed off) starts here in that one's context, whose
+      // document and run Budget must not carry over (#87: its calls spent the sender's Budget).
+      // The run's identity rides with its document: what this task learns records which task
+      // learned it and which campaign — measured 2026-10-14, ten instincts had no origin at all.
       withRunProvenance(
         { runId: entry.task.id, ...(entry.task.campaignId === undefined ? {} : { campaignId: entry.task.campaignId }) },
-        () => withRunDesignDoc(this.designDocFor(entry.task), () => this.executeTask(timedEntry)),
+        () => withRunDesignDoc(this.designDocFor(entry.task), () => withRunBudget(null, () => this.executeTask(timedEntry))),
       )
         .catch((err) => {
           // Catch any unhandled rejection that escapes executeTask's own try/catch
@@ -1689,7 +1691,7 @@ export class BackgroundExecutor {
             // ONE ADJUDICATOR for both publication paths: each had its own
             // rules, and both accepted a partial publication in which the
             // file the task was about conflicted (Codex 2026-09-12 AE#4).
-            const verdict = judgePublication(raw as LeaseCommitResult);
+            const verdict = judgePublication(raw as LeaseCommitResult, recorderOutputIn(managedWorkspaceLease.path, raw.conflicts ?? []));
             if (verdict.loss !== undefined) publicationLoss = verdict.loss;
             if (verdict.note !== undefined) publicationNote = verdict.note;
           })
@@ -1704,10 +1706,7 @@ export class BackgroundExecutor {
           // commit unfinished those bytes exist nowhere else — the worker's
           // work was discarded and the task still reported success (Codex
           // 2026-09-11 N#1). The boot salvage pass picks up what is left here.
-          getLogger().error("Workspace lease NOT released — its work has not been published", {
-            workspace: managedWorkspaceLease.path,
-            reason: publicationLoss,
-          });
+          keepLeaseForSalvage(managedWorkspaceLease, "Workspace lease NOT released — its work has not been published", { workspace: managedWorkspaceLease.path, reason: publicationLoss });
         } else {
           await managedWorkspaceLease.release().catch((err) => {
             getLogger().warn("Workspace lease release failed", { error: err instanceof Error ? err.message : String(err) });
@@ -2288,7 +2287,7 @@ export class BackgroundExecutor {
             // THE SAME ADJUDICATOR the worker envelope uses (AE#4): nothing
             // published, a partial publication, an unpreserved conflict and a
             // failed write are all work that did not reach the project.
-            const verdict = judgePublication(raw as LeaseCommitResult);
+            const verdict = judgePublication(raw as LeaseCommitResult, recorderOutputIn(taskWorkspaceLease!.path, raw.conflicts ?? []));
             if (verdict.loss !== undefined) taskPublicationLoss = verdict.loss;
             // …AND THE NOTE REACHES THE PERSON TOO. The worker envelope
             // appends it to the output; this path dropped it, so a task whose
@@ -2306,10 +2305,7 @@ export class BackgroundExecutor {
       if (taskPublicationLoss !== undefined) {
         // NOT RELEASED, and NOT a completed task. release() deletes the lease
         // directory, and the work exists nowhere else (Codex 2026-09-11 O#1).
-        getLogger().error("Task workspace lease NOT released — its work has not been published", {
-          taskId: task.id,
-          reason: taskPublicationLoss,
-        });
+        if (taskWorkspaceLease) keepLeaseForSalvage(taskWorkspaceLease, "Task workspace lease NOT released — its work has not been published", { taskId: task.id, reason: taskPublicationLoss });
         // The monitor was told the request succeeded while its files sat in a
         // lease nobody published (Codex 2026-09-12 Q#8).
         requestFailed = true;
@@ -3297,25 +3293,22 @@ export class BackgroundExecutor {
       return;
     }
 
-    // An ask_user block is a QUESTION awaiting a person, and neither replay nor
-    // replan can answer it — the same prompt re-asks the same question into the
-    // void. Worse, a replan mints a FRESH goal root, and the budget below is
-    // keyed on rootId, so each replan resets the 3-resume/2-replan budget: the
-    // loop becomes unbounded. Measured 2026-08-26: 35 blocked tasks at a ~23s
-    // cadence on one goal lineage, burning provider calls until BOTH providers
-    // sat in cooldown. The mission keep-alive has always refused to retry
-    // ask_user for exactly this reason; the goal level now matches it.
+    // An ask_user block is a QUESTION awaiting a person: neither replay nor replan
+    // can answer it, and a replan resets the budget below (measured 2026-08-26:
+    // 35 blocked tasks at ~23s cadence). Block + question go out as ONE message.
     if (nodeOutcomes.some((outcome) => /ask_user/i.test(outcome))) {
-      block();
+      announceBlockedOnce(this.taskManager, task.id, () => {
+        block();
+        try {
+          this.taskManager?.appendTaskNotice(
+            task.id,
+            "Paused on a question for you. Reply here with your answer and the work continues from that exact point.",
+          );
+        } catch { /* visibility is best-effort */ }
+      });
       getLogger().warn("Goal paused on a question for the user — auto-resume skipped", {
         goalRootId: rootId,
       });
-      try {
-        this.taskManager.appendTaskNotice(
-          task.id,
-          "Paused on a question for you. Reply here with your answer and the work continues from that exact point.",
-        );
-      } catch { /* visibility is best-effort */ }
       return;
     }
 
@@ -3362,7 +3355,6 @@ export class BackgroundExecutor {
     const decision = decideAutoResume(state, progressed);
 
     if (decision.action === "stop") {
-      block();
       getLogger().warn("Blocked goal left for a person", {
         goalRootId: rootId,
         attempts: state.attempts,
@@ -3370,21 +3362,24 @@ export class BackgroundExecutor {
         reason: decision.reason,
       });
       this.autoResumeState.delete(budgetKey);
-      // Tree-level retries are spent — escalate to MISSION level, which keeps
-      // feeding the original prompt back in on the slow clock until success,
-      // budget, or cap. The channel hears every step either way.
-      if (this.scheduleMissionKeepAlive(task, decision.reason)) {
-        return;
-      }
-      try {
-        this.taskManager.appendTaskNotice(
-          task.id,
-          `Goal stopped after ${state.attempts} resume(s) and ${state.replans} replan(s): ${decision.reason}. ` +
-            `This needs you — send instructions fixing the blocker.`,
-        );
-      } catch {
-        // Visibility is best-effort; the task stays blocked either way.
-      }
+      announceBlockedOnce(this.taskManager, task.id, () => {
+        block();
+        // Tree-level retries are spent — escalate to MISSION level, which keeps
+        // feeding the original prompt back in on the slow clock until success,
+        // budget, or cap. The channel hears every step either way.
+        if (this.scheduleMissionKeepAlive(task, decision.reason)) {
+          return;
+        }
+        try {
+          this.taskManager?.appendTaskNotice(
+            task.id,
+            `Goal stopped after ${state.attempts} resume(s) and ${state.replans} replan(s): ${decision.reason}. ` +
+              `This needs you — send instructions fixing the blocker.`,
+          );
+        } catch {
+          // Visibility is best-effort; the task stays blocked either way.
+        }
+      });
       return;
     }
 
@@ -3406,19 +3401,16 @@ export class BackgroundExecutor {
       },
     );
     block(next);
-    try {
-      if (replanning) {
-        this.taskManager.replanGoalRoot(rootId, nodeOutcomes);
-      } else {
-        this.taskManager.retryGoalRoot(rootId);
-      }
-    } catch (error) {
-      getLogger().error("Automatic resume failed to resubmit the goal", {
+    const taskManager = this.taskManager;
+    submitPromisedResume(
+      () => (replanning ? taskManager.replanGoalRoot(rootId, nodeOutcomes) : taskManager.retryGoalRoot(rootId)),
+      (notice) => taskManager.appendTaskNotice(task.id, notice),
+      (error) => getLogger().error("Automatic resume failed to resubmit the goal", {
         goalRootId: rootId,
         action: decision.action,
         error: error instanceof Error ? error.message : String(error),
-      });
-    }
+      }),
+    );
   }
 
 

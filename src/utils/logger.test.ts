@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fakeKey } from "../tests/helpers/fake-key.js";
 
 // We need to test the actual logger module, but it has a singleton.
 // Reset the module between tests.
@@ -21,7 +22,7 @@ describe("logger", () => {
     const { createLogger } = await import("./logger.js");
     const logger = createLogger("info", logFile);
 
-    const canary = "sk-ant-api03-CANARYSECRETVALUE1234567890abcdefXYZ";
+    const canary = fakeKey("sk-ant-api03-", "CANARYSECRETVALUE1234567890abcdefXYZ");
     logger.info("provider configured", { apiKey: canary, nested: { inner: canary } });
     logger.info(`bare message containing ${canary} inline`);
 
@@ -34,6 +35,42 @@ describe("logger", () => {
     // The secret must appear nowhere: not in meta, not nested, not inline.
     expect(onDisk).not.toContain("CANARYSECRETVALUE1234567890abcdefXYZ");
     expect(onDisk).toMatch(/REDACTED/i);
+  });
+
+  it("stamps each ring-buffer entry with its epoch millisecond and leaves the file line's format alone", async () => {
+    // The string timestamp is the file format, second resolution. Completion
+    // review compared it with a millisecond cutoff, so its verdict moved with
+    // the clock. The millisecond rides in the ring buffer only: scripts/eval
+    // parse the file lines by their 'YYYY-MM-DD HH:mm:ss' date.
+    const { mkdtempSync, readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const logFile = join(mkdtempSync(join(tmpdir(), "strada-logms-")), "ms.log");
+    const { createLogger, getLogRingBuffer } = await import("./logger.js");
+    const logger = createLogger("info", logFile);
+
+    // The stamp is the instant of the log call, not of the line reaching the
+    // ring buffer: a stream that delays the line (backpressure) would
+    // otherwise move a line logged before a cutoff to after it. The first
+    // clock read is the call's; every later one stands for a late arrival.
+    const loggedAt = Date.parse("2026-03-18T10:00:10.000Z") + 789;
+    const now = vi.spyOn(Date, "now").mockReturnValueOnce(loggedAt).mockReturnValue(loggedAt + 5_000);
+    try {
+      logger.warn("ms-stamped", { chatId: "chat-1" });
+    } finally {
+      now.mockRestore();
+    }
+    await new Promise((r) => setTimeout(r, 600));
+
+    const entry = getLogRingBuffer().find((e) => e.message === "ms-stamped");
+    expect(entry?.timestampMs).toBe(loggedAt);
+    expect(entry?.timestamp).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    expect(entry?.meta).toEqual({ chatId: "chat-1" });
+
+    const line = readFileSync(logFile, "utf8").split("\n").find((l) => l.includes("ms-stamped"));
+    const written = JSON.parse(line ?? "{}") as Record<string, unknown>;
+    expect(Object.keys(written).sort()).toEqual(["chatId", "level", "message", "service", "timestamp"]);
+    expect(written["timestamp"]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   });
 
   it("writes a relative log file into the config root, not wherever the process happens to stand", async () => {
@@ -148,7 +185,7 @@ describe("logger", () => {
     });
     logger.info("env-meta", {
       chatId: "chat-5678",
-      OPENAI_API_KEY: "sk-abcdef0123456789abcdef0123",
+      OPENAI_API_KEY: fakeKey("sk-", "abcdef0123456789abcdef0123"),
     });
     await new Promise((resolve) => setImmediate(resolve));
 
@@ -170,7 +207,7 @@ describe("logger", () => {
     expect(envEntry!.meta!.chatId).toBe("chat-5678");
     expect(envEntry!.meta).toHaveProperty("OPENAI_API_KEY");
     const envStr = JSON.stringify(envEntry!.meta);
-    expect(envStr).not.toContain("sk-abcdef0123456789abcdef0123");
+    expect(envStr).not.toContain(fakeKey("sk-", "abcdef0123456789abcdef0123"));
   });
 
   // The shared redaction format walked meta as plain JSON: a cycle overflowed

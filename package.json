@@ -1,6 +1,6 @@
 {
   "name": "strada-brain",
-  "version": "4.2.969",
+  "version": "4.2.998",
   "description": "AI-powered Unity development assistant for Strada.Core framework projects",
   "type": "module",
   "main": "dist/index.js",
@@ -24,7 +24,8 @@
     "SECURITY.md",
     "CHANGELOG.md",
     "icon",
-    "strada.js"
+    "strada.js",
+    "npm-shrinkwrap.json"
   ],
   "bin": {
     "strada": "./dist/index.js",
@@ -95,6 +96,14 @@
   ],
   "author": "Strada.Brain Team",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/okandemirel/Strada.Brain.git"
+  },
+  "homepage": "https://github.com/okandemirel/Strada.Brain#readme",
+  "bugs": {
+    "url": "https://github.com/okandemirel/Strada.Brain/issues"
+  },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
@@ -150,6 +159,12 @@
     "esbuild": "0.28.1",
     "undici": "^6.28.1",
     "sharp": "^0.35.5",
+    "@huggingface/transformers": {
+      "onnxruntime-node": {
+        ".": "1.23.2",
+        "adm-zip": "^0.6.1"
+      }
+    },
     "@azure/msal-node": {
       "uuid": "^11.1.1"
     },

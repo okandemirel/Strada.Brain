@@ -47,9 +47,10 @@ import type {
   RunSetup,
 } from "./orchestrator-port.js";
 import { assembleStepContext } from "./assemble-step-context.js";
-import type { RunMode } from "../control/policy.js";
+import type { RunBudgetPolicy, RunMode } from "../control/policy.js";
 import { resolveRunBudgetPolicy } from "../control/policy.js";
-import type { Budget, ChildBudget, TokenUsage as BudgetTokenUsage } from "../control/budget.js";
+import type { Budget, ChildBudget } from "../control/budget.js";
+import { withRunBudget } from "../control/budget-scope.js";
 import type { RunClock, CallLimits } from "../control/run-clock.js";
 import type { RunClockView } from "../control/run-clock.js";
 import type { FailureLedger, RunVerdict, VerdictInput } from "../control/failure-ledger.js";
@@ -62,14 +63,16 @@ import type { AgentRunEventBus } from "../events/event-bus.js";
 import { guardedSleep } from "../events/heartbeat-guard.js";
 import type { ModelGateway } from "../model/model-gateway.js";
 import type { ModelCallResult } from "../model/model-gateway.js";
-import { estimateCostWithCache } from "../../budget/cost-model.js";
 import type { ProviderResponse, TokenUsage } from "../../agents/providers/provider-core.interface.js";
+import { reportFailedAttemptUsage } from "../../goals/decomposition-usage.js";
 import type { TaskProgressSignal } from "../../tasks/types.js";
 import type { WorkerUsageEvent } from "../../agents/supervisor/supervisor-types.js";
 import { AgentPhase, createInitialState, type AgentState } from "../../agents/agent-state.js";
 import { resolveServedIdentity } from "../../agents/orchestrator-phase-telemetry.js";
 import type { ProviderServedBy } from "../../agents/providers/provider-core.interface.js";
 import { getLoggerSafe } from "../../utils/logger.js";
+import { splitCallsByPhase, type PhaseCallSplit } from "../engine/phase-write-access.js";
+import { setupInputOf } from "./setup-input.js";
 // Free helpers imported directly by the spine (no `this`). The max_tokens continuation gate +
 // pusher are the v1 shared helpers; nothing here closes over the Orchestrator.
 import {
@@ -153,41 +156,8 @@ export function stoppedStatus(
   return "failed";
 }
 
-/** Provider `TokenUsage` → control-plane `Budget` usage, with the turn's estimated USD cost.
- * The cost is an ESTIMATE (flat per-provider rate table) whose only consumer is the run-local
- * Budget gate seeded from the unified budget manager's remaining headroom — it never persists
- * anything (billing/recording stays with port.recordProviderUsage), so there is no double-count.
- * A provider with unknown/zero rates (e.g. ollama) simply gates on tokens alone.
- * audited 2026-09-02: the model id was not passed, so estimateCost could never apply its
- * "-free"/":free" → $0 rule and a free-tier model (opencode Zen, OpenRouter :free) was charged
- * its provider's paid table rate against the run's cost cap — money nobody was billed, spent out
- * of a live run's headroom. The model the turn was SERVED by is the one that priced it. */
-export function toBudgetUsage(
-  usage: TokenUsage | undefined,
-  providerName: string,
-  modelId: string | undefined,
-): BudgetTokenUsage {
-  const inputTokens = usage?.inputTokens ?? 0;
-  const outputTokens = usage?.outputTokens ?? 0;
-  // CACHE-AWARE, like the ledger. The gate priced every input token at the
-  // full rate while the ledger billed cache reads at a tenth: one million
-  // cache-read tokens debited $3.00 from the run's headroom against $0.30
-  // recorded — a run stopped on phantom cost (audit 03.2 / D21, 2026-09-13).
-  return {
-    inputTokens,
-    outputTokens,
-    costUsd: estimateCostWithCache(
-      {
-        inputTokens,
-        outputTokens,
-        ...(usage?.cacheCreationInputTokens === undefined ? {} : { cacheCreationInputTokens: usage.cacheCreationInputTokens }),
-        ...(usage?.cacheReadInputTokens === undefined ? {} : { cacheReadInputTokens: usage.cacheReadInputTokens }),
-        ...(modelId === undefined ? {} : { model: modelId }),
-      },
-      providerName,
-    ),
-  };
-}
+/** Moved beside the run's Budget scope (budget-scope.ts), which the accounting funnels debit through. */
+export { toBudgetUsage } from "../control/budget-scope.js";
 
 /** Accumulate provider usage into the run-total WorkerUsageEvent (the AgentRunResult.usage). */
 function mergeUsage(
@@ -262,6 +232,17 @@ const PHASE_TRACE_MAP: Record<string, RecordExecutionTraceParams["phase"]> = {
   [AgentPhase.REPLANNING]: "replanning",
 };
 
+/** One tool call of a turn, as the port reports it. */
+interface ToolTraceRow {
+  toolName: string;
+  toolCallId: string;
+  success: boolean;
+  errorCategory?: string;
+  touchedFiles?: readonly string[];
+  /** The tool's result text (truncated) — the evidence the test verdict reads. */
+  resultText?: string;
+}
+
 export class V2AgentRunner implements AgentRunner {
   constructor(private readonly deps: V2RunnerDeps) {}
 
@@ -270,27 +251,30 @@ export class V2AgentRunner implements AgentRunner {
     // (goal-decomposition taskRunId, artifact-eval identityKey) see the context v1 set inside
     // runBackgroundTask. the port owns the scope since the
     // spine cannot import the orchestrator's AsyncLocalStorage.
-    return await this.deps.orchestratorPort.withRunTaskContext(this.toSetupInput(request, io.mode), () =>
-      this.runInner(request, io),
-    );
+    return await this.deps.orchestratorPort.withRunTaskContext(this.toSetupInput(request, io.mode), () => {
+      const opened = this.openRun(request, io.mode);
+      // Every provider call the run makes is recorded through engine/accounting.ts, which debits the
+      // Budget of the run it runs inside: model turns, decomposition, reviews, consensus (task #87).
+      return withRunBudget(opened.budget, () => this.runInner(request, io, opened));
+    });
   }
 
-  private async runInner(request: AgentRunRequest, io: IOStrategy): Promise<AgentRunResult> {
+  /** PROLOGUE (once): the run's policy, and the clock, ledger and Budget the control plane opens for it. */
+  private openRun(request: AgentRunRequest, mode: RunnerMode): OpenRunResult & { policy: RunBudgetPolicy } {
+    const { policy, warnings } = resolveRunBudgetPolicy(mapMode(mode), this.deps.orchestratorPort.buildPolicySeed());
+    for (const w of warnings) getLoggerSafe().warn("[v2-run-budget-policy]", { warning: w }); // LOG, never throw
+    return { policy, ...this.deps.controlPlane.openRun(policy.mode, request.parentClockView, request.childBudget) };
+  }
+
+  private async runInner(
+    request: AgentRunRequest,
+    io: IOStrategy,
+    { policy, clock: runClock, ledger, budget }: OpenRunResult & { policy: RunBudgetPolicy },
+  ): Promise<AgentRunResult> {
     const { controlPlane, gateway, orchestratorPort: port, clock } = this.deps;
     const log = getLoggerSafe();
     const runId = request.taskRunId ?? newRunId();
     const mode = io.mode;
-
-    // ─── PROLOGUE (once) ──────────────────────────────────────────────────────────────
-    const seed = port.buildPolicySeed();
-    const { policy, warnings } = resolveRunBudgetPolicy(mapMode(mode), seed);
-    for (const w of warnings) log.warn("[v2-run-budget-policy]", { warning: w }); // LOG, never throw
-
-    const { clock: runClock, ledger, budget } = controlPlane.openRun(
-      policy.mode,
-      request.parentClockView,
-      request.childBudget,
-    );
     const bus = controlPlane.openBus(runId, io, request.parentClockView ? runId : undefined);
     const emit = (e: Parameters<AgentRunEventBus["emit"]>[0]): number => bus.emit(e);
 
@@ -381,14 +365,15 @@ export class V2AgentRunner implements AgentRunner {
       let consecutiveMaxTokens = 0;
 
       // What the run lends its tool turns: a sub-agent a tool starts is cancelled with this run,
-      // carved from this run's budget and bounded by this run's clock. Tool calls are NOT raced
-      // against the cancel — a tool may be writing into the run's workspace lease, which the
-      // caller releases once run() returns — so a cancel reaches tools through the signal and
-      // the next gate stops the run once the batch has settled.
+      // carved from its budget, bounded by its clock and given its instinct owner. Tool calls are
+      // NOT raced against the cancel (a tool may be writing into the lease the caller releases once
+      // run() returns): a cancel reaches tools through the signal, and the next gate stops the run.
       const runScope: ParentRunScope = {
         signal: runClock.taskToken.signal,
         budget,
         clockView: runClock.view,
+        metricId: setup.metricId || undefined,
+        instinctUserId: setup.instinctUserId,
       };
 
       // The deriveCallLimits carve the spine hands enterCall (subtractive-min vs task remaining is
@@ -408,6 +393,12 @@ export class V2AgentRunner implements AgentRunner {
         if (budgetStopSaved) return;
         budgetStopSaved = true;
         await port.saveBudgetExceededCheckpoint(this.budgetCheckpoint(request, budget, touchedFiles));
+      };
+      // A step that keeps the run going ends here: the phase move it made, if any, then step.completed.
+      const completeStep = (from: AgentPhase): void => {
+        const pc = phaseChangedEvent(from, state.phase);
+        if (pc) emit(pc);
+        emit({ type: "step.completed", step: stepNo, phase: state.phase });
       };
       epochLoop: while (epoch < maxEpochs) {
         const iterLimit = isInteractive(mode)
@@ -529,7 +520,9 @@ export class V2AgentRunner implements AgentRunner {
             call.leave(); // commits this call's silent contribution to the task accumulator
           }
 
-          // ══ Accounting (gauntlet #8,#9): budget.debit + execution trace ══════════════════
+          // ══ Accounting (gauntlet #8,#9): usage + execution trace ═════════════════════════
+          // port.recordProviderUsage records a turn AND debits it from the run's Budget, once
+          // (engine/accounting.ts, budget-scope.ts) — the path every other call of the run takes.
           if (outcome.kind !== "threw") {
             // audited 2026-09-02: bill and attribute the member that ANSWERED. The
             // resilient chain skips a cooled pick and serves from a sibling; keying
@@ -538,13 +531,11 @@ export class V2AgentRunner implements AgentRunner {
             // the pick with work it never did.
             const served = resolveServedIdentity(prepared.currentAssignment, outcome.response.servedBy);
             port.noteServedBy?.(outcome.response.servedBy);
-            budget.debit(toBudgetUsage(outcome.response.usage, served.provider, served.model));
             usageTotal = mergeUsage(usageTotal, served.provider, outcome.response.usage);
             port.recordProviderUsage(served.provider, outcome.response.usage, served.model);
             // …and the attempt the chain superseded on the way (an empty answer
             // retried): its tokens were consumed and never charged (audit 03.4).
             if (outcome.response.auxiliaryUsage) {
-              budget.debit(toBudgetUsage(outcome.response.auxiliaryUsage, served.provider, served.model));
               usageTotal = mergeUsage(usageTotal, served.provider, outcome.response.auxiliaryUsage);
               port.recordProviderUsage(served.provider, outcome.response.auxiliaryUsage, served.model);
             }
@@ -558,17 +549,15 @@ export class V2AgentRunner implements AgentRunner {
 
           // ══ FAILURE / EMPTY → verdict GATE arbitrates (gauntlet #7,#10,#11) ═══════════════
           if (outcome.kind === "threw") {
-            // A chain that failed AFTER consuming tokens (an empty answer
-            // retried and empty again, a fall-over whose survivor also died)
-            // hangs what it spent on the error; it is spend all the same
-            // (Codex 2026-09-17 #5).
-            const spent = (outcome.error as { usage?: TokenUsage } | null)?.usage;
-            if (spent && (spent.inputTokens > 0 || spent.outputTokens > 0)) {
-              const served = prepared.currentAssignment;
-              budget.debit(toBudgetUsage(spent, served.providerName, served.modelId));
-              usageTotal = mergeUsage(usageTotal, served.providerName, spent);
-              port.recordProviderUsage(served.providerName, spent, served.modelId);
-            }
+            // A chain that failed AFTER consuming tokens hangs the spend on the error
+            // (Codex 2026-09-17 #5), billed under the member that spent it (usageBy). The port's
+            // record debits it from the run's Budget, like every other call (task #87).
+            const served = prepared.currentAssignment;
+            reportFailedAttemptUsage((b) => {
+              const model = b.model ?? served.modelId;
+              usageTotal = mergeUsage(usageTotal, b.provider, b.usage);
+              port.recordProviderUsage(b.provider, b.usage, model);
+            }, outcome.error, served.providerName);
           }
           if (outcome.kind === "threw" || outcome.kind === "empty") {
             // BENIGN USER-CANCEL short-circuit (v1 parity: the bg loop's `if (signal.aborted) throw`
@@ -656,6 +645,15 @@ export class V2AgentRunner implements AgentRunner {
           }
           consecutiveMaxTokens = 0; // reset on every non-(toolless-max_tokens) turn (v1 ~5346)
 
+          // The turn's calls, split once by the phase they were made in, before anything reads them:
+          // every reader takes `calls.runnable`; a refused write is answered in the session alone
+          // (agent-core/engine/phase-write-access.ts). The log counts how often a model names one.
+          const calls = splitCallsByPhase(outcome.response.toolCalls, state.phase, (n, p) => port.phaseRefuses(n, p));
+          if (calls.refusals.size > 0) {
+            const tools = calls.asMade.filter((tc) => calls.refusals.has(tc.id)).map((tc) => tc.name);
+            log.info("Phase write refused", { chatId: request.chatId, phase: state.phase, tools, at: "spine" });
+          }
+
           // PLANNING / REPLANNING: plan-phase transition + goal decomposition
           // (gauntlet #13,#14,#15).
           //
@@ -667,7 +665,7 @@ export class V2AgentRunner implements AgentRunner {
           // phase (reflection REPLAN, the end-turn verifier's replan arm, the
           // reflection-override escalation) handed the spine a state it could
           // never leave, and for the rest of the run write tools were stripped
-          // (allowWriteTools is false in REPLANNING) and the reflection
+          // (the tool list then hid writes in REPLANNING) and the reflection
           // boundary never fired again.
           if (state.phase === AgentPhase.PLANNING || state.phase === AgentPhase.REPLANNING) {
             const prevPhase = state.phase;
@@ -678,7 +676,7 @@ export class V2AgentRunner implements AgentRunner {
               providerName: prepared.currentAssignment.providerName,
               modelId: prepared.currentAssignment.modelId,
               chatId: request.chatId,
-              toolCallCount: outcome.response.toolCalls.length,
+              toolCallCount: calls.runnable.length,
             });
             state = plan.agentState;
             if (plan.yield) {
@@ -717,38 +715,35 @@ export class V2AgentRunner implements AgentRunner {
             // named here is refused there, rather than executed in the phase that
             // exists to prevent it.
             //
+            // The calls run in the phase they were made in. The plan transition
+            // above has already moved `state` to EXECUTING; handed that state, the
+            // gate ran a write named in the planning turn, and the turn's records
+            // filed its calls as executing ones. The split above was made in the
+            // planning phase, and the tool turn is handed that phase too
+            // (phase-write-access.ts).
+            //
             // The phase the plan transition just produced is kept:
             // recordStepResultsAndCheckReflection can hand back a REFLECTING
             // state, and letting that overwrite the move to EXECUTING would
             // strand the run in the phase it just left.
-            if (outcome.response.toolCalls.length > 0) {
-              for (const tc of outcome.response.toolCalls) {
+            // A refused write runs nothing; the turn still goes through the tool
+            // turn, so each tool_use the model made is answered.
+            if (calls.asMade.length > 0) {
+              for (const tc of calls.runnable) {
                 emit({ type: "tool.started", toolName: tc.name, toolCallId: tc.id });
               }
-              const planned = await this.executeTools(setup, outcome.response, state, runScope, () =>
+              const madeIn = { ...state, phase: prevPhase };
+              const planned = await this.executeTools(setup, outcome.response, calls, madeIn, runScope, () =>
                 emit({ type: "heartbeat", source: "tool-running" }),
               );
-              for (const tr of planned.trace) {
-                toolTrace.push({ toolName: tr.toolName, toolCallId: tr.toolCallId, success: tr.success, resultText: tr.resultText });
-                for (const f of tr.touchedFiles ?? []) touchedFiles.add(f);
-                emit({
-                  type: "tool.finished",
-                  toolName: tr.toolName,
-                  toolCallId: tr.toolCallId,
-                  success: tr.success,
-                  errorCategory: tr.errorCategory,
-                  touchedFiles: tr.touchedFiles,
-                });
-              }
+              this.finishTools(planned.trace, toolTrace, touchedFiles, emit);
               if (planned.progressSignal) emit({ type: "narrative", signal: planned.progressSignal });
               if (planned.advancedState) {
                 state = { ...planned.advancedState, phase: state.phase };
               }
             }
 
-            const pc = phaseChangedEvent(prevPhase, state.phase);
-            if (pc) emit(pc);
-            emit({ type: "step.completed", step: stepNo, phase: state.phase });
+            completeStep(prevPhase);
             continue;
           }
 
@@ -789,6 +784,7 @@ export class V2AgentRunner implements AgentRunner {
               responseText,
               chatId: request.chatId,
               session: setup.session,
+              runScope,
             });
             state = refl.agentState;
             // step5-parity: the dispatched handler runs the verifier/visibility interventions and
@@ -832,34 +828,20 @@ export class V2AgentRunner implements AgentRunner {
               emit({ type: "run.ending", reason: terminalReason });
               break epochLoop;
             }
-            const pc = phaseChangedEvent(prevPhase, state.phase);
-            if (pc) emit(pc);
-            emit({ type: "step.completed", step: stepNo, phase: state.phase });
+            completeStep(prevPhase);
             continue;
           }
 
           // EXECUTING with tool calls (gauntlet #16,#17,#18,#19,#20,#21,#22).
-          if (outcome.response.toolCalls.length > 0) {
+          if (calls.asMade.length > 0) {
             const prevPhase = state.phase;
-            for (const tc of outcome.response.toolCalls) {
+            for (const tc of calls.runnable) {
               emit({ type: "tool.started", toolName: tc.name, toolCallId: tc.id });
             }
-            const { trace, advancedState, progressSignal } = await this.executeTools(setup, outcome.response, state, runScope, () =>
+            const { trace, advancedState, progressSignal } = await this.executeTools(setup, outcome.response, calls, state, runScope, () =>
               emit({ type: "heartbeat", source: "tool-running" }),
             );
-            for (const tr of trace) {
-              toolTrace.push({ toolName: tr.toolName, toolCallId: tr.toolCallId, success: tr.success, resultText: tr.resultText });
-              for (const f of tr.touchedFiles ?? []) touchedFiles.add(f);
-              // The learning-bridge sink mirrors tool.finished → "tool:result" (wired on the bus).
-              emit({
-                type: "tool.finished",
-                toolName: tr.toolName,
-                toolCallId: tr.toolCallId,
-                success: tr.success,
-                errorCategory: tr.errorCategory,
-                touchedFiles: tr.touchedFiles,
-              });
-            }
+            this.finishTools(trace, toolTrace, touchedFiles, emit);
             // v1 parity (bg loop :4687): the port's localized per-tool-batch progress signal rides
             // the bus as a `narrative` event; the background io adapter unwraps it back into the
             // v1 TaskProgressUpdate stream (Kanban/progress detail: kind + toolNames + files).
@@ -868,9 +850,7 @@ export class V2AgentRunner implements AgentRunner {
             // tool turn returns the recordStepResultsAndCheckReflection-advanced state; when absent
             // (mock port returns only the trace) the canonical EXECUTING→REFLECTING move applies.
             state = advancedState ?? this.advanceAfterTools(state);
-            const pc = phaseChangedEvent(prevPhase, state.phase);
-            if (pc) emit(pc);
-            emit({ type: "step.completed", step: stepNo, phase: state.phase });
+            completeStep(prevPhase);
             continue;
           }
 
@@ -881,6 +861,7 @@ export class V2AgentRunner implements AgentRunner {
             responseText,
             chatId: request.chatId,
             session: setup.session,
+            runScope,
           });
           const prevEndPhase = state.phase;
           state = end.agentState;
@@ -888,9 +869,7 @@ export class V2AgentRunner implements AgentRunner {
           // end_turn into a continuation (verifier partial-closure / replan) and re-pushed the
           // gate onto the session — keep iterating instead of terminating.
           if (end.continueRun) {
-            const endPc = phaseChangedEvent(prevEndPhase, state.phase);
-            if (endPc) emit(endPc);
-            emit({ type: "step.completed", step: stepNo, phase: state.phase });
+            completeStep(prevEndPhase);
             continue;
           }
           if (end.terminalStatus) {
@@ -1176,27 +1155,7 @@ export class V2AgentRunner implements AgentRunner {
   // ─── small spine-local glue (NO v1 logic — pure shape adapters) ───────────────────────
 
   private toSetupInput(request: AgentRunRequest, mode: RunnerMode): AgentRunSetupInput {
-    return {
-      prompt: request.prompt,
-      chatId: request.chatId,
-      channelType: String(request.channelType),
-      userId: request.userId,
-      conversationId: request.conversationId,
-      attachments: request.attachments,
-      userContent: request.userContent,
-      mode,
-      interactiveSession: request.interactiveSession,
-      assignedProvider: request.assignedProvider,
-      assignedModel: request.assignedModel,
-      taskRunId: request.taskRunId,
-      parentMetricId: request.parentMetricId,
-      onUsage: request.onUsage,
-      workspaceLease: request.workspaceLease,
-      workspaceLeaseRetained: request.workspaceLeaseRetained,
-      workspacePolicy: request.workspacePolicy,
-      goalContext: request.goalContext,
-      monitorScope: request.monitorScope,
-    };
+    return setupInputOf(request, mode);
   }
 
   private budgetCheckpoint(
@@ -1297,19 +1256,12 @@ export class V2AgentRunner implements AgentRunner {
   private async executeTools(
     setup: RunSetup,
     response: ProviderResponse,
+    calls: PhaseCallSplit,
     state: AgentState,
     runScope: ParentRunScope,
     keepalive?: () => void,
   ): Promise<{
-    trace: {
-      toolName: string;
-      toolCallId: string;
-      success: boolean;
-      errorCategory?: string;
-      touchedFiles?: readonly string[];
-      /** The tool's result text (truncated) — the evidence the test verdict reads. */
-      resultText?: string;
-    }[];
+    trace: ToolTraceRow[];
     advancedState?: AgentState;
     /** v1 parity: the port's localized per-tool-batch progress signal (emitted as `narrative`). */
     progressSignal?: TaskProgressSignal;
@@ -1318,27 +1270,17 @@ export class V2AgentRunner implements AgentRunner {
     // The port's executeToolCalls is the existing ExecuteToolCallsFn seam (variadic). We pass the
     // tool calls, the session, the live AgentState (the real port reads the 3rd arg to drive
     // recordStepResultsAndCheckReflection), response.text as the 4th arg (D2 fix: the port pushes
-    // it onto the session before the tool results, v1 parity), and the run's scope as the 5th (the
-    // tools' cancel signal + the budget/clock a sub-agent is opened inside); the mock ignores extra args.
+    // it onto the session before the tool results, v1 parity), the run's scope as the 5th (the
+    // tools' cancel signal + the budget/clock a sub-agent is opened inside), and the turn's split
+    // as the 6th (the first arg is the calls that run; a refused one is answered in the session).
+    // The mock ignores extra args.
     const raw = (await this.keepAliveWhile(
-      port.executeToolCalls(response.toolCalls, setup.session, state, response.text, runScope),
+      port.executeToolCalls(calls.runnable, setup.session, state, response.text, runScope, calls),
       keepalive,
     )) as
+      | ToolTraceRow[]
       | {
-          toolName: string;
-          toolCallId: string;
-          success: boolean;
-          errorCategory?: string;
-          touchedFiles?: readonly string[];
-        }[]
-      | {
-          trace: {
-            toolName: string;
-            toolCallId: string;
-            success: boolean;
-            errorCategory?: string;
-            touchedFiles?: readonly string[];
-          }[];
+          trace: ToolTraceRow[];
           advancedState?: AgentState;
           progressSignal?: TaskProgressSignal;
         }
@@ -1349,6 +1291,34 @@ export class V2AgentRunner implements AgentRunner {
       return { trace: raw.trace ?? [], advancedState: raw.advancedState, progressSignal: raw.progressSignal };
     }
     return { trace: [] };
+  }
+
+  /**
+   * Each row of a tool turn into the run's executed-tool sequence and its `tool.finished`. The
+   * rows are the calls that ran: a write the phase refused is not one (the turn's PhaseCallSplit),
+   * so it has no row, no `tool.started` and no `tool.finished`. As a row it reached the
+   * supervisor's node verifier as a tool error, and four refusals while planning took every
+   * "Tool errors" place ahead of a real failure (QA, 2026-11-11). The learning-bridge sink
+   * mirrors tool.finished → "tool:result".
+   */
+  private finishTools(
+    trace: readonly ToolTraceRow[],
+    toolTrace: { toolName: string; toolCallId: string; success: boolean; resultText?: string }[],
+    touchedFiles: Set<string>,
+    emit: (e: Parameters<AgentRunEventBus["emit"]>[0]) => number,
+  ): void {
+    for (const tr of trace) {
+      toolTrace.push({ toolName: tr.toolName, toolCallId: tr.toolCallId, success: tr.success, resultText: tr.resultText });
+      for (const f of tr.touchedFiles ?? []) touchedFiles.add(f);
+      emit({
+        type: "tool.finished",
+        toolName: tr.toolName,
+        toolCallId: tr.toolCallId,
+        success: tr.success,
+        errorCategory: tr.errorCategory,
+        touchedFiles: tr.touchedFiles,
+      });
+    }
   }
 
   /**

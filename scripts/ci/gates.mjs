@@ -16,7 +16,8 @@
  * a build of dist/ when a selected test runs the compiled output and dist/ is
  * missing or stale (scripts/ci/dist-build.mjs), the contracts' detectors, the
  * repo map against the imports, the tests vitest relates to the changed files,
- * and the commit layer of the test-integrity contract.
+ * the commit layer of the test-integrity contract, and a revert of every fix
+ * commit's source files under the tests it touched (docs/contracts/fix-needs-a-red-test.md).
  */
 
 import { spawnSync } from "node:child_process";
@@ -36,8 +37,12 @@ const changed = git(["diff", "--name-only", "--diff-filter=ACMR", `${base}...HEA
   .filter(Boolean);
 const changedSrc = [...new Set(changed)].filter((f) => /^src\/.*\.ts$/.test(f));
 
-/** The contracts' detectors: docs/contracts/README.md lists what each one holds. */
-const DETECTORS = [
+/**
+ * The contracts' detectors: docs/contracts/README.md lists what each one holds.
+ * A test here that walks the repository carries its own limit
+ * (docs/contracts/wall-clock-assertions.md, read by AST, so keep this an array of string literals).
+ */
+export const DETECTORS = [
   "src/contracts.test.ts",
   "src/test-integrity.test.ts",
   "src/file-size-ratchet.test.ts",
@@ -49,8 +54,15 @@ const DETECTORS = [
   "src/governance.test.ts",
   "src/tests/clean-checkout.test.ts",
   "src/tests/dist-readers.test.ts",
+  "src/tests/wall-clock-assertions.test.ts",
+  // provider-call-billing: parses src/ and imports none of it, so `vitest related` never selects it.
+  "src/agents/providers/billed-call-tripwire.test.ts",
   // Scans every script and src file, so `vitest related` never selects it.
   "src/tests/integration/entry-guard-symlink.test.ts",
+  // fix-needs-a-red-test: imports only the script it pins, which src/ never imports.
+  "src/tests/fix-guarded.test.ts",
+  // provider-key-literals: reads every publishable file and imports none of the tests it guards.
+  "src/tests/provider-key-literals.test.ts",
 ];
 
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
@@ -81,6 +93,11 @@ const gates = [
     name: "test integrity",
     why: "no commit since the base weakens a test unsaid",
     cmd: [process.execPath, "scripts/ci/check-test-integrity.mjs", "--base", base, "--head", "HEAD"],
+  },
+  {
+    name: "fix guarded",
+    why: "each fix commit since the base has a test that fails without it",
+    cmd: [process.execPath, "scripts/ci/check-fix-guarded.mjs", "--base", base, "--head", "HEAD"],
   },
 ];
 

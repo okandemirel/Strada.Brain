@@ -6,8 +6,8 @@
  * intervention chain behind a shared InterventionDeps context interface.
  *
  * Pure helpers (no deps needed):
- *   selectLoopRecoveryDelegationTool, isNovelLoopRecoveryAction,
- *   buildLoopRecoveryGate, buildLoopRecoveryCheckpointMessage
+ *   isNovelLoopRecoveryAction, buildLoopRecoveryGate, buildLoopRecoveryCheckpointMessage
+ *   (the choice of a delegate is ./loop-recovery-delegation.ts)
  *
  * Complex intervention functions (use InterventionDeps):
  *   resolveLoopRecoveryReview, handleBackgroundLoopRecovery,
@@ -15,7 +15,8 @@
  *   resolveDraftClarificationIntervention, resolveVisibleDraftDecision
  */
 
-import type { AgentState } from "./agent-state.js";
+import type { ParentRunScope } from "../agent-core/runner/agent-runner.js";
+import type { AgentPhase, AgentState } from "./agent-state.js";
 import type {
   ToolCall,
   ToolResult,
@@ -39,7 +40,7 @@ import type {
   LoopRecoveryBrief,
   LoopRecoveryReviewDecision,
 } from "./autonomy/loop-recovery-review.js";
-import type { VerifierPipelineResult } from "./autonomy/verifier-pipeline.js";
+import type { ToolsRootDeps, VerifierPipelineResult } from "./autonomy/verifier-pipeline.js";
 import type {
   TaskClassification,
   VerifierDecision,
@@ -92,6 +93,7 @@ import type { Session } from "./orchestrator-session-manager.js";
 import { getLogger, type LogEntry, getLoggerSafe } from "../utils/logger.js";
 import { sanitizeSecrets } from "../security/secret-sanitizer.js";
 import { randomUUID } from "node:crypto";
+import { delegationCandidatesIn, selectLoopRecoveryDelegationTool } from "./loop-recovery-delegation.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -126,6 +128,8 @@ export interface ToolExecutionOptions {
   projectPathOverride?: string;
   workingDirectoryOverride?: string;
   workspaceLease?: WorkspaceLease;
+  signal?: AbortSignal;
+  parentRun?: ParentRunScope;
 }
 
 // ─── InterventionDeps ─────────────────────────────────────────────────────────
@@ -134,7 +138,7 @@ export interface ToolExecutionOptions {
  * Shared dependency interface carrying orchestrator capabilities as callbacks.
  * Created once per loop invocation and passed to all intervention functions.
  */
-export interface InterventionDeps {
+export interface InterventionDeps extends ToolsRootDeps {
   // Provider routing
   readonly getReviewerAssignment: (
     identityKey: string,
@@ -232,6 +236,11 @@ export interface InterventionDeps {
     toolCalls: ToolCall[],
     options?: ToolExecutionOptions,
   ) => Promise<ToolResult[]>;
+  /**
+   * The gate's phase rule (the orchestrator's phaseRefuses): whether `executeToolCalls` refuses a
+   * call of `toolName` handed a state in `phase`. The loop recovery asks it before it delegates.
+   */
+  readonly phaseRefuses: (toolName: string, phase: AgentPhase) => boolean;
   readonly getLogRingBuffer: () => LogEntry[];
 
   // Progress signaling (used by handleBackgroundLoopRecovery)
@@ -259,25 +268,6 @@ function toClarificationReviewStatus(
   if (decision === "ask_user" || decision === "blocked") return "blocked";
   if (decision === "internal_continue") return "continued";
   return "approved";
-}
-
-export function selectLoopRecoveryDelegationTool(
-  availableToolNames: readonly string[] | undefined,
-  touchedFiles: readonly string[],
-): "delegate_analysis" | "delegate_code_review" | null {
-  if (!availableToolNames || availableToolNames.length === 0) {
-    return null;
-  }
-  if (touchedFiles.length > 0 && availableToolNames.includes("delegate_code_review")) {
-    return "delegate_code_review";
-  }
-  if (availableToolNames.includes("delegate_analysis")) {
-    return "delegate_analysis";
-  }
-  if (availableToolNames.includes("delegate_code_review")) {
-    return "delegate_code_review";
-  }
-  return null;
 }
 
 export function isNovelLoopRecoveryAction(
@@ -440,6 +430,9 @@ async function executeLoopRecoveryDelegation(
     session: Session;
     workerCollector?: WorkerRunCollector;
     workspaceLease?: WorkspaceLease;
+    /** The calling run's scope: the delegate is cancelled with it, carved from its budget, bounded
+     *  by its clock and recorded as its subtask. */
+    parentRun?: ParentRunScope;
   },
   deps: InterventionDeps,
   options: {
@@ -497,6 +490,8 @@ async function executeLoopRecoveryDelegation(
     agentState: params.state,
     touchedFiles: options.touchedFiles,
     workspaceLease: params.workspaceLease,
+    signal: params.parentRun?.signal,
+    parentRun: params.parentRun,
   });
   const toolResult = toolResults[0];
   const delegatedWorkerResult = toolResult?.metadata?.["workerResult"] as WorkerRunResult | undefined;
@@ -633,7 +628,10 @@ export async function handleBackgroundLoopRecovery(
   params: Parameters<typeof decideBackgroundLoopRecovery>[0],
   deps: Parameters<typeof decideBackgroundLoopRecovery>[1],
 ): Promise<Awaited<ReturnType<typeof decideBackgroundLoopRecovery>>> {
-  const decision = await decideBackgroundLoopRecovery(params, deps);
+  // It delegates now, with `params.state`: only to a tool the gate runs in that phase
+  // (./loop-recovery-delegation.ts). Every choice and run of a delegate below reads this list.
+  const availableToolNames = delegationCandidatesIn(params.availableToolNames, params.state.phase, deps.phaseRefuses);
+  const decision = await decideBackgroundLoopRecovery({ ...params, availableToolNames }, deps);
   if (decision.action === "none") return decision;
   const since = params.tracker.lastInterventionAt();
   const progress = measuredProgressSince(params.state.stepResults, since);
@@ -683,6 +681,7 @@ async function decideBackgroundLoopRecovery(
     session: Session;
     workerCollector?: WorkerRunCollector;
     workspaceLease?: WorkspaceLease;
+    parentRun?: ParentRunScope;
     daemonMode?: boolean;
     maxRecoveryEpisodes?: number;
     progressAssessmentEnabled?: boolean;
@@ -728,23 +727,7 @@ async function decideBackgroundLoopRecovery(
         recoveryEpisode: recoveryAttempt,
         availableDelegations: [hardCapDelegationTool],
       });
-      const delegatedIntervention = await executeLoopRecoveryDelegation({
-        chatId: params.chatId,
-        identityKey: params.identityKey,
-        prompt: params.prompt,
-        title: params.title,
-        language: params.language,
-        state: params.state,
-        strategy: params.strategy,
-        availableToolNames: params.availableToolNames,
-        selfVerification: params.selfVerification,
-        executionJournal: params.executionJournal,
-        usageHandler: params.usageHandler,
-        onProgress: params.onProgress,
-        session: params.session,
-        workerCollector: params.workerCollector,
-        workspaceLease: params.workspaceLease,
-      }, deps, {
+      const delegatedIntervention = await executeLoopRecoveryDelegation(params, deps, {
         brief,
         touchedFiles,
         decision: buildImmediateDelegationDecision({
@@ -794,23 +777,7 @@ async function decideBackgroundLoopRecovery(
         recoveryEpisode: recoveryAttempt,
         availableDelegations: [hardCapDelegationTool],
       });
-      const delegatedIntervention = await executeLoopRecoveryDelegation({
-        chatId: params.chatId,
-        identityKey: params.identityKey,
-        prompt: params.prompt,
-        title: params.title,
-        language: params.language,
-        state: params.state,
-        strategy: params.strategy,
-        availableToolNames: params.availableToolNames,
-        selfVerification: params.selfVerification,
-        executionJournal: params.executionJournal,
-        usageHandler: params.usageHandler,
-        onProgress: params.onProgress,
-        session: params.session,
-        workerCollector: params.workerCollector,
-        workspaceLease: params.workspaceLease,
-      }, deps, {
+      const delegatedIntervention = await executeLoopRecoveryDelegation(params, deps, {
         brief,
         touchedFiles,
         decision: buildImmediateDelegationDecision({
@@ -929,23 +896,7 @@ async function decideBackgroundLoopRecovery(
                 recoveryEpisode: staleRecovery,
                 availableDelegations: [delegationTool],
               });
-              const delegatedIntervention = await executeLoopRecoveryDelegation({
-                chatId: params.chatId,
-                identityKey: params.identityKey,
-                prompt: params.prompt,
-                title: params.title,
-                language: params.language,
-                state: params.state,
-                strategy: params.strategy,
-                availableToolNames: params.availableToolNames,
-                selfVerification: params.selfVerification,
-                executionJournal: params.executionJournal,
-                usageHandler: params.usageHandler,
-                onProgress: params.onProgress,
-                session: params.session,
-                workerCollector: params.workerCollector,
-                workspaceLease: params.workspaceLease,
-              }, deps, {
+              const delegatedIntervention = await executeLoopRecoveryDelegation(params, deps, {
                 brief,
                 touchedFiles,
                 decision: buildImmediateDelegationDecision({
@@ -1046,23 +997,7 @@ async function decideBackgroundLoopRecovery(
               recoveryEpisode: recoveryAttempt,
               availableDelegations: [assessmentDelegationTool],
             });
-            const delegatedIntervention = await executeLoopRecoveryDelegation({
-              chatId: params.chatId,
-              identityKey: params.identityKey,
-              prompt: params.prompt,
-              title: params.title,
-              language: params.language,
-              state: params.state,
-              strategy: params.strategy,
-              availableToolNames: params.availableToolNames,
-              selfVerification: params.selfVerification,
-              executionJournal: params.executionJournal,
-              usageHandler: params.usageHandler,
-              onProgress: params.onProgress,
-              session: params.session,
-              workerCollector: params.workerCollector,
-              workspaceLease: params.workspaceLease,
-            }, deps, {
+            const delegatedIntervention = await executeLoopRecoveryDelegation(params, deps, {
               brief,
               touchedFiles,
               decision: buildProgressAssessmentDelegationDecision(
@@ -1126,23 +1061,7 @@ async function decideBackgroundLoopRecovery(
         recoveryEpisode: staleRecovery,
         availableDelegations: [recoveryDelegationTool],
       });
-      const delegatedIntervention = await executeLoopRecoveryDelegation({
-        chatId: params.chatId,
-        identityKey: params.identityKey,
-        prompt: params.prompt,
-        title: params.title,
-        language: params.language,
-        state: params.state,
-        strategy: params.strategy,
-        availableToolNames: params.availableToolNames,
-        selfVerification: params.selfVerification,
-        executionJournal: params.executionJournal,
-        usageHandler: params.usageHandler,
-        onProgress: params.onProgress,
-        session: params.session,
-        workerCollector: params.workerCollector,
-        workspaceLease: params.workspaceLease,
-      }, deps, {
+      const delegatedIntervention = await executeLoopRecoveryDelegation(params, deps, {
         brief: staleBrief,
         touchedFiles,
         decision: buildImmediateDelegationDecision({
@@ -1236,23 +1155,7 @@ async function decideBackgroundLoopRecovery(
 
   if (finalDecision.decision === "delegate_analysis" || finalDecision.decision === "delegate_code_review") {
     const delegationDecision = finalDecision as DelegationLoopRecoveryDecision;
-    const delegatedIntervention = await executeLoopRecoveryDelegation({
-      chatId: params.chatId,
-      identityKey: params.identityKey,
-      prompt: params.prompt,
-      title: params.title,
-      language: params.language,
-      state: params.state,
-      strategy: params.strategy,
-      availableToolNames: params.availableToolNames,
-      selfVerification: params.selfVerification,
-      executionJournal: params.executionJournal,
-      usageHandler: params.usageHandler,
-      onProgress: params.onProgress,
-      session: params.session,
-      workerCollector: params.workerCollector,
-      workspaceLease: params.workspaceLease,
-    }, deps, {
+    const delegatedIntervention = await executeLoopRecoveryDelegation(params, deps, {
       brief,
       touchedFiles,
       decision: delegationDecision,
@@ -1395,7 +1298,7 @@ export async function resolveVerifierIntervention(
     logEntries,
     chatId: params.chatId,
     taskStartedAtMs: params.taskStartedAtMs,
-    buildToolsAvailable,
+    buildToolsAvailable, availableToolNames: params.availableToolNames, projectPath: deps.projectPath, toolsRoot: deps.toolsRoot,
   });
   const boundaryDecision = decideInteractionBoundary({
     prompt: params.prompt,
