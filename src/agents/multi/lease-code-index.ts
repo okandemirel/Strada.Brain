@@ -20,10 +20,14 @@
  *   - an undo of published changes (workspace-change-review.ts applyUndo);
  *   - the git merge of a run's delivered milestone/feature branches into the
  *     checkout (background-executor.ts integrateMilestoneBranches), with the
- *     files that differ between HEAD before and after the merges (#142).
+ *     files that differ between HEAD before and after the merges (#142);
+ *   - a run's own file tools (file_write, file_edit, file_delete,
+ *     file_rename, file_delete_directory) when the run works in the checkout
+ *     itself, with no lease (indexRunFileChanges, #144).
  * tree-change-index-tripwire.test.ts fails when a function that writes the
- * project in bulk (it takes the project write lock, or publishes a lease)
- * does not call it, so a new writer cannot skip it unseen.
+ * project (it takes the project write lock, publishes a lease, or asks the
+ * path guard for a write target) does not call it, so a new writer cannot
+ * skip it unseen.
  *
  * WHAT IS ON DISK DECIDES. A writer names the files it touched; each is read
  * from the checkout when the update runs: a file that is there is indexed
@@ -61,7 +65,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { leaseOwnerRootOf } from "../../security/path-guard.js";
+import { leaseOwnerRootOf, projectRelativeTarget } from "../../security/path-guard.js";
 import { isRagIndexableFile, type IRAGPipeline } from "../../rag/rag.interface.js";
 import { getLoggerSafe } from "../../utils/logger.js";
 import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
@@ -84,6 +88,14 @@ export const LEASE_PUBLICATION: TreeChange = { event: "a lease publication", sub
 export const LEASE_SALVAGE: TreeChange = { event: "the salvage of a crashed run's lease", subject: "the salvage" };
 export const CHANGE_REVIEW_UNDO: TreeChange = { event: "an undo of published changes", subject: "the undo" };
 export const MILESTONE_INTEGRATION: TreeChange = { event: "a merge of delivered milestone branches", subject: "the merge" };
+export const RUN_FILE_TOOL: TreeChange = { event: "a run's file tool", subject: "the tool" };
+
+/**
+ * How long a file tool waits for the index. One file is one embedding call,
+ * well under this; a stuck provider must not hold every write of a run for
+ * INDEX_WAIT_MS.
+ */
+export const FILE_TOOL_INDEX_WAIT_MS = 5_000;
 
 /** `deleted` entries read "<path> — <reason>" (WorkspaceCommitResult.deleted). */
 const REASON_SEPARATOR = " — ";
@@ -137,6 +149,29 @@ export async function indexPublishedFiles(
   if (leaseOwnerRootOf(target) !== undefined) return;
   const checkout = leaseOwnerRootOf(leasePath) ?? resolve(target);
   await indexChangedFiles(index, checkout, publishedPaths(result), LEASE_PUBLICATION, waitMs);
+}
+
+/**
+ * A run's file tool changed `touched`: every file it wrote, moved or removed,
+ * as the path guard resolved it (absolute) or as the call named it. The one
+ * place that decides whether that reached the checkout: the index is the one
+ * registered for the run's own root, and only a checkout has one (a lease
+ * manager registers it for the checkout it serves). A run in a lease writes
+ * its copy, whose root has none: those files reach the index when the lease
+ * publishes (indexPublishedFiles). The key is the checkout's own spelling,
+ * whichever one the guard returned (projectRelativeTarget). Never throws.
+ */
+export async function indexRunFileChanges(
+  run: { readonly projectPath: string },
+  touched: readonly string[],
+  waitMs: number = FILE_TOOL_INDEX_WAIT_MS,
+): Promise<void> {
+  const index = checkoutCodeIndex(run.projectPath);
+  if (!index) return;
+  const changed = touched
+    .map((path) => projectRelativeTarget(run.projectPath, path))
+    .filter((rel): rel is string => rel !== undefined);
+  await indexChangedFiles(index, run.projectPath, changed, RUN_FILE_TOOL, waitMs);
 }
 
 /**

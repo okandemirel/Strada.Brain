@@ -3,6 +3,7 @@ import { validatePath } from "../../security/path-guard.js";
 import { manifestWriteRefusal } from "../../security/framework-package-path.js";
 import { GIT_INTERNALS_ERROR, isGitInternalsPath } from "./git-internals-guard.js";
 import { writeFileInsideRoot } from "./file-write.js";
+import { indexRunFileChanges } from "../multi/lease-code-index.js";
 import type { ITool, ToolContext, ToolExecutionResult } from "./tool.interface.js";
 
 export class FileEditTool implements ITool {
@@ -82,6 +83,7 @@ export class FileEditTool implements ITool {
     }
 
     const release = await lockPathForEdit(pathCheck.fullPath);
+    let edited = false;
     try {
       let content: string;
       try {
@@ -163,6 +165,7 @@ export class FileEditTool implements ITool {
       // The same contained write file_write uses: a plain writeFile followed
       // whatever was swapped in at the path after validation (review TLS-12).
       await writeFileInsideRoot(context.projectPath, pathCheck.fullPath, newContent);
+      edited = true;
 
       return {
         content:
@@ -185,6 +188,8 @@ export class FileEditTool implements ITool {
       };
     } finally {
       release();
+      // After the lock, so the next edit of this file does not wait on the index.
+      if (edited) await indexRunFileChanges(context, [pathCheck.fullPath]);
     }
   }
 }

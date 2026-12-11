@@ -5,6 +5,7 @@ import { isProjectManifest, manifestWriteRefusal } from "../../security/framewor
 import { GIT_INTERNALS_ERROR, isGitInternalsPath } from "./git-internals-guard.js";
 import { checkSafeToDelete } from "../../intelligence/unity-guid-resolver.js";
 import { metaPathFor, shouldGenerateMeta } from "./unity/meta-file-utils.js";
+import { indexRunFileChanges } from "../multi/lease-code-index.js";
 import type { ITool, ToolContext, ToolExecutionResult } from "./tool.interface.js";
 
 /**
@@ -152,6 +153,7 @@ export class FileDeleteTool implements ITool {
           // .meta may not exist — non-fatal
         }
       }
+      await indexRunFileChanges(context, [pathCheck.fullPath]);
 
       return {
         content: `Deleted: ${relPath}${checkNote}`,
@@ -291,6 +293,7 @@ export class FileRenameTool implements ITool {
           metaNote = " (its .meta was left in place: the destination is outside Assets)";
         }
       }
+      await indexRunFileChanges(context, [oldCheck.fullPath, newCheck.fullPath]);
 
       return {
         content: `Renamed: ${oldPath} → ${newPath}${metaNote}`,
@@ -411,7 +414,8 @@ export class FileDeleteDirectoryTool implements ITool {
       // applies (it used to stop at 51 whatever the limit, so the higher cap
       // let a directory of any size through and reported "51 files removed").
       const limit = isSystemOutputDirectory(relTarget) ? SYSTEM_OUTPUT_DELETE_LIMIT : DELETE_DIR_LIMIT;
-      const fileCount = await countFiles(pathCheck.fullPath, limit + 1);
+      const files: string[] = [];
+      const fileCount = await countFiles(pathCheck.fullPath, limit + 1, 0, new Set(), files);
       if (fileCount > limit) {
         return {
           content: `Error: directory contains more than ${limit} files (limit: ${limit}). ` +
@@ -421,6 +425,7 @@ export class FileDeleteDirectoryTool implements ITool {
       }
 
       await rm(pathCheck.fullPath, { recursive: true });
+      await indexRunFileChanges(context, files);
       return {
         content: `Deleted directory: ${relPath} (${fileCount} files removed)`,
         metadata: { path: relPath, fileCount },
@@ -434,12 +439,13 @@ export class FileDeleteDirectoryTool implements ITool {
   }
 }
 
-/** Count files under `dir`, stopping as soon as the count reaches `stopAt`. */
+/** Count files under `dir`, stopping as soon as the count reaches `stopAt`; each one counted is pushed onto `found`. */
 async function countFiles(
   dir: string,
   stopAt: number,
   count = 0,
   visited = new Set<string>(),
+  found: string[] = [],
 ): Promise<number> {
   const resolved = resolve(dir);
   if (visited.has(resolved)) return count; // Symlink cycle guard
@@ -450,8 +456,9 @@ async function countFiles(
   for (const entry of entries) {
     if (total >= stopAt) return total;
     if (entry.isDirectory()) {
-      total = await countFiles(join(dir, entry.name), stopAt, total, visited);
+      total = await countFiles(join(dir, entry.name), stopAt, total, visited, found);
     } else {
+      found.push(join(dir, entry.name));
       total++;
     }
   }
