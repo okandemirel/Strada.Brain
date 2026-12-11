@@ -327,6 +327,52 @@ describe("initializeMultiAgentDelegationStage — agent enabled, fully injected 
     expect((createDelegationManager.mock.calls[0]![0] as { streamingEnabled?: boolean }).streamingEnabled).toBe(false);
   });
 
+  it("hands the root's code index to the delegation manager, whose delegates inject its context (#66)", async () => {
+    // Measured on a real model (docs/memory entry 2026-12-11): the owner chose to pass it.
+    type StageParams = Parameters<typeof initializeMultiAgentDelegationStage>[0];
+    const ragPipeline = { search: vi.fn(), formatContext: vi.fn() } as unknown as NonNullable<StageParams["ragPipeline"]>;
+    const createDelegationManager = vi.fn((_options: unknown) => ({ delegate: vi.fn() }));
+    await initializeMultiAgentDelegationStage(
+      {
+        config: makeConfig({
+          agent: { enabled: true, defaultBudgetUsd: 5, maxConcurrent: 3, idleTimeoutMs: 60000, maxMemoryEntries: 1000 } as Config["agent"],
+          delegation: {
+            enabled: true, maxDepth: 2, maxConcurrentPerParent: 2,
+            tiers: { local: "o:l3", cheap: "d:d-chat", standard: "g:g-pro", premium: "c:sonnet" },
+            types: [{ name: "code_review", tier: "cheap", timeoutMs: 60000, maxIterations: 10 }],
+            verbosity: "normal",
+          } as Config["delegation"],
+        }),
+        logger: createMockLogger(),
+        daemonMode: false,
+        daemonStorage: { getDatabase: vi.fn(() => ({})) } as unknown as StageParams["daemonStorage"],
+        daemonContext: {} as unknown as StageParams["daemonContext"],
+        taskManager: { submit: vi.fn(), on: vi.fn() } as unknown as StageParams["taskManager"],
+        orchestrator: { authorizationStore: () => new Map<string, readonly string[]>(), addTool: vi.fn() } as unknown as StageParams["orchestrator"],
+        providerManager: { isAvailable: vi.fn(() => false) } as unknown as StageParams["providerManager"],
+        toolRegistry: { getAllTools: vi.fn(() => []), getMetadataMap: vi.fn(() => new Map()) } as unknown as StageParams["toolRegistry"],
+        channel: {} as unknown as StageParams["channel"],
+        soulLoader: {} as unknown as StageParams["soulLoader"],
+        dmPolicy: {} as unknown as StageParams["dmPolicy"],
+        stradaDeps: { coreInstalled: false } as unknown as StageParams["stradaDeps"],
+        ragPipeline,
+      } as StageParams,
+      {
+        createAgentRegistry: vi.fn(() => ({ initialize: vi.fn(), getById: vi.fn(() => undefined) })),
+        createAgentBudgetTracker: vi.fn(() => ({ initialize: vi.fn() })),
+        createAgentManager: vi.fn(() => ({
+          setBackgroundTaskSubmitter: vi.fn(), setTaskManager: vi.fn(), setDelegationFactory: vi.fn(),
+          getDefaultAgentCapUsd: () => 5,
+        })),
+        createDelegationLog: vi.fn(() => ({})),
+        createTierRouter: vi.fn(() => ({})),
+        createDelegationManager,
+      } as unknown as Parameters<typeof initializeMultiAgentDelegationStage>[1],
+    );
+
+    expect((createDelegationManager.mock.calls[0]![0] as { ragPipeline?: unknown }).ragPipeline).toBe(ragPipeline);
+  });
+
   describe("per-agent memory embedder", () => {
     type StageParams = Parameters<typeof initializeMultiAgentDelegationStage>[0];
     type MemoryConfigSeen = {

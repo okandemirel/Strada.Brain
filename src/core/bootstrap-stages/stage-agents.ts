@@ -266,6 +266,9 @@ export async function initializeMultiAgentDelegationStage(
       providerRouter: params.providerRouter as ConstructorParameters<typeof DelegationManager>[0]["providerRouter"],
       vaultRegistry: params.vaultRegistry,
       vaultWriteHookBudgetMs: params.vaultWriteHookBudgetMs,
+      // A delegate gets the root's code context: measured on a real model, the
+      // retrieved code saved a search turn (task #66, docs/memory entry).
+      ragPipeline: params.ragPipeline,
       // Resolve the live per-agent budget cap so DelegationManager can reject a
       // delegation before spawn when the parent has already exceeded its cap.
       // Looked up fresh from the registry to honor runtime cap changes; returns

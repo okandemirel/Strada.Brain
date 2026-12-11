@@ -101,20 +101,17 @@ export interface DelegationManagerOptions {
   readonly sharedOrchestratorDeps: SharedOrchestratorDeps;
   readonly apiKeys: Record<string, string | undefined>;
   readonly providerCredentials?: ProviderCredentialMap;
-  /** Per-provider base-URL overrides (e.g. OpenCode's OPENCODE_BASE_URL = Zen vs Go).
-   *  MUST be threaded into every sub-agent/candidate provider, or opencode silently
-   *  falls back to its Zen preset default and hits the wrong (uncredited) endpoint. */
+  /** Per-provider base-URL overrides (e.g. OpenCode's OPENCODE_BASE_URL = Zen vs Go). MUST be
+   *  threaded into every sub-agent provider, or opencode hits its uncredited Zen default. */
   readonly providerBaseUrls?: Record<string, string>;
   /**
-   * Per-provider model overrides (config.providerModels). Without them a
-   * delegated sub-agent fell back to PROVIDER_PRESETS' default — measured
-   * 2026-08-31: every opencode alias ran the PAID qwen3.6-plus while the
-   * deployment was pinned to a free tier, producing CreditsErrors.
+   * Per-provider model overrides (config.providerModels). Without them a delegated sub-agent
+   * fell back to PROVIDER_PRESETS' default — measured 2026-08-31: every opencode alias ran the
+   * PAID qwen3.6-plus while the deployment was pinned to a free tier, producing CreditsErrors.
    */
   readonly providerModels?: Record<string, string>;
-  /** Per-attempt first-response timeout (ms) for sub-agent provider chains — without
-   *  it the sub-agent ProviderManager runs with attemptTimeoutMs=0 (unbounded), so a
-   *  dead tier provider never fails over fast. Threaded from llmProviderFirstResponseTimeoutMs. */
+  /** llmProviderFirstResponseTimeoutMs, per sub-agent provider attempt: without it attempts are
+   *  unbounded (attemptTimeoutMs=0) and a dead tier provider never fails over fast. */
   readonly providerResponseTimeoutMs?: number;
   readonly preferencesDbPath?: string;
   readonly verifiedLocalProviders?: readonly string[];
@@ -133,6 +130,8 @@ export interface DelegationManagerOptions {
   readonly providerRouter?: ConstructorParameters<typeof Orchestrator>[0]["providerRouter"];
   readonly vaultRegistry?: import("../../../vault/vault-registry.js").VaultRegistry;
   readonly vaultWriteHookBudgetMs?: number;
+  /** The code index: a delegate's worker calls carry its context, as the root's do (#66). */
+  readonly ragPipeline?: import("../../../rag/rag.interface.js").IRAGPipeline;
   /**
    * Live model-intelligence catalog (LiteLLM/models.dev refreshed). When present,
    * delegation candidate scoring uses fresh per-model capability/cost data instead
@@ -864,6 +863,7 @@ export class DelegationManager {
         providerRouter: this.opts.providerRouter,
         vaultRegistry: this.opts.vaultRegistry,
         vaultWriteHookBudgetMs: this.opts.vaultWriteHookBudgetMs,
+        ragPipeline: this.opts.ragPipeline,
         metricsRecorder: parentMetricId ? this.opts.sharedOrchestratorDeps.metricsRecorder : undefined,
         maxIterations: typeConfig.maxIterations,
         authorizedPathsStore: this.opts.authorizedPathsStore,

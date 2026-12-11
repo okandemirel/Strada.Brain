@@ -3,7 +3,8 @@
  *
  * DelegationManager built a delegate's Orchestrator without eleven options the
  * root gets (DELEGATE_EXEMPT in agent-manager-run-deps.test.ts); the rate
- * limiter is now a shared dependency, the other ten are still exempt. This file
+ * limiter is now a shared dependency, ragPipeline is passed since #66
+ * (measured on a real model), the other nine are still exempt. This file
  * drives the real DelegationManager -> real Orchestrator -> real V2 runner with
  * a scripted provider, once with the delegated construction as it is and once
  * per option with that option added, and pins what the run does with it:
@@ -12,7 +13,8 @@
  * cite these cases.
  *
  * The option is added through the shared deps object, which the delegated site
- * spreads first, so measuring it needs no source change. Real classes are used
+ * spreads first, so measuring it needs no source change; ragPipeline, which the
+ * site now sets itself, is added as DelegationManager's own option. Real classes are used
  * where they run in a test (AgentDB memory, user profiles, DM policy, soul
  * loader, goal decomposer); the RAG pipeline, the embedder and the supervisor
  * are recording fakes. What this cannot measure is whether a real model's
@@ -32,6 +34,7 @@ import { DelegationLog } from "./delegation-log.js";
 import { TierRouter } from "./tier-router.js";
 import { AgentBudgetTracker } from "../agent-budget-tracker.js";
 import type { SharedOrchestratorDeps } from "../agent-manager.js";
+import type { IRAGPipeline } from "../../../rag/rag.interface.js";
 import type { AgentId } from "../agent-types.js";
 import type { DelegationConfig, ModelTier } from "./delegation-types.js";
 import { DaemonStorage } from "../../../daemon/daemon-storage.js";
@@ -259,8 +262,9 @@ describe("root dependencies in a delegated run (measured)", () => {
     };
   }
 
-  /** One delegated run, with `extra` added to what the delegated site spreads. */
+  /** One delegated run, with `extra` added to what the delegated site spreads (ragPipeline: to the manager). */
   async function delegateWith(extra: Record<string, unknown> = {}, task = TASK): Promise<RunMeasure> {
+    const { ragPipeline, ...shared } = extra;
     rec.calls = [];
     const budgetTracker = new AgentBudgetTracker(daemonStorage);
     budgetTracker.initialize();
@@ -284,7 +288,8 @@ describe("root dependencies in a delegated run (measured)", () => {
       stradaDeps: { coreInstalled: false, corePath: null, modulesInstalled: false, modulesPath: null, warnings: [] } as never,
       parentTools: toolRegistry.getAllTools(),
       toolMetadataByName: toolRegistry.getMetadataMap(),
-      sharedOrchestratorDeps: { ...sharedDeps(), ...extra } as SharedOrchestratorDeps,
+      sharedOrchestratorDeps: { ...sharedDeps(), ...shared } as SharedOrchestratorDeps,
+      ...(ragPipeline ? { ragPipeline: ragPipeline as IRAGPipeline } : {}),
       apiKeys: { deepseek: "test-key" },
     });
     const result = await manager.delegate({
@@ -437,6 +442,38 @@ describe("root dependencies in a delegated run (measured)", () => {
     const row = delta("embeddingProvider", base, run, { embedCalls: embedded.length, embeddedChars: embedded });
     expect(embedded).toHaveLength(1);
     expect(embedded[0]).toBeGreaterThan(TASK.length);
+    expect(row.systemCharsPerCall).toBe(0);
+    expect(row.providerCalls).toBe(0);
+  });
+
+  it("embeddingProvider beside ragPipeline (passed since #66): the code search reuses the brief's one embedding", async () => {
+    const searches: Array<{ queryEmbedding: boolean }> = [];
+    const ragPipeline = {
+      contextMaxTokens: 4000,
+      search: vi.fn(async (_query: string, options?: { queryEmbedding?: unknown }) => {
+        searches.push({ queryEmbedding: options?.queryEmbedding !== undefined });
+        return [];
+      }),
+      formatContext: () => "",
+    };
+    const base = await delegateWith({ ragPipeline });
+    const embedded: number[] = [];
+    const embeddingProvider = {
+      name: "counting-embedder",
+      dimensions: 8,
+      embed: vi.fn(async (texts: string[]) => {
+        embedded.push(...texts.map((t) => t.length));
+        return { embeddings: texts.map(() => Array.from({ length: 8 }, () => 0.1)), usage: { totalTokens: texts.length } };
+      }),
+    };
+    const run = await delegateWith({ ragPipeline, embeddingProvider });
+    const row = delta("embeddingProvider+ragPipeline", base, run, {
+      embedCalls: embedded.length,
+      searchesWithQueryEmbedding: searches.filter((s) => s.queryEmbedding).length,
+      searches: searches.length,
+    });
+    expect(searches.map((s) => s.queryEmbedding)).toEqual([false, true]);
+    expect(embedded).toHaveLength(1);
     expect(row.systemCharsPerCall).toBe(0);
     expect(row.providerCalls).toBe(0);
   });
