@@ -347,7 +347,8 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
    * every image request with the image stripped, and a vision seat further down
    * (paid, say) was never asked (owner's decision on task #125: open it only
    * when the request really carries an image). One line says so whenever the
-   * reorder puts a seeing member ahead of a blind one.
+   * reorder puts a live seeing member ahead of a blind one; a seeing member in
+   * cooldown is not named, since the loop will not ask it.
    */
   private attemptOrder(messages: ConversationMessage[], label: string): number[] {
     const inChainOrder = this.providers.map((_, i) => i);
@@ -355,10 +356,14 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
     const seeing = inChainOrder.filter((i) => this.providers[i]!.capabilities.vision);
     const blind = inChainOrder.filter((i) => !this.providers[i]!.capabilities.vision);
     if (seeing.length === 0 || blind.length === 0 || seeing[0]! < blind[0]!) return inChainOrder;
-    getLogger().info(`Request carries an image; vision-capable seats go ahead of the blind ones (${label})`, {
-      seeing: seeing.map((i) => this.seatOf(i)),
-      skipped: blind.filter((i) => i < seeing[0]!).map((i) => this.seatOf(i).provider),
-    });
+    const health = ProviderHealthRegistry.getInstance();
+    const live = seeing.filter((i) => health.isAvailable(this.providers[i]!.name));
+    if (live.length > 0 && blind[0]! < live[0]!) {
+      getLogger().info(`Request carries an image; vision-capable seats go ahead of the blind ones (${label})`, {
+        seeing: live.map((i) => this.seatOf(i)),
+        skipped: blind.filter((i) => i < live[0]!).map((i) => this.seatOf(i).provider),
+      });
+    }
     return [...seeing, ...blind];
   }
 

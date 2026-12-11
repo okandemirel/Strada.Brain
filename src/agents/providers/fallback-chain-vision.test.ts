@@ -139,5 +139,7 @@ describe("FallbackChainProvider: an image on a chain where only the paid seat se
     expect(freeB.chat).not.toHaveBeenCalled();
     expect(paid.chat).not.toHaveBeenCalled();
     expect(lines(loggerSpies.warn, REMOVED)).toHaveLength(1);
+    // The benched paid seat is not announced as opened: the loop never asks it.
+    expect(lines(loggerSpies.info, REORDER)).toHaveLength(0);
   });
 });
