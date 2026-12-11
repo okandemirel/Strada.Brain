@@ -49,8 +49,7 @@ import {
   TaskStorage,
 } from "../../tasks/index.js";
 import { chatChannelAccessFromConfig, chatInstanceAuthority } from "../../tasks/command-handler.js";
-import type { WorkspaceLeaseManager } from "../../agents/multi/workspace-lease-manager.js";
-import { createWorkspaceLeaseManager } from "./workspace-lease-setup.js";
+import { workspaceLeaseManagerOrNone } from "./workspace-lease-setup.js";
 
 export function initializeRuntimeStateStage(
   params: {
@@ -285,14 +284,11 @@ export async function initializeTaskRuntimeStage(
   taskStorage.initialize();
   params.logger.info("Task storage initialized", { dbPath: taskDbPath });
 
-  let workspaceLeaseManager: WorkspaceLeaseManager | undefined;
-  try {
-    workspaceLeaseManager = createWorkspaceLeaseManager(params.config.unityProjectPath);
-  } catch (error) {
-    params.logger.warn("Workspace isolation disabled for background executor", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
+  const workspaceLeaseManager = workspaceLeaseManagerOrNone(
+    params.config.unityProjectPath,
+    params.logger,
+    "Workspace isolation disabled for background executor",
+  );
 
   const backgroundExecutorOptions: ConstructorParameters<typeof BackgroundExecutor>[0] = {
     orchestrator: params.orchestrator,
