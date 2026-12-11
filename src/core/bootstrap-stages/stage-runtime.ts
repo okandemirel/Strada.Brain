@@ -272,6 +272,8 @@ export async function initializeTaskRuntimeStage(
      * + attribution) for the progress reporter that sends it.
      */
     runResponses?: import("../../tasks/progress-reporter.js").StagedRunResponses;
+    /** The shared code index: a task's lease that publishes into the project updates it. */
+    ragPipeline?: import("../../rag/rag.interface.js").IRAGPipeline;
   },
   deps: TaskRuntimeStageDeps = {},
 ): Promise<TaskRuntimeStageResult> {
@@ -288,6 +290,7 @@ export async function initializeTaskRuntimeStage(
     params.config.unityProjectPath,
     params.logger,
     "Workspace isolation disabled for background executor",
+    params.ragPipeline,
   );
 
   const backgroundExecutorOptions: ConstructorParameters<typeof BackgroundExecutor>[0] = {

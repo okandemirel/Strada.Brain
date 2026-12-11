@@ -1,0 +1,293 @@
+/**
+ * A lease's publication updates the shared code index.
+ *
+ * One RAGPipeline serves every run of the process, and bootstrap fills it
+ * from the real checkout. Since #138 a run in a lease indexes that checkout,
+ * never its own copy. Nothing re-indexed when a lease published: the only
+ * callers of indexProject/indexFile were bootstrap (at start) and rag_index.
+ * So the code a worker published was missing from the root run's code_search,
+ * and from later delegates', until the next start or a rag_index (measured
+ * with this file's first case before the fix, board task #140).
+ *
+ * Real pieces: RAGPipeline over a FileVectorStore, WorkspaceLeaseManager
+ * temp-copy leases, CodeSearchTool. A vocabulary embedder stands in for
+ * Ollama, so a query lands on the bakery files it names.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { WorkspaceLeaseManager, type WorkspaceLease } from "./workspace-lease-manager.js";
+import { indexPublishedFiles } from "./lease-code-index.js";
+import { CodeSearchTool } from "../tools/code-search.js";
+import { RAGPipeline } from "../../rag/rag-pipeline.js";
+import { FileVectorStore } from "../../rag/vector-store.js";
+import type { IEmbeddingProvider } from "../../rag/rag.interface.js";
+import { createToolContext } from "../../test-helpers.js";
+
+const warnings = vi.hoisted(() => [] as Array<{ message: string; meta: unknown }>);
+const infos = vi.hoisted(() => [] as Array<{ message: string; meta: unknown }>);
+vi.mock("../../utils/logger.js", () => {
+  const log = {
+    info: vi.fn((message: string, meta?: unknown) => { infos.push({ message, meta }); }),
+    warn: vi.fn((message: string, meta?: unknown) => { warnings.push({ message, meta }); }),
+    error: vi.fn(),
+    debug: vi.fn(),
+  };
+  return { getLogger: () => log, getLoggerSafe: () => log, getLogRingBuffer: () => [] };
+});
+
+// An invented project: a bakery's kitchen.
+const OVEN_REL = "Assets/Scripts/Kitchen/OvenRules.cs";
+const MIXER_REL = "Assets/Scripts/Kitchen/DoughMixer.cs";
+/** Written in a lease only. */
+const PROOFER_REL = "Assets/Scripts/Kitchen/ProofingBox.cs";
+/** A line only a lease's copy of DoughMixer.cs has. */
+const LEASE_MARK = "LeaseOnlyFlourBlend";
+
+const csClass = (name: string, body: string): string =>
+  `namespace Bakery.Kitchen\n{\n    public static class ${name}\n    {\n${body}\n    }\n}\n`;
+const OVEN = csClass("OvenRules", "        // How many loaves one oven tray holds.\n        public const int LoavesPerTray = 12;");
+const MIXER = csClass("DoughMixer", "        // Grams of flour per batch of dough.\n        public const int FlourPerBatch = 900;");
+const PROOFER = csClass("ProofingBox", "        // Minutes the dough rests to proof before the oven.\n        public const int ProofMinutes = 45;");
+
+/** One dimension per domain word, so a query lands on the bakery files (no Ollama in CI). */
+const VOCAB = ["oven", "loaves", "tray", "flour", "dough", "proof"];
+let embedFails = false;
+let failedEmbeds = 0;
+const vocabEmbedder: IEmbeddingProvider = {
+  name: "vocab",
+  dimensions: VOCAB.length + 1,
+  embed: async (texts: string[]) => {
+    if (embedFails) {
+      failedEmbeds++;
+      throw new Error("embedding provider unreachable");
+    }
+    return {
+      embeddings: texts.map((text) => [...VOCAB.map((word) => text.toLowerCase().split(word).length - 1), 0.1]),
+      usage: { totalTokens: 0 },
+    };
+  },
+};
+
+function write(root: string, rel: string, body: string): void {
+  mkdirSync(join(root, rel, ".."), { recursive: true });
+  writeFileSync(join(root, rel), body);
+}
+
+/** git in `cwd`, with no GIT_* variable from a hook that may be running the tests. */
+function git(cwd: string, ...args: string[]): void {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+  execFileSync("git", ["-c", "user.email=baker@example.invalid", "-c", "user.name=baker", ...args], { cwd, env, stdio: "ignore" });
+}
+
+const posix = (rel: string): string => rel.split(sep).join("/");
+
+describe("a lease's publication updates the shared code index", () => {
+  let tmpDir: string;
+  let projectDir: string;
+  let leaseRoot: string;
+  let store: FileVectorStore;
+  let rag: RAGPipeline;
+  let leases: WorkspaceLeaseManager;
+
+  beforeEach(async () => {
+    embedFails = false;
+    failedEmbeds = 0;
+    warnings.length = 0;
+    infos.length = 0;
+    tmpDir = mkdtempSync(join(tmpdir(), "lease-code-index-"));
+    projectDir = join(tmpDir, "bakery");
+    leaseRoot = join(tmpDir, "leases");
+    mkdirSync(leaseRoot);
+    write(projectDir, OVEN_REL, OVEN);
+    write(projectDir, MIXER_REL, MIXER);
+    store = new FileVectorStore(join(tmpDir, "vectors"), vocabEmbedder.dimensions);
+    rag = new RAGPipeline(vocabEmbedder, store, { useHNSW: false });
+    await rag.initialize();
+    // As bootstrap indexes it: the real checkout.
+    await rag.indexProject(projectDir);
+    leases = new WorkspaceLeaseManager({ projectRoot: projectDir, leaseRoot, preferGitWorktree: false, codeIndex: rag });
+  }, 60_000);
+
+  afterEach(async () => {
+    await leases.dispose();
+    await rag.shutdown();
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const acquire = (): Promise<WorkspaceLease> => leases.acquireLease({ forceTempCopy: true });
+  const indexedPaths = (): string[] => store.listIndexedFiles().map((file) => file.filePath).sort();
+  const checkoutPaths = (...rels: string[]): string[] => rels.map((rel) => join(projectDir, rel)).sort();
+  async function indexedText(): Promise<string> {
+    const hits = await rag.search("oven loaves tray flour dough proof", { topK: 100, minScore: -1 });
+    return hits.map((hit) => hit.chunk.content).join("\n");
+  }
+  const rootContext = () => createToolContext({ projectPath: projectDir, workingDirectory: projectDir });
+
+  it("a .cs file a lease publishes is in the root run's code_search right after commit(), under the checkout's path", async () => {
+    const lease = await acquire();
+    write(lease.path, PROOFER_REL, PROOFER);
+    write(lease.path, MIXER_REL, MIXER.replace("FlourPerBatch = 900", "FlourPerBatch = 1200"));
+
+    const result = await lease.commit();
+    expect(result.written.map(posix).sort()).toEqual([MIXER_REL, PROOFER_REL].sort());
+    expect(result.failed).toEqual([]);
+
+    // The root run, before anyone indexes anything by hand.
+    const inRoot = await new CodeSearchTool(rag).execute({ query: "proof dough" }, rootContext());
+    expect(inRoot.content).toContain(`### [CLASS] ${join(projectDir, PROOFER_REL)}:L`);
+    expect(inRoot.content).not.toContain(leaseRoot);
+    // Keyed exactly as bootstrap keys the checkout: no twin, no lease path.
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL));
+    // The edited file answers with what was published, not what the index held.
+    const text = await indexedText();
+    expect(text).toContain("FlourPerBatch = 1200");
+    expect(text).not.toContain("FlourPerBatch = 900");
+
+    await lease.release();
+    expect(indexedPaths().filter((path) => !existsSync(path))).toEqual([]);
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  it("what a lease does not publish never enters the index: a conflict, a refused file, a lease released without commit", async () => {
+    const lease = await acquire();
+    // Changed in the checkout after the lease was taken: the lease's edit is a conflict.
+    write(projectDir, MIXER_REL, MIXER.replace("FlourPerBatch = 900", "FlourPerBatch = 950"));
+    write(lease.path, MIXER_REL, MIXER.replace("    }\n}", `        public const int ${LEASE_MARK} = 3;\n    }\n}`));
+    // The campaign's acceptance checks are never published from a lease.
+    write(lease.path, "Assets/StradaAcceptance/OvenChecks.cs", csClass("OvenChecks", "        public const int TrayChecks = 2;"));
+
+    const result = await lease.commit();
+    expect(result.written).toEqual([]);
+    expect(result.conflicts.map(posix).sort()).toEqual(["Assets/StradaAcceptance/OvenChecks.cs", MIXER_REL].sort());
+    expect(result.refusedSystemOwned?.map(posix)).toEqual(["Assets/StradaAcceptance/OvenChecks.cs"]);
+    await lease.release();
+
+    const released = await acquire();
+    write(released.path, PROOFER_REL, PROOFER);
+    await released.release();
+
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+    expect(await indexedText()).not.toContain(LEASE_MARK);
+  }, 60_000);
+
+  it("a lease that publishes into another lease leaves the index alone; the outer lease's publication brings the file in", async () => {
+    const outer = await acquire();
+    const inner = await leases.acquireLease({ sourceRoot: outer.path, forceTempCopy: true });
+    write(inner.path, PROOFER_REL, PROOFER);
+
+    const innerResult = await inner.commit();
+    expect(innerResult.written.map(posix)).toEqual([PROOFER_REL]);
+    await inner.release();
+    expect(existsSync(join(outer.path, PROOFER_REL))).toBe(true);
+    // In the outer lease only: the checkout does not have it, so neither does the index.
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+
+    const outerResult = await outer.commit();
+    expect(outerResult.written.map(posix)).toEqual([PROOFER_REL]);
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL));
+    await outer.release();
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  it("a deletion the commit applied leaves the index; a deletion it left in place keeps the file indexed", async () => {
+    // The system's own history makes DoughMixer.cs deletable; a person's later
+    // commit to OvenRules.cs makes that one the user's.
+    git(projectDir, "init", "-q");
+    git(projectDir, "add", "-A");
+    git(projectDir, "commit", "-qm", "campaign: Sprint 1 — kitchen setup");
+    write(projectDir, OVEN_REL, OVEN.replace("LoavesPerTray = 12", "LoavesPerTray = 14"));
+    git(projectDir, "commit", "-qam", "my own oven tweak");
+    await rag.indexProject(projectDir);
+    const lease = await acquire();
+    rmSync(join(lease.path, MIXER_REL));
+    rmSync(join(lease.path, OVEN_REL));
+
+    const result = await lease.commit();
+    expect(result.deleted.map((entry) => posix(entry.split(" — ")[0]!))).toEqual([MIXER_REL]);
+    expect(result.removed.map(posix)).toEqual([OVEN_REL]);
+    expect(existsSync(join(projectDir, MIXER_REL))).toBe(false);
+
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL));
+    await lease.release();
+  }, 60_000);
+
+  it("an index update that fails leaves the publication standing and says so in one warning", async () => {
+    const lease = await acquire();
+    const SECOND_REL = "Assets/Scripts/Kitchen/CoolingRack.cs";
+    write(lease.path, PROOFER_REL, PROOFER);
+    write(lease.path, SECOND_REL, csClass("CoolingRack", "        // Loaves cool on the rack after the oven.\n        public const int Slots = 8;"));
+    embedFails = true;
+
+    const result = await lease.commit();
+
+    // Published: both files are in the project, and nothing reads as lost work.
+    expect(result.written.map(posix).sort()).toEqual([SECOND_REL, PROOFER_REL].sort());
+    expect(result.failed).toEqual([]);
+    expect(result.conflicts).toEqual([]);
+    expect(existsSync(join(projectDir, PROOFER_REL))).toBe(true);
+    expect(existsSync(join(projectDir, SECOND_REL))).toBe(true);
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+    // The provider is asked once: the second file does not wait on it too.
+    expect(failedEmbeds).toBe(1);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]!.message).toContain("code index");
+    const said = JSON.stringify(warnings[0]!.meta);
+    expect(said).toContain("embedding provider unreachable");
+    expect(said).toContain(PROOFER_REL);
+    expect(said).toContain(SECOND_REL);
+    expect(said).toContain("not attempted after the failure above");
+    await lease.release();
+  }, 60_000);
+
+  it("a manager with no code index publishes as before and touches no index", async () => {
+    const plain = new WorkspaceLeaseManager({ projectRoot: projectDir, leaseRoot: join(tmpDir, "plain-leases"), preferGitWorktree: false });
+    try {
+      const lease = await plain.acquireLease({ forceTempCopy: true });
+      write(lease.path, PROOFER_REL, PROOFER);
+      const result = await lease.commit();
+      expect(result.written.map(posix)).toEqual([PROOFER_REL]);
+      await lease.release();
+      expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+    } finally {
+      await plain.dispose();
+    }
+  }, 60_000);
+});
+
+describe("indexPublishedFiles waits for the index only so long", () => {
+  it("returns after its wait when the index does not answer, says so, and the update still finishes", async () => {
+    warnings.length = 0;
+    infos.length = 0;
+    const tmp = mkdtempSync(join(tmpdir(), "lease-code-index-wait-"));
+    try {
+      const checkout = join(tmp, "bakery");
+      write(checkout, PROOFER_REL, PROOFER);
+      let answer: (chunks: number) => void = () => {};
+      const stuck = {
+        indexFile: vi.fn((_file: string, _content: string) => new Promise<number>((done) => { answer = done; })),
+        removeFile: vi.fn(async (_file: string) => {}),
+      };
+      const published = {
+        written: [PROOFER_REL], conflicts: [], removed: [], deleted: [], failed: [],
+        conflictsQuarantinedUnder: null, quarantined: 0,
+      };
+
+      // A lease directory with no owner file: the target is the checkout itself.
+      await indexPublishedFiles(stuck, join(tmp, "lease"), checkout, published, 20);
+
+      expect(stuck.indexFile).toHaveBeenCalledWith(join(checkout, PROOFER_REL), PROOFER);
+      expect(warnings.map((w) => w.message)).toEqual([
+        "Code index update still running after a lease publication — the publication returns now, the update finishes on its own",
+      ]);
+      answer(1);
+      await vi.waitFor(() => expect(infos.map((i) => i.message)).toContain("Code index updated from a lease publication"));
+      expect(warnings).toHaveLength(1);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
