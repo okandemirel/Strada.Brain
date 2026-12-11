@@ -138,6 +138,7 @@ import type { RunIntegrity } from "../agents/autonomy/terminal-key.js";
 import { parseRunIntegrity, type TaskRunIntegrity } from "../tasks/test-verdict.js";
 import { acceptancePromptFor, promptedRequirementIds, rowsAwaitingPrompt, rowsJudgedFor } from "./acceptance-prompt.js";
 import { acceptanceWriteContext } from "./acceptance-author.js";
+import { restoreCommittedAcceptance } from "./acceptance-checkout.js";
 import {
   ACCEPTANCE_FIXTURE_SOURCE,
   acceptanceFilePath,
@@ -4310,7 +4311,7 @@ export class CampaignManager {
       // THE SYSTEM'S CHECKS GO BACK FIRST (scope gate on): the envelope then
       // commits the stored bytes, and the measurement below reads a clean
       // tree. What differed is tamper, judged with the rows.
-      const scopeTamper = scopeDecides ? this.restoreCommittedAcceptance(campaign) : [];
+      const scopeTamper = scopeDecides ? restoreCommittedAcceptance(this.projectRoot, campaign.id, this.acceptanceSourcesOf(campaign)) : [];
       const commitNote = await this.commitMilestoneWork(campaign, milestone);
       // NO-WORK GATE: green with a clean tree AND no commits since the sprint
       // began is a sprint that changed nothing — audited 2026-08-29: the green
@@ -6298,36 +6299,6 @@ export class CampaignManager {
       return onlyChecks ? now : since;
     } catch {
       return since;
-    }
-  }
-
-  /**
-   * On, before the envelope commit: the stored checks over whatever the folder
-   * holds, so the commit and the measurement both see the system's bytes. What
-   * differed — and any worker file outside the folder that could answer for a
-   * check — is returned as tamper. Nothing is written for a campaign that has
-   * no committed checks yet: that first write is the checks' own commit.
-   */
-  private restoreCommittedAcceptance(campaign: Campaign): string[] {
-    const stored = this.acceptanceSourcesOf(campaign);
-    if (stored.error !== undefined || stored.sources.length === 0) return [];
-    // Checks stored while the gate ran in shadow were never committed: their
-    // absence is not tamper. The checks' own commit writes them.
-    let committed: boolean;
-    try {
-      committed = execFileSync("git", ["-C", this.projectRoot, "ls-files", "--", ACCEPTANCE_DIR], { encoding: "utf8", timeout: 20_000 }).trim() !== "";
-    } catch {
-      committed = existsSync(join(this.projectRoot, ...ACCEPTANCE_DIR.split("/")));
-    }
-    if (!committed) return [];
-    try {
-      return restoreAcceptance(this.projectRoot, stored.sources, "committed").tamper;
-    } catch (err) {
-      getLoggerSafe().warn("The acceptance checks could not be restored before the milestone commit", {
-        id: campaign.id,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      return [];
     }
   }
 
