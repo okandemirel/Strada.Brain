@@ -59,6 +59,12 @@ export interface AcceptanceGateDeps {
   readonly assemblyRefusal?: () => AcceptanceRefusal | undefined;
   /** Serialize against the other writers of the project tree. */
   readonly lock?: () => Promise<{ readonly acquired: boolean; release(): void }>;
+  /**
+   * After a run that wrote into the project, once the lock is let go: the
+   * campaign brings the code index up to date with what restore and
+   * removeEphemeral changed (lease-code-index.ts). Awaited; never throws.
+   */
+  readonly afterRelease?: () => Promise<void>;
 }
 
 export interface AcceptanceMeasurement {
@@ -343,5 +349,6 @@ export async function measureAcceptance(
       }
     }
     lock?.release();
+    await deps.afterRelease?.();
   }
 }

@@ -138,7 +138,8 @@ import type { RunIntegrity } from "../agents/autonomy/terminal-key.js";
 import { parseRunIntegrity, type TaskRunIntegrity } from "../tasks/test-verdict.js";
 import { acceptancePromptFor, promptedRequirementIds, rowsAwaitingPrompt, rowsJudgedFor } from "./acceptance-prompt.js";
 import { acceptanceWriteContext } from "./acceptance-author.js";
-import { restoreCommittedAcceptance } from "./acceptance-checkout.js";
+import { AcceptanceFolderWrites, restoreCommittedAcceptance } from "./acceptance-checkout.js";
+import { ACCEPTANCE_CHECKS, checkoutCodeIndex, indexChangedFiles } from "../agents/multi/lease-code-index.js";
 import {
   ACCEPTANCE_FIXTURE_SOURCE,
   acceptanceFilePath,
@@ -4311,7 +4312,7 @@ export class CampaignManager {
       // THE SYSTEM'S CHECKS GO BACK FIRST (scope gate on): the envelope then
       // commits the stored bytes, and the measurement below reads a clean
       // tree. What differed is tamper, judged with the rows.
-      const scopeTamper = scopeDecides ? restoreCommittedAcceptance(this.projectRoot, campaign.id, this.acceptanceSourcesOf(campaign)) : [];
+      const scopeTamper = scopeDecides ? await restoreCommittedAcceptance(this.projectRoot, campaign.id, this.acceptanceSourcesOf(campaign)) : [];
       const commitNote = await this.commitMilestoneWork(campaign, milestone);
       // NO-WORK GATE: green with a clean tree AND no commits since the sprint
       // began is a sprint that changed nothing — audited 2026-08-29: the green
@@ -6242,8 +6243,9 @@ export class CampaignManager {
       getLoggerSafe().warn("Acceptance checks not committed — the project write lock could not be taken", { id: campaign.id, milestone: milestone.id });
       return;
     }
+    const writes = new AcceptanceFolderWrites(this.projectRoot);
     try {
-      materialize(this.projectRoot, sources, "committed");
+      writes.around(() => materialize(this.projectRoot, sources, "committed"));
       try {
         git(["rev-parse", "--is-inside-work-tree"], 10_000);
       } catch {
@@ -6269,6 +6271,7 @@ export class CampaignManager {
       });
     } finally {
       lock.release();
+      await indexChangedFiles(checkoutCodeIndex(this.projectRoot), this.projectRoot, writes.take(), ACCEPTANCE_CHECKS);
     }
   }
 
@@ -6490,19 +6493,21 @@ export class CampaignManager {
 
   /** The acceptance run's collaborators, bound to this project and this campaign's tickets. */
   private acceptanceGateDeps(campaign: Campaign, milestone: CampaignMilestone): AcceptanceGateDeps {
+    const writes = new AcceptanceFolderWrites(this.projectRoot);
     return {
       projectRoot: this.projectRoot,
       ...(this.runAcceptanceSuite === undefined ? {} : { runBatch: (filter: string) => this.acceptanceBatch(campaign, milestone, filter) }),
       revision: () => this.treeForClosure().forClosure,
-      restore: (sources, mode) => restoreAcceptance(this.projectRoot, sources, mode),
+      restore: (sources, mode) => writes.around(() => restoreAcceptance(this.projectRoot, sources, mode)),
       removeEphemeral: () => {
-        removeEphemeral(this.projectRoot);
+        writes.around(() => removeEphemeral(this.projectRoot));
       },
       assemblyRefusal: () => planAcceptanceAssembly(this.projectRoot).refusal,
       lock: async () => {
         const { acquireProjectWriteLock } = await import("../common/project-write-lock.js");
         return acquireProjectWriteLock(this.projectRoot, { timeoutMs: this.projectLockTimeoutMs });
       },
+      afterRelease: () => indexChangedFiles(checkoutCodeIndex(this.projectRoot), this.projectRoot, writes.take(), ACCEPTANCE_CHECKS),
     };
   }
 

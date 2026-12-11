@@ -197,6 +197,19 @@ describe("the folder around the run", () => {
     expect(throwing.removeEphemeral).toHaveBeenCalledTimes(1);
   });
 
+  it("what the run wrote is handed on after the lock is let go, and after ephemeral checks are removed (the code index, board #143)", async () => {
+    const order: string[] = [];
+    const { d } = deps(() => ({ record: { found: false } }), {
+      removeEphemeral: () => order.push("removeEphemeral"),
+      lock: async () => ({ acquired: true, release: () => order.push("release") }),
+      afterRelease: async () => {
+        order.push("afterRelease");
+      },
+    });
+    await measure(d, 1, "ephemeral");
+    expect(order).toEqual(["removeEphemeral", "release", "afterRelease"]);
+  });
+
   it("a lock nobody could take runs nothing", async () => {
     const { d, runBatch } = deps(() => ({ record: { found: false } }), { lock: async () => ({ acquired: false, release: () => {} }) });
     expect((await measure(d, 1)).run.refusal?.kind).toBe("lock");
