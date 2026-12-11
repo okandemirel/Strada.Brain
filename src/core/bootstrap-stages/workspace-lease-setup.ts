@@ -14,10 +14,12 @@
  *
  * Throws what the manager throws, and on a relative WORKSPACE_LEASE_ROOT,
  * which would resolve against whatever directory the process started in. The
- * caller logs the error and runs without isolation.
+ * caller logs the error and runs without isolation
+ * (workspaceLeaseManagerOrNone, which both stages call).
  */
 
 import { isAbsolute } from "node:path";
+import type * as winston from "winston";
 import { WorkspaceLeaseManager } from "../../agents/multi/workspace-lease-manager.js";
 import { workspaceCopyExcludes } from "../../agents/multi/lease-copy-excludes.js";
 
@@ -31,4 +33,21 @@ export function createWorkspaceLeaseManager(
     throw new Error(`WORKSPACE_LEASE_ROOT must be an absolute path, got "${leaseRoot}"`);
   }
   return new WorkspaceLeaseManager({ projectRoot, additionalExcludes, ...(leaseRoot ? { leaseRoot } : {}) });
+}
+
+/**
+ * The stage's lease manager, or undefined when it cannot be made: the error is
+ * logged under `disabledMessage`, and the stage's runs work without isolation.
+ */
+export function workspaceLeaseManagerOrNone(
+  projectRoot: string,
+  logger: Pick<winston.Logger, "warn">,
+  disabledMessage: string,
+): WorkspaceLeaseManager | undefined {
+  try {
+    return createWorkspaceLeaseManager(projectRoot);
+  } catch (error) {
+    logger.warn(disabledMessage, { error: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
 }
