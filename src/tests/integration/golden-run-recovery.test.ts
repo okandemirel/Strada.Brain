@@ -527,13 +527,12 @@ const LAMP_DONE = "Wrote notes/lamp.txt.";
 const PROGRAM_ANSWER = `${PROGRAM_UNVERIFIED}\n\n${LAMP_DONE}`;
 const shellCall = (id: string, command: string) => ({ id, name: "shell_exec", input: { command } });
 /**
- * The program is run through stdin, so its crash names "[stdin]" and not its
- * path: every path here is under the test run's temp root ("strada-vitest-…"),
- * and the shell branch of isVerificationStep reads "vitest" in a step's
- * summary as a check (#100). That would hold the gate on "a check already
- * ran", and this run would pin nothing about the tree read.
+ * The program is run by its path, so its crash trace names a temp path under
+ * "strada-vitest-…". The shell branch of isVerificationStep used to read
+ * "vitest" in a step's summary as a check (#100); it reads the command now, so
+ * this run also pins that fix on the real bootstrap.
  */
-const RUN_PROGRAM = "node < app.js";
+const RUN_PROGRAM = "node app.js";
 const MAKE_PROGRAM = "echo 'console.log(lantern.glow)' > app.js";
 const FIX_PROGRAM = "echo 'console.log(\"LANTERN\")' > app.js";
 
@@ -843,8 +842,8 @@ describe("golden run: failure and recovery paths through the real bootstrap", ()
       { id: "call_run_again", isError: false },
       { id: "call_lamp", isError: false },
     ]);
-    expect(run.toolResults[1]?.content).toMatch(/^\$ node < app\.js\nExit code: 1 [^]*ReferenceError: lantern is not defined/);
-    expect(run.toolResults[3]?.content).toMatch(/^\$ node < app\.js\nExit code: 0 [^]*LANTERN/);
+    expect(run.toolResults[1]?.content).toMatch(/^\$ node app\.js\nExit code: 1 [^]*ReferenceError: lantern is not defined/);
+    expect(run.toolResults[3]?.content).toMatch(/^\$ node app\.js\nExit code: 0 [^]*LANTERN/);
     expect(readFileSync(join(run.project, "app.js"), "utf8")).toBe('console.log("LANTERN")\n');
     expect(readFileSync(join(run.project, "notes", "lamp.txt"), "utf8")).toBe("LAMP\n");
 
