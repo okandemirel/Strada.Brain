@@ -20,7 +20,13 @@
  *   - an undo of published changes (workspace-change-review.ts applyUndo);
  *   - the git merge of a run's delivered milestone/feature branches into the
  *     checkout (background-executor.ts integrateMilestoneBranches), with the
- *     files that differ between HEAD before and after the merges (#142).
+ *     files that differ between HEAD before and after the merges (#142);
+ *   - the campaign's writes of its own acceptance checks (board task #143):
+ *     their commit (campaign-manager.ts commitAcceptance), the acceptance
+ *     gate's restore and removal of them (acceptanceGateDeps), and the
+ *     restore before the envelope commit (acceptance-checkout.ts). These
+ *     name every file the folder held before or after the write
+ *     (AcceptanceFolderWrites).
  * tree-change-index-tripwire.test.ts fails when a function that writes the
  * project in bulk (it takes the project write lock, or publishes a lease)
  * does not call it, so a new writer cannot skip it unseen.
@@ -84,6 +90,7 @@ export const LEASE_PUBLICATION: TreeChange = { event: "a lease publication", sub
 export const LEASE_SALVAGE: TreeChange = { event: "the salvage of a crashed run's lease", subject: "the salvage" };
 export const CHANGE_REVIEW_UNDO: TreeChange = { event: "an undo of published changes", subject: "the undo" };
 export const MILESTONE_INTEGRATION: TreeChange = { event: "a merge of delivered milestone branches", subject: "the merge" };
+export const ACCEPTANCE_CHECKS: TreeChange = { event: "a write of the campaign's acceptance checks", subject: "the write" };
 
 /** `deleted` entries read "<path> — <reason>" (WorkspaceCommitResult.deleted). */
 const REASON_SEPARATOR = " — ";
