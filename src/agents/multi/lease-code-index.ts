@@ -78,7 +78,10 @@ export async function indexPublishedFiles(
   const deleted = result.deleted.map(deletedPath).filter(isRagIndexableFile);
   if (written.length === 0 && deleted.length === 0) return;
   // Published into another lease: the checkout did not change.
-  if (leaseOwnerRootOf(target) !== undefined) return;
+  if (leaseOwnerRootOf(target) !== undefined) {
+    getLoggerSafe().debug("Code index left alone: the lease published into another lease, whose own publication indexes the files", { target });
+    return;
+  }
   const checkout = leaseOwnerRootOf(leasePath) ?? resolve(target);
 
   let timer: NodeJS.Timeout | undefined;
