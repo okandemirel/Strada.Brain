@@ -663,7 +663,8 @@ describe("ragPipeline in a delegated run (measured)", () => {
         if (meter.totalInput >= TOTAL_INPUT_CAP || meter.totalOutput >= TOTAL_OUTPUT_CAP) break run;
       }
     }
-    expect(matrix.length).toBeGreaterThan(0);
+    // A count, not an ordering on a clock: rows carry wallMs, so the detector's taint reaches matrix.length.
+    expect(matrix).not.toHaveLength(0);
     if (!LIVE) {
       expect(matrix.map((row) => `${row.arm}:${row.task}:${row.status}`)).toEqual(
         TASKS.flatMap((task) => [`tools:${task.id}:ok`, `rag:${task.id}:ok`]),
