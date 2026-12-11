@@ -159,19 +159,31 @@ describe("a lease's publication updates the shared code index", () => {
     write(lease.path, MIXER_REL, MIXER.replace("    }\n}", `        public const int ${LEASE_MARK} = 3;\n    }\n}`));
     // The campaign's acceptance checks are never published from a lease.
     write(lease.path, "Assets/StradaAcceptance/OvenChecks.cs", csClass("OvenChecks", "        public const int TrayChecks = 2;"));
+    // …and one file that IS published, so the index update runs for this commit.
+    write(lease.path, PROOFER_REL, PROOFER);
 
     const result = await lease.commit();
-    expect(result.written).toEqual([]);
+    expect(result.written.map(posix)).toEqual([PROOFER_REL]);
     expect(result.conflicts.map(posix).sort()).toEqual(["Assets/StradaAcceptance/OvenChecks.cs", MIXER_REL].sort());
     expect(result.refusedSystemOwned?.map(posix)).toEqual(["Assets/StradaAcceptance/OvenChecks.cs"]);
     await lease.release();
 
+    // A second lease writes a file of its own and is released without a commit.
     const released = await acquire();
-    write(released.path, PROOFER_REL, PROOFER);
+    write(released.path, "Assets/Scripts/Kitchen/FlourBin.cs", csClass("FlourBin", "        public const int FlourSacks = 6;"));
     await released.release();
 
-    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
-    expect(await indexedText()).not.toContain(LEASE_MARK);
+    // Exactly the checkout's files plus the one published: no refused file,
+    // no quarantined copy, nothing the released lease held.
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL));
+    const text = await indexedText();
+    expect(text).not.toContain(LEASE_MARK);
+    expect(text).not.toContain("FlourSacks");
+    // DoughMixer.cs was not published by the lease: the index keeps the version it had.
+    expect(text).toContain("FlourPerBatch = 900");
+    expect(text).not.toContain("FlourPerBatch = 950");
+    // The commit warns about the refused file itself; the index update has nothing to say.
+    expect(warnings.map((w) => w.message)).toEqual(["Workspace commit refused writes into the system-owned acceptance folder"]);
   }, 60_000);
 
   it("a lease that publishes into another lease leaves the index alone; the outer lease's publication brings the file in", async () => {
