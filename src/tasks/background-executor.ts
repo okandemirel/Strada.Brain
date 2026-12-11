@@ -24,9 +24,9 @@ import { getTaskConversationKey, TaskStatus } from "./types.js";
 import { markSystemInterruption, SHUTDOWN_ABORT_REASON } from "./interruption.js";
 import { announceBlockedOnce } from "./block-announcement.js";
 import { judgePublication, recorderOutputIn, type LeaseCommitResult } from "./publication.js";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { existsSync } from "node:fs";
+import { filesChangedBetween, gitAtRoot, listIntegrationBranches } from "./background-executor-git.js";
+import { checkoutCodeIndex, indexChangedFiles, MILESTONE_INTEGRATION } from "../agents/multi/lease-code-index.js";
 import type { ITaskManager, IOrchestrator, SupervisorAdmissionDecision } from "./orchestrator-contract.js";
 import { resolveConversationScope } from "../agents/orchestrator-text-utils.js";
 import { subscribeTaskLiveness } from "../agents/liveness-hub.js";
@@ -39,30 +39,6 @@ import {
   runIntegrityOfRun,
   type TaskRunIntegrity,
 } from "./test-verdict.js";
-
-const execFileAsync = promisify(execFile);
-
-/** Branch names a delivery may integrate — and only when a run of ours created them. */
-const INTEGRATION_BRANCH_RE = /^(milestone|feature)\//;
-
-/** git at the source root, off the event loop. Rejects on a non-zero exit (err.code = exit status). */
-async function gitAtRoot(root: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await execFileAsync("git", ["-C", root, ...args], {
-    encoding: "utf8",
-    timeout: 30_000,
-    windowsHide: true,
-  });
-  return stdout;
-}
-
-/** The local branches that match the integration pattern, by short name. */
-async function listIntegrationBranches(root: string): Promise<string[]> {
-  const out = await gitAtRoot(root, ["for-each-ref", "--format=%(refname)", "refs/heads/"]);
-  return out
-    .split("\n")
-    .map((ref) => ref.trim().replace(/^refs\/heads\//, ""))
-    .filter((branch) => INTEGRATION_BRANCH_RE.test(branch));
-}
 
 function getLoggerSafe() {
   try {
@@ -2620,8 +2596,12 @@ export class BackgroundExecutor {
       });
       return;
     }
+    // What the merges bring in reaches the shared code index (lease-code-index.ts):
+    // the files that differ between HEAD before and after, once the lock is free.
+    let headBefore: string | undefined;
     try {
       const current = (await gitAtRoot(root, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
+      headBefore = (await gitAtRoot(root, ["rev-parse", "HEAD"])).trim();
       const existing = new Set(await listIntegrationBranches(root));
       for (const branch of [...this.integrationLedger].sort()) {
         if (!existing.has(branch)) {
@@ -2680,6 +2660,20 @@ export class BackgroundExecutor {
     } finally {
       lock.release();
     }
+    if (headBefore === undefined) return;
+    // The index a lease manager registered for this checkout; none registered (no
+    // workspace isolation, no code index) leaves the merged files to the next full index.
+    let merged: string[] = [];
+    try {
+      const headAfter = (await gitAtRoot(root, ["rev-parse", "HEAD"])).trim();
+      if (headAfter !== headBefore) merged = await filesChangedBetween(root, headBefore, headAfter);
+    } catch (e) {
+      getLoggerSafe().warn("Files merged from delivered branches could not be listed — the code index catches up at the next full index", {
+        task: task.id,
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
+    await indexChangedFiles(checkoutCodeIndex(root), root, merged, MILESTONE_INTEGRATION);
   }
 
   /**

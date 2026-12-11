@@ -17,7 +17,10 @@
  * reaches the index. Every bulk writer hands it the files it changed:
  *   - a lease's commit(), from its own result (indexPublishedFiles);
  *   - the boot salvage of crashed leases, once for all it committed;
- *   - an undo of published changes (workspace-change-review.ts applyUndo).
+ *   - an undo of published changes (workspace-change-review.ts applyUndo);
+ *   - the git merge of a run's delivered milestone/feature branches into the
+ *     checkout (background-executor.ts integrateMilestoneBranches), with the
+ *     files that differ between HEAD before and after the merges (#142).
  * tree-change-index-tripwire.test.ts fails when a function that writes the
  * project in bulk (it takes the project write lock, or publishes a lease)
  * does not call it, so a new writer cannot skip it unseen.
@@ -51,7 +54,8 @@
  * WHERE THE UNDO FINDS THE INDEX. The undo runs in the dashboard, which
  * holds no index. A lease manager built with one registers it for the
  * checkout it publishes into (registerCheckoutCodeIndex), and the undo asks
- * for the checkout's index (checkoutCodeIndex).
+ * for the checkout's index (checkoutCodeIndex). The milestone merge asks the
+ * same way: the background executor holds no index of its own.
  */
 
 import { existsSync } from "node:fs";
@@ -79,6 +83,7 @@ export interface TreeChange {
 export const LEASE_PUBLICATION: TreeChange = { event: "a lease publication", subject: "the publication" };
 export const LEASE_SALVAGE: TreeChange = { event: "the salvage of a crashed run's lease", subject: "the salvage" };
 export const CHANGE_REVIEW_UNDO: TreeChange = { event: "an undo of published changes", subject: "the undo" };
+export const MILESTONE_INTEGRATION: TreeChange = { event: "a merge of delivered milestone branches", subject: "the merge" };
 
 /** `deleted` entries read "<path> — <reason>" (WorkspaceCommitResult.deleted). */
 const REASON_SEPARATOR = " — ";

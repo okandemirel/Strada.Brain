@@ -47,8 +47,6 @@ const UNROUTED: Readonly<Record<string, string>> = {
   "agents/tools/unity/asset-store-cloud.ts#UnityAssetStoreClient.refreshAccessToken":
     "locks the folder of the Unity account link file, which is outside every project",
   // Not routed yet: each writes the checkout and is a known gap (board #141's inventory).
-  "tasks/background-executor.ts#BackgroundExecutor.integrateMilestoneBranches":
-    "KNOWN GAP: git merge of a run's delivered branches into the checkout; files it brings in are indexed at the next full index",
   "campaign/campaign-manager.ts#CampaignManager.commitAcceptance":
     "KNOWN GAP: writes the campaign's acceptance checks (Assets/StradaAcceptance) into the checkout before committing them",
   "campaign/campaign-manager.ts#CampaignManager.acceptanceGateDeps":
@@ -141,6 +139,7 @@ describe("every bulk writer of the project updates the code index (lease-code-in
       "agents/multi/workspace-lease-manager.ts#WorkspaceLeaseManager.acquireLease",
       "agents/multi/workspace-lease-manager.ts#WorkspaceLeaseManager.salvageOrphanedLeases",
       "agents/multi/workspace-change-review.ts#applyUndo",
+      "tasks/background-executor.ts#BackgroundExecutor.integrateMilestoneBranches",
     ]) {
       expect(writers.find((w) => w.key === routed), `${routed} is found and calls the point`).toEqual({ key: routed, callsThePoint: true });
     }

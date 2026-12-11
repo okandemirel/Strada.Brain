@@ -30,6 +30,7 @@ import { RAGPipeline } from "../../rag/rag-pipeline.js";
 import { FileVectorStore } from "../../rag/vector-store.js";
 import type { IEmbeddingProvider } from "../../rag/rag.interface.js";
 import { createToolContext } from "../../test-helpers.js";
+import { BackgroundExecutor } from "../../tasks/background-executor.js";
 
 const warnings = vi.hoisted(() => [] as Array<{ message: string; meta: unknown }>);
 const infos = vi.hoisted(() => [] as Array<{ message: string; meta: unknown }>);
@@ -318,6 +319,49 @@ describe("a lease's publication updates the shared code index", () => {
       expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL));
     } finally {
       await restarted.dispose();
+    }
+  }, 60_000);
+
+  it("a run's milestone branch merged into the checkout is in code_search as soon as the merge is over (board task #142)", async () => {
+    // A run delivers on a branch of its own; integrateMilestoneBranches merges
+    // it into the checkout with git. Measured before the fix: right after the
+    // merge, the new file was not found and the changed one answered with its
+    // old content, until the next full index.
+    git(projectDir, "init", "-q", "-b", "main");
+    // The executor's own `git merge` reads the repository's config, not this helper's -c.
+    git(projectDir, "config", "user.email", "baker@example.invalid");
+    git(projectDir, "config", "user.name", "baker");
+    git(projectDir, "config", "core.autocrlf", "false");
+    git(projectDir, "add", "-A");
+    git(projectDir, "commit", "-qm", "kitchen");
+    git(projectDir, "checkout", "-q", "-b", "milestone/proofing");
+    write(projectDir, PROOFER_REL, PROOFER);
+    write(projectDir, MIXER_REL, MIXER.replace("FlourPerBatch = 900", "FlourPerBatch = 1200"));
+    rmSync(join(projectDir, OVEN_REL));
+    git(projectDir, "add", "-A");
+    git(projectDir, "commit", "-qm", "proofing box");
+    git(projectDir, "checkout", "-q", "main");
+    expect(existsSync(join(projectDir, PROOFER_REL))).toBe(false);
+
+    const executor = new BackgroundExecutor({ orchestrator: {} as never, projectPath: projectDir });
+    try {
+      // The branch appeared during the run: the baseline taken before it was empty.
+      await (executor as unknown as {
+        integrateMilestoneBranches(task: unknown, baseline: ReadonlySet<string>): Promise<void>;
+      }).integrateMilestoneBranches({ id: "task_142" }, new Set());
+      expect(readFileSync(join(projectDir, PROOFER_REL), "utf8")).toBe(PROOFER);
+
+      // The root run, right after the merge, before anyone indexes by hand.
+      const inRoot = await new CodeSearchTool(rag).execute({ query: "proof dough" }, rootContext());
+      expect(inRoot.content).toContain(`### [CLASS] ${join(projectDir, PROOFER_REL)}:L`);
+      expect(indexedPaths()).toEqual(checkoutPaths(MIXER_REL, PROOFER_REL));
+      const text = await indexedText();
+      expect(text).toContain("FlourPerBatch = 1200");
+      expect(text).not.toContain("FlourPerBatch = 900");
+      expect(text).not.toContain("LoavesPerTray");
+      expect(warnings).toEqual([]);
+    } finally {
+      await executor.shutdown();
     }
   }, 60_000);
 
