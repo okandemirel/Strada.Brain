@@ -7,7 +7,10 @@
  * callers of indexProject/indexFile were bootstrap (at start) and rag_index.
  * So the code a worker published was missing from the root run's code_search,
  * and from later delegates', until the next start or a rag_index (measured
- * with this file's first case before the fix, board task #140).
+ * with this file's first case before the fix, board task #140). Board task
+ * #141 measured the same after the two other bulk writers of the checkout,
+ * an undo of published changes and the boot salvage of a crashed run's lease:
+ * the undone code kept answering, and the salvaged code was not found.
  *
  * Real pieces: RAGPipeline over a FileVectorStore, WorkspaceLeaseManager
  * temp-copy leases, CodeSearchTool. A vocabulary embedder stands in for
@@ -15,12 +18,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { join, sep } from "node:path";
+import { basename, join, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { WorkspaceLeaseManager, type WorkspaceLease } from "./workspace-lease-manager.js";
-import { indexPublishedFiles } from "./lease-code-index.js";
+import { checkoutCodeIndex, indexPublishedFiles } from "./lease-code-index.js";
+import { applyUndo } from "./workspace-change-review.js";
 import { CodeSearchTool } from "../tools/code-search.js";
 import { RAGPipeline } from "../../rag/rag-pipeline.js";
 import { FileVectorStore } from "../../rag/vector-store.js";
@@ -258,6 +262,65 @@ describe("a lease's publication updates the shared code index", () => {
     await lease.release();
   }, 60_000);
 
+  it("an undo of a publication takes the index back with the checkout: the added file is gone, the changed one answers with its old content", async () => {
+    const lease = await acquire();
+    write(lease.path, PROOFER_REL, PROOFER);
+    write(lease.path, MIXER_REL, MIXER.replace("FlourPerBatch = 900", "FlourPerBatch = 1200"));
+    const published = await lease.commit();
+    await lease.release();
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL));
+    const reviewId = published.changeReview?.id;
+    expect(reviewId, "the publication recorded a change review").toBeDefined();
+
+    // The dashboard's undo: it is handed the project and the review, nothing else.
+    const undone = await applyUndo(projectDir, reviewId!);
+    expect(undone.status).toBe("undone");
+    expect(undone.deleted.map(posix)).toEqual([PROOFER_REL]);
+    expect(undone.restored.map(posix)).toEqual([MIXER_REL]);
+    expect(existsSync(join(projectDir, PROOFER_REL))).toBe(false);
+
+    // The root run, right after the undo.
+    const inRoot = await new CodeSearchTool(rag).execute({ query: "proof dough" }, rootContext());
+    expect(inRoot.content).not.toContain(PROOFER_REL.split("/").pop()!);
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+    const text = await indexedText();
+    expect(text).toContain("FlourPerBatch = 900");
+    expect(text).not.toContain("FlourPerBatch = 1200");
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  it("a crashed run's lease that the next start salvages is in code_search as soon as the salvage is over", async () => {
+    const lease = await acquire();
+    write(lease.path, PROOFER_REL, PROOFER);
+    // The owner died without release(): its pid is gone. Salvage runs once per
+    // lease root per process, so the orphan moves to a root this process has
+    // never built a manager for, as a restart would find it.
+    const ownerFile = join(lease.path, ".strada-lease-owner.json");
+    writeFileSync(ownerFile, JSON.stringify({ ...JSON.parse(readFileSync(ownerFile, "utf8")), pid: 4194303 }));
+    const claimFile = `${lease.path}.claim.json`;
+    if (existsSync(claimFile)) writeFileSync(claimFile, JSON.stringify({ ...JSON.parse(readFileSync(claimFile, "utf8")), pid: 4194303 }));
+    const restartRoot = join(tmpDir, "leases-after-restart");
+    mkdirSync(restartRoot);
+    const orphan = join(restartRoot, basename(lease.path));
+    renameSync(lease.path, orphan);
+    renameSync(`${lease.path}.seed.json`, `${orphan}.seed.json`);
+    if (existsSync(claimFile)) renameSync(claimFile, `${orphan}.claim.json`);
+
+    const restarted = new WorkspaceLeaseManager({ projectRoot: projectDir, leaseRoot: restartRoot, preferGitWorktree: false, codeIndex: rag });
+    try {
+      // A lease is seeded only after the salvage the constructor started is over.
+      await (await restarted.acquireLease({ forceTempCopy: true })).release();
+      expect(existsSync(orphan)).toBe(false);
+      expect(readFileSync(join(projectDir, PROOFER_REL), "utf8")).toBe(PROOFER);
+
+      const inRoot = await new CodeSearchTool(rag).execute({ query: "proof dough" }, rootContext());
+      expect(inRoot.content).toContain(`### [CLASS] ${join(projectDir, PROOFER_REL)}:L`);
+      expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, PROOFER_REL));
+    } finally {
+      await restarted.dispose();
+    }
+  }, 60_000);
+
   it("a manager with no code index publishes as before and touches no index", async () => {
     const plain = new WorkspaceLeaseManager({ projectRoot: projectDir, leaseRoot: join(tmpDir, "plain-leases"), preferGitWorktree: false });
     try {
@@ -301,6 +364,29 @@ describe("indexPublishedFiles waits for the index only so long", () => {
       answer(1);
       await vi.waitFor(() => expect(infos.map((i) => i.message)).toContain("Code index updated from a lease publication"));
       expect(warnings).toHaveLength(1);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the checkout's code index, for an undo", () => {
+  it("is the one the checkout's live lease managers were given; disposing one leaves the other's", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "lease-code-index-registry-"));
+    try {
+      const checkout = join(tmp, "bakery");
+      mkdirSync(checkout);
+      const index = { indexFile: vi.fn(async (_file: string, _content: string) => 1), removeFile: vi.fn(async (_file: string) => {}) };
+      expect(checkoutCodeIndex(checkout)).toBeUndefined();
+      // Bootstrap builds two: the runtime stage's and the agents stage's, both with its ragPipeline.
+      const runtime = new WorkspaceLeaseManager({ projectRoot: checkout, leaseRoot: join(tmp, "runtime"), preferGitWorktree: false, codeIndex: index });
+      const agents = new WorkspaceLeaseManager({ projectRoot: checkout, leaseRoot: join(tmp, "agents"), preferGitWorktree: false, codeIndex: index });
+      expect(checkoutCodeIndex(`${checkout}${sep}.`)).toBe(index);
+
+      await runtime.dispose();
+      expect(checkoutCodeIndex(checkout), "the agents stage's manager still serves the checkout").toBe(index);
+      await agents.dispose();
+      expect(checkoutCodeIndex(checkout)).toBeUndefined();
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

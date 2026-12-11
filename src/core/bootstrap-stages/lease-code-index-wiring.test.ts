@@ -13,14 +13,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type * as winston from "winston";
 import type { Config } from "../../config/config.js";
 import type { IRAGPipeline } from "../../rag/rag.interface.js";
 import type { WorkspaceLeaseManager } from "../../agents/multi/workspace-lease-manager.js";
+import { writeLeaseSeed } from "../../agents/multi/workspace-lease-manager.js";
+import { applyUndo } from "../../agents/multi/workspace-change-review.js";
 import { initializeTaskRuntimeStage } from "./stage-runtime.js";
 import { initializeMultiAgentDelegationStage } from "./stage-agents.js";
+import { workspaceLeaseManagerOrNone } from "./workspace-lease-setup.js";
 
 vi.mock("../../utils/logger.js", () => {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -181,6 +185,36 @@ describe("the code index reaches the lease managers the stages build", () => {
     await publishThrough(createDelegationManager.mock.calls[0]![0].workspaceLeaseManager);
 
     expect(ragPipeline.indexFile).toHaveBeenCalledWith(join(project, REL), SOURCE);
+  }, 60_000);
+
+  it("the manager both stages build salvages a crashed lease into their index, and an undo from the dashboard reaches it", async () => {
+    const { root, project, ragPipeline, asPipeline } = setup();
+    // A crashed run's lease, waiting under WORKSPACE_LEASE_ROOT for the next start.
+    const orphan = join(root, "leases", `task-1-${randomUUID()}`);
+    mkdirSync(join(orphan, dirname(REL)), { recursive: true });
+    writeFileSync(join(orphan, REL), SOURCE);
+    writeFileSync(join(orphan, ".strada-lease-owner.json"), JSON.stringify({ pid: 2147483000, startedAt: 1, projectRoot: project }));
+    writeLeaseSeed(orphan, { seedHead: undefined, leaseSeed: new Map(), sourceSeed: new Map() });
+
+    // What initializeTaskRuntimeStage and initializeMultiAgentDelegationStage call with their ragPipeline.
+    const manager = workspaceLeaseManagerOrNone(project, mockLogger(), "Workspace isolation disabled", asPipeline);
+    expect(manager, "the stage helper built a lease manager").toBeDefined();
+    cleanups.push(() => manager!.dispose());
+    // A lease is seeded only after the salvage the constructor started is over.
+    await (await manager!.acquireLease({ forceTempCopy: true })).release();
+    expect(readFileSync(join(project, REL), "utf8")).toBe(SOURCE);
+    expect(ragPipeline.indexFile).toHaveBeenCalledWith(join(project, REL), SOURCE);
+
+    // A publication, then its undo the way the dashboard asks for it: the project and the review id.
+    const lease = await manager!.acquireLease({ forceTempCopy: true });
+    const added = join("Assets", "Scripts", "Pantry", "SaltCellar.cs");
+    writeFileSync(join(lease.path, added), SOURCE.replace(/SpiceRack/g, "SaltCellar"));
+    const published = await lease.commit();
+    await lease.release();
+    expect(published.written).toEqual([added]);
+    const undone = await applyUndo(project, published.changeReview!.id);
+    expect(undone.status).toBe("undone");
+    expect(ragPipeline.removeFile).toHaveBeenCalledWith(join(project, added));
   }, 60_000);
 
   it("bootstrap hands its code index to both stages", () => {

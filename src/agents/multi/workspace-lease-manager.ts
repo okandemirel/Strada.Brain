@@ -23,7 +23,7 @@ import {
 } from "./workspace-change-review.js";
 import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 export type { WorkspaceCommitResult } from "./workspace-commit-result.js";
-import { indexPublishedFiles, type PublishedCodeIndex } from "./lease-code-index.js";
+import { indexChangedFiles, indexPublishedFiles, LEASE_SALVAGE, publishedPaths, registerCheckoutCodeIndex, type PublishedCodeIndex } from "./lease-code-index.js";
 import { clearCommitLedger, readCommitLedger, writeCommitLedger } from "./lease-commit-ledger.js";
 export { readCommitLedger, type LeaseCommitLedger } from "./lease-commit-ledger.js";
 
@@ -580,6 +580,7 @@ export class WorkspaceLeaseManager {
   private readonly worktreeTimeoutMs: number;
   private readonly projectLockTimeoutMs: number;
   private readonly codeIndex?: PublishedCodeIndex;
+  private readonly unregisterCodeIndex?: () => void;
   /** Leases whose commit list could not be read in full; their replay may not move HEAD. */
   private readonly unreadableLeaseCommits = new Set<string>();
   private readonly submoduleTimeoutMs: number;
@@ -629,6 +630,8 @@ export class WorkspaceLeaseManager {
     this.worktreeTimeoutMs = options.worktreeTimeoutMs ?? DEFAULT_WORKTREE_TIMEOUT_MS;
     this.projectLockTimeoutMs = options.projectLockTimeoutMs ?? 300_000;
     this.codeIndex = options.codeIndex;
+    // An undo of published changes runs in the dashboard, which holds no index: it finds this one by the checkout.
+    if (options.codeIndex) this.unregisterCodeIndex = registerCheckoutCodeIndex(this.projectRoot, options.codeIndex);
     this.submoduleTimeoutMs = options.submoduleTimeoutMs ?? DEFAULT_SUBMODULE_TIMEOUT_MS;
     this.fallbackExcludes = options.additionalExcludes?.length
       ? new Set([...BASE_FALLBACK_COPY_EXCLUDES, ...options.additionalExcludes])
@@ -722,6 +725,7 @@ export class WorkspaceLeaseManager {
     let writtenTotal = 0;
     let quarantinedTotal = 0;
     let unpreservedTotal = 0;
+    const changed: string[] = [];
     for (const name of orphanNames) {
       const orphanPath = join(this.leaseRoot, name);
       if (!existsSync(orphanPath)) continue; // released concurrently somehow
@@ -770,6 +774,7 @@ export class WorkspaceLeaseManager {
           sample: result.written.slice(0, 5),
         });
         writtenTotal += result.written.length;
+        changed.push(...publishedPaths(result));
         quarantinedTotal += result.quarantined;
         const unpreserved = result.conflicts.length - result.quarantined;
         unpreservedTotal += unpreserved;
@@ -804,6 +809,8 @@ export class WorkspaceLeaseManager {
         });
       }
     }
+    // Once for every orphan: a stuck provider holds the first lease only so long once.
+    await indexChangedFiles(this.codeIndex, this.projectRoot, changed, LEASE_SALVAGE);
     try {
       await this.commandRunner({
         command: "git",
@@ -1023,6 +1030,7 @@ export class WorkspaceLeaseManager {
    * the directory would be worst.
    */
   async dispose(): Promise<void> {
+    this.unregisterCodeIndex?.();
     const leases = Array.from(this.activeLeases.values());
     this.activeLeases.clear();
     await Promise.allSettled(

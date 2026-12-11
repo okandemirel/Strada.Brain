@@ -51,6 +51,7 @@ import { randomUUID } from "node:crypto";
 
 import { acquireProjectWriteLock } from "../../common/project-write-lock.js";
 import { withProjectMutation } from "./project-mutation-queue.js";
+import { CHANGE_REVIEW_UNDO, checkoutCodeIndex, indexChangedFiles } from "./lease-code-index.js";
 import { runProcess } from "../../utils/process-runner.js";
 import { getLoggerSafe } from "../../utils/logger.js";
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
@@ -795,7 +796,7 @@ export async function applyUndo(
 ): Promise<UndoResult> {
   // Round 12 #13: serialized per project, and everything below — the record
   // read included — happens inside the queue.
-  return withProjectMutation(projectRoot, async () => {
+  const result = await withProjectMutation<UndoResult>(projectRoot, async () => {
     // …and against the other BULK writers, in any process. The queue only
     // orders undos in this process; a lease commit decides "write" against its
     // seed and renames its staged file over the target much later, holding
@@ -827,6 +828,9 @@ export async function applyUndo(
       lock.release();
     }
   });
+  // The code index follows what the undo put back and removed, once the lock is free (lease-code-index.ts).
+  await indexChangedFiles(checkoutCodeIndex(projectRoot), projectRoot, [...result.restored, ...result.deleted], CHANGE_REVIEW_UNDO);
+  return result;
 }
 
 async function applyUndoExclusive(

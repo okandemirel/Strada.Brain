@@ -1,5 +1,5 @@
 /**
- * The shared code index, after a workspace lease publishes.
+ * The shared code index, after something changes the checkout's files.
  *
  * One code index serves every run of the process. Bootstrap builds it from
  * the checkout, and since #138 a run in a lease indexes that checkout too,
@@ -8,17 +8,28 @@
  * Measured (board task #140, lease-code-index.test.ts): right after a commit
  * that wrote a new file and changed another, the root run's code_search
  * found no trace of the new file, and answered with the changed file's old
- * content.
+ * content. Board task #141 measured the same for the two other paths that
+ * write the checkout in bulk: an undo of published changes left the undone
+ * code answering, and a crashed run's lease salvaged at the next start was
+ * not searchable.
  *
- * So the lease's commit() hands its own result here, and nothing else is
- * read: what it wrote into the checkout is indexed, what it deleted from the
- * checkout is dropped. A conflict, a refused file or a failed write never
- * reached the checkout and is not in `written`; a lease released without a
- * commit never gets here; a deletion left in place (`removed`) leaves a file
- * that is still in the checkout, and still indexed.
+ * THE ONE POINT. indexChangedFiles is where a change to the checkout's files
+ * reaches the index. Every bulk writer hands it the files it changed:
+ *   - a lease's commit(), from its own result (indexPublishedFiles);
+ *   - the boot salvage of crashed leases, once for all it committed;
+ *   - an undo of published changes (workspace-change-review.ts applyUndo).
+ * tree-change-index-tripwire.test.ts fails when a function that writes the
+ * project in bulk (it takes the project write lock, or publishes a lease)
+ * does not call it, so a new writer cannot skip it unseen.
  *
- * #138's path rule: the key is the checkout's own path (the lease's owner
- * file names the checkout, leaseOwnerRootOf) and the content is read from the
+ * WHAT IS ON DISK DECIDES. A writer names the files it touched; each is read
+ * from the checkout when the update runs: a file that is there is indexed
+ * with its bytes, one that is gone is dropped. A conflict, a refused file or
+ * a failed write never reached the checkout and is not named; a deletion left
+ * in place (`removed`) is not named either, and the file stays indexed.
+ *
+ * #138's path rule: the key is the checkout's own path (a lease's owner file
+ * names the checkout, leaseOwnerRootOf) and the content is read from the
  * checkout, so the key is the one bootstrap's indexProject gave the file and
  * no lease bytes are stored under it.
  *
@@ -26,15 +37,21 @@
  * changes nothing in the checkout: the index is left alone, and those files
  * come in when that lease publishes.
  *
- * ORDER: the index is updated after the commit has finished and let go of the
- * project write lock (embedding is slow, and sibling commits queue on that
- * lock). A failure is a warning: never a rollback, and never an entry in
+ * ORDER: the index is updated after the writer has let go of the project
+ * write lock (embedding is slow, and sibling writers queue on that lock). A
+ * failure is a warning: never a rollback, and never an entry in a commit's
  * `failed`, which every caller reads as lost work and keeps the lease for.
  * The checkout is the truth; the index is a copy of it that the next full
- * index rebuilds. The update is awaited, so the run that called commit() and
- * the runs after it search the published code; but only up to
- * INDEX_WAIT_MS, so a stuck embedding provider cannot hold a run's
- * publication (it finishes in the background, and says so).
+ * index rebuilds. The update is awaited, so the run that published and the
+ * runs after it search the new code; but only up to INDEX_WAIT_MS, so a
+ * stuck embedding provider cannot hold a writer (it finishes in the
+ * background, and says so). The index itself applies the updates of one file
+ * in the order they were asked for (RAGPipeline, inTurn).
+ *
+ * WHERE THE UNDO FINDS THE INDEX. The undo runs in the dashboard, which
+ * holds no index. A lease manager built with one registers it for the
+ * checkout it publishes into (registerCheckoutCodeIndex), and the undo asks
+ * for the checkout's index (checkoutCodeIndex).
  */
 
 import { existsSync } from "node:fs";
@@ -45,11 +62,23 @@ import { isRagIndexableFile, type IRAGPipeline } from "../../rag/rag.interface.j
 import { getLoggerSafe } from "../../utils/logger.js";
 import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 
-/** The part of the code index a publication updates. */
+/** The part of the code index a change to the checkout updates. */
 export type PublishedCodeIndex = Pick<IRAGPipeline, "indexFile" | "removeFile">;
 
-/** How long commit() waits for the index before it returns and lets the update finish on its own. */
+/** How long a writer waits for the index before it returns and lets the update finish on its own. */
 export const INDEX_WAIT_MS = 30_000;
+
+/** What changed the checkout, in the words its logs use. */
+export interface TreeChange {
+  /** Read after "after": "a lease publication". */
+  readonly event: string;
+  /** What returns, or stands, while the index lags: "the publication". */
+  readonly subject: string;
+}
+
+export const LEASE_PUBLICATION: TreeChange = { event: "a lease publication", subject: "the publication" };
+export const LEASE_SALVAGE: TreeChange = { event: "the salvage of a crashed run's lease", subject: "the salvage" };
+export const CHANGE_REVIEW_UNDO: TreeChange = { event: "an undo of published changes", subject: "the undo" };
 
 /** `deleted` entries read "<path> — <reason>" (WorkspaceCommitResult.deleted). */
 const REASON_SEPARATOR = " — ";
@@ -60,6 +89,31 @@ function deletedPath(entry: string): string {
 }
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** Checkout (resolved) → the indexes registered for it; the last one answers. */
+const CHECKOUT_INDEXES = new Map<string, Array<{ readonly index: PublishedCodeIndex }>>();
+
+/** `index` is the code index of `checkout` until the returned function is called. */
+export function registerCheckoutCodeIndex(checkout: string, index: PublishedCodeIndex): () => void {
+  const key = resolve(checkout);
+  const entry = { index };
+  CHECKOUT_INDEXES.set(key, [...(CHECKOUT_INDEXES.get(key) ?? []), entry]);
+  return () => {
+    const left = (CHECKOUT_INDEXES.get(key) ?? []).filter((registered) => registered !== entry);
+    if (left.length > 0) CHECKOUT_INDEXES.set(key, left);
+    else CHECKOUT_INDEXES.delete(key);
+  };
+}
+
+/** The code index registered for `checkout`, if a lease manager with one serves it. */
+export function checkoutCodeIndex(checkout: string): PublishedCodeIndex | undefined {
+  return CHECKOUT_INDEXES.get(resolve(checkout))?.at(-1)?.index;
+}
+
+/** The files a commit changed in its target: what it wrote, and the deletions it applied. */
+export function publishedPaths(result: WorkspaceCommitResult): string[] {
+  return [...result.written, ...result.deleted.map(deletedPath)];
+}
 
 /**
  * Bring `index` up to date with what a lease commit published into `target`.
@@ -74,28 +128,41 @@ export async function indexPublishedFiles(
   waitMs: number = INDEX_WAIT_MS,
 ): Promise<void> {
   if (!index) return;
-  const written = result.written.filter(isRagIndexableFile);
-  const deleted = result.deleted.map(deletedPath).filter(isRagIndexableFile);
-  if (written.length === 0 && deleted.length === 0) return;
   // Published into another lease: the checkout did not change.
-  if (leaseOwnerRootOf(target) !== undefined) {
-    getLoggerSafe().debug("Code index left alone: the lease published into another lease, whose own publication indexes the files", { target });
-    return;
-  }
+  if (leaseOwnerRootOf(target) !== undefined) return;
   const checkout = leaseOwnerRootOf(leasePath) ?? resolve(target);
+  await indexChangedFiles(index, checkout, publishedPaths(result), LEASE_PUBLICATION, waitMs);
+}
+
+/**
+ * THE point where a change to `checkout`'s files reaches `index` (see the
+ * module comment). `changed` are paths relative to the checkout, every file
+ * the writer wrote or removed; what is on disk decides. Never throws.
+ */
+export async function indexChangedFiles(
+  index: PublishedCodeIndex | undefined,
+  checkout: string,
+  changed: readonly string[],
+  change: TreeChange,
+  waitMs: number = INDEX_WAIT_MS,
+): Promise<void> {
+  if (!index) return;
+  const rels = [...new Set(changed.filter(isRagIndexableFile))];
+  if (rels.length === 0) return;
+  const root = resolve(checkout);
 
   let timer: NodeJS.Timeout | undefined;
   const waited = new Promise<"waited">((done) => {
     timer = setTimeout(() => done("waited"), waitMs);
     timer.unref?.();
   });
-  const update = updateIndex(index, checkout, written, deleted);
+  const update = updateIndex(index, root, rels, change);
   try {
     if ((await Promise.race([update, waited])) === "waited") {
-      getLoggerSafe().warn("Code index update still running after a lease publication — the publication returns now, the update finishes on its own", {
-        checkout,
+      getLoggerSafe().warn(`Code index update still running after ${change.event} — ${change.subject} returns now, the update finishes on its own`, {
+        checkout: root,
         waitedMs: waitMs,
-        files: written.length + deleted.length,
+        files: rels.length,
       });
     }
   } finally {
@@ -106,13 +173,15 @@ export async function indexPublishedFiles(
 async function updateIndex(
   index: PublishedCodeIndex,
   checkout: string,
-  written: readonly string[],
-  deleted: readonly string[],
+  rels: readonly string[],
+  change: TreeChange,
 ): Promise<"updated"> {
+  const present = rels.filter((rel) => existsSync(resolve(checkout, rel)));
+  const gone = rels.filter((rel) => !present.includes(rel));
   const failures: string[] = [];
   let indexed = 0;
   let dropped = 0;
-  for (const rel of written) {
+  for (const rel of present) {
     // One failure is usually the provider, and every next file would wait on
     // it too: the rest are named as not indexed instead.
     if (failures.length > 0) {
@@ -127,24 +196,21 @@ async function updateIndex(
       failures.push(`${rel}: ${message(err)}`);
     }
   }
-  for (const rel of deleted) {
-    const file = resolve(checkout, rel);
-    // Back in the checkout since the commit (another writer): it stays indexed.
-    if (existsSync(file)) continue;
+  for (const rel of gone) {
     try {
-      await index.removeFile(file);
+      await index.removeFile(resolve(checkout, rel));
       dropped++;
     } catch (err) {
       failures.push(`${rel}: ${message(err)}`);
     }
   }
   if (failures.length > 0) {
-    getLoggerSafe().warn("Published files did not reach the code index — the publication stands; they become searchable at the next full index", {
+    getLoggerSafe().warn(`Files changed by ${change.event} did not reach the code index — ${change.subject} stands; the next full index brings them in`, {
       checkout,
       failures,
     });
   } else {
-    getLoggerSafe().info("Code index updated from a lease publication", { checkout, indexed, dropped });
+    getLoggerSafe().info(`Code index updated from ${change.event}`, { checkout, indexed, dropped });
   }
   return "updated";
 }
