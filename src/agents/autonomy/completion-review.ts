@@ -1,6 +1,6 @@
 import type { AgentState, StepResult } from "../agent-state.js";
 import { failureAnsweredBy, type FailureAnswer } from "./completion-review-answers.js";
-import { verifierOutputVerdict, type VerificationState } from "./self-verification.js";
+import { shellVerification, verifierOutputVerdict, type VerificationState } from "./self-verification.js";
 import type { LogEntry } from "../../utils/logger.js";
 import { analyzePromptTargets } from "../prompt-targets.js";
 import { PROGRESS_MUTATION_TOOLS, runsVerificationCheck } from "./constants.js";
@@ -475,9 +475,19 @@ export function userExplicitlyAskedForCompletionReview(prompt: string): boolean 
   return EXPLICIT_COMPLETION_REVIEW_REQUEST_RE.test(prompt.trim());
 }
 
-export function isVerificationStep(toolName: string, summary: string): boolean {
+/**
+ * Whether a step ran a check. A shell_exec step is one when the command it
+ * ran invokes a verifier (shellVerification: the program and its subcommand,
+ * each segment of a `&&`/`;` chain on its own), never by the words of its
+ * output. The output's head carries the error recovery's "Check stack trace
+ * … re-run to verify" and temp paths such as "strada-vitest-…", so a crashed
+ * `node app.js` with a short stderr counted as a check and the same crash
+ * with a long trace did not (#100). A step with no recorded command is not
+ * one: an unknown keeps the gate.
+ */
+export function isVerificationStep(toolName: string, command: string | undefined): boolean {
   if (toolName === "shell_exec") {
-    return /\b(?:test|build|check|lint|typecheck|verify|compile|tsc|eslint|vitest|jest|pytest)\b/iu.test(summary);
+    return command !== undefined && shellVerification(command) !== "no";
   }
   // Tool names are snake_case, and `\b` does not split at `_`: the private
   // pattern this replaced matched no real verifier (dotnet_build,
@@ -496,9 +506,9 @@ export function isVerificationStep(toolName: string, summary: string): boolean {
  * (autonomy#0 review).
  */
 export function verificationStepVerdict(
-  step: Pick<StepResult, "toolName" | "success" | "summary">,
+  step: Pick<StepResult, "toolName" | "success" | "summary" | "command">,
 ): "passed" | "failed" | "unmeasured" | null {
-  if (!isVerificationStep(step.toolName, step.summary)) return null;
+  if (!isVerificationStep(step.toolName, step.command)) return null;
   return verifierOutputVerdict(step.toolName, !step.success, step.summary);
 }
 

@@ -29,6 +29,15 @@ export interface StepResult {
    * #41, 2026-11-16). Absent when the input names no path.
    */
   readonly targetPath?: string;
+  /**
+   * The command a shell_exec call ran, read from its input: what tells a
+   * check (`npm test`) from a program run (`node app.js`). The summary is the
+   * output's head, and a crash with a short stderr carried the error
+   * recovery's "re-run to verify" into it and read as a check (#100).
+   * Absent for other tools, for a call whose input has no string command,
+   * and on states recorded before it existed.
+   */
+  readonly command?: string;
 }
 
 /** The path a call's input names: `path`/`file`/`name`, or a rename's `new_path`; undefined when none. */

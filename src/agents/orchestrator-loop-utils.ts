@@ -287,6 +287,7 @@ export function recordStepResultsAndCheckReflection(
     const isError = tr.isError ?? false;
     const summary = tr.content.slice(0, 200);
     const targetPath = stepTargetPath(tc.input);
+    const command = tc.name === "shell_exec" ? tc.input?.["command"] : undefined;
     newSteps.push({
       toolName: tc.name,
       success: !isError,
@@ -294,6 +295,7 @@ export function recordStepResultsAndCheckReflection(
       timestamp: Date.now(),
       inputSignature: stepInputSignature(tc.input),
       ...(targetPath !== undefined ? { targetPath } : {}),
+      ...(typeof command === "string" ? { command } : {}),
       ...(isError ? { errorCategory: classifyStepErrorCategory(summary) } : {}),
     });
     consecutiveErrors = tr.isError ? consecutiveErrors + 1 : 0;
