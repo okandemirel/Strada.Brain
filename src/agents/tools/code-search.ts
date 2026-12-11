@@ -3,6 +3,7 @@ import type { IRAGPipeline, SearchOptions } from "../../rag/rag.interface.js";
 import { isCodeChunk } from "../../rag/rag.interface.js";
 import { filePatternProblem } from "../../rag/file-pattern.js";
 import { isSafeGlobPattern } from "./search.js";
+import { resultsForRun } from "./code-search-paths.js";
 
 const DEFAULT_LIMIT = 8;
 const MAX_LIMIT = 15;
@@ -90,7 +91,8 @@ export class CodeSearchTool implements ITool {
     const scope = filePattern !== undefined ? ` in files matching '${filePattern}'` : "";
 
     try {
-      const results = await this.rag.search(query, options);
+      // A run in a workspace lease is shown its own copy's path, not the checkout's.
+      const results = resultsForRun(await this.rag.search(query, options), context.projectPath);
 
       if (results.length === 0) {
         return {
