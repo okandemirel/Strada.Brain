@@ -27,8 +27,10 @@
  * reaches the worker call, the tools arm's does not, the cap stops a run).
  *
  * RAG_LIVE_MEASURE=1 turns the matrix case into the real measurement: a real model (OpenCode,
- * OPENCODE_API_KEY or the anonymous free tier) with Ollama's nomic-embed-text:
- *   RAG_LIVE_MEASURE=1 RAG_LIVE_MODEL=glm-5.3-flash-free \
+ * OPENCODE_API_KEY or the anonymous free tier; OPENCODE_BASE_URL picks Go) with
+ * Ollama's nomic-embed-text:
+ *   RAG_LIVE_MEASURE=1 RAG_LIVE_MODEL=muse-ember-1.1-free \
+ *   OPENCODE_BASE_URL=https://opencode.ai/zen/go/v1 \
  *   RAG_MEASURE_OUT=/tmp/rag-measure.json \
  *   npx vitest run src/agents/multi/delegation/delegation-rag-measure.test.ts
  * RAG_LIVE_TASKS=<id,id> limits the run to those tasks.
@@ -67,7 +69,7 @@ vi.mock("../../../utils/logger.js", () => {
 });
 
 const LIVE = process.env["RAG_LIVE_MEASURE"] === "1";
-const LIVE_MODEL = process.env["RAG_LIVE_MODEL"] ?? "glm-5.3-flash-free";
+const LIVE_MODEL = process.env["RAG_LIVE_MODEL"] ?? "muse-ember-1.1-free";
 /** RAG_LIVE_TASKS=hive-limit,honey-ratio runs only those (a smoke run, or a resumed one). */
 const LIVE_TASKS = (process.env["RAG_LIVE_TASKS"] ?? "").split(",").map((id) => id.trim()).filter(Boolean);
 const RUN_INPUT_CAP = 300_000;
@@ -532,6 +534,8 @@ describe("ragPipeline in a delegated run (measured)", () => {
       } as SharedOrchestratorDeps,
       // The anonymous free tier accepts any bearer; a real key is used when one is set.
       apiKeys: { opencode: process.env["OPENCODE_API_KEY"] || "public" },
+      // OPENCODE_BASE_URL selects Go (https://opencode.ai/zen/go/v1) as in production; unset = Zen.
+      ...(LIVE && process.env["OPENCODE_BASE_URL"] ? { providerBaseUrls: { opencode: process.env["OPENCODE_BASE_URL"] } } : {}),
     });
     const started = Date.now();
     let answer = "";
@@ -575,7 +579,8 @@ describe("ragPipeline in a delegated run (measured)", () => {
         ? { error: (error ?? meter.failures[0] ?? "").slice(0, 300) }
         : {}),
     };
-    rows.push(row);
+    // A live file holds only live rows: the scripted guard cases above run in the same process.
+    if (!LIVE || meter.live) rows.push(row);
     return row;
   }
 
