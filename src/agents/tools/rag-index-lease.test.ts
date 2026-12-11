@@ -116,6 +116,8 @@ describe("rag_index in a workspace lease keeps the shared index on the checkout"
     expect(result.isError).toBeUndefined();
     expect(result.content).toMatch(/^Indexed project: 3 file\(s\)/);
     expect(result.content).toContain("indexed from the project this workspace lease was copied from");
+    // Nothing re-indexes when a lease publishes: the report says when its edits are searchable.
+    expect(result.content).toContain("only after the lease publishes them and the project is indexed again");
     // The checkout's files, BeeKeeper.cs included (the lease never had it); not the lease's.
     expect(indexedPaths()).toEqual(checkoutPaths(RULES_REL, PRESS_REL, KEEPER_REL));
     expect(indexedPaths().filter(underLease)).toEqual([]);
@@ -155,6 +157,7 @@ describe("rag_index in a workspace lease keeps the shared index on the checkout"
 
     expect(result.isError).toBeUndefined();
     expect(result.content).toContain(`Not indexed: ${QUEEN_REL} is in this workspace lease but not yet in the project it was copied from`);
+    expect(result.content).toContain("only after the lease publishes them and the project is indexed again");
     expect(indexedPaths()).toEqual(checkoutPaths(RULES_REL, PRESS_REL));
   }, 60_000);
 
