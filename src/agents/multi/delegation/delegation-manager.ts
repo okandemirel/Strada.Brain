@@ -41,8 +41,8 @@ import type { DelegationLog } from "./delegation-log.js";
 import { resolveDelegationBudget } from "./delegation-budget.js";
 import { delegationBrief } from "./delegation-brief.js";
 import type { TierRouter } from "./tier-router.js";
-import type { ProviderCredentialMap, ProviderConfig } from "../../providers/provider-registry.js";
-import { createProvider, PROVIDER_PRESETS } from "../../providers/provider-registry.js";
+import { createProvider, PROVIDER_PRESETS, type ProviderCredentialMap, type ProviderConfig } from "../../providers/provider-registry.js";
+import { ragPipelineForRun } from "../../tools/code-search-paths.js";
 import { DEFAULT_CLAUDE_MODEL } from "../../providers/claude.js";
 import { ProviderManager } from "../../providers/provider-manager.js";
 import { Orchestrator } from "../../orchestrator.js";
@@ -863,7 +863,7 @@ export class DelegationManager {
         providerRouter: this.opts.providerRouter,
         vaultRegistry: this.opts.vaultRegistry,
         vaultWriteHookBudgetMs: this.opts.vaultWriteHookBudgetMs,
-        ragPipeline: this.opts.ragPipeline,
+        ragPipeline: ragPipelineForRun(this.opts.ragPipeline, workspaceLease?.path ?? callerTree ?? this.opts.projectPath),
         metricsRecorder: parentMetricId ? this.opts.sharedOrchestratorDeps.metricsRecorder : undefined,
         maxIterations: typeConfig.maxIterations,
         authorizedPathsStore: this.opts.authorizedPathsStore,
