@@ -40,7 +40,7 @@ const SIZE_BASELINE: Readonly<Record<string, number>> = {
   "src/learning/storage/learning-storage.ts": 4089,
   "src/channels/web/channel.ts": 3623,
   "src/tasks/background-executor.ts": 3425,
-  "src/agents/multi/workspace-lease-manager.ts": 3091,
+  "src/agents/multi/workspace-lease-manager.ts": 2996,
   "src/core/bootstrap.ts": 2820,
   "src/learning/pipeline/learning-pipeline.ts": 2812,
   "src/daemon/daemon-cli.ts": 2629,
