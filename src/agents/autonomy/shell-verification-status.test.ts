@@ -90,6 +90,14 @@ describe("shell verification reads only the status the shell returns (AUT-2)", (
     ["false && dotnet build; true", "no"],
     ["echo 'dotnet test | tail'", "no"],
     ["dotnet test 'unterminated", "no"],
+    // The completion review counts a shell check by this too (#100): the
+    // Python and Go checks a project declares, and the program runs beside them.
+    ["python -m unittest", "ran"],
+    ["python3 manage.py test", "ran"],
+    ["go vet ./...", "ran"],
+    ["go run main.go", "no"],
+    ["python manage.py runserver", "no"],
+    ["python -m http.server", "no"],
   ] as const)("%j → %s", (command, expected) => {
     expect(shellVerification(command)).toBe(expected);
   });

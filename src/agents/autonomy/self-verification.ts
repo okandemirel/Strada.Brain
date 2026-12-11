@@ -41,7 +41,7 @@ const VERIFICATION_COMMAND_HEAD_RE = new RegExp(
     "(?:" +
     "(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?(?:test|build|check|lint|typecheck|verify|compile)[\\w:.-]*" +
     "|(?:tsc|eslint|vitest|jest|pytest|mocha)" +
-    "|python3?\\s+-m\\s+pytest" +
+    "|python3?\\s+(?:-m\\s+(?:pytest|unittest)|manage\\.py\\s+test)|go\\s+vet" +
     "|dotnet\\s+(?:build|test|vstest)" +
     "|(?:make|cargo|go|gradle|\\.\\/gradlew|mvn|msbuild|xcodebuild)\\s+(?:test|build|check|lint|verify|compile)" +
     ")(?:\\s|$)",
