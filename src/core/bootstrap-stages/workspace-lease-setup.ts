@@ -24,7 +24,7 @@
 import { isAbsolute } from "node:path";
 import type * as winston from "winston";
 import { WorkspaceLeaseManager } from "../../agents/multi/workspace-lease-manager.js";
-import type { PublishedCodeIndex } from "../../agents/multi/lease-code-index.js";
+import { registerCheckoutCodeIndex, type PublishedCodeIndex } from "../../agents/multi/lease-code-index.js";
 import { workspaceCopyExcludes } from "../../agents/multi/lease-copy-excludes.js";
 
 export function createWorkspaceLeaseManager(
@@ -59,6 +59,9 @@ export function workspaceLeaseManagerOrNone(
     return createWorkspaceLeaseManager(projectRoot, process.env, codeIndex);
   } catch (error) {
     logger.warn(disabledMessage, { error: error instanceof Error ? error.message : String(error) });
+    // No manager means no lease, so every run works in the checkout; the file tools, undo and
+    // milestone merge find the index by the checkout, and only a manager registered it.
+    if (codeIndex) registerCheckoutCodeIndex(projectRoot, codeIndex);
     return undefined;
   }
 }
