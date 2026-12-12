@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { createWorkspaceLeaseManager } from "./workspace-lease-setup.js";
+import { createWorkspaceLeaseManager, workspaceLeaseManagerOrNone } from "./workspace-lease-setup.js";
+import { checkoutCodeIndex } from "../../agents/multi/lease-code-index.js";
 
 const folders: string[] = [];
 afterEach(() => {
@@ -54,5 +55,35 @@ describe("createWorkspaceLeaseManager", () => {
     // Under vitest the manager refuses the machine-global default: the reason a
     // golden run needs a root of its own.
     expect(() => createWorkspaceLeaseManager(project, { WORKSPACE_LEASE_ROOT: "  " })).toThrow(/isolated leaseRoot/);
+  });
+});
+
+describe("workspaceLeaseManagerOrNone: the checkout's code index without a manager", () => {
+  const index = { indexFile: async () => 1, removeFile: async () => {} };
+  const logger = { warn: () => {} };
+
+  it("a manager that cannot be built still registers the index for the checkout", () => {
+    const { project } = projectWithTwoFolders();
+    vi.stubEnv("WORKSPACE_LEASE_ROOT", "relative/leases");
+    try {
+      expect(workspaceLeaseManagerOrNone(project, logger, "disabled", index)).toBeUndefined();
+      expect(checkoutCodeIndex(project)).toBe(index);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("a built manager registers the index once, not twice", async () => {
+    const { folder, project } = projectWithTwoFolders();
+    vi.stubEnv("WORKSPACE_LEASE_ROOT", join(folder, "leases"));
+    const manager = workspaceLeaseManagerOrNone(project, logger, "disabled", index);
+    try {
+      expect(manager).toBeDefined();
+      expect(checkoutCodeIndex(project)).toBe(index);
+      await manager!.dispose();
+      expect(checkoutCodeIndex(project)).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
