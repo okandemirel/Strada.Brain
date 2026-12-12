@@ -1,4 +1,5 @@
 import { validatePath, isValidCSharpIdentifier } from "../../../security/path-guard.js";
+import { indexRunFileChanges } from "../../multi/lease-code-index.js";
 import { alreadyExists, createGeneratedFile, notCsFile } from "./generated-file.js";
 import type { ITool, ToolContext, ToolExecutionResult } from "../tool.interface.js";
 import { STRADA_API } from "../../context/strada-api-reference.js";
@@ -216,6 +217,7 @@ export class SystemCreateTool implements ITool {
       if ((await createGeneratedFile(context.projectPath, pathCheck.fullPath, code)) === "kept") {
         return { content: alreadyExists("system", relPath), isError: true };
       }
+      await indexRunFileChanges(context, [pathCheck.fullPath]);
 
       const effectiveBase = burstComponentCount
         ? `BurstSystem<${name}Job, ${queryComponents.join(", ")}>`

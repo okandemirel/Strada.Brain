@@ -27,6 +27,11 @@ import { checkoutCodeIndex, indexPublishedFiles } from "./lease-code-index.js";
 import { applyUndo } from "./workspace-change-review.js";
 import { CodeSearchTool } from "../tools/code-search.js";
 import { FileWriteTool } from "../tools/file-write.js";
+import { ComponentCreateTool } from "../tools/strada/component-create.js";
+import { MediatorCreateTool } from "../tools/strada/mediator-create.js";
+import { installCoreDeclaration } from "../tools/strada/core-declaration-fixture.js";
+import { ModuleCreateTool } from "../tools/strada/module-create.js";
+import { SystemCreateTool } from "../tools/strada/system-create.js";
 import { FileEditTool } from "../tools/file-edit.js";
 import { FileDeleteDirectoryTool, FileDeleteTool, FileRenameTool } from "../tools/file-manage.js";
 import { RAGPipeline } from "../../rag/rag-pipeline.js";
@@ -423,6 +428,42 @@ describe("a lease's publication updates the shared code index", () => {
 
     const inRoot = await new CodeSearchTool(rag).execute({ query: "oven loaves tray" }, rootContext());
     expect(inRoot.content).not.toContain("OvenRules.cs");
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  // Board task #145: the strada_create_* generators write .cs files with validatePath(write:true) too.
+  async function generate(context: ReturnType<typeof rootContext>): Promise<string[]> {
+    const comp = "Assets/Scripts/Kitchen/LoafComponent.cs";
+    const med = "Assets/Scripts/Kitchen/LoafMediator.cs";
+    const sys = "Assets/Scripts/Kitchen/LoafSystem.cs";
+    const results = [
+      await new ComponentCreateTool().execute({ name: "Loaf", path: comp, namespace: "Game.Kitchen", fields: [{ name: "Weight", type: "float" }] }, context),
+      await new MediatorCreateTool().execute({ name: "Loaf", view_type: "LoafView", path: med, namespace: "Game.Kitchen" }, context),
+      await new SystemCreateTool().execute({ name: "Loaf", path: sys, namespace: "Game.Kitchen", query_components: ["LoafComponent"] }, context),
+      await new ModuleCreateTool().execute({ name: "Bake", include_system: true }, context),
+    ];
+    for (const r of results) expect(r.isError, r.content).toBeFalsy();
+    const module = results[3]!.metadata?.["createdFiles"] as string[];
+    return [comp, med, sys, ...module.filter((file) => file.endsWith(".cs"))];
+  }
+
+  it("a run without a lease: what the strada generators write is in the code index as soon as the tool returns, under the checkout's path", async () => {
+    installCoreDeclaration(projectDir); // not indexed: the index was built before, and only touched files enter it
+    const files = await generate(rootContext());
+    expect(files.length).toBeGreaterThan(3);
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, ...files));
+    expect(warnings).toEqual([]);
+  }, 60_000);
+
+  it("a run in a lease: what the strada generators write stays out of the index until the lease publishes", async () => {
+    installCoreDeclaration(projectDir);
+    const lease = await acquire();
+    const inLease = createToolContext({ projectPath: lease.path, workingDirectory: lease.path, sourceProjectPath: projectDir });
+    const files = await generate(inLease);
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL));
+    await lease.commit();
+    expect(indexedPaths()).toEqual(checkoutPaths(OVEN_REL, MIXER_REL, ...files));
+    await lease.release();
     expect(warnings).toEqual([]);
   }, 60_000);
 

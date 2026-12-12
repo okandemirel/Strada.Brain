@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { basename, join, relative, sep } from "node:path";
 import { validatePath, isValidCSharpIdentifier } from "../../../security/path-guard.js";
+import { indexRunFileChanges } from "../../multi/lease-code-index.js";
 import { createGeneratedFile } from "./generated-file.js";
 import {
   readModuleLayout,
@@ -334,12 +335,17 @@ export class ModuleCreateTool implements ITool {
       // Scripts/Services would declare a second time.
       const existing = await readModuleSources(fullBase);
       const keptFiles: string[] = [];
+      const writtenFiles: string[] = [];
       const keep = (rel: string): void => {
         if (!keptFiles.includes(`${modulePath}/${rel}`)) keptFiles.push(`${modulePath}/${rel}`);
       };
       const place = async (rel: string, content: string): Promise<boolean> => {
-        const outcome = await createGeneratedFile(context.projectPath, join(fullBase, ...rel.split("/")), content);
-        if (outcome === "created") createdFiles.push(`${modulePath}/${rel}`);
+        const target = join(fullBase, ...rel.split("/"));
+        const outcome = await createGeneratedFile(context.projectPath, target, content);
+        if (outcome === "created") {
+          createdFiles.push(`${modulePath}/${rel}`);
+          writtenFiles.push(target);
+        }
         else keep(rel);
         return outcome === "created";
       };
@@ -579,6 +585,7 @@ export class ModuleCreateTool implements ITool {
           : `  3. Add ECS components and systems (strada_create_component, strada_create_system) when the module has per-entity logic`,
       ].join("\n");
 
+      await indexRunFileChanges(context, writtenFiles);
       return { content: result, metadata: { createdFiles, keptFiles, templates: templates ? "core" : "builtin" } };
     } catch {
       return { content: "Error: could not create module", isError: true };

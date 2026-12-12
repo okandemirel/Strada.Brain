@@ -56,15 +56,6 @@ const UNROUTED: Readonly<Record<string, string>> = {
     "stages and commits what is already in the tree; it changes no file in it",
   "agents/tools/unity/asset-store-cloud.ts#UnityAssetStoreClient.refreshAccessToken":
     "locks the folder of the Unity account link file, which is outside every project",
-  // Found when the scan began to count write targets (board #144): each generates .cs files into the run's root.
-  "agents/tools/strada/component-create.ts#ComponentCreateTool.execute":
-    "KNOWN GAP: writes a generated component .cs into the run's root; in a run without a lease that is the checkout",
-  "agents/tools/strada/mediator-create.ts#MediatorCreateTool.execute":
-    "KNOWN GAP: writes a generated mediator .cs into the run's root; in a run without a lease that is the checkout",
-  "agents/tools/strada/module-create.ts#ModuleCreateTool.execute":
-    "KNOWN GAP: writes a generated module's .cs files into the run's root; in a run without a lease that is the checkout",
-  "agents/tools/strada/system-create.ts#SystemCreateTool.execute":
-    "KNOWN GAP: writes a generated system .cs into the run's root; in a run without a lease that is the checkout",
 };
 
 interface Writer {
