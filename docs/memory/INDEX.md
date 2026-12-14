@@ -51,6 +51,7 @@ Scan the topic you are about to work in, and open only the entries that match. P
 - [decision] A path-guard target refusal leaves the verifier's open failures once a later call of the same tool succeeds; a tool that ran and failed still waits for a verification — `entries/2026-11-06-a-refused-target-closes-on-the-next-success.md` · src/agents/autonomy/completion-review.ts, src/agents/autonomy/verifier-pipeline.ts, src/security/path-guard.ts
 - [decision] Ring-buffer entries carry an epoch-millisecond timestampMs that completion review compares with its cutoff; a provider-drop line that a later successful step answered is not an open failing path, while one with no success after it still is — `entries/2026-11-11-log-issues-are-judged-by-millisecond.md` · src/agents/autonomy/completion-review.ts, src/utils/logger.ts
 - [decision] A failed step answered by a later success (the same call again, the same path, or the same file name when the failed path is measured to be impossible) stops gating only when every input of a recorded decision table allows it and none is unknown, and with shell_exec offered only when every file of the project is a document or an image; the draft never opens it, and the system itself puts a 'Not verified: …' notice built from the record under the run's answer — `entries/2026-11-11-unverifiable-failure-closes-on-an-honest-report.md` · src/agents/autonomy/verifier-pipeline-unverifiable.ts, src/agents/autonomy/verifier-pipeline-project-checks.ts, src/agents/autonomy/verifier-pipeline.ts, src/agents/autonomy/completion-review.ts, src/agent-core/engine/reflection.ts, src/agents/agent-state.ts, src/agents/autonomy/completion-review-answers.ts
+- [guideline] Before replacing a production path, count what the old one provided, run the same inputs on origin/main and on the branch, and write every changed result into the handoff summary — `entries/2026-12-14-a-replacement-path-is-measured-against-the-old-one.md` · src/**
 
 ## process
 
@@ -59,6 +60,7 @@ Scan the topic you are about to work in, and open only the entries that match. P
 - [gotcha] Back up .env to scratch space, never beside the original — `entries/2026-08-22-env-backups-stay-out-of-the-repo.md` · .env*, .gitignore
 - [decision] Order comes from a sequence, identity from (host, pid), and another process's lock file is never removed — `entries/2026-09-18-a-clock-is-not-an-order.md` · src/budget/**, src/common/**
 - [decision] (core) Speed and regression safety rank above new features, and every gate lives in hooks or CI — `entries/2026-11-04-speed-and-regression-safety-first.md` · **
+- [guideline] Before replacing a production path, count what the old one provided, run the same inputs on origin/main and on the branch, and write every changed result into the handoff summary — `entries/2026-12-14-a-replacement-path-is-measured-against-the-old-one.md` · src/**
 
 ## ops
 
