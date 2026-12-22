@@ -14,6 +14,8 @@
  * resumed.
  */
 
+import { isStockNotice } from "../agents/autonomy/terminal-outcome.js";
+
 /**
  * A control-plane tag rather than a sentence: "blocked", "blocked:ask_user",
  * "failed:provider:timeout", "terminal-failure".
@@ -60,7 +62,8 @@ export function taggedTerminalMessage(
   output: string | null | undefined,
   fallback: string,
 ): string {
-  const words = terminalMessage(reason, output, fallback);
+  // The system's stock notice for a stop is not something the worker said.
+  const words = terminalMessage(reason, isStockNotice(output) ? "" : output, fallback);
   const tag = reason?.trim() ?? "";
   return tag.includes(":") && isMachineTag(tag) && words !== tag ? `${tag} — ${words}` : words;
 }

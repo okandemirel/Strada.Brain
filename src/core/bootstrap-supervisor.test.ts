@@ -3,6 +3,7 @@ import { createSupervisorExecuteNodeBridge, initializeWorkspaceRuntime } from ".
 import { estimateCostWithCache } from "../budget/cost-model.js";
 import { describeStoppedPlan } from "../supervisor/stopped-plan-summary.js";
 import { summariseNodeOutcomes } from "../tasks/node-outcome-summary.js";
+import { getResilienceMessage } from "../agents/resilience-messages.js";
 
 describe("createSupervisorExecuteNodeBridge", () => {
   it("carries the worker's tool evidence into NodeResult.toolResults (red run → red verdict)", async () => {
@@ -815,5 +816,31 @@ describe("a stopped step says what its worker said", () => {
     const result = await stopped("failed", "terminal-failure", report);
     expect(result.output).toBe(report);
     expect(result.blockedReason).toBeUndefined();
+  });
+});
+
+// A run that stops with nothing of its own to say is given the system's stock
+// notice. That notice is not the worker's words: the step still says why it
+// stopped.
+describe("a stopped step whose run had no words of its own", () => {
+  it("says how it ended, not the stock notice", async () => {
+    const bridge = createSupervisorExecuteNodeBridge({
+      backgroundExecutor: {
+        runWorkerEnvelope: vi.fn().mockResolvedValue({
+          output: getResilienceMessage("task_stuck", "en"),
+          workerResult: { status: "blocked", reason: "blocked", toolTrace: [] },
+        }),
+      } as any,
+      orchestrator: {} as any,
+      defaultChannelType: "cli",
+    });
+
+    const result = await bridge(
+      { id: "node-1", task: "Build the lighthouse scene" } as any,
+      { chatId: "chat-1", taskRunId: "taskrun_parent" } as any,
+      new AbortController().signal,
+    );
+
+    expect(describeStoppedPlan([result])).toContain("it kept trying without making progress");
   });
 });

@@ -195,6 +195,12 @@ const STAMP_PIECES: ReadonlyMap<TerminalKey, readonly string[]> = new Map(
   STAMPED_KEYS.map((key) => [key, renderingsOf(key).flatMap(stampPieces)]),
 );
 
+/** Whether a text is nothing but one of those notices, as the system renders it. */
+export function isStockNotice(text: string | null | undefined): boolean {
+  const flat = collapseSpace(text ?? "");
+  return STAMPED_KEYS.some((key) => renderingsOf(key).some((notice) => collapseSpace(notice) === flat));
+}
+
 /**
  * The system's own terminal notices in a stored result, in any locale, worst
  * first. A result written before the key was carried says how its run ended
