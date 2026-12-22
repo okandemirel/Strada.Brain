@@ -88,3 +88,37 @@ describe("the design among several attachments", () => {
     expect(shared("What is in these?", "art-style.txt", "Lantern_GDD.txt")).toBeUndefined();
   });
 });
+
+describe("a caption that says not to skip or forget the attachment keeps it", () => {
+  it.each([
+    "Don't forget the attachment and build the game",
+    "Don't skip anything in the attachment, build the game",
+    "Do not ignore the attached file, build the game",
+    "Build the game, skip nothing in the attachment",
+    "Don't forget Lantern_GDD.txt and build the game",
+    "Lantern_GDD.txt dosyasını unutma, oyunu yap",
+  ])("%s", (text) => {
+    expect(shared(text, "Lantern_GDD.txt")).toEqual(atOnce("Lantern_GDD.txt"));
+  });
+
+  it.each([
+    "Without more questions build the game from the attachment",
+    "No need to ask anything build the game in the attachment",
+  ])("%s → the attachment is the design", (text) => {
+    expect(shared(text, "Lantern_GDD.txt")).toMatchObject({ kind: "gdd-attachment", sourceName: "Lantern_GDD.txt" });
+  });
+
+  it.each([
+    "Build the game without the attachment, use the GDD in docs",
+    "Build the game in the GDD, not the attachment",
+    "Use the GDD in docs instead of the attachment and build the game",
+    "Ignore everything in the attachment and build the game in the GDD",
+    "Forget about the attachment and build the game in the GDD",
+    "The attachment is outdated, build the game in the GDD",
+    "Build the game in the GDD, not from the attachment",
+    "Don't use anything from the attachment, build the game in the GDD",
+    "Do not build from the attached file, build the game in the GDD",
+  ])("%s → still turned away", (text) => {
+    expect(shared(text, "notes.txt")).not.toMatchObject({ kind: "gdd-attachment" });
+  });
+});

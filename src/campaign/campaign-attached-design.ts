@@ -51,13 +51,35 @@ interface Attached {
 /** Words of a file name that are no name for it in a caption: "the GDD" and "the game" speak of the design itself. */
 const GENERIC_NAME_WORDS = new Set(["the", "gdd", "game", "design", "doc", "document", "oyun", "tasarım"]);
 
-/** A verb that drops the object right after it: "ignore the …", "don't use the attached …". */
+/** A verb or preposition that drops the object right after it: "ignore the …", "not the attached …". */
 const DROPS_NEXT_RE =
-  /(?<![\p{L}])(?:ignore|disregard|skip|forget|except|excluding|(?:do\s+not|don['’]?t)\s+(?:use|read|open))\s+(?:(?:the|that|this|my|our|these|those)\s+)?(?:(?:attached|other)\s+)?$/u;
+  /(?<![\p{L}])(?:ignore|disregard|skip|forget(?:\s+about)?|except|excluding|without|no|not|instead\s+of|rather\s+than|(?:do\s+not|don['’]?t)\s+(?:use|read|open|build|work|start))\s+(?:(?:everything|anything|all|what(?:ever)?\s+is)\s+(?:in|of|inside|from)\s+|from\s+)?(?:(?:the|that|this|my|our|these|those)\s+)?(?:(?:attached|other)\s+)?$/u;
+/** …which keeps it when denied: "don't forget the …", "do not skip anything in the …". */
+const DENIED_RE = /(?<![\p{L}])(?:do\s+not|don['’]?t|never)\s+$/u;
 /** …which ends there: "ignore the quarry levels" speaks of the game, not of Quarry.txt. */
 const ENDS_THE_OBJECT_RE = /^(?:\s+(?:file|document|doc|attachment))?\s*(?:$|[.,;:!?)—–]|(?:and|but|then)(?![\p{L}]))/u;
 /** …and in Turkish the verb follows: "notları dikkate alma". */
 const DROPS_PREVIOUS_RE = /^(?:['’]\p{L}+)?(?:\s+(?:dosya|belge|doküman)\p{L}*)?\s+(?:kullanma|dikkate\s+alma|yok\s*say|görmezden|hariç)/u;
+
+/** Whether the words just before `at` drop what stands there. */
+function droppedBefore(caption: string, at: number): boolean {
+  const before = caption.slice(Math.max(0, at - 80), at);
+  const drop = DROPS_NEXT_RE.exec(before);
+  return drop !== null && !DENIED_RE.test(before.slice(0, drop.index));
+}
+
+/**
+ * Whether what names the file itself is turned away: dropped by the words
+ * right before it, or by what its own clause says after it ("… is outdated").
+ * Every "not", "no" or "skip" earlier in the clause was read as said of the
+ * file, so "Don't forget the attachment" lost the design it pointed at.
+ */
+function turnsTheFileAway(caption: string, at: number, end: number): boolean {
+  // Only what follows is judged, and in a window: a message can name the file
+  // thousands of times. "unutma" is "don't forget".
+  const after = caption.slice(end, end + 256).replace(/unutma\p{L}*/gu, " ");
+  return droppedBefore(caption, at) || DROPS_PREVIOUS_RE.test(after) || turnedAway(after, { at: 0, end: 0 });
+}
 
 /** Where `word` stands in `text` as a word of its own. */
 function wordStarts(text: string, word: string): number[] {
@@ -72,8 +94,7 @@ function wordStarts(text: string, word: string): number[] {
 /**
  * Whether the caption turns this attachment away, at any mention of it. What
  * names the file itself ("notes.txt", "the attached notes", "the attachment")
- * is read as a named path's clause is (turnedAway). A bare word of its name is
- * as often the design's own content ("don't make the quarry levels too long"),
+ * is read by turnsTheFileAway. A bare word of its name is as often the design's own content ("don't make the quarry levels too long"),
  * so only a verb that drops exactly that word turns the file away. A design is
  * turned away by its file name only.
  */
@@ -86,11 +107,11 @@ function turnedAwayByName(text: string, name: string): boolean {
   const itself = [file, ...(joined ? [stem] : []), "attachment", "attached file", ...words.map((word) => `attached ${word}`)];
   const bare = [...(joined ? [] : [stem]), ...words].filter((word) => word.length > 2 && !GENERIC_NAME_WORDS.has(word));
   return (
-    itself.some((call) => wordStarts(caption, call).some((at) => turnedAway(caption, { at, end: at + call.length }))) ||
+    itself.some((call) => wordStarts(caption, call).some((at) => turnsTheFileAway(caption, at, at + call.length))) ||
     bare.some((word) =>
       wordStarts(caption, word).some((at) => {
         const after = caption.slice(at + word.length, at + word.length + 40);
-        return (DROPS_NEXT_RE.test(caption.slice(Math.max(0, at - 80), at)) && ENDS_THE_OBJECT_RE.test(after)) || DROPS_PREVIOUS_RE.test(after);
+        return (droppedBefore(caption, at) && ENDS_THE_OBJECT_RE.test(after)) || DROPS_PREVIOUS_RE.test(after);
       }),
     )
   );
