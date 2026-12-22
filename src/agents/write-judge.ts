@@ -102,8 +102,11 @@ export interface Judged {
   readonly totals: TrustSize;
 }
 
-/** Tools that only add, or whose effect git or the vault keeps. */
+/** Tools that only read or add, or whose effect git or the vault keeps. */
 const ADDS_ONLY = new Set([
+  // Registered as writers; the file they name is only read.
+  "rag_index",
+  "code_quality",
   "git_commit",
   "vault_init",
   "vault_sync",
@@ -119,7 +122,7 @@ const ADDS_ONLY = new Set([
 ]);
 
 /** Write tools whose names say what they touch: no readable target means a new thing. */
-const KNOWN_WRITERS = /^(?:unity|strada|dotnet)_|^(?:rag_index|switch_personality|create_personality|create_skill|code_quality)$/;
+const KNOWN_WRITERS = /^(?:unity|strada|dotnet)_|^(?:switch_personality|create_personality|create_skill)$/;
 /** Browser actions that can submit to a site somebody else runs. */
 const BROWSER_ACTS = new Set(["click", "type", "fill", "select", "evaluate"]);
 

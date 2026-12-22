@@ -71,6 +71,8 @@ describe("what each write tool is", () => {
     ["unity_generate_sprite", { name: "coin" }, []],
     ["unity_play", {}, []],
     ["rag_index", {}, []],
+    ["rag_index", { file_path: "loose.txt" }, []],
+    ["code_quality", { mode: "file", path: "loose.txt" }, []],
     ["browser_automation", { action: "navigate", url: "https://example.invalid" }, []],
     ["browser_automation", { action: "click", selector: "#send" }, ["outward"]],
     ["unity_cloud_deploy", {}, ["outward"]],
