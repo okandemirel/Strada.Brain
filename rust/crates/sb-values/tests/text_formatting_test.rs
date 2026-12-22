@@ -350,3 +350,32 @@ fn a_cut_inside_a_pair_keeps_both_halves() {
     let cut = truncate_text(&"ab😀cd".into(), 3.0, &marker_only("."));
     assert_eq!(cut.units(), [0x61, 0x62, 0xD83D, 0x2E]);
 }
+
+// No counterpart in the original.
+#[test]
+fn a_boundary_ratio_is_of_the_reserved_budget() {
+    let boundaries = [TruncateBoundary {
+        marker: " ",
+        min_ratio: Some(0.8),
+    }];
+    let options = TruncateOptions {
+        boundaries: &boundaries,
+        reserve_marker_space: true,
+        ..marker_only("...")
+    };
+    // The budget is 7: the space at 6 passes 0.8 of it, and would not pass 0.8 of the limit.
+    assert_eq!(truncate("aaaaaa bbbbbbbbbb", 10.0, &options), "aaaaaa...");
+}
+
+// No counterpart in the original.
+#[test]
+fn a_split_at_zero_goes_on_while_the_trim_shortens_the_text() {
+    let any_paragraph = SplitOptions {
+        paragraph_ratio: 0.0,
+        ..SLACK_SPLIT
+    };
+    assert_eq!(
+        split("\n\nabcdefgh", 5.0, &any_paragraph),
+        ["", "abcde", "fgh"]
+    );
+}

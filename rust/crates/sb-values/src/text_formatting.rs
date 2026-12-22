@@ -30,8 +30,9 @@ pub struct SplitOptions {
 /// # Errors
 ///
 /// `RangeError: Invalid array length` where a step takes nothing off the text (`max_length`
-/// below 1 or NaN, or a ratio that lets position 0 or "not found" through). The original adds
-/// empty chunks there until its array is full, and throws that.
+/// below 1 or NaN, a ratio that lets position 0 or "not found" through, or a
+/// `sentence_split_offset` that is NaN or negative enough to bring a split point below 1). The
+/// original adds empty chunks there until its array is full, and throws that.
 pub fn split_at_boundaries(
     text: &JsString,
     max_length: f64,

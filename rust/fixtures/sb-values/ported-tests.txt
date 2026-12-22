@@ -26,3 +26,5 @@ formats user mentions as <@id>	text_formatting_test::formats_user_mentions
 formats channel mentions as <#id>	text_formatting_test::formats_channel_mentions
 # no counterpart in the original: text_formatting_test::a_split_that_takes_nothing_off_throws_as_the_original_does
 # no counterpart in the original: text_formatting_test::a_cut_inside_a_pair_keeps_both_halves
+# no counterpart in the original: text_formatting_test::a_boundary_ratio_is_of_the_reserved_budget
+# no counterpart in the original: text_formatting_test::a_split_at_zero_goes_on_while_the_trim_shortens_the_text

@@ -157,6 +157,8 @@ split("zero ratios, strict", ". ab. cdefgh\n\nij", 3, {
   sentenceRatio: 0,
   spaceRatio: 0,
 });
+// A split point of 0 gives an empty chunk, and the trim still shortens the text: it goes on.
+split("split at 0, the trim takes the break", "\n\nabcdefgh", 5, { ...SLACK, paragraphRatio: 0 });
 // The loop takes nothing off the text.
 split("never ends: limit 0", "ab", 0, DISCORD);
 split("never ends: limit NaN", "ab", NaN, SLACK);
@@ -175,6 +177,11 @@ truncate("marker longer than the limit", " abcdef", 2, {
   boundaries: [{ marker: " " }],
 });
 truncate("marker with a pair, reserved", a(20), 6, { marker: "😀😀", reserveMarkerSpace: true });
+// The ratio of a boundary is of the budget, not of the limit: here the two disagree.
+truncate("boundary ratio of the reserved budget", "aaaaaa bbbbbbbbbb", 10, {
+  ...DISCORD_CUT,
+  boundaries: [{ marker: " ", minRatio: 0.8 }],
+});
 
 // Every JavaScript space, and two characters that are none, at the cuts.
 const SPACES = "\t\n\v\f\r \u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
