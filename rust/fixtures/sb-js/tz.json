@@ -100,5 +100,6 @@
 {"name":"TZ \"America/Argentina/ComodRivadavia\"","op":"detect_zone","in":["America/Argentina/ComodRivadavia","Europe/Istanbul"],"ok":{"id":"America/Catamarca","january":[-180,1768489200000],"july":[-180,1784127600000],"then":[-180,1263600000]}},
 {"name":"TZ \"GMT0\"","op":"detect_zone","in":["GMT0","Europe/Istanbul"],"ok":{"id":"UTC","january":[0,1768478400000],"july":[0,1784116800000],"then":[0,1252800000]}},
 {"name":"TZ \"Europe/Dublin\"","op":"detect_zone","in":["Europe/Dublin","Europe/Istanbul"],"ok":{"id":"Europe/Dublin","january":[0,1768478400000],"july":[60,1784113200000],"then":[60,1249200000]}},
-{"name":"TZ \"Australia/Lord_Howe\"","op":"detect_zone","in":["Australia/Lord_Howe","Europe/Istanbul"],"ok":{"id":"Australia/Lord_Howe","january":[660,1768438800000],"july":[630,1784079000000],"then":[600,1216800000]}}
+{"name":"TZ \"Australia/Lord_Howe\"","op":"detect_zone","in":["Australia/Lord_Howe","Europe/Istanbul"],"ok":{"id":"Australia/Lord_Howe","january":[660,1768438800000],"july":[630,1784079000000],"then":[600,1216800000]}},
+{"name":"TZ \"Africa/Monrovia\"","op":"detect_zone","in":["Africa/Monrovia","Europe/Istanbul"],"ok":{"id":"Africa/Monrovia","january":[0,1768478400000],"july":[0,1784116800000],"then":[-44,1255470000]}}
 ]}

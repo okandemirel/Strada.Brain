@@ -285,7 +285,8 @@ fn starts_in_the_zone_node_starts_in() {
         let system = date::detect_zone(tz.as_deref(), &localtime, zoneinfo);
         let at = |local: &str| {
             let t = date::parse_in(local, &system.zone);
-            Value::from(vec![system.zone.offset(t) / 60_000.0, t])
+            // `getTimezoneOffset` drops the seconds of an old local mean time.
+            Value::from(vec![(system.zone.offset(t) / 60_000.0).trunc(), t])
         };
         Outcome::Ok(sb_replay::object([
             ("id", system.id.map_or(Value::Null, Value::from)),

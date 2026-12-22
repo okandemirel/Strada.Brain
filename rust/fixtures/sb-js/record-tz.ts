@@ -26,7 +26,8 @@ const VALUES = [null, "", "UTC", "GMT", "ACT", "PST", "IST", "SST", "EST", "MST"
   "Etc/UTC", "Etc/GMT", "Zulu", "Mars/Olympus", "Factory", "Etc/Unknown", "+03:00", "-05", "05", "+5", "1", "A1", "-1",
   "+-1", "AB", "AB1", "A-1", "a/b5", "<abc>1", "<ab", "<+05>-5", "ABC-2:30", "XXX25", "XXX167", "XXX168", "ABC1DEF", "ABC1,",
   "ABC1:60", "UTC0", "EST5", "EST+", "GMT+", "Europe/London/", "Europe/Istanbul ", "America/Indiana", "  ", "local",
-  "ab.c", "posixrules", "PosixRules", "America/Argentina/ComodRivadavia", "GMT0", "Europe/Dublin", "Australia/Lord_Howe"];
+  "ab.c", "posixrules", "PosixRules", "America/Argentina/ComodRivadavia", "GMT0", "Europe/Dublin", "Australia/Lord_Howe",
+  "Africa/Monrovia"];
 for (const tz of VALUES) {
   out.case(`TZ ${JSON.stringify(tz)}`, "detect_zone", [tz, host], () => child(tz));
 }
