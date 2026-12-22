@@ -3,6 +3,8 @@
  * code, never by reading its text: a bare "blocked" is also how an unmet
  * condition arrives, and that one is retried.
  */
+import type { TaskManager } from "./task-manager.js";
+import type { TaskId } from "./types.js";
 
 /**
  * Written under the question on the task row. It survives a restart, so the
@@ -33,4 +35,28 @@ export function unattendedNote(previous: { result?: string } | null | undefined)
     ? "\n\nUNATTENDED RUN: the previous attempt stopped to ask a question. Nobody will answer during this build. " +
         "Take the recommended option, or else the most reasonable one, say which in your report, and carry on."
     : "";
+}
+
+/**
+ * The task a message answers, and the prompt that carries the work on. A reply
+ * answers only while the question is the newest thing in the conversation: once
+ * anything is submitted after it (the continuation itself included), later
+ * messages are new requests. Campaign sprints are resubmitted by their campaign.
+ */
+export function continuationFor(
+  tasks: Pick<TaskManager, "latestInConversation" | "priorProgressSummary">,
+  from: { channelType: string; chatId: string; userId?: string; conversationId?: string },
+  reply: string,
+): { prompt: string; parentId: TaskId } | undefined {
+  if (!from.userId) return undefined;
+  const asked = tasks.latestInConversation(from.channelType, from.userId, from.conversationId?.trim() || from.chatId);
+  if (!asked || asked.status !== "blocked" || asked.campaignId || !isWaitingForReply(asked.result)) return undefined;
+  return {
+    parentId: asked.id,
+    prompt:
+      `${asked.prompt}\n\nEARLIER IN THIS CONVERSATION you stopped working on the request above and asked:\n${asked.result}` +
+      `\n\nThe user now replies:\n${reply}\n\nContinue that request with this answer; work already done stands. ` +
+      "If the reply is not an answer but a new request, do the new request instead." +
+      tasks.priorProgressSummary(asked.id),
+  };
 }

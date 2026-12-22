@@ -2276,6 +2276,28 @@ describe("BackgroundExecutor - Blocked worker results", () => {
     },
   );
 
+  it("a daemon's own question promises no reply that would be read", async () => {
+    const executor = new BackgroundExecutor({
+      orchestrator: {
+        runWorkerTask: vi.fn().mockResolvedValue({
+          status: "blocked", reason: "blocked:question", finalSummary: "Which one?", visibleResponse: "Which one?",
+          provider: "mock", catalogVersion: "mock:default", assignmentVersion: 0,
+          touchedFiles: [], toolTrace: [], verificationResults: [], reviewFindings: [], artifacts: [],
+        }),
+      } as any,
+    });
+    const mockTaskManager = {
+      updateStatus: vi.fn(), complete: vi.fn(), fail: vi.fn(), block: vi.fn(), appendTaskNotice: vi.fn(),
+      listTasks: () => [], getStatus: () => null,
+    };
+    executor.setTaskManager(mockTaskManager as any);
+
+    executor.enqueue(createTestTask(undefined, { origin: "daemon" }), new AbortController().signal, vi.fn());
+    await vi.waitFor(() => { expect(mockTaskManager.block).toHaveBeenCalledWith("task_test123", "Which one?"); });
+
+    expect(mockTaskManager.appendTaskNotice).not.toHaveBeenCalled();
+  });
+
   it("a retried block keeps the measured condition, not the bare tag (Codex 2026-09-17 #3)", async () => {
     // The runner reports reason "blocked"; the explanation ("NOT DELIVERED —
     // save/load never verified") is the output. The keep-alive was handed the

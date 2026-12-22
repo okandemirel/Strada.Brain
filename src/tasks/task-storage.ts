@@ -279,6 +279,17 @@ export class TaskStorage {
     return rows.map((r) => this.rowToTask(r, this.getProgress(r.id)));
   }
 
+  /**
+   * The newest task a person submitted in this conversation, whatever chat id
+   * it arrived on. `conversation` is the conversation id, or the chat id where
+   * the channel names none (the rule of getTaskConversationKey).
+   */
+  findLatestInConversation(channelType: string, userId: string, conversation: string): Task | null {
+    this.ensureConnection();
+    const row = this.getStmt("findLatestInConversation").get(channelType, userId, conversation) as TaskRow | undefined;
+    return row ? this.rowToTask(row, this.getProgress(row.id)) : null;
+  }
+
   listActiveByChatId(chatId: string): Task[] {
     this.ensureConnection();
     const rows = this.getStmt("listActiveByChatId").all(chatId) as TaskRow[];
@@ -604,6 +615,8 @@ export class TaskStorage {
       updateBlocked: `UPDATE tasks SET result = ?, status = ?, updated_at = ?, completed_at = ? WHERE id = ?`,
       updateGoalRoot: `UPDATE tasks SET goal_root_id = ?, updated_at = ? WHERE id = ?`,
       listByChatId: `SELECT * FROM tasks WHERE chat_id = ? ORDER BY created_at DESC LIMIT ?`,
+      findLatestInConversation: `SELECT * FROM tasks WHERE channel_type = ? AND user_id = ?
+        AND COALESCE(NULLIF(TRIM(conversation_id), ''), chat_id) = ? AND origin = 'user' ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       listExecuting: `SELECT * FROM tasks WHERE status = 'executing' ORDER BY updated_at ASC`,
       listActiveByChatId: `SELECT * FROM tasks WHERE chat_id = ? AND status IN ('pending', 'planning', 'executing', 'paused', 'waiting_for_input') ORDER BY created_at DESC`,
       listRecoverable: `SELECT * FROM tasks WHERE status IN ('blocked', 'failed', 'cancelled') ORDER BY updated_at DESC, created_at DESC LIMIT ?`,

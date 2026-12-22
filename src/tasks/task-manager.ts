@@ -630,6 +630,11 @@ export class TaskManager extends EventEmitter {
     return this.storage.listByChatId(chatId, limit);
   }
 
+  /** The newest task a person submitted in this conversation, on any chat id it had. */
+  latestInConversation(channelType: string, userId: string, conversation: string): Task | null {
+    return this.storage.findLatestInConversation(channelType, userId, conversation);
+  }
+
   /** Executing tasks whose last progress signal is older than the cutoff. */
   listStuckExecuting(olderThanMs: number): Task[] {
     const cutoff = Date.now() - olderThanMs;

@@ -13,6 +13,7 @@ import type { IncomingMessage } from "../channels/channel-messages.interface.js"
 import { sendChannelNotice, type IChannelSender } from "../channels/channel-core.interface.js";
 import type { TaskManager } from "./task-manager.js";
 import { getTaskConversationKey } from "./types.js";
+import { continuationFor } from "./pending-question.js";
 import { CommandHandler } from "./command-handler.js";
 import { detectCommand } from "./command-detector.js";
 import { noteWaitingPerson } from "../agents/orchestrator-write-gate.js";
@@ -360,14 +361,26 @@ export class MessageRouter {
       conversationKey,
       batch.chatId,
     );
-    const task = this.taskManager.submit(batch.chatId, batch.channelType, prompt, {
+    const answered = this.answeredQuestion({ ...batch, userId, conversationId }, prompt);
+    const task = this.taskManager.submit(batch.chatId, batch.channelType, answered?.prompt ?? prompt, {
       attachments: attachments.length > 0 ? attachments : undefined,
       conversationId,
       userId,
+      parentId: answered?.parentId,
     });
     noteWaitingPerson(task, { userId });
 
     await this.sendBurstOrQueueNotice(batch, hasActiveConversationTask);
+  }
+
+  /** A message that answers a waiting task continues it; a failed lookup never holds a message back. */
+  private answeredQuestion(...args: [from: Parameters<typeof continuationFor>[1], reply: string]): ReturnType<typeof continuationFor> {
+    try {
+      return continuationFor(this.taskManager, ...args);
+    } catch (error) {
+      getLogger().warn("Could not look for a waiting question; submitting the message as a new task", { error: String(error) });
+      return undefined;
+    }
   }
 
   private buildBatchedPrompt(messages: IncomingMessage[]): string {

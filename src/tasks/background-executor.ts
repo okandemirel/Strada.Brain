@@ -2139,7 +2139,7 @@ export class BackgroundExecutor {
         requestFailed = true;
         announceBlockedOnce(this.taskManager, task.id, () => {
           this.taskManager?.block(task.id, blockedMessage);
-          if (asked) try { this.taskManager?.appendTaskNotice(task.id, QUESTION_NOTICE); } catch { /* visibility best-effort */ }
+          if (asked && task.origin !== "daemon") try { this.taskManager?.appendTaskNotice(task.id, QUESTION_NOTICE); } catch { /* visibility best-effort */ }
         });
         return;
       }
