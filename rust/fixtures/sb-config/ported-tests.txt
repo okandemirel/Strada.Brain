@@ -1,0 +1,86 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/core/setup-env-persistence.test.ts
+replaces owned keys in place, keeps comments and unknown keys, appends the rest	env_persistence_test::replaces_owned_keys_in_place_keeps_comments_and_unknown_keys_appends_the_rest
+removes an owned key the wizard no longer emits, never a foreign one	env_persistence_test::removes_an_owned_key_the_wizard_no_longer_emits_never_a_foreign_one
+drops a later duplicate of a rewritten key so the new value is what dotenv reads	env_persistence_test::drops_a_later_duplicate_of_a_rewritten_key_so_the_new_value_is_what_dotenv_reads
+moves a multi-line quoted value as one block	env_persistence_test::moves_a_multi_line_quoted_value_as_one_block
+writes generated lines verbatim on a first run and reads the effective map back	env_persistence_test::writes_generated_lines_verbatim_on_a_first_run_and_reads_the_effective_map_back
+keeps a hand-added key across a second save (2.1 / D29)	env_persistence_test::keeps_a_hand_added_key_across_a_second_save
+shows 0 as zero and only a missing key as unlimited (2.1 / D30)	env_persistence_test::shows_0_as_zero_and_only_a_missing_key_as_unlimited
+reduces secrets to a presence marker	env_persistence_test::reduces_secrets_to_a_presence_marker
+replaces the file by rename, so a reader never sees a truncated .env	env_persistence_test::replaces_the_file_by_rename_so_a_reader_never_sees_a_truncated_env
+serializes two saves of one file, so each readback describes its own save	env_persistence_test::serializes_two_saves_of_one_file_so_each_readback_describes_its_own_save
+returns a presence marker for every key the wizard does not own	env_persistence_test::returns_a_presence_marker_for_every_key_the_wizard_does_not_own
+does not lose one process's merge to the other's stale read	env_persistence_test::does_not_lose_one_processs_merge_to_the_others_stale_read
+attributes each readback to the save that committed it	env_persistence_test::attributes_each_readback_to_the_save_that_committed_it
+leaves no lock file behind after a save	env_persistence_test::leaves_no_lock_file_behind_after_a_save
+breaks a lock whose owning process is gone	env_persistence_test::breaks_a_lock_whose_owning_process_is_gone
+breaks an unreadable lock once it is older than staleMs	env_persistence_test::breaks_an_unreadable_lock_once_it_is_older_than_stale_ms
+does not steal a live owner's lock for being OLD (round 10 #5)	env_persistence_test::does_not_steal_a_live_owners_lock_for_being_old
+still breaks an ancient lock from ANOTHER host, which nobody here can ask about (guard)	env_persistence_test::still_breaks_an_ancient_lock_from_another_host_which_nobody_here_can_ask_about
+refuses the save — writing nothing — while a LIVE process holds the lock	env_persistence_test::refuses_the_save_writing_nothing_while_a_live_process_holds_the_lock
+a STALE judgement cannot remove the live lock that replaced it	env_persistence_test::a_stale_judgement_cannot_remove_the_live_lock_that_replaced_it
+a stale judgement of an equally dead but DIFFERENT lock is refused too	env_persistence_test::a_stale_judgement_of_an_equally_dead_but_different_lock_is_refused_too
+recovery hands the name to the recoverer, never to nobody	env_persistence_test::recovery_hands_the_name_to_the_recoverer_never_to_nobody
+a recovery in progress blocks a second recoverer, and nothing of theirs is touched	env_persistence_test::a_recovery_in_progress_blocks_a_second_recoverer_and_nothing_of_theirs_is_touched
+a recoverer that died mid-recovery blocks recovery until a person clears it (round 13 #3)	env_persistence_test::a_recoverer_that_died_mid_recovery_blocks_recovery_until_a_person_clears_it
+a save blocked by another process's recovery refuses at the deadline instead of spinning	env_persistence_test::a_save_blocked_by_another_processs_recovery_refuses_at_the_deadline_instead_of_spinning
+writes through the link and leaves the link in place	env_persistence_test::writes_through_the_link_and_leaves_the_link_in_place
+both names take ONE lock, so the two saves cannot interleave	env_persistence_test::both_names_take_one_lock_so_the_two_saves_cannot_interleave
+refuses to delete a file that was replaced since it was judged, and leaves it intact	env_persistence_test::refuses_to_delete_a_file_that_was_replaced_since_it_was_judged_and_leaves_it_intact
+removes exactly the file it judged, and reports a file that is already gone	env_persistence_test::removes_exactly_the_file_it_judged_and_reports_a_file_that_is_already_gone
+a live recoverer's file survives a second recoverer's whole attempt	env_persistence_test::a_live_recoverers_file_survives_a_second_recoverers_whole_attempt
+round 12 #4 a recovery file replaced between judging and removing survives	env_persistence_test::a_recovery_file_replaced_between_judging_and_removing_survives
+round-trips %j	env_persistence_test::round_trips_j
+drops raw line breaks so a value can never add a line	env_persistence_test::drops_raw_line_breaks_so_a_value_can_never_add_a_line
+refuses a value no dotenv quoting can carry unchanged	env_persistence_test::refuses_a_value_no_dotenv_quoting_can_carry_unchanged
+a merge reads a quoted value ending in a backslash as one line	env_persistence_test::a_merge_reads_a_quoted_value_ending_in_a_backslash_as_one_line
+# src/config/presets.test.ts
+contains exactly 5 presets	presets_test::contains_exactly_5_presets
+contains all expected preset names	presets_test::contains_all_expected_preset_names
+each preset.name matches its key in the record	presets_test::each_preset_name_matches_its_key_in_the_record
+has a non-empty label	presets_test::has_a_non_empty_label
+has a non-empty description	presets_test::has_a_non_empty_description
+has a non-empty estimatedMonthlyCost	presets_test::has_a_non_empty_estimated_monthly_cost
+has a non-empty providerChain	presets_test::has_a_non_empty_provider_chain
+has at least one entry in providerModels	presets_test::has_at_least_one_entry_in_provider_models
+has all four delegation tiers defined	presets_test::has_all_four_delegation_tiers_defined
+delegation tiers follow provider:model format	presets_test::delegation_tiers_follow_provider_model_format
+has embeddingProvider and embeddingModel	presets_test::has_embedding_provider_and_embedding_model
+has complete pricing.chat object	presets_test::has_complete_pricing_chat_object
+has complete pricing.embedding object	presets_test::has_complete_pricing_embedding_object
+has complete pricing.delegation.cheap object	presets_test::has_complete_pricing_delegation_cheap_object
+has complete pricing.delegation.premium object	presets_test::has_complete_pricing_delegation_premium_object
+chat input pricing is non-decreasing across presets (free -> premium)	presets_test::chat_input_pricing_is_non_decreasing_across_presets
+chat output pricing is non-decreasing across presets (free -> premium)	presets_test::chat_output_pricing_is_non_decreasing_across_presets
+free preset has zero cost for all pricing fields	presets_test::free_preset_has_zero_cost_for_all_pricing_fields
+non-free presets have at least one non-zero pricing field	presets_test::non_free_presets_have_at_least_one_non_zero_pricing_field
+uses only ollama provider	presets_test::uses_only_ollama_provider
+uses ollama for embedding	presets_test::uses_ollama_for_embedding
+has $0 estimated monthly cost	presets_test::has_0_estimated_monthly_cost
+returns the correct preset for '%s'	presets_test::returns_the_correct_preset_for
+returns undefined for an unknown preset name	presets_test::returns_undefined_for_an_unknown_preset_name
+returns undefined for an empty string	presets_test::returns_undefined_for_an_empty_string
+is case-sensitive (uppercase returns undefined)	presets_test::is_case_sensitive
+returns undefined for whitespace-padded names	presets_test::returns_undefined_for_whitespace_padded_names
+returns undefined for the prototype key '%s'	presets_test::returns_undefined_for_the_prototype_key
+returns exactly 5 entries	presets_test::returns_exactly_5_entries
+returns entries with name, label, cost, and description	presets_test::returns_entries_with_name_label_cost_and_description
+contains all preset names	presets_test::contains_all_preset_names
+cost field matches estimatedMonthlyCost from SYSTEM_PRESETS	presets_test::cost_field_matches_estimated_monthly_cost_from_system_presets
+returns a new array on each call (not a shared reference)	presets_test::returns_a_new_array_on_each_call
+contains entries for multiple providers	presets_test::contains_entries_for_multiple_providers
+each provider has at least one model option	presets_test::each_provider_has_at_least_one_model_option
+every model option has required fields with valid types	presets_test::every_model_option_has_required_fields_with_valid_types
+output pricing is greater than or equal to input pricing for each model	presets_test::output_pricing_is_greater_than_or_equal_to_input_pricing_for_each_model
+returns models for a known provider	presets_test::returns_models_for_a_known_provider
+returns the same array reference as PROVIDER_MODEL_OPTIONS for a known provider	presets_test::returns_the_same_array_reference_as_provider_model_options_for_a_known_provider
+returns an empty array for an unknown provider	presets_test::returns_an_empty_array_for_an_unknown_provider
+returns non-empty array for provider '%s'	presets_test::returns_non_empty_array_for_provider
+every provider in providerChain has a corresponding entry in providerModels	presets_test::every_provider_in_provider_chain_has_a_corresponding_entry_in_provider_models
+delegation tiers reference providers that are available in providerModels or are ollama (local)	presets_test::delegation_tiers_reference_providers_that_are_available
+embeddingBaseUrl is only set when embeddingProvider is gemini	presets_test::embedding_base_url_is_only_set_when_embedding_provider_is_gemini
+# src/config/preset-cli.test.ts
+replaces SYSTEM_PRESET and keeps every other line	preset_cli_test::replaces_system_preset_and_keeps_every_other_line
+leaves the .env readable by its owner only	preset_cli_test::leaves_the_env_readable_by_its_owner_only
+rejects a prototype key instead of loading a preset of undefined fields	not ported: asks loadConfig, which belongs to the unit that ports config.ts

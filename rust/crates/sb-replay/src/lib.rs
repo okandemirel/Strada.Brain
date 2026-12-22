@@ -7,6 +7,7 @@
 
 mod diff;
 pub mod schema;
+mod temp;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,6 +17,7 @@ use std::path::Path;
 pub use diff::{Difference, first_difference};
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
+pub use temp::TempDir;
 
 #[derive(Debug)]
 pub struct Case {

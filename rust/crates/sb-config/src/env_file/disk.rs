@@ -1,0 +1,100 @@
+//! The `fs/promises` calls of the original. Each is a future, so the port awaits where the
+//! original does. They are ready at once until `sb_rt::blocking` exists, and only the bodies
+//! here change then.
+
+use std::fs::{self, File, OpenOptions};
+use std::future::{Ready, ready};
+use std::io::{self, Read, Write};
+
+/// Why `readFile(file, "utf-8")` failed.
+pub(super) enum ReadError {
+    Open(io::Error),
+    Read(io::Error),
+}
+
+impl ReadError {
+    pub(super) fn not_found(&self) -> bool {
+        matches!(self, ReadError::Open(e) if e.kind() == io::ErrorKind::NotFound)
+    }
+}
+
+/// `readFile(file, "utf-8")`: bytes that are no UTF-8 become U+FFFD, and a BOM stays.
+pub(super) fn read_text(file: &str) -> Ready<Result<String, ReadError>> {
+    let read = || {
+        let mut opened = File::open(file).map_err(ReadError::Open)?;
+        let mut bytes = Vec::new();
+        opened.read_to_end(&mut bytes).map_err(ReadError::Read)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    ready(read())
+}
+
+/// The file's modification time as `stats.mtimeMs` gives it.
+#[cfg(unix)]
+pub(super) fn mtime_ms(file: &str) -> Ready<io::Result<f64>> {
+    use std::os::unix::fs::MetadataExt;
+    ready(fs::metadata(file).map(|m| m.mtime() as f64 * 1e3 + m.mtime_nsec() as f64 / 1e6))
+}
+
+#[cfg(not(unix))]
+pub(super) fn mtime_ms(file: &str) -> Ready<io::Result<f64>> {
+    let since = |m: fs::Metadata| {
+        m.modified()
+            .map(|at| at.duration_since(std::time::UNIX_EPOCH))
+    };
+    ready(
+        fs::metadata(file)
+            .and_then(since)
+            .map(|at| at.map_or(0.0, |d| d.as_secs_f64() * 1e3)),
+    )
+}
+
+/// Only its owner may read what is opened here, as `open(file, flags, 0o600)` has it.
+fn private(options: &mut OpenOptions) -> &mut OpenOptions {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+}
+
+/// `open(file, "wx", 0o600)`.
+pub(super) fn open_exclusive(file: &str) -> Ready<io::Result<File>> {
+    let mut options = OpenOptions::new();
+    ready(private(options.write(true).create_new(true)).open(file))
+}
+
+/// `handle.writeFile(content)`.
+pub(super) fn write_to(handle: &mut File, content: &str) -> Ready<io::Result<()>> {
+    ready(handle.write_all(content.as_bytes()))
+}
+
+/// `handle.close()`.
+pub(super) fn close(handle: File) -> Ready<()> {
+    drop(handle);
+    ready(())
+}
+
+/// `writeFile(file, content, { mode: 0o600 })`.
+pub(super) fn write_file(file: &str, content: &str) -> Ready<io::Result<()>> {
+    let mut options = OpenOptions::new();
+    let opened = private(options.write(true).create(true).truncate(true)).open(file);
+    ready(opened.and_then(|mut handle| handle.write_all(content.as_bytes())))
+}
+
+pub(super) fn rename(from: &str, to: &str) -> Ready<io::Result<()>> {
+    ready(fs::rename(from, to))
+}
+
+pub(super) fn link(from: &str, to: &str) -> Ready<io::Result<()>> {
+    ready(fs::hard_link(from, to))
+}
+
+pub(super) fn unlink(file: &str) -> Ready<io::Result<()>> {
+    ready(fs::remove_file(file))
+}
+
+pub(super) fn realpath(file: &str) -> Ready<io::Result<String>> {
+    ready(fs::canonicalize(file).map(|p| p.to_string_lossy().into_owned()))
+}

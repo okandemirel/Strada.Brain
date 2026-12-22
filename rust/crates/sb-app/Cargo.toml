@@ -1,0 +1,28 @@
+[package]
+name = "sb-app"
+description = "The strada binary: composition and the command line"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "strada"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+sb-config.workspace = true
+sb-door.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-values.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
+
+[dev-dependencies]
+libc.workspace = true
+sb-replay.workspace = true
+
+[lints]
+workspace = true

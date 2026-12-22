@@ -14,6 +14,7 @@ pub mod number;
 pub mod path;
 mod regex;
 mod sort;
+mod template;
 mod text;
 mod timer;
 mod utf16;
@@ -25,6 +26,7 @@ pub use inspect::inspect_str;
 pub use js_string::JsString;
 pub use regex::{Captures, Regex};
 pub use sort::sort_by;
+pub use template::template_string;
 pub use text::{is_js_space, to_locale_lower_case_tr, trim, trim_end, trim_start, trim_units};
 pub use timer::timer_delay;
 pub use utf16::{

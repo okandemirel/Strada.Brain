@@ -1,0 +1,199 @@
+//! `strada preset ...` as the original ran it (`rust/fixtures/sb-app/record-preset.ts`),
+//! against the built binary: what it wrote, how it left, and every file of the home.
+
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::process::ExitStatusExt;
+use std::path::Path;
+use std::process::{Command, ExitStatus, Stdio};
+
+use common::{Install, Screen, make_raw, pty, read_all, spawning};
+use sb_js::json::{Object, Value};
+use sb_log::node_process::host_name;
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap().to_string_lossy()
+}
+
+fn entries(setup: &Value, name: &str) -> Vec<(String, Value)> {
+    let Some(Value::Object(found)) = setup.get(name) else {
+        return Vec::new();
+    };
+    found
+        .iter()
+        .map(|(k, v)| (k.to_string_lossy(), v.clone()))
+        .collect()
+}
+
+fn fill(content: &str, home: &str) -> String {
+    content
+        .replace("<pid>", &std::process::id().to_string())
+        .replace("<host>", &host_name())
+        .replace("<home>", home)
+}
+
+fn clean(content: &str, home: &str) -> String {
+    let pid = std::process::id();
+    content
+        .replace(home, "<home>")
+        .replace(&host_name(), "<host>")
+        .replace(&format!("\"pid\":{pid}"), "\"pid\":<pid>")
+        .replace(&format!("pid {pid} "), "pid <pid> ")
+}
+
+fn snapshot(home: &str, under: &str, out: &mut BTreeMap<String, Value>) {
+    for entry in fs::read_dir(format!("{home}/{under}")).unwrap() {
+        let entry = entry.unwrap();
+        let file = entry.file_name().to_string_lossy().into_owned();
+        let name = if under.is_empty() {
+            file
+        } else {
+            format!("{under}/{file}")
+        };
+        let kind = entry.file_type().unwrap();
+        let full = format!("{home}/{name}");
+        let found = if kind.is_symlink() {
+            Value::from("link")
+        } else if kind.is_dir() {
+            snapshot(home, &name, out);
+            Value::from("dir")
+        } else {
+            let content = String::from_utf8_lossy(&fs::read(&full).unwrap()).into_owned();
+            let mode = fs::metadata(&full).unwrap().permissions().mode() & 0o777;
+            Value::Array(vec![
+                clean(&content, home).into(),
+                Value::Number(f64::from(mode)),
+            ])
+        };
+        out.insert(name, found);
+    }
+}
+
+fn code(status: ExitStatus) -> Value {
+    match status.code() {
+        Some(code) => Value::Number(f64::from(code)),
+        None => format!("signal {:?}", status.signal()).into(),
+    }
+}
+
+fn run(install: &Install, setup: &Value) -> Value {
+    let made = TempDir::new().unwrap();
+    let home = made.path();
+    let scratch = TempDir::new().unwrap();
+    fs::create_dir(format!("{home}/.strada")).unwrap();
+    for (path, content) in entries(setup, "files") {
+        let content = text(&content);
+        let full = format!("{home}/{path}");
+        fs::create_dir_all(Path::new(&full).parent().unwrap()).unwrap();
+        if content == "dir" {
+            fs::create_dir_all(&full).unwrap();
+        } else if let Some(target) = content.strip_prefix("-> ") {
+            symlink(target, &full).unwrap();
+        } else {
+            fs::write(&full, fill(&content, &home)).unwrap();
+            fs::set_permissions(&full, fs::Permissions::from_mode(0o644)).unwrap();
+        }
+    }
+
+    let argv: Vec<String> = setup
+        .get("argv")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(text)
+        .collect();
+    let mut command = Command::new(install.program());
+    command
+        .args(&argv)
+        .current_dir(install.dir.path())
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("HOME", &home)
+        .env("TMPDIR", scratch.path())
+        .env("TZ", "UTC")
+        .env("LANG", "en_US.UTF-8")
+        .env("STRADA_SOURCE_CHECKOUT", "false")
+        .env("STRADA_LAUNCH_CWD", &home)
+        .stdin(Stdio::null());
+    for (key, value) in entries(setup, "env") {
+        match value {
+            Value::Null => command.env_remove(&key),
+            value => command.env(&key, fill(&text(&value), &home)),
+        };
+    }
+
+    let columns = |name: &str| setup.get(name).and_then(Value::as_number);
+    let guard = spawning();
+    let mut screens = [None, None];
+    for (slot, name) in ["columns", "errColumns"].into_iter().enumerate() {
+        let stream = match columns(name) {
+            Some(width) => {
+                let terminal = pty(width as u16);
+                make_raw(&terminal.slave);
+                let held = terminal.slave.try_clone().unwrap();
+                screens[slot] = Some(Screen::watch(terminal.master, held));
+                Stdio::from(terminal.slave)
+            }
+            None => Stdio::piped(),
+        };
+        if slot == 0 && setup.get("closedStdout") == Some(&Value::Bool(true)) {
+            let (reader, writer) = std::io::pipe().unwrap();
+            drop(reader);
+            command.stdout(writer);
+        } else if slot == 0 {
+            command.stdout(stream);
+        } else {
+            command.stderr(stream);
+        }
+    }
+    let mut child = command.spawn().unwrap();
+    // Closes this process's copy of the terminals, so that reading them ends.
+    drop(command);
+    drop(guard);
+
+    let out_pipe = child.stdout.take();
+    let err_pipe = child.stderr.take();
+    // Nothing when the stream is a terminal or a pipe nobody reads.
+    let (mut stdout, mut stderr) = std::thread::scope(|scope| {
+        let err = scope.spawn(|| err_pipe.map(read_all).unwrap_or_default());
+        let out = out_pipe.map(read_all).unwrap_or_default();
+        (out, err.join().unwrap())
+    });
+    let status = child.wait().unwrap();
+    let [out_screen, err_screen] = screens;
+    if let Some(screen) = out_screen {
+        stdout = screen.finish();
+    }
+    if let Some(screen) = err_screen {
+        stderr = screen.finish();
+    }
+
+    let mut files = BTreeMap::new();
+    snapshot(&home, "", &mut files);
+    let files: Object = files.into_iter().collect();
+    let said = |bytes: Vec<u8>| Value::from(clean(&String::from_utf8_lossy(&bytes), &home));
+    object([
+        ("stdout", said(stdout)),
+        ("stderr", said(stderr)),
+        ("code", code(status)),
+        ("files", Value::Object(files)),
+    ])
+}
+
+#[test]
+fn the_recorded_runs_of_the_original_replay_equal() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/preset.json");
+    let install = Install::new();
+    let report = assert_replay(&fixture, |case: &Case| {
+        let input = case.input.as_array().unwrap();
+        Outcome::ok(run(&install, input.first().unwrap()))
+    });
+    assert_eq!(report.total, 242, "{report}");
+}

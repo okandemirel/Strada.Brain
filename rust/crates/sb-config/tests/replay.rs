@@ -1,0 +1,301 @@
+//! Cases recorded from `src/config/presets.ts`, `src/common/setup-env-persistence.ts` and
+//! `dotenv.parse` (`rust/fixtures/sb-config/record-env.ts`).
+
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::Path;
+use std::time::{Duration, UNIX_EPOCH};
+
+use sb_config::env_file::{
+    EnvFileError, EnvUpdateEntry, LockTimings, MergeEnvResult, PersistSetupOptions,
+    describe_effective_budget, format_env_value, merge_env_content, parse_env_lines, persist_setup,
+    redact_effective_config,
+};
+use sb_config::presets::{ModelOption, get_preset, get_provider_models, list_presets};
+use sb_js::Regex;
+use sb_js::json::{Object, Value};
+use sb_log::node_process::host_name;
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+
+const DEAD: u32 = 0x7fff_fffe;
+
+fn text(value: Option<&Value>) -> String {
+    value.and_then(Value::as_str).unwrap().to_string_lossy()
+}
+
+fn texts(value: Option<&Value>) -> Vec<String> {
+    let items = value.and_then(Value::as_array).unwrap();
+    items.iter().map(|v| text(Some(v))).collect()
+}
+
+fn list(items: Vec<String>) -> Value {
+    Value::Array(items.into_iter().map(Value::from).collect())
+}
+
+fn merged(result: MergeEnvResult) -> [(&'static str, Value); 5] {
+    [
+        ("content", result.content.into()),
+        ("replaced", list(result.replaced)),
+        ("added", list(result.added)),
+        ("removed", list(result.removed)),
+        ("preserved", list(result.preserved)),
+    ]
+}
+
+fn thrown(e: EnvFileError) -> Outcome {
+    Outcome::error(e.name(), e.to_string())
+}
+
+fn options(owned: Vec<String>, defaults: Vec<String>) -> PersistSetupOptions {
+    PersistSetupOptions {
+        owned_keys: owned,
+        default_keys: defaults,
+        ..PersistSetupOptions::default()
+    }
+}
+
+fn filled(content: &str) -> String {
+    content
+        .replace("<pid>", &std::process::id().to_string())
+        .replace("<dead>", &DEAD.to_string())
+        .replace("<host>", &host_name())
+}
+
+fn unfilled(content: &str) -> String {
+    let pid = std::process::id();
+    content
+        .replace(&host_name(), "<host>")
+        .replace(&format!("\"pid\":{pid}"), "\"pid\":<pid>")
+        .replace(&format!("\"pid\":\"{pid}\""), "\"pid\":\"<pid>\"")
+        .replace(&format!("\"pid\":{DEAD}"), "\"pid\":<dead>")
+}
+
+fn clean(message: &str, dir: &str) -> String {
+    let pid = std::process::id();
+    let message = message
+        .replace(dir, "<dir>")
+        .replace(&format!("pid {pid} "), "pid <pid> ")
+        .replace(&format!("pid {DEAD} "), "pid <dead> ")
+        .replace(&host_name(), "<host>");
+    let mut tmp = Regex::new(r"\.env\.\d+\.\d+\.\d+\.[0-9a-f]{8}\.tmp", "g").unwrap();
+    tmp.replace(&message, ".env.<tmp>.tmp").unwrap()
+}
+
+fn snapshot(dir: &str, under: &str, out: &mut BTreeMap<String, Value>) {
+    for entry in fs::read_dir(format!("{dir}/{under}")).unwrap() {
+        let entry = entry.unwrap();
+        let file = entry.file_name().to_string_lossy().into_owned();
+        let name = if under.is_empty() {
+            file
+        } else {
+            format!("{under}/{file}")
+        };
+        let kind = entry.file_type().unwrap();
+        let full = format!("{dir}/{name}");
+        let found = if kind.is_symlink() {
+            Value::from("link")
+        } else if kind.is_dir() {
+            snapshot(dir, &name, out);
+            Value::from("dir")
+        } else {
+            let content = String::from_utf8_lossy(&fs::read(&full).unwrap()).into_owned();
+            let mode = fs::metadata(&full).unwrap().permissions().mode() & 0o777;
+            Value::Array(vec![
+                unfilled(&content).into(),
+                Value::Number(f64::from(mode)),
+            ])
+        };
+        out.insert(clean(&name, dir), found);
+    }
+}
+
+fn keys(setup: &Value, name: &str) -> Vec<(String, Value)> {
+    let Some(Value::Object(found)) = setup.get(name) else {
+        return Vec::new();
+    };
+    found
+        .iter()
+        .map(|(k, v)| (k.to_string_lossy(), v.clone()))
+        .collect()
+}
+
+fn set_mode(file: &str, mode: u32) {
+    fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// One `persistSetup` on a folder laid out as the case says.
+fn persist(setup: &Value) -> Value {
+    let dir = TempDir::new().unwrap();
+    for (path, content) in keys(setup, "files") {
+        let content = text(Some(&content));
+        let full = dir.join(&path);
+        if content == "dir" {
+            fs::create_dir_all(&full).unwrap();
+        } else if let Some(target) = content.strip_prefix("-> ") {
+            symlink(target, &full).unwrap();
+        } else {
+            fs::write(&full, filled(&content)).unwrap();
+            set_mode(&full, 0o644);
+        }
+    }
+    for (path, seconds) in keys(setup, "mtimes") {
+        let at = UNIX_EPOCH + Duration::from_secs(seconds.as_number().unwrap() as u64);
+        let file = fs::File::options()
+            .write(true)
+            .open(dir.join(&path))
+            .unwrap();
+        file.set_modified(at).unwrap();
+    }
+    let modes = keys(setup, "modes");
+    for (path, mode) in &modes {
+        set_mode(&dir.join(path), mode.as_number().unwrap() as u32);
+    }
+
+    let lines = texts(setup.get("lines"));
+    let optional = |name: &str| setup.get(name).map_or_else(Vec::new, |v| texts(Some(v)));
+    let mut options = options(optional("owned"), optional("defaults"));
+    let timing = |name: &str| setup.get(name).and_then(Value::as_number);
+    let defaults = LockTimings::default();
+    options.lock = LockTimings {
+        timeout_ms: timing("timeoutMs").unwrap_or(defaults.timeout_ms),
+        stale_ms: timing("staleMs").unwrap_or(defaults.stale_ms),
+        ..defaults
+    };
+    let at = setup
+        .get("at")
+        .map_or_else(|| ".env".to_owned(), |v| text(Some(v)));
+
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    let outcome = match runtime.block_on(persist_setup(&dir.join(&at), &lines, &options)) {
+        Ok(saved) => {
+            let mut result = Object::new();
+            result.insert("envPath", clean(&saved.env_path, &dir.path()));
+            result.insert("effective", Value::Object(saved.effective));
+            result.insert("diskMatchesCommit", saved.disk_matches_commit);
+            for (key, value) in merged(saved.merge) {
+                result.insert(key, value);
+            }
+            object([("result", Value::Object(result))])
+        }
+        Err(e) => object([(
+            "error",
+            list(vec![e.name(), clean(&e.to_string(), &dir.path())]),
+        )]),
+    };
+
+    for (path, _) in &modes {
+        set_mode(&dir.join(path), 0o755);
+    }
+    let mut after = BTreeMap::new();
+    snapshot(&dir.path(), "", &mut after);
+    let after: Object = after.into_iter().collect();
+    object([("outcome", outcome), ("after", Value::Object(after))])
+}
+
+fn run(case: &Case) -> Outcome {
+    let input = case.input.as_array().unwrap();
+    let first = input.first();
+    let second = input.get(1);
+    match case.op.as_str() {
+        "listPresets" => Outcome::ok(Value::Array(
+            list_presets().iter().map(|p| p.to_value()).collect(),
+        )),
+        "getPreset" => {
+            Outcome::Ok(get_preset(&text(first)).map_or(Value::Undefined, |p| p.to_value()))
+        }
+        "getProviderModels" => Outcome::ok(Value::Array(
+            get_provider_models(&text(first))
+                .iter()
+                .map(ModelOption::to_value)
+                .collect(),
+        )),
+        "dotenv" => match sb_config::dotenv::parse(&text(first)) {
+            Ok(parsed) => Outcome::ok(Value::Object(parsed)),
+            Err(e) => e.into(),
+        },
+        "format" => {
+            let value = first.and_then(Value::as_str).map(|v| v.to_string_lossy());
+            match format_env_value(value.as_deref()) {
+                Ok(quoted) => Outcome::ok(quoted),
+                Err(e) => thrown(e),
+            }
+        }
+        "parseLines" => {
+            let entries = parse_env_lines(&texts(first)).unwrap();
+            Outcome::ok(Value::Array(
+                entries
+                    .into_iter()
+                    .map(|e| object([("key", e.key.into()), ("line", e.line.into())]))
+                    .collect(),
+            ))
+        }
+        "merge" => {
+            let defaults = match input.get(3) {
+                Some(Value::Null) => Vec::new(),
+                other => texts(other),
+            };
+            let options = options(texts(input.get(2)), defaults);
+            let entries = parse_env_lines(&texts(second)).unwrap();
+            let result = merge_env_content(&text(first), &entries, &options).unwrap();
+            Outcome::ok(object(merged(result)))
+        }
+        "mergeEntries" => {
+            let entries: Vec<EnvUpdateEntry> = second
+                .and_then(Value::as_array)
+                .unwrap()
+                .iter()
+                .map(|e| EnvUpdateEntry {
+                    key: text(e.get("key")),
+                    line: text(e.get("line")),
+                })
+                .collect();
+            let options = options(vec!["B".to_owned()], Vec::new());
+            let result = merge_env_content(&text(first), &entries, &options).unwrap();
+            Outcome::ok(object(merged(result)))
+        }
+        "budget" => {
+            let Some(Value::Object(effective)) = first else {
+                panic!("no configuration");
+            };
+            let budget = describe_effective_budget(effective);
+            Outcome::ok(object([
+                (
+                    "dailyUsd",
+                    budget.daily_usd.map_or(Value::Null, sb_replay::number),
+                ),
+                ("unlimited", budget.unlimited.into()),
+                ("display", budget.display.into()),
+            ]))
+        }
+        "redact" => {
+            let Some(Value::Object(effective)) = first else {
+                panic!("no configuration");
+            };
+            let shown = match second {
+                Some(Value::Null) => None,
+                other => Some(texts(other)),
+            };
+            let shown: Option<Vec<&str>> = shown
+                .as_ref()
+                .map(|keys| keys.iter().map(String::as_str).collect());
+            let redacted = redact_effective_config(effective, shown.as_deref());
+            Outcome::ok(Value::Object(redacted))
+        }
+        "persist" => Outcome::ok(persist(first.unwrap())),
+        other => panic!("no operation {other}"),
+    }
+}
+
+#[test]
+fn the_recorded_cases_of_the_original_replay_equal() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-config/env.json");
+    let report = assert_replay(&fixture, run);
+    assert_eq!(report.total, 4448, "{report}");
+}

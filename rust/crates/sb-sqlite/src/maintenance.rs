@@ -12,7 +12,8 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sb_js::json::{self, Object, Value};
-use sb_js::{DepthGuard, number, path};
+use sb_js::{DepthGuard, ErrorKind, number, path, template_string};
+use sb_log::node_process::process_is_alive;
 use sb_log::runtime_paths::{self, Platform};
 
 use crate::DbError;
@@ -30,57 +31,15 @@ pub fn current_strada_home() -> String {
     runtime_paths::resolve_strada_home(&env, &home, &cwd, Platform::current())
 }
 
-/// `process.kill(pid, 0)` does not say the process is gone.
-#[cfg(unix)]
-fn process_is_alive(pid: f64) -> bool {
-    // Node refuses a pid that is not a 32-bit integer before it asks anybody.
-    if pid != f64::from(pid as i32) {
-        return false;
-    }
-    // SAFETY: signal 0 delivers nothing; the call only reports whether it could.
-    #[allow(unsafe_code)]
-    let sent = unsafe { libc::kill(pid as i32, 0) };
-    sent == 0 || io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
-}
-
-/// No way to ask without a new dependency: a named holder is taken to be running, so a restore
-/// is never raced. To solve before a Windows build.
-#[cfg(not(unix))]
-fn process_is_alive(_pid: f64) -> bool {
-    true
-}
-
 /// `Array.prototype.join` recurses: Node 26 gives up on a template literal of arrays nested
 /// deeper than this (4,456 from a bare script; it depends on the stack already used).
 const JOIN_DEPTH: usize = 4_400;
 
-/// A value in a template literal. It throws as Node does for an object with a `toString` of its
-/// own, which parsed JSON cannot make callable.
+/// A value in a template literal, its errors as this crate's.
 fn text(value: &Value, depth: &mut DepthGuard) -> Result<String, DbError> {
-    Ok(match value {
-        Value::Undefined => "undefined".to_owned(),
-        Value::Null => "null".to_owned(),
-        Value::Bool(b) => b.to_string(),
-        Value::Number(n) => number::number_to_string(*n),
-        Value::String(s) => s.to_string_lossy(),
-        Value::Array(items) => depth
-            .enter(|depth| {
-                items
-                    .iter()
-                    .map(|item| match item {
-                        Value::Undefined | Value::Null => Ok(String::new()),
-                        other => text(other, depth),
-                    })
-                    .collect::<Result<Vec<_>, _>>()
-                    .map(|parts| parts.join(","))
-            })
-            .map_err(|e| DbError::Range(e.message))??,
-        Value::Object(o) if o.contains_key("toString") => {
-            return Err(DbError::Type(
-                "Cannot convert object to primitive value".to_owned(),
-            ));
-        }
-        Value::Object(_) => "[object Object]".to_owned(),
+    template_string(value, depth).map_err(|e| match e.kind {
+        ErrorKind::TypeError => DbError::Type(e.message),
+        _ => DbError::Range(e.message),
     })
 }
 

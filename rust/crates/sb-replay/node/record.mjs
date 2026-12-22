@@ -33,6 +33,8 @@ try {
       TZ: tz,
       LANG: "en_US.UTF-8",
       SB_REPLAY_OUT: out,
+      // Draws other inputs than the fixture holds, to check a port against ones it never saw.
+      ...(process.env.SB_SEED === undefined ? {} : { SB_SEED: process.env.SB_SEED }),
     },
   });
   process.exitCode = run.status ?? 1;

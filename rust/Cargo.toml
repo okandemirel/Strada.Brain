@@ -14,8 +14,12 @@ sb-js = { path = "crates/sb-js" }
 sb-log = { path = "crates/sb-log" }
 sb-sqlite = { path = "crates/sb-sqlite" }
 sb-replay = { path = "crates/sb-replay" }
+sb-values = { path = "crates/sb-values" }
+sb-config = { path = "crates/sb-config" }
+sb-door = { path = "crates/sb-door" }
 
 flate2 = "1"
+getrandom = "0.3"
 hashlink = "0.12"
 icu_collator = "2.2"
 icu_normalizer = "2.2"
@@ -28,6 +32,7 @@ ryu-js = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 stacker = "0.1"
+tokio = { version = "1", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
