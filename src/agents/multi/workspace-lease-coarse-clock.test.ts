@@ -17,7 +17,7 @@
  * share one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -89,11 +89,13 @@ function gitAt(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.email=a@b", "-c", "user.name=t", ...args], { cwd, encoding: "utf8" });
 }
 
-/** A runner that does `whenReadingHead` at the moment acquisition reads the project's HEAD: after both seed snapshots. */
+/** A runner that does `whenReadingHead` at the moment acquisition reads the project's HEAD once the lease is seeded: after both seed snapshots. */
 function readingHead(whenReadingHead: () => void): WorkspaceCommandRunner {
   let fired = false;
   return async (spec) => {
-    if (!fired && spec.args.length === 4 && spec.args[2] === "rev-parse" && spec.args[3] === "HEAD") {
+    // The HEAD is also read before the copy, while no lease directory exists yet.
+    const seeded = readdirSync(leaseRoot, { withFileTypes: true }).some((entry) => entry.isDirectory());
+    if (!fired && seeded && spec.args.length === 4 && spec.args[2] === "rev-parse" && spec.args[3] === "HEAD") {
       fired = true;
       whenReadingHead();
     }

@@ -108,7 +108,7 @@ batch editor is always NOT MEASURED — it is a loop rate, not the player's.
 | Real tree red | `/guardian` | the guardian opens its own fix task (workspacePolicy none); a play-through rung runs after a green compile at most every 20 min |
 | Two Unity runs at once | log `Waited for the Unity editor … behind …` | expected: batch-mode tools queue on the editor lock |
 | Lease dir left behind after a crash | `.strada-lease-owner.json` pid not alive | the next boot salvages it (commits to a `lease-salvage/*` branch) — do not delete by hand |
-| `Task workspace had conflicting files — project kept, agent copy quarantined` | `<project>/.strada/lease-conflicts/` | the project's copy won because it changed during the run; merge by hand if the agent's copy is wanted |
+| `Task workspace had conflicting files — project kept, agent copy quarantined` | `<project>/.strada/lease-conflicts/` | the project's copy won because it changed during the run, a commit made while the workspace was being set up included; merge by hand if the agent's copy is wanted. A crashed lease left by an older version keeps every file whose timestamp moved this way |
 
 ## 6b. The portal's instance owner (shared instances)
 

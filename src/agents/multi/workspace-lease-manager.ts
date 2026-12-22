@@ -26,7 +26,7 @@ export type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 import { indexChangedFiles, indexPublishedFiles, LEASE_SALVAGE, publishedPaths, registerCheckoutCodeIndex, type PublishedCodeIndex } from "./lease-code-index.js";
 import { clearCommitLedger, readCommitLedger, writeCommitLedger } from "./lease-commit-ledger.js";
 import { LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits } from "./lease-commit-list.js";
-import { readHead, seedHeadVerdict } from "./lease-seed-revision.js";
+import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
 import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readLeaseSeed, writeLeaseSeed, type PersistedLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
@@ -751,6 +751,7 @@ export class WorkspaceLeaseManager {
 
     let kind: WorkspaceLeaseKind;
     let releaseImpl: () => Promise<void>;
+    let takenFrom: string | undefined; // a worktree's checkout, or the HEAD before a temp copy
 
     // Claim ownership BEFORE the directory exists, so there is no instant at
     // which the workspace is on disk without a live owner (see LEASE_CLAIM_SUFFIX).
@@ -774,21 +775,21 @@ export class WorkspaceLeaseManager {
     try {
       if (useWorktree) {
         try {
-          await this.createGitWorktree(workspacePath);
+          takenFrom = await this.createGitWorktree(workspacePath);
           kind = "git-worktree";
           releaseImpl = async () => {
             await this.removeGitWorktree(workspacePath);
           };
         } catch {
           kind = "temp-copy";
-          await this.createTempCopy(sourceRoot, workspacePath);
+          takenFrom = await this.createTempCopy(sourceRoot, workspacePath);
           releaseImpl = async () => {
             this.removeDirectory(workspacePath);
           };
         }
       } else {
         kind = "temp-copy";
-        await this.createTempCopy(sourceRoot, workspacePath);
+        takenFrom = await this.createTempCopy(sourceRoot, workspacePath);
         releaseImpl = async () => {
           this.removeDirectory(workspacePath);
         };
@@ -832,14 +833,9 @@ export class WorkspaceLeaseManager {
         count: movedWhileSeeding,
       });
     }
-    // The project's HEAD at seed time: for a tracked file whose mtime moved
-    // during the run, the blob at `<seedHead>:<path>` is what it held when the
-    // lease was taken, so "did the user change it" can be answered by content
-    // and not by a timestamp a git merge, a reimport or a reserialisation
-    // bumps without changing a byte (measured 2026-09-07 21:32).
-    const seedHead = await readHead(this.commandRunner, sourceRoot);
-    // Persist them: a crashed owner's salvage commits by these same rules
-    // instead of quarantining everything (see LEASE_SEED_FILE).
+    // For a file whose stamp moved, `<seedHead>:<path>` is what the lease was given, so content answers
+    // "did the user change it", not a timestamp a merge or a reimport bumps (measured 2026-09-07 21:32).
+    const seedHead = await seededRevision(this.commandRunner, { sourceRoot, workspacePath, worktree: kind === "git-worktree", takenFrom, leaseSeed, sourceSeed });
     writeLeaseSeed(workspacePath, { seedHead, leaseSeed, sourceSeed });
     await this.waitForSeedTick(workspacePath, leaseSeed);
 
@@ -966,7 +962,7 @@ export class WorkspaceLeaseManager {
     return result.exitCode === 0 && result.stdout.trim() === "true";
   }
 
-  private async createGitWorktree(workspacePath: string): Promise<void> {
+  private async createGitWorktree(workspacePath: string): Promise<string | undefined> {
     mkdirSync(dirname(workspacePath), { recursive: true });
     const result = await this.commandRunner({
       command: "git",
@@ -979,8 +975,10 @@ export class WorkspaceLeaseManager {
       throw new Error(result.stderr.trim() || "git worktree add failed");
     }
 
+    const checkedOut = await readHead(this.commandRunner, workspacePath);
     await this.initSubmodules(workspacePath);
     await this.syncUncommittedState(workspacePath);
+    return checkedOut;
   }
 
   /**
@@ -2406,9 +2404,11 @@ export class WorkspaceLeaseManager {
    * fs.promises calls so the event loop keeps turning while a large tree copies
    * (audited 2026-09-02).
    */
-  private async createTempCopy(sourceRoot: string, workspacePath: string): Promise<void> {
+  private async createTempCopy(sourceRoot: string, workspacePath: string): Promise<string | undefined> {
+    const head = await readHead(this.commandRunner, sourceRoot); // before the first byte is copied
     await fsp.mkdir(dirname(workspacePath), { recursive: true });
     await this.copyTree(sourceRoot, sourceRoot, workspacePath);
+    return head;
   }
 
   /** Recursive half of createTempCopy. `source`/`target` are absolute; entries

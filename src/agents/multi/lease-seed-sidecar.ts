@@ -41,7 +41,7 @@ export interface SeedStamp {
 }
 
 /**
- * The seed maps and seed HEAD, written BESIDE the lease at acquire so that a
+ * The seed maps and the seeded revision, written BESIDE the lease at acquire so that a
  * crashed or restarted owner's work can still be committed by the rules the
  * live commit uses. Measured 2026-09-08: without them, salvage was
  * quarantine-only. A crashed owner's finished files went to
@@ -70,7 +70,8 @@ export function writeLeaseSeed(leasePath: string, seed: PersistedLeaseSeed): voi
     writeFileSync(
       leaseSeedPath(leasePath),
       JSON.stringify({
-        seedHead: seed.seedHead ?? null,
+        // Not `seedHead`, the key of seeds that named the HEAD after seeding.
+        seedRevision: seed.seedHead ?? null,
         leaseSeed: [...seed.leaseSeed.entries()].map(entry),
         sourceSeed: [...seed.sourceSeed.entries()].map(entry),
       }),
@@ -89,7 +90,7 @@ export function readLeaseSeed(leasePath: string): PersistedLeaseSeed | undefined
   if (!file) return undefined;
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as {
-      seedHead?: unknown;
+      seedRevision?: unknown;
       leaseSeed?: unknown;
       sourceSeed?: unknown;
     };
@@ -122,7 +123,8 @@ export function readLeaseSeed(leasePath: string): PersistedLeaseSeed | undefined
     const leaseSeed = toMap(raw.leaseSeed);
     const sourceSeed = toMap(raw.sourceSeed);
     if (!leaseSeed || !sourceSeed) return undefined;
-    return { seedHead: typeof raw.seedHead === "string" ? raw.seedHead : undefined, leaseSeed, sourceSeed };
+    // An older seed's revision is unknown: a file that moved is then kept for review.
+    return { seedHead: typeof raw.seedRevision === "string" ? raw.seedRevision : undefined, leaseSeed, sourceSeed };
   } catch {
     return undefined;
   }

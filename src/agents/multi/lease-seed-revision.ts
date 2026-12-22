@@ -1,10 +1,11 @@
 /**
- * The revision a lease's content is judged against: reading HEAD, and asking
- * whether the project still holds what that revision held.
+ * The revision a lease's content is judged against: which one the lease was
+ * seeded from, and whether the project still holds what that revision held.
  */
 
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
+import type { SeedStamp } from "./lease-seed-sidecar.js";
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
 
 /** The checkout's HEAD commit, or undefined when it is not a git checkout. */
@@ -19,6 +20,60 @@ export async function readHead(run: WorkspaceCommandRunner, root: string): Promi
   } catch {
     return undefined;
   }
+}
+
+/** A stamp no file matches: the commit has to look at the content. */
+const UNVOUCHED: SeedStamp = { m: -1, s: -1, c: Number.NaN };
+
+/**
+ * The revision the lease was really seeded from, settled once seeding is over.
+ *
+ * Not the project's HEAD at that moment: a commit that lands while the lease is
+ * being seeded is in that HEAD and not in the lease, so judging by it called the
+ * commit "no change" and the worker's older copy was written over it. A temp
+ * copy holds the working tree over `takenFrom`, the HEAD read before the copy.
+ * A git worktree's own HEAD, its checkout (`takenFrom`) plus the seed commit,
+ * holds what it was given.
+ *
+ * A commit also moves no file stamp when its changes were already on disk, and
+ * the commit reads content only where a stamp moved. So every seeded path the
+ * project committed during a worktree's seeding gets a stamp nothing matches.
+ */
+export async function seededRevision(
+  run: WorkspaceCommandRunner,
+  lease: {
+    readonly sourceRoot: string;
+    readonly workspacePath: string;
+    readonly worktree: boolean;
+    readonly takenFrom: string | undefined;
+    readonly leaseSeed: ReadonlyMap<string, SeedStamp>;
+    readonly sourceSeed: Map<string, SeedStamp>;
+  },
+): Promise<string | undefined> {
+  const { sourceRoot, workspacePath, takenFrom, leaseSeed, sourceSeed } = lease;
+  // Undefined: the source is not a git checkout, and no revision answers for it.
+  const headAfterSeed = await readHead(run, sourceRoot);
+  if (takenFrom === undefined || headAfterSeed === undefined) return undefined;
+  if (!lease.worktree) return takenFrom;
+  if (headAfterSeed !== takenFrom) {
+    const diff = await run({
+      command: "git",
+      args: ["-C", sourceRoot, "diff-tree", "-r", "-z", "--name-only", "--no-renames", takenFrom, headAfterSeed],
+      cwd: sourceRoot,
+      timeoutMs: 60_000,
+      maxOutput: 64 * 1024 * 1024,
+    });
+    // Unreadable: any of them may have been committed.
+    const committed = diff.exitCode === 0 ? new Set(diff.stdout.split("\0")) : undefined;
+    for (const rel of leaseSeed.keys()) {
+      const parts = rel.split(sep);
+      // A moved submodule pointer names the directory, not the files in it.
+      if (!committed || parts.some((_, at) => committed.has(parts.slice(0, at + 1).join("/")))) {
+        sourceSeed.set(rel, UNVOUCHED);
+      }
+    }
+  }
+  return readHead(run, workspacePath);
 }
 
 /**
