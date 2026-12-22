@@ -1,0 +1,88 @@
+/**
+ * The adapter between the campaign's device stage and unity_install_player,
+ * and the limits it puts on every call of that tool: a physical device only
+ * when the owner named it, never an uninstall, provisioning only when allowed.
+ */
+import { describe, expect, it } from "vitest";
+import { makeDeviceInstaller } from "./device-installer.js";
+
+const NAMED = "R5CT90ABCDE";
+
+/** A registry offering the two tools, recording what the install tool was asked. */
+function registry(targets: Array<{ platform: string; id: string; udid?: string }> = [], offered = ["unity_install_player", "unity_list_install_targets"]) {
+  const asked: Array<Record<string, unknown>> = [];
+  const tool = {
+    execute: async (input: Record<string, unknown>) => {
+      asked.push(input);
+      return { content: "PLAYER INSTALLED AND RUNNING.\n\n```strada-evidence\n{\"runId\":\"r1\"}\n```", isError: false };
+    },
+  };
+  const list = { content: `2 target(s).\n\n\`\`\`json\n${JSON.stringify({ targets, avds: [], problems: [] })}\n\`\`\``, isError: false };
+  return {
+    asked,
+    tool,
+    getAvailableToolNames: () => offered,
+    get: (name: string) => (name === "unity_install_player" && offered.includes(name) ? tool : undefined),
+    execute: async (name: string, input: Record<string, unknown>, context: unknown) =>
+      name === "unity_list_install_targets" ? list : tool.execute.call(tool, input, context as never),
+  };
+}
+
+describe("makeDeviceInstaller", () => {
+  it("asks for this artifact under this run, and nothing else: no device, no uninstall, no provisioning", async () => {
+    const tools = registry();
+    const installer = makeDeviceInstaller(tools);
+    const answer = await installer.install("/p", "/p/Builds/android/Game.apk", "android", "run-1");
+    expect(installer.namesADevice).toBe(false);
+    expect(tools.asked).toEqual([{ artifactPath: "/p/Builds/android/Game.apk", evidenceRunId: "run-1" }]);
+    expect(answer.receipt).toBe('{"runId":"r1"}');
+    expect(answer.unavailable).toBeUndefined();
+  });
+
+  it("passes the owner's device to its own platform only", async () => {
+    const tools = registry([{ platform: "android", id: NAMED }]);
+    const installer = makeDeviceInstaller(tools, { deviceId: NAMED, allowProvisioningUpdates: false });
+    expect(installer.namesADevice).toBe(true);
+    await installer.install("/p", "/p/Builds/android/Game.apk", "android", "run-1");
+    await installer.install("/p", "/p/Builds/ios", "ios", "run-2");
+    expect(tools.asked[0]).toMatchObject({ deviceId: NAMED });
+    expect(tools.asked[1]).not.toHaveProperty("deviceId");
+  });
+
+  it("a named device that is not listed is still asked for, so the producer says it is not there", async () => {
+    const tools = registry([]);
+    await makeDeviceInstaller(tools, { deviceId: NAMED, allowProvisioningUpdates: false })
+      .install("/p", "/p/Builds/android/Game.apk", "android", "run-1");
+    expect(tools.asked[0]).toMatchObject({ deviceId: NAMED });
+  });
+
+  it("asks for provisioning updates only when the setting is on", async () => {
+    const tools = registry();
+    await makeDeviceInstaller(tools, { allowProvisioningUpdates: true }).install("/p", "/p/Builds/ios", "ios", "run-1");
+    expect(tools.asked[0]).toMatchObject({ allowProvisioningUpdates: true });
+    expect(tools.asked[0]).not.toHaveProperty("uninstallExisting");
+  });
+
+  it("says the tool is not offered instead of calling anything", async () => {
+    const tools = registry([], []);
+    const answer = await makeDeviceInstaller(tools).install("/p", "/p/Builds/android/Game.apk", "android", "run-1");
+    expect(answer.unavailable).toBe(true);
+    expect(answer.content).toContain("unity_install_player is not offered");
+    expect(tools.asked).toEqual([]);
+  });
+
+  it("a worker's own call keeps to the same limits, and is told what was left out", async () => {
+    const tools = registry();
+    makeDeviceInstaller(tools, { deviceId: NAMED, allowProvisioningUpdates: false });
+    const worker = (input: Record<string, unknown>) => tools.get("unity_install_player")!.execute(input);
+    const result = await worker({ platform: "android", deviceId: "SOMEONES-PHONE", uninstallExisting: true, allowProvisioningUpdates: true });
+    expect(tools.asked[0]).toEqual({ platform: "android" });
+    expect(String(result.content)).toContain("not passed");
+    expect(String(result.content)).toContain("CAMPAIGN_DEVICE_ID");
+    // An emulator is nobody's phone, and the named device is the owner's.
+    await worker({ deviceId: "emulator-5554" });
+    await worker({ deviceId: NAMED, watchSeconds: 10 });
+    expect(tools.asked[1]).toEqual({ deviceId: "emulator-5554" });
+    expect(tools.asked[2]).toEqual({ deviceId: NAMED, watchSeconds: 10 });
+  });
+});

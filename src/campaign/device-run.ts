@@ -174,7 +174,6 @@ function parseVerdict(content: string): ProducerVerdict | undefined {
 
 /** Device log text goes into a report and a worker's prompt: one capped line each. */
 function oneLine(text: string, max = 300): string {
-  // eslint-disable-next-line no-control-regex
   return sanitizeSecrets(text.replace(/[\u0000-\u001f\u007f]+/g, " ").trim()).slice(0, max);
 }
 

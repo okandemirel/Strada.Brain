@@ -4,6 +4,8 @@ import type { Attachment } from "../../channels/channel-messages.interface.js";
 import { dirname, join } from "node:path";
 import { runCodexSecondOpinion } from "../../agents/review/codex-second-opinion.js";
 import { ProducerFailure } from "../../campaign/producer-failure.js";
+import { extractReceipt, EVIDENCE_FENCE } from "./producer-receipt-text.js";
+import { makeDeviceInstaller } from "./device-installer.js";
 import type * as winston from "winston";
 import type { Config } from "../../config/config.js";
 import type { IMemoryManager } from "../../memory/memory.interface.js";
@@ -491,6 +493,8 @@ export async function initializeTaskRuntimeStage(
       // Play the artifact the campaign built: unity_run_player writes its
       // verdict under Recordings/player-playthrough, which the campaign reads.
       runPlayer: params.toolRegistry ? makeRunPlayer(params.toolRegistry) : undefined,
+      // …and put it on a device, for a handheld design (unity_install_player).
+      deviceInstaller: params.toolRegistry ? makeDeviceInstaller(params.toolRegistry, scope) : undefined,
       // The final sprint's suite proof is a run the campaign makes itself,
       // under its own ticket — never the record a sprint left (CMP-8).
       runPlaymodeSuite: params.toolRegistry ? makeRunPlaymodeSuite(params.toolRegistry) : undefined,
@@ -1432,35 +1436,7 @@ export function makeGuardianPlay(
 };
 }
 
-/** The fenced block a producer stamps for the run it was asked to answer for. */
-export const EVIDENCE_FENCE = "strada-evidence";
-
-/**
- * The producer's receipt, verbatim, out of its own report.
- *
- * Verbatim matters: the receiver hashes the bytes it validates, so anything
- * that re-serialises the record breaks the identity it is there to establish
- * (Codex 2026-09-12 AB).
- */
-export function extractReceipt(content: string): string | undefined {
-  const match = new RegExp("```" + EVIDENCE_FENCE + "\\s*\\n([\\s\\S]*?)\\n```").exec(content);
-  const body = match?.[1]?.trim();
-  if (body !== undefined && body !== "") return body;
-  // …OR A FIELD, for a producer whose whole report is one JSON document and
-  // cannot append a fenced block without breaking every reader of it (Codex
-  // 2026-09-13 AI, the compile row). The bytes are the same either way, which
-  // is what the receiver hashes.
-  try {
-    const parsed: unknown = JSON.parse(content);
-    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
-      const raw = (parsed as { receipt?: unknown }).receipt;
-      if (typeof raw === "string" && raw.trim() !== "") return raw;
-    }
-  } catch {
-    /* not a JSON report: the fence was the only place a receipt could be */
-  }
-  return undefined;
-}
+export { extractReceipt, EVIDENCE_FENCE };
 
 /**
  * The campaign's messenger: markdown out, and an HONEST answer about whether

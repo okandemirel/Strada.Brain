@@ -77,3 +77,21 @@ describe("campaign scope gate settings", () => {
     expect(() => at("many")).toThrow(/campaignMaxRequirementRows/);
   });
 });
+
+describe("campaign device settings", () => {
+  it("defaults: no physical device named, and Xcode may not change provisioning", () => {
+    const config = loadConfig({ ...baseEnv });
+    expect(config.campaign.deviceId).toBeUndefined();
+    expect(config.campaign.allowProvisioningUpdates).toBe(false);
+    expect(loadConfig({ ...baseEnv, CAMPAIGN_DEVICE_ID: "  " }).campaign.deviceId).toBeUndefined();
+  });
+
+  it("CAMPAIGN_DEVICE_ID names the device; CAMPAIGN_ALLOW_PROVISIONING_UPDATES is on only when it says so", () => {
+    const config = loadConfig({ ...baseEnv, CAMPAIGN_DEVICE_ID: " R5CT90ABCDE ", CAMPAIGN_ALLOW_PROVISIONING_UPDATES: "true" });
+    expect(config.campaign.deviceId).toBe("R5CT90ABCDE");
+    expect(config.campaign.allowProvisioningUpdates).toBe(true);
+    for (const off of ["false", "0", "", "maybe"]) {
+      expect(loadConfig({ ...baseEnv, CAMPAIGN_ALLOW_PROVISIONING_UPDATES: off }).campaign.allowProvisioningUpdates, off).toBe(false);
+    }
+  });
+});

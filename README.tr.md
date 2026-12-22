@@ -885,6 +885,15 @@ Strada bariz sonraki adimlari kullaniciya geri paslamaz. Bir saglayici eksik ana
 | `READ_ONLY_MODE` | `false` | Tum yazma islemlerini engelle |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` veya `debug` |
 
+### Kampanyada Cihaza Kurulum
+
+Tasarim dokumani Android veya iOS hedefliyorsa kampanya derledigi oyuncuyu kurar, baslatir ve izler (Strada.MCP `unity_install_player`). Cokme, istisna veya kapanan uygulama yeniden ise doner. Calistiracak bir ortam yoksa kampanya yine biter; teslim mesaji oyunun cihazda denenmedigini, nedenini ve nasil denenecegini yazar.
+
+| Degisken | Varsayilan | Aciklama |
+|----------|------------|----------|
+| `CAMPAIGN_DEVICE_ID` | (bos) | Kullanilacak fiziksel cihaz: `adb devices` seri numarasi veya `xcrun devicectl list devices` kimligi. Bos ise yalnizca calisan bir emulator veya simulator |
+| `CAMPAIGN_ALLOW_PROVISIONING_UPDATES` | `false` | xcodebuild, Apple gelistirici hesabinizda provisioning profili olusturabilir veya guncelleyebilir |
+
 ### Yonlendirme ve Konsensus
 
 | Degisken | Varsayilan | Aciklama |

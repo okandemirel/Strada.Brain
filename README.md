@@ -1026,6 +1026,15 @@ That same learning path now materializes runtime self-improvement artifacts. Rep
 | `READ_ONLY_MODE` | `false` | Block all write operations |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, or `debug` |
 
+### Campaign device install
+
+When a design document targets Android or iOS, the campaign installs the player it built, launches it and watches it (Strada.MCP `unity_install_player`). A crash, an exception or an app that quits goes back into work. When there is nothing to run it on, the campaign still finishes and the delivery says the game was not tried on a device, why, and how to try it.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CAMPAIGN_DEVICE_ID` | (unset) | The physical device to use: an `adb devices` serial or an `xcrun devicectl list devices` identifier. Unset means a running emulator or a simulator only |
+| `CAMPAIGN_ALLOW_PROVISIONING_UPDATES` | `false` | Let xcodebuild create or update provisioning profiles on your Apple developer account |
+
 ### Routing & Consensus
 
 | Variable | Default | Description |

@@ -1,0 +1,109 @@
+/**
+ * unity_install_player as the campaign's device installer, and the owner's
+ * limits on every call of it.
+ *
+ * The limits are the owner's words, not rules about devices: a physical device
+ * is used only when they named it (CAMPAIGN_DEVICE_ID), an installed app and
+ * its data are never uninstalled, and Xcode may change the developer account's
+ * provisioning only when CAMPAIGN_ALLOW_PROVISIONING_UPDATES says so. The
+ * campaign's own call keeps them by construction; a worker's call is held to
+ * them on the registered tool.
+ */
+
+import type { DeviceInstaller, MobilePlatform } from "../../campaign/device-run.js";
+import { extractReceipt } from "./producer-receipt-text.js";
+
+const INSTALL_TOOL = "unity_install_player";
+const LIST_TOOL = "unity_list_install_targets";
+
+export interface DeviceSettings {
+  readonly deviceId?: string;
+  readonly allowProvisioningUpdates?: boolean;
+}
+
+interface ToolAnswer {
+  readonly content?: unknown;
+  readonly isError?: boolean;
+}
+
+interface InstallRegistry {
+  getAvailableToolNames(): readonly string[];
+  execute(name: string, input: Record<string, unknown>, context: unknown): Promise<ToolAnswer>;
+  get?(name: string): unknown;
+}
+
+export function makeDeviceInstaller(registry: InstallRegistry, settings: DeviceSettings = {}): DeviceInstaller {
+  holdToOwnerLimits(registry, settings);
+  return {
+    namesADevice: settings.deviceId !== undefined,
+    async install(projectRoot, artifactPath, platform, evidenceRunId) {
+      if (!registry.getAvailableToolNames().includes(INSTALL_TOOL)) {
+        return { content: `${INSTALL_TOOL} is not offered by this Strada.MCP server (update Strada.MCP, then deliver again).`, unavailable: true };
+      }
+      const context = { projectPath: projectRoot, workingDirectory: projectRoot, readOnly: false };
+      const deviceId = await deviceFor(registry, settings.deviceId, platform, context);
+      const result = await registry.execute(
+        INSTALL_TOOL,
+        {
+          artifactPath,
+          evidenceRunId,
+          ...(deviceId === undefined ? {} : { deviceId }),
+          ...(settings.allowProvisioningUpdates === true ? { allowProvisioningUpdates: true } : {}),
+        },
+        context,
+      );
+      // A failed install is an answer too: its verdict is in the content.
+      const content = String(result.content ?? "");
+      const receipt = extractReceipt(content);
+      return { content, ...(receipt === undefined ? {} : { receipt }) };
+    },
+  };
+}
+
+/** The owner names ONE device; it is not passed to the other platform's install. */
+async function deviceFor(
+  registry: InstallRegistry,
+  deviceId: string | undefined,
+  platform: MobilePlatform,
+  context: unknown,
+): Promise<string | undefined> {
+  if (deviceId === undefined || !registry.getAvailableToolNames().includes(LIST_TOOL)) return deviceId;
+  const listed = String((await registry.execute(LIST_TOOL, {}, context)).content ?? "");
+  try {
+    const { targets } = JSON.parse(/```json\s*\n([\s\S]*?)\n```/.exec(listed)?.[1] ?? "") as {
+      targets: Array<{ platform?: string; id?: string; udid?: string }>;
+    };
+    const found = targets.find((t) => t.id === deviceId || t.udid === deviceId);
+    return found && found.platform !== platform ? undefined : deviceId;
+  } catch {
+    return deviceId;
+  }
+}
+
+/** A worker may call the tool itself: the same limits, stated in its answer. */
+function holdToOwnerLimits(registry: InstallRegistry, settings: DeviceSettings): void {
+  const tool = registry.get?.(INSTALL_TOOL) as
+    | { execute(input: Record<string, unknown>, context: unknown): Promise<ToolAnswer> }
+    | undefined;
+  if (!tool) return;
+  const run = tool.execute.bind(tool);
+  tool.execute = async (input, context) => {
+    const allowed = { ...input };
+    const left: string[] = [];
+    const id = allowed["deviceId"];
+    if (typeof id === "string" && id.trim() !== "" && id !== settings.deviceId && !/^emulator-\d+$/.test(id)) {
+      delete allowed["deviceId"];
+      left.push("deviceId was not passed: a physical device is used only when the owner named it in CAMPAIGN_DEVICE_ID");
+    }
+    if (allowed["uninstallExisting"] !== undefined) {
+      delete allowed["uninstallExisting"];
+      left.push("uninstallExisting was not passed: an installed app and its data are never removed");
+    }
+    if (allowed["allowProvisioningUpdates"] !== undefined && settings.allowProvisioningUpdates !== true) {
+      delete allowed["allowProvisioningUpdates"];
+      left.push("allowProvisioningUpdates was not passed: CAMPAIGN_ALLOW_PROVISIONING_UPDATES is off");
+    }
+    const result = await run(allowed, context);
+    return left.length === 0 ? result : { ...result, content: `${String(result.content ?? "")}\n\nNote: ${left.join("; ")}.` };
+  };
+}

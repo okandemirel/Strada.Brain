@@ -15,18 +15,26 @@ export interface CampaignConfig {
   readonly acceptanceWriter?: { readonly provider: string; readonly model?: string };
   /** CAMPAIGN_MAX_REQUIREMENT_ROWS: rows a ledger holds; the rest are counted and disclosed. */
   readonly maxRequirementRows: number;
+  /** CAMPAIGN_DEVICE_ID: the physical device the owner named for installs; absent = emulator or simulator only. */
+  readonly deviceId?: string;
+  /** CAMPAIGN_ALLOW_PROVISIONING_UPDATES: Xcode may change the developer account's provisioning. Off by default. */
+  readonly allowProvisioningUpdates?: boolean;
 }
 
 export type CampaignEnvVarName =
   | "CAMPAIGN_SCOPE_GATE"
   | "CAMPAIGN_ACCEPTANCE_WRITER"
-  | "CAMPAIGN_MAX_REQUIREMENT_ROWS";
+  | "CAMPAIGN_MAX_REQUIREMENT_ROWS"
+  | "CAMPAIGN_DEVICE_ID"
+  | "CAMPAIGN_ALLOW_PROVISIONING_UPDATES";
 
 /** The raw strings, as the environment holds them. */
 export interface CampaignEnvVars {
   campaignScopeGate: string | undefined;
   campaignAcceptanceWriter: string | undefined;
   campaignMaxRequirementRows: string | undefined;
+  campaignDeviceId: string | undefined;
+  campaignAllowProvisioningUpdates: string | undefined;
 }
 
 export function campaignEnvVars(env: Record<string, string | undefined>): CampaignEnvVars {
@@ -34,6 +42,8 @@ export function campaignEnvVars(env: Record<string, string | undefined>): Campai
     campaignScopeGate: env["CAMPAIGN_SCOPE_GATE"],
     campaignAcceptanceWriter: env["CAMPAIGN_ACCEPTANCE_WRITER"],
     campaignMaxRequirementRows: env["CAMPAIGN_MAX_REQUIREMENT_ROWS"],
+    campaignDeviceId: env["CAMPAIGN_DEVICE_ID"],
+    campaignAllowProvisioningUpdates: env["CAMPAIGN_ALLOW_PROVISIONING_UPDATES"],
   };
 }
 
@@ -67,6 +77,12 @@ export const campaignSchemaFields = {
     .transform((s) => parseInt(s, 10))
     .pipe(z.number().int().min(50).max(2000))
     .prefault("400"),
+  campaignDeviceId: z.string().optional().transform((s) => s?.trim() || undefined),
+  // Only a plain yes turns it on: it changes an Apple developer account.
+  campaignAllowProvisioningUpdates: z
+    .string()
+    .optional()
+    .transform((s) => ["true", "1", "yes", "on"].includes(s?.trim().toLowerCase() ?? "")),
 };
 
 /** The `campaign` section, from the parsed fields and the leniently read gate mode. */
@@ -74,6 +90,8 @@ export function campaignConfigFrom(
   raw: {
     readonly campaignAcceptanceWriter?: CampaignConfig["acceptanceWriter"];
     readonly campaignMaxRequirementRows: number;
+    readonly campaignDeviceId?: string;
+    readonly campaignAllowProvisioningUpdates: boolean;
   },
   scopeGate: ScopeGateMode,
 ): CampaignConfig {
@@ -81,5 +99,7 @@ export function campaignConfigFrom(
     scopeGate,
     ...(raw.campaignAcceptanceWriter ? { acceptanceWriter: raw.campaignAcceptanceWriter } : {}),
     maxRequirementRows: raw.campaignMaxRequirementRows,
+    ...(raw.campaignDeviceId ? { deviceId: raw.campaignDeviceId } : {}),
+    allowProvisioningUpdates: raw.campaignAllowProvisioningUpdates,
   };
 }
