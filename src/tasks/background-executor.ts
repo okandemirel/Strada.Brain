@@ -92,6 +92,7 @@ import {
 // Single source for the per-task inactivity default (config-only; config has no dep on tasks).
 import { DEFAULT_TASK_INACTIVITY_TIMEOUT_MS } from "../config/config.js";
 import { terminalMessage } from "./terminal-message.js";
+import { BUDGET_WAIT_MARKER } from "./budget-wait.js";
 
 const GOAL_CANVAS_SUMMARY_WIDTH = 320;
 
@@ -249,13 +250,6 @@ export const MIN_INACTIVITY_OVER_STREAM_RATIO = 2;
  * its rationale now live beside the sibling LLM stream timeouts in config-types.ts.
  */
 export { DEFAULT_TASK_INACTIVITY_TIMEOUT_MS };
-
-/**
- * Written into a budget stop's notice so the next boot can tell a WAIT from a
- * verdict. The text is user-visible on purpose: a stop that will lift itself
- * should say so (Codex 2026-09-11 F#7).
- */
-const BUDGET_WAIT_MARKER = "(the budget window re-opens on its own)";
 
 /**
  * A stop that is waiting on a PERSON: an escalation, or a question the run
