@@ -557,7 +557,7 @@ describe("a node that ran out of time with work in hand (measured 2026-09-10: sp
       if (node.id === ("A" as unknown as TaggedGoalNode["id"])) {
         await new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve(), { once: true }));
         await new Promise((r) => setTimeout(r, 20));
-        return { ...makeOkResult(node.id, node.assignedProvider!), status: "failed", output: "aborted mid-batch", artifacts: [{ path: "Assets/Art/A.png", action: "modified" }] };
+        return { ...makeOkResult(node.id, node.assignedProvider!), output: "aborted mid-batch", artifacts: [{ path: "Assets/Art/A.png", action: "modified" }] };
       }
       return makeOkResult(node.id, node.assignedProvider!);
     });
@@ -575,6 +575,36 @@ describe("a node that ran out of time with work in hand (measured 2026-09-10: sp
     expect(a.output).toContain("1 file change(s)");
     expect(executed).toEqual(["A", "B"]);
     expect(results.find((r) => String(r.nodeId) === "B")!.status).toBe("ok");
+  });
+
+  // Failed with files is what the node bridge returns for a lost publication,
+  // missing required evidence, and a blocked or failed worker.
+  it("stays failed, and its dependents skipped, when the aborted run settled failed with files", async () => {
+    const executed: string[] = [];
+    const executeNode = vi.fn().mockImplementation(async (node: TaggedGoalNode, signal?: AbortSignal) => {
+      executed.push(String(node.id));
+      if (node.id === ("A" as unknown as TaggedGoalNode["id"])) {
+        await new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve(), { once: true }));
+        return { ...makeOkResult(node.id, node.assignedProvider!), status: "failed", output: "PUBLICATION FAILED: 2 file(s) conflicted", artifacts: [{ path: "Assets/Scripts/Kiln.cs", action: "modify" }] } as NodeResult;
+      }
+      return makeOkResult(node.id, node.assignedProvider!);
+    });
+    const dispatcher = new SupervisorDispatcher({
+      executeNode,
+      config: { maxParallelNodes: 1, nodeTimeoutMs: 50, maxFailureBudget: 3, abandonGraceMs: 2_000 },
+    });
+    const results = await dispatcher.dispatch([
+      makeAssignedNode("A", "Batch 1", "claude"),
+      makeAssignedNode("B", "Batch 2", "claude", ["A"]),
+    ]);
+    const a = results.find((r) => String(r.nodeId) === "A")!;
+    expect(a.status).toBe("failed");
+    expect(a.output).toContain("Node time budget exhausted after 50ms");
+    expect(a.output).toContain("PUBLICATION FAILED");
+    expect(a.artifacts).toHaveLength(1);
+    expect(a.terminalKey).toBe("cut_short");
+    expect(executed).toEqual(["A"]);
+    expect(results.find((r) => String(r.nodeId) === "B")!.status).toBe("skipped");
   });
 
   it("is still failed, and dependents skipped, when the aborted run kept nothing", async () => {
@@ -599,10 +629,10 @@ describe("a node that ran out of time with work in hand (measured 2026-09-10: sp
 });
 
 describe("a node the dispatcher settles says how it ended", () => {
-  it("work kept past the time budget is ok, and was cut short — whatever the aborted run itself reported", async () => {
+  it("work kept past the time budget is ok, and was cut short — whatever terminal the aborted run itself named", async () => {
     const executeNode = vi.fn().mockImplementation(async (node: TaggedGoalNode, signal?: AbortSignal) => {
       await new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve(), { once: true }));
-      return { ...makeOkResult(node.id), status: "failed", terminalKey: "done", artifacts: [{ path: "Assets/Art/A.png", action: "modify" }] } as NodeResult;
+      return { ...makeOkResult(node.id), terminalKey: "done", artifacts: [{ path: "Assets/Art/A.png", action: "modify" }] } as NodeResult;
     });
     const dispatcher = new SupervisorDispatcher({
       executeNode,

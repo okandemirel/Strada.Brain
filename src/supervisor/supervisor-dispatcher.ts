@@ -950,8 +950,10 @@ export class SupervisorDispatcher {
       // measured goal before the deadline, hit the budget anyway, and took its
       // dependents down with it — nodes whose first step was to re-measure
       // and continue. Give the aborted run the same grace the
-      // settle already gives it; if it hands back its artifacts, the node is
-      // done-with-timeout and its dependents run against the work it left.
+      // settle already gives it; if it hands back its artifacts AND settled
+      // "ok" (a benign abort does), the node is done-with-timeout and its
+      // dependents run. A run that settled otherwise stays failed: its files
+      // never reached the project, or it lacks the evidence the task named.
       if (timedOut) {
         const grace = this.config.abandonGraceMs ?? NODE_ABANDON_GRACE_MS;
         const settled = await Promise.race([
@@ -959,13 +961,16 @@ export class SupervisorDispatcher {
           this.delay(grace).then(() => null),
         ]);
         if (settled !== null && settled.artifacts.length > 0) {
+          const kept = settled.status === "ok";
           return {
             ...settled,
-            status: "ok",
-            output:
-              `TIME BUDGET EXHAUSTED after ${timeoutMs}ms — the node's work is kept ` +
-              `(${settled.artifacts.length} file change(s)); dependents run against it. ` +
-              `Last report: ${settled.output.slice(0, 600)}`,
+            status: kept ? "ok" : "failed",
+            output: kept
+              ? `TIME BUDGET EXHAUSTED after ${timeoutMs}ms — the node's work is kept ` +
+                `(${settled.artifacts.length} file change(s)); dependents run against it. ` +
+                `Last report: ${settled.output.slice(0, 600)}`
+              : `${baseMsg}, and the aborted run settled ${settled.status}: its ${settled.artifacts.length} ` +
+                `file change(s) are not finished work. Last report: ${settled.output.slice(0, 600)}`,
             duration: Date.now() - startedAt,
             // Kept is not finished: whatever the aborted run reported, the
             // budget cut it off.
