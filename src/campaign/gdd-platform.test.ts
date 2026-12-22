@@ -209,3 +209,39 @@ describe("targetOfBuild: a definitive extension outranks a keyword (Codex 2026-0
     expect(artifactIsForeign("/p/Game.apk", "macos")).toBe(true);
   });
 });
+
+describe("gddPlatform — a platform's name that is also an ordinary word", () => {
+  it.each([
+    "Break the windows to escape the tower.",
+    "Each level has time windows.",
+    "An android guard patrols the greenhouse.",
+    "Android enemies wake at dusk.",
+    "The proton beam melts ice.",
+    "Mac the gardener waters the beds.",
+    "## Windows\nPopup windows slide in from the left.",
+    "Light falls through the windows and doors.",
+  ])("asks for nothing: %s", (text) => {
+    expect(gddPlatform(text)).toMatchObject({ targets: [], handheld: false });
+  });
+
+  it("keeps the platform the document does ask for beside such a word", () => {
+    expect(gddPlatform("Target: macOS. Each level has time windows.").targets).toEqual(["macos"]);
+  });
+
+  it.each([
+    ["Release on Windows and Mac.", ["windows", "macos"]],
+    ["Platforms: Android, iOS", ["android", "ios"]],
+    ["The game ships on Android.", ["android"]],
+    ["It runs on windows.", ["windows"]],
+    ["## Target Platforms\n\n- Android\n- Windows", ["android", "windows"]],
+    ["| Platform | Windows |", ["windows"]],
+    ["Android phones are the first audience.", ["android"]],
+    ["Windows at least 60 fps.", ["windows"]],
+    ["Oyun Android için geliştirilecek.", ["android"]],
+    ["Android only.", ["android"]],
+    ["An Android game, portrait only.", ["android"]],
+    ["A Windows puzzle game.", ["windows"]],
+  ])("asks for it: %s", (text, targets) => {
+    expect(gddPlatform(text).targets).toEqual(targets);
+  });
+});

@@ -71,6 +71,59 @@ const STOREFRONT_PATTERNS: ReadonlyArray<readonly [BuildTarget, RegExp]> = [
   ["windows", /\bsteam\b/gi],
 ];
 
+/**
+ * Names that are also ordinary words: a design has stained-glass windows,
+ * android enemies and a proton beam. Such a mention asks for a build only
+ * where the words around it speak of platforms; read bare, it put a player
+ * nobody had asked for on the delivery gate (ledger delivery-structure-b002).
+ */
+const ORDINARY_WORD_RE = /^(?:windows|android|mac|proton)$/i;
+const ANY_PLATFORM = String.raw`(?:windows|android|mac(?:\s?os)?|osx|ios|linux|steamos|proton|webgl|html5|iphone|ipad|pc|steam|google play|play store|app store|itch\.io|web ?browser)`;
+/** "Windows and Mac", "PC / Android": one list of platforms. */
+const LISTED_AFTER_RE = new RegExp(String.raw`^\s*(?:,|/|&|\+|\band\b|\bor\b|\bthen\b|\bve\b)\s*${ANY_PLATFORM}\b`, "i");
+const LISTED_BEFORE_RE = new RegExp(String.raw`\b${ANY_PLATFORM}\s*(?:,|/|&|\+|\band\b|\bor\b|\bthen\b|\bve\b)\s*$`, "i");
+/** Release wording in front of the name. */
+const RELEASE_BEFORE_RE =
+  /(?:\b(?:platforms?|targets?)\s*(?:[:=|–—-]|\bis\b|\bare\b)|\b(?:release[sd]?|releasing|launch(?:es|ing)?|ship(?:s|ped|ping)?|publish(?:ed|ing)?|available|port(?:s|ed|ing)?|build(?:s|ing)?|run(?:s|ning)?)\s+(?:on|to|for)|\bsupport(?:s|ed|ing)?)\s*(?:the\s+)?$/i;
+/** …or behind it, in any case. */
+const HARDWARE_AFTER_RE = /^\s*(?:build|phones?|smartphones?|tablets?|devices?|handsets?)\b/i;
+/** Weaker signs, read only beside the name written as a name ("Android", not "android"). */
+const NAME_AFTER_RE =
+  /^(?:['’]\p{L}+)?\s*(?:\d{1,2}(?![\d\p{L}])|\+|(?:only|first|later|too|release|version|port|edition|app|game|title|pc|desktop|store|users|launch|support|platform|x64)\b|sürüm|oyun|için)/iu;
+/** "An Android puzzle game." */
+const A_GAME_FOR_IT_RE = /^\s+\p{Ll}[\p{Ll}-]*\s+(?:game|title)\b/u;
+const NAME_BEFORE_RE = /\b(?:on|for)\s+$/i;
+/** A sentence about a platform's budget, store or hardware class. */
+const PLATFORM_TOPIC_RE =
+  /\b(?:fps|frame\s?rate|frames\s+per\s+second|boots?|cold\s+start|mobile|desktop|consoles?|handheld|macos|ios|linux|webgl|steam)\b/i;
+const PLATFORM_HEADING_RE = /^[\s#*|\d.)-]*(?:(?:target|supported|release)\s+)?(?:platforms?\b|hedef\s+platform|platformlar)/iu;
+/** A bulleted, numbered or table line holding nothing but platform names. */
+const PLATFORM_ITEM_RE = new RegExp(String.raw`^\s*(?:[-*•|]|\d+[.)])\s*(?:${ANY_PLATFORM}[\s,/&+|]*(?:and\s+)?)+\s*$`, "i");
+
+/** Does this mention of an ordinary word name a platform? */
+function namesAPlatform(text: string, at: number, length: number): boolean {
+  const word = text.slice(at, at + length);
+  if (!ORDINARY_WORD_RE.test(word)) return true;
+  const before = text.slice(Math.max(0, at - 60), at);
+  const after = text.slice(at + length, at + length + 40);
+  if (RELEASE_BEFORE_RE.test(before) || HARDWARE_AFTER_RE.test(after)) return true;
+  const lineStart = text.lastIndexOf("\n", at) + 1;
+  const lineEnd = text.indexOf("\n", at);
+  if (PLATFORM_ITEM_RE.test(text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd))) return true;
+  // Under a "Platforms" heading, as far as the next heading.
+  const above = text.slice(Math.max(0, lineStart - 400), lineStart).split("\n").filter((l) => l.trim() !== "").slice(-6);
+  for (const line of above.reverse()) {
+    if (PLATFORM_HEADING_RE.test(line)) return true;
+    if (line.startsWith("#")) break;
+  }
+  if (!/^\p{Lu}/u.test(word)) return false;
+  if (NAME_AFTER_RE.test(after) || NAME_BEFORE_RE.test(before)) return true;
+  if (/\b(?:an?|this|the)\s+$/i.test(before) && A_GAME_FOR_IT_RE.test(after)) return true;
+  if (LISTED_AFTER_RE.test(after) || LISTED_BEFORE_RE.test(before)) return true;
+  const sentence = (before.split(/[;!?\n]|\.\s+(?=\p{Lu})/u).pop() ?? "") + word + (after.split(/[;!?\n]|\.(?:\s|$)/u)[0] ?? "");
+  return PLATFORM_TOPIC_RE.test(sentence);
+}
+
 /** Words that deny the platform they precede: "no iOS release", "not on Steam". */
 const EXCLUDED_BEFORE = /\b(?:no|not|never|without|excluding|apart from|other than)\b[^.\n]{0,20}$/i;
 
@@ -276,7 +329,8 @@ export function gddPlatform(gddText: string | undefined): GddPlatform {
   // names the target.
   collect(
     PLATFORM_PATTERNS,
-    (at, length, target) => !DESKTOP_TARGETS.has(target) || !pcNamesDistributionOnly(gddText, at, length),
+    (at, length, target) =>
+      namesAPlatform(gddText, at, length) && (!DESKTOP_TARGETS.has(target) || !pcNamesDistributionOnly(gddText, at, length)),
   );
   // …and a storefront names a platform the OS patterns did NOT: "Release on
   // Windows and Google Play" asks for two, and suppressing every storefront
