@@ -78,7 +78,7 @@ const SEPARATOR_ROW_RE = /^\s*\|[\s:|-]*-[\s:|-]*$/;
 function pipeTableKind(header: string): "schedule" | "other" | "unknown" {
   const cells = header.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.replace(/[*_`]/g, "").trim());
   if (UNLOCK_HEADER_RE.test(cells[0] ?? "") || ELEMENT_HEADER_RE.test(cells[1] ?? "")) return "schedule";
-  if (ROW_NUMBER_HEADER_RE.test(cells[0] ?? "") || cells.some((c) => ADMIN_HEADER_RE.test(c))) return "other";
+  if (ROW_NUMBER_HEADER_RE.test(cells[0] ?? "") || cells.slice(0, 2).some((c) => ADMIN_HEADER_RE.test(c))) return "other";
   return "unknown";
 }
 

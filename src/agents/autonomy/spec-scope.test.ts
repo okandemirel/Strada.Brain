@@ -490,3 +490,10 @@ describe("a numbered table is a schedule only when it can be one", () => {
     expect(extractScheduledElements(doc).map((e) => e.name)).toEqual(["Reed Wall", "Quince"]);
   });
 });
+
+describe("a schedule's later columns do not disqualify it", () => {
+  it("reads a schedule that also prices each element", () => {
+    const doc = "| Day | Tool | Cost |\n|---|---|---|\n| 3 | Rake | 40 |";
+    expect(extractScheduledElements(doc)).toEqual([{ unlock: "3", name: "Rake" }]);
+  });
+});
