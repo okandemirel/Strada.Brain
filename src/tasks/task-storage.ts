@@ -11,6 +11,7 @@ import { configureSqlitePragmas } from "../memory/unified/sqlite-pragmas.js";
 import { mkdirSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Task, TaskId, ProgressEntry } from "./types.js";
+import { keepWriteHoldsIn, releaseWriteHolds } from "../agents/orchestrator-write-gate.js";
 import { TaskStatus } from "./types.js";
 import { parseRunIntegrity } from "./test-verdict.js";
 import type { TaskOrigin } from "../daemon/daemon-types.js";
@@ -44,6 +45,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   workspace_policy TEXT,
   cancel_reason TEXT,
   supervisor_mode TEXT,
+  write_withheld INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (parent_id) REFERENCES tasks(id) ON DELETE SET NULL
 );
 
@@ -130,9 +132,11 @@ export class TaskStorage {
     // After migration so a legacy table has the column before the index lands.
     this.db.exec("CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id)");
     this.prepareStatements();
+    keepWriteHoldsIn(this);
   }
 
   close(): void {
+    releaseWriteHolds(this);
     this.statements.clear();
     this.db?.close();
     this.db = null;
@@ -174,7 +178,20 @@ export class TaskStorage {
       // charged the wallet with nothing naming the campaign, and the campaign
       // reported a partial total as if it were the whole (Codex round 11 #4).
       task.campaignId ?? null,
+      // A continuation inherits its parent's write hold, however it is submitted.
+      task.parentId ?? null,
     );
+  }
+
+  /** The hold on a task's writes (orchestrator-write-gate.ts, WriteHolds). */
+  isWriteWithheld(id: string): boolean {
+    this.ensureConnection();
+    return this.getStmt("isWriteWithheld").get(id) !== undefined;
+  }
+
+  setWriteWithheld(id: string, withheld: boolean): void {
+    this.ensureConnection();
+    this.getStmt("setWriteWithheld").run(withheld ? 1 : 0, id);
   }
 
   /** Cancel with the reason its descendants will read (see Task.cancelReason). */
@@ -458,6 +475,7 @@ export class TaskStorage {
       ["supervisor_mode", "TEXT"],
       ["agent_id", "TEXT"],
       ["campaign_id", "TEXT"],
+      ["write_withheld", "INTEGER NOT NULL DEFAULT 0"],
     ];
     const missingColumns = migratableColumns.filter(([name]) => !knownColumns.has(name));
 
@@ -577,10 +595,13 @@ export class TaskStorage {
           title, status, prompt, result, error, origin, trigger_name,
           force_shared_planning, user_content_json, attachments_json,
           created_at, updated_at, completed_at, parent_id, workspace_policy, cancel_reason, supervisor_mode, agent_id,
-          campaign_id
+          campaign_id, write_withheld
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          COALESCE((SELECT write_withheld FROM tasks WHERE id = ?), 0))
       `,
+      isWriteWithheld: `SELECT 1 FROM tasks WHERE id = ? AND write_withheld = 1`,
+      setWriteWithheld: `UPDATE tasks SET write_withheld = ? WHERE id = ?`,
       getTask: `SELECT * FROM tasks WHERE id = ?`,
       updateStatus: `UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?`,
       updateCancelled: `UPDATE tasks SET status = ?, cancel_reason = ?, updated_at = ? WHERE id = ?`,

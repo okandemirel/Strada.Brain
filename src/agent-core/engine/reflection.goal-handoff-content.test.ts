@@ -12,7 +12,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { portHandlePlanPhase, type ReflectionDeps } from "./reflection.js";
 import type { EngineRunContext } from "./engine-deps.js";
-import { noteWaitingPerson, waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
+import { noteWaitingPerson, waitingPersonOf, keepWriteHoldsIn } from "../../agents/orchestrator-write-gate.js";
 import { AgentPhase, createInitialState } from "../../agents/agent-state.js";
 import { SessionManager } from "../../agents/orchestrator-session-manager.js";
 import type { PlanPhaseParams } from "../runner/orchestrator-port.js";
@@ -154,5 +154,17 @@ describe("who the handed-off task may ask", () => {
 
     expect(waitingPersonOf("child-of-chat")).toEqual({ userId: "sender-2" });
     expect(waitingPersonOf("child-of-daemon")).toBeUndefined();
+  });
+
+  it("a hold on the current task goes to the one it hands off", async () => {
+    const held = new Set(["held-task"]);
+    keepWriteHoldsIn({
+      isWriteWithheld: (id) => held.has(id),
+      setWriteWithheld: (id) => void held.add(id),
+    });
+    await background("held-task", "child-of-held");
+    await background("free-task", "child-of-free");
+
+    expect([...held]).toEqual(["held-task", "child-of-held"]);
   });
 });

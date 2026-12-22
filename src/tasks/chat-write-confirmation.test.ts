@@ -8,7 +8,7 @@
  * gate); only the provider, the channel and the tool are stand-ins.
  */
 
-import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,18 +30,29 @@ vi.mock("../agents/context/strada-knowledge.js", () => ({
   buildToolUsageHints: () => "",
 }));
 
-const { Orchestrator } = await import("../agents/orchestrator.js");
-const { BackgroundExecutor } = await import("./background-executor.js");
-const { MessageRouter } = await import("./message-router.js");
-const { TaskManager } = await import("./task-manager.js");
-const { TaskStorage } = await import("./task-storage.js");
-const { TaskStatus } = await import("./types.js");
-const { UserProfileStore } = await import("../memory/unified/user-profile-store.js");
-const { createLogger } = await import("../utils/logger.js");
-const { createMockChannel } = await import("../test-helpers.js");
-const { noteWaitingPerson } = await import("../agents/orchestrator-write-gate.js");
+/** What a process loads. A restart is a second load: nothing in memory survives it. */
+async function loadProcess() {
+  const [orchestrator, executor, router, manager, storage, profiles, logger, gate, bootstrap] = await Promise.all([
+    import("../agents/orchestrator.js"),
+    import("./background-executor.js"),
+    import("./message-router.js"),
+    import("./task-manager.js"),
+    import("./task-storage.js"),
+    import("../memory/unified/user-profile-store.js"),
+    import("../utils/logger.js"),
+    import("../agents/orchestrator-write-gate.js"),
+    import("../core/bootstrap.js"),
+  ]);
+  logger.createLogger("error", join(tmpdir(), "strada-chat-confirm-test.log"));
+  return { ...orchestrator, ...executor, ...router, ...manager, ...storage, ...profiles, ...gate, ...bootstrap };
+}
 
-type Orch = InstanceType<typeof Orchestrator>;
+const processOne = await loadProcess();
+const { UserProfileStore, noteWaitingPerson } = processOne;
+const { TaskStatus } = await import("./types.js");
+const { createMockChannel } = await import("../test-helpers.js");
+
+type Orch = InstanceType<typeof processOne.Orchestrator>;
 type ToolCall = { id: string; name: string; input: Record<string, unknown> };
 
 /** A group chat: the sender's id is not the chat's id. */
@@ -49,9 +60,6 @@ const CHAT = "group-7";
 const SENDER = "sender-1";
 
 const cleanups: Array<() => void | Promise<void>> = [];
-beforeAll(() => {
-  createLogger("error", join(tmpdir(), "strada-chat-confirm-test.log"));
-});
 afterEach(async () => {
   while (cleanups.length > 0) await cleanups.pop()!();
 });
@@ -76,9 +84,15 @@ function setup(
     canAsk?: boolean;
     calls?: ToolCall[];
     autonomousInProfile?: boolean;
+    /** The model says nothing after its tool calls: the process dies mid-run. */
+    stallAfterTools?: boolean;
+    /** Start over the files a previous process left. */
+    restart?: { dir: string; loaded: Awaited<ReturnType<typeof loadProcess>> };
   } = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), "strada-chat-confirm-"));
+  const { Orchestrator, BackgroundExecutor, MessageRouter, TaskManager, TaskStorage } =
+    options.restart?.loaded ?? processOne;
+  const dir = options.restart?.dir ?? mkdtempSync(join(tmpdir(), "strada-chat-confirm-"));
   const calls = options.calls ?? [deleteCall("a")];
   const requestConfirmation = vi.fn(options.answer ?? (async () => "Yes"));
   const channel = {
@@ -103,6 +117,7 @@ function setup(
       turn += 1;
       if (turn === 1) return reply("Plan: delete the notes.");
       if (turn === 2) return reply("", calls);
+      if (options.stallAfterTools) return new Promise<ProviderResponse>(() => {});
       return reply("Done.");
     }),
   };
@@ -142,7 +157,8 @@ function setup(
     router.dispose();
     await executor.shutdown();
     storage.close();
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    // The directory is the first process's to remove.
+    if (!options.restart) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   });
 
   const send = async () => {
@@ -170,7 +186,7 @@ function setup(
     await new Promise((resolve) => setTimeout(resolve, 50));
   };
 
-  return { orch, tasks, send, only, settled, deleteTool, requestConfirmation, provider, profiles, resetScript: () => { turn = 0; } };
+  return { dir, executor, storage, orch, tasks, send, only, settled, deleteTool, requestConfirmation, provider, profiles, resetScript: () => { turn = 0; } };
 }
 
 describe("a chat request that runs as a background task", () => {
@@ -313,6 +329,133 @@ describe("a retry of a chat task whose question got no yes", () => {
   );
 });
 
+// An automatic retry's prompt carries a replay preface, which is long enough to
+// be classified complex: with a supervisor configured its work runs as nodes,
+// under a run id of their own. The plan is a stand-in; admission, the node
+// bridge, the worker run and the tool gate are the real ones.
+function superviseWithOneNode(run: ReturnType<typeof setup>) {
+  const runNode = processOne.createSupervisorExecuteNodeBridge({
+    backgroundExecutor: run.executor,
+    orchestrator: run.orch,
+  });
+  const execute = vi.fn(async (_task: string, context: Record<string, unknown>) => {
+    run.resetScript();
+    await runNode(
+      { id: "n1", task: "delete the old notes", dependsOn: [] } as never,
+      context as never,
+      new AbortController().signal,
+    );
+    return {
+      success: true, partial: false, output: "done",
+      totalNodes: 1, succeeded: 1, failed: 0, blocked: 0, skipped: 0, nodeResults: [],
+    };
+  });
+  (run.orch as unknown as { supervisorBrain: object }).supervisorBrain = {
+    shouldExecute: () => true,
+    execute,
+  };
+  return execute;
+}
+
+describe("a retry of a chat task that runs as supervisor nodes", () => {
+  it.each([["refused", "No"], ["not answered", "timeout"]])(
+    "%s: the node does not do what got no yes, and asks nobody",
+    async (_name, answer) => {
+      const run = setup({ answer: async () => answer });
+      await run.send();
+      await run.settled();
+      const supervised = superviseWithOneNode(run);
+
+      const retry = run.tasks.retryTask(run.only().id)!;
+      await run.settled(retry.id);
+
+      expect(supervised).toHaveBeenCalledTimes(1);
+      expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+      expect(run.deleteTool.execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it("after a yes: the node works as before", async () => {
+    const run = setup();
+    await run.send();
+    await run.settled();
+    const supervised = superviseWithOneNode(run);
+
+    const retry = run.tasks.retryTask(run.only().id)!;
+    await run.settled(retry.id);
+
+    expect(supervised).toHaveBeenCalledTimes(1);
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+// A restart parks the running task and boot resumes it by itself
+// (recoverOnStartup, then resumeTask).
+describe("a chat task resumed after a restart", () => {
+  const restartAfterQuestion = async (before: Parameters<typeof setup>[0]) => {
+    const first = setup(before);
+    await first.send();
+    await vi.waitFor(() => expect(first.requestConfirmation).toHaveBeenCalledTimes(1), { timeout: 15_000 });
+    // With an answer, the run gets as far as its next model turn and stops there.
+    if (before?.stallAfterTools) {
+      await vi.waitFor(() => expect(first.provider.chat).toHaveBeenCalledTimes(3), { timeout: 15_000 });
+    }
+    const id = first.only().id;
+
+    vi.resetModules();
+    const second = setup({ restart: { dir: first.dir, loaded: await loadProcess() } });
+    second.tasks.recoverOnStartup();
+    expect(second.tasks.getStatus(id)!.status).toBe(TaskStatus.paused);
+    const resumed = second.tasks.resumeTask(id)!;
+    await second.settled(resumed.id);
+    return { first, second };
+  };
+
+  it("does not do what was still being asked about", async () => {
+    let answer: (value: string) => void = () => {};
+    const open = () => new Promise<string>((resolve) => { answer = resolve; });
+    const { first, second } = await restartAfterQuestion({ answer: open });
+
+    expect(second.requestConfirmation).not.toHaveBeenCalled();
+    expect(second.deleteTool.execute).not.toHaveBeenCalled();
+    // Release the first process's run so that it can be shut down.
+    answer("No");
+    expect(first.deleteTool.execute).not.toHaveBeenCalled();
+  });
+
+  it("does not do what was refused", async () => {
+    const { second } = await restartAfterQuestion({ answer: async () => "No", stallAfterTools: true });
+
+    expect(second.requestConfirmation).not.toHaveBeenCalled();
+    expect(second.deleteTool.execute).not.toHaveBeenCalled();
+  });
+
+  it("goes on as before when the sender had said yes", async () => {
+    const { second } = await restartAfterQuestion({ stallAfterTools: true });
+
+    expect(second.requestConfirmation).not.toHaveBeenCalled();
+    expect(second.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a person who continues a task that got no yes", () => {
+  it("is asked again, and a yes runs it", async () => {
+    const run = setup({ answer: async () => "No" });
+    await run.send();
+    await run.settled();
+
+    run.resetScript();
+    run.requestConfirmation.mockImplementation(async () => "Yes");
+    // As /resume does it: the continuation is recorded under the person.
+    const retry = noteWaitingPerson(run.tasks.retryTask(run.only().id), { userId: SENDER })!;
+    await run.settled(retry.id);
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(2);
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+});
+
 // The gate's own edges, with the run's context set the way the runner sets it.
 describe("what a chat request's run asks about, and which runs never ask", () => {
   const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i}`).join("\n");
@@ -320,6 +463,11 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
   function gate(options: Parameters<typeof setup>[0] = {}) {
     const run = setup(options);
     const taskRunId = `task_gate_${Math.random().toString(36).slice(2)}`;
+    // The run's task row: a hold is kept on it.
+    run.storage.save({
+      id: taskRunId, chatId: CHAT, channelType: "telegram", title: "gate", prompt: "gate",
+      status: TaskStatus.executing, progress: [], createdAt: Date.now(), updatedAt: Date.now(),
+    } as never);
     noteWaitingPerson({ id: taskRunId }, { userId: SENDER });
     const call = (name: string, input: Record<string, unknown>, extra: { mode?: string; signal?: AbortSignal } = {}) => {
       const orch = run.orch as unknown as {
@@ -332,7 +480,7 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
         orch.executeToolCalls(CHAT, [{ id: "tc", name, input }], { mode: "background", ...extra }),
       );
     };
-    return { ...run, call };
+    return { ...run, call, taskRunId };
   }
 
   it("asks about a large edit and not about a small one", async () => {
@@ -356,6 +504,24 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
     const run = gate();
     await run.call("file_delete", { path: "notes/a.txt" }, { mode: "delegated" });
     expect(run.requestConfirmation).not.toHaveBeenCalled();
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a held run go on once its sender has switched autonomous mode on", async () => {
+    const run = gate({ answer: async () => "No", autonomousInProfile: true });
+    await run.call("file_delete", { path: "notes/a.txt" });
+    // `/autonomous` stores under the platform user id, which is not the node's identity here.
+    await run.profiles!.setAutonomousMode(SENDER, true, Date.now() + 3_600_000);
+    const orch = run.orch as unknown as {
+      withTaskExecutionContext<T>(context: object, fn: () => Promise<T>): Promise<T>;
+      executeToolCalls(chatId: string, calls: ToolCall[], options: object): Promise<unknown>;
+    };
+    await orch.withTaskExecutionContext(
+      { chatId: CHAT, taskRunId: `${run.taskRunId}:n1`, identityKey: "linked-identity" },
+      () => orch.executeToolCalls(CHAT, [deleteCall("a")], { mode: "delegated", userId: SENDER }),
+    );
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 

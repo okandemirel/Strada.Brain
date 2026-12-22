@@ -68,7 +68,7 @@ import type {
   PlanPhaseParams,
   PlanPhaseResult,
 } from "../runner/orchestrator-port.js";
-import { noteWaitingPerson, waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
+import { inheritWriteHold, noteWaitingPerson, waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
 
 /** The dependency slice the reflection/end-turn dispatch reads (grows only with this module). */
 export interface ReflectionDeps extends ReviewDeps, RenderDeps {
@@ -586,10 +586,10 @@ export async function portHandlePlanPhase(
           userId: runCtx.identityKey,
         });
         // The person who asked is still the one to ask, under the new task.
-        const asker = runCtx.toolExecMode === "interactive"
-          ? { userId: runCtx.userId }
-          : waitingPersonOf(deps.getTaskExecutionContext()?.taskRunId);
+        const runId = deps.getTaskExecutionContext()?.taskRunId;
+        const asker = runCtx.toolExecMode === "interactive" ? { userId: runCtx.userId } : waitingPersonOf(runId);
         if (asker) noteWaitingPerson(handedOff, asker);
+        inheritWriteHold(runId, handedOff.id);
         return { agentState: params.agentState, yield: { kind: "goal_handoff", visibleText: ackMsg } };
       }
     }

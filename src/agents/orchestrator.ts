@@ -5642,7 +5642,7 @@ export class Orchestrator {
 
     // A chat request runs as a background task, and its sender can still be asked.
     const asker = this.isWriteOperation(activeToolCall.name) ? await waitingPersonToAsk({
-      mode, chatId, run: this.getTaskExecutionContext(), channel: this.channel, dmPolicy: this.dmPolicy, profiles: this.userProfileStore,
+      mode, chatId, userId: options.userId, run: this.getTaskExecutionContext(), channel: this.channel, dmPolicy: this.dmPolicy, profiles: this.userProfileStore,
       autonomousDefault: { enabled: this.autonomousDefaultEnabled, hours: this.autonomousDefaultHours },
     }) : undefined;
     const askerId = asker?.userId ?? options.userId;

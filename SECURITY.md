@@ -92,13 +92,13 @@ Implementation: `src/security/read-only-guard.ts`
 
 `REQUIRE_EDIT_CONFIRMATION` (default `true`) decides whether the person who asked for something in a chat is asked before a destructive or large write; with `false`, writes run without asking. A chat message runs as a background task, and that task asks its sender through the channel's confirmation (buttons, a modal or a text prompt).
 
-**Who is asked.** The sender of a chat message, of `/goal`, or of a `/pause` or `/resume` of a chat request, on a channel that can ask (web, Telegram, Discord, Slack, CLI; Teams cannot). `/retry` and `/continue` ask as well.
+**Who is asked.** The sender of a chat message, of `/goal`, or of a `/pause` or `/resume` of a chat request, on a channel that can ask (web, Telegram, Discord, Slack, CLI; Teams cannot), while the run is one agent and not split into supervisor nodes. `/retry` and `/continue` ask as well.
 
 **Which runs never ask**, and behave as they did before (the local write review still applies):
 
 - autonomous mode;
 - campaigns, daemon triggers and other daemon tasks (see section 11);
-- work the supervisor splits into nodes (with the default settings, requests classified as complex) and delegated sub-agents;
+- work the supervisor runs as nodes, and delegated sub-agents. With the default settings that is every non-conversational request of 120 characters or more, and a resumed task usually qualifies, because its prompt carries a replay preface;
 - automatic retries and resumes, a task resumed from the dashboard, and anything continued after a restart;
 - channels that cannot ask.
 
@@ -112,7 +112,9 @@ So this setting does not make every change a chat request leads to wait for a pe
 
 The prompt names the operation and its target; it does not show a diff. In a chat task the question is added to the local write review, which can still refuse on its own (for example a destructive shell command).
 
-**No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack), one that cannot be delivered, and a cancel while it is open all deny the operation. After an unanswered question the task asks nothing more and denies what it would have asked about. An automatic retry of a task that got a "no" or no answer does the same: it does not run what was not approved. That memory is in the process; a restart forgets it.
+**No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack), one that cannot be delivered, and a cancel while it is open all deny the operation. After an unanswered question the task asks nothing more and denies what it would have asked about.
+
+**A task that got no yes is held.** The mark is written to the task database when a question goes out and is removed only by a yes to that question. Every task that continues a held one inherits it: an automatic retry, a resume (also after a restart), and their supervisor nodes deny what would have been asked about, without asking. A person who resumes it is asked again where the run can ask. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions here too.
 
 Implementation: `src/security/dm-policy.ts` (pending-confirmation state is in-memory; there is no persisted operation audit trail)
 

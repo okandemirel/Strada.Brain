@@ -15,7 +15,7 @@ import type { TaskManager } from "./task-manager.js";
 import { getTaskConversationKey } from "./types.js";
 import { CommandHandler } from "./command-handler.js";
 import { detectCommand } from "./command-detector.js";
-import { carryRefusal, noteWaitingPerson } from "../agents/orchestrator-write-gate.js";
+import { noteWaitingPerson } from "../agents/orchestrator-write-gate.js";
 import { buildBatchedPrompt, buildBurstOrQueueNotice } from "./message-bursting.js";
 import { getLogger } from "../utils/logger.js";
 
@@ -110,7 +110,6 @@ export class MessageRouter {
       ].join("\n");
     }
 
-    taskManager.on?.("task:created", carryRefusal);
     this.burstWindowMs = options.burstWindowMs;
     this.maxBurstMessages = options.maxBurstMessages;
     this.metrics = options.metrics;

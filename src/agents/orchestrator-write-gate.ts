@@ -18,18 +18,49 @@ import type { BatchOperation } from "./autonomy/batch-write-gate.js";
 /** A person who asked for a task from a chat and can be asked about what it does. */
 export interface WaitingPerson {
   readonly userId?: string;
-  /** A question went unanswered: the rest is denied without asking. */
+  /** Nobody is to be asked: what would have been asked about is denied. */
   silent?: boolean;
-  /** A question was refused or went unanswered. */
-  refused?: boolean;
 }
 
 const MAX_WAITING_TASKS = 10_000;
 const waitingByTaskId = new Map<string, WaitingPerson>();
+const taskOfPerson = new WeakMap<WaitingPerson, string>();
+
+/**
+ * The hold on a task: a question of its lineage got no yes (refused, unanswered
+ * or still open). It is kept on the task's row, which a continuation inherits,
+ * so neither a retry nor a restart forgets it (task-storage.ts).
+ */
+export interface WriteHolds {
+  isWriteWithheld(taskId: string): boolean;
+  setWriteWithheld(taskId: string, withheld: boolean): void;
+}
+
+let writeHolds: WriteHolds | undefined;
+
+export function keepWriteHoldsIn(store: WriteHolds): void {
+  writeHolds = store;
+}
+
+export function releaseWriteHolds(store: WriteHolds): void {
+  if (writeHolds === store) writeHolds = undefined;
+}
+
+/** The task a run belongs to: a supervisor node runs as `<task id>:<node id>`. */
+function taskOfRun(runId: string): string {
+  return runId.split(":", 1)[0]!;
+}
+
+/** A task that takes over work of a held run is held too (the goal hand-off). */
+export function inheritWriteHold(fromRunId: string | undefined, toTaskId: string): void {
+  if (fromRunId !== undefined && writeHolds?.isWriteWithheld(taskOfRun(fromRunId))) {
+    writeHolds.setWriteWithheld(toTaskId, true);
+  }
+}
 
 /**
  * Record that a person sent the chat request `task` runs. Kept by task id, in
- * memory: a retry, an automatic resume and a task found after a restart are not
+ * memory: an automatic retry or resume and a task found after a restart are not
  * recorded, so nothing waits for a person on them. A campaign's and a daemon's
  * tasks never are, also when a person resumes one.
  */
@@ -37,23 +68,14 @@ export function noteWaitingPerson<
   T extends { readonly id: string; readonly origin?: string; readonly campaignId?: string } | null | undefined,
 >(task: T, asker: { readonly userId?: string }): T {
   if (task && !task.campaignId && task.origin !== "daemon") {
-    waitingByTaskId.set(task.id, { userId: asker.userId });
+    const person: WaitingPerson = { userId: asker.userId };
+    taskOfPerson.set(person, task.id);
+    waitingByTaskId.set(task.id, person);
     if (waitingByTaskId.size > MAX_WAITING_TASKS) {
       waitingByTaskId.delete(waitingByTaskId.keys().next().value!);
     }
   }
   return task;
-}
-
-/**
- * A task that continues one whose question got no yes (an automatic retry) must
- * not run what was not approved. Nobody is waiting on it, so what would have
- * been asked about is denied. A person who resumes it is recorded afresh.
- */
-export function carryRefusal(task: { readonly id: string; readonly parentId?: string }): void {
-  if (task.parentId && waitingByTaskId.get(task.parentId)?.refused) {
-    waitingByTaskId.set(task.id, { silent: true, refused: true });
-  }
 }
 
 export function waitingPersonOf(taskRunId: string | undefined): WaitingPerson | undefined {
@@ -70,7 +92,8 @@ function canAskChat(channel: IChannelSender, chatId: string): boolean {
 export interface BackgroundAsk {
   readonly mode: string;
   readonly chatId: string;
-  /** The running task's ids. A supervisor node has a run id of its own, never recorded. */
+  readonly userId?: string;
+  /** The running task's ids. A supervisor node has a run id of its own. */
   readonly run: { readonly taskRunId?: string; readonly identityKey?: string } | undefined;
   readonly channel: IChannelSender;
   readonly dmPolicy: Pick<DMPolicy, "isAutonomousActive">;
@@ -79,15 +102,23 @@ export interface BackgroundAsk {
 }
 
 /**
- * The person to ask about a write in this run, or undefined when the run must
- * not wait for one: not a chat request's own run, a channel that cannot ask, or
- * autonomous mode.
+ * Whom a write in this run answers to. The sender, when it is their chat
+ * request's own run and the channel can ask. A silent stand-in, which denies
+ * what would be asked about, when the task is held and nobody is to be asked
+ * (an automatic retry or resume, a supervisor node). Otherwise undefined: the
+ * run goes on without a question, as autonomous mode always does.
  */
 export async function waitingPersonToAsk(ask: BackgroundAsk): Promise<WaitingPerson | undefined> {
-  if (ask.mode !== "background") return undefined;
-  const person = waitingPersonOf(ask.run?.taskRunId);
-  if (!person || !canAskChat(ask.channel, ask.chatId)) return undefined;
-  return (await isAutonomousSender(ask, person.userId)) ? undefined : person;
+  if (ask.mode !== "background" && ask.mode !== "delegated") return undefined;
+  const runId = ask.run?.taskRunId;
+  if (runId === undefined) return undefined;
+  const held = writeHolds?.isWriteWithheld(taskOfRun(runId)) ?? false;
+  const own = ask.mode === "background" ? waitingByTaskId.get(runId) : undefined;
+  const sender = own && canAskChat(ask.channel, ask.chatId) ? own : undefined;
+
+  const person: WaitingPerson | undefined = sender ?? (held ? { silent: true } : undefined);
+  if (!person) return undefined;
+  return (await isAutonomousSender(ask, sender?.userId ?? ask.userId)) ? undefined : person;
 }
 
 /**
@@ -325,16 +356,24 @@ export async function requestWriteConfirmation(
     }
   }
 
+  // Held before the question goes out: a restart while it is open keeps it.
+  // Only a yes lifts it, and only when this question is what placed it.
+  const taskId = wait.asker && taskOfPerson.get(wait.asker);
+  const heldBefore = taskId !== undefined && writeHolds?.isWriteWithheld(taskId) === true;
+  if (taskId !== undefined && !heldBefore) writeHolds?.setWriteWithheld(taskId, true);
+
   const response = await answerOrNone(
     () => channel.requestConfirmation({ chatId, userId, question, options: ["Yes", "No"], details }),
     wait.signal,
   );
 
-  if (response === "Yes") return "approved";
+  if (response === "Yes") {
+    if (taskId !== undefined && !heldBefore) writeHolds?.setWriteWithheld(taskId, false);
+    return "approved";
+  }
   // A confirmation that timed out (e.g. the web portal tab was closed, so no
   // client ever saw the question) is NOT a human saying no — reporting it as
   // "cancelled by user" was a lie that also read as non-retryable guidance.
-  if (wait.asker) wait.asker.refused = true;
   if (response === CONFIRMATION_NOT_ANSWERED) {
     // One wait per task: its conversation is held while a question is open.
     if (wait.asker) wait.asker.silent = true;
