@@ -2,8 +2,8 @@
  * The seed of a worktree lease: what the project holds that its HEAD does not.
  */
 
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { cpSync, existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { isAtOrInside } from "../../common/path-containment.js";
 import { getLoggerSafe } from "../../utils/logger.js";
 import { LEASE_SEED_EMAIL } from "./lease-commit-list.js";
@@ -174,7 +174,13 @@ export async function syncUncommittedState(seed: {
     // uncommitted `../Shared` link was rewritten to an absolute path into
     // the REAL project, and the agent's writes through it landed there
     // before any commit (review 2026-09-07).
-    cpSync(source, target, { recursive: true, force: true, verbatimSymlinks: true });
+    // A nested `.git` FILE is a submodule's pointer: copied, it resolves to
+    // nothing from the lease (or to the project's own git dir) and git stops
+    // working there. A git dir travels only where the lease has no checkout of
+    // its own, so an embedded repository stays one.
+    const travels = (from: string): boolean =>
+      basename(from) !== ".git" || (lstatSync(from).isDirectory() && !existsSync(join(workspacePath, relative(projectRoot, from))));
+    cpSync(source, target, { recursive: true, force: true, verbatimSymlinks: true, filter: travels });
   }
 
   // The synced working state becomes the worktree's BASELINE commit. Left

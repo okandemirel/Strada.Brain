@@ -24,7 +24,7 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import os from "node:os";
@@ -167,6 +167,76 @@ describe("a workspace for a project with local-path submodules", () => {
       "the agent's workspace has no framework — it will write against an API that is not there",
     ).toBe(true);
 
+    await lease.release();
+  });
+});
+
+describe("seeding a project whose submodule holds uncommitted work", () => {
+  const sub = join("Packages", "Submodules", "LevelTools");
+
+  function dirtyProject(): string {
+    const library = frameworkRepo();
+    // Clones take their line endings from the machine's git (CRLF on Windows).
+    writeFileSync(join(library, ".gitattributes"), "* -text\n");
+    git(library, "add", "-A");
+    git(library, "commit", "-qm", "line endings");
+    const root = projectWithLocalSubmodule(library, "Packages/Submodules/LevelTools");
+    writeFileSync(join(root, sub, "Runtime", "ModuleConfig.cs"), "// the user's work in the library\n");
+    return root;
+  }
+
+  async function leaseOf(root: string) {
+    const manager = new WorkspaceLeaseManager({
+      projectRoot: root,
+      leaseRoot: mkdtempSync(join(os.tmpdir(), "lease-root-")),
+    });
+    return manager.acquireLease({ preferGitWorktree: true });
+  }
+
+  it("leaves git working in the lease, with the user's work in the baseline commit", async () => {
+    const root = dirtyProject();
+    writeFileSync(join(root, "Assets", "Game.cs"), "// the user's work in the game\n");
+    const lease = await leaseOf(root);
+    expect(lease.kind).toBe("git-worktree");
+
+    expect(readFileSync(join(lease.path, sub, "Runtime", "ModuleConfig.cs"), "utf8")).toBe("// the user's work in the library\n");
+    git(lease.path, "add", "-A");
+    expect(git(lease.path, "show", "HEAD:Assets/Game.cs")).toBe("// the user's work in the game\n");
+    // The lease's submodule keeps its own git directory, not the project's pointer.
+    expect(git(join(lease.path, sub), "rev-parse", "HEAD").trim()).toBe(git(join(root, sub), "rev-parse", "HEAD").trim());
+    expect(git(join(lease.path, sub), "rev-parse", "--show-cdup").trim()).toBe("");
+    await lease.release();
+  });
+
+  // `submodule add` of a clone that is already there leaves its `.git` a directory.
+  it("works when the project's submodule keeps its git directory inside it", async () => {
+    const library = frameworkRepo();
+    const root = mkdtempSync(join(os.tmpdir(), "lease-localsub-"));
+    git(root, "init", "-q", "-b", "main");
+    git(root, "clone", "-q", library, join(root, sub));
+    git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library, "Packages/Submodules/LevelTools");
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "library added from a clone");
+    writeFileSync(join(root, sub, "Runtime", "Mine.cs"), "// the user's new file\n");
+
+    const lease = await leaseOf(root);
+    expect(lease.kind).toBe("git-worktree");
+    git(lease.path, "add", "-A");
+    expect(existsSync(join(lease.path, sub, "Runtime", "Mine.cs"))).toBe(true);
+    await lease.release();
+  });
+
+  it("keeps an embedded repository a repository in the lease", async () => {
+    const root = mkdtempSync(join(os.tmpdir(), "lease-embedded-"));
+    mkdirSync(join(root, "Assets"), { recursive: true });
+    writeFileSync(join(root, "Assets", "Game.cs"), "// game\n");
+    git(root, "init", "-q", "-b", "main");
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "initial");
+    git(root, "clone", "-q", frameworkRepo(), join(root, "Packages", "Tool"));
+
+    const lease = await leaseOf(root);
+    expect(git(join(lease.path, "Packages", "Tool"), "rev-parse", "--show-cdup").trim()).toBe("");
     await lease.release();
   });
 });
