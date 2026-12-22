@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isFrameworkPackagePath } from "../../security/framework-package-path.js";
 import { getLoggerSafe } from "../../utils/logger.js";
+import { allMadeIn } from "./lease-head-log.js";
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
 
 /** The paths of the lease's submodules, as its .gitmodules names them. */
@@ -42,10 +43,11 @@ export async function listSubmodulePaths(commandRunner: WorkspaceCommandRunner, 
  * commit, and named in the log. A submodule whose heads have diverged is
  * skipped and said so; nothing is force-moved.
  *
- * Only commits made after the lease's baseline move the project. When the
+ * Only commits made in the lease after its baseline move the project. When the
  * project's submodule no longer holds that baseline (the user dropped or
- * rewrote a commit the lease was built on), or the baseline is unknown, the
- * lease's head is kept on a salvage branch there and HEAD stays.
+ * rewrote a commit the lease was built on), the baseline is unknown, or the
+ * lease took in a commit the project's submodule does not hold, the lease's
+ * head is kept on a salvage branch there and HEAD stays.
  */
 export async function replaySubmoduleCommits(
   commandRunner: WorkspaceCommandRunner,
@@ -73,15 +75,17 @@ export async function replaySubmoduleCommits(
       getLoggerSafe().warn("Lease submodule commits NOT replayed — a Strada framework package", { submodule: subPath });
       continue;
     }
-    if (baseline === undefined || (await run(projectSub, ["merge-base", "--is-ancestor", baseline, projectHead])).exitCode !== 0) {
-      const why = baseline === undefined
-        ? "where the lease's commits start is unknown"
-        : "the project's submodule no longer holds the commit the lease was built on";
+    const keepAside = async (why: string): Promise<void> => {
       const branch = `lease-salvage/${basename(workspacePath)}`;
       const kept = await run(projectSub, ["-c", "protocol.file.allow=always", "fetch", "-q", leaseSub, `+${leaseHead}:refs/heads/${branch}`]);
       const where = kept.exitCode === 0 ? `kept on ${branch}` : `could not be kept: ${kept.stderr.trim().slice(0, 160)}`;
       out.push({ path: subPath, replayed: 0, note: `${why} — the lease's submodule commits were not replayed; ${where}` });
       getLoggerSafe().warn("Lease submodule commits NOT replayed", { submodule: subPath, why, branch, kept: kept.exitCode === 0 });
+    };
+    if (baseline === undefined || (await run(projectSub, ["merge-base", "--is-ancestor", baseline, projectHead])).exitCode !== 0) {
+      await keepAside(baseline === undefined
+        ? "where the lease's commits start is unknown"
+        : "the project's submodule no longer holds the commit the lease was built on");
       continue;
     }
     const ahead = await run(leaseSub, ["rev-list", "--reverse", `${projectHead}..${leaseHead}`]);
@@ -94,6 +98,10 @@ export async function replaySubmoduleCommits(
     if (behind.exitCode !== 0) {
       out.push({ path: subPath, replayed: 0, note: `the project's submodule head ${projectHead.slice(0, 8)} moved away from the lease's base — ${shas.length} commit(s) left in the lease's submodule` });
       getLoggerSafe().warn("Lease submodule commits NOT replayed — heads diverged", { submodule: subPath, commits: shas.length });
+      continue;
+    }
+    if (!(await allMadeIn(commandRunner, leaseSub, shas, timeoutMs))) {
+      await keepAside("the lease's submodule holds commits that were not made in it and that the project's does not");
       continue;
     }
     const fetched = await run(projectSub, ["-c", "protocol.file.allow=always", "fetch", "-q", leaseSub, leaseHead]);

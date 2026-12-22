@@ -11,6 +11,8 @@ import { readHead } from "./lease-seed-revision.js";
 import { listSubmodulePaths } from "./lease-submodule-replay.js";
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
 
+export { allMadeIn, reflogOnEnv } from "./lease-head-log.js";
+
 /** Author of the lease's seed commit; the one commit in a lease that is never the agent's. */
 export const LEASE_SEED_EMAIL = "lease@strada.local";
 
@@ -41,11 +43,12 @@ export async function readLeaseBaseline(run: WorkspaceCommandRunner, workspacePa
  * could be READ (`onUnreadable`). The seed commit (the project's uncommitted
  * state, authored by the lease itself) is not the agent's and is left out.
  *
- * Only what was made after `baseline`. "On no branch" alone also named the
+ * Only what came after `baseline`. "On no branch" alone also named the
  * user's own commits that they amended, rebased away or dropped while the lease
- * ran, and replay put them back. Without a baseline (a lease seeded by an older
- * version) the list may hold such commits: fit for a salvage branch, never for
- * replay.
+ * ran, and replay put them back. The list can still hold such commits: without a
+ * baseline (a lease seeded by an older version), or when the lease merged or
+ * fast-forwarded to the user's branch during the run. It is fit for a salvage
+ * branch as it stands; replay also asks `allMadeIn`.
  *
  * A `git show` that failed used to drop its commit from the list, so a
  * two-commit series looked like a one-commit series and the replay published

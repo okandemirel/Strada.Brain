@@ -139,6 +139,60 @@ describe("replay carries only the commits made in the lease", () => {
   });
 });
 
+describe("a commit the lease took in from the user's branch is not the worker's", () => {
+  /** The user commits while the lease runs; the lease takes it in with `take`. */
+  function takeIn(lease: WorkspaceLease, ...take: string[]): void {
+    write(source, SPICE, "one jar, a mid-run slip\n");
+    commit(source, "user mid-run");
+    git(lease.path, ...take, git(source, "branch", "--show-current"));
+  }
+
+  function workerCommit(lease: WorkspaceLease): string {
+    write(lease.path, JAR, "a jar\n");
+    return commit(lease.path, "feat: jar");
+  }
+
+  it.each([
+    ["a fast-forward merge", ["merge", "-q", "--ff-only"]],
+    ["a fast-forward cherry-pick", ["cherry-pick", "--ff"]],
+  ])("does not put it back after the user dropped it, when it came in by %s", async (_how, take) => {
+    const lease = await manager().acquireLease({ label: "t" });
+    takeIn(lease, ...take);
+    const worker = workerCommit(lease);
+    const head = git(source, "rev-parse", "HEAD~1");
+    git(source, "reset", "-q", "--hard", "HEAD~1");
+
+    const result = await publish(lease);
+
+    expect(git(source, "rev-parse", "HEAD")).toBe(head);
+    expect(result.commitsReplayed).toMatchObject({ replayed: 0 });
+    expect(git(source, "branch", "--list", "lease-salvage/*", "--contains", worker)).toContain("lease-salvage/");
+  });
+
+  it("replays the worker's commit in a project that keeps no reflogs", async () => {
+    git(source, "config", "core.logAllRefUpdates", "false");
+    const lease = await manager().acquireLease({ label: "t" });
+    workerCommit(lease);
+
+    const result = await publish(lease);
+
+    expect(git(source, "log", "-1", "--format=%s")).toBe("feat: jar");
+    expect(result.commitsReplayed).toMatchObject({ replayed: 1, skipped: 0 });
+  });
+
+  it("replays the worker's commit rebased onto a commit the user still has", async () => {
+    const lease = await manager().acquireLease({ label: "t" });
+    workerCommit(lease);
+    takeIn(lease, "rebase", "-q");
+    git(lease.path, "commit", "-q", "--amend", "-m", "feat: jar, amended in the lease");
+
+    const result = await publish(lease);
+
+    expect(git(source, "log", "-2", "--format=%s")).toBe("feat: jar, amended in the lease\nuser mid-run");
+    expect(result.commitsReplayed).toMatchObject({ replayed: 1, skipped: 0 });
+  });
+});
+
 describe("a lease whose baseline is unknown (seeded by the previous version)", () => {
   it("leaves the user's branch alone and keeps the commits on a salvage branch", async () => {
     const lease = await manager().acquireLease({ label: "t" });
@@ -223,6 +277,22 @@ describe("submodule commits follow the same rule", () => {
     expect(git(projectSub(), "rev-parse", "HEAD")).toBe(head);
     expect(readFileSync(join(source, SHELF), "utf8")).toBe("one shelf\n");
     expect(salvageBranches(projectSub())).toBe("");
+  });
+
+  it("does not bring back a user commit the lease's submodule took in during the run", async () => {
+    const lease = await manager().acquireLease({ label: "t" });
+    write(source, SHELF, "three shelves\n");
+    git(projectSub(), "commit", "-qam", "user mid-run");
+    git(join(lease.path, SUB), "fetch", "-q", projectSub(), "HEAD");
+    git(join(lease.path, SUB), "merge", "-q", "--ff-only", "FETCH_HEAD");
+    const worker = commitInLeaseSub(lease);
+    git(projectSub(), "reset", "-q", "--hard", "HEAD~1");
+    const head = git(projectSub(), "rev-parse", "HEAD");
+
+    await publish(lease);
+
+    expect(git(projectSub(), "rev-parse", "HEAD")).toBe(head);
+    expect(git(projectSub(), "branch", "--list", "lease-salvage/*", "--contains", worker)).toContain("lease-salvage/");
   });
 
   it("keeps a worker commit built on a dropped one in the submodule, without moving its head", async () => {

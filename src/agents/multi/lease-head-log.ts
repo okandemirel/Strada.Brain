@@ -1,6 +1,7 @@
 /**
  * What a checkout's HEAD reflog says: the commits its HEAD has pointed at, and
- * what moved it there.
+ * what moved it there. A lease's worktree is added with the reflog on, and git
+ * then keeps writing it whatever the project's configuration says.
  */
 
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
@@ -26,4 +27,31 @@ export async function readHeadLog(run: WorkspaceCommandRunner, checkout: string,
     const [sha = "", authorEmail = "", subject = ""] = line.split("\0");
     return { sha, authorEmail, subject };
   });
+}
+
+/**
+ * A move that wrote a new commit, by what git writes for each. Anything else,
+ * a fast-forward included, only pointed HEAD at a commit that already existed.
+ */
+function wroteACommit(subject: string): boolean {
+  const [action = "", ...rest] = subject.split(": ");
+  const what = rest.join(": ");
+  if (what === "fast-forward") return false;
+  return /^(commit|cherry-pick|revert|am)\b|\((pick|reword|squash|fixup|continue|merge)\)$/.test(action)
+    || what.startsWith("Merge made by");
+}
+
+/**
+ * Whether every one of `shas` was made in `checkout`. False when the reflog
+ * does not say so, because the commit may be the user's.
+ */
+export async function allMadeIn(run: WorkspaceCommandRunner, checkout: string, shas: readonly string[], timeoutMs: number): Promise<boolean> {
+  const made = new Set((await readHeadLog(run, checkout, timeoutMs)).filter((m) => wroteACommit(m.subject)).map((m) => m.sha));
+  return shas.every((sha) => made.has(sha));
+}
+
+/** The environment that makes git start a new worktree's HEAD reflog, appended to any config already passed this way. */
+export function reflogOnEnv(): Record<string, string | undefined> {
+  const at = Number(process.env["GIT_CONFIG_COUNT"] ?? 0) || 0;
+  return { ...process.env, GIT_CONFIG_COUNT: String(at + 1), [`GIT_CONFIG_KEY_${at}`]: "core.logAllRefUpdates", [`GIT_CONFIG_VALUE_${at}`]: "true" };
 }
