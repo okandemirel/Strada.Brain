@@ -29,6 +29,7 @@ import { leaseHoldsOnlyItsOwn, reflogOnEnv, hashLeasePaths, LEASE_SEED_EMAIL, li
 import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
 import { recoverSeed } from "./lease-seed-recovery.js";
+import { isBelowRepositoryTop } from "./lease-repository-top.js";
 import { switchedLeaseRefusal } from "./lease-head-guard.js";
 import { syncUncommittedState } from "./lease-seed-sync.js";
 import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type LeaseBaseline, type SeedStamp } from "./lease-seed-sidecar.js";
@@ -905,6 +906,7 @@ export class WorkspaceLeaseManager {
   }
 
   private async canUseGitWorktree(): Promise<boolean> {
+    if (isBelowRepositoryTop(this.projectRoot)) return false;
     const result = await this.commandRunner({
       command: "git",
       args: ["-C", this.projectRoot, "rev-parse", "--is-inside-work-tree"],

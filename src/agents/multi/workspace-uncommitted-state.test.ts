@@ -321,3 +321,33 @@ describe("a worktree whose baseline commit cannot be made is not handed out", ()
     await lease.release();
   });
 });
+
+// A worktree is the whole repository, so for a project below its top every
+// repository-relative path lands one folder too deep.
+describe("a project in a subdirectory of a repository", () => {
+  it("is leased as itself and publishes back into itself", async () => {
+    const top = mkdtempSync(join(os.tmpdir(), "lease-below-top-"));
+    const root = join(top, "game");
+    mkdirSync(join(root, "Assets"), { recursive: true });
+    writeFileSync(join(root, "Assets", "Player.cs"), "// committed\n");
+    git(top, "init", "-q");
+    git(top, "add", "-A");
+    git(top, "commit", "-qm", "initial");
+    writeFileSync(join(root, "Assets", "Player.cs"), "// the user's work in progress\n");
+    const manager = new WorkspaceLeaseManager({
+      projectRoot: root,
+      leaseRoot: mkdtempSync(join(os.tmpdir(), "lease-root-")),
+    });
+
+    const lease = await manager.acquireLease({ preferGitWorktree: true });
+    expect(readFileSync(join(lease.path, "Assets", "Player.cs"), "utf8")).toBe("// the user's work in progress\n");
+    writeFileSync(join(lease.path, "Assets", "Enemy.cs"), "// the agent's\n");
+    const result = await lease.commit();
+
+    expect(result.written).toEqual([join("Assets", "Enemy.cs")]);
+    expect(readFileSync(join(root, "Assets", "Enemy.cs"), "utf8")).toBe("// the agent's\n");
+    expect(existsSync(join(root, "game"))).toBe(false);
+    expect(readFileSync(join(root, "Assets", "Player.cs"), "utf8")).toBe("// the user's work in progress\n");
+    await lease.release();
+  });
+});
