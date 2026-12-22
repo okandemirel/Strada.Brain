@@ -338,6 +338,20 @@ describe("HubChannel", () => {
     }
   });
 
+  // The write gate asks before it waits for an answer: a hub has the method for
+  // every chat, and only the owning member knows whether it can put a question.
+  it("says per chat whether a question can be put, by the member that owns the chat", async () => {
+    const web = fake("web", { requestConfirmation: vi.fn(async () => "Yes") });
+    const teams = fake("teams");
+    const hub = new HubChannel([web, teams], { ownerStore: null });
+    hub.onMessage(async () => undefined);
+    await web.handler!(incoming("asks", "web"));
+    await teams.handler!(incoming("cannot", "teams"));
+
+    expect(hub.canRequestConfirmation("asks")).toBe(true);
+    expect(hub.canRequestConfirmation("cannot")).toBe(false);
+  });
+
   // Windows 2026-09-26: the hub opened its default store and nothing ever closed
   // it, so the database stayed locked (EBUSY) for the life of the process.
   it("closes the default owner store it opened when it disconnects", async () => {

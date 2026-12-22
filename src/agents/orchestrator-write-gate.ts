@@ -7,7 +7,138 @@
 
 import type { IChannelSender } from "../channels/channel-core.interface.js";
 import { supportsInteractivity } from "../channels/channel-core.interface.js";
+import { CONFIRMATION_NOT_ANSWERED } from "../channels/confirmation-payload.js";
+import { resolveAutonomousModeWithDefault, type UserProfileStore } from "../memory/unified/user-profile-store.js";
+import type { DMPolicy } from "../security/dm-policy.js";
+import { getLoggerSafe } from "../utils/logger.js";
 import type { BatchOperation } from "./autonomy/batch-write-gate.js";
+
+// ─── Who can be asked ─────────────────────────────────────────────────────────
+
+/** A person who asked for a task from a chat and can be asked about what it does. */
+export interface WaitingPerson {
+  readonly userId?: string;
+  /** A question went unanswered: the rest is denied without asking. */
+  silent?: boolean;
+  /** A question was refused or went unanswered. */
+  refused?: boolean;
+}
+
+const MAX_WAITING_TASKS = 10_000;
+const waitingByTaskId = new Map<string, WaitingPerson>();
+
+/**
+ * Record that a person sent the chat request `task` runs. Kept by task id, in
+ * memory: a retry, an automatic resume and a task found after a restart are not
+ * recorded, so nothing waits for a person on them. A campaign's and a daemon's
+ * tasks never are, also when a person resumes one.
+ */
+export function noteWaitingPerson<
+  T extends { readonly id: string; readonly origin?: string; readonly campaignId?: string } | null | undefined,
+>(task: T, asker: { readonly userId?: string }): T {
+  if (task && !task.campaignId && task.origin !== "daemon") {
+    waitingByTaskId.set(task.id, { userId: asker.userId });
+    if (waitingByTaskId.size > MAX_WAITING_TASKS) {
+      waitingByTaskId.delete(waitingByTaskId.keys().next().value!);
+    }
+  }
+  return task;
+}
+
+/**
+ * A task that continues one whose question got no yes (an automatic retry) must
+ * not run what was not approved. Nobody is waiting on it, so what would have
+ * been asked about is denied. A person who resumes it is recorded afresh.
+ */
+export function carryRefusal(task: { readonly id: string; readonly parentId?: string }): void {
+  if (task.parentId && waitingByTaskId.get(task.parentId)?.refused) {
+    waitingByTaskId.set(task.id, { silent: true, refused: true });
+  }
+}
+
+export function waitingPersonOf(taskRunId: string | undefined): WaitingPerson | undefined {
+  return taskRunId === undefined ? undefined : waitingByTaskId.get(taskRunId);
+}
+
+/** Whether a question can reach this chat. A hub answers per chat: its members differ. */
+function canAskChat(channel: IChannelSender, chatId: string): boolean {
+  if (!supportsInteractivity(channel)) return false;
+  const perChat = channel as { canRequestConfirmation?(chatId: string): boolean };
+  return perChat.canRequestConfirmation?.(chatId) ?? true;
+}
+
+export interface BackgroundAsk {
+  readonly mode: string;
+  readonly chatId: string;
+  /** The running task's ids. A supervisor node has a run id of its own, never recorded. */
+  readonly run: { readonly taskRunId?: string; readonly identityKey?: string } | undefined;
+  readonly channel: IChannelSender;
+  readonly dmPolicy: Pick<DMPolicy, "isAutonomousActive">;
+  readonly profiles: UserProfileStore | undefined;
+  readonly autonomousDefault: { readonly enabled: boolean; readonly hours: number };
+}
+
+/**
+ * The person to ask about a write in this run, or undefined when the run must
+ * not wait for one: not a chat request's own run, a channel that cannot ask, or
+ * autonomous mode.
+ */
+export async function waitingPersonToAsk(ask: BackgroundAsk): Promise<WaitingPerson | undefined> {
+  if (ask.mode !== "background") return undefined;
+  const person = waitingPersonOf(ask.run?.taskRunId);
+  if (!person || !canAskChat(ask.channel, ask.chatId)) return undefined;
+  return (await isAutonomousSender(ask, person.userId)) ? undefined : person;
+}
+
+/**
+ * The interactive path loads a stored autonomous mode into the policy on each
+ * message; a background run never does, so the profile is read here.
+ */
+async function isAutonomousSender(ask: BackgroundAsk, userId: string | undefined): Promise<boolean> {
+  const identityKey = ask.run?.identityKey;
+  if (identityKey && ask.dmPolicy.isAutonomousActive(ask.chatId, identityKey)) return true;
+  if (ask.dmPolicy.isAutonomousActive(ask.chatId, userId)) return true;
+  if (!ask.profiles) return false;
+  try {
+    const senderKey = userId ?? ask.chatId;
+    const stored = await resolveAutonomousModeWithDefault(ask.profiles, identityKey ?? senderKey, ask.autonomousDefault);
+    // `/autonomous` stores under the platform user id, which a linked identity differs from.
+    return stored.enabled || (await ask.profiles.isAutonomousMode(senderKey)).enabled;
+  } catch (error) {
+    getLoggerSafe().warn("Autonomous mode could not be read; the sender will be asked", {
+      chatId: ask.chatId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+/**
+ * The channel's answer, or "not answered" when the run is cancelled first or
+ * the question cannot be put. It never rejects and never outlives the run.
+ */
+function answerOrNone(question: () => Promise<string>, signal: AbortSignal | undefined): Promise<string> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve(CONFIRMATION_NOT_ANSWERED);
+      return;
+    }
+    const settle = (answer: string): void => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve(answer);
+    };
+    const onAbort = (): void => settle(CONFIRMATION_NOT_ANSWERED);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve()
+      .then(question)
+      .then(settle, (error: unknown) => {
+        getLoggerSafe().warn("Write confirmation could not be asked", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        settle(CONFIRMATION_NOT_ANSWERED);
+      });
+  });
+}
 
 // ─── Functions ────────────────────────────────────────────────────────────────
 
@@ -137,8 +268,9 @@ export async function requestWriteConfirmation(
   // The steps of a synthesized chain, when `toolName` is one. A chain has no
   // path of its own, so without them the prompt read "file edit: `unknown`".
   chainOperations?: readonly BatchOperation[],
+  wait: { readonly signal?: AbortSignal; readonly asker?: WaitingPerson } = {},
 ): Promise<WriteConfirmationOutcome> {
-  if (!supportsInteractivity(channel)) {
+  if (!supportsInteractivity(channel) || wait.asker?.silent) {
     return "unavailable";
   }
 
@@ -193,18 +325,20 @@ export async function requestWriteConfirmation(
     }
   }
 
-  const response = await channel.requestConfirmation({
-    chatId,
-    userId,
-    question,
-    options: ["Yes", "No"],
-    details,
-  });
+  const response = await answerOrNone(
+    () => channel.requestConfirmation({ chatId, userId, question, options: ["Yes", "No"], details }),
+    wait.signal,
+  );
 
   if (response === "Yes") return "approved";
   // A confirmation that timed out (e.g. the web portal tab was closed, so no
   // client ever saw the question) is NOT a human saying no — reporting it as
   // "cancelled by user" was a lie that also read as non-retryable guidance.
-  if (response === "timeout") return "unavailable";
+  if (wait.asker) wait.asker.refused = true;
+  if (response === CONFIRMATION_NOT_ANSWERED) {
+    // One wait per task: its conversation is held while a question is open.
+    if (wait.asker) wait.asker.silent = true;
+    return "unavailable";
+  }
   return "denied";
 }

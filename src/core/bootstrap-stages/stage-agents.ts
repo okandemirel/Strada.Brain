@@ -14,6 +14,7 @@ import { SoulLoader } from "../../agents/soul/index.js";
 import { AgentDBAdapter } from "../../memory/unified/agentdb-adapter.js";
 import { agentDbEmbeddingConfig } from "../bootstrap-memory.js";
 import { DMPolicy } from "../../security/dm-policy.js";
+import { noteWaitingPerson } from "../../agents/orchestrator-write-gate.js";
 import { TaskManager } from "../../tasks/index.js";
 import type { DaemonEventMap } from "../../daemon/daemon-events.js";
 import type { Orchestrator } from "../../agents/orchestrator.js";
@@ -161,7 +162,7 @@ export async function initializeMultiAgentDelegationStage(
   const agentManager = deps.createAgentManager?.(agentManagerOptions)
     ?? new AgentManager(agentManagerOptions);
   agentManager.setBackgroundTaskSubmitter((msg, agent, liveOrchestrator) => {
-    params.taskManager.submit(msg.chatId, msg.channelType, msg.text, {
+    const task = params.taskManager.submit(msg.chatId, msg.channelType, msg.text, {
       attachments: msg.attachments,
       conversationId: msg.conversationId,
       userId: msg.userId,
@@ -170,6 +171,7 @@ export async function initializeMultiAgentDelegationStage(
       // dropped, so its background work never reached its cap (audit 03.5).
       agentId: agent.id,
     });
+    noteWaitingPerson(task, { userId: msg.userId });
   });
   agentManager.setTaskManager?.(params.taskManager);
   params.daemonContext.agentManager = agentManager;

@@ -15,6 +15,7 @@ import type { TaskManager } from "./task-manager.js";
 import { getTaskConversationKey } from "./types.js";
 import { CommandHandler } from "./command-handler.js";
 import { detectCommand } from "./command-detector.js";
+import { carryRefusal, noteWaitingPerson } from "../agents/orchestrator-write-gate.js";
 import { buildBatchedPrompt, buildBurstOrQueueNotice } from "./message-bursting.js";
 import { getLogger } from "../utils/logger.js";
 
@@ -109,6 +110,7 @@ export class MessageRouter {
       ].join("\n");
     }
 
+    taskManager.on?.("task:created", carryRefusal);
     this.burstWindowMs = options.burstWindowMs;
     this.maxBurstMessages = options.maxBurstMessages;
     this.metrics = options.metrics;
@@ -357,11 +359,12 @@ export class MessageRouter {
       conversationKey,
       batch.chatId,
     );
-    this.taskManager.submit(batch.chatId, batch.channelType, prompt, {
+    const task = this.taskManager.submit(batch.chatId, batch.channelType, prompt, {
       attachments: attachments.length > 0 ? attachments : undefined,
       conversationId,
       userId,
     });
+    noteWaitingPerson(task, { userId });
 
     await this.sendBurstOrQueueNotice(batch, hasActiveConversationTask);
   }

@@ -271,6 +271,7 @@ import {
   requestWriteConfirmation as requestWriteConfirmationHelper,
   estimateOperationsChangeLines,
   estimateWriteChangeLines,
+  waitingPersonToAsk,
 } from "./orchestrator-write-gate.js";
 import {
   buildTrajectoryReplayContext as buildTrajectoryReplayContextHelper,
@@ -5639,12 +5640,13 @@ export class Orchestrator {
       };
     }
 
-    const executionPolicy = this.resolveToolExecutionPolicy(
-      chatId,
-      activeToolCall.name,
-      mode,
-      options.userId,
-    );
+    // A chat request runs as a background task, and its sender can still be asked.
+    const asker = this.isWriteOperation(activeToolCall.name) ? await waitingPersonToAsk({
+      mode, chatId, run: this.getTaskExecutionContext(), channel: this.channel, dmPolicy: this.dmPolicy, profiles: this.userProfileStore,
+      autonomousDefault: { enabled: this.autonomousDefaultEnabled, hours: this.autonomousDefaultHours },
+    }) : undefined;
+    const askerId = asker?.userId ?? options.userId;
+    const executionPolicy = this.resolveToolExecutionPolicy(chatId, activeToolCall.name, asker ? "interactive" : mode, askerId);
     logger.debug("Resolved tool execution policy", {
       chatId,
       tool: activeToolCall.name,
@@ -5738,15 +5740,13 @@ export class Orchestrator {
     });
 
     if (this.isWriteOperation(activeToolCall.name)) {
-      // audited 2026-09-02: the local review (framework-paths wall, batch
-      // operation review, destructive-shell refusal) used to run ONLY on the
-      // self_managed branch. An ordinary interactive chat resolves every write
-      // to user_confirm, so a loose Assets/Scripts/*.cs edit and a batch of
-      // thirty writes plus a file_delete both ran with no review and, for the
-      // batch, no prompt. The review is a conformance check, not an approval
-      // substitute: it runs on both branches, and the human prompt follows it.
+      // The local review (framework-paths wall, batch operation review,
+      // destructive-shell refusal) is a conformance check, not an approval
+      // substitute: it runs on both branches (audited 2026-09-02), and the
+      // prompt follows it. A background run keeps its own shell review too:
+      // there the question is added to the review, not put in its place.
       if (executionPolicy.mode === "self_managed" || executionPolicy.mode === "user_confirm") {
-        const humanConfirms = executionPolicy.mode === "user_confirm";
+        const humanConfirms = executionPolicy.mode === "user_confirm" && !asker;
         const review = await this.reviewSelfManagedWriteOperation(
           chatId,
           activeToolCall.name,
@@ -5766,7 +5766,7 @@ export class Orchestrator {
       }
       if (executionPolicy.mode === "user_confirm") {
         const destructive = this.isDestructiveForConfirmation(activeToolCall.name, activeToolCall.input);
-        const sessionUserId = options.userId ?? chatId;
+        const sessionUserId = askerId ?? chatId;
         const prefs = this.dmPolicy.getSessionPrefs(sessionUserId, chatId);
         // audited 2026-09-02: this was a stub with `totalChanges: 1`, so the
         // SMART line threshold could never fire. Derive the size from the
@@ -5789,12 +5789,8 @@ export class Orchestrator {
           isRename: false,
         };
         if (this.dmPolicy.isApprovalRequired(prefs, sizedDiff, destructive)) {
-          const confirmed = await this.requestWriteConfirmation(
-            chatId,
-            options.userId,
-            activeToolCall.name,
-            activeToolCall.input,
-          );
+          const confirmed = await this.requestWriteConfirmation(chatId, askerId, activeToolCall.name, activeToolCall.input, { signal: options.signal, asker });
+          this.onLiveness?.(); // an answered or expired question is not a hung run
           if (confirmed !== "approved") {
             // Tell the model the truth: an unreachable confirmer (channel
             // without interactivity, or a timed-out web prompt with no client
@@ -6070,6 +6066,7 @@ export class Orchestrator {
     userId: string | undefined,
     toolName: string,
     input: Record<string, unknown>,
+    wait?: Parameters<typeof requestWriteConfirmationHelper>[6],
   ): Promise<import("./orchestrator-write-gate.js").WriteConfirmationOutcome> {
     const chain = this.chainOperations(toolName, input);
     return requestWriteConfirmationHelper(
@@ -6079,6 +6076,7 @@ export class Orchestrator {
       toolName,
       input,
       chain?.kind === "ok" ? chain.operations : undefined,
+      wait,
     );
   }
 

@@ -68,6 +68,7 @@ import type {
   PlanPhaseParams,
   PlanPhaseResult,
 } from "../runner/orchestrator-port.js";
+import { noteWaitingPerson, waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
 
 /** The dependency slice the reflection/end-turn dispatch reads (grows only with this module). */
 export interface ReflectionDeps extends ReviewDeps, RenderDeps {
@@ -75,6 +76,7 @@ export interface ReflectionDeps extends ReviewDeps, RenderDeps {
   /** LAZY GETTER — set after construction. Reads the submit entry the goal-handoff needs. */
   readonly taskManager: () => TaskManager | null;
   readonly dmPolicy?: DMPolicy;
+  getTaskExecutionContext(): { readonly identityKey?: string; readonly taskRunId?: string } | undefined;
   readonly interactionPolicy: {
     /** `requestedBy`: identity key of the user who asked for the plan — only they approve it. */
     requirePlanReview: (chatId: string, reason: string, planText: string, requestedBy: string) => void;
@@ -575,7 +577,7 @@ export async function portHandlePlanPhase(
         const ackMsg =
           `Working on: ${lastUserMessage.slice(0, 80)}` +
           ` (${nodeCount} step${nodeCount !== 1 ? "s" : ""}, ~${goalBlock.estimatedMinutes} min). I'll update you as I go.`;
-        taskManager.submit(chatId, runCtx.channelType ?? "cli", lastUserMessage, {
+        const handedOff = taskManager.submit(chatId, runCtx.channelType ?? "cli", lastUserMessage, {
           ...(goalTree ? { goalTree } : {}),
           ...(lastUserHasRichInput ? { forceSharedPlanning: true } : {}),
           ...(lastUserContent ? { userContent: lastUserContent } : {}),
@@ -583,6 +585,11 @@ export async function portHandlePlanPhase(
           conversationId: conversationScope,
           userId: runCtx.identityKey,
         });
+        // The person who asked is still the one to ask, under the new task.
+        const asker = runCtx.toolExecMode === "interactive"
+          ? { userId: runCtx.userId }
+          : waitingPersonOf(deps.getTaskExecutionContext()?.taskRunId);
+        if (asker) noteWaitingPerson(handedOff, asker);
         return { agentState: params.agentState, yield: { kind: "goal_handoff", visibleText: ackMsg } };
       }
     }

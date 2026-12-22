@@ -90,15 +90,29 @@ Implementation: `src/security/read-only-guard.ts`
 
 ### 6. Operation Confirmation
 
-`REQUIRE_EDIT_CONFIRMATION` (default `true`) decides whether an **interactive** run asks the user before a write operation; with `false`, writes run without asking. Autonomous and non-interactive runs (including daemon tasks) never ask: they manage write approval themselves (see section 11).
+`REQUIRE_EDIT_CONFIRMATION` (default `true`) decides whether the person who asked for something in a chat is asked before a destructive or large write; with `false`, writes run without asking. A chat message runs as a background task, and that task asks its sender through the channel's confirmation (buttons, a modal or a text prompt).
 
-When a run does ask, the DM (Diff/Merge) policy decides which writes need confirmation. `dm-policy.ts` defines four levels, but only two are reachable at runtime:
+**Who is asked.** The sender of a chat message, of `/goal`, or of a `/pause` or `/resume` of a chat request, on a channel that can ask (web, Telegram, Discord, Slack, CLI; Teams cannot). `/retry` and `/continue` ask as well.
 
-- **smart** (the default): confirmation when an operation is destructive or exceeds thresholds (file count, line count).
+**Which runs never ask**, and behave as they did before (the local write review still applies):
+
+- autonomous mode;
+- campaigns, daemon triggers and other daemon tasks (see section 11);
+- work the supervisor splits into nodes (with the default settings, requests classified as complex) and delegated sub-agents;
+- automatic retries and resumes, a task resumed from the dashboard, and anything continued after a restart;
+- channels that cannot ask.
+
+So this setting does not make every change a chat request leads to wait for a person.
+
+**Which writes are asked about.** The DM (Diff/Merge) policy decides; `dm-policy.ts` defines four levels, but only two are reachable at runtime:
+
+- **smart** (the default): asks for destructive operations (`file_write`, `file_delete`, `file_delete_directory`, `file_rename`, `git_push`, `git_reset`, and a `shell_exec` command the shell check flags) and for large ones (50 changed lines or more). A write whose size cannot be read from its input counts as large: that includes every other `shell_exec` command, `git_commit`, `git_stash`, `git_branch`, generators and third-party tools that are not marked read-only. A batch or chain is asked about once, if any of its operations would be.
 - **never**: no confirmation -- what enabling autonomous mode sets for that session.
 - **always** and **destructive_only**: defined but **not enforced** -- no setting selects them and `setSessionPrefs()` has no caller, so no session ever runs at these levels.
 
-The confirmation flow shows a diff preview to the user and waits for approval (default timeout: 5 minutes).
+The prompt names the operation and its target; it does not show a diff. In a chat task the question is added to the local write review, which can still refuse on its own (for example a destructive shell command).
+
+**No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack), one that cannot be delivered, and a cancel while it is open all deny the operation. After an unanswered question the task asks nothing more and denies what it would have asked about. An automatic retry of a task that got a "no" or no answer does the same: it does not run what was not approved. That memory is in the process; a restart forgets it.
 
 Implementation: `src/security/dm-policy.ts` (pending-confirmation state is in-memory; there is no persisted operation audit trail)
 
@@ -242,7 +256,7 @@ Security-related environment variables:
 | `ALLOWED_DISCORD_ROLE_IDS` | Comma-separated Discord role IDs | (empty) |
 | `JWT_SECRET` | Secret for the JWT module (section 13). **Not enforced**: no channel authenticates with it | (none) |
 | `REQUIRE_MFA` | MFA flag for the same module. **Not enforced** | `false` |
-| `REQUIRE_EDIT_CONFIRMATION` | Ask before write operations in interactive runs (section 6) | `true` |
+| `REQUIRE_EDIT_CONFIRMATION` | Ask the sender of a chat request before destructive or large writes (section 6) | `true` |
 | `READ_ONLY_MODE` | Disable all write tools | `false` |
 | `SHELL_ENABLED` | Allow shell command execution | `true` |
 | `RATE_LIMIT_ENABLED` | Enable rate limiting | `false` |
@@ -267,7 +281,7 @@ Fresh setup now writes both `MULTI_AGENT_ENABLED=true` and `TASK_DELEGATION_ENAB
 4. **Set budget caps** -- configure `RATE_LIMIT_DAILY_BUDGET_USD` and `RATE_LIMIT_MONTHLY_BUDGET_USD` to prevent runaway API costs.
 5. **Use read-only mode** for analysis-only deployments by setting `READ_ONLY_MODE=true`.
 6. **Bind to localhost** -- the web channel binds to `127.0.0.1` by default. Use a reverse proxy (nginx, Caddy) for external access.
-7. **Enable confirmation** -- keep `REQUIRE_EDIT_CONFIRMATION=true` so interactive runs ask before destructive or large writes. It does not cover autonomous runs or daemon tasks (sections 6 and 11).
+7. **Enable confirmation** -- keep `REQUIRE_EDIT_CONFIRMATION=true` so a chat request asks its sender before destructive or large writes. It does not cover autonomous runs, daemon tasks, campaigns or work split among sub-agents (sections 6 and 11).
 8. **Never commit `.env` files** -- the path guard blocks access to `.env` files, but they should also be in `.gitignore`.
 9. **Monitor logs** -- authentication failures and brute-force lockouts are written to the application logger (`src/utils/logger.ts`). There is no dedicated security audit logger or alert rule engine; review the application logs directly.
 10. **Keep dependencies updated** -- run `npm run security:audit` (also run by `.github/workflows/ci.yml`, for the root and for `web-portal/`). It is `npm audit` at `--audit-level=high`, except for an advisory that `scripts/ci/audit-exceptions.json` covers at the exact install paths it names, with a reason and an expiry date; an expired exception fails the gate (`scripts/ci/audit-gate.mjs`). There is no in-tree dependency security scanner.

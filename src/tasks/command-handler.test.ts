@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { waitingPersonOf } from "../agents/orchestrator-write-gate.js";
 import { readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { CommandHandler, chatChannelAccessFromConfig, chatInstanceAuthority } from "./command-handler.js";
@@ -1013,6 +1014,37 @@ describe("Chat task and daemon commands act only for their owner (TSK-6)", () =>
   };
   const allOutput = () =>
     [...sendText.mock.calls, ...sendMarkdown.mock.calls].map((c) => String(c[1])).join("\n");
+
+  // REQUIRE_EDIT_CONFIRMATION: the run a person starts or resumes from a chat
+  // command has them to ask; a campaign's run never does.
+  it("records the sender of /goal and /resume as the one to ask, and nobody for a campaign's task", async () => {
+    let next = 0;
+    Object.assign(taskManager, {
+      submit: vi.fn(() => ({ id: "task_goal_1" })),
+      resumeTask: vi.fn(() => (next++ === 0 ? { id: "task_resumed_1" } : { id: "task_resumed_2", campaignId: "c1" })),
+    });
+    const handler = handlerWith();
+
+    await handler.handle("chat-A", "goal", ["tidy", "the", "notes"], "alice", "telegram");
+    await handler.handle("chat-A", "resume", ["task_a1"], "alice", "telegram");
+    await handler.handle("chat-A", "resume", ["task_a1"], "alice", "telegram");
+
+    expect(waitingPersonOf("task_goal_1")).toEqual({ userId: "alice" });
+    expect(waitingPersonOf("task_resumed_1")).toEqual({ userId: "alice" });
+    expect(waitingPersonOf("task_resumed_2")).toBeUndefined();
+  });
+
+  it("keeps the sender to ask across /pause, which resumes by itself", async () => {
+    vi.useFakeTimers();
+    try {
+      taskManager.resumeTask.mockReturnValue({ id: "task_after_pause" });
+      await handlerWith().handle("chat-A", "pause", ["task_a1"], "alice", "telegram");
+      await vi.advanceTimersByTimeAsync(600);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(waitingPersonOf("task_after_pause")).toEqual({ userId: "alice" });
+  });
 
   it("another chat's /cancel, /pause, /resume <id> is answered 'not found' and leaves the task alone", async () => {
     const handler = handlerWith();

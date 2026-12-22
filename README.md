@@ -1212,7 +1212,7 @@ All media attachments are validated before processing: MIME allowlist (image/vid
 When `READ_ONLY_MODE=true`, 23 write tools are removed from the agent's tool list entirely -- the LLM cannot even attempt to call them.
 
 ### Layer 7: Operation Confirmation
-Write operations (file writes, git commits, shell execution) can require user confirmation via the channel's interactive UI (buttons, inline keyboards, text prompts).
+With `REQUIRE_EDIT_CONFIRMATION` (default `true`), a request you send in a chat asks you, through the channel's buttons or prompt, before a destructive or large write: file writes, deletes and renames, shell commands, git commits and pushes, and edits of 50 lines or more. No answer means no. Autonomous mode, campaigns, daemon triggers, supervisor nodes (complex requests), delegated sub-agents, automatic retries and channels that cannot ask never wait for you, so this is not a guarantee that every change is confirmed. Details: [SECURITY.md](SECURITY.md#6-operation-confirmation).
 
 ### Layer 8: Tool Output Sanitization
 All tool results are capped at 8192 characters and scrubbed for API key patterns before feeding back to the LLM.

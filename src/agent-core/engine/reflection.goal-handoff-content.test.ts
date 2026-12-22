@@ -12,6 +12,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { portHandlePlanPhase, type ReflectionDeps } from "./reflection.js";
 import type { EngineRunContext } from "./engine-deps.js";
+import { noteWaitingPerson, waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
 import { AgentPhase, createInitialState } from "../../agents/agent-state.js";
 import { SessionManager } from "../../agents/orchestrator-session-manager.js";
 import type { PlanPhaseParams } from "../runner/orchestrator-port.js";
@@ -55,19 +56,32 @@ const toolTurn = [
 ] as never[];
 
 /** `said` is the person's turn; `before` what the session held ahead of it. */
-async function handoff(said: string | MessageContent[], before: never[] = [], after: never[] = toolTurn) {
+async function handoff(
+  said: string | MessageContent[],
+  before: never[] = [],
+  after: never[] = toolTurn,
+  run: { toolExecMode: "interactive" | "background"; taskRunId: string; handedOff: string } = {
+    toolExecMode: "interactive",
+    taskRunId: "run-1",
+    handedOff: "task-child",
+  },
+) {
   const sm = sessionManager();
   const session = sm.getOrCreateSession("chat-1");
   session.messages.push(...before);
   sm.appendVisibleUserMessage(session, said);
   session.messages.push(...after);
   session.messages = normalizeConversation(session.messages);
-  const submit = vi.fn();
+  const submit = vi.fn(() => ({ id: run.handedOff }));
   const deps = {
     sessionManager: sm,
     taskManager: () => ({ submit }),
+    getTaskExecutionContext: () => ({ taskRunId: run.taskRunId }),
   } as unknown as ReflectionDeps;
-  const runCtx = { session, chatId: "chat-1", conversationScope: "chat-1", identityKey: "id-1" } as unknown as EngineRunContext;
+  const runCtx = {
+    session, chatId: "chat-1", conversationScope: "chat-1", identityKey: "id-1",
+    userId: "sender-1", toolExecMode: run.toolExecMode,
+  } as unknown as EngineRunContext;
   const params: PlanPhaseParams = {
     mode: "interactive",
     agentState: createInitialState(SAID),
@@ -119,5 +133,26 @@ describe("the interactive goal handoff after a tool turn", () => {
     expect(options["userContent"]).toEqual(said);
     expect(options["forceSharedPlanning"]).toBe(true);
     expect(options["goalTree"]).toBeUndefined();
+  });
+});
+
+// The handed-off task does the writes the person asked for: they are still the
+// one to ask (REQUIRE_EDIT_CONFIRMATION), and only where there was someone.
+describe("who the handed-off task may ask", () => {
+  const background = (taskRunId: string, handedOff: string) =>
+    handoff(SAID, [], toolTurn, { toolExecMode: "background", taskRunId, handedOff });
+
+  it("the sender of an interactive run", async () => {
+    await handoff(SAID, [], toolTurn, { toolExecMode: "interactive", taskRunId: "run-i", handedOff: "child-i" });
+    expect(waitingPersonOf("child-i")).toEqual({ userId: "sender-1" });
+  });
+
+  it("the sender a background run already had, and nobody when it had none", async () => {
+    noteWaitingPerson({ id: "chat-task" }, { userId: "sender-2" });
+    await background("chat-task", "child-of-chat");
+    await background("daemon-task", "child-of-daemon");
+
+    expect(waitingPersonOf("child-of-chat")).toEqual({ userId: "sender-2" });
+    expect(waitingPersonOf("child-of-daemon")).toBeUndefined();
   });
 });

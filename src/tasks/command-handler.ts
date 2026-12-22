@@ -23,7 +23,7 @@ import { parseRecoveryIntent } from "./orchestrator-intent-parser.js";
 import type { IVault } from "../vault/vault.interface.js";
 import type { VaultRegistry } from "../vault/vault-registry.js";
 import { ShellExecTool } from "../agents/tools/shell-exec.js";
-import { requestWriteConfirmation } from "../agents/orchestrator-write-gate.js";
+import { requestWriteConfirmation, noteWaitingPerson } from "../agents/orchestrator-write-gate.js";
 import type { CampaignStatusSnapshot } from "../campaign/campaign-status.js";
 import { formatCampaignStatus, formatGuardianStatus, formatMeasurement } from "../campaign/campaign-status.js";
 import type { RealTreeGuardianSnapshot } from "../daemon/real-tree-guardian.js";
@@ -660,9 +660,9 @@ export class CommandHandler {
 
     // Default: submit as a goal task
     const prompt = args.join(" ").slice(0, 2000);
-    await this.taskManager.submit(chatId, GOAL_RUN_CHANNEL, prompt, {
+    noteWaitingPerson(this.taskManager.submit(chatId, GOAL_RUN_CHANNEL, prompt, {
       userId: this.getIdentityKey(chatId, userId),
-    });
+    }), caller);
     await this.channel.sendText(chatId, `Goal submitted: ${prompt.slice(0, 80)}`);
   }
 
@@ -925,7 +925,7 @@ export class CommandHandler {
     if (success) {
       await this.channel.sendText(chatId, `Task ${taskId} paused. Resuming automatically...`);
       setTimeout(() => {
-        void this.taskManager.resumeTask(taskId!);
+        noteWaitingPerson(this.taskManager.resumeTask(taskId!), caller);
       }, 500);
     } else {
       await this.channel.sendText(chatId, `Could not pause task ${taskId}. It may not be running.`);
@@ -947,7 +947,7 @@ export class CommandHandler {
       return;
     }
 
-    const result = this.taskManager.resumeTask(taskId);
+    const result = noteWaitingPerson(this.taskManager.resumeTask(taskId), caller);
     if (result) {
       await this.channel.sendText(chatId, `Task ${taskId} resumed.`);
       return;

@@ -304,6 +304,11 @@ export class HubChannel implements IChannelAdapter {
     await owner.sendMarkdown(chatId, `📎 ${attachment.type}: ${attachment.name}${where}`);
   }
 
+  /** Whether the member that owns this chat can put a question to it. */
+  canRequestConfirmation(chatId: string): boolean {
+    return this.ownerOf(chatId).requestConfirmation !== undefined;
+  }
+
   requestConfirmation(req: ConfirmationRequest): Promise<string> {
     const owner = this.ownerOf(req.chatId);
     if (!owner.requestConfirmation) {

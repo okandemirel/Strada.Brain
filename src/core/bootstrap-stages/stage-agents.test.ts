@@ -13,6 +13,7 @@ import {
   initializeDeploymentStage,
 } from "./stage-agents.js";
 import { installUsageLedgerHarness } from "../../tests/helpers/usage-ledger-harness.js";
+import { waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
 
 // The real rate limiter (usage-ledger harness) logs through the process logger.
 vi.mock("../../utils/logger.js", () => {
@@ -135,7 +136,7 @@ describe("initializeMultiAgentDelegationStage — agent enabled, fully injected 
 
   it("the background submitter hands the agent's id to the task, so its spend reaches the agent's cap (audit 03.5)", async () => {
     const fakeAgentManager = { setBackgroundTaskSubmitter: vi.fn(), setTaskManager: vi.fn(), setDelegationFactory: vi.fn() };
-    const submit = vi.fn();
+    const submit = vi.fn(() => ({ id: "task_of_agent_7" }));
     const deps = {
       createAgentRegistry: vi.fn(() => ({ initialize: vi.fn() })),
       createAgentBudgetTracker: vi.fn(() => ({ initialize: vi.fn() })),
@@ -163,6 +164,8 @@ describe("initializeMultiAgentDelegationStage — agent enabled, fully injected 
     const submitter = fakeAgentManager.setBackgroundTaskSubmitter.mock.calls[0]![0] as (m: unknown, a: unknown, o: unknown) => void;
     submitter({ chatId: "c1", channelType: "cli", text: "do it", userId: "u1" }, { id: "agent_7" }, {});
     expect(submit).toHaveBeenCalledWith("c1", "cli", "do it", expect.objectContaining({ agentId: "agent_7", userId: "u1" }));
+    // REQUIRE_EDIT_CONFIRMATION: the sender is the one this task may ask.
+    expect(waitingPersonOf("task_of_agent_7")).toEqual({ userId: "u1" });
   });
 
   it("calls agentRegistry.initialize() during stage boot", async () => {
