@@ -326,6 +326,8 @@ export interface CampaignMilestone {
   gddClaims?: string[];
   /** When this milestone's current run began (epoch ms) — the time-box clock. */
   startedAtMs?: number;
+  /** Time spent waiting for the budget window, for the time-box clock it names (campaign-budget-wait). */
+  budgetWait?: { clock: number; taskId: string; seenAt: number; waitedMs: number };
   /**
    * When the CURRENT attempt at this milestone was submitted (every submit,
    * bounces included). The proof readers measure freshness against this: a

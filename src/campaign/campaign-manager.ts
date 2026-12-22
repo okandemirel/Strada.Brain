@@ -53,6 +53,7 @@ import { projectRelativeTarget } from "../security/path-guard.js";
 import { assessSceneHygiene, renderSceneHygiene } from "./scene-hygiene.js";
 import { readPlaythroughVerdict, describePlaythrough, playthroughDirective, PLAYER_PLAYTHROUGH_VERDICT_REL } from "./playthrough-verdict.js";
 import { withWorstPerf } from "./playthrough-worst-perf.js";
+import { holdForBudget, workedMs } from "./campaign-budget-wait.js";
 import { gddPlatform, buildSatisfiesTarget, artifactIsForeign, hostTarget, type BuildTarget } from "./gdd-platform.js";
 import { identityAnswersSpec, readProjectIdentity } from "./project-identity.js";
 import { describeNegativeControls, runNegativeControls } from "./negative-controls.js";
@@ -3631,6 +3632,9 @@ export class CampaignManager {
     // one sub-goal's note while every provider was healthy; nothing was going
     // to retry it, and the campaign waited 22 minutes for a ghost before
     // judging. The words defer only while the chain is actually cooling.
+    if (holdForBudget({ tasks: this.taskManager, taskId: campaign.draftTaskId, status, output,
+      recheck: (waitMs) => void setTimeout(() => this.enqueueSettle(campaign.id, () => this.reconcileDraftAfterSettle(campaign.id, status, output)), waitMs).unref?.(),
+      resubmit: (parked) => { const again = this.taskManager.retryTask(parked.id); if (again) this.adoptTask(campaign, again.id); else this.submitDraft(campaign); } })) return;
     const namesRetry = /Reaped:|Auto-retry \d+\/\d+/i.test(output);
     const providerWording = /provider_unavailable|All providers (failed|are in cooldown)/i.test(output);
     const executorWillRetry = namesRetry || (providerWording && allProvidersCoolingDownMs() > 0);
@@ -3972,7 +3976,7 @@ export class CampaignManager {
    * every settle was adopted). Returns true when it escalated.
    */
   private async escalateIfPastTimeBox(campaign: Campaign, milestone: CampaignMilestone): Promise<boolean> {
-    const elapsedMs = milestone.startedAtMs ? Date.now() - milestone.startedAtMs : 0;
+    const elapsedMs = workedMs(milestone);
     const escalations = milestone.timeBoxEscalations ?? 0;
     if (elapsedMs <= this.milestoneTimeBoxMs) return false;
     // WAS ANYONE STILL WORKING when this began? A settle path calls this with
@@ -4158,6 +4162,9 @@ export class CampaignManager {
     output: string,
     opts: { countAttempt: boolean },
   ): Promise<void> {
+    if (holdForBudget({ tasks: this.taskManager, taskId: milestone.taskId, milestone, status, output,
+      recheck: (waitMs) => this.scheduleReconcile(campaign.id, milestone.id, status, output, waitMs),
+      resubmit: () => this.submitCurrentMilestone(campaign, { countAttempt: false }) })) return void this.persist(campaign);
     // Defense in depth against the false-green chain: a task can settle
     // "completed" while its result is an honest terminal failure report
     // ("blocked: the bridge is down, nothing was verified"). That is not a
