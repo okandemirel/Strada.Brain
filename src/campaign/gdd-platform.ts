@@ -82,6 +82,12 @@ const ANY_PLATFORM = String.raw`(?:windows|android|mac(?:\s?os)?|osx|ios|linux|s
 /** "Windows and Mac", "PC / Android": one list of platforms. */
 const LISTED_AFTER_RE = new RegExp(String.raw`^\s*(?:,|/|&|\+|\band\b|\bor\b|\bthen\b|\bve\b)\s*${ANY_PLATFORM}\b`, "i");
 const LISTED_BEFORE_RE = new RegExp(String.raw`\b${ANY_PLATFORM}\s*(?:,|/|&|\+|\band\b|\bor\b|\bthen\b|\bve\b)\s*$`, "i");
+/** A list whose other name could be nothing but a platform. */
+const UNAMBIGUOUS = String.raw`(?:macos|osx|ios|linux|steamos|webgl|html5|iphone|ipad|pc|steam|google play|app store)`;
+const UNAMBIGUOUS_AFTER_RE = new RegExp(String.raw`^\s*(?:,|/|&|\+|\band\b|\bor\b|\bve\b)\s*${UNAMBIGUOUS}\b`, "i");
+const UNAMBIGUOUS_BEFORE_RE = new RegExp(String.raw`\b${UNAMBIGUOUS}\s*(?:,|/|&|\+|\band\b|\bor\b|\bve\b)\s*$`, "i");
+/** "android için", "windows ve mac sürümü". */
+const TURKISH_FOR_IT_RE = new RegExp(String.raw`^(?:['’]\p{L}+)?(?:\s*(?:,|/|\bve\b)\s*${ANY_PLATFORM})*\s+(?:için(?!de)|sürüm)`, "iu");
 /** Release wording in front of the name. */
 const RELEASE_BEFORE_RE =
   /(?:\b(?:platforms?|targets?)\s*(?:[:=|–—-]|\bis\b|\bare\b)|\b(?:release[sd]?|releasing|launch(?:es|ing)?|ship(?:s|ped|ping)?|publish(?:ed|ing)?|available|port(?:s|ed|ing)?|build(?:s|ing)?|run(?:s|ning)?)\s+(?:on|to|for)|\bsupport(?:s|ed|ing)?)\s*(?:the\s+)?$/i;
@@ -116,6 +122,9 @@ function namesAPlatform(text: string, at: number, length: number): boolean {
     if (PLATFORM_HEADING_RE.test(line)) return true;
     if (line.startsWith("#")) break;
   }
+  // In lower case too: "for android and ios", "android için bir oyun".
+  if (TURKISH_FOR_IT_RE.test(after) || (/\bfor\s+$/i.test(before) && /^\s*(?:$|[.,;!?)\n])/.test(after))) return true;
+  if (UNAMBIGUOUS_AFTER_RE.test(after) || UNAMBIGUOUS_BEFORE_RE.test(before)) return true;
   if (!/^\p{Lu}/u.test(word)) return false;
   if (NAME_AFTER_RE.test(after) || NAME_BEFORE_RE.test(before)) return true;
   if (/\b(?:an?|this|the)\s+$/i.test(before) && A_GAME_FOR_IT_RE.test(after)) return true;

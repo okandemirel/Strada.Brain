@@ -245,3 +245,18 @@ describe("gddPlatform — a platform's name that is also an ordinary word", () =
     expect(gddPlatform(text).targets).toEqual(targets);
   });
 });
+
+describe("gddPlatform — a platform written in lower case", () => {
+  it.each([
+    ["a puzzle game for android and ios", ["android", "ios"]],
+    ["android için bir bulmaca oyunu", ["android"]],
+    ["a puzzle game for android", ["android"]],
+    ["Oyun windows ve mac için.", ["windows", "macos"]],
+  ])("%s", (text, targets) => {
+    expect(gddPlatform(text).targets).toEqual(targets);
+  });
+
+  it.each(["armour for android guards", "proton and android weapons", "windows içinde bir kedi"])("asks for nothing: %s", (text) => {
+    expect(gddPlatform(text).targets).toEqual([]);
+  });
+});
