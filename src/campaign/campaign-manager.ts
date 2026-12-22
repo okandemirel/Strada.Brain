@@ -7451,7 +7451,7 @@ export class CampaignManager {
             artifactPath: built.artifactPath,
           });
         } else {
-          artifacts.push({ target: target ?? built.target, artifactPath: built.artifactPath });
+          artifacts.push({ target: target ?? built.target, artifactPath: built.artifactPath, ...(built.iosSdk ? { iosSdk: built.iosSdk } : {}) });
         }
       }
       if (!primary) {

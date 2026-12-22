@@ -11590,13 +11590,51 @@ describe("CampaignManager", () => {
         installAnswer(runId, artifactPath, platform, artifactPath === device
           ? { ok: false, installed: false, launched: false, stillRunning: null, screenshotPath: null, reasons: ["this build is for the Device SDK."] }
           : {}), { target: "iOS", artifactPath: device }, undefined,
-        () => ({ build: async () => ({ ran: true, ok: true, target: "iOS", artifactPath: exported("ios-simulator", "iphonesimulator") }) }));
+        // The builder's answer as the producer stamps it: a receipt for THIS run.
+        () => ({
+          build: async (runId: string) => {
+            const out = exported("ios-simulator", "iphonesimulator");
+            const receipt = JSON.stringify({
+              schemaVersion: 1, runId, kind: "player-build", medium: "builder", revision: "", target: "ios",
+              artifactSha256: artifactDigest(out), execution: { completed: true, exitCode: 0, timedOut: false },
+              payload: { iosSdk: "simulator" },
+            });
+            return { ran: true, ok: true, target: "ios", artifactPath: out, iosSdk: "simulator", receipt };
+          },
+        }));
       await settleFinal(id);
       const text = await delivered(id);
+      const ledger = new EvidenceLedger(join(projectRoot, ".strada", "campaign-evidence.db"));
+      try {
+        const records = ledger.forMilestone(id, storage.get(id)!.milestones[2]!.id);
+        const exportBuild = records.filter((r) => r.kind === "player-build" && r.recordSha256);
+        expect(exportBuild.map((r) => r.refusal ?? "admitted")).toEqual(["admitted"]);
+      } finally {
+        ledger.close();
+      }
       expect(text).toContain("ON A DEVICE (ios): installed and ran");
       expect(text).toContain("a simulator export built for this trial");
       expect(installs.map((i) => i.artifactPath)).toEqual([device, join(projectRoot, "Builds", "ios-simulator")]);
       expect(storage.get(id)!.milestones[2]!.buildVerdict?.artifactPath).toBe(device);
+    });
+
+    it("builds no second export when the delivery build already states the Simulator SDK", async () => {
+      const out = join(projectRoot, "Builds", "ios");
+      mkdirSync(join(out, "Unity-iPhone.xcodeproj"), { recursive: true });
+      writeFileSync(join(out, "Unity-iPhone.xcodeproj", "project.pbxproj"), "SDKROOT = iphonesimulator;");
+      let exportsAsked = 0;
+      const { id } = await toFinalSprint("# GDD\n\nShips on iOS.", (runId, artifactPath, platform) =>
+        installAnswer(runId, artifactPath, platform, {
+          ok: false, installed: false, launched: false, stillRunning: null, screenshotPath: null, reasons: ["xcodebuild failed."],
+        }), undefined,
+        () => ({ ran: true, ok: true, target: "iOS", artifactPath: out, iosSdk: "simulator" }),
+        () => {
+          exportsAsked++;
+          return { unavailable: "not to be asked" };
+        });
+      await settleFinal(id);
+      expect(await delivered(id)).toContain("NOT TRIED ON A DEVICE (ios): xcodebuild failed.");
+      expect(exportsAsked).toBe(0);
     });
 
     it("a desktop design is untouched: nothing is installed and the report does not mention a device", async () => {

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { looksLikePlayer } from "../core/bootstrap-stages/stage-runtime.js";
+import { looksLikePlayer, parsePlayerBuildOutput } from "../core/bootstrap-stages/stage-runtime.js";
 import {
   deviceArtifactsOf, deviceDefectClause, deviceReportLines, installBinding, readInstall, runDeviceStage, type DeviceInstaller, type SimulatorExport,
 } from "./device-run.js";
@@ -179,7 +179,11 @@ describe("an iOS export the simulator will not take", () => {
   const refusal = verdict({ ok: false, installed: false, launched: false, stillRunning: null, reasons: [WHY] });
 
   /** The stage on one iOS export; `answers` are what each install says, in order. */
-  async function stage(source: SimulatorExport | undefined, answers: string[] = [refusal, verdict({})]) {
+  async function stage(
+    source: SimulatorExport | undefined,
+    answers: string[] = [refusal, verdict({})],
+    opts: { buildDecision?: EvidenceDecision; iosSdk?: string } = {},
+  ) {
     const root = tmp();
     const delivered = xcodeExport(root);
     const installed: string[] = [];
@@ -194,11 +198,13 @@ describe("an iOS export the simulator will not take", () => {
         },
         ...(source === undefined ? {} : { simulatorExport: () => source }),
       },
-      artifacts: [{ platform: "ios", artifactPath: delivered }],
+      artifacts: deviceArtifactsOf("Ships on iOS.", {
+        ran: true, ok: true, target: "ios", artifactPath: delivered, ...(opts.iosSdk === undefined ? {} : { iosSdk: opts.iosSdk }),
+      }),
       ticketed: async (binding, run, onDecision) => {
         asked.push(binding.kind);
         const { value } = await run(`run-${asked.length}`);
-        onDecision(admitted);
+        onDecision(binding.kind === "player-build" ? (opts.buildDecision ?? admitted) : admitted);
         return value;
       },
     });
@@ -236,6 +242,24 @@ describe("an iOS export the simulator will not take", () => {
     const [line] = deviceReportLines("Ships on iOS.", runs);
     expect(line).toContain("NOT TRIED ON A DEVICE (ios): this build is for the Device SDK");
     expect(line).toContain("Update Strada.Core");
+  });
+
+  it("an export whose build receipt is missing or refused is not installed", async () => {
+    for (const refusalCode of ["EVIDENCE_MISSING", "SOURCE_DIRTY"] as const) {
+      const { runs, installed, delivered } = await stage(exportAt("/p/Builds/ios-simulator"), undefined, {
+        buildDecision: { admitted: false, refusal: refusalCode, detail: "invented" },
+      });
+      expect(installed).toEqual([delivered]);
+      expect(runs[0]!.status).toBe("not-tried");
+      expect(runs[0]!.note).toContain(refusalCode);
+    }
+  });
+
+  it("builds nothing more when the delivered build already states the Simulator SDK", async () => {
+    const built = parsePlayerBuildOutput('```json\n{"ok":true,"result":{"target":"ios","iosSdk":"simulator"},"artifact":null}\n```');
+    expect(built.iosSdk).toBe("simulator");
+    const { asked } = await stage(exportAt("/x"), [refusal], { iosSdk: built.iosSdk });
+    expect(asked).toEqual(["player-install"]);
   });
 
   it("a server whose builder has no such option is named in the line", async () => {

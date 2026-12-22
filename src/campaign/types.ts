@@ -765,7 +765,9 @@ export interface PlayerBuildEvidence {
    * platform was built and never played, and a player that crashed at launch
    * there was invisible to the gate (Codex 2026-09-12 W#11).
    */
-  readonly artifacts?: ReadonlyArray<{ readonly target?: string; readonly artifactPath: string }>;
+  readonly artifacts?: ReadonlyArray<{ readonly target?: string; readonly artifactPath: string; readonly iosSdk?: string }>;
+  /** The SDK the builder says an iOS export was made for; an older one says none. */
+  readonly iosSdk?: string;
   /** The build tool ran to a verdict (ok or failed). false = could not run / not attempted. */
   ran: boolean;
   ok?: boolean;

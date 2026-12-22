@@ -72,26 +72,33 @@ export interface DeviceRunEvidence {
   readonly note?: string;
 }
 
+export interface MobileArtifact {
+  readonly platform: MobilePlatform;
+  readonly artifactPath: string;
+  /** The builder stated this is already a Simulator-SDK export: there is no other one to make. */
+  readonly simulatorSdk?: true;
+}
+
 /** The mobile artifacts a handheld design's proven build left, one per platform. */
 export function deviceArtifactsOf(
   gddText: string | undefined,
   build: PlayerBuildEvidence | undefined,
-): Array<{ platform: MobilePlatform; artifactPath: string }> {
+): MobileArtifact[] {
   if (!asksForMobile(gddText) || build === undefined) return [];
   // Each listed artifact was proven on its own, whatever the first platform's
   // build did; the single artifactPath is only as good as the build's verdict.
   const built = build.artifacts?.length
     ? build.artifacts
     : build.ran === true && build.ok === true && build.artifactPath
-      ? [{ target: build.target, artifactPath: build.artifactPath }]
+      ? [{ target: build.target, artifactPath: build.artifactPath, iosSdk: build.iosSdk }]
       : [];
-  const byPlatform = new Map<MobilePlatform, string>();
-  for (const { target, artifactPath } of built) {
-    const platform = targetOfBuild(target) ?? targetOfBuild(artifactPath);
-    if (platform === undefined || !MOBILE_TARGETS.has(platform)) continue;
-    if (!byPlatform.has(platform as MobilePlatform)) byPlatform.set(platform as MobilePlatform, artifactPath);
+  const byPlatform = new Map<MobilePlatform, MobileArtifact>();
+  for (const { target, artifactPath, iosSdk } of built) {
+    const platform = (targetOfBuild(target) ?? targetOfBuild(artifactPath)) as MobilePlatform | undefined;
+    if (platform === undefined || !MOBILE_TARGETS.has(platform) || byPlatform.has(platform)) continue;
+    byPlatform.set(platform, { platform, artifactPath, ...(iosSdk === "simulator" ? { simulatorSdk: true as const } : {}) });
   }
-  return [...byPlatform].map(([platform, artifactPath]) => ({ platform, artifactPath }));
+  return [...byPlatform.values()];
 }
 
 /** The ticket one install is dispatched under. */
@@ -131,7 +138,7 @@ function isDirectory(path: string): boolean {
 export interface DeviceStage {
   readonly projectRoot: string;
   readonly installer: DeviceInstaller;
-  readonly artifacts: ReadonlyArray<{ platform: MobilePlatform; artifactPath: string }>;
+  readonly artifacts: readonly MobileArtifact[];
   readonly ticketed: <T>(
     binding: ReturnType<typeof installBinding> | { kind: "player-build"; medium: "builder"; target: "ios" },
     run: (runId: string) => Promise<{ value: T; receipt?: string }>,
@@ -142,9 +149,9 @@ export interface DeviceStage {
 /** The stage: each artifact installed under its own ticket, one after the other. */
 export async function runDeviceStage(params: DeviceStage): Promise<DeviceRunEvidence[]> {
   const runs: DeviceRunEvidence[] = [];
-  for (const { platform, artifactPath } of params.artifacts) {
+  for (const { platform, artifactPath, simulatorSdk } of params.artifacts) {
     const run = await installOne(params, platform, artifactPath);
-    const refusedBySimulator = platform === "ios" && run.status === "not-tried" && run.targetKind === "simulator";
+    const refusedBySimulator = platform === "ios" && !simulatorSdk && run.status === "not-tried" && run.targetKind === "simulator";
     runs.push(refusedBySimulator ? await onSimulatorExport(params, run) : run);
   }
   return runs;
@@ -194,8 +201,8 @@ async function onSimulatorExport(params: DeviceStage, delivered: DeviceRunEviden
   } catch (err) {
     return without(`a simulator export could not be made: ${why(err)}`);
   }
-  // A missing receipt is not held against the export: the install of it is receipted itself.
-  const refused = decision?.admitted === false && decision.refusal !== "EVIDENCE_MISSING"
+  // A build with no receipt is refused too: whatever an earlier run left in the folder would be reported as tried.
+  const refused = decision?.admitted === false
     ? `its build receipt was refused (${decision.refusal}: ${decision.detail})`
     : undefined;
   if (refused !== undefined || built.ok !== true || !built.artifactPath) {
