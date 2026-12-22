@@ -206,13 +206,13 @@ describe("what is remembered", () => {
     store.settle(task, "completed");
   };
 
-  it("counts a yes when its task completes, and never a cancelled one", () => {
+  it("counts a yes when its task completes, and not before", () => {
     const store = new ChatWorkStore(new Database(":memory:"));
     used(store, "t1", true);
     expect(earned(store)).toBe(0);
-    store.settle("t1", "cancelled");
-    expect(earned(store)).toBe(0);
     completed(store, "t2");
+    expect(earned(store)).toBe(1);
+    // t1 never ends (cancelled, or blocked and left): its yes stays uncounted.
     expect(earned(store)).toBe(1);
   });
 

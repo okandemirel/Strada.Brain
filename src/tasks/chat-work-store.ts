@@ -128,9 +128,9 @@ export class ChatWorkStore {
   /**
    * The task has ended. Completed: its yes answers count, and what trust
    * approved is returned as a line for the final message. Failed: every kind it
-   * used starts again. Cancelled: nothing counts either way.
+   * used starts again. A task that ends neither way counts for nothing.
    */
-  settle(taskId: string, outcome: "completed" | "failed" | "cancelled"): string | undefined {
+  settle(taskId: string, outcome: "completed" | "failed"): string | undefined {
     const uses = this.db.prepare("SELECT project, person, kind, yes, paths FROM chat_task_use WHERE task_id = ?")
       .all(taskId) as Use[];
     if (uses.length === 0) return undefined;
@@ -138,8 +138,10 @@ export class ChatWorkStore {
     const trusted = new Map<TrustKind, number>();
     for (const use of uses) {
       if (!isTrustKind(use.kind)) continue;
-      if (outcome === "failed") this.forget(use.project, use.person, use.kind);
-      if (outcome !== "completed") continue;
+      if (outcome === "failed") {
+        this.forget(use.project, use.person, use.kind);
+        continue;
+      }
       const paths = JSON.parse(use.paths) as string[];
       if (use.yes) {
         this.db.prepare(

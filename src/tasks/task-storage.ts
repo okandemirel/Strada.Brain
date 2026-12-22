@@ -188,7 +188,6 @@ export class TaskStorage {
   markCancelled(id: TaskId, reason?: Task["cancelReason"]): void {
     this.ensureConnection();
     this.getStmt("updateCancelled").run(TaskStatus.cancelled, reason ?? null, Date.now(), id);
-    this.chatWork!.settle(id, "cancelled");
   }
 
   /**
