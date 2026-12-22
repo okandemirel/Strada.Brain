@@ -161,6 +161,25 @@ fn run(case: &Case) -> Result<Value, JsError> {
                 .collect();
             sanitizer::create_sanitization_report(&results, &utf8(&a[1]))
         }
+        "depth" => {
+            let array = a[0] == Value::from("array");
+            let mut value = Value::from("x");
+            for _ in 0..a[1].as_number().unwrap() as usize {
+                value = if array {
+                    Value::Array(vec![value])
+                } else {
+                    Value::Object([("next", value)].into_iter().collect())
+                };
+            }
+            let said = |walked: Result<Value, JsError>| match walked {
+                Ok(_) => Value::from("ok"),
+                Err(e) => format!("{:?}: {}", e.kind, e.message).into(),
+            };
+            list([
+                said(patterns::redact_secrets_deep(&value)),
+                said(sanitizer::sanitize_secrets_deep(&value)),
+            ])
+        }
         "deep" => {
             let value = &a[0];
             // The fixture writes `undefined` as `$js`.
@@ -258,7 +277,7 @@ fn redacts_what_the_original_redacts() {
         EVENTS.with_borrow_mut(|e| e.push(n));
     })));
     let cases = packed_cases("redaction.json");
-    assert_eq!(cases.len(), 2337);
+    assert_eq!(cases.len(), 2341);
     let cases = declared_differences(cases);
     check(&cases, |case| match run(case) {
         Ok(value) => Outcome::Ok(value),

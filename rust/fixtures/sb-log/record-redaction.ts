@@ -256,6 +256,24 @@ values.forEach((value, i) =>
   ]),
 );
 
+// Where the deep walks give up. Node's own boundary moves with the caller's depth and with how
+// warm the function is (cold, from a module's top level: 3,125 nested objects, 1,562 arrays; by
+// this point of this recording 5,000 objects still pass), so both sides stay well clear.
+for (const [kind, n] of [["object", 2500], ["object", 16_000], ["array", 1000], ["array", 8000]] as const) {
+  add(`depth ${kind} ${n}`, "depth", [kind, n], () => {
+    let value: unknown = "x";
+    for (let i = 0; i < n; i++) value = kind === "array" ? [value] : { next: value };
+    return [redactSecretsDeep, sanitizeSecretsDeep].map((walk) => {
+      try {
+        walk(value);
+        return "ok";
+      } catch (error: any) {
+        return `${error.name}: ${error.message}`;
+      }
+    });
+  });
+}
+
 // Text assembled at random from fragments of what the patterns look for.
 const fragments = [
   "sk-", "proj-", "ant-api03-", "oc_sk_", "ghp_", "github_pat_", "xoxb-", "AKIA", "N", "M", ".", ":", "@", "/", "//", "\\", " ", "\n", "\t", "=", '"', "'", ";", "&", "(", "$&", "-", "_", "+", "eyJ", "Bearer", "basic ", "postgres://", "mongodb://", "redis://",
