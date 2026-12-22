@@ -164,10 +164,10 @@ function setup(
   };
 
   let profiles: InstanceType<typeof UserProfileStore> | undefined;
+  let profilesDb: Database.Database | undefined;
   if (options.autonomousInProfile) {
-    const db = new Database(join(dir, "profiles.db"));
-    profiles = new UserProfileStore(db);
-    cleanups.push(() => db.close());
+    profilesDb = new Database(join(dir, "profiles.db"));
+    profiles = new UserProfileStore(profilesDb);
   }
 
   const orch: Orch = new Orchestrator({
@@ -204,6 +204,7 @@ function setup(
     router.dispose();
     await executor.shutdown();
     storage.close();
+    profilesDb?.close(); // before the directory goes: Windows keeps an open file
     // The directory is the first process's to remove.
     if (!options.restart) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   });

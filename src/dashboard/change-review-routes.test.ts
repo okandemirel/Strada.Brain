@@ -178,7 +178,8 @@ describe("change-review routes: a rejection reverts the project", () => {
 
   it("takes back the trust that let an undone change through (ADR-017)", async () => {
     const reviewId = await publishRun();
-    const project = realpathSync(source);
+    // native, as the route resolves it: only that expands a short Windows name.
+    const project = realpathSync.native(source);
     chatWorkStore().use("t1", project, "sender", "unkept-overwrite", true, ["Assets/Scripts/Existing.cs"]);
     chatWorkStore().settle("t1", "completed");
     expect(chatWorkStore().streak(project, "sender", "unkept-overwrite")).toBe(1);

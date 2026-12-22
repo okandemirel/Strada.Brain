@@ -23,7 +23,8 @@ const CHAT = "group-7";
 const SENDER = "sender-1";
 
 function chatProject() {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "strada-gate-books-")));
+  // native, as the gate resolves it: only that expands a short Windows name.
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "strada-gate-books-")));
   const storage = new TaskStorage(join(dir, "tasks.db"));
   storage.initialize();
   const answers: string[] = [];
