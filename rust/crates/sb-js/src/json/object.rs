@@ -1,0 +1,118 @@
+//! A plain object's own properties in the order JavaScript lists them: array indices (`0` to
+//! `2^32-2`) ascending, then the other keys in the order they were added.
+
+use indexmap::IndexMap;
+
+use super::Value;
+use crate::JsString;
+
+#[derive(Clone, Debug, Default)]
+pub struct Object {
+    entries: IndexMap<JsString, Value>,
+    indices: usize,
+}
+
+/// The number an array-index key stands for.
+fn array_index(key: &JsString) -> Option<u32> {
+    let units = key.units();
+    let digit = |u: u16| char::from_u32(u32::from(u)).and_then(|c| c.to_digit(10));
+    if units.is_empty()
+        || units.len() > 10
+        || (units.len() > 1 && digit(*units.first()?) == Some(0))
+    {
+        return None;
+    }
+    units
+        .iter()
+        .try_fold(0_u32, |n, &u| n.checked_mul(10)?.checked_add(digit(u)?))
+        .filter(|&n| n != u32::MAX)
+}
+
+impl Object {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `.len()` is `Object.keys(o).length`.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn get(&self, key: impl Into<JsString>) -> Option<&Value> {
+        self.entries.get(&key.into())
+    }
+
+    pub fn get_mut(&mut self, key: impl Into<JsString>) -> Option<&mut Value> {
+        self.entries.get_mut(&key.into())
+    }
+
+    pub fn contains_key(&self, key: impl Into<JsString>) -> bool {
+        self.entries.contains_key(&key.into())
+    }
+
+    /// Assigns a property: an existing key keeps its place.
+    pub fn insert(&mut self, key: impl Into<JsString>, value: impl Into<Value>) -> Option<Value> {
+        let key = key.into();
+        let is_index = array_index(&key).is_some();
+        let old = self.entries.insert(key, value.into());
+        if old.is_none() && is_index {
+            self.indices += 1;
+        }
+        old
+    }
+
+    /// `delete o[key]`; assigned again, the key goes to the end.
+    pub fn remove(&mut self, key: impl Into<JsString>) -> Option<Value> {
+        let key = key.into();
+        let old = self.entries.shift_remove(&key);
+        if old.is_some() && array_index(&key).is_some() {
+            self.indices -= 1;
+        }
+        old
+    }
+
+    /// `Object.entries(o)`.
+    pub fn iter(&self) -> impl Iterator<Item = (&JsString, &Value)> {
+        let mut indices: Vec<(u32, (&JsString, &Value))> = Vec::new();
+        if self.indices > 0 {
+            indices = self
+                .entries
+                .iter()
+                .filter_map(|(k, v)| Some((array_index(k)?, (k, v))))
+                .collect();
+            indices.sort_unstable_by_key(|(n, _)| *n);
+        }
+        let named = self.indices > 0;
+        indices.into_iter().map(|(_, entry)| entry).chain(
+            self.entries
+                .iter()
+                .filter(move |(k, _)| !named || array_index(k).is_none()),
+        )
+    }
+
+    /// `Object.keys(o)`.
+    pub fn keys(&self) -> impl Iterator<Item = &JsString> {
+        self.iter().map(|(k, _)| k)
+    }
+}
+
+/// Equal when they hold the same properties in the same listed order.
+impl PartialEq for Object {
+    fn eq(&self, other: &Self) -> bool {
+        self.len() == other.len() && self.iter().eq(other.iter())
+    }
+}
+
+impl<K: Into<JsString>, V: Into<Value>> FromIterator<(K, V)> for Object {
+    fn from_iter<I: IntoIterator<Item = (K, V)>>(entries: I) -> Self {
+        let mut object = Object::new();
+        for (key, value) in entries {
+            object.insert(key, value);
+        }
+        object
+    }
+}

@@ -1,0 +1,11 @@
+{"unit":"sb-replay","cases":[
+{"name":"truncate \"\" to 0","op":"truncateText","in":["",0,"..."],"ok":""},
+{"name":"truncate \"short\" to 10","op":"truncateText","in":["short",10,"..."],"ok":"short"},
+{"name":"truncate \"exactly ten\" to 11","op":"truncateText","in":["exactly ten",11,"..."],"ok":"exactly ten"},
+{"name":"truncate \"a long sentence that is cut\" to 10","op":"truncateText","in":["a long sentence that is cut",10,"..."],"ok":"a long sen..."},
+{"name":"truncate \"ığüşöç İstanbul\" to 6","op":"truncateText","in":["ığüşöç İstanbul",6,"…"],"ok":"ığüşöç…"},
+{"name":"truncate \"ab😀cd\" to 4","op":"truncateText","in":["ab😀cd",4,""],"ok":"ab😀"},
+{"name":"truncate \"ab😀cd\" to 6","op":"truncateText","in":["ab😀cd",6,"..."],"ok":"ab😀cd"},
+{"name":"truncate \"tiny limit\" to 2","op":"truncateText","in":["tiny limit",2,"..."],"ok":"ti..."},
+{"name":"truncate \"spaces   here   too\" to 9","op":"truncateText","in":["spaces   here   too",9," [more]"],"ok":"spaces    [more]"}
+]}

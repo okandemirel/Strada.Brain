@@ -1,0 +1,27 @@
+//! JavaScript semantics that the app's data depends on: what Node does with a string, a number,
+//! a JSON text, a sort, a date and a regular expression.
+
+mod collate;
+pub mod date;
+mod depth;
+mod error;
+mod js_string;
+pub mod json;
+#[allow(clippy::all, clippy::disallowed_methods, clippy::string_slice)]
+pub mod jsre;
+pub mod number;
+mod regex;
+mod sort;
+mod text;
+mod timer;
+mod utf16;
+
+pub use collate::locale_compare;
+pub use depth::DepthGuard;
+pub use error::{ErrorKind, JsError};
+pub use js_string::JsString;
+pub use regex::{Captures, Regex};
+pub use sort::sort_by;
+pub use text::{is_js_space, to_locale_lower_case_tr, trim, trim_end, trim_start};
+pub use timer::timer_delay;
+pub use utf16::{char_code_at, cmp16, index_of16, last_index_of16, len16, slice16, substring16};

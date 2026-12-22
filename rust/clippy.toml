@@ -1,0 +1,28 @@
+# The bans of the architecture (sections 2.1, 2.5 and 3). sb-rt is the one crate that may
+# allow the task primitives; a site that may measure bytes says so with its own `allow`.
+allow-unwrap-in-tests = true
+
+disallowed-methods = [
+    { path = "tokio::spawn", reason = "use sb_rt::start or sb_rt::detach", allow-invalid = true },
+    { path = "tokio::task::spawn", reason = "use sb_rt::start or sb_rt::detach", allow-invalid = true },
+    { path = "tokio::task::spawn_local", reason = "use sb_rt::start or sb_rt::detach", allow-invalid = true },
+    { path = "tokio::time::timeout", reason = "a future with side effects is never dropped: use sb_rt::race", allow-invalid = true },
+    { path = "tokio::time::timeout_at", reason = "a future with side effects is never dropped: use sb_rt::race", allow-invalid = true },
+    { path = "tokio::task::AbortHandle::abort", reason = "a signal is observed, never enforced by dropping", allow-invalid = true },
+    { path = "tokio::task::JoinHandle::abort", reason = "a signal is observed, never enforced by dropping", allow-invalid = true },
+    { path = "tokio::runtime::Builder::new_multi_thread", reason = "one current_thread runtime", allow-invalid = true },
+    { path = "tokio::process::Command::kill_on_drop", reason = "cancel does not stop a child today (concurrency-cancel-001)", allow-invalid = true },
+    { path = "std::env::set_var", reason = "the process never changes its environment; give each child its own map" },
+    { path = "std::env::remove_var", reason = "the process never changes its environment; give each child its own map" },
+    { path = "str::len", reason = "text is measured in UTF-16 units: sb_js::len16" },
+    { path = "alloc::string::String::len", reason = "text is measured in UTF-16 units: sb_js::len16" },
+]
+
+disallowed-macros = [
+    { path = "tokio::select", reason = "it drops the losing futures: use sb_rt::race", allow-invalid = true },
+]
+
+disallowed-types = [
+    { path = "tokio::task::JoinSet", reason = "it aborts its tasks when dropped", allow-invalid = true },
+    { path = "tokio::task::LocalSet", reason = "only sb_rt owns the task set", allow-invalid = true },
+]

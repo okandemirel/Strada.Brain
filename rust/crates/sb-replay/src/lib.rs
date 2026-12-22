@@ -1,0 +1,226 @@
+//! Replays the cases recorded from the TypeScript original (`node/record.mjs`) against Rust and
+//! says where the first one differs.
+//!
+//! A fixture is `{"unit": ..., "cases": [{"name", "op", "in", "ok"} or {..., "err": {"name",
+//! "message"}}]}`. What JSON cannot hold is `{"$js": "undefined" | "NaN" | "Infinity" |
+//! "-Infinity" | "-0"}`.
+
+mod diff;
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
+
+pub use diff::{Difference, first_difference};
+use sb_js::json::{self, Object, Value};
+use sb_js::{JsError, JsString};
+
+#[derive(Debug)]
+pub struct Case {
+    pub name: String,
+    pub op: String,
+    pub input: Value,
+    pub expect: Outcome,
+}
+
+/// What a call did: returned a value, or threw.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    Ok(Value),
+    Err { name: String, message: String },
+}
+
+impl Outcome {
+    pub fn ok(value: impl Into<Value>) -> Self {
+        Outcome::Ok(value.into())
+    }
+
+    pub fn error(name: impl Into<String>, message: impl Into<String>) -> Self {
+        Outcome::Err {
+            name: name.into(),
+            message: message.into(),
+        }
+    }
+
+    fn as_value(&self) -> Value {
+        match self {
+            Outcome::Ok(v) => object([("ok", v.clone())]),
+            Outcome::Err { name, message } => object([(
+                "err",
+                object([
+                    ("name", name.as_str().into()),
+                    ("message", message.as_str().into()),
+                ]),
+            )]),
+        }
+    }
+}
+
+impl From<JsError> for Outcome {
+    fn from(e: JsError) -> Self {
+        Outcome::error(format!("{:?}", e.kind), e.message)
+    }
+}
+
+/// An object value from its properties, in order.
+pub fn object<const N: usize>(properties: [(&str, Value); N]) -> Value {
+    Value::Object(properties.into_iter().collect::<Object>())
+}
+
+/// A number as a fixture writes it.
+pub fn number(n: f64) -> Value {
+    let special = if n.is_nan() {
+        "NaN"
+    } else if n == f64::INFINITY {
+        "Infinity"
+    } else if n == f64::NEG_INFINITY {
+        "-Infinity"
+    } else if n == 0.0 && n.is_sign_negative() {
+        "-0"
+    } else {
+        return Value::Number(n);
+    };
+    object([("$js", special.into())])
+}
+
+/// The number a fixture value stands for; `undefined` and anything else is NaN.
+pub fn to_number(value: &Value) -> f64 {
+    if let Value::Number(n) = value {
+        return *n;
+    }
+    match value.get("$js").and_then(Value::as_str) {
+        Some(s) if *s == "Infinity" => f64::INFINITY,
+        Some(s) if *s == "-Infinity" => f64::NEG_INFINITY,
+        Some(s) if *s == "-0" => -0.0,
+        _ => f64::NAN,
+    }
+}
+
+#[derive(Debug)]
+pub enum LoadError {
+    Read(std::io::Error),
+    Json(JsError),
+    Shape(String),
+}
+
+impl fmt::Display for LoadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LoadError::Read(e) => write!(f, "cannot read the fixture: {e}"),
+            LoadError::Json(e) => write!(f, "the fixture is not JSON: {}", e.message),
+            LoadError::Shape(e) => write!(f, "not a fixture: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for LoadError {}
+
+pub fn load(path: &Path) -> Result<Vec<Case>, LoadError> {
+    parse_fixture(&std::fs::read_to_string(path).map_err(LoadError::Read)?)
+}
+
+pub fn parse_fixture(text: &str) -> Result<Vec<Case>, LoadError> {
+    let root = json::parse(text).map_err(LoadError::Json)?;
+    let cases = root
+        .get("cases")
+        .and_then(Value::as_array)
+        .ok_or_else(|| LoadError::Shape("no \"cases\" array".to_owned()))?;
+    cases.iter().enumerate().map(case).collect()
+}
+
+fn case((i, value): (usize, &Value)) -> Result<Case, LoadError> {
+    let bad = |what: &str| LoadError::Shape(format!("case {i}: {what}"));
+    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(JsString::to_string_lossy);
+    let expect = match (value.get("ok"), value.get("err")) {
+        (Some(ok), None) => Outcome::Ok(ok.clone()),
+        (None, Some(err)) => Outcome::Err {
+            name: text(err.get("name")).ok_or_else(|| bad("err without a name"))?,
+            message: text(err.get("message")).ok_or_else(|| bad("err without a message"))?,
+        },
+        _ => return Err(bad("wants one of \"ok\" and \"err\"")),
+    };
+    Ok(Case {
+        name: text(value.get("name")).ok_or_else(|| bad("no name"))?,
+        op: text(value.get("op")).ok_or_else(|| bad("no op"))?,
+        input: value.get("in").cloned().unwrap_or(Value::Undefined),
+        expect,
+    })
+}
+
+#[derive(Debug)]
+pub struct Report {
+    pub total: usize,
+    pub failed: usize,
+    /// The first failing case and where its outcome differs.
+    pub first: Option<String>,
+    /// How many cases of each operation fail.
+    pub failed_by_op: BTreeMap<String, usize>,
+}
+
+impl fmt::Display for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} of {} cases equal",
+            self.total - self.failed,
+            self.total
+        )?;
+        let Some(first) = &self.first else {
+            return Ok(());
+        };
+        write!(f, "\nfirst difference: {first}\nfailing:")?;
+        for (op, count) in &self.failed_by_op {
+            write!(f, " {op}={count}")?;
+        }
+        Ok(())
+    }
+}
+
+/// Runs every case through `run`. A panic counts as a failed case.
+pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
+    let mut report = Report {
+        total: cases.len(),
+        failed: 0,
+        first: None,
+        failed_by_op: BTreeMap::new(),
+    };
+    for (i, case) in cases.iter().enumerate() {
+        let got = catch_unwind(AssertUnwindSafe(|| run(case)))
+            .unwrap_or_else(|_| Outcome::error("panic", "the Rust side panicked"));
+        let (expected, actual) = (case.expect.as_value(), got.as_value());
+        // A value against a thrown error: show both whole.
+        let difference = if std::mem::discriminant(&case.expect) == std::mem::discriminant(&got) {
+            first_difference(&expected, &actual)
+        } else {
+            Some(Difference::whole(&expected, &actual))
+        };
+        if let Some(difference) = difference {
+            report.failed += 1;
+            *report.failed_by_op.entry(case.op.clone()).or_default() += 1;
+            report.first.get_or_insert_with(|| {
+                let input = json::stringify(&case.input).unwrap_or_default();
+                format!(
+                    "case {i} \"{}\" ({}) in {}\n  {difference}",
+                    case.name,
+                    case.op,
+                    sb_js::slice16(&input, 0, Some(400)),
+                )
+            });
+        }
+    }
+    report
+}
+
+/// For tests: replays a fixture file and panics with the first difference. An empty fixture
+/// fails too.
+pub fn assert_replay(path: &Path, run: impl FnMut(&Case) -> Outcome) -> Report {
+    let cases = match load(path) {
+        Ok(cases) => cases,
+        Err(e) => panic!("{}: {e}", path.display()),
+    };
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    let report = replay(&cases, run);
+    assert!(report.failed == 0, "{}: {report}", path.display());
+    report
+}

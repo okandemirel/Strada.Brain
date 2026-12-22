@@ -1,0 +1,26 @@
+//! A deep recursion throws a `RangeError` in Node, which callers catch. In Rust it ends the
+//! process, so every recursive parser and walker counts its depth.
+
+use crate::error::{JsError, range_error};
+
+pub struct DepthGuard {
+    left: usize,
+}
+
+impl DepthGuard {
+    /// `limit` is the depth at which the original throws at that site.
+    pub fn new(limit: usize) -> Self {
+        Self { left: limit }
+    }
+
+    /// Runs one level of the recursion, or gives the error Node gives.
+    pub fn enter<T>(&mut self, level: impl FnOnce(&mut Self) -> T) -> Result<T, JsError> {
+        let Some(left) = self.left.checked_sub(1) else {
+            return Err(range_error("Maximum call stack size exceeded"));
+        };
+        self.left = left;
+        let out = level(self);
+        self.left += 1;
+        Ok(out)
+    }
+}
