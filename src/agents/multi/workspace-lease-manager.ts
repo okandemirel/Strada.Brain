@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, cpSync, rmSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { promises as fsp } from "node:fs";
 import type { Dirent } from "node:fs";
 import { resolve, join, dirname, sep, relative, basename } from "node:path";
@@ -29,6 +29,7 @@ import { leaseHoldsOnlyItsOwn, reflogOnEnv, hashLeasePaths, LEASE_SEED_EMAIL, li
 import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
 import { recoverSeed } from "./lease-seed-recovery.js";
+import { syncUncommittedState } from "./lease-seed-sync.js";
 import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type LeaseBaseline, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readLeaseSeed, writeLeaseSeed, type PersistedLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readCommitLedger, type LeaseCommitLedger } from "./lease-commit-ledger.js";
@@ -172,61 +173,6 @@ async function sameContent(left: string, right: string): Promise<boolean> {
 
 const DEFAULT_WORKTREE_TIMEOUT_MS = 30_000;
 const DEFAULT_SUBMODULE_TIMEOUT_MS = 300_000;
-/**
- * Upper bound on uncommitted paths OUTSIDE the project's own content that are
- * copied into a workspace, so a repo with a huge dirty tree of build output
- * cannot turn every lease into a full project copy.
- *
- * The project's content (Assets/, Packages/, ProjectSettings/, src/, the
- * style profile, .gitmodules) is never counted against it. Audited
- * 2026-09-10: the cap used to apply to everything, and a file the lease was
- * not seeded with is one the agent "wrote blind" — its work is quarantined at
- * commit and deleted with the lease. A Unity project routinely carries more
- * than 2000 uncommitted paths under Assets/, so the agent's edits to the
- * paths past the cut were being thrown away.
- */
-const MAX_UNCOMMITTED_ENTRIES = 2000;
-/** Paths the lease must always be seeded with: the project's own content. */
-const PROJECT_CONTENT_RE = /^(?:\.gitmodules$|style\.json$|Assets[/\\]|Packages[/\\]|ProjectSettings[/\\]|src[/\\])/;
-/** Ceiling for `git status -z` output; a large Unity project runs to hundreds of KB. */
-const GIT_STATUS_MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
-
-interface PorcelainEntry {
-  readonly path: string;
-  readonly deleted: boolean;
-}
-
-/**
- * Parse `git status --porcelain=v1 -uall -z`.
- *
- * NUL-separated rather than line-based because paths may contain newlines, and
- * the line-based form quotes and escapes them instead. Rename and copy entries
- * carry a second NUL-terminated field (the original path) which must be
- * consumed, and whose file has to go from the workspace.
- */
-function parsePorcelainZ(stdout: string): PorcelainEntry[] {
-  const fields = stdout.split("\0");
-  const entries: PorcelainEntry[] = [];
-
-  for (let i = 0; i < fields.length; i++) {
-    const field = fields[i];
-    if (!field || field.length < 4) continue;
-    const x = field[0]!;
-    const y = field[1]!;
-    const path = field.slice(3);
-    if (!path) continue;
-
-    if (x === "R" || x === "C") {
-      const original = fields[++i];
-      if (original) entries.push({ path: original, deleted: x === "R" });
-      entries.push({ path, deleted: false });
-      continue;
-    }
-    entries.push({ path, deleted: x === "D" || y === "D" });
-  }
-
-  return entries;
-}
 /**
  * Engine-generated directories a lease neither copies nor commits unless the
  * operator overrides the list (WORKSPACE_COPY_EXCLUDES). Build caches and
@@ -982,144 +928,15 @@ export class WorkspaceLeaseManager {
 
     const checkedOut = await readHead(this.commandRunner, workspacePath);
     await this.initSubmodules(workspacePath);
-    await this.syncUncommittedState(workspacePath);
-    return checkedOut;
-  }
-
-  /**
-   * Carry the project's uncommitted state into the fresh worktree.
-   *
-   * `git worktree add ... HEAD` seeds from the last commit, so everything the
-   * user has not committed — edits in progress, new files, deletions — is absent
-   * from the workspace the agent works in. Asked to fix a bug in a file the user
-   * just edited, the agent reads the committed version instead and fixes
-   * something that is no longer there.
-   *
-   * Measured: the supported setup flow runs `git submodule add` for Strada.Core
-   * and Strada.MCP and does not commit, so a task started right after setup got
-   * a workspace with no .gitmodules and no framework at all — even with the
-   * submodule checkout above, which has nothing to check out from a HEAD that
-   * predates the install.
-   *
-   * commit() is unaffected: both seed snapshots are taken after this runs, so a
-   * file copied in here and never written to reads as "present at seed time,
-   * not agent work" and does not travel back.
-   */
-  private async syncUncommittedState(workspacePath: string): Promise<void> {
-    const result = await this.commandRunner({
-      command: "git",
-      args: ["-C", this.projectRoot, "status", "--porcelain=v1", "-uall", "-z"],
-      cwd: this.projectRoot,
+    await syncUncommittedState({
+      run: this.commandRunner,
+      projectRoot: this.projectRoot,
+      leaseRoot: this.leaseRoot,
+      workspacePath,
       timeoutMs: this.worktreeTimeoutMs,
-      // This output is data, not a log. The default runner keeps the TAIL when
-      // output grows past its cap, and a Unity project's `git status -uall` runs
-      // to hundreds of kilobytes because Library/ is untracked.
-      //
-      // Measured: a project with thousands of uncommitted paths had its first
-      // entries cut away — .gitmodules, both submodules and every
-      // Assets/Modules file — leaving only Library/. The workspace was seeded
-      // with Unity's cache and none of the project's code, git exited 0, and
-      // nothing reported a thing.
-      maxOutput: GIT_STATUS_MAX_OUTPUT_BYTES,
+      leavesOut: (segment) => this.fallbackExcludes.has(segment) || DERIVED_COPY_EXCLUDES.has(segment),
     });
-
-    if (result.exitCode !== 0) {
-      getLoggerSafe().warn("Could not read uncommitted project state for the workspace", {
-        stderr: result.stderr.trim().slice(0, 300),
-        consequence: "the agent sees the last commit, not the user's working tree",
-      });
-      return;
-    }
-
-    // A complete -z listing ends with a NUL. Anything else means the output was
-    // cut, and a truncated list would seed a workspace that looks whole.
-    if (result.stdout.length > 0 && !result.stdout.endsWith("\0")) {
-      getLoggerSafe().warn("Uncommitted project state was truncated; workspace seeded from HEAD only", {
-        bytes: result.stdout.length,
-        consequence: "the agent may not see files the user has not committed",
-      });
-      return;
-    }
-
-    // Filter through the SAME excludes the seed/commit walks use, BEFORE the
-    // budget is applied. Unfiltered, an untracked Unity Library/ (thousands of
-    // cache paths, byte-sorted ahead of Packages/) spent the whole budget and
-    // the truncation dropped .gitmodules, both submodules and ProjectSettings —
-    // the workspace was seeded with cache and none of the project's code.
-    const entries = parsePorcelainZ(result.stdout).filter(({ path: rel }) => {
-      const firstSegment = rel.split(/[/\\]/, 1)[0];
-      if (!firstSegment) return true;
-      return !this.fallbackExcludes.has(firstSegment) && !DERIVED_COPY_EXCLUDES.has(firstSegment);
-    });
-    // The project's content is always seeded in full; only what lies outside
-    // it (stray root files, docs, tool output) is bounded. style.json counts
-    // as content: the GDD-derived style profile is written to the project
-    // root untracked, and every generator reads it from the lease — dropped,
-    // generation silently falls back to stock. (Stable: git's order is kept.)
-    const content = entries.filter((e) => PROJECT_CONTENT_RE.test(e.path));
-    const other = entries.filter((e) => !PROJECT_CONTENT_RE.test(e.path));
-    const applied = [...content, ...other.slice(0, MAX_UNCOMMITTED_ENTRIES)];
-    if (entries.length > applied.length) {
-      // Never silently truncate: a partially seeded workspace that looks whole
-      // is worse than one the log says is partial.
-      getLoggerSafe().warn("Project has more uncommitted paths outside its content than the workspace seeds", {
-        total: entries.length,
-        seeded: applied.length,
-        skipped: entries.length - applied.length,
-        contentSeededInFull: content.length,
-      });
-    }
-
-    for (const { path: rel, deleted } of applied) {
-      // The lease root can sit inside the project; seeding a workspace with the
-      // contents of other workspaces would recurse.
-      const source = join(this.projectRoot, rel);
-      const target = join(workspacePath, rel);
-      if (isInsidePath(this.leaseRoot, source)) continue;
-
-      if (deleted || !existsSync(source)) {
-        rmSync(target, { recursive: true, force: true });
-        continue;
-      }
-      mkdirSync(dirname(target), { recursive: true });
-      // verbatimSymlinks: a relative link stays relative. Dereferenced, an
-      // uncommitted `../Shared` link was rewritten to an absolute path into
-      // the REAL project, and the agent's writes through it landed there
-      // before any commit (review 2026-09-07).
-      cpSync(source, target, { recursive: true, force: true, verbatimSymlinks: true });
-    }
-
-    // The synced working state becomes the worktree's BASELINE commit. Left
-    // as uncommitted modifications on the detached HEAD, a routine `git
-    // stash` / `checkout -- .` / `reset --hard` by the agent reverted the
-    // user's WIP to HEAD with a fresh mtime, and the commit-back copied HEAD
-    // over the user's edits as "agent work" (review 2026-09-07).
-    if (applied.length > 0) {
-      const add = await this.commandRunner({
-        command: "git",
-        args: ["-C", workspacePath, "add", "-A"],
-        cwd: workspacePath,
-        timeoutMs: this.worktreeTimeoutMs,
-      });
-      if (add.exitCode === 0) {
-        const commit = await this.commandRunner({
-          command: "git",
-          args: [
-            "-C", workspacePath,
-            "-c", "user.name=Strada.Brain lease", "-c", `user.email=${LEASE_SEED_EMAIL}`,
-            "commit", "-q", "--no-verify", "--allow-empty-message", "-m",
-            "lease seed: the project's uncommitted working state (baseline, never pushed)",
-          ],
-          cwd: workspacePath,
-          timeoutMs: this.worktreeTimeoutMs,
-        });
-        if (commit.exitCode !== 0) {
-          getLoggerSafe().warn("Could not commit the seeded working state in the worktree — an agent git reset there would revert the user's WIP", {
-            stderr: commit.stderr.trim().slice(0, 200),
-          });
-        }
-      }
-    }
+    return checkedOut;
   }
 
   /**
