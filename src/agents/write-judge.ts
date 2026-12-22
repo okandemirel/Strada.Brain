@@ -142,6 +142,15 @@ async function realTarget(path: string): Promise<string> {
   }
 }
 
+/**
+ * `target` is a GameObject's place in the scene in some tools
+ * ("/Canvas/PlayButton") and a file in others. It is read as a file when one is
+ * there, or when it is named like one.
+ */
+async function namesAFile(root: string, raw: string): Promise<boolean> {
+  return /\.[A-Za-z][A-Za-z0-9]{0,11}$/.test(raw) || (await stat(resolve(root, raw)).catch(() => undefined)) !== undefined;
+}
+
 async function contentHash(file: string): Promise<string | undefined> {
   try {
     return createHash("sha256").update(await readFile(file)).digest("hex");
@@ -327,7 +336,7 @@ export async function judgeWrite(operations: readonly Operation[], context: Judg
         let named = false;
         for (const field of PATH_FIELDS) {
           const raw = text(input[field]);
-          if (raw === "") continue;
+          if (raw === "" || (field === "target" && !(await namesAFile(run, raw)))) continue;
           named = true;
           if (REMOVES.test(tool)) await remove(raw);
           else await touch(raw, "write");
