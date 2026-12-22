@@ -61,7 +61,7 @@ export function proceduralMeshRefusal(models: number, proceduralPaths: readonly 
     "describes. Replace them with real models: unity_generate_mesh with provider \"local\" and the SAME name and path " +
     "(that overwrites the file and keeps its .meta GUID, so every binding survives); where no image-to-3D model is " +
     "installed, run `strada assets-local-setup` first, or import purchased models via unity_my_assets_cloud → " +
-    "unity_import_asset_package and bind those instead."
+    "unity_import_asset_package and bind those instead. A primitive nothing uses: delete it with its .meta."
   );
 }
 

@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { IAIProvider, ProviderResponse } from "../providers/types.js";
 import { GoalDecomposer } from "./goal-decomposer.js";
+import { MeshGenerateTool } from "../agents/tools/unity/mesh-generate.js";
 
 function recordingProvider(): { provider: IAIProvider; prompts: () => string } {
   const seen: string[] = [];
@@ -281,5 +282,11 @@ describe("planning a game", () => {
       "getFrameworkKnowledge",
     );
     expect(call).toContain("buildFrameworkKnowledgeSection()");
+  });
+});
+
+describe("delivery-time art refusals are asked for", () => {
+  it("the mesh tool says a project of primitives is refused at delivery", () => {
+    expect(new MeshGenerateTool().description).toContain("delivery refuses a project whose models are nearly all primitives");
   });
 });

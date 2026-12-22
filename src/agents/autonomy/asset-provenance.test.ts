@@ -49,6 +49,8 @@ describe("analytic meshes are placeholder art at delivery", () => {
     expect(report.artInventory.proceduralModels).toBe(3);
     expect(report.refusal).toContain("placeholder art: 3 of 3 models are analytic primitives");
     expect(report.refusal).toContain("assets-local-setup");
+    // Three primitives a 2D project never used have a way out too.
+    expect(report.refusal).toContain("A primitive nothing uses: delete it with its .meta.");
     expect(report.disclosures.join("\n")).toContain("3 of the 3 models are PLACEHOLDER primitives");
     expect((await assessBuiltAsSpecifiedAsync(root)).refusal).toBe(report.refusal);
   });
