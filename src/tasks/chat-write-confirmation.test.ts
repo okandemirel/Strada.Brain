@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
 import type { ProviderResponse } from "../agents/providers/provider-core.interface.js";
+import { markSystemInterruption } from "./interruption.js";
 
 vi.mock("../agents/context/strada-knowledge.js", () => ({
   STRADA_SYSTEM_PROMPT: "Test system prompt.",
@@ -938,6 +939,18 @@ describe("trust earned by yes answers", () => {
     await taskThatDeletes(run, ["3"], what === "no" ? "completed" : "failed");
     await taskThatDeletes(run, ["4"], "completed");
     expect(await askedBy(run, () => taskThatDeletes(run, ["5"], "completed"))).toBe(1);
+  });
+
+  it("is not lost when a restart or a shutdown interrupts a task", async () => {
+    const run = gate();
+    await taskThatDeletes(run, ["1", "2", "3"], "completed");
+    // Recovery writes the interruption as an error, then pauses the task.
+    const id = run.task(SENDER);
+    run.existing("loose/4.txt");
+    await run.call("file_delete", { path: "loose/4.txt" }, { runId: id });
+    run.tasks.fail(id as never, markSystemInterruption("Task interrupted by system restart."));
+
+    expect(await askedBy(run, () => taskThatDeletes(run, ["5"], "completed"))).toBe(0);
   });
 
   it("is each person's own", async () => {
