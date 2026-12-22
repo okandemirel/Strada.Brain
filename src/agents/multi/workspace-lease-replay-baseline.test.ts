@@ -264,6 +264,8 @@ describe("submodule commits follow the same rule", () => {
     const library = scratch("replay-lib-");
     git(library, "init", "-q");
     // Both commits are in the library: the lease clones its submodule from there.
+    // Clones take their line endings from the machine's git (CRLF on Windows).
+    write(library, ".gitattributes", "* -text\n");
     write(library, "Shelf.cs", "one shelf\n");
     commit(library, "shelf");
     write(library, "Shelf.cs", "two shelves\n");

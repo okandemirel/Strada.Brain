@@ -134,6 +134,8 @@ describe("a commit that lands while a lease is being seeded is not overwritten",
     const library = scratch("seedrev-lib-");
     const note = join("Packages", "Pantry", "Shelf.cs");
     git(library, "init", "-q");
+    // Clones take their line endings from the machine's git (CRLF on Windows).
+    writeFileSync(join(library, ".gitattributes"), "* -text\n");
     writeFileSync(join(library, "Shelf.cs"), "one shelf\n");
     git(library, "add", "-A");
     git(library, "commit", "-qm", "shelf");
@@ -323,6 +325,8 @@ describe("a lease left by the previous version, where the commit moved no stamp"
     const library = scratch("seedrev-lib-");
     const note = join("Packages", "Pantry", "Shelf.cs");
     git(library, "init", "-q");
+    // Clones take their line endings from the machine's git (CRLF on Windows).
+    writeFileSync(join(library, ".gitattributes"), "* -text\n");
     writeFileSync(join(library, "Shelf.cs"), "one shelf\n");
     git(library, "add", "-A");
     git(library, "commit", "-qm", "shelf");
