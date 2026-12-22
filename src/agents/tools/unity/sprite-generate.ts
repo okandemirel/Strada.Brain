@@ -32,6 +32,7 @@ import { installedModelFor, type DeviceCapability } from "../../../assets-local/
 import { LocalModelRunner } from "../../../assets-local/local-model-runner.js";
 import { isPlaceholderGradePng } from "../../autonomy/built-as-specified.js";
 import { pngChunk } from "./png-chunk.js";
+import { keptArtRefusal, stampProcedural } from "./procedural-overwrite.js";
 import { PreviousAsset, outsideAssetsError, unusableSpriteReason } from "./generated-asset-guard.js";
 
 // =============================================================================
@@ -609,7 +610,8 @@ export class SpriteGenerateTool implements ITool {
     "import .meta, no Editor needed). By default this draws REAL art with the installed local diffusion " +
     "model (provider 'local', ~45-60 s per sprite; reads style.json for the art direction); a procedural " +
     "shape is a placeholder the delivery gate counts as placeholder-grade. Use when a GDD element has no " +
-    "art and unity_my_assets_cloud has nothing the user already owns.";
+    "art and unity_my_assets_cloud has nothing the user already owns. A procedural shape is never written over " +
+    "a file that is not a placeholder.";
 
   readonly inputSchema = {
     type: "object",
@@ -1300,6 +1302,8 @@ export class SpriteGenerateTool implements ITool {
     }
     const outsideAssets = outsideAssetsError(context.projectPath, pathCheck.fullPath, dirRel);
     if (outsideAssets) return { content: outsideAssets, isError: true };
+    const kept = keptArtRefusal(pathCheck.fullPath, relFile);
+    if (kept) return { content: kept, isError: true };
 
     try {
       const grid = renderShape(shape, size, base, accent);
@@ -1318,7 +1322,7 @@ export class SpriteGenerateTool implements ITool {
       const metaWrite = writeImporterMeta(`${pathCheck.fullPath}.meta`, "TextureImporter", spriteMeta, { image: { width: size, height: size } });
       const guid = metaWrite.guid;
       const metaNote = metaWrite.reason ? ` The existing .meta was re-templated (guid kept): ${metaWrite.reason}.` : "";
-      writeFileSync(pathCheck.fullPath, png);
+      writeFileSync(pathCheck.fullPath, stampProcedural(png));
       return {
         content:
           `Sprite written: ${relFile} (+ .meta, guid ${guid.slice(0, 8)}…, shape ${shape}, ${size}px). ` +

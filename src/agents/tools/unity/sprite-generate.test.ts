@@ -287,3 +287,62 @@ describe("regeneration keeps an authored sprite .meta (audit A5 / D56)", () => {
     expect(readFileSync(metaPath(), "utf8")).toBe(spriteMeta(GUID));
   });
 });
+
+describe("the procedural path never draws over art that is not a stand-in", () => {
+  let dir: string;
+  const tool = new SpriteGenerateTool({ localAvailable: () => false });
+  const target = () => join(dir, "Assets", "Art", "Generated", "Gate.png");
+
+  /** A sprite no placeholder rule would call flat: every pixel its own colour. */
+  function drawn(size = 32): Buffer {
+    const rgba = new Uint8Array(size * size * 4);
+    for (let i = 0; i < size * size; i++) rgba.set([(i * 7) % 256, (i * 13) % 256, (i * 29) % 256, 255], i * 4);
+    return encodePng(size, size, rgba);
+  }
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "sprite-keep-"));
+    mkdirSync(join(dir, "Assets", "Art", "Generated"), { recursive: true });
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["no provider", { name: "Gate" }],
+    ["provider procedural", { name: "Gate", provider: "procedural", acceptPlaceholder: true }],
+    ["a batch item", { batch: [{ name: "Gate" }] }],
+  ])("keeps the drawn sprite and its .meta with %s", async (_label, input) => {
+    const art = drawn();
+    writeFileSync(target(), art);
+    const meta = spriteMeta("0123456789abcdef0123456789abcdef");
+    writeFileSync(`${target()}.meta`, meta);
+
+    const result = await tool.execute(input, makeContext(dir));
+
+    expect(readFileSync(target()).equals(art)).toBe(true);
+    expect(readFileSync(`${target()}.meta`, "utf8")).toBe(meta);
+    expect(String(result.content)).toContain("KEPT");
+  });
+
+  it("keeps a file it cannot read as a PNG", async () => {
+    writeFileSync(target(), "not a png");
+    const result = await tool.execute({ name: "Gate" }, makeContext(dir));
+    expect(result.isError).toBe(true);
+    expect(readFileSync(target(), "utf8")).toBe("not a png");
+  });
+
+  // Small renders are mostly edge pixels, so the pixel rule calls them art.
+  it("still redraws its own small shape, and keeps it once it has been painted over", async () => {
+    const own = { name: "Gate", size: 16, shape: "star" };
+    expect((await tool.execute(own, makeContext(dir))).isError).toBeFalsy();
+    const redrawn = await tool.execute({ ...own, color: "#112233" }, makeContext(dir));
+    expect(redrawn.isError, String(redrawn.content)).toBeFalsy();
+
+    const painted = drawn(16);
+    writeFileSync(target(), painted);
+    expect((await tool.execute(own, makeContext(dir))).isError).toBe(true);
+    expect(readFileSync(target()).equals(painted)).toBe(true);
+  });
+});
