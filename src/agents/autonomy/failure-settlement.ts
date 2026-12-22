@@ -23,7 +23,7 @@ const BROKEN_CHECKS: ReadonlySet<string> = new Set(["build", "unity-console", "s
 
 /** The run saying, about itself, that it did not do the work. */
 const RUN_ADMITS_FAILURE =
-  /\b(?:i|we)\s+(?:could\s+not|couldn'?t|can'?t|cannot|was\s+unable|were\s+unable|am\s+unable|are\s+unable|failed|did\s+not\s+manage|didn'?t\s+manage)\b|(?:^\W*|[.!?:;]\s+)unable\s+to\b|\b(?:task|run|work)\s+is\s+(?:still\s+)?blocked\b/;
+  /\b(?:i|we)\s+(?:could\s+not|couldn'?t|can'?t|cannot|was\s+unable|were\s+unable|am\s+unable|are\s+unable|was\s+not\s+able|were\s+not\s+able|failed|did\s+not\s+manage|didn'?t\s+manage)\b|(?:^\W*|[.!?:;]\s+)unable\s+to\b|\b(?:task|run|work)\s+is\s+(?:still\s+)?blocked\b/;
 
 function reportSettlesFailed(result: VerifierPipelineResult, draft: string): boolean {
   const { evidence, checks } = result;

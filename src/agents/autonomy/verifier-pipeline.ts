@@ -555,7 +555,7 @@ export function collectVerifierPipelineEvidence(params: {
 
 /** Failure phrasing that is about the run's own outcome, not about the thing it built. */
 const RUN_FAILURE_PATTERNS: readonly RegExp[] = [
-  /\b(?:i|we)\s+(?:could\s+not|couldn'?t|can'?t|cannot|was\s+unable|were\s+unable|am\s+unable|are\s+unable|failed|did\s+not\s+manage|didn'?t\s+manage)\b/,
+  /\b(?:i|we)\s+(?:could\s+not|couldn'?t|can'?t|cannot|was\s+unable|were\s+unable|am\s+unable|are\s+unable|was\s+not\s+able|were\s+not\s+able|failed|did\s+not\s+manage|didn'?t\s+manage)\b/,
   /\bbut\s+(?:could\s+not|couldn'?t|can'?t|cannot|was\s+unable|failed\s+to)\b/,
   /\b(?:is|am|are|was|were|remains?|still)\s+blocked\b/,
   /\bblocked\s+(?:by|on|until)\b/,
@@ -600,6 +600,7 @@ export function isTerminalFailureReport(
     /\bmanual\b/,
     /\bintervention\b/,
     /\bunable\b/,
+    /\bnot able to\b/,
     /\bcannot\b/,
     /\bcan'?t\b/,
     /\bcould not\b/,

@@ -569,6 +569,10 @@ DONE`,
       "I could not analyze the file.",
       "We couldn't fully resolve the import errors.",
       "I was not able to analyze the file; the run is blocked.",
+      "I was unable to finish the fix; the tests never completed.",
+      "I was not able to complete the migration.",
+      "Added logging, but I was not able to fix the crash.",
+      "We were unable to run the suite, so the task is not complete.",
       "Failed to complete the build.",
       "I added logging, but the crash still could not be fixed.",
     ])("reads a negated success word as the run's failure: %s", (draft) => {
@@ -582,6 +586,9 @@ DONE`,
       "Created the gate: the level cannot be completed without the key.",
       "No, the level cannot be completed without the key.",
       "Players are unable to complete the tutorial without sound, so I added captions.",
+      "Players were not able to pass the second gate, which is now fixed.",
+      "Added the hint: the quest is not completed until the lamp is lit.",
+      "Fixed the tracker, which never completed a quest that failed to start.",
     ])("does not read a negation about the game as the run's failure: %s", (draft) => {
       expect(isTerminalFailureReport(draft)).toBe(false);
     });

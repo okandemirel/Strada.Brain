@@ -127,6 +127,10 @@ describe("what settles a failure report as failed", () => {
     expect(await status(ctx)).toBe("failed");
   });
 
+  it("a report that says it was not able to do the work is failed", async () => {
+    expect(await status(contextFor("I was not able to wire the HUD."))).toBe("failed");
+  });
+
   it("finished work that mentions one thing it could not do is not refused", async () => {
     expect(await status(contextFor("Added the kiln schedule. I could not try it on a phone."))).toBeUndefined();
   });

@@ -12,7 +12,7 @@ const OUTCOME_VERB =
 const ADVERB = "(?:\\s+(?:fully|yet|completely|entirely|actually|even))?";
 const CANNOT = "(?:could\\s+not|couldn'?t|cannot|can'?t)";
 
-const WORK_ITEM = "(?:task|work|request|crash|bug|error|issue|failure|build|problem|change|migration|refactor)s?";
+const WORK_ITEM = "(?:task|work|request|crash|bug|error|issue|failure|build|problem|change|migration|refactor|test)s?";
 
 const OWN_FAILURE_PHRASE = new RegExp(
   [
@@ -22,6 +22,8 @@ const OWN_FAILURE_PHRASE = new RegExp(
     `(?<=^\\W*|[.!?:;]\\s+)(?:unable|failed)\\s+to`,
     // "the crash could not be …"
     `\\b${WORK_ITEM}\\s+(?:still\\s+)?${CANNOT}${ADVERB}\\s+be`,
+    // "the tests never completed", "the task is not complete"
+    `\\b${WORK_ITEM}\\s+(?:(?:is|was|are|were|has|have|had|still)\\s+)*(?:never|not)(?:\\s+been)?`,
   ].map((lead) => `${lead}${ADVERB}\\s+${OUTCOME_VERB}\\b`).join("|"),
   "g",
 );
