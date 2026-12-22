@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { summarizeToolArgs } from "../agents/orchestrator-tool-execution.js";
+import { recordToolArgs } from "../agents/tool-args-record.js";
 import { MAX_SESSIONS_PER_RUN } from "../campaign/producer-evidence.js";
 import { describeEvidenceShortfall, missingRequiredEvidence, requiredToolsInPrompt, requiredToolArguments, sessionsSatisfy, thresholdLoopTools, REQUIRED_EVIDENCE_PREFIX } from "./required-evidence.js";
 import { fakeKey } from "../tests/helpers/fake-key.js";
@@ -610,5 +611,25 @@ describe("a negation governs its own verb, not the next one", () => {
     "The pond must not be built using unity_create_scene.",
   ])("demands nothing: %s", (prompt) => {
     expect(requiredToolsInPrompt(prompt)).toEqual([]);
+  });
+});
+
+// A model often writes the filter it is not using: `filter: {}`, `categories:
+// []`. Once the trace records arguments, such a key must not read as a filter.
+describe("an empty filter in a recorded call narrows nothing", () => {
+  const demand = `${REQUIRED_EVIDENCE_PREFIX} unity_test_run unfiltered="true"`;
+  const run = (input: Record<string, unknown>) =>
+    missingRequiredEvidence(demand, [{ toolName: "unity_test_run", success: true, args: recordToolArgs(input) }]);
+
+  it.each([
+    ["only empty filters", { filter: {}, categories: [] }],
+    ["an empty filter beside a real argument", { mode: "EditMode", filter: { testNames: [] } }],
+    ["an empty string", { filter: "" }],
+  ])("accepts %s", (_name, input) => {
+    expect(run(input)).toEqual([]);
+  });
+
+  it("still refuses a filter that names a test", () => {
+    expect(run({ filter: { testNames: ["Smoke"] }, categories: [] })).toHaveLength(1);
   });
 });

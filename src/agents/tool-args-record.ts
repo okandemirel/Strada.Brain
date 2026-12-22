@@ -15,8 +15,19 @@ export function recordToolArgs(input: unknown): string | undefined {
   const recorded = summarizeToolArgs(input);
   if (recorded !== undefined) return recorded;
   const none = input !== null && typeof input === "object" && !Array.isArray(input)
-    && Object.values(input).every((value) => value === null || value === undefined);
+    && Object.values(input).every((value) => isBlank(value));
   return none ? "{}" : undefined;
+}
+
+/**
+ * Nothing was asked for: absent, "", or a list or object holding only such
+ * values. A model often writes the filter it is not using (`filter: {}`), and a
+ * recorded one reads as a filter.
+ */
+function isBlank(value: unknown, depth = 0): boolean {
+  if (value === null || value === undefined || value === "") return true;
+  if (typeof value !== "object" || depth > 3) return false;
+  return Object.values(value).every((inner) => isBlank(inner, depth + 1));
 }
 
 /**
@@ -34,7 +45,7 @@ export function summarizeToolArgs(input: unknown): string | undefined {
         out[key] = "<redacted>";
         continue;
       }
-      if (value === null || value === undefined) continue;
+      if (isBlank(value)) continue;
       const text = redactSecrets(typeof value === "object" ? stringifySafe(value) : String(value));
       // Cap each FIELD, never the finished JSON: slicing the JSON left it
       // unparseable and a satisfied argument then read as missing (Codex
