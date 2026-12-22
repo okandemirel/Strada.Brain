@@ -76,6 +76,21 @@ describe("member forms of an ordinary class", () => {
     expect((ast.namespaces[0]!.members[0] as ClassDecl).members.map((m) => m.kind === "method" && m.name)).toEqual(["After"]);
   });
 
+  // `in` and `out` are keywords: unread, they cost the type its members and
+  // threw the types after it out of their namespace.
+  it.each([
+    ["a contravariant interface", "public interface ICellar<in T> { void Put(T jar); }", ["T"]],
+    ["a covariant interface", "public interface ICellar<out T> where T : Jar { T Take(); }", ["T"]],
+    ["two variant parameters", "public interface ICellar<in TKey, out TValue> { TValue Take(TKey key); }", ["TKey", "TValue"]],
+    ["an attributed parameter", "public class Cellar<[Marker(1, 2)] T> { public void Put(T jar) { } }", ["T"]],
+  ])("reads %s", (_label, type, genericParams) => {
+    const ast = parseDeep(`namespace Orchard.Cellar { ${type} public class Second { } }`, "Cellar.cs");
+    const members = ast.namespaces[0]!.members;
+    expect(ast.types).toEqual([]);
+    expect(members.map((t) => t.name)).toEqual([expect.stringMatching(/Cellar$/), "Second"]);
+    expect(members[0]).toMatchObject({ genericParams, members: [expect.objectContaining({ kind: "method" })] });
+  });
+
   it("reads an interface's generic methods", () => {
     const ast = parseDeep("public interface ICellar { T Take<T>(); void Put<T>(T jar) where T : Jar; void Plain(); }", "ICellar.cs");
     const iface = flattenTypes(ast)[0] as InterfaceDecl;
@@ -87,17 +102,35 @@ describe("the framework knowledge built from the parse", () => {
   let dir: string;
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("lists a generic method of an interface and the namespace of the type after a generic class", async () => {
+  const extract = (source: string) => {
     dir = mkdtempSync(join(tmpdir(), "cs-members-"));
-    writeFileSync(join(dir, "Cellar.cs"), `
+    writeFileSync(join(dir, "Cellar.cs"), source);
+    return new CSharpFrameworkExtractor(dir, {
+      name: "Orchard", packageId: "core", fileGlob: "**/*.cs", ignoreGlobs: [], sourceLanguage: "csharp",
+    } as never).extract();
+  };
+
+  it("lists a variant interface's methods and the namespace of the type after it", async () => {
+    const snapshot = await extract(`
+namespace Orchard.Cellar
+{
+    public interface ISink<in T> { void Put(T jar); }
+    public interface IShelf { void Plain(); }
+}`);
+
+    expect(snapshot.interfaces).toEqual([
+      expect.objectContaining({ name: "ISink<T>", namespace: "Orchard.Cellar", methods: ["Put"] }),
+      expect.objectContaining({ name: "IShelf", namespace: "Orchard.Cellar", methods: ["Plain"] }),
+    ]);
+  });
+
+  it("lists a generic method of an interface and the namespace of the type after a generic class", async () => {
+    const snapshot = await extract(`
 namespace Orchard.Cellar
 {
     public class Shelf { public T Pick<T>() { return default; } }
     public interface ICellar { T Take<T>(); void Plain(); }
 }`);
-    const snapshot = await new CSharpFrameworkExtractor(dir, {
-      name: "Orchard", packageId: "core", fileGlob: "**/*.cs", ignoreGlobs: [], sourceLanguage: "csharp",
-    } as never).extract();
 
     expect(snapshot.interfaces).toEqual([expect.objectContaining({ name: "ICellar", namespace: "Orchard.Cellar", methods: ["Take", "Plain"] })]);
   });

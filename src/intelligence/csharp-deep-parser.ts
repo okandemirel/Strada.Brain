@@ -943,9 +943,9 @@ class Parser {
 
     const params: string[] = [];
     while (!this.check("gt") && !this.check("eof")) {
-      if (this.check("identifier")) {
-        params.push(this.advance().value);
-      }
+      this.tryParseAttributes();
+      if (this.check("keyword", "in") || this.check("keyword", "out")) this.advance(); // variance
+      if (this.check("identifier")) params.push(this.advance().value);
       if (!this.match("comma")) break;
     }
     this.match("gt");
