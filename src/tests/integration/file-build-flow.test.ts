@@ -96,6 +96,12 @@ function createHarness(state: Harness, options: { autoConfirm?: boolean; readOnl
   return { channel, orchestrator };
 }
 
+/** A file in no repository: overwriting it is what the sender is asked about. */
+async function existing(root: string, name: string): Promise<void> {
+  await mkdir(join(root, "Assets/Modules/GameplayModule"), { recursive: true });
+  await writeFile(join(root, modulePath(name)), "public class Before { }");
+}
+
 describe("File Write → Build Flow Integration", { timeout: 30_000 }, () => {
   const state: Harness = {
     tempDir: "",
@@ -132,6 +138,7 @@ describe("File Write → Build Flow Integration", { timeout: 30_000 }, () => {
 
   describe("What the run actually produced", () => {
     it("writes the file the run asked for, and reports the tool's own result", async () => {
+      await existing(state.tempDir, "PlayerController.cs");
       mockProvider.queueResponses([
         PLAN_TURN,
         {
@@ -258,6 +265,7 @@ public class PlayerController : MonoBehaviour
   describe("DM Policy Confirmation", () => {
     it("should request confirmation before write operations", async () => {
       const { channel: manualChannel, orchestrator } = createHarness(state, { autoConfirm: false });
+      await existing(state.tempDir, "Test.cs");
       await manualChannel.connect();
       manualChannel.onMessage((msg) => orchestrator.handleMessage(msg));
 
@@ -288,6 +296,7 @@ public class PlayerController : MonoBehaviour
       // never reached the caller — which is why the old test could only assert
       // that a confirmation object existed.
       const { channel: declineChannel, orchestrator } = createHarness(state, { autoConfirm: false });
+      await existing(state.tempDir, "Cancelled.cs");
       await declineChannel.connect();
       declineChannel.onMessage((msg) => orchestrator.handleMessage(msg));
 
@@ -316,13 +325,14 @@ public class PlayerController : MonoBehaviour
       const write = mockProvider.getToolResult("file_write");
       expect(write).toBeDefined();
       expect(write?.content.toLowerCase()).toContain("cancelled");
-      await expect(
-        readFile(join(state.tempDir, MODULE_DIR, "Cancelled.cs"), "utf-8")
-      ).rejects.toThrow();
+      expect(await readFile(join(state.tempDir, MODULE_DIR, "Cancelled.cs"), "utf-8")).toBe(
+        "public class Before { }",
+      );
     });
 
     it("should require confirmation for different write operations", async () => {
       const { channel: testChannel, orchestrator } = createHarness(state, { autoConfirm: true });
+      await existing(state.tempDir, "NewFile.cs");
       await testChannel.connect();
       testChannel.onMessage((msg) => orchestrator.handleMessage(msg));
 

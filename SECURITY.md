@@ -90,33 +90,45 @@ Implementation: `src/security/read-only-guard.ts`
 
 ### 6. Operation Confirmation
 
-`REQUIRE_EDIT_CONFIRMATION` (default `true`) decides whether the person who asked for something in a chat is asked before a destructive or large write; with `false`, writes run without asking. A chat message runs as a background task, and that task asks its sender through the channel's confirmation (buttons, a modal or a text prompt).
+`REQUIRE_EDIT_CONFIRMATION` (default `true`) lets the person who asked for something in a chat be asked about what cannot be undone or reaches outside the project. With `false`, nobody is asked. `READ_ONLY_MODE` still blocks every write.
 
-**Who is asked.** The sender of a chat message, of `/goal`, or of a `/pause` or `/resume` of a chat request, on a channel that can ask (web, Telegram, Discord, Slack, CLI; Teams cannot), while the run is one agent and not split into supervisor nodes. `/retry` and `/continue` ask as well.
+**Whose writes are judged.** Every write of a request sent in a chat (a message, `/goal`, `/pause` and `/resume`, `/retry`, `/continue`), however it runs: one agent, supervisor nodes, delegated sub-agents (`delegate_*`, `swarm_tasks`), automatic retries and resumes, and after a restart. The local write review comes first and can still refuse on its own (for example a destructive shell command).
 
-**Which runs never ask**, and behave as they did before (the local write review still applies):
+**Never asked**, and unchanged: autonomous mode, campaigns, daemon triggers and other daemon tasks (see section 11).
 
-- autonomous mode;
-- campaigns, daemon triggers and other daemon tasks (see section 11);
-- work the supervisor runs as nodes, and delegated sub-agents. With the default settings that is every non-conversational request of 120 characters or more, and a resumed task usually qualifies, because its prompt carries a replay preface;
-- automatic retries and resumes, a task resumed from the dashboard, and anything continued after a restart;
-- channels that cannot ask.
+**The judgement** is deterministic (`write-judge.ts`, no model call) and its reason is logged.
 
-So this setting does not make every change a chat request leads to wait for a person.
+Approved without asking:
 
-**Which writes are asked about.** The DM (Diff/Merge) policy decides; `dm-policy.ts` defines four levels, but only two are reachable at runtime:
+- a new file, and what generators add;
+- an edit, overwrite, delete or rename of a file whose previous content is kept (below);
+- a shell command the local review let through, `git commit`, `git stash` (push, pop, list), creating or switching a branch.
 
-- **smart** (the default): asks for destructive operations (`file_write`, `file_delete`, `file_delete_directory`, `file_rename`, `git_push`, `git_reset`, and a `shell_exec` command the shell check flags) and for large ones (50 changed lines or more). A write whose size cannot be read from its input counts as large: that includes every other `shell_exec` command, `git_commit`, `git_stash`, `git_branch`, generators and third-party tools that are not marked read-only. A batch or chain is asked about once, if any of its operations would be. Handing work to a sub-agent (`delegate_*`, `swarm_tasks`) is not asked about: it writes nothing itself, and the sub-agent asks nobody.
-- **never**: no confirmation -- what enabling autonomous mode sets for that session.
-- **always** and **destructive_only**: defined but **not enforced** -- no setting selects them and `setSessionPrefs()` has no caller, so no session ever runs at these levels.
+Asked about:
 
-The prompt names the operation and its target; it does not show a diff. In a chat task the question is added to the local write review, which can still refuse on its own (for example a destructive shell command).
+- `git push`, `git reset`, deleting a branch, dropping a stash, also when written as a shell command (there: `push`, `reset`, `rebase`, `commit --amend`, `filter-branch`, `update-ref`, deleting a branch or tag, expiring the reflog);
+- deleting a directory, or writing outside the project;
+- deleting or overwriting a file whose content nothing keeps;
+- one task changing more than 50 existing files or deleting more than 15; one yes covers as many again;
+- browser actions that act on a page (click, type, fill, select, evaluate), a third-party tool whose name says it pushes, publishes, deploys or resets, and a write tool whose input does not say what it changes.
 
-**No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack), one that cannot be delivered, and a cancel while it is open all deny the operation. After an unanswered question the task asks nothing more and denies what it would have asked about.
+**What counts as kept.** In a run with a workspace lease (how chat tasks run), the change review holds the previous bytes of every file the run replaces or deletes. Without a lease, only git does (the working bytes are the ones committed at `HEAD`), or the content is the task's own (it wrote the file and nobody has touched it since). Vault notes are written to the project itself, so only git or the task's own content counts for them.
 
-**A task that got no yes is held.** The mark is written to the task database when a question goes out and is removed only by a yes to that question. Every task that continues a held one inherits it: an automatic retry, a resume (also after a restart), and their supervisor nodes deny what would have been asked about, without asking, and hand nothing to a sub-agent. A person who resumes it is asked again where the run can ask. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions here too.
+Limits of that statement:
 
-Implementation: `src/security/dm-policy.ts` (pending-confirmation state is in-memory; there is no persisted operation audit trail)
+- the change review keeps the newest 20 runs; an older one can no longer be undone;
+- if a previous copy cannot be made while a run publishes, the review marks the file unrecoverable;
+- a shell command's effect on files is judged only by the local review: a redirection can overwrite an uncommitted file without a question;
+- outward shell commands other than the `git` ones above (`npm publish`, `curl`) are not recognised;
+- third-party tools are judged by the paths their input names; `unity_*`, `strada_*` and `dotnet_*` tools that name none are taken to add.
+
+**Trust that grows.** For three kinds (deleting unkept files, overwriting unkept files, large changes) each yes is remembered per project, person and kind, and counts once its task completes. After 3 in a row the kind is approved without asking for up to 3 deleted or 5 overwritten files per task, or a large change of up to 150 changed and 40 deleted files; after 10, up to 10, 20, and 400 and 120. A no, a failed task, or undoing such a change in the change review starts that kind again from zero. Pushes, history and branch deletion, directory deletes and writes outside the project are never earned. The final message says when something was approved this way. `/autonomous trust` shows the counts, `/autonomous trust reset` (the instance owner) clears yours.
+
+**Who is asked.** The sender, through the channel's confirmation (buttons, a modal or a text prompt). Questions of one task go out one at a time. A channel that cannot ask (Teams, and a chat on the hub whose channel cannot) denies what would have been asked about.
+
+**No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack, at most 30 minutes anywhere), one that cannot be delivered, and a cancel while it is open all deny the operation. After a no or an unanswered question the task, its retries, nodes and sub-agents ask nothing more and deny what they would have asked about; everything the judge approves goes on. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions.
+
+Implementation: `src/agents/write-judge.ts`, `src/agents/orchestrator-write-gate.ts`, `src/tasks/chat-work-store.ts` (in the task database)
 
 ### 7. Tool Output Sanitization (Orchestrator)
 
@@ -258,7 +270,7 @@ Security-related environment variables:
 | `ALLOWED_DISCORD_ROLE_IDS` | Comma-separated Discord role IDs | (empty) |
 | `JWT_SECRET` | Secret for the JWT module (section 13). **Not enforced**: no channel authenticates with it | (none) |
 | `REQUIRE_MFA` | MFA flag for the same module. **Not enforced** | `false` |
-| `REQUIRE_EDIT_CONFIRMATION` | Ask the sender of a chat request before destructive or large writes (section 6) | `true` |
+| `REQUIRE_EDIT_CONFIRMATION` | Ask the sender of a chat request about what cannot be undone or reaches outside (section 6) | `true` |
 | `READ_ONLY_MODE` | Disable all write tools | `false` |
 | `SHELL_ENABLED` | Allow shell command execution | `true` |
 | `RATE_LIMIT_ENABLED` | Enable rate limiting | `false` |
@@ -283,7 +295,7 @@ Fresh setup now writes both `MULTI_AGENT_ENABLED=true` and `TASK_DELEGATION_ENAB
 4. **Set budget caps** -- configure `RATE_LIMIT_DAILY_BUDGET_USD` and `RATE_LIMIT_MONTHLY_BUDGET_USD` to prevent runaway API costs.
 5. **Use read-only mode** for analysis-only deployments by setting `READ_ONLY_MODE=true`.
 6. **Bind to localhost** -- the web channel binds to `127.0.0.1` by default. Use a reverse proxy (nginx, Caddy) for external access.
-7. **Enable confirmation** -- keep `REQUIRE_EDIT_CONFIRMATION=true` so a chat request asks its sender before destructive or large writes. It does not cover autonomous runs, daemon tasks, campaigns or work split among sub-agents (sections 6 and 11).
+7. **Enable confirmation** -- keep `REQUIRE_EDIT_CONFIRMATION=true` so a chat request asks its sender about what cannot be undone. It does not cover autonomous runs, daemon tasks or campaigns (sections 6 and 11).
 8. **Never commit `.env` files** -- the path guard blocks access to `.env` files, but they should also be in `.gitignore`.
 9. **Monitor logs** -- authentication failures and brute-force lockouts are written to the application logger (`src/utils/logger.ts`). There is no dedicated security audit logger or alert rule engine; review the application logs directly.
 10. **Keep dependencies updated** -- run `npm run security:audit` (also run by `.github/workflows/ci.yml`, for the root and for `web-portal/`). It is `npm audit` at `--audit-level=high`, except for an advisory that `scripts/ci/audit-exceptions.json` covers at the exact install paths it names, with a reason and an expiry date; an expired exception fails the gate (`scripts/ci/audit-gate.mjs`). There is no in-tree dependency security scanner.

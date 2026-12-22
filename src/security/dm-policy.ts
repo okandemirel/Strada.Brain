@@ -369,6 +369,9 @@ function programNames(word: ShellWord): string[] {
   return [...new Set(views.map((v) => (v.split(/[\\/]/).pop() ?? "").toLowerCase().replace(/\.(?:exe|cmd|bat|com)$/, "")))];
 }
 
+/** Set while historyShellCommand reads a line: every git invocation found. */
+let seeGit: ((sub: string, rest: readonly string[]) => void) | undefined;
+
 function gitFlag(args: readonly string[]): DestructiveShellFlag {
   // Global options before the subcommand; -C/-c take a value.
   let k = 0;
@@ -378,6 +381,7 @@ function gitFlag(args: readonly string[]): DestructiveShellFlag {
   const sub = args[k];
   const rest = args.slice(k + 1);
   const has = (re: RegExp): boolean => rest.some((a) => re.test(a));
+  if (sub) seeGit?.(sub, rest);
   switch (sub) {
     case "clean":
       return has(/^(?:-[A-Za-z]*n[A-Za-z]*|--dry-run)$/) ? null : "action";
@@ -535,6 +539,36 @@ export function destructiveShellFlag(
   platform: NodeJS.Platform = process.platform,
 ): DestructiveShellFlag {
   return flagText(rawCommand, platform === "win32", 0);
+}
+
+/**
+ * The first thing in this command that reaches a remote or deletes or rewrites
+ * history: `git push`, `reset`, `rebase`, `commit --amend`, deleting a branch,
+ * tag or ref, dropping a stash. Read with the same lexer as the flag above.
+ */
+export function historyShellCommand(
+  command: string,
+  platform: NodeJS.Platform = process.platform,
+): { kind: "push" | "history"; command: string } | null {
+  let found: { kind: "push" | "history"; command: string } | null = null;
+  seeGit = (sub, rest) => {
+    const has = (re: RegExp): boolean => rest.some((a) => re.test(a));
+    const kind =
+      sub === "push" || sub === "send-pack" ? "push"
+      : ["reset", "rebase", "filter-branch", "update-ref"].includes(sub)
+        || (sub === "commit" && has(/^--amend$/))
+        || ((sub === "branch" || sub === "tag") && has(/^(?:--delete|-[A-Za-z]*[dD][A-Za-z]*)$/))
+        || (sub === "reflog" && (rest[0] === "delete" || rest[0] === "expire"))
+        || (sub === "stash" && (rest[0] === "drop" || rest[0] === "clear")) ? "history"
+      : null;
+    if (kind) found ??= { kind, command: `git ${sub}` };
+  };
+  try {
+    destructiveShellFlag(command, platform);
+  } finally {
+    seeGit = undefined;
+  }
+  return found;
 }
 
 export function isDestructiveOperation(toolName: string, input: Record<string, unknown>): boolean {

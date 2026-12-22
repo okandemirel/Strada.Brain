@@ -837,8 +837,8 @@ export class TaskManager extends EventEmitter {
       return;
     }
     // Redact without the 8 KB display cap: this is the stored final answer (SEC-3).
-    const sanitizedResult = redactSecrets(stripVisibleProviderArtifacts(result));
-    this.storage.updateResult(taskId, sanitizedResult);
+    const redacted = redactSecrets(stripVisibleProviderArtifacts(result));
+    const sanitizedResult = this.storage.updateResult(taskId, redacted) ?? redacted;
     this.abortControllers.delete(taskId);
     this.liveOrchestrators.delete(taskId); // a completed task is never replayed
     this.emitTerminal("task:completed", taskId, sanitizedResult);

@@ -11,7 +11,7 @@ import { configureSqlitePragmas } from "../memory/unified/sqlite-pragmas.js";
 import { mkdirSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Task, TaskId, ProgressEntry } from "./types.js";
-import { keepWriteHoldsIn, releaseWriteHolds } from "../agents/orchestrator-write-gate.js";
+import { ChatWorkStore, keepChatWorkIn, releaseChatWork } from "./chat-work-store.js";
 import { TaskStatus } from "./types.js";
 import { parseRunIntegrity } from "./test-verdict.js";
 import type { TaskOrigin } from "../daemon/daemon-types.js";
@@ -45,7 +45,6 @@ CREATE TABLE IF NOT EXISTS tasks (
   workspace_policy TEXT,
   cancel_reason TEXT,
   supervisor_mode TEXT,
-  write_withheld INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (parent_id) REFERENCES tasks(id) ON DELETE SET NULL
 );
 
@@ -115,6 +114,7 @@ interface StoredAttachment {
 export class TaskStorage {
   private db: Database.Database | null = null;
   private statements: Map<string, Database.Statement> = new Map();
+  private chatWork?: ChatWorkStore;
 
   constructor(private readonly dbPath: string = "./data/tasks.db") {}
 
@@ -132,11 +132,12 @@ export class TaskStorage {
     // After migration so a legacy table has the column before the index lands.
     this.db.exec("CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id)");
     this.prepareStatements();
-    keepWriteHoldsIn(this);
+    this.chatWork = new ChatWorkStore(this.db);
+    keepChatWorkIn(this.chatWork);
   }
 
   close(): void {
-    releaseWriteHolds(this);
+    if (this.chatWork) releaseChatWork(this.chatWork);
     this.statements.clear();
     this.db?.close();
     this.db = null;
@@ -178,26 +179,16 @@ export class TaskStorage {
       // charged the wallet with nothing naming the campaign, and the campaign
       // reported a partial total as if it were the whole (Codex round 11 #4).
       task.campaignId ?? null,
-      // A continuation inherits its parent's write hold, however it is submitted.
-      task.parentId ?? null,
     );
-  }
-
-  /** The hold on a task's writes (orchestrator-write-gate.ts, WriteHolds). */
-  isWriteWithheld(id: string): boolean {
-    this.ensureConnection();
-    return this.getStmt("isWriteWithheld").get(id) !== undefined;
-  }
-
-  setWriteWithheld(id: string, withheld: boolean): void {
-    this.ensureConnection();
-    this.getStmt("setWriteWithheld").run(withheld ? 1 : 0, id);
+    // A continuation shares its parent's chat lineage, however it is submitted.
+    if (task.parentId && !task.campaignId && task.origin !== "daemon") this.chatWork!.inherit(task.parentId, task.id);
   }
 
   /** Cancel with the reason its descendants will read (see Task.cancelReason). */
   markCancelled(id: TaskId, reason?: Task["cancelReason"]): void {
     this.ensureConnection();
     this.getStmt("updateCancelled").run(TaskStatus.cancelled, reason ?? null, Date.now(), id);
+    this.chatWork!.settle(id, "cancelled");
   }
 
   /**
@@ -225,14 +216,19 @@ export class TaskStorage {
     this.getStmt("updateStatus").run(status, Date.now(), id);
   }
 
-  updateResult(id: TaskId, result: string): void {
+  /** Returns the stored result: it says what was approved from earlier yes answers. */
+  updateResult(id: TaskId, result: string): string {
     this.ensureConnection();
-    this.getStmt("updateResult").run(result, TaskStatus.completed, Date.now(), Date.now(), id);
+    const note = this.chatWork!.settle(id, "completed");
+    const stored = note ? `${result}\n\n${note}` : result;
+    this.getStmt("updateResult").run(stored, TaskStatus.completed, Date.now(), Date.now(), id);
+    return stored;
   }
 
   updateError(id: TaskId, error: string): void {
     this.ensureConnection();
     this.getStmt("updateError").run(error, TaskStatus.failed, Date.now(), Date.now(), id);
+    this.chatWork!.settle(id, "failed");
   }
 
   updateBlocked(id: TaskId, result: string): void {
@@ -475,7 +471,6 @@ export class TaskStorage {
       ["supervisor_mode", "TEXT"],
       ["agent_id", "TEXT"],
       ["campaign_id", "TEXT"],
-      ["write_withheld", "INTEGER NOT NULL DEFAULT 0"],
     ];
     const missingColumns = migratableColumns.filter(([name]) => !knownColumns.has(name));
 
@@ -595,13 +590,10 @@ export class TaskStorage {
           title, status, prompt, result, error, origin, trigger_name,
           force_shared_planning, user_content_json, attachments_json,
           created_at, updated_at, completed_at, parent_id, workspace_policy, cancel_reason, supervisor_mode, agent_id,
-          campaign_id, write_withheld
+          campaign_id
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          COALESCE((SELECT write_withheld FROM tasks WHERE id = ?), 0))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
-      isWriteWithheld: `SELECT 1 FROM tasks WHERE id = ? AND write_withheld = 1`,
-      setWriteWithheld: `UPDATE tasks SET write_withheld = ? WHERE id = ?`,
       getTask: `SELECT * FROM tasks WHERE id = ?`,
       updateStatus: `UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?`,
       updateCancelled: `UPDATE tasks SET status = ?, cancel_reason = ?, updated_at = ? WHERE id = ?`,

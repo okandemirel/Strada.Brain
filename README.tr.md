@@ -1070,7 +1070,7 @@ Tum medya ekleri islenmeden once dogrulanir: MIME izin listesi, tur bazinda boyu
 `READ_ONLY_MODE=true` oldugunda, 23 yazma araci ajanin arac listesinden tamamen kaldirilir -- LLM bunlari cagirmayi bile deneyemez.
 
 ### Katman 7: Islem Onayi
-Yazma islemleri (dosya yazma, git commit, kabuk calistirma) kanalin etkilesimli arayuzu (butonlar, satirici klavyeler, metin istemleri) araciligiyla kullanici onayi gerektirebilir.
+`REQUIRE_EDIT_CONFIRMATION` (varsayilan `true`) acikken, sohbette gonderdiginiz bir istegin her yazma islemine tek ve deterministik bir yargic karar verir: tek ajan, supervisor dugumleri, alt ajanlar, yeniden deneme veya devam ettirme fark etmez. Geri alinabileni onaylar (yeni dosyalar; onceki icerigi degisiklik incelemesinin veya git'in sakladigi degisiklikler) ve geri alinamayani size sorar: push ve gecmis silme, dizin silme, proje disina yazma, hicbir yerde kopyasi olmayan icerigi silme veya uzerine yazma, alisilmadik olcude buyuk degisiklikler. Kazanilabilen turlerde "evet" yanitlariniz onaylanan alani genisletir: ust uste 3 ve 10 evetten sonra; bir "hayir", basarisiz bir gorev veya geri alma sayaci sifirlar. Push, gecmis ve dal silme, dizin silme ve proje disina yazma hicbir zaman kazanilmaz. Yanit yoksa islem reddedilir. Otonom mod, kampanyalar ve daemon tetikleyicileri sizi beklemez; yargic bir kabuk komutunun yaptigi her seyi goremez. `/autonomous trust` sayaclari gosterir, `/autonomous trust reset` sifirlar. Ayrintilar ve sinirlar: [SECURITY.md](SECURITY.md#6-operation-confirmation).
 
 ### Katman 8: Arac Ciktisi Temizleme
 Tum arac sonuclari 8192 karakter ile sinirlandirilir ve LLM'e geri beslenmeden once API anahtari desenleri icin taranir.

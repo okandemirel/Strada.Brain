@@ -448,6 +448,12 @@ describe("Multi-Channel Flow Integration", () => {
       confirmTelegram.onMessage((msg) => tgOrchestrator.handleMessage(msg));
       confirmDiscord.onMessage((msg) => discordOrchestrator.handleMessage(msg));
 
+      // Files in no repository: overwriting one is what the sender is asked about.
+      await mkdir(join(tempDir, "Assets/Modules/TestModule"), { recursive: true });
+      for (const name of ["TestTG.cs", "TestDiscord.cs"]) {
+        await writeFile(join(tempDir, "Assets/Modules/TestModule", name), "class Before {}");
+      }
+
       // Configure provider responses for Telegram first (v2 PAOR: plan first, then the tool turn).
       mockProvider.queueResponses([
         {

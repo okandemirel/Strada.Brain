@@ -15,7 +15,11 @@
  * real dispatch path so the mode is what is under test.
  */
 
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Orchestrator } from "./orchestrator.js";
 import { createMockProvider, createMockChannel } from "../test-helpers.js";
 import { createLogger } from "../utils/logger.js";
@@ -41,8 +45,31 @@ let fileEdit: ReturnType<typeof tool>;
 let fileWrite: ReturnType<typeof tool>;
 let batch: ReturnType<typeof tool>;
 let requestConfirmation: ReturnType<typeof vi.fn>;
+let project: string;
+
+/** A.cs is committed; Old.cs is in no commit, so nothing keeps a copy of it. */
+function makeProject(): string {
+  const root = mkdtempSync(join(tmpdir(), "strada-interactive-"));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...args], {
+      cwd: root, env, stdio: "ignore",
+    });
+  mkdirSync(join(root, "Assets/Modules/AModule"), { recursive: true });
+  writeFileSync(join(root, "Assets/Modules/AModule/A.cs"), "a\n");
+  git("init", "-q");
+  git("add", "Assets");
+  git("commit", "-qm", "seed");
+  writeFileSync(join(root, "Assets/Modules/AModule/Old.cs"), "old\n");
+  return root;
+}
+
+afterEach(() => {
+  rmSync(project, { recursive: true, force: true });
+});
 
 beforeEach(() => {
+  project = makeProject();
   fileEdit = tool("file_edit", true);
   fileWrite = tool("file_write", true);
   batch = tool("batch_execute", true);
@@ -58,7 +85,7 @@ beforeEach(() => {
     // refused as naming a tool this run does not have.
     tools: [fileEdit, fileWrite, tool("file_delete", true), batch] as never,
     channel: channel as never,
-    projectPath: "/tmp/test-project",
+    projectPath: project,
     readOnly: false,
     requireConfirmation: true,
     conformanceFrameworkPathsOnly: true,
@@ -144,36 +171,31 @@ describe("interactive (user_confirm) writes pass the same local review as self-m
   });
 });
 
-// audited 2026-09-02: the confirmation check was handed a stub diff with
-// `totalChanges: 1`, so DMPolicy's SMART line threshold (50) compared 1 >= 50
-// on every write ever made — SMART silently degraded to DESTRUCTIVE_ONLY and
-// an edit that rewrote 800 lines ran with no prompt. Sizes are now derived
-// from the tool input; a size that cannot be derived is not reported as one
-// line.
-describe("SMART approval sees the real size of a write", () => {
+// ADR-017: what a write can undo decides, not how many lines it has.
+describe("approval follows what can be undone, not the size of a write", () => {
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}`).join("\n");
 
-  it("asks before a file_edit that replaces more lines than the threshold", async () => {
+  it("does not ask before an 80-line edit of committed content", async () => {
     await runInteractive({
       id: "tc1",
       name: "file_edit",
       input: { path: "Assets/Modules/AModule/A.cs", old_string: "a", new_string: lines(80) },
     });
-    expect(requestConfirmation, "an 80-line edit ran unprompted").toHaveBeenCalledTimes(1);
-    expect(fileEdit.execute).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not ask for a small file_edit", async () => {
-    await runInteractive({
-      id: "tc1",
-      name: "file_edit",
-      input: { path: "Assets/Modules/AModule/A.cs", old_string: "a", new_string: lines(3) },
-    });
     expect(requestConfirmation).not.toHaveBeenCalled();
     expect(fileEdit.execute).toHaveBeenCalledTimes(1);
   });
 
-  it("asks when a write tool's size cannot be derived, instead of calling it one line", async () => {
+  it("asks before a one-line edit of content nothing keeps a copy of", async () => {
+    await runInteractive({
+      id: "tc1",
+      name: "file_edit",
+      input: { path: "Assets/Modules/AModule/Old.cs", old_string: "old", new_string: "new" },
+    });
+    expect(requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(fileEdit.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks when what a write tool changes cannot be read from its input", async () => {
     const opaque = tool("project_apply_patch", true);
     orch = new Orchestrator({
       providerManager: {
@@ -183,7 +205,7 @@ describe("SMART approval sees the real size of a write", () => {
       } as never,
       tools: [opaque] as never,
       channel: { ...createMockChannel(), requestConfirmation } as never,
-      projectPath: "/tmp/test-project",
+      projectPath: project,
       readOnly: false,
       requireConfirmation: true,
       conformanceFrameworkPathsOnly: true,

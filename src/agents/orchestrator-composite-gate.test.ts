@@ -17,6 +17,7 @@
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Orchestrator } from "./orchestrator.js";
@@ -52,6 +53,7 @@ let composites: Record<string, CompositeTool>;
 let lateTools: Record<string, ReturnType<typeof tool>>;
 let requestConfirmation: ReturnType<typeof vi.fn>;
 let orch: Orchestrator;
+let project: string;
 
 function build(level: ApprovalLevel, extra: Record<string, unknown> = {}): void {
   tools = {
@@ -82,7 +84,7 @@ function build(level: ApprovalLevel, extra: Record<string, unknown> = {}): void 
     } as never,
     tools: Object.values(tools) as never,
     channel: channel as never,
-    projectPath: "/tmp/test-project",
+    projectPath: project,
     readOnly: false,
     requireConfirmation: true,
     conformanceFrameworkPathsOnly: true,
@@ -149,8 +151,17 @@ const run = async (
 
 const lines = (n: number): string => Array.from({ length: n }, (_, i) => `line ${i}`).join("\n");
 
+// The files the calls write and delete are there and in no repository, so the
+// judge of a chat request's writes has something to ask about.
 beforeEach(() => {
   requestConfirmation = vi.fn().mockResolvedValue("Yes");
+  project = mkdtempSync(join(tmpdir(), "strada-composite-"));
+  mkdirSync(join(project, "Assets/Modules/AModule"), { recursive: true });
+  for (const name of ["A.cs", "Old.cs"]) writeFileSync(join(project, "Assets/Modules/AModule", name), "a\nc\n");
+});
+
+afterEach(() => {
+  rmSync(project, { recursive: true, force: true });
 });
 
 describe("a synthesized chain is judged like the calls it contains", () => {
@@ -176,16 +187,8 @@ describe("a synthesized chain is judged like the calls it contains", () => {
     expect(details).toContain(`file_delete: ${path}`);
   });
 
-  it("measures a chain's edits, not the chain's own input, against the SMART line threshold", async () => {
+  it("judges a chain's edits by the files they touch, not the chain's own input", async () => {
     build(ApprovalLevel.SMART);
-    const path = "Assets/Modules/AModule/A.cs";
-
-    await run("file_edit", { path, old_text: "a", new_text: lines(200) });
-    expect(requestConfirmation, "the direct rule changed; this test is now vacuous").toHaveBeenCalledTimes(1);
-    requestConfirmation.mockClear();
-    tools.file_edit!.execute.mockClear();
-
-    // The chain's own `content` is one line; the edit it carries is 200.
     chain("edit_twice", ["file_edit", "file_edit"], [
       fromUser(0, "path"),
       fromUser(0, "old_text", "first_old"),
@@ -194,20 +197,14 @@ describe("a synthesized chain is judged like the calls it contains", () => {
       fromUser(1, "old_text", "second_old"),
       fromUser(1, "new_text", "second_new"),
     ]);
-    await run("edit_twice", {
-      path,
-      content: "x",
-      first_old: "a",
-      first_new: "b",
-      second_old: "c",
-      second_new: lines(200),
-    });
-    expect(requestConfirmation, "a 200-line chained edit was sized as one line").toHaveBeenCalledTimes(1);
-    requestConfirmation.mockClear();
+    const steps = { first_old: "a", first_new: "b", second_old: "c", second_new: lines(200) };
 
-    // And measured, not merely unknown: two one-line edits stay under it.
-    await run("edit_twice", { path, first_old: "a", first_new: "b", second_old: "c", second_new: "d" });
-    expect(requestConfirmation).not.toHaveBeenCalled();
+    await run("edit_twice", { path: "Assets/Modules/AModule/New.cs", ...steps });
+    expect(requestConfirmation, "a chain that only adds was asked about").not.toHaveBeenCalled();
+
+    // The chain's own input says nothing about the file; its steps do.
+    await run("edit_twice", { path: "Assets/Modules/AModule/A.cs", content: "x", ...steps });
+    expect(requestConfirmation, "a chained edit of an unkept file ran unasked").toHaveBeenCalledTimes(1);
     expect(tools.file_edit!.execute).toHaveBeenCalledTimes(4);
   });
 
@@ -308,14 +305,15 @@ describe("a synthesized chain named as an operation of batch_execute", () => {
     expect(result.content).toContain("nests read_then_delete");
   });
 
-  it("does not run a chained rm -r that the same chain called directly is prompted for", async () => {
+  it("does not run a chained rm -r that the same chain called directly is refused", async () => {
     build(ApprovalLevel.DESTRUCTIVE_ONLY);
     requestConfirmation.mockResolvedValue("No");
     const command = "rm -r Assets/Modules";
     chain("look_then_run", ["file_read", "shell_exec"], [fromUser(0, "path"), fromUser(1, "command")]);
 
-    await run("look_then_run", { path: "Assets", command });
-    expect(requestConfirmation, "the direct rule changed; this test is now vacuous").toHaveBeenCalledTimes(1);
+    // The local review refuses it before anybody is asked (ADR-017).
+    const direct = await run("look_then_run", { path: "Assets", command });
+    expect(direct.content, "the direct rule changed; this test is now vacuous").toContain("looks destructive");
     expect(tools.shell_exec!.execute).not.toHaveBeenCalled();
 
     for (const mode of ["interactive", "background"] as const) {
@@ -440,6 +438,9 @@ describe("a skill tool that create_skill hot-loaded in this run", () => {
 
   beforeEach(async () => {
     projectPath = await mkdtemp(join(tmpdir(), "composite-gate-skill-"));
+    // There and in no repository: writing over it is what gets asked.
+    mkdirSync(join(projectPath, "Assets/Modules/AModule"), { recursive: true });
+    writeFileSync(join(projectPath, path), "{}");
   });
   afterEach(async () => {
     await rm(projectPath, { recursive: true, force: true });

@@ -127,7 +127,7 @@ import {
 } from "./autonomy/index.js";
 import { MUTATION_TOOLS, WRITE_OPERATIONS, looksLikeWriteTool, extractFilePath, isVerificationToolName } from "./autonomy/constants.js";
 import { toolReportsVerdict } from "./autonomy/self-verification.js";
-import { DMPolicy, isDestructiveOperation, destructiveShellFlag, type DMPolicyConfig } from "../security/dm-policy.js";
+import { DMPolicy, destructiveShellFlag, type DMPolicyConfig } from "../security/dm-policy.js";
 import {
   checkReadOnlyToolAccess,
   createReadOnlyToolStub,
@@ -267,12 +267,7 @@ import {
   type ContextBuilderDeps,
 } from "./orchestrator-context-builder.js";
 import type { SupervisorBrain } from "../supervisor/supervisor-brain.js";
-import {
-  requestWriteConfirmation as requestWriteConfirmationHelper,
-  estimateOperationsChangeLines,
-  estimateWriteChangeLines,
-  waitingPersonToAsk,
-} from "./orchestrator-write-gate.js";
+import { inChatLineage, ruleOnChatWrite, withChatWork, type ChatWriteHost, type ChatWriteRuling } from "./orchestrator-write-gate.js";
 import {
   buildTrajectoryReplayContext as buildTrajectoryReplayContextHelper,
   type TrajectoryReplayDeps,
@@ -1486,7 +1481,7 @@ export class Orchestrator {
     const runKey = context.taskRunId ? `${context.chatId}\u0000${context.taskRunId}` : undefined;
     if (runKey) this.activeRunScopes.set(runKey, (this.activeRunScopes.get(runKey) ?? 0) + 1);
     try {
-      return await this.taskContext.run(context, run);
+      return await this.taskContext.run(context, () => withChatWork(this.chatWriteHost(), context, run));
     } finally {
       if (runKey) {
         const remaining = (this.activeRunScopes.get(runKey) ?? 1) - 1;
@@ -2708,14 +2703,14 @@ export class Orchestrator {
       // so without it goal trees and execution memory are keyed by the
       // connection. A row with no owner let the caller through the check above
       // as one, so it reruns as the caller.
-      void this.handleMessage({
+      void inChatLineage(taskId, () => this.handleMessage({
         channelType: blocked.channelType as ChannelType,
         chatId: blocked.chatId,
         conversationId: blocked.conversationId,
         userId: blocked.userId || options?.userId || "",
         text: prompt,
         timestamp: new Date(),
-      });
+      }));
       return { status: "submitted" };
     } catch (e) {
       return { status: "error", reason: e instanceof Error ? e.message : String(e) };
@@ -2845,7 +2840,7 @@ export class Orchestrator {
       // a second /retry while the first resume is still running is rejected
       // with `resume_in_flight` (CWE-362 concurrency guard).
       const restoredCheckpoint = cp;
-      void this.handleMessage(synthesized)
+      void inChatLineage(cp.taskId, () => this.handleMessage(synthesized))
         .catch(async (err) => {
           getLogger().error("continueFromCheckpoint: handleMessage failed", {
             chatId,
@@ -4925,25 +4920,6 @@ export class Orchestrator {
   }
 
   /**
-   * Whether a write needs the human prompt on the user_confirm branch.
-   *
-   * audited 2026-09-02: `batch_execute` is not in DESTRUCTIVE_TOOLS, so a batch
-   * carrying a file_delete or an `rm -rf` shell_exec was judged by the stub
-   * diff alone (1 change, under every threshold) and ran with no prompt. A
-   * batch is as destructive as its most destructive operation, and so is a
-   * synthesized chain.
-   */
-  private isDestructiveForConfirmation(toolName: string, input: Record<string, unknown>): boolean {
-    if (isDestructiveOperation(toolName, input)) return true;
-    const parsed = this.dispatchedOperations(toolName, input);
-    if (parsed === null) return false;
-    // An unreadable batch is refused by the review before this is consulted;
-    // if it ever gets here, treat it as destructive rather than waving it on.
-    if (parsed.kind === "unreviewable") return true;
-    return parsed.operations.some((op) => isDestructiveOperation(op.tool, op.input));
-  }
-
-  /**
    * What a dispatching tool would run: a batch's operations array or a
    * synthesized chain's plan. Null for a tool that runs only itself.
    */
@@ -5640,13 +5616,7 @@ export class Orchestrator {
       };
     }
 
-    // A chat request runs as a background task, and its sender can still be asked.
-    const asker = this.isWriteOperation(activeToolCall.name) ? await waitingPersonToAsk({
-      mode, chatId, userId: options.userId, tool: this.tools.get(activeToolCall.name), run: this.getTaskExecutionContext(), channel: this.channel, dmPolicy: this.dmPolicy, profiles: this.userProfileStore,
-      autonomousDefault: { enabled: this.autonomousDefaultEnabled, hours: this.autonomousDefaultHours },
-    }) : undefined;
-    const askerId = asker?.userId ?? options.userId;
-    const executionPolicy = this.resolveToolExecutionPolicy(chatId, activeToolCall.name, asker ? "interactive" : mode, askerId);
+    const executionPolicy = this.resolveToolExecutionPolicy(chatId, activeToolCall.name, mode, options.userId);
     logger.debug("Resolved tool execution policy", {
       chatId,
       tool: activeToolCall.name,
@@ -5739,21 +5709,19 @@ export class Orchestrator {
       input: activeToolCall.input,
     });
 
+    let ruling: ChatWriteRuling | undefined;
     if (this.isWriteOperation(activeToolCall.name)) {
       // The local review (framework-paths wall, batch operation review,
       // destructive-shell refusal) is a conformance check, not an approval
       // substitute: it runs on both branches (audited 2026-09-02), and the
-      // prompt follows it. A background run keeps its own shell review too:
-      // there the question is added to the review, not put in its place.
+      // judge of a chat request's writes (write-judge.ts) follows it.
       if (executionPolicy.mode === "self_managed" || executionPolicy.mode === "user_confirm") {
-        const humanConfirms = executionPolicy.mode === "user_confirm" && !asker;
         const review = await this.reviewSelfManagedWriteOperation(
           chatId,
           activeToolCall.name,
           activeToolCall.input,
           mode,
           options,
-          humanConfirms,
         );
         if (!review.approved) {
           return this.buildSelfManagedWriteRejection(
@@ -5764,48 +5732,15 @@ export class Orchestrator {
           );
         }
       }
-      if (executionPolicy.mode === "user_confirm") {
-        const destructive = this.isDestructiveForConfirmation(activeToolCall.name, activeToolCall.input);
-        const sessionUserId = askerId ?? chatId;
-        const prefs = this.dmPolicy.getSessionPrefs(sessionUserId, chatId);
-        // audited 2026-09-02: this was a stub with `totalChanges: 1`, so the
-        // SMART line threshold could never fire. Derive the size from the
-        // input; a size that cannot be derived counts as exceeding the
-        // threshold — an unmeasured write must not be reported as one line.
-        const chain = this.chainOperations(activeToolCall.name, activeToolCall.input);
-        const estimate = chain?.kind === "ok"
-          ? estimateOperationsChangeLines(chain.operations)
-          : estimateWriteChangeLines(activeToolCall.name, activeToolCall.input);
-        const totalChanges = estimate.known ? estimate.totalChanges : prefs.smartLineThreshold;
-        const sizedDiff = {
-          path: String(activeToolCall.input["path"] ?? ""),
-          content: "",
-          stats: { additions: 0, deletions: 0, modifications: 0, totalChanges, hunks: 1 },
-          oldPath: "",
-          newPath: String(activeToolCall.input["path"] ?? ""),
-          diff: "",
-          isNew: false,
-          isDeleted: false,
-          isRename: false,
-        };
-        if (this.dmPolicy.isApprovalRequired(prefs, sizedDiff, destructive)) {
-          const confirmed = await this.requestWriteConfirmation(chatId, askerId, activeToolCall.name, activeToolCall.input, { signal: options.signal, asker });
-          this.onLiveness?.(); // an answered or expired question is not a hung run
-          if (confirmed !== "approved") {
-            // Tell the model the truth: an unreachable confirmer (channel
-            // without interactivity, or a timed-out web prompt with no client
-            // attached) is not a human refusal, and the old "cancelled by
-            // user" text was both false and non-retryable guidance.
-            return {
-              toolCallId: activeToolCall.id,
-              content:
-                confirmed === "denied"
-                  ? "Operation cancelled by user."
-                  : "Confirmation unavailable: no interactive user could be reached to approve this operation. It was NOT rejected — ask again when a user is present, or proceed another way.",
-              isError: false,
-            };
-          }
-        }
+      ruling = await ruleOnChatWrite({
+        mode, chatId, userId: options.userId, runId: this.getTaskExecutionContext()?.taskRunId,
+        tool: this.tools.get(activeToolCall.name), toolName: activeToolCall.name, input: activeToolCall.input,
+        dispatched: this.dispatchedOperations(activeToolCall.name, activeToolCall.input),
+        signal: options.signal, projectPath: toolContext.projectPath, host: this.chatWriteHost(),
+      });
+      if (ruling) this.onLiveness?.(); // an answered or expired question is not a hung run
+      if (ruling?.refusal !== undefined) {
+        return { toolCallId: activeToolCall.id, content: ruling.refusal, isError: false };
       }
     }
 
@@ -5908,6 +5843,7 @@ export class Orchestrator {
       // Vault write-hook (Phase 1): on successful Edit/Write tool calls,
       // trigger a budget-aware reindex of the touched file so the next turn's
       // vault-backed context reflects the just-written change.
+      await ruling?.ran?.(!result.isError);
       if (!result.isError && this.vaultRegistry) {
         await this.maybeFireVaultWriteHook(activeToolCall.name, activeToolCall.input);
       }
@@ -6061,23 +5997,13 @@ export class Orchestrator {
     }
   }
 
-  private async requestWriteConfirmation(
-    chatId: string,
-    userId: string | undefined,
-    toolName: string,
-    input: Record<string, unknown>,
-    wait?: Parameters<typeof requestWriteConfirmationHelper>[6],
-  ): Promise<import("./orchestrator-write-gate.js").WriteConfirmationOutcome> {
-    const chain = this.chainOperations(toolName, input);
-    return requestWriteConfirmationHelper(
-      this.channel,
-      chatId,
-      userId,
-      toolName,
-      input,
-      chain?.kind === "ok" ? chain.operations : undefined,
-      wait,
-    );
+  /** What this orchestrator lends the judge of a chat request's writes. */
+  private chatWriteHost(): ChatWriteHost {
+    return {
+      channel: this.channel, dmPolicy: this.dmPolicy, profiles: this.userProfileStore,
+      autonomousDefault: { enabled: this.autonomousDefaultEnabled, hours: this.autonomousDefaultHours },
+      requireConfirmation: this.requireConfirmation, sourceProjectPath: this.sourceProjectPath,
+    };
   }
 
   getProviderManager(): ProviderManager {

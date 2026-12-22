@@ -543,6 +543,8 @@ interface Gated {
 
 function gate(options: Parameters<typeof setup>[0] & { committed?: string[] } = {}) {
   const run = setup(options);
+  // Here the model is only asked to review shell commands, and it lets them through.
+  run.provider.chat.mockImplementation(async () => reply('{"decision":"approve","reason":"ok"}'));
   if (options.committed) commit(run.dir, ...options.committed);
   const orch = run.orch as unknown as Gated;
 
@@ -621,9 +623,9 @@ describe("what a chat request is asked about", () => {
     const run = gate({ committed, answer: async () => "No" });
     run.existing("notes/loose.txt");
     const stub = writeTool(tool);
-    await run.call(tool, input, {}, stub);
+    const [result] = await run.call(tool, input, {}, stub);
 
-    expect(run.asked()).toBe(1);
+    expect(run.asked(), result!.content).toBe(1);
     expect(stub.execute).not.toHaveBeenCalled();
   });
 
@@ -636,16 +638,18 @@ describe("what a chat request is asked about", () => {
   });
 
   it("asks about any existing file of a project that is not a repository, however the path is spelled", async () => {
-    const run = gate();
+    const run = gate({ answer: async () => "No" });
     const absolute = join(run.dir, "notes/a.txt");
     const link = join(mkdtempSync(join(tmpdir(), "strada-chat-link-")), "project");
     cleanups.push(() => rmSync(dirname(link), { recursive: true, force: true }));
     symlinkSync(run.dir, link, "junction");
+    // After one no, a spelling the judge still sees as that file is denied.
     for (const path of ["notes/a.txt", "./notes/../notes/a.txt", absolute, join(link, "notes/a.txt")]) {
       await run.call("file_write", { path, content: "after" });
     }
 
-    expect(run.asked()).toBe(4);
+    expect(run.asked()).toBe(1);
+    expect(run.deleteTool.execute).not.toHaveBeenCalled();
   });
 
   it("keeps the run's own refusal of a destructive command: a yes cannot lift it", async () => {

@@ -12,7 +12,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { portHandlePlanPhase, type ReflectionDeps } from "./reflection.js";
 import type { EngineRunContext } from "./engine-deps.js";
-import { noteWaitingPerson, waitingPersonOf, keepWriteHoldsIn } from "../../agents/orchestrator-write-gate.js";
+import { noteWaitingPerson, waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
+import { chatWorkStore } from "../../tasks/chat-work-store.js";
 import { AgentPhase, createInitialState } from "../../agents/agent-state.js";
 import { SessionManager } from "../../agents/orchestrator-session-manager.js";
 import type { PlanPhaseParams } from "../runner/orchestrator-port.js";
@@ -156,15 +157,10 @@ describe("who the handed-off task may ask", () => {
     expect(waitingPersonOf("child-of-daemon")).toBeUndefined();
   });
 
-  it("a hold on the current task goes to the one it hands off", async () => {
-    const held = new Set(["held-task"]);
-    keepWriteHoldsIn({
-      isWriteWithheld: (id) => held.has(id),
-      setWriteWithheld: (id) => void held.add(id),
-    });
-    await background("held-task", "child-of-held");
-    await background("free-task", "child-of-free");
+  it("the handed-off task belongs to the current task's lineage, so a no holds for it", async () => {
+    noteWaitingPerson({ id: "asked-task" }, { userId: "sender-3" });
+    await background("asked-task", "child-of-asked");
 
-    expect([...held]).toEqual(["held-task", "child-of-held"]);
+    expect(chatWorkStore().lineageOf("child-of-asked")).toEqual({ root: "asked-task", sender: "sender-3" });
   });
 });

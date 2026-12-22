@@ -3956,7 +3956,7 @@ describe("Orchestrator", () => {
     };
     const toolResponse: ProviderResponse = {
       text: "",
-      toolCalls: [{ id: "tc1", name: "file_write", input: { path: "output.cs" } }],
+      toolCalls: [{ id: "tc1", name: "file_write", input: { path: "../output.cs" } }],
       stopReason: "tool_use",
       usage: { inputTokens: 50, outputTokens: 30 },
     };
@@ -5261,7 +5261,7 @@ Belirsizlik varsa ask_user ile tek bir soru sor ve show_plan ile onaylat.`,
   it("cancels write operation when user denies confirmation", async () => {
     const toolResponse: ProviderResponse = {
       text: "",
-      toolCalls: [{ id: "tc1", name: "file_write", input: { path: "output.cs" } }],
+      toolCalls: [{ id: "tc1", name: "file_write", input: { path: "../output.cs" } }],
       stopReason: "tool_use",
       usage: { inputTokens: 50, outputTokens: 30 },
     };
@@ -6507,7 +6507,7 @@ DONE`,
     it("treats file_write as a write operation", async () => {
       const toolResponse: ProviderResponse = {
         text: "",
-        toolCalls: [{ id: "tc1", name: "file_write", input: { path: "f.cs" } }],
+        toolCalls: [{ id: "tc1", name: "file_write", input: { path: "../f.cs" } }],
         stopReason: "tool_use",
         usage: { inputTokens: 10, outputTokens: 10 },
       };
@@ -6621,7 +6621,10 @@ DONE`,
       await vi.advanceTimersByTimeAsync(100);
       await promise;
 
-      expect(mockChannel.requestConfirmation).toHaveBeenCalled();
+      // Judged as a write, and approved: a generator only adds (ADR-017).
+      expect((orchWithSystemTool as any).isWriteOperation("strada_create_system")).toBe(true);
+      expect(mockChannel.requestConfirmation).not.toHaveBeenCalled();
+      expect(systemTool.execute).toHaveBeenCalled();
     });
   });
 

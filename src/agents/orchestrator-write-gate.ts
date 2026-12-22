@@ -1,85 +1,107 @@
 /**
- * Orchestrator Write Gate — standalone function for requesting user confirmation
- * before executing destructive/write tool operations.
+ * Orchestrator Write Gate — whose work a run is, the judge's ruling on each
+ * write of a chat request (write-judge.ts), and the question put to its sender.
  *
  * Extracted from orchestrator.ts to reduce its line count.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+import { realpath } from "node:fs/promises";
 import type { IChannelSender } from "../channels/channel-core.interface.js";
 import { supportsInteractivity } from "../channels/channel-core.interface.js";
 import { CONFIRMATION_NOT_ANSWERED } from "../channels/confirmation-payload.js";
 import { resolveAutonomousModeWithDefault, type UserProfileStore } from "../memory/unified/user-profile-store.js";
 import type { DMPolicy } from "../security/dm-policy.js";
 import { getLoggerSafe } from "../utils/logger.js";
-import type { BatchOperation } from "./autonomy/batch-write-gate.js";
+import { chatWorkStore } from "../tasks/chat-work-store.js";
+import type { BatchOperation, BatchParse } from "./autonomy/batch-write-gate.js";
+import {
+  BULK_CHANGED_FILES,
+  BULK_DELETED_FILES,
+  isTrustKind,
+  judgeWrite,
+  ownedContent,
+  ruleOn,
+  type Judged,
+  type Verdict,
+} from "./write-judge.js";
 
-// ─── Who can be asked ─────────────────────────────────────────────────────────
+// ─── Whose work a run is ──────────────────────────────────────────────────────
 
-/** A person who asked for a task from a chat and can be asked about what it does. */
-export interface WaitingPerson {
-  readonly userId?: string;
-  /** Nobody is to be asked: what would have been asked about is denied. */
-  silent?: boolean;
+/** What the orchestrator of a chat run lends the judge. A sub-agent's writes are asked over its parent's. */
+export interface ChatWriteHost {
+  readonly channel: IChannelSender;
+  readonly dmPolicy: Pick<DMPolicy, "isAutonomousActive">;
+  readonly profiles: UserProfileStore | undefined;
+  readonly autonomousDefault: { readonly enabled: boolean; readonly hours: number };
+  readonly requireConfirmation: boolean;
+  readonly sourceProjectPath: string;
 }
 
-const MAX_WAITING_TASKS = 10_000;
-const waitingByTaskId = new Map<string, WaitingPerson>();
-const taskOfPerson = new WeakMap<WaitingPerson, string>();
-
-/**
- * The hold on a task: a question of its lineage got no yes (refused, unanswered
- * or still open). It is kept on the task's row, which a continuation inherits,
- * so neither a retry nor a restart forgets it (task-storage.ts).
- */
-export interface WriteHolds {
-  isWriteWithheld(taskId: string): boolean;
-  setWriteWithheld(taskId: string, withheld: boolean): void;
+interface ChatScope {
+  readonly taskId?: string;
+  readonly host?: ChatWriteHost;
+  readonly chatId?: string;
+  readonly identityKey?: string;
+  /** The task whose lineage an interactive rerun belongs to. */
+  readonly continuing?: string;
 }
 
-let writeHolds: WriteHolds | undefined;
-
-export function keepWriteHoldsIn(store: WriteHolds): void {
-  writeHolds = store;
-}
-
-export function releaseWriteHolds(store: WriteHolds): void {
-  if (writeHolds === store) writeHolds = undefined;
-}
+const chatScope = new AsyncLocalStorage<ChatScope>();
 
 /** The task a run belongs to: a supervisor node runs as `<task id>:<node id>`. */
 function taskOfRun(runId: string): string {
   return runId.split(":", 1)[0]!;
 }
 
-/** A task that takes over work of a held run is held too (the goal hand-off). */
+/**
+ * Runs `run` as part of this run's task. A run that is no task of its own (a
+ * delegated sub-agent) stays part of the work that started it.
+ */
+export function withChatWork<T>(
+  host: ChatWriteHost,
+  context: { readonly chatId: string; readonly taskRunId?: string; readonly identityKey?: string },
+  run: () => Promise<T>,
+): Promise<T> {
+  const outer = chatScope.getStore();
+  const taskId = context.taskRunId === undefined ? undefined : taskOfRun(context.taskRunId);
+  if (outer?.host && !(taskId !== undefined && chatWorkStore().isTask(taskId))) return run();
+  const scope = { taskId, host, chatId: context.chatId, identityKey: context.identityKey, continuing: outer?.continuing };
+  return chatScope.run(scope, run);
+}
+
+/** A rerun of a task's request that is no task itself (/retry, a checkpoint resume). */
+export function inChatLineage<T>(taskId: string, run: () => Promise<T>): Promise<T> {
+  return chatScope.run({ continuing: taskId }, run);
+}
+
+/** The id an interactive run's lineage is kept under. */
+const lineageOfRun = (runId: string): string => `run:${runId}`;
+
+/** A task that takes over a run's work shares its lineage: retries, the goal hand-off. */
 export function inheritWriteHold(fromRunId: string | undefined, toTaskId: string): void {
-  if (fromRunId !== undefined && writeHolds?.isWriteWithheld(taskOfRun(fromRunId))) {
-    writeHolds.setWriteWithheld(toTaskId, true);
-  }
+  if (fromRunId === undefined) return;
+  const store = chatWorkStore();
+  const from = taskOfRun(fromRunId);
+  store.inherit(store.lineageOf(from) ? from : lineageOfRun(from), toTaskId);
 }
 
 /**
- * Record that a person sent the chat request `task` runs. Kept by task id, in
- * memory: an automatic retry or resume and a task found after a restart are not
- * recorded, so nothing waits for a person on them. A campaign's and a daemon's
- * tasks never are, also when a person resumes one.
+ * Record that a person sent the chat request `task` runs. A campaign's and a
+ * daemon's tasks never are, also when a person resumes one.
  */
 export function noteWaitingPerson<
   T extends { readonly id: string; readonly origin?: string; readonly campaignId?: string } | null | undefined,
 >(task: T, asker: { readonly userId?: string }): T {
-  if (task && !task.campaignId && task.origin !== "daemon") {
-    const person: WaitingPerson = { userId: asker.userId };
-    taskOfPerson.set(person, task.id);
-    waitingByTaskId.set(task.id, person);
-    if (waitingByTaskId.size > MAX_WAITING_TASKS) {
-      waitingByTaskId.delete(waitingByTaskId.keys().next().value!);
-    }
-  }
+  if (task && !task.campaignId && task.origin !== "daemon") chatWorkStore().note(task.id, asker.userId ?? "");
   return task;
 }
 
-export function waitingPersonOf(taskRunId: string | undefined): WaitingPerson | undefined {
-  return taskRunId === undefined ? undefined : waitingByTaskId.get(taskRunId);
+/** Who sent the request this run works on, if a person did. */
+export function waitingPersonOf(taskRunId: string | undefined): { userId?: string } | undefined {
+  const lineage = taskRunId === undefined ? undefined : chatWorkStore().lineageOf(taskOfRun(taskRunId));
+  return lineage && { userId: lineage.sender || undefined };
 }
 
 /** Whether a question can reach this chat. A hub answers per chat: its members differ. */
@@ -91,75 +113,196 @@ function canAskChat(channel: IChannelSender, chatId: string): boolean {
 
 /**
  * Whether the tool hands work to a sub-agent (delegate_*, swarm_tasks). It
- * writes nothing itself, so there is nothing to ask; what a sub-agent writes,
- * it writes without asking anybody.
+ * writes nothing itself; what a sub-agent writes is judged when it writes.
  */
 function handsWorkToSubAgent(tool: unknown): boolean {
   return (tool as { metadata?: { category?: string } } | undefined)?.metadata?.category === "delegation";
 }
 
-export interface BackgroundAsk {
+// ─── The gate ─────────────────────────────────────────────────────────────────
+
+export interface ChatWriteCall {
   readonly mode: string;
   readonly chatId: string;
   readonly userId?: string;
-  /** The tool about to run. */
+  readonly runId?: string;
+  /** The tool about to run, its name and its input. */
   readonly tool: unknown;
-  /** The running task's ids. A supervisor node has a run id of its own. */
-  readonly run: { readonly taskRunId?: string; readonly identityKey?: string } | undefined;
-  readonly channel: IChannelSender;
-  readonly dmPolicy: Pick<DMPolicy, "isAutonomousActive">;
-  readonly profiles: UserProfileStore | undefined;
-  readonly autonomousDefault: { readonly enabled: boolean; readonly hours: number };
+  readonly toolName: string;
+  readonly input: Record<string, unknown>;
+  /** The steps of a batch or a chain; null for a tool that runs only itself. */
+  readonly dispatched: BatchParse | null;
+  readonly signal?: AbortSignal;
+  /** Where this run writes: its lease, or the project. */
+  readonly projectPath: string;
+  readonly host: ChatWriteHost;
+}
+
+export interface ChatWriteRuling {
+  /** Set when the call must not run: what the model is told. */
+  readonly refusal?: string;
+  /** To be called once the tool has run. */
+  readonly ran?: (ok: boolean) => Promise<void>;
+}
+
+const REFUSED = "Operation cancelled by user.";
+// Tell the model the truth: an unreachable confirmer is not a human refusal.
+const UNAVAILABLE =
+  "Confirmation unavailable: no interactive user could be reached to approve this operation. " +
+  "It was NOT rejected — ask again when a user is present, or proceed another way.";
+
+/** The questions of one lineage, one at a time: nodes and sub-agents run side by side. */
+const questions = new Map<string, Promise<unknown>>();
+
+async function oneAtATime<T>(root: string, work: () => Promise<T>): Promise<T> {
+  const mine = (questions.get(root) ?? Promise.resolve()).then(work, work);
+  questions.set(root, mine);
+  try {
+    return await mine;
+  } finally {
+    if (questions.get(root) === mine) questions.delete(root);
+  }
 }
 
 /**
- * Whom a write in this run answers to. The sender, when it is their chat
- * request's own run and the channel can ask. A silent stand-in, which denies
- * what would be asked about, when the task is held and nobody is to be asked
- * (an automatic retry or resume, a supervisor node). Otherwise undefined: the
- * run goes on without a question, as autonomous mode always does.
+ * Judges a write of work a person asked for in a chat, and asks them when it
+ * has to. Undefined: not such work, or nobody is to be asked (autonomous mode,
+ * REQUIRE_EDIT_CONFIRMATION=false), and the call goes on as before.
  */
-export async function waitingPersonToAsk(ask: BackgroundAsk): Promise<WaitingPerson | undefined> {
-  if (ask.mode !== "background" && ask.mode !== "delegated") return undefined;
-  const runId = ask.run?.taskRunId;
-  if (runId === undefined) return undefined;
-  const held = writeHolds?.isWriteWithheld(taskOfRun(runId)) ?? false;
-  const own = ask.mode === "background" ? waitingByTaskId.get(runId) : undefined;
-  const sender = own && canAskChat(ask.channel, ask.chatId) ? own : undefined;
+export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRuling | undefined> {
+  const scope = chatScope.getStore();
+  const host = scope?.host ?? call.host;
+  const store = chatWorkStore();
+  const taskId = scope?.taskId;
+  const task = taskId === undefined ? undefined : store.lineageOf(taskId);
+  // An interactive run is a person's message answered on the spot: no task to settle.
+  const continued = scope?.continuing === undefined ? undefined : store.lineageOf(scope.continuing);
+  const lineage = task ?? (call.mode === "interactive"
+    ? continued ?? { root: lineageOfRun(call.runId ?? randomUUID()), sender: call.userId ?? "" }
+    : undefined);
+  if (!lineage || !host.requireConfirmation || handsWorkToSubAgent(call.tool)) return undefined;
 
-  let person: WaitingPerson | undefined;
-  if (handsWorkToSubAgent(ask.tool)) person = held ? { silent: true } : undefined;
-  else person = sender ?? (held ? { silent: true } : undefined);
-  if (!person) return undefined;
-  return (await isAutonomousSender(ask, sender?.userId ?? ask.userId)) ? undefined : person;
+  const chatId = scope?.chatId ?? call.chatId;
+  const sender = lineage.sender || undefined;
+  if (await isAutonomousSender(host, chatId, sender, scope?.identityKey)) return undefined;
+
+  const person = sender ?? chatId;
+  const { root } = lineage;
+  const project = await canonical(host.sourceProjectPath);
+  const operations = call.dispatched?.kind === "ok"
+    ? call.dispatched.operations
+    : [{ tool: call.toolName, input: call.input }];
+  const judge = async (): Promise<{ judged: Judged; verdict: Verdict }> => {
+    const context = { root: call.projectPath, sourceRoot: host.sourceProjectPath };
+    const judged = await judgeWrite(operations, context, store.read(root).ledger);
+    const verdict = ruleOn(judged, store.read(root), (kind) => store.streak(project, person, kind));
+    getLoggerSafe().info("Write of a chat request judged", {
+      chatId, tool: call.toolName, verdict: verdict.verdict, reason: verdict.reason,
+    });
+    return { judged, verdict };
+  };
+
+  /** Books an approved call, so later ones are judged against it. */
+  const approve = (judged: Judged, verdict: Verdict, windows = 0): ChatWriteRuling => {
+    store.update(root, (ledger) => {
+      ledger.changed = [...new Set([...ledger.changed, ...judged.changed])];
+      ledger.deleted = [...new Set([...ledger.deleted, ...judged.deleted])];
+      ledger.created = [...new Set([...ledger.created, ...judged.created])];
+      ledger.windows += windows;
+      for (const { kind, paths } of verdict.byTrust) {
+        if (isTrustKind(kind)) ledger.trusted[kind] = (ledger.trusted[kind] ?? 0) + paths.length;
+      }
+    });
+    for (const { kind, paths } of verdict.byTrust) {
+      if (task && isTrustKind(kind)) store.use(taskId!, project, person, kind, false, paths);
+    }
+    return {
+      ran: async (ok) => {
+        if (!ok) return;
+        const own = await ownedContent(judged);
+        store.update(root, (ledger) => Object.assign(ledger.own, own));
+      },
+    };
+  };
+
+  const first = await judge();
+  if (first.verdict.verdict === "approve") return approve(first.judged, first.verdict);
+
+  return oneAtATime(root, async (): Promise<ChatWriteRuling> => {
+    // Judged again: a question ahead of this one may have changed the answer.
+    const { judged, verdict } = await judge();
+    if (verdict.verdict === "approve") return approve(judged, verdict);
+    if (verdict.verdict === "deny") {
+      return { refusal: store.read(root).closed === "refused" ? REFUSED : UNAVAILABLE };
+    }
+    if (call.signal?.aborted || !canAskChat(host.channel, chatId)) return { refusal: UNAVAILABLE };
+
+    // Closed before the question goes out: a restart while it is open keeps it.
+    store.setClosed(root, "open");
+    const chain = call.toolName !== "batch_execute" && call.dispatched?.kind === "ok" ? call.dispatched.operations : undefined;
+    const answer = await requestWriteConfirmation(
+      host.channel, chatId, sender, call.toolName, call.input, chain, { signal: call.signal, why: verdict.reason },
+    );
+    const earnable = [...new Set(verdict.asked.map((f) => f.kind))].filter(isTrustKind);
+    if (answer !== "approved") {
+      store.setClosed(root, answer === "denied" ? "refused" : "unanswered");
+      if (answer === "denied") for (const kind of earnable) store.forget(project, person, kind);
+      return { refusal: answer === "denied" ? REFUSED : UNAVAILABLE };
+    }
+    store.setClosed(root, null);
+    if (task) {
+      for (const kind of earnable) {
+        const paths = verdict.asked.filter((f) => f.kind === kind).flatMap((f) => f.paths);
+        store.use(taskId!, project, person, kind, true, paths);
+      }
+    }
+    // One yes covers as many large-change windows as the call needs.
+    const ledger = store.read(root).ledger;
+    const needed = Math.max(
+      Math.ceil(judged.totals.files / BULK_CHANGED_FILES),
+      Math.ceil(judged.totals.deleted / BULK_DELETED_FILES),
+    ) - 1 - ledger.windows;
+    return approve(judged, verdict, earnable.includes("large-change") ? Math.max(1, needed) : 0);
+  });
+}
+
+async function canonical(path: string): Promise<string> {
+  return realpath(path).catch(() => path);
 }
 
 /**
  * The interactive path loads a stored autonomous mode into the policy on each
  * message; a background run never does, so the profile is read here.
  */
-async function isAutonomousSender(ask: BackgroundAsk, userId: string | undefined): Promise<boolean> {
-  const identityKey = ask.run?.identityKey;
-  if (identityKey && ask.dmPolicy.isAutonomousActive(ask.chatId, identityKey)) return true;
-  if (ask.dmPolicy.isAutonomousActive(ask.chatId, userId)) return true;
-  if (!ask.profiles) return false;
+async function isAutonomousSender(
+  host: ChatWriteHost,
+  chatId: string,
+  userId: string | undefined,
+  identityKey: string | undefined,
+): Promise<boolean> {
+  if (identityKey && host.dmPolicy.isAutonomousActive(chatId, identityKey)) return true;
+  if (host.dmPolicy.isAutonomousActive(chatId, userId)) return true;
+  if (!host.profiles) return false;
   try {
-    const senderKey = userId ?? ask.chatId;
-    const stored = await resolveAutonomousModeWithDefault(ask.profiles, identityKey ?? senderKey, ask.autonomousDefault);
+    const senderKey = userId ?? chatId;
+    const stored = await resolveAutonomousModeWithDefault(host.profiles, identityKey ?? senderKey, host.autonomousDefault);
     // `/autonomous` stores under the platform user id, which a linked identity differs from.
-    return stored.enabled || (await ask.profiles.isAutonomousMode(senderKey)).enabled;
+    return stored.enabled || (await host.profiles.isAutonomousMode(senderKey)).enabled;
   } catch (error) {
     getLoggerSafe().warn("Autonomous mode could not be read; the sender will be asked", {
-      chatId: ask.chatId,
+      chatId,
       error: error instanceof Error ? error.message : String(error),
     });
     return false;
   }
 }
 
+/** How long a question may stay open where the channel itself never gives up. */
+export const CONFIRMATION_WAIT_LIMIT_MS = 30 * 60_000;
+
 /**
- * The channel's answer, or "not answered" when the run is cancelled first or
- * the question cannot be put. It never rejects and never outlives the run.
+ * The channel's answer, or "not answered" when the run is cancelled first, the
+ * question cannot be put or nobody answers in time. It never rejects.
  */
 function answerOrNone(question: () => Promise<string>, signal: AbortSignal | undefined): Promise<string> {
   return new Promise((resolve) => {
@@ -168,10 +311,13 @@ function answerOrNone(question: () => Promise<string>, signal: AbortSignal | und
       return;
     }
     const settle = (answer: string): void => {
+      clearTimeout(limit);
       signal?.removeEventListener("abort", onAbort);
       resolve(answer);
     };
     const onAbort = (): void => settle(CONFIRMATION_NOT_ANSWERED);
+    const limit = setTimeout(onAbort, CONFIRMATION_WAIT_LIMIT_MS);
+    limit.unref?.();
     signal?.addEventListener("abort", onAbort, { once: true });
     Promise.resolve()
       .then(question)
@@ -185,69 +331,6 @@ function answerOrNone(question: () => Promise<string>, signal: AbortSignal | und
 }
 
 // ─── Functions ────────────────────────────────────────────────────────────────
-
-const CONTENT_FIELDS = ["content", "new_string", "new_text", "text", "body", "data"] as const;
-const OLD_FIELDS = ["old_string", "old_text"] as const;
-
-function lineCount(value: unknown): number | null {
-  if (typeof value !== "string") return null;
-  if (value.length === 0) return 0;
-  return value.split("\n").length;
-}
-
-/**
- * How many lines a write would change, derived from the tool input.
- *
- * audited 2026-09-02: the confirmation gate used to hand DMPolicy a stub diff
- * with `totalChanges: 1`, so the SMART line threshold compared 1 >= 50 on every
- * write ever made and could never fire. This derives a real count where one
- * exists and says `known: false` where it does not, so the caller can treat
- * an unmeasurable write as exceeding the threshold rather than as one line.
- */
-export function estimateWriteChangeLines(
-  toolName: string,
-  input: Record<string, unknown>,
-): { totalChanges: number; known: boolean } {
-  if (toolName === "batch_execute") {
-    return estimateOperationsChangeLines(Array.isArray(input["operations"]) ? (input["operations"] as unknown[]) : []);
-  }
-  if (toolName === "file_delete" || toolName === "file_delete_directory" || toolName === "file_rename") {
-    // Destructive by classification; the prompt fires on that, not on size.
-    return { totalChanges: 0, known: true };
-  }
-  let newest: number | null = null;
-  for (const field of CONTENT_FIELDS) {
-    const n = lineCount(input[field]);
-    if (n !== null) { newest = n; break; }
-  }
-  if (newest === null) return { totalChanges: 0, known: false };
-  let oldest = 0;
-  for (const field of OLD_FIELDS) {
-    const n = lineCount(input[field]);
-    if (n !== null) { oldest = n; break; }
-  }
-  return { totalChanges: Math.max(newest, oldest), known: true };
-}
-
-/**
- * The lines a list of dispatched operations would change: a batch's operations
- * array, or a synthesized chain's plan. A chain's own input says nothing about
- * what its steps write, so it is sized by its steps, as a batch is.
- */
-export function estimateOperationsChangeLines(ops: readonly unknown[]): { totalChanges: number; known: boolean } {
-  let total = 0;
-  for (const op of ops) {
-    if (typeof op !== "object" || op === null) return { totalChanges: 0, known: false };
-    const rec = op as Record<string, unknown>;
-    const nested = estimateWriteChangeLines(
-      String(rec["tool"] ?? ""),
-      (typeof rec["input"] === "object" && rec["input"] !== null ? rec["input"] : {}) as Record<string, unknown>,
-    );
-    if (!nested.known) return { totalChanges: 0, known: false };
-    total += nested.totalChanges;
-  }
-  return { totalChanges: total, known: ops.length > 0 };
-}
 
 /** How many batch operations a confirmation prompt names one by one (ORC-22). */
 const MAX_BATCH_OPERATIONS_LISTED = 10;
@@ -312,9 +395,9 @@ export async function requestWriteConfirmation(
   // The steps of a synthesized chain, when `toolName` is one. A chain has no
   // path of its own, so without them the prompt read "file edit: `unknown`".
   chainOperations?: readonly BatchOperation[],
-  wait: { readonly signal?: AbortSignal; readonly asker?: WaitingPerson } = {},
+  wait: { readonly signal?: AbortSignal; readonly why?: string } = {},
 ): Promise<WriteConfirmationOutcome> {
-  if (!supportsInteractivity(channel) || wait.asker?.silent) {
+  if (!supportsInteractivity(channel)) {
     return "unavailable";
   }
 
@@ -374,28 +457,16 @@ export async function requestWriteConfirmation(
     }
   }
 
-  // Held before the question goes out: a restart while it is open keeps it.
-  // Only a yes lifts it, and only when this question is what placed it.
-  const taskId = wait.asker && taskOfPerson.get(wait.asker);
-  const heldBefore = taskId !== undefined && writeHolds?.isWriteWithheld(taskId) === true;
-  if (taskId !== undefined && !heldBefore) writeHolds?.setWriteWithheld(taskId, true);
+  if (wait.why) details = `${details}\nAsked because it ${wait.why}.`;
 
   const response = await answerOrNone(
     () => channel.requestConfirmation({ chatId, userId, question, options: ["Yes", "No"], details }),
     wait.signal,
   );
 
-  if (response === "Yes") {
-    if (taskId !== undefined && !heldBefore) writeHolds?.setWriteWithheld(taskId, false);
-    return "approved";
-  }
+  if (response === "Yes") return "approved";
   // A confirmation that timed out (e.g. the web portal tab was closed, so no
   // client ever saw the question) is NOT a human saying no — reporting it as
   // "cancelled by user" was a lie that also read as non-retryable guidance.
-  if (response === CONFIRMATION_NOT_ANSWERED) {
-    // One wait per task: its conversation is held while a question is open.
-    if (wait.asker) wait.asker.silent = true;
-    return "unavailable";
-  }
-  return "denied";
+  return response === CONFIRMATION_NOT_ANSWERED ? "unavailable" : "denied";
 }
