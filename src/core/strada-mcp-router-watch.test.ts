@@ -5,6 +5,9 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { StradaMcpRuntime } from "./strada-mcp-tool-loader.js";
 import { createLogger } from "../utils/logger.js";
 import type { Config } from "../config/config.js";
@@ -45,10 +48,14 @@ function fakeRouter(editor: { open: boolean }) {
   };
 }
 
-async function startRuntime(editor: { open: boolean }, autoConnect = true) {
-  const router = fakeRouter(editor);
+async function startRuntime(
+  editor: { open: boolean },
+  autoConnect = true,
+  router: ReturnType<typeof fakeRouter> = fakeRouter(editor),
+  projectPath = "/tmp/harbor",
+) {
   const runtime = new StradaMcpRuntime(
-    { strada: { unityBridgeAutoConnect: autoConnect }, unityProjectPath: "/tmp/harbor" } as unknown as Config,
+    { strada: { unityBridgeAutoConnect: autoConnect }, unityProjectPath: projectPath } as unknown as Config,
     { installed: true, path: "/tmp/harbor/mcp", version: "9.0.0" } as never,
     {
       tools: [],
@@ -157,5 +164,66 @@ describe("the Unity editor router's connection", () => {
 
     expect([stopped.router.attempts.mock.calls.length, manual.router.attempts.mock.calls.length]).toEqual(before);
     manual.runtime.shutdown();
+  });
+});
+
+/** The router over Editors that each say which project they have open. */
+function routerOver(editors: Array<{ instanceId: string; projectPath: string }>) {
+  const router = fakeRouter({
+    get open() {
+      return editors.length > 0;
+    },
+  });
+  return { ...router, listEditors: () => [...editors] };
+}
+
+describe("the Editor the watch connects to on its own", () => {
+  const harbor = { instanceId: "harbor-1", projectPath: "/tmp/harbor" };
+  const other = { instanceId: "other-1", projectPath: "/tmp/other-game" };
+
+  it("is never one that has another project open", async () => {
+    const editors: Array<typeof harbor> = [];
+    const router = routerOver(editors);
+    const { runtime, offered } = await startRuntime({ open: false }, true, router);
+    const atStart = router.attempts.mock.calls.length;
+
+    editors.push(other);
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(router.attempts.mock.calls.length).toBe(atStart);
+    expect(offered()).toBe(false);
+
+    editors.push(harbor);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(router.attempts).toHaveBeenLastCalledWith({ projectPath: "/tmp/harbor", instanceId: "harbor-1" });
+    expect(offered()).toBe(true);
+    runtime.shutdown();
+  });
+
+  it("is still the router's own choice when a person asks to reconnect", async () => {
+    const router = routerOver([other]);
+    router.initialize.mockImplementationOnce(async () => {});
+    const { runtime } = await startRuntime({ open: false }, true, router);
+
+    await expect(runtime.tryLazyReconnect(true)).resolves.toBe(true);
+    expect(router.attempts).toHaveBeenLastCalledWith({ projectPath: "/tmp/harbor" });
+    runtime.shutdown();
+  });
+
+  it("is the one with this project under another spelling of its path", async () => {
+    const root = mkdtempSync(join(tmpdir(), "watch-project-"));
+    try {
+      mkdirSync(join(root, "harbor"));
+      symlinkSync(join(root, "harbor"), join(root, "link"), "junction");
+      const router = routerOver([{ instanceId: "harbor-1", projectPath: join(root, "harbor") }]);
+      router.initialize.mockImplementationOnce(async () => {});
+      const { runtime, offered } = await startRuntime({ open: false }, true, router, join(root, "link"));
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(offered()).toBe(true);
+      runtime.shutdown();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
