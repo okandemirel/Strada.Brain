@@ -41,6 +41,7 @@ import type { ParentRunScope } from "../runner/agent-runner.js";
 import type { SetupDeps } from "./setup.js";
 import { instinctScopeKey } from "./instinct-scope.js";
 import { allCallsRun, type PhaseCallSplit } from "./phase-write-access.js";
+import { recordToolArgs } from "../../agents/tool-args-record.js";
 
 /** v1 parity: the PAOR reflection cadence on the agent-core route (orchestrator const copy). */
 const REFLECT_INTERVAL_AGENT_CORE = 3;
@@ -448,6 +449,8 @@ export async function portExecuteToolTurn(
         // mechanical red/green gate — read empty evidence on EVERY run
         // (audited 2026-09-02: tasks.verification_json was never written).
         resultText: typeof tr?.content === "string" ? tr.content.slice(0, 4000) : "",
+        // What the call was made with: the node gate reads a demanded argument here.
+        args: recordToolArgs(tc.input),
       };
     });
 

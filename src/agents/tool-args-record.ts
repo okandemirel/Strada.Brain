@@ -4,6 +4,21 @@
  * share one producer.
  */
 
+/** As long as a declared evidence value may be (required-evidence.ts), so one still compares whole. */
+const MAX_VALUE_CHARS = 200;
+
+/**
+ * What a trace row carries for a call. A call made with no arguments is
+ * recorded as that, not as nothing: it can be seen to have filtered nothing.
+ */
+export function recordToolArgs(input: unknown): string | undefined {
+  const recorded = summarizeToolArgs(input);
+  if (recorded !== undefined) return recorded;
+  const none = input !== null && typeof input === "object" && !Array.isArray(input)
+    && Object.values(input).every((value) => value === null || value === undefined);
+  return none ? "{}" : undefined;
+}
+
 /**
  * A capped, redacted copy of a tool call's arguments for the trace. Long
  * values (prompts, file bodies) are cut; anything that looks like a secret is
@@ -24,7 +39,7 @@ export function summarizeToolArgs(input: unknown): string | undefined {
       // Cap each FIELD, never the finished JSON: slicing the JSON left it
       // unparseable and a satisfied argument then read as missing (Codex
       // 2026-09-11 D#15).
-      out[key] = text.length > 60 ? `${text.slice(0, 60)}…` : text;
+      out[key] = text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text;
       if (Object.keys(out).length >= 12) break;
     }
     return Object.keys(out).length === 0 ? undefined : JSON.stringify(out);

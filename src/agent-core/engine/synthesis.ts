@@ -183,6 +183,7 @@ export function buildResultProjection(
       // Was a hard-coded "" — which made the worker-path test verdict
       // structurally impossible (background-executor reads t.summary).
       summary: t.resultText ?? "",
+      args: t.args,
       timestamp: 0,
     })),
     verificationResults: toWorkerVerificationResults(runCtx.workerCollector?.verifierResult),

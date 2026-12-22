@@ -66,7 +66,7 @@ import type { ModelCallResult } from "../model/model-gateway.js";
 import type { ProviderResponse, TokenUsage } from "../../agents/providers/provider-core.interface.js";
 import { reportFailedAttemptUsage } from "../../goals/decomposition-usage.js";
 import type { TaskProgressSignal } from "../../tasks/types.js";
-import type { WorkerUsageEvent } from "../../agents/supervisor/supervisor-types.js";
+import type { ToolTraceRow, WorkerUsageEvent } from "../../agents/supervisor/supervisor-types.js";
 import { AgentPhase, createInitialState, type AgentState } from "../../agents/agent-state.js";
 import { resolveServedIdentity } from "../../agents/orchestrator-phase-telemetry.js";
 import type { ProviderServedBy } from "../../agents/providers/provider-core.interface.js";
@@ -233,15 +233,7 @@ const PHASE_TRACE_MAP: Record<string, RecordExecutionTraceParams["phase"]> = {
 };
 
 /** One tool call of a turn, as the port reports it. */
-interface ToolTraceRow {
-  toolName: string;
-  toolCallId: string;
-  success: boolean;
-  errorCategory?: string;
-  touchedFiles?: readonly string[];
-  /** The tool's result text (truncated) — the evidence the test verdict reads. */
-  resultText?: string;
-}
+type ToolTurnRow = ToolTraceRow & { errorCategory?: string; touchedFiles?: readonly string[] };
 
 export class V2AgentRunner implements AgentRunner {
   constructor(private readonly deps: V2RunnerDeps) {}
@@ -345,7 +337,7 @@ export class V2AgentRunner implements AgentRunner {
       await this.intentAck(bus, clock, port, request);
 
       // Accumulators that replace __workerCollector (built BY VALUE at terminal).
-      const toolTrace: { toolName: string; toolCallId: string; success: boolean; resultText?: string }[] = [];
+      const toolTrace: ToolTraceRow[] = [];
       const touchedFiles = new Set<string>();
       let lastProvider = "unknown";
       let usageTotal: WorkerUsageEvent | undefined;
@@ -1261,7 +1253,7 @@ export class V2AgentRunner implements AgentRunner {
     runScope: ParentRunScope,
     keepalive?: () => void,
   ): Promise<{
-    trace: ToolTraceRow[];
+    trace: ToolTurnRow[];
     advancedState?: AgentState;
     /** v1 parity: the port's localized per-tool-batch progress signal (emitted as `narrative`). */
     progressSignal?: TaskProgressSignal;
@@ -1278,9 +1270,9 @@ export class V2AgentRunner implements AgentRunner {
       port.executeToolCalls(calls.runnable, setup.session, state, response.text, runScope, calls),
       keepalive,
     )) as
-      | ToolTraceRow[]
+      | ToolTurnRow[]
       | {
-          trace: ToolTraceRow[];
+          trace: ToolTurnRow[];
           advancedState?: AgentState;
           progressSignal?: TaskProgressSignal;
         }
@@ -1302,13 +1294,14 @@ export class V2AgentRunner implements AgentRunner {
    * mirrors tool.finished → "tool:result".
    */
   private finishTools(
-    trace: readonly ToolTraceRow[],
-    toolTrace: { toolName: string; toolCallId: string; success: boolean; resultText?: string }[],
+    trace: readonly ToolTurnRow[],
+    toolTrace: ToolTraceRow[],
     touchedFiles: Set<string>,
     emit: (e: Parameters<AgentRunEventBus["emit"]>[0]) => number,
   ): void {
     for (const tr of trace) {
-      toolTrace.push({ toolName: tr.toolName, toolCallId: tr.toolCallId, success: tr.success, resultText: tr.resultText });
+      const { errorCategory: _category, touchedFiles: _files, ...row } = tr;
+      toolTrace.push(row);
       for (const f of tr.touchedFiles ?? []) touchedFiles.add(f);
       emit({
         type: "tool.finished",

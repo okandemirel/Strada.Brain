@@ -2206,3 +2206,72 @@ describe("goal decomposition bills the run that asked for the plan (task #67)", 
     });
   }
 });
+
+// From the model's tool call to the supervisor's node gate: a task that names
+// how a tool must be called is satisfied by the call that did it that way. The
+// run's trace carried only name, id, success and text, so every such demand
+// failed, on every attempt, however the worker called the tool.
+describe("a required-evidence argument reaches the supervisor's node gate", () => {
+  const scene = "Assets/Scenes/LighthouseKeeper/Chapters/TheLongNightWatch.unity";
+
+  async function runNode(task: string, tool: string, input: Record<string, unknown>) {
+    const { createSupervisorExecuteNodeBridge } = await import("../../core/bootstrap.js");
+    const provider = mkScriptedProvider();
+    // Twice: a tool that writes is refused in the planning turn and runs in the next.
+    const turn = (id: string) =>
+      resp({ text: "running it", stopReason: "tool_use", toolCalls: [{ id, name: tool, input }] });
+    provider.chat
+      .mockResolvedValueOnce(turn("tc-1"))
+      .mockResolvedValueOnce(turn("tc-2"))
+      .mockResolvedValue(resp({ text: "Ran it and reported." }));
+    const probe = { ...mkTool(tool), metadata: { readOnly: true } };
+    const h = buildHarness(provider, [probe]);
+    const bridge = createSupervisorExecuteNodeBridge({
+      backgroundExecutor: {
+        runWorkerEnvelope: async (_orch: unknown, request: { prompt: string }) => {
+          const run = await drive(h.clock, h.runner.run(mkRequest({ prompt: request.prompt }), mkIO("worker")));
+          return { output: run.finalText, workerResult: run };
+        },
+      } as never,
+      orchestrator: {} as never,
+      defaultChannelType: "cli",
+    });
+    const result = await bridge(
+      { id: "node-1", task, dependsOn: [] } as never,
+      { chatId: "chat-1", taskRunId: "taskrun_parent" } as never,
+      new AbortController().signal,
+    );
+    expect(probe.execute).toHaveBeenCalled();
+    return result;
+  }
+
+  it("accepts the call that used the argument", async () => {
+    const result = await runNode('Run unity_playthrough with sessions "1,2".', "unity_playthrough", {
+      sessions: "1,2",
+    });
+    expect(result.output).not.toContain("REQUIRED EVIDENCE MISSING");
+    expect(result.status).toBe("ok");
+  });
+
+  it("still rejects a call that used a different one", async () => {
+    const result = await runNode('Run unity_playthrough with sessions "1,2".', "unity_playthrough", {
+      sessions: "3",
+    });
+    expect(result.status).toBe("failed");
+    expect(result.output).toContain('sessions "1,2"');
+  });
+
+  it("keeps a declared value longer than sixty characters whole", async () => {
+    const result = await runNode(
+      `STRADA-REQUIRED-EVIDENCE: unity_scene_analyze scene="${scene}"`,
+      "unity_scene_analyze",
+      { scene },
+    );
+    expect(result.status).toBe("ok");
+  });
+
+  it("reads a call with no arguments as a call that filtered nothing", async () => {
+    const result = await runNode('STRADA-REQUIRED-EVIDENCE: unity_test_run unfiltered="true"', "unity_test_run", {});
+    expect(result.status).toBe("ok");
+  });
+});

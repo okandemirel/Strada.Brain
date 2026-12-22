@@ -49,6 +49,12 @@ export interface WorkerToolTrace {
   readonly args?: string;
 }
 
+/** A call that ran, as a turn reports it and the run keeps it until the result projection. */
+export type ToolTraceRow = Pick<WorkerToolTrace, "toolName" | "success" | "args"> & {
+  toolCallId: string;
+  resultText?: string;
+};
+
 export interface WorkerVerificationResult {
   readonly name: string;
   readonly status: "clean" | "issues" | "not_applicable";

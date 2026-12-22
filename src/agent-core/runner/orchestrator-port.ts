@@ -58,6 +58,7 @@ import type {
   WorkerUsageEvent,
   WorkerVerificationResult,
   WorkspaceLease,
+  ToolTraceRow,
 } from "../../agents/supervisor/supervisor-types.js";
 import type { TaskClassification } from "../routing/routing-types.js";
 import type { PolicySeed } from "../control/policy.js";
@@ -334,7 +335,7 @@ export interface SynthesizedFinal {
 export interface ResultProjectionParams {
   readonly state: AgentState;
   readonly final: SynthesizedFinal;
-  readonly toolTrace: readonly { toolName: string; toolCallId: string; success: boolean; resultText?: string }[];
+  readonly toolTrace: readonly ToolTraceRow[];
   readonly touchedFiles: readonly string[];
   readonly status: TerminalStatus;
   readonly reason?: string;
