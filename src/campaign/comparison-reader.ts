@@ -98,11 +98,22 @@ const TURKISH_RES: ReadonlyArray<{ readonly side: "min" | "max"; readonly re: Re
   { side: "max", re: new RegExp(`^${TURKISH_NOUN}altın[ad]\\p{L}*`, "iu") },
 ];
 
-/** "geçmemeli", "aşamaz": to pass the figure, denied. "geçmeli", "aşmalı": demanded. */
-const TURKISH_PASS_RE = new RegExp(`^${UNIT_AFTER}\\s+(?=(?:geç|aş)(?:[ae]?m[ae]z|m[ae]m[ae]l[ıi]|m[ae]s[ıi]n|m[ae]y[ae]c[ae]|m[ae]l[ıi]))`, "iu");
-/** A negative verb, or "değil": olmamalı, olamaz, düşmesin, inmemeli, çıkmaz — never "olmalı". */
+/** "geçmemeli", "aşamaz": to pass the figure, denied. "geçmeli", "aşması": demanded. Not "aşama", a stage. */
+const TURKISH_PASS_RE = new RegExp(
+  `^${UNIT_AFTER}\\s+(?=(?!aşama(?![zm]))(?:geç|aş)(?:[ae]?m[ae]z|m[ae](?:l[ıi]|m[ae]|s[ıi]|d[ae]n|y[ae]|y[ıi]n)))`,
+  "iu",
+);
+/**
+ * A negative verb on any stem: olmamalı, düşmemesi, gösterilmez, tutulamaz,
+ * sürmeyecek, düşmesin — or "değil". Never "olmalı" or "olması".
+ */
 const TURKISH_NEGATIVE_RE =
-  /(?<!\p{L})(?:(?:ol|düş|in|çık|sür|kal|bulun|geç|aş)(?:[ae]?m[ae]z|m[ae]m[ae]l[ıi]|m[ae]s[ıi]n|m[ae]y[ae]c[ae]|m[ıiuü]yor)\p{L}*|değil\p{L}*)/iu;
+  /(?<!\p{L})(?:\p{L}{2,}?(?:m[ae]z(?!\p{L})|m[ae]zl[ae]r(?!\p{L})|m[ae]m[ae](?:l[ıi]|s[ıi])|m[ae]s[ıi]n(?:l[ae]r)?(?!\p{L})|m[ae]y(?:[ae]c[ae]|[ıi]n)|m[ıiuü]yor)\p{L}*|değil\p{L}*)/iu;
+/** "düşmeden", "kısa olmayan": negative only as the comparison's own verb, the word beside it. */
+const TURKISH_NEGATIVE_BESIDE_RE = /^\s*(?:asla\s+)?\p{L}{2,}?(?:m[ae]d[ae]n|m[ae]yan|m[ae]yen|m[ae]ks[ıi]z[ıi]n)(?!\p{L})/iu;
+/** Where the comparison's clause ends: punctuation, a figure, a condition, a new subject's participle. */
+const TURKISH_CLAUSE_END_RE =
+  /[.;,!?\n]|\d|(?<!\p{L})(?:ise|alan|olan|kalan|\p{L}+(?:[ıiuüae]rs[ae]|[ıiuü]nc[ae]|rken))(?!\p{L})/iu;
 
 /** "30 altına satılır" sells for thirty gold: a bare figure's "altına" needs a verb of falling. */
 const GOLD_RE = /^\s+altına(?!\s+(?:asla\s+)?(?:düş|in))/iu;
@@ -117,8 +128,9 @@ function turkishAfter(after: string): Bound | undefined {
   const pass = found ? null : TURKISH_PASS_RE.exec(after);
   if (pass) found = { side: "min", rest: after.slice(pass[0].length) };
   if (!found) return undefined;
-  const verbs = (found.rest.split(/[.;,!?\n]/)[0] ?? "").trim().split(/\s+/).slice(0, 4).join(" ");
-  if (!TURKISH_NEGATIVE_RE.test(verbs)) return { side: found.side, strict: true };
+  const end = TURKISH_CLAUSE_END_RE.exec(found.rest)?.index;
+  const clause = found.rest.slice(0, end);
+  if (!TURKISH_NEGATIVE_RE.test(clause) && !TURKISH_NEGATIVE_BESIDE_RE.test(clause)) return { side: found.side, strict: true };
   return { side: found.side === "min" ? "max" : "min", strict: false };
 }
 

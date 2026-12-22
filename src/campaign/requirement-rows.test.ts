@@ -918,6 +918,10 @@ describe("extractRequirementRows — a denied comparison bounds the other way", 
     ["The dusk timer must not exceed 3 seconds.", { kind: "range", hi: 3, unit: "s" }],
     ["Yuvada 5'ten fazla yumurta olmamalı.", { kind: "range", hi: 5 }],
     ["Alacakaranlık sayacı 30 saniyeden uzun sürmemeli.", { kind: "range", hi: 30, unit: "s" }],
+    ["Yuvada 5'ten fazla yumurta olmaması gerekir.", { kind: "range", hi: 5 }],
+    ["Aynı anda 5'ten fazla balıkçıl gösterilmemeli.", { kind: "range", hi: 5 }],
+    ["Sepette 5'ten fazla yumurta tutulamaz.", { kind: "range", hi: 5 }],
+    ["Yuvada 5'ten fazla yumurta aynı anda asla bulunmamalı.", { kind: "range", hi: 5 }],
   ])("%s", (sentence, bounds) => {
     const { rows } = extractRequirementRows(`# Heron Marsh\n\n## 2. Nest Rules\n${sentence}\n`, GDD);
     expect(rows.map((r) => r.bounds)).toEqual([bounds]);
