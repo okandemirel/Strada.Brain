@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS chat_task_use (
   task_id TEXT NOT NULL, project TEXT NOT NULL, person TEXT NOT NULL, kind TEXT NOT NULL,
   yes INTEGER NOT NULL, paths TEXT NOT NULL
 );
--- The changes of completed tasks, so that undoing one in the change review counts.
+-- What was changed under a yes or by trust, so that undoing it in the change review counts.
 CREATE TABLE IF NOT EXISTS chat_trust_path (
   project TEXT NOT NULL, person TEXT NOT NULL, kind TEXT NOT NULL, path TEXT NOT NULL,
   PRIMARY KEY (project, person, kind, path)
@@ -122,10 +122,25 @@ export class ChatWorkStore {
       .run(project, person, kind);
   }
 
-  /** A yes answer (`yes`) or an approval by trust, held until the task ends. */
-  use(taskId: string, project: string, person: string, kind: TrustKind, yes: boolean, paths: readonly string[]): void {
+  /**
+   * A yes answer (`yes`) or an approval by trust. The paths are kept from now,
+   * whatever becomes of the task: a blocked or running task's changes are
+   * published, and can be undone, too. The use itself is held until the task
+   * ends; a run that is no task has nothing to hold it for.
+   */
+  use(taskId: string | undefined, project: string, person: string, kind: TrustKind, yes: boolean, paths: readonly string[]): void {
+    this.keepPaths(project, person, kind, paths);
+    if (taskId === undefined) return;
     this.db.prepare("INSERT INTO chat_task_use (task_id, project, person, kind, yes, paths) VALUES (?, ?, ?, ?, ?, ?)")
       .run(taskId, project, person, kind, yes ? 1 : 0, JSON.stringify(paths));
+  }
+
+  /** These files are changed under a yes or by trust: undoing one takes the kind back. */
+  keepPaths(project: string, person: string, kind: TrustKind, paths: readonly string[]): void {
+    const keep = this.db.prepare("INSERT OR IGNORE INTO chat_trust_path (project, person, kind, path) VALUES (?, ?, ?, ?)");
+    this.db.transaction(() => {
+      for (const path of paths) keep.run(project, person, kind, path);
+    })();
   }
 
   /**
@@ -145,17 +160,15 @@ export class ChatWorkStore {
         this.forget(use.project, use.person, use.kind);
         continue;
       }
-      const paths = JSON.parse(use.paths) as string[];
       if (use.yes) {
         this.db.prepare(
           "INSERT INTO chat_trust (project, person, kind, streak) VALUES (?, ?, ?, 1) " +
           "ON CONFLICT(project, person, kind) DO UPDATE SET streak = streak + 1",
         ).run(use.project, use.person, use.kind);
       } else {
+        const paths = JSON.parse(use.paths) as string[];
         trusted.set(use.kind, (trusted.get(use.kind) ?? 0) + paths.length);
       }
-      const keep = this.db.prepare("INSERT OR IGNORE INTO chat_trust_path (project, person, kind, path) VALUES (?, ?, ?, ?)");
-      for (const path of paths) keep.run(use.project, use.person, use.kind, path);
     }
     if (trusted.size === 0) return undefined;
     const what = [...trusted].map(([kind, count]) => `${count} ${KIND_NAMES[kind]}`).join(", ");

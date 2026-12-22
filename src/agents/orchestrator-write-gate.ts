@@ -25,6 +25,7 @@ import {
   ownedContent,
   ruleOn,
   type Judged,
+  type Ledger,
   type Verdict,
 } from "./write-judge.js";
 
@@ -226,7 +227,11 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
 
   /** Books an approved call, so later ones are judged against it. */
   const approve = (judged: Judged, verdict: Verdict, windows = 0): ChatWriteRuling => {
+    // A large change, once a yes or trust let it through, is every file the
+    // task changes: undoing any of them in the change review takes it back.
+    let large = { before: false, after: false, changed: [] as string[] };
     store.update(root, (ledger) => {
+      large.before = isLargeChange(ledger);
       ledger.changed = [...new Set([...ledger.changed, ...judged.changed])];
       ledger.deleted = [...new Set([...ledger.deleted, ...judged.deleted])];
       ledger.created = [...new Set([...ledger.created, ...judged.created])];
@@ -234,10 +239,12 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
       for (const { kind, paths } of verdict.byTrust) {
         if (isTrustKind(kind)) ledger.trusted[kind] = (ledger.trusted[kind] ?? 0) + paths.length;
       }
+      large = { ...large, after: isLargeChange(ledger), changed: ledger.changed };
     });
     for (const { kind, paths } of verdict.byTrust) {
-      if (task && isTrustKind(kind)) store.use(taskId!, project, person, kind, false, paths);
+      if (isTrustKind(kind)) store.use(task && taskId, project, person, kind, false, paths);
     }
+    if (large.after) store.keepPaths(project, person, "large-change", large.before ? judged.changed : large.changed);
     return {
       ran: async (ok) => {
         if (!ok) return;
@@ -272,11 +279,9 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
       return { refusal: answer === "denied" ? REFUSED : UNAVAILABLE };
     }
     store.setClosed(root, null);
-    if (task) {
-      for (const kind of earnable) {
-        const paths = verdict.asked.filter((f) => f.kind === kind).flatMap((f) => f.paths);
-        store.use(taskId!, project, person, kind, true, paths);
-      }
+    for (const kind of earnable) {
+      const paths = verdict.asked.filter((f) => f.kind === kind).flatMap((f) => f.paths);
+      store.use(task && taskId, project, person, kind, true, paths);
     }
     // One yes covers as many large-change windows as the call needs, counting
     // what was booked while the question was open.
@@ -289,6 +294,8 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
     return approve(judged, verdict, earnable.includes("large-change") ? Math.max(1, needed) : 0);
   });
 }
+
+const isLargeChange = (ledger: Ledger): boolean => ledger.windows > 0 || ledger.trusted["large-change"] !== undefined;
 
 async function canonical(path: string): Promise<string> {
   return realpath(path).catch(() => path);
