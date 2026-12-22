@@ -10,11 +10,13 @@
  * them on the registered tool, before and apart from the campaign layer.
  */
 
-import type { DeviceInstaller } from "../../campaign/device-run.js";
+import type { DeviceInstaller, SimulatorExport } from "../../campaign/device-run.js";
+import type { PlayerBuildEvidence } from "../../campaign/types.js";
 import { extractReceipt } from "./producer-receipt-text.js";
 
 const INSTALL_TOOL = "unity_install_player";
 const LIST_TOOL = "unity_list_install_targets";
+const BUILD_TOOL = "unity_build_player";
 
 export interface DeviceSettings {
   readonly deviceId?: string;
@@ -32,15 +34,21 @@ interface InstallRegistry {
   get?(name: string): unknown;
 }
 
-export function makeDeviceInstaller(registry: InstallRegistry, settings: DeviceSettings = {}): DeviceInstaller {
+export function makeDeviceInstaller(
+  registry: InstallRegistry,
+  settings: DeviceSettings = {},
+  /** How unity_build_player's answer is read; without it no simulator export is made. */
+  readBuild?: (result: ToolAnswer) => PlayerBuildEvidence,
+): DeviceInstaller {
   holdToOwnerLimits(registry, settings);
   return {
     namesADevice: settings.deviceId !== undefined,
+    ...(readBuild === undefined ? {} : { simulatorExport: (root: string) => simulatorExport(registry, readBuild, root) }),
     async install(projectRoot, artifactPath, platform, evidenceRunId) {
       if (!registry.getAvailableToolNames().includes(INSTALL_TOOL)) {
         return { content: `${INSTALL_TOOL} is not offered by this Strada.MCP server (update Strada.MCP, then deliver again).`, unavailable: true };
       }
-      const context = { projectPath: projectRoot, workingDirectory: projectRoot, readOnly: false };
+      const context = contextFor(projectRoot);
       // The owner names ONE device: it goes to the platform the listing places
       // it on, and to neither when the listing does not place it.
       const named = settings.deviceId;
@@ -64,6 +72,28 @@ export function makeDeviceInstaller(registry: InstallRegistry, settings: DeviceS
       const receipt = extractReceipt(content);
       return { content, ...(receipt === undefined ? {} : { receipt }), ...(note === undefined ? {} : { note }) };
     },
+  };
+}
+
+const contextFor = (root: string) => ({ projectPath: root, workingDirectory: root, readOnly: false });
+
+/** Asked only of a builder that offers the option: one that does not would rebuild over the delivered export. */
+function simulatorExport(
+  registry: InstallRegistry,
+  readBuild: (result: ToolAnswer) => PlayerBuildEvidence,
+  projectRoot: string,
+): SimulatorExport {
+  const tool = registry.get?.(BUILD_TOOL) as { inputSchema?: { properties?: Record<string, unknown> } } | undefined;
+  if (!registry.getAvailableToolNames().includes(BUILD_TOOL) || tool?.inputSchema?.properties?.["iosSdk"] === undefined) {
+    return {
+      unavailable:
+        "no simulator export could be asked for: the unity_build_player offered here has no iosSdk option " +
+        "(update Strada.MCP, and Strada.Core in the project, which takes it as -stradaIosSdk)",
+    };
+  }
+  return {
+    build: async (evidenceRunId) =>
+      readBuild(await registry.execute(BUILD_TOOL, { target: "ios", iosSdk: "simulator", evidenceRunId }, contextFor(projectRoot))),
   };
 }
 

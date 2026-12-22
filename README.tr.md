@@ -889,6 +889,8 @@ Strada bariz sonraki adimlari kullaniciya geri paslamaz. Bir saglayici eksik ana
 
 Tasarim dokumani Android veya iOS hedefliyorsa kampanya derledigi oyuncuyu kurar, baslatir ve izler (Strada.MCP `unity_install_player`). Cokme, istisna veya kapanan uygulama yeniden ise doner. Calistiracak bir ortam yoksa kampanya yine biter; teslim mesaji oyunun cihazda denenmedigini, nedenini ve nasil denenecegini yazar.
 
+Simulatorun kabul etmedigi bir iOS ciktisi (Device SDK projesi) simulator icin bir kez daha derlenir (`unity_build_player`, `iosSdk: "simulator"`, `Builds/ios-simulator` altina; teslim edilen derleme ve proje ayarlari oldugu gibi kalir). Bunun icin bu secenegi sunan bir Strada.MCP ve Strada.Core gerekir; yoksa teslim mesaji bunu yazar.
+
 | Degisken | Varsayilan | Aciklama |
 |----------|------------|----------|
 | `CAMPAIGN_DEVICE_ID` | (bos) | Kullanilacak fiziksel cihaz: `adb devices` seri numarasi veya `xcrun devicectl list devices` kimligi. Bos ise yalnizca calisan bir emulator veya simulator. Yalnizca `unity_list_install_targets` listesinde gorundugu platform icin kullanilir; listede olmayan cihaz kullanilmaz ve teslim mesaji bunu yazar |

@@ -11,6 +11,10 @@
  * it is never reported as tried. What was measured, and what each word means,
  * is the producer's: its verdict and its receipt are read, its rules are not
  * repeated here.
+ *
+ * An iOS export a simulator would not take is tried once more as a simulator
+ * export (unity_build_player iosSdk "simulator"), which the producer writes
+ * beside the delivered build and never over it.
  */
 
 import { existsSync, realpathSync, statSync } from "node:fs";
@@ -35,10 +39,16 @@ export interface InstallAnswer {
   readonly note?: string;
 }
 
+/** A simulator export of the project's iOS build, or why none can be asked for. */
+export type SimulatorExport =
+  | { readonly unavailable: string }
+  | { build(evidenceRunId: string): Promise<PlayerBuildEvidence> };
+
 export interface DeviceInstaller {
   /** The owner named a physical device: only then may its receipt be admitted. */
   readonly namesADevice: boolean;
   install(projectRoot: string, artifactPath: string, platform: MobilePlatform, evidenceRunId: string): Promise<InstallAnswer>;
+  simulatorExport?(projectRoot: string): SimulatorExport;
 }
 
 export interface DeviceRunEvidence {
@@ -49,6 +59,10 @@ export interface DeviceRunEvidence {
   readonly detail: string;
   /** Emulator, simulator or device, with its name and id. */
   readonly target?: string;
+  /** The producer's word for what the target is. */
+  readonly targetKind?: string;
+  /** What ran is a simulator export built for this trial, not the delivered build. */
+  readonly onSimulatorExport?: boolean;
   readonly watchedSeconds?: number;
   /** Relative to the project root. */
   readonly screenshot?: string;
@@ -114,43 +128,86 @@ function isDirectory(path: string): boolean {
   }
 }
 
-/** The stage: each artifact installed under its own ticket, one after the other. */
-export async function runDeviceStage(params: {
+export interface DeviceStage {
   readonly projectRoot: string;
   readonly installer: DeviceInstaller;
   readonly artifacts: ReadonlyArray<{ platform: MobilePlatform; artifactPath: string }>;
-  readonly ticketed: (
-    binding: ReturnType<typeof installBinding>,
-    run: (runId: string) => Promise<{ value: InstallAnswer; receipt?: string }>,
+  readonly ticketed: <T>(
+    binding: ReturnType<typeof installBinding> | { kind: "player-build"; medium: "builder"; target: "ios" },
+    run: (runId: string) => Promise<{ value: T; receipt?: string }>,
     onDecision: (decision: EvidenceDecision) => void,
-  ) => Promise<InstallAnswer>;
-}): Promise<DeviceRunEvidence[]> {
+  ) => Promise<T>;
+}
+
+/** The stage: each artifact installed under its own ticket, one after the other. */
+export async function runDeviceStage(params: DeviceStage): Promise<DeviceRunEvidence[]> {
   const runs: DeviceRunEvidence[] = [];
   for (const { platform, artifactPath } of params.artifacts) {
-    let decision: EvidenceDecision | undefined;
-    try {
-      const answer = await params.ticketed(
-        installBinding(params.installer, platform, artifactPath),
-        async (runId) => {
-          const value = await params.installer.install(params.projectRoot, artifactPath, platform, runId);
-          return { value, ...(value.receipt === undefined ? {} : { receipt: value.receipt }) };
-        },
-        (d) => {
-          decision = d;
-        },
-      );
-      runs.push(readInstall(params.projectRoot, platform, artifactPath, answer, decision));
-    } catch (err) {
-      runs.push({
-        platform,
-        artifactPath,
-        status: "not-tried",
-        detail: `the install could not be carried out: ${oneLine(err instanceof Error ? err.message : String(err))}`,
-      });
-    }
+    const run = await installOne(params, platform, artifactPath);
+    const refusedBySimulator = platform === "ios" && run.status === "not-tried" && run.targetKind === "simulator";
+    runs.push(refusedBySimulator ? await onSimulatorExport(params, run) : run);
   }
   return runs;
 }
+
+const withReceipt = <T extends { readonly receipt?: string }>(value: T): { value: T; receipt?: string } =>
+  ({ value, ...(value.receipt === undefined ? {} : { receipt: value.receipt }) });
+
+const why = (err: unknown): string => oneLine(err instanceof Error ? err.message : String(err));
+
+async function installOne(params: DeviceStage, platform: MobilePlatform, artifactPath: string): Promise<DeviceRunEvidence> {
+  let decision: EvidenceDecision | undefined;
+  try {
+    const answer = await params.ticketed(
+      installBinding(params.installer, platform, artifactPath),
+      async (runId) => withReceipt(await params.installer.install(params.projectRoot, artifactPath, platform, runId)),
+      (d) => {
+        decision = d;
+      },
+    );
+    return readInstall(params.projectRoot, platform, artifactPath, answer, decision);
+  } catch (err) {
+    return { platform, artifactPath, status: "not-tried", detail: `the install could not be carried out: ${why(err)}` };
+  }
+}
+
+/**
+ * The simulator was there and the delivered export did not get onto it: build
+ * one for the simulator and try that. When none can be made, the first run
+ * stands and says why.
+ */
+async function onSimulatorExport(params: DeviceStage, delivered: DeviceRunEvidence): Promise<DeviceRunEvidence> {
+  const without = (reason: string): DeviceRunEvidence => ({ ...delivered, note: noted(delivered.note, reason) });
+  const source = params.installer.simulatorExport?.(params.projectRoot);
+  if (source === undefined) return delivered;
+  if ("unavailable" in source) return without(source.unavailable);
+  let decision: EvidenceDecision | undefined;
+  let built: PlayerBuildEvidence;
+  try {
+    built = await params.ticketed(
+      { kind: "player-build", medium: "builder", target: "ios" },
+      async (runId) => withReceipt(await source.build(runId)),
+      (d) => {
+        decision = d;
+      },
+    );
+  } catch (err) {
+    return without(`a simulator export could not be made: ${why(err)}`);
+  }
+  // A missing receipt is not held against the export: the install of it is receipted itself.
+  const refused = decision?.admitted === false && decision.refusal !== "EVIDENCE_MISSING"
+    ? `its build receipt was refused (${decision.refusal}: ${decision.detail})`
+    : undefined;
+  if (refused !== undefined || built.ok !== true || !built.artifactPath) {
+    const said = refused ?? (built.reasons?.join("; ") || built.detail || "it named no artifact");
+    return without(`a simulator export was asked of unity_build_player and not made: ${oneLine(said, 600)}`);
+  }
+  const again = await installOne(params, "ios", built.artifactPath);
+  const which = `this was a simulator export built for this trial (${built.artifactPath}), not the delivered build (${delivered.artifactPath})`;
+  return { ...again, onSimulatorExport: true, note: noted(again.note, which) };
+}
+
+const noted = (before: string | undefined, more: string): string => (before === undefined ? more : `${before}; ${more}`);
 
 /** The producer's own JSON verdict, out of the tool's answer. */
 interface ProducerVerdict {
@@ -202,16 +259,17 @@ export function readInstall(
   const target = verdict.target
     ? oneLine(`${String(verdict.target.kind)} ${String(verdict.target.name)} (${String(verdict.target.id)})`, 160)
     : undefined;
+  const on = verdict.target ? { target: target!, targetKind: String(verdict.target.kind) } : {};
   const screenshot = screenshotIn(projectRoot, verdict.screenshotPath);
   const seen = {
     ...base,
-    ...(target === undefined ? {} : { target }),
+    ...on,
     ...(screenshot === undefined ? {} : { screenshot }),
     ...(typeof verdict.watchSeconds === "number" ? { watchedSeconds: verdict.watchSeconds } : {}),
   };
   const reasons = oneLine(strings(verdict.reasons).join("; "), 600);
   if (verdict.installed !== true || verdict.launched !== true) {
-    return { ...base, ...(target === undefined ? {} : { target }), status: "not-tried", detail: reasons || "the app was not launched" };
+    return { ...base, ...on, status: "not-tried", detail: reasons || "the app was not launched" };
   }
   const crash = strings(verdict.crashLines);
   const exception = strings(verdict.exceptionLines);
@@ -262,8 +320,9 @@ function howToTry(run: DeviceRunEvidence): string {
   const open = /\.app\/?$/i.test(run.artifactPath)
     ? `\`xcrun simctl install booted "${run.artifactPath}"\``
     : `open "${run.artifactPath}/Unity-iPhone.xcodeproj" in Xcode and press Run`;
-  return `${open}; a Device-SDK export runs on a phone only (set CAMPAIGN_DEVICE_ID to its id from \`xcrun devicectl list devices\`), ` +
-    "a simulator needs Player Settings > iOS > Target SDK set to Simulator SDK and a new build.";
+  return `${open}; a Device-SDK export runs on a phone only (set CAMPAIGN_DEVICE_ID to its id from \`xcrun devicectl list devices\`). ` +
+    'For a simulator, build with unity_build_player target "ios" iosSdk "simulator" and run unity_install_player on it ' +
+    "(a Strada.MCP or Strada.Core without that option needs Player Settings > iOS > Target SDK set to Simulator SDK and a new build).";
 }
 
 /**
@@ -313,7 +372,8 @@ export function deviceDefectClause(runs: readonly DeviceRunEvidence[] | undefine
     .map((r) =>
       `\nDEVICE RUN FAILED: the campaign installed the ${r.platform} build on ${r.target ?? "a device"} (unity_install_player) and ${r.detail}.` +
       (r.lines?.length ? ` Its log:\n${r.lines.map((l) => `  ${l}`).join("\n")}\n` : " ") +
-      "Fix what it shows and build again with unity_build_player; unity_install_player runs that build the same way, and the delivery installs it again itself.",
+      `Fix what it shows and build again with unity_build_player${r.onSimulatorExport ? ' (target "ios", iosSdk "simulator")' : ""}; ` +
+      "unity_install_player runs that build the same way, and the delivery installs it again itself.",
     )
     .join("");
 }

@@ -11416,6 +11416,7 @@ describe("CampaignManager", () => {
       answer: (runId: string, artifactPath: string, platform: string) => { content: string; receipt?: string; unavailable?: boolean },
       built?: { target: string; artifactPath: string },
       buildOf?: (target: string | undefined, apk: string) => import("./types.js").PlayerBuildEvidence,
+      simulatorExport?: import("./device-run.js").DeviceInstaller["simulatorExport"],
     ) => {
       installs = [];
       mkdirSync(join(projectRoot, "Builds", "android"), { recursive: true });
@@ -11445,6 +11446,7 @@ describe("CampaignManager", () => {
             installs.push({ artifactPath, platform });
             return answer(runId, artifactPath, platform);
           },
+          ...(simulatorExport === undefined ? {} : { simulatorExport }),
         },
       });
       manager.attachEvents();
@@ -11574,6 +11576,27 @@ describe("CampaignManager", () => {
       await waitFor(() => expect(report()).toContain("ON A DEVICE (android): installed and ran"), { timeout: 15_000 });
       expect(installs[0]).toEqual({ artifactPath: apk, platform: "android" });
       expect(report()).not.toContain("no proven Android or iOS build");
+    });
+
+    it("a Device-SDK export is tried as a simulator export of its own, and the delivered build stays", async () => {
+      const exported = (dirName: string, sdk: string): string => {
+        const out = join(projectRoot, "Builds", dirName);
+        mkdirSync(join(out, "Unity-iPhone.xcodeproj"), { recursive: true });
+        writeFileSync(join(out, "Unity-iPhone.xcodeproj", "project.pbxproj"), `SDKROOT = ${sdk};`);
+        return out;
+      };
+      const device = exported("ios", "iphoneos");
+      const { id } = await toFinalSprint("# GDD\n\nShips on iOS.", (runId, artifactPath, platform) =>
+        installAnswer(runId, artifactPath, platform, artifactPath === device
+          ? { ok: false, installed: false, launched: false, stillRunning: null, screenshotPath: null, reasons: ["this build is for the Device SDK."] }
+          : {}), { target: "iOS", artifactPath: device }, undefined,
+        () => ({ build: async () => ({ ran: true, ok: true, target: "iOS", artifactPath: exported("ios-simulator", "iphonesimulator") }) }));
+      await settleFinal(id);
+      const text = await delivered(id);
+      expect(text).toContain("ON A DEVICE (ios): installed and ran");
+      expect(text).toContain("a simulator export built for this trial");
+      expect(installs.map((i) => i.artifactPath)).toEqual([device, join(projectRoot, "Builds", "ios-simulator")]);
+      expect(storage.get(id)!.milestones[2]!.buildVerdict?.artifactPath).toBe(device);
     });
 
     it("a desktop design is untouched: nothing is installed and the report does not mention a device", async () => {

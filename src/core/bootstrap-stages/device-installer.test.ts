@@ -117,6 +117,28 @@ describe("makeDeviceInstaller", () => {
     expect(tools.asked).toEqual([{}, {}, {}]);
   });
 
+  it("asks for a simulator export only of a builder that offers one", async () => {
+    const asked: Array<[string, Record<string, unknown>]> = [];
+    const builder = (properties: Record<string, unknown>) => ({
+      getAvailableToolNames: () => ["unity_build_player"],
+      get: (name: string) => (name === "unity_build_player" ? { inputSchema: { type: "object", properties } } : undefined),
+      execute: async (name: string, input: Record<string, unknown>) => {
+        asked.push([name, input]);
+        return { content: "built" };
+      },
+    });
+    const readBuild = (result: { content?: unknown }) => ({ ran: true, ok: true, detail: String(result.content) });
+
+    const older = makeDeviceInstaller(builder({ target: {} }), {}, readBuild).simulatorExport!("/p");
+    expect(older).toMatchObject({ unavailable: expect.stringContaining("no iosSdk option") });
+    expect(asked).toEqual([]);
+
+    const current = makeDeviceInstaller(builder({ target: {}, iosSdk: {} }), {}, readBuild).simulatorExport!("/p");
+    if ("unavailable" in current) throw new Error(current.unavailable);
+    expect(await current.build("run-3")).toMatchObject({ detail: "built" });
+    expect(asked).toEqual([["unity_build_player", { target: "ios", iosSdk: "simulator", evidenceRunId: "run-3" }]]);
+  });
+
   it("holds on the daemon's own registry: what a worker executes is what was limited", async () => {
     const asked: Array<Record<string, unknown>> = [];
     const tools = new ToolRegistry();

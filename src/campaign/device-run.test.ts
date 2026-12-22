@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { looksLikePlayer } from "../core/bootstrap-stages/stage-runtime.js";
-import { deviceArtifactsOf, deviceReportLines, installBinding, readInstall, type DeviceInstaller } from "./device-run.js";
+import {
+  deviceArtifactsOf, deviceDefectClause, deviceReportLines, installBinding, readInstall, runDeviceStage, type DeviceInstaller, type SimulatorExport,
+} from "./device-run.js";
 import type { EvidenceDecision, ProducerEvidence } from "./producer-evidence.js";
 
 const dirs: string[] = [];
@@ -165,5 +167,87 @@ describe("what the answer is taken to mean", () => {
   it("a handheld design with nothing to install says so; a desktop one says nothing", () => {
     expect(deviceReportLines("Ships on Android.", [])[0]).toContain("NOT TRIED ON A DEVICE");
     expect(deviceReportLines("Ships on Windows.", undefined)).toEqual([]);
+  });
+});
+
+/**
+ * A Device-SDK export cannot run on a simulator. The delivered build stays as
+ * it is; the trial asks for a simulator export of its own.
+ */
+describe("an iOS export the simulator will not take", () => {
+  const WHY = 'this build is for the Device SDK and iPhone 16 is a simulator: build again with unity_build_player iosSdk "simulator" (Simulator SDK).';
+  const refusal = verdict({ ok: false, installed: false, launched: false, stillRunning: null, reasons: [WHY] });
+
+  /** The stage on one iOS export; `answers` are what each install says, in order. */
+  async function stage(source: SimulatorExport | undefined, answers: string[] = [refusal, verdict({})]) {
+    const root = tmp();
+    const delivered = xcodeExport(root);
+    const installed: string[] = [];
+    const asked: string[] = [];
+    const runs = await runDeviceStage({
+      projectRoot: root,
+      installer: {
+        namesADevice: false,
+        install: async (_root, artifactPath) => {
+          installed.push(artifactPath);
+          return { content: answers[installed.length - 1]!, receipt: "r" };
+        },
+        ...(source === undefined ? {} : { simulatorExport: () => source }),
+      },
+      artifacts: [{ platform: "ios", artifactPath: delivered }],
+      ticketed: async (binding, run, onDecision) => {
+        asked.push(binding.kind);
+        const { value } = await run(`run-${asked.length}`);
+        onDecision(admitted);
+        return value;
+      },
+    });
+    return { runs, installed, asked, delivered };
+  }
+
+  const exportAt = (artifactPath: string): SimulatorExport => ({ build: async () => ({ ran: true, ok: true, target: "iOS", artifactPath }) });
+
+  it("is tried as a simulator export under its own build ticket, and the line says which ran", async () => {
+    const out = "/p/Builds/ios-simulator";
+    const { runs, installed, asked, delivered } = await stage(exportAt(out));
+    expect(installed).toEqual([delivered, out]);
+    expect(asked).toEqual(["player-install", "player-build", "player-install"]);
+    expect(runs).toMatchObject([{ status: "ran", artifactPath: out, onSimulatorExport: true }]);
+    const [line] = deviceReportLines("Ships on iOS.", runs);
+    expect(line).toContain("ON A DEVICE (ios): installed and ran");
+    expect(line).toContain(`a simulator export built for this trial (${out}), not the delivered build (${delivered})`);
+  });
+
+  it("a crash in it goes back into work, saying how that build is made", async () => {
+    const crashed = verdict({ ok: false, stillRunning: false, crashLines: ["Terminating app"] });
+    const { runs } = await stage(exportAt("/p/Builds/ios-simulator"), [refusal, crashed]);
+    expect(runs).toMatchObject([{ status: "defect" }]);
+    expect(deviceDefectClause(runs)).toContain('iosSdk "simulator"');
+  });
+
+  it("a Strada.Core too old to export for it leaves the delivered run, with the producer's words", async () => {
+    const said = "the build result does not state the iOS SDK: the Strada.Core in this project is too old to know -stradaIosSdk. Update Strada.Core.";
+    const old: SimulatorExport = {
+      build: async () => ({ ran: true, ok: false, target: "iOS", artifactPath: "/p/Builds/ios-simulator", reasons: [said] }),
+    };
+    const { runs, installed, delivered } = await stage(old);
+    expect(installed).toEqual([delivered]);
+    expect(runs).toMatchObject([{ status: "not-tried", artifactPath: delivered }]);
+    const [line] = deviceReportLines("Ships on iOS.", runs);
+    expect(line).toContain("NOT TRIED ON A DEVICE (ios): this build is for the Device SDK");
+    expect(line).toContain("Update Strada.Core");
+  });
+
+  it("a server whose builder has no such option is named in the line", async () => {
+    const { runs, asked } = await stage({ unavailable: "unity_build_player offered here has no iosSdk option (update Strada.MCP)" });
+    expect(asked).toEqual(["player-install"]);
+    expect(deviceReportLines("Ships on iOS.", runs)[0]).toContain("no iosSdk option (update Strada.MCP)");
+  });
+
+  it("no export is asked for when the refusal came from a phone, or from no target at all", async () => {
+    for (const target of [{ kind: "device", name: "Phone", id: "P1" }, null]) {
+      const { asked } = await stage(exportAt("/x"), [verdict({ ok: false, installed: false, launched: false, reasons: ["locked."], target })]);
+      expect(asked).toEqual(["player-install"]);
+    }
   });
 });

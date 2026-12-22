@@ -497,7 +497,7 @@ export async function initializeTaskRuntimeStage(
       // verdict under Recordings/player-playthrough, which the campaign reads.
       runPlayer: params.toolRegistry ? makeRunPlayer(params.toolRegistry) : undefined,
       // …and put it on a device, for a handheld design (unity_install_player).
-      deviceInstaller: params.toolRegistry ? makeDeviceInstaller(params.toolRegistry, scope) : undefined,
+      deviceInstaller: params.toolRegistry ? makeDeviceInstaller(params.toolRegistry, scope, buildEvidenceFromToolResult) : undefined,
       // The final sprint's suite proof is a run the campaign makes itself,
       // under its own ticket — never the record a sprint left (CMP-8).
       runPlaymodeSuite: params.toolRegistry ? makeRunPlaymodeSuite(params.toolRegistry) : undefined,

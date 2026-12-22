@@ -44,8 +44,9 @@ async function boot(env: Record<string, string>, opts: { tools?: unknown; dbPath
     isError: name !== "unity_list_install_targets",
   }));
   const registry = {
-    getAvailableToolNames: () => ["unity_install_player", "unity_list_install_targets"],
-    get: () => undefined,
+    getAvailableToolNames: () => ["unity_install_player", "unity_list_install_targets", "unity_build_player"],
+    get: (name: string) =>
+      name === "unity_build_player" ? { inputSchema: { type: "object", properties: { iosSdk: {} } } } : undefined,
     execute,
   };
   const result = await initializeTaskRuntimeStage(
@@ -89,6 +90,20 @@ describe("production construction wires the device stage", () => {
       { artifactPath: join(root, "Builds", "ios"), evidenceRunId: "run-9", deviceId: "R5CT90ABCDE", allowProvisioningUpdates: true },
       expect.objectContaining({ projectPath: root }),
     );
+  });
+
+  it("the manager's installer asks unity_build_player for a simulator export, and reads its verdict", async () => {
+    const { installer, execute, root } = await boot({});
+    const source = installer!.simulatorExport!(root);
+    if ("unavailable" in source) throw new Error(source.unavailable);
+    const built = await source.build("run-9");
+    expect(execute).toHaveBeenLastCalledWith(
+      "unity_build_player",
+      { target: "ios", iosSdk: "simulator", evidenceRunId: "run-9" },
+      expect.objectContaining({ projectPath: root }),
+    );
+    // The fake builder answered "Error: nothing here": read as no verdict, never as a build.
+    expect(built.ok).not.toBe(true);
   });
 
   it("with neither setting, neither is passed", async () => {
