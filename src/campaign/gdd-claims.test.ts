@@ -1318,3 +1318,24 @@ describe("the level count accumulates across runs", () => {
     expect(nothing).toMatchObject({ status: "met" });
   });
 });
+
+describe("extractNumericClaims — the direction a bound points", () => {
+  const read = (text: string) => extractNumericClaims(text).claims.map((c) => [c.kind, c.comparator, c.value]);
+
+  it.each([
+    ["The game must never drop below 30 fps.", [["fps", "min", 30]]],
+    ["Run at no less than 60 fps.", [["fps", "min", 60]]],
+    ["30 fps'in altına düşmesin.", [["fps", "min", 30]]],
+    ["Cap it at no more than 30 fps to save battery.", [["fps", "max", 30]]],
+    ["En fazla 30 fps.", [["fps", "max", 30]]],
+    ["Ship no fewer than 20 levels.", [["level_count", "min", 20]]],
+    ["Ship no less than 20 levels.", [["level_count", "min", 20]]],
+    ["Never more than 20 levels.", [["level_count", "max", 20]]],
+    ["A level can always be finished in under 60 seconds.", [["session_seconds", "max", 60]]],
+    ["Each level has at least 3 coins and lasts up to 60 seconds.", [["session_seconds", "max", 60]]],
+    ["A round is never shorter than 30 seconds.", [["session_seconds", "min", 30]]],
+    ["A level always lasts 30 seconds.", [["session_seconds", "eq", 30]]],
+  ])("%s", (text, claims) => {
+    expect(read(text)).toEqual(claims);
+  });
+});

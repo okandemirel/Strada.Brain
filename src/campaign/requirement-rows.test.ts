@@ -909,3 +909,22 @@ describe("assignOwners", () => {
     expect(gaps).toContain(rows.find((r) => r.label === "FR-2")!.encoded);
   });
 });
+
+describe("extractRequirementRows — a denied comparison bounds the other way", () => {
+  it.each([
+    ["There must be never more than 5 herons on screen.", { kind: "range", hi: 5 }],
+    ["The nest value must never drop below 1.", { kind: "range", lo: 1 }],
+    ["The dusk timer must not go over 3 seconds.", { kind: "range", hi: 3, unit: "s" }],
+    ["The dusk timer must not exceed 3 seconds.", { kind: "range", hi: 3, unit: "s" }],
+    ["Yuvada 5'ten fazla yumurta olmamalı.", { kind: "range", hi: 5 }],
+    ["Alacakaranlık sayacı 30 saniyeden uzun sürmemeli.", { kind: "range", hi: 30, unit: "s" }],
+  ])("%s", (sentence, bounds) => {
+    const { rows } = extractRequirementRows(`# Heron Marsh\n\n## 2. Nest Rules\n${sentence}\n`, GDD);
+    expect(rows.map((r) => r.bounds)).toEqual([bounds]);
+  });
+
+  it("asserts no bound when the direction cannot be told", () => {
+    const { rows } = extractRequirementRows("# Heron Marsh\n\n## 2. Nest Rules\nA nest must hold not exactly 3 seconds of rain.\n", GDD);
+    expect(rows.map((r) => [r.kind, r.bounds])).toEqual([["rule", undefined]]);
+  });
+});

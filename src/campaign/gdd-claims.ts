@@ -23,6 +23,7 @@
  * Nothing here knows a game's own names.
  */
 import type { PlaythroughEvidence } from "./types.js";
+import { readBound, type Bound } from "./comparison-reader.js";
 import { frameRateAnswersPlatform, gddPlatform, opensWithPlatformName, type GddPlatform } from "./gdd-platform.js";
 
 export type ClaimKind = "fps" | "boot_seconds" | "level_load_seconds" | "session_seconds" | "level_count";
@@ -131,15 +132,6 @@ const LEVEL_COUNT_RE =
  */
 const LOADS_A_LEVEL_RE =
   /\b(?:level|stage|scene|round|puzzle|match|map)s?\b[^.\n]{0,12}?\b(?:load|open|enter|ready|transition)|\b(?:load|open|enter)(?:s|ing)?\b[^.\n]{0,12}?\b(?:level|stage|scene|round|puzzle|match|map)s?\b/i;
-/** "at least 20 levels" is met by 21; "up to 20" is not (Codex 2026-09-12 U#F3). */
-const COUNT_AT_LEAST_RE =
-  /(?:\b(?:at\s+least|minimum(?:\s+of)?|no\s+fewer\s+than|not\s+fewer\s+than|more\s+than|over|above|beyond)\b|>=|≥|>)\s*$/i;
-const COUNT_AT_MOST_RE =
-  /(?:\b(?:up\s+to|at\s+most|no\s+more\s+than|not\s+more\s+than|max(?:imum)?(?:\s+of)?|fewer\s+than|less\s+than|under|below)\b|<=|≤|<)\s*$/i;
-const COUNT_OR_MORE_AHEAD_RE = /^\s*(?:or\s+more|\+|and\s+up)\b/i;
-/** "12 levels or fewer" — the qualifier sits after the noun (Codex 2026-09-12 W#7). */
-const COUNT_OR_FEWER_AHEAD_RE = /^\s*(?:or\s+(?:fewer|less)|at\s+most)\b/i;
-
 /** The text since the last clause boundary — a subject cannot be read across one. */
 function clauseTail(before: string): string {
   // A DECIMAL POINT IS NOT A SENTENCE. "Each round lasts at least 1.5
@@ -172,53 +164,41 @@ function countValue(digits: string): number {
   return Number(digits.replace(/[.,]/g, ""));
 }
 
-/**
- * WHICH WAY the document's count points, read from the words around it. The
- * reader used to call every count exact, so "ship at least 20 levels" was met
- * by exactly 20 and failed on 21 (Codex 2026-09-12 U#F3).
- */
-export function countComparator(text: string, at: number, matched: string, qualifier: string): "min" | "max" | "eq" {
-  // "6,250+", "6,250 or more" — the qualifier sits between the number and the
-  // noun, so the count regex carries it.
-  if (qualifier.includes("+") || /\bor\s+more\b/i.test(qualifier)) return "min";
-  if (/\bor\s+(?:fewer|less)\b/i.test(qualifier)) return "max";
-  const before = clauseTail(text.slice(Math.max(0, at - 40), at));
-  const after = text.slice(at + matched.length, at + matched.length + 20);
-  if (COUNT_OR_MORE_AHEAD_RE.test(after)) return "min";
-  if (COUNT_OR_FEWER_AHEAD_RE.test(after)) return "max";
-  if (COUNT_AT_MOST_RE.test(before)) return "max";
-  if (COUNT_AT_LEAST_RE.test(before)) return "min";
-  return "eq";
+/** The bound the words around a figure put on it, read within its clause (comparison-reader.ts). */
+function boundAt(text: string, at: number, end: number): Bound | undefined {
+  return readBound(clauseTail(text.slice(Math.max(0, at - 60), at)), text.slice(end, end + 60));
 }
 
 /**
- * A STRICT bound on a whole number is a bound on the next one: "more than 12
- * levels" is at least thirteen, "fewer than 12" is at most eleven. Read as
- * inclusive, a game with exactly twelve satisfied both (Codex 2026-09-12 V).
+ * WHICH WAY the document's count points; undefined when it cannot be told.
+ * Every count used to be read as exact, so "ship at least 20 levels" failed on
+ * 21 (Codex 2026-09-12 U#F3). A STRICT bound on a whole number is a bound on
+ * the next one: "more than 12" is at least thirteen (Codex 2026-09-12 V).
  */
-const COUNT_STRICTLY_MORE_RE = /(?:\b(?:more\s+than|over|above|beyond)\b|>(?!=))\s*$/i;
-const COUNT_STRICTLY_FEWER_RE = /(?:\b(?:fewer\s+than|less\s+than|under|below)\b|<(?!=))\s*$/i;
-
-export function countBound(
+function countBound(
   text: string,
   at: number,
+  digits: string,
   matched: string,
   qualifier: string,
-  value: number,
-): { comparator: "min" | "max" | "eq"; value: number } {
-  const comparator = countComparator(text, at, matched, qualifier);
-  const before = clauseTail(text.slice(Math.max(0, at - 40), at));
-  if (comparator === "min" && COUNT_STRICTLY_MORE_RE.test(before)) return { comparator, value: value + 1 };
-  if (comparator === "max" && COUNT_STRICTLY_FEWER_RE.test(before)) return { comparator, value: Math.max(0, value - 1) };
-  return { comparator, value };
+): { comparator: "min" | "max" | "eq"; value: number } | undefined {
+  const value = countValue(digits);
+  // "6,250+ levels"; and "12 levels or fewer", where the words follow the noun.
+  if (qualifier.includes("+")) return { comparator: "min", value };
+  const bound = boundAt(text, at, at + digits.length) ?? boundAt(text, at, at + matched.length);
+  if (bound === undefined) return { comparator: "eq", value };
+  if (bound.side === "unclear") return undefined;
+  if (!bound.strict) return { comparator: bound.side, value };
+  return { comparator: bound.side, value: bound.side === "min" ? value + 1 : Math.max(0, value - 1) };
 }
+
 const CONTAINER_WORD_RE = /\b(?:worlds|chapters|acts|episodes|zones)\b/i;
 const LEVEL_WORD_AHEAD_RE = /\b\d{1,3}\s+(?:levels|stages|rounds|puzzles|waves)\b/i;
 /** "2 worlds with 12 levels each", "4 chapters of 10 stages each". */
 const LEVEL_MULTIPLY_RE =
   /\b(\d{1,3})\s+(?:worlds|chapters|acts|episodes|zones)\b[^.\n]{0,20}?\b(?:each\s+(?:with|holding|containing|of)|with|of|holding|containing)\s+(\d{1,3})\s+(?:levels|stages|rounds|puzzles|waves)(?:\s+(?:each|per\s+\w+|apiece))?\b/gi;
 const SESSION_RE =
-  /\b(?:each|every|per|a|one|single|average|typical)\s+(?:level|session|round|match|run|game|play\s+session|attempt)\b[^.\n]{0,50}?\b(\d+(?:\.\d+)?)(?:\s*(?:[-–~]|to)\s*(\d+(?:\.\d+)?))?\s*(ms|s|secs?|seconds?|min(?:ute)?s?)\b/gi;
+  /\b(?:each|every|per|a|one|single|average|typical)\s+(?:level|session|round|match|run|game|play\s+session|attempt)\b[^.\n]{0,50}?\b(\d+(?:\.\d+)?)(?:\s*(?:[-–~]|to)\s*(\d+(?:\.\d+)?))?\s*(ms|s|secs?|seconds?|min(?:ute)?s?)\b/dgi;
 
 /**
  * Every numeric claim in the GDD this module knows how to read, in document
@@ -274,7 +254,9 @@ export function extractNumericClaims(gddText: string): {
     // A frame-rate figure is a FLOOR unless the document says otherwise: "at
     // most 30 fps" (a cap, to save battery) was read as a demand for at least
     // thirty (Codex 2026-09-12 V).
-    const capped = COUNT_AT_MOST_RE.test(clauseTail(text.slice(Math.max(0, (m.index ?? 0) - 40), m.index ?? 0)));
+    const bound = boundAt(text, m.index ?? 0, (m.index ?? 0) + (m[1] ?? "").length);
+    if (bound?.side === "unclear") continue;
+    const capped = bound?.side === "max";
     push(
       { kind: "fps", comparator: capped ? "max" : "min", value, text: fragment(text, m.index ?? 0, m[0].length) },
       m.index ?? 0,
@@ -325,8 +307,8 @@ export function extractNumericClaims(gddText: string): {
     if (CONTAINER_WORD_RE.test(m[0]) && LEVEL_WORD_AHEAD_RE.test(text.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 40))) continue;
     const before = clauseTail(text.slice(Math.max(0, (m.index ?? 0) - 24), m.index ?? 0));
     if (PLAYS_NOT_SHIPS_RE.test(before)) continue;
-    const bound = countBound(text, m.index ?? 0, m[0], m[2] ?? "", countValue(m[1] ?? ""));
-    if (bound.value >= 1 && bound.value <= 100_000) {
+    const bound = countBound(text, m.index ?? 0, m[1] ?? "", m[0], m[2] ?? "");
+    if (bound !== undefined && bound.value >= 1 && bound.value <= 100_000) {
       push(
         { kind: "level_count", comparator: bound.comparator, value: bound.value, text: fragment(text, m.index ?? 0, m[0].length) },
         m.index ?? 0,
@@ -336,27 +318,18 @@ export function extractNumericClaims(gddText: string): {
   for (const m of text.matchAll(SESSION_RE)) {
     const unit = m[3] ?? "s";
     const upper = toSeconds(Number(m[2] ?? m[1]), unit);
-    // "Each round lasts AT LEAST 90 seconds" is a floor, and reading it as a
-    // ceiling failed every round that honoured it (Codex 2026-09-12 V). The
-    // clause's own words decide; a range still carries both bounds.
+    // WHICH WAY, read from the words next to the figure: "always finished in
+    // under 60 s" is a ceiling, "at least 3 coins and lasts up to 60 s" too.
+    // A range still carries both bounds.
+    const [figureAt, figureEnd] = m.indices![1]!;
+    const bound = m[2] === undefined ? boundAt(text, figureAt, figureEnd) : undefined;
+    if (bound?.side === "unclear") continue;
+    // "EXACTLY 30 seconds", or "always lasts 30 s" with no comparison beside
+    // the figure, is neither a floor nor a ceiling (Codex 2026-09-12 Z).
     const clause = clauseTail(text.slice(Math.max(0, (m.index ?? 0) - 10), (m.index ?? 0) + m[0].length));
-    const floorOnly = m[2] === undefined && /(?:\b(?:at\s+least|minimum(?:\s+of)?|no\s+shorter\s+than|no\s+less\s+than|more\s+than)\b|>=|≥)/i.test(clause);
-    // "EXACTLY 30 seconds" is neither a floor nor a ceiling: read as a
-    // maximum, two 20-second rounds satisfied it (Codex 2026-09-12 Z).
     const exactly = m[2] === undefined && /\b(?:exactly|precisely|always)\b/i.test(clause);
-    if (exactly) {
-      if (upper > 0 && upper <= 4 * 3600) {
-        push({ kind: "session_seconds", comparator: "eq", value: upper, text: fragment(text, m.index ?? 0, m[0].length) }, m.index ?? 0);
-      }
-      continue;
-    }
-    if (floorOnly) {
-      if (upper > 0 && upper <= 4 * 3600) {
-        push({ kind: "session_seconds", comparator: "min", value: upper, text: fragment(text, m.index ?? 0, m[0].length) }, m.index ?? 0);
-      }
-      continue;
-    }
-    if (upper > 0 && upper <= 4 * 3600) push({ kind: "session_seconds", comparator: "max", value: upper, text: fragment(text, m.index ?? 0, m[0].length) }, m.index ?? 0);
+    const comparator = bound?.side ?? (exactly ? "eq" : "max");
+    if (upper > 0 && upper <= 4 * 3600) push({ kind: "session_seconds", comparator, value: upper, text: fragment(text, m.index ?? 0, m[0].length) }, m.index ?? 0);
     // "a round lasts 30–60 seconds" has a FLOOR as well: only the ceiling was
     // read, so a one-second round met the claim (Codex 2026-09-11 B#19).
     if (m[2] !== undefined) {

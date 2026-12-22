@@ -25,6 +25,7 @@
 import { createHash } from "node:crypto";
 import { balancedJsonObjects, splitGddSections } from "./campaign-planner.js";
 import { DURATION_LABEL_RE, extractNumericClaims, type NumericClaim } from "./gdd-claims.js";
+import { readBound, type Bound } from "./comparison-reader.js";
 import {
   headingClaimedBy,
   normalizeHeading,
@@ -267,18 +268,7 @@ const NOT_AN_IDENTIFIER = String.raw`(?<![\p{L}\p{N}§#_.,\/×\-–—])`;
 /** Units of measure. No bare "m": case-blind, it read "3M installs" as three metres. */
 const UNIT = String.raw`(?:%|°|×|fps|hz|ms|milliseconds?|millisaniye\p{L}*|secs?|seconds?|saniye\p{L}*|sn|sekunden?|segundos?|secondes?|s|mins?|minutes?|minuten?|minutos?|dakika\p{L}*|dk|h|hrs?|hours?|stunden?|horas?|heures?|saat\p{L}*|days?|gün\p{L}*|tage?n?|días?|jours?|weeks?|px|pt|dp|mb|gb|kb|cm|mm|km|x|\p{L}[\p{L}-]*\/(?:s|sec|min|h|day)|\/\s?(?:s|sec|min|h|day))(?![\p{L}\p{N}])`;
 
-const LO_INCLUSIVE = ["≥", ">=", "at\\s+least", "no\\s+(?:less|fewer)\\s+than", "not\\s+(?:less|fewer)\\s+than", "minimum(?:\\s+of)?", "min\\.?", "en\\s+az", "asgari", "mindestens", "wenigstens", "al\\s+menos", "como\\s+mínimo", "au\\s+moins", "au\\s+minimum"];
-const LO_EXCLUSIVE = [">", "more\\s+than", "above", "over"];
-const HI_INCLUSIVE = ["≤", "<=", "at\\s+most", "no\\s+more\\s+than", "not\\s+more\\s+than", "up\\s+to", "maximum(?:\\s+of)?", "max\\.?", "within", "en\\s+fazla", "azami", "höchstens", "maximal", "bis\\s+zu", "como\\s+máximo", "hasta", "au\\s+plus", "au\\s+maximum", "jusqu'à"];
-const HI_EXCLUSIVE = ["<", "less\\s+than", "fewer\\s+than", "under", "below"];
-const EQUALS = ["==", "="];
-
-const comparatorAlternation = (words: readonly string[]): string =>
-  words.map((w) => (/^\p{L}/u.test(w) ? `(?<![\\p{L}])${w}` : w)).join("|");
-const COMPARATOR_RE = new RegExp(
-  `(${comparatorAlternation([...LO_INCLUSIVE, ...LO_EXCLUSIVE, ...HI_INCLUSIVE, ...HI_EXCLUSIVE, ...EQUALS].sort((a, b) => b.length - a.length))})\\s*[~≈]?\\s*(%\\s*)?(${NUM})(?:\\s*(${UNIT}))?`,
-  "giu",
-);
+const UNIT_AT_RE = new RegExp(String.raw`\s*(${UNIT})`, "iuy");
 const RANGE_RE = new RegExp(
   `${NOT_AN_IDENTIFIER}([~≈])?(${NUM})(?:\\s*(${UNIT}))?(?:\\s*[–—-]\\s*|\\s+(?:to|ile|bis|a|à|au)\\s+)[~≈]?(${NUM})(?:\\s*(${UNIT}))?`,
   "giu",
@@ -314,7 +304,7 @@ function canonicalUnit(raw: string | undefined): string | undefined {
 }
 
 interface Quantity {
-  readonly bounds: RequirementBounds;
+  readonly bounds: RequirementBounds | undefined;
   readonly start: number;
   readonly end: number;
 }
@@ -331,14 +321,13 @@ function withUnit<T extends object>(bounds: T, unit: string | undefined): T & { 
   return unit === undefined ? bounds : { ...bounds, unit };
 }
 
-function comparatorBounds(word: string, value: number, unit: string | undefined): RequirementBounds {
-  const w = word.toLowerCase().replace(/\s+/g, " ");
-  const isIn = (list: readonly string[]): boolean => list.some((p) => new RegExp(`^(?:${p})$`, "iu").test(w));
-  if (isIn(EQUALS)) return withUnit({ kind: "exact" as const, value, tolerance: 0 }, unit);
-  if (isIn(LO_EXCLUSIVE)) return withUnit({ kind: "range" as const, lo: value, loExclusive: true }, unit);
-  if (isIn(LO_INCLUSIVE)) return withUnit({ kind: "range" as const, lo: value }, unit);
-  if (isIn(HI_EXCLUSIVE)) return withUnit({ kind: "range" as const, hi: value, hiExclusive: true }, unit);
-  return withUnit({ kind: "range" as const, hi: value }, unit);
+/** Bounds from the words around one figure; none when its direction cannot be told. */
+function comparedBounds(bound: Bound, token: string, unit: string | undefined): RequirementBounds | undefined {
+  const value = parseNumber(token);
+  if (bound.side === "unclear") return undefined;
+  if (bound.side === "eq") return withUnit({ kind: "exact" as const, value, tolerance: toleranceOf(token, false) }, unit);
+  if (bound.side === "min") return withUnit({ kind: "range" as const, lo: value, ...(bound.strict ? { loExclusive: true } : {}) }, unit);
+  return withUnit({ kind: "range" as const, hi: value, ...(bound.strict ? { hiExclusive: true } : {}) }, unit);
 }
 
 /**
@@ -358,18 +347,20 @@ function quantitiesIn(text: string): Quantity[] {
     if (!free(start, end)) continue;
     found.push({ bounds: withUnit({ kind: "range" as const, lo, hi }, canonicalUnit(m[5] ?? m[3])), start, end });
   }
-  for (const m of text.matchAll(COMPARATOR_RE)) {
+  // Every other figure a comparison stands beside, before it or after it.
+  for (const m of text.matchAll(NUMBER_RE)) {
     const start = m.index!;
-    const end = start + m[0].length;
+    const token = m[0];
+    const before = text.slice(Math.max(0, start - 80), start);
+    const bound = readBound(before, text.slice(start + token.length, start + token.length + 60));
+    if (!bound) continue;
+    UNIT_AT_RE.lastIndex = start + token.length;
+    const stated = UNIT_AT_RE.exec(text);
+    const end = start + token.length + (stated?.[0].length ?? 0);
     if (!free(start, end)) continue;
-    const unit = m[2] !== undefined ? "%" : canonicalUnit(m[4]);
-    const value = parseNumber(m[3]!);
-    const bounds = comparatorBounds(m[1]!, value, unit);
-    found.push({
-      bounds: bounds.kind === "exact" ? { ...bounds, tolerance: toleranceOf(m[3]!, false) } : bounds,
-      start,
-      end,
-    });
+    const unit = /%\s*$/.test(before) ? "%" : canonicalUnit(stated?.[1]);
+    // An unreadable direction still claims its figure, so it is not read as exact below.
+    found.push({ bounds: comparedBounds(bound, token, unit), start, end });
   }
   for (const m of text.matchAll(PERCENT_FIRST_RE)) {
     const start = m.index!;
@@ -790,7 +781,7 @@ function bareValueBounds(value: string): RequirementBounds {
 /** "33–38 min solo; up to 53 min when a second player joins": the session lasts between the least and the most any clause allows. */
 function sessionClaimBounds(value: string): RequirementBounds | undefined {
   const clauses = value.split(";").filter((clause) => !OTHER_SUBJECT_RE.test(clause));
-  const timed = clauses.flatMap(quantitiesIn).filter((q) => ["s", "ms", "min", "h"].includes(q.bounds.unit ?? ""));
+  const timed = clauses.flatMap(quantitiesIn).flatMap((q) => (["s", "ms", "min", "h"].includes(q.bounds?.unit ?? "") ? [{ bounds: q.bounds! }] : []));
   if (timed.length === 0) return undefined;
   const unit = timed[0]!.bounds.unit;
   const same = timed.filter((q) => q.bounds.unit === unit);
