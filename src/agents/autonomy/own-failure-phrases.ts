@@ -61,23 +61,26 @@ export const LEFT_UNDONE = new RegExp(
   `\\bbut\\s+(?:the\\s+)?${WORK_ITEM}\\s+(?:still\\s+)?${CANNOT}${ADVERB}\\s+be${ADVERB}\\s+${OUTCOME_VERB}\\b`,
 );
 
-/** Verbs that are the work itself. An inability about any other is a remark beside finished work. */
-const WORK_VERB =
-  "(?:complete|finish|finali[sz]e|fix|repair|restore|resolve|solve|implement|deliver|ship|build|compile|wire|add|create"
-  + "|write|generate|produce|design|animate|install|integrate|migrate|port|convert|refactor|remove|delete|rename|replace"
-  + "|update|change|apply|configure|assign|bind|connect|register|place|spawn|load|render|save|import|export|start|launch"
-  + "|hook|set(?:\\s+(?:it|this|that))?\\s+up|get|make(?!\\s+(?:any\\s+)?(?:promises?|guarantees?|claims?)\\b)"
-  + "|do\\s+(?:it|this|that|the\\s+(?:task|work))|(?:figure|work)\\s+out\\s+how|find\\s+(?:a|any)\\s+(?:way|means))";
-
-/** Trying it on hardware that is not here, whatever the verb. */
-const ON_A_DEVICE =
-  "\\w+\\s+(?:(?:it|this|that|them|the\\s+[\\w-]+)\\s+)?on\\s+(?:(?:a|an|the|any|real|actual|physical|older|other)\\s+)*(?:device|phone|tablet|hardware|console|handset)s?\\b";
+/**
+ * What an inability can be about while the assigned work stands done: observing,
+ * checking or showing it. A closed list on purpose. The verbs of work are open
+ * ended, and a wrongly failed task is retried where a wrongly completed one
+ * ships, so any verb not named here counts against the work.
+ */
+const ASIDE_ACTIVITY = [
+  // a search that came up empty, never "any way to fix it"
+  "(?:find|see|spot|detect|notice|observe|identify)\\s+(?:anything|any|other|another|further|more|additional)\\b(?!\\s+(?:way|means)\\b)",
+  "(?:repro(?:duce)?|profile|benchmark|measure|hear|listen|watch|preview|judge|assess|inspect|confirm|verify|check|playtest|try|test|think\\s+of|tell|say|guarantee|promise|rule\\s+out)\\b",
+  "(?:attach|take|record|capture|include|upload)\\s+(?:(?:a|any|the)\\s+)?(?:screenshot|recording|video|screen\\s+recording)s?\\b",
+  "have\\s+(?:a|any)\\s+way\\s+(?:to|of)\\s+(?:watch|see|hear|test|check|verify|run|play)\\w*\\b",
+  // trying it on hardware that is not here
+  "(?:run|see|play|open|launch|install)\\s+(?:(?:it|this|that|them|the\\s+[\\w-]+)\\s+)?on\\s+(?:(?:a|an|the|any|real|actual|physical|older|other)\\s+)*(?:device|phone|tablet|hardware|console|handset)s?\\b",
+].join("|");
 
 /** An aside and the rest of its clause, which names only what the aside was about. */
 const ASIDE_STATEMENT = new RegExp(
-  `${OWN_INABILITY}(?:(?=${ADVERB}\\s+${ON_A_DEVICE})`
-    + `|(?!(?:\\s+manage\\s+to)?(?:\\s+(?:[a-z]+ly|yet|even|quite|still|just|ever))*\\s+${WORK_VERB}\\b))`
-    + "(?:(?!\\b(?:i|we|but)\\b)\\s[^.!?;\\n\\s]+)+",
+  `${OWN_INABILITY}(?:\\s+manage\\s+to)?(?:\\s+(?:[a-z]+ly|yet|even|quite|still|just|ever))*\\s+(?:${ASIDE_ACTIVITY})`
+    + "(?:(?!\\b(?:i|we|but)\\b)[^.!?;\\n])*",
   "g",
 );
 

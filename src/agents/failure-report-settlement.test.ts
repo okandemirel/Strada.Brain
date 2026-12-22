@@ -193,6 +193,10 @@ describe.each(["code-generation", "debugging"])("a %s report after a green run",
     "Done. We failed to set up the audio mixer.",
     "The schedule is in. I didn't manage to fix the flicker.",
     "The tests pass. I couldn't quite get the drum turning.",
+    "The tests pass. I couldn't draw the tiles.",
+    "The suite is green. I couldn't show the score on the HUD.",
+    "All tests pass. I was unable to hide the pause menu.",
+    "The build passes. I couldn't centre the board.",
   ])("is failed when the work itself was not done: %s", async (draft) => {
     expect(await status(draft)).toBe("failed");
   });
