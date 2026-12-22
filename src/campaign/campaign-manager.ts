@@ -47,6 +47,7 @@ import {
 import { forCampaign } from "./campaign-billing.js";
 import type { CampaignStorage } from "./campaign-storage.js";
 import { alsoOffered, detectCampaignIntent } from "./campaign-intake.js";
+import { unusedDocsPath } from "./supplied-gdd-path.js";
 import { extractDocumentText, RICH_DOCUMENT_EXTENSIONS } from "../agents/tools/document-text.js";
 import { projectRelativeTarget } from "../security/path-guard.js";
 import { assessSceneHygiene, renderSceneHygiene } from "./scene-hygiene.js";
@@ -1557,7 +1558,7 @@ export class CampaignManager {
       case "gdd-attachment": {
         // Persist the supplied design into the repo FIRST so planning and
         // every sprint prompt reference a durable, committable path.
-        const gddPath = this.persistSuppliedGdd(intent.gddText, intent.sourceName);
+        const gddPath = this.persistSuppliedGdd(intent.gddText, intent.sourceName, intent.confirm);
         if (intent.confirm) {
           const held = this.holdAtApprovalGate(ctx, msg.text.trim() || intent.sourceName, intent.gddText, gddPath);
           const kept = held.gddPath !== undefined ? `, kept as \`${held.gddPath}\`` : "";
@@ -10622,14 +10623,14 @@ export class CampaignManager {
    * Returns the project-relative path (undefined when the write failed —
    * planning then falls back to the in-memory text).
    */
-  private persistSuppliedGdd(gddText: string, sourceName: string): string | undefined {
+  private persistSuppliedGdd(gddText: string, sourceName: string, held?: boolean): string | undefined {
     try {
       const baseName =
         sourceName
           .replace(/\.[^.]+$/, "")
           .replace(/[^\w-]+/g, "_")
           .replace(/^_+|_+$/g, "") || "Imported_GDD";
-      const relPath = `docs/${baseName}.md`;
+      const relPath = held ? unusedDocsPath(this.projectRoot, baseName, gddText) : `docs/${baseName}.md`;
       const absPath = join(this.projectRoot, relPath);
       // The same containment every GDD write has (round 7 #6): a docs/ that
       // is a symlink out of the project writes nothing.

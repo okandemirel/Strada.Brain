@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { CampaignManager } from "./campaign-manager.js";
@@ -92,5 +92,44 @@ describe("two documents that could each be the design", () => {
     expect(storage.findAwaitingApproval("c")?.gddToConfirm).toBe(true);
     expect(told.join("\n")).toContain("You also attached `Harbour_GDD.txt`");
     expect(submitted).toEqual([]);
+  });
+});
+
+describe("a document held at the gate, over a file of the same name", () => {
+  const OWN = "MY OWN NOTES";
+  const SENT = "The keeper trims the lamp before the tide turns. ".repeat(10);
+  const share = (): IncomingMessage =>
+    ({
+      chatId: "c",
+      channelType: "cli",
+      userId: "u1",
+      text: "(file attachment)",
+      timestamp: new Date(),
+      attachments: [{ type: "document", name: "notes.txt", data: Buffer.from(SENT) }],
+    }) as IncomingMessage;
+  const read = (relPath: string): string => readFileSync(join(dir, relPath), "utf8");
+
+  it("overwrites nothing before or after the answer, and approves the document sent", async () => {
+    writeFileSync(join(dir, "docs", "notes.md"), OWN);
+
+    expect(await manager.tryHandleIncoming(share())).toBe(true);
+    const held = storage.findAwaitingApproval("c")!;
+    expect(read("docs/notes.md")).toBe(OWN);
+    expect(held.gddPath).toBe("docs/notes-2.md");
+    expect(read("docs/notes-2.md")).toBe(SENT);
+    expect(told.join("\n")).toContain("`docs/notes-2.md`");
+
+    expect(await manager.tryHandleCancel("c", "kampanya iptal")).toBe(true);
+    expect(read("docs/notes.md")).toBe(OWN);
+
+    // Sent again, the same document takes no further name.
+    expect(await manager.tryHandleIncoming(share())).toBe(true);
+    const again = storage.findAwaitingApproval("c")!;
+    expect(again.gddPath).toBe("docs/notes-2.md");
+    expect(readdirSync(join(dir, "docs")).sort()).toEqual(["notes-2.md", "notes.md"]);
+
+    expect(await manager.tryHandleApproval("c", "evet")).toBe(true);
+    expect(storage.get(again.id)?.gddText).toBe(SENT);
+    expect(read("docs/notes.md")).toBe(OWN);
   });
 });
