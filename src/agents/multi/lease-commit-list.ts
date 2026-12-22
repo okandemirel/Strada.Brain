@@ -90,3 +90,85 @@ export async function preserveLeaseCommits(
     // Preservation is best-effort; removal proceeds regardless.
   }
 }
+
+/** The lease's CURRENT sha for each path; undefined = could not be read. */
+export async function hashLeasePaths(
+  run: WorkspaceCommandRunner,
+  workspacePath: string,
+  paths: readonly string[],
+  timeoutMs: number,
+): Promise<Map<string, string | undefined>> {
+  const out = new Map<string, string | undefined>();
+  const hash = async (chunk: readonly string[]): Promise<boolean> => {
+    const hashed = await run({
+      command: "git",
+      args: ["-C", workspacePath, "hash-object", "--", ...chunk],
+      cwd: workspacePath,
+      timeoutMs,
+      maxOutput: 4 * 1024 * 1024,
+    });
+    if (hashed.exitCode !== 0) return false;
+    const shas = hashed.stdout.trim().split("\n").map((l) => l.trim());
+    if (shas.length !== chunk.length) return false;
+    chunk.forEach((path, at) => out.set(path, shas[at]?.length === 40 ? shas[at] : undefined));
+    return true;
+  };
+  // One unreadable path fails its whole batch. Asking again ONE AT A TIME
+  // turned a 26 000-path tree with one bad file per batch into 26 260 git
+  // invocations; halving the failed batch finds the bad paths in log time
+  // (Codex 2026-09-12 Q#7).
+  const resolve = async (chunk: readonly string[]): Promise<void> => {
+    if (chunk.length === 0 || await hash(chunk)) return;
+    if (chunk.length === 1) {
+      out.set(chunk[0]!, undefined);
+      return;
+    }
+    const half = Math.floor(chunk.length / 2);
+    await resolve(chunk.slice(0, half));
+    await resolve(chunk.slice(half));
+  };
+  for (let i = 0; i < paths.length; i += 100) {
+    await resolve(paths.slice(i, i + 100));
+  }
+  return out;
+}
+
+/** One path a lease commit changed. */
+export interface LeaseDiffEntry {
+  readonly mode: string;
+  readonly sha: string;
+  readonly path: string;
+  readonly status: string;
+  /** A gitlink on either side — a pointer, not one of the agent's files. */
+  readonly submodule: boolean;
+}
+
+/** What each lease commit changed, read ONCE for the whole series; undefined for one that could not be read. */
+export async function readCommitDiffs(
+  run: WorkspaceCommandRunner,
+  workspacePath: string,
+  commits: readonly LeaseCommit[],
+  timeoutMs: number,
+): Promise<Map<string, LeaseDiffEntry[] | undefined>> {
+  const perCommit = new Map<string, LeaseDiffEntry[] | undefined>();
+  for (const commit of commits) {
+    const raw = await run({
+      command: "git",
+      args: ["-C", workspacePath, "diff-tree", "--no-commit-id", "--no-renames", "--root", "-r", "-z", "--raw", commit.sha],
+      cwd: workspacePath,
+      timeoutMs,
+      maxOutput: 64 * 1024 * 1024,
+    });
+    if (raw.exitCode !== 0) { perCommit.set(commit.sha, undefined); continue; }
+    const fields = raw.stdout.split("\0");
+    const entries: LeaseDiffEntry[] = [];
+    for (let i = 0; i + 1 < fields.length; i += 2) {
+      const m = /^:(\d{6}) (\d{6}) [0-9a-f]+ ([0-9a-f]+) ([A-Z])/.exec(fields[i]!);
+      const path = fields[i + 1]!;
+      if (!m || !path) continue;
+      entries.push({ mode: m[2]!, sha: m[3]!, status: m[4]!, path, submodule: m[1] === "160000" || m[2] === "160000" });
+    }
+    perCommit.set(commit.sha, entries);
+  }
+  return perCommit;
+}

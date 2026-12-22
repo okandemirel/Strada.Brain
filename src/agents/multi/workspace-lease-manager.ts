@@ -25,7 +25,7 @@ import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 export type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 import { indexChangedFiles, indexPublishedFiles, LEASE_SALVAGE, publishedPaths, registerCheckoutCodeIndex, type PublishedCodeIndex } from "./lease-code-index.js";
 import { clearCommitLedger, readCommitLedger, writeCommitLedger } from "./lease-commit-ledger.js";
-import { LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits } from "./lease-commit-list.js";
+import { hashLeasePaths, LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits, readCommitDiffs, type LeaseDiffEntry } from "./lease-commit-list.js";
 import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
 import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
@@ -1243,35 +1243,7 @@ export class WorkspaceLeaseManager {
     const touched = new Set<string>();
     const tmpIndex = join(os.tmpdir(), `strada-lease-replay-${randomUUID()}.index`);
     const env = { ...process.env, GIT_INDEX_FILE: tmpIndex };
-    // What each lease commit changed, read ONCE for the whole series.
-    interface DiffEntry {
-      readonly mode: string;
-      readonly sha: string;
-      readonly path: string;
-      readonly status: string;
-      /** A gitlink on either side — a pointer, not one of the agent's files. */
-      readonly submodule: boolean;
-    }
-    const perCommit = new Map<string, DiffEntry[] | undefined>();
-    for (const commit of commits) {
-      const raw = await this.commandRunner({
-        command: "git",
-        args: ["-C", workspacePath, "diff-tree", "--no-commit-id", "--no-renames", "--root", "-r", "-z", "--raw", commit.sha],
-        cwd: workspacePath,
-        timeoutMs: this.worktreeTimeoutMs,
-        maxOutput: 64 * 1024 * 1024,
-      });
-      if (raw.exitCode !== 0) { perCommit.set(commit.sha, undefined); continue; }
-      const fields = raw.stdout.split("\0");
-      const entries: DiffEntry[] = [];
-      for (let i = 0; i + 1 < fields.length; i += 2) {
-        const m = /^:(\d{6}) (\d{6}) [0-9a-f]+ ([0-9a-f]+) ([A-Z])/.exec(fields[i]!);
-        const path = fields[i + 1]!;
-        if (!m || !path) continue;
-        entries.push({ mode: m[2]!, sha: m[3]!, status: m[4]!, path, submodule: m[1] === "160000" || m[2] === "160000" });
-      }
-      perCommit.set(commit.sha, entries);
-    }
+    const perCommit = await readCommitDiffs(this.commandRunner, workspacePath, commits, this.worktreeTimeoutMs);
 
     // THE CONTENT THE LEASE ACTUALLY HOLDS, decided for the WHOLE SERIES
     // before anything moves. Checking only the last commit that touches a path
@@ -1280,7 +1252,7 @@ export class WorkspaceLeaseManager {
     // B replayed, so the project's history ended at content the lease no
     // longer had (Codex 2026-09-12 P#10). A path the lease has withdrawn is
     // held out of every commit in the series, not just the last.
-    const lastTouch = new Map<string, DiffEntry>();
+    const lastTouch = new Map<string, LeaseDiffEntry>();
     for (const commit of commits) {
       for (const entry of perCommit.get(commit.sha) ?? []) lastTouch.set(entry.path, entry);
     }
@@ -1297,43 +1269,7 @@ export class WorkspaceLeaseManager {
       }
       toHash.push(path);
     }
-    /** The lease's CURRENT sha for each path; undefined = could not be read. */
-    const hashNow = async (paths: readonly string[]): Promise<Map<string, string | undefined>> => {
-      const out = new Map<string, string | undefined>();
-      const run = async (chunk: readonly string[]): Promise<boolean> => {
-        const hashed = await this.commandRunner({
-          command: "git",
-          args: ["-C", workspacePath, "hash-object", "--", ...chunk],
-          cwd: workspacePath,
-          timeoutMs: this.worktreeTimeoutMs,
-          maxOutput: 4 * 1024 * 1024,
-        });
-        if (hashed.exitCode !== 0) return false;
-        const shas = hashed.stdout.trim().split("\n").map((l) => l.trim());
-        if (shas.length !== chunk.length) return false;
-        chunk.forEach((path, at) => out.set(path, shas[at]?.length === 40 ? shas[at] : undefined));
-        return true;
-      };
-      // One unreadable path fails its whole batch. Asking again ONE AT A TIME
-      // turned a 26 000-path tree with one bad file per batch into 26 260 git
-      // invocations; halving the failed batch finds the bad paths in log time
-      // (Codex 2026-09-12 Q#7).
-      const resolve = async (chunk: readonly string[]): Promise<void> => {
-        if (chunk.length === 0 || await run(chunk)) return;
-        if (chunk.length === 1) {
-          out.set(chunk[0]!, undefined);
-          return;
-        }
-        const half = Math.floor(chunk.length / 2);
-        await resolve(chunk.slice(0, half));
-        await resolve(chunk.slice(half));
-      };
-      for (let i = 0; i < paths.length; i += 100) {
-        await resolve(paths.slice(i, i + 100));
-      }
-      return out;
-    };
-    const currentShas = await hashNow(toHash);
+    const currentShas = await hashLeasePaths(this.commandRunner, workspacePath, toHash, this.worktreeTimeoutMs);
     for (const path of toHash) {
       const now = currentShas.get(path);
       // Unreadable answers nothing, and a commit that may describe content the
@@ -1364,7 +1300,7 @@ export class WorkspaceLeaseManager {
         // chain cannot be built past it, and continuing moved HEAD to a prefix
         // of the series (Codex 2026-09-12 S#5).
         if (entries === undefined) { skipped++; failedMidSeries = true; continue; }
-        const adds: DiffEntry[] = [];
+        const adds: LeaseDiffEntry[] = [];
         const removes: string[] = [];
         for (const entry of entries) {
           const posixPath = entry.path;
