@@ -15,6 +15,7 @@ import { EvidenceLedger, artifactDigest } from "./evidence-ledger.js";
 import { DELIVERY_PIECE_ORDER, DeliveryPackageStore, assembleDeliveryPackage } from "./delivery-package.js";
 import { ProducerFailure } from "./producer-failure.js";
 import { requirementKey, CampaignManager as ProductCampaignManager, stripTimeBoxDirectives, UNMEASURABLE_PROOF_RE, UNRUNNABLE_HERE_RE, hasUnmeasurableProof, proofsSpanTwoRevisions } from "./campaign-manager.js";
+import { missingRequiredEvidence, requiredToolsInPrompt } from "../supervisor/required-evidence.js";
 import { CampaignStorage } from "./campaign-storage.js";
 import { encodeRequirement } from "./requirement-identity.js";
 import { describeBuild } from "./campaign-status.js";
@@ -5406,6 +5407,30 @@ describe("CampaignManager", () => {
     settleMilestone("final proofs green");
     return campaign;
   };
+
+  it("asks its final proof sprint only for proofs a leased run can produce", async () => {
+    // The sprint works in a copy of the project. With the Editor on the real one,
+    // unity_test_run is refused there, and its demand was waived as a tool the
+    // run did not have. The headless runner measures the copy.
+    await runToSpentRemediation();
+    const prompt = tasks.submitted[5]!.prompt;
+    const ran = (toolName: string, args: Record<string, unknown> = {}) => ({ toolName, success: true, args: JSON.stringify(args) });
+    const trace = (suite: Record<string, unknown>) => [
+      ran("unity_verify_change"),
+      ran("unity_playmode_verify", suite),
+      ran("unity_playthrough", { sessions: "all" }),
+      ran("unity_build_player"),
+      ran("unity_run_player"),
+    ];
+
+    // All headless: none of them goes through the Editor.
+    expect(requiredToolsInPrompt(prompt).sort()).toEqual(
+      ["unity_build_player", "unity_playmode_verify", "unity_playthrough", "unity_run_player", "unity_verify_change"],
+    );
+    expect(missingRequiredEvidence(prompt, trace({}))).toEqual([]);
+    // A narrowed suite is still not the whole one.
+    expect(missingRequiredEvidence(prompt, trace({ testFilter: "Smoke" })).map((s) => s.tool)).toEqual(["unity_playmode_verify"]);
+  });
 
   it("a spent coverage-remediation sprint does not deliver by itself: a FINAL PROOF sprint runs the whole gate, and required work nothing closed is NOT delivered (Codex 2026-09-11 B#1, 2026-09-12 U)", async () => {
     // Audited 2026-09-02: a remediation sprint (mcovN) that exhausted its

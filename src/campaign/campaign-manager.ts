@@ -5704,10 +5704,10 @@ export class CampaignManager {
           title: "Final delivery proofs",
           prompt:
             "FINAL DELIVERY PROOFS: the coverage remediation ended and the game as it is NOW must be proven, not the game an earlier sprint saw. " +
-            `Run unity_verify_change (compile), run the FULL PlayMode suite UNFILTERED, run unity_playthrough with sessions "${playSessions}" and capture frames, ` +
+            `Run unity_verify_change (compile), run unity_playmode_verify with no filter (the FULL PlayMode suite, UNFILTERED), run unity_playthrough with sessions "${playSessions}" and capture frames, ` +
             "then run unity_build_player. Fix only what these measurements name. Do NOT audit; the tools' own output is the report." +
             (gaps.length > 0 ? ` Unclosed coverage gaps stay named in the report: ${gaps.slice(0, 4).join("; ")}.` : "") +
-            `\n\n${REQUIRED_EVIDENCE_PREFIX} unity_verify_change; unity_test_run unfiltered="true"; ` +
+            `\n\n${REQUIRED_EVIDENCE_PREFIX} unity_verify_change; unity_playmode_verify unfiltered="true"; ` +
             `unity_playthrough sessions="${playSessions}"; unity_build_player`,
           status: "pending",
           attempts: 0,
