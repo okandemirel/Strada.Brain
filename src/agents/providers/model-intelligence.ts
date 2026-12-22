@@ -27,6 +27,7 @@ import {
 import type { ProviderCatalogHealth, RefreshResult } from "./provider-types.js";
 import { releaseStreamReader } from "../../common/stream-reader.js";
 import { providerRecordKey } from "./provider-identity.js";
+import { CLAUDE_MODEL_CATALOG } from "./claude-model-catalog.js";
 
 // Re-export RefreshResult so existing consumers of this module are unaffected
 export type { RefreshResult } from "./provider-types.js";
@@ -56,82 +57,7 @@ export interface ModelInfo {
 function buildHardcoded(): Map<string, ModelInfo> {
   const now = Date.now();
   const entries: Array<Omit<ModelInfo, "lastUpdated">> = [
-    // Anthropic model IDs are complete as published — never append a date
-    // suffix to an alias. `claude-sonnet-4-6-20250514` and
-    // `claude-opus-4-6-20250514` were such fabrications (20250514 is Claude
-    // Opus 4's release date, pasted onto a 4.6 alias) and 404'd on every call.
-    {
-      id: "claude-opus-5",
-      provider: "claude",
-      contextWindow: 1_000_000,
-      maxOutputTokens: 128_000,
-      inputPricePerMillion: 5,
-      outputPricePerMillion: 25,
-      supportsVision: true,
-      supportsThinking: true,
-      supportsToolCalling: true,
-      supportsStreaming: true,
-    },
-    {
-      id: "claude-sonnet-5",
-      provider: "claude",
-      contextWindow: 1_000_000,
-      maxOutputTokens: 128_000,
-      inputPricePerMillion: 3,
-      outputPricePerMillion: 15,
-      supportsVision: true,
-      supportsThinking: true,
-      supportsToolCalling: true,
-      supportsStreaming: true,
-    },
-    {
-      id: "claude-opus-4-8",
-      provider: "claude",
-      contextWindow: 1_000_000,
-      maxOutputTokens: 128_000,
-      inputPricePerMillion: 5,
-      outputPricePerMillion: 25,
-      supportsVision: true,
-      supportsThinking: true,
-      supportsToolCalling: true,
-      supportsStreaming: true,
-    },
-    {
-      id: "claude-sonnet-4-6",
-      provider: "claude",
-      contextWindow: 1_000_000,
-      maxOutputTokens: 128_000,
-      inputPricePerMillion: 3,
-      outputPricePerMillion: 15,
-      supportsVision: true,
-      supportsThinking: true,
-      supportsToolCalling: true,
-      supportsStreaming: true,
-    },
-    {
-      id: "claude-opus-4-6",
-      provider: "claude",
-      contextWindow: 1_000_000,
-      maxOutputTokens: 128_000,
-      inputPricePerMillion: 5,
-      outputPricePerMillion: 25,
-      supportsVision: true,
-      supportsThinking: true,
-      supportsToolCalling: true,
-      supportsStreaming: true,
-    },
-    {
-      id: "claude-haiku-4-5",
-      provider: "claude",
-      contextWindow: 200_000,
-      maxOutputTokens: 64_000,
-      inputPricePerMillion: 1,
-      outputPricePerMillion: 5,
-      supportsVision: true,
-      supportsThinking: true,
-      supportsToolCalling: true,
-      supportsStreaming: true,
-    },
+    ...CLAUDE_MODEL_CATALOG,
     {
       id: "gpt-5.4",
       provider: "openai",
