@@ -1,0 +1,18 @@
+Every test of the unit's test file and its Rust counterpart (`it` title, then test binary::function).
+# src/tasks/task-checkpoint-store.test.ts
+legacy save/load without userId persists NULL user_id and is retrievable	checkpoint_store_test::legacy_save_and_load_without_user_id_persists_null_user_id_and_is_retrievable
+save(userId=A) + loadLatest(chatId) without userId still returns the row (back-compat)	checkpoint_store_test::save_for_a_user_and_load_latest_without_user_id_still_returns_the_row
+save(userId=A) + loadLatest(chatId, A) returns match	checkpoint_store_test::save_for_a_user_and_load_latest_for_that_user_returns_match
+save(userId=A) + loadLatest(chatId, B) falls back to NULL-userId legacy rows only	checkpoint_store_test::load_latest_for_another_user_falls_back_to_null_user_id_legacy_rows_only
+save(userId=A) + loadLatestForUser(chatId, B) returns null (strict isolation, CWE-639)	checkpoint_store_test::load_latest_for_user_of_another_users_checkpoint_returns_nothing
+save(A) + save(B) in shared chat: loadLatestForUser returns only the caller's checkpoint	checkpoint_store_test::in_a_shared_chat_load_latest_for_user_returns_only_the_callers_checkpoint
+loadLatestForUser rejects empty-string userId (defensive input check)	checkpoint_store_test::load_latest_for_user_rejects_empty_string_user_id
+listRecent(chatId, limit, userId) OR-filters to caller + legacy rows	checkpoint_store_test::list_recent_with_a_user_id_filters_to_the_caller_and_legacy_rows
+migrate() is idempotent: second initialize on same path keeps user_id column	checkpoint_store_test::migrate_is_idempotent_a_second_initialize_keeps_the_user_id_column
+legacy NULL-userId rows are surfaced by chatId-only loadLatest and hidden from strict loadLatestForUser	checkpoint_store_test::legacy_null_user_id_rows_are_seen_by_chat_and_hidden_from_the_strict_lookup
+concurrent save() for same taskId — later write wins via ON CONFLICT	checkpoint_store_test::concurrent_save_for_the_same_task_id_later_write_wins
+round-trips the owner's channel and conversation, which the resume replays the request on	checkpoint_store_test::round_trips_the_owners_channel_and_conversation
+clamps the channel and conversation like every other caller-supplied string	checkpoint_store_test::clamps_the_channel_and_conversation_like_every_other_caller_supplied_string
+round-trips the change review id through save/loadLatest/loadByTaskId/listRecent	checkpoint_store_test::round_trips_the_change_review_id_through_every_load
+a checkpoint without one stays without one, and an empty id is not stored	checkpoint_store_test::a_checkpoint_without_a_review_id_stays_without_one_and_an_empty_id_is_not_stored
+clamps an oversized id like every other caller-supplied string	checkpoint_store_test::clamps_an_oversized_review_id_like_every_other_caller_supplied_string

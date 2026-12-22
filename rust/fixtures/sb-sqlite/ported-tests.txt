@@ -1,0 +1,23 @@
+Every test of the unit's test file and its Rust counterpart (`it` title, then test binary::function).
+# src/memory/unified/sqlite-pragmas.test.ts
+repairs a corrupt index with a real REINDEX and returns true	sqlite_pragmas_test::repairs_a_corrupt_index_with_a_real_reindex_and_returns_true
+returns true untouched for a healthy database	sqlite_pragmas_test::returns_true_untouched_for_a_healthy_database
+sets correct pragmas for "memory" profile (16MB cache)	sqlite_pragmas_test::sets_correct_pragmas_for_memory_profile_16mb_cache
+sets correct pragmas for "learning" profile (16MB cache, NOT 64MB)	sqlite_pragmas_test::sets_correct_pragmas_for_learning_profile_16mb_cache_not_64mb
+sets correct pragmas for "tasks" profile (8MB cache)	sqlite_pragmas_test::sets_correct_pragmas_for_tasks_profile_8mb_cache
+sets correct pragmas for "preferences" profile (2MB cache)	sqlite_pragmas_test::sets_correct_pragmas_for_preferences_profile_2mb_cache
+all profiles set WAL, NORMAL sync, temp_store=memory, foreign_keys=ON	sqlite_pragmas_test::all_profiles_set_wal_normal_sync_temp_store_memory_foreign_keys_on
+SqliteProfile type prevents invalid profiles at compile time	sqlite_pragmas_test::sqlite_profile_type_prevents_invalid_profiles_at_compile_time
+# src/core/database-backup.test.ts: the cases whose subject is the exclusion alone
+lets a store open the database again once the exclusion is gone	maintenance_test::lets_a_store_open_the_database_again_once_the_exclusion_is_gone
+never removes a lock it did not write	maintenance_test::never_removes_a_lock_it_did_not_write
+does not read an empty lock as corrupt, and never writes a partial one	maintenance_test::does_not_read_an_empty_lock_as_corrupt_and_never_writes_a_partial_one
+refuses to configure a database while a LIVE maintenance holder is swapping	maintenance_test::refuses_to_configure_a_database_while_a_live_maintenance_holder_is_swapping
+a refused open deletes nothing, because it cannot vouch for the pathname	maintenance_test::a_refused_open_deletes_nothing_because_it_cannot_vouch_for_the_pathname
+a refused open never removes a database that has content (guard)	maintenance_test::a_refused_open_never_removes_a_database_that_has_content
+a lock left by a DEAD holder never keeps the daemon out of its own store (guard)	maintenance_test::a_lock_left_by_a_dead_holder_never_keeps_the_daemon_out_of_its_own_store
+# Left to other units:
+#   holds an installation-wide exclusion, so a second restore cannot interleave (restores; sb-backup)
+#   refuses an exclusion whose holder is no longer running, rather than racing to reclaim it (restores; sb-backup)
+#   refuses instead of reclaiming, and names the file a human must remove (restores; sb-backup)
+#   a store that wants no file created asks BEFORE it opens (LearningStorage; the learning unit)
