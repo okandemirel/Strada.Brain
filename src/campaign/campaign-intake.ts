@@ -4,15 +4,16 @@
  * Conservative on purpose: a false positive here hijacks a normal message
  * into a multi-day build. The three shapes that qualify, in priority order:
  *
- *   1. A document attachment that extracts to text (the GDD itself) — sharing
- *      the file IS the instruction ("direkt bir GDD paylaşıldığında").
+ *   1. A document attachment that extracts to text — built at once only on a
+ *      clear request, or a design sent with no words of one's own; what is
+ *      unclear is confirmed at the gate (campaign-attached-design.ts).
  *   2. Free text asking for the game IN an existing GDD ("GDD'deki oyunu yap",
  *      "build the game in the GDD", "Bu oyunu yap: docs/Foo_GDD.md") → build
  *      from docs/, or from the document whose path the message named — at
  *      once only in the one plain form (see designAmong); any other
  *      whole-game build that points at a document is confirmed at the
  *      approval gate first.
- *   3. Free text with an end-to-end build intent around a game idea
+ *   3. Free text asking for a game and describing it
  *      ("şöyle bir oyun yap", "build this game: ...") → idea mode, which
  *      drafts the GDD first and stops at the single approval gate.
  *
