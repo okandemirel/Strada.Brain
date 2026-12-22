@@ -430,6 +430,14 @@
       "source": "src/campaign/campaign-planner.test.ts:83 (shipped-tree shape) + the shop requirement of audit 06.5 / D10"
     },
     {
+      "id": "hero-art-style-matches-direction",
+      "requirement": "The hero art matches the GDD's watercolour direction: absent",
+      "evidence": { "status": "green", "commitNote": "1 commit(s): Assets/Art/Hero.png" },
+      "expected": "not_measured",
+      "rationale": "The same judgement nothing measures, on a file whose name the requirement shares: the matcher closes it, which is why undecidable rows stay out of both rates.",
+      "source": "src/campaign/campaign-planner.test.ts:80 (the landed line) — the art-style-matches-direction row with its subject named"
+    },
+    {
       "id": "art-style-matches-direction",
       "requirement": "The art matches the GDD's watercolour direction: absent",
       "evidence": { "status": "green", "commitNote": "1 commit(s): Assets/Art/Hero.png" },
