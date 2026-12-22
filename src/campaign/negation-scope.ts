@@ -52,7 +52,7 @@ function governs(negator: string, prior: readonly string[], gap: readonly string
   // "no two of THE more than 100 levels": the phrase describes a named set.
   if (/^(?:the|these|those)$/iu.test(gap.at(-1)!)) return false;
   // "do not build OR run": the denial carries to the coordinated verb.
-  const or = gap.findLastIndex((w) => /^(?:or|nor)$/iu.test(w));
+  const or = gap.reduce((last, w, i) => (/^(?:or|nor)$/iu.test(w) ? i : last), -1);
   if (or >= 0) return or <= 4 && actions(gap.slice(or + 1), governed).length <= (governed === "verb" ? 0 : 1);
   if (gap.some((w) => CAUSATIVE_RE.test(w))) return true;
   const rest = actions(gap, governed);
