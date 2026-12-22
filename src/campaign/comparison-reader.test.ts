@@ -82,6 +82,12 @@ const ENGLISH: Row[] = [
   ["players that do not use a booster get over _", "min", true],
   ["players that do not use boosters get over _", "min", true],
   ["a level that does not contain a round longer than _", "max"],
+  // "that" before a new subject is no relative pronoun.
+  ["make sure that loading does not keep the player waiting longer than _", "max"],
+  ["ensure that a wave does not send the player back more than _", "max"],
+  ["check that the game does not make the player wait longer than _", "max"],
+  ["the trap must not throw the player back more than _", "max"],
+  ["rounds that do not use a booster last over _", "min", true],
   ["a player who does not have more than _", "max"],
   // An aside between the negator and its verb.
   ["must not, in any level, exceed _", "max"],

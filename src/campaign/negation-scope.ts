@@ -23,7 +23,8 @@ const AUXILIARY_RE = /^(?:be|been|being|is|are|am|was|were|do|does|did|have|has|
 /** Adverbs, and the verbs that only hand the action on to the next one. */
 const PASSED_OVER_RE =
   /^(?:ever|even|actually|really|again|also|yet|now|\p{L}+ly|need(?:s|ed)?|try|tries|want(?:s)?|going|able|allowed|supposed|forced|required|permitted|expected|acceptable|okay|ok|possible|attempt|plan|bother|to)$/iu;
-const PREPOSITION_RE = /^(?:at|for|with|by|in|on|of|into|onto|past|up|down|from)$/iu;
+/** Prepositions and verb particles ("send the player BACK"): no action of their own. */
+const PREPOSITION_RE = /^(?:at|for|with|by|in|on|of|into|onto|past|up|down|from|back|out|off|away|around)$/iu;
 const DETERMINER_RE = /^(?:a|an|the|your|its|their|his|her|our|this|these|those|any|each)$/iu;
 /** Verbs whose object is the counted thing: "must not contain rounds longer than". */
 const TAKES_THE_COUNTED_RE =
@@ -117,7 +118,10 @@ export function negationBefore(before: string, governed: Governed = "bound"): { 
   for (let i = words.length - 1; i >= 0; i--) {
     if (!NEGATOR_RE.test(words[i]!)) continue;
     const gap = words.slice(i + 1);
-    if (governs(words[i]!, words.slice(0, i), gap, governed, relative)) return { negated: true, adjacent: gap.length === 0 };
+    const prior = words.slice(0, i);
+    // "that DOES not" is a relative clause; "make sure that THE GAME does not" opens a new subject.
+    const ownSubject = relative && prior.every((w) => AUXILIARY_RE.test(w) || PASSED_OVER_RE.test(w));
+    if (governs(words[i]!, prior, gap, governed, ownSubject)) return { negated: true, adjacent: gap.length === 0 };
   }
   return { negated: false, adjacent: false };
 }
