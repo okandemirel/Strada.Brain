@@ -345,7 +345,7 @@ export function createSupervisorExecuteNodeBridge(params: {
       // prompt says to run is not done — measured 2026-09-10 18:17, a mission
       // was approved three minutes after resubmission without its play-through.
       if (result.workerResult?.status === "completed") {
-        const all = missingRequiredEvidence(promptWithBudget, result.workerResult.toolTrace ?? []);
+        const all = missingRequiredEvidence(promptWithBudget.replace(nodePrompt, () => node.task), result.workerResult.toolTrace ?? []); // not the dependencies' reports
         // A TOOL THE RUN WAS NEVER OFFERED cannot be evidence for anyone.
         // Measured live 2026-09-12: the Unity Editor was not running, so 76
         // bridge-gated tools were hidden from agents, and a node the plan told

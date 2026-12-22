@@ -537,3 +537,37 @@ describe("sessionsSatisfy caps explicit specs at what the producer plays", () =>
     expect(sessionsSatisfy("all", "1-12")).toBe(true);
   });
 });
+
+describe("a prohibition is not a requirement", () => {
+  it.each([
+    "Do not run unity_build_player in this step.",
+    "Never call unity_delete_scene.",
+    "You must not use unity_delete_scene.",
+    "Don't, under any circumstances, run unity_delete_scene.",
+    "Finish without ever running anything else and do not invoke unity_delete_scene.",
+    "Use no unity_delete_scene here.",
+    "Edit the file by hand instead of using unity_delete_scene.",
+    "There is no need to run unity_build_player again.",
+    "The scene built using unity_create_scene is already in place.",
+  ])("demands nothing: %s", (prompt) => {
+    expect(requiredToolsInPrompt(prompt)).toEqual([]);
+  });
+
+  it.each([
+    "Run unity_build_player.",
+    "Do not forget to run unity_build_player.",
+    "Do not report done until you have run unity_build_player.",
+    "Do not guess, run unity_build_player.",
+    "Do not edit files before you run unity_build_player.",
+    "The player must be built using unity_build_player.",
+    "Never skip the build: run unity_build_player.",
+  ])("still demands it: %s", (prompt) => {
+    expect(requiredToolsInPrompt(prompt)).toEqual(["unity_build_player"]);
+  });
+
+  it("keeps the order that stands beside a prohibition, and not the denied argument", () => {
+    const prompt = 'Run unity_build_player with target "Android", never with target "iOS". Do not run unity_delete_scene.';
+    expect(requiredToolsInPrompt(prompt)).toEqual(["unity_build_player"]);
+    expect(requiredToolArguments(prompt)).toEqual([{ tool: "unity_build_player", key: "target", value: "Android" }]);
+  });
+});

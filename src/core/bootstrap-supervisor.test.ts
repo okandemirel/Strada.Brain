@@ -428,6 +428,21 @@ describe("createSupervisorExecuteNodeBridge", () => {
     expect(result.cost).toBeCloseTo(estimateCostWithCache(usage, "deepseek"), 10);
   });
 
+  it("does not demand a tool that only a completed dependency's report names", async () => {
+    const runWorkerEnvelope = vi.fn().mockResolvedValue({ output: "done", workerResult: { status: "completed", toolTrace: [] } });
+    const bridge = createSupervisorExecuteNodeBridge({ backgroundExecutor: { runWorkerEnvelope } as any, orchestrator: {} as any, defaultChannelType: "cli" });
+    const goalTree = {
+      rootId: "root",
+      nodes: new Map([["s1", { id: "s1", task: "Lay out the pond", status: "completed", result: "Scene assembled; run unity_create_scene gave a clean verdict." }]]),
+    };
+    const result = await bridge(
+      { id: "s2", task: "Describe the pond layout.", dependsOn: ["s1"], assignedProvider: "p", assignedModel: "m" } as any,
+      { chatId: "chat-1", taskRunId: "taskrun_parent", goalTree } as any,
+      new AbortController().signal,
+    );
+    expect(runWorkerEnvelope.mock.calls[0]![1].prompt).toContain("run unity_create_scene");
+    expect(result.status).toBe("ok");
+  });
   it("hands a wave-2 node what wave 1 produced, on the fresh-decomposition path (audited 2026-09-02)", async () => {
     // The bridge's dep-carry block was gated on `context.goalTree`, which the
     // brain never set on the fresh path (it decomposed into a LOCAL tree), and

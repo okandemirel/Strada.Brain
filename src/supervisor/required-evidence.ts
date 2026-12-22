@@ -14,6 +14,7 @@
 // The producer's per-run cap: "all" resolves to sessions 1..min(catalogue,
 // cap), so coverage of "all" is judged against it (round 5 #7).
 import { MAX_SESSIONS_PER_RUN } from "../campaign/producer-evidence.js";
+import { negationBefore } from "../campaign/comparison-reader.js";
 
 /** Tools the task's text tells the worker to run: "run unity_playthrough", "Run the unity_build_player". */
 /**
@@ -87,6 +88,27 @@ function instructionIsConditional(text: string, at: number): boolean {
   return CONDITIONAL_RE.test(text.slice(previousFrom, from - 1));
 }
 
+/** "Do not forget to run X" demands X. */
+const REMINDER_RE = /\b(?:forget|fail|omit|neglect|skip)\b/i;
+const INSTEAD_RE = /\b(?:instead\s+of|rather\s+than|no\s+need\s+to|avoid)\b[^.\n;,]*$/i;
+/** "The scene built using unity_x" reports what was done; "must be built using" still asks. */
+const REPORTS_DONE_RE =
+  /(?<!\bbe\s)\b(?:built|created|made|generated|produced|assembled|written|saved|placed|added|spawned|imported|configured)\b(?:\s+[\w'-]+){0,2}\s*$/i;
+
+/**
+ * Is the instruction a prohibition, or no instruction at all? "Do not run
+ * unity_x" was demanded as evidence, and the retry then told the worker the
+ * task says to run it.
+ */
+function instructionIsDenied(text: string, call: { at: number; words: string }): boolean {
+  if (/\b(?:no|not|never)\b/i.test(call.words)) return true;
+  // A denial stops at "until"/"before": "do not report done until you run X".
+  const before = text.slice(Math.max(0, call.at - 80), call.at).split(/\b(?:before|until|then|after)\b/i).pop()!;
+  if (/^(?:using|via|through)\b/i.test(call.words) && REPORTS_DONE_RE.test(before)) return true;
+  if (REMINDER_RE.test(before)) return false;
+  return negationBefore(before).negated || INSTEAD_RE.test(before);
+}
+
 /** The offset at which the clause containing `from` ends. */
 function clauseEnd(text: string, from: number): number {
   const stop = text.slice(from).search(CLAUSE_BREAK);
@@ -101,10 +123,10 @@ function clauseEnd(text: string, from: number): number {
  * did not, so a prompt written the ordinary way named a tool with no
  * requirement on how it is called (Codex 2026-09-12 P#4).
  */
-function toolCalls(prompt: string): Array<{ tool: string; at: number; after: number }> {
-  const calls: Array<{ tool: string; at: number; after: number }> = [];
+function toolCalls(prompt: string): Array<{ tool: string; at: number; after: number; words: string }> {
+  const calls: Array<{ tool: string; at: number; after: number; words: string }> = [];
   for (const m of prompt.matchAll(/\b(?:run|execute|invoke|call|use|using|via|through)\b(?:\s+(?!unity_)[a-z'-]+){0,4}\s*[`'"*_]*\s*(unity_[a-z0-9_]+)/gi)) {
-    calls.push({ tool: m[1]!.toLowerCase(), at: m.index ?? 0, after: (m.index ?? 0) + m[0].length });
+    calls.push({ tool: m[1]!.toLowerCase(), at: m.index ?? 0, after: (m.index ?? 0) + m[0].length, words: m[0].slice(0, -m[1]!.length) });
   }
   return calls;
 }
@@ -206,7 +228,7 @@ export function requiredToolsInPrompt(prompt: string): string[] {
     // condition holds, and nothing here can judge that — so it is not demanded
     // on the strength of that mention. An UNCONDITIONAL mention elsewhere
     // still demands it: only unconditional mentions ever reach `out` (M#2).
-    if (instructionIsConditional(prompt, call.at)) continue;
+    if (instructionIsConditional(prompt, call.at) || instructionIsDenied(prompt, call)) continue;
     out.add(call.tool);
   }
   return [...out];
@@ -261,7 +283,7 @@ export function requiredArgumentGroups(prompt: string): RequiredArgumentGroup[] 
     // A CONDITIONAL instruction demands nothing, and its arguments demand
     // nothing either: "If porting to iOS, run unity_build_player with target
     // \"iOS\"" made an Android-only run unsatisfiable (Codex 2026-09-12 Q#9).
-    if (instructionIsConditional(prompt, m.at)) continue;
+    if (instructionIsConditional(prompt, m.at) || instructionIsDenied(prompt, m)) continue;
     const tool = m.tool;
     const from = m.after;
     const to = Math.min(calls[c + 1]?.at ?? prompt.length, from + 160, clauseEnd(prompt, from));
@@ -274,6 +296,7 @@ export function requiredArgumentGroups(prompt: string): RequiredArgumentGroup[] 
       const key = a[1]!.toLowerCase();
       const value = a[2]!.trim();
       if (value === "" || /^[:{}\[\],]+$/.test(value)) continue; // JSON punctuation, not a value
+      if (negationBefore(window.slice(0, a.index)).negated) continue; // "…but never with target \"iOS\""
       if (seen.has(`${key}:${value.toLowerCase()}`)) continue;
       seen.add(`${key}:${value.toLowerCase()}`);
       args.push({ key, value });
