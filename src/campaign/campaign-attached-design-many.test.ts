@@ -72,6 +72,18 @@ describe("the design among several attachments", () => {
     expect(shared("Build the game from this, no lantern puzzles", "Lantern_GDD.txt")).toEqual(atOnce("Lantern_GDD.txt"));
   });
 
+  it.each([
+    "Build the game in this GDD. Don't make the quarry levels too long.",
+    "Build the game from this, ignore the quarry levels for now",
+    "Build the game from this, no quarry timers please",
+  ])("%s → a word of the file's name in the design talk does not drop the file", (text) => {
+    expect(shared(text, "Quarry.txt")).toEqual(atOnce("Quarry.txt"));
+  });
+
+  it("a file turned away at its second mention is still turned away", () => {
+    expect(shared("The notes are attached for context. Ignore the notes and build the game in the GDD.", "notes.txt")).toEqual({ kind: "gdd-from-docs" });
+  });
+
   it("a question about them is still no build", () => {
     expect(shared("What is in these?", "art-style.txt", "Lantern_GDD.txt")).toBeUndefined();
   });

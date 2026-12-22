@@ -47,21 +47,49 @@ interface Attached {
 /** Words of a file name that are no name for it in a caption: "the GDD" and "the game" speak of the design itself. */
 const GENERIC_NAME_WORDS = new Set(["the", "gdd", "game", "design", "doc", "document", "oyun", "tasarım"]);
 
+/** A verb that drops the object right after it: "ignore the …", "don't use the attached …". */
+const DROPS_NEXT_RE =
+  /(?<![\p{L}])(?:ignore|disregard|skip|forget|except|excluding|(?:do\s+not|don['’]?t)\s+(?:use|read|open))\s+(?:(?:the|that|this|my|our|these|those)\s+)?(?:(?:attached|other)\s+)?$/u;
+/** …which ends there: "ignore the quarry levels" speaks of the game, not of Quarry.txt. */
+const ENDS_THE_OBJECT_RE = /^(?:\s+(?:file|document|doc|attachment))?\s*(?:$|[.,;:!?)—–]|(?:and|but|then)(?![\p{L}]))/u;
+/** …and in Turkish the verb follows: "notları dikkate alma". */
+const DROPS_PREVIOUS_RE = /^(?:['’]\p{L}+)?(?:\s+(?:dosya|belge|doküman)\p{L}*)?\s+(?:kullanma|dikkate\s+alma|yok\s*say|görmezden|hariç)/u;
+
+/** Where `word` stands in `text` as a word of its own. */
+function wordStarts(text: string, word: string): number[] {
+  const starts: number[] = [];
+  const joins = (char: string | undefined): boolean => char !== undefined && /[\p{L}\p{N}_]/u.test(char);
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + word.length)) {
+    if (!joins(text[at - 1]) && !joins(text[at + word.length])) starts.push(at);
+  }
+  return starts;
+}
+
 /**
- * Whether the caption turns this attachment away ("ignore the attached notes",
- * "notes.txt'yi kullanma"), read as a named path's clause is (turnedAway). A
- * design is turned away by its file name only: "no lantern mechanics" says
- * nothing against Lantern_GDD.
+ * Whether the caption turns this attachment away, at any mention of it. What
+ * names the file itself ("notes.txt", "the attached notes", "the attachment")
+ * is read as a named path's clause is (turnedAway). A bare word of its name is
+ * as often the design's own content ("don't make the quarry levels too long"),
+ * so only a verb that drops exactly that word turns the file away. A design is
+ * turned away by its file name only.
  */
 function turnedAwayByName(text: string, name: string): boolean {
   const caption = text.toLowerCase();
   const file = name.toLowerCase();
+  const stem = file.replace(/\.[^.]+$/, "");
   const words = nameSaysDesign(name) ? [] : documentWords(name);
-  const calls = [file, file.replace(/\.[^.]+$/, ""), ...words, "attachment", "attached file"].filter((call) => call.length > 2 && !GENERIC_NAME_WORDS.has(call));
-  return calls.some((call) => {
-    const at = caption.indexOf(call);
-    return at >= 0 && turnedAway(caption, { at, end: at + call.length });
-  });
+  const joined = /[_\s\d-]/u.test(stem);
+  const itself = [file, ...(joined ? [stem] : []), "attachment", "attached file", ...words.map((word) => `attached ${word}`)];
+  const bare = [...(joined ? [] : [stem]), ...words].filter((word) => word.length > 2 && !GENERIC_NAME_WORDS.has(word));
+  return (
+    itself.some((call) => wordStarts(caption, call).some((at) => turnedAway(caption, { at, end: at + call.length }))) ||
+    bare.some((word) =>
+      wordStarts(caption, word).some((at) => {
+        const after = caption.slice(at + word.length, at + word.length + 40);
+        return (DROPS_NEXT_RE.test(caption.slice(Math.max(0, at - 80), at)) && ENDS_THE_OBJECT_RE.test(after)) || DROPS_PREVIOUS_RE.test(after);
+      }),
+    )
+  );
 }
 
 /**
