@@ -12,7 +12,6 @@ export { TaskStorage } from "./task-storage.js";
 export { TaskManager } from "./task-manager.js";
 export { BackgroundExecutor } from "./background-executor.js";
 export { MessageRouter } from "./message-router.js";
-export { blockedStepReason } from "./pending-question.js";
 export { CommandHandler } from "./command-handler.js";
 export { ProgressReporter } from "./progress-reporter.js";
 export { detectCommand } from "./command-detector.js";

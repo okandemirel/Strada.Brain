@@ -10,6 +10,7 @@ import { describeProjectInventory } from "../agents/autonomy/project-inventory.j
 import { indexFrameworkDocs } from "./bootstrap-docrag.js";
 import { withNodeScope } from "../supervisor/node-scope.js";
 import { describeEvidenceShortfall, missingRequiredEvidence } from "../supervisor/required-evidence.js";
+import { taggedTerminalMessage } from "../tasks/terminal-message.js";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
@@ -116,7 +117,7 @@ import { AutoUpdater } from "./auto-updater.js";
 import type { PostSetupBootstrap } from "../common/setup-contract.js";
 
 // Task system imports
-import { MessageRouter, blockedStepReason } from "../tasks/index.js";
+import { MessageRouter } from "../tasks/index.js";
 import { buildTaskProgressSummary } from "../tasks/progress-signals.js";
 import { estimateCostWithCache } from "../budget/cost-model.js";
 import type { BackgroundExecutor } from "../tasks/background-executor.js";
@@ -394,31 +395,19 @@ export function createSupervisorExecuteNodeBridge(params: {
         }
       }
 
-      if (result.workerResult?.status === "blocked") {
+      const stopped = result.workerResult?.status;
+      if (stopped === "blocked" || stopped === "failed") {
+        // The worker's words, not the runner's tag for how the run ended.
+        const said = taggedTerminalMessage(result.workerResult?.reason, result.output, `Worker ${stopped}`);
         return {
           nodeId: node.id,
           status: "failed" as const,
-          output: blockedStepReason(result.workerResult.reason, result.output),
-          blockedReason: blockedStepReason(result.workerResult.reason, result.output),
+          output: said,
+          ...(stopped === "blocked" ? { blockedReason: said } : {}),
           artifacts: toNodeArtifacts(result.workerResult),
           toolResults: toNodeToolResults(result.workerResult),
-          provider: result.workerResult.provider ?? node.assignedProvider ?? "unknown",
-          model: result.workerResult.model ?? node.assignedModel ?? "unknown",
-          cost: nodeCost,
-          duration: Date.now() - startedAt,
-          terminalKey,
-        };
-      }
-
-      if (result.workerResult?.status === "failed") {
-        return {
-          nodeId: node.id,
-          status: "failed" as const,
-          output: result.workerResult.reason ?? result.output ?? "Worker failed",
-          artifacts: toNodeArtifacts(result.workerResult),
-          toolResults: toNodeToolResults(result.workerResult),
-          provider: result.workerResult.provider ?? node.assignedProvider ?? "unknown",
-          model: result.workerResult.model ?? node.assignedModel ?? "unknown",
+          provider: result.workerResult?.provider ?? node.assignedProvider ?? "unknown",
+          model: result.workerResult?.model ?? node.assignedModel ?? "unknown",
           cost: nodeCost,
           duration: Date.now() - startedAt,
           terminalKey,

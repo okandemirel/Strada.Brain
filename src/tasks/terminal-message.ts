@@ -16,13 +16,13 @@
 
 /**
  * A control-plane tag rather than a sentence: "blocked", "blocked:ask_user",
- * "failed:provider:timeout".
+ * "failed:provider:timeout", "terminal-failure".
  *
  * No spaces and no capitals is the whole test. Anything a person wrote to
  * explain an ending has one or the other — "Compilation failed: 3 errors" keeps
  * its colon and is still an explanation.
  */
-const MACHINE_TAG_RE = /^[a-z][a-z0-9_]*(?::[a-z0-9_]+)*$/u;
+const MACHINE_TAG_RE = /^[a-z][a-z0-9_-]*(?::[a-z0-9_-]+)*$/u;
 
 function isMachineTag(text: string): boolean {
   return MACHINE_TAG_RE.test(text);
@@ -47,4 +47,20 @@ export function terminalMessage(
   if (trimmedReason !== "" && !isMachineTag(trimmedReason)) return trimmedReason;
   if (trimmedOutput !== "") return trimmedOutput;
   return trimmedReason !== "" ? trimmedReason : fallback;
+}
+
+/**
+ * Why a supervised step stopped: the same words, with a tag that says more than
+ * the status ("blocked:ask_user", "blocked:provider_unavailable") kept ahead of
+ * them. The supervisor and the campaign decide from that tag, and it is read
+ * from the front of a cut line.
+ */
+export function taggedTerminalMessage(
+  reason: string | null | undefined,
+  output: string | null | undefined,
+  fallback: string,
+): string {
+  const words = terminalMessage(reason, output, fallback);
+  const tag = reason?.trim() ?? "";
+  return tag.includes(":") && isMachineTag(tag) && words !== tag ? `${tag} — ${words}` : words;
 }

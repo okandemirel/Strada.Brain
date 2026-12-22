@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSupervisorExecuteNodeBridge, initializeWorkspaceRuntime } from "./bootstrap.js";
 import { estimateCostWithCache } from "../budget/cost-model.js";
+import { describeStoppedPlan } from "../supervisor/stopped-plan-summary.js";
+import { summariseNodeOutcomes } from "../tasks/node-outcome-summary.js";
 
 describe("createSupervisorExecuteNodeBridge", () => {
   it("carries the worker's tool evidence into NodeResult.toolResults (red run → red verdict)", async () => {
@@ -767,5 +769,51 @@ describe("supervisor evidence gate reads the node's own task", () => {
 
     expect(result.status).toBe("failed");
     expect(result.output).toContain("unity_playthrough");
+  });
+});
+
+// The runner stamps every stopped run with a control tag. The node took the tag
+// in place of the worker's own words, so a question was never shown and a
+// failure report was never read.
+describe("a stopped step says what its worker said", () => {
+  const stopped = async (status: "blocked" | "failed", reason: string, output: string) => {
+    const bridge = createSupervisorExecuteNodeBridge({
+      backgroundExecutor: {
+        runWorkerEnvelope: vi.fn().mockResolvedValue({ output, workerResult: { status, reason, toolTrace: [] } }),
+      } as any,
+      orchestrator: {} as any,
+      defaultChannelType: "cli",
+    });
+    return bridge(
+      { id: "node-1", task: "Build the lighthouse scene", assignedProvider: "p", assignedModel: "m" } as any,
+      { chatId: "chat-1", taskRunId: "taskrun_parent" } as any,
+      new AbortController().signal,
+    );
+  };
+  const question = "A lighthouse scene already exists. Should I overwrite it or add a second one?";
+
+  it("shows the question of a run tagged plain 'blocked'", async () => {
+    const result = await stopped("blocked", "blocked", question);
+    expect(result.blockedReason).toBe(question);
+    expect(describeStoppedPlan([result])).toContain(question);
+    expect(describeStoppedPlan([result])).not.toContain("without making progress");
+  });
+
+  it("keeps a tag the supervisor matches on ahead of the words", async () => {
+    const result = await stopped("blocked", "blocked:ask_user", question);
+    const [outcome] = summariseNodeOutcomes([result]);
+    expect(outcome).toContain("blocked:ask_user");
+    expect(outcome).toContain(question);
+
+    const outage = await stopped("blocked", "blocked:provider_unavailable", "Every provider is cooling down.");
+    expect(describeStoppedPlan([outage])).toContain("blocked:provider_unavailable");
+    expect(describeStoppedPlan([outage])).toContain("Every provider is cooling down.");
+  });
+
+  it("carries the failure report of a failed run, not 'terminal-failure'", async () => {
+    const report = "I could not build it: the tile prefab is missing.";
+    const result = await stopped("failed", "terminal-failure", report);
+    expect(result.output).toBe(report);
+    expect(result.blockedReason).toBeUndefined();
   });
 });

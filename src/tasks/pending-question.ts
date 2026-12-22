@@ -38,15 +38,6 @@ export function awaitsAnswer(reason: string | undefined): boolean {
 /** A question's reason code, inside a stopped plan step's outcome line. */
 export const QUESTION_CODE_RE = /ask_user|blocked:question/i;
 
-/**
- * A stopped plan step's blocked reason. A question keeps its code, which the
- * goal path reads, and says what was asked, so the person it waits for sees it.
- */
-export function blockedStepReason(reason: string | undefined, output: string | undefined): string {
-  if (reason === "blocked:question" && output?.trim()) return `${reason} — ${output.trim()}`;
-  return reason ?? output ?? "Worker blocked";
-}
-
 /** True when a blocked task's stored text says it stopped on a question. */
 export function stoppedOnQuestion(result: string | undefined): boolean {
   return [QUESTION_NOTICE, GATE_QUESTION_NOTICE, CAMPAIGN_QUESTION_NOTICE].some((notice) => result?.includes(notice));
