@@ -106,7 +106,7 @@ So this setting does not make every change a chat request leads to wait for a pe
 
 **Which writes are asked about.** The DM (Diff/Merge) policy decides; `dm-policy.ts` defines four levels, but only two are reachable at runtime:
 
-- **smart** (the default): asks for destructive operations (`file_write`, `file_delete`, `file_delete_directory`, `file_rename`, `git_push`, `git_reset`, and a `shell_exec` command the shell check flags) and for large ones (50 changed lines or more). A write whose size cannot be read from its input counts as large: that includes every other `shell_exec` command, `git_commit`, `git_stash`, `git_branch`, generators and third-party tools that are not marked read-only. A batch or chain is asked about once, if any of its operations would be.
+- **smart** (the default): asks for destructive operations (`file_write`, `file_delete`, `file_delete_directory`, `file_rename`, `git_push`, `git_reset`, and a `shell_exec` command the shell check flags) and for large ones (50 changed lines or more). A write whose size cannot be read from its input counts as large: that includes every other `shell_exec` command, `git_commit`, `git_stash`, `git_branch`, generators and third-party tools that are not marked read-only. A batch or chain is asked about once, if any of its operations would be. Handing work to a sub-agent (`delegate_*`, `swarm_tasks`) is not asked about: it writes nothing itself, and the sub-agent asks nobody.
 - **never**: no confirmation -- what enabling autonomous mode sets for that session.
 - **always** and **destructive_only**: defined but **not enforced** -- no setting selects them and `setSessionPrefs()` has no caller, so no session ever runs at these levels.
 
@@ -114,7 +114,7 @@ The prompt names the operation and its target; it does not show a diff. In a cha
 
 **No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack), one that cannot be delivered, and a cancel while it is open all deny the operation. After an unanswered question the task asks nothing more and denies what it would have asked about.
 
-**A task that got no yes is held.** The mark is written to the task database when a question goes out and is removed only by a yes to that question. Every task that continues a held one inherits it: an automatic retry, a resume (also after a restart), and their supervisor nodes deny what would have been asked about, without asking. A person who resumes it is asked again where the run can ask. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions here too.
+**A task that got no yes is held.** The mark is written to the task database when a question goes out and is removed only by a yes to that question. Every task that continues a held one inherits it: an automatic retry, a resume (also after a restart), and their supervisor nodes deny what would have been asked about, without asking, and hand nothing to a sub-agent. A person who resumes it is asked again where the run can ask. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions here too.
 
 Implementation: `src/security/dm-policy.ts` (pending-confirmation state is in-memory; there is no persisted operation audit trail)
 

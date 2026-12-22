@@ -89,10 +89,21 @@ function canAskChat(channel: IChannelSender, chatId: string): boolean {
   return perChat.canRequestConfirmation?.(chatId) ?? true;
 }
 
+/**
+ * Whether the tool hands work to a sub-agent (delegate_*, swarm_tasks). It
+ * writes nothing itself, so there is nothing to ask; what a sub-agent writes,
+ * it writes without asking anybody.
+ */
+function handsWorkToSubAgent(tool: unknown): boolean {
+  return (tool as { metadata?: { category?: string } } | undefined)?.metadata?.category === "delegation";
+}
+
 export interface BackgroundAsk {
   readonly mode: string;
   readonly chatId: string;
   readonly userId?: string;
+  /** The tool about to run. */
+  readonly tool: unknown;
   /** The running task's ids. A supervisor node has a run id of its own. */
   readonly run: { readonly taskRunId?: string; readonly identityKey?: string } | undefined;
   readonly channel: IChannelSender;
@@ -116,7 +127,9 @@ export async function waitingPersonToAsk(ask: BackgroundAsk): Promise<WaitingPer
   const own = ask.mode === "background" ? waitingByTaskId.get(runId) : undefined;
   const sender = own && canAskChat(ask.channel, ask.chatId) ? own : undefined;
 
-  const person: WaitingPerson | undefined = sender ?? (held ? { silent: true } : undefined);
+  let person: WaitingPerson | undefined;
+  if (handsWorkToSubAgent(ask.tool)) person = held ? { silent: true } : undefined;
+  else person = sender ?? (held ? { silent: true } : undefined);
   if (!person) return undefined;
   return (await isAutonomousSender(ask, sender?.userId ?? ask.userId)) ? undefined : person;
 }
@@ -350,7 +363,12 @@ export async function requestWriteConfirmation(
       break;
     }
     default: {
-      const path = String(input["path"] ?? "unknown");
+      const path = input["path"];
+      if (typeof path !== "string") {
+        question = `Confirm \`${toolName}\`?`;
+        details = `Running ${toolName}`;
+        break;
+      }
       question = `Confirm file ${toolName === "file_write" ? "create/overwrite" : "edit"}: \`${path}\`?`;
       details = toolName === "file_edit" ? `Replacing text in ${path}` : `Writing to ${path}`;
     }

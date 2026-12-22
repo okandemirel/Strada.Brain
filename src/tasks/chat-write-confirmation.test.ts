@@ -51,6 +51,8 @@ const processOne = await loadProcess();
 const { UserProfileStore, noteWaitingPerson } = processOne;
 const { TaskStatus } = await import("./types.js");
 const { createMockChannel } = await import("../test-helpers.js");
+const { DelegationTool } = await import("../agents/multi/delegation/delegation-tool.js");
+const { SwarmTool } = await import("../agents/multi/delegation/swarm-tool.js");
 
 type Orch = InstanceType<typeof processOne.Orchestrator>;
 type ToolCall = { id: string; name: string; input: Record<string, unknown> };
@@ -469,13 +471,19 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
       status: TaskStatus.executing, progress: [], createdAt: Date.now(), updatedAt: Date.now(),
     } as never);
     noteWaitingPerson({ id: taskRunId }, { userId: SENDER });
-    const call = (name: string, input: Record<string, unknown>, extra: { mode?: string; signal?: AbortSignal } = {}) => {
+    const call = (
+      name: string,
+      input: Record<string, unknown>,
+      extra: { mode?: string; signal?: AbortSignal } = {},
+      tool?: object,
+    ) => {
       const orch = run.orch as unknown as {
         withTaskExecutionContext<T>(context: object, fn: () => Promise<T>): Promise<T>;
         executeToolCalls(chatId: string, calls: ToolCall[], options: object): Promise<Array<{ content: string }>>;
         addTool(tool: object): void;
       };
-      if (name !== "file_delete") orch.addTool({ ...run.deleteTool, name });
+      if (tool) orch.addTool(tool);
+      else if (name !== "file_delete") orch.addTool({ ...run.deleteTool, name });
       return orch.withTaskExecutionContext({ chatId: CHAT, taskRunId, identityKey: SENDER }, () =>
         orch.executeToolCalls(CHAT, [{ id: "tc", name, input }], { mode: "background", ...extra }),
       );
@@ -538,5 +546,48 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
     await run.call("file_delete", { path: "notes/a.txt" });
     expect(run.requestConfirmation).not.toHaveBeenCalled();
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+
+  const delegationTools = () => {
+    const delegate = vi.fn(async () => ({ content: "reviewed", metadata: {} }));
+    const manager = { delegate } as never;
+    const type = { name: "code_review" } as never;
+    return {
+      delegate,
+      single: new DelegationTool(type, manager, "agent-1" as never, 0),
+      swarm: new SwarmTool([type], manager, "agent-1" as never, 0),
+    };
+  };
+
+  // A delegation writes nothing itself, and a sub-agent asks nobody.
+  it("does not ask about handing work to a sub-agent", async () => {
+    const run = gate({ answer: async () => "timeout" });
+    const tools = delegationTools();
+    await run.call("delegate_code_review", { task: "review" }, {}, tools.single);
+    await run.call("swarm_tasks", { tasks: [{ task: "a" }, { task: "b" }] }, {}, tools.swarm);
+
+    expect(run.requestConfirmation).not.toHaveBeenCalled();
+    expect(tools.delegate).toHaveBeenCalledTimes(3);
+  });
+
+  it("hands nothing to a sub-agent once a question got no yes", async () => {
+    const run = gate({ answer: async () => "No" });
+    const tools = delegationTools();
+    await run.call("file_delete", { path: "notes/a.txt" });
+    await run.call("delegate_code_review", { task: "delete the old notes" }, {}, tools.single);
+    await run.call("swarm_tasks", { tasks: [{ task: "a" }, { task: "b" }] }, {}, tools.swarm);
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(tools.delegate).not.toHaveBeenCalled();
+  });
+
+  it("names the tool when the write has no path", async () => {
+    const run = gate();
+    const tool = { ...run.deleteTool, name: "switch_personality", metadata: { isReadOnly: false } };
+    await run.call("switch_personality", { profile: "formal" }, {}, tool);
+    expect(run.requestConfirmation.mock.calls[0]![0]).toMatchObject({
+      question: "Confirm `switch_personality`?",
+      details: "Running switch_personality",
+    });
   });
 });
