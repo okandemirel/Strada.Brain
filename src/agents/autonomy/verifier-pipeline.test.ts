@@ -562,6 +562,30 @@ DONE`,
       expect(isTerminalFailureReport(draft)).toBe(true);
     });
 
+    // The failure phrase itself holds a success or continuation word.
+    it.each([
+      "I was unable to complete the task.",
+      "The crash could not be fixed.",
+      "I could not analyze the file.",
+      "We couldn't fully resolve the import errors.",
+      "I was not able to analyze the file; the run is blocked.",
+      "Failed to complete the build.",
+      "I added logging, but the crash still could not be fixed.",
+    ])("reads a negated success word as the run's failure: %s", (draft) => {
+      expect(isTerminalFailureReport(draft)).toBe(true);
+    });
+
+    it.each([
+      "The player couldn't complete level 3 — fixed.",
+      "Fixed: the level could not be completed because the exit trigger was missing.",
+      "The task could not be completed earlier; it is implemented now.",
+      "Created the gate: the level cannot be completed without the key.",
+      "No, the level cannot be completed without the key.",
+      "Players are unable to complete the tutorial without sound, so I added captions.",
+    ])("does not read a negation about the game as the run's failure: %s", (draft) => {
+      expect(isTerminalFailureReport(draft)).toBe(false);
+    });
+
     it("does not approve a completion draft as an honest failure report", () => {
       const plan = planVerifierPipeline({
         prompt: "Implement WeatherService, TrellisView, the greenhouse loader and Pollinators",

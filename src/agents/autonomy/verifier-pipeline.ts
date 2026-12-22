@@ -27,6 +27,7 @@ import {
   type UnverifiableDecision,
   type VerificationToolingRecord,
 } from "./verifier-pipeline-unverifiable.js";
+import { LEFT_UNDONE, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
 export type { ToolsRootDeps } from "./verifier-pipeline-unverifiable.js";
 
 export type VerifierName =
@@ -632,8 +633,9 @@ export function isTerminalFailureReport(
   ];
 
   const mentionsFailure = failurePatterns.some((pattern) => pattern.test(normalized));
-  const claimsSuccess = successPatterns.some((pattern) => pattern.test(normalized));
-  const keepsWorking = continuationPatterns.some((pattern) => pattern.test(normalized));
+  const rest = withoutOwnFailurePhrases(normalized); // "unable to complete" claims no success
+  const claimsSuccess = successPatterns.some((pattern) => pattern.test(rest));
+  const keepsWorking = continuationPatterns.some((pattern) => pattern.test(rest));
   if (!mentionsFailure || claimsSuccess || keepsWorking) {
     return false;
   }
@@ -641,7 +643,7 @@ export function isTerminalFailureReport(
   // jump; enemies can't pass through walls now" describes the game. When the
   // draft reports work done, only a phrase whose subject is the run itself
   // ("I could not", "is blocked", "timed out") makes it a failure report.
-  return RUN_FAILURE_PATTERNS.some((pattern) => pattern.test(normalized)) || !draftClaimsWorkDone(text);
+  return [...RUN_FAILURE_PATTERNS, LEFT_UNDONE].some((pattern) => pattern.test(normalized)) || !draftClaimsWorkDone(rest);
 }
 
 /**
