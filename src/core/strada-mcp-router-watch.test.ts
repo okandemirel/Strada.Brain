@@ -28,6 +28,13 @@ function fakeRouter(editor: { open: boolean }) {
   });
   return {
     retarget,
+    /** The router's own method, however the watch has wrapped it since. */
+    attempts: retarget,
+    /** What `unity_editor_route` calls on the router for its disconnect action. */
+    disconnect: vi.fn(() => {
+      connected = false;
+      return { status: "disconnected" };
+    }),
     initialize: vi.fn(async () => void (await retarget())),
     getStatus: () => {
       connected = connected && editor.open;
@@ -90,15 +97,65 @@ describe("the Unity editor router's connection", () => {
     runtime.shutdown();
   });
 
+  it("stays down after a requested disconnect until a connection is asked for", async () => {
+    const editor = { open: true };
+    const { runtime, router, offered } = await startRuntime(editor);
+
+    router.disconnect();
+    await vi.advanceTimersByTimeAsync(180_000);
+    // The same for a reconnect nobody asked for by hand (capability self-healing).
+    await expect(runtime.tryLazyReconnect()).resolves.toBe(false);
+    expect(offered()).toBe(false);
+
+    await expect(runtime.tryLazyReconnect(true)).resolves.toBe(true);
+    expect(offered()).toBe(true);
+    runtime.shutdown();
+  });
+
+  it("is kept again once the router is asked to connect, as unity_editor_route does", async () => {
+    const editor = { open: true };
+    const { runtime, router, offered } = await startRuntime(editor);
+
+    router.disconnect();
+    await router.retarget();
+    editor.open = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    editor.open = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(offered()).toBe(true);
+    runtime.shutdown();
+  });
+
+  it("stays down when the disconnect arrives while an attempt is under way", async () => {
+    const editor = { open: false };
+    const { runtime, router, offered } = await startRuntime(editor);
+    let answer!: () => void;
+    const connect = router.attempts.getMockImplementation()!;
+    router.attempts.mockImplementationOnce(async () => {
+      await new Promise<void>((done) => (answer = done));
+      return connect();
+    });
+
+    editor.open = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    router.disconnect();
+    answer();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(offered()).toBe(false);
+    runtime.shutdown();
+  });
+
   it("is left alone after shutdown, and never made on its own with auto-connect off", async () => {
     const stopped = await startRuntime({ open: false });
     stopped.runtime.shutdown();
     const manual = await startRuntime({ open: false }, false);
-    const before = [stopped.router.retarget.mock.calls.length, manual.router.retarget.mock.calls.length];
+    const before = [stopped.router.attempts.mock.calls.length, manual.router.attempts.mock.calls.length];
 
     await vi.advanceTimersByTimeAsync(180_000);
 
-    expect([stopped.router.retarget.mock.calls.length, manual.router.retarget.mock.calls.length]).toEqual(before);
+    expect([stopped.router.attempts.mock.calls.length, manual.router.attempts.mock.calls.length]).toEqual(before);
     manual.runtime.shutdown();
   });
 });

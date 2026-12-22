@@ -2,7 +2,7 @@
  * Keeping the Unity editor router connected. The router connects when asked and
  * not otherwise, so an Editor opened after the start, or one that dropped, stayed
  * unseen until a restart. This looks on a slow clock and asks while nothing is
- * connected.
+ * connected, except after a disconnect someone asked for.
  */
 
 import { getLogger } from "../utils/logger.js";
@@ -10,6 +10,7 @@ import { getLogger } from "../utils/logger.js";
 export interface WatchedEditorRouter {
   initialize(): Promise<unknown>;
   retarget?(request: { projectPath: string }): Promise<unknown>;
+  disconnect?(): unknown;
   destroy(): void;
 }
 
@@ -17,21 +18,32 @@ export class EditorRouterWatch {
   private timer: ReturnType<typeof setInterval> | undefined;
   private checking: Promise<void> | undefined;
   private stopped = false;
+  /** A requested disconnect holds until a connection is asked for. */
+  private detached = false;
+  /** The router's retarget as it was: the watch's own attempts are not requests. */
+  private readonly retarget: WatchedEditorRouter["retarget"];
 
   constructor(
     private readonly router: WatchedEditorRouter,
     private readonly projectPath: string,
     /** Reads the router's status into the runtime and says whether it is connected. */
     private readonly isConnected: () => boolean,
-  ) {}
+  ) {
+    this.retarget = router.retarget?.bind(router);
+    this.followRequests();
+  }
 
   start(intervalMs: number): void {
     this.timer = setInterval(() => void this.check(), intervalMs);
     this.timer.unref?.();
   }
 
-  /** One look, and one attempt if nothing is connected. Callers at the same time share it. */
-  check(): Promise<void> {
+  /**
+   * One look, and one attempt if nothing is connected. Callers at the same time
+   * share it. `asked` says a person asked for the connection.
+   */
+  check(asked = false): Promise<void> {
+    if (asked) this.detached = false;
     this.checking ??= this.attempt().finally(() => {
       this.checking = undefined;
     });
@@ -43,20 +55,46 @@ export class EditorRouterWatch {
     clearInterval(this.timer);
   }
 
+  /**
+   * The router keeps no record of why it is disconnected, so the requests are
+   * read where they arrive: `unity_editor_route` makes them on this object.
+   */
+  private followRequests(): void {
+    const router = this.router;
+    const disconnect = router.disconnect?.bind(router);
+    if (disconnect) {
+      router.disconnect = () => {
+        this.detached = true;
+        return disconnect();
+      };
+    }
+    const retarget = this.retarget;
+    if (retarget) {
+      router.retarget = (request) => {
+        this.detached = false;
+        return retarget(request);
+      };
+    }
+  }
+
   private async attempt(): Promise<void> {
-    if (this.stopped || this.isConnected()) return;
+    if (this.stopped || this.detached || this.isConnected()) return;
     try {
       // retarget says nothing when no Editor answers; initialize warns every time.
-      await (this.router.retarget
-        ? this.router.retarget({ projectPath: this.projectPath })
+      await (this.retarget
+        ? this.retarget({ projectPath: this.projectPath })
         : this.router.initialize());
     } catch (error) {
       getLogger().debug("Unity editor router: still not connected", {
         error: error instanceof Error ? error.message : String(error),
       });
     }
-    // A connection that landed after shutdown would outlive it.
+    // A connection that landed after shutdown would outlive it, and one that
+    // landed after a disconnect would undo it.
     if (this.stopped) this.router.destroy();
-    else this.isConnected();
+    else {
+      if (this.detached) this.router.disconnect?.();
+      this.isConnected();
+    }
   }
 }

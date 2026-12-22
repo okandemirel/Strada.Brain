@@ -491,8 +491,8 @@ export class ToolRegistry {
   }
 
   /** On-demand Unity bridge reconnect; resolves to the resulting connected state. */
-  async tryStradaMcpReconnect(): Promise<boolean> {
-    return (await this.stradaMcpRuntime?.tryLazyReconnect()) ?? false;
+  async tryStradaMcpReconnect(asked = false): Promise<boolean> {
+    return (await this.stradaMcpRuntime?.tryLazyReconnect(asked)) ?? false;
   }
 
   /**

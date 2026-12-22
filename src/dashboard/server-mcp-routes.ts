@@ -57,7 +57,7 @@ export function handleMcpRoutes(
       return true;
     }
     void registry
-      .tryStradaMcpReconnect()
+      .tryStradaMcpReconnect(true)
       .then((connected) => {
         const status = registry.getStradaMcpRuntimeStatus?.() ?? null;
         sendJson(res, {

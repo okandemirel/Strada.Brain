@@ -111,6 +111,8 @@ describe("handleMcpRoutes", () => {
       expect(handled).toBe(true);
       await waitForResponse(res);
       expect(tryStradaMcpReconnect).toHaveBeenCalledTimes(1);
+      // A person pressed reconnect: that ends a requested disconnect.
+      expect(tryStradaMcpReconnect).toHaveBeenCalledWith(true);
       const body = responseJson(res);
       expect(body.success).toBe(true);
       expect(body.bridgeConnected).toBe(true);

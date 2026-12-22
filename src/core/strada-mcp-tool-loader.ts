@@ -617,9 +617,9 @@ export class StradaMcpRuntime {
 
   /** On-demand reconnect attempt for bridge-dependent tool calls. */
   private lazyReconnectInProgress = false;
-  async tryLazyReconnect(): Promise<boolean> {
+  async tryLazyReconnect(asked = false): Promise<boolean> {
     if (this.routerWatch) {
-      await this.routerWatch.check();
+      await this.routerWatch.check(asked);
       this.refreshIntegrationState();
       await this.refreshBridgeCapabilities();
       return this.bridgeConnected;

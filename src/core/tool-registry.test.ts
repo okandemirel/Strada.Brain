@@ -579,4 +579,14 @@ describe("ToolRegistry", () => {
       expect(r.has("file_write")).toBe(true);
     });
   });
+
+  it("passes on whether a Unity bridge reconnect was asked for by a person", async () => {
+    const tryLazyReconnect = vi.fn().mockResolvedValue(true);
+    Object.assign(registry, { stradaMcpRuntime: { tryLazyReconnect } });
+
+    await registry.tryStradaMcpReconnect(true);
+    await registry.tryStradaMcpReconnect();
+
+    expect(tryLazyReconnect.mock.calls).toEqual([[true], [false]]);
+  });
 });
