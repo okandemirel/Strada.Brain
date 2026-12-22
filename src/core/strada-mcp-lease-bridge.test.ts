@@ -61,17 +61,38 @@ function editorWith(editorProject: string) {
       return { content: '{"status":"passed","compile":"ok"}' };
     }),
   });
-  registerStradaMcpTools(
-    { has: () => false, register: (t: ITool) => void registered.set(t.name, t) },
-    [
+  // As Strada.MCP's batch_execute does it: operations are looked up in its own
+  // registry of raw tools unless the host gives it a resolver.
+  type Callable = { execute: (input: unknown, ctx: never) => Promise<{ content: string }> };
+  const raw = new Map<string, Callable>();
+  let resolver: { get: (name: string) => Callable | undefined } | undefined;
+  const batch = {
+    ...tool("batch_execute", false, false),
+    setToolResolver: (r: typeof resolver) => void (resolver = r),
+    execute: vi.fn(async (input: unknown, ctx: never) => {
+      const results = [];
+      for (const op of (input as { operations: Array<{ tool: string }> }).operations) {
+        const found = (resolver ?? raw).get(op.tool);
+        results.push({ tool: op.tool, content: found ? (await found.execute({}, ctx)).content : "not found" });
+      }
+      return { content: JSON.stringify({ results }) };
+    }),
+  };
+  const tools = [
       tool("unity_create_scene", true, false),
       tool("unity_compile_wait", true, true),
       tool("unity_test_results", true, true),
       tool("unity_test_run", true, false),
       tool("unity_compile_status", false, true, ["editor.compileStatus"]),
       tool("unity_scene_build", false, false),
-      tool("batch_execute", false, false),
-    ],
+      tool("file_write", false, false),
+      batch,
+  ];
+  for (const t of tools) raw.set(t.name, t as unknown as Callable);
+  registerStradaMcpTools(
+    // file_write is a name the host already has, so Strada.MCP's is not registered.
+    { has: (name: string) => name === "file_write", register: (t: ITool) => void registered.set(t.name, t) },
+    tools,
     runtime,
   );
   // Connected, as after a successful start.
@@ -133,14 +154,20 @@ describe("a bridge tool in a leased run, with the Editor on the real project", (
     });
   });
 
-  it("holds the same for an operation a batch passes on", async () => {
+  it("holds the same for an operation inside a batch", async () => {
     const { run, calls } = editorWith(real);
-    await run("batch_execute");
-    const passedOn = calls.get("batch_execute")!.context;
 
-    const result = await run("unity_create_scene", {}, passedOn);
+    const result = await run("batch_execute", {
+      operations: [{ tool: "unity_create_scene" }, { tool: "unity_compile_wait" }, { tool: "file_write" }],
+    });
 
-    expect(result.isError).toBe(true);
+    const [write, read, shadowed] = (JSON.parse(String(result.content)) as { results: Array<{ content: string }> }).results;
+    expect(write!.content).toContain("would act outside this run's work");
+    expect(calls.has("unity_create_scene")).toBe(false);
+    expect(read!.content).toContain("this run's own edits are not in it");
+    // A tool the host has its own version of is still found by the batch.
+    expect(shadowed!.content).not.toContain("not found");
+    expect(calls.has("file_write")).toBe(true);
   });
 
   it("changes nothing for an Editor open on the lease, or for a run with no lease", async () => {
