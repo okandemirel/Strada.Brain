@@ -107,9 +107,13 @@ pub(crate) fn find_units(hay: &[u16], needle: &[u16], from: usize) -> Option<usi
 pub fn last_index_of_units(hay: &[u16], needle: &[u16], from: Option<usize>) -> Option<usize> {
     let last = hay.len().checked_sub(needle.len())?;
     let from = from.map_or(last, |f| f.min(last));
+    let Some((first, rest)) = needle.split_first() else {
+        return Some(from);
+    };
+    // The first unit alone rules out most positions, without a slice compare at each.
     (0..=from)
         .rev()
-        .find(|&i| hay.get(i..i + needle.len()) == Some(needle))
+        .find(|&i| hay.get(i) == Some(first) && hay.get(i + 1..i + needle.len()) == Some(rest))
 }
 
 /// `s.indexOf(needle, from)`, `None` where it gives -1. A negative `from` is 0.
