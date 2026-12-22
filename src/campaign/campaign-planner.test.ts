@@ -175,6 +175,8 @@ describe("a measured line's own framing is not evidence about a requirement", ()
     ["Audio settings: absent", commit("Assets/Audio/Generated/Bell.wav")],
     ["Art gallery: absent", commit("Assets/Art/Lantern.png")],
     ["Mesh editor: absent", commit("Assets/Art/Generated/Meshes/Lantern.obj")],
+    ["Script editor: absent", commit("Assets/My Game/Scripts/Lantern.cs")],
+    ["Script editor: absent", commit('"Assets/My Game (Demo)/Scripts/Lantern.cs", Assets/Big Art/Old Stuff/Scripts/Wick.cs')],
   ])("leaves %s open on %s", (requirement, fact) => {
     expect(quoteIsAbout(requirement, fact)).toBe(false);
   });
@@ -185,6 +187,8 @@ describe("a measured line's own framing is not evidence about a requirement", ()
     ["Scene transitions: absent", commit("Assets/Scripts/SceneTransition.cs")],
     ["Lantern lighting: absent", commit("Assets/Scenes/Lantern.unity")],
     ["Inventory: absent", commit("Assets/Scripts/Inventory/Slot.cs")],
+    ["Inventory: absent", commit('"Assets/My Game/Scripts/Inventory/Slot.cs"')],
+    ["Level editor: absent", commit("Assets/My Game/Level Editor/Brush.cs")],
   ])("still closes %s on %s", (requirement, fact) => {
     expect(quoteIsAbout(requirement, fact)).toBe(true);
   });

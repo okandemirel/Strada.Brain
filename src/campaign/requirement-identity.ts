@@ -695,10 +695,14 @@ export function decodeIdentities(encoded: readonly string[]): RequirementIdentit
   return out;
 }
 
-/** A Unity path, and the folders in one that say what KIND of file it holds, not which feature. */
-const UNITY_PATH = /\b(?:Assets|Packages|ProjectSettings)\/[\w.@/-]*/g;
+/**
+ * A Unity path, and the folders in one that say what KIND of file it holds, not
+ * which feature. A folder name may hold spaces; "Level Editor/" is then a
+ * feature folder, not the container "Editor/".
+ */
+const UNITY_PATH = /\b(?:Assets|Packages|ProjectSettings)\/(?:[^/,;:"`\n]+\/)*[\w.@-]*/g;
 const CONTAINER_FOLDER = new RegExp(
-  "\\b(?:Assets|Packages|ProjectSettings|Scripts|Scenes|Prefabs|Resources|Plugins|Editor|Runtime|Art|Audio|Generated|" +
+  "(?<! )\\b(?:Assets|Packages|ProjectSettings|Scripts|Scenes|Prefabs|Resources|Plugins|Editor|Runtime|Art|Audio|Generated|" +
     "Meshes|Models|Sprites|Textures|Materials|Animations|Shaders|Fonts|Settings)\\/",
   "g",
 );
