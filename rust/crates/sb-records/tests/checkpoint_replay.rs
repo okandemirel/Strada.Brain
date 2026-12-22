@@ -7,12 +7,14 @@
 
 mod common;
 
+use std::collections::HashMap;
+use std::future::Future;
 use std::path::Path;
 
 use common::{TempDir, dump, fixture, ready};
-use sb_js::JsString;
-use sb_js::json::Value;
-use sb_records::checkpoint_store::{Checkpoint, TaskCheckpointStore};
+use sb_js::json::{self, Object, Value};
+use sb_js::{JsString, len16, slice16};
+use sb_records::checkpoint_store::{Checkpoint, CheckpointStage, TaskCheckpointStore};
 use sb_replay::{Outcome, assert_replay, object, to_number};
 use sb_sqlite::{Db, DbError};
 
@@ -29,52 +31,136 @@ fn decode(value: &Value) -> Value {
     }
 }
 
+/// A call that has been made and not waited for.
+type Started = Box<dyn FnOnce() -> Result<Value, DbError>>;
+
+fn started<T: 'static>(
+    future: impl Future<Output = Result<T, DbError>> + 'static,
+    value: fn(T) -> Value,
+) -> Started {
+    Box::new(move || ready(future).map(value))
+}
+
+/// The value `depth` containers deep that the recording script builds.
+fn nest(shape: &str, depth: usize) -> Value {
+    (0..depth).fold("leaf".into(), |inner, i| {
+        if shape == "array" || (shape == "mixed" && i % 2 == 1) {
+            Value::Array(vec![inner])
+        } else {
+            Value::Object([("a", inner)].into_iter().collect())
+        }
+    })
+}
+
+/// What is compared of a checkpoint too deep to write into a case.
+fn summary(found: Option<Checkpoint>) -> Value {
+    let Some(found) = found else {
+        return Value::Null;
+    };
+    let text = json::stringify(&Value::Object(found.into_object())).unwrap();
+    Value::Array(vec![
+        Value::Number(len16(&text) as f64),
+        slice16(&text, 0, Some(250)).into_owned().into(),
+        slice16(&text, -120, None).into_owned().into(),
+    ])
+}
+
+fn loaded(found: Option<Checkpoint>) -> Value {
+    found.map_or(Value::Null, |c| Value::Object(c.into_object()))
+}
+
+fn listed(found: Vec<Checkpoint>) -> Value {
+    Value::Array(found.into_iter().map(|c| loaded(Some(c))).collect())
+}
+
+fn done(_: ()) -> Value {
+    Value::Undefined
+}
+
+/// `{ taskId: "task_1", ...over, [field]: nest }`, as the recording script's `cp` makes it.
+fn deep_checkpoint(args: &[Value]) -> Checkpoint {
+    let mut checkpoint = Checkpoint::new(
+        "task_1",
+        "chat-1",
+        1_780_000_000_000.0,
+        CheckpointStage::BudgetExceeded,
+        "please finish the task",
+        Vec::new(),
+    );
+    for (key, value) in args[0].as_object().unwrap().iter() {
+        checkpoint.set(&key.to_string_lossy(), value.clone());
+    }
+    let field = args[1].as_str().unwrap().to_utf8().unwrap();
+    let shape = args[2].as_str().unwrap().to_utf8().unwrap();
+    let deep = nest(&shape, args[3].as_number().unwrap() as usize);
+    match field.as_str() {
+        "args" => {
+            let inner: Object = [("v", deep)].into_iter().collect();
+            let call: Object = [("toolName", "t".into()), ("args", Value::Object(inner))]
+                .into_iter()
+                .collect();
+            checkpoint.set("lastToolCall", call);
+        }
+        "touchedFiles" => {
+            checkpoint.set("touchedFiles", Value::Array(vec![deep]));
+        }
+        field => {
+            checkpoint.set(field, deep);
+        }
+    }
+    checkpoint
+}
+
 struct Session {
     root: TempDir,
     file: String,
     store: TaskCheckpointStore,
+    started: HashMap<String, Started>,
 }
 
 impl Session {
-    fn new(db: &Db, relative: &str, from_legacy: bool) -> Self {
+    fn new(db: &Db, relative: &str, from: Option<&str>) -> Self {
         let root = TempDir::new();
         std::fs::create_dir(root.join("home")).unwrap();
-        let file = root.join(relative);
-        if from_legacy {
+        let file = match from {
+            Some("verbatim") => relative.to_owned(),
+            _ => root.join(relative),
+        };
+        if from == Some("legacy") {
             std::fs::create_dir_all(Path::new(&file).parent().unwrap()).unwrap();
             std::fs::copy(fixture("legacy.db"), &file).unwrap();
         }
         let store =
             TaskCheckpointStore::new(db.clone(), &*file).with_strada_home(root.join("home"));
-        Session { root, file, store }
+        Session {
+            root,
+            file,
+            store,
+            started: HashMap::new(),
+        }
     }
 
-    fn step(&mut self, op: &str, args: &[Value]) -> Result<Value, DbError> {
+    /// Makes one of the store's `async` calls; `None` for any other step.
+    fn call(&mut self, op: &str, args: &[Value]) -> Option<Started> {
         let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Undefined);
         let text = |i: usize| arg(i).as_str().cloned().unwrap();
         let optional = |i: usize| arg(i).as_str().cloned();
-        let utf8 = |i: usize| text(i).to_utf8().unwrap();
-        let loaded = |found: Option<Checkpoint>| {
-            found.map_or(Value::Null, |c| Value::Object(c.into_object()))
-        };
-        let done = |()| Value::Undefined;
-        match op {
-            "init" => self.store.initialize().map(done),
-            "close" => self.store.close().map(done),
+        Some(match op {
             "save" => {
                 let checkpoint = Checkpoint::from_object(arg(0).as_object().unwrap().clone());
-                ready(self.store.save(&checkpoint)).map(done)
+                started(self.store.save(&checkpoint), done)
             }
+            "saveDeep" => started(self.store.save(&deep_checkpoint(args)), done),
             "loadLatest" => {
                 let user: Option<JsString> = optional(1);
-                ready(self.store.load_latest(&text(0), user.as_ref())).map(loaded)
+                started(self.store.load_latest(&text(0), user.as_ref()), loaded)
             }
             "loadLatestForUser" => {
-                ready(self.store.load_latest_for_user(&text(0), &text(1))).map(loaded)
+                started(self.store.load_latest_for_user(&text(0), &text(1)), loaded)
             }
-            "loadByTaskId" => ready(self.store.load_by_task_id(&text(0))).map(loaded),
-            "loadByTaskIdSync" => self.store.load_by_task_id_sync(&text(0)).map(loaded),
-            "clear" => ready(self.store.clear(&text(0))).map(done),
+            "loadByTaskId" => started(self.store.load_by_task_id(&text(0)), loaded),
+            "loadShape" => started(self.store.load_by_task_id(&text(0)), summary),
+            "clear" => started(self.store.clear(&text(0)), done),
             "listRecent" => {
                 // `null` binds as NULL, which is what SQLite makes of a NaN.
                 let limit = match arg(1) {
@@ -83,8 +169,58 @@ impl Session {
                     _ => Some(f64::NAN),
                 };
                 let user = optional(2);
-                ready(self.store.list_recent(&text(0), limit, user.as_ref()))
-                    .map(|found| Value::Array(found.into_iter().map(|c| loaded(Some(c))).collect()))
+                started(
+                    self.store.list_recent(&text(0), limit, user.as_ref()),
+                    listed,
+                )
+            }
+            "listShape" => started(self.store.list_recent(&text(0), None, None), |found| {
+                Value::Array(found.into_iter().map(|c| summary(Some(c))).collect())
+            }),
+            _ => return None,
+        })
+    }
+
+    fn step(&mut self, op: &str, args: &[Value]) -> Result<Value, DbError> {
+        if let Some(call) = self.call(op, args) {
+            return call();
+        }
+        let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Undefined);
+        let text = |i: usize| arg(i).as_str().cloned().unwrap();
+        let utf8 = |i: usize| text(i).to_utf8().unwrap();
+        match op {
+            "init" => self.store.initialize().map(done),
+            "close" => self.store.close().map(done),
+            "loadByTaskIdSync" => self.store.load_by_task_id_sync(&text(0)).map(loaded),
+            "start" => {
+                let call = self.call(&utf8(1), &args[2..]).unwrap();
+                self.started.insert(utf8(0), call);
+                Ok(Value::Undefined)
+            }
+            "await" => self.started.remove(&utf8(0)).unwrap()(),
+            "rowDeep" => {
+                let shape = utf8(1);
+                let depth = arg(2).as_number().unwrap() as usize;
+                let payload: Object = [("x", nest(&shape, depth))].into_iter().collect();
+                let payload = json::stringify(&Value::Object(payload)).unwrap();
+                let connection = sb_sqlite::open_database(&self.file)?;
+                sb_sqlite::run(
+                    &connection,
+                    "INSERT INTO task_checkpoints (task_id, chat_id, timestamp, stage, payload, user_id) \
+                     VALUES (?, 'chat-1', 5, 'manual_pause', ?, NULL)",
+                    &[arg(0), payload.into()],
+                )?;
+                Ok(Value::Undefined)
+            }
+            "stored" => {
+                let connection = sb_sqlite::open_database(&self.file)?;
+                let row = sb_sqlite::get(
+                    &connection,
+                    "SELECT length(payload) AS length, substr(payload, 1, 250) AS head, \
+                     substr(payload, -120) AS tail FROM task_checkpoints WHERE task_id = ?",
+                    &[arg(0)],
+                )?;
+                Ok(row.map_or(Value::Undefined, Value::Object))
             }
             "sql" => {
                 let connection = sb_sqlite::open_database(&self.file)?;
@@ -126,8 +262,8 @@ impl Session {
 fn session(db: &Db, input: &Value) -> Value {
     let input = input.as_array().unwrap();
     let relative = input[0].as_str().unwrap().to_utf8().unwrap();
-    let from_legacy = input[1] != Value::Null;
-    let mut session = Session::new(db, &relative, from_legacy);
+    let from = input[1].as_str().map(|s| s.to_string_lossy());
+    let mut session = Session::new(db, &relative, from.as_deref());
     let mut results = Vec::new();
     for step in input[2].as_array().unwrap() {
         let step = step.as_array().unwrap();
@@ -155,5 +291,5 @@ fn sessions_recorded_from_the_original_replay_equal() {
     let report = assert_replay(&fixture("checkpoint.json"), |case| {
         Outcome::Ok(session(&db, &case.input))
     });
-    assert!(report.total >= 400, "{report}");
+    assert!(report.total >= 500, "{report}");
 }

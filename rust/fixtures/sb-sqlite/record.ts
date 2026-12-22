@@ -318,5 +318,85 @@ for (const [name, hex] of files) {
   });
 }
 
+// What an independent check of the port found.
+
+// A NUL ends the name SQLite is given.
+const nulNames = ["$T/x\u0000y.db", "$T/\u0000", ":memory:\u0000x", "\u0000", "  $T/z\u0000  ", "$T/no\u0000/x.db", "file:$T/w\u0000.db"];
+for (const name of nulNames) {
+  add(`open with nul ${JSON.stringify(name)}`, "open", [name], (root) => {
+    writeFileSync(join(root, "plain"), "not a database ".repeat(20));
+    mkdirSync(join(root, "dir", "a: b"), { recursive: true });
+    const given = name.replaceAll("$T", root);
+    const opened = attempt(root, () => {
+      const db = new Database(given);
+      const shown = clean(db.name, root);
+      db.close();
+      return shown;
+    });
+    return [opened, readdirSync(root).sort()];
+  });
+}
+add("a directory with a nul", "refused_dir", ["no\u0000such"], (root) =>
+  attempt(root, () => acquireMaintenanceExclusion("no\u0000such", "restore").release()));
+
+const unshowable = [
+  lock('"pid":$PID,"purpose":{"toString":1}'), lock('"pid":$PID,"purpose":{"toString":"x","valueOf":"y"}'),
+  lock('"pid":$PID,"purpose":{"valueOf":1}'), lock('"pid":$PID,"purpose":[1,{"toString":null}]'),
+  lock('"pid":$PID,"startedAtIso":{"toString":1}'), lock('"pid":999999999,"purpose":{"toString":1}'),
+  lock('"pid":999999999,"startedAtIso":[{"toString":1}]'), lock('"pid":$PID,"purpose":{"__proto__":{"toString":1}}'),
+];
+const lockCase = (home: string, content: string, root: string) => {
+  mkdirSync(home);
+  writeFileSync(join(home, "maintenance.lock"), content.replaceAll("$PID", String(process.pid)));
+  return [
+    attempt(root, () => assertNoMaintenanceExclusion(home, "open learning.db")),
+    attempt(root, () => acquireMaintenanceExclusion(home, "restore").release()),
+    readdirSync(home).sort(),
+  ];
+};
+unshowable.forEach((content, i) => {
+  add(`lock unshowable ${i}`, "lock", [content], (root) => lockCase(join(root, "home"), content, root));
+});
+// Nesting too large to write into a case: in the words shown, and beside them.
+for (const pid of ["$PID", "999999999"]) {
+  for (const [field, depth] of [["purpose", 1], ["purpose", 1000], ["purpose", 3000], ["purpose", 100000], ["extra", 100000]] as const) {
+    add(`lock deep ${field} ${depth} ${pid}`, "lock_deep", [pid, field, depth], (root) =>
+      lockCase(join(root, "home"), lock(`"pid":${pid},"${field}":${"[".repeat(depth)}"w"${"]".repeat(depth)}`), root));
+  }
+}
+
+// A statement kept while another connection changes the schema.
+const KEPT = "CREATE TABLE t (a INTEGER, b TEXT, c REAL); INSERT INTO t VALUES (1, 'x', 0.5), (2, 'y', 1.5)";
+const changes: Array<[string, string]> = [
+  ["added", "ALTER TABLE t ADD COLUMN d TEXT DEFAULT 'n'"],
+  ["dropped", "ALTER TABLE t DROP COLUMN b"],
+  ["renamed", "ALTER TABLE t RENAME COLUMN b TO e"],
+  ["reordered", "DROP TABLE t; CREATE TABLE t (c REAL, a INTEGER, b TEXT); INSERT INTO t VALUES (2.5, 3, 'z')"],
+  ["emptied and reordered", "DROP TABLE t; CREATE TABLE t (b TEXT, a INTEGER)"],
+  ["gone", "DROP TABLE t"],
+];
+for (const [name, change] of changes) {
+  for (const sql of ["SELECT * FROM t WHERE a > 0", "SELECT a, b FROM t"]) {
+    for (const [first, ranBefore] of [["get", false], ["all", false], ["get", true]] as const) {
+      add(`changed ${name} ${sql} ${first} ${ranBefore}`, "changed", [KEPT, sql, change, first, ranBefore], (root) => {
+        const file = join(root, "x.db");
+        const db = new Database(file);
+        db.exec(KEPT);
+        const kept = db.prepare(sql);
+        const out: unknown[] = ranBefore ? [attempt(root, () => kept.all())] : [];
+        const other = new Database(file);
+        other.exec(change);
+        other.close();
+        const get = () => attempt(root, () => kept.get());
+        const all = () => attempt(root, () => kept.all());
+        out.push(...(first === "get" ? [get(), all()] : [all(), get()]));
+        out.push(attempt(root, () => db.pragma("table_info(t)")));
+        db.close();
+        return out;
+      });
+    }
+  }
+}
+
 record.write();
 for (const root of roots) rmSync(root, { recursive: true, force: true });

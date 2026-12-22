@@ -13,7 +13,7 @@ mod thread;
 pub use error::DbError;
 pub use maintenance::{
     MAINTENANCE_LOCK_FILE, MaintenanceExclusion, acquire_maintenance_exclusion,
-    assert_no_maintenance_exclusion, current_strada_home,
+    assert_no_maintenance_exclusion, current_strada_home, make_dirs,
 };
 pub use open::open_database;
 pub use pragmas::{SqliteProfile, configure_sqlite_pragmas, validate_and_repair_sqlite};

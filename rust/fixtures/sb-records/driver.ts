@@ -19,6 +19,22 @@ const operations: Record<string, (...args: any[]) => unknown> = {
   close: () => store.close(),
   save: (checkpoints: any[]) => Promise.all(checkpoints.map((c) => store.save(c))).then(() => null),
   load: (taskId: string) => store.loadByTaskId(taskId),
+  // Checkpoints nested too deep to send over the line.
+  saveDeep: (taskId: string, depth: number) => {
+    let deep: unknown = "leaf";
+    for (let i = 0; i < depth; i++) deep = [deep];
+    return store.save({ taskId, chatId: "deep", timestamp: 1, stage: "manual_pause", lastUserMessage: "m",
+      touchedFiles: [], deep } as any);
+  },
+  loadDeep: async (taskId: string) => {
+    const text = JSON.stringify(await store.loadByTaskId(taskId));
+    return [text.length, text.slice(-60)];
+  },
+  // The process ends by itself, without `close`.
+  leave: () => {
+    lines.close();
+  },
+  exit: () => process.exit(0),
   dump: () => dump(connection()),
   // Writes `least` rows of its own, then keeps writing the row both sides share until it has seen
   // as many of the other side's, so that neither side can finish before the other wrote.

@@ -355,16 +355,65 @@ fn a_deep_value_can_be_used_on_a_small_stack() {
         .unwrap();
 }
 
+/// Node 26 parses any depth and writes plain arrays and objects of any depth without an indent.
 #[test]
-fn one_level_past_the_limit_is_refused_by_parse_itself() {
-    let depth = json::MAX_DEPTH + 1;
-    for inner in ["", "1"] {
-        let text = "[".repeat(depth) + inner + &"]".repeat(depth);
-        let error = json::parse(&text).unwrap_err();
-        assert_eq!(error.message, "Maximum call stack size exceeded");
+fn parse_and_compact_stringify_take_any_depth() {
+    let depth = 40 * json::MAX_DEPTH;
+    for text in [
+        "[".repeat(depth) + &"]".repeat(depth),
+        "[".repeat(depth) + "{}" + &"]".repeat(depth),
+        "{\"a\":".repeat(depth) + "1" + &"}".repeat(depth),
+    ] {
+        let value = json::parse(&text).unwrap();
+        assert!(json::stringify(&value).unwrap() == text);
     }
-    let objects = "[".repeat(json::MAX_DEPTH) + "{}" + &"]".repeat(json::MAX_DEPTH);
-    assert!(json::parse(&objects).is_err());
+}
+
+/// What recurses in Node, or here in `serde_json`, is refused past the limit and does not abort.
+#[test]
+fn an_indented_stringify_and_the_serde_bridge_refuse_past_the_limit() {
+    let at = |depth: usize| json::parse(&("[".repeat(depth) + &"]".repeat(depth))).unwrap();
+    let inside = at(json::MAX_DEPTH);
+    assert!(json::stringify_pretty(&inside, " ").is_ok());
+    assert!(inside.to_serde().is_ok());
+    for depth in [json::MAX_DEPTH + 1, 200_000] {
+        let past = at(depth);
+        assert_eq!(
+            json::stringify_pretty(&past, " ").unwrap_err().message,
+            "Maximum call stack size exceeded"
+        );
+        assert!(past.to_serde().is_err());
+        assert!(json::from_value::<serde_json::Value>(&past).is_err());
+    }
+}
+
+/// Built by a caller and not parsed: used and dropped on a thread with a small stack.
+#[test]
+fn a_built_value_of_any_depth_is_dropped_on_a_small_stack() {
+    let run = || {
+        const DEPTH: usize = 200_000;
+        let nest = |wrap: fn(Value) -> Value| {
+            (0..DEPTH).fold(Value::Array(Vec::new()), |inner, _| wrap(inner))
+        };
+        let shapes: [fn(Value) -> Value; 3] = [
+            |v| Value::Array(vec![v]),
+            |v| Value::Array(vec![Value::Array(vec![1.0.into()]), v]),
+            |v| Value::Array(vec![Value::Object([("a", v)].into_iter().collect())]),
+        ];
+        for shape in shapes {
+            let value = nest(shape);
+            let copy = value.clone();
+            assert!(copy == value);
+            drop(copy);
+            drop(value);
+        }
+    };
+    std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(run)
+        .unwrap()
+        .join()
+        .unwrap();
 }
 
 #[test]
@@ -436,10 +485,8 @@ fn a_value_as_deep_as_the_limit_parses_writes_and_drops() {
     let value = json::parse(&deep).unwrap();
     assert_eq!(json::stringify(&value).unwrap(), deep);
     let deeper = "[".repeat(json::MAX_DEPTH + 2) + &"]".repeat(json::MAX_DEPTH + 2);
-    assert_eq!(
-        json::parse(&deeper).unwrap_err().message,
-        "Maximum call stack size exceeded"
-    );
+    let value = json::parse(&deeper).unwrap();
+    assert_eq!(json::stringify(&value).unwrap(), deeper);
 }
 
 #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]

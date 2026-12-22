@@ -181,16 +181,16 @@ impl fmt::Display for Report {
 /// What a port returned, written as a fixture writes it: `-0`, `NaN`, the infinities and
 /// `undefined` as `$js` objects, wherever they stand.
 fn as_recorded(value: Value) -> Value {
-    match value {
-        Value::Number(n) => number(n),
+    match &value {
+        Value::Number(n) => number(*n),
         Value::Undefined => object([("$js", "undefined".into())]),
-        Value::Array(items) => Value::Array(items.into_iter().map(as_recorded).collect()),
+        Value::Array(items) => Value::Array(items.iter().cloned().map(as_recorded).collect()),
         Value::Object(o) => Value::Object(
             o.iter()
                 .map(|(k, v)| (k.clone(), as_recorded(v.clone())))
                 .collect::<Object>(),
         ),
-        other => other,
+        _ => value,
     }
 }
 

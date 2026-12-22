@@ -12,7 +12,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sb_js::json::{self, Object, Value};
-use sb_js::{number, path};
+use sb_js::{DepthGuard, number, path};
 use sb_log::runtime_paths::{self, Platform};
 
 use crate::DbError;
@@ -50,34 +50,48 @@ fn process_is_alive(_pid: f64) -> bool {
     true
 }
 
-/// A value in a template literal.
-fn text(value: &Value) -> String {
-    match value {
+/// `Array.prototype.join` recurses: Node 26 gives up on a template literal of arrays nested
+/// deeper than this (4,456 from a bare script; it depends on the stack already used).
+const JOIN_DEPTH: usize = 4_400;
+
+/// A value in a template literal. It throws as Node does for an object with a `toString` of its
+/// own, which parsed JSON cannot make callable.
+fn text(value: &Value, depth: &mut DepthGuard) -> Result<String, DbError> {
+    Ok(match value {
         Value::Undefined => "undefined".to_owned(),
         Value::Null => "null".to_owned(),
         Value::Bool(b) => b.to_string(),
         Value::Number(n) => number::number_to_string(*n),
         Value::String(s) => s.to_string_lossy(),
-        Value::Array(items) => items
-            .iter()
-            .map(|item| match item {
-                Value::Undefined | Value::Null => String::new(),
-                other => text(other),
+        Value::Array(items) => depth
+            .enter(|depth| {
+                items
+                    .iter()
+                    .map(|item| match item {
+                        Value::Undefined | Value::Null => Ok(String::new()),
+                        other => text(other, depth),
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(|parts| parts.join(","))
             })
-            .collect::<Vec<_>>()
-            .join(","),
+            .map_err(|e| DbError::Range(e.message))??,
+        Value::Object(o) if o.contains_key("toString") => {
+            return Err(DbError::Type(
+                "Cannot convert object to primitive value".to_owned(),
+            ));
+        }
         Value::Object(_) => "[object Object]".to_owned(),
-    }
+    })
 }
 
 /// `value || fallback`, in a template literal.
-fn text_or(value: Option<&Value>, fallback: &str) -> String {
-    match value {
+fn text_or(value: Option<&Value>, fallback: &str) -> Result<String, DbError> {
+    Ok(match value {
         None | Some(Value::Undefined | Value::Null | Value::Bool(false)) => fallback.to_owned(),
         Some(Value::Number(n)) if *n == 0.0 || n.is_nan() => fallback.to_owned(),
         Some(Value::String(s)) if s.is_empty() => fallback.to_owned(),
-        Some(other) => text(other),
-    }
+        Some(other) => text(other, &mut DepthGuard::new(JOIN_DEPTH))?,
+    })
 }
 
 struct Holder {
@@ -86,11 +100,11 @@ struct Holder {
 }
 
 impl Holder {
-    fn purpose(&self) -> String {
+    fn purpose(&self) -> Result<String, DbError> {
         text_or(self.payload.get("purpose"), "unknown")
     }
 
-    fn since(&self) -> String {
+    fn since(&self) -> Result<String, DbError> {
         text_or(self.payload.get("startedAtIso"), "an unknown time")
     }
 
@@ -106,43 +120,46 @@ fn read_json(file: &str) -> Option<Value> {
 
 /// The holder a lock file names; `None` when it names nobody readable.
 fn lock_holder(file: &str) -> Option<Holder> {
-    let Value::Object(payload) = read_json(file)? else {
+    let mut parsed = read_json(file)?;
+    let Value::Object(payload) = &mut parsed else {
         return None;
     };
     let pid = payload.get("pid")?.as_number()?;
-    Some(Holder { pid, payload })
+    Some(Holder {
+        pid,
+        payload: std::mem::take(payload),
+    })
 }
 
-/// Why an existing lock file blocks a claim. There is no automatic recovery of a stale one.
-fn lock_refusal(file: &str) -> String {
+/// Why an existing lock file blocks a claim, as the error it is thrown as. There is no
+/// automatic recovery of a stale one.
+fn lock_refusal(file: &str) -> Result<String, DbError> {
     let holder = lock_holder(file);
     if let Some(holder) = holder.as_ref().filter(|h| process_is_alive(h.pid)) {
-        return format!(
+        return Ok(format!(
             "the maintenance exclusion {file} is held by pid {} ({}, since {}) — nothing was replaced",
             holder.pid_text(),
-            holder.purpose(),
-            holder.since()
-        );
+            holder.purpose()?,
+            holder.since()?
+        ));
     }
-    let whose = holder.map_or_else(
-        || {
+    let whose = match holder {
+        None => {
             "and it does not name a holder (it may be a claim another process is writing right now)"
                 .to_owned()
-        },
-        |h| {
-            format!(
-                "whose holder (pid {}, {}, since {}) is not running",
-                h.pid_text(),
-                h.purpose(),
-                h.since()
-            )
-        },
-    );
-    format!(
+        }
+        Some(h) => format!(
+            "whose holder (pid {}, {}, since {}) is not running",
+            h.pid_text(),
+            h.purpose()?,
+            h.since()?
+        ),
+    };
+    Ok(format!(
         "the maintenance exclusion {file} already exists {whose}. It is NOT reclaimed \
          automatically — two processes reclaiming one stale lock both end up holding it — so \
          confirm no restore is in progress (\"strada kill\") and then remove {file} by hand"
-    )
+    ))
 }
 
 /// `assertNoMaintenanceExclusion(dir, what)`: only a live holder blocks.
@@ -158,9 +175,9 @@ pub fn assert_no_maintenance_exclusion(dir: &str, what: &str) -> Result<(), DbEr
         "refusing to {what}: a maintenance operation ({}) holds {file} as pid {} since {}. \
          Opening a database it is replacing would write to a file that is about to be deleted; \
          retry once the operation finishes.",
-        holder.purpose(),
+        holder.purpose()?,
         holder.pid_text(),
-        holder.since()
+        holder.since()?
     )))
 }
 
@@ -211,13 +228,21 @@ fn remove(file: &str) -> Result<(), DbError> {
     }
 }
 
+/// `mkdirSync(dir, { recursive: true })`.
+pub fn make_dirs(dir: &str) -> Result<(), DbError> {
+    if dir.contains('\0') {
+        return Err(DbError::null_byte_path(dir));
+    }
+    sb_log::node_fs::make_dirs(Path::new(dir)).map_err(|e| fs_error(&e, "mkdir", dir))
+}
+
 /// `acquireMaintenanceExclusion(dir, purpose)`. The claim is written in full and then linked
 /// into place, so the lock never exists half written.
 pub fn acquire_maintenance_exclusion(
     dir: &str,
     purpose: &str,
 ) -> Result<MaintenanceExclusion, DbError> {
-    sb_log::node_fs::make_dirs(Path::new(dir)).map_err(|e| fs_error(&e, "mkdir", dir))?;
+    make_dirs(dir)?;
     let file = path::join(&[dir, MAINTENANCE_LOCK_FILE]);
     let key = absolute(&file);
     if held().contains(&key) {
@@ -243,7 +268,10 @@ pub fn acquire_maintenance_exclusion(
     write_new(&claim, &format!("{payload}\n"))?;
     let linked = fs::hard_link(&claim, &file).map_err(|e| {
         if e.kind() == io::ErrorKind::AlreadyExists {
-            DbError::Error(lock_refusal(&file))
+            match lock_refusal(&file) {
+                Ok(why) => DbError::Error(why),
+                Err(thrown) => thrown,
+            }
         } else {
             DbError::system(&e, &format!("link '{claim}' -> '{file}'"))
         }

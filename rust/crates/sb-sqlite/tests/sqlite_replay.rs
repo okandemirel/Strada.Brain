@@ -230,13 +230,69 @@ fn lock(root: &Root, case: &Case) -> Value {
             .replace("$PID", &std::process::id().to_string());
         fs::write(root.0.join("home/maintenance.lock"), content).unwrap();
     }
-    let asked = root.attempt(assert_no_maintenance_exclusion(&home, "open learning.db").map(done));
+    looked_at(root, &home)
+}
+
+/// The same, over a lock of nesting too large to write into a case.
+fn lock_deep(root: &Root, case: &Case) -> Value {
+    let home = root.0.join("home");
+    fs::create_dir(&home).unwrap();
+    let pid = utf8(&argument(case, 0)).replace("$PID", &std::process::id().to_string());
+    let field = utf8(&argument(case, 1));
+    let depth = argument(case, 2).as_number().unwrap() as usize;
+    let content = format!(
+        "{{\"pid\":{pid},\"{field}\":{}\"w\"{}}}",
+        "[".repeat(depth),
+        "]".repeat(depth)
+    );
+    fs::write(root.0.join("home/maintenance.lock"), content).unwrap();
+    looked_at(root, &home)
+}
+
+fn looked_at(root: &Root, home: &str) -> Value {
+    let asked = root.attempt(assert_no_maintenance_exclusion(home, "open learning.db").map(done));
     let claimed = root.attempt(
-        acquire_maintenance_exclusion(&home, "restore")
+        acquire_maintenance_exclusion(home, "restore")
             .and_then(|mut held| held.release())
             .map(done),
     );
     Value::Array(vec![asked, claimed, root.entries("home")])
+}
+
+fn refused_dir(root: &Root, case: &Case) -> Value {
+    root.attempt(
+        acquire_maintenance_exclusion(&utf8(&argument(case, 0)), "restore")
+            .and_then(|mut held| held.release())
+            .map(done),
+    )
+}
+
+/// One statement kept over a change of the schema made by another connection.
+fn changed(root: &Root, case: &Case) -> Value {
+    let file = root.0.join("x.db");
+    let text = |i: usize| utf8(&argument(case, i));
+    let (setup, sql, change, first) = (text(0), text(1), text(2), text(3));
+    let connection = open_database(&file).unwrap();
+    exec(&connection, &setup).unwrap();
+    sb_sqlite::check(&connection, &sql).unwrap();
+    let mut out = Vec::new();
+    if argument(case, 4) == Value::Bool(true) {
+        out.push(root.attempt(all(&connection, &sql, &[]).map(rows)));
+    }
+    let other = open_database(&file).unwrap();
+    exec(&other, &change).unwrap();
+    drop(other);
+    let get = || root.attempt(sb_sqlite::get(&connection, &sql, &[]).map(one));
+    let every = || root.attempt(all(&connection, &sql, &[]).map(rows));
+    if first == "get" {
+        out.push(get());
+        out.push(every());
+    } else {
+        out.push(every());
+        out.push(get());
+    }
+    out.push(root.attempt(pragma(&connection, "table_info(t)").map(rows)));
+    Value::Array(out)
 }
 
 /// `\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z`, the first one, as `$ISO`.
@@ -343,10 +399,13 @@ fn cases_recorded_from_the_original_replay_equal() {
             "busy" => busy(&root),
             "open" => open(&db, &root, case),
             "lock" => lock(&root, case),
+            "lock_deep" => lock_deep(&root, case),
+            "refused_dir" => refused_dir(&root, case),
+            "changed" => changed(&root, case),
             "exclusion" => exclusion(&root, case),
             "repair" => repair(&root, case),
             other => panic!("unknown operation {other}"),
         })
     });
-    assert!(report.total >= 150, "{report}");
+    assert!(report.total >= 210, "{report}");
 }

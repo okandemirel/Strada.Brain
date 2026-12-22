@@ -5,7 +5,8 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::thread::{JoinHandle, ThreadId};
 
 use rusqlite::Connection;
 
@@ -13,6 +14,12 @@ use crate::DbError;
 use crate::open::open_database;
 
 type Job = Box<dyn FnOnce(&mut Conns) + Send>;
+
+enum Message {
+    Run(Job),
+    /// Close every connection and end.
+    Stop,
+}
 
 thread_local! {
     static ON_DB_THREAD: Cell<bool> = const { Cell::new(false) };
@@ -38,10 +45,35 @@ impl Conns {
     }
 }
 
-/// The way to the DB thread. The thread ends when the last `Db` and [`Handle`] are gone.
+/// The way to the DB thread. When the last `Db` is dropped, every connection is closed and the
+/// thread has ended when the drop returns, as better-sqlite3 closes its databases when Node
+/// runs out of work: the write-ahead log is folded into the file and removed.
+/// `std::process::exit` drops nothing and leaves the log, as `process.exit` does.
 #[derive(Clone)]
 pub struct Db {
-    jobs: mpsc::Sender<Job>,
+    thread: Arc<DbThread>,
+}
+
+struct DbThread {
+    jobs: mpsc::Sender<Message>,
+    id: ThreadId,
+    running: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl Drop for DbThread {
+    fn drop(&mut self) {
+        let running = self.running.get_mut();
+        let Some(running) = running.unwrap_or_else(PoisonError::into_inner).take() else {
+            return;
+        };
+        // A thread that is gone has closed its connections already.
+        let _ = self.jobs.send(Message::Stop);
+        // A job that holds the last `Db` cannot wait for its own thread.
+        if std::thread::current().id() != self.id {
+            // Every job catches its own panic, so there is none to take over here.
+            let _ = running.join();
+        }
+    }
 }
 
 /// One open connection. It closes when the last clone is dropped, or with [`Db::close`].
@@ -50,16 +82,18 @@ pub struct Handle(Arc<Owned>);
 
 struct Owned {
     id: u64,
-    jobs: mpsc::Sender<Job>,
+    jobs: mpsc::Sender<Message>,
 }
 
 impl Drop for Owned {
     fn drop(&mut self) {
         let id = self.id;
         // A thread that is gone has closed its connections already.
-        let _ = self.jobs.send(Box::new(move |conns: &mut Conns| {
-            conns.open.remove(&id);
-        }));
+        let _ = self
+            .jobs
+            .send(Message::Run(Box::new(move |conns: &mut Conns| {
+                conns.open.remove(&id);
+            })));
     }
 }
 
@@ -81,18 +115,28 @@ fn closed() -> DbError {
 impl Db {
     /// Starts the DB thread.
     pub fn spawn() -> Result<Db, DbError> {
-        let (jobs, inbox) = mpsc::channel::<Job>();
-        std::thread::Builder::new()
+        let (jobs, inbox) = mpsc::channel::<Message>();
+        let running = std::thread::Builder::new()
             .name("sb-db".to_owned())
             .spawn(move || {
                 ON_DB_THREAD.set(true);
                 let mut conns = Conns::default();
-                for job in inbox {
-                    job(&mut conns);
+                for message in inbox {
+                    match message {
+                        Message::Run(job) => job(&mut conns),
+                        Message::Stop => break,
+                    }
                 }
             })
             .map_err(|e| DbError::Error(format!("the database thread did not start: {e}")))?;
-        Ok(Db { jobs })
+        let thread = DbThread {
+            jobs,
+            id: running.thread().id(),
+            running: Mutex::new(Some(running)),
+        };
+        Ok(Db {
+            thread: Arc::new(thread),
+        })
     }
 
     /// Runs `job` on the DB thread and waits for its answer. Not a yield point. A panic in the
@@ -108,12 +152,13 @@ impl Db {
             "Db::call from the database thread would wait for itself"
         );
         let (reply, answer) = mpsc::sync_channel(1);
-        self.jobs
-            .send(Box::new(move |conns: &mut Conns| {
+        self.thread
+            .jobs
+            .send(Message::Run(Box::new(move |conns: &mut Conns| {
                 let outcome = catch_unwind(AssertUnwindSafe(|| job(conns)));
                 // The caller waits for this, so it is there to receive it.
                 let _ = reply.send(outcome);
-            }))
+            })))
             .map_err(|_| gone())?;
         match answer.recv().map_err(|_| gone())? {
             Ok(outcome) => outcome,
@@ -137,7 +182,7 @@ impl Db {
         let id = self.call(move |conns| Ok(conns.insert(open_database(&path)?)))?;
         Ok(Handle(Arc::new(Owned {
             id,
-            jobs: self.jobs.clone(),
+            jobs: self.thread.jobs.clone(),
         })))
     }
 

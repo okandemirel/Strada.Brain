@@ -2,10 +2,11 @@
 
 use super::{Object, Value};
 use crate::JsString;
-use crate::error::{JsError, range_error, syntax_error};
+use crate::error::{JsError, syntax_error};
 
-/// The nesting a value may have. Node parses deeper text but cannot write it back (it throws
-/// between 5,000 and 8,000 levels); here a deeper value would overflow the stack when dropped.
+/// The nesting at which what recurses is refused: `JSON.stringify` with an indent, which Node
+/// gives up on between 5,000 and 10,000 levels, and the conversion to serde. Node 26 parses any
+/// depth, and writes plain arrays and objects of any depth without an indent.
 pub const MAX_DEPTH: usize = 5_000;
 
 /// `JSON.parse(text)`.
@@ -140,7 +141,6 @@ impl<'a> Parser<'a> {
             self.skip_space();
             let mut value = match self.peek().and_then(|u| u8::try_from(u).ok()) {
                 Some(b'[') => {
-                    nest(open.len())?;
                     self.at += 1;
                     if self.take(b']') {
                         Value::Array(Vec::new())
@@ -150,7 +150,6 @@ impl<'a> Parser<'a> {
                     }
                 }
                 Some(b'{') => {
-                    nest(open.len())?;
                     self.at += 1;
                     if self.take(b'}') {
                         Value::Object(Object::new())
@@ -334,12 +333,4 @@ impl<'a> Parser<'a> {
         let text = String::from_utf16_lossy(self.units.get(start..self.at).unwrap_or_default());
         Ok(text.parse().unwrap_or(f64::NAN))
     }
-}
-
-/// Room for one more array or object, empty ones included, inside `open` others.
-fn nest(open: usize) -> Result<(), JsError> {
-    if open >= MAX_DEPTH {
-        return Err(range_error("Maximum call stack size exceeded"));
-    }
-    Ok(())
 }

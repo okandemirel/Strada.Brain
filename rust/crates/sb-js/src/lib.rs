@@ -5,6 +5,7 @@ mod collate;
 pub mod date;
 mod depth;
 mod error;
+mod inspect;
 mod js_string;
 pub mod json;
 #[allow(clippy::all, clippy::disallowed_methods, clippy::string_slice)]
@@ -20,6 +21,7 @@ mod utf16;
 pub use collate::locale_compare;
 pub use depth::DepthGuard;
 pub use error::{ErrorKind, JsError};
+pub use inspect::inspect_str;
 pub use js_string::JsString;
 pub use regex::{Captures, Regex};
 pub use sort::sort_by;

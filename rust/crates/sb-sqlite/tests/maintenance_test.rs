@@ -24,6 +24,12 @@ fn refused(result: Result<(), DbError>) {
     assert!(message.contains("maintenance"), "{message}");
 }
 
+/// `toThrow(/maintenance operation/i)`: the refusal of an opener, not of a claim.
+fn refused_as_operation(result: Result<(), DbError>) {
+    let message = result.unwrap_err().to_string().to_lowercase();
+    assert!(message.contains("maintenance operation"), "{message}");
+}
+
 fn claim(dir: &str) -> Result<(), DbError> {
     acquire_maintenance_exclusion(dir, "restore").map(|mut held| held.release().unwrap())
 }
@@ -115,7 +121,7 @@ fn a_refused_open_deletes_nothing_because_it_cannot_vouch_for_the_pathname() {
     let dir = TempDir::new();
     let home = home_with_lock(&dir, std::process::id());
     let file = dir.join("memory.db");
-    refused(configure(&file, &home));
+    refused_as_operation(configure(&file, &home));
     // The file the open created is still there, and that is the safe answer.
     assert_eq!(size(&file), 0);
 }
@@ -135,7 +141,7 @@ fn a_refused_open_never_removes_a_database_that_has_content() {
     }
     let before = size(&file);
     assert!(before > 0);
-    refused(configure(&file, &home));
+    refused_as_operation(configure(&file, &home));
     assert_eq!(size(&file), before);
     let reopened = open_database(&file).unwrap();
     let count = sb_sqlite::get(&reopened, "SELECT COUNT(*) AS n FROM kept", &[])
@@ -149,4 +155,20 @@ fn a_lock_left_by_a_dead_holder_never_keeps_the_daemon_out_of_its_own_store() {
     let dir = TempDir::new();
     let home = home_with_lock(&dir, 0x7fff_fffe);
     configure(&dir.join("memory.db"), &home).unwrap();
+}
+
+/// Where the port differs on purpose: the message is a Rust string, so a lone surrogate in a
+/// hand-written lock is U+FFFD, which is also what the original writes out as UTF-8.
+#[test]
+fn a_lone_surrogate_in_the_holders_words_is_a_replacement_character() {
+    let dir = TempDir::new();
+    let lock = format!(
+        r#"{{"pid":{},"purpose":"\ud800\ud83d\ude00"}}"#,
+        std::process::id()
+    );
+    fs::write(dir.join(MAINTENANCE_LOCK_FILE), lock).unwrap();
+    let message = assert_no_maintenance_exclusion(dir.path(), "open a.db")
+        .unwrap_err()
+        .to_string();
+    assert!(message.contains("(\u{FFFD}\u{1F600})"), "{message}");
 }

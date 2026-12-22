@@ -98,3 +98,46 @@ fn a_closed_or_dropped_connection_is_closed() {
     db.call(|_| Ok(())).unwrap();
     assert!(!std::path::Path::new(&wal).exists());
 }
+
+#[test]
+fn the_last_db_to_go_closes_every_connection_before_it_returns() {
+    let dir = TempDir::new();
+    let file = dir.join("x.db");
+    let wal = format!("{file}-wal");
+    let db = Db::spawn().unwrap();
+    let other = db.clone();
+    let connection = db.open(&file).unwrap();
+    db.with(&connection, |c| {
+        exec(c, "PRAGMA journal_mode = WAL; CREATE TABLE t (n)")
+    })
+    .unwrap();
+    drop(db);
+    assert!(std::path::Path::new(&wal).exists());
+    // A handle that is still held does not keep the thread.
+    drop(other);
+    assert!(!std::path::Path::new(&wal).exists());
+    drop(connection);
+}
+
+/// The last `Db` can be dropped by a job, on the thread that would have to be waited for.
+#[test]
+fn a_job_that_drops_the_last_db_does_not_wait_for_itself() {
+    let db = Db::spawn().unwrap();
+    let (tell, told) = std::sync::mpsc::channel();
+    let held = db.clone();
+    let (go, gone) = std::sync::mpsc::channel::<()>();
+    let caller = db.clone();
+    let asking = std::thread::spawn(move || {
+        caller.call(move |_| {
+            gone.recv().unwrap();
+            drop(held);
+            tell.send(()).unwrap();
+            Ok(())
+        })
+    });
+    drop(db);
+    go.send(()).unwrap();
+    told.recv_timeout(std::time::Duration::from_secs(60))
+        .unwrap();
+    asking.join().unwrap().unwrap();
+}

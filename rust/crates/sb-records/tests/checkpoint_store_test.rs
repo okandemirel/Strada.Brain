@@ -274,9 +274,12 @@ fn concurrent_save_for_the_same_task_id_later_write_wins() {
         ("timestamp", (now + 500.0).into()),
         ("stage", CheckpointStage::ManualPause.as_str().into()),
     ]);
-    // A save has done its work on its first poll, so two started together run in this order.
-    ready(f.store.save(&early)).unwrap();
-    ready(f.store.save(&late)).unwrap();
+    // Both are started before either is awaited, as `Promise.all` does: the later call wins,
+    // whatever the order of the awaits.
+    let first = f.store.save(&early);
+    let second = f.store.save(&late);
+    ready(second).unwrap();
+    ready(first).unwrap();
     let loaded = f.by_task("task-concurrent").unwrap();
     assert_eq!(task_id(Some(&loaded)).as_deref(), Some("task-concurrent"));
     assert_eq!(loaded.stage().unwrap(), &"manual_pause");
@@ -356,4 +359,40 @@ fn clamps_an_oversized_review_id_like_every_other_caller_supplied_string() {
     ]);
     let loaded = f.by_task("task-long-review").unwrap();
     assert_eq!(loaded.text("changeReviewId").unwrap().len(), 128);
+}
+
+// Beyond the original's file: what an independent check of the port found.
+
+#[test]
+fn the_row_is_there_when_save_returns_whether_or_not_the_outcome_is_awaited() {
+    let f = Fixture::new();
+    let unawaited = f.store.save(&make(&[("taskId", text("dropped"))]));
+    drop(unawaited);
+    assert!(f.by_task("dropped").is_some());
+    let pending = f.store.save(&make(&[("taskId", text("pending"))]));
+    assert!(
+        f.store
+            .load_by_task_id_sync(&"pending".into())
+            .unwrap()
+            .is_some()
+    );
+    ready(pending).unwrap();
+}
+
+/// A value a caller built, not one that was parsed, saved and dropped on a small stack.
+#[test]
+fn a_deeply_nested_property_is_saved_loaded_and_dropped_on_a_small_thread() {
+    let run = || {
+        let f = Fixture::new();
+        let deep = (0..40_000).fold(Value::from("leaf"), |inner, _| Value::Array(vec![inner]));
+        let saved = f.save(&[("taskId", text("deep")), ("deep", deep)]);
+        let loaded = f.by_task("deep").unwrap();
+        assert!(loaded.as_object().get("deep") == saved.as_object().get("deep"));
+    };
+    std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(run)
+        .unwrap()
+        .join()
+        .unwrap();
 }

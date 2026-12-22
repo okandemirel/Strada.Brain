@@ -51,7 +51,8 @@ fn real(v: &Value) -> MetaValue {
         _ => String::new(),
     };
     let d = object.iter().next().map(|(_, d)| d);
-    let d = d.unwrap_or(&Value::Null);
+    let null = Value::Null;
+    let d = d.unwrap_or(&null);
     let at = |i: usize| &d.as_array().unwrap()[i];
     match special.as_str() {
         "$undef" => Value::Undefined.into(),

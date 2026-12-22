@@ -4,7 +4,7 @@
 //! here: no caller has a named one yet.
 
 use rusqlite::types::{ToSqlOutput, ValueRef};
-use rusqlite::{Connection, Statement};
+use rusqlite::{Connection, Rows, Statement};
 use sb_js::json::{Object, Value};
 
 use crate::DbError;
@@ -84,6 +84,26 @@ fn column(value: ValueRef<'_>) -> Value {
     }
 }
 
+/// Up to `limit` rows. The column names are read after a step and not before: the first step is
+/// where SQLite prepares a statement again when another connection changed the schema.
+fn collect(mut found: Rows<'_>, limit: usize) -> Result<Vec<Object>, DbError> {
+    let mut names: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    while out.len() < limit {
+        let Some(row) = found.next()? else { break };
+        if out.is_empty() {
+            let columns = row.as_ref().column_names();
+            names = columns.into_iter().map(str::to_owned).collect();
+        }
+        let mut object = Object::new();
+        for (i, name) in names.iter().enumerate() {
+            object.insert(name.as_str(), column(row.get_ref(i)?));
+        }
+        out.push(object);
+    }
+    Ok(out)
+}
+
 fn rows(
     connection: &Connection,
     sql: &str,
@@ -92,22 +112,7 @@ fn rows(
 ) -> Result<Vec<Object>, DbError> {
     let mut statement = connection.prepare_cached(sql)?;
     bind(&mut statement, params)?;
-    let names: Vec<String> = statement
-        .column_names()
-        .into_iter()
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    let mut out = Vec::new();
-    let mut found = statement.raw_query();
-    while out.len() < limit {
-        let Some(row) = found.next()? else { break };
-        let mut object = Object::new();
-        for (i, name) in names.iter().enumerate() {
-            object.insert(name.as_str(), column(row.get_ref(i)?));
-        }
-        out.push(object);
-    }
-    Ok(out)
+    collect(statement.raw_query(), limit)
 }
 
 /// `statement.get(...params)`: the first row.
@@ -145,19 +150,5 @@ pub fn check(connection: &Connection, sql: &str) -> Result<(), DbError> {
 /// `database.pragma(source)`.
 pub fn pragma(connection: &Connection, source: &str) -> Result<Vec<Object>, DbError> {
     let mut statement = connection.prepare(&format!("PRAGMA {source}"))?;
-    let names: Vec<String> = statement
-        .column_names()
-        .into_iter()
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    let mut out = Vec::new();
-    let mut found = statement.raw_query();
-    while let Some(row) = found.next()? {
-        let mut object = Object::new();
-        for (i, name) in names.iter().enumerate() {
-            object.insert(name.as_str(), column(row.get_ref(i)?));
-        }
-        out.push(object);
-    }
-    Ok(out)
+    collect(statement.raw_query(), usize::MAX)
 }

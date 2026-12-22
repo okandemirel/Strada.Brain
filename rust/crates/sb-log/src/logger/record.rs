@@ -201,8 +201,8 @@ fn ring_meta(rest: Object) -> Object {
             return preview(&serialized);
         }
         // `JSON.parse` of what was just written, then the leaves once more.
-        match sanitize_value(&json::parse(&serialized)?, 0)? {
-            Value::Object(meta) => Ok(meta),
+        match &mut sanitize_value(&json::parse(&serialized)?, 0)? {
+            Value::Object(meta) => Ok(std::mem::take(meta)),
             _ => Ok(Object::new()),
         }
     };

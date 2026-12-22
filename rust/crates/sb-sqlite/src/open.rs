@@ -22,6 +22,8 @@ pub fn open_database(filename_given: &str) -> Result<Connection, DbError> {
             "Cannot open database because the directory does not exist".to_owned(),
         ));
     }
+    // SQLite is handed a C string: a name with a NUL in it opens the file named before the NUL.
+    let filename = filename.split('\0').next().unwrap_or_default();
     // rusqlite adds EXRESCODE, and its own busy timeout is the 5 s of better-sqlite3.
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE

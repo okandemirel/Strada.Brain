@@ -60,7 +60,8 @@ impl<'a> Writer<'a> {
     }
 
     fn begin(&mut self, bracket: char, rest: Rest<'a>) -> Result<(), JsError> {
-        if self.open.len() >= MAX_DEPTH {
+        // Without an indent Node writes plain arrays and objects from a list, at any depth.
+        if !self.gap.is_empty() && self.open.len() >= MAX_DEPTH {
             return Err(range_error("Maximum call stack size exceeded"));
         }
         self.out.push(bracket);

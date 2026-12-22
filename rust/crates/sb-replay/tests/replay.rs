@@ -65,7 +65,7 @@ fn prints_the_first_difference() {
     let cases = load(&fixture()).unwrap();
     let report = replay(&cases, |case| match truncate(case) {
         // Drops the marker: what a wrong port would do.
-        Outcome::Ok(Value::String(s)) if s.len() > 5 => Outcome::ok(s.slice(0, Some(-3))),
+        Outcome::Ok(Value::String(ref s)) if s.len() > 5 => Outcome::ok(s.slice(0, Some(-3))),
         other => other,
     });
     assert!(report.failed > 0);

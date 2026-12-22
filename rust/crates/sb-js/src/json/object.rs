@@ -100,15 +100,11 @@ impl Object {
     }
 }
 
-/// Derived, dropping objects nested as deep as [`super::parse`] takes overflows a small stack.
+/// Derived, dropping deeply nested objects overflows the stack.
 impl Drop for Object {
     fn drop(&mut self) {
-        // Arrays between two objects drop without a check of their own: the margin covers
-        // `MAX_DEPTH` of them.
-        const RED_ZONE: usize = 1024 * 1024;
-        const PIECE: usize = 4 * 1024 * 1024;
         if !self.entries.is_empty() {
-            stacker::maybe_grow(RED_ZONE, PIECE, || self.entries.clear());
+            super::level(|| self.entries.clear());
         }
     }
 }

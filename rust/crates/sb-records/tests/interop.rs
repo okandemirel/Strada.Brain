@@ -96,6 +96,15 @@ impl Node {
     }
 }
 
+impl Node {
+    /// Sends the last request and waits for the process to be gone.
+    fn end(mut self, operation: &str) {
+        self.send(operation, &[]);
+        let status = self.child.wait().unwrap();
+        assert!(status.success(), "{status}");
+    }
+}
+
 impl Drop for Node {
     fn drop(&mut self) {
         let _ = self.child.kill();
@@ -255,6 +264,113 @@ fn both_write_at_once_and_neither_is_refused() {
         text(&dump(&dir.join("one.db"))),
         text(&node.ask("dump", &[]))
     );
+}
+
+#[test]
+fn a_deeply_nested_checkpoint_of_either_side_is_read_by_the_other() {
+    let dir = TempDir::new();
+    let db = Db::spawn().unwrap();
+    let mut node = Node::start(&dir);
+    node.ask("init", &[dir.join("one.db").into()]);
+    let mut own = store(&db, &dir, "one.db");
+    own.initialize().unwrap();
+    const DEPTH: u32 = 100_000;
+
+    node.ask("saveDeep", &["node".into(), f64::from(DEPTH).into()]);
+    let mine = shown(&own, "node");
+    assert!(sb_js::len16(&mine) > 2 * DEPTH as usize);
+    let summed = |mine: &str| {
+        let tail = sb_js::slice16(mine, -60, None).into_owned();
+        text(&Value::Array(vec![
+            (sb_js::len16(mine) as f64).into(),
+            tail.into(),
+        ]))
+    };
+    assert_eq!(text(&node.ask("loadDeep", &["node".into()])), summed(&mine));
+
+    let deep = (0..DEPTH).fold(Value::from("leaf"), |inner, _| Value::Array(vec![inner]));
+    let mut checkpoint = Checkpoint::new(
+        "rust",
+        "deep",
+        1.0,
+        CheckpointStage::ManualPause,
+        "m",
+        Vec::new(),
+    );
+    checkpoint.set("deep", deep);
+    ready(own.save(&checkpoint)).unwrap();
+    let mine = shown(&own, "rust");
+    assert_eq!(text(&node.ask("loadDeep", &["rust".into()])), summed(&mine));
+}
+
+fn files(dir: &str) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// The port's side of an exit without `close`, in a process of its own.
+fn save_and_leave(folder: &str, by_exit: bool) {
+    let db = Db::spawn().unwrap();
+    let mut own = TaskCheckpointStore::new(db.clone(), format!("{folder}/cp.db"))
+        .with_strada_home(format!("{folder}/no-home"));
+    own.initialize().unwrap();
+    save(&own, ROWS);
+    if by_exit {
+        std::process::exit(0);
+    }
+}
+
+/// Neither calls `close`. Running out of work closes the database in both; `process.exit` and
+/// `std::process::exit` leave the log beside it in both.
+#[test]
+fn an_exit_without_close_leaves_the_same_files_in_both() {
+    const FOLDER: &str = "SB_LEAVE_FOLDER";
+    const BY_EXIT: &str = "SB_LEAVE_BY_EXIT";
+    if let Ok(folder) = std::env::var(FOLDER) {
+        save_and_leave(&folder, std::env::var_os(BY_EXIT).is_some());
+        return;
+    }
+    let dir = TempDir::new();
+    let folder = |name: &str| {
+        let path = dir.join(name);
+        fs::create_dir(&path).unwrap();
+        path
+    };
+    for (how, by_exit, left) in [
+        ("leave", false, vec!["cp.db"]),
+        ("exit", true, vec!["cp.db", "cp.db-shm", "cp.db-wal"]),
+    ] {
+        let theirs = folder(&format!("node-{how}"));
+        let mut node = Node::start(&dir);
+        node.ask("init", &[format!("{theirs}/cp.db").into()]);
+        node.ask("save", &[json::parse(ROWS).unwrap()]);
+        assert_eq!(files(&theirs), ["cp.db", "cp.db-shm", "cp.db-wal"]);
+        node.end(how);
+        assert_eq!(files(&theirs), left, "node, {how}");
+
+        let own = folder(&format!("rust-{how}"));
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "an_exit_without_close_leaves_the_same_files_in_both",
+            ])
+            .env(FOLDER, &own)
+            .stdout(Stdio::null());
+        if by_exit {
+            child.env(BY_EXIT, "1");
+        }
+        assert!(child.status().unwrap().success());
+        assert_eq!(files(&own), left, "rust, {how}");
+        // The rows are there whoever opens the file next, with the log or without it.
+        for side in [&theirs, &own] {
+            assert!(text(&dump(&format!("{side}/cp.db"))).contains("negative zero"));
+        }
+    }
 }
 
 /// `legacy.db` was written by the store as it was before there was a `user_id` column.

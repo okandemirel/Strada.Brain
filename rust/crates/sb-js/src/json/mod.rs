@@ -13,8 +13,8 @@ pub use stringify::{stringify, stringify_pretty};
 
 use crate::JsString;
 
-/// `Clone`, `==` and `Debug` are written out: derived, they overflow a small thread's stack on a
-/// value as deep as [`parse`] takes.
+/// `Clone`, `==`, `Debug` and `Drop` are written out: derived, they overflow the stack on a
+/// deeply nested value, which [`parse`] reads and a caller can build.
 #[derive(Default)]
 pub enum Value {
     /// Omitted from an object, `null` in an array.
@@ -33,6 +33,22 @@ fn level<T>(run: impl FnOnce() -> T) -> T {
     const RED_ZONE: usize = 128 * 1024;
     const PIECE: usize = 2 * 1024 * 1024;
     stacker::maybe_grow(RED_ZONE, PIECE, run)
+}
+
+/// Arrays are taken apart on a list, not by recursion. [`Object`] guards its own drop.
+impl Drop for Value {
+    fn drop(&mut self) {
+        let Value::Array(items) = self else { return };
+        if !items.iter().any(|item| matches!(item, Value::Array(_))) {
+            return;
+        }
+        let mut pending = std::mem::take(items);
+        while let Some(mut item) = pending.pop() {
+            if let Value::Array(inner) = &mut item {
+                pending.append(inner);
+            }
+        }
+    }
 }
 
 impl Clone for Value {

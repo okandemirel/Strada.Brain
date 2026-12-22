@@ -19,8 +19,24 @@ const legacy = join(dirname(fileURLToPath(import.meta.url)), "legacy.db");
 type Step = [string, ...unknown[]];
 interface Options {
   path?: string;
-  from?: "legacy";
+  /** `verbatim`: the path is used as written, not under the session's folder. */
+  from?: "legacy" | "verbatim";
 }
+
+/** A value `depth` containers deep, too large to write into a case. */
+const nest = (shape: string, depth: number): unknown => {
+  let value: unknown = "leaf";
+  for (let i = 0; i < depth; i++) {
+    value = shape === "array" || (shape === "mixed" && i % 2) ? [value] : { a: value };
+  }
+  return value;
+};
+/** What is compared of a checkpoint too deep to write into a case. */
+const summary = (found: unknown) => {
+  if (found === null) return null;
+  const text = JSON.stringify(found);
+  return [text.length, text.slice(0, 250), text.slice(-120)];
+};
 
 const DB = "db/task-checkpoints.db";
 
@@ -30,7 +46,7 @@ async function session(name: string, steps: Step[], options: Options = {}) {
   mkdirSync(home);
   process.env.STRADA_HOME = home;
   const relative = options.path ?? DB;
-  const file = join(root, relative);
+  const file = options.from === "verbatim" ? relative : join(root, relative);
   if (options.from === "legacy") {
     mkdirSync(dirname(file), { recursive: true });
     copyFileSync(legacy, file);
@@ -46,6 +62,7 @@ async function session(name: string, steps: Step[], options: Options = {}) {
       db.close();
     }
   };
+  const started = new Map<string, Promise<unknown>>();
   const run = async ([op, ...args]: Step): Promise<unknown> => {
     const a = args as any[];
     switch (op) {
@@ -72,6 +89,34 @@ async function session(name: string, steps: Step[], options: Options = {}) {
         return writeFileSync(join(root, a[0]), a[1]);
       }
       case "dir": return void mkdirSync(join(root, a[0]), { recursive: true });
+      // The call is made and nobody waits for it yet.
+      case "start": {
+        const promise = run([a[1], ...a.slice(2)]);
+        promise.catch(() => {});
+        started.set(a[0], promise);
+        return undefined;
+      }
+      case "await": return started.get(a[0]);
+      case "saveDeep": {
+        const [over, field, shape, depth] = a;
+        const deep = nest(shape, depth);
+        const property = field === "args" ? { lastToolCall: { toolName: "t", args: { v: deep } } }
+          : field === "touchedFiles" ? { touchedFiles: [deep] }
+          : { [field]: deep };
+        return store.save(cp({ ...over, ...property }) as any);
+      }
+      case "rowDeep": {
+        const [taskId, shape, depth] = a;
+        const payload = JSON.stringify({ x: nest(shape, depth) });
+        return beside((db) => void db.prepare(
+          "INSERT INTO task_checkpoints (task_id, chat_id, timestamp, stage, payload, user_id) VALUES (?, 'chat-1', 5, 'manual_pause', ?, NULL)",
+        ).run(taskId, payload));
+      }
+      case "stored": return beside((db) => db.prepare(
+        "SELECT length(payload) AS length, substr(payload, 1, 250) AS head, substr(payload, -120) AS tail FROM task_checkpoints WHERE task_id = ?",
+      ).get(a[0]));
+      case "loadShape": return summary(await store.loadByTaskId(a[0]));
+      case "listShape": return (await store.listRecent(a[0])).map(summary);
       default: throw new Error(`unknown step ${op}`);
     }
   };
@@ -371,5 +416,94 @@ for (let n = 0; n < 200; n++) {
   steps.push(["dump"]);
   await open(`random ${n}`, steps, chance(0.15) ? { from: "legacy" } : {});
 }
+
+// What an independent check of the port found. No random draws from here on.
+
+// Nesting: Node 26 parses any depth and writes plain arrays and objects of any depth.
+for (const shape of ["array", "object", "mixed"]) {
+  for (const depth of [4999, 5000, 5001, 6000, 20000]) {
+    await open(`deep ${shape} ${depth}`, [
+      ["saveDeep", { taskId: "saved" }, "x", shape, depth], ["stored", "saved"], ["loadShape", "saved"],
+      ["rowDeep", "row", shape, depth], ["loadShape", "row"], ["listShape", "chat-1"],
+    ]);
+  }
+}
+for (const field of ["args", "touchedFiles", "budgetState"]) {
+  await open(`deep in ${field}`, [["saveDeep", {}, field, "array", 40000], ["stored", "task_1"], ["loadShape", "task_1"]]);
+}
+await open("deep: 200000 arrays", [["saveDeep", {}, "x", "array", 200000], ["stored", "task_1"], ["loadShape", "task_1"]]);
+
+// The work of a method is done when it is called.
+await open("at the call: loaded before the save is awaited", [
+  ["start", "a", "save", cp()], ["loadByTaskIdSync", "task_1"], ["await", "a"],
+]);
+await open("at the call: saves awaited in reverse order", [
+  ["start", "a", "save", cp({ timestamp: 1 })], ["start", "b", "save", cp({ timestamp: 2 })],
+  ["await", "b"], ["await", "a"], id("task_1"),
+]);
+await open("at the call: a save nobody awaits", [["start", "a", "save", cp()], id("task_1")]);
+await open("at the call: reads and clear", [
+  ["start", "a", "loadByTaskId", "task_1"], save({ userId: "u" }), ["await", "a"],
+  ["start", "b", "loadLatest", "chat-1"], ["start", "c", "listRecent", "chat-1"],
+  ["start", "e", "loadLatestForUser", "chat-1", "u"], ["start", "d", "clear", "task_1"], id("task_1"),
+  ["await", "e"], ["await", "d"], ["await", "c"], ["await", "b"],
+]);
+await session("at the call: before initialize", [
+  ["start", "a", "save", cp()], ["start", "b", "loadByTaskId", "task_1"], ["init"], ["await", "a"], ["await", "b"], id("task_1"),
+]);
+
+// Another connection changes the schema under an open store.
+const reads: Step[] = [
+  id("task_1"), ["loadByTaskIdSync", "task_1"], ["loadLatest", "chat-1"], ["loadLatest", "chat-1", "u"],
+  ["loadLatestForUser", "chat-1", "u"], ["listRecent", "chat-1"], ["listRecent", "chat-1", 5, "u"],
+];
+const COLUMNS = "task_id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, timestamp INTEGER NOT NULL, stage TEXT NOT NULL, payload TEXT NOT NULL, user_id TEXT";
+const changes: Array<[string, string]> = [
+  ["a column dropped", "DROP INDEX idx_checkpoints_chat_user_ts; ALTER TABLE task_checkpoints DROP COLUMN user_id"],
+  ["the columns in another order", "DROP TABLE task_checkpoints; CREATE TABLE task_checkpoints (user_id TEXT, payload TEXT, stage TEXT, timestamp INTEGER, chat_id TEXT, task_id TEXT PRIMARY KEY)"],
+  ["a column renamed", "ALTER TABLE task_checkpoints RENAME COLUMN payload TO body"],
+  ["the stage column renamed", "ALTER TABLE task_checkpoints RENAME COLUMN stage TO phase"],
+  ["a column added", "ALTER TABLE task_checkpoints ADD COLUMN note TEXT DEFAULT 'n'"],
+  ["the table dropped", "DROP TABLE task_checkpoints"],
+];
+for (const [name, change] of changes) {
+  for (const readFirst of [false, true]) {
+    await open(`schema: ${name}${readFirst ? " after reads" : ""}`, [
+      save({ userId: "u" }), ...(readFirst ? reads : []), ["sql", change], ...reads,
+      save({ userId: "u", taskId: "later", timestamp: NOW + 1 }), ...reads, id("later"), ["clear", "later"], ["dump"],
+    ]);
+  }
+}
+await open("schema: reordered before the first row", [
+  ["sql", changes[1]![1]], save({ userId: "u" }), ...reads, ["dump"],
+]);
+
+// A statement that cannot be prepared: those before it stay.
+const TRIGGER = "CREATE TRIGGER t AFTER DELETE ON task_checkpoints BEGIN INSERT INTO nosuch VALUES (1); END";
+await session("the last statement cannot be prepared", [
+  ["dir", "db"], ["sql", `CREATE TABLE task_checkpoints (${COLUMNS}); ${TRIGGER}`], ["init"], save({ userId: "u" }),
+  ...reads, ["clear", "task_1"], id("task_1"), ["sql", "DROP TRIGGER t"], ["clear", "task_1"], ["init"], ["clear", "task_1"], id("task_1"),
+]);
+await session("a later initialize cannot prepare the last statement", [
+  ["init"], save(), ["sql", TRIGGER], ["init"], ["clear", "task_1"], save({ taskId: "second" }), id("second"),
+  ["clear", "second"], id("second"), ["close"], ["clear", "task_1"], ["init"], id("task_1"), ["clear", "task_1"],
+]);
+
+// NUL in the path: SQLite takes the name up to it, `mkdirSync` refuses it.
+await session("nul in the file name", [
+  ["init"], ["exists", "db/cp"], ["exists", "db/cp\u0000.db"], save(), id("task_1"), ["dump"],
+], { path: "db/cp\u0000.db" });
+const refusedDirectories = [
+  "a\u0000b", "a'\u0000b", "a'\"\u0000", "'`\"${\u0000", "é\u0000\n\t\r\b\f\\\u0001\u001f\u007f\u0085🎮",
+  `${"x".repeat(150)}\u0000`, `ab\n\u0000${"z".repeat(80)}\n`, `\u0000${"q".repeat(70)}`, `a'\n\u0000${"q".repeat(75)}`,
+];
+for (const [i, dir] of refusedDirectories.entries()) {
+  await session(`nul in the directory ${i}`, [["init"], save()], { path: `${dir}/cp.db`, from: "verbatim" });
+}
+
+// A lock holder whose words cannot be turned into text.
+await session("maintenance: a purpose with a toString of its own", [
+  ["lock", live.replace('"restore"', '{"toString":1}')], ["init"], save(),
+]);
 
 record.write();

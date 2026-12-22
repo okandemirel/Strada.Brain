@@ -2,9 +2,12 @@
 //! that a run stopped by its budget, a provider failure or a pause can be resumed by the user
 //! who started it.
 //!
-//! The `async` methods await nothing: as in the original, a call has done all its work on its
-//! first poll.
+//! What is `async` in the original awaits nothing: its work is done when the method is called,
+//! whether or not anybody waits. So it is here: those methods do the work at the call and give
+//! back a [`Ready`] future that only carries the outcome, to be awaited in any order or dropped.
 
+use std::collections::HashMap;
+use std::future::{Ready, ready};
 use std::path::Path;
 
 use sb_js::JsString;
@@ -121,7 +124,7 @@ const CLEAR: Statement = Statement {
     sql: "DELETE FROM task_checkpoints WHERE task_id = ?",
 };
 
-/// In the order they are prepared: the first is the one that can fail.
+/// In the order they are prepared. Those before the first that cannot be are usable.
 const STATEMENTS: [Statement; 8] = [
     UPSERT,
     LATEST_BY_CHAT,
@@ -272,7 +275,7 @@ fn clamp(checkpoint: &Object) -> Object {
 
 /// A row as a checkpoint; `None` for a payload that is not a JSON object or array.
 fn row_to_checkpoint(row: &Object) -> Option<Checkpoint> {
-    let payload = match property(row, "payload") {
+    let payload = match row.get("payload")? {
         Value::String(s) => s.to_string_lossy(),
         // A blob, which `JSON.parse` reads as the text of the buffer.
         Value::Object(buffer) => {
@@ -287,10 +290,10 @@ fn row_to_checkpoint(row: &Object) -> Option<Checkpoint> {
         }
         _ => return None,
     };
-    let parsed = match json::parse(&payload) {
-        Ok(Value::Object(object)) => object,
+    let parsed = match &mut json::parse(&payload).ok()? {
+        Value::Object(object) => std::mem::take(object),
         // Spread into an object, an array gives its indices.
-        Ok(Value::Array(items)) => items
+        Value::Array(items) => std::mem::take(items)
             .into_iter()
             .enumerate()
             .map(|(i, item)| (i.to_string(), item))
@@ -319,8 +322,7 @@ fn row_to_checkpoint(row: &Object) -> Option<Checkpoint> {
     Some(Checkpoint(out))
 }
 
-/// The schema, the column a database from before the multi-user isolation lacks, and every
-/// statement prepared.
+/// The schema, and the column a database from before the multi-user isolation lacks.
 fn prepare_database(connection: &Connection) -> Result<(), DbError> {
     sb_sqlite::exec(connection, SCHEMA_SQL)?;
     let columns = sb_sqlite::pragma(connection, "table_info(task_checkpoints)")?;
@@ -334,9 +336,6 @@ fn prepare_database(connection: &Connection) -> Result<(), DbError> {
         sb_sqlite::exec(connection, ADD_USER_ID)?;
     }
     sb_sqlite::exec(connection, USER_INDEX)?;
-    for statement in STATEMENTS {
-        sb_sqlite::check(connection, statement.sql)?;
-    }
     Ok(())
 }
 
@@ -345,9 +344,10 @@ pub struct TaskCheckpointStore {
     path: String,
     strada_home: Option<String>,
     connection: Option<Handle>,
-    /// The connection the statements were prepared on. It is not `connection` when a later
-    /// `initialize` opened the file and then failed: the statements stay those of before.
-    statements: Option<Handle>,
+    /// The `statements` map of the original: each prepared statement with the connection it
+    /// was prepared on. A later `initialize` that opens the file and fails leaves those it did
+    /// not get to on the connection of before.
+    statements: HashMap<&'static str, Handle>,
 }
 
 impl TaskCheckpointStore {
@@ -357,7 +357,7 @@ impl TaskCheckpointStore {
             path: path.into(),
             strada_home: None,
             connection: None,
-            statements: None,
+            statements: HashMap::new(),
         }
     }
 
@@ -371,8 +371,7 @@ impl TaskCheckpointStore {
     pub fn initialize(&mut self) -> Result<(), DbError> {
         let dir = sb_js::path::dirname(&self.path);
         if !dir.is_empty() && dir != "." && !Path::new(&dir).exists() {
-            sb_log::node_fs::make_dirs(Path::new(&dir))
-                .map_err(|e| DbError::system(&e, &format!("mkdir '{dir}'")))?;
+            sb_sqlite::make_dirs(&dir)?;
         }
         let connection = self.db.open(&self.path)?;
         self.connection = Some(connection.clone());
@@ -385,13 +384,17 @@ impl TaskCheckpointStore {
             sb_sqlite::configure_sqlite_pragmas(c, &name, SqliteProfile::Tasks, &home)?;
             prepare_database(c)
         })?;
-        self.statements = Some(connection);
+        for statement in STATEMENTS {
+            self.db
+                .with(&connection, move |c| sb_sqlite::check(c, statement.sql))?;
+            self.statements.insert(statement.name, connection.clone());
+        }
         Ok(())
     }
 
     /// Closes the database. Closing twice does nothing.
     pub fn close(&mut self) -> Result<(), DbError> {
-        self.statements = None;
+        self.statements.clear();
         match self.connection.take() {
             Some(connection) => self.db.close(&connection),
             None => Ok(()),
@@ -415,7 +418,7 @@ impl TaskCheckpointStore {
     ) -> Result<R, DbError> {
         let connection = self
             .statements
-            .as_ref()
+            .get(statement.name)
             .ok_or_else(|| DbError::Error(format!("Statement not found: {}", statement.name)))?;
         self.db.with(connection, move |c| job(c, statement.sql))
     }
@@ -429,8 +432,13 @@ impl TaskCheckpointStore {
         Ok(row.as_ref().and_then(row_to_checkpoint))
     }
 
-    /// Writes the checkpoint, over the one of the same task if there is one.
-    pub async fn save(&self, checkpoint: &Checkpoint) -> Result<(), DbError> {
+    /// Writes the checkpoint, over the one of the same task if there is one. The row is there
+    /// when this returns, whatever becomes of the future.
+    pub fn save(&self, checkpoint: &Checkpoint) -> Ready<Result<(), DbError>> {
+        ready(self.write(checkpoint))
+    }
+
+    fn write(&self, checkpoint: &Checkpoint) -> Result<(), DbError> {
         self.ensure_connection()?;
         let clamped = clamp(&checkpoint.0);
         let column = |key: &str| clamped.get(key).cloned().unwrap_or_default();
@@ -448,7 +456,15 @@ impl TaskCheckpointStore {
 
     /// The most recent checkpoint of a chat. With a user id, only that user's and those written
     /// before there were user ids.
-    pub async fn load_latest(
+    pub fn load_latest(
+        &self,
+        chat_id: &JsString,
+        user_id: Option<&JsString>,
+    ) -> Ready<Result<Option<Checkpoint>, DbError>> {
+        ready(self.latest(chat_id, user_id))
+    }
+
+    fn latest(
         &self,
         chat_id: &JsString,
         user_id: Option<&JsString>,
@@ -465,7 +481,15 @@ impl TaskCheckpointStore {
     }
 
     /// The most recent checkpoint that this very user wrote in this chat.
-    pub async fn load_latest_for_user(
+    pub fn load_latest_for_user(
+        &self,
+        chat_id: &JsString,
+        user_id: &JsString,
+    ) -> Ready<Result<Option<Checkpoint>, DbError>> {
+        ready(self.latest_of_user(chat_id, user_id))
+    }
+
+    fn latest_of_user(
         &self,
         chat_id: &JsString,
         user_id: &JsString,
@@ -483,8 +507,11 @@ impl TaskCheckpointStore {
         )
     }
 
-    pub async fn load_by_task_id(&self, task_id: &JsString) -> Result<Option<Checkpoint>, DbError> {
-        self.load_by_task_id_sync(task_id)
+    pub fn load_by_task_id(
+        &self,
+        task_id: &JsString,
+    ) -> Ready<Result<Option<Checkpoint>, DbError>> {
+        ready(self.load_by_task_id_sync(task_id))
     }
 
     /// For callers that are not async.
@@ -493,7 +520,11 @@ impl TaskCheckpointStore {
         self.first(BY_TASK_ID, vec![Value::String(task_id.clone())])
     }
 
-    pub async fn clear(&self, task_id: &JsString) -> Result<(), DbError> {
+    pub fn clear(&self, task_id: &JsString) -> Ready<Result<(), DbError>> {
+        ready(self.delete(task_id))
+    }
+
+    fn delete(&self, task_id: &JsString) -> Result<(), DbError> {
         self.ensure_connection()?;
         let params = [Value::String(task_id.clone())];
         self.with_statement(CLEAR, move |c, sql| sb_sqlite::run(c, sql, &params))?;
@@ -503,7 +534,16 @@ impl TaskCheckpointStore {
     /// The newest checkpoints of a chat, ten unless `limit` says otherwise. SQLite reads the
     /// limit: a negative one is none, a fraction is a `datatype mismatch`. A row whose payload
     /// cannot be read is left out after the limit.
-    pub async fn list_recent(
+    pub fn list_recent(
+        &self,
+        chat_id: &JsString,
+        limit: Option<f64>,
+        user_id: Option<&JsString>,
+    ) -> Ready<Result<Vec<Checkpoint>, DbError>> {
+        ready(self.recent(chat_id, limit, user_id))
+    }
+
+    fn recent(
         &self,
         chat_id: &JsString,
         limit: Option<f64>,

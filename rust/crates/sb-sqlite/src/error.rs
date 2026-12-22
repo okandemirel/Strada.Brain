@@ -14,6 +14,8 @@ pub enum DbError {
     Range(String),
     /// A Node system error: `name` is `Error`, `code` is the errno name.
     System { code: String, message: String },
+    /// Node's `ERR_INVALID_ARG_VALUE`, a `TypeError`.
+    InvalidArgValue(String),
     /// Any other `Error`.
     Error(String),
 }
@@ -23,7 +25,7 @@ impl DbError {
     pub fn name(&self) -> &'static str {
         match self {
             DbError::Sqlite { .. } => "SqliteError",
-            DbError::Type(_) => "TypeError",
+            DbError::Type(_) | DbError::InvalidArgValue(_) => "TypeError",
             DbError::Range(_) => "RangeError",
             DbError::System { .. } | DbError::Error(_) => "Error",
         }
@@ -32,19 +34,36 @@ impl DbError {
     pub fn message(&self) -> &str {
         match self {
             DbError::Sqlite { message, .. } | DbError::System { message, .. } => message,
-            DbError::Type(m) | DbError::Range(m) | DbError::Error(m) => m,
+            DbError::Type(m)
+            | DbError::Range(m)
+            | DbError::InvalidArgValue(m)
+            | DbError::Error(m) => m,
         }
     }
 
     pub fn code(&self) -> Option<&str> {
         match self {
             DbError::Sqlite { code, .. } | DbError::System { code, .. } => Some(code),
+            DbError::InvalidArgValue(_) => Some("ERR_INVALID_ARG_VALUE"),
             _ => None,
         }
     }
 }
 
 impl DbError {
+    /// What Node's `fs` throws for a path with a NUL in it, before it asks the system.
+    pub(crate) fn null_byte_path(path: &str) -> Self {
+        const SHOWN: i64 = 128;
+        let mut given = sb_js::inspect_str(path);
+        if sb_js::len16(&given) > SHOWN as usize {
+            given = format!("{}...", sb_js::slice16(&given, 0, Some(SHOWN)));
+        }
+        DbError::InvalidArgValue(format!(
+            "The argument 'path' must be a string, Uint8Array, or URL without null bytes. \
+             Received {given}"
+        ))
+    }
+
     /// What Node throws when the file system refuses: `ENOENT: ..., <syscall> '<paths>'`.
     pub fn system(error: &std::io::Error, syscall_and_paths: &str) -> Self {
         let reason = sb_log::node_fs::reason(error);
