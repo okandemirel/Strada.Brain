@@ -83,7 +83,7 @@ describe("unity editor lock", () => {
     // Per-node worktrees (2026-09-10) let several nodes reach these at once;
     // two fresh Library imports on one machine are slower together and can
     // exhaust memory.
-    for (const name of ["unity_playthrough", "unity_scene_build", "unity_build_player", "unity_prerender_frames"]) {
+    for (const name of ["unity_playthrough", "unity_scene_build", "unity_build_player", "unity_prerender_frames", "unity_install_player"]) {
       expect(isUnityEditorExclusiveTool(name), name).toBe(true);
     }
     expect(isUnityEditorExclusiveTool("unity_scene_analyze")).toBe(false);

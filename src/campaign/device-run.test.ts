@@ -30,7 +30,8 @@ function xcodeExport(root: string): string {
 }
 
 const installer = (namesADevice: boolean): DeviceInstaller => ({ namesADevice, install: async () => ({ content: "" }) });
-const admitted: EvidenceDecision = { admitted: true, recordSha256: "a".repeat(64), record: {} as ProducerEvidence };
+const admittedSaying = (payload: Record<string, unknown>): EvidenceDecision => ({ admitted: true, recordSha256: "a".repeat(64), record: { payload } as unknown as ProducerEvidence });
+const admitted = admittedSaying({ ok: true, installed: true, launched: true, stillRunning: true });
 const refused = (refusal: "ARTIFACT_MISMATCH" | "SOURCE_DIRTY"): EvidenceDecision => ({ admitted: false, refusal, detail: "invented" });
 const verdict = (over: Record<string, unknown>): string =>
   `PLAYER\n\n\`\`\`json\n${JSON.stringify({
@@ -80,6 +81,11 @@ describe("what the answer is taken to mean", () => {
     expect(read(verdict({}), undefined).status).toBe("unverified");
     expect(read(verdict({ ok: false, stillRunning: null, reasons: ["could not be measured."] }), admitted))
       .toMatchObject({ status: "unverified", detail: "could not be measured." });
+  });
+
+  it("a pass is what the admitted record says, not the text beside it", () => {
+    expect(read(verdict({}), admittedSaying({ ok: false, stillRunning: true })).status).toBe("unverified");
+    expect(read(verdict({}), admittedSaying({ ok: true, stillRunning: null })).status).toBe("unverified");
   });
 
   it("a refusal before anything was measured is not tried, in the producer's words", () => {

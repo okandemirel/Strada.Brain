@@ -331,6 +331,15 @@ describe("the checklist and the gaps", () => {
     expect(gaps.summary).toContain("absence of a record");
   });
 
+  it("lists a build that was not run clean on a device as open, and one that ran as nothing", () => {
+    const run = { platform: "android" as const, artifactPath: "/b/Game.apk", detail: "no Android emulator is running" };
+    const gapsFor = (status: "ran" | "not-tried" | "defect") =>
+      pieceOf(assembleDeliveryPackage({ campaign: campaign({ milestones: [milestone({ deviceRuns: [{ ...run, status }] })] }) }), "gaps").items?.filter((i) => i.source === "the device stage") ?? [];
+    expect(gapsFor("ran")).toEqual([]);
+    expect(gapsFor("not-tried")).toMatchObject([{ text: "the android build run on a device", state: "not-measured", cause: run.detail }]);
+    expect(gapsFor("defect")).toMatchObject([{ state: "not-met" }]);
+  });
+
   it("drains the audit queue, the missing proofs and the refused structural check into the gaps", () => {
     const pkg = assembleDeliveryPackage({
       campaign: campaign({

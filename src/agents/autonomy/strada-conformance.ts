@@ -47,7 +47,7 @@ function framesWrittenSince(recordings: string, sinceMs: number): string[] {
   for (const entry of entries) {
     const full = joinPath(recordings, entry.name);
     if (entry.isDirectory()) {
-      if (!fresh(full)) continue;
+      if (entry.name === "device-install" || !fresh(full)) continue; // a device's screen is not a frame
       for (const f of walkFiles(full, 400, (x) => x.endsWith(".png"))) if (fresh(f)) out.push(f);
     } else if (entry.name.endsWith(".png") && fresh(full)) {
       out.push(full);

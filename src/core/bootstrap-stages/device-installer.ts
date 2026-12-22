@@ -93,7 +93,7 @@ function holdToOwnerLimits(registry: InstallRegistry, settings: DeviceSettings):
     const id = allowed["deviceId"];
     if (typeof id === "string" && id.trim() !== "" && id !== settings.deviceId && !/^emulator-\d+$/.test(id)) {
       delete allowed["deviceId"];
-      left.push("deviceId was not passed: a physical device is used only when the owner named it in CAMPAIGN_DEVICE_ID");
+      left.push("deviceId was not passed: only an emulator, or the device the owner named in CAMPAIGN_DEVICE_ID, can be chosen by id (without one, a booted simulator or emulator is used)");
     }
     if (allowed["uninstallExisting"] !== undefined) {
       delete allowed["uninstallExisting"];

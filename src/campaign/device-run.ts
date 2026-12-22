@@ -209,6 +209,8 @@ export function readInstall(
   }
   const crash = strings(verdict.crashLines);
   const exception = strings(verdict.exceptionLines);
+  // What the admitted record itself says: a pass is read from it, not from the text beside it.
+  const stamped = decision?.admitted === true ? decision.record.payload : undefined;
   // A FAILURE needs no receipt to be believed; only a pass does. The one
   // exception is a record about other bytes than the ones built.
   const otherBytes = decision?.admitted === false && decision.refusal === "ARTIFACT_MISMATCH";
@@ -224,7 +226,7 @@ export function readInstall(
     const why = decision === undefined ? "no receipt was judged" : `${decision.refusal}: ${decision.detail}`;
     return { ...seen, status: "unverified", detail: oneLine(`its receipt was not admitted (${why})${reasons ? `; ${reasons}` : ""}`, 600) };
   }
-  if (verdict.ok !== true || verdict.stillRunning !== true) {
+  if (verdict.ok !== true || stamped?.["ok"] !== true || stamped["stillRunning"] !== true) {
     return { ...seen, status: "unverified", detail: reasons || "the producer did not call the run ok" };
   }
   return { ...seen, status: "ran", detail: "it was still running, with no crash or exception line" };
@@ -301,7 +303,7 @@ export function deviceDefectClause(runs: readonly DeviceRunEvidence[] | undefine
     .map((r) =>
       `\nDEVICE RUN FAILED: the campaign installed the ${r.platform} build on ${r.target ?? "a device"} (unity_install_player) and ${r.detail}.` +
       (r.lines?.length ? ` Its log:\n${r.lines.map((l) => `  ${l}`).join("\n")}\n` : " ") +
-      "Fix what it shows, build again with unity_build_player, and run unity_install_player on that build until it reports PLAYER INSTALLED AND RUNNING.",
+      "Fix what it shows and build again with unity_build_player; unity_install_player runs that build the same way, and the delivery installs it again itself.",
     )
     .join("");
 }

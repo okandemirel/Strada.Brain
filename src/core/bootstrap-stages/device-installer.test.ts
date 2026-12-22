@@ -4,6 +4,7 @@
  * when the owner named it, never an uninstall, provisioning only when allowed.
  */
 import { describe, expect, it } from "vitest";
+import { ToolRegistry } from "../tool-registry.js";
 import { makeDeviceInstaller } from "./device-installer.js";
 
 const NAMED = "R5CT90ABCDE";
@@ -84,5 +85,22 @@ describe("makeDeviceInstaller", () => {
     await worker({ deviceId: NAMED, watchSeconds: 10 });
     expect(tools.asked[1]).toEqual({ deviceId: "emulator-5554" });
     expect(tools.asked[2]).toEqual({ deviceId: NAMED, watchSeconds: 10 });
+  });
+
+  it("holds on the daemon's own registry: what a worker executes is what was limited", async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    const tools = new ToolRegistry();
+    tools.register({
+      name: "unity_install_player",
+      description: "install",
+      inputSchema: { type: "object", properties: {} },
+      execute: async (input: Record<string, unknown>) => {
+        asked.push(input);
+        return { toolCallId: "t", content: "ok" };
+      },
+    } as never);
+    makeDeviceInstaller(tools);
+    await tools.execute("unity_install_player", { deviceId: "SOMEONES-PHONE", uninstallExisting: true }, { projectPath: "/p", workingDirectory: "/p", readOnly: false } as never);
+    expect(asked).toEqual([{}]);
   });
 });

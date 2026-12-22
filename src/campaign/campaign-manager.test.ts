@@ -11404,7 +11404,7 @@ describe("CampaignManager", () => {
             schemaVersion: 1, runId, kind: "player-install", medium: target.kind, revision: "", target: platform,
             artifactSha256: artifactDigest(artifactPath),
             execution: { completed: verdict.installed, exitCode: null, timedOut: false },
-            payload: { ok: verdict.ok },
+            payload: { ok: verdict.ok, installed: verdict.installed, launched: verdict.launched, stillRunning: verdict.stillRunning },
           }),
         }),
       };
@@ -11520,6 +11520,9 @@ describe("CampaignManager", () => {
       const text = await delivered(id);
       expect(text).toContain("NOT TRIED ON A DEVICE (android): no Android emulator is running");
       expect(text).toContain(`adb install -r "${apk}"`);
+      // Said under the headline, not buried at the end of a sprint's line.
+      expect(text).toContain("• ✅ Sprint A");
+      expect(text.split("• ✅ Sprint A")[0]).toContain("NOT TRIED ON A DEVICE");
       expect(text).not.toContain("installed and ran");
       // The host still cannot run an .apk: that is now the device stage's to answer.
       expect(text).not.toContain("never run on a machine that can run it");

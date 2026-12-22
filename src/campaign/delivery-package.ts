@@ -670,6 +670,11 @@ function gapItems(facts: DeliveryPackageFacts): DeliveryItem[] {
       cause: "the final sprint's bounce budget ran out with this proof still missing",
     });
   }
+  for (const run of m?.deviceRuns ?? []) {
+    if (run.status === "ran") continue;
+    const state = run.status === "defect" ? "not-met" : "not-measured";
+    gaps.push({ text: `the ${run.platform} build run on a device`, state, source: "the device stage", cause: run.detail });
+  }
   if (campaign.coverageAuditNote !== undefined) {
     gaps.push({
       text: "the GDD-coverage audit did not run clean",
