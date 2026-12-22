@@ -378,7 +378,7 @@ const CONFIRM_GATE_REPLY =
 const AMEND_GDD_RE = /^\/?(?:campaign\s+)?(?:amend\s+(?:the\s+)?gdd|gdd\s+amend(?:ment)?|accept\s+(?:the\s+)?gdd\s+(?:change|amendment)|gdd\s+değişikliğini\s+onayla)[.!\s]*$/i;
 
 /** "kampanya devam" / "campaign resume" — revive the newest failed/cancelled campaign on this chat. */
-const REVIVE_RE = /^(kampanya(yı)?\s+(devam( et(tir)?)?|sürdür)|campaign\s+(resume|retry|continue)|resume\s+campaign)\b/i;
+const REVIVE_RE = /^(kampanya(yı)?\s+(devam(\s+(et(sin)?|ettir(in)?|edin|edelim))?|sürdür(ün)?)|campaign\s+(resume|retry|continue)|resume\s+campaign)(,?\s+(please|lütfen))?[.!\s]*$/i;
 
 /** "kampanya iptal" / "campaign cancel" — stop this chat's active campaign (revivable with "kampanya devam"). */
 const CANCEL_RE = /^(?:kampanya(?:yı)?\s+(?:iptal(?:\s+et)?|durdur)|campaign\s+(?:cancel|stop)|(?:cancel|stop)\s+(?:the\s+)?campaign)[.!\s]*$/i;
