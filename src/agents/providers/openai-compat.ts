@@ -17,6 +17,28 @@ export function convertToolDefinitions(tools: ToolDefinition[]) {
     : undefined;
 }
 
+/** A tool call as a chat-completions stream builds it up, keyed by its index. */
+export interface StreamedToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+/** Adds one chunk's `delta.tool_calls` to the calls built so far. */
+export function accumulateToolCallDeltas(
+  calls: Map<number, StreamedToolCall>,
+  deltas: ReadonlyArray<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }>,
+): void {
+  for (const tc of deltas) {
+    const idx = tc.index ?? 0;
+    const call = calls.get(idx) ?? { id: "", name: "", arguments: "" };
+    calls.set(idx, call);
+    if (tc.id) call.id = tc.id;
+    if (tc.function?.name) call.name = tc.function.name;
+    if (tc.function?.arguments) call.arguments += tc.function.arguments;
+  }
+}
+
 /** The usage fields an OpenAI-compatible endpoint may report its prompt-cache hit in. */
 export interface OpenAICompatCacheUsage {
   readonly prompt_tokens_details?: { readonly cached_tokens?: number };

@@ -8,6 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClaudeProvider } from "./claude.js";
 import { FallbackChainProvider } from "./fallback-chain.js";
+import { GeminiProvider } from "./gemini.js";
+import { OpenAIProvider } from "./openai.js";
 import { ProviderHealthRegistry } from "./provider-health.js";
 import type { IAIProvider, IStreamingProvider, ProviderResponse } from "./provider.interface.js";
 
@@ -155,5 +157,34 @@ describe("Claude streams without visible text are alive", () => {
     await expect(answer).resolves.toMatchObject({ text: "backup" });
     expect(backupChat).toHaveBeenCalledTimes(1);
     expect(onModelUnresponsive).toHaveBeenCalledTimes(1);
+  });
+});
+
+const completionChunk = (delta: Record<string, unknown>, finishReason: string | null = null) =>
+  `data: ${JSON.stringify({ choices: [{ delta, finish_reason: finishReason }] })}\n\n`;
+const toolDelta = (args: string, head: Record<string, unknown> = {}) =>
+  completionChunk({ tool_calls: [{ index: 0, ...head, function: { ...(head["id"] ? { name: "file_write" } : {}), arguments: args } }] });
+
+describe.each([
+  ["chat-completions", () => new OpenAIProvider("sk-test")],
+  ["Gemini", () => new GeminiProvider("k")],
+])("%s streams without visible text are alive", (_label, make) => {
+  it("a tool call whose arguments take longer than the budget is not aborted", async () => {
+    const stream = liveStream();
+    const { chain, backupChat, onModelUnresponsive } = chainOf(make());
+    const { chunks, answer } = ask(chain);
+    await pass(0);
+
+    stream.send(toolDelta('{"path":', { id: "call_1", type: "function" }));
+    await pass(BUDGET_MS * 5);
+    stream.send(toolDelta('"a.txt"}') + completionChunk({}, "tool_calls") + "data: [DONE]\n\n");
+    stream.end();
+    await pass(0);
+
+    const response = await answer;
+    expect(response.toolCalls).toMatchObject([{ id: "call_1", name: "file_write", input: { path: "a.txt" } }]);
+    expect(backupChat).not.toHaveBeenCalled();
+    expect(onModelUnresponsive).not.toHaveBeenCalled();
+    expect(chunks.join("")).toBe("");
   });
 });

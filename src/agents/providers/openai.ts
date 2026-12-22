@@ -14,7 +14,7 @@ import type {
 import type { MessageContent, AssistantMessage } from "./provider-core.interface.js";
 import { getLogger, getLoggerSafe } from "../../utils/logger.js";
 import { repairConversationToolPairing } from "./tool-pairing.js";
-import { convertToolDefinitions, promptCacheUsage } from "./openai-compat.js";
+import { accumulateToolCallDeltas, convertToolDefinitions, promptCacheUsage } from "./openai-compat.js";
 import { fetchWithRetry as sharedFetchWithRetry } from "../../common/fetch-with-retry.js";
 import {
   ensureOpenAiSubscriptionAuth,
@@ -465,16 +465,8 @@ export class OpenAIProvider implements IAIProvider, IStreamingProvider {
             }
 
             if (delta?.tool_calls) {
-              for (const tc of delta.tool_calls) {
-                const idx = tc.index ?? 0;
-                if (!toolCallAccumulator.has(idx)) {
-                  toolCallAccumulator.set(idx, { id: "", name: "", arguments: "" });
-                }
-                const existing = toolCallAccumulator.get(idx)!;
-                if (tc.id) existing.id = tc.id;
-                if (tc.function?.name) existing.name = tc.function.name;
-                if (tc.function?.arguments) existing.arguments += tc.function.arguments;
-              }
+              accumulateToolCallDeltas(toolCallAccumulator, delta.tool_calls);
+              onChunk(""); // a tool-only turn streams nothing else that shows it is alive
             }
 
             if (chunk.choices?.[0]?.finish_reason) {
