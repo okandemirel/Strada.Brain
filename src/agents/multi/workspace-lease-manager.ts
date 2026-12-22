@@ -25,12 +25,14 @@ import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 export type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 import { indexChangedFiles, indexPublishedFiles, LEASE_SALVAGE, publishedPaths, registerCheckoutCodeIndex, type PublishedCodeIndex } from "./lease-code-index.js";
 import { clearCommitLedger, readCommitLedger, writeCommitLedger } from "./lease-commit-ledger.js";
+import { LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits } from "./lease-commit-list.js";
+import { readHead, seedHeadVerdict } from "./lease-seed-revision.js";
+import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
+import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
+export { readLeaseSeed, writeLeaseSeed, type PersistedLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readCommitLedger, type LeaseCommitLedger } from "./lease-commit-ledger.js";
 
 export type WorkspaceLeaseKind = "git-worktree" | "temp-copy";
-
-/** Author of the lease's seed commit; the one commit in a lease that is never the agent's. */
-const LEASE_SEED_EMAIL = "lease@strada.local";
 
 export interface WorkspaceLeaseRequest {
   readonly label?: string;
@@ -38,13 +40,6 @@ export interface WorkspaceLeaseRequest {
   readonly preferGitWorktree?: boolean;
   readonly forceTempCopy?: boolean;
   readonly sourceRoot?: string;
-}
-
-interface LeaseCommit {
-  readonly sha: string;
-  readonly authorName: string;
-  readonly authorEmail: string;
-  readonly message: string;
 }
 
 export interface WorkspaceLease {
@@ -289,62 +284,11 @@ export function isAlreadyGone(err: unknown): boolean {
 /** Ownership sidecar written into every lease dir at acquire — the only
  *  cross-process signal for "this lease belongs to a LIVE process". */
 const LEASE_OWNER_FILE = ".strada-lease-owner.json";
-/**
- * The seed maps and seed HEAD, written BESIDE the lease at acquire so that a
- * crashed or restarted owner's work can still be committed by the rules the
- * live commit uses. Measured 2026-09-08: without them, salvage was
- * quarantine-only. A crashed owner's finished files went to
- * .strada/lease-conflicts and the project kept its older versions. Review
- * 2026-09-08: a file INSIDE the lease is writable by the agent's own tools —
- * a forged sourceSeed made salvage overwrite a user's concurrent edit, a
- * forged leaseSeed entry made it delete a user's scene — so the sidecar
- * lives outside the tree.
- */
-const LEASE_SEED_SUFFIX = ".seed.json";
-/** `<leaseRoot>/<lease-name>.seed.json` — a SIBLING of the workspace, like the claim file: the agent's tools cannot reach it. */
-function leaseSeedPath(leasePath: string): string {
-  return `${leasePath}${LEASE_SEED_SUFFIX}`;
-}
-
 /** `<leaseRoot>/<lease-name>.tick` — the probe waitForSeedTick writes beside the workspace, removed before the lease is handed out. */
 const LEASE_TICK_SUFFIX = ".tick";
 /** FAT's two-second tick and a margin; past it the lease is handed out with a warning. */
 const SEED_TICK_WAIT_MS = 3_000;
 const SEED_TICK_POLL_MS = 20;
-
-/**
- * What a file looked like when the lease was taken.
- *
- * The mtime alone decided both questions this commit asks, and a rewrite that
- * PRESERVED the mtime — a timestamp-preserving copy, which asset pipelines do
- * — read as "the agent never touched it": publication returned empty success
- * arrays and release deleted the changed file (Codex 2026-09-11 N#3). The size
- * comes from the same stat and costs nothing.
- */
-export interface SeedStamp {
-  readonly m: number;
-  readonly s: number;
-  /**
-   * The inode's change time. mtime and size are both settable from userland —
-   * a one-character edit that preserves the mtime and the length reads as
-   * "never written to" (Codex 2026-09-12 P#16). ctime is not settable: any
-   * write, chmod or rename moves it forward, and `utimes` (how a
-   * timestamp-preserving copy restores an mtime) moves it to now. NaN on a
-   * seed written before it was recorded.
-   */
-  readonly c: number;
-  /** The path did NOT exist at the baseline — recorded, not omitted. */
-  readonly absent?: true;
-  /**
-   * sha256 of the bytes, for a project file that changed less than a settle
-   * window before the snapshot began ("" when they could not be read). A
-   * filesystem stamps in ticks — NTFS ~15.6 ms, HFS+ a second, FAT two — so a
-   * same-length rewrite inside the tick of the write before it keeps size,
-   * mtime and ctime: such a stamp cannot vouch for the bytes, and an
-   * unchanged one is checked against this (980b16d5's racily clean rule).
-   */
-  readonly h?: string;
-}
 
 /** Wider than FAT's two-second tick, with room for a clock a little ahead. */
 const SEED_SETTLED_MS = 5_000;
@@ -411,77 +355,6 @@ export function reconcileSeedBaseline(
     reconciled += 1;
   }
   return reconciled;
-}
-
-export interface PersistedLeaseSeed {
-  readonly seedHead: string | undefined;
-  readonly leaseSeed: ReadonlyMap<string, SeedStamp>;
-  readonly sourceSeed: ReadonlyMap<string, SeedStamp>;
-}
-
-export function writeLeaseSeed(leasePath: string, seed: PersistedLeaseSeed): void {
-  const entry = ([rel, st]: [string, SeedStamp]): unknown[] =>
-    st.h === undefined ? [rel, st.m, st.s, st.c, st.absent === true ? 1 : 0] : [rel, st.m, st.s, st.c, st.absent === true ? 1 : 0, st.h];
-  try {
-    writeFileSync(
-      leaseSeedPath(leasePath),
-      JSON.stringify({
-        seedHead: seed.seedHead ?? null,
-        leaseSeed: [...seed.leaseSeed.entries()].map(entry),
-        sourceSeed: [...seed.sourceSeed.entries()].map(entry),
-      }),
-      "utf8",
-    );
-  } catch {
-    // Best effort: without it, salvage falls back to quarantine-only.
-  }
-}
-
-export function readLeaseSeed(leasePath: string): PersistedLeaseSeed | undefined {
-  // Leases taken between 81985efd and a3b0f64e (2026-09-08) wrote the seed
-  // INSIDE the workspace; a salvage after the move must still find it.
-  const candidates = [leaseSeedPath(leasePath), join(leasePath, ".strada-lease-seed.json")];
-  const file = candidates.find((f) => existsSync(f));
-  if (!file) return undefined;
-  try {
-    const raw = JSON.parse(readFileSync(file, "utf8")) as {
-      seedHead?: unknown;
-      leaseSeed?: unknown;
-      sourceSeed?: unknown;
-    };
-    const toMap = (v: unknown): ReadonlyMap<string, SeedStamp> | undefined => {
-      if (!Array.isArray(v)) return undefined;
-      const m = new Map<string, SeedStamp>();
-      for (const e of v) {
-        // [rel, mtime, size, ctime, absent, hash?] — and the shorter forms
-        // from leases taken before those fields were recorded, which keep
-        // behaving exactly as they did.
-        if (!Array.isArray(e) || typeof e[0] !== "string") continue;
-        // EXPLICIT ABSENCE CARRIES NO TIMESTAMPS. Its NaNs serialise as null,
-        // and requiring a numeric mtime dropped the entry on reload — so a
-        // salvage after a restart deleted a file the live commit had just
-        // declined to delete (Codex 2026-09-12 Q#5).
-        if (e[4] === 1) {
-          m.set(e[0], { m: Number.NaN, s: Number.NaN, c: Number.NaN, absent: true });
-          continue;
-        }
-        if (typeof e[1] !== "number") continue;
-        m.set(e[0], {
-          m: e[1],
-          s: typeof e[2] === "number" ? e[2] : Number.NaN,
-          c: typeof e[3] === "number" ? e[3] : Number.NaN,
-          ...(typeof e[5] === "string" ? { h: e[5] } : {}),
-        });
-      }
-      return m;
-    };
-    const leaseSeed = toMap(raw.leaseSeed);
-    const sourceSeed = toMap(raw.sourceSeed);
-    if (!leaseSeed || !sourceSeed) return undefined;
-    return { seedHead: typeof raw.seedHead === "string" ? raw.seedHead : undefined, leaseSeed, sourceSeed };
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -964,7 +837,7 @@ export class WorkspaceLeaseManager {
     // lease was taken, so "did the user change it" can be answered by content
     // and not by a timestamp a git merge, a reimport or a reserialisation
     // bumps without changing a byte (measured 2026-09-07 21:32).
-    const seedHead = await this.readHead(sourceRoot);
+    const seedHead = await readHead(this.commandRunner, sourceRoot);
     // Persist them: a crashed owner's salvage commits by these same rules
     // instead of quarantining everything (see LEASE_SEED_FILE).
     writeLeaseSeed(workspacePath, { seedHead, leaseSeed, sourceSeed });
@@ -1313,95 +1186,12 @@ export class WorkspaceLeaseManager {
   }
 
   /**
-   * Keep commits the agent made inside the worktree reachable.
-   *
-   * A worktree is created --detach, so "commit per logical unit" prompts
-   * produce commits on a detached HEAD that become unreachable the moment the
-   * worktree is removed — a sprint's whole commit history silently garbage-
-   * collectable. The objects already live in the shared store; a branch in the
-   * source repo is all it takes to keep them. Best-effort, never blocks removal.
-   */
-  private async preserveLeaseCommits(workspacePath: string): Promise<void> {
-    try {
-      const commits = await this.listLeaseCommits(workspacePath);
-      const replayed = this.replayedLeaseCommits.get(workspacePath) ?? new Set<string>();
-      this.replayedLeaseCommits.delete(workspacePath);
-      const stranded = commits.filter((c) => !replayed.has(c.sha));
-      if (stranded.length === 0) return;
-      const sha = stranded[stranded.length - 1]!.sha;
-      const branch = `lease-salvage/${basename(workspacePath)}`;
-      const result = await this.commandRunner({
-        command: "git",
-        args: ["-C", this.projectRoot, "branch", "--force", branch, sha],
-        cwd: this.projectRoot,
-        timeoutMs: this.worktreeTimeoutMs,
-      });
-      if (result.exitCode === 0) {
-        getLoggerSafe().info("Preserved lease commits on a salvage branch", {
-          branch,
-          commits: stranded.length,
-          replayedIntoProject: replayed.size,
-        });
-      }
-    } catch {
-      // Preservation is best-effort; removal proceeds regardless.
-    }
-  }
-
-  /**
-   * Commits the agent made inside a git-worktree lease, oldest first. The seed
-   * commit (the project's uncommitted state, authored by the lease itself) is
-   * not the agent's and is left out.
-   *
-   * This used to be `rev-list --count HEAD --not --all`, which always answers
-   * 0: `--all` includes HEAD itself, so no commit is ever "not in --all".
-   * Measured 2026-09-10 in a live project's repository: worker commits from
-   * the day before dangling in the object store, zero salvage branches, zero
-   * "Preserved lease commits" log lines — the salvage had never fired once.
-   */
-  /**
-   * The lease's own commits, oldest first — and whether every one of them
-   * could be READ.
-   *
-   * A `git show` that failed used to drop its commit from the list, so a
-   * two-commit series looked like a one-commit series and the replay published
-   * the prefix with `skipped: 0` (Codex 2026-09-12 T#4). An unreadable commit
-   * is not an absent commit.
-   */
-  private async listLeaseCommits(workspacePath: string): Promise<LeaseCommit[]> {
-    const list = await this.commandRunner({
-      command: "git",
-      args: ["-C", workspacePath, "rev-list", "--reverse", "HEAD", "--not", "--branches", "--tags", "--remotes"],
-      cwd: workspacePath,
-      timeoutMs: this.worktreeTimeoutMs,
-    });
-    if (list.exitCode !== 0) return [];
-    const commits: LeaseCommit[] = [];
-    for (const sha of list.stdout.split(/\s+/).filter(Boolean)) {
-      const show = await this.commandRunner({
-        command: "git",
-        args: ["-C", workspacePath, "show", "-s", "--format=%an%x00%ae%x00%B", sha],
-        cwd: workspacePath,
-        timeoutMs: this.worktreeTimeoutMs,
-      });
-      if (show.exitCode !== 0) {
-        this.unreadableLeaseCommits.add(workspacePath);
-        continue;
-      }
-      const [authorName = "", authorEmail = "", ...rest] = show.stdout.split("\0");
-      if (authorEmail === LEASE_SEED_EMAIL) continue;
-      commits.push({ sha, authorName, authorEmail, message: rest.join("\0").trim() });
-    }
-    return commits;
-  }
-
-  /**
    * Replay the agent's lease commits onto the project's HEAD.
    *
    * The copy-back moves FILES; the agent's `git_commit` calls ran inside the
    * worktree on a detached HEAD, so the project received the content as
    * uncommitted changes and the commits themselves died with the worktree
-   * (salvage never fired — see listLeaseCommits). Measured 2026-09-09: a run
+   * (salvage never fired — see lease-commit-list.ts). Measured 2026-09-09: a run
    * committed its work in its lease; the project got the files as uncommitted
    * changes and no commit.
    *
@@ -1430,12 +1220,12 @@ export class WorkspaceLeaseManager {
     const isHeld = (rel: string): boolean => heldRels.has(rel) || heldPrefixes.some((p) => rel.startsWith(p));
     if (resolve(sourceRoot) !== resolve(this.projectRoot)) return undefined; // a lease of a lease: no branch to land on
     this.unreadableLeaseCommits.delete(workspacePath);
-    const commits = await this.listLeaseCommits(workspacePath);
+    const commits = await listLeaseCommits(this.commandRunner, workspacePath, this.worktreeTimeoutMs, () => this.unreadableLeaseCommits.add(workspacePath));
     const commitListComplete = !this.unreadableLeaseCommits.has(workspacePath);
     if (commits.length === 0) {
       // Nothing in the parent, but the agent may have committed inside a
       // submodule (2026-09-10) — those live in the submodule's own history.
-      const submodules = await this.replaySubmoduleCommits(sourceRoot, workspacePath);
+      const submodules = await replaySubmoduleCommits(this.commandRunner, sourceRoot, workspacePath, this.worktreeTimeoutMs);
       return submodules.length > 0 ? { report: { replayed: 0, skipped: 0, shas: [], submodules } } : undefined;
     }
 
@@ -1710,7 +1500,7 @@ export class WorkspaceLeaseManager {
         subjects: commits.filter((c) => replayedShas.has(c.sha)).map((c) => c.message.split("\n")[0]?.slice(0, 80)).slice(0, 5),
       });
     }
-    const submodules = await this.replaySubmoduleCommits(sourceRoot, workspacePath);
+    const submodules = await replaySubmoduleCommits(this.commandRunner, sourceRoot, workspacePath, this.worktreeTimeoutMs);
     // The commits the project ACTUALLY received, and the sha they were built
     // on. `projectShas` is emptied on every path that left the branch where it
     // was, so a non-empty list is the proof that HEAD moved — and the base is
@@ -1725,94 +1515,9 @@ export class WorkspaceLeaseManager {
     };
   }
 
-  /**
-   * Commits the agent made INSIDE a submodule of its worktree (2026-09-10).
-   *
-   * The parent replay above skips gitlink entries (mode 160000) — a pointer is
-   * not the agent's file — and a worktree's submodule checkout has its own git
-   * dir under .git/worktrees/<lease>/modules, so the commits it holds were
-   * never reachable from the project's submodule and died with the worktree.
-   * A framework developed side by side with a project (Strada.Core as a
-   * submodule) lost every fix the agent made to it.
-   *
-   * For each submodule the lease checked out: fetch its commits into the
-   * project's submodule repository, and move that repository's HEAD (and
-   * index) to the lease's head when the project's head is an ancestor of it —
-   * the copy-back already wrote the files, this records the history. The
-   * parent's gitlink is left as an uncommitted change for the next project
-   * commit, and named in the log. A submodule whose heads have diverged is
-   * skipped and said so; nothing is force-moved.
-   */
-  private async replaySubmoduleCommits(
-    sourceRoot: string,
-    workspacePath: string,
-  ): Promise<Array<{ path: string; replayed: number; note?: string }>> {
-    const out: Array<{ path: string; replayed: number; note?: string }> = [];
-    if (!existsSync(join(workspacePath, ".gitmodules"))) return out;
-    const listing = await this.commandRunner({
-      command: "git",
-      args: ["-C", workspacePath, "config", "--file", ".gitmodules", "--get-regexp", "^submodule\\..*\\.path$"],
-      cwd: workspacePath,
-      timeoutMs: this.worktreeTimeoutMs,
-    });
-    if (listing.exitCode !== 0) return out;
-    const paths = listing.stdout
-      .split("\n")
-      .map((line) => line.trim().split(/\s+/).slice(1).join(" "))
-      .filter(Boolean);
-    for (const subPath of paths) {
-      const leaseSub = join(workspacePath, subPath);
-      const projectSub = join(sourceRoot, subPath);
-      if (!existsSync(join(leaseSub, ".git")) || !existsSync(join(projectSub, ".git"))) continue;
-      const run = (cwd: string, args: string[]) =>
-        this.commandRunner({ command: "git", args: ["-C", cwd, ...args], cwd, timeoutMs: this.worktreeTimeoutMs });
-      const leaseHead = (await run(leaseSub, ["rev-parse", "--verify", "HEAD"])).stdout.trim();
-      const projectHead = (await run(projectSub, ["rev-parse", "--verify", "HEAD"])).stdout.trim();
-      if (!leaseHead || !projectHead || leaseHead === projectHead) continue;
-      // A framework submodule is upstream's code at a recorded commit: an
-      // agent's commits in it are not moved into the project (WP-1.2).
-      if (isFrameworkPackagePath(subPath)) {
-        out.push({ path: subPath, replayed: 0, note: "a Strada framework package — agent commits in it are not replayed" });
-        getLoggerSafe().warn("Lease submodule commits NOT replayed — a Strada framework package", { submodule: subPath });
-        continue;
-      }
-      const ahead = await run(leaseSub, ["rev-list", "--reverse", `${projectHead}..${leaseHead}`]);
-      const shas = ahead.exitCode === 0 ? ahead.stdout.split(/\s+/).filter(Boolean) : [];
-      if (shas.length === 0) {
-        out.push({ path: subPath, replayed: 0, note: "the lease's submodule head is not ahead of the project's — nothing to replay" });
-        continue;
-      }
-      const behind = await run(leaseSub, ["merge-base", "--is-ancestor", projectHead, leaseHead]);
-      if (behind.exitCode !== 0) {
-        out.push({ path: subPath, replayed: 0, note: `the project's submodule head ${projectHead.slice(0, 8)} moved away from the lease's base — ${shas.length} commit(s) left in the lease's submodule` });
-        getLoggerSafe().warn("Lease submodule commits NOT replayed — heads diverged", { submodule: subPath, commits: shas.length });
-        continue;
-      }
-      const fetched = await run(projectSub, ["-c", "protocol.file.allow=always", "fetch", "-q", leaseSub, leaseHead]);
-      if (fetched.exitCode !== 0) {
-        out.push({ path: subPath, replayed: 0, note: `fetch from the lease's submodule failed: ${fetched.stderr.trim().slice(0, 160)}` });
-        getLoggerSafe().warn("Lease submodule commits NOT replayed — fetch failed", { submodule: subPath, stderr: fetched.stderr.trim().slice(0, 200) });
-        continue;
-      }
-      // HEAD and index follow; the working tree was written by the copy-back.
-      const moved = await run(projectSub, ["reset", "-q", "--mixed", leaseHead]);
-      if (moved.exitCode !== 0) {
-        out.push({ path: subPath, replayed: 0, note: `could not move the project's submodule head: ${moved.stderr.trim().slice(0, 160)}` });
-        continue;
-      }
-      out.push({ path: subPath, replayed: shas.length });
-      getLoggerSafe().info("Lease submodule commits replayed into the project's submodule", {
-        submodule: subPath,
-        commits: shas.length,
-        head: leaseHead.slice(0, 8),
-        note: "the parent's submodule pointer is left as an uncommitted change for the next project commit",
-      });
-    }
-    return out;
-  }
-
   private async removeGitWorktree(workspacePath: string): Promise<void> {
-    await this.preserveLeaseCommits(workspacePath);
+    await preserveLeaseCommits(this.commandRunner, this.projectRoot, workspacePath, this.worktreeTimeoutMs, this.replayedLeaseCommits.get(workspacePath));
+    this.replayedLeaseCommits.delete(workspacePath);
     const result = await this.commandRunner({
       command: "git",
       args: ["-C", this.projectRoot, "worktree", "remove", "--force", workspacePath],
@@ -2118,7 +1823,7 @@ export class WorkspaceLeaseManager {
             // before this commit rewrote a measured batch of files
             // byte-for-byte and every agent edit to them was quarantined.
             const atSeed = mtimeMoved || ctimeMoved
-              ? await this.seedHeadVerdict(sourceRoot, seedHead, rel, target)
+              ? await seedHeadVerdict(this.commandRunner, sourceRoot, seedHead, rel, target)
               : "same";
             // A ctime that moved with NO commit to check against is the case
             // this branch exists for: an untracked or gitignored file whose
@@ -2747,64 +2452,6 @@ export class WorkspaceLeaseManager {
 
   /** Records every seeded file's mtime, so commit() can tell an edit the user
    *  made during the run from a file that merely shares the lease's timestamp. */
-  /** The project's HEAD commit, or undefined when it is not a git checkout. */
-  private async readHead(sourceRoot: string): Promise<string | undefined> {
-    // Only a git checkout has a HEAD; a plain directory (or a lease derived
-    // from another lease) consults git for nothing.
-    if (!existsSync(join(sourceRoot, ".git"))) return undefined;
-    try {
-      const r = await this.commandRunner({ command: "git", args: ["-C", sourceRoot, "rev-parse", "HEAD"], cwd: sourceRoot, timeoutMs: 15_000 });
-      const sha = r.stdout.trim();
-      return r.exitCode === 0 && /^[0-9a-f]{40}$/.test(sha) ? sha : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /**
-   * True when the project's current bytes at `rel` equal what the seed-time
-   * commit held — the file's mtime moved, its content did not. Unknown (no
-   * git, untracked at seed, unreadable) reads as "changed", the safe side.
-   */
-  /**
-   * How the project's copy compares to the commit the lease was taken from.
-   *
-   * "unknown" is its own answer: a file the seed commit does not hold (an
-   * untracked or gitignored one) can neither confirm nor contradict a stamp,
-   * and the caller decides which way that cuts.
-   *
-   * Compared as object ids, never as bytes. `git show` hands back the blob as
-   * git STORES it, while the working tree holds it as checked out: with
-   * core.autocrlf=true (the Git for Windows default) every unchanged text file
-   * read as "different", and a binary asset never survived the trip through a
-   * UTF-8 stdout string. `hash-object --path` applies the filters `git add`
-   * would, so "same" means exactly "git sees no change here".
-   */
-  private async seedHeadVerdict(
-    sourceRoot: string,
-    seedHead: string | undefined,
-    rel: string,
-    target: string,
-  ): Promise<"same" | "different" | "unknown"> {
-    if (!seedHead) return "unknown";
-    const path = rel.split(sep).join("/");
-    const git = (args: string[]) =>
-      this.commandRunner({ command: "git", args: ["-C", sourceRoot, ...args], cwd: sourceRoot, timeoutMs: 15_000 });
-    try {
-      const [atSeed, now] = await Promise.all([
-        git(["rev-parse", "--verify", "--quiet", `${seedHead}:${path}`]),
-        git(["hash-object", `--path=${path}`, "--", target]),
-      ]);
-      if (atSeed.exitCode !== 0 || now.exitCode !== 0) return "unknown";
-      const seedId = atSeed.stdout.trim();
-      const nowId = now.stdout.trim();
-      if (!/^[0-9a-f]{40,64}$/.test(seedId) || !/^[0-9a-f]{40,64}$/.test(nowId)) return "unknown";
-      return seedId === nowId ? "same" : "different";
-    } catch {
-      return "unknown";
-    }
-  }
-
   private async snapshotMtimes(root: string, excludeRoot: string, opts?: { hashFresh?: boolean }): Promise<Map<string, SeedStamp>> {
     const seeded = new Map<string, SeedStamp>();
     // Measured before the walk, as git measures a racily clean entry: a file
