@@ -137,7 +137,15 @@ function setup(answer: () => Promise<string>) {
         executeToolCalls(chat: string, calls: object[], options: object): Promise<Array<{ content: string }>>;
       }).executeToolCalls("chat-1", [{ id: "tc", name, input }], { mode: "background", userId: "sender-1" }),
     );
-  return { run, requestConfirmation, fileDelete };
+  // A message answered on the spot (a live agent's, a /retry or /continue
+  // rerun): no task row, only the run's id.
+  const runInteractive = (name: string, input: Record<string, unknown>) =>
+    parent.withTaskExecutionContext({ chatId: "chat-1", userId: "sender-1", taskRunId: "taskrun_live" }, () =>
+      (parent as unknown as {
+        executeToolCalls(chat: string, calls: object[], options: object): Promise<Array<{ content: string }>>;
+      }).executeToolCalls("chat-1", [{ id: "tc", name, input }], { mode: "interactive", userId: "sender-1" }),
+    );
+  return { run, runInteractive, requestConfirmation, fileDelete };
 }
 
 describe("a delegated sub-agent's writes", () => {
@@ -163,6 +171,16 @@ describe("a delegated sub-agent's writes", () => {
 
     expect(most).toBe(1);
     expect(requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(fileDelete.execute).not.toHaveBeenCalled();
+  });
+
+  it("are asked about when an interactive run delegates, and its no holds", async () => {
+    const { runInteractive, requestConfirmation, fileDelete } = setup(async () => "No");
+    await runInteractive("delegate_code_review", { task: "tidy the notes" });
+    await runInteractive("delegate_code_review", { task: "tidy the notes again" });
+
+    expect(requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(requestConfirmation.mock.calls[0]).toMatchObject([{ chatId: "chat-1", userId: "sender-1" }]);
     expect(fileDelete.execute).not.toHaveBeenCalled();
   });
 });

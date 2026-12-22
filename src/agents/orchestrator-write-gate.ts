@@ -46,6 +46,8 @@ interface ChatScope {
   readonly identityKey?: string;
   /** The task whose lineage an interactive rerun belongs to. */
   readonly continuing?: string;
+  /** Set by an interactive run's own call: what its sub-agents and nodes write is judged under it. */
+  interactive?: { readonly root: string; readonly sender: string };
 }
 
 const chatScope = new AsyncLocalStorage<ChatScope>();
@@ -180,9 +182,10 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
   // An interactive run is a person's message answered on the spot: no task to
   // settle. A rerun is in the lineage of the run it repeats.
   const runId = scope?.continuing ?? call.runId ?? randomUUID();
-  const lineage = task ?? (call.mode === "interactive"
+  const lineage = task ?? scope?.interactive ?? (call.mode === "interactive"
     ? store.lineageOf(runId) ?? { root: lineageOfRun(runId), sender: call.userId ?? "" }
     : undefined);
+  if (scope && !task) scope.interactive = lineage;
   if (!lineage || !host.requireConfirmation || handsWorkToSubAgent(call.tool)) return undefined;
 
   const chatId = scope?.chatId ?? call.chatId;
