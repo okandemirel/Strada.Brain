@@ -33,7 +33,7 @@ export async function readHeadLog(run: WorkspaceCommandRunner, checkout: string,
  * A move that wrote a new commit, by what git writes for each. Anything else,
  * a fast-forward included, only pointed HEAD at a commit that already existed.
  */
-function wroteACommit(subject: string): boolean {
+export function wroteACommit(subject: string): boolean {
   const [action = "", ...rest] = subject.split(": ");
   const what = rest.join(": ");
   if (what === "fast-forward") return false;

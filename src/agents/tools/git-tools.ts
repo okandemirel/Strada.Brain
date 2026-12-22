@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { isSensitivePath } from "../../security/path-guard.js";
+import { isSensitivePath, leaseOwnerRootOf } from "../../security/path-guard.js";
 import { runProcess } from "../../utils/process-runner.js";
 import { integerArg } from "./tool-input.js";
 import { buildShellEnv, GIT_ENV_NAMES } from "./shell-env-policy.js";
@@ -492,7 +492,8 @@ export class GitBranchTool implements ITool {
   readonly name = "git_branch";
   readonly description =
     "List, create, or switch branches. " +
-    "Actions: 'list' (default), 'create', 'checkout'.";
+    "Actions: 'list' (default), 'create', 'checkout'. In a task workspace 'checkout' is refused: " +
+    "read another branch with `git show <branch>:<path>` or `git diff` instead.";
 
   readonly inputSchema = {
     type: "object",
@@ -538,6 +539,16 @@ export class GitBranchTool implements ITool {
         if (context.readOnly) return { content: "Error: checkout is disabled in read-only mode", isError: true };
         const nameCheck = sanitizeGitArg(name, "branch name");
         if (!nameCheck.valid) return { content: `Error: ${nameCheck.error}`, isError: true };
+        // A lease is published file by file: another branch's files would land
+        // in the project as this run's work, and the publication refuses them.
+        if (leaseOwnerRootOf(context.projectPath) !== undefined) {
+          return {
+            content:
+              "Error: checkout is not available in a task workspace, because its files are what gets published. " +
+              "Read the other branch with `git show <branch>:<path>`, or compare with `git diff <branch>`.",
+            isError: true,
+          };
+        }
         // `git switch`, not `git checkout`: checkout falls back to reading a
         // name that is not a ref as a PATHSPEC and restores those paths from
         // the index, silently discarding uncommitted work while this tool

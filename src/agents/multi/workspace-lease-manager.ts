@@ -29,6 +29,7 @@ import { leaseHoldsOnlyItsOwn, reflogOnEnv, hashLeasePaths, LEASE_SEED_EMAIL, li
 import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
 import { recoverSeed } from "./lease-seed-recovery.js";
+import { switchedLeaseRefusal } from "./lease-head-guard.js";
 import { syncUncommittedState } from "./lease-seed-sync.js";
 import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type LeaseBaseline, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readLeaseSeed, writeLeaseSeed, type PersistedLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
@@ -1365,6 +1366,13 @@ export class WorkspaceLeaseManager {
         conflictsQuarantinedUnder: null,
         quarantined: 0,
       };
+    }
+
+    // Salvage without seed maps writes nothing into the project, so it may read a switched lease.
+    const switched = opts?.quarantineOnly ? undefined
+      : await switchedLeaseRefusal(this.commandRunner, this.projectRoot, workspacePath, this.leaseBaselines.get(workspacePath)?.commit, this.worktreeTimeoutMs);
+    if (switched) {
+      return { written: [], conflicts: [], removed: [], deleted: [], failed: [switched], conflictsQuarantinedUnder: null, quarantined: 0 };
     }
 
     // Bulk write into ANY shared target: serialize against the other bulk
