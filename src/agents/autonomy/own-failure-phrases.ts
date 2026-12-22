@@ -37,3 +37,58 @@ export function withoutOwnFailurePhrases(normalized: string): string {
 export const LEFT_UNDONE = new RegExp(
   `\\bbut\\s+(?:the\\s+)?${WORK_ITEM}\\s+(?:still\\s+)?${CANNOT}${ADVERB}\\s+be${ADVERB}\\s+${OUTCOME_VERB}\\b`,
 );
+
+/** "I could not …" in any of the ways the run says it of itself. */
+const OWN_INABILITY =
+  `\\b(?:i|we)\\s+(?:${CANNOT}|(?:was|were|am|are)\\s+(?:unable|not\\s+able)\\s+to|failed\\s+to|did\\s+not|didn'?t)`;
+
+/** What an inability can be about while the assigned work stands done. */
+const ASIDE_ACTIVITY = [
+  // a search that came up empty, never "any way to fix it"
+  "(?:find|see|spot|detect|notice|observe|identify)\\s+(?:anything|any|other|another|further|more|additional)\\b(?!\\s+(?:way|means)\\b)",
+  "repro(?:duce)?\\b",
+  "(?:try|test|check|play|verify|run|see)\\s+(?:(?:it|this|that|them|the\\s+[\\w-]+)\\s+)?on\\s+(?:(?:a|an|the|any|real|actual|physical|older|other)\\s+)*(?:device|phone|tablet|hardware|console|handset)s?\\b",
+  "(?:think\\s+of|tell|say|guarantee|promise|rule\\s+out)\\b",
+].join("|");
+
+/** An aside and the rest of its clause, which names only what the aside was about. */
+const ASIDE_STATEMENT = new RegExp(
+  `${OWN_INABILITY}${ADVERB}\\s+(?:${ASIDE_ACTIVITY})(?:(?!\\b(?:i|we|but)\\b)[^.!?;\\n])*`,
+  "g",
+);
+
+/** "I couldn't fix it that way, so I rewrote it": the other way in the same sentence. */
+const WORKED_AROUND = new RegExp(
+  `${OWN_INABILITY}(?:(?![.!?](?:\\s|$))[\\s\\S])*?\\b(?:so|instead),?\\s+(?:i|we)\\s+`
+    + "(?:rewrote|rebuilt|reworked|reimplemented|replaced|switched|swapped|implemented|wrote|built|used|moved|restructured)\\b",
+);
+
+/** The draft saying the thing asked for is there. */
+const DELIVERY_REPORTED: readonly RegExp[] = [
+  /^\W*(?:done|finished|complete)\b\s*(?:[.!:,;—-]|$)/,
+  /\b(?:is|are)\s+(?:now\s+)?(?:finished|complete|done|working|in(?=\s*(?:[.;,!]|$)))(?![\w-])/,
+  /\bnow\s+(?:loads|works|compiles|builds|runs|renders|starts)\b/,
+];
+
+const CHECKS_REPORTED_GREEN =
+  /\b(?:tests?|suite|build)\s+(?:all\s+)?(?:pass(?:es|ed)?\b|(?:is|are)\s+(?:now\s+|all\s+)?(?:green|passing)\b)/;
+
+export function draftReportsDelivery(normalized: string): boolean {
+  return DELIVERY_REPORTED.some((pattern) => pattern.test(normalized));
+}
+
+/**
+ * `normalized` without the inabilities that leave the work done: an aside, or a
+ * way that was given up for one that then succeeded. Only a draft that reports
+ * the work done has asides; "I could not reproduce the crash" alone is its
+ * whole outcome.
+ */
+export function withoutAsides(normalized: string, claimsWork: (draft: string) => boolean): string {
+  const succeeded = (text: string) => draftReportsDelivery(text) || CHECKS_REPORTED_GREEN.test(text);
+  const workedAround = WORKED_AROUND.exec(normalized);
+  const rest = workedAround && succeeded(normalized.slice(workedAround.index + workedAround[0].length))
+    ? normalized.replace(WORKED_AROUND, " ")
+    : normalized;
+  const withoutStatements = rest.replace(ASIDE_STATEMENT, " ");
+  return succeeded(withoutStatements) || claimsWork(withoutStatements) ? withoutStatements : rest;
+}

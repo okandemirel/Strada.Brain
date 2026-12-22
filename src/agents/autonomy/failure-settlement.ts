@@ -7,7 +7,7 @@
  * so "I could not get this to compile" closed its task as completed. The
  * verdict is read here, from what the verifier measured.
  */
-import { withoutOwnFailurePhrases } from "./own-failure-phrases.js";
+import { draftReportsDelivery, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
 import {
   draftClaimsWorkDone,
   isTerminalFailureReport,
@@ -38,7 +38,8 @@ function reportSettlesFailed(result: VerifierPipelineResult, draft: string): boo
   const rest = withoutOwnFailurePhrases(text);
   return WORK_TASK_TYPES.has(evidence.task.type)
     && (rest !== text || RUN_ADMITS_FAILURE.test(text))
-    && !draftClaimsWorkDone(rest);
+    && !draftClaimsWorkDone(rest)
+    && !draftReportsDelivery(rest);
 }
 
 /** The boundary's decision, turned terminal when the report it would surface is a failed run's. */

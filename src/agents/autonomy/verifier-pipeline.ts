@@ -27,7 +27,7 @@ import {
   type UnverifiableDecision,
   type VerificationToolingRecord,
 } from "./verifier-pipeline-unverifiable.js";
-import { LEFT_UNDONE, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
+import { LEFT_UNDONE, withoutAsides, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
 export type { ToolsRootDeps } from "./verifier-pipeline-unverifiable.js";
 
 export type VerifierName =
@@ -585,7 +585,7 @@ export function isTerminalFailureReport(
     return true;
   }
 
-  const normalized = text.toLowerCase();
+  const normalized = withoutAsides(text.toLowerCase(), draftClaimsWorkDone); // "I could not try it on a device"
   // Only phrases that describe the RUN'S OWN outcome. Audited 2026-09-02: this
   // list also held "missing", "requires", "not found", "error" and "failure" —
   // words an ordinary completion report uses about the things it fixed — so

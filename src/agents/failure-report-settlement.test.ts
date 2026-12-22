@@ -143,3 +143,46 @@ describe("what settles a failure report as failed", () => {
     expect(await status(contextFor("I cannot browse the web from here.", "conversational"))).toBeUndefined();
   });
 });
+
+/** A run that changed a file and then ran its tests green. */
+function stateAfterAGreenRun() {
+  const state = stateAfterAWrite();
+  return {
+    ...state,
+    stepResults: [
+      ...state.stepResults,
+      { toolName: "dotnet_test", success: true, summary: "Passed! 40 passed, 0 failed", timestamp: Date.now() },
+    ],
+  };
+}
+
+describe.each(["code-generation", "debugging"])("a %s report after a green run", (taskType) => {
+  const status = async (draft: string) =>
+    ((await handleBgEndTurn(stateAfterAGreenRun(), contextFor(draft, taskType))) as { status?: string }).status;
+
+  it.each([
+    "I could not reproduce the crash after the change; the play mode tests pass.",
+    "I was not able to find any remaining failures. All 40 tests pass.",
+    "Done. The kiln schedule now loads at startup; I could not try it on a device.",
+    "I couldn't fix it by bumping the dependency, so I rewrote the parser. The suite is green.",
+    "The kiln schedule is finished. I can't see any other problems.",
+    "Finished. I couldn't test it on a phone.",
+    "The schedule is in. We were unable to think of another case to cover.",
+    "All 40 tests pass. I cannot guarantee the timing on older hardware.",
+    "Added the kiln schedule; the whole suite is green. I couldn't find any other callers.",
+    "Finished. I couldn't attach a recording of it.",
+    "The kiln schedule is in. I could not attach a recording.",
+  ])("is completed when the inability is an aside: %s", async (draft) => {
+    expect(await status(draft)).toBeUndefined();
+  });
+
+  it.each([
+    "I was not able to wire the HUD. The existing tests still pass.",
+    "I could not add the kiln schedule; the other tests pass.",
+    "I couldn't find any way to fix the crash. The tests pass.",
+    "I could not reproduce the crash, so nothing was changed.",
+    "I couldn't fix the parser, so I rewrote the notes. It still fails.",
+  ])("is failed when the work itself was not done: %s", async (draft) => {
+    expect(await status(draft)).toBe("failed");
+  });
+});
