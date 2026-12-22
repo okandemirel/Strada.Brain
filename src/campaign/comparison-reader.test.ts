@@ -78,6 +78,16 @@ const ENGLISH: Row[] = [
   ["players should not be forced to watch ads longer than _", "max"],
   ["it is not acceptable to drop below _", "min"],
   ["players who do not play still see more than _", "min", true],
+  ["a player who does not have a key waits over _", "min", true],
+  ["players that do not use a booster get over _", "min", true],
+  ["players that do not use boosters get over _", "min", true],
+  ["a level that does not contain a round longer than _", "max"],
+  ["a player who does not have more than _", "max"],
+  // An aside between the negator and its verb.
+  ["must not, in any level, exceed _", "max"],
+  ["must not, on a slow phone, drop below _", "min"],
+  ["should never, even late in the game, be longer than _", "max"],
+  ["if it does not, the round lasts over _", "min", true],
   // Nothing to tell the direction by.
   ["not at least _", "unclear"],
   ["there are _ of them", "none"],

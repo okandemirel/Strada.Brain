@@ -29,15 +29,23 @@ const DETERMINER_RE = /^(?:a|an|the|your|its|their|his|her|our|this|these|those|
 const TAKES_THE_COUNTED_RE =
   /^(?:contain|include|hold|show|feature|spawn|keep|offer|leave|give|put|place|require|make|create|add|use|have|see|watch|face|display)(?:s|d|ed|ing)?$/iu;
 const CAUSATIVE_RE = /^(?:let(?:s|ting)?|allow(?:s|ing)?)$/iu;
+/** "Do not ask the user TO run it": the negated verb's infinitive is the thing not to be done. */
+const HANDS_ON_A_TASK_RE =
+  /^(?:ask|tell|instruct|order|expect|require|force|allow|let|want|get|advise|prompt|offer|suggest|attempt|try|plan|bother|need)(?:s|ed|ing)?$/iu;
+/** ", at this stage," between a negator and its verb: an aside, and no break in the clause. */
+const ASIDE_RE =
+  /(?<![\p{L}])(not|never|cannot|\p{L}+n['’]t|must|should|can|may|will)\s*,\s*(?:at|in|on|under|for|even|ever|however|by|during|with|regardless)(?![\p{L}])(?:(?!(?<![\p{L}])(?:run|call|use|invoke|execute)(?![\p{L}]))[^,.;:!?\n\d]){0,40},/giu;
 /** "No round is shorter than": the negator opens the subject. */
 const BEFORE_A_SUBJECT_RE = /^(?:there|is|are|be|will|must|should|can|may|shall|would|could)$/iu;
 
 /** What is left of the gap once the words that carry no other action are gone. */
-function actions(gap: readonly string[], governed: Governed): string[] {
+function actions(gap: readonly string[], governed: Governed, relative = false): string[] {
   const out: string[] = [];
   for (let i = 0; i < gap.length; i++) {
     const word = gap[i]!;
-    if (AUXILIARY_RE.test(word) || PASSED_OVER_RE.test(word)) continue;
+    // "who does not HAVE a key" has its own verb there, not an auxiliary.
+    const owns = relative && /^(?:have|has)$/iu.test(word) && DETERMINER_RE.test(gap[i + 1] ?? "");
+    if (!owns && (AUXILIARY_RE.test(word) || PASSED_OVER_RE.test(word))) continue;
     if (governed !== "verb") {
       if (PREPOSITION_RE.test(word)) continue;
       if (DETERMINER_RE.test(word)) { i++; continue; }
@@ -47,7 +55,22 @@ function actions(gap: readonly string[], governed: Governed): string[] {
   return out;
 }
 
-function governs(negator: string, prior: readonly string[], gap: readonly string[], governed: Governed): boolean {
+/**
+ * A relative clause is over once its verb has its object: in "players who do
+ * not use a booster get over", "get" is the main verb.
+ */
+function leftTheRelativeClause(gap: readonly string[], governed: Governed): boolean {
+  const object = gap.findIndex((w) => DETERMINER_RE.test(w));
+  return object >= 0 && actions(gap.slice(object + 2), governed).some((w) => !/^(?:of|than)$/iu.test(w));
+}
+
+function governs(
+  negator: string,
+  prior: readonly string[],
+  gap: readonly string[],
+  governed: Governed,
+  relative: boolean,
+): boolean {
   if (gap.length === 0) return true;
   // "no two of THE more than 100 levels": the phrase describes a named set.
   if (/^(?:the|these|those)$/iu.test(gap.at(-1)!)) return false;
@@ -55,7 +78,9 @@ function governs(negator: string, prior: readonly string[], gap: readonly string
   const or = gap.reduce((last, w, i) => (/^(?:or|nor)$/iu.test(w) ? i : last), -1);
   if (or >= 0) return or <= 4 && actions(gap.slice(or + 1), governed).length <= (governed === "verb" ? 0 : 1);
   if (gap.some((w) => CAUSATIVE_RE.test(w))) return true;
-  const rest = actions(gap, governed);
+  if (governed === "verb" && /^to$/iu.test(gap.at(-1)!) && gap.some((w) => HANDS_ON_A_TASK_RE.test(w))) return true;
+  if (relative && governed === "bound" && leftTheRelativeClause(gap, governed)) return false;
+  const rest = actions(gap, governed, relative);
   if (/^no$/iu.test(negator)) {
     if (governed === "verb") return rest.length === 0;
     // "with no boosters need more than" denies the boosters, not the figure.
@@ -66,7 +91,7 @@ function governs(negator: string, prior: readonly string[], gap: readonly string
   if (/^without$/iu.test(negator) && !/ing$/iu.test(rest[0] ?? "")) return false;
   if (governed === "verb") return rest.length === 0;
   if (governed === "method") return rest.length <= 3;
-  return rest.length <= 1 || (rest.length <= 3 && TAKES_THE_COUNTED_RE.test(rest[0]!));
+  return rest.length <= 1 || (rest.length <= (relative ? 2 : 3) && TAKES_THE_COUNTED_RE.test(rest[0]!));
 }
 
 /**
@@ -75,7 +100,7 @@ function governs(negator: string, prior: readonly string[], gap: readonly string
  */
 export function negationBefore(before: string, governed: Governed = "bound"): { negated: boolean; adjacent: boolean } {
   const plain = before
-    .replace(/,\s*ever\s*,/giu, " ")
+    .replace(ASIDE_RE, "$1 ")
     .replace(/,?\s*\b(?:at\s+any\s+(?:point|time)|under\s+any\s+circumstances|for\s+any\s+reason)\b\s*,?/giu, " ")
     .replace(/\b(?:under\s+no\s+circumstances|at\s+no\s+(?:point|time)|on\s+no\s+account|in\s+no\s+case)\b/giu, "never")
     .replace(/\b(?:instead\s+of|rather\s+than)\b/giu, "avoid")
@@ -83,12 +108,16 @@ export function negationBefore(before: string, governed: Governed = "bound"): { 
     // A tool's name is one object, whatever it is spelled with.
     .replace(/[`'"*]*\bunity_[a-z0-9_]+[`'"*]*/giu, "it");
   let from = 0;
-  for (const m of plain.matchAll(SCOPE_BREAK_RE)) from = m.index + m[0].length;
+  let relative = false;
+  for (const m of plain.matchAll(SCOPE_BREAK_RE)) {
+    from = m.index + m[0].length;
+    relative = /^(?:who|that|which)$/iu.test(m[0]);
+  }
   const words = plain.slice(from).split(/[^\p{L}\p{N}'’-]+/u).filter((w) => w !== "").slice(-10);
   for (let i = words.length - 1; i >= 0; i--) {
     if (!NEGATOR_RE.test(words[i]!)) continue;
     const gap = words.slice(i + 1);
-    if (governs(words[i]!, words.slice(0, i), gap, governed)) return { negated: true, adjacent: gap.length === 0 };
+    if (governs(words[i]!, words.slice(0, i), gap, governed, relative)) return { negated: true, adjacent: gap.length === 0 };
   }
   return { negated: false, adjacent: false };
 }

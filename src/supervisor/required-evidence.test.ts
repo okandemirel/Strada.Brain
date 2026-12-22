@@ -587,6 +587,9 @@ describe("a negation governs its own verb, not the next one", () => {
     "Results are produced using unity_playthrough.",
     "Make sure the menu is not blank using unity_playthrough.",
     "Verify the lamp does not flicker using unity_playthrough.",
+    "Do not modify the scene to run unity_playthrough.",
+    "Do not wait to run unity_playthrough.",
+    "Believe it or not, run unity_playthrough.",
   ])("demands it: %s", (prompt) => {
     expect(requiredToolsInPrompt(prompt)).toEqual(["unity_playthrough"]);
   });
@@ -597,6 +600,11 @@ describe("a negation governs its own verb, not the next one", () => {
     "Do not build or run unity_build_player.",
     "Under no circumstances run unity_delete_scene.",
     "Do not under any circumstances run unity_delete_scene.",
+    "Do not, at this stage, invoke unity_delete_scene.",
+    "Never, in any scene, call unity_delete_scene.",
+    "The worker must not, however tempting, run unity_delete_scene.",
+    "Do not ask the user to run unity_build_player.",
+    "Do not tell the user to run unity_build_player.",
     "Avoid using unity_delete_scene.",
     "Do not create new scenes using unity_create_scene.",
     "The pond must not be built using unity_create_scene.",
