@@ -115,7 +115,7 @@ function toSeconds(value: number, unit: string): number {
 const FPS_RE =
   /(?<![\w]|\d[.,])(\d{2,3}(?:[.,]\d+)?)(?:(?:\s*(?:[-–—~]|to\b|ile\b)\s*|(?<=\bbetween\s+[\d.,]+)\s+and\s+)(\d{2,3}(?:[.,]\d+)?))?\s*(?:fps|frames?\s+per\s+second)\b/dgi;
 /** "Stage 12 - 60 fps": the first number names something and starts no range. */
-const NAMES_A_PART_RE = /\b(?:level|stage|world|chapter|phase|zone|act)s?\s*$/i;
+const NAMES_A_PART_RE = /\b(?:level|stage|world|chapter|phase|zone|act|iphone|ipad|ios|android|windows|mac(?:os)?|pixel|galaxy|gen|version|series|model)s?\s*$/i;
 const BOOT_RE =
   /\b(?:load(?:ing|s)?|boot(?:s|ing)?|start-?up|launch(?:es|ing)?|cold\s+start|time\s+to\s+(?:play|interactive|first\s+frame))\b[^.;\n]{0,60}?(?:\b(?:under|below|within|less\s+than|no\s+more\s+than|at\s+most|max(?:imum)?(?:\s+of)?)\b|<=?|≤)\s*(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|min(?:ute)?s?)\b/gi;
 const BOOT_REVERSED_RE =

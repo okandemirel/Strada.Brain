@@ -1349,6 +1349,8 @@ describe("extractNumericClaims — a frame rate with a fraction or a range", () 
     ["30 ile 60 fps arasında çalışmalı.", [["min", 30]]],
     ["Cap it at no more than 30-60 fps.", [["max", 60]]],
     ["Stage 12 - 60 fps.", [["min", 60]]],
+    ["iPhone 12 – 60 fps.", [["min", 60]]],
+    ["Windows 11 - 60 fps.", [["min", 60]]],
   ])("%s", (text, claims) => {
     expect(extractNumericClaims(text).claims.map((c) => [c.comparator, c.value])).toEqual(claims);
   });
