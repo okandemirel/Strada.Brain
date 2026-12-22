@@ -12,6 +12,7 @@ import {
 import type { ITool, ToolContext, ToolExecutionResult } from "../agents/tools/tool.interface.js";
 import type { ToolCategory as BrainToolCategory, ToolMetadata as BrainToolMetadata } from "./tool-registry-types.js";
 import { getLogger } from "../utils/logger.js";
+import { warnIfStradaMcpOutdated } from "./strada-mcp-version-guard.js";
 
 interface StradaMcpToolResult {
   readonly content: string;
@@ -473,28 +474,7 @@ export class StradaMcpRuntime {
     this.unityEditorRouter = unityEditorRouter;
     this.bridgeManager = bridgeManager;
     this.syncBridgeState(false, this.bridgeConfigured ? "disconnected" : "disabled", this.getInitialBridgeReason());
-    // Version skew guard: a vendored copy older than what this Brain expects
-    // is accepted silently, and missing metadata fields (e.g. timeoutMs)
-    // resurrect known regressions like the 30s cap on unity_verify_change.
-    // Warn loudly rather than fail — an old copy still beats no tools.
-    const MIN_EXPECTED_MCP_VERSION = "0.4.0";
-    const versionOk = ((): boolean => {
-      const parse = (v: string): number[] => v.split(".").map((n) => Number.parseInt(n, 10) || 0);
-      const [a, b] = [parse(String(this.source.version ?? "0.0.0")), parse(MIN_EXPECTED_MCP_VERSION)];
-      for (let i = 0; i < 3; i++) {
-        if ((a[i] ?? 0) > (b[i] ?? 0)) return true;
-        if ((a[i] ?? 0) < (b[i] ?? 0)) return false;
-      }
-      return true;
-    })();
-    if (!versionOk) {
-      getLogger().warn("Vendored Strada.MCP is OLDER than this Brain expects — tool metadata/behavior may be stale", {
-        vendoredVersion: this.source.version,
-        expectedAtLeast: MIN_EXPECTED_MCP_VERSION,
-        sourcePath: this.source.path,
-        fix: "update the Strada.MCP submodule in the project",
-      });
-    }
+    warnIfStradaMcpOutdated(this.source);
   }
 
   async start(): Promise<void> {
