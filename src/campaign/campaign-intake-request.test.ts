@@ -53,6 +53,7 @@ describe("a game the message describes is still drafted", () => {
     "Sıfırdan bir bahçe oyunu istiyorum: her mevsim yeni bir tarh açılıyor",
     "Bir oyun yap: köyün hekimi her gece gelen hastaları iyileştiriyor ve ilaç satıyor",
     "Oyun yap: köyün hekimi her gece gelen hastaları iyileştiriyor ve ilaç satıyor",
+    "Şu oyunu yap: bir tamirci bozuk robotları onarıyor ve her gece yeni bir atölye açıyor",
   ])("%s", (text) => {
     expect(detectCampaignIntent(msg(text))).toEqual({ kind: "idea", ideaText: text });
   });

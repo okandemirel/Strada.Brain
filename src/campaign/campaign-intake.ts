@@ -139,7 +139,7 @@ const MIN_IDEA_LENGTH = 40;
 
 /**
  * A game spoken of as one to be made: "a … game", "bir … oyun", or a message
- * that opens its idea with "Oyun yap:". An idea needs this or a whole-game
+ * that opens its idea with "Oyun yap:" or "Şu oyunu yap:". An idea needs this or a whole-game
  * build — an adverb or a causative alone drafted a design for "Rewrite the
  * auth module from scratch" and "Can you make the game faster?", and the
  * user's own task never ran.
@@ -147,7 +147,7 @@ const MIN_IDEA_LENGTH = 40;
 const A_NEW_GAME_RE = new RegExp(
   String.raw`(?<![\p{L}])(?:a|an)\s+(?:[\p{L}\p{N}-]+,?\s+){0,4}?game(?=\s*(?:$|[:.,;!?()—–])|\s+(?:where|about|in|with|like|that|which|set|called|named|from|for|featuring|based|of|end)(?![\p{L}]))` +
     String.raw`|(?<![\p{L}])bir\s+(?:[\p{L}\p{N}-]+,?\s+){0,4}?oyunu?(?=\s*(?:$|[:.,;!?()—–])|\s+(?:istiyor|yap|geliştir|tasarla|kodla|yaz|olsun|hayal))` +
-    String.raw`|^\s*oyun\s+(?:yap|geliştir|kodla|yaz)\p{L}*\s*:`,
+    String.raw`|^\s*(?:(?:şu|bu)\s+)?oyunu?\s+(?:yap|geliştir|kodla|yaz)\p{L}*\s*:`,
   "iu",
 );
 
