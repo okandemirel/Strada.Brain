@@ -16,6 +16,7 @@ import { modelFacingResult, sanitizeToolResult } from "../agents/orchestrator-ru
 import { deriveTestVerdict } from "../tasks/test-verdict.js";
 import type { ITool, ToolContext } from "../agents/tools/tool.interface.js";
 import { createLogger } from "../utils/logger.js";
+import { ToolRegistry } from "./tool-registry.js";
 import type { Config } from "../config/config.js";
 
 beforeAll(() => {
@@ -25,16 +26,24 @@ beforeAll(() => {
 const real = join(tmpdir(), "harbor-real");
 const lease = join(tmpdir(), "harbor-lease");
 
+// What the host's tool registry loads in place of an installed Strada.MCP.
+const loaded = vi.hoisted(() => ({ runtime: null as unknown }));
+vi.mock("./strada-mcp-tool-loader.js", async (actual) => ({
+  ...(await actual<Record<string, unknown>>()),
+  loadInstalledStradaMcpRuntime: async () => loaded.runtime,
+}));
+
 const context = (projectPath: string): ToolContext =>
   ({ projectPath, sourceProjectPath: real, workingDirectory: projectPath, readOnly: false }) as ToolContext;
 
 /** A runtime whose connected Editor has `editorProject` open, with Strada.MCP-shaped tools. */
 function editorWith(editorProject: string) {
+  const tools: Array<{ name: string }> = [];
   const runtime = new StradaMcpRuntime(
     { strada: { unityBridgeAutoConnect: true }, unityProjectPath: real } as unknown as Config,
     { installed: true, path: join(real, "mcp"), version: "9.0.0" } as never,
     {
-      tools: [],
+      tools: tools as never,
       resources: [],
       prompts: [],
       bridgeAwareTools: [],
@@ -66,9 +75,10 @@ function editorWith(editorProject: string) {
   type Callable = { execute: (input: unknown, ctx: never) => Promise<{ content: string }> };
   const raw = new Map<string, Callable>();
   let resolver: { get: (name: string) => Callable | undefined } | undefined;
+  const setToolResolver = vi.fn((r: typeof resolver) => void (resolver = r));
   const batch = {
     ...tool("batch_execute", false, false),
-    setToolResolver: (r: typeof resolver) => void (resolver = r),
+    setToolResolver,
     execute: vi.fn(async (input: unknown, ctx: never) => {
       const results = [];
       for (const op of (input as { operations: Array<{ tool: string }> }).operations) {
@@ -78,7 +88,7 @@ function editorWith(editorProject: string) {
       return { content: JSON.stringify({ results }) };
     }),
   };
-  const tools = [
+  tools.push(
       tool("unity_create_scene", true, false),
       tool("unity_compile_wait", true, true),
       tool("unity_test_results", true, true),
@@ -87,7 +97,7 @@ function editorWith(editorProject: string) {
       tool("unity_scene_build", false, false),
       tool("file_write", false, false),
       batch,
-  ];
+  );
   for (const t of tools) raw.set(t.name, t as unknown as Callable);
   registerStradaMcpTools(
     // file_write is a name the host already has, so Strada.MCP's is not registered.
@@ -99,7 +109,7 @@ function editorWith(editorProject: string) {
   (runtime as unknown as { syncBridgeState: (c: boolean, s: string) => void }).syncBridgeState(true, "connected");
   const run = (name: string, input: Record<string, unknown> = {}, ctx = context(lease)) =>
     registered.get(name)!.execute(input, ctx);
-  return { run, calls };
+  return { run, calls, runtime, setToolResolver };
 }
 
 describe("a bridge tool in a leased run, with the Editor on the real project", () => {
@@ -154,20 +164,27 @@ describe("a bridge tool in a leased run, with the Editor on the real project", (
     });
   });
 
-  it("holds the same for an operation inside a batch", async () => {
-    const { run, calls } = editorWith(real);
+  it("holds the same for an operation inside a batch, as the host's registry loads the tools", async () => {
+    const { calls, runtime, setToolResolver } = editorWith(real);
+    loaded.runtime = runtime;
+    setToolResolver.mockClear();
+    const registry = new ToolRegistry();
+    await registry.initialize({} as Config);
 
-    const result = await run("batch_execute", {
-      operations: [{ tool: "unity_create_scene" }, { tool: "unity_compile_wait" }, { tool: "file_write" }],
-    });
+    // One producer: what a batch resolves its operations with is set once.
+    expect(setToolResolver).toHaveBeenCalledTimes(1);
+    const result = await registry.get("batch_execute")!.execute(
+      { operations: [{ tool: "unity_create_scene" }, { tool: "unity_compile_wait" }, { tool: "file_write" }] },
+      context(lease),
+    );
 
     const [write, read, shadowed] = (JSON.parse(String(result.content)) as { results: Array<{ content: string }> }).results;
     expect(write!.content).toContain("would act outside this run's work");
     expect(calls.has("unity_create_scene")).toBe(false);
     expect(read!.content).toContain("this run's own edits are not in it");
-    // A tool the host has its own version of is still found by the batch.
+    // A name the host has its own tool for runs that one, not Strada.MCP's.
     expect(shadowed!.content).not.toContain("not found");
-    expect(calls.has("file_write")).toBe(true);
+    expect(calls.has("file_write")).toBe(false);
   });
 
   it("changes nothing for an Editor open on the lease, or for a run with no lease", async () => {

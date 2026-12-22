@@ -1455,11 +1455,8 @@ export function registerStradaMcpTools(
 ): StradaMcpRegistrationResult {
   let registered = 0;
   const shadowed: string[] = [];
-  const adapters = new Map<string, ITool>();
 
   for (const tool of tools) {
-    const adapter = new StradaMcpToolAdapter(tool, runtime, tool.metadata.timeoutMs);
-    adapters.set(tool.name, adapter);
     if (registry.has(tool.name)) {
       shadowed.push(tool.name);
       continue;
@@ -1470,7 +1467,7 @@ export function registerStradaMcpTools(
     // compiles a Unity project headlessly: measured, unity_verify_change reached
     // the agent for the first time and was killed at 30002ms on all three calls,
     // so the offline verification it exists for never completed once.
-    registry.register(adapter, {
+    registry.register(new StradaMcpToolAdapter(tool, runtime, tool.metadata.timeoutMs), {
       category: mapCategory(tool.metadata.category),
       dangerous: tool.metadata.dangerous,
       requiresConfirmation: tool.metadata.dangerous && !tool.metadata.readOnly,
@@ -1481,12 +1478,6 @@ export function registerStradaMcpTools(
     });
     runtime?.registerTool(tool.name, tool.metadata);
     registered++;
-  }
-
-  // batch_execute looks its operations up among Strada.MCP's raw tools, where
-  // none of the checks above this line apply. Each goes through its adapter.
-  for (const tool of tools as ReadonlyArray<{ setToolResolver?: (r: { get: (name: string) => ITool | undefined }) => void }>) {
-    tool.setToolResolver?.({ get: (name) => adapters.get(name) });
   }
 
   return { registered, skipped: shadowed.length, shadowed };
