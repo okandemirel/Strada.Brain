@@ -5,13 +5,14 @@
  * daemon's own registry. A stage nothing constructs installs nothing.
  */
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as winston from "winston";
 import type { DeviceInstaller } from "../../campaign/device-run.js";
 import { loadConfig, type Config } from "../../config/config.js";
+import { ToolRegistry } from "../tool-registry.js";
 import { initializeTaskRuntimeStage } from "./stage-runtime.js";
 
 const cleanups: Array<() => void | Promise<void>> = [];
@@ -20,13 +21,13 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function boot(env: Record<string, string>) {
+async function boot(env: Record<string, string>, opts: { tools?: unknown; dbPath?: (root: string) => string } = {}) {
   const root = mkdtempSync(join(tmpdir(), "stage-device-wiring-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const loaded = loadConfig({ UNITY_PROJECT_PATH: root, ANTHROPIC_API_KEY: "sk-test-key-123", ...env });
   const config = {
     unityProjectPath: root,
-    memory: { enabled: true, dbPath: join(root, "memory") },
+    memory: { enabled: true, dbPath: opts.dbPath?.(root) ?? join(root, "memory") },
     tasks: { concurrencyLimit: 1, messageBurstWindowMs: 0, messageBurstMaxMessages: 1 },
     autoUpdate: { enabled: false },
     streamingEnabled: true,
@@ -57,7 +58,7 @@ async function boot(env: Record<string, string>) {
       soulLoader: {} as never,
       activityRegistry: { getActiveChatIds: vi.fn(() => []) } as never,
       startupNotices: [],
-      toolRegistry: registry as never,
+      toolRegistry: (opts.tools ?? registry) as never,
     },
     {
       createTaskStorage: () => ({ initialize: vi.fn() }) as never,
@@ -72,8 +73,8 @@ async function boot(env: Record<string, string>) {
     result.realTreeGuardian?.stop();
     await result.campaignManager?.dispose();
   });
-  const installer = (result.campaignManager as unknown as { deviceInstaller?: DeviceInstaller }).deviceInstaller;
-  return { installer, execute, root };
+  const installer = (result.campaignManager as unknown as { deviceInstaller?: DeviceInstaller } | undefined)?.deviceInstaller;
+  return { installer, execute, root, campaignManager: result.campaignManager };
 }
 
 describe("production construction wires the device stage", () => {
@@ -97,5 +98,34 @@ describe("production construction wires the device stage", () => {
       { artifactPath: join(root, "Builds", "android", "Game.apk"), evidenceRunId: "run-9" },
       expect.anything(),
     );
+  });
+});
+
+describe("the owner's limits do not depend on the campaign layer", () => {
+  it("holds a worker's own call when the campaign layer could not be built", async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    const tools = new ToolRegistry();
+    tools.register({
+      name: "unity_install_player",
+      description: "install",
+      inputSchema: { type: "object", properties: {} },
+      execute: async (input: Record<string, unknown>) => {
+        asked.push(input);
+        return { toolCallId: "t", content: "ok" };
+      },
+    } as never);
+    // A file where the memory directory belongs: campaigns.db cannot be opened.
+    const { campaignManager } = await boot({ CAMPAIGN_DEVICE_ID: "R5CT90ABCDE" }, {
+      tools,
+      dbPath: (root) => {
+        writeFileSync(join(root, "memory"), "not a directory");
+        return join(root, "memory");
+      },
+    });
+    expect(campaignManager).toBeUndefined();
+    const context = { projectPath: "/p", workingDirectory: "/p", readOnly: false } as never;
+    await tools.execute("unity_install_player", { deviceId: "SOMEONES-PHONE", uninstallExisting: true, allowProvisioningUpdates: true }, context);
+    await tools.execute("unity_install_player", { deviceId: "R5CT90ABCDE" }, context);
+    expect(asked).toEqual([{}, { deviceId: "R5CT90ABCDE" }]);
   });
 });

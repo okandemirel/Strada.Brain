@@ -7,7 +7,7 @@
  * its data are never uninstalled, and Xcode may change the developer account's
  * provisioning only when CAMPAIGN_ALLOW_PROVISIONING_UPDATES says so. The
  * campaign's own call keeps them by construction; a worker's call is held to
- * them on the registered tool.
+ * them on the registered tool, before and apart from the campaign layer.
  */
 
 import type { DeviceInstaller, MobilePlatform } from "../../campaign/device-run.js";
@@ -80,18 +80,25 @@ async function deviceFor(
   }
 }
 
-/** A worker may call the tool itself: the same limits, stated in its answer. */
-function holdToOwnerLimits(registry: InstallRegistry, settings: DeviceSettings): void {
+/** Tools already held: a second call adds no second wrapper. */
+const held = new WeakSet<object>();
+
+/**
+ * A worker may call the tool itself: the same limits, stated in its answer.
+ * Put on the registered tool object, which is what every caller executes.
+ */
+export function holdToOwnerLimits(registry: Pick<InstallRegistry, "get">, settings: DeviceSettings = {}): void {
   const tool = registry.get?.(INSTALL_TOOL) as
     | { execute(input: Record<string, unknown>, context: unknown): Promise<ToolAnswer> }
     | undefined;
-  if (!tool) return;
+  if (!tool || held.has(tool)) return;
+  held.add(tool);
   const run = tool.execute.bind(tool);
   tool.execute = async (input, context) => {
     const allowed = { ...input };
     const left: string[] = [];
     const id = allowed["deviceId"];
-    if (typeof id === "string" && id.trim() !== "" && id !== settings.deviceId && !/^emulator-\d+$/.test(id)) {
+    if (id !== undefined && !(typeof id === "string" && (id === settings.deviceId || /^emulator-\d+$/.test(id)))) {
       delete allowed["deviceId"];
       left.push("deviceId was not passed: only an emulator, or the device the owner named in CAMPAIGN_DEVICE_ID, can be chosen by id (without one, a booted simulator or emulator is used)");
     }

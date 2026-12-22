@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { runCodexSecondOpinion } from "../../agents/review/codex-second-opinion.js";
 import { ProducerFailure } from "../../campaign/producer-failure.js";
 import { extractReceipt, EVIDENCE_FENCE } from "./producer-receipt-text.js";
-import { makeDeviceInstaller } from "./device-installer.js";
+import { holdToOwnerLimits, makeDeviceInstaller } from "./device-installer.js";
 import type * as winston from "winston";
 import type { Config } from "../../config/config.js";
 import type { IMemoryManager } from "../../memory/memory.interface.js";
@@ -415,6 +415,9 @@ export async function initializeTaskRuntimeStage(
     await statusChannel.broadcastBuildStatus?.();
   };
   let campaignManager: import("../../campaign/index.js").CampaignManager | undefined;
+  // The owner's device limits are not the campaign layer's to lose: a worker's
+  // unity_install_player is held to them whether or not that layer comes up.
+  if (params.toolRegistry) holdToOwnerLimits(params.toolRegistry, params.config.campaign);
   try {
     const { CampaignManager, CampaignPlanner, CampaignStorage } = await import("../../campaign/index.js");
     const campaignStorage = new CampaignStorage(join(params.config.memory.dbPath, "campaigns.db"));

@@ -87,6 +87,16 @@ describe("makeDeviceInstaller", () => {
     expect(tools.asked[2]).toEqual({ deviceId: NAMED, watchSeconds: 10 });
   });
 
+  it("passes a deviceId only when it is the named one or an emulator, whatever its type", async () => {
+    const tools = registry();
+    makeDeviceInstaller(tools);
+    const worker = (input: Record<string, unknown>) => tools.get("unity_install_player")!.execute(input);
+    await worker({ deviceId: 12345 });
+    await worker({ deviceId: ["SOMEONES-PHONE"] });
+    await worker({ deviceId: null });
+    expect(tools.asked).toEqual([{}, {}, {}]);
+  });
+
   it("holds on the daemon's own registry: what a worker executes is what was limited", async () => {
     const asked: Array<Record<string, unknown>> = [];
     const tools = new ToolRegistry();
