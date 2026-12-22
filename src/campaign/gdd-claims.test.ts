@@ -1369,6 +1369,14 @@ describe("extractNumericClaims — a duration or a level's own parts are not the
     ["Survive 30 waves.", [30]],
     ["The game has 40 puzzles.", [40]],
     ["A match-3 with a level editor and 200 puzzles.", [200]],
+    ["Each level is hand-crafted, and the game ships 50 puzzles.", [50]],
+    ["Every level is unique and the game ships 50 puzzles.", [50]],
+    ["The game ships 30 rounds. A tutorial teaches the basics in 2 stages.", [30]],
+    ["The game has 100 waves. The demo includes 2 levels.", [100]],
+    ["The demo includes 2 levels.", [2]],
+    ["After the tutorial, 40 levels follow. Survive 90 waves.", [40]],
+    ["There is a tutorial and 40 levels, with 90 waves.", [40]],
+    ["Each level of the game has 5 waves.", []],
   ])("%s", (text, counts) => {
     expect(extractNumericClaims(text).claims.filter((c) => c.kind === "level_count").map((c) => c.value)).toEqual(counts);
   });
