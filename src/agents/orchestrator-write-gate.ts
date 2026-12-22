@@ -17,6 +17,7 @@ import { getLoggerSafe } from "../utils/logger.js";
 import { chatWorkStore } from "../tasks/chat-work-store.js";
 import type { BatchOperation, BatchParse } from "./autonomy/batch-write-gate.js";
 import {
+  againstTotals,
   BULK_CHANGED_FILES,
   BULK_DELETED_FILES,
   isTrustKind,
@@ -210,10 +211,13 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
   const operations = call.dispatched?.kind === "ok"
     ? call.dispatched.operations.filter((step) => call.isWrite(step.tool))
     : [{ tool: call.toolName, input: call.input }];
-  const judge = async (): Promise<{ judged: Judged; verdict: Verdict }> => {
-    const context = { root: call.projectPath, sourceRoot: host.sourceProjectPath };
-    const judged = await judgeWrite(operations, context, store.read(root).ledger);
-    const verdict = ruleOn(judged, store.read(root), (kind) => store.streak(project, person, kind));
+  const judge = () =>
+    judgeWrite(operations, { root: call.projectPath, sourceRoot: host.sourceProjectPath }, store.read(root).ledger);
+  /** No await between this and approve(): what is ruled on is what gets booked. */
+  const rule = (seen: Judged): { judged: Judged; verdict: Verdict } => {
+    const state = store.read(root);
+    const judged = againstTotals(seen, state.ledger);
+    const verdict = ruleOn(judged, state, (kind) => store.streak(project, person, kind));
     getLoggerSafe().info("Write of a chat request judged", {
       chatId, tool: call.toolName, verdict: verdict.verdict, reason: verdict.reason,
     });
@@ -243,12 +247,12 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
     };
   };
 
-  const first = await judge();
+  const first = rule(await judge());
   if (first.verdict.verdict === "approve") return approve(first.judged, first.verdict);
 
   return oneAtATime(root, async (): Promise<ChatWriteRuling> => {
     // Judged again: a question ahead of this one may have changed the answer.
-    const { judged, verdict } = await judge();
+    const { judged, verdict } = rule(await judge());
     if (verdict.verdict === "approve") return approve(judged, verdict);
     if (verdict.verdict === "deny") {
       return { refusal: store.read(root).closed === "refused" ? REFUSED : UNAVAILABLE };
@@ -274,11 +278,13 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
         store.use(taskId!, project, person, kind, true, paths);
       }
     }
-    // One yes covers as many large-change windows as the call needs.
-    const ledger = store.read(root).ledger;
+    // One yes covers as many large-change windows as the call needs, counting
+    // what was booked while the question was open.
+    const { ledger } = store.read(root);
+    const { totals } = againstTotals(judged, ledger);
     const needed = Math.max(
-      Math.ceil(judged.totals.files / BULK_CHANGED_FILES),
-      Math.ceil(judged.totals.deleted / BULK_DELETED_FILES),
+      Math.ceil(totals.files / BULK_CHANGED_FILES),
+      Math.ceil(totals.deleted / BULK_DELETED_FILES),
     ) - 1 - ledger.windows;
     return approve(judged, verdict, earnable.includes("large-change") ? Math.max(1, needed) : 0);
   });

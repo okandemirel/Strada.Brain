@@ -336,15 +336,36 @@ export async function judgeWrite(operations: readonly Operation[], context: Judg
     }
   }
 
+  const totals = { files: 0, deleted: 0 };
+  return againstTotals(
+    { findings, changed: [...changed], deleted: [...deleted], created: [...created], owned, totals },
+    ledger,
+  );
+}
+
+/**
+ * The large-change limit of a judged call, against these totals. Calls of one
+ * task run side by side and judging reads files, so the gate applies this once
+ * more to the ledger as it is when the call is booked. Synchronous for that.
+ */
+export function againstTotals(judged: Judged, ledger: Ledger): Judged {
   const totals = {
-    files: new Set([...ledger.changed, ...changed]).size,
-    deleted: new Set([...ledger.deleted, ...deleted]).size,
+    files: new Set([...ledger.changed, ...judged.changed]).size,
+    deleted: new Set([...ledger.deleted, ...judged.deleted]).size,
   };
   const windows = 1 + ledger.windows;
-  if (changed.size > 0 && (totals.files > BULK_CHANGED_FILES * windows || totals.deleted > BULK_DELETED_FILES * windows)) {
-    ask("large-change", `this task has changed ${totals.files} existing files and deleted ${totals.deleted}`, ...changed);
+  const findings = judged.findings.filter((finding) => finding.kind !== "large-change");
+  if (
+    judged.changed.length > 0 &&
+    (totals.files > BULK_CHANGED_FILES * windows || totals.deleted > BULK_DELETED_FILES * windows)
+  ) {
+    findings.push({
+      kind: "large-change",
+      reason: `this task has changed ${totals.files} existing files and deleted ${totals.deleted}`,
+      paths: judged.changed,
+    });
   }
-  return { findings, changed: [...changed], deleted: [...deleted], created: [...created], owned, totals };
+  return { ...judged, findings, totals };
 }
 
 /** Hashes what the call left behind, for the files whose content is now the task's own. */
