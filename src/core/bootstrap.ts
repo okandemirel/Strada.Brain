@@ -11,6 +11,7 @@ import { indexFrameworkDocs } from "./bootstrap-docrag.js";
 import { withNodeScope } from "../supervisor/node-scope.js";
 import { describeEvidenceShortfall, missingRequiredEvidence } from "../supervisor/required-evidence.js";
 import { taggedTerminalMessage } from "../tasks/terminal-message.js";
+import { leasedBridgeRefusal } from "./strada-mcp-lease-bridge.js";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
@@ -357,7 +358,8 @@ export function createSupervisorExecuteNodeBridge(params: {
         // and delivery still rests on the measured artifacts.
         const unavailable: string[] = [];
         const shortfalls = all.filter((shortfall) => {
-          const offered = params.orchestrator.toolOfferedNow?.(shortfall.tool) ?? { offered: true };
+          const offered = leasedBridgeRefusal(shortfall.tool, result.workerResult?.toolTrace ?? [])
+            ?? params.orchestrator.toolOfferedNow?.(shortfall.tool) ?? { offered: true };
           if (offered.offered) return true;
           unavailable.push(`${shortfall.tool} (${offered.reason ?? "not offered to this run"})`);
           return false;

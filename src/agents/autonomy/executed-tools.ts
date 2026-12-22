@@ -1,4 +1,5 @@
 import type { ToolResult } from "../providers/provider.interface.js";
+import { isVerificationToolName, OTHER_TREE_NOTE_PREFIX } from "./constants.js";
 
 interface BatchOperationInput {
   readonly toolName: string;
@@ -90,7 +91,21 @@ export function parseBatchResults(content: unknown): BatchOutcome[] | null {
   }
 }
 
+/**
+ * The calls a tool result stands for, as the verification trackers count them.
+ * A verifier that answered about another tree verified nothing of this run's.
+ */
 export function expandExecutedToolCalls(
+  toolName: string,
+  input: Record<string, unknown>,
+  result: ToolResult,
+): ExecutedToolCall[] {
+  return everyExecutedCall(toolName, input, result).filter(
+    (call) => !(isVerificationToolName(call.toolName) && call.output.startsWith(OTHER_TREE_NOTE_PREFIX)),
+  );
+}
+
+function everyExecutedCall(
   toolName: string,
   input: Record<string, unknown>,
   result: ToolResult,

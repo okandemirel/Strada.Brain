@@ -13,6 +13,7 @@ import type { ITool, ToolContext, ToolExecutionResult } from "../agents/tools/to
 import type { ToolCategory as BrainToolCategory, ToolMetadata as BrainToolMetadata } from "./tool-registry-types.js";
 import { getLogger } from "../utils/logger.js";
 import { projectPathEscape } from "./strada-mcp-project-boundary.js";
+import { ruleOnLeasedBridgeCall } from "./strada-mcp-lease-bridge.js";
 import { warnIfStradaMcpOutdated } from "./strada-mcp-version-guard.js";
 import { EditorRouterWatch, type WatchedEditorRouter } from "./strada-mcp-router-watch.js";
 
@@ -735,6 +736,12 @@ export class StradaMcpRuntime {
     };
   }
 
+  /** The project the connected Editor has open. */
+  editorProjectPath(): string {
+    const status = this.unityEditorRouter?.getStatus({ includeDiscovered: false });
+    return status?.activeInstance?.projectPath ?? this.config.unityProjectPath;
+  }
+
   getToolAvailability(
     metadata: Pick<
       StradaMcpToolMetadata,
@@ -1340,6 +1347,10 @@ class StradaMcpToolAdapter implements ITool {
       input = { ...input, projectPath: escape.redirect };
       redirectNote = escape.note;
     }
+    const leased = ruleOnLeasedBridgeCall(this.tool, input, context, this.runtime?.editorProjectPath());
+    if (leased && "refuse" in leased) return { content: leased.refuse + fileBasedAlternative(this.name), isError: true };
+    // First, so a reader of the result sees whose tree it is about.
+    if (leased && "note" in leased) redirectNote = [leased.note, redirectNote].filter(Boolean).join("\n");
 
     // Wrap tool invocation with a timeout so misbehaving bridges cannot hang
     // the orchestrator indefinitely.
@@ -1364,15 +1375,16 @@ class StradaMcpToolAdapter implements ITool {
     });
 
     try {
-      const exec = this.tool.execute(
-        coerceDeclaredTypes(input, this.inputSchema),
-        this.runtime?.createToolExecutionContext(context) ?? {
+      const toolContext = this.runtime?.createToolExecutionContext(context) ?? {
           ...context,
           unityBridgeConnected: false,
           // Same reasoning as resolveAllowedPaths: the sandbox is whatever
           // project this call was handed, which under a lease is the workspace.
           allowedPaths: [context.projectPath],
-        },
+        };
+      const exec = this.tool.execute(
+        coerceDeclaredTypes(input, this.inputSchema),
+        leased && "offline" in leased ? { ...toolContext, unityBridgeConnected: false } : toolContext,
       );
       // Defuse losing leg: the rejected promise from the race loser must not
       // bubble up as an unhandled rejection. However this call ends, it stops

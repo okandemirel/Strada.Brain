@@ -123,6 +123,13 @@ export function generatorWrittenFiles(
   return [...new Set(named.filter((f) => COMPILABLE_EXT.has(f.slice(f.lastIndexOf(".")))))];
 }
 
+/**
+ * How a bridge tool's answer begins when the Editor has another copy of the
+ * project open (core/strada-mcp-lease-bridge.ts writes it). A verdict that
+ * starts this way is not about the run's tree.
+ */
+export const OTHER_TREE_NOTE_PREFIX = "[Answered by the Unity Editor on another copy of the project";
+
 export function isVerificationToolName(toolName: string): boolean {
   return VERIFY_TOOLS.has(toolName) || VERIFY_TOOL_NAME_RE.test(toolName);
 }
