@@ -809,7 +809,7 @@ export class V2AgentRunner implements AgentRunner {
               break epochLoop;
             }
             if (refl.terminal || postDispatchVerdict.decision === "done") {
-              terminalReason = refl.reason ?? "done";
+              terminalReason = refl.awaitsAnswer && !isInteractive(mode) ? "blocked:question" : (refl.reason ?? "done");
               // A terminal_failure boundary settles the dispatch with reason
               // "failed"; without this the run's default "completed" made an
               // honest failure report indistinguishable from success.

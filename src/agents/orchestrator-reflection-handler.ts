@@ -64,8 +64,8 @@ import { detectLanguageFromText } from "./orchestrator-text-utils.js";
 
 export type ReflectionLoopAction =
   | { flow: "continue"; newState: AgentState }
-  | { flow: "done"; visibleText: string; newState: AgentState; status?: "blocked" | "completed" | "failed" }
-  | { flow: "blocked"; visibleText: string; status?: "blocked" | "completed" | "failed" };
+  | { flow: "done"; visibleText: string; newState: AgentState; status?: "blocked" | "completed" | "failed"; awaitsAnswer?: boolean }
+  | { flow: "blocked"; visibleText: string; status?: "blocked" | "completed" | "failed"; awaitsAnswer?: boolean };
 
 // ─── Context interfaces ────────────────────────────────────────────────────────
 
@@ -292,7 +292,7 @@ async function completeBgReflectionDone(
     flow: "done",
     visibleText: evaluation.visibleText || "Task completed without output.",
     newState: agentState,
-    status: evaluation.status,
+    status: evaluation.status, awaitsAnswer: evaluation.status === "blocked", // only a plan review blocks here
   };
 }
 
@@ -599,7 +599,7 @@ export async function handleBgReflectionDone(
   const evaluation = await evaluateBgReflectionCompletion(agentState, ctx);
 
   if (evaluation.kind === "blocked") {
-    return { flow: "blocked", visibleText: evaluation.visibleText };
+    return { flow: "blocked", visibleText: evaluation.visibleText, awaitsAnswer: true };
   }
   if (evaluation.kind === "done") {
     return completeBgReflectionDone(agentState, ctx, evaluation);
@@ -664,7 +664,7 @@ export async function handleBgReflectionContinue(
     if (cleanedDraft) {
       const evaluation = await evaluateBgReflectionCompletion(agentState, ctx);
       if (evaluation.kind === "blocked") {
-        return { flow: "blocked", visibleText: evaluation.visibleText };
+        return { flow: "blocked", visibleText: evaluation.visibleText, awaitsAnswer: true };
       }
       if (evaluation.kind === "done") {
         return completeBgReflectionDone(agentState, ctx, evaluation);

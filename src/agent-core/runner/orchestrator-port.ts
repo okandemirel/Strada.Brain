@@ -235,6 +235,8 @@ export interface ReflectionDispatchResult {
   /** True when the dispatch resolved to a terminal DONE (→ spine emits run.ending + breaks). */
   readonly terminal: boolean;
   readonly reason?: string;
+  /** The blocked turn asked something only a person can answer. */
+  readonly awaitsAnswer?: boolean;
   /** step5-parity: true when the dispatched handler (verifier/loop-recovery interventions)
    *  converted the model's DONE into a continuation/replan — the spine must NOT break on the
    *  parse-time ledger "done" verdict in that case (v1's applyVerdict honored the handler). */

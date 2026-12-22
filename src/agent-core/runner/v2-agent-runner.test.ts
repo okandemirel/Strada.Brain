@@ -822,6 +822,32 @@ describe("V2AgentRunner — D1/D2 spine equivalence (reflection decision routing
     expect(result.reason).toBe("blocked:question");
   });
 
+  it.each([
+    ["background", "blocked:question"],
+    ["interactive", "blocked"],
+  ] as const)("a question settled at the REFLECTING boundary names the %s run's reason %s", async (mode, expected) => {
+    const handles = mkPlane();
+    const gateway = new ModelGateway(
+      scriptedStream([
+        mkResponse({ text: "plan", stopReason: "end_turn" }),
+        mkResponse({ text: "", stopReason: "tool_use", toolCalls: [{ id: "tc-1", name: "edit_file", input: {} }] }),
+        mkResponse({ text: "DONE", stopReason: "end_turn" }),
+      ]),
+    );
+    const port = mkPort(mkProvider(), {
+      planTransitionTo: AgentPhase.EXECUTING,
+      toolResults: [{ toolName: "edit_file", toolCallId: "tc-1", success: true }],
+      reflectionDecision: { decision: "DONE", wasOverride: false },
+      reflection: { agentState: createInitialState(), terminal: true, reason: "blocked", awaitsAnswer: true },
+    });
+    const runner = mkRunner(handles.plane, gateway, port, handles.clock);
+
+    const result = await drive(handles.clock, runner.run(mkRequest(), mkIO(mode)));
+
+    expect(result.reason).toBe(expected);
+    expect(result.status).toBe(mode === "background" ? "blocked" : "completed");
+  });
+
   it("D1: a parsed CONTINUE reflection continues the loop instead of force-terminating", async () => {
     const handles = mkPlane();
     const provider = mkProvider();

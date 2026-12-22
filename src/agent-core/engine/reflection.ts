@@ -364,7 +364,7 @@ export async function portDispatchReflection(
     case "done": {
       const notice = takeUnverifiedNotice(chatId, runCtx.taskStartedAtMs);
       await settleVisibleBoundary(deps, params.mode, chatId, runCtx.session, action.visibleText, transcriptLengthBefore, notice);
-      return { agentState: action.newState, terminal: true, reason: action.status ?? "done" };
+      return { agentState: action.newState, terminal: true, reason: action.status ?? "done", ...(action.awaitsAnswer ? { awaitsAnswer: true } : {}) };
     }
     case "blocked": {
       const safe = await settleVisibleBoundary(deps, params.mode, chatId, runCtx.session, action.visibleText, transcriptLengthBefore);
@@ -374,6 +374,7 @@ export async function portDispatchReflection(
           : params.agentState,
         terminal: true,
         reason: action.status ?? "blocked",
+        ...(action.awaitsAnswer ? { awaitsAnswer: true } : {}),
       };
     }
   }
