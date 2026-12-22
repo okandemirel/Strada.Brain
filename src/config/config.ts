@@ -21,6 +21,7 @@ import type { DelegationConfig } from "./subsystem-config-types.js";
 import { getPreset } from "./presets.js";
 import { findRetiredSettings } from "./retired-settings.js";
 import { parseScopeGateMode } from "./scope-gate-mode.js";
+import { campaignConfigFrom, campaignEnvVars, type CampaignEnvVars } from "./campaign-settings.js";
 import type { Config } from "./config-types.js";
 import { configSchema } from "./config-schema.js";
 export * from "./config-types.js";
@@ -608,11 +609,7 @@ export function validateConfig(raw: unknown): ConfigValidationResult {
     mcpServers: rawConfig.mcpServers,
     obsidian: rawConfig.obsidian,
 
-    campaign: {
-      scopeGate: scopeGate.mode,
-      ...(rawConfig.campaignAcceptanceWriter ? { acceptanceWriter: rawConfig.campaignAcceptanceWriter } : {}),
-      maxRequirementRows: rawConfig.campaignMaxRequirementRows,
-    },
+    campaign: campaignConfigFrom(rawConfig, scopeGate.mode),
   };
 
   // Cross-field validation: dashboardPort and websocketDashboardPort must differ when both enabled
@@ -826,7 +823,7 @@ export const secretPatterns: SecretPattern[] = [
 /**
  * Raw environment values - all values are strings or undefined
  */
-interface EnvVars {
+interface EnvVars extends CampaignEnvVars {
   anthropicApiKey: string | undefined;
   anthropicAuthMode: string | undefined;
   anthropicAuthToken: string | undefined;
@@ -1153,10 +1150,6 @@ interface EnvVars {
     vaultPath: string | undefined;
     certPath: string | undefined;
   };
-  // Campaign scope gate
-  campaignScopeGate: string | undefined;
-  campaignAcceptanceWriter: string | undefined;
-  campaignMaxRequirementRows: string | undefined;
 }
 
 /**
@@ -1388,10 +1381,7 @@ function loadFromEnv(env: Record<string, string | undefined>): EnvVars {
       vaultPath: env["OBSIDIAN_VAULT_PATH"],
       certPath: env["OBSIDIAN_CERT_PATH"],
     },
-    // Campaign scope gate
-    campaignScopeGate: env["CAMPAIGN_SCOPE_GATE"],
-    campaignAcceptanceWriter: env["CAMPAIGN_ACCEPTANCE_WRITER"],
-    campaignMaxRequirementRows: env["CAMPAIGN_MAX_REQUIREMENT_ROWS"],
+    ...campaignEnvVars(env),
     logLevel: env["LOG_LEVEL"],
     logFile: env["LOG_FILE"],
     webChannelPort: env["WEB_CHANNEL_PORT"],

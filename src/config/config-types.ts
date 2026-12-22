@@ -22,7 +22,7 @@ import type {
   SupervisorConfig,
   ToolChainConfig,
 } from "./subsystem-config-types.js";
-import type { ScopeGateMode } from "./scope-gate-mode.js";
+import type { CampaignConfig, CampaignEnvVarName } from "./campaign-settings.js";
 
 // =============================================================================
 // ENVIRONMENT VARIABLE TYPES
@@ -369,10 +369,7 @@ export type EnvVarName =
   | "STRADA_VAULT_WRITE_HOOK_BUDGET_MS"
   | "STRADA_VAULT_DEBOUNCE_MS"
 
-  // Campaign scope gate
-  | "CAMPAIGN_SCOPE_GATE"
-  | "CAMPAIGN_ACCEPTANCE_WRITER"
-  | "CAMPAIGN_MAX_REQUIREMENT_ROWS";
+  | CampaignEnvVarName;
 
 /** Environment variable map type */
 export type EnvVarMap = Record<EnvVarName, string | undefined>;
@@ -750,15 +747,7 @@ export interface VaultConfig {
   };
 }
 
-/** The campaign scope gate. */
-export interface CampaignConfig {
-  /** CAMPAIGN_SCOPE_GATE: off (default, today's behaviour), shadow (recorded only) or on. */
-  readonly scopeGate: ScopeGateMode;
-  /** CAMPAIGN_ACCEPTANCE_WRITER: who writes the acceptance checks; absent = auto. */
-  readonly acceptanceWriter?: { readonly provider: string; readonly model?: string };
-  /** CAMPAIGN_MAX_REQUIREMENT_ROWS: rows a ledger holds; the rest are counted and disclosed. */
-  readonly maxRequirementRows: number;
-}
+export type { CampaignConfig };
 
 /** Obsidian vault integration configuration */
 export interface ObsidianConfig {
