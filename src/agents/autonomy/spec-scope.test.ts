@@ -497,3 +497,30 @@ describe("a schedule's later columns do not disqualify it", () => {
     expect(extractScheduledElements(doc)).toEqual([{ unlock: "3", name: "Rake" }]);
   });
 });
+
+describe("an ordinary element schedule is read, whatever numbers its rows", () => {
+  const table = (header: string, ...rows: string[]): string =>
+    [header, header.replace(/[^|]+/g, "---"), ...rows].join("\n");
+
+  it.each([
+    ["a numbered first column", table("| # | Tool |", "| 1 | Reed Rake |", "| 2 | Moss Brush |"), ["Reed Rake", "Moss Brush"]],
+    ["an id column", table("| ID | Visitor |", "| 1 | Grey Heron |"), ["Grey Heron"]],
+    ["'key' inside a header", table("| Garden | Key plant |", "| 1 | Quince |"), ["Quince"]],
+    ["'control' inside a header", table("| Garden | New Control |", "| 1 | Long Press |"), ["Long Press"]],
+    ["a phase column", table("| Phase | Visitor |", "| Phase 1 | Grey Heron |"), ["Grey Heron"]],
+    ["a week column that unlocks", table("| Week | Unlock |", "| Week 1 | Paper Lantern |"), ["Paper Lantern"]],
+    ["headerless garden.bed ids", "| 1.1 | Quince Bed |\n| 1.2 | Reed Bridge |", ["Quince Bed", "Reed Bridge"]],
+    ["dotted ids under a plain header", table("| Bed | Planting |", "| 1.1 | Quince |"), ["Quince"]],
+  ])("%s", (_what, doc, names) => {
+    expect(extractScheduledElements(doc).map((e) => e.name)).toEqual(names);
+  });
+
+  it.each([
+    ["a dated headerless history", "| 1.0 | 2026-01-05 | Shop section |\n| 1.1 | 2026-02-01 | Dusk mode |"],
+    ["a history whose later row reads as a change", "| 1.0 | Economy pass |\n| 1.1 | Removed the dusk mode |"],
+    ["a phase plan", table("| Phase | Goal |", "| Phase 1 | Grey-box the pond |")],
+    ["a numbered task list", table("| # | Task |", "| 1 | Plant the quince |")],
+  ])("%s demands no element", (_what, doc) => {
+    expect(extractScheduledElements(doc)).toEqual([]);
+  });
+});

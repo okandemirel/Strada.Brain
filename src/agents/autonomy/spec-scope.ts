@@ -59,13 +59,22 @@ export { stripCsComments };
 /** Second-cell text that names a person or a role rather than a game element. */
 const NOT_AN_ELEMENT_RE = /\((?:producer|designer|artist|engineer|programmer|lead|qa|pm|owner|manager)\b|\b(?:producer|designer|artist|engineer|programmer|lead|qa|manager)\s*$/i;
 
-/** A header naming a record about the DOCUMENT or the WORK, not a list of game elements. */
+/**
+ * A header cell that, WHOLE, names a record about the document or the work, or
+ * a control list. "Key mechanic" and "New Control" name game content.
+ */
 const ADMIN_HEADER_RE =
-  /(?<![\p{L}])(?:version|revision|date|changes?|changelog|author|reviewer|status|owner|assignee|task|deliverable|deadline|due|estimate|milestone|sprint|week|phase|priority|risk|cost|price|budget|control|key|button|input|action|binding|gesture|shortcut|sürüm|tarih|değişiklik|yazar|görev|teslim|hafta|tuş|kontrol)(?![\p{L}])/iu;
-/** A first column that only numbers the rows. */
-const ROW_NUMBER_HEADER_RE = /^(?:#|no\.?|nr\.?|id|s\.?\s?no\.?|sıra)$/i;
-/** A version ("1.0", "v0.2") or a plan's period ("Week 1") is not when an element arrives. */
-const NOT_AN_ARRIVAL_RE = /^(?:v\s?\d|\d+\.\d|(?:week|sprint|version|ver|rev|phase|hafta)\b)/i;
+  /^(?:(?:change|release|due|start|end)\s+)?(?:version|revision|date|change(?:log)?|author|reviewer|status|owner|assignee|task|deliverable|deadline|due|estimate|milestone|sprint|priority|risk|cost|price|budget|control|key|button|input|action|binding|gesture|shortcut|goal|focus|note|sürüm|tarih|değişiklik|yazar|görev|teslim|hafta|tuş|kontrol)s?(?:\s+(?:date|notes?|list|log))?$/iu;
+/** A first column that makes the table a history or a plan of the work, whatever follows. */
+const RECORD_HEADER_RE = /^(?:version|revision|date|change(?:log)?|milestone|sprint|sürüm|tarih)$/iu;
+/** A period of the game or of the plan: the second column says which. */
+const PERIOD_HEADER_RE = /^(?:week|phase|hafta)$/iu;
+/** A version ("v0.2") or a plan's period ("Week 1") is not when an element arrives. */
+const NOT_AN_ARRIVAL_RE = /^(?:v\s?\d|(?:week|sprint|version|ver|rev|phase|hafta)\b)/i;
+/** "1.0" is a version in a change history and a world and level anywhere else. */
+const DOTTED_ID_RE = /^\d+\.\d/;
+const CHANGE_NOTE_RE =
+  /\|\s*(?:added|removed|cut|changed|updated|fixed|revised|renamed|moved|reworked|rewrote|dropped|clarified|initial|first (?:draft|version)|new draft)\b|(?:eklendi|çıkarıldı|kaldırıldı|güncellendi|değiştirildi|düzeltildi)\s*\||\|\s*(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{2,4})\s*\|/iu;
 const SEPARATOR_ROW_RE = /^\s*\|[\s:|-]*-[\s:|-]*$/;
 
 /**
@@ -73,13 +82,25 @@ const SEPARATOR_ROW_RE = /^\s*\|[\s:|-]*-[\s:|-]*$/;
  * element column), "other", or "unknown" (no header, or words in neither
  * list), where each row still has to look like an arrival. Any numbered table
  * used to be a schedule, so a revision history demanded "Added the shop" as a
- * code identifier and no round could clear it.
+ * code identifier and no round could clear it. A first column that only
+ * numbers the rows says nothing either way.
  */
 function pipeTableKind(header: string): "schedule" | "other" | "unknown" {
   const cells = header.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.replace(/[*_`]/g, "").trim());
-  if (UNLOCK_HEADER_RE.test(cells[0] ?? "") || ELEMENT_HEADER_RE.test(cells[1] ?? "")) return "schedule";
-  if (ROW_NUMBER_HEADER_RE.test(cells[0] ?? "") || cells.slice(0, 2).some((c) => ADMIN_HEADER_RE.test(c))) return "other";
-  return "unknown";
+  const [first = "", second = ""] = cells;
+  if (UNLOCK_HEADER_RE.test(first) || ELEMENT_HEADER_RE.test(second) || UNLOCK_HEADER_RE.test(second)) return "schedule";
+  if (RECORD_HEADER_RE.test(first) || ADMIN_HEADER_RE.test(second)) return "other";
+  return PERIOD_HEADER_RE.test(first) ? "schedule" : "unknown";
+}
+
+/** Do the rows of the table around line `at` read as a history of changes? */
+function recordsChanges(lines: readonly string[], at: number): boolean {
+  let from = at;
+  while (from > 0 && /^\s*\|/.test(lines[from - 1]!)) from--;
+  for (let i = from; i < lines.length && /^\s*\|/.test(lines[i]!); i++) {
+    if (CHANGE_NOTE_RE.test(lines[i]!)) return true;
+  }
+  return false;
 }
 
 /** Blank lines a converter may leave between two rows of one table. */
@@ -233,7 +254,8 @@ export function extractScheduledElements(docText: string, out?: { partial?: bool
     // "Depth 58" — one fixed id shape was the only one recognized
     // (Codex 2026-09-11 B#18, C#29).
     const m = /^\s*\|\s*((?:[A-Za-z][A-Za-z ]{0,9}\s*)?\d{1,4}(?:[.-]\d{1,4})?)\s*\|\s*([^|]+?)\s*\|/.exec(lines[i]!);
-    if (!m || table === "other" || (table === "unknown" && NOT_AN_ARRIVAL_RE.test(m[1]!))) continue;
+    if (!m || table === "other") continue;
+    if (table === "unknown" && (NOT_AN_ARRIVAL_RE.test(m[1]!) || (DOTTED_ID_RE.test(m[1]!) && recordsChanges(lines, i)))) continue;
     const name = m[2]!.trim();
     // A header row repeated inside the table ("| Act 2 | Item |") names a
     // column, not an element.
