@@ -138,3 +138,18 @@ describe("an order that is not plainly about the design is confirmed", () => {
     expect(shared("Implement this", "feature.txt")).toBeUndefined();
   });
 });
+
+describe("finishing or elaborating the document is not plainly building it", () => {
+  it.each([
+    "Finish the GDD",
+    "Complete this document",
+    "Create the design document",
+    "Develop the GDD",
+    "GDD'yi tamamla",
+    "GDD'yi geliştir",
+    "Dokümanı bitir",
+    "Tasarımı yap",
+  ])("%s → asked about, never started", (text) => {
+    expect(shared(text, GDD)).toEqual(atTheGate(GDD));
+  });
+});

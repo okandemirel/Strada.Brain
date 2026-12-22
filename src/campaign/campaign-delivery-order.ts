@@ -19,7 +19,7 @@ const EXTENT =
   String.raw`(?:from|in|per|using|following|based on|according to) ${OBJECT}|` +
   String.raw`(?:on|to|onto) (?:my|the|a|our|this) (?:(?:android|ios) )?(?:phone|device|iphone|ipad|tablet))`;
 
-const BUILD_RE = new RegExp(String.raw`^${OPENER}(?:build|make|develop|implement|create|do|finish|complete)(?: ${OBJECT})?(?: ${EXTENT})*$`, "u");
+const BUILD_RE = new RegExp(String.raw`^${OPENER}(?:build|make|develop|implement|do)(?: ${OBJECT})?(?: ${EXTENT})*$`, "u");
 const WANTED_BUILT_RE = new RegExp(
   String.raw`^(?:i (?:want|need|would like)|i d like) ${OBJECT} (?:built|made|developed|implemented|created)(?: ${EXTENT})*$`,
   "u",
@@ -33,7 +33,7 @@ const EXTENT_ONLY_RE = new RegExp(String.raw`^${EXTENT}(?: ${EXTENT})*$`, "u");
 /** Turkish puts the verb last and chains steps with "-ip" ("geliştirip test edip cihaza kur"). */
 const TR_BUILD =
   "(?:yap|yapıp|yapar mısın|yapabilir misin|geliştir|geliştirip|geliştirir misin|geliştirebilir misin|kodla|kodlayıp|uygula|uygulayıp|" +
-  "bitir|bitirip|tamamla|tamamlayıp|inşa et|inşa edip|hayata geçir|hayata geçirip)";
+  "inşa et|inşa edip|hayata geçir|hayata geçirip)";
 const TR_DELIVERY =
   "(?:test et|test edip|build et|build edip|derle|derleyip|kur|kurup|kurar mısın|yükle|yükleyip|yükler misin|çalıştır|hataları düzelt|hataları düzeltip)";
 const TR_AROUND =
@@ -44,6 +44,16 @@ const whole = (part: string): RegExp => new RegExp(`^(?:${part} )+$`, "u");
 const TR_CLAUSE_RE = whole(`(?:${TR_BUILD}|${TR_DELIVERY}|${TR_AROUND})`);
 const TR_HAS_VERB_RE = new RegExp(`(?:^| )(?:${TR_BUILD}|${TR_DELIVERY})(?= |$)`, "u");
 const TR_HAS_BUILD_RE = new RegExp(`(?:^| )${TR_BUILD}(?= |$)`, "u");
+
+/**
+ * "Develop the GDD", "GDD'yi geliştir", "tasarımı yap": alone, these can ask
+ * for more of the document rather than the game, as BUILD_GDD_TR allows for.
+ */
+const MAY_ELABORATE_THE_DOCUMENT_RE = new RegExp(
+  String.raw`^(?:(?:please|lütfen) )*(?:develop (?:(?:this|that|the|our|my) )?(?:attached )?(?:gdd|game design doc(?:ument)?|design doc(?:ument)?|design|document|doc)|` +
+    String.raw`(?:(?:bu|şu|ekteki) )?(?:gdd(?: yi)?|tasarımı|dokümanı|dosyayı|belgeyi) (?:yap|geliştir|geliştirir misin|geliştirebilir misin))(?: (?:please|lütfen))*$`,
+  "u",
+);
 
 /** "build this?" asks about the build; only a polite opener makes its question mark a request. */
 const POLITE_RE = /(?:^|\s)(?:(?:can|could|would|will)\s+you|mısın|misin)/u;
@@ -63,6 +73,7 @@ export function isDeliveryOrder(caption: string, isLabel: (words: string[]) => b
     .split(STEP_BREAK_RE)
     .map((step) => step.trim().replace(/\s+/g, " "))
     .filter((step) => step !== "");
+  if (steps.length === 1 && MAY_ELABORATE_THE_DOCUMENT_RE.test(steps[0]!)) return false;
   let builds = false;
   for (const step of steps) {
     const turkish = TR_CLAUSE_RE.test(`${step} `) && TR_HAS_VERB_RE.test(step);
