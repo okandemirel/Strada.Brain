@@ -141,9 +141,9 @@ describe("Feature: max_tokens from capabilities", () => {
     });
   }
 
-  it("Claude sends max_tokens=8192", () => {
+  it("Claude's cap is its default model's catalogue limit", () => {
     const claude = new ClaudeProvider("key");
-    expect(claude.capabilities.maxTokens).toBe(8192);
+    expect(claude.capabilities.maxTokens).toBe(128_000);
   });
 });
 

@@ -84,3 +84,23 @@ export const CLAUDE_MODEL_CATALOG: ReadonlyArray<Omit<ModelInfo, "lastUpdated">>
     supportsStreaming: true,
   },
 ];
+
+/**
+ * The cap for a model the rows above do not name. Too high is a 400 on every
+ * call, so it stays at the value every Claude call here has been accepted with.
+ */
+const UNLISTED_CLAUDE_MAX_OUTPUT_TOKENS = 8_192;
+
+/**
+ * The largest `max_tokens` the Anthropic SDK sends without streaming. It refuses
+ * a larger one before the request leaves (an answer expected to take more than
+ * ten minutes, at 128,000 tokens an hour).
+ */
+export const CLAUDE_NONSTREAMING_MAX_TOKENS = Math.floor((128_000 * 10) / 60);
+
+/** The output limit, thinking included, of a model id as configured (dated or not). */
+export function claudeMaxOutputTokens(model: string): number {
+  const undated = model.replace(/-\d{8}$/u, "");
+  const entry = CLAUDE_MODEL_CATALOG.find((row) => row.id === model || row.id === undated);
+  return entry?.maxOutputTokens ?? UNLISTED_CLAUDE_MAX_OUTPUT_TOKENS;
+}

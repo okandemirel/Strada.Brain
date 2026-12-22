@@ -16,6 +16,7 @@ import type {
 import type { MessageContent, TokenUsage } from "./provider-core.interface.js";
 import { getLogger, getLoggerSafe } from "../../utils/logger.js";
 import { repairConversationToolPairing } from "./tool-pairing.js";
+import { CLAUDE_NONSTREAMING_MAX_TOKENS, claudeMaxOutputTokens } from "./claude-model-catalog.js";
 
 /**
  * The Claude model used when nothing configures one. The single source for
@@ -58,8 +59,8 @@ function isClaudeRetryableStatus(status: number, headers: Headers): boolean {
  */
 export class ClaudeProvider implements IAIProvider, IStreamingProvider {
   readonly name = "claude";
-  readonly capabilities: ProviderCapabilities = {
-    maxTokens: 8192,
+  readonly capabilities: ProviderCapabilities;
+  private static readonly BASE_CAPABILITIES: Omit<ProviderCapabilities, "maxTokens"> = {
     streaming: true,
     structuredStreaming: false,
     toolCalling: true,
@@ -98,6 +99,9 @@ export class ClaudeProvider implements IAIProvider, IStreamingProvider {
     }
     this.client = new Anthropic(clientOptions);
     this.model = model;
+    // Per model: `max_tokens` covers thinking and answer together, and these
+    // models think unasked, so one low number cut large tool calls off.
+    this.capabilities = { ...ClaudeProvider.BASE_CAPABILITIES, maxTokens: claudeMaxOutputTokens(model) };
   }
 
   async chat(
@@ -109,6 +113,7 @@ export class ClaudeProvider implements IAIProvider, IStreamingProvider {
     const logger = getLogger();
 
     const request = this.buildRequest(systemPrompt, messages, tools, options?.responseSchema, options?.maxTokens);
+    request.max_tokens = Math.min(request.max_tokens, CLAUDE_NONSTREAMING_MAX_TOKENS);
 
     logger.debug("Claude API call", {
       model: this.model,
@@ -259,7 +264,7 @@ export class ClaudeProvider implements IAIProvider, IStreamingProvider {
     return {
       model: this.model,
       // A caller may ask for less (a retry after a mid-stream drop does), never
-      // more than the configured cap.
+      // more than the model's cap.
       max_tokens: maxTokens !== undefined && maxTokens > 0
         ? Math.min(Math.floor(maxTokens), this.capabilities.maxTokens)
         : this.capabilities.maxTokens,

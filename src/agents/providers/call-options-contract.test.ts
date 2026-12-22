@@ -52,6 +52,7 @@ const { OpenRouterProvider } = await import("./openrouter.js");
 const { OpencodeProvider } = await import("./opencode.js");
 const { GeminiProvider } = await import("./gemini.js");
 const { ClaudeProvider } = await import("./claude.js");
+const { CLAUDE_NONSTREAMING_MAX_TOKENS } = await import("./claude-model-catalog.js");
 const { OllamaProvider } = await import("./ollama.js");
 const { FallbackChainProvider } = await import("./fallback-chain.js");
 
@@ -165,14 +166,19 @@ describe("maxTokens reaches the non-OpenAI adapters", () => {
   });
 
   it("claude: without a per-call cap the configured one is sent", async () => {
-    sdk.__mockCreate.mockResolvedValue({
+    const answer = {
       content: [{ type: "text", text: "ok" }],
       stop_reason: "end_turn",
       usage: { input_tokens: 1, output_tokens: 1 },
-    });
+    };
+    sdk.__mockCreate.mockResolvedValue(answer);
+    sdk.__mockStream.mockReturnValue({ on: vi.fn(), finalMessage: async () => answer });
     const provider = new ClaudeProvider("test-key");
+    await provider.chatStream("sys", USER, [], () => {});
+    expect(sdk.__mockStream.mock.calls[0]![0]).toMatchObject({ max_tokens: provider.capabilities.maxTokens });
+    // Unstreamed, the SDK refuses a larger cap than this before sending.
     await provider.chat("sys", USER, []);
-    expect(sdk.__mockCreate.mock.calls[0]![0]).toMatchObject({ max_tokens: provider.capabilities.maxTokens });
+    expect(sdk.__mockCreate.mock.calls[0]![0]).toMatchObject({ max_tokens: CLAUDE_NONSTREAMING_MAX_TOKENS });
   });
 
   it("ollama: chat() sends num_predict 123", async () => {
