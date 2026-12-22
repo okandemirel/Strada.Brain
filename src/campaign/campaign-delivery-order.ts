@@ -14,12 +14,16 @@ const OPENER =
 const OBJECT =
   String.raw`(?:it|this|that|(?:(?:this|that|the|our|my) )?(?:attached )?(?:(?:whole|entire|full|complete) )?` +
   String.raw`(?:gdd|game design doc(?:ument)?|design doc(?:ument)?|design|document|doc|game|thing|project|attachment))(?: one)?`;
+const FINISHED = String.raw`into an? (?:(?:finished|playable|complete|working|full) )?(?:game|build|app)`;
 const EXTENT =
-  String.raw`(?:end to end|from scratch|from start to finish|all the way(?: through)?|for me|please|pls|now|today|completely|fully|` +
+  String.raw`(?:${FINISHED}|end to end|from scratch|from start to finish|all the way(?: through)?|for me|please|pls|now|today|completely|fully|` +
   String.raw`(?:from|in|per|using|following|based on|according to) ${OBJECT}|` +
   String.raw`(?:on|to|onto) (?:my|the|a|our|this) (?:(?:android|ios) )?(?:phone|device|iphone|ipad|tablet))`;
 
 const BUILD_RE = new RegExp(String.raw`^${OPENER}(?:build|make|develop|implement|do)(?: ${OBJECT})?(?: ${EXTENT})*$`, "u");
+const TURNED_INTO_RE = new RegExp(String.raw`^${OPENER}turn ${OBJECT} ${FINISHED}(?: ${EXTENT})*$`, "u");
+/** A step that only says the document is there: "I've attached the GDD", "ekte GDD var". */
+const ATTACHED_RE = new RegExp(String.raw`^(?:(?:i (?:have )?)?attached ${OBJECT}|ekte (?:gdd|tasarım(?: dokümanı)?) var)$`, "u");
 const WANTED_BUILT_RE = new RegExp(
   String.raw`^(?:i (?:want|need|would like)|i d like) ${OBJECT} (?:built|made|developed|implemented|created)(?: ${EXTENT})*$`,
   "u",
@@ -68,6 +72,7 @@ const STEP_BREAK_RE = /[.,;:!?()\n—–&+]+|(?<![\p{L}])(?:and|then|also|ve|son
 export function isDeliveryOrder(caption: string, isLabel: (words: string[]) => boolean): boolean {
   if (caption.includes("?") && !POLITE_RE.test(caption)) return false;
   const steps = caption
+    .replace(/['’]ve(?![\p{L}])/gu, " have") // "I've": "ve" alone is Turkish "and"
     .replace(/['’-]/g, " ")
     .replace(/(?<![\p{L}])go ahead and(?![\p{L}])/gu, " ")
     .split(STEP_BREAK_RE)
@@ -77,8 +82,8 @@ export function isDeliveryOrder(caption: string, isLabel: (words: string[]) => b
   let builds = false;
   for (const step of steps) {
     const turkish = TR_CLAUSE_RE.test(`${step} `) && TR_HAS_VERB_RE.test(step);
-    if (BUILD_RE.test(step) || WANTED_BUILT_RE.test(step) || (turkish && TR_HAS_BUILD_RE.test(step))) builds = true;
-    else if (!turkish && !DELIVERY_RE.test(step) && !EXTENT_ONLY_RE.test(step) && !isLabel(step.split(" "))) return false;
+    if ([BUILD_RE, TURNED_INTO_RE, WANTED_BUILT_RE].some((re) => re.test(step)) || (turkish && TR_HAS_BUILD_RE.test(step))) builds = true;
+    else if (!turkish && !DELIVERY_RE.test(step) && !EXTENT_ONLY_RE.test(step) && !ATTACHED_RE.test(step) && !isLabel(step.split(" "))) return false;
   }
   return builds;
 }

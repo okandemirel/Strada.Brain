@@ -153,3 +153,14 @@ describe("finishing or elaborating the document is not plainly building it", () 
     expect(shared(text, GDD)).toEqual(atTheGate(GDD));
   });
 });
+
+describe("an order introduced by a word about the attachment is still an order", () => {
+  it.each([
+    "I've attached the GDD. Build the whole game and deploy it to my phone.",
+    "Ekte GDD var, oyunu geliştirip telefonuma yükler misin",
+    "Develop this GDD into a finished game and install it on my device",
+    "Can you turn this GDD into a playable build on my phone?",
+  ])("%s", (text) => {
+    expect(shared(text, GDD)).toEqual(atOnce(GDD));
+  });
+});
