@@ -743,6 +743,25 @@ describe("batches and chains", () => {
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 
+  it("does not judge a read named in a batch or a chain", async () => {
+    const run = gate();
+    const read = { ...run.deleteTool, name: "file_read", metadata: { readOnly: true } };
+    (run.orch as unknown as { addTool(tool: object): void }).addTool(read);
+    run.holds("batch_execute", "file_write");
+    await run.call("batch_execute", { operations: [{ tool: "file_read", input: { path: "notes/a.txt" } }] });
+    await run.call("notes_copy", {}, {}, {
+      ...run.deleteTool,
+      name: "notes_copy",
+      plannedOperations: () => [
+        { tool: "file_read", input: { path: "notes/a.txt" }, unresolved: [] },
+        { tool: "file_write", input: { path: "notes/copy.txt", content: "after" }, unresolved: [] },
+      ],
+    });
+
+    expect(run.asked()).toBe(0);
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(2);
+  });
+
   it("asks once about a batch with steps it would ask about", async () => {
     const run = gate();
     run.holds("batch_execute", "file_edit", "file_delete");
@@ -888,8 +907,12 @@ describe("trust earned by yes answers", () => {
     const run = gate();
     await taskThatDeletes(run, ["1", "2", "3"], "completed");
     let done: { result?: string } = {};
+    // What the channel is sent is the event's text, not the stored row.
+    const sent: string[] = [];
+    run.tasks.on("task:completed", (_task: unknown, result: string) => sent.push(result));
     expect(await askedBy(run, async () => { done = await taskThatDeletes(run, ["4"], "completed"); })).toBe(0);
     expect(done.result).toContain("Approved without asking");
+    expect(sent.at(-1)).toContain("Approved without asking");
   });
 
   it("counts no yes of a task that failed, and a failure starts the count again", async () => {
@@ -979,6 +1002,34 @@ describe("a rerun outside the task manager (/retry of a blocked task)", () => {
 
   it("keeps the no of the task it reruns", async () => {
     const run = await rerunAfter("No");
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.deleteTool.execute).not.toHaveBeenCalled();
+  });
+
+  it("keeps the no when a checkpoint of one of its nodes is continued", async () => {
+    const run = setup({ answer: async () => "No" });
+    await run.send();
+    await run.settled();
+    const task = run.only();
+
+    run.resetScript();
+    put(run.dir, "notes/a.txt");
+    const orch = run.orch as unknown as {
+      checkpointStore: unknown;
+      continueFromCheckpoint(chatId: string, options: object): Promise<{ status: string }>;
+      sessionManager: { sessionLocks: Map<string, Promise<unknown>> };
+    };
+    // A node saves its checkpoints under its own run id.
+    const checkpoint = {
+      taskId: `${task.id}:n1`, chatId: CHAT, userId: SENDER, channelType: "telegram",
+      lastUserMessage: "delete the old notes", stage: "rolling", timestamp: Date.now(), touchedFiles: [],
+    };
+    orch.checkpointStore = { loadByTaskId: async () => checkpoint, clear: async () => {}, save: async () => {} };
+    expect(await orch.continueFromCheckpoint(CHAT, { taskId: checkpoint.taskId, userId: SENDER }))
+      .toMatchObject({ status: "resumed" });
+    await vi.waitFor(() => expect(run.provider.chat.mock.calls.length).toBeGreaterThan(3), { timeout: 10_000 });
+    await orch.sessionManager.sessionLocks.get(CHAT);
 
     expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
     expect(run.deleteTool.execute).not.toHaveBeenCalled();

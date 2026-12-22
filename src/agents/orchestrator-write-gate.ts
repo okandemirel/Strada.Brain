@@ -73,7 +73,7 @@ export function withChatWork<T>(
 
 /** A rerun of a task's request that is no task itself (/retry, a checkpoint resume). */
 export function inChatLineage<T>(taskId: string, run: () => Promise<T>): Promise<T> {
-  return chatScope.run({ continuing: taskId }, run);
+  return chatScope.run({ continuing: taskOfRun(taskId) }, run);
 }
 
 /** The id an interactive run's lineage is kept under. */
@@ -132,6 +132,8 @@ export interface ChatWriteCall {
   readonly input: Record<string, unknown>;
   /** The steps of a batch or a chain; null for a tool that runs only itself. */
   readonly dispatched: BatchParse | null;
+  /** Whether a step writes: a read named in a batch or chain is not judged. */
+  readonly isWrite: (tool: string) => boolean;
   readonly signal?: AbortSignal;
   /** Where this run writes: its lease, or the project. */
   readonly projectPath: string;
@@ -175,10 +177,11 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
   const store = chatWorkStore();
   const taskId = scope?.taskId;
   const task = taskId === undefined ? undefined : store.lineageOf(taskId);
-  // An interactive run is a person's message answered on the spot: no task to settle.
-  const continued = scope?.continuing === undefined ? undefined : store.lineageOf(scope.continuing);
+  // An interactive run is a person's message answered on the spot: no task to
+  // settle. A rerun is in the lineage of the run it repeats.
+  const runId = scope?.continuing ?? call.runId ?? randomUUID();
   const lineage = task ?? (call.mode === "interactive"
-    ? continued ?? { root: lineageOfRun(call.runId ?? randomUUID()), sender: call.userId ?? "" }
+    ? store.lineageOf(runId) ?? { root: lineageOfRun(runId), sender: call.userId ?? "" }
     : undefined);
   if (!lineage || !host.requireConfirmation || handsWorkToSubAgent(call.tool)) return undefined;
 
@@ -190,7 +193,7 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
   const { root } = lineage;
   const project = await canonical(host.sourceProjectPath);
   const operations = call.dispatched?.kind === "ok"
-    ? call.dispatched.operations
+    ? call.dispatched.operations.filter((step) => call.isWrite(step.tool))
     : [{ tool: call.toolName, input: call.input }];
   const judge = async (): Promise<{ judged: Judged; verdict: Verdict }> => {
     const context = { root: call.projectPath, sourceRoot: host.sourceProjectPath };

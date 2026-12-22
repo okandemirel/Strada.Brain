@@ -5736,7 +5736,7 @@ export class Orchestrator {
         mode, chatId, userId: options.userId, runId: this.getTaskExecutionContext()?.taskRunId,
         tool: this.tools.get(activeToolCall.name), toolName: activeToolCall.name, input: activeToolCall.input,
         dispatched: this.dispatchedOperations(activeToolCall.name, activeToolCall.input),
-        signal: options.signal, projectPath: toolContext.projectPath, host: this.chatWriteHost(),
+        signal: options.signal, projectPath: toolContext.projectPath, host: this.chatWriteHost(), isWrite: (name) => this.isWriteOperation(name),
       });
       if (ruling) this.onLiveness?.(); // an answered or expired question is not a hung run
       if (ruling?.refusal !== undefined) {
