@@ -20,8 +20,8 @@
  * those stay ordinary tasks.
  */
 
-import type { IncomingMessage, Attachment } from "../channels/channel-messages.interface.js";
-import { extractDocumentText } from "../agents/tools/document-text.js";
+import type { IncomingMessage } from "../channels/channel-messages.interface.js";
+import { attachedDesignIntent, unreadDocumentIn } from "./campaign-attached-design.js";
 
 export type CampaignIntent =
   | { kind: "idea"; ideaText: string }
@@ -70,7 +70,7 @@ const TR_WOULD_YOU_MAKE = String.raw`yapar\s+mısın(?:ız)?|yapabilir\s+misin(?
  * stands between "oyunu" and its suffix is only the space the name took.
  */
 const TR_GAME_BY_DOCUMENT = String.raw`oyun(?:u|unu)\s+["'\x60“‘”’]*(?:['’](?:y?[ae]\s+göre|[dt][ae]n)|(?:dosya|belge|doküman|döküman)s[ıi]n(?:[ae]\s+göre|[dt][ae]n))(?:\s+(?:baştan\s+sona|sıfırdan))?\s+(?:${TR_MAKE}|${TR_WOULD_YOU_MAKE}|${TR_WOULD_YOU_WRITE}|${TR_DEVELOP}|${TR_CONSTRUCT}|${TR_CODE})`;
-const BUILD_INTENT_RE = new RegExp(
+export const BUILD_INTENT_RE = new RegExp(
   String.raw`(?<![\wçğıöşüÇĞİÖŞÜ])(baştan\s+sona|end[- ]?to[- ]?end|from\s+scratch|sıfırdan|build\s+(this|the|a|my)\s+game|make\s+(this|the|a|my)\s+game|develop\s+(this|the|a|my)\s+game|` +
     String.raw`oyunu?n?u?\s+(${TR_MAKE}|${TR_WOULD_YOU_WRITE}|${TR_DEVELOP}|${TR_CONSTRUCT}|${TR_CODE})|oyun(?:u|unu)\s+(?:${TR_WOULD_YOU_MAKE})|${TR_GAME_BY_DOCUMENT}|oyun\s+(${TR_MAKE}|${TR_DEVELOP}|${TR_WRITE}|${TR_CODE}))(?![\wçğıöşüÇĞİÖŞÜ])`,
   "i",
@@ -88,7 +88,7 @@ const BUILD_INTENT_RE = new RegExp(
 const GDD_ACRONYM_RE = /(?:(?<![\p{L}\p{N}])(?:gdd|Gdd|GDD)|(?<=\p{Ll})(?:Gdd|GDD))s?(?![\p{L}])/u;
 const GDD_SPELLED_RE = /(?<![\p{L}\p{N}])game[\s_-]*design[\s_-]*doc(?:ument)?s?(?![\p{L}])/iu;
 
-function refersToGdd(text: string): boolean {
+export function refersToGdd(text: string): boolean {
   const words = withoutCodeFiles(text);
   return GDD_ACRONYM_RE.test(words) || GDD_SPELLED_RE.test(words);
 }
@@ -133,62 +133,15 @@ function withoutCodeFiles(text: string): string {
   });
 }
 
-/**
- * A caption asking for work on the document itself — fix, proofread,
- * summarize, translate, review, update; düzelt, özetle, çevir, incele,
- * güncelle — not for the game it describes. Turkish verbs take suffixes
- * ("düzeltir misin"), so only their start is bounded.
- */
-const WORK_ON_DOCUMENT_RE = new RegExp(
-  String.raw`(?<![\p{L}])(?:fix|correct|proofread|typos?|review|summari[sz]e|summary|translate|update|edit|check|read|reword|rewrite|shorten|comment\s+on|feedback)(?![\p{L}])` +
-    String.raw`|(?<![\p{L}])(?:düzelt|güncelle|özet|çevir|[iİ]ncele|kontrol\s+e|gözden\s+geçir|kısalt|düzenle|yazım\s+hata|yeniden\s+yaz|oku(?:r|yun(?:uz)?|yabilir|yup)?(?![\p{L}]))`,
-  "iu",
-);
-
 /** A message that is ONLY an idea is long enough to design from. */
 const MIN_IDEA_LENGTH = 40;
-
-function isExtractableDocument(attachment: Attachment): boolean {
-  if (attachment.type !== "document" && attachment.type !== "file") return false;
-  return /\.(docx|odt|rtf|pdf|md|markdown|txt)$/i.test(attachment.name);
-}
 
 export function detectCampaignIntent(msg: IncomingMessage): CampaignIntent | undefined {
   const text = msg.text.trim();
 
   // 1. GDD as an attachment — the strongest, least ambiguous signal.
-  for (const attachment of msg.attachments ?? []) {
-    if (!isExtractableDocument(attachment) || !attachment.data) continue;
-    const extractedText = extractDocumentText(attachment.name, attachment.data);
-    if (extractedText && extractedText.trim().length >= 200) {
-      // A document with real prose + (build intent OR a GDD-shaped name or no text at all).
-      // …UNLESS THE CAPTION ASKS FOR WORK ON THE DOCUMENT: "fix the typo in
-      // this" with Foo_GDD.md attached was an immediate build of the game.
-      const asksForWork = WORK_ON_DOCUMENT_RE.test(text);
-      const prose = proseOf(withoutMarkup(text));
-      // …AND AN ADVERB BESIDE THAT WORK IS NO BUILD: "Read it end to end",
-      // "Rewrite this from scratch" and "bunu baştan sona oku" built the game
-      // from the document they asked to have read or rewritten.
-      const whole = wholeGameRequest(prose);
-      const request = whole === "firm" || asksForWork ? whole : buildRequest(prose);
-      const buildsGame = request === "firm";
-      // …NOR IS A BUILD THE CAPTION TURNS DOWN OR ASKS ABOUT: "Don't build the
-      // game from this yet" built it, through the GDD in the file's name.
-      const declined = !buildsGame && BUILD_INTENT_RE.test(prose);
-      if (!text || buildsGame || (!asksForWork && !declined && (refersToGdd(attachment.name) || refersToGdd(text)))) {
-        return { kind: "gdd-attachment", gddText: extractedText, sourceName: attachment.name };
-      }
-      // …AND ONE ASKED FOR TENTATIVELY, OR REPORTED, IS CONFIRMED AT THE GATE:
-      // "Can we build the game from this?" started nothing, and "When I build
-      // the game from this GDD, Unity crashes" nothing either.
-      if (request === "tentative" && !asksForWork) {
-        return { kind: "gdd-attachment", gddText: extractedText, sourceName: attachment.name, confirm: true };
-      }
-      // The message is about the document it carried, which was read: the
-      // rules below would draft its caption as an idea, or call it unreadable.
-      if (asksForWork || declined) return undefined;
-    }
-  }
+  const attached = attachedDesignIntent(msg, text);
+  if (attached !== null) return attached;
 
   // A DOCUMENT THAT ARRIVED BUT COULD NOT BE READ IS NOT A REASON TO BUILD
   // ANOTHER DESIGN. Every rule below qualifies the document above too, so one
@@ -262,23 +215,6 @@ function intentFromText(text: string): CampaignIntent | undefined {
 
 function toConfirm(design: Design): CampaignIntent {
   return { kind: "gdd-to-confirm", path: design.path, ...(design.others.length > 0 ? { others: design.others } : {}) };
-}
-
-/** The first document the message carried bytes for, and why no design came out of it. */
-function unreadDocumentIn(msg: IncomingMessage): Extract<CampaignIntent, { kind: "gdd-unreadable" }> | undefined {
-  for (const attachment of msg.attachments ?? []) {
-    if ((attachment.type !== "document" && attachment.type !== "file") || !attachment.data) continue;
-    if (!isExtractableDocument(attachment)) {
-      return { kind: "gdd-unreadable", sourceName: attachment.name, reason: "it is not a format a design is read from (PDF, TXT, Markdown, Word, ODT or RTF)" };
-    }
-    const readable = extractDocumentText(attachment.name, attachment.data)?.trim().length ?? 0;
-    return {
-      kind: "gdd-unreadable",
-      sourceName: attachment.name,
-      reason: readable === 0 ? "no text could be read from it" : `only ${readable} characters of text could be read from it`,
-    };
-  }
-  return undefined;
 }
 
 /** What a named design is read from: as text, or through the document extractor (a workbook included). */
@@ -490,7 +426,7 @@ function namedDocumentsIn(text: string): NamedDocument[] {
  * link keeps only its target, so the build is aimed at the document the
  * link opens, ended by the bracket that closed it.
  */
-function withoutMarkup(text: string): string {
+export function withoutMarkup(text: string): string {
   return text
     .replace(/\*/g, " ")
     .replace(/\[([^\]\n]*)\]\(([^()\s]+)\)/g, (_link, label: string, target: string) => `${" ".repeat(label.length + 3)}${target} `);
@@ -510,7 +446,7 @@ function blankSpans(text: string, spans: readonly NamedDocument[]): string {
 }
 
 /** The message's own words: the documents it names blanked, so no file name reads as a verb, a "not" or a full stop. */
-function proseOf(plain: string, named: readonly NamedDocument[] = namedDocumentsIn(plain)): string {
+export function proseOf(plain: string, named: readonly NamedDocument[] = namedDocumentsIn(plain)): string {
   return blankSpans(plain, named);
 }
 
@@ -813,7 +749,7 @@ const TR_MADE_INTO_OR_FIXED_RE = new RegExp(
 );
 
 /** A whole-game build the message asks for (see buildIsAsked), not reported nor made into something. */
-function wholeGameRequest(prose: string): Request | undefined {
+export function wholeGameRequest(prose: string): Request | undefined {
   return strongestRequest(prose, WHOLE_GAME_BUILDS_RE, (m) => {
     // Read in a window, as before a document (BEFORE_WINDOW): past a longer name the build counts as it is.
     const after = prose.slice(m.index + m[0].length, m.index + m[0].length + 2 * BEFORE_WINDOW);
@@ -834,7 +770,7 @@ function wholeGameRequest(prose: string): Request | undefined {
  * yapar mısın?" the first build intent is the adverb alone, its question
  * mark read as a question, and the polite request was lost.
  */
-function buildRequest(prose: string): Request | undefined {
+export function buildRequest(prose: string): Request | undefined {
   const any = strongestRequest(prose, BUILD_INTENTS_RE);
   return any === "firm" ? any : (wholeGameRequest(prose) ?? any);
 }
