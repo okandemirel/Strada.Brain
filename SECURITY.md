@@ -128,6 +128,8 @@ Limits of that statement:
 
 **No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack, at most 30 minutes anywhere), one that cannot be delivered, and a cancel while it is open all deny the operation. After a no or an unanswered question the task, its retries, nodes and sub-agents ask nothing more and deny what they would have asked about; everything the judge approves goes on. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions.
 
+`dm-policy.ts` still defines approval levels, and this judgement reads none of them: nothing calls its `isApprovalRequired`. **always** and **destructive_only**: defined but **not enforced** -- no setting selects them and `setSessionPrefs()` has no caller.
+
 Implementation: `src/agents/write-judge.ts`, `src/agents/orchestrator-write-gate.ts`, `src/tasks/chat-work-store.ts` (in the task database)
 
 ### 7. Tool Output Sanitization (Orchestrator)
