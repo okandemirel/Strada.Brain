@@ -45,13 +45,14 @@ error() {
 }
 success() { log "SUCCESS" "${GREEN}$1${NC}"; }
 
-# Where the runtime keeps its data. MEMORY_DB_PATH is what the application
-# reads (docker-compose sets it to /app/.strada-memory), so the backup must read
-# the same variable: hardcoding ".strada-memory" backed up an empty relative
-# directory whenever the deployment used a volume mounted anywhere else
-# (14F3/D72).
+# Where the runtime keeps its data, set by resolve_roots. Never a default spelled
+# here: a hardcoded or cwd-relative path backed up a directory the application
+# does not use (14F3/D72, persistence-001).
+MEMORY_ROOT=""
+STRADA_HOME_ROOT=""
+
 get_memory_root() {
-    echo "${MEMORY_DB_PATH:-.strada-memory}"
+    echo "$MEMORY_ROOT"
 }
 
 # The PROJECT whose .strada directory holds project-owned databases — today
@@ -68,6 +69,30 @@ get_project_root() {
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_ROOT="${STRADA_INSTALL_ROOT:-$(dirname "$SCRIPT_DIR")}"
 DB_BACKUP_CLI="${INSTALL_ROOT}/dist/core/database-backup.js"
+ROOTS_CLI="${INSTALL_ROOT}/dist/core/backup-roots.js"
+
+# Ask the runtime's own code where its data is (the config root's .env,
+# MEMORY_DB_PATH, STRADA_HOME). It fails when the memory root is missing or holds
+# no database, and main() asks before anything is written, copied off-site or
+# expired.
+resolve_roots() {
+    if [[ ! -f "$ROOTS_CLI" ]]; then
+        error "Backup root resolver missing at $ROOTS_CLI (run 'npm run build')"
+        return 1
+    fi
+    local resolved
+    if ! resolved="$(node "$ROOTS_CLI" 2>&1)"; then
+        error "$resolved"
+        return 1
+    fi
+    MEMORY_ROOT="$(printf '%s\n' "$resolved" | sed -n 's/^memory-root=//p')"
+    STRADA_HOME_ROOT="$(printf '%s\n' "$resolved" | sed -n 's/^strada-home=//p')"
+    if [[ -z "$MEMORY_ROOT" || -z "$STRADA_HOME_ROOT" ]]; then
+        error "Backup root resolver at $ROOTS_CLI named no memory root and Strada home"
+        return 1
+    fi
+    info "Memory root: $MEMORY_ROOT"
+}
 
 # Create backup directory
 setup() {
@@ -110,14 +135,6 @@ backup_databases() {
     local memory_root
     memory_root="$(get_memory_root)"
 
-    # A missing memory root is NOT "nothing to back up": hub bindings
-    # (hub-owners.db) and skill approvals (trusted-skills.db) live in the Strada
-    # home, and the helper inventories that root too (round 10 #22). Returning
-    # here skipped them as well.
-    if [[ ! -d "$memory_root" ]]; then
-        warn "Memory root not found at $memory_root — backing up the Strada home only"
-    fi
-
     if [[ ! -f "$DB_BACKUP_CLI" ]]; then
         error "Database backup helper missing at $DB_BACKUP_CLI (run 'npm run build')"
         return 1
@@ -142,7 +159,7 @@ backup_databases() {
     # must fail the backup, not be skipped with a warning nobody reads.
     # The helper also prints the retained attachment blobs it copied — the bytes
     # the large-attachment rows point at — so they are checksummed like the rest.
-    produced="$(node "$DB_BACKUP_CLI" --source "$memory_root" --dest "$BACKUP_TEMP_DIR" --timestamp "$TIMESTAMP" ${project_args[@]+"${project_args[@]}"})"
+    produced="$(node "$DB_BACKUP_CLI" --source "$memory_root" --strada-home "$STRADA_HOME_ROOT" --dest "$BACKUP_TEMP_DIR" --timestamp "$TIMESTAMP" ${project_args[@]+"${project_args[@]}"})"
 
     # Exit 0 without the receipt means the helper's main() never ran (an entry
     # guard that did not match, a stub left by a broken build). Empty output
@@ -156,7 +173,8 @@ backup_databases() {
         return 1
     fi
     if [[ "$produced" == "$receipt" ]]; then
-        warn "No databases found under $memory_root or the Strada home"
+        error "No databases found under $memory_root or the Strada home; nothing was backed up"
+        return 1
     fi
 
     local count=0
@@ -406,6 +424,11 @@ cleanup_old_backups() {
 
 # Remote sync (optional)
 #
+# Copy, never mirror: the off-site history outlives the local directory. A new,
+# emptied or half-restored BACKUP_DIR (a rebuilt host, a lost volume) must not
+# delete a single remote archive, so neither command removes anything there;
+# off-site retention is set on the remote (persistence-b001).
+#
 # Optional to configure, not to perform: once RCLONE_REMOTE or AWS_S3_BUCKET is
 # set, the off-site copy is part of what "Backup completed" means. A missing
 # tool (a rebuilt host) used to log a warning and report success, so the
@@ -418,7 +441,7 @@ remote_sync() {
         info "Syncing to remote: $RCLONE_REMOTE"
         
         if command -v rclone >/dev/null 2>&1; then
-            rclone sync "$BACKUP_DIR" "$RCLONE_REMOTE" --transfers 4 --checksum
+            rclone copy "$BACKUP_DIR" "$RCLONE_REMOTE" --transfers 4 --checksum
             success "Remote sync completed"
         else
             skipped="${skipped:+$skipped, }$RCLONE_REMOTE (rclone is not installed)"
@@ -483,6 +506,7 @@ main() {
     info "Strada.Brain Backup Starting"
     info "================================"
     
+    resolve_roots
     setup
     backup_databases
     backup_vector_store

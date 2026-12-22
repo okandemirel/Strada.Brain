@@ -51,6 +51,7 @@ describe.skipIf(process.platform === "win32")("scripts started through a symlink
   const cases: Array<{ script: string; inFixture?: boolean; nodeArgs?: string[]; args: string[]; says: RegExp }> = [
     { script: "scripts/restore.mjs", args: [], says: /usage: restore\.mjs/ },
     { script: "src/core/database-backup.ts", nodeArgs: ["--import", "tsx"], args: [], says: /usage: database-backup/ },
+    { script: "src/core/backup-roots.ts", nodeArgs: ["--import", "tsx"], args: ["--help"], says: /usage: backup-roots/ },
     { script: "scripts/audit-env-coverage.mjs", args: [], says: /Env-Var Coverage Audit/ },
     { script: "scripts/ci/live-verify-weights.mjs", args: ["--not-a-flag"], says: /Unknown argument: --not-a-flag/ },
     { script: "scripts/ci/live-verify-providers.mjs", args: ["--not-a-flag"], says: /unexpected argument --not-a-flag/ },

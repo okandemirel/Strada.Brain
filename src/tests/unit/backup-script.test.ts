@@ -8,8 +8,9 @@
  * silently stopped. The KEEP_COUNT branch had the same increment.
  *
  * The run needs no build: STRADA_INSTALL_ROOT points at a throwaway install
- * whose database helper finds nothing (and says so with its receipt, the
- * manifest), and `rclone` and `curl` are stubs that record what they were
+ * whose database helper copies one database (and prints the manifest as its
+ * receipt) and whose root resolver is the real `src/core/backup-roots.ts`, run
+ * through tsx; `rclone`, `aws` and `curl` are stubs that record what they were
  * asked to do.
  *
  * backup-receipt: the script also archived a helper that printed nothing as
@@ -22,7 +23,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -30,35 +31,72 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const roots: string[] = [];
 
-const EMPTY_HELPER = `
+/** A helper that records its arguments, "copies" `databases` and prints the manifest last. */
+function stubHelper(databases: string[]): string {
+  return `
 const dest = process.argv[process.argv.indexOf("--dest") + 1];
 Promise.all([import("node:fs"), import("node:path")]).then(([fs, path]) => {
+  fs.appendFileSync(path.join(__dirname, "calls.log"), JSON.stringify(process.argv.slice(2)) + "\\n");
+  for (const name of ${JSON.stringify(databases)}) {
+    const file = path.join(dest, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "copy");
+    process.stdout.write(file + "\\n");
+  }
   const manifest = path.join(dest, "databases.manifest.json");
   fs.mkdirSync(dest, { recursive: true });
   fs.writeFileSync(manifest, JSON.stringify({ version: 1, roots: {}, databases: [], blobs: [] }) + "\\n");
   process.stdout.write(manifest + "\\n");
 });
 `;
+}
+
+/** dist/core/backup-roots.js of the throwaway install: the real resolver, unbuilt. */
+function rootsShim(): string {
+  const tsx = pathToFileURL(path.join(repoRoot, "node_modules", "tsx", "dist", "esm", "api", "index.mjs")).href;
+  const source = pathToFileURL(path.join(repoRoot, "src", "core", "backup-roots.ts")).href;
+  return `
+import(${JSON.stringify(tsx)})
+  .then(({ tsImport }) => tsImport(${JSON.stringify(source)}, __filename))
+  .then((roots) => { process.exitCode = roots.runBackupRootsCli(process.argv.slice(2)); });
+`;
+}
 
 function makeFixture() {
   const root = mkdtempSync(path.join(os.tmpdir(), "strada-backup-sh-"));
   roots.push(root);
   const installRoot = path.join(root, "install");
   mkdirSync(path.join(installRoot, "dist", "core"), { recursive: true });
-  // The database helper: nothing to back up, and its receipt says so — the
-  // manifest it wrote, printed last, as the real one does.
-  writeFileSync(path.join(installRoot, "dist", "core", "database-backup.js"), EMPTY_HELPER, "utf8");
+  const helper = path.join(installRoot, "dist", "core", "database-backup.js");
+  writeFileSync(helper, stubHelper(["memory/memory.db"]), "utf8");
+  writeFileSync(path.join(installRoot, "dist", "core", "backup-roots.js"), rootsShim(), "utf8");
+  const helperLog = path.join(installRoot, "dist", "core", "calls.log");
+  const stradaHome = path.join(root, "strada-home");
+  const memoryRoot = path.join(root, "memory");
+  mkdirSync(stradaHome);
+  mkdirSync(memoryRoot);
+  writeFileSync(path.join(memoryRoot, "memory.db"), "live", "utf8");
   const bin = path.join(root, "bin");
   mkdirSync(bin);
   const rcloneLog = path.join(root, "rclone.log");
   writeFileSync(path.join(bin, "rclone"), `#!/bin/sh\necho "$*" >> "${rcloneLog}"\n`, { encoding: "utf8", mode: 0o755 });
+  const awsLog = path.join(root, "aws.log");
+  writeFileSync(path.join(bin, "aws"), `#!/bin/sh\necho "$*" >> "${awsLog}"\n`, { encoding: "utf8", mode: 0o755 });
   const curlLog = path.join(root, "curl.log");
   writeFileSync(path.join(bin, "curl"), `#!/bin/sh\necho "$*" >> "${curlLog}"\n`, { encoding: "utf8", mode: 0o755 });
   const backupDir = path.join(root, "backups");
   mkdirSync(backupDir);
   const work = path.join(root, "work");
   mkdirSync(work);
-  return { root, installRoot, bin, rcloneLog, curlLog, backupDir, work };
+  return { root, installRoot, helper, helperLog, stradaHome, memoryRoot, bin, rcloneLog, awsLog, curlLog, backupDir, work };
+}
+
+/** The value the database helper was given for `flag`, or undefined if it never ran. */
+function helperArg(fixture: ReturnType<typeof makeFixture>, flag: string): string | undefined {
+  if (!existsSync(fixture.helperLog)) return undefined;
+  const argv = JSON.parse(readFileSync(fixture.helperLog, "utf8").trim().split("\n").at(-1)!) as string[];
+  const at = argv.indexOf(flag);
+  return at < 0 ? undefined : argv[at + 1];
 }
 
 function webhookCalls(fixture: ReturnType<typeof makeFixture>): string {
@@ -79,7 +117,7 @@ function seedArchive(backupDir: string, name: string, ageDays: number): string {
   return archive;
 }
 
-function runBackup(fixture: ReturnType<typeof makeFixture>, env: Record<string, string>) {
+function runBackup(fixture: ReturnType<typeof makeFixture>, env: Record<string, string | undefined>) {
   const result = spawnSync("bash", [path.join(repoRoot, "scripts", "backup.sh")], {
     cwd: fixture.work,
     env: {
@@ -87,8 +125,12 @@ function runBackup(fixture: ReturnType<typeof makeFixture>, env: Record<string, 
       PATH: `${fixture.bin}${path.delimiter}${process.env["PATH"] ?? ""}`,
       STRADA_INSTALL_ROOT: fixture.installRoot,
       BACKUP_DIR: fixture.backupDir,
-      MEMORY_DB_PATH: path.join(fixture.root, "no-memory"),
-      STRADA_HOME: path.join(fixture.root, "strada-home"),
+      HOME: path.join(fixture.root, "home"),
+      STRADA_SOURCE_CHECKOUT: "",
+      STRADA_LAUNCH_CWD: "",
+      UNITY_PROJECT_PATH: "",
+      MEMORY_DB_PATH: fixture.memoryRoot,
+      STRADA_HOME: fixture.stradaHome,
       RCLONE_REMOTE: "offsite:strada",
       AWS_S3_BUCKET: "",
       DISCORD_WEBHOOK_URL: "",
@@ -116,7 +158,7 @@ describe.skipIf(process.platform === "win32")("scripts/backup.sh retention", () 
       expect(existsSync(`${archive}.sha256`)).toBe(false);
     }
     expect(output).toContain("Deleted 2 old backup(s)");
-    expect(readFileSync(fixture.rcloneLog, "utf8")).toContain(`sync ${fixture.backupDir} offsite:strada`);
+    expect(readFileSync(fixture.rcloneLog, "utf8")).toContain(`copy ${fixture.backupDir} offsite:strada`);
     // Today's archive was written and kept.
     expect(readdirSync(fixture.backupDir).filter((f) => /^backup_.*\.tar\.gz$/.test(f))).toHaveLength(1);
   });
@@ -128,7 +170,26 @@ describe.skipIf(process.platform === "win32")("scripts/backup.sh retention", () 
     expect(status, output).toBe(0);
     for (const archive of older) expect(existsSync(archive), archive).toBe(false);
     expect(readdirSync(fixture.backupDir).filter((f) => /^backup_.*\.tar\.gz$/.test(f))).toHaveLength(1);
-    expect(readFileSync(fixture.rcloneLog, "utf8")).toContain("sync");
+    expect(readFileSync(fixture.rcloneLog, "utf8")).toContain("copy");
+  });
+
+  describe("scripts/backup.sh never deletes off-site archives (persistence-b001)", () => {
+    // A rebuilt host or a lost backup volume leaves a local directory holding only
+    // today's archive. Mirroring it removed every older off-site one.
+    it("only copies to the remotes from a new, empty backup directory", () => {
+      const fixture = makeFixture();
+      const backupDir = path.join(fixture.root, "fresh-volume");
+      const { status, output } = runBackup(fixture, { BACKUP_DIR: backupDir, AWS_S3_BUCKET: "strada-offsite" });
+      expect(status, output).toBe(0);
+      const rclone = readFileSync(fixture.rcloneLog, "utf8").trim().split("\n");
+      expect(rclone).toHaveLength(1);
+      expect(rclone[0]).toMatch(/^copy /);
+      expect(rclone[0]).not.toMatch(/--delete/);
+      const aws = readFileSync(fixture.awsLog, "utf8").trim().split("\n");
+      expect(aws).toHaveLength(1);
+      expect(aws[0]).toMatch(/^s3 sync /);
+      expect(aws[0]).not.toMatch(/--delete/);
+    });
   });
 });
 
@@ -138,7 +199,7 @@ describe.skipIf(process.platform === "win32")("scripts/backup.sh says when it di
     // stub left by a broken build) prints nothing and exits 0. That was read
     // as "No databases found" and archived as a good backup.
     const fixture = makeFixture();
-    writeFileSync(path.join(fixture.installRoot, "dist", "core", "database-backup.js"), "", "utf8");
+    writeFileSync(fixture.helper, "", "utf8");
     const { status, output } = runBackup(fixture, {});
     expect(status, output).not.toBe(0);
     expect(output).toMatch(/without its receipt/);
@@ -147,11 +208,23 @@ describe.skipIf(process.platform === "win32")("scripts/backup.sh says when it di
     expect(archives(fixture.backupDir)).toEqual([]);
   });
 
-  it("accepts the helper's explicit empty receipt as a backup of nothing", () => {
+  it("fails when the helper's receipt lists no database at all", () => {
+    const fixture = makeFixture();
+    writeFileSync(fixture.helper, stubHelper([]), "utf8");
+    const { status, output } = runBackup(fixture, {});
+    expect(status, output).not.toBe(0);
+    expect(output).toMatch(/No databases found/);
+    expect(output).not.toMatch(/Backup completed/);
+    expect(webhookCalls(fixture)).not.toMatch(/Backup success/);
+    expect(webhookCalls(fixture), output).toMatch(/Backup failure/);
+    expect(archives(fixture.backupDir)).toEqual([]);
+  });
+
+  it("reports success once the databases are copied", () => {
     const fixture = makeFixture();
     const { status, output } = runBackup(fixture, {});
     expect(status, output).toBe(0);
-    expect(output).toMatch(/No databases found/);
+    expect(output).toContain("Database backed up: memory/memory.db");
     expect(webhookCalls(fixture)).toMatch(/Backup success/);
   });
 
@@ -166,7 +239,7 @@ describe.skipIf(process.platform === "win32")("scripts/backup.sh says when it di
 
   it("tells the webhook when a run fails", () => {
     const fixture = makeFixture();
-    rmSync(path.join(fixture.installRoot, "dist", "core", "database-backup.js"));
+    rmSync(fixture.helper);
     const { status, output } = runBackup(fixture, {});
     expect(status, output).not.toBe(0);
     const calls = webhookCalls(fixture);
@@ -209,5 +282,65 @@ describe.skipIf(process.platform === "win32")("scripts/backup.sh says when it di
     expect(calls).not.toMatch(/Backup success/);
     // The local archive was made and verified; only the off-site copy is missing.
     expect(archives(fixture.backupDir)).toHaveLength(1);
+  });
+
+  describe("scripts/backup.sh backs up the memory root the runtime uses (persistence-001)", () => {
+    /** Nothing archived, nothing sent off-site, no expired archive removed, and the webhook told. */
+    function expectRefused(fixture: ReturnType<typeof makeFixture>, env: Record<string, string | undefined>, says: RegExp) {
+      const expired = seedArchive(fixture.backupDir, "backup_20000101_000000", 40);
+      const { status, output } = runBackup(fixture, env);
+      expect(status, output).not.toBe(0);
+      expect(output).toMatch(says);
+      expect(output).not.toMatch(/Backup completed/);
+      expect(archives(fixture.backupDir)).toEqual([path.basename(expired)]);
+      expect(existsSync(fixture.rcloneLog)).toBe(false);
+      expect(webhookCalls(fixture), output).toMatch(/Backup failure/);
+      expect(webhookCalls(fixture)).toMatch(says);
+      expect(webhookCalls(fixture)).not.toMatch(/Backup success/);
+    }
+
+    it("fails when the memory root does not exist", () => {
+      const fixture = makeFixture();
+      expectRefused(fixture, { MEMORY_DB_PATH: path.join(fixture.root, "no-memory") }, /Memory root not found/);
+    });
+
+    it("fails when the memory root holds no database", () => {
+      const fixture = makeFixture();
+      rmSync(path.join(fixture.memoryRoot, "memory.db"));
+      writeFileSync(path.join(fixture.memoryRoot, "chunks.json"), "[]", "utf8");
+      expectRefused(fixture, {}, /No database under the memory root/);
+    });
+
+    it("reads MEMORY_DB_PATH from the config root's .env, whatever directory it runs from", () => {
+      const fixture = makeFixture();
+      writeFileSync(path.join(fixture.stradaHome, ".env"), `MEMORY_DB_PATH=${fixture.memoryRoot}\n`, "utf8");
+      const { status, output } = runBackup(fixture, { MEMORY_DB_PATH: undefined });
+      expect(status, output).toBe(0);
+      expect(helperArg(fixture, "--source")).toBe(fixture.memoryRoot);
+    });
+
+    it("resolves a relative MEMORY_DB_PATH against the config root, not the caller's directory", () => {
+      const fixture = makeFixture();
+      const store = path.join(fixture.stradaHome, "state");
+      mkdirSync(store);
+      writeFileSync(path.join(store, "tasks.db"), "live", "utf8");
+      const { status, output } = runBackup(fixture, { MEMORY_DB_PATH: "state" });
+      expect(status, output).toBe(0);
+      expect(helperArg(fixture, "--source")).toBe(store);
+    });
+
+    it("takes STRADA_HOME from a source checkout's .env for both roots", () => {
+      const fixture = makeFixture();
+      mkdirSync(path.join(fixture.installRoot, ".git"));
+      const home = path.join(fixture.root, "named-home");
+      const store = path.join(home, ".strada-memory");
+      mkdirSync(store, { recursive: true });
+      writeFileSync(path.join(store, "memory.db"), "live", "utf8");
+      writeFileSync(path.join(fixture.installRoot, ".env"), `STRADA_HOME=${home}\n`, "utf8");
+      const { status, output } = runBackup(fixture, { STRADA_HOME: undefined, MEMORY_DB_PATH: undefined });
+      expect(status, output).toBe(0);
+      expect(helperArg(fixture, "--source")).toBe(store);
+      expect(helperArg(fixture, "--strada-home")).toBe(home);
+    });
   });
 });

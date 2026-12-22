@@ -893,10 +893,11 @@ describe("the CLI scripts/backup.sh calls", () => {
 describe("scripts/backup.sh", () => {
   const script = readFileSync(path.join(repoRoot, "scripts", "backup.sh"), "utf8");
 
-  it("takes the memory root from MEMORY_DB_PATH instead of hardcoding the volume", () => {
-    expect(script).toMatch(/MEMORY_DB_PATH/);
-    // The default stays the same, but it IS a default now.
-    expect(script).toMatch(/MEMORY_DB_PATH:-\.strada-memory/);
+  it("asks the runtime's own resolver for the memory root instead of hardcoding it", () => {
+    // MEMORY_DB_PATH, the config root's .env and STRADA_HOME all move it
+    // (backup-script.test.ts runs each); a default spelled here would not follow.
+    expect(script).toMatch(/dist\/core\/backup-roots\.js/);
+    expect(script).not.toMatch(/:-\.strada-memory/);
   });
 
   it("never copies a database with cp", () => {
@@ -920,15 +921,13 @@ describe("scripts/backup.sh", () => {
     expect(script).toMatch(/database-backup\.js/);
   });
 
-  it("does not abandon the backup when the memory root is absent (#22)", () => {
-    // The databases that hold hub bindings and skill approvals live in the
-    // Strada home, so "no memory directory" is not "nothing to back up". The
-    // early `return 0` on a missing memory root skipped those too.
-    const fn = /backup_databases\(\)\s*\{[\s\S]*?\n\}/.exec(script)?.[0] ?? "";
-    expect(fn, "backup_databases() not found").not.toBe("");
-    const memoryGuard = /!\s*-d\s+"\$memory_root"[\s\S]{0,200}?\n\s*fi/.exec(fn)?.[0] ?? "";
-    expect(memoryGuard, "no missing-memory-root branch at all").not.toBe("");
-    expect(memoryGuard).not.toMatch(/return\s+0/);
+  it("never reports success for a run whose memory root is absent (#22)", () => {
+    // The early `return 0` on a missing memory root skipped the Strada home's
+    // databases too and still said "Backup completed". The run now stops in
+    // resolve_roots, which fails it (backup-script.test.ts runs that).
+    const main = /\nmain\(\)\s*\{[\s\S]*?\n\}/.exec(script)?.[0] ?? "";
+    expect(main.indexOf("resolve_roots")).toBeGreaterThan(-1);
+    expect(main.indexOf("resolve_roots")).toBeLessThan(main.indexOf("backup_databases"));
   });
 });
 

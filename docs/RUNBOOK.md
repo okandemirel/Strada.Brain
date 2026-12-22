@@ -180,6 +180,32 @@ it runs in the background, and sets no persona or autonomy for anyone (use
 the operator included, and a failed campaign then revives only by itself.
 Each named id must also be admitted by the channel's allowlist.
 
+## 6d. Backups (`scripts/backup.sh`)
+
+Run it from a built checkout (`npm run build`). Settings of the script itself
+(`BACKUP_DIR`, `RETENTION_DAYS`, `KEEP_COUNT`, `RCLONE_REMOTE`, `AWS_S3_BUCKET`,
+webhooks) and `UNITY_PROJECT_PATH` are read from its environment only.
+
+**Which data.** The memory root and the Strada home are resolved the way the
+runtime resolves them, from any directory: the config root's `.env`,
+`MEMORY_DB_PATH` and `STRADA_HOME`, with the environment winning over `.env`. A
+relative `MEMORY_DB_PATH` is relative to the config root. The run prints the
+memory root it chose.
+
+**When it fails.** A memory root that does not exist or holds no database fails
+the run (non-zero exit, failure webhook). That run writes no archive, the Strada
+home's databases included, sends nothing off-site and expires nothing.
+
+**Off-site copies are never deleted.** The script runs `rclone copy` and
+`aws s3 sync` without `--delete`. `RETENTION_DAYS` and `KEEP_COUNT` apply to
+`BACKUP_DIR` only, so set an age rule on the remote itself (for example a bucket
+lifecycle rule), or it grows without bound.
+
+**Upgrading.** If you relied on the rclone remote being trimmed to match
+`BACKUP_DIR`, add that age rule. Run the script once by hand and check the
+`Memory root:` line: a cron job that used to succeed against the wrong directory
+now fails.
+
 ## 7. Checks you can run yourself
 
 Each of these PERFORMS the thing it reports, and each says NOT MEASURED (never
