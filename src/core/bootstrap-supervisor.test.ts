@@ -720,3 +720,52 @@ describe("the node bridge carries how the worker's run ended", () => {
     expect(result.infrastructureFault).toBeUndefined();
   });
 });
+
+// What a finished dependency was asked to do, and what it reported, reach the
+// node's prompt as context. They are not instructions to this node: a
+// dependency saying "via unity_scene_build" used to demand that tool of every
+// node downstream of it, and reject the ones that rightly never called it.
+describe("supervisor evidence gate reads the node's own task", () => {
+  const dependency = {
+    id: "node-a",
+    task: "Run unity_scene_build to assemble the lighthouse scene",
+    status: "completed",
+    result: "Created it via unity_scene_build. Checked with unity_create_scene too.",
+  };
+  const runNode = async (task: string) => {
+    const runWorkerEnvelope = vi.fn().mockResolvedValue({
+      output: "The button is wired.",
+      workerResult: { status: "completed", reason: "end_turn", toolTrace: [] },
+    });
+    const bridge = createSupervisorExecuteNodeBridge({
+      backgroundExecutor: { runWorkerEnvelope } as any,
+      orchestrator: {
+        toolOfferedNow: (name: string) =>
+          name === "unity_create_scene" ? { offered: false, reason: "bridge not connected" } : { offered: true },
+        offeredToolNames: () => ["unity_scene_build"],
+      } as any,
+      defaultChannelType: "cli",
+    });
+    const result = await bridge(
+      { id: "node-b", task, dependsOn: ["node-a"] } as any,
+      { chatId: "chat-1", taskRunId: "taskrun_parent", goalTree: { rootId: "root", nodes: new Map([["node-a", dependency]]) } } as any,
+      new AbortController().signal,
+    );
+    return { result, prompt: String(runWorkerEnvelope.mock.calls[0]![1].prompt) };
+  };
+
+  it("demands nothing of a node for a tool only its dependency names", async () => {
+    const { result, prompt } = await runNode("Wire the start button");
+
+    expect(prompt).toContain("Created it via unity_scene_build.");
+    expect(result.status).toBe("ok");
+    expect(prompt).not.toContain("TOOLS THIS RUN DOES NOT HAVE");
+  });
+
+  it("still demands the tool the node's own task says to run", async () => {
+    const { result } = await runNode("Run unity_playthrough and report its verdict");
+
+    expect(result.status).toBe("failed");
+    expect(result.output).toContain("unity_playthrough");
+  });
+});

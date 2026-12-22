@@ -250,7 +250,7 @@ export function createSupervisorExecuteNodeBridge(params: {
       // IS offered for the same job; the substitute is chosen by the worker,
       // not by us.
       const nodePromptWithTools = ((): string => {
-        const named = [...new Set([...promptWithBudget.matchAll(/\b([a-z][a-z0-9]*_[a-z0-9_]+)\b/g)].map((m) => m[1]!))];
+        const named = [...new Set([...node.task.matchAll(/\b([a-z][a-z0-9]*_[a-z0-9_]+)\b/g)].map((m) => m[1]!))];
         const missing = named
           .map((name) => ({ name, ...(params.orchestrator.toolOfferedNow?.(name) ?? { offered: true }) }))
           .filter((t) => !t.offered);
@@ -342,10 +342,10 @@ export function createSupervisorExecuteNodeBridge(params: {
 
       // Evidence the task demanded by name (see supervisor/required-evidence.ts):
       // a "completed" run whose trace holds no successful call of a tool the
-      // prompt says to run is not done — measured 2026-09-10 18:17, a mission
+      // node's OWN task says to run is not done — measured 2026-09-10 18:17, a mission
       // was approved three minutes after resubmission without its play-through.
       if (result.workerResult?.status === "completed") {
-        const all = missingRequiredEvidence(promptWithBudget.replace(nodePrompt, () => node.task), result.workerResult.toolTrace ?? []); // not the dependencies' reports
+        const all = missingRequiredEvidence(node.task, result.workerResult.toolTrace ?? []);
         // A TOOL THE RUN WAS NEVER OFFERED cannot be evidence for anyone.
         // Measured live 2026-09-12: the Unity Editor was not running, so 76
         // bridge-gated tools were hidden from agents, and a node the plan told
