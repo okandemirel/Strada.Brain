@@ -147,11 +147,15 @@ export class ClaudeProvider implements IAIProvider, IStreamingProvider {
     stream.on("text", (text) => {
       onChunk(text);
     });
-    // Thinking and tool-call arguments stream no text. Every event is reported as
+    // Thinking and tool-call arguments stream no text. Their events are reported as
     // an empty chunk, which the chain and the watchdogs read as "still alive".
-    // Every event, not only deltas: thinking whose text is withheld sends a block
-    // start and then nothing until its signature (the SDK drops pings).
-    stream.on("streamEvent", () => onChunk(""));
+    // Block starts too, not only deltas: thinking whose text is withheld sends one
+    // and then nothing until its signature (the SDK drops pings). Not the opening
+    // `message_start`: it carries no output, and the chain's first-response timer
+    // does not come back once a chunk has cleared it.
+    stream.on("streamEvent", (event) => {
+      if (event.type !== "message_start") onChunk("");
+    });
 
     const response = await stream.finalMessage();
     return this.parseResponse(response);

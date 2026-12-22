@@ -158,6 +158,25 @@ describe("Claude streams without visible text are alive", () => {
     expect(backupChat).toHaveBeenCalledTimes(1);
     expect(onModelUnresponsive).toHaveBeenCalledTimes(1);
   });
+
+  it("a stream that opens and then only pings is still aborted", async () => {
+    const stream = liveStream();
+    const { chain, backupChat, onModelUnresponsive } = chainOf(new ClaudeProvider("sk-ant-test"));
+    const { answer } = ask(chain);
+    await pass(0);
+
+    // The opening event carries no model output: the server accepted the request.
+    stream.send(CLAUDE_START);
+    for (let i = 0; i < 4; i++) {
+      await pass(BUDGET_MS / 2);
+      stream.send(claudeEvent({ type: "ping" }));
+    }
+    await pass(0);
+
+    expect(backupChat).toHaveBeenCalledTimes(1);
+    expect(onModelUnresponsive).toHaveBeenCalledTimes(1);
+    await expect(answer).resolves.toMatchObject({ text: "backup" });
+  });
 });
 
 const completionChunk = (delta: Record<string, unknown>, finishReason: string | null = null) =>
@@ -186,5 +205,18 @@ describe.each([
     expect(backupChat).not.toHaveBeenCalled();
     expect(onModelUnresponsive).not.toHaveBeenCalled();
     expect(chunks.join("")).toBe("");
+  });
+
+  it("an opening chunk with an empty tool-call list is not proof of life", async () => {
+    const stream = liveStream();
+    const { chain, backupChat } = chainOf(make());
+    const { answer } = ask(chain);
+    await pass(0);
+
+    stream.send(completionChunk({ role: "assistant", content: "", tool_calls: [] }));
+    await pass(BUDGET_MS * 2);
+
+    expect(backupChat).toHaveBeenCalledTimes(1);
+    await expect(answer).resolves.toMatchObject({ text: "backup" });
   });
 });

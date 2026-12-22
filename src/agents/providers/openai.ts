@@ -464,7 +464,7 @@ export class OpenAIProvider implements IAIProvider, IStreamingProvider {
               onChunk("");
             }
 
-            if (delta?.tool_calls) {
+            if (delta?.tool_calls?.length) {
               accumulateToolCallDeltas(toolCallAccumulator, delta.tool_calls);
               onChunk(""); // a tool-only turn streams nothing else that shows it is alive
             }

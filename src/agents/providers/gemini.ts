@@ -195,7 +195,7 @@ export class GeminiProvider extends OpenAIProvider {
               onChunk(delta.content);
             }
 
-            if (delta?.tool_calls) {
+            if (delta?.tool_calls?.length) {
               onChunk(""); // a tool-only turn streams nothing else that shows it is alive
               for (const tc of delta.tool_calls) {
                 const idx = tc.index ?? 0;
