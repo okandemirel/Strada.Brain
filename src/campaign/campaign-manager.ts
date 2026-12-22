@@ -46,7 +46,7 @@ import {
 } from "./requirement-identity.js";
 import { forCampaign } from "./campaign-billing.js";
 import type { CampaignStorage } from "./campaign-storage.js";
-import { detectCampaignIntent } from "./campaign-intake.js";
+import { alsoOffered, detectCampaignIntent } from "./campaign-intake.js";
 import { extractDocumentText, RICH_DOCUMENT_EXTENSIONS } from "../agents/tools/document-text.js";
 import { projectRelativeTarget } from "../security/path-guard.js";
 import { assessSceneHygiene, renderSceneHygiene } from "./scene-hygiene.js";
@@ -1563,7 +1563,7 @@ export class CampaignManager {
           const kept = held.gddPath !== undefined ? `, kept as \`${held.gddPath}\`` : "";
           await this.tell(
             held,
-            `GDD received (${intent.sourceName})${kept} — but the message did not plainly ask to build it, so I am asking first. ${CONFIRM_GATE_REPLY}`,
+            `GDD received (${intent.sourceName})${kept} — but the message did not plainly ask to build it, so I am asking first.${alsoOffered("attached", intent.others)} ${CONFIRM_GATE_REPLY}`,
           );
           return true;
         }
@@ -1610,10 +1610,7 @@ export class CampaignManager {
         const campaign = this.holdAtApprovalGate(ctx, msg.text, found.text, found.path);
         const kept = campaign.gddPath !== undefined && campaign.gddPath !== found.source ? `, its text kept as \`${campaign.gddPath}\`` : "";
         const newest = intent.path === undefined ? " (the newest GDD under docs/)" : "";
-        // A few by name: a long message can offer thousands, and the gate is one chat message.
-        const also = intent.others ?? [];
-        const more = also.length > 5 ? ` and ${also.length - 5} more` : "";
-        const others = also.length > 0 ? ` You also named ${also.slice(0, 5).map((path) => `\`${path}\``).join(", ")}${more}.` : "";
+        const others = alsoOffered("named", intent.others);
         await this.tell(
           campaign,
           `I would build the game from \`${found.source}\`${newest}${kept} — but the message did not plainly point the build at it, so I am asking first.${others} ` +

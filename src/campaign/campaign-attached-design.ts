@@ -6,7 +6,19 @@
 
 import type { IncomingMessage, Attachment } from "../channels/channel-messages.interface.js";
 import { extractDocumentText } from "../agents/tools/document-text.js";
-import { BUILD_INTENT_RE, nameSaysDesign, proseOf, speaksOfTheGdd, wholeGameRequest, withoutMarkup, type CampaignIntent } from "./campaign-intake.js";
+import {
+  BUILD_INTENT_RE,
+  documentWords,
+  isNeverTheDesign,
+  isSupportDocument,
+  nameSaysDesign,
+  proseOf,
+  speaksOfTheGdd,
+  turnedAway,
+  wholeGameRequest,
+  withoutMarkup,
+  type CampaignIntent,
+} from "./campaign-intake.js";
 import { captionForm, SAYS_SOMETHING_ELSE_RE } from "./campaign-caption.js";
 
 /**
@@ -26,50 +38,110 @@ function isExtractableDocument(attachment: Attachment): boolean {
   return /\.(docx|odt|rtf|pdf|md|markdown|txt)$/i.test(attachment.name);
 }
 
+/** An attachment with bytes, and the text read from it when there is enough of it to be a design. */
+interface Attached {
+  name: string;
+  gddText: string | undefined;
+}
+
+/** Words of a file name that are no name for it in a caption: "the GDD" and "the game" speak of the design itself. */
+const GENERIC_NAME_WORDS = new Set(["the", "gdd", "game", "design", "doc", "document", "oyun", "tasarım"]);
+
 /**
- * What the attached document means for this message: a campaign intent,
- * `undefined` for an ordinary task about it, or `null` when no attachment
- * settles it and the text rules read the message.
+ * Whether the caption turns this attachment away ("ignore the attached notes",
+ * "notes.txt'yi kullanma"), read as a named path's clause is (turnedAway). A
+ * design is turned away by its file name only: "no lantern mechanics" says
+ * nothing against Lantern_GDD.
+ */
+function turnedAwayByName(text: string, name: string): boolean {
+  const caption = text.toLowerCase();
+  const file = name.toLowerCase();
+  const words = nameSaysDesign(name) ? [] : documentWords(name);
+  const calls = [file, file.replace(/\.[^.]+$/, ""), ...words, "attachment", "attached file"].filter((call) => call.length > 2 && !GENERIC_NAME_WORDS.has(call));
+  return calls.some((call) => {
+    const at = caption.indexOf(call);
+    return at >= 0 && turnedAway(caption, { at, end: at + call.length });
+  });
+}
+
+/**
+ * The attachment that is the design, and the others that could be — chosen as
+ * among named paths: one that sits beside a design (a style sheet, a
+ * changelog, build instructions, a readme) only when nothing else is there,
+ * a GDD before any other design name, a design name before any other. It is
+ * `sure` only when exactly one could be it.
+ */
+function designAmongAttached<T extends Attached>(docs: readonly T[]): { design: T; sure: boolean; others: string[] } {
+  const holding = docs.filter((doc) => !isNeverTheDesign(doc.name));
+  const plain = holding.filter((doc) => !isSupportDocument(doc.name));
+  const pool = plain.length > 0 ? plain : holding.length > 0 ? holding : docs;
+  const gdds = pool.filter((doc) => speaksOfTheGdd(doc.name));
+  const named = gdds.length > 0 ? gdds : pool.filter((doc) => nameSaysDesign(doc.name));
+  const could = named.length > 0 ? named : pool;
+  const design = could[0]!;
+  return { design, sure: could.length === 1 && holding.length > 0, others: could.slice(1).map((doc) => doc.name) };
+}
+
+/**
+ * What the attached documents mean for this message: a campaign intent,
+ * `undefined` for an ordinary task about them, or `null` when none was read
+ * and the text rules read the message.
  */
 export function attachedDesignIntent(msg: IncomingMessage, text: string): CampaignIntent | undefined | null {
+  const attached: Attached[] = [];
   for (const attachment of msg.attachments ?? []) {
-    if (!isExtractableDocument(attachment) || !attachment.data) continue;
-    const extractedText = extractDocumentText(attachment.name, attachment.data);
-    if (extractedText && extractedText.trim().length >= 200) {
-      const asksForWork = WORK_ON_DOCUMENT_RE.test(text);
-      const prose = proseOf(withoutMarkup(text));
-      // ONLY A CLEAR REQUEST BUILDS AT ONCE: a whole-game build, or, beside a
-      // document that is plainly the design, no words of one's own — nothing,
-      // a label, or "build it". A GDD in the file's name was enough before, so
-      // a question or a report with the design attached started the build.
-      // …AND ONLY A WHOLE-GAME BUILD IS ONE. An adverb or a causative is none:
-      // "Add end-to-end tests" and "Make the game run faster" with a log
-      // attached planned a build from the log.
-      const request = wholeGameRequest(prose);
-      const form = captionForm(text, attachment.name);
-      const isDesign = nameSaysDesign(attachment.name) || speaksOfTheGdd(prose);
-      const built: CampaignIntent = { kind: "gdd-attachment", gddText: extractedText, sourceName: attachment.name };
-      if (request === "firm" || (isDesign && form !== "other")) return built;
-      // …ONE ASKED FOR TENTATIVELY, OR REPORTED, IS CONFIRMED AT THE GATE, and
-      // so is a document sent with no words that does not say it is a design.
-      if ((request === "tentative" && !asksForWork) || form === "empty") return { ...built, confirm: true };
-      // The message is about the document it carried, which was read: the
-      // rules below would draft its caption as an idea, or call it unreadable.
-      // A build turned down or asked about ("Don't build it from this yet") is
-      // one of these.
-      if (asksForWork || BUILD_INTENT_RE.test(prose)) return undefined;
-      // …AND WHAT IS LEFT BESIDE A DESIGN IS UNCLEAR, SO IT IS ASKED ABOUT,
-      // unless it is a question, a report or other work.
-      if (isDesign) return SAYS_SOMETHING_ELSE_RE.test(prose) ? undefined : { ...built, confirm: true };
-    }
+    if (!attachment.data || turnedAwayByName(text, attachment.name)) continue;
+    if (attachment.type !== "document" && attachment.type !== "file") continue;
+    const extracted = isExtractableDocument(attachment) ? extractDocumentText(attachment.name, attachment.data) : undefined;
+    attached.push({ name: attachment.name, gddText: extracted && extracted.trim().length >= 200 ? extracted : undefined });
   }
-  return null;
+  const readable = attached.filter((doc): doc is Attached & { gddText: string } => doc.gddText !== undefined);
+  if (readable.length === 0) return null;
+  const { design, sure, others } = designAmongAttached(readable);
+  const intent = captionIntent(design, text);
+  if (!intent) return undefined;
+  // A design that arrived and could not be read is not replaced by the document beside it.
+  const unread = nameSaysDesign(design.name) ? undefined : attached.find((doc) => doc.gddText === undefined && nameSaysDesign(doc.name));
+  if (unread) return unreadDocumentIn({ ...msg, attachments: msg.attachments?.filter((a) => a.name === unread.name) });
+  return sure ? intent : { ...intent, confirm: true, ...(others.length > 0 ? { others } : {}) };
+}
+
+/** What the caption asks of the design it carried: a build, a confirmation, or (undefined) something else. */
+function captionIntent(design: { name: string; gddText: string }, text: string): Extract<CampaignIntent, { kind: "gdd-attachment" }> | undefined {
+  const asksForWork = WORK_ON_DOCUMENT_RE.test(text);
+  const prose = proseOf(withoutMarkup(text));
+  // ONLY A CLEAR REQUEST BUILDS AT ONCE: a whole-game build, or, beside a
+  // document that is plainly the design, no words of one's own — nothing,
+  // a label, or "build it". A GDD in the file's name was enough before, so
+  // a question or a report with the design attached started the build.
+  // …AND ONLY A WHOLE-GAME BUILD IS ONE. An adverb or a causative is none:
+  // "Add end-to-end tests" and "Make the game run faster" with a log
+  // attached planned a build from the log.
+  const request = wholeGameRequest(prose);
+  const form = captionForm(text, design.name);
+  const isDesign = nameSaysDesign(design.name) || speaksOfTheGdd(prose);
+  const built: CampaignIntent = { kind: "gdd-attachment", gddText: design.gddText, sourceName: design.name };
+  if (request === "firm" || (isDesign && form !== "other")) return built;
+  // …ONE ASKED FOR TENTATIVELY, OR REPORTED, IS CONFIRMED AT THE GATE, and
+  // so is a document sent with no words that does not say it is a design.
+  if ((request === "tentative" && !asksForWork) || form === "empty") return { ...built, confirm: true };
+  // The message is about the document it carried, which was read: the
+  // rules below would draft its caption as an idea, or call it unreadable.
+  // A build turned down or asked about ("Don't build it from this yet") is
+  // one of these.
+  if (asksForWork || BUILD_INTENT_RE.test(prose)) return undefined;
+  // …AND WHAT IS LEFT BESIDE A DESIGN IS UNCLEAR, SO IT IS ASKED ABOUT,
+  // unless it is a question, a report or other work.
+  if (isDesign) return SAYS_SOMETHING_ELSE_RE.test(prose) ? undefined : { ...built, confirm: true };
+  return undefined;
 }
 
 /** The first document the message carried bytes for, and why no design came out of it. */
 export function unreadDocumentIn(msg: IncomingMessage): Extract<CampaignIntent, { kind: "gdd-unreadable" }> | undefined {
   for (const attachment of msg.attachments ?? []) {
     if ((attachment.type !== "document" && attachment.type !== "file") || !attachment.data) continue;
+    // One the caption turned away is no design that went missing.
+    if (turnedAwayByName(msg.text, attachment.name)) continue;
     if (!isExtractableDocument(attachment)) {
       return { kind: "gdd-unreadable", sourceName: attachment.name, reason: "it is not a format a design is read from (PDF, TXT, Markdown, Word, ODT or RTF)" };
     }

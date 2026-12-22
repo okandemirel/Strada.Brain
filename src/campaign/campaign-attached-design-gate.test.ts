@@ -15,12 +15,14 @@ let dir: string;
 let storage: CampaignStorage;
 let manager: CampaignManager;
 const submitted: string[] = [];
+const told: string[] = [];
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "campaign-gate-"));
   mkdirSync(join(dir, "docs"));
   storage = new CampaignStorage(join(dir, "campaigns.db"));
   submitted.length = 0;
+  told.length = 0;
   manager = new CampaignManager({
     storage,
     planner: {} as never,
@@ -34,7 +36,9 @@ beforeEach(() => {
       getStatus: () => null,
       listTasks: () => [],
     } as never,
-    messenger: async () => undefined,
+    messenger: async (_chat: string, text: string) => {
+      told.push(text);
+    },
     projectRoot: dir,
     maxMilestoneAttempts: 2,
     milestoneTimeBoxMs: 1000,
@@ -68,6 +72,25 @@ describe("a document shared with no words, held for confirmation", () => {
     expect(await manager.tryHandleCancel("c", "kampanya iptal")).toBe(true);
     expect(await manager.tryHandleRevive("c", "kampanya devam")).toBe(true);
     expect(storage.findAwaitingApproval("c")?.id).toBe(held.id);
+    expect(submitted).toEqual([]);
+  });
+});
+
+describe("two documents that could each be the design", () => {
+  it("are held at the gate, and the gate names the other one", async () => {
+    const text = "One storm each night, one ship to guide home. ".repeat(10);
+    const message = {
+      chatId: "c",
+      channelType: "cli",
+      userId: "u1",
+      text: "Build the game from this",
+      timestamp: new Date(),
+      attachments: ["Lantern_GDD.txt", "Harbour_GDD.txt"].map((name) => ({ type: "document", name, data: Buffer.from(text) })),
+    } as IncomingMessage;
+
+    expect(await manager.tryHandleIncoming(message)).toBe(true);
+    expect(storage.findAwaitingApproval("c")?.gddToConfirm).toBe(true);
+    expect(told.join("\n")).toContain("You also attached `Harbour_GDD.txt`");
     expect(submitted).toEqual([]);
   });
 });

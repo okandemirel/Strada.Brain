@@ -26,7 +26,7 @@ import { attachedDesignIntent, unreadDocumentIn } from "./campaign-attached-desi
 export type CampaignIntent =
   | { kind: "idea"; ideaText: string }
   /** `confirm`: nothing plainly asks to build from it — the user confirms the document at the approval gate first. */
-  | { kind: "gdd-attachment"; gddText: string; sourceName: string; confirm?: true }
+  | { kind: "gdd-attachment"; gddText: string; sourceName: string; confirm?: true; others?: string[] }
   /** Build at once from the document the message named — or, with no path, the newest GDD under docs/. */
   | { kind: "gdd-from-docs"; path?: string }
   /**
@@ -228,6 +228,13 @@ function intentFromText(text: string): CampaignIntent | undefined {
   return { kind: "idea", ideaText: text };
 }
 
+/** The gate's note on the other documents offered: a few by name, as a long message can offer thousands. */
+export function alsoOffered(how: "named" | "attached", others: readonly string[] = []): string {
+  if (others.length === 0) return "";
+  const more = others.length > 5 ? ` and ${others.length - 5} more` : "";
+  return ` You also ${how} ${others.slice(0, 5).map((path) => `\`${path}\``).join(", ")}${more}.`;
+}
+
 function toConfirm(design: Design): CampaignIntent {
   return { kind: "gdd-to-confirm", path: design.path, ...(design.others.length > 0 ? { others: design.others } : {}) };
 }
@@ -332,7 +339,7 @@ const NOT_A_DESIGN_WORDS = new Set(["style", "styles", "stylesheet", "styleguide
  */
 const BUILD_INSTRUCTION_WORDS = new Set(["build", "builds", "release", "releases", "deploy", "deployment", "ci", "checklist", "packaging", "compile"]);
 
-function documentWords(path: string): string[] {
+export function documentWords(path: string): string[] {
   const name = path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, "");
   return name.split(/[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})/u).map((word) => word.toLowerCase());
 }
@@ -341,11 +348,11 @@ function isBuildInstructions(path: string): boolean {
   return documentWords(path).some((word) => BUILD_INSTRUCTION_WORDS.has(word));
 }
 
-function isNeverTheDesign(path: string): boolean {
+export function isNeverTheDesign(path: string): boolean {
   return isBuildInstructions(path) || documentWords(path).some((word) => NOT_A_DESIGN_WORDS.has(word));
 }
 
-function isSupportDocument(path: string): boolean {
+export function isSupportDocument(path: string): boolean {
   return isNeverTheDesign(path) || documentWords(path).includes("readme");
 }
 
@@ -868,7 +875,7 @@ const NAMED_TOGETHER_RE = /^\s*["'`”’)]?\s*(?:,\s*(?:(?:and|or|ve|veya)\s+)?
 const TURNS_AWAY_BEFORE_RE = /(?<![\p{L}])(?:ignore|skip|except|excluding|without|no|forget|disregard|lost|deleted|removed|misplaced)(?![\p{L}])/giu;
 /** …and after it: "P is outdated", "P'yi kullanma", "P değil", "P yerine", "GDD yok", "GDD olmadan", "GDD'yi unut", "GDD'siz". */
 const TURNS_AWAY_AFTER_RE =
-  /(?<![\p{L}])(?:outdated|obsolete|deprecated|superseded|stale|old|wrong|retired|ignored?|eski|geçersiz|değil|yerine|hariç|kullanma\p{L}*|görmezden|yok|olmadan|unut\p{L}*|(?<=['’])s[ıiuü]z)(?![\p{L}])/giu;
+  /(?<![\p{L}])(?:outdated|obsolete|deprecated|superseded|stale|old|wrong|retired|ignored?|eski|geçersiz|değil|yerine|hariç|kullanma\p{L}*|görmezden|dikkate\s+alma\p{L}*|yok|olmadan|unut\p{L}*|(?<=['’])s[ıiuü]z)(?![\p{L}])/giu;
 /**
  * …and, after "the GDD" itself, a verb that says it is not there: "the GDD
  * doesn't exist yet", "has not been written", "was never written", "henüz
@@ -889,7 +896,7 @@ const BESIDE_A_COLON_RE = /^[\s"'\x60“”‘’(<>]*$/u;
  * in "the GDD: P is outdated" the "outdated" is the GDD's. `theGdd` holds a
  * reference to "the GDD" to NOT_THERE_AFTER_RE too.
  */
-function turnedAway(prose: string, doc: Pick<NamedDocument, "at" | "end">, theGdd = false): boolean {
+export function turnedAway(prose: string, doc: Pick<NamedDocument, "at" | "end">, theGdd = false): boolean {
   const besideColon = (from: number, to: number): boolean => to - from <= 8 && BESIDE_A_COLON_RE.test(prose.slice(from, to));
   let start = clauseStart(prose, doc.at);
   if (prose[start - 1] === ":" && besideColon(start, doc.at)) start = clauseStart(prose, start - 1);
