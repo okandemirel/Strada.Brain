@@ -6,7 +6,7 @@ use std::path::Path;
 
 /// The start of a Node system error, `ENOENT: no such file or directory`.
 #[cfg(unix)]
-pub(crate) fn reason(e: &io::Error) -> String {
+pub fn reason(e: &io::Error) -> String {
     const NAMES: &[(i32, &str)] = &[
         (libc::EACCES, "EACCES: permission denied"),
         (libc::EBUSY, "EBUSY: resource busy or locked"),
@@ -36,14 +36,14 @@ pub(crate) fn reason(e: &io::Error) -> String {
 }
 
 #[cfg(not(unix))]
-pub(crate) fn reason(e: &io::Error) -> String {
+pub fn reason(e: &io::Error) -> String {
     format!("UNKNOWN: {e}")
 }
 
 /// `mkdirSync(dir, { recursive: true })`, step for step as Node's `MKDirpSync` goes, because the
 /// error it gives is often that of a later `stat` and not of the `mkdir` that failed.
 #[cfg(unix)]
-pub(crate) fn make_dirs(dir: &Path) -> io::Result<()> {
+pub fn make_dirs(dir: &Path) -> io::Result<()> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
@@ -88,7 +88,7 @@ pub(crate) fn make_dirs(dir: &Path) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
-pub(crate) fn make_dirs(dir: &Path) -> io::Result<()> {
+pub fn make_dirs(dir: &Path) -> io::Result<()> {
     std::fs::create_dir_all(dir)
 }
 

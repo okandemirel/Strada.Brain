@@ -1,0 +1,6 @@
+# The bundled SQLite compiled as better-sqlite3 compiles its own (deps/defines.gypi): double
+# quotes are never strings, LIKE never matches a BLOB, no URI file names, a 16 MB page cache and
+# synchronous=NORMAL in WAL unless a store says otherwise. Read only when cargo runs from here;
+# sb-sqlite's `compiled_as_node_compiles_it` fails when the flags did not reach the build.
+[env]
+LIBSQLITE3_FLAGS = "-DSQLITE_DQS=0 -DSQLITE_DEFAULT_CACHE_SIZE=-16000 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -USQLITE_USE_URI"

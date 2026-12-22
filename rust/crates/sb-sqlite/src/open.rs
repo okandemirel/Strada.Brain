@@ -1,0 +1,45 @@
+//! `new Database(filename)` of better-sqlite3: the trimmed name, the directory that has to be
+//! there, no URI names, defensive mode, a 5 s busy timeout and extended result codes.
+
+use std::path::Path;
+
+use rusqlite::config::DbConfig;
+use rusqlite::{Connection, OpenFlags};
+
+use crate::DbError;
+
+/// Room for every statement a store keeps as a field.
+const STATEMENT_CACHE: usize = 128;
+
+pub fn open_database(filename_given: &str) -> Result<Connection, DbError> {
+    let filename = sb_js::trim(filename_given);
+    let anonymous = filename.is_empty() || filename == ":memory:";
+    if !anonymous
+        && !filename.starts_with("file:")
+        && !Path::new(&sb_js::path::dirname(filename)).exists()
+    {
+        return Err(DbError::Type(
+            "Cannot open database because the directory does not exist".to_owned(),
+        ));
+    }
+    // rusqlite adds EXRESCODE, and its own busy timeout is the 5 s of better-sqlite3.
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+        | OpenFlags::SQLITE_OPEN_CREATE
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let connection = Connection::open_with_flags(filename, flags).map_err(|e| {
+        // rusqlite adds the path to the message of a failed open; better-sqlite3 does not.
+        match DbError::from(e) {
+            DbError::Sqlite { code, message } => DbError::Sqlite {
+                code,
+                message: match message.strip_suffix(&format!(": {filename}")) {
+                    Some(plain) => plain.to_owned(),
+                    None => message,
+                },
+            },
+            other => other,
+        }
+    })?;
+    connection.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+    connection.set_prepared_statement_cache_capacity(STATEMENT_CACHE);
+    Ok(connection)
+}

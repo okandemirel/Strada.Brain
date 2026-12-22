@@ -4,7 +4,7 @@
 
 pub mod api_key_redaction;
 pub mod logger;
-mod node_fs;
+pub mod node_fs;
 pub mod runtime_paths;
 pub mod secret_patterns;
 pub mod secret_sanitizer;

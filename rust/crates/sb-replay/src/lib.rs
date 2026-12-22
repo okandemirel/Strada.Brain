@@ -6,6 +6,7 @@
 //! "-Infinity" | "-0"}`.
 
 mod diff;
+pub mod schema;
 
 use std::collections::BTreeMap;
 use std::fmt;
