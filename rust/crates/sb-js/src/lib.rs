@@ -10,6 +10,7 @@ pub mod json;
 #[allow(clippy::all, clippy::disallowed_methods, clippy::string_slice)]
 pub mod jsre;
 pub mod number;
+pub mod path;
 mod regex;
 mod sort;
 mod text;

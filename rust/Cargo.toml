@@ -13,6 +13,7 @@ publish = false
 sb-js = { path = "crates/sb-js" }
 sb-replay = { path = "crates/sb-replay" }
 
+flate2 = "1"
 hashlink = "0.12"
 icu_collator = "2.2"
 icu_normalizer = "2.2"
@@ -37,6 +38,11 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# The regex engine is a workspace member, so the line above does not reach it; unoptimised it is
+# nine times slower and every redaction test waits for it.
+[profile.dev.package.sb-js]
+opt-level = 2
 
 [profile.release]
 lto = "thin"

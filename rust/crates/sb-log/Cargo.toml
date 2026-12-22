@@ -1,0 +1,19 @@
+[package]
+name = "sb-log"
+description = "The logger, secret redaction and runtime paths"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2.workspace = true
+sb-js.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+sb-replay.workspace = true
+
+[lints]
+workspace = true
