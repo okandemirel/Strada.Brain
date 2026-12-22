@@ -25,7 +25,7 @@ import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 export type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 import { indexChangedFiles, indexPublishedFiles, LEASE_SALVAGE, publishedPaths, registerCheckoutCodeIndex, type PublishedCodeIndex } from "./lease-code-index.js";
 import { clearCommitLedger, readCommitLedger, writeCommitLedger } from "./lease-commit-ledger.js";
-import { allMadeIn, reflogOnEnv, hashLeasePaths, LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits, readCommitDiffs, readLeaseBaseline, type LeaseDiffEntry } from "./lease-commit-list.js";
+import { leaseHoldsOnlyItsOwn, reflogOnEnv, hashLeasePaths, LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits, readCommitDiffs, readLeaseBaseline, type LeaseDiffEntry } from "./lease-commit-list.js";
 import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
 import { recoverSeed } from "./lease-seed-recovery.js";
@@ -1226,7 +1226,7 @@ export class WorkspaceLeaseManager {
     const baseline = this.leaseBaselines.get(workspacePath);
     const commits = await listLeaseCommits(this.commandRunner, workspacePath, this.worktreeTimeoutMs, baseline?.commit, () => this.unreadableLeaseCommits.add(workspacePath));
     const commitListComplete = !this.unreadableLeaseCommits.has(workspacePath);
-    if (commits.length === 0 || !baseline || !(await allMadeIn(this.commandRunner, workspacePath, commits.map((c) => c.sha), this.worktreeTimeoutMs))) {
+    if (commits.length === 0 || !baseline || !(await leaseHoldsOnlyItsOwn(this.commandRunner, sourceRoot, workspacePath, baseline.commit, this.worktreeTimeoutMs))) {
       if (commits.length > 0) getLoggerSafe().warn("Lease commits NOT replayed — where they start is unknown, or some were not made in the lease; kept on a salvage branch", { workspacePath, commits: commits.length });
       // Nothing in the parent, but the agent may have committed inside a
       // submodule (2026-09-10) — those live in the submodule's own history.

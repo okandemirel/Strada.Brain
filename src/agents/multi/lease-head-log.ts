@@ -50,6 +50,31 @@ export async function allMadeIn(run: WorkspaceCommandRunner, checkout: string, s
   return shas.every((sha) => made.has(sha));
 }
 
+/**
+ * Whether everything the lease holds past `baseline` and the project's HEAD was
+ * made in it. Asked of the project's HEAD, not of every ref: a commit the user
+ * moved to another branch is no longer in the project's history, and a worker
+ * commit built on it would carry its content back.
+ */
+export async function leaseHoldsOnlyItsOwn(
+  run: WorkspaceCommandRunner,
+  projectRoot: string,
+  workspacePath: string,
+  baseline: string,
+  timeoutMs: number,
+): Promise<boolean> {
+  const head = await run({ command: "git", args: ["-C", projectRoot, "rev-parse", "--verify", "HEAD"], cwd: projectRoot, timeoutMs });
+  if (head.exitCode !== 0) return false;
+  const past = await run({
+    command: "git",
+    args: ["-C", workspacePath, "rev-list", "HEAD", "--not", baseline, head.stdout.trim()],
+    cwd: workspacePath,
+    timeoutMs,
+  });
+  if (past.exitCode !== 0) return false;
+  return allMadeIn(run, workspacePath, past.stdout.split(/\s+/).filter(Boolean), timeoutMs);
+}
+
 /** The environment that makes git start a new worktree's HEAD reflog, appended to any config already passed this way. */
 export function reflogOnEnv(): Record<string, string | undefined> {
   const at = Number(process.env["GIT_CONFIG_COUNT"] ?? 0) || 0;

@@ -169,6 +169,26 @@ describe("a commit the lease took in from the user's branch is not the worker's"
     expect(git(source, "branch", "--list", "lease-salvage/*", "--contains", worker)).toContain("lease-salvage/");
   });
 
+  it.each([
+    ["a branch", ["branch", "later"]],
+    ["a tag", ["tag", "later"]],
+    ["a remote-tracking ref", ["update-ref", "refs/remotes/origin/later", "HEAD"]],
+  ])("does not put its content back when the user moved it off the branch and %s still holds it", async (_what, hold) => {
+    const lease = await manager().acquireLease({ label: "t" });
+    takeIn(lease, "merge", "-q", "--ff-only");
+    write(lease.path, SPICE, "one jar, a mid-run slip\nand the worker's line\n");
+    const worker = commit(lease.path, "feat: rack");
+    git(source, ...hold);
+    git(source, "reset", "-q", "--hard", "HEAD~1");
+    const head = git(source, "rev-parse", "HEAD");
+
+    const result = await publish(lease);
+
+    expect(git(source, "rev-parse", "HEAD")).toBe(head);
+    expect(result.commitsReplayed).toMatchObject({ replayed: 0 });
+    expect(git(source, "branch", "--list", "lease-salvage/*", "--contains", worker)).toContain("lease-salvage/");
+  });
+
   it("replays the worker's commit in a project that keeps no reflogs", async () => {
     git(source, "config", "core.logAllRefUpdates", "false");
     const lease = await manager().acquireLease({ label: "t" });
