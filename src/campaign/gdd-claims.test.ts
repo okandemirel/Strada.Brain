@@ -1339,3 +1339,17 @@ describe("extractNumericClaims — the direction a bound points", () => {
     expect(read(text)).toEqual(claims);
   });
 });
+
+describe("extractNumericClaims — a frame rate with a fraction or a range", () => {
+  it.each([
+    ["Hold 59.94 fps on a console.", [["min", 59.94]]],
+    ["Target 30-60 fps.", [["min", 30]]],
+    ["Target 30–60 FPS.", [["min", 30]]],
+    ["Run between 30 and 60 fps.", [["min", 30]]],
+    ["30 ile 60 fps arasında çalışmalı.", [["min", 30]]],
+    ["Cap it at no more than 30-60 fps.", [["max", 60]]],
+    ["Stage 12 - 60 fps.", [["min", 60]]],
+  ])("%s", (text, claims) => {
+    expect(extractNumericClaims(text).claims.map((c) => [c.comparator, c.value])).toEqual(claims);
+  });
+});

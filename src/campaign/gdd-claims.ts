@@ -111,7 +111,11 @@ function toSeconds(value: number, unit: string): number {
   return value;
 }
 
-const FPS_RE = /\b(\d{2,3})\s*(?:fps|frames?\s+per\s+second)\b/gi;
+/** One figure or a range ("30-60", "between 30 and 60"); never the fraction of "59.94". */
+const FPS_RE =
+  /(?<![\w]|\d[.,])(\d{2,3}(?:[.,]\d+)?)(?:(?:\s*(?:[-–—~]|to\b|ile\b)\s*|(?<=\bbetween\s+[\d.,]+)\s+and\s+)(\d{2,3}(?:[.,]\d+)?))?\s*(?:fps|frames?\s+per\s+second)\b/dgi;
+/** "Stage 12 - 60 fps": the first number names something and starts no range. */
+const NAMES_A_PART_RE = /\b(?:level|stage|world|chapter|phase|zone|act)s?\s*$/i;
 const BOOT_RE =
   /\b(?:load(?:ing|s)?|boot(?:s|ing)?|start-?up|launch(?:es|ing)?|cold\s+start|time\s+to\s+(?:play|interactive|first\s+frame))\b[^.;\n]{0,60}?(?:\b(?:under|below|within|less\s+than|no\s+more\s+than|at\s+most|max(?:imum)?(?:\s+of)?)\b|<=?|≤)\s*(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|min(?:ute)?s?)\b/gi;
 const BOOT_REVERSED_RE =
@@ -249,17 +253,21 @@ export function extractNumericClaims(gddText: string): {
     found.push(entry);
   };
   for (const m of text.matchAll(FPS_RE)) {
-    const value = Number(m[1]);
-    if (value < 10 || value > 240) continue;
+    const figures = [m.indices![1], m.indices![2]].filter((i) => i !== undefined);
+    if (figures.length === 2 && NAMES_A_PART_RE.test(text.slice(Math.max(0, m.index - 16), m.index))) figures.shift();
     // A frame-rate figure is a FLOOR unless the document says otherwise: "at
     // most 30 fps" (a cap, to save battery) was read as a demand for at least
-    // thirty (Codex 2026-09-12 V).
-    const bound = boundAt(text, m.index ?? 0, (m.index ?? 0) + (m[1] ?? "").length);
+    // thirty (Codex 2026-09-12 V). A range's floor is its lower end, its cap
+    // the upper one.
+    const bound = boundAt(text, figures[0]![0], figures.at(-1)![1]);
     if (bound?.side === "unclear") continue;
     const capped = bound?.side === "max";
+    const stated = figures.map(([from, to]) => Number(text.slice(from, to).replace(",", ".")));
+    const value = capped ? Math.max(...stated) : Math.min(...stated);
+    if (value < 10 || value > 240) continue;
     push(
-      { kind: "fps", comparator: capped ? "max" : "min", value, text: fragment(text, m.index ?? 0, m[0].length) },
-      m.index ?? 0,
+      { kind: "fps", comparator: capped ? "max" : "min", value, text: fragment(text, m.index, m[0].length) },
+      m.index,
     );
   }
   for (const re of [BOOT_RE, BOOT_REVERSED_RE]) {
