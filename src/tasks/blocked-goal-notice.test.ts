@@ -96,6 +96,15 @@ describe("the block a stopped goal is given", () => {
     expect(cancelled.taskManager.replanGoalRoot).not.toHaveBeenCalled();
   });
 
+  it("a step that asked through its own answer is a question too: nothing is replayed or replanned", () => {
+    const { taskManager, resume } = harness();
+    resume(["goal_a blocked on deepseek: blocked:question — Seeds or seasons?"]);
+
+    expect(taskManager.retryGoalRoot).not.toHaveBeenCalled();
+    expect(taskManager.replanGoalRoot).not.toHaveBeenCalled();
+    expect(taskManager.appendTaskNotice).toHaveBeenCalledWith(task.id, expect.stringContaining("Paused on a question"));
+  });
+
   const NOT_STARTED = "The automatic retry above could not be started";
 
   it("tells the user when the promised retry was not submitted (null or error), replay and replan alike", () => {

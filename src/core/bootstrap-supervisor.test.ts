@@ -687,6 +687,12 @@ describe("the node bridge carries how the worker's run ended", () => {
     expect(failedResult.terminalKey).toBe("cut_short");
   });
 
+  it("a step that asked keeps the question's code and says what was asked", async () => {
+    const asked = bridgeOver(vi.fn().mockResolvedValue({ output: "Seeds or seasons?", workerResult: { status: "blocked", reason: "blocked:question", toolTrace: [] } }));
+    const result = await run(asked);
+    for (const said of [result.blockedReason, result.output]) expect(said).toBe("blocked:question — Seeds or seasons?");
+  });
+
   it("a run rejected for missing evidence keeps the key its run ended on", async () => {
     const bridge = bridgeOver(vi.fn().mockResolvedValue({
       output: "Driver registered.",

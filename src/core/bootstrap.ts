@@ -116,7 +116,7 @@ import { AutoUpdater } from "./auto-updater.js";
 import type { PostSetupBootstrap } from "../common/setup-contract.js";
 
 // Task system imports
-import { MessageRouter } from "../tasks/index.js";
+import { MessageRouter, blockedStepReason } from "../tasks/index.js";
 import { buildTaskProgressSummary } from "../tasks/progress-signals.js";
 import { estimateCostWithCache } from "../budget/cost-model.js";
 import type { BackgroundExecutor } from "../tasks/background-executor.js";
@@ -398,8 +398,8 @@ export function createSupervisorExecuteNodeBridge(params: {
         return {
           nodeId: node.id,
           status: "failed" as const,
-          output: result.workerResult.reason ?? result.output ?? "Worker blocked",
-          blockedReason: result.workerResult.reason ?? result.output ?? "Worker blocked",
+          output: blockedStepReason(result.workerResult.reason, result.output),
+          blockedReason: blockedStepReason(result.workerResult.reason, result.output),
           artifacts: toNodeArtifacts(result.workerResult),
           toolResults: toNodeToolResults(result.workerResult),
           provider: result.workerResult.provider ?? node.assignedProvider ?? "unknown",

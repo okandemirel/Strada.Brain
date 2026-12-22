@@ -93,7 +93,7 @@ import {
 import { DEFAULT_TASK_INACTIVITY_TIMEOUT_MS } from "../config/config.js";
 import { terminalMessage } from "./terminal-message.js";
 import { BUDGET_WAIT_MARKER } from "./budget-wait.js";
-import { awaitsAnswer, questionNoticeFor, QUESTION_NOTICE, GATE_QUESTION_NOTICE } from "./pending-question.js";
+import { awaitsAnswer, questionNoticeFor, QUESTION_CODE_RE, QUESTION_NOTICE, GATE_QUESTION_NOTICE } from "./pending-question.js";
 
 const GOAL_CANVAS_SUMMARY_WIDTH = 320;
 
@@ -3287,7 +3287,7 @@ export class BackgroundExecutor {
     // An ask_user block is a QUESTION awaiting a person: neither replay nor replan
     // can answer it, and a replan resets the budget below (measured 2026-08-26:
     // 35 blocked tasks at ~23s cadence). Block + question go out as ONE message.
-    if (nodeOutcomes.some((outcome) => /ask_user/i.test(outcome))) {
+    if (nodeOutcomes.some((outcome) => QUESTION_CODE_RE.test(outcome))) {
       announceBlockedOnce(this.taskManager, task.id, () => {
         block();
         try {
