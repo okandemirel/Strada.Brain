@@ -326,8 +326,7 @@ export interface GddPlatform {
 
 export function gddPlatform(gddText: string | undefined): GddPlatform {
   if (!gddText) return { handheld: false, targets: [] };
-  // "**Platform:** Android" says what "Platform: Android" says.
-  const text = gddText.replace(/\*\*|__|`|(?<=\S)\*|\*(?=\S)/g, "");
+  const text = withoutEmphasis(gddText);
   const hits: Array<{ target: BuildTarget; at: number }> = [];
   const collect = (
     patterns: typeof PLATFORM_PATTERNS,
@@ -395,6 +394,39 @@ export function gddPlatform(gddText: string | undefined): GddPlatform {
     handheld,
     evidence: sentenceAt(text, first.at),
   };
+}
+
+/** A handheld word read as a platform: release wording before it, or a platform listed beside it. */
+const HANDHELD_VERSION_RE = /^\s+(?:version|release|build|port|edition)\b/i;
+
+/**
+ * Does the document ask for a phone or tablet build?
+ *
+ * A named Android or iOS says so. A handheld word alone says so when the
+ * document names no platform at all. Beside a named desktop or web target it
+ * says so only where it is asked for: "no mobile version", or a hero who
+ * answers ringing phones, is not a request for a build.
+ */
+export function asksForMobile(gddText: string | undefined): boolean {
+  const platform = gddPlatform(gddText);
+  if (platform.targets.some((t) => MOBILE_TARGETS.has(t))) return true;
+  if (!gddText || !platform.handheld) return false;
+  const text = withoutEmphasis(gddText);
+  return [...text.matchAll(new RegExp(HANDHELD_RE.source, "gi"))].some((m) => {
+    const at = m.index ?? 0;
+    if (isExcluded(text, at)) return false;
+    if (platform.targets.length === 0) return true;
+    const before = text.slice(Math.max(0, at - 60), at);
+    const after = text.slice(at + m[0].length, at + m[0].length + 40);
+    return (
+      RELEASE_BEFORE_RE.test(before) || LISTED_BEFORE_RE.test(before) || LISTED_AFTER_RE.test(after) || HANDHELD_VERSION_RE.test(after)
+    );
+  });
+}
+
+/** "**Platform:** Android" says what "Platform: Android" says. */
+function withoutEmphasis(gddText: string): string {
+  return gddText.replace(/\*\*|__|`|(?<=\S)\*|\*(?=\S)/g, "");
 }
 
 function sentenceAt(text: string, index: number): string {

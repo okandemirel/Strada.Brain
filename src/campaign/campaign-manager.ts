@@ -9868,7 +9868,8 @@ export class CampaignManager {
     ];
     // WHETHER IT WAS TRIED ON A DEVICE, up where the headline is read (device-run.ts).
     const built = [...campaign.milestones].reverse().find((m) => m.buildVerdict !== undefined);
-    if (built && this.deviceInstaller) lines.push(...deviceReportLines(this.gddTextOf(campaign), built.deviceRuns), "");
+    const onDevice = built && this.deviceInstaller ? deviceReportLines(this.gddTextOf(campaign), built.deviceRuns) : [];
+    if (onDevice.length > 0) lines.push(...onDevice, "");
     // WHAT EACH MILESTONE WAS JUDGED ON. A measured campaign went green sprint
     // after sprint on prose and no line here said which GDD rows any sprint had been
     // held to. A campaign the scope gate never saw reads exactly as before.

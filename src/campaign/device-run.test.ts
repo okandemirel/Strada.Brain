@@ -111,6 +111,31 @@ describe("what the answer is taken to mean", () => {
     expect(deviceReportLines("Ships on iOS.", [run])[0]).toContain(note);
   });
 
+  it("a desktop or web design that only mentions a phone is untouched", () => {
+    const apk = { ran: true, ok: true, target: "Android", artifactPath: "/b/Game.apk" };
+    for (const gdd of [
+      "Platform: Windows. There is no mobile version.",
+      "Ships on Windows. The hero answers ringing phones.",
+      "A WebGL game in the web browser. Not for tablets.",
+      "A desktop puzzle game. Not for phones.",
+    ]) {
+      expect(deviceReportLines(gdd, []), gdd).toEqual([]);
+      expect(deviceArtifactsOf(gdd, apk), gdd).toEqual([]);
+    }
+  });
+
+  it("a design that asks for a phone or tablet build still hears that it was not tried", () => {
+    for (const gdd of [
+      "A mobile puzzle game.",
+      "Played on phones.",
+      "Ships on Windows and mobile.",
+      "Platforms: PC, tablets.",
+      "Ships on Windows. A mobile version follows.",
+    ]) {
+      expect(deviceReportLines(gdd, [])[0], gdd).toContain("NOT TRIED ON A DEVICE");
+    }
+  });
+
   it("caps the device's log lines and takes a screenshot only from inside the project", () => {
     const root = tmp();
     const outside = join(tmp(), "screen.png");

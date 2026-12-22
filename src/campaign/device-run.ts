@@ -17,7 +17,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { relative } from "node:path";
 import { isAtOrInside } from "../common/path-containment.js";
 import { sanitizeSecrets } from "../security/secret-sanitizer.js";
-import { gddPlatform, MOBILE_TARGETS, targetOfBuild } from "./gdd-platform.js";
+import { asksForMobile, MOBILE_TARGETS, targetOfBuild } from "./gdd-platform.js";
 import type { EvidenceDecision, EvidenceKind, EvidenceMedium } from "./producer-evidence.js";
 import type { PlayerBuildEvidence } from "./types.js";
 
@@ -63,7 +63,7 @@ export function deviceArtifactsOf(
   gddText: string | undefined,
   build: PlayerBuildEvidence | undefined,
 ): Array<{ platform: MobilePlatform; artifactPath: string }> {
-  if (!gddPlatform(gddText).handheld || build?.ran !== true || build.ok !== true) return [];
+  if (!asksForMobile(gddText) || build?.ran !== true || build.ok !== true) return [];
   const built = build.artifacts?.length
     ? build.artifacts
     : build.artifactPath
@@ -272,7 +272,7 @@ export function deviceReportLines(
   gddText: string | undefined,
   runs: readonly DeviceRunEvidence[] | undefined,
 ): string[] {
-  if (!gddPlatform(gddText).handheld) return [];
+  if (!asksForMobile(gddText)) return [];
   if (runs === undefined || runs.length === 0) {
     return ["NOT TRIED ON A DEVICE: there was no proven Android or iOS build to install."];
   }

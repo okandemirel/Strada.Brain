@@ -11569,5 +11569,22 @@ describe("CampaignManager", () => {
       expect(installs).toEqual([]);
       expect(report()).not.toMatch(/ON A DEVICE/);
     });
+
+    it.each([
+      "# GDD\n\nPlatform: Windows. There is no mobile version.",
+      "# GDD\n\nShips on Windows. The hero answers ringing phones.",
+    ])("a desktop design that only mentions a phone is untouched too: %j", async (gdd) => {
+      const exe = join(projectRoot, "Builds", "windows", "Game.exe");
+      mkdirSync(join(projectRoot, "Builds", "windows"), { recursive: true });
+      writeFileSync(exe, "MZ");
+      const { id } = await toFinalSprint(gdd, installAnswer, { target: "StandaloneWindows64", artifactPath: exe });
+      for (let round = 0; round < 12 && storage.get(id)!.state === "executing"; round++) await settleFinal(id);
+      // The report that carries the sprint ladder, delivered or not.
+      await waitFor(() => expect(report()).toContain("• ✅ Sprint A"), { timeout: 15_000 });
+      expect(installs).toEqual([]);
+      expect(report()).not.toMatch(/ON A DEVICE/);
+      // No empty slot where the device lines would have gone.
+      expect(report()).not.toMatch(/GDD: `[^`]*`\n\n\n/);
+    });
   });
 });
