@@ -31,11 +31,13 @@
 
 import { existsSync, promises as fsp, readFileSync, readdirSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { createHash } from "node:crypto";
 import { basename, join, relative, sep } from "node:path";
 import type { SceneWiringIo } from "./scene-wiring.js";
 import { stripCsComments } from "./csharp-source.js";
 import { forEachFileText, snapshotTree, type TreeSnapshot } from "./project-walk.js";
+import { measureAudioBytes, measureAudioClip, type AudioClipMeasure } from "./asset-provenance.js";
+
+export { measureAudioClip, type AudioClipMeasure };
 
 // ─── I/O ───────────────────────────────────────────────────────────────────
 
@@ -1679,53 +1681,6 @@ export function readPngDimensions(bytes: Uint8Array): { width: number; height: n
   const width = view.getUint32(16);
   const height = view.getUint32(20);
   return width > 0 && height > 0 ? { width, height } : null;
-}
-
-export interface AudioClipMeasure {
-  readonly hash?: string;
-  readonly seconds?: number;
-}
-
-/** Content hash and, for a WAV, the duration its header declares. Unreadable → both undefined. */
-export function measureAudioClip(absPath: string): AudioClipMeasure {
-  let bytes: Buffer;
-  try {
-    bytes = readFileSync(absPath);
-  } catch {
-    return {};
-  }
-  return measureAudioBytes(bytes);
-}
-
-function measureAudioBytes(bytes: Buffer): AudioClipMeasure {
-  const hash = createHash("sha1").update(bytes).digest("hex");
-  if (bytes.length < 44 || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WAVE") {
-    return { hash };
-  }
-  // Walk the chunks: fmt gives rate/channels/bits, data gives the byte count.
-  let channels = 0;
-  let rate = 0;
-  let bits = 0;
-  let dataBytes: number | undefined;
-  let at = 12;
-  while (at + 8 <= bytes.length) {
-    const id = bytes.toString("ascii", at, at + 4);
-    const size = bytes.readUInt32LE(at + 4);
-    if (id === "fmt " && at + 24 <= bytes.length) {
-      channels = bytes.readUInt16LE(at + 10);
-      rate = bytes.readUInt32LE(at + 12);
-      bits = bytes.readUInt16LE(at + 22);
-    } else if (id === "data") {
-      // A streaming encoder writes size 0 (or 0xFFFFFFFF): the data runs to
-      // the end of the file, not for zero seconds (review 2026-09-07).
-      const remaining = bytes.length - at - 8;
-      dataBytes = size === 0 || size > remaining ? remaining : size;
-      break;
-    }
-    at += 8 + size + (size % 2);
-  }
-  const bytesPerSecond = rate * channels * (bits / 8);
-  return dataBytes !== undefined && bytesPerSecond > 0 ? { hash, seconds: dataBytes / bytesPerSecond } : { hash };
 }
 
 /** Paths ordered by mtime, newest first; unreadable ones last. */
