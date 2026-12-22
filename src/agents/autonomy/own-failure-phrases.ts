@@ -8,7 +8,7 @@
  * 3" and "the door cannot be opened" are statements about the game.
  */
 const OUTCOME_VERB =
-  "(?:complete[d]?|fix(?:ed)?|resolve[d]?|implement(?:ed)?|deliver(?:ed)?|ship(?:ped)?|analy[sz]e[d]?|investigate[d]?)";
+  "(?:complete[d]?|fix(?:ed)?|resolve[d]?|implement(?:ed)?|deliver(?:ed)?|ship(?:ped)?|analy[sz]e[d]?|investigate[d]?|set\\s+up|hook\\s+up)";
 const ADVERB = "(?:\\s+(?:fully|yet|completely|entirely|actually|even))?";
 const CANNOT = "(?:could\\s+not|couldn'?t|cannot|can'?t)";
 
@@ -31,7 +31,9 @@ const OWN_INABILITY = `(?:${OWN_NOT_ABLE}|\\b(?:i|we)\\s+(?:${CANNOT}|failed\\s+
 const NOT_DONE =
   `${REPORT_OPENING}(?:the|this)\\s+(?:task|work|request|crash|bug|migration|refactor)\\s+(?:still\\s+)?`
   + "(?:(?:is|was|has|have|had|remains?)\\s+(?:still\\s+)?(?:not|never)|isn't|wasn't|hasn't)(?:\\s+(?:been|yet|fully|completely|entirely|actually))*"
-  + "\\s+(?:completed?|fixed|resolved|implemented|delivered|finished)\\b(?!\\s+(?:until|unless|if|when|before|by)\\b)";
+  + "\\s+(?:completed?|fixed|resolved|implemented|delivered|finished)\\b(?!\\s+(?:until|unless|if|when|before|by)\\b)"
+  // "was not fixed in the earlier patch; it is now" is history, not this run's outcome
+  + "(?![^.!?\\n]{0,60}\\b(?:earlier|previous(?:ly)?|(?:it\\s+is|it's)\\s+now)\\b)";
 
 const WORK_ITEM = "(?:task|work|request|crash|bug|error|issue|failure|build|problem|change|migration|refactor|test)s?";
 
@@ -59,18 +61,23 @@ export const LEFT_UNDONE = new RegExp(
   `\\bbut\\s+(?:the\\s+)?${WORK_ITEM}\\s+(?:still\\s+)?${CANNOT}${ADVERB}\\s+be${ADVERB}\\s+${OUTCOME_VERB}\\b`,
 );
 
-/** What an inability can be about while the assigned work stands done. */
-const ASIDE_ACTIVITY = [
-  // a search that came up empty, never "any way to fix it"
-  "(?:find|see|spot|detect|notice|observe|identify)\\s+(?:anything|any|other|another|further|more|additional)\\b(?!\\s+(?:way|means)\\b)",
-  "repro(?:duce)?\\b",
-  "(?:try|test|check|play|verify|run|see)\\s+(?:(?:it|this|that|them|the\\s+[\\w-]+)\\s+)?on\\s+(?:(?:a|an|the|any|real|actual|physical|older|other)\\s+)*(?:device|phone|tablet|hardware|console|handset)s?\\b",
-  "(?:think\\s+of|tell|say|guarantee|promise|rule\\s+out)\\b",
-].join("|");
+/** Verbs that are the work itself. An inability about any other is a remark beside finished work. */
+const WORK_VERB =
+  "(?:complete|finish|finali[sz]e|fix|repair|restore|resolve|solve|implement|deliver|ship|build|compile|wire|add|create"
+  + "|write|generate|produce|design|animate|install|integrate|migrate|port|convert|refactor|remove|delete|rename|replace"
+  + "|update|change|apply|configure|assign|bind|connect|register|place|spawn|load|render|save|import|export|start|launch"
+  + "|hook|set(?:\\s+(?:it|this|that))?\\s+up|get|make(?!\\s+(?:any\\s+)?(?:promises?|guarantees?|claims?)\\b)"
+  + "|do\\s+(?:it|this|that|the\\s+(?:task|work))|(?:figure|work)\\s+out\\s+how|find\\s+(?:a|any)\\s+(?:way|means))";
+
+/** Trying it on hardware that is not here, whatever the verb. */
+const ON_A_DEVICE =
+  "\\w+\\s+(?:(?:it|this|that|them|the\\s+[\\w-]+)\\s+)?on\\s+(?:(?:a|an|the|any|real|actual|physical|older|other)\\s+)*(?:device|phone|tablet|hardware|console|handset)s?\\b";
 
 /** An aside and the rest of its clause, which names only what the aside was about. */
 const ASIDE_STATEMENT = new RegExp(
-  `${OWN_INABILITY}${ADVERB}\\s+(?:${ASIDE_ACTIVITY})(?:(?!\\b(?:i|we|but)\\b)[^.!?;\\n])*`,
+  `${OWN_INABILITY}(?:(?=${ADVERB}\\s+${ON_A_DEVICE})`
+    + `|(?!(?:\\s+manage\\s+to)?(?:\\s+(?:[a-z]+ly|yet|even|quite|still|just|ever))*\\s+${WORK_VERB}\\b))`
+    + "(?:(?!\\b(?:i|we|but)\\b)\\s[^.!?;\\n\\s]+)+",
   "g",
 );
 
@@ -90,7 +97,7 @@ const DELIVERY_REPORTED: readonly RegExp[] = [
 const CHECKS_REPORTED_GREEN =
   /\b(?:tests?|suite|build)\s+(?:all\s+)?(?:pass(?:es|ed)?\b|(?:is|are)\s+(?:now\s+|all\s+)?(?:green|passing)\b)/;
 
-export function draftReportsDelivery(normalized: string): boolean {
+function draftReportsDelivery(normalized: string): boolean {
   return DELIVERY_REPORTED.some((pattern) => pattern.test(normalized));
 }
 
@@ -112,7 +119,7 @@ export function withoutAsides(normalized: string, claimsWork: (draft: string) =>
 
 /** Failure statements the word lists miss: contracted or elided "not able to", and "was not completed". */
 export const UNDONE_REPORTS: readonly RegExp[] = [
-  new RegExp(`${OWN_NOT_ABLE}\\b|${REPORT_OPENING}(?:(?:wasn't|was\\s+not|haven't\\s+been|have\\s+not\\s+been)\\s+able\\s+to|unable\\s+to)\\b`),
+  new RegExp(`${OWN_NOT_ABLE}\\b|\\b(?:i|we)\\s+(?:did\\s+not|didn't)\\s+manage\\s+to\\b|${REPORT_OPENING}(?:(?:wasn't|was\\s+not|haven't\\s+been|have\\s+not\\s+been)\\s+able\\s+to|unable\\s+to)\\b`),
   new RegExp(NOT_DONE),
 ];
 

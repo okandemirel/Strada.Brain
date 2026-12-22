@@ -7,7 +7,7 @@
  * so "I could not get this to compile" closed its task as completed. The
  * verdict is read here, from what the verifier measured.
  */
-import { draftReportsDelivery, normalizeReport, statesLeftUndone, UNDONE_REPORTS, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
+import { normalizeReport, statesLeftUndone, UNDONE_REPORTS, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
 import {
   draftClaimsWorkDone,
   isTerminalFailureReport,
@@ -39,8 +39,7 @@ function reportSettlesFailed(result: VerifierPipelineResult, draft: string): boo
   if (statesLeftUndone(text)) return true; // reported work does not answer "the bug is not fixed"
   const rest = withoutOwnFailurePhrases(text);
   return (rest !== text || [RUN_ADMITS_FAILURE, ...UNDONE_REPORTS].some((pattern) => pattern.test(text)))
-    && !draftClaimsWorkDone(rest)
-    && !draftReportsDelivery(rest);
+    && !draftClaimsWorkDone(rest);
 }
 
 /** The boundary's decision, turned terminal when the report it would surface is a failed run's. */

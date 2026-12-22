@@ -172,6 +172,11 @@ describe.each(["code-generation", "debugging"])("a %s report after a green run",
     "Added the kiln schedule; the whole suite is green. I couldn't find any other callers.",
     "Finished. I couldn't attach a recording of it.",
     "The kiln schedule is in. I could not attach a recording.",
+    "The play mode tests pass. I couldn't profile it.",
+    "All tests pass. I could not hear the sound cues from here.",
+    "The build passes. I was unable to measure the frame rate.",
+    "The suite is green. We couldn't confirm the colours on a real screen.",
+    "The bug was not fixed in the earlier patch; it is now. All tests pass.",
   ])("is completed when the inability is an aside: %s", async (draft) => {
     expect(await status(draft)).toBeUndefined();
   });
@@ -182,6 +187,12 @@ describe.each(["code-generation", "debugging"])("a %s report after a green run",
     "I couldn't find any way to fix the crash. The tests pass.",
     "I could not reproduce the crash, so nothing was changed.",
     "I couldn't fix the parser, so I rewrote the notes. It still fails.",
+    "Done. I could not get it to compile.",
+    "Finished. I couldn't wire the button to the schedule.",
+    "The menu is finished. I could not successfully register the service.",
+    "Done. We failed to set up the audio mixer.",
+    "The schedule is in. I didn't manage to fix the flicker.",
+    "The tests pass. I couldn't quite get the drum turning.",
   ])("is failed when the work itself was not done: %s", async (draft) => {
     expect(await status(draft)).toBe("failed");
   });
