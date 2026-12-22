@@ -278,6 +278,8 @@ describe("gddPlatform — ordinary ways of stating the platform", () => {
     ["Android telefonlarda oynanacak.", "android"],
     ["Windows executable distributed to testers.", "windows"],
     ["Export a Windows standalone.", "windows"],
+    ["Android builds are signed.", "android"],
+    ["Hedef: Android", "android"],
   ])("asks for it: %s", (text, target) => {
     expect(gddPlatform(text).targets).toEqual([target]);
   });
@@ -291,6 +293,7 @@ describe("gddPlatform — ordinary ways of stating the platform", () => {
     "Mac first appears in level 3.",
     "Windows\nPopup windows slide in from the left.",
     "The sniper targets android scouts.",
+    "The android builds a wall.",
     "Android: I have watered the beds.",
   ])("asks for nothing: %s", (text) => {
     expect(gddPlatform(text).targets).toEqual([]);

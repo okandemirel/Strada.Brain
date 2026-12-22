@@ -90,10 +90,10 @@ const UNAMBIGUOUS_BEFORE_RE = new RegExp(String.raw`\b${UNAMBIGUOUS}\s*(?:,|/|&|
 const TURKISH_FOR_IT_RE = new RegExp(String.raw`^(?:['’]\p{L}+)?(?:\s*(?:,|/|\bve\b)\s*${ANY_PLATFORM})*\s+(?:için(?!de)|sürüm)`, "iu");
 /** Release wording, or a platform label, in front of the name. */
 const RELEASE_BEFORE_RE =
-  /(?:\b(?:platforms?|targets?(?:\s+(?:os|platforms?|devices?))?)\s*(?:[:=|–—-]|\bis\b|\bare\b)|\b(?:os|primary|secondary|device)\s*[:=|]|\b(?:release[sd]?|releasing|launch(?:es|ing)?|ship(?:s|ped|ping)?|publish(?:ed|ing)?|available|port(?:s|ed|ing)?|build(?:s|ing)?|run(?:s|ning)?|deploy(?:s|ed|ing)?|distribut(?:e|es|ed|ing))\s+(?:on|to|for)|\bsupport(?:s|ed|ing)?|\b(?:game|title|app|build|release|we)\s+targets?)\s*(?:the\s+)?$/i;
+  /(?:\b(?:platforms?|targets?(?:\s+(?:os|platforms?|devices?))?)\s*(?:[:=|–—-]|\bis\b|\bare\b)|\b(?:os|primary|secondary|device|hedef)\s*[:=|]|\b(?:release[sd]?|releasing|launch(?:es|ing)?|ship(?:s|ped|ping)?|publish(?:ed|ing)?|available|port(?:s|ed|ing)?|build(?:s|ing)?|run(?:s|ning)?|deploy(?:s|ed|ing)?|distribut(?:e|es|ed|ing))\s+(?:on|to|for)|\bsupport(?:s|ed|ing)?|\b(?:game|title|app|build|release|we)\s+targets?)\s*(?:the\s+)?$/i;
 /** …or behind it, in any case. */
 const HARDWARE_AFTER_RE =
-  /^(?:\s*(?:build|phones?|smartphones?|tablets?|devices?|handsets?|executables?|standalone|apk|aab)\b|(?:['’]\p{L}+)?\s+(?:telefon|tablet|cihaz|sürüm)\p{L}*|['’][dt][ae]\s+(?:çalış|oyna|yayın|yayımla|sunul|açıl)\p{L}*|\s+(?:is|will\s+be)\s+(?:the|our|a)\s+(?:(?:only|main|primary|first|sole|launch)\s+)*(?:target|platform)\b)/iu;
+  /^(?:\s*(?:build|builds(?=\s+(?:are|is|will|must|should|ship))|phones?|smartphones?|tablets?|devices?|handsets?|executables?|standalone|apk|aab)\b|(?:['’]\p{L}+)?\s+(?:telefon|tablet|cihaz|sürüm)\p{L}*|['’][dt][ae]\s+(?:çalış|oyna|yayın|yayımla|sunul|açıl)\p{L}*|\s+(?:is|will\s+be)\s+(?:the|our|a)\s+(?:(?:only|main|primary|first|sole|launch)\s+)*(?:target|platform)\b)/iu;
 /** "Android: portrait only", opening its line. A colon alone is also how a character speaks. */
 const LABELLED_AFTER_RE = /^\s*:\s*(?:portrait|landscape|only|first|primary|phones?|tablets?|api\b|version|minimum|min\.|\d)/i;
 /** "A puzzle game (Android)." */
