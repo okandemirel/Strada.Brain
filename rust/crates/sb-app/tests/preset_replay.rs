@@ -54,7 +54,7 @@ fn clean(content: &str, home: &str) -> String {
 }
 
 /// The built binary, with what the case puts in front of it: a shell that limits or redirects
-/// and then becomes the program, and a standard output that is a full pipe.
+/// and then becomes the program, and an output stream that is a full pipe.
 fn command(program: &Path, setup: &Value) -> Command {
     let mut words: Vec<OsString> = vec![program.into()];
     if let Some(shell) = setup.get("shell") {
@@ -67,10 +67,25 @@ fn command(program: &Path, setup: &Value) -> Command {
         ];
         words.splice(0..0, before);
     }
-    if setup.get("fullStdout") == Some(&Value::Bool(true)) {
+    let on = |name: &str| setup.get(name) == Some(&Value::Bool(true));
+    if on("fullStdout") || on("fullStderr") {
         let helper =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/full-pipe.pl");
-        let before: [OsString; 3] = ["perl".into(), helper.into(), "3".into()];
+        let stream = if on("fullStderr") { "2" } else { "1" };
+        let mode = if on("blocking") {
+            "blocking"
+        } else {
+            "nonblocking"
+        };
+        // Far longer than the program takes to start, so that a write it gives up on stays
+        // lost; a program that leaves ends the wait at once.
+        let before: [OsString; 5] = [
+            "perl".into(),
+            helper.into(),
+            "10".into(),
+            stream.into(),
+            mode.into(),
+        ];
         words.splice(0..0, before);
     }
     let mut words = words.into_iter();
@@ -233,5 +248,5 @@ fn the_recorded_runs_of_the_original_replay_equal() {
         let input = case.input.as_array().unwrap();
         Outcome::ok(run(&install, input.first().unwrap()))
     });
-    assert_eq!(report.total, 268, "{report}");
+    assert_eq!(report.total, 276, "{report}");
 }

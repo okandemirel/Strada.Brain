@@ -1,12 +1,14 @@
 //! `process.stdout` and `process.stderr`, as far as a command that writes and ends needs them.
 //!
-//! A file or a device is written on the spot with one call. A pipe, a socket or a terminal
-//! never makes the writer wait: what has no room is kept, and `flush` writes it, which is what
-//! a Node process does before it ends by itself. Errors are worded as Node words them.
+//! A file or a device is written on the spot with one call. A pipe or a socket is stopped from
+//! blocking, as libuv stops it, so the writer never waits: what has no room is kept, and
+//! `flush` writes it, which is what a Node process does before it ends by itself. What is
+//! still kept when the process is made to leave is lost. Errors are worded as Node words them.
 
 use std::fs::File;
 use std::io::{self, IsTerminal, Write};
-use std::os::fd::BorrowedFd;
+use std::os::fd::{AsRawFd, BorrowedFd};
+use std::os::unix::fs::FileTypeExt;
 
 use sb_log::node_fs;
 
@@ -15,21 +17,29 @@ pub struct NodeStdio {
     stream: Option<File>,
     on_the_spot: bool,
     queued: Vec<u8>,
+    /// This one stopped the stream from blocking, and lets it block again when it is done: the
+    /// setting belongs to whoever else holds the stream too.
+    blocked_before: bool,
 }
 
 impl NodeStdio {
     pub fn new(fd: BorrowedFd<'_>) -> Self {
         let stream = fd.try_clone_to_owned().ok().map(File::from);
-        let on_the_spot = stream.as_ref().is_some_and(|file| {
-            use std::os::unix::fs::FileTypeExt;
-            file.metadata().is_ok_and(|m| {
-                m.is_file() || (m.file_type().is_char_device() && !file.is_terminal())
-            })
-        });
+        let (mut on_the_spot, mut blocked_before) = (false, false);
+        if let Some(file) = stream.as_ref()
+            && let Ok(found) = file.metadata()
+        {
+            let kind = found.file_type();
+            on_the_spot = kind.is_file() || (kind.is_char_device() && !file.is_terminal());
+            if kind.is_fifo() || kind.is_socket() {
+                blocked_before = set_blocking(file, false);
+            }
+        }
         Self {
             stream,
             on_the_spot,
             queued: Vec::new(),
+            blocked_before,
         }
     }
 
@@ -75,7 +85,6 @@ impl NodeStdio {
     }
 
     fn wait_for_room(&self) {
-        use std::os::fd::AsRawFd;
         let Some(stream) = self.stream.as_ref() else {
             return;
         };
@@ -89,6 +98,28 @@ impl NodeStdio {
         #[allow(unsafe_code)]
         unsafe {
             libc::poll(&raw mut wanted, 1, -1);
+        }
+    }
+}
+
+/// Whether the stream was changed. One that cannot be asked or told is left as it is.
+fn set_blocking(file: &File, blocking: bool) -> bool {
+    let fd = file.as_raw_fd();
+    // SAFETY: reads and writes the status flags of a descriptor that `file` keeps open.
+    #[allow(unsafe_code)]
+    unsafe {
+        let flags = libc::fcntl(fd, libc::F_GETFL);
+        if flags == -1 || (flags & libc::O_NONBLOCK == 0) == blocking {
+            return false;
+        }
+        libc::fcntl(fd, libc::F_SETFL, flags ^ libc::O_NONBLOCK) != -1
+    }
+}
+
+impl Drop for NodeStdio {
+    fn drop(&mut self) {
+        if let Some(stream) = self.stream.as_ref().filter(|_| self.blocked_before) {
+            set_blocking(stream, true);
         }
     }
 }

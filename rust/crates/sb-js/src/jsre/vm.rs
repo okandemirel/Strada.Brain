@@ -24,12 +24,13 @@ use super::unicode::{
     canonicalize, fold, is_line_terminator, is_word_char, is_word_char_unicode_icase,
 };
 
-/// The most frames the backtracking stack may hold. V8 throws
+/// The most frames the backtracking stack may hold, 16 bytes each. V8 throws
 /// "RangeError: Maximum call stack size exceeded" when its backtracking
 /// stack (64 MB) runs out, which a loop with one choice for each pass does at
-/// about 2^23 passes (8,388,590 for the `.env` patterns). Such a loop takes one
+/// about 2^23 passes (8,388,591 for the `.env` patterns). Such a loop takes one
 /// frame for each pass here. Loops with captures take more frames here and give
 /// up sooner than V8 does.
+// Changed for sb-js: upstream has `1 << 22`, half of that depth.
 pub(super) const STACK_LIMIT: usize = 1 << 23;
 
 /// The longest input the matcher accepts (positions are 32-bit).

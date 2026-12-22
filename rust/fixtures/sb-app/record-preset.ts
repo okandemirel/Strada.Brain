@@ -4,7 +4,7 @@
 //
 // `<home>` stands for the case's folder, `<host>` for this machine, `<pid>` for a running
 // process (the recorder itself).
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
@@ -39,8 +39,12 @@ interface Setup {
   errColumns?: number;
   /** The reader of standard output is gone before the command writes. */
   closedStdout?: boolean;
-  /** Standard output is a full pipe that does not block, read only later (`full-pipe.pl`). */
+  /** Standard output is a full pipe, read only later (`full-pipe.pl`). */
   fullStdout?: boolean;
+  /** The same, for standard error. */
+  fullStderr?: boolean;
+  /** The full pipe is handed over blocking, as a shell hands over a pipe. */
+  blocking?: boolean;
   /** What a shell does first: a limit, or a redirection. The command then takes its place. */
   shell?: string;
   /**
@@ -112,8 +116,24 @@ async function run(setup: Setup): Promise<unknown> {
     "src/index.ts",
     ...setup.argv,
   ];
+  if (setup.fullStderr) {
+    // On a cold cache the TypeScript loader starts a compiler that inherits standard error,
+    // which turns the pipe back to blocking; a built or once run program has no such child.
+    spawnSync(command[0]!, [...command.slice(1, -setup.argv.length), "preset", "show", "free"], {
+      cwd: install ?? repository,
+      env,
+      stdio: "ignore",
+    });
+  }
   if (setup.shell !== undefined) command = ["/bin/bash", "-c", `${setup.shell}; exec "$@"`, "bash", ...command];
-  if (setup.fullStdout) command = ["perl", join(repository, "rust/fixtures/sb-app/full-pipe.pl"), "3", ...command];
+  if (setup.fullStdout || setup.fullStderr) {
+    command = [
+      "perl", join(repository, "rust/fixtures/sb-app/full-pipe.pl"),
+      // Far longer than a command takes to start, so that a write it gives up on stays lost.
+      "30", setup.fullStderr ? "2" : "1", setup.blocking ? "blocking" : "nonblocking",
+      ...command,
+    ];
+  }
   if (setup.shell !== undefined) env["TSX_DISABLE_CACHE"] = "1";
   const child = spawn(command[0]!, command.slice(1), {
     cwd: install ?? repository,
@@ -298,6 +318,13 @@ for (const line of ["list", "list --json", "show budget", "show budget --json", 
 for (const line of ["list", "list --json", "show budget", "models", "models claude --json", "set budget",
   "models constructor", "--help", "show nope"]) {
   add(`preset ${line} into a full pipe`, { argv: argv(line), fullStdout: true });
+}
+// A full pipe handed over blocking: the original stops it blocking before it writes.
+for (const line of ["--help", "models", "models constructor", "show nope", "nope"]) {
+  add(`preset ${line} into a full blocking pipe`, { argv: argv(line), fullStdout: true, blocking: true });
+}
+for (const line of ["show nope", "nope", "models constructor"]) {
+  add(`preset ${line} with a full blocking pipe for stderr`, { argv: argv(line), fullStderr: true, blocking: true });
 }
 for (const line of ["list", "list --json", "set budget", "models constructor", "--help"]) {
   add(`preset ${line} with stdout open for reading`, { argv: argv(line), shell: "exec 1</dev/null" });

@@ -10,6 +10,7 @@ mod common;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -260,6 +261,28 @@ fn a_node_that_is_there_and_cannot_run_fails_on_standard_error_as_in_the_wrapper
             }
         }
     }
+}
+
+#[test]
+fn a_ported_command_leaves_a_pipe_blocking_as_it_found_it() {
+    // It stops the pipe from blocking while it runs, and the pipe is its parent's too: here
+    // both output streams are one, as with `2>&1`.
+    let install = install();
+    let (_reader, writer) = std::io::pipe().unwrap();
+    let mut command = install.command(Front::Door);
+    command
+        .args(["preset", "show", "free"])
+        .env("STRADA_SOURCE_CHECKOUT", "false")
+        .stdin(Stdio::null())
+        .stdout(writer.try_clone().unwrap())
+        .stderr(writer.try_clone().unwrap());
+    let guard = spawning();
+    let mut child = command.spawn().unwrap();
+    drop(guard);
+    assert!(child.wait().unwrap().success());
+    // SAFETY: reads the status flags of a descriptor `writer` keeps open.
+    let flags = unsafe { libc::fcntl(writer.as_raw_fd(), libc::F_GETFL) };
+    assert_eq!(flags & libc::O_NONBLOCK, 0);
 }
 
 fn kill(child: &Child, signal: libc::c_int) {
