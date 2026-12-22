@@ -3,7 +3,7 @@
 // Where a step of `splitAtBoundaries` takes nothing off the text, it adds empty chunks until
 // its array is full and throws "Invalid array length": over a minute and 1 to 2 GB a case, on a
 // heap large enough (a smaller one ends the process first). So the random inputs keep
-// `maxLength` at 1 or more with positive ratios, and only the cases marked "never ends" do it.
+// `maxLength` at 1 or more with positive ratios, and only three cases written by hand do it.
 import {
   fenceCodeBlock,
   formatChannelMention,
@@ -133,7 +133,8 @@ for (const keepEmptyInput of [true, false]) {
   split(`empty at limit 0, keep ${keepEmptyInput}`, "", 0, { ...DISCORD, keepEmptyInput });
   split(`empty at limit NaN, keep ${keepEmptyInput}`, "", NaN, { ...DISCORD, keepEmptyInput });
 }
-// A gate below -1 lets "not found" through; with an offset the text still shrinks.
+// A gate below -1 lets "not found" through: with an offset of 3 the text still shrinks, with
+// Discord's offset of 1 the second case stops shrinking and never ends.
 split("negative sentence ratio, no sentence", "abcdefghij", 4, {
   ...SLACK,
   sentenceRatio: -1,
