@@ -11415,6 +11415,7 @@ describe("CampaignManager", () => {
       gdd: string,
       answer: (runId: string, artifactPath: string, platform: string) => { content: string; receipt?: string; unavailable?: boolean },
       built?: { target: string; artifactPath: string },
+      buildOf?: (target: string | undefined, apk: string) => import("./types.js").PlayerBuildEvidence,
     ) => {
       installs = [];
       mkdirSync(join(projectRoot, "Builds", "android"), { recursive: true });
@@ -11432,7 +11433,7 @@ describe("CampaignManager", () => {
         deliveryResumeDelayMs: 20,
         runPlaymodeSuite: suiteRunner,
         verifyCompile: async () => ({ ok: true, ran: true, errors: 0 }),
-        buildPlayer: async () => ({
+        buildPlayer: async (_root: string, target?: string) => buildOf?.(target, apk) ?? ({
           ran: true, ok: true, target: "Android", artifactPath: apk, sizeBytes: 60_000_000, durationMs: 90_000, scenes: 2, ...built,
         }),
         runPlayer: async () => {
@@ -11561,6 +11562,18 @@ describe("CampaignManager", () => {
       }, { target: "iOS", artifactPath: out });
       await settleFinal(id);
       expect(await delivered(id)).toContain("ON A DEVICE (ios): installed and ran");
+    });
+
+    it("a proven Android build is installed although the first platform named failed to build", async () => {
+      const { id, apk } = await toFinalSprint("# GDD\n\nShips on Windows and Android.", installAnswer, undefined,
+        (target, builtApk) => target === "android"
+          ? { ran: true, ok: true, target: "Android", artifactPath: builtApk, sizeBytes: 60_000_000, scenes: 2 }
+          : { ran: true, ok: false, target: "StandaloneWindows64", reasons: ["no Windows build support module"] });
+      for (let round = 0; round < 12 && storage.get(id)!.state === "executing"; round++) await settleFinal(id);
+      expect(storage.get(id)!.state).not.toBe("done");
+      await waitFor(() => expect(report()).toContain("ON A DEVICE (android): installed and ran"), { timeout: 15_000 });
+      expect(installs[0]).toEqual({ artifactPath: apk, platform: "android" });
+      expect(report()).not.toContain("no proven Android or iOS build");
     });
 
     it("a desktop design is untouched: nothing is installed and the report does not mention a device", async () => {

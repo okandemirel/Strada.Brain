@@ -57,6 +57,22 @@ describe("what goes on a device", () => {
     }).map((a) => a.platform)).toEqual(["android", "ios"]);
   });
 
+  it("takes each build that was proven, whatever the first platform's build did", () => {
+    const artifacts = [{ target: "android", artifactPath: "/b/Game.apk" }];
+    for (const build of [
+      { ran: true, ok: false, target: "StandaloneWindows64", artifacts },
+      { ran: false, detail: "the player-build receipt was refused", artifacts },
+    ]) {
+      expect(deviceArtifactsOf("Ships on Windows and Android.", build)).toEqual([{ platform: "android", artifactPath: "/b/Game.apk" }]);
+    }
+  });
+
+  it("says the stage did not run when there is no record of it, not that nothing was built", () => {
+    const [line] = deviceReportLines("Ships on Android.", undefined);
+    expect(line).toContain("NOT TRIED ON A DEVICE: the device stage did not run");
+    expect(line).not.toContain("no proven");
+  });
+
   it("admits a physical device only when one was named, and lets an Xcode export change while it is built", () => {
     const out = xcodeExport(tmp());
     expect(installBinding(installer(false), "ios", out)).toMatchObject({ medium: ["emulator", "simulator"], artifactBuiltInPlace: true, processOwned: false });

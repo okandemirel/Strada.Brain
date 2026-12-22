@@ -63,10 +63,12 @@ export function deviceArtifactsOf(
   gddText: string | undefined,
   build: PlayerBuildEvidence | undefined,
 ): Array<{ platform: MobilePlatform; artifactPath: string }> {
-  if (!asksForMobile(gddText) || build?.ran !== true || build.ok !== true) return [];
+  if (!asksForMobile(gddText) || build === undefined) return [];
+  // Each listed artifact was proven on its own, whatever the first platform's
+  // build did; the single artifactPath is only as good as the build's verdict.
   const built = build.artifacts?.length
     ? build.artifacts
-    : build.artifactPath
+    : build.ran === true && build.ok === true && build.artifactPath
       ? [{ target: build.target, artifactPath: build.artifactPath }]
       : [];
   const byPlatform = new Map<MobilePlatform, string>();
@@ -273,7 +275,10 @@ export function deviceReportLines(
   runs: readonly DeviceRunEvidence[] | undefined,
 ): string[] {
   if (!asksForMobile(gddText)) return [];
-  if (runs === undefined || runs.length === 0) {
+  if (runs === undefined) {
+    return ["NOT TRIED ON A DEVICE: the device stage did not run for this build."];
+  }
+  if (runs.length === 0) {
     return ["NOT TRIED ON A DEVICE: there was no proven Android or iOS build to install."];
   }
   return runs.map((run) => {
