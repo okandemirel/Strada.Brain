@@ -543,8 +543,8 @@ export function destructiveShellFlag(
 
 /**
  * The first thing in this command that reaches a remote or deletes or rewrites
- * history: `git push`, `reset`, `rebase`, `commit --amend`, deleting a branch,
- * tag or ref, dropping a stash. Read with the same lexer as the flag above.
+ * history: `git push`, `reset`, `rebase`, `commit --amend`, deleting or forcing
+ * a branch or tag, deleting a ref, dropping a stash, forcing a worktree away. Read with the same lexer as the flag above.
  */
 export function historyShellCommand(
   command: string,
@@ -557,7 +557,10 @@ export function historyShellCommand(
       sub === "push" || sub === "send-pack" ? "push"
       : ["reset", "rebase", "filter-branch", "update-ref"].includes(sub)
         || (sub === "commit" && has(/^--amend$/))
-        || ((sub === "branch" || sub === "tag") && has(/^(?:--delete|-[A-Za-z]*[dD][A-Za-z]*)$/))
+        || ((sub === "branch" || sub === "tag") && has(/^(?:--delete|--force|-[A-Za-z]*[dDfMC][A-Za-z]*)$/))
+        || (sub === "checkout" && has(/^-[A-Za-z]*B/))
+        || (sub === "switch" && has(/^(?:--force-create(?:=.*)?|-[A-Za-z]*C.*)$/))
+        || (sub === "worktree" && rest[0] === "remove" && has(/^(?:--force|-f+)$/))
         || (sub === "reflog" && (rest[0] === "delete" || rest[0] === "expire"))
         || (sub === "stash" && (rest[0] === "drop" || rest[0] === "clear")) ? "history"
       : null;
