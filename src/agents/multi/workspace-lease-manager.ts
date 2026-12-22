@@ -1372,7 +1372,7 @@ export class WorkspaceLeaseManager {
 
     // Salvage without seed maps writes nothing into the project, so it may read a switched lease.
     const switched = opts?.quarantineOnly ? undefined
-      : await switchedLeaseRefusal(this.commandRunner, this.projectRoot, workspacePath, this.leaseBaselines.get(workspacePath)?.commit, this.worktreeTimeoutMs);
+      : await switchedLeaseRefusal(this.commandRunner, this.projectRoot, workspacePath, this.leaseBaselines.get(workspacePath), this.worktreeTimeoutMs);
     if (switched) {
       return { written: [], conflicts: [], removed: [], deleted: [], failed: [switched], conflictsQuarantinedUnder: null, quarantined: 0 };
     }

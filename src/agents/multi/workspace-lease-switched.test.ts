@@ -161,3 +161,51 @@ describe("a lease switched away from what it was seeded on publishes nothing", (
     expect(read(root)).toBe("first\n");
   });
 });
+
+describe("a submodule switched inside a lease", () => {
+  const note2 = join("Packages", "Kit", "Shelf.cs");
+
+  /** A project whose submodule has a branch `older`, one commit behind the recorded one. */
+  function projectWithKit(): string {
+    const kit = scratch("lease-kit-");
+    git(kit, "init", "-q", "-b", "main");
+    // Clones take their line endings from the machine's git (CRLF on Windows).
+    writeFileSync(join(kit, ".gitattributes"), "* -text\n");
+    writeFileSync(join(kit, "Shelf.cs"), "one shelf\n");
+    git(kit, "add", "-A");
+    git(kit, "commit", "-qm", "one");
+    git(kit, "branch", "older");
+    writeFileSync(join(kit, "Shelf.cs"), "two shelves\n");
+    git(kit, "commit", "-qam", "two");
+    const root = project();
+    git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", kit, "Packages/Kit");
+    git(root, "commit", "-qm", "kit");
+    return root;
+  }
+
+  it("publishes nothing", async () => {
+    const root = projectWithKit();
+    const lease = await leaseOf(root);
+    git(join(lease.path, "Packages", "Kit"), "switch", "-q", "--detach", "origin/older");
+
+    const result = await lease.commit();
+
+    expect(readFileSync(join(root, note2), "utf8")).toBe("two shelves\n");
+    expect(result.failed).toEqual([expect.stringContaining("switched to another branch or commit")]);
+    await lease.release();
+  });
+
+  it("still publishes a commit made on top of the recorded one", async () => {
+    const root = projectWithKit();
+    const lease = await leaseOf(root);
+    const sub = join(lease.path, "Packages", "Kit");
+    writeFileSync(join(sub, "Shelf.cs"), "three shelves\n");
+    git(sub, "commit", "-qam", "worker: three");
+
+    const result = await lease.commit();
+
+    expect(result.failed).toEqual([]);
+    expect(readFileSync(join(root, note2), "utf8")).toBe("three shelves\n");
+    await lease.release();
+  });
+});

@@ -5,10 +5,11 @@
  * the user's uncommitted work included.
  */
 
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { getLoggerSafe } from "../../utils/logger.js";
 import { LEASE_SEED_EMAIL } from "./lease-commit-list.js";
 import { readHeadLog, wroteACommit, type HeadMove } from "./lease-head-log.js";
+import type { LeaseBaseline } from "./lease-seed-sidecar.js";
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
 
 /**
@@ -52,11 +53,17 @@ export async function switchedLeaseRefusal(
   run: WorkspaceCommandRunner,
   projectRoot: string,
   workspacePath: string,
-  baseline: string | undefined,
+  baseline: LeaseBaseline | undefined,
   timeoutMs: number,
 ): Promise<string | undefined> {
-  const log = baseline === undefined ? undefined : await switchedAway(run, workspacePath, baseline, timeoutMs);
+  if (baseline === undefined) return undefined;
+  let log = await switchedAway(run, workspacePath, baseline.commit, timeoutMs);
+  // A submodule is a checkout of its own, published file by file with the rest.
+  for (const [subPath, head] of Object.entries(baseline.submodules)) {
+    log ??= (await switchedAway(run, join(workspacePath, subPath), head, timeoutMs)) && [];
+  }
   if (!log) return undefined;
+  // Its own commits only: a submodule's stay in the lease, which is kept.
   const made = log.find((m) => wroteACommit(m.subject) && m.authorEmail !== LEASE_SEED_EMAIL);
   let kept = "";
   if (made) {
