@@ -66,6 +66,7 @@ import { npmCheckCwd, npmCheckInvocation } from "../npm-check-command.js";
 import { SingleFlightCache } from "../single-flight-cache.js";
 import { classifyErrorMessage } from "../../utils/error-messages.js";
 import { hasSecrets } from "../../security/secret-sanitizer.js";
+import { FILE_ATTACHMENT_PLACEHOLDERS } from "../../common/attachment-placeholders.js";
 import { resolveBindHost } from "../../core/bind-host.js";
 
 type MessageHandler = (msg: IncomingMessage) => Promise<void>;
@@ -202,15 +203,7 @@ const WEB_PLACEHOLDER_TEXTS = new Set([
   "(message vocal)",
   "（语音消息）",
   "(音声メッセージ)",
-  // File attachment placeholders (all supported languages)
-  "(file attachment)",
-  "(dosya eki)",
-  "(archivo adjunto)",
-  "(dateianhang)",
-  "(파일 첨부)",
-  "(piece jointe)",
-  "（文件附件）",
-  "(ファイル添付)",
+  ...FILE_ATTACHMENT_PLACEHOLDERS,
 ]);
 
 function isFrontendPlaceholderText(text: string): boolean {
