@@ -68,6 +68,14 @@ describe("planning a game", () => {
     expect(prompt).toContain("no suite or capture substitutes for it");
   });
 
+  it("says a handheld design's build is installed and watched at delivery", async () => {
+    const prompt = await decompositionPrompt();
+
+    expect(prompt).toContain("A HANDHELD BUILD IS ALSO RUN ON A DEVICE");
+    expect(prompt).toContain("unity_install_player");
+    expect(prompt).toContain("a crash, an exception or an app that quits");
+  });
+
   it("plans a requirement a ready module already covers as a use of that module", async () => {
     const prompt = await decompositionPrompt();
 

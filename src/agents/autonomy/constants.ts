@@ -68,6 +68,8 @@ export const VERIFY_TOOLS: ReadonlySet<string> = new Set([
   "unity_build_player",
   // Plays the game inside the built player: the only frame rate that speaks for what a person sees.
   "unity_run_player",
+  // Installs the built player on an emulator, simulator or device and watches it.
+  "unity_install_player",
 ]);
 
 const VERIFY_TOOL_NAME_RE =
@@ -141,9 +143,10 @@ const INSPECTING_VERIFY_TOOLS: ReadonlySet<string> = new Set([
  * edited file (audit autonomy#2). For the read-only stall the build settings
  * stay a check, not an inspection: the same tool also sets them and its
  * registry metadata says it writes, so stallClassOf's metadata rule made every
- * get "progress", ending the read-only streak of a run that only read.
+ * get "progress", ending the read-only streak of a run that only read. An
+ * install runs an EARLIER build, so its success says nothing about the tree.
  */
-export const NON_MEASURING_VERIFY_TOOLS: ReadonlySet<string> = new Set([...INSPECTING_VERIFY_TOOLS, "unity_build_settings"]);
+export const NON_MEASURING_VERIFY_TOOLS: ReadonlySet<string> = new Set([...INSPECTING_VERIFY_TOOLS, "unity_build_settings", "unity_install_player"]);
 
 /** A verification tool that RUNS a check — a compile, tests, the game, a build — rather than reading. */
 export function runsVerificationCheck(toolName: string): boolean {

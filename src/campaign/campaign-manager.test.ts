@@ -11414,6 +11414,7 @@ describe("CampaignManager", () => {
     const toFinalSprint = async (
       gdd: string,
       answer: (runId: string, artifactPath: string, platform: string) => { content: string; receipt?: string; unavailable?: boolean },
+      built?: { target: string; artifactPath: string },
     ) => {
       installs = [];
       mkdirSync(join(projectRoot, "Builds", "android"), { recursive: true });
@@ -11432,7 +11433,7 @@ describe("CampaignManager", () => {
         runPlaymodeSuite: suiteRunner,
         verifyCompile: async () => ({ ok: true, ran: true, errors: 0 }),
         buildPlayer: async () => ({
-          ran: true, ok: true, target: "Android", artifactPath: apk, sizeBytes: 60_000_000, durationMs: 90_000, scenes: 2,
+          ran: true, ok: true, target: "Android", artifactPath: apk, sizeBytes: 60_000_000, durationMs: 90_000, scenes: 2, ...built,
         }),
         runPlayer: async () => {
           throw new Error(`Error: ${apk} is not a player this machine can run (an .apk, WebGL folder or missing executable) — nothing was played.`);
@@ -11544,6 +11545,19 @@ describe("CampaignManager", () => {
       const text = await delivered(id);
       expect(text).toContain("but NOT VERIFIED: the app's log could not be read");
       expect(text).not.toContain("installed and ran");
+    });
+
+    it("an Xcode export the install builds into is still the artifact that was proven", async () => {
+      const out = join(projectRoot, "Builds", "ios");
+      mkdirSync(join(out, "Unity-iPhone.xcodeproj"), { recursive: true });
+      writeFileSync(join(out, "Unity-iPhone.xcodeproj", "project.pbxproj"), "SDKROOT = iphonesimulator;");
+      const { id } = await toFinalSprint("# GDD\n\nShips on iOS.", (runId, artifactPath, platform) => {
+        const answer = installAnswer(runId, artifactPath, platform);
+        writeFileSync(join(artifactPath, "written-by-xcodebuild"), "x");
+        return answer;
+      }, { target: "iOS", artifactPath: out });
+      await settleFinal(id);
+      expect(await delivered(id)).toContain("ON A DEVICE (ios): installed and ran");
     });
 
     it("a desktop design is untouched: nothing is installed and the report does not mention a device", async () => {

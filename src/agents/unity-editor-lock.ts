@@ -40,6 +40,8 @@ const EDITOR_EXCLUSIVE_NAMES: ReadonlySet<string> = new Set([
   "unity_scene_build",
   "unity_build_player",
   "unity_run_player",
+  // Reads the build output and runs the artifact: not beside a rebuild of it.
+  "unity_install_player",
 ]);
 
 /** Does this tool need the editor to itself? */

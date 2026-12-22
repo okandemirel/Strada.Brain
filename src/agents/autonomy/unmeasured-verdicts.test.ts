@@ -100,7 +100,7 @@ describe("a verification step is a tool that runs a check, named the way tools a
     for (const tool of ["dotnet_build", "dotnet_test", "unity_verify_change", "unity_compile_status", "unity_playmode_verify", "unity_test_run", "unity_build_player"]) {
       expect(isVerificationStep(tool, ""), tool).toBe(true);
     }
-    for (const tool of ["unity_console_read", "unity_test_results", "unity_test_list", "unity_build_settings", "csharp_symbol_search", "file_read"]) {
+    for (const tool of ["unity_console_read", "unity_test_results", "unity_test_list", "unity_build_settings", "csharp_symbol_search", "file_read", "unity_install_player"]) {
       expect(isVerificationStep(tool, ""), tool).toBe(false);
     }
   });
