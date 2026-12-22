@@ -31,6 +31,8 @@ export interface InstallAnswer {
   readonly content: string;
   readonly receipt?: string;
   readonly unavailable?: boolean;
+  /** Something about what was asked that the delivery has to say. */
+  readonly note?: string;
 }
 
 export interface DeviceInstaller {
@@ -52,6 +54,8 @@ export interface DeviceRunEvidence {
   readonly screenshot?: string;
   /** The crash and exception lines, for the work that fixes them. */
   readonly lines?: readonly string[];
+  /** What else the reader has to know about this run. */
+  readonly note?: string;
 }
 
 /** The mobile artifacts a handheld design's proven build left, one per platform. */
@@ -187,7 +191,7 @@ export function readInstall(
   answer: InstallAnswer,
   decision: EvidenceDecision | undefined,
 ): DeviceRunEvidence {
-  const base = { platform, artifactPath };
+  const base = { platform, artifactPath, ...(answer.note === undefined ? {} : { note: answer.note }) };
   const verdict = answer.unavailable ? undefined : parseVerdict(answer.content);
   if (verdict === undefined) {
     const said = oneLine(answer.content.replace(/^Error:\s*/, ""), 600);
@@ -273,18 +277,19 @@ export function deviceReportLines(
     return ["NOT TRIED ON A DEVICE: there was no proven Android or iOS build to install."];
   }
   return runs.map((run) => {
+    const note = run.note === undefined ? "" : ` Note: ${run.note}.`;
     const shot = run.screenshot === undefined ? "" : ` Screenshot: ${run.screenshot}`;
     const on = run.target === undefined ? "" : ` on ${run.target}`;
     const watched = run.watchedSeconds === undefined ? "" : ` for ${run.watchedSeconds} s`;
     switch (run.status) {
       case "ran":
-        return `ON A DEVICE (${run.platform}): installed and ran${on}${watched}; ${run.detail}.${shot}`;
+        return `ON A DEVICE (${run.platform}): installed and ran${on}${watched}; ${run.detail}.${shot}${note}`;
       case "defect":
-        return `ON A DEVICE (${run.platform}): FAILED${on}${watched}: ${run.detail}.${shot}`;
+        return `ON A DEVICE (${run.platform}): FAILED${on}${watched}: ${run.detail}.${shot}${note}`;
       case "unverified":
-        return `ON A DEVICE (${run.platform}): launched${on}${watched} but NOT VERIFIED: ${run.detail}.${shot} To try it: ${howToTry(run)}`;
+        return `ON A DEVICE (${run.platform}): launched${on}${watched} but NOT VERIFIED: ${run.detail}.${shot}${note} To try it: ${howToTry(run)}`;
       default:
-        return `NOT TRIED ON A DEVICE (${run.platform}): ${run.detail} To try it: ${howToTry(run)}`;
+        return `NOT TRIED ON A DEVICE (${run.platform}): ${run.detail}${note} To try it: ${howToTry(run)}`;
     }
   });
 }

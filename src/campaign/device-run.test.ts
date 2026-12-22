@@ -104,6 +104,13 @@ describe("what the answer is taken to mean", () => {
     expect(line).toContain("Target SDK set to Simulator SDK");
   });
 
+  it("carries the installer's note into the delivery line", () => {
+    const root = tmp();
+    const note = "the device named in CAMPAIGN_DEVICE_ID R5CT90ABCDE was not among the targets listed, so it was not used";
+    const run = readInstall(root, "ios", join(root, "Builds", "ios"), { content: verdict({}), receipt: "r", note }, admitted);
+    expect(deviceReportLines("Ships on iOS.", [run])[0]).toContain(note);
+  });
+
   it("caps the device's log lines and takes a screenshot only from inside the project", () => {
     const root = tmp();
     const outside = join(tmp(), "screen.png");

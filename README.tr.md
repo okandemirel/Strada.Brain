@@ -891,7 +891,7 @@ Tasarim dokumani Android veya iOS hedefliyorsa kampanya derledigi oyuncuyu kurar
 
 | Degisken | Varsayilan | Aciklama |
 |----------|------------|----------|
-| `CAMPAIGN_DEVICE_ID` | (bos) | Kullanilacak fiziksel cihaz: `adb devices` seri numarasi veya `xcrun devicectl list devices` kimligi. Bos ise yalnizca calisan bir emulator veya simulator |
+| `CAMPAIGN_DEVICE_ID` | (bos) | Kullanilacak fiziksel cihaz: `adb devices` seri numarasi veya `xcrun devicectl list devices` kimligi. Bos ise yalnizca calisan bir emulator veya simulator. Yalnizca `unity_list_install_targets` listesinde gorundugu platform icin kullanilir; listede olmayan cihaz kullanilmaz ve teslim mesaji bunu yazar |
 | `CAMPAIGN_ALLOW_PROVISIONING_UPDATES` | `false` | xcodebuild, Apple gelistirici hesabinizda provisioning profili olusturabilir veya guncelleyebilir |
 
 ### Yonlendirme ve Konsensus

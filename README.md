@@ -1032,7 +1032,7 @@ When a design document targets Android or iOS, the campaign installs the player 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CAMPAIGN_DEVICE_ID` | (unset) | The physical device to use: an `adb devices` serial or an `xcrun devicectl list devices` identifier. Unset means a running emulator or a simulator only |
+| `CAMPAIGN_DEVICE_ID` | (unset) | The physical device to use: an `adb devices` serial or an `xcrun devicectl list devices` identifier. Unset means a running emulator or a simulator only. It is used only for the platform `unity_list_install_targets` lists it under; a device that is not listed is not used, and the delivery says so |
 | `CAMPAIGN_ALLOW_PROVISIONING_UPDATES` | `false` | Let xcodebuild create or update provisioning profiles on your Apple developer account |
 
 ### Routing & Consensus

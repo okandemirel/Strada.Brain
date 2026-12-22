@@ -38,7 +38,9 @@ async function boot(env: Record<string, string>, opts: { tools?: unknown; dbPath
     campaign: loaded.campaign,
   } as unknown as Config;
   const execute = vi.fn(async (name: string) => ({
-    content: name === "unity_list_install_targets" ? "```json\n{\"targets\":[],\"avds\":[],\"problems\":[]}\n```" : "Error: nothing here",
+    content: name === "unity_list_install_targets"
+      ? "```json\n{\"targets\":[{\"platform\":\"ios\",\"id\":\"R5CT90ABCDE\"}],\"avds\":[],\"problems\":[]}\n```"
+      : "Error: nothing here",
     isError: name !== "unity_list_install_targets",
   }));
   const registry = {

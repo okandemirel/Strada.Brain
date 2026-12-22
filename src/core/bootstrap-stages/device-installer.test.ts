@@ -50,11 +50,31 @@ describe("makeDeviceInstaller", () => {
     expect(tools.asked[1]).not.toHaveProperty("deviceId");
   });
 
-  it("a named device that is not listed is still asked for, so the producer says it is not there", async () => {
-    const tools = registry([]);
-    await makeDeviceInstaller(tools, { deviceId: NAMED, allowProvisioningUpdates: false })
-      .install("/p", "/p/Builds/android/Game.apk", "android", "run-1");
-    expect(tools.asked[0]).toMatchObject({ deviceId: NAMED });
+  it("a named device the listing does not place is given to neither platform, and the answer says so", async () => {
+    for (const offered of [["unity_install_player", "unity_list_install_targets"], ["unity_install_player"]]) {
+      // A phone that is not plugged in: adb lists only what is connected.
+      const tools = registry([{ platform: "ios", id: "SIM-1" }], offered);
+      const installer = makeDeviceInstaller(tools, { deviceId: NAMED, allowProvisioningUpdates: false });
+      const android = await installer.install("/p", "/p/Builds/android/Game.apk", "android", "run-1");
+      const ios = await installer.install("/p", "/p/Builds/ios", "ios", "run-2");
+      expect(tools.asked).toHaveLength(2);
+      expect(tools.asked[0]).not.toHaveProperty("deviceId");
+      expect(tools.asked[1]).not.toHaveProperty("deviceId");
+      for (const answer of [android, ios]) {
+        expect(answer.note).toContain(`CAMPAIGN_DEVICE_ID ${NAMED} was not among`);
+      }
+    }
+  });
+
+  it("an iOS device named by its hardware UDID is that platform's, and nothing is noted on the other", async () => {
+    const tools = registry([{ platform: "ios", id: "CORE-ID", udid: NAMED }]);
+    const installer = makeDeviceInstaller(tools, { deviceId: NAMED, allowProvisioningUpdates: false });
+    const android = await installer.install("/p", "/p/Builds/android/Game.apk", "android", "run-1");
+    const ios = await installer.install("/p", "/p/Builds/ios", "ios", "run-2");
+    expect(tools.asked[0]).not.toHaveProperty("deviceId");
+    expect(tools.asked[1]).toMatchObject({ deviceId: NAMED });
+    expect(android.note).toBeUndefined();
+    expect(ios.note).toBeUndefined();
   });
 
   it("asks for provisioning updates only when the setting is on", async () => {

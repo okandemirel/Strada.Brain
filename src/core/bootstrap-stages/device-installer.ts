@@ -10,7 +10,7 @@
  * them on the registered tool, before and apart from the campaign layer.
  */
 
-import type { DeviceInstaller, MobilePlatform } from "../../campaign/device-run.js";
+import type { DeviceInstaller } from "../../campaign/device-run.js";
 import { extractReceipt } from "./producer-receipt-text.js";
 
 const INSTALL_TOOL = "unity_install_player";
@@ -41,7 +41,14 @@ export function makeDeviceInstaller(registry: InstallRegistry, settings: DeviceS
         return { content: `${INSTALL_TOOL} is not offered by this Strada.MCP server (update Strada.MCP, then deliver again).`, unavailable: true };
       }
       const context = { projectPath: projectRoot, workingDirectory: projectRoot, readOnly: false };
-      const deviceId = await deviceFor(registry, settings.deviceId, platform, context);
+      // The owner names ONE device: it goes to the platform the listing places
+      // it on, and to neither when the listing does not place it.
+      const named = settings.deviceId;
+      const placed = named === undefined ? undefined : await platformOfDevice(registry, named, context);
+      const deviceId = placed === platform ? named : undefined;
+      const note = named !== undefined && placed === undefined
+        ? `the device named in CAMPAIGN_DEVICE_ID ${named} was not among the targets unity_list_install_targets listed, so it was not used`
+        : undefined;
       const result = await registry.execute(
         INSTALL_TOOL,
         {
@@ -55,28 +62,22 @@ export function makeDeviceInstaller(registry: InstallRegistry, settings: DeviceS
       // A failed install is an answer too: its verdict is in the content.
       const content = String(result.content ?? "");
       const receipt = extractReceipt(content);
-      return { content, ...(receipt === undefined ? {} : { receipt }) };
+      return { content, ...(receipt === undefined ? {} : { receipt }), ...(note === undefined ? {} : { note }) };
     },
   };
 }
 
-/** The owner names ONE device; it is not passed to the other platform's install. */
-async function deviceFor(
-  registry: InstallRegistry,
-  deviceId: string | undefined,
-  platform: MobilePlatform,
-  context: unknown,
-): Promise<string | undefined> {
-  if (deviceId === undefined || !registry.getAvailableToolNames().includes(LIST_TOOL)) return deviceId;
-  const listed = String((await registry.execute(LIST_TOOL, {}, context)).content ?? "");
+/** Which platform the listing places this id on; undefined when it does not, or cannot be read. */
+async function platformOfDevice(registry: InstallRegistry, deviceId: string, context: unknown): Promise<string | undefined> {
+  if (!registry.getAvailableToolNames().includes(LIST_TOOL)) return undefined;
   try {
+    const listed = String((await registry.execute(LIST_TOOL, {}, context)).content ?? "");
     const { targets } = JSON.parse(/```json\s*\n([\s\S]*?)\n```/.exec(listed)?.[1] ?? "") as {
       targets: Array<{ platform?: string; id?: string; udid?: string }>;
     };
-    const found = targets.find((t) => t.id === deviceId || t.udid === deviceId);
-    return found && found.platform !== platform ? undefined : deviceId;
+    return targets.find((t) => t.id === deviceId || t.udid === deviceId)?.platform;
   } catch {
-    return deviceId;
+    return undefined;
   }
 }
 
