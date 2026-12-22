@@ -136,6 +136,20 @@ function withoutCodeFiles(text: string): string {
 /** A message that is ONLY an idea is long enough to design from. */
 const MIN_IDEA_LENGTH = 40;
 
+/**
+ * A game spoken of as one to be made: "a … game", "bir … oyun", or a message
+ * that opens its idea with "Oyun yap:". An idea needs this or a whole-game
+ * build — an adverb or a causative alone drafted a design for "Rewrite the
+ * auth module from scratch" and "Can you make the game faster?", and the
+ * user's own task never ran.
+ */
+const A_NEW_GAME_RE = new RegExp(
+  String.raw`(?<![\p{L}])(?:a|an)\s+(?:[\p{L}\p{N}-]+,?\s+){0,4}?game(?=\s*(?:$|[:.,;!?()—–])|\s+(?:where|about|in|with|like|that|which|set|called|named|from|for|featuring|based|of|end)(?![\p{L}]))` +
+    String.raw`|(?<![\p{L}])bir\s+(?:[\p{L}\p{N}-]+,?\s+){0,4}?oyunu?(?=\s*(?:$|[:.,;!?()—–])|\s+(?:istiyor|yap|geliştir|tasarla|kodla|yaz|olsun|hayal))` +
+    String.raw`|^\s*oyun\s+(?:yap|geliştir|kodla|yaz)\p{L}*\s*:`,
+  "iu",
+);
+
 export function detectCampaignIntent(msg: IncomingMessage): CampaignIntent | undefined {
   const text = msg.text.trim();
 
@@ -181,6 +195,7 @@ function intentFromText(text: string): CampaignIntent | undefined {
   // whole-game build is the user's task, not a campaign.
   const request = wholeGameRequest(prose);
   if (named.length > 0 && !request) return undefined;
+  const describesAGame = request !== undefined || A_NEW_GAME_RE.test(prose);
   // …AND AT ONCE ONLY IN THE PLAIN FORM (designAmong). "Build the game
   // following docs/android-signing.md" and "Build the game
   // (docs/troubleshooting.md has the fix) and send me the APK" started an
@@ -196,7 +211,7 @@ function intentFromText(text: string): CampaignIntent | undefined {
     // game. GDD: <the design>" was read as a reference to a document in the
     // repository and the supplied design was discarded (AD#6).
     const inline = inlineDesignIn(text);
-    if (inline) return { kind: "idea", ideaText: inline };
+    if (inline && describesAGame) return { kind: "idea", ideaText: inline };
     // "THE GDD" IS A POINTER TOO, held to the rule a path is: "Read the GDD
     // end to end" and "GDD'yi baştan sona oku" built whatever design docs/
     // held, with no approval gate. A message about the document without a
@@ -207,7 +222,7 @@ function intentFromText(text: string): CampaignIntent | undefined {
     return aimAtTheGdd(rest, request) === "firm" ? { kind: "gdd-from-docs" } : { kind: "gdd-to-confirm" };
   }
 
-  if (rest.trim().length < MIN_IDEA_LENGTH) return undefined;
+  if (rest.trim().length < MIN_IDEA_LENGTH || !describesAGame) return undefined;
 
   // 3. A written game idea with build intent.
   return { kind: "idea", ideaText: text };
@@ -770,7 +785,7 @@ export function wholeGameRequest(prose: string): Request | undefined {
  * yapar mısın?" the first build intent is the adverb alone, its question
  * mark read as a question, and the polite request was lost.
  */
-export function buildRequest(prose: string): Request | undefined {
+function buildRequest(prose: string): Request | undefined {
   const any = strongestRequest(prose, BUILD_INTENTS_RE);
   return any === "firm" ? any : (wholeGameRequest(prose) ?? any);
 }

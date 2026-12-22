@@ -6,7 +6,7 @@
 
 import type { IncomingMessage, Attachment } from "../channels/channel-messages.interface.js";
 import { extractDocumentText } from "../agents/tools/document-text.js";
-import { BUILD_INTENT_RE, buildRequest, proseOf, refersToGdd, wholeGameRequest, withoutMarkup, type CampaignIntent } from "./campaign-intake.js";
+import { BUILD_INTENT_RE, proseOf, refersToGdd, wholeGameRequest, withoutMarkup, type CampaignIntent } from "./campaign-intake.js";
 
 /**
  * A caption asking for work on the document itself — fix, proofread,
@@ -40,11 +40,10 @@ export function attachedDesignIntent(msg: IncomingMessage, text: string): Campai
       // this" with Foo_GDD.md attached was an immediate build of the game.
       const asksForWork = WORK_ON_DOCUMENT_RE.test(text);
       const prose = proseOf(withoutMarkup(text));
-      // …AND AN ADVERB BESIDE THAT WORK IS NO BUILD: "Read it end to end",
-      // "Rewrite this from scratch" and "bunu baştan sona oku" built the game
-      // from the document they asked to have read or rewritten.
-      const whole = wholeGameRequest(prose);
-      const request = whole === "firm" || asksForWork ? whole : buildRequest(prose);
+      // …AND ONLY A WHOLE-GAME BUILD IS ONE. An adverb or a causative is none:
+      // "Add end-to-end tests" and "Make the game run faster" with a log
+      // attached planned a build from the log.
+      const request = wholeGameRequest(prose);
       const buildsGame = request === "firm";
       // …NOR IS A BUILD THE CAPTION TURNS DOWN OR ASKS ABOUT: "Don't build the
       // game from this yet" built it, through the GDD in the file's name.
