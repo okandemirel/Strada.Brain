@@ -60,16 +60,25 @@ const BEFORE: readonly Phrases[] = [
 ];
 
 /** What may stand between the words and the figure: "a minimum duration of about 90". */
-const FILLER = String.raw`(?:\s*(?:of|duration|length|time|for|a|an|full|about|around|roughly|approximately|only|just)(?![\p{L}])|\s*[~≈%])*\s*$`;
+const FILLER = String.raw`(?:\s*(?:of|duration|length|time|for|a|an|full|about|around|roughly|approximately|only|just)(?![\p{L}])|\s*[~≈%])*\s*`;
 
 const BEFORE_RES = BEFORE.map((p) => ({
   side: p.side,
   strict: p.strict,
   re: new RegExp(
-    `(?:${p.words.map((w) => (/^[<>≤≥=]/u.test(w) ? w : `(?<![\\p{L}\\p{N}_])${w}`)).join("|")})${FILLER}`,
+    `(?:${p.words.map((w) => (/^[<>≤≥=]/u.test(w) ? w : `(?<![\\p{L}\\p{N}_])${w}`)).join("|")})${FILLER}$`,
     "iu",
   ),
 }));
+
+/**
+ * "60 seconds and UP TO 4 players", "12 levels and MORE THAN 40 enemies": the
+ * words after "and" open the next figure's bound, not "60 or more".
+ */
+const OPENS_THE_NEXT_BOUND_RE = new RegExp(
+  String.raw`^(?:(?:up\s+to|(?:more|greater|higher|longer)\s+than)(?!\p{L})|(?:${BEFORE.flatMap((p) => p.words).join("|")})${FILLER}\d)`,
+  "iu",
+);
 
 /** A unit or counted noun standing between the figure and what follows it, with any case suffix. */
 const UNIT_AFTER = String.raw`(?:['’]\p{L}+)?(?:\s*(?:%|fps|frames?\s+per\s+second|ms|sn|s|secs?|seconds?|min(?:ute)?s?|hours?|levels?|stages?|kare|saniye\p{L}*|dakika\p{L}*|bölüm\p{L}*|seviye\p{L}*)(?![\p{L}])(?:['’]\p{L}+)?)?`;
@@ -87,6 +96,8 @@ const AFTER_RES: ReadonlyArray<Bound & { readonly side: BoundSide; readonly re: 
   { side: "max", strict: false, re: suffix(String.raw`(?:nicht|niemals|nie)\s+überschreiten`) },
   { side: "min", strict: false, re: suffix(String.raw`(?:nicht|niemals|nie)\s+unterschreiten`) },
 ];
+
+const JOINED_RE = suffix(String.raw`(?:or|and)\s+`);
 
 /** Turkish: the comparison follows the figure and its verb may negate it. */
 const TURKISH_ABLATIVE = String.raw`(?:['’]?[dt][ae]n|(?:['’]\p{L}+)?\s*[\p{L}%]+?['’]?[dt][ae]n)\s+(?:daha\s+)?`;
@@ -155,6 +166,8 @@ export function readBound(before: string, after: string): Bound | undefined {
     if (negated && adjacent) return { side: "unclear", strict: false };
     return { side: found.side, strict: found.strict };
   }
+  const joined = JOINED_RE.exec(after);
+  if (joined && OPENS_THE_NEXT_BOUND_RE.test(after.slice(joined[0].length))) return turkishAfter(after);
   const stated = AFTER_RES.find((p) => p.re.test(after));
   if (stated) return { side: stated.side, strict: stated.strict };
   return turkishAfter(after);

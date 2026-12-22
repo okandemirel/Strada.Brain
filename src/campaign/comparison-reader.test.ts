@@ -23,6 +23,15 @@ const ENGLISH: Row[] = [
   ["fewer than _", "max", true],
   ["under _", "max", true],
   ["below _", "max", true],
+  ["_ seconds or longer", "min"],
+  ["_ or above", "min"],
+  // The words after "and" open the next figure's bound.
+  ["_ seconds and up to 4 players can join", "none"],
+  ["_ seconds and up to four players can join", "none"],
+  ["_ levels and more than 40 enemies", "none"],
+  ["_ seconds and over 3 rounds", "none"],
+  ["_ seconds or less than 90 with a boost", "none"],
+  ["_ seconds and at least 3 coins", "none"],
   // Denied: the direction turns and the figure is allowed.
   ["no fewer than _", "min"],
   ["not fewer than _", "min"],
