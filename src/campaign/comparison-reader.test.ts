@@ -87,6 +87,10 @@ const TURKISH: Row[] = [
   ["_'un üstüne çıkmamalı", "max"],
   ["_ saniyeyi geçmemeli", "max"],
   ["_ saniyeyi aşamaz", "max"],
+  ["_ altına düşmesin", "min"],
+  // Gold, and "out of": no bound.
+  ["_ altına satılır", "none"],
+  ["_ üzerinden hesaplanır", "none"],
 ];
 
 const OTHER: Row[] = [

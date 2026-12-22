@@ -93,7 +93,7 @@ const TURKISH_NOUN = String.raw`${UNIT_AFTER}(?:\s+(?:sınır|değer)\p{L}*)?\s+
 const TURKISH_RES: ReadonlyArray<{ readonly side: "min" | "max"; readonly re: RegExp }> = [
   { side: "min", re: new RegExp(`^${TURKISH_ABLATIVE}(?:fazla|çok|uzun|yüksek|büyük|geç)(?!\\p{L})`, "iu") },
   { side: "max", re: new RegExp(`^${TURKISH_ABLATIVE}(?:az|kısa|düşük|küçük|erken)(?!\\p{L})`, "iu") },
-  { side: "min", re: new RegExp(`^${TURKISH_NOUN}(?:üstün[de]|üzerin[de])\\p{L}*`, "iu") },
+  { side: "min", re: new RegExp(`^${TURKISH_NOUN}(?:üstün|üzerin)(?:de(?!n)|e)\\p{L}*`, "iu") },
   { side: "max", re: new RegExp(`^${TURKISH_NOUN}altın[ad]\\p{L}*`, "iu") },
 ];
 
@@ -103,7 +103,11 @@ const TURKISH_PASS_RE = new RegExp(`^${UNIT_AFTER}\\s+(?=(?:geç|aş)(?:[ae]?m[a
 const TURKISH_NEGATIVE_RE =
   /(?<!\p{L})(?:(?:ol|düş|in|çık|sür|kal|bulun|geç|aş)(?:[ae]?m[ae]z|m[ae]m[ae]l[ıi]|m[ae]s[ıi]n|m[ae]y[ae]c[ae]|m[ıiuü]yor)\p{L}*|değil\p{L}*)/iu;
 
+/** "30 altına satılır" sells for thirty gold: a bare figure's "altına" needs a verb of falling. */
+const GOLD_RE = /^\s+altına(?!\s+(?:asla\s+)?(?:düş|in))/iu;
+
 function turkishAfter(after: string): Bound | undefined {
+  if (GOLD_RE.test(after)) return undefined;
   let found: { side: "min" | "max"; rest: string } | undefined;
   for (const { side, re } of TURKISH_RES) {
     const m = re.exec(after);
