@@ -9,6 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import { closeSync, openSync, readFileSync, readSync, promises as fsp } from "node:fs";
+import { asksForFlatArt, asksForPrimitiveArt } from "./art-direction.js";
 
 // ─── Meshes ────────────────────────────────────────────────────────────────
 
@@ -51,14 +52,26 @@ export async function isProceduralMeshFileAsync(absPath: string): Promise<boolea
 const PROCEDURAL_MESH_REFUSAL_SHARE = 0.8;
 const PROCEDURAL_MESH_REFUSAL_MIN = 3;
 
-/** The strong case only, as for sprites: nearly every model is an analytic primitive. */
-export function proceduralMeshRefusal(models: number, proceduralPaths: readonly string[]): string | undefined {
+/**
+ * The strong case only, as for sprites: nearly every model is an analytic
+ * primitive. Not when the design asked for the shapes, and not for leftovers
+ * of a sprite game: no primitive reaches a shipped scene and the real sprites
+ * outnumber them.
+ */
+export function proceduralMeshRefusal(
+  models: number,
+  proceduralPaths: readonly string[],
+  context: { readonly artDirection?: string; readonly unused: readonly string[]; readonly realSprites: number },
+): string | undefined {
   const count = proceduralPaths.length;
   if (count < PROCEDURAL_MESH_REFUSAL_MIN || count / models < PROCEDURAL_MESH_REFUSAL_SHARE) return undefined;
+  const { artDirection = "", unused, realSprites } = context;
+  if (asksForFlatArt(artDirection) || asksForPrimitiveArt(artDirection)) return undefined;
+  if (realSprites > count && proceduralPaths.every((path) => unused.includes(path))) return undefined;
   return (
     `The project's 3D art is placeholder art: ${count} of ${models} models are analytic primitives written by ` +
-    `unity_generate_mesh (e.g. ${proceduralPaths.slice(0, 4).join(", ")}). A sphere or a box is not the element the design ` +
-    "describes. Replace them with real models: unity_generate_mesh with provider \"local\" and the SAME name and path " +
+    `unity_generate_mesh (e.g. ${proceduralPaths.slice(0, 4).join(", ")}). The design does not ask for primitive shapes, so ` +
+    "a sphere or a box does not stand in for what it describes. Replace them with real models: unity_generate_mesh with provider \"local\" and the SAME name and path " +
     "(that overwrites the file and keeps its .meta GUID, so every binding survives); where no image-to-3D model is " +
     "installed, run `strada assets-local-setup` first, or import purchased models via unity_my_assets_cloud → " +
     "unity_import_asset_package and bind those instead. A primitive nothing uses: delete it with its .meta."

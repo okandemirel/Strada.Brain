@@ -39,6 +39,8 @@ import {
   isProceduralMeshFile, isProceduralMeshFileAsync, measureAudioBytes, measureAudioClip,
   proceduralMeshRefusal, type AudioClipMeasure,
 } from "./asset-provenance.js";
+import { asksForFlatArt } from "./art-direction.js";
+export { asksForFlatArt };
 
 export { measureAudioClip, type AudioClipMeasure };
 
@@ -165,36 +167,6 @@ const NON_WORLD_RENDERER_CLASSES: ReadonlySet<string> = new Set(["CanvasRenderer
  * (Codex 2026-09-11 C#16).
  */
 const UI_ONLY_MIN_RENDERERS = 3;
-
-/** Art directions whose own words describe flat, low-colour artwork. */
-const FLAT_ART_IS_THE_STYLE = /\b(?:flat[- ]?(?:shaded|colou?r|art|design)|minimalist|geometric|monochrome|silhouette|solid[- ]colou?r|vector art|block colou?r)\b/gi;
-/** "Never use flat art", "no flat shading", "avoid minimalist looks". */
-const NEGATED_BEFORE = /\b(?:no|not|never|avoid|avoids|avoiding|without|anything but|rather than|instead of)\b[^.;,\n]{0,40}$/i;
-/**
- * A flat phrase that speaks only about the INTERFACE says nothing about the
- * game's artwork: "minimalist UI over richly painted character art" exempted
- * placeholder character art (Codex 2026-09-11 D#25).
- */
-const UI_SCOPED_BEFORE = /\b(?:ui|hud|menu|interface|typography|icons?)\b[^.\n]{0,12}$/i;
-const UI_SCOPED_AFTER = /^[^.\n]{0,12}\b(?:ui|hud|menu|interface|typography|icons?)\b/i;
-
-/**
- * Does this art direction ASK for flat artwork? A phrase inside a negation
- * asks for the opposite, and "Never use flat art" used to grant the exemption
- * (Codex 2026-09-11 C#18). "minimal UI" alone does not describe the game's
- * artwork either, so the bare word "minimal" was dropped.
- */
-export function asksForFlatArt(artDirection: string): boolean {
-  for (const m of artDirection.matchAll(FLAT_ART_IS_THE_STYLE)) {
-    const at = m.index ?? 0;
-    const before = artDirection.slice(Math.max(0, at - 60), at);
-    const after = artDirection.slice(at + m[0].length, at + m[0].length + 30);
-    if (NEGATED_BEFORE.test(before)) continue;
-    if (UI_SCOPED_BEFORE.test(before) || UI_SCOPED_AFTER.test(after)) continue;
-    return true;
-  }
-  return false;
-}
 
 /** Renderer classes that draw actual 3D geometry (item 2's disclosure). */
 const MESH_RENDERER_CLASSES: ReadonlySet<string> = new Set([
@@ -1416,10 +1388,8 @@ export function assessBuiltAsSpecified(
   // What the art itself is, sprites and models; a document that asks for flat
   // or geometric art asked for primitives too.
   const artRefusal = (): string | undefined =>
-    placeholderArtRefusal(report, opts.artDirection) ??
-    (opts.artDirection !== undefined && asksForFlatArt(opts.artDirection)
-      ? undefined
-      : proceduralMeshRefusal(models, proceduralModelPaths));
+    placeholderArtRefusal(report, opts.artDirection) ?? proceduralMeshRefusal(models, proceduralModelPaths,
+      { artDirection: opts.artDirection, unused: unboundModels, realSprites: realSpritePaths.length });
   let refusal =
     structuralRefusal(report, {
       artTotal,

@@ -536,7 +536,7 @@ export class MeshGenerateTool implements ITool {
     "Use when unity_my_assets_cloud has nothing the user already owns. Compose a multi-part " +
     "element in the prefab from parts (for example a wheel mesh as a child of a cart mesh). By default the " +
     "installed local image-to-3D model produces the mesh (provider 'local'); an analytic primitive is a " +
-    "placeholder, and delivery refuses a project whose models are nearly all primitives.";
+    "placeholder, and delivery refuses a project whose models are nearly all primitives unless the design asks for such shapes.";
 
   readonly inputSchema = {
     type: "object",

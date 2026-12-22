@@ -288,5 +288,6 @@ describe("planning a game", () => {
 describe("delivery-time art refusals are asked for", () => {
   it("the mesh tool says a project of primitives is refused at delivery", () => {
     expect(new MeshGenerateTool().description).toContain("delivery refuses a project whose models are nearly all primitives");
+    expect(new MeshGenerateTool().description).toContain("unless the design asks for such shapes");
   });
 });

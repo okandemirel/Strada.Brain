@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { assessBuiltAsSpecified, assessBuiltAsSpecifiedAsync, measureAudioClip } from "./built-as-specified.js";
+import { asksForFlatArt, assessBuiltAsSpecified, assessBuiltAsSpecifiedAsync, measureAudioClip } from "./built-as-specified.js";
 import { MeshGenerateTool } from "../tools/unity/mesh-generate.js";
 import { AudioGenerateTool } from "../tools/unity/audio-generate.js";
 import type { ToolContext } from "../tools/tool.interface.js";
@@ -81,6 +81,62 @@ describe("analytic meshes are placeholder art at delivery", () => {
     const report = assessBuiltAsSpecified(root, undefined, { artDirection: "A minimalist geometric look: plain solids." });
 
     expect(report.refusal).toBeUndefined();
+  });
+});
+
+describe("a finished game is not refused for its primitives", () => {
+  it.each([
+    "Low-poly 3D art built from simple primitive shapes.",
+    "Every object is a simple primitive. The ball is a plain sphere, the walls are plain boxes.",
+    "Low-poly 3D look built from basic cubes and spheres.",
+    "Blocky voxel style: everything is made of cubes.",
+    "Hyper-casual clean look, simple 3D shapes with flat colors.",
+  ])("accepts primitives the design asked for: %s", async (artDirection) => {
+    await primitives("Kiln", "Bellows", "Crucible");
+
+    expect(assessBuiltAsSpecified(root, undefined, { artDirection }).refusal).toBeUndefined();
+  });
+
+  it.each([
+    "Hand-painted watercolour 2D art.",
+    "Never use primitive shapes: every prop is a detailed sculpted model.",
+    "Simple cubes are not acceptable as final art.",
+    "Replace all basic shapes with detailed models before release.",
+    "Primitive village huts, richly textured and hand sculpted.",
+  ])("still refuses primitives the design did not ask for: %s", async (artDirection) => {
+    await primitives("Kiln", "Bellows", "Crucible");
+
+    expect(assessBuiltAsSpecified(root, undefined, { artDirection }).refusal).toContain("placeholder art");
+  });
+
+  it("reads the plural \"flat colors\" as a request for flat art", () => {
+    expect(asksForFlatArt("Clean look with flat colors.")).toBe(true);
+    expect(asksForFlatArt("No flat colors anywhere.")).toBe(false);
+  });
+
+  const realSprites = (count: number): void => {
+    for (let i = 0; i < count; i++) put(`Assets/Art/Sprites/Tile${i}.jpg`, `painted ${i}`, `${i}`.padStart(32, "d"));
+  };
+
+  it("leaves unused primitives in a sprite game to the disclosures", async () => {
+    await primitives("Kiln", "Bellows", "Crucible");
+    realSprites(8);
+
+    const report = assessBuiltAsSpecified(root);
+
+    expect(report.refusal).toBeUndefined();
+    expect(report.disclosures.join("\n")).toContain("3 of the 3 models are PLACEHOLDER primitives");
+    expect((await assessBuiltAsSpecifiedAsync(root)).refusal).toBeUndefined();
+  });
+
+  it("refuses primitives a shipped scene shows, however many sprites there are", async () => {
+    await primitives("Kiln", "Bellows", "Crucible");
+    realSprites(8);
+    const guid = /guid: ([0-9a-f]{32})/.exec(readFileSync(join(root, `${meshPath("Kiln")}.meta`), "utf8"))![1]!;
+    const scene = join(root, "Assets/Scenes/Main.unity");
+    writeFileSync(scene, `${readFileSync(scene, "utf8")}--- !u!33 &3\nMeshFilter:\n  m_Mesh: {fileID: 4300000, guid: ${guid}, type: 3}\n`);
+
+    expect(assessBuiltAsSpecified(root).refusal).toContain("placeholder art");
   });
 });
 
