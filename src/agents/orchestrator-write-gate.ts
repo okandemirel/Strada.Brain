@@ -100,8 +100,10 @@ const lineageOfRun = (runId: string): string => `run:${runId}`;
 export function inheritWriteHold(fromRunId: string | undefined, toTaskId: string): void {
   if (fromRunId === undefined) return;
   const store = chatWorkStore();
-  const from = taskOfRun(fromRunId);
-  store.inherit(store.lineageOf(from) ? from : lineageOfRun(from), toTaskId);
+  // A run answering a message (a /retry rerun among them) has a run id no task
+  // row carries: its scope knows the lineage, the id does not.
+  const lineage = chatScope.getStore()?.interactive ?? store.lineageOf(taskOfRun(fromRunId));
+  if (lineage) store.join(toTaskId, lineage);
 }
 
 /**

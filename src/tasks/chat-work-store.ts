@@ -76,6 +76,12 @@ export class ChatWorkStore {
     ).run(taskId, fromId);
   }
 
+  /** `taskId` takes over the work of a lineage that may have no task row: a run answering a message. */
+  join(taskId: string, lineage: { readonly root: string; readonly sender: string }): void {
+    this.db.prepare("INSERT OR REPLACE INTO chat_task (task_id, root, sender) VALUES (?, ?, ?)")
+      .run(taskId, lineage.root, lineage.sender);
+  }
+
   lineageOf(taskId: string): { root: string; sender: string } | undefined {
     return this.db.prepare("SELECT root, sender FROM chat_task WHERE task_id = ?").get(taskId) as
       { root: string; sender: string } | undefined;

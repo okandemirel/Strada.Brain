@@ -12,7 +12,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { portHandlePlanPhase, type ReflectionDeps } from "./reflection.js";
 import type { EngineRunContext } from "./engine-deps.js";
-import { noteWaitingPerson, waitingPersonOf } from "../../agents/orchestrator-write-gate.js";
+import { inChatLineage, noteWaitingPerson, waitingPersonOf, withChatWork, type ChatWriteHost } from "../../agents/orchestrator-write-gate.js";
 import { chatWorkStore } from "../../tasks/chat-work-store.js";
 import { AgentPhase, createInitialState } from "../../agents/agent-state.js";
 import { SessionManager } from "../../agents/orchestrator-session-manager.js";
@@ -162,5 +162,23 @@ describe("who the handed-off task may ask", () => {
     await background("asked-task", "child-of-asked");
 
     expect(chatWorkStore().lineageOf("child-of-asked")).toEqual({ root: "asked-task", sender: "sender-3" });
+  });
+
+  // handleMessage answers a message (a /retry, a continued checkpoint) under a
+  // run id of its own, which no task row carries.
+  it.each<[string, string | undefined, string]>([
+    ["a rerun of a task", "rerun-of", "rerun-of"],
+    ["a message answered on the spot", undefined, "run:fresh-run"],
+  ])("a task handed off by %s stays in its lineage", async (_name, continuing, root) => {
+    const host = {} as ChatWriteHost;
+    if (continuing) noteWaitingPerson({ id: continuing }, { userId: "sender-1" });
+    chatWorkStore().setClosed(root, "refused");
+    const answered = () =>
+      withChatWork(host, { chatId: "chat-1", userId: "sender-1", taskRunId: "fresh-run", answering: true }, () =>
+        handoff(SAID, [], toolTurn, { toolExecMode: "interactive", taskRunId: "fresh-run", handedOff: `child-of-${root}` }));
+
+    await (continuing ? inChatLineage(continuing, answered) : answered());
+
+    expect(chatWorkStore().lineageOf(`child-of-${root}`)).toEqual({ root, sender: "sender-1" });
   });
 });
