@@ -4,6 +4,8 @@ use std::ffi::{OsStr, OsString};
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
+#[cfg(unix)]
+use sb_app::node_stdio::NodeStdio;
 use sb_config::preset_cli::{self, Console};
 use sb_door::Route;
 use sb_log::runtime_paths;
@@ -39,8 +41,9 @@ fn say(stream: &mut dyn Write, text: &str) {
 fn pass_through(root: &str, args: &[OsString]) -> ExitCode {
     let node = std::env::var_os("STRADA_NODE_PATH");
     let command = sb_door::node_command(root.as_ref(), node.as_deref().map(OsStr::new), args);
+    let program = command.get_program().to_owned();
     let error = sb_door::exec(command);
-    if sb_door::is_missing_node(&error) {
+    if sb_door::is_missing_node(&program, std::env::var_os("PATH").as_deref()) {
         say(&mut io::stdout(), sb_door::NO_NODE);
     } else {
         say(
@@ -81,11 +84,38 @@ fn widths() -> Widths {
     }
 }
 
+/// Node ignores `SIGXFSZ`, so that a write over the file size limit fails with `EFBIG` and the
+/// save lock is released. Only the ported commands do: an ignored signal would survive `exec`.
+fn ignore_file_size_signal() {
+    #[cfg(unix)]
+    // SAFETY: sets the disposition of one signal to ignore; no handler runs.
+    #[allow(unsafe_code)]
+    unsafe {
+        libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+    }
+}
+
+/// The two output streams of a ported command.
+#[cfg(unix)]
+fn streams() -> (impl Write, impl Write) {
+    use std::os::fd::AsFd;
+    (
+        NodeStdio::new(io::stdout().as_fd()),
+        NodeStdio::new(io::stderr().as_fd()),
+    )
+}
+
+#[cfg(not(unix))]
+fn streams() -> (impl Write, impl Write) {
+    (io::stdout(), io::stderr())
+}
+
 fn preset(root: &str, args: &[OsString], rest: &[OsString]) -> ExitCode {
+    ignore_file_size_signal();
     let text = |a: &OsString| a.to_string_lossy().into_owned();
     let all: Vec<String> = args.iter().map(text).collect();
     let rest: Vec<String> = rest.iter().map(text).collect();
-    let (mut out, mut err) = (io::stdout(), io::stderr());
+    let (mut out, mut err) = streams();
     if let Err(e) = sb_app::prepare(runtime_paths::process_env(), root, &all) {
         say(&mut err, &format!("Error: {e}\n"));
         return ExitCode::FAILURE;

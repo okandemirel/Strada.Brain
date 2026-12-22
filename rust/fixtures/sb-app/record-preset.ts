@@ -7,6 +7,8 @@
 import { spawn } from "node:child_process";
 import {
   chmodSync,
+  cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -37,6 +39,15 @@ interface Setup {
   errColumns?: number;
   /** The reader of standard output is gone before the command writes. */
   closedStdout?: boolean;
+  /** Standard output is a full pipe that does not block, read only later (`full-pipe.pl`). */
+  fullStdout?: boolean;
+  /** What a shell does first: a limit, or a redirection. The command then takes its place. */
+  shell?: string;
+  /**
+   * The command runs from a copy of the sources instead of the checkout, and may take that copy
+   * for its source checkout. Its `.env` comes back as `installEnv`.
+   */
+  install?: boolean;
 }
 
 const fill = (text: string, home: string): string =>
@@ -82,21 +93,33 @@ async function run(setup: Setup): Promise<unknown> {
     else env[key] = fill(value, home);
   }
   // Without this the command would take the checkout, and write its `.env`.
-  if (env["STRADA_SOURCE_CHECKOUT"] !== "false") throw new Error("the checkout must stay out of reach");
+  if (!setup.install && env["STRADA_SOURCE_CHECKOUT"] !== "false") throw new Error("the checkout must stay out of reach");
   if (setup.columns !== undefined) env["SB_COLUMNS"] = String(setup.columns);
   if (setup.errColumns !== undefined) env["SB_ERR_COLUMNS"] = String(setup.errColumns);
 
-  const child = spawn(
+  let install: string | undefined;
+  if (setup.install) {
+    install = realpathSync(mkdtempSync(join(tmpdir(), "i-")));
+    cpSync(join(repository, "src"), join(install, "src"), { recursive: true });
+    cpSync(join(repository, "package.json"), join(install, "package.json"));
+    symlinkSync(join(repository, "node_modules"), join(install, "node_modules"));
+  }
+  let command = [
     process.execPath,
-    [
-      "--import", "tsx",
-      "--import", preload("rust/crates/sb-replay/node/sandbox.mjs"),
-      "--import", preload("rust/fixtures/sb-app/tty.mjs"),
-      "src/index.ts",
-      ...setup.argv,
-    ],
-    { cwd: repository, env, stdio: ["ignore", "pipe", "pipe"] },
-  );
+    "--import", "tsx",
+    "--import", preload("rust/crates/sb-replay/node/sandbox.mjs"),
+    "--import", preload("rust/fixtures/sb-app/tty.mjs"),
+    "src/index.ts",
+    ...setup.argv,
+  ];
+  if (setup.shell !== undefined) command = ["/bin/bash", "-c", `${setup.shell}; exec "$@"`, "bash", ...command];
+  if (setup.fullStdout) command = ["perl", join(repository, "rust/fixtures/sb-app/full-pipe.pl"), "3", ...command];
+  if (setup.shell !== undefined) env["TSX_DISABLE_CACHE"] = "1";
+  const child = spawn(command[0]!, command.slice(1), {
+    cwd: install ?? repository,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   const read = (stream: NodeJS.ReadableStream): Promise<string> =>
     new Promise((resolve) => {
       const chunks: Buffer[] = [];
@@ -115,14 +138,27 @@ async function run(setup: Setup): Promise<unknown> {
       .replaceAll(made, "<home>")
       .replaceAll(HOST, "<host>")
       .replaceAll(`"pid":${process.pid}`, '"pid":<pid>')
-      .replaceAll(`pid ${process.pid} `, "pid <pid> ");
-  const files = Object.fromEntries(snapshot(home, clean).sort(([a], [b]) => (a < b ? -1 : 1)));
+      .replaceAll(`pid ${process.pid} `, "pid <pid> ")
+      .replace(/\.env\.\d+\.\d+\.\d+\.[0-9a-f]{8}\.tmp/g, ".env.<tmp>.tmp");
+  const files = Object.fromEntries(
+    snapshot(home, clean)
+      // A temp file a failed save leaves behind has a name of its own each time.
+      .map(([name, found]): [string, unknown] => [clean(name), found])
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+  let installEnv: string | null = null;
+  if (install !== undefined) {
+    if (existsSync(join(install, ".env"))) installEnv = readFileSync(join(install, ".env"), "utf8");
+    rmSync(install, { recursive: true, force: true });
+  }
   rmSync(made, { recursive: true, force: true });
   rmSync(scratch, { recursive: true, force: true });
   // Node follows the message of an unhandled write error with its stack and its own version;
-  // the message is what the port keeps.
-  const said = setup.closedStdout && /^Error: write EPIPE$/m.test(stderr) ? "Error: write EPIPE\n" : stderr;
-  return { stdout: clean(stdout), stderr: clean(said), code, files };
+  // the message is what the port keeps, after whatever the command said before it.
+  const crash = /^node:events:\d+\n[\s\S]*?^(Error: .*)$[\s\S]*$/m;
+  const said = stderr.replace(crash, "$1\n");
+  const result = { stdout: clean(stdout), stderr: clean(said), code, files };
+  return setup.install ? { ...result, installEnv } : result;
 }
 
 const queued: Array<[string, Setup]> = [];
@@ -257,6 +293,52 @@ for (const line of ["list", "list --json", "show budget", "show budget --json", 
   "set budget", "--help", "help show", "show nope", "nope"]) {
   add(`preset ${line} into a closed pipe`, { argv: argv(line), closedStdout: true });
 }
+
+// A standard output that takes nothing yet, takes nothing at all, or stops taking.
+for (const line of ["list", "list --json", "show budget", "models", "models claude --json", "set budget",
+  "models constructor", "--help", "show nope"]) {
+  add(`preset ${line} into a full pipe`, { argv: argv(line), fullStdout: true });
+}
+for (const line of ["list", "list --json", "set budget", "models constructor", "--help"]) {
+  add(`preset ${line} with stdout open for reading`, { argv: argv(line), shell: "exec 1</dev/null" });
+}
+add("preset show nope with stderr open for reading", { argv: argv("show nope"), shell: "exec 2</dev/null" });
+add("preset list with stdout closed", { argv: argv("list"), shell: "exec 1>&-" });
+for (const blocks of [0, 1]) {
+  add(`preset list to a file limited to ${blocks} blocks`, {
+    argv: argv("list"),
+    shell: `ulimit -f ${blocks}; exec 1>"$HOME/out.txt"`,
+  });
+  add(`preset set under a file size limit of ${blocks} blocks`, {
+    argv: argv("set budget"),
+    files: { ".strada/.env": `K=${"v".repeat(1997)}\n` },
+    shell: `ulimit -f ${blocks}`,
+  });
+}
+add("preset models to a file limited to 1 block", {
+  argv: argv("models"),
+  shell: 'ulimit -f 1; exec 1>"$HOME/out.txt"',
+});
+
+// A NUL in the `.env`: the environment holds a value up to it.
+add("the env file moves the home to a name with a NUL", {
+  argv: ["preset", "set", "budget"],
+  files: { ".strada/.env": 'STRADA_HOME="<home>/y\0zz"\n' },
+});
+for (const value of ["true\0x", "false\0x", "true"]) {
+  add(`the env file says source checkout ${JSON.stringify(value)}`, {
+    argv: ["preset", "set", "budget"],
+    env: { STRADA_SOURCE_CHECKOUT: null },
+    files: { ".strada/.env": `STRADA_SOURCE_CHECKOUT="${value}"\n` },
+    install: true,
+  });
+}
+
+// A holder named by half of a surrogate pair, as the refusal reaches a terminal.
+add("set with a lock held by a host with a lone surrogate", {
+  argv: ["preset", "set", "budget"],
+  files: { ".strada/.env": "K=1\n", ".strada/.env.lock": '{"pid":1,"host":"\\ud800x"}' },
+});
 
 // Held out: with `SB_SEED` set, command lines drawn at random stand in for the list above.
 if (process.env["SB_SEED"] !== undefined) {

@@ -342,7 +342,8 @@ fn suggest_similar(word: &str, candidates: &[&str]) -> String {
     }
 }
 
-fn pad_end(text: &str, width: usize) -> String {
+/// `text.padEnd(width)`.
+pub fn pad_end(text: &str, width: usize) -> String {
     let fill = width.saturating_sub(len16(text));
     format!("{text}{}", " ".repeat(fill))
 }

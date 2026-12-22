@@ -211,7 +211,9 @@ fn without_node_the_door_says_what_the_wrapper_says() {
     let install = install();
     let missing = install.dir.join("no-node");
     let not_runnable = install.dir.join("package.json");
-    for node in [missing, not_runnable] {
+    let folder = install.dir.join("scripts");
+    let not_on_path = "no-such-command-of-strada".to_owned();
+    for node in [missing, not_runnable, folder, not_on_path] {
         let seen: Vec<(Vec<u8>, Vec<u8>, Option<i32>)> = BOTH
             .iter()
             .map(|front| {
@@ -223,6 +225,40 @@ fn without_node_the_door_says_what_the_wrapper_says() {
             .collect();
         assert_eq!(seen[0], seen[1], "{node}");
         assert_eq!(seen[0].2, Some(1));
+    }
+}
+
+#[test]
+fn a_node_that_is_there_and_cannot_run_fails_on_standard_error_as_in_the_wrapper() {
+    let install = install();
+    let not_an_interpreter = install.dir.join("package.json");
+    for interpreter in ["/nonexistent/interpreter", &not_an_interpreter] {
+        let path = install.dir.join("fake-node");
+        fs::write(&path, format!("#!{interpreter}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        // By its path, and by its name on `PATH`.
+        for node in [path.as_str(), "fake-node"] {
+            let [door, wrapper] = BOTH.map(|front| {
+                let mut command = install.command(front);
+                let mut search = OsString::from(install.dir.path());
+                search.push(":");
+                search.push(std::env::var_os("PATH").unwrap());
+                command
+                    .arg("start")
+                    .env("PATH", search)
+                    .env("STRADA_NODE_PATH", node);
+                run(command, b"")
+            });
+            for ran in [&door, &wrapper] {
+                assert_eq!(ran.stdout, b"", "{node} {interpreter}");
+                assert!(!ran.stderr.is_empty(), "{node} {interpreter}");
+                assert!(!ran.status.success(), "{node} {interpreter}");
+            }
+            // The number is the shell's own; this is the one of the shell macOS ships.
+            if cfg!(target_os = "macos") {
+                assert_eq!(door.status, wrapper.status, "{node} {interpreter}");
+            }
+        }
     }
 }
 

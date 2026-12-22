@@ -18,6 +18,12 @@ impl ReadError {
     }
 }
 
+/// Why `writeFile(file, content)` failed.
+pub(super) enum WriteError {
+    Open(io::Error),
+    Write(io::Error),
+}
+
 /// `readFile(file, "utf-8")`: bytes that are no UTF-8 become U+FFFD, and a BOM stays.
 pub(super) fn read_text(file: &str) -> Ready<Result<String, ReadError>> {
     let read = || {
@@ -77,10 +83,14 @@ pub(super) fn close(handle: File) -> Ready<()> {
 }
 
 /// `writeFile(file, content, { mode: 0o600 })`.
-pub(super) fn write_file(file: &str, content: &str) -> Ready<io::Result<()>> {
+pub(super) fn write_file(file: &str, content: &str) -> Ready<Result<(), WriteError>> {
     let mut options = OpenOptions::new();
     let opened = private(options.write(true).create(true).truncate(true)).open(file);
-    ready(opened.and_then(|mut handle| handle.write_all(content.as_bytes())))
+    ready(opened.map_err(WriteError::Open).and_then(|mut handle| {
+        handle
+            .write_all(content.as_bytes())
+            .map_err(WriteError::Write)
+    }))
 }
 
 pub(super) fn rename(from: &str, to: &str) -> Ready<io::Result<()>> {

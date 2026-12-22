@@ -1,0 +1,5 @@
+Tests of the launcher that have a counterpart in sb-app (`it` title, then test binary::function).
+# src/tests/integration/source-launcher.test.ts
+keeps an explicit false instead of forcing true	launcher_test::keeps_an_explicit_false_instead_of_forcing_true
+runs repo CLI commands from source and only prepares web launches	launcher_test::runs_repo_cli_commands_from_source
+  (in part: the `shouldRunFromSource` assertions; those of `requiresPreparedSourceCheckout` are sb-launcher's)

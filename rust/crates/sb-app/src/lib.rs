@@ -6,8 +6,12 @@ use std::collections::HashMap;
 use sb_js::trim;
 use sb_log::runtime_paths::{self, Env, RuntimePathOptions, RuntimePaths, RuntimePathsError};
 
-/// `shouldRunFromSource` of `source-launcher.mjs`: with one of these among the arguments the
-/// launcher tells the app it is a source checkout, unless `STRADA_SOURCE_CHECKOUT` denies it.
+#[cfg(unix)]
+pub mod node_stdio;
+
+/// `shouldRunFromSource` of `source-launcher.mjs`: with no argument, or one of these among
+/// them, the launcher tells the app it is a source checkout, unless `STRADA_SOURCE_CHECKOUT`
+/// denies it.
 const RUNS_FROM_SOURCE: [&str; 16] = [
     "start",
     "cli",
@@ -38,7 +42,7 @@ pub fn launcher_env(env: &mut Env, install_root: &str, args: &[String], cwd: &st
         .to_owned();
     env.insert("STRADA_LAUNCH_CWD".to_owned(), launch_cwd);
     env.insert("STRADA_INSTALL_ROOT".to_owned(), install_root.to_owned());
-    if args.iter().any(|a| RUNS_FROM_SOURCE.contains(&a.as_str())) {
+    if args.is_empty() || args.iter().any(|a| RUNS_FROM_SOURCE.contains(&a.as_str())) {
         let denied = env
             .get("STRADA_SOURCE_CHECKOUT")
             .is_some_and(|v| matches!(trim(v).to_lowercase().as_str(), "false" | "0" | "no"));
@@ -66,7 +70,12 @@ fn overlay_dotenv(env: &mut Env) {
     let mut added = HashMap::new();
     for (key, value) in parsed.iter() {
         if let Some(value) = value.as_str() {
-            added.insert(key.to_string_lossy(), value.to_string_lossy());
+            // `process.env` holds a value up to its first NUL.
+            let mut value = value.to_string_lossy();
+            if let Some(at) = value.find('\0') {
+                value.truncate(at);
+            }
+            added.insert(key.to_string_lossy(), value);
         }
     }
     for (key, value) in added {

@@ -498,5 +498,8 @@
 {"name":"497 [[\"preset\"],\"off\"]","op":"launcher","in":[["preset"],"off"],"ok":"off"},
 {"name":"498 [[\"preset\",\"-h\",\"budget\",\"\"],\"TRUE\"]","op":"launcher","in":[["preset","-h","budget",""],"TRUE"],"ok":"true"},
 {"name":"499 [[\"preset\"],\"1\"]","op":"launcher","in":[["preset"],"1"],"ok":"1"},
-{"name":"500 [[\"preset\",\"kill\",\"--daemon\",\"--help\"],\"NO\"]","op":"launcher","in":[["preset","kill","--daemon","--help"],"NO"],"ok":"false"}
+{"name":"500 [[\"preset\",\"kill\",\"--daemon\",\"--help\"],\"NO\"]","op":"launcher","in":[["preset","kill","--daemon","--help"],"NO"],"ok":"false"},
+{"name":"501 [[],null]","op":"launcher","in":[[],null],"ok":"true"},
+{"name":"502 [[],\"no\"]","op":"launcher","in":[[],"no"],"ok":"false"},
+{"name":"503 [[],\"true\"]","op":"launcher","in":[[],"true"],"ok":"true"}
 ]}

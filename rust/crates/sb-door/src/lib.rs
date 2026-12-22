@@ -77,10 +77,33 @@ pub fn exec(_command: Command) -> io::Error {
     )
 }
 
-/// Whether an [`exec`] failure means there is no Node to run, as `command -v` would say.
-pub fn is_missing_node(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied
-    )
+/// Whether there is no Node to run, asked as the wrapper script asks it: `command -v`, which
+/// wants an executable file and does not look inside. A file that is there and cannot be run,
+/// for want of its interpreter, is not missing. `search` is `PATH`.
+pub fn is_missing_node(node: &OsStr, search: Option<&OsStr>) -> bool {
+    if node.as_encoded_bytes().contains(&b'/') {
+        return !is_executable_file(Path::new(node));
+    }
+    !search.is_some_and(|search| {
+        std::env::split_paths(search).any(|dir| is_executable_file(&dir.join(node)))
+    })
+}
+
+#[cfg(unix)]
+fn is_executable_file(file: &Path) -> bool {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let Ok(name) = CString::new(file.as_os_str().as_bytes()) else {
+        return false;
+    };
+    // SAFETY: `name` is a C string that lives for the call.
+    #[allow(unsafe_code)]
+    let allowed = unsafe { libc::access(name.as_ptr(), libc::X_OK) } == 0;
+    allowed && file.is_file()
+}
+
+#[cfg(not(unix))]
+fn is_executable_file(file: &Path) -> bool {
+    file.is_file()
 }

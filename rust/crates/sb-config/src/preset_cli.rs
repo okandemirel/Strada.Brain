@@ -1,10 +1,10 @@
 //! `config/preset-cli.ts`: `preset list | show <name> | set <name> | models [provider]`.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use sb_js::json::{self, Object, Value};
 use sb_js::number::number_to_string;
-use sb_values::cli::{self, Argument, Command, Flag, Outcome, Stream, Widths};
+use sb_values::cli::{self, Argument, Command, Flag, Outcome, Stream, Widths, pad_end};
 
 use crate::env_file::{PersistSetupOptions, persist_setup};
 use crate::presets::{ModelOption, PROVIDER_MODEL_OPTIONS, SystemPreset, get_preset, list_presets};
@@ -59,11 +59,14 @@ pub static PRESET_COMMAND: Command = Command {
 };
 
 /// `console.log` and `console.error`: neither reports a failed write to its caller.
+///
+/// A writer may keep what its stream has no room for; `flush` waits until that is written. It is
+/// called only where the original's process runs to its end by itself.
 pub struct Console<'a> {
     out: &'a mut dyn Write,
     err: &'a mut dyn Write,
-    /// A `console.log` met a pipe nobody reads.
-    broken_pipe: bool,
+    /// Why standard output stopped taking lines, in the words of the writer.
+    lost: Option<String>,
 }
 
 impl<'a> Console<'a> {
@@ -71,13 +74,16 @@ impl<'a> Console<'a> {
         Self {
             out,
             err,
-            broken_pipe: false,
+            lost: None,
         }
     }
 
     fn log(&mut self, line: &str) {
-        let written = writeln!(self.out, "{line}").and_then(|()| self.out.flush());
-        self.broken_pipe |= written.is_err_and(|e| e.kind() == io::ErrorKind::BrokenPipe);
+        // A stream that failed takes nothing more.
+        if self.lost.is_none() {
+            let written = self.out.write_all(format!("{line}\n").as_bytes());
+            self.lost = written.err().map(|e| e.to_string());
+        }
     }
 
     fn error(&mut self, line: &str) {
@@ -91,9 +97,22 @@ impl<'a> Console<'a> {
             Stream::Stdout => &mut self.out,
             Stream::Stderr => &mut self.err,
         };
-        let _ = target
-            .write_all(text.as_bytes())
-            .and_then(|()| target.flush());
+        let _ = target.write_all(text.as_bytes());
+    }
+
+    /// The end of a command that returned: what is still queued is written, and a standard
+    /// output that failed ends the process with the failure.
+    fn finish(&mut self, code: u8) -> u8 {
+        if let Err(e) = self.out.flush() {
+            self.lost.get_or_insert(e.to_string());
+        }
+        let lost = self.lost.take();
+        if let Some(why) = &lost {
+            self.error(&format!("Error: {why}"));
+        }
+        // Nothing can be said about a standard error that takes nothing.
+        let _ = self.err.flush();
+        if lost.is_some() { 1 } else { code }
     }
 }
 
@@ -116,16 +135,24 @@ pub async fn run(argv: &[String], env_path: &str, widths: Widths, console: &mut 
     let first = arguments.first().map(String::as_str);
     let code = match command {
         "list" => list(json, console),
-        "show" => show(first.unwrap_or_default(), json, console),
-        "set" => set(first.unwrap_or_default(), env_path, console).await,
+        "show" | "set" => {
+            let name = first.unwrap_or_default();
+            let Some(preset) = get_preset(name) else {
+                console.error(&format!(
+                    "Unknown preset: \"{name}\". Run \"strada-brain preset list\" to see options."
+                ));
+                // `process.exit(1)`: what has no room is lost.
+                return 1;
+            };
+            if command == "show" {
+                show(preset, json, console)
+            } else {
+                set(preset, env_path, console).await
+            }
+        }
         _ => models(first, json, console),
     };
-    // Node dies of the write error of a `console.log` once the command has run.
-    if console.broken_pipe {
-        console.error("Error: write EPIPE");
-        return 1;
-    }
-    code
+    console.finish(code)
 }
 
 /// `console.log(JSON.stringify(value, null, 2))`.
@@ -143,13 +170,6 @@ fn print_json(value: &Value, console: &mut Console<'_>) -> u8 {
 fn failed(message: &str, console: &mut Console<'_>) -> u8 {
     console.error(message);
     1
-}
-
-fn pad_end(text: &str, width: usize) -> String {
-    format!(
-        "{text}{}",
-        " ".repeat(width.saturating_sub(sb_js::len16(text)))
-    )
 }
 
 fn list(json: bool, console: &mut Console<'_>) -> u8 {
@@ -172,21 +192,7 @@ fn list(json: bool, console: &mut Console<'_>) -> u8 {
     0
 }
 
-/// The preset of this name, or the refusal, as `process.exit(1)` leaves.
-fn named(name: &str, console: &mut Console<'_>) -> Option<&'static SystemPreset> {
-    let found = get_preset(name);
-    if found.is_none() {
-        console.error(&format!(
-            "Unknown preset: \"{name}\". Run \"strada-brain preset list\" to see options."
-        ));
-    }
-    found
-}
-
-fn show(name: &str, json: bool, console: &mut Console<'_>) -> u8 {
-    let Some(p) = named(name, console) else {
-        return 1;
-    };
+fn show(p: &SystemPreset, json: bool, console: &mut Console<'_>) -> u8 {
     if json {
         return print_json(&p.to_value(), console);
     }
@@ -228,10 +234,9 @@ fn show(name: &str, json: bool, console: &mut Console<'_>) -> u8 {
     0
 }
 
-async fn set(name: &str, env_path: &str, console: &mut Console<'_>) -> u8 {
-    let Some(p) = named(name, console) else {
-        return 1;
-    };
+async fn set(p: &SystemPreset, env_path: &str, console: &mut Console<'_>) -> u8 {
+    // The name matched exactly, so it is the preset's own.
+    let name = p.name;
     // The `.env` holds every API key: merged under its lock and renamed into place.
     let line = [format!("SYSTEM_PRESET={name}")];
     let saved = persist_setup(env_path, &line, &PersistSetupOptions::default()).await;

@@ -7,6 +7,7 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
@@ -14,9 +15,10 @@ use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
 use common::{Install, Screen, make_raw, pty, read_all, spawning};
+use sb_js::Regex;
 use sb_js::json::{Object, Value};
 use sb_log::node_process::host_name;
-use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+use sb_replay::{Case, Outcome, TempDir, assert_replay};
 
 fn text(value: &Value) -> String {
     value.as_str().unwrap().to_string_lossy()
@@ -41,11 +43,40 @@ fn fill(content: &str, home: &str) -> String {
 
 fn clean(content: &str, home: &str) -> String {
     let pid = std::process::id();
-    content
+    let content = content
         .replace(home, "<home>")
         .replace(&host_name(), "<host>")
         .replace(&format!("\"pid\":{pid}"), "\"pid\":<pid>")
-        .replace(&format!("pid {pid} "), "pid <pid> ")
+        .replace(&format!("pid {pid} "), "pid <pid> ");
+    // A temp file a failed save leaves behind has a name of its own each time.
+    let mut tmp = Regex::new(r"\.env\.\d+\.\d+\.\d+\.[0-9a-f]{8}\.tmp", "g").unwrap();
+    tmp.replace(&content, ".env.<tmp>.tmp").unwrap()
+}
+
+/// The built binary, with what the case puts in front of it: a shell that limits or redirects
+/// and then becomes the program, and a standard output that is a full pipe.
+fn command(program: &Path, setup: &Value) -> Command {
+    let mut words: Vec<OsString> = vec![program.into()];
+    if let Some(shell) = setup.get("shell") {
+        let script = format!("{}; exec \"$@\"", text(shell));
+        let before: [OsString; 4] = [
+            "/bin/bash".into(),
+            "-c".into(),
+            script.into(),
+            "bash".into(),
+        ];
+        words.splice(0..0, before);
+    }
+    if setup.get("fullStdout") == Some(&Value::Bool(true)) {
+        let helper =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/full-pipe.pl");
+        let before: [OsString; 3] = ["perl".into(), helper.into(), "3".into()];
+        words.splice(0..0, before);
+    }
+    let mut words = words.into_iter();
+    let mut command = Command::new(words.next().unwrap());
+    command.args(words);
+    command
 }
 
 fn snapshot(home: &str, under: &str, out: &mut BTreeMap<String, Value>) {
@@ -72,7 +103,7 @@ fn snapshot(home: &str, under: &str, out: &mut BTreeMap<String, Value>) {
                 Value::Number(f64::from(mode)),
             ])
         };
-        out.insert(name, found);
+        out.insert(clean(&name, home), found);
     }
 }
 
@@ -83,7 +114,10 @@ fn code(status: ExitStatus) -> Value {
     }
 }
 
-fn run(install: &Install, setup: &Value) -> Value {
+fn run(shared: &Install, setup: &Value) -> Value {
+    // A command that may take its install for a source checkout writes there: it gets its own.
+    let own = (setup.get("install") == Some(&Value::Bool(true))).then(Install::new);
+    let install = own.as_ref().unwrap_or(shared);
     let made = TempDir::new().unwrap();
     let home = made.path();
     let scratch = TempDir::new().unwrap();
@@ -109,7 +143,7 @@ fn run(install: &Install, setup: &Value) -> Value {
         .iter()
         .map(text)
         .collect();
-    let mut command = Command::new(install.program());
+    let mut command = command(&install.program(), setup);
     command
         .args(&argv)
         .current_dir(install.dir.path())
@@ -179,12 +213,16 @@ fn run(install: &Install, setup: &Value) -> Value {
     snapshot(&home, "", &mut files);
     let files: Object = files.into_iter().collect();
     let said = |bytes: Vec<u8>| Value::from(clean(&String::from_utf8_lossy(&bytes), &home));
-    object([
-        ("stdout", said(stdout)),
-        ("stderr", said(stderr)),
-        ("code", code(status)),
-        ("files", Value::Object(files)),
-    ])
+    let mut result = Object::new();
+    result.insert("stdout", said(stdout));
+    result.insert("stderr", said(stderr));
+    result.insert("code", code(status));
+    result.insert("files", Value::Object(files));
+    if own.is_some() {
+        let written = fs::read_to_string(install.dir.join(".env"));
+        result.insert("installEnv", written.map_or(Value::Null, Value::from));
+    }
+    Value::Object(result)
 }
 
 #[test]
@@ -195,5 +233,5 @@ fn the_recorded_runs_of_the_original_replay_equal() {
         let input = case.input.as_array().unwrap();
         Outcome::ok(run(&install, input.first().unwrap()))
     });
-    assert_eq!(report.total, 242, "{report}");
+    assert_eq!(report.total, 268, "{report}");
 }

@@ -11,7 +11,7 @@ use sb_js::number::number_to_string;
 use sb_js::{DepthGuard, ErrorKind, JsError, template_string};
 use sb_log::node_process::{host_name, process_is_alive};
 
-use super::{EnvFileError, disk, now_ms, random_hex, system};
+use super::{EnvFileError, JOIN_DEPTH, disk, now_ms, random_hex, system};
 
 /// `ENV_SAVE_LOCK`, in milliseconds.
 #[derive(Clone, Copy, Debug)]
@@ -49,9 +49,6 @@ pub enum LockRecovery {
     Retry,
     Live,
 }
-
-/// Nesting at which Node gives up on an array in a template literal.
-const JOIN_DEPTH: usize = 4_400;
 
 /// Reads the lock and judges its owner. A lock whose owner is alive on this host is live
 /// whatever its age; age decides only where nobody can be asked.
@@ -101,7 +98,7 @@ async fn claim(lock_path: &str, body: &str) -> Result<bool, EnvFileError> {
     };
     let written = disk::write_to(&mut handle, body).await;
     disk::close(handle).await;
-    written.map_err(failed)?;
+    written.map_err(|e| system(&e, "write"))?;
     Ok(true)
 }
 

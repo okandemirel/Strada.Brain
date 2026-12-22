@@ -26,8 +26,11 @@ use super::unicode::{
 
 /// The most frames the backtracking stack may hold. V8 throws
 /// "RangeError: Maximum call stack size exceeded" when its backtracking
-/// stack (64 MB) runs out; this limit is reached at a comparable depth.
-pub(super) const STACK_LIMIT: usize = 1 << 22;
+/// stack (64 MB) runs out, which a loop with one choice for each pass does at
+/// about 2^23 passes (8,388,590 for the `.env` patterns). Such a loop takes one
+/// frame for each pass here. Loops with captures take more frames here and give
+/// up sooner than V8 does.
+pub(super) const STACK_LIMIT: usize = 1 << 23;
 
 /// The longest input the matcher accepts (positions are 32-bit).
 pub(super) const MAX_INPUT: usize = (u32::MAX - 1) as usize;

@@ -36,4 +36,6 @@ for (const value of VALUES) {
 for (let i = 0; i < 400; i += 1) {
   see(["preset", ...Array.from({ length: Math.floor(rand() * 4) }, () => pick(WORDS))], pick(VALUES));
 }
+// No argument at all runs from source too.
+for (const value of [null, "no", "true"]) see([], value);
 record.write();

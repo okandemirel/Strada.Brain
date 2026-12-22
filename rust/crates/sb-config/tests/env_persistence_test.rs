@@ -259,7 +259,7 @@ fn effective(items: &[(&str, &str)]) -> Object {
 #[test]
 fn shows_0_as_zero_and_only_a_missing_key_as_unlimited() {
     let shown = |items: &[(&str, &str)]| {
-        let budget = describe_effective_budget(&effective(items));
+        let budget = describe_effective_budget(&effective(items)).unwrap();
         (budget.daily_usd, budget.unlimited, budget.display)
     };
     assert_eq!(
@@ -283,7 +283,8 @@ fn reduces_secrets_to_a_presence_marker() {
             ("EMPTY_API_KEY", ""),
         ]),
         None,
-    );
+    )
+    .unwrap();
     assert_eq!(
         pairs(&redacted),
         expected(&[
@@ -313,7 +314,8 @@ fn returns_a_presence_marker_for_every_key_the_wizard_does_not_own() {
             ("STRADA_BUDGET_DAILY_USD", "0"),
         ]),
         Some(&["LOG_LEVEL", "STRADA_BUDGET_DAILY_USD"]),
-    );
+    )
+    .unwrap();
     assert_eq!(
         pairs(&redacted),
         expected(&[

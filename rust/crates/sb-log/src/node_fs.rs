@@ -9,6 +9,7 @@ use std::path::Path;
 pub fn reason(e: &io::Error) -> String {
     const NAMES: &[(i32, &str)] = &[
         (libc::EACCES, "EACCES: permission denied"),
+        (libc::EBADF, "EBADF: bad file descriptor"),
         (libc::EBUSY, "EBUSY: resource busy or locked"),
         (libc::EEXIST, "EEXIST: file already exists"),
         (libc::EFBIG, "EFBIG: file too large"),
@@ -27,6 +28,7 @@ pub fn reason(e: &io::Error) -> String {
         (libc::ENOTDIR, "ENOTDIR: not a directory"),
         (libc::ENXIO, "ENXIO: no such device or address"),
         (libc::EPERM, "EPERM: operation not permitted"),
+        (libc::EPIPE, "EPIPE: broken pipe"),
         (libc::EROFS, "EROFS: read-only file system"),
     ];
     NAMES

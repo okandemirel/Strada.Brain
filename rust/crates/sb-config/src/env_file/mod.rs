@@ -71,6 +71,9 @@ impl From<JsError> for EnvFileError {
     }
 }
 
+/// Nesting at which Node gives up on an array it joins into a text.
+const JOIN_DEPTH: usize = 4_400;
+
 /// `at` is what follows Node's comma: `open '/x'`.
 fn system(error: &io::Error, at: &str) -> EnvFileError {
     EnvFileError::System(format!("{}, {at}", node_fs::reason(error)))
@@ -207,7 +210,10 @@ async fn persist_locked(
     );
     disk::write_file(&tmp, &merge.content)
         .await
-        .map_err(|e| system(&e, &format!("open '{tmp}'")))?;
+        .map_err(|e| match e {
+            disk::WriteError::Open(e) => system(&e, &format!("open '{tmp}'")),
+            disk::WriteError::Write(e) => system(&e, "write"),
+        })?;
     disk::rename(&tmp, env_path)
         .await
         .map_err(|e| system(&e, &format!("rename '{tmp}' -> '{env_path}'")))?;

@@ -199,6 +199,16 @@ fn persist(setup: &Value) -> Value {
     object([("outcome", outcome), ("after", Value::Object(after))])
 }
 
+/// A long text recorded as the pieces it is made of and how often each stands.
+fn repeated(recipe: &Value) -> String {
+    let piece = |pair: &Value| {
+        let pair = pair.as_array().unwrap();
+        let count = pair.get(1).and_then(Value::as_number).unwrap();
+        text(pair.first()).repeat(count as usize)
+    };
+    recipe.as_array().unwrap().iter().map(piece).collect()
+}
+
 fn run(case: &Case) -> Outcome {
     let input = case.input.as_array().unwrap();
     let first = input.first();
@@ -260,11 +270,27 @@ fn run(case: &Case) -> Outcome {
             let result = merge_env_content(&text(first), &entries, &options).unwrap();
             Outcome::ok(object(merged(result)))
         }
+        "mergeBig" => {
+            let existing = repeated(first.unwrap());
+            let entries = parse_env_lines(&["B=2"]).unwrap();
+            match merge_env_content(&existing, &entries, &options(Vec::new(), Vec::new())) {
+                Ok(mut result) => {
+                    let length = sb_js::len16(&std::mem::take(&mut result.content));
+                    let mut fields = merged(result);
+                    fields[0].1 = sb_replay::number(length as f64);
+                    Outcome::ok(object(fields))
+                }
+                Err(e) => thrown(e),
+            }
+        }
         "budget" => {
             let Some(Value::Object(effective)) = first else {
                 panic!("no configuration");
             };
-            let budget = describe_effective_budget(effective);
+            let budget = match describe_effective_budget(effective) {
+                Ok(budget) => budget,
+                Err(e) => return e.into(),
+            };
             Outcome::ok(object([
                 (
                     "dailyUsd",
@@ -285,8 +311,10 @@ fn run(case: &Case) -> Outcome {
             let shown: Option<Vec<&str>> = shown
                 .as_ref()
                 .map(|keys| keys.iter().map(String::as_str).collect());
-            let redacted = redact_effective_config(effective, shown.as_deref());
-            Outcome::ok(Value::Object(redacted))
+            match redact_effective_config(effective, shown.as_deref()) {
+                Ok(redacted) => Outcome::ok(Value::Object(redacted)),
+                Err(e) => e.into(),
+            }
         }
         "persist" => Outcome::ok(persist(first.unwrap())),
         other => panic!("no operation {other}"),
@@ -297,5 +325,5 @@ fn run(case: &Case) -> Outcome {
 fn the_recorded_cases_of_the_original_replay_equal() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-config/env.json");
     let report = assert_replay(&fixture, run);
-    assert_eq!(report.total, 4448, "{report}");
+    assert_eq!(report.total, 4607, "{report}");
 }

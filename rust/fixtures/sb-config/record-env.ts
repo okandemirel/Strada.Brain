@@ -135,6 +135,36 @@ record.case("redact with a list", "redact", [SECRETS, ["LOG_LEVEL", "KIMI_API_KE
   redactEffectiveConfig(SECRETS, new Set(["LOG_LEVEL", "KIMI_API_KEY", "X_SECRET"])),
 );
 
+// Values that are no strings, which the declared type rules out and the functions meet all the same.
+const ODD: unknown[] = [null, 0, 5, true, false, [], ["a"], [""], [1, 2], {}, { length: 3 }, { length: 0 },
+  { length: "2" }, { length: "x" }, { length: [5] }, { length: [] }, { length: true }, { length: -1 },
+  { length: null }, { length: {} }, { trim: 1 }, ""];
+for (const [i, value] of ODD.entries()) {
+  const budget = { STRADA_BUDGET_DAILY_USD: value } as unknown as Record<string, string>;
+  record.case(`budget odd ${i}`, "budget", [budget], () => describeEffectiveBudget(budget));
+  for (const key of ["X_API_KEY", "PLAIN"]) {
+    const effective = { BEFORE: "b", [key]: value } as unknown as Record<string, string>;
+    record.case(`redact odd ${i} ${key}`, "redact", [effective, null], () => redactEffectiveConfig(effective));
+    record.case(`redact odd ${i} ${key} shown`, "redact", [effective, [key]], () =>
+      redactEffectiveConfig(effective, new Set([key])),
+    );
+    record.case(`redact odd ${i} ${key} hidden`, "redact", [effective, []], () =>
+      redactEffectiveConfig(effective, new Set()),
+    );
+  }
+}
+
+// A quoted value of millions of characters, given as the pieces it is made of: the pattern that
+// looks for its end keeps one step of backtracking for each, and V8's room for them ends.
+for (const pairs of [2_000_000, 2_200_000, 4_500_000, 8_300_000, 8_500_000]) {
+  const recipe: Array<[string, number]> = [["A='", 1], ["\\'", pairs], ["\nB=1\n", 1]];
+  const existing = recipe.map(([piece, count]) => piece.repeat(count)).join("");
+  record.case(`merge a value of ${pairs} escaped quotes`, "mergeBig", [recipe], () => {
+    const merged = mergeEnvContent(existing, parseEnvLines(["B=2"]), { ownedKeys: [] });
+    return { ...merged, content: merged.content.length };
+  });
+}
+
 // ── persistSetup ─────────────────────────────────────────────────────────────
 const HOST = hostname();
 const DEAD = 0x7ffffffe;

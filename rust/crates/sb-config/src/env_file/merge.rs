@@ -1,5 +1,7 @@
 //! The `.env` line codec and merge.
 
+use std::collections::HashSet;
+
 use sb_js::Regex;
 
 use super::{EnvFileError, PersistSetupOptions};
@@ -59,12 +61,13 @@ fn split_line(re: &mut Regex, line: &str) -> Result<Option<(String, String)>, En
 pub fn parse_env_lines<S: AsRef<str>>(lines: &[S]) -> Result<Vec<EnvUpdateEntry>, EnvFileError> {
     let mut re = Regex::new(ENV_LINE, "")?;
     let mut entries: Vec<EnvUpdateEntry> = Vec::new();
+    let mut seen = HashSet::new();
     for line in lines {
         let line = line.as_ref();
         let Some((key, _)) = split_line(&mut re, line)? else {
             continue;
         };
-        if entries.iter().all(|e| e.key != key) {
+        if seen.insert(key.clone()) {
             let line = sb_js::trim_end(line).to_owned();
             entries.push(EnvUpdateEntry { key, line });
         }
