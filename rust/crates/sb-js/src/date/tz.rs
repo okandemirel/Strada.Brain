@@ -4,8 +4,9 @@
 //! with its data in `tzdata.rs`. What V8 asks ICU for is here: `getOffset(t, false)` for the
 //! local time of an instant, and `getOffsetFromLocal(t, FORMER, FORMER)` for the instant of a
 //! local time (in a gap, the offset before it; in a repeated hour, the earlier instant). The
-//! process's own zone is found in `system.rs`; the original's C library calls are not taken.
+//! process's own zone is found in `system.rs`.
 
+use super::core::days_from_civil;
 use super::tzdata;
 
 /// One zone of `tzdata::ZONES`: ICU's `OlsonTimeZone` data.
@@ -66,7 +67,7 @@ impl Zone {
             };
             (
                 zone,
-                days_from_civil(i64::from(f.year), 0, 1) as f64 * MS_PER_DAY,
+                days_from_civil(i64::from(f.year), 1, 1) as f64 * MS_PER_DAY,
             )
         });
         Some(Zone {
@@ -79,6 +80,11 @@ impl Zone {
         Zone {
             kind: Kind::Simple(Simple::fixed(raw_ms)),
         }
+    }
+
+    /// ICU's `getRawOffset`, asked at `now`: the standard offset, in milliseconds.
+    pub(super) fn raw_offset_ms(&self, now: f64) -> i32 {
+        self.offsets(now).0
     }
 
     /// The offset of local time from UTC at the instant `t`, in milliseconds: ICU's
@@ -414,19 +420,4 @@ fn fields(time: f64) -> Option<Fields> {
         day_of_week,
         millis,
     })
-}
-
-/// Days from 1970-01-01 to the given day (month 0-11), proleptic Gregorian.
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    // Years start in March here, so that February's leap day ends one.
-    let (y, from_march) = if month < 2 {
-        (year - 1, month + 10)
-    } else {
-        (year, month - 2)
-    };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * from_march + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }

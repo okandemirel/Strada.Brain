@@ -5,7 +5,6 @@
 
 use std::path::Path;
 
-use sb_js::JsString;
 use sb_js::json::Value;
 use sb_replay::{Case, Outcome, assert_replay, load, parse_fixture, replay, to_number};
 
@@ -13,31 +12,52 @@ fn fixture() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-replay/truncate.json")
 }
 
-/// A stand-in for `truncateText` with only a marker: enough to drive the harness.
+/// `truncateText` of `src/common/text-formatting.ts`, enough of it to prove the harness on a
+/// real function; the unit that ports that file owns the product code. A case is
+/// `[text, maxLength, marker, reserveMarkerSpace?, [[boundary, minRatio | null], ...]?]`.
 fn truncate(case: &Case) -> Outcome {
     let args = case.input.as_array().unwrap_or_default();
-    let text = args
-        .first()
-        .and_then(Value::as_str)
-        .cloned()
-        .unwrap_or_default();
+    let string = |i: usize| {
+        args.get(i)
+            .and_then(Value::as_str)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let (text, marker) = (string(0), string(2));
     let max = args.get(1).map_or(0.0, to_number) as i64;
     if text.len() as i64 <= max {
         return Outcome::ok(text);
     }
-    let mut out = text.substring(0, Some(max));
-    out.push(
-        args.get(2)
-            .and_then(Value::as_str)
-            .unwrap_or(&JsString::new()),
-    );
+    let reserve = args.get(3).and_then(Value::as_bool) == Some(true);
+    let budget = if reserve {
+        max - marker.len() as i64
+    } else {
+        max
+    };
+    let found = args
+        .get(4)
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+        .iter()
+        .find_map(|boundary| {
+            let parts = boundary.as_array()?;
+            let needle = parts.first()?.as_str()?;
+            // `lastIndexOf` reads a negative start as 0.
+            let from = usize::try_from(budget.max(0)).ok()?;
+            let position = text.last_index_of(needle, Some(from))?;
+            let gate = parts.get(1).and_then(Value::as_number);
+            gate.is_none_or(|ratio| position as f64 >= budget as f64 * ratio)
+                .then_some(position as i64)
+        });
+    let mut out = text.substring(0, Some(found.unwrap_or(budget)));
+    out.push(&marker);
     Outcome::ok(out)
 }
 
 #[test]
 fn replays_cases_recorded_from_the_typescript() {
     let report = assert_replay(&fixture(), truncate);
-    assert_eq!(report.total, 9);
+    assert_eq!(report.total, 18);
 }
 
 #[test]
@@ -76,7 +96,12 @@ fn a_thrown_error_and_a_panic_are_outcomes() {
         _ => Outcome::ok(sb_js::json::parse(r#"{"a":2,"b":1}"#).unwrap()),
     });
     assert_eq!((report.total, report.failed), (3, 2));
-    assert!(report.first.unwrap().contains("the Rust side panicked"));
+    assert!(
+        report
+            .first
+            .unwrap()
+            .contains("the Rust side panicked: boom")
+    );
 }
 
 #[test]
@@ -86,4 +111,24 @@ fn a_fixture_without_an_outcome_is_refused() {
         error.to_string(),
         "not a fixture: case 0: wants one of \"ok\" and \"err\""
     );
+}
+
+#[test]
+fn a_negative_zero_is_not_zero() {
+    let cases = parse_fixture(
+        r#"{"cases":[
+          {"name":"zero","op":"f","in":1,"ok":0},
+          {"name":"negative zero","op":"f","in":2,"ok":{"$js":"-0"}},
+          {"name":"inside","op":"f","in":3,"ok":{"a":[0]}}
+        ]}"#,
+    )
+    .unwrap();
+    let port = |zero: f64| {
+        replay(&cases, move |case| match case.name.as_str() {
+            "inside" => Outcome::ok(sb_replay::object([("a", vec![zero].into())])),
+            _ => Outcome::ok(zero),
+        })
+    };
+    assert_eq!(port(0.0).failed, 1);
+    assert_eq!(port(-0.0).failed, 2);
 }

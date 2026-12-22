@@ -703,6 +703,14 @@ impl Parser<'_> {
                     let capture_index = state.capture_index;
                     let node = match state.group_type {
                         GroupType::Capture => {
+                            // Changed for sb-js: a name repeated inside its own group is V8's
+                            // error here, at the inner group's `)`.
+                            if let Some(name) = state.capture_name.as_deref()
+                                && Self::is_inside_named_capture_group(&stack, name)
+                            {
+                                self.report_error(ParseError::DuplicateCaptureGroupName);
+                                return None;
+                            }
                             if state.capture_name.is_some() && !self.create_named_capture_at_index(&state) {
                                 return None;
                             }

@@ -177,6 +177,22 @@ impl fmt::Display for Report {
     }
 }
 
+/// What a port returned, written as a fixture writes it: `-0`, `NaN`, the infinities and
+/// `undefined` as `$js` objects, wherever they stand.
+fn as_recorded(value: Value) -> Value {
+    match value {
+        Value::Number(n) => number(n),
+        Value::Undefined => object([("$js", "undefined".into())]),
+        Value::Array(items) => Value::Array(items.into_iter().map(as_recorded).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), as_recorded(v.clone())))
+                .collect::<Object>(),
+        ),
+        other => other,
+    }
+}
+
 /// Runs every case through `run`. A panic counts as a failed case.
 pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
     let mut report = Report {
@@ -186,8 +202,18 @@ pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
         failed_by_op: BTreeMap::new(),
     };
     for (i, case) in cases.iter().enumerate() {
-        let got = catch_unwind(AssertUnwindSafe(|| run(case)))
-            .unwrap_or_else(|_| Outcome::error("panic", "the Rust side panicked"));
+        let got = match catch_unwind(AssertUnwindSafe(|| run(case))) {
+            Ok(Outcome::Ok(value)) => Outcome::Ok(as_recorded(value)),
+            Ok(thrown) => thrown,
+            Err(panic) => {
+                let why = panic
+                    .downcast_ref::<&str>()
+                    .copied()
+                    .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+                    .unwrap_or("no message");
+                Outcome::error("panic", format!("the Rust side panicked: {why}"))
+            }
+        };
         let (expected, actual) = (case.expect.as_value(), got.as_value());
         // A value against a thrown error: show both whole.
         let difference = if std::mem::discriminant(&case.expect) == std::mem::discriminant(&got) {

@@ -91,6 +91,9 @@ fn walk(path: String, expected: &Value, actual: &Value) -> Option<Difference> {
                 }
             }
         }
+        // By bits, so that `-0` is not `0`.
+        (Value::Number(a), Value::Number(b)) if a.to_bits() == b.to_bits() => None,
+        (Value::Number(_), Value::Number(_)) => differ(path, Some(expected), Some(actual)),
         _ if expected == actual => None,
         _ => differ(path, Some(expected), Some(actual)),
     }

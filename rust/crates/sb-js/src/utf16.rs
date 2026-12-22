@@ -5,7 +5,9 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
-/// `s.length`.
+/// `s.length`. Like every function here it reads `s` from the start: in a loop over one text,
+/// make a [`crate::JsString`] once and use its methods, which take constant time to measure and
+/// cut.
 pub fn len16(s: &str) -> usize {
     s.chars().map(char::len_utf16).sum()
 }

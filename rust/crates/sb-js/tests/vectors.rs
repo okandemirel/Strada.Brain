@@ -224,6 +224,16 @@ fn run(case: &Case) -> Outcome {
             to_number(arg(case, 1)),
             &zone(arg(case, 0)),
         )),
+        // The same three without `time_value` first: the functions clip for themselves.
+        "to_iso_raw" => match date::to_iso_string(to_number(input)) {
+            Some(s) => Outcome::ok(s),
+            None => Outcome::error("RangeError", "Invalid time value"),
+        },
+        "utc_fields_raw" => date_fields(date::utc_fields(to_number(input))),
+        "local_fields_raw" => date_fields(date::local_fields(
+            &zone(arg(case, 0)),
+            to_number(arg(case, 1)),
+        )),
         "utc" => {
             let parts = input.as_array().unwrap_or_default();
             let part = |i: usize, default: f64| parts.get(i).map_or(default, to_number);
@@ -254,6 +264,156 @@ fn matches_node_on_every_recorded_vector() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/vectors.json");
     let report = assert_replay(&fixture, run);
     println!("{report}");
+}
+
+#[test]
+fn matches_node_on_what_the_independent_check_found() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/review.json");
+    let report = assert_replay(&fixture, run);
+    println!("{report}");
+}
+
+/// Recorded on macOS: part of the answer is what its C library and file system make of `TZ`.
+#[cfg(target_os = "macos")]
+#[test]
+fn starts_in_the_zone_node_starts_in() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/tz.json");
+    let report = assert_replay(&fixture, |case| {
+        let zoneinfo = Path::new("/usr/share/zoneinfo");
+        let tz = arg(case, 0).as_str().map(JsString::to_string_lossy);
+        let localtime = zoneinfo.join(text(arg(case, 1)));
+        let system = date::detect_zone(tz.as_deref(), &localtime, zoneinfo);
+        let at = |local: &str| {
+            let t = date::parse_in(local, &system.zone);
+            Value::from(vec![system.zone.offset(t) / 60_000.0, t])
+        };
+        Outcome::Ok(sb_replay::object([
+            ("id", system.id.map_or(Value::Null, Value::from)),
+            ("january", at("2026-01-15T12:00:00")),
+            ("july", at("2026-07-15T12:00:00")),
+            ("then", at("1970-01-15T12:00:00")),
+        ]))
+    });
+    println!("{report}");
+}
+
+/// Every ideograph against the next in Node's order (`collate/han.bin`).
+#[test]
+fn han_ideographs_stand_in_nodes_order() {
+    let data = include_bytes!("../src/collate/han.bin");
+    let number = |at: &[u8]| at.iter().rev().fold(0_u32, |n, &b| (n << 8) | u32::from(b));
+    let count = number(data.get(..4).unwrap_or_default()) as usize;
+    let ideographs: Vec<String> = data
+        .get(8..)
+        .unwrap_or_default()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .take(count)
+        .filter_map(|word| char::from_u32(number(word)))
+        .map(String::from)
+        .collect();
+    assert_eq!(ideographs.len(), count);
+    let wrong = ideographs
+        .windows(2)
+        .filter(|pair| match pair {
+            [a, b] => sb_js::locale_compare(a, b) != std::cmp::Ordering::Less,
+            _ => true,
+        })
+        .count();
+    assert_eq!(wrong, 0, "of {count}");
+}
+
+/// A value as deep as `parse` takes, used on a thread with the small stack of a pool thread.
+#[test]
+fn a_deep_value_can_be_used_on_a_small_stack() {
+    let run = || {
+        let depth = json::MAX_DEPTH;
+        let arrays = "[".repeat(depth) + &"]".repeat(depth);
+        let objects = "{\"a\":".repeat(depth) + "1" + &"}".repeat(depth);
+        let mixed = r#"[{"a":"#.repeat(depth / 2) + "1" + &"}]".repeat(depth / 2);
+        let under = r#"{"a":"#.to_owned() + &"[".repeat(depth - 1) + &"]".repeat(depth - 1) + "}";
+        for text in [arrays, objects, mixed, under] {
+            let value = json::parse(&text).unwrap();
+            let copy = value.clone();
+            assert!(copy == value);
+            assert!(!format!("{value:?}").is_empty());
+            assert_eq!(json::stringify(&copy).unwrap(), text);
+            let serde = value.to_serde().unwrap();
+            let back = Value::from(serde);
+            assert!(back == value);
+            let read: serde_json::Value = json::from_value(&value).unwrap();
+            assert!(read.is_array() || read.is_object());
+        }
+    };
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(run)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn one_level_past_the_limit_is_refused_by_parse_itself() {
+    let depth = json::MAX_DEPTH + 1;
+    for inner in ["", "1"] {
+        let text = "[".repeat(depth) + inner + &"]".repeat(depth);
+        let error = json::parse(&text).unwrap_err();
+        assert_eq!(error.message, "Maximum call stack size exceeded");
+    }
+    let objects = "[".repeat(json::MAX_DEPTH) + "{}" + &"]".repeat(json::MAX_DEPTH);
+    assert!(json::parse(&objects).is_err());
+}
+
+#[test]
+fn a_negative_zero_reads_into_an_integer_field() {
+    #[derive(serde::Deserialize)]
+    struct Count {
+        n: u32,
+    }
+    let read: Count = json::from_value(&json::parse(r#"{"n":-0}"#).unwrap()).unwrap();
+    assert_eq!(read.n, 0);
+}
+
+#[test]
+fn keys_that_differ_only_in_lone_surrogates_are_not_merged() {
+    let value = json::parse(r#"{"\ud800":1,"\ud801":2}"#).unwrap();
+    assert_eq!(value.as_object().map(Object::len), Some(2));
+    let error = value.to_serde().unwrap_err().to_string();
+    assert!(error.contains("lone surrogate"), "{error}");
+    assert!(json::from_value::<serde_json::Value>(&value).is_err());
+}
+
+#[test]
+fn a_deleted_key_leaves_the_others_in_order_and_comes_back_last() {
+    let mut object: Object = ["b", "2", "a", "c", "1"]
+        .map(|k| (k, 0.0))
+        .into_iter()
+        .collect();
+    assert_eq!(object.remove("a"), Some(Value::Number(0.0)));
+    assert_eq!(object.remove("2"), Some(Value::Number(0.0)));
+    object.insert("b", 1.0);
+    object.insert("a", 1.0);
+    let keys: Vec<String> = object.keys().map(JsString::to_string_lossy).collect();
+    assert_eq!(keys, ["1", "b", "c", "a"]);
+}
+
+#[test]
+fn a_loop_over_encoded_text_finds_what_exec_finds() {
+    let mut whole = Regex::new(r"(?<digit>\d)\n", "g").unwrap();
+    let mut encoded = whole.clone();
+    let text = "a😀1\nb2\nc3";
+    let units = JsString::from(text);
+    loop {
+        let found = whole.exec(text).unwrap();
+        assert_eq!(encoded.exec_js(&units).unwrap(), found);
+        assert_eq!(encoded.last_index(), whole.last_index());
+        if found.is_none() {
+            break;
+        }
+    }
+    assert!(encoded.test_js(&units).unwrap());
 }
 
 #[test]

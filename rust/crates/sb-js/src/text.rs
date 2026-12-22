@@ -1,6 +1,11 @@
 //! `trim` and the one locale case rule the app uses. `toLowerCase` and `toUpperCase` are Rust's
 //! `to_lowercase` and `to_uppercase`.
 
+use icu_normalizer::properties::CanonicalCombiningClassMapBorrowed;
+
+const CLASSES: CanonicalCombiningClassMapBorrowed<'static> =
+    CanonicalCombiningClassMapBorrowed::new();
+
 /// The characters `String.prototype.trim` removes: Unicode's spaces and line ends with U+FEFF,
 /// without U+0085, which Rust's `trim` removes.
 pub fn is_js_space(c: char) -> bool {
@@ -67,8 +72,8 @@ fn dot_above_follows(mut rest: impl Iterator<Item = char>) -> bool {
     rest.find(|&c| !is_below_mark(c)) == Some('\u{307}')
 }
 
-/// The combining marks of class other than 0 and 230 that Turkish text can carry: the ones
-/// below the letter.
+/// A combining mark that does not stand between an `I` and its dot: of a class other than 0 (a
+/// starter) and 230 (above).
 fn is_below_mark(c: char) -> bool {
-    matches!(c, '\u{316}'..='\u{319}' | '\u{31C}'..='\u{333}' | '\u{339}'..='\u{33C}')
+    !matches!(CLASSES.get_u8(c), 0 | 230)
 }

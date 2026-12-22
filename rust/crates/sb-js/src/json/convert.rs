@@ -3,7 +3,7 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::{Object, Value};
+use super::{Object, Value, level};
 
 /// A serde value as JavaScript would hold it. Fails only where `serde_json` does (a map with
 /// keys that are not strings, for one).
@@ -11,9 +11,18 @@ pub fn to_value<T: Serialize + ?Sized>(value: &T) -> Result<Value, serde_json::E
     serde_json::to_value(value).map(Value::from)
 }
 
-/// Reads a struct out of a parsed value. A lone surrogate becomes U+FFFD.
+/// Reads a struct out of a parsed value, through [`Value::to_serde`].
 pub fn from_value<T: DeserializeOwned>(value: &Value) -> Result<T, serde_json::Error> {
-    serde_json::from_value(value.to_serde())
+    // `serde_json` recurses on its own: a deep value is read on a stack made for it.
+    const SHALLOW: usize = 64;
+    const PER_LEVEL: usize = 8 * 1024;
+    let serde = value.to_serde()?;
+    let depth = value.depth();
+    if depth <= SHALLOW {
+        serde_json::from_value(serde)
+    } else {
+        stacker::grow(depth * PER_LEVEL, || serde_json::from_value(serde))
+    }
 }
 
 impl From<serde_json::Value> for Value {
@@ -23,36 +32,53 @@ impl From<serde_json::Value> for Value {
             serde_json::Value::Bool(b) => Value::Bool(b),
             serde_json::Value::Number(n) => Value::Number(n.as_f64().unwrap_or(f64::NAN)),
             serde_json::Value::String(s) => Value::String(s.into()),
-            serde_json::Value::Array(a) => a.into(),
-            serde_json::Value::Object(o) => Value::Object(o.into_iter().collect::<Object>()),
+            serde_json::Value::Array(a) => level(|| a.into()),
+            serde_json::Value::Object(o) => {
+                level(|| Value::Object(o.into_iter().collect::<Object>()))
+            }
         }
     }
 }
 
 impl Value {
-    /// The `serde_json` value: a whole number is an integer, so it reads into integer fields,
-    /// a lone surrogate is U+FFFD, and `Undefined` is left out of objects.
-    pub fn to_serde(&self) -> serde_json::Value {
-        match self {
+    /// The `serde_json` value: a whole number (`-0` too, which JavaScript reads and writes as
+    /// `0`) is an integer, so it reads into integer fields, a lone surrogate is U+FFFD, and
+    /// `Undefined` is left out of objects. An error where two keys of one object differ only in
+    /// their lone surrogates, which `serde_json` cannot hold apart.
+    pub fn to_serde(&self) -> Result<serde_json::Value, serde_json::Error> {
+        Ok(match self {
             Value::Undefined | Value::Null => serde_json::Value::Null,
             Value::Bool(b) => (*b).into(),
             Value::Number(n) => number(*n),
             Value::String(s) => s.to_string_lossy().into(),
-            Value::Array(a) => a.iter().map(Value::to_serde).collect(),
-            Value::Object(o) => serde_json::Value::Object(
-                o.iter()
-                    .filter(|(_, v)| **v != Value::Undefined)
-                    .map(|(k, v)| (k.to_string_lossy(), v.to_serde()))
-                    .collect(),
-            ),
+            Value::Array(a) => {
+                level(|| a.iter().map(Value::to_serde).collect::<Result<Vec<_>, _>>())?.into()
+            }
+            Value::Object(o) => level(|| entries(o))?,
+        })
+    }
+}
+
+fn entries(object: &Object) -> Result<serde_json::Value, serde_json::Error> {
+    let mut map = serde_json::Map::new();
+    for (key, value) in object.iter() {
+        if *value == Value::Undefined {
+            continue;
+        }
+        let key = key.to_string_lossy();
+        if map.insert(key.clone(), value.to_serde()?).is_some() {
+            return Err(serde::de::Error::custom(format!(
+                "two keys differ only in a lone surrogate: {key:?}"
+            )));
         }
     }
+    Ok(serde_json::Value::Object(map))
 }
 
 fn number(n: f64) -> serde_json::Value {
     // 2^63: below it every whole double is an `i64` exactly.
     let whole = n.fract() == 0.0 && n.abs() < 9_223_372_036_854_775_808.0;
-    if whole && !(n == 0.0 && n.is_sign_negative()) {
+    if whole {
         (n as i64).into()
     } else {
         serde_json::Number::from_f64(n).map_or(serde_json::Value::Null, serde_json::Value::Number)

@@ -13,7 +13,9 @@ pub use stringify::{stringify, stringify_pretty};
 
 use crate::JsString;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+/// `Clone`, `==` and `Debug` are written out: derived, they overflow a small thread's stack on a
+/// value as deep as [`parse`] takes.
+#[derive(Default)]
 pub enum Value {
     /// Omitted from an object, `null` in an array.
     Undefined,
@@ -26,7 +28,71 @@ pub enum Value {
     Object(Object),
 }
 
+/// Runs one level of a walk down a value, on a new piece of stack when little is left.
+fn level<T>(run: impl FnOnce() -> T) -> T {
+    const RED_ZONE: usize = 128 * 1024;
+    const PIECE: usize = 2 * 1024 * 1024;
+    stacker::maybe_grow(RED_ZONE, PIECE, run)
+}
+
+impl Clone for Value {
+    fn clone(&self) -> Self {
+        match self {
+            Value::Undefined => Value::Undefined,
+            Value::Null => Value::Null,
+            Value::Bool(b) => Value::Bool(*b),
+            Value::Number(n) => Value::Number(*n),
+            Value::String(s) => Value::String(s.clone()),
+            Value::Array(a) => level(|| Value::Array(a.clone())),
+            Value::Object(o) => level(|| Value::Object(o.clone())),
+        }
+    }
+}
+
+impl PartialEq for Value {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Value::Undefined, Value::Undefined) | (Value::Null, Value::Null) => true,
+            (Value::Bool(a), Value::Bool(b)) => a == b,
+            (Value::Number(a), Value::Number(b)) => a == b,
+            (Value::String(a), Value::String(b)) => a == b,
+            (Value::Array(a), Value::Array(b)) => level(|| a == b),
+            (Value::Object(a), Value::Object(b)) => level(|| a == b),
+            _ => false,
+        }
+    }
+}
+
+impl std::fmt::Debug for Value {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Value::Undefined => f.write_str("Undefined"),
+            Value::Null => f.write_str("Null"),
+            Value::Bool(b) => f.debug_tuple("Bool").field(b).finish(),
+            Value::Number(n) => f.debug_tuple("Number").field(n).finish(),
+            Value::String(s) => f.debug_tuple("String").field(s).finish(),
+            Value::Array(a) => level(|| f.debug_tuple("Array").field(a).finish()),
+            Value::Object(o) => level(|| f.debug_tuple("Object").field(o).finish()),
+        }
+    }
+}
+
 impl Value {
+    /// How many arrays and objects stand inside one another, counted without recursion.
+    fn depth(&self) -> usize {
+        let mut deepest = 0;
+        let mut open = vec![(self, 1)];
+        while let Some((value, at)) = open.pop() {
+            match value {
+                Value::Array(a) => open.extend(a.iter().map(|v| (v, at + 1))),
+                Value::Object(o) => open.extend(o.iter().map(|(_, v)| (v, at + 1))),
+                _ => continue,
+            }
+            deepest = deepest.max(at);
+        }
+        deepest
+    }
+
     pub fn as_str(&self) -> Option<&JsString> {
         match self {
             Value::String(s) => Some(s),

@@ -1,14 +1,14 @@
 //! A plain object's own properties in the order JavaScript lists them: array indices (`0` to
 //! `2^32-2`) ascending, then the other keys in the order they were added.
 
-use indexmap::IndexMap;
+use hashlink::LinkedHashMap;
 
 use super::Value;
 use crate::JsString;
 
 #[derive(Clone, Debug, Default)]
 pub struct Object {
-    entries: IndexMap<JsString, Value>,
+    entries: LinkedHashMap<JsString, Value>,
     indices: usize,
 }
 
@@ -57,18 +57,18 @@ impl Object {
     /// Assigns a property: an existing key keeps its place.
     pub fn insert(&mut self, key: impl Into<JsString>, value: impl Into<Value>) -> Option<Value> {
         let key = key.into();
-        let is_index = array_index(&key).is_some();
-        let old = self.entries.insert(key, value.into());
-        if old.is_none() && is_index {
-            self.indices += 1;
+        if let Some(slot) = self.entries.get_mut(&key) {
+            return Some(std::mem::replace(slot, value.into()));
         }
-        old
+        self.indices += usize::from(array_index(&key).is_some());
+        self.entries.insert(key, value.into());
+        None
     }
 
     /// `delete o[key]`; assigned again, the key goes to the end.
     pub fn remove(&mut self, key: impl Into<JsString>) -> Option<Value> {
         let key = key.into();
-        let old = self.entries.shift_remove(&key);
+        let old = self.entries.remove(&key);
         if old.is_some() && array_index(&key).is_some() {
             self.indices -= 1;
         }
@@ -97,6 +97,19 @@ impl Object {
     /// `Object.keys(o)`.
     pub fn keys(&self) -> impl Iterator<Item = &JsString> {
         self.iter().map(|(k, _)| k)
+    }
+}
+
+/// Derived, dropping objects nested as deep as [`super::parse`] takes overflows a small stack.
+impl Drop for Object {
+    fn drop(&mut self) {
+        // Arrays between two objects drop without a check of their own: the margin covers
+        // `MAX_DEPTH` of them.
+        const RED_ZONE: usize = 1024 * 1024;
+        const PIECE: usize = 4 * 1024 * 1024;
+        if !self.entries.is_empty() {
+            stacker::maybe_grow(RED_ZONE, PIECE, || self.entries.clear());
+        }
     }
 }
 

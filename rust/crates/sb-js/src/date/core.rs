@@ -16,7 +16,7 @@ fn to_int(x: f64) -> f64 {
 }
 
 /// Days from 1970-01-01 to the first day of `month` (1-12) of `year`, proleptic Gregorian.
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+pub(super) fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -149,12 +149,13 @@ fn fields(t: f64) -> Fields {
 
 /// `getUTCFullYear()`, `getUTCMonth()` and the rest, NaN for an invalid date.
 pub fn utc(t: f64) -> Fields {
-    fields(t)
+    fields(time_clip(t))
 }
 
 /// `getFullYear()`, `getMonth()`, `getDate()`, `getHours()` and the rest in `zone`, NaN for an
 /// invalid date.
 pub fn local_in(zone: &Zone, t: f64) -> Fields {
+    let t = time_clip(t);
     if t.is_nan() {
         return fields(t);
     }
@@ -163,6 +164,8 @@ pub fn local_in(zone: &Zone, t: f64) -> Fields {
 
 /// `date.toISOString()`, or `None` for an invalid date.
 pub fn to_iso_string(t: f64) -> Option<String> {
+    // What `new Date(t)` holds.
+    let t = time_clip(t);
     if t.is_nan() {
         return None;
     }

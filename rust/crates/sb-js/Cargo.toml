@@ -8,11 +8,13 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+hashlink.workspace = true
 icu_collator.workspace = true
-indexmap.workspace = true
+icu_normalizer.workspace = true
 ryu-js.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+stacker.workspace = true
 
 [dev-dependencies]
 sb-replay.workspace = true

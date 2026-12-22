@@ -19,9 +19,15 @@
 //! The module tree is flat and uses `super::`/`self::` paths only, so the
 //! files can be copied into another crate as a module.
 //!
+//! # This copy
+//!
+//! sb-js checks it with its own `tests/regex.rs` and `tests/vectors.rs` against Node 26. One
+//! change to the engine: a group name repeated inside its own group is refused (`parser.rs`).
+//!
 //! # Checked against Node
 //!
-//! The paths in this section and the next are those of
+//! None of the files named here are in this repository. The paths in this section and the next
+//! are those of
 //! `crates/js-compat` in the rust-anything repository, the crate this
 //! module ships in, and its commands run there. `oracle/` holds a
 //! differential test against Node 24.22.3 (V8 13.6): case

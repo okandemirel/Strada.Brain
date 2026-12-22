@@ -140,21 +140,23 @@ impl<'a> Parser<'a> {
             self.skip_space();
             let mut value = match self.peek().and_then(|u| u8::try_from(u).ok()) {
                 Some(b'[') => {
+                    nest(open.len())?;
                     self.at += 1;
                     if self.take(b']') {
                         Value::Array(Vec::new())
                     } else {
-                        push(&mut open, Open::Array(Vec::new()))?;
+                        open.push(Open::Array(Vec::new()));
                         continue;
                     }
                 }
                 Some(b'{') => {
+                    nest(open.len())?;
                     self.at += 1;
                     if self.take(b'}') {
                         Value::Object(Object::new())
                     } else {
                         let key = self.key("Expected property name or '}' in JSON")?;
-                        push(&mut open, Open::Object(Object::new(), key))?;
+                        open.push(Open::Object(Object::new(), key));
                         continue;
                     }
                 }
@@ -334,10 +336,10 @@ impl<'a> Parser<'a> {
     }
 }
 
-fn push(open: &mut Vec<Open>, level: Open) -> Result<(), JsError> {
-    if open.len() >= MAX_DEPTH {
+/// Room for one more array or object, empty ones included, inside `open` others.
+fn nest(open: usize) -> Result<(), JsError> {
+    if open >= MAX_DEPTH {
         return Err(range_error("Maximum call stack size exceeded"));
     }
-    open.push(level);
     Ok(())
 }

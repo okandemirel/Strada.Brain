@@ -169,7 +169,8 @@ impl<'a> Scanner<'a> {
             };
         }
         if is_space(c) {
-            self.eat_while(is_space);
+            // One token a character: U+2028 after a space is then read as a word.
+            self.at += 1;
             return Token::Space;
         }
         if c == u16::from(b'(') {
@@ -181,7 +182,7 @@ impl<'a> Scanner<'a> {
                     balance += 1;
                 }
                 self.at += 1;
-                if balance <= 0 || self.current() == Some(0) {
+                if balance <= 0 {
                     break;
                 }
             }
@@ -346,9 +347,14 @@ impl Offset {
         let Some(sign) = self.sign else {
             return Some(None);
         };
-        let total = self.hour.unwrap_or(0) * 3600 + self.minute.unwrap_or(0) * 60;
+        // V8 adds in 32 bits, where an absurd hour wraps around.
+        let low = |n: Option<i64>| n.unwrap_or(0) as u32;
+        let total = low(self.hour)
+            .wrapping_mul(3600)
+            .wrapping_add(low(self.minute).wrapping_mul(60));
         // Past a small integer V8 gives up.
-        (total <= i64::from(i32::MAX)).then_some(Some(sign * total))
+        let total = i32::try_from(total).ok()?;
+        Some(Some(sign * i64::from(total)))
     }
 }
 
@@ -366,6 +372,8 @@ fn milliseconds(value: i32, length: usize) -> i32 {
 }
 
 fn parse_fields(units: &[u16]) -> Option<Parsed> {
+    // V8's reader takes a NUL for the end of the text.
+    let units = units.split(|&u| u == 0).next().unwrap_or_default();
     let mut scan = Scanner::new(units);
     let (mut day, mut time, mut offset) = (Day::default(), Time::default(), Offset::default());
     let mut token = es5(&mut scan, &mut day, &mut time, &mut offset);
@@ -564,6 +572,9 @@ fn es5_time(scan: &mut Scanner<'_>, time: &mut Time, offset: &mut Offset) -> Opt
         offset.sign = Some(sign);
         if let Some(hhmm) = scan.peek().fixed(4) {
             scan.take();
+            if !(0..=23).contains(&(hhmm / 100)) || !is_minute(hhmm % 100) {
+                return None;
+            }
             offset.hour = Some(i64::from(hhmm / 100));
             offset.minute = Some(i64::from(hhmm % 100));
         } else {

@@ -96,13 +96,24 @@ pub fn to_radix_string(n: i64, radix: u32) -> Result<String, JsError> {
             "toString() radix argument must be between 2 and 36",
         ));
     }
-    let mut left = n.unsigned_abs();
+    // V8's `DoubleToRadixCString`, in doubles as it computes: past 2^53 the low digits are
+    // written as zeros and the rest are what the rounded divisions leave.
+    if radix == 10 {
+        return Ok(number_to_string(n as f64));
+    }
+    const FIRST_WITH_EXPONENT: f64 = 9_007_199_254_740_992.0;
+    let base = f64::from(radix);
+    let mut left = (n as f64).abs();
     let mut digits = Vec::new();
+    while left / base >= FIRST_WITH_EXPONENT {
+        left /= base;
+        digits.push('0');
+    }
     loop {
-        let digit = u32::try_from(left % u64::from(radix)).unwrap_or_default();
-        digits.push(char::from_digit(digit, radix).unwrap_or('0'));
-        left /= u64::from(radix);
-        if left == 0 {
+        let remainder = left % base;
+        digits.push(char::from_digit(remainder as u32, radix).unwrap_or('0'));
+        left = (left - remainder) / base;
+        if left <= 0.0 {
             break;
         }
     }
@@ -129,18 +140,72 @@ fn sign_of(text: &str) -> (f64, &str) {
     }
 }
 
-/// The value of digits in `radix`, correctly rounded while they fit 128 bits.
+/// The value of digits in `radix` as V8 rounds it: correctly for 10 and the powers of two,
+/// approximately past 2^53 for the rest.
 fn whole_number(digits: &str, radix: u32) -> f64 {
     if radix == 10 {
-        return digits.parse().unwrap_or(f64::NAN);
+        digits.parse().unwrap_or(f64::NAN)
+    } else if radix.is_power_of_two() {
+        power_of_two(digits, radix)
+    } else {
+        in_parts(digits, radix)
     }
-    match u128::from_str_radix(digits, radix) {
-        Ok(n) => n as f64,
-        Err(_) => digits
-            .chars()
-            .filter_map(|c| c.to_digit(radix))
-            .fold(0.0, |n, d| n * f64::from(radix) + f64::from(d)),
+}
+
+/// V8's `InternalStringToIntDouble`: the first 53 bits, rounded half to even by all the rest.
+fn power_of_two(digits: &str, radix: u32) -> f64 {
+    let bits = radix.trailing_zeros();
+    let mut digits = digits.chars().filter_map(|c| c.to_digit(radix));
+    let mut number = 0_u64;
+    while let Some(digit) = digits.next() {
+        number = (number << bits) | u64::from(digit);
+        let overflow = number >> 53;
+        if overflow == 0 {
+            continue;
+        }
+        let dropped = u64::BITS - overflow.leading_zeros();
+        let rest = number & ((1 << dropped) - 1);
+        let half = 1 << (dropped - 1);
+        number >>= dropped;
+        let mut exponent = dropped;
+        let mut zero_tail = true;
+        for digit in digits.by_ref() {
+            zero_tail &= digit == 0;
+            exponent = exponent.saturating_add(bits);
+        }
+        if rest > half || (rest == half && (number & 1 != 0 || !zero_tail)) {
+            number += 1;
+        }
+        return number as f64 * 2_f64.powi(i32::try_from(exponent).unwrap_or(i32::MAX));
     }
+    number as f64
+}
+
+/// V8's loop for the other radices: as many digits as fit 32 bits at a time, then one rounded
+/// multiply and add in doubles.
+fn in_parts(digits: &str, radix: u32) -> f64 {
+    const LARGEST_MULTIPLIER: u32 = u32::MAX / 36;
+    // Leading zeros are skipped first: they would move where the parts are cut.
+    let mut digits = digits
+        .trim_start_matches('0')
+        .chars()
+        .filter_map(|c| c.to_digit(radix))
+        .peekable();
+    let mut number = 0.0;
+    while digits.peek().is_some() {
+        let (mut part, mut multiplier) = (0, 1);
+        while let Some(&digit) = digits.peek() {
+            let next = multiplier * radix;
+            if next > LARGEST_MULTIPLIER {
+                break;
+            }
+            (part, multiplier) = (part * radix + digit, next);
+            digits.next();
+        }
+        // One rounding, as V8's compiler fuses the two operations on arm64.
+        number = f64::mul_add(number, f64::from(multiplier), f64::from(part));
+    }
+    number
 }
 
 /// `parseInt(text, radix)`; a `radix` of 0 is an absent one.

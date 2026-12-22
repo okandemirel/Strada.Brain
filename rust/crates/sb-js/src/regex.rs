@@ -1,9 +1,13 @@
 //! A `RegExp` for Rust text over the vendored engine. Positions are UTF-16 units, as in
 //! JavaScript. `lastIndex` is kept for `g` and `y` expressions, so a shared one is stateful as
 //! the original's module constants are.
+//!
+//! The calls that take `&str` encode the whole input first. A loop over one text
+//! (`while ((m = re.exec(s)))`) makes a [`JsString`] once and calls [`Regex::exec_js`], or each
+//! turn costs the length of the text.
 
-use crate::JsError;
 use crate::jsre::{self, RegExp};
+use crate::{JsError, JsString};
 
 /// One match: its position, then each group's text (`None` for a group that took no part).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +77,17 @@ impl Regex {
         let input = units(input);
         let found = self.inner.try_exec(&input)?;
         Ok(found.map(|m| captures(&self.inner, &input, &m)))
+    }
+
+    /// [`Regex::test`] on text that is already UTF-16.
+    pub fn test_js(&mut self, input: &JsString) -> Result<bool, JsError> {
+        self.inner.try_test(input.units())
+    }
+
+    /// [`Regex::exec`] on text that is already UTF-16.
+    pub fn exec_js(&mut self, input: &JsString) -> Result<Option<Captures>, JsError> {
+        let found = self.inner.try_exec(input.units())?;
+        Ok(found.map(|m| captures(&self.inner, input.units(), &m)))
     }
 
     /// `[...input.matchAll(re)]`: a `TypeError` without the `g` flag.
