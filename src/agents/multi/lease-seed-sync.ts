@@ -65,6 +65,26 @@ function parsePorcelainZ(stdout: string): PorcelainEntry[] {
   return entries;
 }
 
+/** Git on a submodule's checkout in the lease; a lease without that checkout is not handed out. */
+async function inCheckout(run: WorkspaceCommandRunner, cwd: string, args: string[], timeoutMs: number): Promise<void> {
+  const result = await run({ command: "git", args: ["-C", cwd, ...args], cwd, timeoutMs });
+  if (result.exitCode === 0) return;
+  getLoggerSafe().warn("Could not check a submodule out in the worktree — the workspace is copied instead", {
+    stderr: result.stderr.trim().slice(0, 200),
+  });
+  throw new Error("the lease's submodule checkout failed");
+}
+
+/** The repository of `source`, cloned to `target` with no file written and no way back to it. */
+async function cloneWithoutFiles(run: WorkspaceCommandRunner, source: string, target: string, timeoutMs: number): Promise<void> {
+  rmSync(target, { recursive: true, force: true });
+  await inCheckout(run, dirname(target), [
+    "-c", "protocol.file.allow=always", "clone", "-q", "--no-checkout", "-c", "core.logAllRefUpdates=true", source, target,
+  ], timeoutMs);
+  // A push from the lease would otherwise write into the project's checkout.
+  await inCheckout(run, target, ["remote", "remove", "origin"], timeoutMs);
+}
+
 /**
  * Carry the project's uncommitted state into the fresh worktree.
  *
@@ -180,7 +200,16 @@ export async function syncUncommittedState(seed: {
     // its own, so an embedded repository stays one.
     const travels = (from: string): boolean =>
       basename(from) !== ".git" || (lstatSync(from).isDirectory() && !existsSync(join(workspacePath, relative(projectRoot, from))));
+    // A `.git` file with no checkout under it in the lease: a submodule added
+    // but not committed, so HEAD has no gitlink and none was checked out. Seeded
+    // as plain files, a commit of them would replace the project's gitlink.
+    const pointer = join(source, ".git");
+    const unchecked = lstatSync(source).isDirectory() && existsSync(pointer) && lstatSync(pointer).isFile() && !existsSync(join(target, ".git"));
+    if (unchecked) await cloneWithoutFiles(run, source, target, timeoutMs);
     cpSync(source, target, { recursive: true, force: true, verbatimSymlinks: true, filter: travels });
+    // Its index is HEAD's only now, so the files just copied read as they do in
+    // the project, a deleted one included.
+    if (unchecked) await inCheckout(run, target, ["reset", "-q"], timeoutMs);
   }
 
   // The synced working state becomes the worktree's BASELINE commit. Left

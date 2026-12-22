@@ -24,12 +24,12 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import os from "node:os";
 import { createLogger } from "../../utils/logger.js";
-import { WorkspaceLeaseManager } from "./workspace-lease-manager.js";
+import { WorkspaceLeaseManager, type WorkspaceCommandRunner } from "./workspace-lease-manager.js";
 
 beforeAll(() => {
   createLogger("error", "test.log");
@@ -237,6 +237,87 @@ describe("seeding a project whose submodule holds uncommitted work", () => {
 
     const lease = await leaseOf(root);
     expect(git(join(lease.path, "Packages", "Tool"), "rev-parse", "--show-cdup").trim()).toBe("");
+    await lease.release();
+  });
+});
+
+// `submodule add` without a commit: the lease's HEAD has no gitlink there, so no
+// checkout was made and the submodule was seeded as plain files. A commit of one
+// of them then replaced the project's gitlink with them.
+describe("a submodule the project added but has not committed", () => {
+  const sub = "Packages/Kit";
+
+  function projectWithFreshSubmodule(): string {
+    const library = frameworkRepo();
+    // Clones take their line endings from the machine's git (CRLF on Windows).
+    writeFileSync(join(library, ".gitattributes"), "* -text\n");
+    writeFileSync(join(library, "Runtime", "Dropped.cs"), "// dropped by the user\n");
+    git(library, "add", "-A");
+    git(library, "commit", "-qm", "line endings");
+    const root = mkdtempSync(join(os.tmpdir(), "lease-freshsub-"));
+    writeFileSync(join(root, "Game.cs"), "// game\n");
+    git(root, "init", "-q", "-b", "main");
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "initial");
+    git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library, sub);
+    writeFileSync(join(root, sub, "Runtime", "ModuleConfig.cs"), "// the user's work in the kit\n");
+    rmSync(join(root, sub, "Runtime", "Dropped.cs"));
+    return root;
+  }
+
+  const managerFor = (root: string, commandRunner?: WorkspaceCommandRunner): WorkspaceLeaseManager =>
+    new WorkspaceLeaseManager({
+      projectRoot: root,
+      leaseRoot: mkdtempSync(join(os.tmpdir(), "lease-root-")),
+      ...(commandRunner ? { commandRunner } : {}),
+    });
+
+  it("is a checkout of its own in the lease, standing where the project's does", async () => {
+    const root = projectWithFreshSubmodule();
+    const lease = await managerFor(root).acquireLease({ preferGitWorktree: true });
+    expect(lease.kind).toBe("git-worktree");
+    const leaseSub = join(lease.path, sub);
+
+    expect(git(leaseSub, "rev-parse", "--show-cdup").trim()).toBe("");
+    expect(git(leaseSub, "rev-parse", "HEAD")).toBe(git(join(root, sub), "rev-parse", "HEAD"));
+    expect(git(leaseSub, "status", "--porcelain")).toBe(git(join(root, sub), "status", "--porcelain"));
+    // Nothing in the lease can push into the user's checkout.
+    expect(git(leaseSub, "remote").trim()).toBe("");
+    await lease.release();
+  });
+
+  it("stays a submodule in the project when the worker commits in it", async () => {
+    const root = projectWithFreshSubmodule();
+    const gitlink = git(root, "ls-files", "-s", "--", sub);
+    expect(gitlink).toMatch(/^160000 /);
+    const lease = await managerFor(root).acquireLease({ preferGitWorktree: true });
+    const leaseSub = join(lease.path, sub);
+    writeFileSync(join(leaseSub, "Runtime", "Fix.cs"), "// a fix made during the run\n");
+    git(leaseSub, "add", "Runtime/Fix.cs");
+    git(leaseSub, "commit", "-qm", "fix(kit): null check");
+
+    const result = await lease.commit();
+
+    expect(result.commitsReplayed?.submodules).toEqual([{ path: sub, replayed: 1 }]);
+    expect(git(root, "ls-files", "-s", "--", sub)).toBe(gitlink);
+    expect(git(root, "ls-tree", "-r", "HEAD", "--", sub)).toBe("");
+    expect(git(root, "submodule", "status")).toContain(sub);
+    expect(git(join(root, sub), "log", "--oneline", "-1")).toContain("fix(kit): null check");
+    expect(readFileSync(join(root, sub, "Runtime", "Fix.cs"), "utf8")).toBe("// a fix made during the run\n");
+    await lease.release();
+  });
+
+  it("is leased as a copy when the submodule's checkout cannot be made", async () => {
+    const root = projectWithFreshSubmodule();
+    const lease = await managerFor(root, async ({ command, args, cwd, env }) => {
+      const done = args.includes("clone")
+        ? { status: 1, stdout: "", stderr: "fatal: could not clone" }
+        : spawnSync(command, args, { cwd, encoding: "utf8", env: env ?? process.env });
+      return { exitCode: done.status ?? 1, stdout: done.stdout, stderr: done.stderr, timedOut: false, durationMs: 1 };
+    }).acquireLease({ preferGitWorktree: true });
+
+    expect(lease.kind).toBe("temp-copy");
+    expect(readFileSync(join(lease.path, sub, "Runtime", "ModuleConfig.cs"), "utf8")).toBe("// the user's work in the kit\n");
     await lease.release();
   });
 });
