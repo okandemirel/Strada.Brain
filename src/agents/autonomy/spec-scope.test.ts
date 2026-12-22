@@ -463,3 +463,30 @@ describe("the spec-scope code walk is bounded (AUT-15)", () => {
     }
   }, 20_000);
 });
+
+describe("a numbered table is a schedule only when it can be one", () => {
+  const table = (header: string, ...rows: string[]): string =>
+    [header, header.replace(/[^|]+/g, "---"), ...rows].join("\n");
+
+  it.each([
+    ["a revision history", table("| Version | Date | Changes |", "| 1.0 | 2026-01-05 | Added the shop section |", "| 2 | 2026-02-01 | Cut the dusk mode |")],
+    ["a headerless revision history", "| v0.2 | Added the shop section |\n| 1.0 | Cut the dusk mode |"],
+    ["a milestone plan", table("| Week | Goal |", "| Week 1 | Grey-box the pond |")],
+    ["a controls list", table("| # | Control |", "| 1 | Tap to plant |", "| 2 | Swipe to prune |")],
+    ["a key list", table("| No | Key | Action |", "| 1 | Space | Jump |")],
+    ["a Turkish revision history", table("| Sürüm | Değişiklik |", "| 2 | Dükkan eklendi |")],
+  ])("%s demands no element", (_what, doc) => {
+    expect(extractScheduledElements(doc)).toEqual([]);
+  });
+
+  it("reads the schedule that follows such a table", () => {
+    const doc = [
+      table("| Version | Changes |", "| 2 | Added the shop section |"),
+      "",
+      table("| # | Obstacle |", "| 3 | Reed Wall |"),
+      "",
+      table("| Year | Variety |", "| Y1 | Quince |"),
+    ].join("\n");
+    expect(extractScheduledElements(doc).map((e) => e.name)).toEqual(["Reed Wall", "Quince"]);
+  });
+});

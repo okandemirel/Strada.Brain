@@ -59,6 +59,29 @@ export { stripCsComments };
 /** Second-cell text that names a person or a role rather than a game element. */
 const NOT_AN_ELEMENT_RE = /\((?:producer|designer|artist|engineer|programmer|lead|qa|pm|owner|manager)\b|\b(?:producer|designer|artist|engineer|programmer|lead|qa|manager)\s*$/i;
 
+/** A header naming a record about the DOCUMENT or the WORK, not a list of game elements. */
+const ADMIN_HEADER_RE =
+  /(?<![\p{L}])(?:version|revision|date|changes?|changelog|author|reviewer|status|owner|assignee|task|deliverable|deadline|due|estimate|milestone|sprint|week|phase|priority|risk|cost|price|budget|control|key|button|input|action|binding|gesture|shortcut|sürüm|tarih|değişiklik|yazar|görev|teslim|hafta|tuş|kontrol)(?![\p{L}])/iu;
+/** A first column that only numbers the rows. */
+const ROW_NUMBER_HEADER_RE = /^(?:#|no\.?|nr\.?|id|s\.?\s?no\.?|sıra)$/i;
+/** A version ("1.0", "v0.2") or a plan's period ("Week 1") is not when an element arrives. */
+const NOT_AN_ARRIVAL_RE = /^(?:v\s?\d|\d+\.\d|(?:week|sprint|version|ver|rev|phase|hafta)\b)/i;
+const SEPARATOR_ROW_RE = /^\s*\|[\s:|-]*-[\s:|-]*$/;
+
+/**
+ * What the header over a pipe table says it is: "schedule" (an arrival or an
+ * element column), "other", or "unknown" (no header, or words in neither
+ * list), where each row still has to look like an arrival. Any numbered table
+ * used to be a schedule, so a revision history demanded "Added the shop" as a
+ * code identifier and no round could clear it.
+ */
+function pipeTableKind(header: string): "schedule" | "other" | "unknown" {
+  const cells = header.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.replace(/[*_`]/g, "").trim());
+  if (UNLOCK_HEADER_RE.test(cells[0] ?? "") || ELEMENT_HEADER_RE.test(cells[1] ?? "")) return "schedule";
+  if (ROW_NUMBER_HEADER_RE.test(cells[0] ?? "") || cells.some((c) => ADMIN_HEADER_RE.test(c))) return "other";
+  return "unknown";
+}
+
 /** Blank lines a converter may leave between two rows of one table. */
 const MAX_ROW_SEPARATORS = 3;
 /** An arrival id in a schedule's first cell: "47", "Ch33", "37-39", "Cave 47". */
@@ -202,12 +225,15 @@ export function scheduleLooksPresent(docText: string): boolean {
 export function extractScheduledElements(docText: string, out?: { partial?: boolean }): ScheduledElement[] {
   const found = new Map<string, ScheduledElement>();
   const lines = docText.split("\n");
+  let table: ReturnType<typeof pipeTableKind> = "unknown";
   for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*\|/.test(lines[i]!)) table = "unknown";
+    else if (SEPARATOR_ROW_RE.test(lines[i + 1] ?? "")) table = pipeTableKind(lines[i]!);
     // Any arrival id in the first cell: 47, Ch33, 37-39, "Cave 47",
     // "Depth 58" — one fixed id shape was the only one recognized
     // (Codex 2026-09-11 B#18, C#29).
     const m = /^\s*\|\s*((?:[A-Za-z][A-Za-z ]{0,9}\s*)?\d{1,4}(?:[.-]\d{1,4})?)\s*\|\s*([^|]+?)\s*\|/.exec(lines[i]!);
-    if (!m) continue;
+    if (!m || table === "other" || (table === "unknown" && NOT_AN_ARRIVAL_RE.test(m[1]!))) continue;
     const name = m[2]!.trim();
     // A header row repeated inside the table ("| Act 2 | Item |") names a
     // column, not an element.
