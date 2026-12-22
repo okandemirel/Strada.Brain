@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::utf16::{find_units, rfind_units, slice_bounds, substring_bounds};
+use crate::utf16::{find_units, last_index_of_units, slice_bounds, substring_bounds};
 
 /// Ordered by code unit, as `sort()` without a comparator orders strings.
 #[derive(Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -50,7 +50,7 @@ impl JsString {
     }
 
     pub fn last_index_of(&self, needle: &Self, from: Option<usize>) -> Option<usize> {
-        rfind_units(&self.0, &needle.0, from)
+        last_index_of_units(&self.0, &needle.0, from)
     }
 
     pub fn push_str(&mut self, s: &str) {

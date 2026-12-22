@@ -103,7 +103,8 @@ pub(crate) fn find_units(hay: &[u16], needle: &[u16], from: usize) -> Option<usi
         .map(|i| i + from)
 }
 
-pub(crate) fn rfind_units(hay: &[u16], needle: &[u16], from: Option<usize>) -> Option<usize> {
+/// `lastIndexOf` over code units; `from: None` searches from the end.
+pub fn last_index_of_units(hay: &[u16], needle: &[u16], from: Option<usize>) -> Option<usize> {
     let last = hay.len().checked_sub(needle.len())?;
     let from = from.map_or(last, |f| f.min(last));
     (0..=from)
@@ -127,7 +128,7 @@ pub fn last_index_of16(s: &str, needle: &str, from: Option<i64>) -> Option<usize
     let hay: Vec<u16> = s.encode_utf16().collect();
     let needle: Vec<u16> = needle.encode_utf16().collect();
     let from = from.map(|f| usize::try_from(f.max(0)).unwrap_or(usize::MAX));
-    rfind_units(&hay, &needle, from)
+    last_index_of_units(&hay, &needle, from)
 }
 
 /// The order of `<` and of `sort()` without a comparator: by code unit, so a supplementary

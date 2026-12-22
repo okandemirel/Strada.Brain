@@ -37,6 +37,15 @@ pub fn trim_end(s: &str) -> &str {
     s.trim_end_matches(is_js_space)
 }
 
+/// `trim` over code units, for text that may hold a lone surrogate.
+pub fn trim_units(units: &[u16]) -> &[u16] {
+    // Every space is one unit, and a surrogate is none of them.
+    let kept = |&u: &u16| !char::from_u32(u32::from(u)).is_some_and(is_js_space);
+    let from = units.iter().position(kept).unwrap_or(units.len());
+    let to = units.iter().rposition(kept).map_or(from, |last| last + 1);
+    units.get(from..to).unwrap_or_default()
+}
+
 /// `s.toLocaleLowerCase("tr")`.
 pub fn to_locale_lower_case_tr(s: &str) -> String {
     let mut mapped = String::new();

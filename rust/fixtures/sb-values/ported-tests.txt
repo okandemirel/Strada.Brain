@@ -1,0 +1,28 @@
+Every test of the unit's test file and its Rust counterpart (`it` title, then test binary::function).
+# src/common/text-formatting.test.ts
+passes through text under the limit unchanged	text_formatting_test::passes_through_text_under_the_limit_unchanged
+returns [""] for empty input when keepEmptyInput is set (Discord)	text_formatting_test::returns_one_empty_chunk_for_empty_input_when_keep_empty_input_is_set_discord
+returns [] for empty input without keepEmptyInput (Slack)	text_formatting_test::returns_no_chunk_for_empty_input_without_keep_empty_input_slack
+prefers a paragraph break past the gate	text_formatting_test::prefers_a_paragraph_break_past_the_gate
+falls back to a newline when the paragraph break is before the gate	text_formatting_test::falls_back_to_a_newline_when_the_paragraph_break_is_before_the_gate
+falls back to a sentence end, honoring sentenceSplitOffset	text_formatting_test::falls_back_to_a_sentence_end_honoring_sentence_split_offset
+hard-cuts at maxLength when no boundary qualifies	text_formatting_test::hard_cuts_at_max_length_when_no_boundary_qualifies
+trims chunks only when trimChunks is set (remainder always trimmed)	text_formatting_test::trims_chunks_only_when_trim_chunks_is_set_remainder_always_trimmed
+applies a strict gate by default and an inclusive gate when configured	text_formatting_test::applies_a_strict_gate_by_default_and_an_inclusive_gate_when_configured
+never emits a chunk over maxLength when '. ' sits exactly at maxLength (Discord offset)	text_formatting_test::never_emits_a_chunk_over_max_length_when_a_sentence_end_sits_at_max_length
+skips the space boundary entirely when spaceRatio is omitted	text_formatting_test::skips_the_space_boundary_entirely_when_space_ratio_is_omitted
+returns text under the limit unchanged	text_formatting_test::returns_text_under_the_limit_unchanged
+hard-cuts and appends the marker in plain mode	text_formatting_test::hard_cuts_and_appends_the_marker_in_plain_mode
+keeps result within maxLength when reserveMarkerSpace is set (Discord)	text_formatting_test::keeps_result_within_max_length_when_reserve_marker_space_is_set_discord
+prefers boundaries in order, honoring per-boundary minRatio (Slack)	text_formatting_test::prefers_boundaries_in_order_honoring_per_boundary_min_ratio_slack
+supports an empty marker (Discord addEllipsis=false)	text_formatting_test::supports_an_empty_marker_discord_add_ellipsis_false
+fences with trimmed code and no surrounding newlines (Discord)	text_formatting_test::fences_with_trimmed_code_and_no_surrounding_newlines_discord
+fences untrimmed code with surrounding newlines (Slack)	text_formatting_test::fences_untrimmed_code_with_surrounding_newlines_slack
+defaults to no language tag, no trim, no surrounding newlines	text_formatting_test::defaults_to_no_language_tag_no_trim_no_surrounding_newlines
+prefixes every line without a transform	text_formatting_test::prefixes_every_line_without_a_transform
+applies the transform to each line before prefixing	text_formatting_test::applies_the_transform_to_each_line_before_prefixing
+preserves trailing empty lines exactly like the originals	text_formatting_test::preserves_trailing_empty_lines_exactly_like_the_originals
+formats user mentions as <@id>	text_formatting_test::formats_user_mentions
+formats channel mentions as <#id>	text_formatting_test::formats_channel_mentions
+# no counterpart in the original: text_formatting_test::a_split_that_takes_nothing_off_throws_as_the_original_does
+# no counterpart in the original: text_formatting_test::a_cut_inside_a_pair_keeps_both_halves
