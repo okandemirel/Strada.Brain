@@ -89,6 +89,19 @@ describe("frame selection", () => {
     expect(selectGameplayFrame(root, sprintStart).reason).toContain("captured during this sprint");
   });
 
+  it("never picks a device screenshot: after a crash it shows the home screen", () => {
+    const root = tmp();
+    mkdirSync(join(root, "Recordings", "device-install", "android"), { recursive: true });
+    mkdirSync(join(root, "Recordings", "playthrough"), { recursive: true });
+    const frame = join(root, "Recordings", "playthrough", "frame.png");
+    const device = join(root, "Recordings", "device-install", "android", "screen.png");
+    writeFileSync(frame, "x".repeat(2048));
+    writeFileSync(device, "x".repeat(2048));
+    const sprintStart = Date.now() - 60_000;
+    utimesSync(frame, new Date(sprintStart + 1_000), new Date(sprintStart + 1_000));
+    expect(selectGameplayFrame(root, sprintStart).path).toBe(frame);
+  });
+
   it("says so when this sprint captured nothing", () => {
     const root = tmp();
     mkdirSync(join(root, "Recordings"), { recursive: true });

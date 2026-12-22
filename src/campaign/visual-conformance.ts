@@ -24,6 +24,7 @@
  *      hand in a provider that claims vision on its OWN capabilities.
  */
 
+import { DEVICE_CAPTURE_DIR } from "./device-run.js";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { billedChat } from "../agents/providers/billed-call.js";
@@ -268,7 +269,8 @@ export function selectGameplayFrame(projectRoot: string, sinceMs: number): Frame
       scanned++;
       const full = join(dir, entry.name);
       if (entry.isDirectory()) {
-        stack.push(full);
+        // A device's screen is not the game's frame: after a crash it is a home screen.
+        if (entry.name !== DEVICE_CAPTURE_DIR) stack.push(full);
         continue;
       }
       if (!/\.(png|jpg|jpeg)$/i.test(entry.name)) continue;

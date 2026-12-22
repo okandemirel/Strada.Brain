@@ -11374,4 +11374,183 @@ describe("CampaignManager", () => {
       expect(other.missing).toContain("not the run the receipt describes");
     });
   });
+
+  /**
+   * THE DEVICE STAGE. A handheld design's proven build is installed, launched
+   * and watched. What the game did goes back into work; what the machine could
+   * not do is said and does not stop the delivery.
+   */
+  describe("the delivered build on a device (unity_install_player)", () => {
+    const CRASH = "E AndroidRuntime: FATAL EXCEPTION: UnityMain";
+    const green = { testsGreen: true, detail: "PlayMode verification passed: 42 of 42 tests passed (unfiltered — the whole PlayMode suite)", unfiltered: true };
+    let installs: Array<{ artifactPath: string; platform: string }>;
+
+    /** The producer's answer, in its own shape: its verdict and, with a target, its receipt. */
+    const installAnswer = (runId: string, artifactPath: string, platform: string, over: Record<string, unknown> = {}) => {
+      const shot = join(projectRoot, "Recordings", "device-install", platform, "screen.png");
+      mkdirSync(join(projectRoot, "Recordings", "device-install", platform), { recursive: true });
+      writeFileSync(shot, "png");
+      const verdict: Record<string, unknown> = {
+        ok: true, installed: true, launched: true, stillRunning: true, logObserved: true,
+        crashLines: [], exceptionLines: [], reasons: [], notes: [], watchSeconds: 30, screenshotPath: shot,
+        target: { platform, kind: platform === "ios" ? "simulator" : "emulator", id: "emulator-5554", name: "Pixel_API" },
+        ...over,
+      };
+      const target = verdict.target as { kind: string } | null;
+      return {
+        content: `PLAYER INSTALL\n\n\`\`\`json\n${JSON.stringify(verdict)}\n\`\`\``,
+        ...(target === null ? {} : {
+          receipt: JSON.stringify({
+            schemaVersion: 1, runId, kind: "player-install", medium: target.kind, revision: "", target: platform,
+            artifactSha256: artifactDigest(artifactPath),
+            execution: { completed: verdict.installed, exitCode: null, timedOut: false },
+            payload: { ok: verdict.ok },
+          }),
+        }),
+      };
+    };
+
+    /** A campaign walked to its final sprint, with an .apk this machine cannot run. */
+    const toFinalSprint = async (
+      gdd: string,
+      answer: (runId: string, artifactPath: string, platform: string) => { content: string; receipt?: string; unavailable?: boolean },
+    ) => {
+      installs = [];
+      mkdirSync(join(projectRoot, "Builds", "android"), { recursive: true });
+      const apk = join(projectRoot, "Builds", "android", "Game.apk");
+      writeFileSync(apk, "PK-built-player");
+      tasks = new FakeTaskManager();
+      storage.close();
+      storage = new CampaignStorage(join(dir, "campaigns-device.db"));
+      manager = new CampaignManager({
+        storage,
+        planner: { planMilestones: vi.fn().mockResolvedValue(LADDER), auditCoverage: vi.fn().mockResolvedValue([]) } as unknown as CampaignPlanner,
+        taskManager: tasks as unknown as TaskManager,
+        messenger: async (chatId, text) => { messages.push({ chatId, text }); },
+        projectRoot, retryAdoptionGraceMs: 10, completedSettleDelayMs: 0, milestoneTimeBoxMs: 60 * 60_000,
+        deliveryResumeDelayMs: 20,
+        runPlaymodeSuite: suiteRunner,
+        verifyCompile: async () => ({ ok: true, ran: true, errors: 0 }),
+        buildPlayer: async () => ({
+          ran: true, ok: true, target: "Android", artifactPath: apk, sizeBytes: 60_000_000, durationMs: 90_000, scenes: 2,
+        }),
+        runPlayer: async () => {
+          throw new Error(`Error: ${apk} is not a player this machine can run (an .apk, WebGL folder or missing executable) — nothing was played.`);
+        },
+        deviceInstaller: {
+          namesADevice: false,
+          install: async (_root: string, artifactPath: string, platform: "android" | "ios", runId: string) => {
+            installs.push({ artifactPath, platform });
+            return answer(runId, artifactPath, platform);
+          },
+        },
+      });
+      manager.attachEvents();
+      const campaign = manager.startFromGdd(ctx, gdd, "docs/Game_GDD.md");
+      await waitFor(() => expect(tasks.submitted).toHaveLength(1));
+      settleMilestone("sprint A done");
+      await waitFor(() => expect(tasks.submitted).toHaveLength(2));
+      settleMilestone("sprint B done");
+      await waitFor(() => expect(tasks.submitted).toHaveLength(3));
+      return { id: campaign.id, apk };
+    };
+
+    /** Settle the final sprint's current task and wait for the gate's answer. */
+    const settleFinal = async (id: string): Promise<void> => {
+      const taskId = storage.get(id)!.milestones[2]!.taskId!;
+      tasks.verifications.set(taskId, green);
+      tasks.emit("task:completed", taskId, "green, shipping");
+      await waitFor(() => {
+        const now = storage.get(id)!;
+        expect(now.state !== "executing" || now.milestones[2]!.taskId !== taskId).toBe(true);
+      }, { timeout: 15_000 });
+    };
+    const report = (): string => messages.map((m) => m.text).join("\n");
+    const delivered = async (id: string): Promise<string> => {
+      await waitFor(() => expect(storage.get(id)!.state, `${storage.get(id)!.lastError}`).toBe("done"), { timeout: 15_000 });
+      await waitFor(() => expect(report()).toMatch(/ON A DEVICE/));
+      return report();
+    };
+
+    it("ran: the delivery names the target, the time it was watched and the screenshot", async () => {
+      const { id, apk } = await toFinalSprint("# GDD\n\nShips on Android.", installAnswer);
+      await settleFinal(id);
+      const text = await delivered(id);
+      expect(installs).toEqual([{ artifactPath: apk, platform: "android" }]);
+      expect(text).toContain(
+        "ON A DEVICE (android): installed and ran on emulator Pixel_API (emulator-5554) for 30 s",
+      );
+      expect(text).toContain("Screenshot: Recordings/device-install/android/screen.png");
+      expect(storage.get(id)!.milestones[2]!.deviceRuns).toMatchObject([{ platform: "android", status: "ran" }]);
+    });
+
+    it("a crash is a defect: it goes back into work with the lines, and a fixed build delivers", async () => {
+      let crashing = true;
+      const { id } = await toFinalSprint("# GDD\n\nShips on Android.", (runId, artifactPath, platform) =>
+        installAnswer(runId, artifactPath, platform, crashing
+          ? { ok: false, stillRunning: false, crashLines: [CRASH], reasons: ["the app was not running 30 s after launch: it crashed or quit."] }
+          : {}));
+      await settleFinal(id);
+      await waitFor(() => expect(tasks.submitted).toHaveLength(4));
+      expect(tasks.submitted[3]!.prompt).toContain("DEVICE RUN FAILED");
+      expect(tasks.submitted[3]!.prompt).toContain(CRASH);
+      expect(storage.get(id)!.state).toBe("executing");
+      expect(storage.get(id)!.milestones[2]!.deliveryFailureKinds).toContain("deviceBroken");
+      crashing = false;
+      await settleFinal(id);
+      expect(await delivered(id)).toContain("ON A DEVICE (android): installed and ran");
+    });
+
+    it("a game that keeps crashing is not delivered: the rounds are bounded like the other gates", async () => {
+      const { id } = await toFinalSprint("# GDD\n\nShips on Android.", (runId, artifactPath, platform) =>
+        installAnswer(runId, artifactPath, platform, { ok: false, exceptionLines: ["NullReferenceException: Object reference not set"] }));
+      for (let round = 0; round < 12 && storage.get(id)!.state === "executing"; round++) await settleFinal(id);
+      expect(storage.get(id)!.state).not.toBe("done");
+      expect(storage.get(id)!.milestones[2]!.deliveryProofsMissing?.join(" ")).toContain("the game failed on the android target");
+    });
+
+    it("no emulator is a missing means: the campaign finishes and says it was not tried, why and how to", async () => {
+      const { id, apk } = await toFinalSprint("# GDD\n\nShips on Android.", (runId, artifactPath, platform) =>
+        installAnswer(runId, artifactPath, platform, {
+          ok: false, installed: false, launched: false, stillRunning: null, logObserved: false, target: null, screenshotPath: null,
+          reasons: ["no Android emulator is running (start one: emulator -avd Pixel_API)."],
+        }));
+      await settleFinal(id);
+      const text = await delivered(id);
+      expect(text).toContain("NOT TRIED ON A DEVICE (android): no Android emulator is running");
+      expect(text).toContain(`adb install -r "${apk}"`);
+      expect(text).not.toContain("installed and ran");
+      // The host still cannot run an .apk: that is now the device stage's to answer.
+      expect(text).not.toContain("never run on a machine that can run it");
+    });
+
+    it("a server without the tool is a missing means too", async () => {
+      const { id } = await toFinalSprint("# GDD\n\nShips on Android.", () => ({
+        content: "unity_install_player is not offered by this Strada.MCP server (update Strada.MCP).",
+        unavailable: true,
+      }));
+      await settleFinal(id);
+      expect(await delivered(id)).toContain(
+        "NOT TRIED ON A DEVICE (android): unity_install_player is not offered by this Strada.MCP server",
+      );
+    });
+
+    it("an app launched whose log nobody could read is neither a pass nor a defect", async () => {
+      const { id } = await toFinalSprint("# GDD\n\nShips on Android.", (runId, artifactPath, platform) =>
+        installAnswer(runId, artifactPath, platform, {
+          ok: false, logObserved: false, reasons: ["the app's log could not be read, so no crash or exception check was made."],
+        }));
+      await settleFinal(id);
+      const text = await delivered(id);
+      expect(text).toContain("but NOT VERIFIED: the app's log could not be read");
+      expect(text).not.toContain("installed and ran");
+    });
+
+    it("a desktop design is untouched: nothing is installed and the report does not mention a device", async () => {
+      const { id } = await toFinalSprint("# GDD\n\nShips on Windows.", installAnswer);
+      await settleFinal(id);
+      expect(installs).toEqual([]);
+      expect(report()).not.toMatch(/ON A DEVICE/);
+    });
+  });
 });

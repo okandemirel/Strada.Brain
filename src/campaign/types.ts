@@ -317,6 +317,8 @@ export interface CampaignMilestone {
    * gate (unity_run_player, 2026-09-10): the same drive with real rendering,
    * the only frame rate that speaks for what a person sees. Absent = never run.
    */
+  /** What the proven mobile build did on a device (handheld designs). */
+  deviceRuns?: import("./device-run.js").DeviceRunEvidence[];
   playerPlaythrough?: PlaythroughEvidence;
   /**
    * The GDD's own numbers (a frame-rate target, a load-time budget, a level

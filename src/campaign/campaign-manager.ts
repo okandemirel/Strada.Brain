@@ -57,6 +57,7 @@ import { holdForBudget, workedMs } from "./campaign-budget-wait.js";
 import { unattendedNote } from "../tasks/pending-question.js";
 import { gddPlatform, buildSatisfiesTarget, artifactIsForeign, hostTarget, type BuildTarget } from "./gdd-platform.js";
 import { deliveryFailureKinds, STRUCTURED_SIGNATURE_PREFIX } from "./delivery-failure-kinds.js";
+import { DEVICE_CAPTURE_DIR, deviceArtifactsOf, deviceDefectClause, deviceProofs, deviceReportLines, deviceStageAnswers, runDeviceStage, type DeviceInstaller } from "./device-run.js";
 import { identityAnswersSpec, readProjectIdentity } from "./project-identity.js";
 import { describeNegativeControls, runNegativeControls } from "./negative-controls.js";
 import { readPlaymodeRun, suiteDisagreesWithReceipt, PLAYMODE_RUN_RECORD_REL } from "./playmode-run.js";
@@ -301,6 +302,8 @@ export interface CampaignManagerOptions {
     spec?: PlayerRunSpec,
     dispatch?: { readonly runId: string; readonly target?: string },
   ) => Promise<{ receipt?: string } | void>;
+  /** Puts a handheld design's proven build on a device and watches it (device-run.ts). */
+  deviceInstaller?: DeviceInstaller;
   /**
    * Hand a file to the origin chat (2026-09-10): the newest captured frame of
    * the running game travels with every delivery report, so a person sees the
@@ -1214,6 +1217,7 @@ export class CampaignManager {
     spec?: PlayerRunSpec,
     dispatch?: { readonly runId: string; readonly target?: string },
   ) => Promise<{ receipt?: string } | void>;
+  private readonly deviceInstaller?: DeviceInstaller;
   private readonly attach?: (chatId: string, attachment: import("../channels/channel-messages.interface.js").Attachment) => Promise<void>;
   private readonly independentReviewer: CampaignManagerOptions["independentReviewer"];
   private readonly maxMilestoneAttempts: number;
@@ -1245,6 +1249,7 @@ export class CampaignManager {
     this.implementationReviveDelayMs = options.implementationReviveDelayMs ?? IMPLEMENTATION_REVIVE_DELAY_MS;
     this.runPlayer = options.runPlayer;
     this.attach = options.attach;
+    this.deviceInstaller = options.deviceInstaller;
     this.independentReviewer = options.independentReviewer;
     this.maxMilestoneAttempts = options.maxMilestoneAttempts ?? 2;
     this.maxDraftAttempts = options.maxDraftAttempts ?? 3;
@@ -4601,6 +4606,14 @@ export class CampaignManager {
       // blocks; an artifact this machine cannot run (an .apk) is disclosed.
       const player = isLast && build?.ran && build.ok === true ? await this.measurePlayerRun(milestone, build, campaign) : undefined;
       if (player !== undefined) milestone.playerPlaythrough = player;
+      // …AND ON A DEVICE, when the design is for one (device-run.ts).
+      const devices = isLast && this.deviceInstaller ? await runDeviceStage({
+        projectRoot: this.projectRoot, installer: this.deviceInstaller,
+        artifacts: deviceArtifactsOf(this.gddTextOf(campaign), build),
+        ticketed: (binding, run, onDecision) => this.underTicket(campaign, milestone, binding, run, onDecision),
+      }) : undefined;
+      if (devices !== undefined) milestone.deviceRuns = devices;
+      const deviceFailures = deviceProofs(devices);
       const playerBroken = player !== undefined && player.found && player.ok !== true;
       // An artifact in hand that was never played to a verdict — no runner,
       // the run could not start, or it left no file — is a missing proof too.
@@ -4648,7 +4661,7 @@ export class CampaignManager {
       // after approval would have every gate judge a document nobody
       // approved. Drift is a missing proof until the amendment is acknowledged.
       const gddDrift = isLast ? this.gddDriftOf(campaign) : undefined;
-      const deliveryProofMissing = earlierProofsMissing || buildBroken || buildNotRun || playerBroken || playerMissing || claimsBroken || treeMovedMidGate || gddDrift !== undefined;
+      const deliveryProofMissing = earlierProofsMissing || buildBroken || buildNotRun || playerBroken || playerMissing || claimsBroken || treeMovedMidGate || gddDrift !== undefined || deviceFailures.length > 0;
       // What is missing, in words — for the bounce, the NOT DELIVERED report
       // and the stored milestone. Empty when everything stands.
       const missingProofs: string[] = [];
@@ -4687,7 +4700,8 @@ export class CampaignManager {
           // build for another platform delivered without ever being played
           // (Codex 2026-09-12 R#13). It is unmeasurable HERE — the campaign
           // revives twice and then asks for a machine that can run it.
-          missingProofs.push(`the built player was never run on a machine that can run it: ${String(why).slice(0, 160)}`);
+          // An .apk or an Xcode export is run by the device stage, which answers for it.
+          if (!deviceStageAnswers(devices, build?.target ?? build?.artifactPath)) missingProofs.push(`the built player was never run on a machine that can run it: ${String(why).slice(0, 160)}`);
         }
         if (playerBroken && player) missingProofs.push(`inside the built player: ${describePlaythrough(player)}`.slice(0, 220));
         // EVERY REQUIRED TARGET, not just the first. A second platform was
@@ -4696,7 +4710,7 @@ export class CampaignManager {
         // THIS machine is the unmeasurable case: the campaign revives twice
         // and then asks for a machine that can.
         for (const run of (milestone.playerRunsByTarget ?? []).slice(1)) {
-          if (run.ok) continue;
+          if (run.ok || (run.detail.startsWith("cannot run here") && deviceStageAnswers(devices, run.target))) continue;
           missingProofs.push(
             run.detail.startsWith("cannot run here")
               ? `the built player for ${run.target ?? "a second target"} was never run on a machine that can run it: ${run.detail.slice(17, 160)}`
@@ -4706,6 +4720,7 @@ export class CampaignManager {
         // A PLATFORM the document asked for and nobody built is missing work
         // too: disclosing it and delivering anyway said the game shipped on
         // platforms it was never built for (Codex 2026-09-11 K#15).
+        missingProofs.push(...deviceFailures);
         const unbuiltTargets = (build as { unbuiltTargets?: readonly string[] } | undefined)?.unbuiltTargets ?? [];
         if (unbuiltTargets.length > 0) {
           missingProofs.push(`the GDD asks for ${unbuiltTargets.join(", ")} and no build of ${unbuiltTargets.length === 1 ? "it" : "them"} exists`);
@@ -4776,6 +4791,7 @@ export class CampaignManager {
           // The newly required proof had NO structured identity: an unbuilt
           // platform was the only failure and the kinds list came back empty,
           // so the budget fell back to prose (Codex 2026-09-11 L#10).
+          deviceBroken: deviceFailures.length > 0,
           targetUnbuilt: unbuiltTargets.length > 0,
           scopeRowsFailing: scopeProofs?.rowsFailing === true,
           scopeChecksFaulted: scopeProofs?.checksFaulted === true,
@@ -4836,7 +4852,7 @@ export class CampaignManager {
           playthroughClause +
           claimsClause +
           buildClause +
-          playerClause;
+          playerClause + deviceDefectClause(devices);
         // SAY EVERYTHING THAT IS WRONG, NOT ONE THING AT A TIME. The
         // structural check runs only after this gate passes, so a sprint stuck
         // here never learns its scenes render nothing — measured live
@@ -8525,7 +8541,8 @@ export class CampaignManager {
         scanned++;
         const full = join(dir, e.name);
         if (e.isDirectory()) {
-          stack.push(full);
+          // A device's screen is not a frame of the sprint's work (it may be its home screen).
+          if (e.name !== DEVICE_CAPTURE_DIR) stack.push(full);
         } else if (/\.(png|jpg|mp4)$/i.test(e.name)) {
           try {
             const st = statSync(full);
@@ -9972,6 +9989,7 @@ export class CampaignManager {
           );
         }
       }
+      if (m.buildVerdict && this.deviceInstaller) marks.push(...deviceReportLines(this.gddTextOf(campaign), m.deviceRuns));
       if (m.assetSourcingBlind) {
         marks.push("asset sourcing BLIND");
         caveats.push(
@@ -10455,7 +10473,7 @@ export class CampaignManager {
       try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
       for (const e of entries) {
         scanned++;
-        if (e.isDirectory()) stack.push(join(dir, e.name));
+        if (e.isDirectory() && e.name !== DEVICE_CAPTURE_DIR) stack.push(join(dir, e.name));
         else if (/\.(png|jpg|mp4)$/i.test(e.name)) count++;
       }
     }
@@ -10777,6 +10795,8 @@ export class CampaignManager {
        */
       artifactPath?: string;
       processOwned?: boolean;
+      /** The run itself writes into the artifact's folder: bind the digest taken before it. */
+      artifactBuiltInPlace?: boolean;
       /** Which of those media own a process whose exit must be measured. */
       ownsProcess?: EvidenceBinding["ownsProcess"];
       /** Which sessions a play-through run was asked to play, when it is one. */
@@ -10847,7 +10867,7 @@ export class CampaignManager {
       const repoNow = await this.projectRepoStateAsync();
       const revisionNow = await this.projectRevisionAsync();
       const dirtyNow = repoNow === "none" ? false : await this.projectIsDirtyAsync();
-      const artifactNow = binding.artifactPath === undefined ? undefined : await this.digestArtifact(binding.artifactPath);
+      const artifactNow = binding.artifactBuiltInPlace ? artifactBefore : await this.digestArtifact(binding.artifactPath);
       // WHAT THIS CALLER ACTUALLY OBSERVED, and nothing more. The transport
       // observation used to carry `exitCode: 0` on the strength of the
       // callback having returned — an exit code nobody here measured, which

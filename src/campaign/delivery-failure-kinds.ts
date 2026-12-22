@@ -37,6 +37,8 @@ export function deliveryFailureKinds(flags: {
   claimsBroken: boolean;
   structureRefused: boolean;
   queuedGaps: boolean;
+  /** The game crashed, threw or quit on the device it was installed on. */
+  deviceBroken?: boolean;
   /** A platform the document asked for that no successful build named (L#10). */
   targetUnbuilt: boolean;
   /** Scope gate (on): GDD rows still failing the system's checks at delivery. */
