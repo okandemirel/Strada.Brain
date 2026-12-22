@@ -93,7 +93,7 @@ import {
 import { DEFAULT_TASK_INACTIVITY_TIMEOUT_MS } from "../config/config.js";
 import { terminalMessage } from "./terminal-message.js";
 import { BUDGET_WAIT_MARKER } from "./budget-wait.js";
-import { awaitsAnswer, QUESTION_NOTICE, GATE_QUESTION_NOTICE } from "./pending-question.js";
+import { awaitsAnswer, questionNoticeFor, QUESTION_NOTICE, GATE_QUESTION_NOTICE } from "./pending-question.js";
 
 const GOAL_CANVAS_SUMMARY_WIDTH = 320;
 
@@ -2139,7 +2139,7 @@ export class BackgroundExecutor {
         requestFailed = true;
         announceBlockedOnce(this.taskManager, task.id, () => {
           this.taskManager?.block(task.id, blockedMessage);
-          if (asked && task.origin !== "daemon") try { this.taskManager?.appendTaskNotice(task.id, QUESTION_NOTICE); } catch { /* visibility best-effort */ }
+          if (asked && task.origin !== "daemon") try { this.taskManager?.appendTaskNotice(task.id, questionNoticeFor(task)); } catch { /* visibility best-effort */ }
         });
         return;
       }

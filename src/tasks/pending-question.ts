@@ -16,14 +16,26 @@ export const QUESTION_NOTICE = "Paused on a question for you. Reply here with yo
 export const GATE_QUESTION_NOTICE =
   "Paused after repeated failures. Reply with guidance (what to change or try) and the work continues.";
 
+/**
+ * For a campaign sprint, which nobody answers: the campaign resubmits it, so it
+ * must not ask for a reply. The opening words are the same, so the sprint is
+ * still left alone by the keep-alive.
+ */
+export const CAMPAIGN_QUESTION_NOTICE =
+  "Paused on a question. This campaign sprint does not wait for a reply; a retried attempt is told to decide for itself.";
+
+export function questionNoticeFor(task: { campaignId?: string }): string {
+  return task.campaignId ? CAMPAIGN_QUESTION_NOTICE : QUESTION_NOTICE;
+}
+
 /** True when the run's reason code says a person has to answer before it can go on. */
 export function awaitsAnswer(reason: string | undefined): boolean {
   return reason === "blocked:question" || reason === "blocked:ask_user";
 }
 
-/** True when a blocked task's stored text says it is waiting for a reply. */
-export function isWaitingForReply(result: string | undefined): boolean {
-  return result !== undefined && (result.includes(QUESTION_NOTICE) || result.includes(GATE_QUESTION_NOTICE));
+/** True when a blocked task's stored text says it stopped on a question. */
+export function stoppedOnQuestion(result: string | undefined): boolean {
+  return [QUESTION_NOTICE, GATE_QUESTION_NOTICE, CAMPAIGN_QUESTION_NOTICE].some((notice) => result?.includes(notice));
 }
 
 /**
@@ -31,7 +43,7 @@ export function isWaitingForReply(result: string | undefined): boolean {
  * attempt asked, and no reply is coming.
  */
 export function unattendedNote(previous: { result?: string } | null | undefined): string {
-  return isWaitingForReply(previous?.result)
+  return stoppedOnQuestion(previous?.result)
     ? "\n\nUNATTENDED RUN: the previous attempt stopped to ask a question. Nobody will answer during this build. " +
         "Take the recommended option, or else the most reasonable one, say which in your report, and carry on."
     : "";
@@ -50,7 +62,7 @@ export function continuationFor(
 ): { prompt: string; parentId: TaskId } | undefined {
   if (!from.userId) return undefined;
   const asked = tasks.latestInConversation(from.channelType, from.userId, from.conversationId?.trim() || from.chatId);
-  if (!asked || asked.status !== "blocked" || asked.campaignId || !isWaitingForReply(asked.result)) return undefined;
+  if (!asked || asked.status !== "blocked" || asked.campaignId || !stoppedOnQuestion(asked.result)) return undefined;
   return {
     parentId: asked.id,
     prompt:

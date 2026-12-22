@@ -2276,6 +2276,31 @@ describe("BackgroundExecutor - Blocked worker results", () => {
     },
   );
 
+  it("a campaign sprint's question asks for no reply, since the campaign resubmits it", async () => {
+    const executor = new BackgroundExecutor({
+      orchestrator: {
+        runWorkerTask: vi.fn().mockResolvedValue({
+          status: "blocked", reason: "blocked:question", finalSummary: "Which one?", visibleResponse: "Which one?",
+          provider: "mock", catalogVersion: "mock:default", assignmentVersion: 0,
+          touchedFiles: [], toolTrace: [], verificationResults: [], reviewFindings: [], artifacts: [],
+        }),
+      } as any,
+    });
+    const mockTaskManager = {
+      updateStatus: vi.fn(), complete: vi.fn(), fail: vi.fn(), block: vi.fn(), appendTaskNotice: vi.fn(),
+      listTasks: () => [], getStatus: () => null,
+    };
+    executor.setTaskManager(mockTaskManager as any);
+
+    executor.enqueue(createTestTask(undefined, { origin: "user", campaignId: "campaign-1" }), new AbortController().signal, vi.fn());
+    await vi.waitFor(() => { expect(mockTaskManager.appendTaskNotice).toHaveBeenCalled(); });
+
+    expect(mockTaskManager.appendTaskNotice).toHaveBeenCalledWith(
+      "task_test123",
+      "Paused on a question. This campaign sprint does not wait for a reply; a retried attempt is told to decide for itself.",
+    );
+  });
+
   it("a daemon's own question promises no reply that would be read", async () => {
     const executor = new BackgroundExecutor({
       orchestrator: {

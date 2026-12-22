@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskManager } from "../tasks/task-manager.js";
-import { QUESTION_NOTICE } from "../tasks/pending-question.js";
+import { CAMPAIGN_QUESTION_NOTICE, QUESTION_NOTICE } from "../tasks/pending-question.js";
 import { TaskStatus, type Task } from "../tasks/types.js";
 import { CampaignManager } from "./campaign-manager.js";
 import type { CampaignPlanner } from "./campaign-planner.js";
@@ -64,8 +64,8 @@ describe("a campaign sprint that asked a question", () => {
     }
   }
 
-  it("is told that nobody will answer", async () => {
-    const [first, second] = await promptsAfterBlocking(`Seeds or seasons?\n\n${QUESTION_NOTICE}`);
+  it.each([CAMPAIGN_QUESTION_NOTICE, QUESTION_NOTICE])("is told that nobody will answer (%s)", async (notice) => {
+    const [first, second] = await promptsAfterBlocking(`Seeds or seasons?\n\n${notice}`);
 
     expect(first).not.toContain("UNATTENDED RUN");
     expect(second).toContain("UNATTENDED RUN");
