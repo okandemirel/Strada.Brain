@@ -6,6 +6,7 @@ import { CommandHandler, chatChannelAccessFromConfig, chatInstanceAuthority } fr
 import { loadConfig } from "../config/config.js";
 import type { TaskCommand } from "./types.js";
 import { commandPrivilege } from "../channels/web/instance-access.js";
+import { chatWorkStore } from "./chat-work-store.js";
 import { DMPolicy } from "../security/dm-policy.js";
 import { UserProfileStore } from "../memory/unified/user-profile-store.js";
 import { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
@@ -415,6 +416,19 @@ describe("CommandHandler /vault", () => {
 });
 
 describe("CommandHandler /autonomous", () => {
+  // ADR-017: the trust is the sender's, under the platform id the confirmation records.
+  it("shows the trust earned under the sender's platform id", async () => {
+    chatWorkStore().use("trust-task", "/game", "user-77", "unkept-delete", true, ["a.txt"]);
+    chatWorkStore().settle("trust-task", "completed");
+    const sendText = vi.fn().mockResolvedValue(undefined);
+    const handler = new CommandHandler({} as never, { sendText, sendMarkdown: vi.fn() } as never);
+
+    await handler.handle("chat-1", "autonomous", ["trust"], "user-77");
+
+    expect(sendText).toHaveBeenCalledWith("chat-1", expect.stringContaining("in /game: 1 yes in a row"));
+    chatWorkStore().resetTrust("user-77");
+  });
+
   it("uses the configured default hours when none are provided", async () => {
     const db = new Database(":memory:");
     const userProfileStore = new UserProfileStore(db);
