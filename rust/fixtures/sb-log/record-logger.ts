@@ -1,7 +1,7 @@
 // utils/logger.ts: what one sequence of calls writes to the console, the file and the ring
 // buffer, with the clock pinned. One logger a session, each from its own copy of the module.
 import { gunzipSync } from "node:zlib";
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { random, recorder } from "../../crates/sb-replay/node/recorder.mjs";
@@ -251,9 +251,21 @@ async function rotation(name: string, fileName: string, seeded: number, count: n
   await sleep(200);
   capture();
   const payload = Array.from({ length: numbers }, () => 1);
+  const sizes = () =>
+    readdirSync(dir)
+      .map((f) => `${f}:${statSync(join(dir, f), { throwIfNoEntry: false })?.size}`)
+      .join();
   for (let i = 0; i < count; i++) {
+    const before = sizes();
     logger.info(`r${i}`, { n: payload });
-    await sleep(60);
+    // The original writes and rotates behind the call. Where it rotates depends on how far it
+    // has got when the next call comes, so each call waits for the folder to come to rest.
+    for (let last = before, rest = 0; rest < 5; ) {
+      await sleep(40);
+      const now = sizes();
+      rest = now === last && now !== before ? rest + 1 : 0;
+      last = now;
+    }
   }
   release();
   // The archives are written after the calls; wait until two looks agree.
@@ -271,7 +283,9 @@ async function rotation(name: string, fileName: string, seeded: number, count: n
     await sleep(1000);
     try {
       const seen = look();
-      if (JSON.stringify(seen) === previous) listing = seen;
+      // Agreement alone is not enough on a busy machine: the last line has to be there too.
+      const last = seen.some(([, lines]) => (lines as string[]).includes(`r${count - 1}`));
+      if (last && JSON.stringify(seen) === previous) listing = seen;
       previous = JSON.stringify(seen);
     } catch {
       previous = "";

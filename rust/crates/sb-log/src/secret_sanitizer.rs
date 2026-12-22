@@ -14,7 +14,6 @@ pub use crate::secret_patterns::{
 };
 
 /// The depth at which `sanitize_secrets_deep` gives up, as Node's stack does.
-const MAX_DEEP_DEPTH: usize = 3000;
 
 #[derive(Clone, Default)]
 pub struct SanitizeOptions {
@@ -161,19 +160,24 @@ pub fn has_secrets(content: impl Into<JsString>) -> Result<bool, JsError> {
 /// `sanitizeSecretsDeep`: every string value through `sanitize_secrets`, cut and all; keys as
 /// they are.
 pub fn sanitize_secrets_deep(value: &Value) -> Result<Value, JsError> {
-    walk(value, &mut sb_js::DepthGuard::new(MAX_DEEP_DEPTH))
+    walk(
+        value,
+        &mut sb_js::DepthGuard::new(secret_patterns::MAX_DEEP_DEPTH),
+    )
 }
 
 fn walk(value: &Value, depth: &mut sb_js::DepthGuard) -> Result<Value, JsError> {
     Ok(match value {
         Value::String(s) => Value::String(secret_patterns::sanitize_secrets(s.clone())?),
         Value::Array(items) => depth.enter(|depth| {
-            items
-                .iter()
-                .map(|item| walk(item, depth))
-                .collect::<Result<Vec<_>, _>>()
-                .map(Value::Array)
-        })??,
+            depth.enter(|depth| {
+                items
+                    .iter()
+                    .map(|item| walk(item, depth))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(Value::Array)
+            })
+        })???,
         Value::Object(object) => depth.enter(|depth| {
             let mut out = Object::new();
             for (k, v) in object.iter() {

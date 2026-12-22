@@ -7,7 +7,7 @@ mod common;
 
 use std::path::Path;
 
-use common::{args, check, fixture, list, utf8};
+use common::{TempDir, args, check, fixture, list, utf8};
 use sb_js::json::{Object, Value};
 use sb_log::runtime_paths::{
     self, Env, Platform, RuntimePathOptions, RuntimePaths, resolve_dotenv_path,
@@ -143,10 +143,8 @@ fn build(tree: &str, entries: &Value) {
 
 #[test]
 fn resolves_what_the_original_resolves() {
-    let dir = std::env::temp_dir().join(format!("sb-log-tree-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let tree = dir.canonicalize().unwrap().to_string_lossy().into_owned();
+    let dir = TempDir::new("tree");
+    let tree = dir.path().to_string_lossy().into_owned();
 
     let cases = sb_replay::load(&fixture("sb-log", "paths.json")).unwrap();
     assert_eq!(cases.len(), 397);
@@ -154,5 +152,4 @@ fn resolves_what_the_original_resolves() {
     // Where the recording stood.
     std::env::set_current_dir(Path::new(&tree).join("process/cwd")).unwrap();
     check(&cases, |case| run(case, &tree));
-    std::fs::remove_dir_all(dir).unwrap();
 }

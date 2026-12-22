@@ -19,7 +19,8 @@ impl DepthGuard {
             return Err(range_error("Maximum call stack size exceeded"));
         };
         self.left = left;
-        let out = level(self);
+        // The limit is Node's and may be more than a thread's own stack holds.
+        let out = stacker::maybe_grow(128 * 1024, 2 * 1024 * 1024, || level(self));
         self.left += 1;
         Ok(out)
     }

@@ -1,0 +1,105 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/utils/logger.test.ts
+redacts secrets on the FILE transport, not just the ring buffer	logger_test::redacts_secrets_on_the_file_transport_not_just_the_ring_buffer
+stamps each ring-buffer entry with its epoch millisecond and leaves the file line's format alone	logger_test::stamps_each_ring_buffer_entry_with_its_epoch_millisecond_and_leaves_the_file_line_s_format_alone
+writes a relative log file into the config root, not wherever the process happens to stand	logger_global::writes_a_relative_log_file_into_the_config_root_not_wherever_the_process_happens_to_stand
+getLogger throws before createLogger is called	logger_before::get_logger_throws_before_create_logger_is_called
+createLogger returns a logger	logger_global::create_logger_returns_a_logger
+getLogger returns logger after createLogger	logger_global::get_logger_returns_logger_after_create_logger
+getLoggerSafe returns a no-op logger before createLogger	logger_before::get_logger_safe_returns_a_no_op_logger_before_create_logger
+getLoggerSafe returns the initialized logger after createLogger	logger_global::get_logger_safe_returns_the_initialized_logger_after_create_logger
+createLogger returns same instance on second call	logger_global::create_logger_returns_same_instance_on_second_call
+sanitizes secrets in ring-buffer entries at write time	logger_test::sanitizes_secrets_in_ring_buffer_entries_at_write_time
+preserves meta structure when sanitizing credential-bearing fields (Bug 2)	logger_test::preserves_meta_structure_when_sanitizing_credential_bearing_fields_bug_2
+survives circular meta instead of throwing into the caller	logger_test::survives_circular_meta_instead_of_throwing_into_the_caller
+keeps Dates, Errors and Maps instead of logging {}	logger_test::keeps_dates_errors_and_maps_instead_of_logging
+does not silently cut long values at the tool-output cap	logger_test::does_not_silently_cut_long_values_at_the_tool_output_cap
+does not walk or redact meta for a level that is filtered out	logger_global::does_not_walk_or_redact_meta_for_a_level_that_is_filtered_out
+does NOT fire the sanitization metric callback from the ring-buffer path (Bug 3)	logger_test::does_not_fire_the_sanitization_metric_callback_from_the_ring_buffer_path_bug_3
+# no counterpart in the original: logger_global::child_logs_to_a_relative_file
+# src/security/secret-patterns.test.ts
+redacts each match from its OWN text (no cross-record host stamping)	secret_patterns_test::redacts_each_match_from_its_own_text_no_cross_record_host_stamping
+does not $-expand function-redaction output (password containing $&)	secret_patterns_test::does_not_expand_function_redaction_output_password_containing_dollar_amp
+preserves group-ref ($1) string redactions for env_value	secret_patterns_test::preserves_group_ref_1_string_redactions_for_env_value
+does not flag the 'sk-' inside a workspace-lease path segment ('task-<hex>')	secret_patterns_test::does_not_flag_the_sk_inside_a_workspace_lease_path_segment_task_hex
+still flags a real OpenAI key at a word boundary	secret_patterns_test::still_flags_a_real_openai_key_at_a_word_boundary
+sanitizeSecretsQuiet redacts but does NOT fire the sanitization callback	secret_patterns_test::sanitize_secrets_quiet_redacts_but_does_not_fire_the_sanitization_callback
+sanitizeSecrets still fires the callback (emitting variant unchanged)	secret_patterns_test::sanitize_secrets_still_fires_the_callback_emitting_variant_unchanged
+does not fire the callback when there is nothing to redact	secret_patterns_test::does_not_fire_the_callback_when_there_is_nothing_to_redact
+redactSecrets redacts but never truncates	secret_patterns_test::redact_secrets_redacts_but_never_truncates
+stringifyRedacted keeps JSON valid where regexes over the serialized form broke it	secret_patterns_test::stringify_redacted_keeps_json_valid_where_regexes_over_the_serialized_form_broke_it
+round-trips a structure larger than the display cap	secret_patterns_test::round_trips_a_structure_larger_than_the_display_cap
+redactSecretsDeep redacts nested leaves and secret-bearing keys, and survives cycles	secret_patterns_test::redact_secrets_deep_redacts_nested_leaves_and_secret_bearing_keys_and_survives_cycles
+leaves code alone: %s	secret_patterns_test::leaves_code_alone
+redacts key material: %s	secret_patterns_test::redacts_key_material
+keeps the host of a DB URL whose password contains '@'	secret_patterns_test::keeps_the_host_of_a_db_url_whose_password_contains_at
+redacts a bare key and keys inside prose	secret_patterns_test::redacts_a_bare_key_and_keys_inside_prose
+does not match inside a longer word	secret_patterns_test::does_not_match_inside_a_longer_word
+# src/security/secret-sanitizer.test.ts
+should redact standard OpenAI API keys	secret_sanitizer_test::should_redact_standard_openai_api_keys
+should redact OpenAI project keys	secret_sanitizer_test::should_redact_openai_project_keys
+should handle multiple OpenAI keys	secret_sanitizer_test::should_handle_multiple_openai_keys
+should redact GitHub personal access tokens (ghp_)	secret_sanitizer_test::should_redact_github_personal_access_tokens_ghp
+should redact GitHub OAuth tokens (gho_)	secret_sanitizer_test::should_redact_github_oauth_tokens_gho
+should redact GitHub fine-grained PATs	secret_sanitizer_test::should_redact_github_fine_grained_pats
+should redact Slack bot tokens (xoxb-)	secret_sanitizer_test::should_redact_slack_bot_tokens_xoxb
+should redact Slack user tokens (xoxp-)	secret_sanitizer_test::should_redact_slack_user_tokens_xoxp
+should redact Slack webhooks	secret_sanitizer_test::should_redact_slack_webhooks
+should redact Bearer tokens	secret_sanitizer_test::should_redact_bearer_tokens
+should handle lowercase 'bearer'	secret_sanitizer_test::should_handle_lowercase_bearer
+should redact RSA private keys	secret_sanitizer_test::should_redact_rsa_private_keys
+should redact OpenSSH private keys	secret_sanitizer_test::should_redact_openssh_private_keys
+should redact EC private keys	secret_sanitizer_test::should_redact_ec_private_keys
+should redact passwords in connection strings	secret_sanitizer_test::should_redact_passwords_in_connection_strings
+should handle 'pwd' shorthand	secret_sanitizer_test::should_handle_pwd_shorthand
+should redact PostgreSQL URLs with credentials	secret_sanitizer_test::should_redact_postgresql_urls_with_credentials
+should redact MongoDB URLs	secret_sanitizer_test::should_redact_mongodb_urls
+redacts each DB URL with its OWN scheme and host (M10)	secret_sanitizer_test::redacts_each_db_url_with_its_own_scheme_and_host_m10
+does not re-inject plaintext via a $&-bearing host (M10)	secret_sanitizer_test::does_not_re_inject_plaintext_via_a_dollar_amp_bearing_host_m10
+should redact JWT tokens	secret_sanitizer_test::should_redact_jwt_tokens
+should redact AWS Access Key IDs	secret_sanitizer_test::should_redact_aws_access_key_ids
+should redact AWS Secret Access Keys	secret_sanitizer_test::should_redact_aws_secret_access_keys
+should redact .env values	secret_sanitizer_test::should_redact_env_values
+should redact Discord bot tokens	secret_sanitizer_test::should_redact_discord_bot_tokens
+should redact Telegram bot tokens	secret_sanitizer_test::should_redact_telegram_bot_tokens
+should truncate content exceeding maxLength	secret_sanitizer_test::should_truncate_content_exceeding_max_length
+should not truncate content under maxLength	secret_sanitizer_test::should_not_truncate_content_under_max_length
+should handle multiple different secret types	secret_sanitizer_test::should_handle_multiple_different_secret_types
+should return true when secrets are present	secret_sanitizer_test::should_return_true_when_secrets_are_present
+should return false when no secrets are present	secret_sanitizer_test::should_return_false_when_no_secrets_are_present
+should support additional custom patterns	secret_sanitizer_test::should_support_additional_custom_patterns
+should support excluding default patterns	secret_sanitizer_test::should_support_excluding_default_patterns
+should return list of active pattern names	secret_sanitizer_test::should_return_list_of_active_pattern_names
+should reflect excluded patterns	secret_sanitizer_test::should_reflect_excluded_patterns
+should track bytes removed correctly	secret_sanitizer_test::should_track_bytes_removed_correctly
+never reports negative bytesRemoved when the marker is longer than the secret (L9)	secret_sanitizer_test::never_reports_negative_bytes_removed_when_the_marker_is_longer_than_the_secret_l9
+counts truncated source bytes, not the marker length (L9)	secret_sanitizer_test::counts_truncated_source_bytes_not_the_marker_length_l9
+should track matches by pattern	secret_sanitizer_test::should_track_matches_by_pattern
+sanitizeSecrets should work without creating instance	secret_sanitizer_test::sanitize_secrets_should_work_without_creating_instance
+hasSecrets should detect secrets	secret_sanitizer_test::has_secrets_should_detect_secrets
+should aggregate stats from multiple results	secret_sanitizer_test::should_aggregate_stats_from_multiple_results
+should not modify content without secrets	secret_sanitizer_test::should_not_modify_content_without_secrets
+should handle code without secrets	secret_sanitizer_test::should_handle_code_without_secrets
+should handle empty content	secret_sanitizer_test::should_handle_empty_content
+should handle very long secrets	secret_sanitizer_test::should_handle_very_long_secrets
+should handle secrets at boundaries	secret_sanitizer_test::should_handle_secrets_at_boundaries
+redacts strings inside nested objects while preserving structure	secret_sanitizer_test::redacts_strings_inside_nested_objects_while_preserving_structure
+walks arrays and redacts string elements in place	secret_sanitizer_test::walks_arrays_and_redacts_string_elements_in_place
+passes through primitives unchanged	secret_sanitizer_test::passes_through_primitives_unchanged
+tolerates cyclic references without exploding the stack	secret_sanitizer_test::tolerates_cyclic_references_without_exploding_the_stack
+# src/common/runtime-paths.test.ts
+keeps source checkouts rooted at the current working directory	runtime_paths_test::keeps_source_checkouts_rooted_at_the_current_working_directory
+honors launcher-provided source checkout env overrides	runtime_paths_test::honors_launcher_provided_source_checkout_env_overrides
+moves packaged installs into the user app home by default	runtime_paths_test::moves_packaged_installs_into_the_user_app_home_by_default
+uses %LOCALAPPDATA%\\\\Strada for packaged installs on Windows	runtime_paths_test::uses_localappdata_strada_for_packaged_installs_on_windows
+honors STRADA_HOME overrides for packaged installs	runtime_paths_test::honors_strada_home_overrides_for_packaged_installs
+prefers the launcher-provided launch cwd for relative STRADA_HOME overrides	runtime_paths_test::prefers_the_launcher_provided_launch_cwd_for_relative_strada_home_overrides
+resolves relative STRADA_HOME against the launch cwd even when cwd fallback is needed elsewhere	runtime_paths_test::resolves_relative_strada_home_against_the_launch_cwd_even_when_cwd_fallback_is_needed_elsewhere
+normalizes source checkout cwd back to the install root	runtime_paths_test::normalizes_source_checkout_cwd_back_to_the_install_root
+false moves the config root into the app home, even inside a checkout	runtime_paths_test::false_moves_the_config_root_into_the_app_home_even_inside_a_checkout
+false on Windows moves the config root into %LOCALAPPDATA%\\Strada, the Windows app home	runtime_paths_test::false_on_windows_moves_the_config_root_into_localappdata_strada_the_windows_app_home
+true still forces a source checkout, and 0/1/yes/no are read too	runtime_paths_test::true_still_forces_a_source_checkout_and_0_1_yes_no_are_read_too
+says nothing when it says nothing: unset, empty or unreadable still probes for .git	runtime_paths_test::says_nothing_when_it_says_nothing_unset_empty_or_unreadable_still_probes_for_git
+resolves the same package root from every depth	runtime_paths_test::resolves_the_same_package_root_from_every_depth
+gives index.ts, config.ts and the bootstrap stages one runtime root	runtime_paths_test::gives_index_ts_config_ts_and_the_bootstrap_stages_one_runtime_root
+finds the package root of a packaged install from a nested dist module	runtime_paths_test::finds_the_package_root_of_a_packaged_install_from_a_nested_dist_module

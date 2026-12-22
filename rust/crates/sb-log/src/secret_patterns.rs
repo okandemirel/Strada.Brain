@@ -12,8 +12,8 @@ use sb_js::{DepthGuard, JsError, JsString};
 /// The length `sanitize_secrets` cuts at.
 pub const MAX_OUTPUT_LENGTH: f64 = 8192.0;
 const TRUNCATION_MARKER: &str = "\n... (truncated)";
-/// The depth at which `redact_secrets_deep` gives up, as Node's stack does.
-const MAX_DEEP_DEPTH: usize = 3000;
+/// Where Node's stack ends on the deep walks: 3,125 nested objects, or half as many arrays.
+pub(crate) const MAX_DEEP_DEPTH: usize = 3125;
 
 /// A replacer function: the matched text to the text that takes its place.
 pub type RedactFn = Arc<dyn Fn(&[u16]) -> Vec<u16> + Send + Sync>;
@@ -490,13 +490,16 @@ fn redact_node(
 ) -> Result<Value, JsError> {
     Ok(match value {
         Value::String(s) => Value::String(redact_leaf(s, key)?),
+        // An array costs two levels: its `map` callback is a frame of its own.
         Value::Array(items) => depth.enter(|depth| {
-            items
-                .iter()
-                .map(|item| redact_node(item, None, depth))
-                .collect::<Result<Vec<_>, _>>()
-                .map(Value::Array)
-        })??,
+            depth.enter(|depth| {
+                items
+                    .iter()
+                    .map(|item| redact_node(item, None, depth))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(Value::Array)
+            })
+        })???,
         Value::Object(object) => depth.enter(|depth| {
             let mut out = Object::new();
             for (k, v) in object.iter() {

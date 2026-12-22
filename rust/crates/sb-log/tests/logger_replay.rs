@@ -9,7 +9,7 @@ use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use common::{args, check, list, packed_cases, string, utf8};
+use common::{TempDir, args, check, list, packed_cases, string, utf8};
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsString, len16};
 use sb_log::logger::{LoggerConfig, date_value, error_value};
@@ -125,41 +125,10 @@ struct Session {
     console: Captured,
     now: Arc<AtomicU64>,
     file: std::path::PathBuf,
-    _dir: tempdir::Dir,
+    _dir: TempDir,
 }
 
-mod tempdir {
-    use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    pub struct Dir(PathBuf);
-
-    impl Dir {
-        pub fn new() -> Self {
-            static NEXT: AtomicUsize = AtomicUsize::new(0);
-            let path = std::env::temp_dir().join(format!(
-                "sb-log-replay-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
-            let _ = std::fs::remove_dir_all(&path);
-            std::fs::create_dir_all(&path).unwrap();
-            Self(path)
-        }
-
-        pub fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for Dir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-}
-
-fn session(level: &str, name: &str, dir: tempdir::Dir) -> Session {
+fn session(level: &str, name: &str, dir: TempDir) -> Session {
     let console = Captured::default();
     let now = Arc::new(AtomicU64::new(1_772_323_200_789_f64.to_bits()));
     let file = dir.path().join(name);
@@ -194,7 +163,7 @@ fn level(name: &str) -> Level {
 }
 
 fn run_session(spec: &[Value]) -> Value {
-    let s = session(&utf8(&spec[0]), "log", tempdir::Dir::new());
+    let s = session(&utf8(&spec[0]), "log", TempDir::new("replay"));
     let start = to_number(&spec[1]);
     let mut seen = 0;
     let calls: Vec<Value> = spec[2]
@@ -246,7 +215,7 @@ fn run_rotation(spec: &[Value]) -> Value {
         to_number(&spec[2]) as usize,
         to_number(&spec[3]) as usize,
     );
-    let dir = tempdir::Dir::new();
+    let dir = TempDir::new("replay");
     let logs = dir.path().to_path_buf();
     if seeded > 0 {
         std::fs::write(logs.join(&name), "s".repeat(seeded)).unwrap();
@@ -296,7 +265,7 @@ fn run(case: &Case) -> Outcome {
         "session" => run_session(a),
         "rotation" => run_rotation(a),
         "ring" => {
-            let s = session("info", "ring.log", tempdir::Dir::new());
+            let s = session("info", "ring.log", TempDir::new("replay"));
             for i in 0..to_number(&a[0]) as usize {
                 s.logger.info(format!("n{i}"), None).unwrap();
             }
