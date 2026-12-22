@@ -335,11 +335,13 @@ export class TaskPlanner {
     isError: boolean,
     input?: Record<string, unknown>,
     output?: string,
+    metadata?: Record<string, unknown>,
   ): void {
     const executedTools = expandExecutedToolCalls(toolName, input ?? {}, {
       toolCallId: "planner-track",
       content: output ?? "",
       isError,
+      metadata,
     });
 
     for (const executedTool of executedTools) {

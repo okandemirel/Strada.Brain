@@ -736,6 +736,7 @@ export class StradaConformanceGuard {
       toolCallId: "strada-conformance",
       content: output,
       isError,
+      metadata: metadata as Record<string, unknown> | undefined,
     })) {
       this.toolCallsSeen += 1;
 
@@ -747,10 +748,9 @@ export class StradaConformanceGuard {
       }
 
       if (PLAYMODE_VERIFICATION_TOOLS.has(executedTool.toolName)) {
-        // Tracked whether it passed or failed. A failed verification is the
-        // agent's problem to solve and it already sees the error; this rule only
-        // asks that the game was run at all, so that a failing attempt can never
-        // trap the run in a gate it has no way to clear.
+        // Tracked whether it passed or failed: the agent already sees a failure, and
+        // this rule only asks that the game was run at all, so that a failing attempt
+        // can never trap the run in a gate it has no way to clear.
         this.attemptedPlaymodeVerification = true;
       }
 

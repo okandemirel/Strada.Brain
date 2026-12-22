@@ -47,7 +47,21 @@ function parseBatchOperations(input: Record<string, unknown>): BatchOperationInp
   });
 }
 
-function parseBatchResults(content: unknown): Array<{ success: boolean; output: string }> | null {
+/** One operation's outcome, as the batch document reports it. */
+export interface BatchOutcome {
+  readonly tool: string;
+  readonly success: boolean;
+  readonly output: string;
+}
+
+/**
+ * The metadata key a batch's outcomes travel under. The result's text is cut to
+ * fit the model and a cut document no longer parses, so whoever cuts it reads
+ * the outcomes first (orchestrator-runtime-utils.ts modelFacingResult).
+ */
+export const BATCH_OUTCOMES_KEY = "batchOutcomes";
+
+export function parseBatchResults(content: unknown): BatchOutcome[] | null {
   if (typeof content !== "string" || content.trim().length === 0) {
     return null;
   }
@@ -69,7 +83,7 @@ function parseBatchResults(content: unknown): Array<{ success: boolean; output: 
           : typeof entry["error"] === "string"
             ? entry["error"]
             : "";
-      return [{ success, output }];
+      return [{ tool: typeof entry["tool"] === "string" ? entry["tool"] : "", success, output }];
     });
   } catch {
     return null;
@@ -91,7 +105,8 @@ export function expandExecutedToolCalls(
   }
 
   const operations = parseBatchOperations(input);
-  const results = parseBatchResults(result.content);
+  const carried = result.metadata?.[BATCH_OUTCOMES_KEY] as readonly BatchOutcome[] | undefined;
+  const results = carried ?? parseBatchResults(result.content);
   if (operations.length === 0 || !results || results.length === 0) {
     return [{
       toolName,

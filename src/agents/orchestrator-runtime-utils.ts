@@ -5,6 +5,9 @@ import type { ProviderResponse } from "./providers/provider.interface.js";
 import { redactSecretsInFileText, redactSensitiveText } from "../security/api-key-redaction.js";
 import { detectPromptInjection, sanitizePromptInjection } from "../security/prompt-injection.js";
 import { BATCH_DISPATCH_TOOLS } from "./autonomy/batch-write-gate.js";
+import { BATCH_OUTCOMES_KEY, parseBatchResults } from "./autonomy/executed-tools.js";
+import type { ToolExecutionResult } from "./tools/tool-core.interface.js";
+import type { ToolResult } from "./providers/provider-core.interface.js";
 import { QUOTA_EXHAUSTED_PHRASE, parseResetDurationMs } from "../common/fetch-with-retry.js";
 import { CODEX_MODEL_UNSUPPORTED_RE } from "./providers/codex-model-rejection.js";
 import { MODEL_UNSUPPORTED_RE, httpStatusOf, reportsHttpStatus } from "./providers/provider-error-status.js";
@@ -475,6 +478,39 @@ export function sanitizeToolResult(
     result = truncateHeadAndTail(result, maxLength);
   }
   return result;
+}
+
+/**
+ * A tool's own result as the run hands it on: the text sanitized and cut for the
+ * model, with what the cut would hide from the trackers kept beside it.
+ */
+export function modelFacingResult(
+  toolCallId: string,
+  toolName: string,
+  result: ToolExecutionResult,
+  notes: { learnedWarnings: readonly string[]; archivedFailure: string | undefined },
+): ToolResult {
+  const content = sanitizeToolResult(result.content, undefined, toolName);
+  const warnings = notes.learnedWarnings.map((w) => `- ${w}`).join("\n");
+  const outcomes = BATCH_DISPATCH_TOOLS.has(toolName) ? parseBatchResults(result.content) : null;
+  const kept = {
+    ...(notes.archivedFailure ? { archivedFailure: notes.archivedFailure } : {}),
+    // Each operation's text is sanitized as its own tool's, as the model's copy is.
+    ...(outcomes
+      ? {
+          [BATCH_OUTCOMES_KEY]: outcomes.map((o) => ({
+            ...o,
+            output: sanitizeToolResult(o.output, undefined, o.tool),
+          })),
+        }
+      : {}),
+  };
+  return {
+    toolCallId,
+    content: warnings === "" ? content : `${content}\n\n[learned warning for ${toolName}]\n${warnings}`,
+    isError: result.isError,
+    metadata: Object.keys(kept).length === 0 ? result.metadata : { ...(result.metadata ?? {}), ...kept },
+  };
 }
 
 /**

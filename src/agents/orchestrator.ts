@@ -200,6 +200,7 @@ import {
   normalizeFailureFingerprint,
   sanitizeEventInput,
   sanitizeToolResult,
+  modelFacingResult,
   isEmptyProviderResponse,
   isSingleProviderChain,
   recordProviderHealthFailure,
@@ -5861,15 +5862,7 @@ export class Orchestrator {
       const archivedFailure = result.isError && typeof result.content === "string"
         ? archiveToolFailure({ tool: activeToolCall.name, chatId, input: activeToolCall.input, content: result.content })
         : undefined;
-      const content = sanitizeToolResult(result.content, undefined, activeToolCall.name);
-      return {
-        toolCallId: activeToolCall.id,
-        content: learnedWarnings.length === 0
-          ? content
-          : `${content}\n\n[learned warning for ${activeToolCall.name}]\n${learnedWarnings.map((w) => `- ${w}`).join("\n")}`,
-        isError: result.isError,
-        metadata: archivedFailure ? { ...(result.metadata ?? {}), archivedFailure } : result.metadata,
-      };
+      return modelFacingResult(activeToolCall.id, activeToolCall.name, result, { learnedWarnings, archivedFailure });
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : "Unknown error";
       this.metrics?.recordToolCall(activeToolCall.name, Date.now() - toolStart, false, errMsg.slice(0, 200));
