@@ -3115,10 +3115,10 @@ describe("BackgroundExecutor - auto-resume bounds (measured loop of 2026-08-26)"
     return { executor, taskManager };
   }
 
-  it("does NOT auto-resume a goal whose block is a question for a person", async () => {
+  it.each(["blocked:ask_user", "blocked:question — Seeds or seasons?"])("does NOT auto-resume a goal whose block is a question for a person (%s)", async (blockedReason) => {
     const { executor, taskManager } = buildResumableExecutor({
       nodeResults: [
-        { nodeId: "n1", status: "failed", provider: "opencode", blockedReason: "blocked:ask_user" },
+        { nodeId: "n1", status: "failed", provider: "opencode", blockedReason },
       ],
     });
 
