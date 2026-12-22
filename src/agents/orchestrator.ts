@@ -3103,22 +3103,9 @@ export class Orchestrator {
       });
     }
 
-    return this.toolDefinitions.filter((definition) => {
-      const metadata = this.toolMetadataByName.get(definition.name);
-      if (metadata?.controlPlaneOnly) {
-        return false;
-      }
-      if (metadata?.available === false) {
-        return false;
-      }
-      // The dotnet tools resolve availability once, at registration, from
-      // whether the CLI is on PATH. That is half the precondition: a Unity
-      // project has no .sln or .csproj until the Editor has generated them, and
-      // `dotnet build` without one answers MSB1003. Measured across two runs —
-      // three attempts, three MSB1003s — while unity_verify_change, which
-      // compiles headlessly with no Editor, sat in the same block unused.
-      return !(DOTNET_PROJECT_TOOLS.has(definition.name) && !this.dotnetProject.check());
-    });
+    // One rule with the gates, read as it stands now: a bridge that connected or
+    // dropped since this orchestrator was built changes what the model is shown.
+    return this.toolDefinitions.filter((definition) => this.toolOfferedNow(definition.name).offered);
   }
 
   /**
