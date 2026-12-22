@@ -630,9 +630,9 @@ export class TaskManager extends EventEmitter {
     return this.storage.listByChatId(chatId, limit);
   }
 
-  /** The newest task a person submitted in this conversation, on any chat id it had. */
-  latestInConversation(channelType: string, userId: string, conversation: string): Task | null {
-    return this.storage.findLatestInConversation(channelType, userId, conversation);
+  /** The unanswered question a reply in this conversation would answer (TaskStorage.findOpenQuestion). */
+  openQuestion(...where: Parameters<TaskStorage["findOpenQuestion"]>): Task | null {
+    return this.storage.findOpenQuestion(...where);
   }
 
   /** Executing tasks whose last progress signal is older than the cutoff. */

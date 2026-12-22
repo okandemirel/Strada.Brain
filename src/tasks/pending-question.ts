@@ -63,18 +63,19 @@ export function unattendedNote(previous: { result?: string } | null | undefined)
 
 /**
  * The task a message answers, and the prompt that carries the work on. A reply
- * answers only while the question is the newest thing in the conversation: once
- * anything is submitted after it (the continuation itself included), later
- * messages are new requests. Campaign sprints are resubmitted by their campaign.
+ * answers the question asked last in the conversation, whatever was submitted
+ * while that run was still working, and answers it once: the continuation it
+ * starts closes the question. Campaign sprints are resubmitted by their campaign.
  */
 export function continuationFor(
-  tasks: Pick<TaskManager, "latestInConversation" | "priorProgressSummary">,
+  tasks: Pick<TaskManager, "openQuestion" | "priorProgressSummary">,
   from: { channelType: string; chatId: string; userId?: string; conversationId?: string },
   reply: string,
 ): { prompt: string; parentId: TaskId } | undefined {
   if (!from.userId) return undefined;
-  const asked = tasks.latestInConversation(from.channelType, from.userId, from.conversationId?.trim() || from.chatId);
-  if (!asked || asked.status !== "blocked" || asked.campaignId || !stoppedOnQuestion(asked.result)) return undefined;
+  const conversation = from.conversationId?.trim() || from.chatId;
+  const asked = tasks.openQuestion(from.channelType, from.userId, conversation, [QUESTION_NOTICE, GATE_QUESTION_NOTICE]);
+  if (!asked) return undefined;
   return {
     parentId: asked.id,
     prompt:

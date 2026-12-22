@@ -280,13 +280,20 @@ export class TaskStorage {
   }
 
   /**
-   * The newest task a person submitted in this conversation, whatever chat id
-   * it arrived on. `conversation` is the conversation id, or the chat id where
-   * the channel names none (the rule of getTaskConversationKey).
+   * The question a reply in this conversation would answer, whatever chat id it
+   * arrives on: the one a person's task asked last, unless something already
+   * carried that task on. Campaign sprints ask nobody. `conversation` is the
+   * conversation id, or the chat id where the channel names none (the rule of
+   * getTaskConversationKey); `notices` are the two texts that mark a question.
    */
-  findLatestInConversation(channelType: string, userId: string, conversation: string): Task | null {
+  findOpenQuestion(
+    channelType: string,
+    userId: string,
+    conversation: string,
+    notices: readonly [string, string],
+  ): Task | null {
     this.ensureConnection();
-    const row = this.getStmt("findLatestInConversation").get(channelType, userId, conversation) as TaskRow | undefined;
+    const row = this.getStmt("findOpenQuestion").get(channelType, userId, conversation, ...notices) as TaskRow | undefined;
     return row ? this.rowToTask(row, this.getProgress(row.id)) : null;
   }
 
@@ -615,8 +622,12 @@ export class TaskStorage {
       updateBlocked: `UPDATE tasks SET result = ?, status = ?, updated_at = ?, completed_at = ? WHERE id = ?`,
       updateGoalRoot: `UPDATE tasks SET goal_root_id = ?, updated_at = ? WHERE id = ?`,
       listByChatId: `SELECT * FROM tasks WHERE chat_id = ? ORDER BY created_at DESC LIMIT ?`,
-      findLatestInConversation: `SELECT * FROM tasks WHERE channel_type = ? AND user_id = ?
-        AND COALESCE(NULLIF(TRIM(conversation_id), ''), chat_id) = ? AND origin = 'user' ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      findOpenQuestion: `SELECT q.* FROM (
+          SELECT * FROM tasks WHERE channel_type = ? AND user_id = ?
+            AND COALESCE(NULLIF(TRIM(conversation_id), ''), chat_id) = ? AND origin = 'user' AND campaign_id IS NULL
+            AND status = 'blocked' AND (instr(result, ?) > 0 OR instr(result, ?) > 0)
+          ORDER BY completed_at DESC, rowid DESC LIMIT 1
+        ) q WHERE NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = q.id)`,
       listExecuting: `SELECT * FROM tasks WHERE status = 'executing' ORDER BY updated_at ASC`,
       listActiveByChatId: `SELECT * FROM tasks WHERE chat_id = ? AND status IN ('pending', 'planning', 'executing', 'paused', 'waiting_for_input') ORDER BY created_at DESC`,
       listRecoverable: `SELECT * FROM tasks WHERE status IN ('blocked', 'failed', 'cancelled') ORDER BY updated_at DESC, created_at DESC LIMIT ?`,

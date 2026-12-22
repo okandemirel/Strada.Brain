@@ -41,19 +41,28 @@ describe("a reply to a task that asked a question", () => {
   /** The task a message from this person submits, once its burst window has closed. */
   async function say(text: string, chatId = "socket-2", who = "profile-1"): Promise<Task> {
     const msg: IncomingMessage = { channelType: "web", chatId, userId: who, conversationId: who, text, timestamp: new Date() };
+    let submitted: Task | undefined;
+    tasks.once("task:created", (task: Task) => { submitted = task; });
     await router.route(msg);
     await (router as unknown as { flushPendingChat(key: string): Promise<void> }).flushPendingChat(
       getTaskConversationKey(chatId, "web", who),
     );
-    return tasks.latestInConversation("web", who, who)!;
+    return submitted!;
+  }
+
+  function running(prompt = "Build the orchard game", campaignId?: string): Task {
+    return tasks.submit("socket-1", "web", prompt, { userId: "profile-1", conversationId: "profile-1", campaignId });
+  }
+
+  function ask(task: Task): Task {
+    tasks.block(task.id, "Seeds or seasons?\n\n1. Seeds\n2. Seasons");
+    tasks.appendTaskNotice(task.id, QUESTION_NOTICE);
+    return task;
   }
 
   /** A task that stopped on a question, asked on an earlier socket. */
   function asked(campaignId?: string): Task {
-    const task = tasks.submit("socket-1", "web", "Build the orchard game", { userId: "profile-1", conversationId: "profile-1", campaignId });
-    tasks.block(task.id, "Seeds or seasons?\n\n1. Seeds\n2. Seasons");
-    tasks.appendTaskNotice(task.id, QUESTION_NOTICE);
-    return task;
+    return ask(running(undefined, campaignId));
   }
 
   it("continues that task with the request, the question and the answer", async () => {
@@ -76,6 +85,33 @@ describe("a reply to a task that asked a question", () => {
 
     expect(next.prompt).toBe("now add a scoreboard");
     expect(next.parentId).toBeUndefined();
+  });
+
+  it("reaches the question when a follow-up was sent while the run was still working", async () => {
+    const first = running();
+    const followUp = running("also make the trees blue");
+    ask(first);
+    tasks.block(followUp.id, "Transient failure — boom. Auto-retry 1/10 in ~30s.");
+
+    expect((await say("the second one")).parentId).toBe(first.id);
+  });
+
+  it("reaches the question when a campaign sprint was submitted after it", async () => {
+    const question = asked();
+    running("sprint 2 of the orchard campaign", "campaign-1");
+
+    expect((await say("the second one")).parentId).toBe(question.id);
+  });
+
+  it("answers the newest question, and does not then dig up an older one", async () => {
+    const older = running("Build the pond");
+    const newer = running("Build the barn");
+    ask(older);
+    await new Promise((r) => setTimeout(r, 5));
+    ask(newer);
+
+    expect((await say("the second one")).parentId).toBe(newer.id);
+    expect((await say("now add a scoreboard")).parentId).toBeUndefined();
   });
 
   it.each([
