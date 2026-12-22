@@ -350,8 +350,9 @@ export function extractNumericClaims(gddText: string): {
     if (bound?.side === "unclear") continue;
     // "EXACTLY 30 seconds", or "always lasts 30 s" with no comparison beside
     // the figure, is neither a floor nor a ceiling (Codex 2026-09-12 Z).
-    const clause = clauseTail(text.slice(Math.max(0, (m.index ?? 0) - 10), (m.index ?? 0) + m[0].length));
-    const exactly = m[2] === undefined && /\b(?:exactly|precisely|always)\b/i.test(clause);
+    // The word speaks of the next figure: "exactly 3 coins and lasts 60 s" says nothing about the 60.
+    const clause = clauseTail(text.slice(Math.max(0, (m.index ?? 0) - 10), figureAt));
+    const exactly = m[2] === undefined && /\b(?:exactly|precisely|always)\b\D*$/i.test(clause);
     const comparator = bound?.side ?? (exactly ? "eq" : "max");
     if (upper > 0 && upper <= 4 * 3600) push({ kind: "session_seconds", comparator, value: upper, text: fragment(text, m.index ?? 0, m[0].length) }, m.index ?? 0);
     // "a round lasts 30–60 seconds" has a FLOOR as well: only the ceiling was

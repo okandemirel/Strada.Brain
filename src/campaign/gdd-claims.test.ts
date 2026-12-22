@@ -1335,6 +1335,8 @@ describe("extractNumericClaims — the direction a bound points", () => {
     ["Each level has at least 3 coins and lasts up to 60 seconds.", [["session_seconds", "max", 60]]],
     ["A round is never shorter than 30 seconds.", [["session_seconds", "min", 30]]],
     ["A level always lasts 30 seconds.", [["session_seconds", "eq", 30]]],
+    ["Each level has exactly 3 coins and lasts 60 seconds.", [["session_seconds", "max", 60]]],
+    ["A round is precisely set to 30 seconds.", [["session_seconds", "eq", 30]]],
   ])("%s", (text, claims) => {
     expect(read(text)).toEqual(claims);
   });
