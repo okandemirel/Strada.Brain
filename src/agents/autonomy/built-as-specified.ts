@@ -1408,7 +1408,7 @@ export function assessBuiltAsSpecified(
         `The static scan found no world renderer in the shipped scene files, but the play-through saw ${rt.worldRenderers} at runtime ` +
           `binding ${realArt} real sprite/mesh name(s) — the world is instantiated by code. The static refusal is withdrawn on that evidence.`,
       );
-      refusal = undefined;
+      refusal = placeholderArtRefusal(report, opts.artDirection); // the sprite count's verdict still stands
     }
   }
   if (!refusal && artTotal === 0) {

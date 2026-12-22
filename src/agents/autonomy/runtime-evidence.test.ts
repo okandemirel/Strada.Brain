@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import os from "node:os";
-import { assessBuiltAsSpecified } from "./built-as-specified.js";
+import { assessBuiltAsSpecified, defaultBuiltAsSpecifiedIo } from "./built-as-specified.js";
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -49,5 +49,34 @@ describe("runtime evidence and the static refusal", () => {
     });
     expect(r.refusal).toMatch(/render NOTHING/);
     expect(r.disclosures.join("\n")).toContain("4 world renderer(s) — 0 sprite, 4 mesh (4 engine primitives)");
+  });
+});
+
+describe("withdrawing the 'renders NOTHING' refusal still judges the art", () => {
+  const runtime = { worldRenderers: 7, spriteRenderers: 7, meshRenderers: 0, sprites: ["tile_a", "tile_b"], meshes: [], primitiveMeshes: 0, audioSources: 0, audioPlaying: 0 };
+  function codeSpawnedProject(): string {
+    const root = emptySceneProject();
+    for (let i = 0; i < 11; i++) put(root, `Assets/Art/tile_${i}.png`, "pixels", `${i}`.padStart(32, "3"));
+    return root;
+  }
+  const grade = (as: "placeholder" | "art") => ({ ...defaultBuiltAsSpecifiedIo, classifyPng: () => as });
+
+  it("refuses placeholder art a play-through saw at runtime", () => {
+    const r = assessBuiltAsSpecified(codeSpawnedProject(), grade("placeholder"), { runtime });
+    expect(r.refusal).toContain("placeholder art: 12 of 12 sprite textures");
+    expect(r.refusal).not.toMatch(/render NOTHING/);
+    expect(r.disclosures.join("\n")).toContain("The static refusal is withdrawn");
+  });
+
+  it("accepts real art spawned by code", () => {
+    expect(assessBuiltAsSpecified(codeSpawnedProject(), grade("art"), { runtime }).refusal).toBeUndefined();
+  });
+
+  it("accepts flat art the document asked for", () => {
+    const r = assessBuiltAsSpecified(codeSpawnedProject(), grade("placeholder"), {
+      runtime,
+      artDirection: "A minimalist geometric look: solid colour shapes, no gradients, no texture detail anywhere.",
+    });
+    expect(r.refusal).toBeUndefined();
   });
 });
