@@ -1353,3 +1353,19 @@ describe("extractNumericClaims — a frame rate with a fraction or a range", () 
     expect(extractNumericClaims(text).claims.map((c) => [c.comparator, c.value])).toEqual(claims);
   });
 });
+
+describe("extractNumericClaims — a duration or a level's own parts are not the level count", () => {
+  it.each([
+    ["There are 40 levels. Matches are 90 second rounds.", [40]],
+    ["Each level contains 5 waves.", []],
+    ["Each match is 3 rounds.", []],
+    ["Expect 6 waves per level.", []],
+    ["A level has 4 puzzles.", []],
+    ["There are 40 levels and 90 waves.", [40]],
+    ["Survive 30 waves.", [30]],
+    ["The game has 40 puzzles.", [40]],
+    ["A match-3 with a level editor and 200 puzzles.", [200]],
+  ])("%s", (text, counts) => {
+    expect(extractNumericClaims(text).claims.filter((c) => c.kind === "level_count").map((c) => c.value)).toEqual(counts);
+  });
+});

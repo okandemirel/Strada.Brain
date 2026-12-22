@@ -129,6 +129,15 @@ const BOOT_REVERSED_RE =
  */
 const LEVEL_COUNT_RE =
   /\b(\d{1,3}(?:[.,]\d{3})+|\d{1,5})\s*(\+|\s+or\s+(?:more|fewer|less))?\s+((?:(?!(?:of|per|in|for|across|with|and|to|from|between|by|over|after|before|than|each|about|up|complete[sd]?|completing|play(?:s|ed|ing)?|finish(?:es|ed|ing)?|unlock(?:s|ed|ing)?|clear(?:s|ed|ing)?|beat(?:s|en|ing)?|reach(?:es|ed|ing)?|attempt(?:s|ed|ing)?|skip(?:s|ped|ping)?)\b)[a-z][a-z-]{2,14}\s+){0,3})(?:levels|stages|rounds|puzzles|worlds|chapters|waves)\b/gi;
+/** "90 second rounds" times a round; it counts nothing. */
+const TIMED_FILLER_RE = /(?<![a-z])(?:milliseconds?|seconds?|secs?|minutes?|mins?|hours?)(?![a-z])/i;
+/** Waves and rounds are often parts of a level: a count of levels, stages or puzzles outranks them. */
+const MINOR_UNIT_RE = /(?:rounds|waves)$/i;
+/** "Each level has 5 waves", "5 waves per level": what ONE of them holds, not what the game ships. */
+const HOLDS_PARTS_RE =
+  /\b(?:(?:each|every|per)\s+(?:level|stage|match|round|run|game|session|puzzle|fight|battle)(?![\w-])|an?\s+(?:level|stage|match|round|run|session|puzzle|fight|battle)\s+(?:has|is|contains|consists|holds|features|includes|spawns)\b)[^.;]*$/i;
+const PER_ONE_AHEAD_RE = /^\s*(?:per|in\s+(?:each|every|an?))\s+(?:level|stage|match|round|run|game|session|puzzle|fight|battle)(?![\w-])/i;
+
 /**
  * The subject of the timing is a LEVEL opening, not the application starting.
  * Read on a window that reaches BEHIND the match, because the boot regex
@@ -294,6 +303,7 @@ export function extractNumericClaims(gddText: string): {
   // each other against one session count (Codex 2026-09-11 B#19). The spans the
   // multiplication consumed are not read again below.
   const multiplied: Array<[number, number]> = [];
+  const wholeCounts = new Set<number>(); // counted as something other than waves or rounds
   for (const m of text.matchAll(LEVEL_MULTIPLY_RE)) {
     const outer = Number(m[1]);
     const inner = Number(m[2]);
@@ -303,6 +313,7 @@ export function extractNumericClaims(gddText: string): {
     const distributive = /\b(?:each|per\s+\w+|apiece)\b/i.test(m[0]) && !/\bin total\b/i.test(m[0]);
     if (distributive && outer >= 1 && inner >= 1 && total <= 999) {
       multiplied.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+      if (!MINOR_UNIT_RE.test(m[0].replace(/\s+(?:each|apiece|per\s+\w+)$/i, ""))) wholeCounts.add(total);
       push({ kind: "level_count", comparator: "eq", value: total, text: fragment(text, m.index ?? 0, m[0].length) }, m.index ?? 0);
     }
   }
@@ -315,8 +326,13 @@ export function extractNumericClaims(gddText: string): {
     if (CONTAINER_WORD_RE.test(m[0]) && LEVEL_WORD_AHEAD_RE.test(text.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 40))) continue;
     const before = clauseTail(text.slice(Math.max(0, (m.index ?? 0) - 24), m.index ?? 0));
     if (PLAYS_NOT_SHIPS_RE.test(before)) continue;
+    if (TIMED_FILLER_RE.test(m[3] ?? "")) continue;
+    const at = m.index ?? 0;
+    const partNoun = !/levels$/i.test(m[0]);
+    if (partNoun && (HOLDS_PARTS_RE.test(clauseTail(text.slice(Math.max(0, at - 80), at))) || PER_ONE_AHEAD_RE.test(text.slice(at + m[0].length, at + m[0].length + 30)))) continue;
     const bound = countBound(text, m.index ?? 0, m[1] ?? "", m[0], m[2] ?? "");
     if (bound !== undefined && bound.value >= 1 && bound.value <= 100_000) {
+      if (!MINOR_UNIT_RE.test(m[0])) wholeCounts.add(bound.value);
       push(
         { kind: "level_count", comparator: bound.comparator, value: bound.value, text: fragment(text, m.index ?? 0, m[0].length) },
         m.index ?? 0,
@@ -345,7 +361,7 @@ export function extractNumericClaims(gddText: string): {
       if (lower > 0 && lower < upper) push({ kind: "session_seconds", comparator: "min", value: lower, text: fragment(text, m.index ?? 0, m[0].length) }, m.index ?? 0);
     }
   }
-  // ONE LEVEL COUNT, THE LARGEST. Every level_count claim is measured against
+  // ONE LEVEL COUNT, THE LARGEST (waves and rounds only when nothing else counts). Every level_count claim is measured against
   // the same session catalog, so a document that says "12 levels" in one
   // place and "the optional tutorial contains 3 puzzles" in another produced
   // two claims no catalog size could satisfy at once — a delivery that could
@@ -354,7 +370,8 @@ export function extractNumericClaims(gddText: string): {
   const levelCounts = found.filter((c) => c.kind === "level_count");
   const otherLevelCounts: number[] = [];
   if (levelCounts.length > 1) {
-    const biggest = levelCounts.reduce((max, c) => (c.value > max.value || (c.value === max.value && c.at < max.at) ? c : max));
+    const whole = levelCounts.filter((c) => wholeCounts.has(c.value));
+    const biggest = (whole.length > 0 ? whole : levelCounts).reduce((max, c) => (c.value > max.value || (c.value === max.value && c.at < max.at) ? c : max));
     for (const claim of levelCounts) {
       if (claim !== biggest) {
         // NOT SILENTLY DROPPED. A document can give a different count for
