@@ -13,6 +13,7 @@ import type { ITool, ToolContext, ToolExecutionResult } from "../agents/tools/to
 import type { ToolCategory as BrainToolCategory, ToolMetadata as BrainToolMetadata } from "./tool-registry-types.js";
 import { getLogger } from "../utils/logger.js";
 import { warnIfStradaMcpOutdated } from "./strada-mcp-version-guard.js";
+import { EditorRouterWatch, type WatchedEditorRouter } from "./strada-mcp-router-watch.js";
 
 interface StradaMcpToolResult {
   readonly content: string;
@@ -158,7 +159,7 @@ interface StradaMcpUnityEditorRouteStatus {
   readonly discoveredCount?: number;
 }
 
-interface StradaMcpUnityEditorRouterLike {
+interface StradaMcpUnityEditorRouterLike extends WatchedEditorRouter {
   initialize(): Promise<StradaMcpUnityEditorRouteStatus | void>;
   getStatus(options?: { includeDiscovered?: boolean }): StradaMcpUnityEditorRouteStatus;
   getBridgeClient?(): unknown;
@@ -452,6 +453,7 @@ export class StradaMcpRuntime {
   private editorDiscoveryCount = 0;
   private bridgeCapabilities: StradaMcpBridgeCapabilities | null = null;
   private lastError?: string;
+  private routerWatch?: EditorRouterWatch;
   private reconnectTimerId: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempt = 0;
 
@@ -492,6 +494,13 @@ export class StradaMcpRuntime {
       }
       this.refreshIntegrationState();
       await this.refreshBridgeCapabilities();
+      if (this.bridgeConfigured) {
+        this.routerWatch = new EditorRouterWatch(this.unityEditorRouter, this.config.unityProjectPath, () => {
+          this.refreshIntegrationState();
+          return this.bridgeConnected;
+        });
+        this.routerWatch.start(DORMANT_PROBE_INTERVAL_MS);
+      }
       return;
     }
 
@@ -605,6 +614,12 @@ export class StradaMcpRuntime {
   /** On-demand reconnect attempt for bridge-dependent tool calls. */
   private lazyReconnectInProgress = false;
   async tryLazyReconnect(): Promise<boolean> {
+    if (this.routerWatch) {
+      await this.routerWatch.check();
+      this.refreshIntegrationState();
+      await this.refreshBridgeCapabilities();
+      return this.bridgeConnected;
+    }
     if (this.bridgeState !== "dormant" || !this.bridgeManager || this.bridgeConnected || this.lazyReconnectInProgress) {
       return this.bridgeConnected;
     }
@@ -644,6 +659,7 @@ export class StradaMcpRuntime {
   shutdown(): void {
     this.reconnectAttempt = 0;
     this.clearReconnectTimer();
+    this.routerWatch?.stop();
     this.bridgeAwareTools.forEach((tool) => tool.setBridgeClient(null));
     this.bridgeAwareResources.forEach((resource) => resource.setBridgeClient(null));
     this.editorRouterAwareTools.forEach((tool) => tool.setEditorRouter(null));
