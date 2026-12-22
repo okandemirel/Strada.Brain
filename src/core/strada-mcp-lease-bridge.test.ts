@@ -11,6 +11,9 @@ import { join } from "node:path";
 import { registerStradaMcpTools, StradaMcpRuntime } from "./strada-mcp-tool-loader.js";
 import { createSupervisorExecuteNodeBridge } from "./bootstrap.js";
 import { SelfVerification } from "../agents/autonomy/self-verification.js";
+import { TaskPlanner } from "../agents/autonomy/task-planner.js";
+import { modelFacingResult, sanitizeToolResult } from "../agents/orchestrator-runtime-utils.js";
+import { deriveTestVerdict } from "../tasks/test-verdict.js";
 import type { ITool, ToolContext } from "../agents/tools/tool.interface.js";
 import { createLogger } from "../utils/logger.js";
 import type { Config } from "../config/config.js";
@@ -48,11 +51,11 @@ function editorWith(editorProject: string) {
   );
   const calls = new Map<string, { input: unknown; context: ToolContext & { unityBridgeConnected: boolean } }>();
   const registered = new Map<string, ITool>();
-  const tool = (name: string, requiresBridge: boolean, readOnly: boolean) => ({
+  const tool = (name: string, requiresBridge: boolean, readOnly: boolean, requiredBridgeMethods: string[] = []) => ({
     name,
     description: name,
     inputSchema: { type: "object", properties: {} },
-    metadata: { category: "unity", requiresBridge, dangerous: false, readOnly },
+    metadata: { category: "unity", requiresBridge, dangerous: false, readOnly, requiredBridgeMethods },
     execute: vi.fn(async (input: unknown, ctx: never) => {
       calls.set(name, { input, context: ctx });
       return { content: '{"status":"passed","compile":"ok"}' };
@@ -62,9 +65,11 @@ function editorWith(editorProject: string) {
     { has: () => false, register: (t: ITool) => void registered.set(t.name, t) },
     [
       tool("unity_create_scene", true, false),
-      tool("unity_project_settings", true, false),
+      tool("unity_compile_wait", true, true),
+      tool("unity_test_results", true, true),
       tool("unity_test_run", true, false),
-      tool("unity_compile_status", false, true),
+      tool("unity_compile_status", false, true, ["editor.compileStatus"]),
+      tool("unity_scene_build", false, false),
       tool("batch_execute", false, false),
     ],
     runtime,
@@ -83,25 +88,38 @@ describe("a bridge tool in a leased run, with the Editor on the real project", (
     const result = await run("unity_create_scene");
 
     expect(result.isError).toBe(true);
-    expect(result.content).toContain("would land outside this run's work");
+    expect(result.content).toContain("would act outside this run's work");
     expect(calls.has("unity_create_scene")).toBe(false);
   });
 
-  it("still reads a setting", async () => {
+  it("does not run the tests of another tree, and that refusal is no failed test run", async () => {
     const { run, calls } = editorWith(real);
-    const result = await run("unity_project_settings", { action: "get" });
-    expect(result.isError).toBeFalsy();
-    expect(calls.has("unity_project_settings")).toBe(true);
+    const verification = new SelfVerification();
+    verification.track("file_write", { path: "Assets/Tests/LampTests.cs" }, { toolCallId: "w", content: "ok" });
+    const unrun = () => (verification as unknown as { hasUnrunTests: () => boolean }).hasUnrunTests();
+
+    const result = await run("unity_test_run");
+    expect(result.isError).toBe(true);
+    expect(calls.has("unity_test_run")).toBe(false);
+
+    for (const id of ["1", "2", "3"]) {
+      expect(unrun()).toBe(true);
+      verification.track("unity_test_run", {}, { toolCallId: id, content: result.content, isError: true });
+    }
+    // It was tried: the unrun-test gate can close, and nothing reads as red.
+    expect(unrun()).toBe(false);
+    expect((verification as unknown as { failingTestRun: boolean }).failingTestRun).toBe(false);
   });
 
-  it("says whose tree a test answer describes, and that answer verifies nothing of the run's", async () => {
-    const { run } = editorWith(real);
+  it("answers a read through the Editor and says whose tree it describes", async () => {
+    const { run, calls } = editorWith(real);
     const verification = new SelfVerification();
     verification.track("file_write", { path: "Assets/Modules/HarborModule/Lamp.cs" }, { toolCallId: "w", content: "ok" });
 
-    const result = await run("unity_test_run");
+    const result = await run("unity_compile_wait");
+    expect(calls.has("unity_compile_wait")).toBe(true);
     expect(result.content).toContain("this run's own edits are not in it");
-    verification.track("unity_test_run", {}, { toolCallId: "t", content: result.content });
+    verification.track("unity_compile_wait", {}, { toolCallId: "t", content: result.content });
 
     expect(verification.needsVerification()).toBe(true);
   });
@@ -157,5 +175,43 @@ describe("a bridge tool in a leased run, with the Editor on the real project", (
 
     expect(result.status).toBe("ok");
     expect(result.output).toContain("EVIDENCE UNAVAILABLE");
+  });
+});
+
+// What the trackers and the campaign do with a labelled answer.
+describe("an answer about another copy of the project", () => {
+  const PREFIX = "[Answered by the Unity Editor on another copy of the project";
+  const labelled = async (name: string) => String((await editorWith(real).run(name)).content);
+
+  it("still leads with its label once sanitized, alone and inside a batch", async () => {
+    const answer = await labelled("unity_compile_wait");
+    expect(sanitizeToolResult(answer, undefined, "unity_compile_wait").startsWith(PREFIX)).toBe(true);
+    const batch = modelFacingResult(
+      "b",
+      "batch_execute",
+      { content: JSON.stringify({ results: [{ tool: "unity_compile_wait", success: true, content: answer }] }) },
+      { learnedWarnings: [], archivedFailure: undefined },
+    );
+    const outcomes = batch.metadata?.["batchOutcomes"] as Array<{ output: string }>;
+    expect(outcomes[0]!.output.startsWith(PREFIX)).toBe(true);
+  });
+
+  it("is no verification to the planner and no verdict to the campaign", async () => {
+    const planner = new TaskPlanner();
+    planner.trackToolCall("file_write", false, { path: "Assets/Modules/HarborModule/Lamp.cs" }, "ok");
+    planner.trackToolCall("unity_compile_wait", false, {}, await labelled("unity_compile_wait"));
+    expect((planner as unknown as { buildVerified: boolean }).buildVerified).toBe(false);
+
+    const answer = `${await labelled("unity_test_results")}\nAll 4 tests passed`;
+    const unlabelled = answer.slice(answer.indexOf("\n") + 1);
+    expect(deriveTestVerdict([{ content: unlabelled, toolName: "unity_test_results" }]).testsGreen).toBe(true);
+    expect(deriveTestVerdict([{ content: answer, toolName: "unity_test_results" }]).testsGreen).toBeUndefined();
+  });
+
+  it("names a tool that does measure the run's copy, and leaves a tool that picks its own tree alone", async () => {
+    expect(await labelled("unity_compile_wait")).toContain("unity_verify_change");
+    const { run, calls } = editorWith(real);
+    await run("unity_scene_build");
+    expect(calls.get("unity_scene_build")!.context.unityBridgeConnected).toBe(true);
   });
 });

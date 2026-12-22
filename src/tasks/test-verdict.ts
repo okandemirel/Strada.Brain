@@ -14,6 +14,7 @@ import {
   type TerminalKey,
 } from "../agents/autonomy/terminal-key.js";
 import { terminalKeyOf } from "../agents/autonomy/terminal-outcome.js";
+import { OTHER_TREE_NOTE_PREFIX } from "../agents/autonomy/constants.js";
 
 /**
  * `RunIntegrity` as a settled task carries it. An `error` key has two sources
@@ -318,6 +319,8 @@ export function deriveTestVerdict(evidence: readonly TestEvidence[]): TaskTestVe
   for (const item of evidence) {
     if (!isTestCapableTool(item.toolName)) continue;
     const raw = typeof item.content === "string" ? item.content : "";
+    // A record read from an Editor on another copy of the project is not this run's.
+    if (raw.startsWith(OTHER_TREE_NOTE_PREFIX)) continue;
     // A shell's own command line is not evidence of anything (AE#2).
     const text = isGenericRunner(item.toolName) ? withoutEchoedCommand(raw) : raw;
     const lines = findTestRunLines(text);

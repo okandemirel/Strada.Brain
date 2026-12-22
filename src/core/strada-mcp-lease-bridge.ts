@@ -9,59 +9,55 @@ import type { ToolContext } from "../agents/tools/tool.interface.js";
 import { OTHER_TREE_NOTE_PREFIX } from "../agents/autonomy/constants.js";
 import { pathKey } from "./strada-mcp-project-boundary.js";
 
-/** These answer from the project's files when told no Editor is there, so they are told that. */
-const ANSWERS_FROM_FILES: ReadonlySet<string> = new Set([
-  "unity_compile_status",
-  "unity_console_read",
-  "unity_console_analyze",
-  "unity_verify_change",
-]);
-
-/** Not read-only by their metadata, but they drive the Editor and write no project file. */
-const DRIVES_EDITOR: ReadonlySet<string> = new Set([
-  "unity_play",
-  "unity_recompile",
-  "unity_test_run",
-  "unity_test_rerun_failed",
-  "unity_console_clear",
-]);
-
-/** `action` values that only read, on tools that also write. */
-const READ_ACTIONS: ReadonlySet<string> = new Set(["get", "list", "status", "listGroups", "listEntries", "listProfiles", "diagnostics"]);
-
-const REFUSED = "would land outside this run's work";
+const REFUSED = "Unity bridge unavailable to this run: the Editor has another copy of the project open";
 
 export type LeasedBridgeRuling =
   | { readonly refuse: string }
   | { readonly offline: true }
   | { readonly note: string };
 
-/** Undefined when nothing changes: no Editor involved, no lease, or the Editor has the lease open. */
+/**
+ * Judged from what Strada.MCP declares about the tool, never from its name.
+ * `requiresBridge` needs the Editor. A tool that does not but still lists
+ * bridge methods uses it and can answer from the files without it. One that
+ * lists none picks its own tree.
+ *
+ * Undefined when nothing changes: no Editor involved, no lease, or the Editor
+ * has the lease open.
+ */
 export function ruleOnLeasedBridgeCall(
-  tool: { readonly name: string; readonly metadata?: { readonly requiresBridge?: boolean; readonly readOnly?: boolean } },
-  input: Record<string, unknown>,
+  tool: {
+    readonly name: string;
+    readonly metadata?: {
+      readonly requiresBridge?: boolean;
+      readonly readOnly?: boolean;
+      readonly requiredBridgeMethods?: readonly string[];
+    };
+  },
   context: Pick<ToolContext, "projectPath" | "sourceProjectPath">,
   editorProject: string | undefined,
 ): LeasedBridgeRuling | undefined {
-  const answersFromFiles = ANSWERS_FROM_FILES.has(tool.name);
-  if (!answersFromFiles && tool.metadata?.requiresBridge !== true) return undefined;
+  const needsEditor = tool.metadata?.requiresBridge === true;
+  const answersFromFiles = !needsEditor && (tool.metadata?.requiredBridgeMethods?.length ?? 0) > 0;
+  if (!needsEditor && !answersFromFiles) return undefined;
   const source = context.sourceProjectPath;
   if (!source || !context.projectPath) return undefined;
   const own = pathKey(context.projectPath);
   const open = editorProject ?? source;
   if (pathKey(source) === own || pathKey(open) === own) return undefined;
   if (answersFromFiles) return { offline: true };
-  const writes = tool.metadata?.readOnly !== true && !DRIVES_EDITOR.has(tool.name)
-    && !READ_ACTIONS.has(String(input["action"] ?? ""));
-  if (writes) {
+  if (tool.metadata?.readOnly !== true) {
     return {
       refuse:
-        `${tool.name} acts on the project open in the Unity Editor (${open}), not on this run's copy of it ` +
-        `(${context.projectPath}), so its change ${REFUSED}. Edit the files of this run's project instead; ` +
-        "unity_scene_build and unity_verify_change work on it without the Editor.",
+        `${REFUSED} (${open}), so ${tool.name} would act outside this run's work (${context.projectPath}). ` +
+        "Edit the files of this run's project instead; unity_verify_change measures them without the Editor.",
     };
   }
-  return { note: `${OTHER_TREE_NOTE_PREFIX} (${open}); this run's own edits are not in it.]` };
+  return {
+    note:
+      `${OTHER_TREE_NOTE_PREFIX} (${open}); this run's own edits are not in it. ` +
+      "unity_verify_change measures this run's copy.]",
+  };
 }
 
 /** Whether a node's trace shows `tool` refused this way: asking the node for it again cannot succeed. */

@@ -1347,7 +1347,7 @@ class StradaMcpToolAdapter implements ITool {
       input = { ...input, projectPath: escape.redirect };
       redirectNote = escape.note;
     }
-    const leased = ruleOnLeasedBridgeCall(this.tool, input, context, this.runtime?.editorProjectPath());
+    const leased = ruleOnLeasedBridgeCall(this.tool, context, this.runtime?.editorProjectPath());
     if (leased && "refuse" in leased) return { content: leased.refuse + fileBasedAlternative(this.name), isError: true };
     // First, so a reader of the result sees whose tree it is about.
     if (leased && "note" in leased) redirectNote = [leased.note, redirectNote].filter(Boolean).join("\n");
