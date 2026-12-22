@@ -1,14 +1,17 @@
 /**
- * REQUIRE_EDIT_CONFIRMATION for requests a person sends in a chat.
+ * REQUIRE_EDIT_CONFIRMATION for requests a person sends in a chat (ADR-017).
  *
- * A channel message runs as a background task, and the write policy asked only
- * on the interactive path, which no channel message takes: with the setting on,
- * a delete asked nobody. Driven here over the route a message really takes
- * (router, task manager, background executor, the V2 worker run and the tool
- * gate); only the provider, the channel and the tool are stand-ins.
+ * One judge decides every write of such a request, whichever way it runs: it
+ * approves what can be undone, asks its sender about what cannot, and lets
+ * earlier yes answers widen what it approves. Driven here over the route a
+ * message really takes (router, task manager, background executor, the V2
+ * worker run and the tool gate); only the provider, the channel and the tools
+ * are stand-ins. The delegated sub-agent has a test of its own beside
+ * delegation-manager.ts.
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -32,7 +35,7 @@ vi.mock("../agents/context/strada-knowledge.js", () => ({
 
 /** What a process loads. A restart is a second load: nothing in memory survives it. */
 async function loadProcess() {
-  const [orchestrator, executor, router, manager, storage, profiles, logger, gate, bootstrap] = await Promise.all([
+  const [orchestrator, executor, router, manager, storage, profiles, logger, gate, bootstrap, leases] = await Promise.all([
     import("../agents/orchestrator.js"),
     import("./background-executor.js"),
     import("./message-router.js"),
@@ -42,9 +45,10 @@ async function loadProcess() {
     import("../utils/logger.js"),
     import("../agents/orchestrator-write-gate.js"),
     import("../core/bootstrap.js"),
+    import("../agents/multi/workspace-lease-manager.js"),
   ]);
   logger.createLogger("error", join(tmpdir(), "strada-chat-confirm-test.log"));
-  return { ...orchestrator, ...executor, ...router, ...manager, ...storage, ...profiles, ...gate, ...bootstrap };
+  return { ...orchestrator, ...executor, ...router, ...manager, ...storage, ...profiles, ...gate, ...bootstrap, ...leases };
 }
 
 const processOne = await loadProcess();
@@ -82,22 +86,53 @@ const deleteCall = (id: string): ToolCall => ({
   input: { path: `notes/${id}.txt` },
 });
 
+/** git without what a hook exports: GIT_DIR would aim it at this repository. */
+function git(cwd: string, ...args: string[]): void {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  execFileSync("git", ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    env,
+    stdio: "ignore",
+  });
+}
+
+function put(root: string, path: string, content = "before\n"): string {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), content);
+  return join(root, path);
+}
+
+/** The project under git, with these files committed. */
+function commit(root: string, ...paths: string[]): void {
+  git(root, "init", "-q");
+  writeFileSync(join(root, ".gitignore"), "tasks.db*\nprofiles.db*\nmemory/\n.strada*\n");
+  for (const path of paths) put(root, path);
+  git(root, "add", ".gitignore", ...paths);
+  git(root, "commit", "-qm", "seed");
+}
+
 function setup(
   options: {
     answer?: (request: { userId?: string; question: string }) => Promise<string>;
     canAsk?: boolean;
     calls?: ToolCall[];
     autonomousInProfile?: boolean;
+    /** REQUIRE_EDIT_CONFIRMATION; on unless a case turns it off. */
+    requireConfirmation?: boolean;
+    /** Task runs get a workspace lease, as they do in the daemon. */
+    leased?: boolean;
     /** The model says nothing after its tool calls: the process dies mid-run. */
     stallAfterTools?: boolean;
     /** Start over the files a previous process left. */
     restart?: { dir: string; loaded: Awaited<ReturnType<typeof loadProcess>> };
   } = {},
 ) {
-  const { Orchestrator, BackgroundExecutor, MessageRouter, TaskManager, TaskStorage } =
+  const { Orchestrator, BackgroundExecutor, MessageRouter, TaskManager, TaskStorage, WorkspaceLeaseManager } =
     options.restart?.loaded ?? processOne;
   const dir = options.restart?.dir ?? mkdtempSync(join(tmpdir(), "strada-chat-confirm-"));
   const calls = options.calls ?? [deleteCall("a")];
+  // Notes nothing keeps a copy of: no repository holds them.
+  if (!options.restart) for (const name of ["a", "b"]) put(dir, `notes/${name}.txt`);
   const requestConfirmation = vi.fn(options.answer ?? (async () => "Yes"));
   const channel = {
     ...createMockChannel(),
@@ -143,14 +178,20 @@ function setup(
     channel: channel as never,
     projectPath: dir,
     readOnly: false,
-    requireConfirmation: true,
+    requireConfirmation: options.requireConfirmation ?? true,
     memoryDbPath: join(dir, "memory"),
     userProfileStore: profiles,
   } as never);
 
   const storage = new TaskStorage(join(dir, "tasks.db"));
   storage.initialize();
-  const executor = new BackgroundExecutor({ orchestrator: orch });
+  let workspaceLeaseManager: InstanceType<typeof WorkspaceLeaseManager> | undefined;
+  if (options.leased) {
+    const leaseRoot = mkdtempSync(join(tmpdir(), "strada-chat-leases-"));
+    cleanups.push(() => rmSync(leaseRoot, { recursive: true, force: true }));
+    workspaceLeaseManager = new WorkspaceLeaseManager({ projectRoot: dir, leaseRoot });
+  }
+  const executor = new BackgroundExecutor({ orchestrator: orch, ...(workspaceLeaseManager ? { workspaceLeaseManager } : {}) });
   const tasks = new TaskManager(storage, executor);
   executor.setTaskManager(tasks);
   const router = new MessageRouter(tasks, { handle: vi.fn() } as never, channel as never, [], {
@@ -222,12 +263,12 @@ describe("a chat request that runs as a background task", () => {
     expect(run.deleteTool.execute).not.toHaveBeenCalled();
   });
 
-  it("asks again after a refusal: no is an answer", async () => {
+  it("asks nothing more about that task after a no, and denies what it would ask", async () => {
     const run = setup({ answer: async () => "No", calls: [deleteCall("a"), deleteCall("b")] });
     await run.send();
     await run.settled();
 
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(2);
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
     expect(run.deleteTool.execute).not.toHaveBeenCalled();
   });
 
@@ -272,11 +313,20 @@ describe("a chat request that runs as a background task", () => {
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 
-  it("does not ask on a channel that cannot ask: the run goes on as before", async () => {
+  it("denies what it would ask where the channel cannot ask", async () => {
     const run = setup({ canAsk: false });
     await run.send();
     await run.settled();
 
+    expect(run.deleteTool.execute).not.toHaveBeenCalled();
+  });
+
+  it("asks nobody when REQUIRE_EDIT_CONFIRMATION is off", async () => {
+    const run = setup({ requireConfirmation: false });
+    await run.send();
+    await run.settled();
+
+    expect(run.requestConfirmation).not.toHaveBeenCalled();
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 });
@@ -295,7 +345,10 @@ describe("a task nobody sent from a chat", () => {
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 
-  it("a retry of a chat task never waits for a person", async () => {
+});
+
+describe("a retry of a chat task whose question got a yes", () => {
+  it("asks its sender about its own operations", async () => {
     const run = setup();
     await run.send();
     await run.settled();
@@ -305,7 +358,7 @@ describe("a task nobody sent from a chat", () => {
     const retry = run.tasks.retryTask(first)!;
     await run.settled(retry.id);
 
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(2);
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(2);
   });
 });
@@ -379,7 +432,7 @@ describe("a retry of a chat task that runs as supervisor nodes", () => {
     },
   );
 
-  it("after a yes: the node works as before", async () => {
+  it("after a yes: the node asks the sender about its own delete", async () => {
     const run = setup();
     await run.send();
     await run.settled();
@@ -389,7 +442,7 @@ describe("a retry of a chat task that runs as supervisor nodes", () => {
     await run.settled(retry.id);
 
     expect(supervised).toHaveBeenCalledTimes(1);
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(2);
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(2);
   });
 });
@@ -435,16 +488,16 @@ describe("a chat task resumed after a restart", () => {
     expect(second.deleteTool.execute).not.toHaveBeenCalled();
   });
 
-  it("goes on as before when the sender had said yes", async () => {
+  it("asks the sender again after a yes, and runs on yes", async () => {
     const { second } = await restartAfterQuestion({ stallAfterTools: true });
 
-    expect(second.requestConfirmation).not.toHaveBeenCalled();
+    expect(second.requestConfirmation).toHaveBeenCalledTimes(1);
     expect(second.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("a person who continues a task that got no yes", () => {
-  it("is asked again, and a yes runs it", async () => {
+  it("is not asked again: the no holds for the whole lineage", async () => {
     const run = setup({ answer: async () => "No" });
     await run.send();
     await run.settled();
@@ -455,112 +508,324 @@ describe("a person who continues a task that got no yes", () => {
     const retry = noteWaitingPerson(run.tasks.retryTask(run.only().id), { userId: SENDER })!;
     await run.settled(retry.id);
 
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(2);
-    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.deleteTool.execute).not.toHaveBeenCalled();
   });
 });
 
 // The gate's own edges, with the run's context set the way the runner sets it.
-describe("what a chat request's run asks about, and which runs never ask", () => {
-  const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i}`).join("\n");
+const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i}`).join("\n");
 
-  function gate(options: Parameters<typeof setup>[0] = {}) {
-    const run = setup(options);
-    const taskRunId = `task_gate_${Math.random().toString(36).slice(2)}`;
-    // The run's task row: a hold is kept on it.
+/** A tool that really writes what it is given, as the file tools do. */
+const writer = {
+  name: "file_write",
+  description: "write a file",
+  inputSchema: { type: "object" as const, properties: {} },
+  metadata: { readOnly: false },
+  execute: vi.fn(async (input: Record<string, unknown>, context: { projectPath: string }) => {
+    put(context.projectPath, String(input["path"]), String(input["content"]));
+    return { content: "written" };
+  }),
+};
+
+interface CallExtra {
+  mode?: string;
+  signal?: AbortSignal;
+  runId?: string;
+  workspaceLease?: { path: string };
+}
+
+interface Gated {
+  withTaskExecutionContext<T>(context: object, fn: () => Promise<T>): Promise<T>;
+  executeToolCalls(chatId: string, calls: ToolCall[], options: object): Promise<Array<{ content: string }>>;
+  addTool(tool: object): void;
+}
+
+function gate(options: Parameters<typeof setup>[0] & { committed?: string[] } = {}) {
+  const run = setup(options);
+  if (options.committed) commit(run.dir, ...options.committed);
+  const orch = run.orch as unknown as Gated;
+
+  /** A chat request's task row, as the router leaves it. */
+  const task = (userId = SENDER) => {
+    const id = `task_gate_${Math.random().toString(36).slice(2)}`;
     run.storage.save({
-      id: taskRunId, chatId: CHAT, channelType: "telegram", title: "gate", prompt: "gate",
+      id, chatId: CHAT, channelType: "telegram", userId, title: "gate", prompt: "gate",
       status: TaskStatus.executing, progress: [], createdAt: Date.now(), updatedAt: Date.now(),
     } as never);
-    noteWaitingPerson({ id: taskRunId }, { userId: SENDER });
-    const call = (
-      name: string,
-      input: Record<string, unknown>,
-      extra: { mode?: string; signal?: AbortSignal; runId?: string; workspaceLease?: { path: string } } = {},
-      tool?: object,
-    ) => {
-      const { runId = taskRunId, ...options } = extra;
-      const orch = run.orch as unknown as {
-        withTaskExecutionContext<T>(context: object, fn: () => Promise<T>): Promise<T>;
-        executeToolCalls(chatId: string, calls: ToolCall[], options: object): Promise<Array<{ content: string }>>;
-        addTool(tool: object): void;
-      };
-      if (tool) orch.addTool(tool);
-      else if (name !== "file_delete") orch.addTool({ ...run.deleteTool, name });
-      return orch.withTaskExecutionContext({ chatId: CHAT, taskRunId: runId, identityKey: SENDER }, () =>
-        orch.executeToolCalls(CHAT, [{ id: "tc", name, input }], { mode: "background", ...options }),
-      );
-    };
-    /** Tools the run holds beside file_delete: a batch or a chain reaches only those. */
-    const holds = (...names: string[]) => {
-      for (const name of names) {
-        (run.orch as unknown as { addTool(tool: object): void }).addTool({ ...run.deleteTool, name });
-      }
-    };
-    /** A file that is there before the call, under the project or under `root`. */
-    const existing = (path: string, root = run.dir) => {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), "before\n");
-      return join(root, path);
-    };
-    return { ...run, call, holds, existing, taskRunId };
-  }
+    noteWaitingPerson({ id }, { userId, channelType: "telegram" });
+    return id;
+  };
+  const taskRunId = task();
 
-  it("asks about a large edit and not about a small one", async () => {
+  const call = (name: string, input: Record<string, unknown>, extra: CallExtra = {}, tool?: object) => {
+    const { runId = taskRunId, ...rest } = extra;
+    if (tool) orch.addTool(tool);
+    else if (name !== "file_delete") orch.addTool({ ...run.deleteTool, name });
+    return orch.withTaskExecutionContext({ chatId: CHAT, taskRunId: runId, identityKey: SENDER }, () =>
+      orch.executeToolCalls(CHAT, [{ id: "tc", name, input }], { mode: "background", ...rest }),
+    );
+  };
+  /** Tools the run holds beside file_delete: a batch or a chain reaches only those. */
+  const holds = (...names: string[]) => {
+    for (const name of names) orch.addTool({ ...run.deleteTool, name });
+  };
+  /** A file that is there before the call and that nothing keeps a copy of. */
+  const existing = (path: string, root = run.dir) => put(root, path);
+  const asked = () => run.requestConfirmation.mock.calls.length;
+  return { ...run, call, holds, existing, taskRunId, task, asked };
+}
+
+const writeTool = (name: string) => ({
+  name,
+  description: name,
+  inputSchema: { type: "object" as const, properties: {} },
+  metadata: { isReadOnly: false },
+  execute: vi.fn().mockResolvedValue({ content: "ran" }),
+});
+
+describe("what a chat request is asked about", () => {
+  const committed = ["notes/a.txt", "notes/b.txt"];
+
+  it.each<[string, string, Record<string, unknown>]>([
+    ["a new file of 200 lines", "file_write", { path: "notes/new.txt", content: lines(200) }],
+    ["an edit of 80 lines in a committed file", "file_edit", { path: "notes/a.txt", old_string: "a", new_string: lines(80) }],
+    ["an overwrite of a committed file", "file_write", { path: "notes/a.txt", content: "after" }],
+    ["a delete of a committed file", "file_delete", { path: "notes/a.txt" }],
+    ["a rename of a committed file", "file_rename", { old_path: "notes/a.txt", new_path: "notes/c.txt" }],
+    ["a shell command the local review lets through", "shell_exec", { command: "dotnet build" }],
+    ["a commit", "git_commit", { message: "keep the notes" }],
+    ["a stash", "git_stash", { action: "push" }],
+    ["a new branch", "git_branch", { action: "create", name: "notes" }],
+    ["a generator", "strada_create_module", { name: "Notes" }],
+  ])("approves %s", async (_name, tool, input) => {
+    const run = gate({ committed });
+    await run.call(tool, input, {}, writeTool(tool));
+
+    expect(run.asked()).toBe(0);
+  });
+
+  it.each<[string, string, Record<string, unknown>]>([
+    ["a push", "git_push", {}],
+    ["a reset", "git_reset", { mode: "hard" }],
+    ["a dropped stash", "git_stash", { action: "drop" }],
+    ["a push from the shell", "shell_exec", { command: "git push origin main" }],
+    ["a branch deleted from the shell", "shell_exec", { command: "cd . && git branch -d notes" }],
+    ["a directory delete", "file_delete_directory", { path: "notes" }],
+    ["a write outside the project", "file_write", { path: "../outside.txt", content: "after" }],
+    ["an overwrite of an untracked file", "file_write", { path: "notes/loose.txt", content: "after" }],
+    ["a delete of an untracked file", "file_delete", { path: "notes/loose.txt" }],
+    ["a rename of an untracked file", "file_rename", { old_path: "notes/loose.txt", new_path: "notes/c.txt" }],
+    ["a rename onto an untracked file", "file_rename", { old_path: "notes/a.txt", new_path: "notes/loose.txt", overwrite: true }],
+  ])("asks about %s", async (_name, tool, input) => {
+    const run = gate({ committed, answer: async () => "No" });
+    run.existing("notes/loose.txt");
+    const stub = writeTool(tool);
+    await run.call(tool, input, {}, stub);
+
+    expect(run.asked()).toBe(1);
+    expect(stub.execute).not.toHaveBeenCalled();
+  });
+
+  it("asks about a committed file with changes nobody committed", async () => {
+    const run = gate({ committed });
+    writeFileSync(join(run.dir, "notes/a.txt"), "edited since the commit\n");
+    await run.call("file_write", { path: "notes/a.txt", content: "after" });
+
+    expect(run.asked()).toBe(1);
+  });
+
+  it("asks about any existing file of a project that is not a repository, however the path is spelled", async () => {
     const run = gate();
-    await run.call("file_edit", { path: "notes/a.txt", old_string: "a", new_string: lines(3) });
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    await run.call("file_edit", { path: "notes/a.txt", old_string: "a", new_string: lines(80) });
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
-    expect(run.deleteTool.execute).toHaveBeenCalledTimes(2);
+    const absolute = join(run.dir, "notes/a.txt");
+    const link = join(mkdtempSync(join(tmpdir(), "strada-chat-link-")), "project");
+    cleanups.push(() => rmSync(dirname(link), { recursive: true, force: true }));
+    symlinkSync(run.dir, link, "junction");
+    for (const path of ["notes/a.txt", "./notes/../notes/a.txt", absolute, join(link, "notes/a.txt")]) {
+      await run.call("file_write", { path, content: "after" });
+    }
+
+    expect(run.asked()).toBe(4);
   });
 
   it("keeps the run's own refusal of a destructive command: a yes cannot lift it", async () => {
     const run = gate();
     const [result] = await run.call("shell_exec", { command: "rm -rf notes" });
+
     expect(result!.content).toContain("looks destructive");
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
+    expect(run.asked()).toBe(0);
     expect(run.deleteTool.execute).not.toHaveBeenCalled();
   });
 
-  it("never asks from a supervisor node or a delegated worker", async () => {
+  it("counts a file the task wrote as its own, until somebody else changes it", async () => {
     const run = gate();
-    await run.call("file_delete", { path: "notes/a.txt" }, { mode: "delegated" });
+    writer.execute.mockClear();
+    await run.call("file_write", { path: "notes/mine.txt", content: "one" }, {}, writer);
+    await run.call("file_write", { path: "notes/mine.txt", content: "two" }, {}, writer);
+    expect(run.asked()).toBe(0);
+
+    writeFileSync(join(run.dir, "notes/mine.txt"), "a person's words\n");
+    await run.call("file_write", { path: "notes/mine.txt", content: "three" }, {}, writer);
+    expect(run.asked()).toBe(1);
+  });
+
+  it("approves in a leased run what its change review keeps, and still asks about a push", async () => {
+    const run = gate();
+    const lease = mkdtempSync(join(tmpdir(), "strada-chat-lease-"));
+    cleanups.push(() => rmSync(lease, { recursive: true, force: true }));
+    run.existing("notes/only-in-lease.txt", lease);
+    const inLease = { workspaceLease: { path: lease } };
+
+    await run.call("file_write", { path: "notes/only-in-lease.txt", content: "after" }, inLease);
+    await run.call("file_delete", { path: "notes/only-in-lease.txt" }, inLease);
+    expect(run.asked()).toBe(0);
+    await run.call("git_push", {}, inLease);
+    expect(run.asked()).toBe(1);
+  });
+
+  it("approves a delete on the whole route when the run holds a lease", async () => {
+    const run = setup({ leased: true, calls: [deleteCall("a")] });
+    commit(run.dir, "notes/c.txt");
+    await run.send();
+    await run.settled();
+
     expect(run.requestConfirmation).not.toHaveBeenCalled();
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
+});
 
-  it("lets a held run go on once its sender has switched autonomous mode on", async () => {
+describe("how much one task may change before it is asked about", () => {
+  const notes = Array.from({ length: 20 }, (_, i) => `notes/n${i}.txt`);
+
+  it("asks at the sixteenth deleted file, and a yes covers the next ones", async () => {
+    const run = gate({ committed: notes });
+    for (const path of notes.slice(0, 15)) await run.call("file_delete", { path });
+    expect(run.asked()).toBe(0);
+    await run.call("file_delete", { path: notes[15] });
+    expect(run.asked()).toBe(1);
+    await run.call("file_delete", { path: notes[16] });
+    expect(run.asked()).toBe(1);
+  });
+
+  it("counts the steps of a batch one by one", async () => {
+    const run = gate({ committed: notes });
+    run.holds("batch_execute");
+    await run.call("batch_execute", {
+      operations: notes.slice(0, 16).map((path) => ({ tool: "file_delete", input: { path } })),
+    });
+
+    expect(run.asked()).toBe(1);
+  });
+});
+
+describe("batches and chains", () => {
+  const edit = { tool: "file_edit", input: { path: "notes/a.txt", old_string: "a", new_string: lines(30) } };
+
+  it("asks nothing about a batch whose every step is approved", async () => {
+    const run = gate({ committed: ["notes/a.txt"] });
+    run.holds("batch_execute", "file_edit", "file_write", "git_commit", "shell_exec");
+    await run.call("batch_execute", {
+      operations: [
+        edit,
+        edit,
+        { tool: "file_write", input: { path: "notes/new.txt", content: lines(200) } },
+        { tool: "shell_exec", input: { command: "dotnet build" } },
+        { tool: "git_commit", input: { message: "keep the notes" } },
+      ],
+    });
+
+    expect(run.asked()).toBe(0);
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks once about a batch with steps it would ask about", async () => {
+    const run = gate();
+    run.holds("batch_execute", "file_edit", "file_delete");
+    await run.call("batch_execute", {
+      operations: [deleteCallOp("a"), deleteCallOp("b")],
+    });
+
+    expect(run.asked()).toBe(1);
+  });
+
+  it("judges a chain by its steps as it does a batch", async () => {
+    const run = gate();
+    run.holds("file_write");
+    const chain = (name: string, path: string) => ({
+      ...run.deleteTool,
+      name,
+      plannedOperations: () => [{ tool: "file_write", input: { path, content: "after" }, unresolved: [] }],
+    });
+    await run.call("notes_add", {}, {}, chain("notes_add", "notes/new.txt"));
+    expect(run.asked()).toBe(0);
+    await run.call("notes_replace", {}, {}, chain("notes_replace", "notes/a.txt"));
+    expect(run.asked()).toBe(1);
+  });
+});
+
+describe("every way a chat request's work runs", () => {
+  it("asks the sender from a supervisor node", async () => {
+    const run = gate();
+    await run.call("file_delete", { path: "notes/a.txt" }, { mode: "delegated", runId: `${run.taskRunId}:n1` });
+
+    expect(run.asked()).toBe(1);
+    expect(run.requestConfirmation.mock.calls[0]![0]).toMatchObject({ chatId: CHAT, userId: SENDER });
+  });
+
+  it("puts the questions of one task one at a time", async () => {
+    let open = 0;
+    let most = 0;
+    const run = gate({
+      answer: async () => {
+        most = Math.max(most, ++open);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        open -= 1;
+        return "Yes";
+      },
+    });
+    await Promise.all(["a", "b"].map((name) =>
+      run.call("file_delete", { path: `notes/${name}.txt` }, { mode: "delegated", runId: `${run.taskRunId}:${name}` })));
+
+    expect(run.asked()).toBe(2);
+    expect(most).toBe(1);
+  });
+
+  it("asks nothing more after a no, from a node either, and lets what is approved go on", async () => {
+    const run = gate({ answer: async () => "No" });
+    await run.call("file_delete", { path: "notes/a.txt" });
+    await run.call("file_delete", { path: "notes/b.txt" }, { mode: "delegated", runId: `${run.taskRunId}:n1` });
+    await run.call("file_write", { path: "notes/new.txt", content: "new" });
+    await run.call("shell_exec", { command: "dotnet build" });
+
+    expect(run.asked()).toBe(1);
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets a lineage that got no go on once its sender has switched autonomous mode on", async () => {
     const run = gate({ answer: async () => "No", autonomousInProfile: true });
     await run.call("file_delete", { path: "notes/a.txt" });
-    // `/autonomous` stores under the platform user id, which is not the node's identity here.
     await run.profiles!.setAutonomousMode(SENDER, true, Date.now() + 3_600_000);
-    const orch = run.orch as unknown as {
-      withTaskExecutionContext<T>(context: object, fn: () => Promise<T>): Promise<T>;
-      executeToolCalls(chatId: string, calls: ToolCall[], options: object): Promise<unknown>;
-    };
-    await orch.withTaskExecutionContext(
-      { chatId: CHAT, taskRunId: `${run.taskRunId}:n1`, identityKey: "linked-identity" },
-      () => orch.executeToolCalls(CHAT, [deleteCall("a")], { mode: "delegated", userId: SENDER }),
-    );
+    await run.call("file_delete", { path: "notes/a.txt" }, { mode: "delegated", runId: `${run.taskRunId}:n1` });
 
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.asked()).toBe(1);
     expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 
   it("does not put a question for a run that is already cancelled", async () => {
     const run = gate();
     await run.call("file_delete", { path: "notes/a.txt" }, { signal: AbortSignal.abort() });
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
+
+    expect(run.asked()).toBe(0);
     expect(run.deleteTool.execute).not.toHaveBeenCalled();
   });
 
-  it("asks nothing on a hub chat whose channel cannot ask", async () => {
+  it("denies on a hub chat whose channel cannot ask", async () => {
     const run = gate();
     (run.orch as unknown as { channel: Record<string, unknown> }).channel.canRequestConfirmation = () => false;
     await run.call("file_delete", { path: "notes/a.txt" });
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+
+    expect(run.asked()).toBe(0);
+    expect(run.deleteTool.execute).not.toHaveBeenCalled();
   });
 
   const delegationTools = () => {
@@ -574,181 +839,114 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
     };
   };
 
-  // A delegation writes nothing itself, and a sub-agent asks nobody.
-  it("does not ask about handing work to a sub-agent", async () => {
-    const run = gate({ answer: async () => "timeout" });
-    const tools = delegationTools();
-    await run.call("delegate_code_review", { task: "review" }, {}, tools.single);
-    await run.call("swarm_tasks", { tasks: [{ task: "a" }, { task: "b" }] }, {}, tools.swarm);
-
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    expect(tools.delegate).toHaveBeenCalledTimes(3);
-  });
-
-  it("hands nothing to a sub-agent once a question got no yes", async () => {
+  // Handing work over writes nothing; the sub-agent's writes are judged themselves.
+  it("does not ask about handing work to a sub-agent, also after a no", async () => {
     const run = gate({ answer: async () => "No" });
     const tools = delegationTools();
     await run.call("file_delete", { path: "notes/a.txt" });
-    await run.call("delegate_code_review", { task: "delete the old notes" }, {}, tools.single);
+    await run.call("delegate_code_review", { task: "review" }, {}, tools.single);
     await run.call("swarm_tasks", { tasks: [{ task: "a" }, { task: "b" }] }, {}, tools.swarm);
 
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
-    expect(tools.delegate).not.toHaveBeenCalled();
+    expect(run.asked()).toBe(1);
+    expect(tools.delegate).toHaveBeenCalledTimes(3);
   });
 
   it("names the tool when the write has no path", async () => {
-    const run = gate();
-    const tool = { ...run.deleteTool, name: "switch_personality", metadata: { isReadOnly: false } };
-    await run.call("switch_personality", { profile: "formal", content: lines(60) }, {}, tool);
+    const run = gate({ answer: async () => "No" });
+    await run.call("git_push", {}, {}, writeTool("git_push"));
+
     expect(run.requestConfirmation.mock.calls[0]![0]).toMatchObject({
-      question: "Confirm `switch_personality`?",
-      details: "Running switch_personality",
+      question: "Confirm git push of the current branch to remote `origin`?",
     });
   });
+});
 
-  // ADR-015: only what is hard to undo is asked about.
-  it.each<[string, string, Record<string, unknown>]>([
-    ["a new file of 200 lines", "file_write", { path: "notes/new.txt", content: lines(200) }],
-    ["a shell command the local review lets through", "shell_exec", { command: "dotnet build" }],
-    ["a commit", "git_commit", { message: "keep the notes" }],
-    ["a stash", "git_stash", { action: "push" }],
-    ["a branch", "git_branch", { action: "create", name: "notes" }],
-    ["a generator", "strada_create_module", { name: "Notes" }],
-  ])("does not ask about %s", async (_name, tool, input) => {
+describe("trust earned by yes answers", () => {
+  /** A task of this sender that deletes these loose files and ends as said. */
+  async function taskThatDeletes(run: ReturnType<typeof gate>, names: string[], end: "completed" | "failed", userId = SENDER) {
+    const id = run.task(userId);
+    for (const name of names) {
+      run.existing(`loose/${name}.txt`);
+      await run.call("file_delete", { path: `loose/${name}.txt` }, { runId: id });
+    }
+    if (end === "completed") run.tasks.complete(id as never, "Done.");
+    else run.tasks.fail(id as never, "broke");
+    return run.tasks.getStatus(id as never)!;
+  }
+  const askedBy = async (run: ReturnType<typeof gate>, work: () => Promise<unknown>) => {
+    const before = run.asked();
+    await work();
+    return run.asked() - before;
+  };
+
+  it("approves after three yes answers in completed tasks, and says so in the result", async () => {
     const run = gate();
-    await run.call(tool, input);
-
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+    await taskThatDeletes(run, ["1", "2", "3"], "completed");
+    let done: { result?: string } = {};
+    expect(await askedBy(run, async () => { done = await taskThatDeletes(run, ["4"], "completed"); })).toBe(0);
+    expect(done.result).toContain("Approved without asking");
   });
 
-  it.each<[string, string, Record<string, unknown>]>([
-    ["a delete", "file_delete", { path: "notes/a.txt" }],
-    ["a directory delete", "file_delete_directory", { path: "notes" }],
-    ["a rename", "file_rename", { old_path: "notes/a.txt", new_path: "notes/b.txt" }],
-    ["a push", "git_push", {}],
-    ["a reset", "git_reset", { mode: "hard" }],
-    ["a note of 60 lines", "vault_write_note", { path: "notes/a.md", content: lines(60) }],
-  ])("asks about %s", async (_name, tool, input) => {
-    const run = gate({ answer: async () => "No" });
-    // No git_reset tool ships with the product: this one says that it writes.
-    await run.call(tool, input, {}, { ...run.deleteTool, name: tool, metadata: { isReadOnly: false } });
-
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
-    expect(run.deleteTool.execute).not.toHaveBeenCalled();
+  it("counts no yes of a task that failed, and a failure starts the count again", async () => {
+    const run = gate();
+    await taskThatDeletes(run, ["1", "2"], "completed");
+    await taskThatDeletes(run, ["3"], "failed");
+    expect(await askedBy(run, () => taskThatDeletes(run, ["4", "5", "6"], "completed"))).toBe(3);
   });
 
-  it("asks before a file_write replaces a file, however small and however the path is spelled", async () => {
+  it("starts the count again after a no", async () => {
     const run = gate();
-    const absolute = run.existing("notes/a.txt");
-    const link = join(mkdtempSync(join(tmpdir(), "strada-chat-link-")), "project");
-    cleanups.push(() => rmSync(dirname(link), { recursive: true, force: true }));
-    symlinkSync(run.dir, link, "junction");
-    for (const path of ["notes/a.txt", "./notes/../notes/a.txt", absolute, join(link, "notes/a.txt")]) {
-      await run.call("file_write", { path, content: "after" });
+    await taskThatDeletes(run, ["1", "2"], "completed");
+    run.requestConfirmation.mockImplementationOnce(async () => "No");
+    await taskThatDeletes(run, ["3"], "completed");
+    expect(await askedBy(run, () => taskThatDeletes(run, ["4", "5", "6"], "completed"))).toBe(3);
+  });
+
+  it("is each person's own", async () => {
+    const run = gate();
+    await taskThatDeletes(run, ["1", "2", "3"], "completed");
+    expect(await askedBy(run, () => taskThatDeletes(run, ["4"], "completed", "sender-2"))).toBe(1);
+  });
+
+  it("covers three files of a task after three yes answers, ten after ten", async () => {
+    const run = gate();
+    await taskThatDeletes(run, ["1", "2", "3"], "completed");
+    expect(await askedBy(run, () => taskThatDeletes(run, ["4", "5", "6", "7"], "completed"))).toBe(1);
+    // Four answers so far; six more make ten.
+    for (let i = 0; i < 6; i++) {
+      run.requestConfirmation.mockClear();
+      await taskThatDeletes(run, [`a${i}`, `b${i}`, `c${i}`, `d${i}`], "completed");
+    }
+    expect(await askedBy(run, () =>
+      taskThatDeletes(run, Array.from({ length: 10 }, (_, i) => `z${i}`), "completed"))).toBe(0);
+  });
+
+  it("is never earned by a push", async () => {
+    const run = gate();
+    for (let i = 0; i < 4; i++) {
+      const id = run.task();
+      await run.call("git_push", {}, { runId: id }, writeTool("git_push"));
+      run.tasks.complete(id as never, "Done.");
     }
 
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(4);
+    expect(run.asked()).toBe(4);
   });
 
-  it("treats a file whose existence cannot be established as existing", async () => {
+  it("is kept beside the tasks, across a restart", async () => {
     const run = gate();
-    await run.call("file_write", { path: "../outside.txt", content: "after" });
+    await taskThatDeletes(run, ["1", "2", "3"], "completed");
 
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
-  });
+    vi.resetModules();
+    const loaded = await loadProcess();
+    const second = setup({ restart: { dir: run.dir, loaded } });
+    loaded.noteWaitingPerson(
+      second.tasks.submit(CHAT, "telegram", "delete the old notes", { userId: SENDER }),
+      { userId: SENDER, channelType: "telegram" },
+    );
+    put(run.dir, "notes/a.txt");
+    await second.settled();
 
-  it("looks for the file in the workspace the run writes to", async () => {
-    const run = gate();
-    const lease = mkdtempSync(join(tmpdir(), "strada-chat-lease-"));
-    cleanups.push(() => rmSync(lease, { recursive: true, force: true }));
-    run.existing("notes/only-in-project.txt");
-    run.existing("notes/only-in-lease.txt", lease);
-    const inLease = { workspaceLease: { path: lease } };
-
-    await run.call("file_write", { path: "notes/only-in-project.txt", content: "new here" }, inLease);
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    await run.call("file_write", { path: "notes/only-in-lease.txt", content: "after" }, inLease);
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
-  });
-
-  const edit = (count: number) => ({
-    tool: "file_edit",
-    input: { path: "notes/a.txt", old_string: "a", new_string: lines(count) },
-  });
-
-  it("asks nothing about a batch whose every step would run unasked", async () => {
-    const run = gate();
-    run.holds("batch_execute", "file_edit", "file_write", "git_commit", "shell_exec");
-    // Together the edits are over the line count; no step of the batch is.
-    await run.call("batch_execute", {
-      operations: [
-        edit(30),
-        edit(30),
-        { tool: "file_write", input: { path: "notes/new.txt", content: lines(200) } },
-        { tool: "shell_exec", input: { command: "dotnet build" } },
-        { tool: "git_commit", input: { message: "keep the notes" } },
-      ],
-    });
-
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
-  });
-
-  it("asks once about a batch with a step it would ask about", async () => {
-    const run = gate();
-    run.holds("batch_execute", "file_edit", "file_write");
-    run.existing("notes/a.txt");
-    await run.call("batch_execute", {
-      operations: [edit(3), deleteCallOp("a"), deleteCallOp("b")],
-    });
-    await run.call("batch_execute", { operations: [edit(3), edit(80)] });
-    await run.call("batch_execute", {
-      operations: [{ tool: "file_write", input: { path: "notes/a.txt", content: "after" } }],
-    });
-
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(3);
-  });
-
-  it("judges a chain by its steps as it does a batch", async () => {
-    const run = gate();
-    run.holds("file_write");
-    run.existing("notes/a.txt");
-    const chain = (name: string, path: string) => ({
-      ...run.deleteTool,
-      name,
-      plannedOperations: () => [{ tool: "file_write", input: { path, content: "after" }, unresolved: [] }],
-    });
-    await run.call("notes_add", {}, {}, chain("notes_add", "notes/new.txt"));
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    await run.call("notes_replace", {}, {}, chain("notes_replace", "notes/a.txt"));
-    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
-  });
-
-  // An automatic retry of a task that got no yes has nobody to ask.
-  it("denies a held run only what would have been asked about", async () => {
-    const run = gate();
-    run.existing("notes/a.txt");
-    const retry = `${run.taskRunId}_retry`;
-    run.storage.save({
-      id: retry, chatId: CHAT, channelType: "telegram", title: "retry", prompt: "retry",
-      status: TaskStatus.executing, progress: [], createdAt: Date.now(), updatedAt: Date.now(),
-    } as never);
-    run.storage.setWriteWithheld(retry, true);
-    const held = { runId: retry };
-
-    await run.call("shell_exec", { command: "dotnet build" }, held);
-    await run.call("file_write", { path: "notes/new.txt", content: lines(200) }, held);
-    await run.call("file_edit", { path: "notes/a.txt", old_string: "a", new_string: "b" }, held);
-    await run.call("git_commit", { message: "keep the notes" }, held);
-    expect(run.deleteTool.execute).toHaveBeenCalledTimes(4);
-
-    await run.call("file_delete", { path: "notes/a.txt" }, held);
-    await run.call("file_write", { path: "notes/a.txt", content: "after" }, held);
-    await run.call("git_push", {}, held);
-    await run.call("file_edit", { path: "notes/a.txt", old_string: "a", new_string: lines(80) }, held);
-
-    expect(run.requestConfirmation).not.toHaveBeenCalled();
-    expect(run.deleteTool.execute).toHaveBeenCalledTimes(4);
+    expect(second.requestConfirmation).not.toHaveBeenCalled();
+    expect(second.deleteTool.execute).toHaveBeenCalledTimes(1);
   });
 });
