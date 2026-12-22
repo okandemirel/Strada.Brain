@@ -69,6 +69,8 @@ const ADMIN_HEADER_RE =
 const RECORD_HEADER_RE = /^(?:version|revision|date|change(?:log)?|milestone|sprint|sürüm|tarih)$/iu;
 /** A period of the game or of the plan: the second column says which. */
 const PERIOD_HEADER_RE = /^(?:week|phase|hafta)$/iu;
+/** Beside a period, a column of prose about the work. */
+const DESCRIBES_THE_WORK_RE = /^(?:description|summary|details|activity|activities|work|output|açıklama)$/iu;
 /** A version ("v0.2") or a plan's period ("Week 1") is not when an element arrives. */
 const NOT_AN_ARRIVAL_RE = /^(?:v\s?\d|(?:week|sprint|version|ver|rev|phase|hafta)\b)/i;
 /** "1.0" is a version in a change history and a world and level anywhere else. */
@@ -90,7 +92,8 @@ function pipeTableKind(header: string): "schedule" | "other" | "unknown" {
   const [first = "", second = ""] = cells;
   if (UNLOCK_HEADER_RE.test(first) || ELEMENT_HEADER_RE.test(second) || UNLOCK_HEADER_RE.test(second)) return "schedule";
   if (RECORD_HEADER_RE.test(first) || ADMIN_HEADER_RE.test(second)) return "other";
-  return PERIOD_HEADER_RE.test(first) ? "schedule" : "unknown";
+  if (!PERIOD_HEADER_RE.test(first)) return "unknown";
+  return DESCRIBES_THE_WORK_RE.test(second) ? "other" : "schedule";
 }
 
 /** Do the rows of the table around line `at` read as a history of changes? */

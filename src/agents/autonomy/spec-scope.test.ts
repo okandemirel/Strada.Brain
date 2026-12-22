@@ -520,6 +520,7 @@ describe("an ordinary element schedule is read, whatever numbers its rows", () =
     ["a history whose later row reads as a change", "| 1.0 | Economy pass |\n| 1.1 | Removed the dusk mode |"],
     ["a phase plan", table("| Phase | Goal |", "| Phase 1 | Grey-box the pond |")],
     ["a numbered task list", table("| # | Task |", "| 1 | Plant the quince |")],
+    ["a phase description", table("| Phase | Description |", "| Phase 1 | Grey-box the pond |")],
   ])("%s demands no element", (_what, doc) => {
     expect(extractScheduledElements(doc)).toEqual([]);
   });
