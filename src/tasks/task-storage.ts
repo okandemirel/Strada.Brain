@@ -14,7 +14,7 @@ import type { Task, TaskId, ProgressEntry } from "./types.js";
 import { ChatWorkStore, keepChatWorkIn, releaseChatWork } from "./chat-work-store.js";
 import { TaskStatus } from "./types.js";
 import { parseRunIntegrity } from "./test-verdict.js";
-import { systemInterrupted } from "./interruption.js";
+import { SUPERSEDED_BY_RETRY, systemInterrupted } from "./interruption.js";
 import type { TaskOrigin } from "../daemon/daemon-types.js";
 import type { Attachment } from "../channels/channel.interface.js";
 import type { MessageContent } from "../agents/providers/provider-core.interface.js";
@@ -228,8 +228,8 @@ export class TaskStorage {
   updateError(id: TaskId, error: string): void {
     this.ensureConnection();
     this.getStmt("updateError").run(error, TaskStatus.failed, Date.now(), Date.now(), id);
-    // A restart or a shutdown writes its interruption here too; the task did not fail.
-    if (!systemInterrupted(error)) this.chatWork!.settle(id, "failed");
+    // A restart, a shutdown and /retry write their reason here too; the task did not fail.
+    if (!systemInterrupted(error) && error !== SUPERSEDED_BY_RETRY) this.chatWork!.settle(id, "failed");
   }
 
   updateBlocked(id: TaskId, result: string): void {

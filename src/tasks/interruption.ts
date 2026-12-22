@@ -18,6 +18,9 @@ export const SYSTEM_INTERRUPTION_MARKER = "[strada:interrupted=system]";
 /** The abort reason the executor uses when the process itself is going away. */
 export const SHUTDOWN_ABORT_REASON = "shutting down";
 
+/** What /retry writes on the blocked task it reruns: set aside, not failed. */
+export const SUPERSEDED_BY_RETRY = "superseded by /retry resubmission";
+
 /** Did the SYSTEM stop this task — not the task reporting the word? */
 export function systemInterrupted(text: string | undefined): boolean {
   return (text ?? "").trimStart().startsWith(SYSTEM_INTERRUPTION_MARKER);

@@ -30,6 +30,9 @@ import {
   type Verdict,
 } from "./write-judge.js";
 
+/** The button's value, or what a person types for it on a text channel. */
+const YES = /^(?:yes|y|evet|e)$/i;
+
 // ─── Whose work a run is ──────────────────────────────────────────────────────
 
 /** What the orchestrator of a chat run lends the judge. A sub-agent's writes are asked over its parent's. */
@@ -492,14 +495,14 @@ export async function requestWriteConfirmation(
     }
   }
 
-  if (wait.why) details = `${details}\nAsked because it ${wait.why}.`;
+  if (wait.why) details = `${details}\nWhy this is asked: ${wait.why}.`;
 
   const response = await answerOrNone(
     () => channel.requestConfirmation({ chatId, userId, question, options: ["Yes", "No"], details }),
     wait.signal,
   );
 
-  if (response === "Yes") return "approved";
+  if (YES.test(response.trim())) return "approved";
   // A confirmation that timed out (e.g. the web portal tab was closed, so no
   // client ever saw the question) is NOT a human saying no — reporting it as
   // "cancelled by user" was a lie that also read as non-retryable guidance.

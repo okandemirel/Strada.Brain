@@ -135,6 +135,7 @@ import {
 } from "../security/read-only-guard.js";
 import type { TaskId, TaskProgressSignal, TaskUsageEvent } from "../tasks/types.js";
 import { SYSTEM_RUN_CHANNELS } from "../tasks/types.js";
+import { SUPERSEDED_BY_RETRY } from "../tasks/interruption.js";
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import type { TaskCheckpointStore, PendingTaskCheckpoint } from "../tasks/task-checkpoint-store.js";
 import { buildTaskProgressSummary, type ProgressLanguage } from "../tasks/progress-signals.js";
@@ -2697,7 +2698,7 @@ export class Orchestrator {
       if (!prompt) {
         return { status: "error", reason: "blocked task has no prompt to resubmit" };
       }
-      this.taskManager?.fail(taskId, "superseded by /retry resubmission");
+      this.taskManager?.fail(taskId, SUPERSEDED_BY_RETRY);
       // Rerun where the task ran, as continueFromCheckpoint does: on the web
       // channel chatId is one connection and the conversation is the profile,
       // so without it goal trees and execution memory are keyed by the
@@ -4757,10 +4758,6 @@ export class Orchestrator {
     input: Record<string, unknown>,
     mode: ToolExecutionMode,
     options: ToolExecutionOptions,
-    // audited 2026-09-02: true on the user_confirm branch, where a human (not
-    // the LLM shell reviewer) is the arbiter of shell commands. The local,
-    // deterministic rules below still apply; only the shell arbitration moves.
-    humanConfirms: boolean = false,
   ): Promise<SelfManagedWriteReview> | SelfManagedWriteReview {
     // The same second dispatch path as batch_execute, under names nobody can
     // list: a synthesized chain runs each step through ToolRegistry.execute.
@@ -4772,7 +4769,7 @@ export class Orchestrator {
       if (chain.kind === "unreviewable") {
         return { approved: false, reason: `chain cannot be reviewed: ${chain.reason}; run its steps as separate calls` };
       }
-      return this.reviewBatchedOperations(chatId, chain.operations, mode, options, humanConfirms);
+      return this.reviewBatchedOperations(chatId, chain.operations, mode, options);
     }
     switch (toolName) {
       case "shell_exec": {
@@ -4782,11 +4779,6 @@ export class Orchestrator {
         const command = normalizeShellCommandForReview(input["command"]);
         if (!command) {
           return { approved: false, reason: "shell command is missing" };
-        }
-        if (humanConfirms) {
-          // Destructive-shaped commands reach the confirmation prompt through
-          // isDestructiveOperation (direct call or batch), so the human decides.
-          return { approved: true };
         }
         // A destructive ACT is refused outright; a command that merely carries
         // an execution SHAPE (a subshell, an interpreter one-liner) goes to the
@@ -4872,7 +4864,7 @@ export class Orchestrator {
         if (parsed.kind === "unreviewable") {
           return { approved: false, reason: `batch cannot be reviewed: ${parsed.reason}` };
         }
-        return this.reviewBatchedOperations(chatId, parsed.operations, mode, options, humanConfirms);
+        return this.reviewBatchedOperations(chatId, parsed.operations, mode, options);
       }
       default:
         return { approved: true };
@@ -4990,7 +4982,6 @@ export class Orchestrator {
     operations: readonly BatchOperation[],
     mode: ToolExecutionMode,
     options: ToolExecutionOptions,
-    humanConfirms: boolean = false,
   ): Promise<SelfManagedWriteReview> {
     for (const operation of operations) {
       // Reads inside a batch are as free as reads outside one.
@@ -5002,7 +4993,6 @@ export class Orchestrator {
         operation.input,
         mode,
         options,
-        humanConfirms,
       );
       if (!review.approved) {
         return {

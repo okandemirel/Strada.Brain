@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
 import type { ProviderResponse } from "../agents/providers/provider-core.interface.js";
-import { markSystemInterruption } from "./interruption.js";
+import { markSystemInterruption, SUPERSEDED_BY_RETRY } from "./interruption.js";
 
 vi.mock("../agents/context/strada-knowledge.js", () => ({
   STRADA_SYSTEM_PROMPT: "Test system prompt.",
@@ -921,6 +921,54 @@ describe("trust earned by yes answers", () => {
     await taskThatDeletes(run, ["1", "2"], "completed");
     await taskThatDeletes(run, ["3"], "failed");
     expect(await askedBy(run, () => taskThatDeletes(run, ["4", "5", "6"], "completed"))).toBe(3);
+  });
+
+  /** A task that deletes one loose file under a yes and stops blocked. */
+  async function blocked(run: ReturnType<typeof gate>, name: string) {
+    const id = run.task(SENDER);
+    run.existing(`loose/${name}.txt`);
+    await run.call("file_delete", { path: `loose/${name}.txt` }, { runId: id });
+    run.tasks.block(id as never, "needs another try");
+    return id;
+  }
+
+  it("counts the yes of a task that blocked once its retry completes", async () => {
+    const run = gate();
+    for (const name of ["1", "2", "3"]) {
+      const retry = run.tasks.retryTask(await blocked(run, name) as never)!;
+      run.tasks.complete(retry.id, "Done.");
+    }
+    expect(await askedBy(run, () => taskThatDeletes(run, ["4"], "completed"))).toBe(0);
+  });
+
+  it("counts nothing for a blocked task whose retry failed, and starts again", async () => {
+    const run = gate();
+    await taskThatDeletes(run, ["1", "2"], "completed");
+    const retry = run.tasks.retryTask(await blocked(run, "3") as never)!;
+    run.tasks.fail(retry.id, "broke");
+    // Still at two without the failure, so one more yes would have been enough.
+    await taskThatDeletes(run, ["4"], "completed");
+    expect(await askedBy(run, () => taskThatDeletes(run, ["5"], "completed"))).toBe(1);
+  });
+
+  it("is not lost when /retry sets a blocked task aside", async () => {
+    const run = gate();
+    await taskThatDeletes(run, ["1", "2", "3"], "completed");
+    run.tasks.fail(await blocked(run, "4") as never, SUPERSEDED_BY_RETRY);
+    expect(await askedBy(run, () => taskThatDeletes(run, ["5"], "completed"))).toBe(0);
+  });
+
+  it.each(["yes", "Y", "Evet"])("takes a typed %s for a yes", async (answer) => {
+    const run = gate();
+    run.requestConfirmation.mockImplementation(async () => answer);
+    await taskThatDeletes(run, ["1", "2", "3"], "completed");
+    expect(await askedBy(run, () => taskThatDeletes(run, ["4"], "completed"))).toBe(0);
+  });
+
+  it("says why it asks in a sentence that reads", async () => {
+    const run = gate();
+    await taskThatDeletes(run, ["1"], "completed");
+    expect(run.requestConfirmation.mock.calls[0]![0].details).toContain("Why this is asked: deletes loose/1.txt");
   });
 
   it("starts the count again after a no", async () => {

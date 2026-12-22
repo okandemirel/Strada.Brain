@@ -152,13 +152,17 @@ export class ChatWorkStore {
   /**
    * The task has ended. Completed: its yes answers count, and what trust
    * approved is returned as a line for the final message. Failed: every kind it
-   * used starts again. A task that ends neither way counts for nothing.
+   * used starts again. An attempt of the same request that blocked, or was
+   * interrupted or set aside, ended neither way: it shares the outcome of the
+   * attempt that ends. A cancelled one counts for nothing.
    */
   settle(taskId: string, outcome: "completed" | "failed"): string | undefined {
-    const uses = this.db.prepare("SELECT project, person, kind, yes, paths FROM chat_task_use WHERE task_id = ?")
-      .all(taskId) as Use[];
+    const uses: Use[] = [];
+    for (const id of [taskId, ...this.earlierAttempts(taskId)]) {
+      uses.push(...(this.db.prepare("SELECT project, person, kind, yes, paths FROM chat_task_use WHERE task_id = ?").all(id) as Use[]));
+      this.db.prepare("DELETE FROM chat_task_use WHERE task_id = ?").run(id);
+    }
     if (uses.length === 0) return undefined;
-    this.db.prepare("DELETE FROM chat_task_use WHERE task_id = ?").run(taskId);
     const trusted = new Map<TrustKind, number>();
     for (const use of uses) {
       if (!isTrustKind(use.kind)) continue;
@@ -179,6 +183,18 @@ export class ChatWorkStore {
     if (trusted.size === 0) return undefined;
     const what = [...trusted].map(([kind, count]) => `${count} ${KIND_NAMES[kind]}`).join(", ");
     return `Approved without asking, from your earlier yes answers: ${what}. (/autonomous trust)`;
+  }
+
+  /** Tasks of the same request that stopped without an outcome of their own. */
+  private earlierAttempts(taskId: string): string[] {
+    if (!this.hasTasks) return [];
+    const rows = this.db.prepare(
+      "SELECT DISTINCT u.task_id AS id FROM chat_task_use u " +
+      "JOIN chat_task other ON other.task_id = u.task_id JOIN chat_task mine ON mine.root = other.root " +
+      "JOIN tasks t ON t.id = u.task_id " +
+      "WHERE mine.task_id = ? AND u.task_id <> mine.task_id AND t.status IN ('blocked', 'failed')",
+    ).all(taskId) as { id: string }[];
+    return rows.map((row) => row.id);
   }
 
   /** A change was undone in the change review: the kinds that approved it start again. */
