@@ -103,17 +103,18 @@ describe("an order to build and deliver is a clear request", () => {
     expect(shared(text, GDD)).toEqual(atOnce(GDD));
   });
 
-  it.each(["Here is the GDD, build it", "Here's our GDD. Please develop the whole game."])("%s, under any file name", (text) => {
+  it.each([
+    "Here is the GDD, build it",
+    "Here's our GDD. Please develop the whole game.",
+    "Bu oyunu baştan sona geliştirip test edip build edip cihaza kur",
+    "I want this game built",
+  ])("%s, under any file name", (text) => {
     expect(shared(text, "Harbor_Light.txt")).toEqual(atOnce("Harbor_Light.txt"));
   });
 });
 
 describe("an order that is not plainly about the design is confirmed", () => {
-  it.each([
-    "Bu oyunu baştan sona geliştirip test edip build edip cihaza kur",
-    "Develop this end to end, test it and install it on my phone",
-    "I want this game built",
-  ])("%s (a file that does not say it is a design)", (text) => {
+  it.each(["Develop this end to end, test it and install it on my phone", "Bunu baştan sona yap, test et ve telefonuma kur"])("%s (a file that does not say it is a design)", (text) => {
     expect(shared(text, "Harbor_Light.txt")).toEqual(atTheGate("Harbor_Light.txt"));
   });
 
@@ -134,8 +135,11 @@ describe("an order that is not plainly about the design is confirmed", () => {
     expect(shared(text, GDD)).toBeUndefined();
   });
 
-  it("an order about a file that is neither a design nor the game stays a task", () => {
-    expect(shared("Implement this", "feature.txt")).toBeUndefined();
+  it.each([
+    ["Implement this", "feature.txt"],
+    ["Oyunu test edip cihaza kur", "profile.txt"],
+  ])("%s (%s) is no order to build the game, and stays a task", (text, name) => {
+    expect(shared(text, name)).toBeUndefined();
   });
 });
 

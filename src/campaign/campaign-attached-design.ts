@@ -22,7 +22,7 @@ import {
 import { captionForm, SAYS_SOMETHING_ELSE_RE } from "./campaign-caption.js";
 import { DELIVERY_STEPS_RE } from "./campaign-delivery-order.js";
 
-/** An order speaks of the game when it names it, or says how far the build goes. */
+/** An order to build "the game" is clear whatever the file that came with it is called. */
 const NAMES_THE_GAME_RE = /(?<![\p{L}])(?:game|oyun\p{L}*)(?![\p{L}])/iu;
 
 /**
@@ -162,9 +162,9 @@ export function attachedDesignIntent(msg: IncomingMessage, text: string): Campai
 /** What the caption asks of the design it carried: a build, a confirmation, or (undefined) something else. */
 function captionIntent(design: { name: string; gddText: string }, text: string): Extract<CampaignIntent, { kind: "gdd-attachment" }> | undefined {
   const prose = proseOf(withoutMarkup(text));
-  // ONLY A CLEAR REQUEST BUILDS AT ONCE: a whole-game build, or, beside a
-  // document that is plainly the design, no words of one's own — nothing,
-  // a label, or an order to build it. A GDD in the file's name was enough
+  // ONLY A CLEAR REQUEST BUILDS AT ONCE: a whole-game build, an order to
+  // build the game, or, beside a document that is plainly the design, no
+  // words of one's own — nothing, a label, or an order to build it. A GDD in the file's name was enough
   // before, so a question or a report with the design attached started the
   // build.
   // …AND ONLY A WHOLE-GAME BUILD IS ONE. An adverb or a causative is none:
@@ -174,16 +174,17 @@ function captionIntent(design: { name: string; gddText: string }, text: string):
   const form = captionForm(text, design.name);
   const isDesign = nameSaysDesign(design.name) || speaksOfTheGdd(prose);
   const built: CampaignIntent = { kind: "gdd-attachment", gddText: design.gddText, sourceName: design.name };
-  if (request === "firm" || (isDesign && form !== "other")) return built;
-  // …AN ORDER TO BUILD THE GAME FROM A FILE THAT DOES NOT SAY IT IS THE
-  // DESIGN is confirmed: "Implement this" beside one stays the user's task.
-  const ordersTheGame = form === "order" && (BUILD_INTENT_RE.test(prose) || NAMES_THE_GAME_RE.test(prose));
+  if (request === "firm" || (isDesign && form !== "other") || (form === "order" && NAMES_THE_GAME_RE.test(prose))) return built;
+  // …AN ORDER THAT SAYS HOW FAR TO GO BUT NOT WHAT "THIS" IS, beside a file
+  // that does not say it is the design, is confirmed: "Implement this" stays
+  // the user's task.
+  const ordersToTheEnd = form === "order" && BUILD_INTENT_RE.test(prose);
   // What the message says beyond the delivery steps of a build it asks for.
   const said = BUILD_INTENT_RE.test(prose) ? prose.replace(DELIVERY_STEPS_RE, " ") : prose;
   const asksForWork = WORK_ON_DOCUMENT_RE.test(said);
   // …ONE ASKED FOR TENTATIVELY, OR REPORTED, IS CONFIRMED AT THE GATE, and
   // so is a document sent with no words that does not say it is a design.
-  if (ordersTheGame || (request === "tentative" && !asksForWork) || form === "empty") return { ...built, confirm: true };
+  if (ordersToTheEnd || (request === "tentative" && !asksForWork) || form === "empty") return { ...built, confirm: true };
   // …AND WHAT IS LEFT BESIDE A DESIGN IS UNCLEAR, SO IT IS ASKED ABOUT,
   // unless it is work on the document, a question, a report, a build turned
   // down ("Don't build it from this yet") or other work. Anything else beside
