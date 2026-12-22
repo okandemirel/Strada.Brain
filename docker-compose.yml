@@ -7,6 +7,11 @@
 #   docker compose down                         # Stop all services
 #   docker compose logs -f strada-brain         # View logs
 #
+# nginx publishes the portal behind a password. Create it before the first start
+# (nginx refuses to start without it; docs/deployment/docker-compose.md):
+#   mkdir -p nginx/auth
+#   printf 'operator:%s\n' "$(openssl passwd -apr1)" > nginx/auth/htpasswd
+#
 # Development (hot reload, no nginx) is an explicit second file, never an
 # auto-loaded docker-compose.override.yml (OPS-5):
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
@@ -258,6 +263,14 @@ services:
     hostname: nginx
     restart: unless-stopped
     
+    # No password file, no published portal. The check is here rather than a
+    # required-variable interpolation, for the reason given on grafana below.
+    # No password ships with the stack.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - '[ -f /etc/nginx/auth/htpasswd ] && [ -s /etc/nginx/auth/htpasswd ] || { echo "Strada portal password file is missing or empty. Create nginx/auth/htpasswd, readable by the nginx user, with one line user:hash, the hash from openssl passwd -apr1 (docs/deployment/docker-compose.md)." >&2; exit 1; }; exec /docker-entrypoint.sh nginx -g "daemon off;"'
+
     environment:
       - NGINX_ENTRYPOINT_QUIET_LOGS=1
     
@@ -272,6 +285,14 @@ services:
         target: /etc/nginx/nginx.conf
         read_only: true
       
+      # Portal password (you create it; none is shipped)
+      - type: bind
+        source: ${NGINX_AUTH_PATH:-./nginx/auth}
+        target: /etc/nginx/auth
+        read_only: true
+        bind:
+          create_host_path: true
+
       # SSL certificates
       - type: bind
         source: ${SSL_CERT_PATH:-./nginx/ssl}

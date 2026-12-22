@@ -106,3 +106,69 @@ describe("nginx.conf hardening (OPS-19)", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+/** A server block's text, and that text with its `location { … }` blocks cut out. */
+function httpsServer(): { all: string; topLevel: string } {
+  const all = active.slice(active.indexOf("listen 443"));
+  return { all, topLevel: all.replace(/location\s+[^{}]+\{[^{}]*\}/g, "") };
+}
+
+/** Every `location <spec> { body }` of a config slice; no location here nests another. */
+function allLocations(source: string): Array<{ spec: string; body: string }> {
+  return [...source.matchAll(/location\s+([^{}]+?)\s*\{([^{}]*)\}/g)].map((m) => ({ spec: m[1]!, body: m[2]! }));
+}
+
+/**
+ * authz-trust-004. The portal trusts the first identity it issues as the owner
+ * and has no login of its own, and the shipped proxy asked for none.
+ */
+describe("nginx.conf asks for credentials (authz-trust-004)", () => {
+  it("requires a password from the operator's file for every location of the HTTPS server", () => {
+    const { topLevel } = httpsServer();
+    expect(topLevel).toMatch(/^\s*auth_basic\s+"[^"]+";/m);
+    expect(topLevel).toMatch(/^\s*auth_basic_user_file\s+\/etc\/nginx\/auth\/htpasswd;/m);
+  });
+
+  it("lifts it only for the health checks and the address-restricted metrics", () => {
+    const { all } = httpsServer();
+    const open = allLocations(all).filter((l) => /\bauth_basic\s+off;/.test(l.body));
+    expect(open.map((l) => l.spec).sort()).toEqual(["/metrics", "= /health", "= /nginx-health"]);
+    expect(open.find((l) => l.spec === "/metrics")!.body).toMatch(/deny\s+all;/);
+    expect(all).not.toMatch(/\bsatisfy\s+any\b/);
+    // Nothing overrides it with another realm or password file.
+    for (const { spec, body } of allLocations(all)) {
+      expect(body.replace(/\bauth_basic\s+off;/g, ""), spec).not.toMatch(/\bauth_basic/);
+    }
+  });
+
+  it("sends the unauthenticated health check to the backend's /health and nowhere else", () => {
+    // Without a URI in proxy_pass nginx forwards the request line as sent,
+    // which the backend can read as another route than the location matched.
+    const health = allLocations(active).filter((l) => l.spec.endsWith("/health") && !l.spec.endsWith("nginx-health"));
+    expect(health.length).toBeGreaterThanOrEqual(2);
+    for (const { spec, body } of health) {
+      expect(spec).toBe("= /health");
+      expect(body).toMatch(/proxy_pass\s+http:\/\/strata_backend\/health;/);
+      // The query is appended to that URI, and the web channel answers its
+      // health check only for the bare path.
+      expect(body).toMatch(/set\s+\$args\s+"";/);
+    }
+  });
+
+  it("proxies nothing but the health check over plain HTTP", () => {
+    const http = active.slice(active.indexOf("listen 80"), active.indexOf("listen 443"));
+    expect(allLocations(http).filter((l) => l.body.includes("proxy_pass")).map((l) => l.spec)).toEqual(["= /health"]);
+  });
+
+  it("keeps the proxy password away from the application", () => {
+    // The web channel forwards a request's Authorization header to the
+    // dashboard in place of the dashboard token.
+    const proxied = allLocations(httpsServer().all).filter(
+      (l) => l.body.includes("strata_backend") && l.spec !== "= /health",
+    );
+    expect(proxied.map((l) => l.spec).sort()).toEqual(["/", "/api/", "/ws"]);
+    for (const { spec, body } of proxied) {
+      expect(body, spec).toMatch(/proxy_set_header\s+Authorization\s+"";/);
+    }
+  });
+});

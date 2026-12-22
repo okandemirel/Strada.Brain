@@ -198,6 +198,15 @@ run_pre_checks() {
         log WARN "Missing optional/required variables: ${missing_vars[*]}"
     fi
 
+    # The portal password. nginx refuses to start without it, which a deploy
+    # would otherwise learn only after stopping the running stack.
+    local auth_dir="${NGINX_AUTH_PATH:-$(env_file_value NGINX_AUTH_PATH "$ENV_FILE")}"
+    auth_dir="${auth_dir:-./nginx/auth}"
+    [[ "$auth_dir" == /* ]] || auth_dir="$PROJECT_ROOT/$auth_dir"
+    if [[ ! -f "$auth_dir/htpasswd" || ! -s "$auth_dir/htpasswd" ]]; then
+        error_exit "No portal password file at $auth_dir/htpasswd (nothing was stopped). Create it with one line user:hash, the hash from openssl passwd -apr1; see docs/deployment/docker-compose.md."
+    fi
+
     # Validate Unity project path
     local unity_project_path
     unity_project_path="$(env_file_value UNITY_PROJECT_PATH "$ENV_FILE")"

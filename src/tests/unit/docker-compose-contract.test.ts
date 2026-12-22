@@ -372,3 +372,20 @@ describe("docker-compose.yml loads without optional-profile secrets", () => {
     expect(compose).toMatch(/GF_SECURITY_ADMIN_PASSWORD" \] \|\| \{ echo "GRAFANA_ADMIN_PASSWORD must be set/);
   });
 });
+
+describe("the portal password is the operator's own (authz-trust-004)", () => {
+  const block = serviceBlock(compose, "nginx").join("\n");
+
+  it("mounts the operator's password directory read-only into nginx", () => {
+    expect(block).toMatch(
+      /source: \$\{NGINX_AUTH_PATH:-\.\/nginx\/auth\}\s+target: \/etc\/nginx\/auth\s+read_only: true/,
+    );
+  });
+
+  it("keeps the password file out of git and out of the image build context", () => {
+    for (const ignore of [".gitignore", ".dockerignore"]) {
+      const lines = readFileSync(path.join(repoRoot, ignore), "utf8").split(/\r?\n/);
+      expect(lines, ignore).toContain("nginx/auth/");
+    }
+  });
+});

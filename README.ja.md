@@ -1161,6 +1161,8 @@ docker-compose up -d
 
 `docker-compose.yml` にはアプリケーション、モニタリングスタック、nginx リバースプロキシが含まれています。
 
+nginx は、事前に作成したパスワードを要求してポータルを公開します（パスワードファイルがないと起動しません。既存の環境はアップグレード時にこの手順が必要です）。[デプロイガイド](docs/deployment/docker-compose.md#portal-password)を参照してください。
+
 ### デーモンモード
 
 ```bash

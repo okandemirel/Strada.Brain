@@ -1144,6 +1144,8 @@ docker-compose up -d
 
 `docker-compose.yml` 包含应用程序、监控栈和 nginx 反向代理。
 
+nginx 仅在要求密码后才公开门户，密码文件需要您事先创建（没有它 nginx 不会启动；现有部署在升级时需要完成此步骤）：请参阅[部署指南](docs/deployment/docker-compose.md#portal-password)。
+
 ### 守护进程模式
 
 ```bash

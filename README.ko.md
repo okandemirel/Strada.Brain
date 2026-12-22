@@ -1141,6 +1141,8 @@ docker-compose up -d
 
 `docker-compose.yml`에는 애플리케이션, 모니터링 스택, nginx 리버스 프록시가 포함되어 있습니다.
 
+nginx는 먼저 만들어 둔 비밀번호를 요구한 뒤에만 포털을 공개합니다(비밀번호 파일이 없으면 시작하지 않으며, 기존 배포는 업그레이드할 때 이 단계가 필요합니다). [배포 가이드](docs/deployment/docker-compose.md#portal-password)를 참고하세요.
+
 ### 데몬 모드
 
 ```bash

@@ -120,6 +120,8 @@ const projects: string[] = [];
 interface ProjectOptions {
   envFile?: string;
   bsdDf?: boolean;
+  /** Where the portal's password file goes; null writes none. */
+  authDir?: string | null;
   /** Extra path component under the temp root, to make the project path long. */
   nest?: string;
 }
@@ -137,6 +139,11 @@ function makeProject(
   copyFileSync(path.join(repoRoot, "scripts", "deploy.sh"), path.join(root, "scripts", "deploy.sh"));
   copyFileSync(path.join(repoRoot, "docker-compose.yml"), path.join(root, "docker-compose.yml"));
   writeFileSync(path.join(root, ".env"), envFile, "utf8");
+  if (options.authDir !== null) {
+    const authDir = path.join(root, options.authDir ?? path.join("nginx", "auth"));
+    mkdirSync(authDir, { recursive: true });
+    writeFileSync(path.join(authDir, "htpasswd"), "operator:$apr1$test$hash\n", "utf8");
+  }
   writeFileSync(path.join(root, "bin", "docker"), STUB_DOCKER, { encoding: "utf8", mode: 0o755 });
   if (options.bsdDf) writeFileSync(path.join(root, "bin", "df"), STUB_BSD_DF, { encoding: "utf8", mode: 0o755 });
   return { root, stubLog: path.join(root, "docker-calls.log") };
@@ -297,6 +304,63 @@ describe.skipIf(process.platform === "win32")("scripts/deploy.sh", () => {
     expect(output).toContain("strada-memory.tar.gz");
     expect(readdirSync(live)).toEqual(["memory.db"]);
     expect(readFileSync(path.join(live, "memory.db"), "utf8")).toBe("current");
+  });
+
+  // Without the password file nginx refuses to start: an upgrade found that out
+  // only after the running stack had been taken down.
+  it("refuses before stopping anything when the portal password file is missing", () => {
+    const project = makeProject({ authDir: null });
+    const { status, output, calls } = runDeploy(project, ["-f", "-b"]);
+    expect(status).not.toBe(0);
+    expect(output).toContain("No portal password file");
+    expect(calls.filter((call) => / (down|build|up)( |$)/.test(call))).toEqual([]);
+  });
+
+  it("finds the password file where NGINX_AUTH_PATH in the env file points", () => {
+    const project = makeProject({
+      authDir: "secrets",
+      envFile: "ANTHROPIC_API_KEY=sk-test\nTELEGRAM_BOT_TOKEN=123:abc\nNGINX_AUTH_PATH=./secrets\n",
+    });
+    const { status, output } = runDeploy(project, ["-c"], { NGINX_AUTH_PATH: "" });
+    expect(status, output).toBe(0);
+  });
+
+  /** The nginx service's startup command as compose would run it, against `authDir`. */
+  function runNginxGuard(authDir: string) {
+    const compose = readFileSync(path.join(repoRoot, "docker-compose.yml"), "utf8");
+    const nginx = compose.split(/^ {2}nginx:$/m)[1]!.split(/^ {2}[a-z]/m)[0]!;
+    const command = /entrypoint:\n\s+- \/bin\/sh\n\s+- -c\n\s+- '(.*)'\n/.exec(nginx)?.[1];
+    expect(command, "the nginx service has no startup check").toBeDefined();
+    const script = command!
+      .replaceAll("''", "'")
+      .replaceAll("/etc/nginx/auth", authDir)
+      .replace("exec /docker-entrypoint.sh", "echo started:");
+    const result = spawnSync("sh", ["-c", script], { encoding: "utf8" });
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  }
+
+  it("does not start nginx without a password file, and says how to make one", () => {
+    const project = makeProject({ authDir: null });
+    const authDir = path.join(project.root, "auth");
+    mkdirSync(authDir);
+    const refusals = [runNginxGuard(authDir)];
+    writeFileSync(path.join(authDir, "htpasswd"), "");
+    refusals.push(runNginxGuard(authDir));
+    rmSync(path.join(authDir, "htpasswd"));
+    mkdirSync(path.join(authDir, "htpasswd"));
+    refusals.push(runNginxGuard(authDir));
+    for (const { status, stdout, stderr } of refusals) {
+      expect(status).toBe(1);
+      expect(stdout).not.toContain("started:");
+      expect(stderr).toContain("openssl passwd -apr1");
+    }
+  });
+
+  it("starts nginx once the operator's password file is there", () => {
+    const project = makeProject();
+    const { status, stdout } = runNginxGuard(path.join(project.root, "nginx", "auth"));
+    expect(status).toBe(0);
+    expect(stdout).toContain("started: nginx -g daemon off;");
   });
 
   it("measures free disk space with a BSD df that has no -B", () => {

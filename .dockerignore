@@ -187,3 +187,6 @@ desktop.ini
 .eslintcache
 .stylelintcache
 .prettiercache
+
+# The portal password (mounted into nginx, never built into an image)
+nginx/auth/

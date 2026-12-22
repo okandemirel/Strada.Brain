@@ -63,3 +63,6 @@ benchmarks/corpus/unity-synth-v1-*/
 # that must never be published. Tests that read them skip with a stated reason
 # when they are absent (src/tests/helpers/local-fixtures.ts).
 tests/fixtures/local/
+
+# The portal password nginx asks for: the operator's, never committed.
+nginx/auth/

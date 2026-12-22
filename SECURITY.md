@@ -15,7 +15,7 @@ Each messaging channel enforces an allowlist of authorized users. Unauthorized r
 - **Telegram**: `ALLOWED_TELEGRAM_USER_IDS` -- comma-separated numeric IDs. If empty, all users are denied.
 - **Slack**: `ALLOWED_SLACK_USER_IDS` and `ALLOWED_SLACK_WORKSPACES` -- both closed by default: an empty list denies, and a message must pass both lists, so setting only `ALLOWED_SLACK_USER_IDS` still denies everyone.
 - **Discord**: `ALLOWED_DISCORD_USER_IDS` and `ALLOWED_DISCORD_ROLE_IDS` -- if empty, all users are denied (closed by default). Supports both user-level and role-level authorization.
-- **Web**: no login, and no JWT (the module in section 13 is not used by any channel). The portal binds `127.0.0.1` by default and relies on the Host allow-list (`HTTP_ALLOWED_HOSTS`), same-origin checks on its WebSocket and on mutating requests (`WEB_TRUSTED_ORIGINS` adds a reverse proxy's public origin), and a per-browser profile identity (an id and token the channel issues). Anyone who can load the portal can use it: put an authenticating reverse proxy in front before exposing it beyond one machine.
+- **Web**: no login, and no JWT (the module in section 13 is not used by any channel). The portal binds `127.0.0.1` by default and relies on the Host allow-list (`HTTP_ALLOWED_HOSTS`), same-origin checks on its WebSocket and on mutating requests (`WEB_TRUSTED_ORIGINS` adds a reverse proxy's public origin), and a per-browser profile identity (an id and token the channel issues). Anyone who can load the portal can use it: put an authenticating reverse proxy in front before exposing it beyond one machine. The nginx service of the Docker Compose stack is one: it requires a password from a file you create (`nginx/auth/htpasswd`) on everything except the health checks and the address-restricted `/metrics`, and does not start without it.
 
 Implementation: `src/security/auth.ts`, `src/security/access-policy.ts`, `src/security/host-validation.ts`
 
@@ -221,7 +221,7 @@ Implementation: `src/utils/media-processor.ts`
 
 ### 16. Communication Security
 
-Strada.Brain's own listeners speak plain HTTP/WS; there is **no in-process TLS**. Terminate TLS in a reverse proxy (the Docker Compose stack ships an nginx config for this).
+Strada.Brain's own listeners speak plain HTTP/WS; there is **no in-process TLS**. Terminate TLS in a reverse proxy (the Docker Compose stack ships an nginx config for this; it also asks for a password, section 1).
 
 `src/security/communication.ts` (TLS minimum version, cipher blocklist, certificate pinning, HSTS) is **not enforced**: no runtime code imports it. It is also not ready to be wired in as-is: its certificate-chain check is a simplified placeholder (its own comment says so) and needs review first.
 
@@ -261,7 +261,7 @@ Fresh setup now writes both `MULTI_AGENT_ENABLED=true` and `TASK_DELEGATION_ENAB
 
 ## Deployment Recommendations
 
-1. **Do not expose the web portal without an authenticating reverse proxy** -- it has no login of its own (section 1), and `JWT_SECRET` does not add one (section 13).
+1. **Do not expose the web portal without an authenticating reverse proxy** -- it has no login of its own (section 1), and `JWT_SECRET` does not add one (section 13). The shipped nginx asks for a password you set ([deployment guide](docs/deployment/docker-compose.md#portal-password)); a proxy of your own must do the same.
 2. **Configure channel allowlists** -- `ALLOWED_TELEGRAM_USER_IDS`, `ALLOWED_DISCORD_USER_IDS`, and for Slack both `ALLOWED_SLACK_USER_IDS` and `ALLOWED_SLACK_WORKSPACES`; all deny everyone when empty.
 3. **Set `SHELL_ENABLED=false`** unless you specifically need shell access (it defaults to `true`). Shell commands are checked against a denylist of known-dangerous patterns (section 14), not an allowlist, so the attack surface is inherently larger.
 4. **Set budget caps** -- configure `RATE_LIMIT_DAILY_BUDGET_USD` and `RATE_LIMIT_MONTHLY_BUDGET_USD` to prevent runaway API costs.

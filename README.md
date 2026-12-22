@@ -1255,6 +1255,8 @@ docker-compose up -d
 
 The `docker-compose.yml` includes the application, monitoring stack, and nginx reverse proxy.
 
+nginx publishes the portal behind a password that you create first (it does not start without one, and existing deployments need this step when they upgrade): see the [deployment guide](docs/deployment/docker-compose.md#portal-password).
+
 ### Background Autonomy (default-on)
 
 ```bash

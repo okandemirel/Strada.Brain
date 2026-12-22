@@ -1113,6 +1113,8 @@ docker-compose up -d
 
 `docker-compose.yml` uygulamayi, izleme yiginini ve nginx ters proxy'yi icerir.
 
+nginx portali yalnizca once sizin olusturacaginiz bir parolayla yayinlar (parola dosyasi olmadan baslamaz; mevcut kurulumlarin yukseltirken bu adimi yapmasi gerekir): [kurulum rehberine](docs/deployment/docker-compose.md#portal-password) bakin.
+
 ### Daemon Modu
 
 ```bash

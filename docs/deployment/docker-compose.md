@@ -18,7 +18,11 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
   -keyout nginx/ssl/key.pem -out nginx/ssl/cert.pem \
   -subj "/CN=localhost"
 
-# 4. Deploy
+# 4. Set the portal password (nginx does not start without it)
+mkdir -p nginx/auth
+printf 'operator:%s\n' "$(openssl passwd -apr1)" > nginx/auth/htpasswd
+
+# 5. Deploy
 ./scripts/deploy.sh
 ```
 
@@ -53,6 +57,45 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
               └──────────────────┘
 ```
 
+## Portal Password
+
+The portal has no login of its own and trusts the first identity it issues as
+the instance owner, so nginx asks for a password (HTTP Basic, over TLS) on
+everything it proxies: the portal, `/api/` and both WebSocket paths. No password
+ships with the stack. You create the file:
+
+```bash
+mkdir -p nginx/auth
+# openssl asks for the password twice; only the hash is stored
+printf 'operator:%s\n' "$(openssl passwd -apr1)" > nginx/auth/htpasswd
+```
+
+- One `user:hash` line per person. Append with `>>` to add another; nginx reads
+  the file on each request, so no restart is needed.
+- The nginx worker must be able to read it (`chmod 644` if your umask is strict),
+  or every request is refused with 403.
+- `NGINX_AUTH_PATH` moves the directory. The file is ignored by git and by the
+  image build.
+- Without the file, the nginx container exits with a message saying so, and
+  `./scripts/deploy.sh` refuses before it stops anything.
+
+Not behind the password:
+
+- `/health` (ports 80 and 443) and `/nginx-health`, for load balancers and the
+  container health checks.
+- `/metrics`, which is limited to loopback and private addresses instead. Behind
+  a NAT that rewrites client addresses to a private one (Docker Desktop, the
+  userland proxy), that rule lets every client through: remove the location if
+  that is your setup.
+
+Scripts that called the API through nginx with `Authorization: Bearer <token>`
+can no longer do so, because that header now carries the password. Run them on
+the host against `http://127.0.0.1:3000`.
+
+Browsers differ in whether they send Basic credentials on a WebSocket
+handshake. If the page loads and the chat never connects, try another browser,
+or replace `auth_basic` in `nginx/nginx.conf` with client certificates.
+
 ## Requirements
 
 - Docker 24.0+
@@ -83,6 +126,7 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 | `READ_ONLY_MODE` | `false` | Disable write operations |
 | `NGINX_HTTP_PORT` | `80` | Nginx HTTP port |
 | `NGINX_HTTPS_PORT` | `443` | Nginx HTTPS port |
+| `NGINX_AUTH_PATH` | `./nginx/auth` | Directory holding the portal password file `htpasswd` |
 | `CPU_LIMIT` | `2` | CPU cores limit |
 | `MEMORY_LIMIT` | `2G` | Memory limit |
 
@@ -316,6 +360,7 @@ docker compose logs redis
 ## Security Checklist
 
 - [ ] Use strong API keys
+- [ ] Set a long, unique portal password (`nginx/auth/htpasswd`)
 - [ ] Set `ALLOWED_TELEGRAM_USER_IDS` to restrict access
 - [ ] Enable `REQUIRE_EDIT_CONFIRMATION=true`
 - [ ] Use real SSL certificates in production
@@ -362,6 +407,15 @@ tar czf backups/logs-$(date +%Y%m%d).tar.gz logs/
 ```
 
 ## Updating
+
+**Upgrading from a release without the portal password:** create
+`nginx/auth/htpasswd` (see [Portal Password](#portal-password)) before you
+rebuild. Then redeploy and sign in. Until the file exists, nginx does not start.
+
+The password does not undo earlier visits. If others could reach the stack
+before the upgrade, one of them may hold the instance-owner role: check it and
+hand it over as `docs/RUNBOOK.md` section 6b describes, and rotate the
+credentials in your `.env`.
 
 ```bash
 # Pull latest code

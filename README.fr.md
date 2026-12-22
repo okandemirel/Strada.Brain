@@ -1145,6 +1145,8 @@ docker-compose up -d
 
 Le fichier `docker-compose.yml` inclut l'application, la stack de surveillance et le reverse proxy nginx.
 
+Nginx ne publie le portail que derriere un mot de passe que vous creez d'abord (sans lui il ne demarre pas ; les installations existantes doivent le faire lors de la mise a jour) : voir le [guide de deploiement](docs/deployment/docker-compose.md#portal-password).
+
 ### Mode Daemon
 
 ```bash
