@@ -9,9 +9,9 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
 import type { ProviderResponse } from "../agents/providers/provider-core.interface.js";
 
@@ -56,6 +56,8 @@ const { SwarmTool } = await import("../agents/multi/delegation/swarm-tool.js");
 
 type Orch = InstanceType<typeof processOne.Orchestrator>;
 type ToolCall = { id: string; name: string; input: Record<string, unknown> };
+
+const deleteCallOp = (id: string) => ({ tool: "file_delete", input: { path: `notes/${id}.txt` } });
 
 /** A group chat: the sender's id is not the chat's id. */
 const CHAT = "group-7";
@@ -474,9 +476,10 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
     const call = (
       name: string,
       input: Record<string, unknown>,
-      extra: { mode?: string; signal?: AbortSignal } = {},
+      extra: { mode?: string; signal?: AbortSignal; runId?: string; workspaceLease?: { path: string } } = {},
       tool?: object,
     ) => {
+      const { runId = taskRunId, ...options } = extra;
       const orch = run.orch as unknown as {
         withTaskExecutionContext<T>(context: object, fn: () => Promise<T>): Promise<T>;
         executeToolCalls(chatId: string, calls: ToolCall[], options: object): Promise<Array<{ content: string }>>;
@@ -484,11 +487,23 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
       };
       if (tool) orch.addTool(tool);
       else if (name !== "file_delete") orch.addTool({ ...run.deleteTool, name });
-      return orch.withTaskExecutionContext({ chatId: CHAT, taskRunId, identityKey: SENDER }, () =>
-        orch.executeToolCalls(CHAT, [{ id: "tc", name, input }], { mode: "background", ...extra }),
+      return orch.withTaskExecutionContext({ chatId: CHAT, taskRunId: runId, identityKey: SENDER }, () =>
+        orch.executeToolCalls(CHAT, [{ id: "tc", name, input }], { mode: "background", ...options }),
       );
     };
-    return { ...run, call, taskRunId };
+    /** Tools the run holds beside file_delete: a batch or a chain reaches only those. */
+    const holds = (...names: string[]) => {
+      for (const name of names) {
+        (run.orch as unknown as { addTool(tool: object): void }).addTool({ ...run.deleteTool, name });
+      }
+    };
+    /** A file that is there before the call, under the project or under `root`. */
+    const existing = (path: string, root = run.dir) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), "before\n");
+      return join(root, path);
+    };
+    return { ...run, call, holds, existing, taskRunId };
   }
 
   it("asks about a large edit and not about a small one", async () => {
@@ -584,10 +599,156 @@ describe("what a chat request's run asks about, and which runs never ask", () =>
   it("names the tool when the write has no path", async () => {
     const run = gate();
     const tool = { ...run.deleteTool, name: "switch_personality", metadata: { isReadOnly: false } };
-    await run.call("switch_personality", { profile: "formal" }, {}, tool);
+    await run.call("switch_personality", { profile: "formal", content: lines(60) }, {}, tool);
     expect(run.requestConfirmation.mock.calls[0]![0]).toMatchObject({
       question: "Confirm `switch_personality`?",
       details: "Running switch_personality",
     });
+  });
+
+  // ADR-015: only what is hard to undo is asked about.
+  it.each<[string, string, Record<string, unknown>]>([
+    ["a new file of 200 lines", "file_write", { path: "notes/new.txt", content: lines(200) }],
+    ["a shell command the local review lets through", "shell_exec", { command: "dotnet build" }],
+    ["a commit", "git_commit", { message: "keep the notes" }],
+    ["a stash", "git_stash", { action: "push" }],
+    ["a branch", "git_branch", { action: "create", name: "notes" }],
+    ["a generator", "strada_create_module", { name: "Notes" }],
+  ])("does not ask about %s", async (_name, tool, input) => {
+    const run = gate();
+    await run.call(tool, input);
+
+    expect(run.requestConfirmation).not.toHaveBeenCalled();
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, string, Record<string, unknown>]>([
+    ["a delete", "file_delete", { path: "notes/a.txt" }],
+    ["a directory delete", "file_delete_directory", { path: "notes" }],
+    ["a rename", "file_rename", { old_path: "notes/a.txt", new_path: "notes/b.txt" }],
+    ["a push", "git_push", {}],
+    ["a reset", "git_reset", { mode: "hard" }],
+    ["a note of 60 lines", "vault_write_note", { path: "notes/a.md", content: lines(60) }],
+  ])("asks about %s", async (_name, tool, input) => {
+    const run = gate({ answer: async () => "No" });
+    // No git_reset tool ships with the product: this one says that it writes.
+    await run.call(tool, input, {}, { ...run.deleteTool, name: tool, metadata: { isReadOnly: false } });
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.deleteTool.execute).not.toHaveBeenCalled();
+  });
+
+  it("asks before a file_write replaces a file, however small and however the path is spelled", async () => {
+    const run = gate();
+    const absolute = run.existing("notes/a.txt");
+    const link = join(mkdtempSync(join(tmpdir(), "strada-chat-link-")), "project");
+    cleanups.push(() => rmSync(dirname(link), { recursive: true, force: true }));
+    symlinkSync(run.dir, link, "junction");
+    for (const path of ["notes/a.txt", "./notes/../notes/a.txt", absolute, join(link, "notes/a.txt")]) {
+      await run.call("file_write", { path, content: "after" });
+    }
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(4);
+  });
+
+  it("treats a file whose existence cannot be established as existing", async () => {
+    const run = gate();
+    await run.call("file_write", { path: "../outside.txt", content: "after" });
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks for the file in the workspace the run writes to", async () => {
+    const run = gate();
+    const lease = mkdtempSync(join(tmpdir(), "strada-chat-lease-"));
+    cleanups.push(() => rmSync(lease, { recursive: true, force: true }));
+    run.existing("notes/only-in-project.txt");
+    run.existing("notes/only-in-lease.txt", lease);
+    const inLease = { workspaceLease: { path: lease } };
+
+    await run.call("file_write", { path: "notes/only-in-project.txt", content: "new here" }, inLease);
+    expect(run.requestConfirmation).not.toHaveBeenCalled();
+    await run.call("file_write", { path: "notes/only-in-lease.txt", content: "after" }, inLease);
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+  });
+
+  const edit = (count: number) => ({
+    tool: "file_edit",
+    input: { path: "notes/a.txt", old_string: "a", new_string: lines(count) },
+  });
+
+  it("asks nothing about a batch whose every step would run unasked", async () => {
+    const run = gate();
+    run.holds("batch_execute", "file_edit", "file_write", "git_commit", "shell_exec");
+    // Together the edits are over the line count; no step of the batch is.
+    await run.call("batch_execute", {
+      operations: [
+        edit(30),
+        edit(30),
+        { tool: "file_write", input: { path: "notes/new.txt", content: lines(200) } },
+        { tool: "shell_exec", input: { command: "dotnet build" } },
+        { tool: "git_commit", input: { message: "keep the notes" } },
+      ],
+    });
+
+    expect(run.requestConfirmation).not.toHaveBeenCalled();
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks once about a batch with a step it would ask about", async () => {
+    const run = gate();
+    run.holds("batch_execute", "file_edit", "file_write");
+    run.existing("notes/a.txt");
+    await run.call("batch_execute", {
+      operations: [edit(3), deleteCallOp("a"), deleteCallOp("b")],
+    });
+    await run.call("batch_execute", { operations: [edit(3), edit(80)] });
+    await run.call("batch_execute", {
+      operations: [{ tool: "file_write", input: { path: "notes/a.txt", content: "after" } }],
+    });
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(3);
+  });
+
+  it("judges a chain by its steps as it does a batch", async () => {
+    const run = gate();
+    run.holds("file_write");
+    run.existing("notes/a.txt");
+    const chain = (name: string, path: string) => ({
+      ...run.deleteTool,
+      name,
+      plannedOperations: () => [{ tool: "file_write", input: { path, content: "after" }, unresolved: [] }],
+    });
+    await run.call("notes_add", {}, {}, chain("notes_add", "notes/new.txt"));
+    expect(run.requestConfirmation).not.toHaveBeenCalled();
+    await run.call("notes_replace", {}, {}, chain("notes_replace", "notes/a.txt"));
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+  });
+
+  // An automatic retry of a task that got no yes has nobody to ask.
+  it("denies a held run only what would have been asked about", async () => {
+    const run = gate();
+    run.existing("notes/a.txt");
+    const retry = `${run.taskRunId}_retry`;
+    run.storage.save({
+      id: retry, chatId: CHAT, channelType: "telegram", title: "retry", prompt: "retry",
+      status: TaskStatus.executing, progress: [], createdAt: Date.now(), updatedAt: Date.now(),
+    } as never);
+    run.storage.setWriteWithheld(retry, true);
+    const held = { runId: retry };
+
+    await run.call("shell_exec", { command: "dotnet build" }, held);
+    await run.call("file_write", { path: "notes/new.txt", content: lines(200) }, held);
+    await run.call("file_edit", { path: "notes/a.txt", old_string: "a", new_string: "b" }, held);
+    await run.call("git_commit", { message: "keep the notes" }, held);
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(4);
+
+    await run.call("file_delete", { path: "notes/a.txt" }, held);
+    await run.call("file_write", { path: "notes/a.txt", content: "after" }, held);
+    await run.call("git_push", {}, held);
+    await run.call("file_edit", { path: "notes/a.txt", old_string: "a", new_string: lines(80) }, held);
+
+    expect(run.requestConfirmation).not.toHaveBeenCalled();
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(4);
   });
 });
