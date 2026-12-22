@@ -370,6 +370,7 @@ class Parser {
     if (!this.check("identifier")) return null;
     const name = this.advance().value;
     const genericParams = this.tryParseGenericParams();
+    this.skipParenGroup(); // primary constructor
     const baseTypes = this.tryParseBaseList();
 
     // Skip where constraints
@@ -406,6 +407,7 @@ class Parser {
     if (!this.check("identifier")) return null;
     const name = this.advance().value;
     const genericParams = this.tryParseGenericParams();
+    this.skipParenGroup(); // primary constructor
     const baseTypes = this.tryParseBaseList();
 
     this.skipWhereConstraints();
@@ -454,11 +456,7 @@ class Parser {
         const mods = this.parseModifiers();
 
         if (this.check("keyword", "event")) {
-          this.advance();
-          const type = this.parseTypeReference();
-          const eName = this.check("identifier") ? this.advance().value : "unknown";
-          this.match("semicolon");
-          members.push({ kind: "event", name: eName, type, modifiers: mods, line: this.peek().line });
+          members.push(this.parseEvent(mods));
           continue;
         }
 
@@ -467,7 +465,7 @@ class Parser {
         if (member) {
           members.push(member);
         } else {
-          this.advance();
+          this.skipUnread();
         }
       }
       this.match("rbrace");
@@ -557,11 +555,7 @@ class Parser {
 
       // Event declaration
       if (this.check("keyword", "event")) {
-        this.advance();
-        const type = this.parseTypeReference();
-        const name = this.check("identifier") ? this.advance().value : "unknown";
-        this.skipToSemicolonOrBrace();
-        members.push({ kind: "event", name, type, modifiers, line: this.peek().line });
+        members.push(this.parseEvent(modifiers));
         continue;
       }
 
@@ -580,8 +574,48 @@ class Parser {
       if (member) {
         members.push(member);
       } else {
-        this.advance();
+        this.skipUnread();
       }
+    }
+  }
+
+  /**
+   * Step over what no rule read. A brace there opens some member's body, taken
+   * whole: its closing brace would otherwise end the type around it.
+   */
+  private skipUnread(): void {
+    if (this.check("lbrace")) this.skipBraceGroup();
+    else this.advance();
+  }
+
+  private parseEvent(modifiers: string[]): EventDecl {
+    this.advance(); // consume 'event'
+    const type = this.parseTypeReference();
+    const name = this.tryParseMemberName() ?? "unknown";
+    if (this.check("lbrace")) this.skipBraceGroup(); // add/remove accessors
+    else this.skipToSemicolonOrBrace();
+    return { kind: "event", name, type, modifiers, line: this.peek().line };
+  }
+
+  /**
+   * A member's name, with the interface it implements explicitly in front of it.
+   * The type parameters behind a generic method's name are consumed. Also
+   * `this` (an indexer) and `operator <symbol>`.
+   */
+  private tryParseMemberName(): string | null {
+    let name = "";
+    for (;;) {
+      if (this.match("keyword", "this")) return `${name}this`;
+      if (this.match("keyword", "operator")) {
+        let symbol = "";
+        while (!["lparen", "lbrace", "semicolon", "eof"].includes(this.peek().kind)) symbol += this.advance().value;
+        return `${name}operator ${symbol}`;
+      }
+      if (!this.check("identifier")) return null;
+      name += this.advance().value;
+      const generics = this.tryParseGenericArgs();
+      if (!this.match("dot")) return name;
+      name += `${generics ?? ""}.`;
     }
   }
 
@@ -650,17 +684,26 @@ class Parser {
       return null;
     }
 
+    // Conversion operator: implicit operator Type(...), named for the type
+    if (this.match("keyword", "implicit") || this.match("keyword", "explicit")) {
+      this.match("keyword", "operator");
+      const target = this.parseTypeReference();
+      const parameters = this.parseParameterList();
+      const bodyLineCount = this.skipBody();
+      return { kind: "method", name: `operator ${target}`, returnType: target, modifiers, parameters, bodyLineCount, attributes, line };
+    }
+
     // Try to parse: Type Name
     const type = this.tryParseTypeReference();
     if (!type) return null;
 
     // Check if this is a property or field or method
-    if (!this.check("identifier") && !this.check("keyword", "this")) {
+    const name = this.tryParseMemberName();
+    if (name === null) {
       this.pos = startPos;
       return null;
     }
-
-    const name = this.advance().value;
+    if (name.endsWith("this")) this.skipBracketGroup(); // an indexer reads as a property
 
     // Method: Type Name(...)
     if (this.check("lparen")) {
@@ -779,12 +822,33 @@ class Parser {
     // Handle ref/out/in modifiers
     if (this.check("keyword", "ref") || this.check("keyword", "out") || this.check("keyword", "in")) {
       const mod = this.advance().value;
+      this.match("keyword", "readonly");
       const inner = this.tryParseTypeReference();
       if (inner) return `${mod} ${inner}`;
       this.pos = startPos;
       return null;
     }
 
+    const head = this.check("lparen") ? this.tryParseTupleType() : this.tryParseNamedType();
+    if (head === null) return null;
+    let name = head;
+
+    // Array: []
+    while (this.check("lbracket") && this.lookAhead(1)?.kind === "rbracket") {
+      this.advance();
+      this.advance();
+      name += "[]";
+    }
+
+    // Nullable: ?
+    if (this.match("question")) {
+      name += "?";
+    }
+
+    return name;
+  }
+
+  private tryParseNamedType(): string | null {
     // Base type name (possibly qualified: A.B.C)
     if (!this.check("identifier") && !this.check("keyword")) {
       return null;
@@ -816,19 +880,24 @@ class Parser {
       }
     }
 
-    // Array: []
-    while (this.check("lbracket") && this.lookAhead(1)?.kind === "rbracket") {
-      this.advance();
-      this.advance();
-      name += "[]";
-    }
-
-    // Nullable: ?
-    if (this.match("question")) {
-      name += "?";
-    }
-
     return name;
+  }
+
+  /** `(int Count, string Label)`: two elements at least, or it is not a tuple. */
+  private tryParseTupleType(): string | null {
+    const startPos = this.pos;
+    this.advance(); // (
+    const elements: string[] = [];
+    do {
+      const type = this.tryParseTypeReference();
+      if (!type) break;
+      elements.push(this.check("identifier") ? `${type} ${this.advance().value}` : type);
+    } while (this.match("comma"));
+    if (elements.length < 2 || !this.match("rparen")) {
+      this.pos = startPos;
+      return null;
+    }
+    return `(${elements.join(", ")})`;
   }
 
   private tryParseGenericArgs(): string | null {
@@ -894,6 +963,7 @@ class Parser {
       const type = this.tryParseTypeReference();
       if (!type) break;
       types.push(type);
+      this.skipParenGroup(); // arguments handed to a base primary constructor
       if (!this.match("comma")) break;
     }
     return types;
@@ -959,7 +1029,7 @@ class Parser {
         else if (this.check("arrow")) { this.advance(); this.skipToSemicolonOrBrace(); }
         else this.match("semicolon");
       } else {
-        this.advance();
+        this.skipUnread();
       }
     }
     this.match("rbrace");
@@ -980,7 +1050,7 @@ class Parser {
       this.advance();
       // Skip until { or ;
       while (!this.check("lbrace") && !this.check("semicolon") && !this.check("eof") &&
-             !this.check("keyword", "where")) {
+             !this.check("arrow") && !this.check("keyword", "where")) {
         this.advance();
       }
     }
@@ -1026,6 +1096,16 @@ class Parser {
       if (depth > 0) this.advance();
     }
     this.match("rparen");
+  }
+
+  private skipBracketGroup(): void {
+    if (!this.match("lbracket")) return;
+    let depth = 1;
+    while (depth > 0 && !this.check("eof")) {
+      if (this.check("lbracket")) depth++;
+      else if (this.check("rbracket")) depth--;
+      this.advance();
+    }
   }
 
   private skipExpression(): void {
