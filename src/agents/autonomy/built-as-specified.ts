@@ -35,7 +35,10 @@ import { basename, join, relative, sep } from "node:path";
 import type { SceneWiringIo } from "./scene-wiring.js";
 import { stripCsComments } from "./csharp-source.js";
 import { forEachFileText, snapshotTree, type TreeSnapshot } from "./project-walk.js";
-import { measureAudioBytes, measureAudioClip, type AudioClipMeasure } from "./asset-provenance.js";
+import {
+  isProceduralMeshFile, isProceduralMeshFileAsync, measureAudioBytes, measureAudioClip,
+  proceduralMeshRefusal, type AudioClipMeasure,
+} from "./asset-provenance.js";
 
 export { measureAudioClip, type AudioClipMeasure };
 
@@ -49,6 +52,7 @@ export { measureAudioClip, type AudioClipMeasure };
 export type BuiltAsSpecifiedIo = SceneWiringIo & {
   readonly classifyPng?: (absPath: string) => PngGrade;
   readonly measureAudioClip?: (absPath: string) => AudioClipMeasure;
+  readonly isProceduralMesh?: (absPath: string) => boolean;
 };
 
 /**
@@ -310,6 +314,10 @@ export interface ArtInventory {
   readonly duplicateAudio: number;
   /** Clips shorter than SHORT_AUDIO_SECONDS (WAV only; other formats are unmeasured). */
   readonly shortAudio: number;
+  /** Models and clips that carry a generator's own mark (asset-provenance.ts); absent reads as none. */
+  readonly proceduralModels?: number;
+  readonly synthesizedAudio?: number;
+  readonly synthesizedMusic?: number;
 }
 
 /** What a play-through saw on screen at the end of play (see campaign/types.ts RuntimeSceneDump). */
@@ -1204,6 +1212,8 @@ export function assessBuiltAsSpecified(
   const audioHashes = new Map<string, string>();
   const duplicateAudioPaths: string[] = [];
   const shortAudioPaths: string[] = [];
+  const proceduralModelPaths: string[] = [];
+  const synthesized = { sfx: 0, music: 0 };
   let audio = 0;
   let prefabs = 0;
   let models = 0;
@@ -1222,6 +1232,7 @@ export function assessBuiltAsSpecified(
     } else if (MODEL_EXT_RE.test(rel)) {
       models++;
       if (guid !== undefined && !bound) unboundModels.push(rel);
+      if ((io.isProceduralMesh ?? isProceduralMeshFile)(join(projectRoot, rel))) proceduralModelPaths.push(rel);
     } else if (SPRITE_EXT_RE.test(rel)) {
       sprites++;
       if (guid !== undefined && !bound) unboundSprites.push(rel);
@@ -1252,6 +1263,7 @@ export function assessBuiltAsSpecified(
         else audioHashes.set(clip.hash, rel);
       }
       if (clip.seconds !== undefined && clip.seconds < SHORT_AUDIO_SECONDS) shortAudioPaths.push(rel);
+      if (clip.synthesis !== undefined) synthesized[clip.synthesis]++;
     }
   }
 
@@ -1298,6 +1310,11 @@ export function assessBuiltAsSpecified(
       audio,
       duplicateAudio: duplicateAudioPaths.length,
       shortAudio: shortAudioPaths.length,
+      // Present only when a marked file was found.
+      ...(proceduralModelPaths.length > 0 ? { proceduralModels: proceduralModelPaths.length } : {}),
+      ...(synthesized.sfx + synthesized.music > 0
+        ? { synthesizedAudio: synthesized.sfx + synthesized.music, synthesizedMusic: synthesized.music }
+        : {}),
     },
     unboundPrefabs,
     unboundModels,
@@ -1369,6 +1386,18 @@ export function assessBuiltAsSpecified(
           : "") +
         ".",
   );
+  if (proceduralModelPaths.length > 0) {
+    disclosures.push(
+      `${proceduralModelPaths.length} of the ${models} models are PLACEHOLDER primitives written by unity_generate_mesh ` +
+        `(e.g. ${proceduralModelPaths.slice(0, 3).join(", ")}).`,
+    );
+  }
+  if (synthesized.sfx + synthesized.music > 0) {
+    disclosures.push(
+      `${synthesized.sfx + synthesized.music} of the ${audio} audio clips are PROCEDURAL synthesis by unity_generate_audio ` +
+        `(${synthesized.music} music loop(s), ${synthesized.sfx} cue(s)) — stand-ins, not composed or recorded audio.`,
+    );
+  }
   disclosures.push(
     `Sound, motion, effects in the shipped scenes: ${report.shippedAudioSources} AudioSource(s) (${report.shippedAudioSourcesBound} with a project clip; ` +
       `${report.reachableAudioClips} of the ${audio} clip(s) reachable from a shipped scene by any route), ` +
@@ -1384,12 +1413,19 @@ export function assessBuiltAsSpecified(
   }
 
   // ── Refusal: only the strong, unambiguous case ────────────────────────
+  // What the art itself is, sprites and models; a document that asks for flat
+  // or geometric art asked for primitives too.
+  const artRefusal = (): string | undefined =>
+    placeholderArtRefusal(report, opts.artDirection) ??
+    (opts.artDirection !== undefined && asksForFlatArt(opts.artDirection)
+      ? undefined
+      : proceduralMeshRefusal(models, proceduralModelPaths));
   let refusal =
     structuralRefusal(report, {
       artTotal,
       unboundTotal,
       entryScene: enabled[0],
-    }) ?? placeholderArtRefusal(report, opts.artDirection);
+    }) ?? artRefusal();
   // RUNTIME OVER THE FILE SCAN (2026-09-10). The scan cannot see what code
   // instantiates and said so; a Resources.Load / pooled / spawned world was
   // refused as "renders NOTHING". When a play-through of THIS sprint saw
@@ -1410,7 +1446,7 @@ export function assessBuiltAsSpecified(
         `The static scan found no world renderer in the shipped scene files, but the play-through saw ${rt.worldRenderers} at runtime ` +
           `binding ${realArt} real sprite/mesh name(s) — the world is instantiated by code. The static refusal is withdrawn on that evidence.`,
       );
-      refusal = placeholderArtRefusal(report, opts.artDirection); // the sprite count's verdict still stands
+      refusal = artRefusal(); // the art's own verdict still stands
     }
   }
   if (!refusal && artTotal === 0) {
@@ -1463,9 +1499,11 @@ export async function assessBuiltAsSpecifiedAsync(
 
   const pngGrades = new Map<string, PngGrade>();
   const clips = new Map<string, AudioClipMeasure>();
+  const primitives = new Map<string, boolean>();
   const art = listFiles(assetsRoot, (f) => ART_FILE_RE.test(f)).filter((f) => !/(^|\/)(Tests?|Editor)\//i.test(relOf(f)));
   for (const file of art) {
     const png = /\.png$/iu.test(file);
+    if (/\.obj$/iu.test(file)) primitives.set(file, await isProceduralMeshFileAsync(file));
     if (!png && !AUDIO_EXT_RE.test(file)) continue;
     let bytes: Buffer;
     try {
@@ -1494,6 +1532,7 @@ export async function assessBuiltAsSpecifiedAsync(
       exists: (p) => existsSync(p),
       classifyPng: (p) => pngGrades.get(p) ?? classifyPng(p),
       measureAudioClip: (p) => clips.get(p) ?? measureAudioClip(p),
+      isProceduralMesh: (p) => primitives.get(p) ?? isProceduralMeshFile(p),
     },
     opts,
   );

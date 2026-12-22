@@ -16,6 +16,7 @@ import { writeImporterMeta } from "./meta-file-utils.js";
 import type { ITool, ToolContext, ToolExecutionResult } from "../tool.interface.js";
 import { validatePath } from "../../../security/path-guard.js";
 import { outsideAssetsError } from "./generated-asset-guard.js";
+import { markSynthesizedWav } from "../../autonomy/asset-provenance.js";
 
 export const SAMPLE_RATE = 44_100;
 
@@ -383,7 +384,7 @@ export class AudioGenerateTool implements ITool {
       // (audit A5 / D56); only a missing or wrong-importer meta is templated.
       mkdirSync(dirname(pathCheck.fullPath), { recursive: true });
       const { guid } = writeImporterMeta(`${pathCheck.fullPath}.meta`, "AudioImporter", audioMeta);
-      writeFileSync(pathCheck.fullPath, encodeWav(samples));
+      writeFileSync(pathCheck.fullPath, markSynthesizedWav(encodeWav(samples), kind));
       return {
         content:
           `Audio written: ${relFile} (+ .meta, guid ${guid.slice(0, 8)}…, ${what}, ${seconds.toFixed(2)}s, seed ${seed}). ` +
