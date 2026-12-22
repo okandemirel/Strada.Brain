@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, promises as fsp, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, promises as fsp, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -214,5 +214,135 @@ describe("a seed written by the previous version", () => {
     await (await next.acquireLease({ label: "after" })).release(); // waits for the salvage
 
     expect(readFileSync(inProject(), "utf8")).toBe("two jars, committed during seeding\n");
+  });
+});
+
+/**
+ * The sidecar as the previous version wrote it: the HEAD read after seeding under
+ * `seedHead`, no baseline, and for each of `rels` the project file's real stamp,
+ * since a commit made while the lease was being seeded moved none, and no entry
+ * for one the project did not have.
+ */
+function asThePreviousVersionWroteIt(leasePath: string, ...rels: string[]): void {
+  const sidecar = `${leasePath}.seed.json`;
+  const { seedRevision: _revision, baseline: _baseline, sourceSeed, ...kept } = JSON.parse(readFileSync(sidecar, "utf8"));
+  const stamps = (sourceSeed as unknown[][]).flatMap((entry) => {
+    if (!rels.includes(String(entry[0]))) return [entry];
+    const now = statSync(join(source, String(entry[0])), { throwIfNoEntry: false });
+    return now ? [[entry[0], now.mtimeMs, now.size, now.ctimeMs, 0]] : [];
+  });
+  writeFileSync(sidecar, JSON.stringify({ ...kept, seedHead: git(source, "rev-parse", "HEAD"), sourceSeed: stamps }));
+}
+
+/** The owner dies and a later process salvages the lease. */
+async function crashAndSalvage(leasePath: string): Promise<void> {
+  const moved = orphan(leasePath);
+  const next = new WorkspaceLeaseManager({ projectRoot: source, leaseRoot: join(moved, "..") });
+  await (await next.acquireLease({ label: "after" })).release(); // waits for the salvage
+}
+
+describe("a lease left by the previous version, where the commit moved no stamp", () => {
+  const LID = join("Assets", "Scripts", "Lid.cs");
+  const inProjectLid = (): string => join(source, LID);
+
+  beforeEach(() => {
+    writeFileSync(inProjectLid(), "one lid\n");
+    commitEverything("add the lid");
+  });
+
+  /** An uncommitted edit, committed by the user after the lease's checkout. */
+  async function leaseSeededAroundTheCommit() {
+    writeFileSync(inProject(), "two jars, edited before the lease\n");
+    const manager = managerActing(checkout, "after", () => {
+      git(source, "add", "--", SPICE);
+      git(source, "commit", "-qm", "the user's commit");
+    });
+    return manager.acquireLease({ label: "t" });
+  }
+
+  it("keeps the committed edit, and the worker's copy for review", async () => {
+    const lease = await leaseSeededAroundTheCommit();
+    writeFileSync(join(lease.path, SPICE), "one jar and a label\n");
+    asThePreviousVersionWroteIt(lease.path, SPICE);
+
+    await crashAndSalvage(lease.path);
+
+    expect(readFileSync(inProject(), "utf8")).toBe("two jars, edited before the lease\n");
+    const kept = join(source, ".strada", "lease-conflicts", `orphan-${basename(lease.path).slice(0, 8)}`, SPICE);
+    expect(readFileSync(kept, "utf8")).toBe("one jar and a label\n");
+  });
+
+  it("does not bring back a file whose deletion was committed during seeding", async () => {
+    rmSync(inProject());
+    const manager = managerActing(checkout, "after", () => commitEverything("remove the rack"));
+    const lease = await manager.acquireLease({ label: "t" });
+    writeFileSync(join(lease.path, SPICE), "one jar and a label\n");
+    asThePreviousVersionWroteIt(lease.path, SPICE);
+
+    await crashAndSalvage(lease.path);
+
+    expect(existsSync(inProject())).toBe(false);
+  });
+
+  it("keeps it when the worker rewrote its copy back to what it was given", async () => {
+    const lease = await leaseSeededAroundTheCommit();
+    writeFileSync(join(lease.path, SPICE), "one jar\n");
+    asThePreviousVersionWroteIt(lease.path, SPICE);
+
+    await crashAndSalvage(lease.path);
+
+    expect(readFileSync(inProject(), "utf8")).toBe("two jars, edited before the lease\n");
+  });
+
+  it("still publishes over uncommitted work the lease was given, past the worker's own commits", async () => {
+    // Seeded uncommitted, so the lease holds it in its seed commit and not in its checkout.
+    writeFileSync(inProjectLid(), "a lid the user had not committed\n");
+    const lease = await leaseSeededAroundTheCommit();
+    writeFileSync(join(lease.path, LID), "a lid with a label\n");
+    git(lease.path, "commit", "-qam", "feat: lid");
+    asThePreviousVersionWroteIt(lease.path, SPICE);
+
+    await crashAndSalvage(lease.path);
+
+    expect(readFileSync(inProjectLid(), "utf8")).toBe("a lid with a label\n");
+    expect(readFileSync(inProject(), "utf8")).toBe("two jars, edited before the lease\n");
+  });
+
+  it("keeps every change for review when the lease's log no longer says what it was given", async () => {
+    const lease = await new WorkspaceLeaseManager({ projectRoot: source, leaseRoot }).acquireLease({ label: "t" });
+    writeFileSync(join(lease.path, LID), "a lid with a label\n");
+    asThePreviousVersionWroteIt(lease.path);
+    git(lease.path, "reflog", "expire", "--expire=all", "HEAD");
+
+    await crashAndSalvage(lease.path);
+
+    expect(readFileSync(inProjectLid(), "utf8")).toBe("one lid\n");
+  });
+
+  it("keeps a submodule edit committed during seeding", async () => {
+    const library = scratch("seedrev-lib-");
+    const note = join("Packages", "Pantry", "Shelf.cs");
+    git(library, "init", "-q");
+    writeFileSync(join(library, "Shelf.cs"), "one shelf\n");
+    git(library, "add", "-A");
+    git(library, "commit", "-qm", "shelf");
+    git(source, "submodule", "add", "-q", library, "Packages/Pantry");
+    commitEverything("add the pantry");
+    writeFileSync(join(source, note), "two shelves, edited before the lease\n");
+    const manager = managerActing(
+      (args) => args.includes("status") && args.includes("--porcelain=v1"),
+      "before",
+      () => {
+        git(join(source, "Packages", "Pantry"), "commit", "-qam", "the user's shelf");
+        commitEverything("record the shelf");
+      },
+    );
+    const lease = await manager.acquireLease({ label: "t" });
+    writeFileSync(join(lease.path, note), "one shelf and a label\n");
+    asThePreviousVersionWroteIt(lease.path, note);
+
+    await crashAndSalvage(lease.path);
+
+    expect(readFileSync(join(source, note), "utf8")).toBe("two shelves, edited before the lease\n");
   });
 });

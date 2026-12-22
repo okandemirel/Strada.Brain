@@ -23,7 +23,7 @@ export async function readHead(run: WorkspaceCommandRunner, root: string): Promi
 }
 
 /** A stamp no file matches: the commit has to look at the content. */
-const UNVOUCHED: SeedStamp = { m: -1, s: -1, c: Number.NaN };
+export const UNVOUCHED: SeedStamp = { m: -1, s: -1, c: Number.NaN };
 
 /**
  * The revision the lease was really seeded from, settled once seeding is over.

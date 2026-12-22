@@ -69,6 +69,8 @@ export interface PersistedLeaseSeed {
   readonly sourceSeed: ReadonlyMap<string, SeedStamp>;
   /** Absent for a temp copy, and in a sidecar from before it was recorded. */
   readonly baseline?: LeaseBaseline;
+  /** Read from a sidecar of the previous version, which named no revision to trust (lease-seed-recovery.ts). */
+  readonly revisionUnrecorded?: true;
 }
 
 export function writeLeaseSeed(leasePath: string, seed: PersistedLeaseSeed): void {
@@ -133,12 +135,19 @@ export function readLeaseSeed(leasePath: string): PersistedLeaseSeed | undefined
     const leaseSeed = toMap(raw.leaseSeed);
     const sourceSeed = toMap(raw.sourceSeed);
     if (!leaseSeed || !sourceSeed) return undefined;
-    // An older seed's revision is unknown: a file that moved is then kept for review.
+    // A missing key, not null: null is a seed of this version with no revision to name.
+    const revisionUnrecorded = !("seedRevision" in raw);
     const { commit, submodules } = raw.baseline ?? {};
     const baseline = typeof commit === "string" && typeof submodules === "object" && submodules !== null
       ? { commit, submodules: submodules as Record<string, string> }
       : undefined;
-    return { seedHead: typeof raw.seedRevision === "string" ? raw.seedRevision : undefined, leaseSeed, sourceSeed, ...(baseline ? { baseline } : {}) };
+    return {
+      seedHead: typeof raw.seedRevision === "string" ? raw.seedRevision : undefined,
+      leaseSeed,
+      sourceSeed,
+      ...(baseline ? { baseline } : {}),
+      ...(revisionUnrecorded ? { revisionUnrecorded } : {}),
+    };
   } catch {
     return undefined;
   }

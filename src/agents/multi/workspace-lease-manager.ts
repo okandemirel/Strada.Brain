@@ -28,6 +28,7 @@ import { clearCommitLedger, readCommitLedger, writeCommitLedger } from "./lease-
 import { hashLeasePaths, LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits, readCommitDiffs, readLeaseBaseline, type LeaseDiffEntry } from "./lease-commit-list.js";
 import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
+import { recoverSeed } from "./lease-seed-recovery.js";
 import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type LeaseBaseline, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readLeaseSeed, writeLeaseSeed, type PersistedLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readCommitLedger, type LeaseCommitLedger } from "./lease-commit-ledger.js";
@@ -612,11 +613,10 @@ export class WorkspaceLeaseManager {
         // told apart from "deleted by the user after the crash" — restoring
         // such files resurrected deliberate deletions. Salvage therefore never
         // writes into the project: everything non-identical goes to quarantine
-        // for a person to review.
-        // With the seed maps the lease persisted at acquire, salvage IS the
-        // commit: agent work lands, real conflicts go to quarantine, deletions
-        // follow the ledger rules. Without them, quarantine-only as before.
-        const seed = readLeaseSeed(orphanPath);
+        // for a person to review. With the seed maps the lease persisted at
+        // acquire, salvage IS the commit: agent work lands, real conflicts go
+        // to quarantine, deletions follow the ledger rules.
+        const seed = await recoverSeed(this.commandRunner, this.projectRoot, orphanPath, readLeaseSeed(orphanPath), this.worktreeTimeoutMs);
         const ledger = readCommitLedger(orphanPath);
         if (ledger) {
           logger.warn(seed
