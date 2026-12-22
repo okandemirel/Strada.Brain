@@ -27,7 +27,7 @@ import {
   type UnverifiableDecision,
   type VerificationToolingRecord,
 } from "./verifier-pipeline-unverifiable.js";
-import { LEFT_UNDONE, withoutAsides, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
+import { LEFT_UNDONE, normalizeReport, UNDONE_REPORTS, withoutAsides, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
 export type { ToolsRootDeps } from "./verifier-pipeline-unverifiable.js";
 
 export type VerifierName =
@@ -585,7 +585,7 @@ export function isTerminalFailureReport(
     return true;
   }
 
-  const normalized = withoutAsides(text.toLowerCase(), draftClaimsWorkDone); // "I could not try it on a device"
+  const normalized = withoutAsides(normalizeReport(text), draftClaimsWorkDone); // "I could not try it on a device"
   // Only phrases that describe the RUN'S OWN outcome. Audited 2026-09-02: this
   // list also held "missing", "requires", "not found", "error" and "failure" —
   // words an ordinary completion report uses about the things it fixed — so
@@ -633,7 +633,7 @@ export function isTerminalFailureReport(
     /\breplan\b/,
   ];
 
-  const mentionsFailure = failurePatterns.some((pattern) => pattern.test(normalized));
+  const mentionsFailure = [...failurePatterns, ...UNDONE_REPORTS].some((pattern) => pattern.test(normalized));
   const rest = withoutOwnFailurePhrases(normalized); // "unable to complete" claims no success
   const claimsSuccess = successPatterns.some((pattern) => pattern.test(rest));
   const keepsWorking = continuationPatterns.some((pattern) => pattern.test(rest));
@@ -644,7 +644,7 @@ export function isTerminalFailureReport(
   // jump; enemies can't pass through walls now" describes the game. When the
   // draft reports work done, only a phrase whose subject is the run itself
   // ("I could not", "is blocked", "timed out") makes it a failure report.
-  return [...RUN_FAILURE_PATTERNS, LEFT_UNDONE].some((pattern) => pattern.test(normalized)) || !draftClaimsWorkDone(rest);
+  return [...RUN_FAILURE_PATTERNS, LEFT_UNDONE, ...UNDONE_REPORTS].some((pattern) => pattern.test(normalized)) || !draftClaimsWorkDone(rest);
 }
 
 /**

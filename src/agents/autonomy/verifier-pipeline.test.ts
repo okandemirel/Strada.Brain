@@ -575,6 +575,18 @@ DONE`,
       "We were unable to run the suite, so the task is not complete.",
       "Failed to complete the build.",
       "I added logging, but the crash still could not be fixed.",
+      "I wasn't able to wire the HUD.",
+      "I wasn\u2019t able to wire the HUD.",
+      "I haven't been able to wire the HUD.",
+      "I'm still not able to get the HUD on screen.",
+      "**Status**\n\nUnable to complete the HUD wiring.",
+      "**Status:** unable to complete the HUD wiring.",
+      "## Result\n\nUnable to complete the migration.",
+      "- Unable to complete the migration.",
+      "The task was not completed.",
+      "The task wasn't finished.",
+      "The bug is not fixed.",
+      "The crash still hasn't been resolved.",
     ])("reads a negated success word as the run's failure: %s", (draft) => {
       expect(isTerminalFailureReport(draft)).toBe(true);
     });
@@ -589,6 +601,10 @@ DONE`,
       "Players were not able to pass the second gate, which is now fixed.",
       "Added the hint: the quest is not completed until the lamp is lit.",
       "Fixed the tracker, which never completed a quest that failed to start.",
+      "Added captions. Players are\nunable to complete the tutorial without them.",
+      "Players weren't able to pass the second gate, which is now fixed.",
+      "Added the check: the task is not completed until the player returns.",
+      "Fixed it: the bug was not fixed by the earlier patch.",
     ])("does not read a negation about the game as the run's failure: %s", (draft) => {
       expect(isTerminalFailureReport(draft)).toBe(false);
     });

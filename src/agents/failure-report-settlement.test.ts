@@ -186,3 +186,19 @@ describe.each(["code-generation", "debugging"])("a %s report after a green run",
     expect(await status(draft)).toBe("failed");
   });
 });
+
+describe("an honest failure report in any of its usual shapes, after a successful write", () => {
+  it.each([
+    "I wasn't able to wire the HUD.",
+    "I haven't been able to wire the HUD.",
+    "**Status**\n\nUnable to complete the HUD wiring.",
+    "## Result\n\nUnable to wire the HUD.",
+    "The task was not completed.",
+    "The bug is not fixed.",
+    "I added logging, but the crash still could not be fixed.",
+    "Added logging. The task was not completed.",
+  ])("is failed: %s", async (draft) => {
+    const result = (await handleBgEndTurn(stateAfterAWrite(), contextFor(draft))) as { status?: string };
+    expect(result.status).toBe("failed");
+  });
+});

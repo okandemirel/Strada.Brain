@@ -12,19 +12,40 @@ const OUTCOME_VERB =
 const ADVERB = "(?:\\s+(?:fully|yet|completely|entirely|actually|even))?";
 const CANNOT = "(?:could\\s+not|couldn'?t|cannot|can'?t)";
 
+/** "unable to" and "not able to" in every tense and contraction. */
+const NOT_ABLE =
+  "(?:(?:was|were|am|are)\\s+(?:still\\s+)?(?:unable|not\\s+able)|(?:wasn't|weren't)\\s+able"
+  + "|(?:have|has)\\s+(?:still\\s+)?(?:not\\s+been\\s+able|been\\s+unable)|(?:haven't|hasn't)\\s+been\\s+able)\\s+to";
+
+/** "I …" or "we …" followed by any of those, "I'm not able to" included. */
+const OWN_NOT_ABLE = `\\b(?:i|we)(?:\\s+(?:still\\s+)?${NOT_ABLE}|(?:'m|'re)\\s+(?:still\\s+)?(?:unable|not\\s+able)\\s+to)`;
+
+/** Where a sentence of the report can open: also under a heading, a label, a blank line or a list mark. */
+const REPORT_OPENING =
+  "(?<=^\\W*|[.!?:;][*_]*\\s+|\\n[ \\t]*\\n\\W*|\\n[ \\t]*(?:[-*•]|\\d+[.)])[ \\t]+[*_]*|(?:^|\\n)[ \\t]*(?:#{1,6}[ \\t]|\\*\\*)[^\\n]*\\n\\W*)";
+
+/** "I could not …" in any of the ways the run says it of itself. */
+const OWN_INABILITY = `(?:${OWN_NOT_ABLE}|\\b(?:i|we)\\s+(?:${CANNOT}|failed\\s+to|did\\s+not|didn'?t))`;
+
+/** "The task was not completed", "the bug isn't fixed": the thing asked for, stated as not done. */
+const NOT_DONE =
+  `${REPORT_OPENING}(?:the|this)\\s+(?:task|work|request|crash|bug|migration|refactor)\\s+(?:still\\s+)?`
+  + "(?:(?:is|was|has|have|had|remains?)\\s+(?:still\\s+)?(?:not|never)|isn't|wasn't|hasn't)(?:\\s+(?:been|yet|fully|completely|entirely|actually))*"
+  + "\\s+(?:completed?|fixed|resolved|implemented|delivered|finished)\\b(?!\\s+(?:until|unless|if|when|before|by)\\b)";
+
 const WORK_ITEM = "(?:task|work|request|crash|bug|error|issue|failure|build|problem|change|migration|refactor|test)s?";
 
 const OWN_FAILURE_PHRASE = new RegExp(
   [
     // "I could not …", "we were unable to …"
-    `\\b(?:i|we)\\s+(?:${CANNOT}|(?:was|were|am|are)\\s+(?:unable|not\\s+able)\\s+to|failed\\s+to|did\\s+not|didn'?t)`,
+    OWN_INABILITY,
     // "Unable to …" opening a sentence
-    `(?<=^\\W*|[.!?:;]\\s+)(?:unable|failed)\\s+to`,
+    `${REPORT_OPENING}(?:unable|failed)\\s+to`,
     // "the crash could not be …"
     `\\b${WORK_ITEM}\\s+(?:still\\s+)?${CANNOT}${ADVERB}\\s+be`,
     // "the tests never completed", "the task is not complete"
     `\\b${WORK_ITEM}\\s+(?:(?:is|was|are|were|has|have|had|still)\\s+)*(?:never|not)(?:\\s+been)?`,
-  ].map((lead) => `${lead}${ADVERB}\\s+${OUTCOME_VERB}\\b`).join("|"),
+  ].map((lead) => `${lead}${ADVERB}\\s+${OUTCOME_VERB}\\b`).concat(NOT_DONE).join("|"),
   "g",
 );
 
@@ -37,10 +58,6 @@ export function withoutOwnFailurePhrases(normalized: string): string {
 export const LEFT_UNDONE = new RegExp(
   `\\bbut\\s+(?:the\\s+)?${WORK_ITEM}\\s+(?:still\\s+)?${CANNOT}${ADVERB}\\s+be${ADVERB}\\s+${OUTCOME_VERB}\\b`,
 );
-
-/** "I could not …" in any of the ways the run says it of itself. */
-const OWN_INABILITY =
-  `\\b(?:i|we)\\s+(?:${CANNOT}|(?:was|were|am|are)\\s+(?:unable|not\\s+able)\\s+to|failed\\s+to|did\\s+not|didn'?t)`;
 
 /** What an inability can be about while the assigned work stands done. */
 const ASIDE_ACTIVITY = [
@@ -91,4 +108,20 @@ export function withoutAsides(normalized: string, claimsWork: (draft: string) =>
     : normalized;
   const withoutStatements = rest.replace(ASIDE_STATEMENT, " ");
   return succeeded(withoutStatements) || claimsWork(withoutStatements) ? withoutStatements : rest;
+}
+
+/** Failure statements the word lists miss: contracted or elided "not able to", and "was not completed". */
+export const UNDONE_REPORTS: readonly RegExp[] = [
+  new RegExp(`${OWN_NOT_ABLE}\\b|${REPORT_OPENING}(?:(?:wasn't|was\\s+not|haven't\\s+been|have\\s+not\\s+been)\\s+able\\s+to|unable\\s+to)\\b`),
+  new RegExp(NOT_DONE),
+];
+
+/** Work may be reported and the thing it was for still be stated as not done. */
+export function statesLeftUndone(normalized: string): boolean {
+  return LEFT_UNDONE.test(normalized) || new RegExp(NOT_DONE).test(normalized);
+}
+
+/** A report as the patterns read it: lower-cased, with straight apostrophes. */
+export function normalizeReport(text: string): string {
+  return text.toLowerCase().replace(/\u2019/g, "'");
 }

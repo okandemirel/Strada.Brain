@@ -7,7 +7,7 @@
  * so "I could not get this to compile" closed its task as completed. The
  * verdict is read here, from what the verifier measured.
  */
-import { draftReportsDelivery, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
+import { draftReportsDelivery, normalizeReport, statesLeftUndone, UNDONE_REPORTS, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
 import {
   draftClaimsWorkDone,
   isTerminalFailureReport,
@@ -34,10 +34,11 @@ function reportSettlesFailed(result: VerifierPipelineResult, draft: string): boo
   if (evidence.mutationStepCount > 0 && broken) return true;
   // Or a work task whose report claims no work at all. A diagnosis ("the build
   // failed because …") admits nothing about the run and stays an answer.
-  const text = draft.toLowerCase();
+  if (!WORK_TASK_TYPES.has(evidence.task.type)) return false;
+  const text = normalizeReport(draft);
+  if (statesLeftUndone(text)) return true; // reported work does not answer "the bug is not fixed"
   const rest = withoutOwnFailurePhrases(text);
-  return WORK_TASK_TYPES.has(evidence.task.type)
-    && (rest !== text || RUN_ADMITS_FAILURE.test(text))
+  return (rest !== text || [RUN_ADMITS_FAILURE, ...UNDONE_REPORTS].some((pattern) => pattern.test(text)))
     && !draftClaimsWorkDone(rest)
     && !draftReportsDelivery(rest);
 }
