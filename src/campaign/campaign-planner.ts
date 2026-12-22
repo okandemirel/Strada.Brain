@@ -22,6 +22,7 @@ import {
   decodeIdentities,
   decodeRequirement,
   identifyRequirements,
+  measuredContent,
   requirementText,
   stemWord,
   type RequirementIdentity,
@@ -1029,7 +1030,7 @@ export function quoteIsAbout(requirement: string, fact: string): boolean {
   }
   const tokens = requirementTokens(requirement);
   if (tokens.length === 0) return false;
-  const factStems = new Set(stemsOf(line));
+  const factStems = new Set(stemsOf(measuredContent(line)));
   // A VERSIONED NAME IS NOT ITS FRAGMENT. camelCase is split so that
   // `SaveSystem` meets `Save System`, which also hands this predicate the bare
   // prefix "web" out of "WebGL2" — and a commit naming WebGL1 then shared a stem
@@ -1043,12 +1044,11 @@ export function quoteIsAbout(requirement: string, fact: string): boolean {
   // The comparison is between VERSION-BEARING PIECES, on both sides, because the
   // evidence glues the next word on: "WebGL2Bootstrap.cs" has no lowercase →
   // uppercase boundary after the digit, so the ordinary stemmer reads it as one
-  // word. `versionParts` splits digit → letter for this check ALONE; the
-  // ordinary stemmer is left exactly as it is, so the whole-stem rule that keeps
-  // "saver" out of "save" (round 6 #1) is untouched.
+  // word. `versionParts` splits digit → letter for this check ALONE, so the
+  // whole-stem rule that keeps "saver" out of "save" (round 6 #1) is untouched.
   const required = new Set([...tokens].flatMap((t) => [...versionParts(t)]).filter((t) => /\d/u.test(t)));
   if (required.size > 0) {
-    const named = versionParts(line);
+    const named = versionParts(measuredContent(line));
     if (![...required].some((t) => named.has(t))) return false;
   }
   return tokens.some((t) => factStems.has(t));

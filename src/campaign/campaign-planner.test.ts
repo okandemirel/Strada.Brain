@@ -159,3 +159,29 @@ describe("quoteIsAbout", () => {
     expect(quoteIsAbout("Kayıt sistemi testleri: absent", "suite: 67/67 tests passed (unfiltered)")).toBe(false);
   });
 });
+
+describe("a measured line's own framing is not evidence about a requirement", () => {
+  const commit = (paths: string) => `landed: Committed 3 file(s) as \`abc1234\`: ${paths}`;
+
+  it.each([
+    ["Skill tree: absent", "shipped tree: Assets/Prefabs/Lantern.prefab present"],
+    ["Land claims: absent", commit("Assets/Art/Lantern.png")],
+    ["Save file: absent", commit("Assets/Art/Lantern.png, and 2 more.")],
+    ["Scene transitions: absent", commit("Assets/Scenes/Main.unity")],
+    ["Asset bundles: absent", commit("Assets/Scripts/Lantern.cs")],
+    ["Script console: absent", commit("Assets/Scripts/Lantern.cs")],
+    ["Prefab variants: absent", "shipped tree: Assets/Prefabs/Lantern.prefab present"],
+    ["Document scanner: absent", "document numbers: 39 levels claimed; 39 played to an outcome"],
+  ])("leaves %s open on %s", (requirement, fact) => {
+    expect(quoteIsAbout(requirement, fact)).toBe(false);
+  });
+
+  it.each([
+    ["Skill tree: absent", "shipped tree: Assets/Prefabs/SkillTree.prefab present"],
+    ["Save file: absent", commit("Assets/Scripts/SaveFile.cs")],
+    ["Scene transitions: absent", commit("Assets/Scripts/SceneTransition.cs")],
+    ["Lantern lighting: absent", commit("Assets/Scenes/Lantern.unity")],
+  ])("still closes %s on %s", (requirement, fact) => {
+    expect(quoteIsAbout(requirement, fact)).toBe(true);
+  });
+});

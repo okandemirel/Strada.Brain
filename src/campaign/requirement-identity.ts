@@ -694,3 +694,18 @@ export function decodeIdentities(encoded: readonly string[]): RequirementIdentit
   }
   return out;
 }
+
+/**
+ * What a measured line says about the GAME: without its record label, the
+ * commit frame, and Unity's container-folder and file-type words. Those name
+ * no feature, yet "Skill tree" shared a stem with "shipped tree:", "Save file"
+ * with "Committed 3 file(s)", and any scene requirement with "Assets/Scenes/".
+ */
+export function measuredContent(fact: string): string {
+  return fact
+    .replace(/^\s*(?:landed|shipped tree|document numbers):/i, " ")
+    .replace(/\bcommitted\s+\d+\s+file\(s\)\s+as\s+`?[0-9a-f]+`?/i, " ")
+    .replace(/\bfile\(s\)|\band\s+\d+\s+more\b/gi, " ")
+    .replace(/\b(?:Assets|Packages|ProjectSettings|Scripts|Scenes|Prefabs|Resources|Plugins|Editor|Runtime)\//g, " ")
+    .replace(/\.(?:cs|unity|asset|prefab|meta|asmdef|mat|shader|anim|controller|png|jpe?g|wav|mp3|ogg|json|md)\b/gi, " ");
+}
