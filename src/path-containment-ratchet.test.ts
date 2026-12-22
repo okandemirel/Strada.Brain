@@ -73,7 +73,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   "src/core/auto-updater.ts": 1,
   "src/core/database-backup.ts": 6,
   "src/core/setup-wizard.ts": 1,
-  "src/core/strada-mcp-tool-loader.ts": 2,
+  "src/core/strada-mcp-tool-loader.ts": 1,
   "src/daemon/deployment/validate-script-path.ts": 2,
   "src/daemon/triggers/file-watch-trigger.ts": 1,
   "src/dashboard/workspace-routes.ts": 1,
