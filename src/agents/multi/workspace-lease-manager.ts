@@ -935,6 +935,9 @@ export class WorkspaceLeaseManager {
       workspacePath,
       timeoutMs: this.worktreeTimeoutMs,
       leavesOut: (segment) => this.fallbackExcludes.has(segment) || DERIVED_COPY_EXCLUDES.has(segment),
+    }).catch(async (err) => {
+      await this.discardWorktree(workspacePath);
+      throw err;
     });
     return checkedOut;
   }
@@ -1282,18 +1285,16 @@ export class WorkspaceLeaseManager {
 
   private async removeGitWorktree(workspacePath: string): Promise<void> {
     await this.preserveCommits(workspacePath);
-    const result = await this.commandRunner({
+    await this.discardWorktree(workspacePath);
+  }
+
+  private async discardWorktree(workspacePath: string): Promise<void> {
+    await this.commandRunner({
       command: "git",
       args: ["-C", this.projectRoot, "worktree", "remove", "--force", workspacePath],
       cwd: this.projectRoot,
       timeoutMs: this.worktreeTimeoutMs,
     });
-
-    if (result.exitCode !== 0) {
-      this.removeDirectory(workspacePath);
-      return;
-    }
-
     this.removeDirectory(workspacePath);
   }
 

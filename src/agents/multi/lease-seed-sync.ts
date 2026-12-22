@@ -189,29 +189,23 @@ export async function syncUncommittedState(seed: {
   // user's WIP to HEAD with a fresh mtime, and the commit-back copied HEAD
   // over the user's edits as "agent work" (review 2026-09-07).
   if (applied.length > 0) {
-    const add = await run({
-      command: "git",
-      args: ["-C", workspacePath, "add", "-A"],
-      cwd: workspacePath,
-      timeoutMs,
-    });
-    if (add.exitCode === 0) {
-      const commit = await run({
-        command: "git",
-        args: [
-          "-C", workspacePath,
-          "-c", "user.name=Strada.Brain lease", "-c", `user.email=${LEASE_SEED_EMAIL}`,
-          "commit", "-q", "--no-verify", "--allow-empty-message", "-m",
-          "lease seed: the project's uncommitted working state (baseline, never pushed)",
-        ],
-        cwd: workspacePath,
-        timeoutMs,
+    const git = (args: string[]) => run({ command: "git", args: ["-C", workspacePath, ...args], cwd: workspacePath, timeoutMs });
+    let step = await git(["add", "-A"]);
+    if (step.exitCode === 0) {
+      step = await git([
+        "-c", "user.name=Strada.Brain lease", "-c", `user.email=${LEASE_SEED_EMAIL}`, "-c", "commit.gpgsign=false",
+        // Empty when the only changes are inside a submodule's own checkout.
+        "commit", "-q", "--no-verify", "--allow-empty", "--allow-empty-message", "-m",
+        "lease seed: the project's uncommitted working state (baseline, never pushed)",
+      ]);
+    }
+    // Without its baseline the lease would hold the user's work uncommitted,
+    // one `checkout -- .` away from HEAD, which the commit would copy back.
+    if (step.exitCode !== 0) {
+      getLoggerSafe().warn("Could not commit the seeded working state in the worktree — the workspace is copied instead", {
+        stderr: step.stderr.trim().slice(0, 200),
       });
-      if (commit.exitCode !== 0) {
-        getLoggerSafe().warn("Could not commit the seeded working state in the worktree — an agent git reset there would revert the user's WIP", {
-          stderr: commit.stderr.trim().slice(0, 200),
-        });
-      }
+      throw new Error("the lease's baseline commit failed");
     }
   }
 }

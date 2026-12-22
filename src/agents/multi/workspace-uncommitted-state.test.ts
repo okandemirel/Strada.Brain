@@ -20,7 +20,7 @@
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, readdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import os from "node:os";
 import { createLogger } from "../../utils/logger.js";
@@ -276,3 +276,48 @@ describe("the seed budget never cuts the project's own content (audited 2026-09-
   });
 });
 
+
+describe("a worktree whose baseline commit cannot be made is not handed out", () => {
+  /** The real git, except that the named subcommand fails in the lease. */
+  async function leaseWithFailing(root: string, subcommand: "add" | "commit") {
+    const leaseRoot = mkdtempSync(join(os.tmpdir(), "lease-root-"));
+    const manager = new WorkspaceLeaseManager({
+      projectRoot: root,
+      leaseRoot,
+      commandRunner: async ({ command, args, cwd, env }) => {
+        const inLease = args[1] !== root && args.includes(subcommand) && !args.includes("worktree");
+        const done = inLease
+          ? { status: 1, stdout: "", stderr: "fatal: could not " + subcommand }
+          : spawnSync(command, args, { cwd, encoding: "utf8", env: env ?? process.env });
+        return { exitCode: done.status ?? 1, stdout: done.stdout, stderr: done.stderr, timedOut: false, durationMs: 1 };
+      },
+    });
+    return manager.acquireLease({ preferGitWorktree: true });
+  }
+
+  it.each(["add", "commit"] as const)("falls back to a copy when git %s fails, leaving no half-made worktree", async (subcommand) => {
+    const root = committedRepo();
+    writeFileSync(join(root, "Assets", "Player.cs"), "// the user's work in progress\n");
+
+    const lease = await leaseWithFailing(root, subcommand);
+
+    expect(lease.kind).toBe("temp-copy");
+    expect(existsSync(join(lease.path, ".git"))).toBe(false);
+    expect(git(root, "worktree", "list").trim().split("\n")).toHaveLength(1);
+    expect(readFileSync(join(lease.path, "Assets", "Player.cs"), "utf8")).toBe("// the user's work in progress\n");
+    await lease.release();
+  });
+
+  // A dirty submodule is a status entry with nothing to stage in the parent.
+  it("keeps the worktree when the uncommitted state leaves nothing to stage", async () => {
+    const library = committedRepo();
+    const root = committedRepo();
+    git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library, "Packages/Kit");
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "kit");
+    writeFileSync(join(root, "Packages", "Kit", "Assets", "Player.cs"), "// the user's work in the kit\n");
+
+    const lease = await leaseFor(root);
+    await lease.release();
+  });
+});
