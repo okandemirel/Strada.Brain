@@ -472,15 +472,15 @@ export class SelfVerification {
         // one. Only a tool that RUNS tests settles whether the tests a run
         // wrote actually pass.
         if (runsTests(executedTool.toolName, executedTool.input)) {
-          this.testRunAttempts++;
+          // The cap counts runs that did not pass since the last one that did.
+          this.testRunAttempts = ok ? 0 : this.testRunAttempts + 1;
           if (ok) {
             this.pendingTestFiles.clear();
             this.failingTestRun = false;
           } else {
-            // A failing test run must leave an OPEN gate. Before this flag, a
-            // clean compile cleared hasCompilableChanges, a later red PlayMode
-            // run set lastBuildOk=false — and needsVerification() saw nothing:
-            // the run could declare DONE over a failing suite.
+            // A failing test run must leave an OPEN gate: a clean compile had
+            // cleared hasCompilableChanges, so a later red PlayMode run was
+            // invisible and the run could declare DONE over a failing suite.
             this.failingTestRun = true;
           }
         }

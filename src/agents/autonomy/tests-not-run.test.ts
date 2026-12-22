@@ -108,3 +108,43 @@ describe("looksLikeTestFile", () => {
     expect(looksLikeTestFile("Assets/Modules/X/Scripts/Latest.cs")).toBe(false);
   });
 });
+
+describe("green test runs do not spend the test-run cap", () => {
+  const suite = "Assets/Modules/KilnModule/Tests/Runtime/KilnScheduleTests.cs";
+  function greenThrice(): SelfVerification {
+    const sv = new SelfVerification();
+    write(sv, suite);
+    for (let i = 0; i < 3; i++) verified(sv, "unity_playmode_verify");
+    return sv;
+  }
+
+  it("still gates a suite that turns red after three green runs", () => {
+    const sv = greenThrice();
+    // A shell run's red is not an open error result: only the failing suite holds it.
+    write(sv, "Assets/Modules/KilnModule/Scripts/KilnSchedule.cs");
+    verified(sv, "unity_verify_change");
+    verified(sv, "shell_exec", false, { command: "dotnet test" });
+    verified(sv, "unity_verify_change");
+
+    expect(sv.needsVerification()).toBe(true);
+    expect(sv.getPrompt()).toContain("TESTS FAILING");
+  });
+
+  it("still demands a test written after three green runs", () => {
+    const sv = greenThrice();
+    write(sv, "Assets/Modules/KilnModule/Tests/Runtime/KilnLoadTests.cs");
+    verified(sv, "unity_verify_change");
+
+    expect(sv.needsVerification()).toBe(true);
+    expect(sv.getPrompt()).toContain("TESTS NOT RUN");
+  });
+
+  it("lets a run go after three red runs since the last green one", () => {
+    const sv = greenThrice();
+    write(sv, suite);
+    for (let i = 0; i < 3; i++) verified(sv, "unity_playmode_verify", false);
+
+    expect(sv.getPrompt()).not.toContain("TESTS NOT RUN");
+    expect(sv.getPrompt()).not.toContain("TESTS FAILING");
+  });
+});
