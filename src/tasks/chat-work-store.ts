@@ -117,6 +117,9 @@ export class ChatWorkStore {
   forget(project: string, person: string, kind: TrustKind): void {
     this.db.prepare("DELETE FROM chat_trust WHERE project = ? AND person = ? AND kind = ?").run(project, person, kind);
     this.db.prepare("DELETE FROM chat_trust_path WHERE project = ? AND person = ? AND kind = ?").run(project, person, kind);
+    // A yes still waiting for its task to end was given before this, so it no longer counts.
+    this.db.prepare("DELETE FROM chat_task_use WHERE project = ? AND person = ? AND kind = ? AND yes = 1")
+      .run(project, person, kind);
   }
 
   /** A yes answer (`yes`) or an approval by trust, held until the task ends. */

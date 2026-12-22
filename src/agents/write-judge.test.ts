@@ -216,6 +216,21 @@ describe("what is remembered", () => {
     expect(earned(store)).toBe(1);
   });
 
+  it("does not count a yes given before a no in the same task", () => {
+    const store = new ChatWorkStore(new Database(":memory:"));
+    used(store, "t1", true);
+    store.forget("/p", "u", "unkept-delete"); // the no
+    store.settle("t1", "completed");
+    expect(earned(store)).toBe(0);
+  });
+
+  it("still reports what trust approved before a no of another task", () => {
+    const store = new ChatWorkStore(new Database(":memory:"));
+    used(store, "t1", false);
+    store.forget("/p", "u", "unkept-delete");
+    expect(store.settle("t1", "completed")).toContain("Approved without asking");
+  });
+
   it("starts again when a task that used the trust fails, or its change is undone", () => {
     const store = new ChatWorkStore(new Database(":memory:"));
     completed(store, "t1");
