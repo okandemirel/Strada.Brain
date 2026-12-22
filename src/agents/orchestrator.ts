@@ -337,7 +337,7 @@ interface TaskExecutionContext {
   readonly conversationId?: string;
   readonly userId?: string;
   readonly identityKey?: string;
-  readonly taskRunId?: string;
+  readonly taskRunId?: string; readonly answering?: boolean; // a message answered on the spot
 }
 
 /** Whose answer an install prompt is waiting for: this chat, this person (ORC-19). */
@@ -3384,7 +3384,7 @@ export class Orchestrator {
       conversationId: msg.conversationId,
       userId: msg.userId,
       identityKey,
-      taskRunId,
+      taskRunId, answering: !existingTaskContext,
     };
 
     // Per-session concurrency lock: queue messages for the same chat. The

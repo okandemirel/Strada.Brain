@@ -138,14 +138,29 @@ function setup(answer: () => Promise<string>) {
       }).executeToolCalls("chat-1", [{ id: "tc", name, input }], { mode: "background", userId: "sender-1" }),
     );
   // A message answered on the spot (a live agent's, a /retry or /continue
-  // rerun): no task row, only the run's id.
-  const runInteractive = (name: string, input: Record<string, unknown>) =>
-    parent.withTaskExecutionContext({ chatId: "chat-1", userId: "sender-1", taskRunId: "taskrun_live" }, () =>
-      (parent as unknown as {
-        executeToolCalls(chat: string, calls: object[], options: object): Promise<Array<{ content: string }>>;
-      }).executeToolCalls("chat-1", [{ id: "tc", name, input }], { mode: "interactive", userId: "sender-1" }),
-    );
-  return { run, runInteractive, requestConfirmation, fileDelete };
+  // rerun): handleMessage itself, with the run replaced by two delegations made
+  // in "background" mode, as loop recovery makes them in an interactive run.
+  const answerDelegatingTwice = async () => {
+    const run = parent as unknown as {
+      depsSetupComplete: boolean;
+      stradaDeps: object;
+      handleDepsSetup(): Promise<void>;
+      executeToolCalls(chat: string, calls: object[], options: object): Promise<unknown>;
+    };
+    run.depsSetupComplete = false;
+    run.stradaDeps = { coreInstalled: false };
+    run.handleDepsSetup = async () => {
+      for (const task of ["tidy the notes", "tidy the notes again"]) {
+        await run.executeToolCalls("chat-1", [{ id: "tc", name: "delegate_code_review", input: { task } }], {
+          mode: "background",
+        });
+      }
+    };
+    await parent.handleMessage({
+      channelType: "telegram", chatId: "chat-1", userId: "sender-1", text: "tidy", timestamp: new Date(),
+    } as never);
+  };
+  return { run, answerDelegatingTwice, requestConfirmation, fileDelete };
 }
 
 describe("a delegated sub-agent's writes", () => {
@@ -174,10 +189,9 @@ describe("a delegated sub-agent's writes", () => {
     expect(fileDelete.execute).not.toHaveBeenCalled();
   });
 
-  it("are asked about when an interactive run delegates, and its no holds", async () => {
-    const { runInteractive, requestConfirmation, fileDelete } = setup(async () => "No");
-    await runInteractive("delegate_code_review", { task: "tidy the notes" });
-    await runInteractive("delegate_code_review", { task: "tidy the notes again" });
+  it("are asked about when a run answering a message delegates, and its no holds", async () => {
+    const { answerDelegatingTwice, requestConfirmation, fileDelete } = setup(async () => "No");
+    await answerDelegatingTwice();
 
     expect(requestConfirmation).toHaveBeenCalledTimes(1);
     expect(requestConfirmation.mock.calls[0]).toMatchObject([{ chatId: "chat-1", userId: "sender-1" }]);

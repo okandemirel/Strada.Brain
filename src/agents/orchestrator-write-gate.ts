@@ -46,8 +46,8 @@ interface ChatScope {
   readonly identityKey?: string;
   /** The task whose lineage an interactive rerun belongs to. */
   readonly continuing?: string;
-  /** Set by an interactive run's own call: what its sub-agents and nodes write is judged under it. */
-  interactive?: { readonly root: string; readonly sender: string };
+  /** The lineage of a run answering a message on the spot: it has no task row. */
+  readonly interactive?: { readonly root: string; readonly sender: string };
 }
 
 const chatScope = new AsyncLocalStorage<ChatScope>();
@@ -63,14 +63,27 @@ function taskOfRun(runId: string): string {
  */
 export function withChatWork<T>(
   host: ChatWriteHost,
-  context: { readonly chatId: string; readonly taskRunId?: string; readonly identityKey?: string },
+  context: {
+    readonly chatId: string;
+    readonly userId?: string;
+    readonly taskRunId?: string;
+    readonly identityKey?: string;
+    /** The run is a person's message being answered on the spot (handleMessage). */
+    readonly answering?: boolean;
+  },
   run: () => Promise<T>,
 ): Promise<T> {
   const outer = chatScope.getStore();
   const taskId = context.taskRunId === undefined ? undefined : taskOfRun(context.taskRunId);
   if (outer?.host && !(taskId !== undefined && chatWorkStore().isTask(taskId))) return run();
-  const scope = { taskId, host, chatId: context.chatId, identityKey: context.identityKey, continuing: outer?.continuing };
-  return chatScope.run(scope, run);
+  const continuing = outer?.continuing;
+  // Known from the start, not from the calls' mode: loop recovery delegates in
+  // "background" mode inside such a run. A rerun keeps the lineage it repeats.
+  const answered = context.answering ? continuing ?? context.taskRunId : undefined;
+  const interactive = answered === undefined
+    ? undefined
+    : chatWorkStore().lineageOf(answered) ?? { root: lineageOfRun(answered), sender: context.userId ?? "" };
+  return chatScope.run({ taskId, host, chatId: context.chatId, identityKey: context.identityKey, continuing, interactive }, run);
 }
 
 /** A rerun of a task's request that is no task itself (/retry, a checkpoint resume). */
@@ -185,7 +198,6 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
   const lineage = task ?? scope?.interactive ?? (call.mode === "interactive"
     ? store.lineageOf(runId) ?? { root: lineageOfRun(runId), sender: call.userId ?? "" }
     : undefined);
-  if (scope && !task) scope.interactive = lineage;
   if (!lineage || !host.requireConfirmation || handsWorkToSubAgent(call.tool)) return undefined;
 
   const chatId = scope?.chatId ?? call.chatId;
