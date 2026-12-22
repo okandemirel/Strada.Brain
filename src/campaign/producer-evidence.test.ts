@@ -907,3 +907,63 @@ describe("nextSessionBatch", () => {
     expect(nextSessionBatch(100, [], 0)).toBe("1");
   });
 });
+
+/**
+ * THE INSTALL ON A DEVICE (unity_install_player, Strada.MCP). Its receipt names
+ * where it ran, speaks for no one process, and carries the platform in the
+ * producer's own lower case.
+ */
+describe("the receipt of an install on a device", () => {
+  const install = (over: Record<string, unknown> = {}): string =>
+    JSON.stringify({
+      schemaVersion: 1,
+      runId: "run-1",
+      kind: "player-install",
+      medium: "simulator",
+      revision: REVISION,
+      target: "ios",
+      artifactSha256: ARTIFACT,
+      execution: { completed: true, exitCode: null, timedOut: false },
+      payload: { ok: true, installed: true, launched: true, stillRunning: true },
+      ...over,
+    });
+  const asked = (over: Partial<EvidenceTicket["binding"]> = {}) =>
+    ticket({
+      kind: "player-install",
+      medium: ["emulator", "simulator"],
+      target: "ios",
+      artifactSha256: ARTIFACT,
+      processOwned: false,
+      ...over,
+    });
+  const receive = (t: EvidenceTicket, bytes: string, artifactSha256: string = ARTIFACT) =>
+    receiveEvidence(t, bytes, { completed: true, exitCode: null, timedOut: false }, { ...observed, artifactSha256 });
+
+  it("is admitted from an emulator or a simulator", () => {
+    expect(receive(asked(), install())).toMatchObject({ admitted: true });
+    expect(receive(asked(), install({ medium: "emulator" }))).toMatchObject({ admitted: true });
+  });
+
+  it("from a physical device is admitted only when the ticket asked for one", () => {
+    expect(receive(asked(), install({ medium: "device" }))).toMatchObject({ admitted: false, refusal: "MEDIUM_MISMATCH" });
+    expect(receive(asked({ medium: ["emulator", "simulator", "device"] }), install({ medium: "device" })))
+      .toMatchObject({ admitted: true });
+  });
+
+  it("an app that was never installed did not complete", () => {
+    expect(receive(asked(), install({ execution: { completed: false, exitCode: null, timedOut: false } })))
+      .toMatchObject({ admitted: false, refusal: "PROCESS_INCOMPLETE" });
+  });
+
+  it("is about the artifact the ticket measured", () => {
+    for (const medium of ["emulator", "simulator", "device"]) {
+      const t = asked({ medium: ["emulator", "simulator", "device"] });
+      expect(receive(t, install({ medium, artifactSha256: "c".repeat(64) })))
+        .toMatchObject({ admitted: false, refusal: "ARTIFACT_MISMATCH" });
+      expect(receive(t, install({ medium }), "c".repeat(64)))
+        .toMatchObject({ admitted: false, refusal: "ARTIFACT_MISMATCH" });
+      expect(receive(t, install({ medium, artifactSha256: undefined })))
+        .toMatchObject({ admitted: false, refusal: "ARTIFACT_MISSING" });
+    }
+  });
+});

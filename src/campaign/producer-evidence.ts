@@ -17,10 +17,16 @@
 import { createHash, randomUUID } from "node:crypto";
 
 /** What kind of measurement a run was asked for. */
-export type EvidenceKind = "compile" | "playmode-suite" | "player-build" | "playthrough";
+export type EvidenceKind = "compile" | "playmode-suite" | "player-build" | "playthrough" | "player-install";
 
-/** Which producer medium made it — a compiler, the editor, a builder, the shipped player. */
-export type EvidenceMedium = "compiler" | "editor" | "builder" | "player";
+/**
+ * Which producer medium made it — a compiler, the editor, a builder, the
+ * shipped player, or what an install put it on (unity_install_player).
+ */
+export type EvidenceMedium = "compiler" | "editor" | "builder" | "player" | "emulator" | "simulator" | "device";
+
+/** The media that RAN the artifact: their record is bound to its bytes. */
+const RAN_THE_ARTIFACT: ReadonlySet<EvidenceMedium> = new Set(["player", "emulator", "simulator", "device"]);
 
 /**
  * What the coordinator fixed BEFORE the work ran. A producer cannot choose any
@@ -316,8 +322,8 @@ export function parseProducerEvidence(bytes: string | undefined): ProducerEviden
   const r = parsed as Record<string, unknown>;
   if (r.schemaVersion !== 1) return "EVIDENCE_VERSION_UNSUPPORTED";
   if (typeof r.runId !== "string" || r.runId.trim() === "" || r.runId.length > 200) return "EVIDENCE_SCHEMA_INVALID";
-  const kinds: readonly string[] = ["compile", "playmode-suite", "player-build", "playthrough"];
-  const media: readonly string[] = ["compiler", "editor", "builder", "player"];
+  const kinds: readonly string[] = ["compile", "playmode-suite", "player-build", "playthrough", "player-install"];
+  const media: readonly string[] = ["compiler", "editor", "builder", "player", "emulator", "simulator", "device"];
   if (typeof r.kind !== "string" || !kinds.includes(r.kind)) return "EVIDENCE_SCHEMA_INVALID";
   if (typeof r.medium !== "string" || !media.includes(r.medium)) return "EVIDENCE_SCHEMA_INVALID";
   // NOT NULL, NOT AN ARRAY: `typeof null === "object"`, so an envelope with
@@ -499,7 +505,7 @@ function admitEvidence(
   }
   // A PLAYER RUN IS ABOUT ONE ARTIFACT. Paths and sizes are not identity: the
   // bytes that ran must be the bytes the build produced.
-  if (record.medium === "player") {
+  if (RAN_THE_ARTIFACT.has(record.medium)) {
     // A DIGEST, not any string: the empty one equalled itself on all three
     // sides and was admitted (Codex 2026-09-12 AC).
     if (!isSha256(b.artifactSha256)) {
@@ -514,7 +520,7 @@ function admitEvidence(
       return { admitted: false, refusal: "ARTIFACT_MISSING", detail: "nobody measured the artifact that ran" };
     }
     if (record.artifactSha256 !== b.artifactSha256 || opts.artifactSha256 !== b.artifactSha256) {
-      return { admitted: false, refusal: "ARTIFACT_MISMATCH", detail: "the artifact played is not the artifact built" };
+      return { admitted: false, refusal: "ARTIFACT_MISMATCH", detail: "the artifact that ran is not the artifact built" };
     }
   }
   // HOW IT ENDED, from the TRANSPORT as well as the record: a producer's own
