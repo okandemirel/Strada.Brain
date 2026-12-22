@@ -101,6 +101,7 @@ Implementation: `src/security/read-only-guard.ts`
 Approved without asking:
 
 - a new file, and what generators add;
+- indexing or analysing a file (`rag_index`, `code_quality`);
 - an edit, overwrite, delete or rename of a file whose previous content is kept (below);
 - a shell command the local review let through, `git commit`, `git stash` (push, pop, list), creating or switching a branch.
 
@@ -109,7 +110,7 @@ Asked about:
 - `git push`, `git reset`, deleting a branch, dropping a stash, also when written as a shell command (there: `push`, `reset`, `rebase`, `commit --amend`, `filter-branch`, `update-ref`, deleting a branch or tag, expiring the reflog);
 - deleting a directory, or writing outside the project;
 - deleting or overwriting a file whose content nothing keeps;
-- one task changing more than 50 existing files or deleting more than 15; one yes covers as many again;
+- one task changing more than 50 existing files or deleting more than 15, counted across its retries, nodes and sub-agents, also when they run at once; one yes covers as many again;
 - browser actions that act on a page (click, type, fill, select, evaluate), a third-party tool whose name says it pushes, publishes, deploys or resets, and a write tool whose input does not say what it changes.
 
 **What counts as kept.** In a run with a workspace lease (how chat tasks run), the change review holds the previous bytes of every file the run replaces or deletes. Without a lease, only git does (the working bytes are the ones committed at `HEAD`), or the content is the task's own (it wrote the file and nobody has touched it since). Vault notes are written to the project itself, so only git or the task's own content counts for them.
@@ -120,13 +121,15 @@ Limits of that statement:
 - if a previous copy cannot be made while a run publishes, the review marks the file unrecoverable;
 - a shell command's effect on files is judged only by the local review: a redirection can overwrite an uncommitted file without a question;
 - outward shell commands other than the `git` ones above (`npm publish`, `curl`) are not recognised;
-- third-party tools are judged by the paths their input names; `unity_*`, `strada_*` and `dotnet_*` tools that name none are taken to add.
+- third-party tools are judged by the paths their input names; `unity_*`, `strada_*` and `dotnet_*` tools that name none are taken to add;
+- an input called `target` is read as a path only when a file is there or it is named like a file (it ends in an extension); otherwise it is taken for a scene object, such as `/Canvas/PlayButton`;
+- a tool that both reads and writes is judged as writing whatever path it names, also in a call that only reads.
 
-**Trust that grows.** For three kinds (deleting unkept files, overwriting unkept files, large changes) each yes is remembered per project, person and kind, and counts once its task completes. After 3 in a row the kind is approved without asking for up to 3 deleted or 5 overwritten files per task, or a large change of up to 150 changed and 40 deleted files; after 10, up to 10, 20, and 400 and 120. A no, a failed task (one that a restart or shutdown interrupted is not failed), or undoing such a change in the change review starts that kind again from zero. In a leased run file contents are kept, so there the large change is in practice the one kind left to earn (a vault note, written outside the lease, is the exception). Pushes, history and branch deletion, directory deletes and writes outside the project are never earned. The final message says when something was approved this way. `/autonomous trust` shows the counts, `/autonomous trust reset` (the instance owner) clears yours.
+**Trust that grows.** For three kinds (deleting unkept files, overwriting unkept files, large changes) each yes is remembered per project, person and kind, and counts once its task completes. After 3 in a row the kind is approved without asking for up to 3 deleted or 5 overwritten files per task, or a large change of up to 150 changed and 40 deleted files; after 10, up to 10, 20, and 400 and 120. A no, a failed task (one that a restart or shutdown interrupted is not failed), or undoing such a change in the change review starts that kind again from zero. The undo counts from the moment of the approval, whether the task has completed, is still running or is blocked; a yes still waiting for its task to complete is dropped with it. For a large change, undoing any file the task changed, before the question or after it, counts. A `/retry` of a blocked task and a `/continue` run are no task of their own: a yes there earns nothing. In a leased run file contents are kept, so there the large change is in practice the one kind left to earn (a vault note, written outside the lease, is the exception). Pushes, history and branch deletion, directory deletes and writes outside the project are never earned. The final message says when something was approved this way. `/autonomous trust` shows the counts, `/autonomous trust reset` (the instance owner) clears yours.
 
 **Who is asked.** The sender, through the channel's confirmation (buttons, a modal or a text prompt). Questions of one task go out one at a time. A channel that cannot ask (Teams, and a chat on the hub whose channel cannot) denies what would have been asked about.
 
-**No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack, at most 30 minutes anywhere), one that cannot be delivered, and a cancel while it is open all deny the operation. After a no or an unanswered question the task, its retries, nodes and sub-agents ask nothing more and deny what they would have asked about; everything the judge approves goes on. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions.
+**No answer means no.** A refused question, an unanswered one (the channel's own limit: 60 seconds on the CLI, 2 minutes on Telegram and Discord, 5 minutes on web and Slack, at most 30 minutes anywhere), one that cannot be delivered, and a cancel while it is open all deny the operation. The time a question waits, in the queue or open, does not count against a sub-agent's or a supervisor node's time budget. A background task that shows no progress for 10 minutes is still stopped, with its open question. After a no or an unanswered question the task, its retries, handed-off goals, nodes and sub-agents ask nothing more and deny what they would have asked about; everything the judge approves goes on. A new chat message is a new request. Autonomous mode, switched on afterwards, runs without questions.
 
 `dm-policy.ts` still defines approval levels, and this judgement reads none of them: nothing calls its `isApprovalRequired`. **always** and **destructive_only**: defined but **not enforced** -- no setting selects them and `setSessionPrefs()` has no caller.
 
