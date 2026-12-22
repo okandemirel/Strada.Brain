@@ -930,6 +930,16 @@ describe("trust earned by yes answers", () => {
     expect(await askedBy(run, () => taskThatDeletes(run, ["4", "5", "6"], "completed"))).toBe(3);
   });
 
+  // The count is read while a task runs, so only the task after next shows it.
+  it.each(["failed task", "no"])("counts from zero after a %s", async (what) => {
+    const run = gate();
+    await taskThatDeletes(run, ["1", "2"], "completed");
+    if (what === "no") run.requestConfirmation.mockImplementationOnce(async () => "No");
+    await taskThatDeletes(run, ["3"], what === "no" ? "completed" : "failed");
+    await taskThatDeletes(run, ["4"], "completed");
+    expect(await askedBy(run, () => taskThatDeletes(run, ["5"], "completed"))).toBe(1);
+  });
+
   it("is each person's own", async () => {
     const run = gate();
     await taskThatDeletes(run, ["1", "2", "3"], "completed");
