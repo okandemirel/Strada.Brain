@@ -260,3 +260,39 @@ describe("gddPlatform — a platform written in lower case", () => {
     expect(gddPlatform(text).targets).toEqual([]);
   });
 });
+
+describe("gddPlatform — ordinary ways of stating the platform", () => {
+  it.each([
+    ["# Lantern Ferry\n\n**Platform:** Android\n\n## Core Loop\nRow across.", "android"],
+    ["*Target platform*: Windows", "windows"],
+    ["The game targets Android.", "android"],
+    ["Android is the target platform.", "android"],
+    ["Target OS: Android", "android"],
+    ["Deploy to Android.", "android"],
+    ["Android: portrait only.", "android"],
+    ["A puzzle game (Android).", "android"],
+    ["# Lantern Ferry\n\nAndroid\n", "android"],
+    ["Ship it as an Android APK.", "android"],
+    ["Primary: Android. Secondary: none.", "android"],
+    ["Android'de çalışacak.", "android"],
+    ["Android telefonlarda oynanacak.", "android"],
+    ["Windows executable distributed to testers.", "windows"],
+    ["Export a Windows standalone.", "windows"],
+  ])("asks for it: %s", (text, target) => {
+    expect(gddPlatform(text).targets).toEqual([target]);
+  });
+
+  it.each([
+    "Players search each room for windows, doors and vents.",
+    "Look for windows.",
+    "Aim for windows.",
+    "Windows shatter when the console explodes.",
+    "On Windows of opportunity, strike.",
+    "Mac first appears in level 3.",
+    "Windows\nPopup windows slide in from the left.",
+    "The sniper targets android scouts.",
+    "Android: I have watered the beds.",
+  ])("asks for nothing: %s", (text) => {
+    expect(gddPlatform(text).targets).toEqual([]);
+  });
+});

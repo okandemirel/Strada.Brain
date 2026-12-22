@@ -88,20 +88,29 @@ const UNAMBIGUOUS_AFTER_RE = new RegExp(String.raw`^\s*(?:,|/|&|\+|\band\b|\bor\
 const UNAMBIGUOUS_BEFORE_RE = new RegExp(String.raw`\b${UNAMBIGUOUS}\s*(?:,|/|&|\+|\band\b|\bor\b|\bve\b)\s*$`, "i");
 /** "android için", "windows ve mac sürümü". */
 const TURKISH_FOR_IT_RE = new RegExp(String.raw`^(?:['’]\p{L}+)?(?:\s*(?:,|/|\bve\b)\s*${ANY_PLATFORM})*\s+(?:için(?!de)|sürüm)`, "iu");
-/** Release wording in front of the name. */
+/** Release wording, or a platform label, in front of the name. */
 const RELEASE_BEFORE_RE =
-  /(?:\b(?:platforms?|targets?)\s*(?:[:=|–—-]|\bis\b|\bare\b)|\b(?:release[sd]?|releasing|launch(?:es|ing)?|ship(?:s|ped|ping)?|publish(?:ed|ing)?|available|port(?:s|ed|ing)?|build(?:s|ing)?|run(?:s|ning)?)\s+(?:on|to|for)|\bsupport(?:s|ed|ing)?)\s*(?:the\s+)?$/i;
+  /(?:\b(?:platforms?|targets?(?:\s+(?:os|platforms?|devices?))?)\s*(?:[:=|–—-]|\bis\b|\bare\b)|\b(?:os|primary|secondary|device)\s*[:=|]|\b(?:release[sd]?|releasing|launch(?:es|ing)?|ship(?:s|ped|ping)?|publish(?:ed|ing)?|available|port(?:s|ed|ing)?|build(?:s|ing)?|run(?:s|ning)?|deploy(?:s|ed|ing)?|distribut(?:e|es|ed|ing))\s+(?:on|to|for)|\bsupport(?:s|ed|ing)?|\b(?:game|title|app|build|release|we)\s+targets?)\s*(?:the\s+)?$/i;
 /** …or behind it, in any case. */
-const HARDWARE_AFTER_RE = /^\s*(?:build|phones?|smartphones?|tablets?|devices?|handsets?)\b/i;
+const HARDWARE_AFTER_RE =
+  /^(?:\s*(?:build|phones?|smartphones?|tablets?|devices?|handsets?|executables?|standalone|apk|aab)\b|(?:['’]\p{L}+)?\s+(?:telefon|tablet|cihaz|sürüm)\p{L}*|['’][dt][ae]\s+(?:çalış|oyna|yayın|yayımla|sunul|açıl)\p{L}*|\s+(?:is|will\s+be)\s+(?:the|our|a)\s+(?:(?:only|main|primary|first|sole|launch)\s+)*(?:target|platform)\b)/iu;
+/** "Android: portrait only", opening its line. A colon alone is also how a character speaks. */
+const LABELLED_AFTER_RE = /^\s*:\s*(?:portrait|landscape|only|first|primary|phones?|tablets?|api\b|version|minimum|min\.|\d)/i;
+/** "A puzzle game (Android)." */
+const PRODUCT_PAREN_RE = /\b(?:game|title|app|release|version|build|port|edition)\s*\(\s*$/i;
 /** Weaker signs, read only beside the name written as a name ("Android", not "android"). */
 const NAME_AFTER_RE =
-  /^(?:['’]\p{L}+)?\s*(?:\d{1,2}(?![\d\p{L}])|\+|(?:only|first|later|too|release|version|port|edition|app|game|title|pc|desktop|store|users|launch|support|platform|x64)\b|sürüm|oyun|için)/iu;
+  /^(?:['’]\p{L}+)?\s*(?:\d{1,2}(?![\d\p{L}])|\+|(?:only|first|later|too)(?=\s*(?:$|[.,;:!?)|\n]))|(?:release|version|port|edition|app|game|title|pc|desktop|store|users|launch|support|platform|x64)\b|sürüm|oyun|için)/iu;
 /** "An Android puzzle game." */
 const A_GAME_FOR_IT_RE = /^\s+\p{Ll}[\p{Ll}-]*\s+(?:game|title)\b/u;
 const NAME_BEFORE_RE = /\b(?:on|for)\s+$/i;
-/** A sentence about a platform's budget, store or hardware class. */
-const PLATFORM_TOPIC_RE =
-  /\b(?:fps|frame\s?rate|frames\s+per\s+second|boots?|cold\s+start|mobile|desktop|consoles?|handheld|macos|ios|linux|webgl|steam)\b/i;
+/** "a puzzle game for android." — and not "search the room for windows." */
+const MADE_FOR_RE = /\b(?:game|title|app|release|version|build|port|edition|oyun|apk)\b[^.;!?\n]{0,30}\bfor\s+$/i;
+/** A sentence about a frame rate or a start-up budget. */
+const BUDGET_TOPIC_RE = /\b(?:fps|frame\s?rate|frames\s+per\s+second|boots?|cold\s+start)\b/i;
+/** A sentence about other platforms or hardware: no evidence for a word that merely opens it. */
+const PLATFORM_TOPIC_RE = /\b(?:mobile|desktop|consoles?|handheld|macos|ios|linux|webgl|steam)\b/i;
+const OPENS_A_SENTENCE_RE = /(?:^|[.!?;\n])[\s#>*•|-]*$/;
 const PLATFORM_HEADING_RE = /^[\s#*|\d.)-]*(?:(?:target|supported|release)\s+)?(?:platforms?\b|hedef\s+platform|platformlar)/iu;
 /** A bulleted, numbered or table line holding nothing but platform names. */
 const PLATFORM_ITEM_RE = new RegExp(String.raw`^\s*(?:[-*•|]|\d+[.)])\s*(?:${ANY_PLATFORM}[\s,/&+|]*(?:and\s+)?)+\s*$`, "i");
@@ -113,9 +122,17 @@ function namesAPlatform(text: string, at: number, length: number): boolean {
   const before = text.slice(Math.max(0, at - 60), at);
   const after = text.slice(at + length, at + length + 40);
   if (RELEASE_BEFORE_RE.test(before) || HARDWARE_AFTER_RE.test(after)) return true;
+  if (PRODUCT_PAREN_RE.test(before) && /^\s*[),/]/.test(after)) return true;
   const lineStart = text.lastIndexOf("\n", at) + 1;
   const lineEnd = text.indexOf("\n", at);
-  if (PLATFORM_ITEM_RE.test(text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd))) return true;
+  const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd);
+  if (PLATFORM_ITEM_RE.test(line)) return true;
+  const named = /^\p{Lu}/u.test(word);
+  if (named && text.slice(lineStart, at).trim() === "" && LABELLED_AFTER_RE.test(after)) return true;
+  // The name alone on its line, in a document that never uses the word as an ordinary one.
+  if (named && line.trim().replace(/\.$/, "") === word && !new RegExp(`(?<![\\p{L}])${word.toLowerCase()}`, "u").test(text)) return true;
+  // "windows of opportunity" is no operating system.
+  if (/^\s+of\b/i.test(after)) return false;
   // Under a "Platforms" heading, as far as the next heading.
   const above = text.slice(Math.max(0, lineStart - 400), lineStart).split("\n").filter((l) => l.trim() !== "").slice(-6);
   for (const line of above.reverse()) {
@@ -123,14 +140,14 @@ function namesAPlatform(text: string, at: number, length: number): boolean {
     if (line.startsWith("#")) break;
   }
   // In lower case too: "for android and ios", "android için bir oyun".
-  if (TURKISH_FOR_IT_RE.test(after) || (/\bfor\s+$/i.test(before) && /^\s*(?:$|[.,;!?)\n])/.test(after))) return true;
+  if (TURKISH_FOR_IT_RE.test(after) || (MADE_FOR_RE.test(before) && /^\s*(?:$|[.,;!?)\n])/.test(after))) return true;
   if (UNAMBIGUOUS_AFTER_RE.test(after) || UNAMBIGUOUS_BEFORE_RE.test(before)) return true;
-  if (!/^\p{Lu}/u.test(word)) return false;
+  if (!named) return false;
   if (NAME_AFTER_RE.test(after) || NAME_BEFORE_RE.test(before)) return true;
   if (/\b(?:an?|this|the)\s+$/i.test(before) && A_GAME_FOR_IT_RE.test(after)) return true;
   if (LISTED_AFTER_RE.test(after) || LISTED_BEFORE_RE.test(before)) return true;
   const sentence = (before.split(/[;!?\n]|\.\s+(?=\p{Lu})/u).pop() ?? "") + word + (after.split(/[;!?\n]|\.(?:\s|$)/u)[0] ?? "");
-  return PLATFORM_TOPIC_RE.test(sentence);
+  return BUDGET_TOPIC_RE.test(sentence) || (!OPENS_A_SENTENCE_RE.test(before) && PLATFORM_TOPIC_RE.test(sentence));
 }
 
 /** Words that deny the platform they precede: "no iOS release", "not on Steam". */
@@ -309,6 +326,8 @@ export interface GddPlatform {
 
 export function gddPlatform(gddText: string | undefined): GddPlatform {
   if (!gddText) return { handheld: false, targets: [] };
+  // "**Platform:** Android" says what "Platform: Android" says.
+  const text = gddText.replace(/\*\*|__|`|(?<=\S)\*|\*(?=\S)/g, "");
   const hits: Array<{ target: BuildTarget; at: number }> = [];
   const collect = (
     patterns: typeof PLATFORM_PATTERNS,
@@ -319,11 +338,11 @@ export function gddPlatform(gddText: string | undefined): GddPlatform {
       // EVERY occurrence, not the first: "No Windows release at launch. Linux
       // first; Windows later." excluded the first Windows mention and never
       // looked at the second (Codex 2026-09-11 J#19).
-      for (const m of gddText.matchAll(re)) {
+      for (const m of text.matchAll(re)) {
         // A platform the document EXCLUDES is not a platform it asks for:
         // "Android only; no iOS release" named two and therefore forced
         // neither (Codex 2026-09-11 D#32).
-        if (isExcluded(gddText, m.index ?? 0)) continue;
+        if (isExcluded(text, m.index ?? 0)) continue;
         if (!accept(m.index ?? 0, m[0].length, target)) continue;
         hits.push({ target, at: m.index ?? 0 });
         break;
@@ -339,7 +358,7 @@ export function gddPlatform(gddText: string | undefined): GddPlatform {
   collect(
     PLATFORM_PATTERNS,
     (at, length, target) =>
-      namesAPlatform(gddText, at, length) && (!DESKTOP_TARGETS.has(target) || !pcNamesDistributionOnly(gddText, at, length)),
+      namesAPlatform(text, at, length) && (!DESKTOP_TARGETS.has(target) || !pcNamesDistributionOnly(text, at, length)),
   );
   // …and a storefront names a platform the OS patterns did NOT: "Release on
   // Windows and Google Play" asks for two, and suppressing every storefront
@@ -352,18 +371,18 @@ export function gddPlatform(gddText: string | undefined): GddPlatform {
   // the App Store" and "Linux release via Steam" each name one platform, and
   // reading only forward invented a second one that then blocked delivery
   // forever (Codex 2026-09-11 L#11).
-  collect(STOREFRONT_PATTERNS, (at, length) => !qualifiedByOs(gddText, at, length, OS_WORD_RE));
+  collect(STOREFRONT_PATTERNS, (at, length) => !qualifiedByOs(text, at, length, OS_WORD_RE));
   // A PC mention is its own clause's question, asked every time rather than
   // only when the document named nothing at all.
   collect(
     [["windows", GENERIC_DESKTOP_RE]],
     (at, length) =>
-      !qualifiedByOs(gddText, at, length, DESKTOP_OS_RE) && !pcNamesDistributionOnly(gddText, at, length),
+      !qualifiedByOs(text, at, length, DESKTOP_OS_RE) && !pcNamesDistributionOnly(text, at, length),
   );
-  const handheldMatch = HANDHELD_RE.exec(gddText);
+  const handheldMatch = HANDHELD_RE.exec(text);
   const handheld = handheldMatch !== null || hits.some((h) => MOBILE_TARGETS.has(h.target));
   if (hits.length === 0) {
-    return { handheld, targets: [], ...(handheldMatch ? { evidence: sentenceAt(gddText, handheldMatch.index) } : {}) };
+    return { handheld, targets: [], ...(handheldMatch ? { evidence: sentenceAt(text, handheldMatch.index) } : {}) };
   }
   // THE FIRST NAMED PLATFORM IS THE TARGET, and every named platform is
   // carried. Returning no target for a two-platform document meant the build
@@ -374,7 +393,7 @@ export function gddPlatform(gddText: string | undefined): GddPlatform {
     target: first.target,
     targets: ordered.map((h) => h.target),
     handheld,
-    evidence: sentenceAt(gddText, first.at),
+    evidence: sentenceAt(text, first.at),
   };
 }
 
