@@ -1,0 +1,10 @@
+Every test of the unit's test file and its Rust counterpart (`it` title, then test binary::function).
+# src/agent-core/control/control-plane.test.ts, describe CancelReason and CancelToken (the rest of the file is sb-kernel)
+isBenign: control-plane kinds are benign, genuine kinds are not	cancel_token_test::is_benign_control_plane_kinds_are_benign_genuine_kinds_are_not
+isBenign: parent-cancelled inherits the root cause's benignity	cancel_token_test::is_benign_parent_cancelled_inherits_the_root_causes_benignity
+describeCancelReason produces a stable label	cancel_token_test::describe_cancel_reason_produces_a_stable_label
+fans out cancel to children, in-flight ops, and listeners; sets reason	cancel_token_test::fans_out_cancel_to_children_in_flight_ops_and_listeners_sets_reason
+is first-writer-wins on reason	cancel_token_test::is_first_writer_wins_on_reason
+a child created after the parent is cancelled is born cancelled	cancel_token_test::a_child_created_after_the_parent_is_cancelled_is_born_cancelled
+registerInFlight aborts immediately if already cancelled; dispose unregisters	cancel_token_test::register_in_flight_aborts_immediately_if_already_cancelled_dispose_unregisters
+signal.aborted integrates with AbortSignal	cancel_token_test::signal_aborted_integrates_with_abort_signal

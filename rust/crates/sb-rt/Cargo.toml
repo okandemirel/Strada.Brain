@@ -1,0 +1,19 @@
+[package]
+name = "sb-rt"
+description = "The run-time kernel: one spine thread, Node's ordering, cancellation and emitters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
+
+[dev-dependencies]
+sb-replay.workspace = true
+tokio = { workspace = true, features = ["rt", "time", "sync"] }
+
+[lints]
+workspace = true
