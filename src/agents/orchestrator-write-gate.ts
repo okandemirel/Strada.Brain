@@ -9,6 +9,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import type { IChannelSender } from "../channels/channel-core.interface.js";
+import { whileAskingAPerson } from "../common/asking-a-person.js";
 import { supportsInteractivity } from "../channels/channel-core.interface.js";
 import { CONFIRMATION_NOT_ANSWERED } from "../channels/confirmation-payload.js";
 import { resolveAutonomousModeWithDefault, type UserProfileStore } from "../memory/unified/user-profile-store.js";
@@ -259,7 +260,8 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
   const first = rule(await judge());
   if (first.verdict.verdict === "approve") return approve(first.judged, first.verdict);
 
-  return oneAtATime(root, async (): Promise<ChatWriteRuling> => {
+  // The wait for the queue and for the answer spends none of the run's own time budgets.
+  return whileAskingAPerson(() => oneAtATime(root, async (): Promise<ChatWriteRuling> => {
     // Judged again: a question ahead of this one may have changed the answer.
     const { judged, verdict } = rule(await judge());
     if (verdict.verdict === "approve") return approve(judged, verdict);
@@ -294,7 +296,7 @@ export async function ruleOnChatWrite(call: ChatWriteCall): Promise<ChatWriteRul
       Math.ceil(totals.deleted / BULK_DELETED_FILES),
     ) - 1 - ledger.windows;
     return approve(judged, verdict, earnable.includes("large-change") ? Math.max(1, needed) : 0);
-  });
+  }));
 }
 
 const isLargeChange = (ledger: Ledger): boolean => ledger.windows > 0 || ledger.trusted["large-change"] !== undefined;

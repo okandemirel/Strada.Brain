@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll } from "vitest";
 import { createLogger } from "../utils/logger.js";
 import { SupervisorDispatcher } from "./supervisor-dispatcher.js";
 import { ResultAggregator } from "./result-aggregator.js";
+import { whileAskingAPerson } from "../common/asking-a-person.js";
 import type { TaggedGoalNode, NodeResult } from "./supervisor-types.js";
 
 function node(id: string, dependsOn: string[] = []): TaggedGoalNode {
@@ -138,5 +139,37 @@ describe("SupervisorDispatcher — dependency cycles are not silent", () => {
     const results = await d.dispatch(nodes);
     expect(results).toHaveLength(1);
     expect(results[0]!.status).toBe("ok");
+  });
+});
+
+describe("SupervisorDispatcher — a node's time budget and a question to the person", () => {
+  const ok = (n: TaggedGoalNode): NodeResult => ({
+    nodeId: n.id, status: "ok", output: "done", artifacts: [], toolResults: [],
+    provider: "mock", model: "mock-model", cost: 0, duration: 1,
+  });
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const run = (executeNode: (n: TaggedGoalNode) => Promise<NodeResult>) =>
+    new SupervisorDispatcher({
+      executeNode,
+      config: { maxParallelNodes: 1, nodeTimeoutMs: 300, maxFailureBudget: 5, abandonGraceMs: 10 },
+    }).dispatch([node("a")]);
+
+  it("does not run while the node waits for an answer (ADR-017)", async () => {
+    const [result] = await run(async (n) => {
+      await whileAskingAPerson(() => sleep(900));
+      return ok(n);
+    });
+
+    expect(result).toMatchObject({ status: "ok", output: "done" });
+  });
+
+  it("still ends a node that is not waiting for anybody", async () => {
+    const [result] = await run(async (n) => {
+      await whileAskingAPerson(() => sleep(10));
+      await sleep(900);
+      return ok(n);
+    });
+
+    expect(result!.output).toMatch(/time budget exhausted/i);
   });
 });

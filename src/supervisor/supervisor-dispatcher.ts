@@ -17,6 +17,7 @@
 import type { TaggedGoalNode, NodeResult } from "./supervisor-types.js";
 import { getLoggerSafe } from "../utils/logger.js";
 import { medianTurnMs } from "../agents/providers/provider-call-log.js";
+import { startDeadline, type Deadline } from "../common/asking-a-person.js";
 import {
   buildSupervisorCanvasNodeUpdate,
   buildSupervisorCanvasSummaryUpdate,
@@ -868,10 +869,10 @@ export class SupervisorDispatcher {
     }
 
     // Explicit timeout promise: rejects with context-rich error (no silent suppression)
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let deadline: Deadline | undefined;
     let timedOut = false;
     const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
+      deadline = startDeadline(timeoutMs, () => {
         timedOut = true;
         nodeController.abort();
         const elapsed = Date.now() - startedAt;
@@ -880,7 +881,7 @@ export class SupervisorDispatcher {
             `Node time budget exhausted after ${timeoutMs}ms (node="${nodeLabel}", elapsed=${elapsed}ms, reason=per-node-timeout)`,
           ),
         );
-      }, timeoutMs);
+      });
     });
 
     // Abort-reject leg: fires when the node controller is aborted — either
@@ -909,7 +910,8 @@ export class SupervisorDispatcher {
     // and took its dependents down with it. The node never knew it had a
     // deadline, so it could not choose to land a smaller increment first.
     const nodeWithBudget = this.withDeadlineNotice(node, timeoutMs);
-    const nodePromise = this.executeNode(nodeWithBudget, nodeController.signal);
+    // A question the node puts to a person spends none of this budget.
+    const nodePromise = deadline!.run(() => this.executeNode(nodeWithBudget, nodeController.signal));
     nodePromise.catch(() => { /* swallowed for race-loser only */ });
     abortPromise.catch(() => { /* swallowed for race-loser only */ });
 
@@ -973,9 +975,7 @@ export class SupervisorDispatcher {
       }
       throw timedOut ? new NodeTimeoutError(message) : new Error(message);
     } finally {
-      if (timer !== undefined) {
-        clearTimeout(timer);
-      }
+      deadline?.clear();
       if (externalSignal) {
         externalSignal.removeEventListener("abort", onExternalAbort);
       }

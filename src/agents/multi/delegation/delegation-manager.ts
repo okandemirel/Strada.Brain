@@ -39,6 +39,7 @@ import type {
 } from "./delegation-types.js";
 import type { DelegationLog } from "./delegation-log.js";
 import { resolveDelegationBudget } from "./delegation-budget.js";
+import { startDeadline } from "../../../common/asking-a-person.js";
 import { delegationBrief } from "./delegation-brief.js";
 import type { TierRouter } from "./tier-router.js";
 import { createProvider, PROVIDER_PRESETS, type ProviderCredentialMap, type ProviderConfig } from "../../providers/provider-registry.js";
@@ -645,9 +646,8 @@ export class DelegationManager {
     const providerManager = this.buildSubAgentProviderManager(provider, providerConfig.name);
     const subAgentTools = this.buildSubAgentTools(request.depth);
 
-    // Set up timeout with abort controller
     const abortController = new AbortController();
-    const timeoutId = setTimeout(() => abortController.abort(), typeConfig.timeoutMs);
+    const deadline = startDeadline(typeConfig.timeoutMs, () => abortController.abort());
 
     // Log start
     const logId = delegationLog.start({
@@ -908,7 +908,7 @@ export class DelegationManager {
         // tool mode; waitForAbort races the run for the timeout; toWorkerRunResult projects it.
         const mode = "supervisor-node" as const;
         const runner = selectAgentRunner(orchestrator as unknown as RunnerHostOrchestrator, mode);
-        const runPromise = runner.run(
+        const runPromise = deadline.run(() => runner.run(
             {
               prompt: message.text,
               chatId: message.chatId,
@@ -937,7 +937,7 @@ export class DelegationManager {
               externalSignal: abortController.signal,
               deliverFinal: () => {},
             },
-          );
+          ));
         runPromise.catch(() => undefined);
         let runResult: Awaited<typeof runPromise> | undefined;
         try {
@@ -968,7 +968,7 @@ export class DelegationManager {
       } else {
         // Execute with abort awareness
         await Promise.race([
-          orchestrator.handleMessage(message),
+          deadline.run(() => orchestrator.handleMessage(message)),
           this.waitForAbort(
             abortController.signal,
             `delegation(${request.type}, sub=${subAgentId}, timeoutMs=${typeConfig.timeoutMs})`,
@@ -1125,7 +1125,7 @@ export class DelegationManager {
 
       throw error;
     } finally {
-      clearTimeout(timeoutId);
+      deadline.clear();
       parentSignal?.removeEventListener("abort", onParentAbort);
       // Commit BEFORE release, same as the two lease sites in
       // background-executor. Without this a delegated sub-agent's file writes

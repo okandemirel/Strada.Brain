@@ -65,7 +65,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 });
 
-function setup(answer: () => Promise<string>) {
+function setup(answer: () => Promise<string>, timeoutMs = 60_000) {
   const dir = mkdtempSync(join(tmpdir(), "strada-delegate-confirm-"));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "note.txt"), "a note nothing keeps a copy of\n");
@@ -88,7 +88,7 @@ function setup(answer: () => Promise<string>) {
     sendText: vi.fn(), sendMarkdown: vi.fn(), requestConfirmation,
   };
   const tiers = { local: "deepseek:m", cheap: "deepseek:m", standard: "deepseek:m", premium: "deepseek:m" };
-  const types = [{ name: "code_review", tier: "cheap" as const, timeoutMs: 60_000, maxIterations: 6 }];
+  const types = [{ name: "code_review", tier: "cheap" as const, timeoutMs, maxIterations: 6 }];
   const manager = new DelegationManager({
     config: { enabled: true, maxDepth: 2, maxConcurrentPerParent: 3, tiers, types, verbosity: "quiet" },
     tierRouter: new TierRouter(tiers),
@@ -197,4 +197,18 @@ describe("a delegated sub-agent's writes", () => {
     expect(requestConfirmation.mock.calls[0]).toMatchObject([{ chatId: "chat-1", userId: "sender-1" }]);
     expect(fileDelete.execute).not.toHaveBeenCalled();
   });
+
+  // The channel's own limit bounds a question, not what is left of the sub-agent's time.
+  it("wait for the sender past the sub-agent's time budget, and run on a late yes", async () => {
+    const { run, requestConfirmation, fileDelete } = setup(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      return "Yes";
+    }, 5_000);
+
+    const [result] = await run("delegate_code_review", { task: "tidy the notes" });
+
+    expect(requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(fileDelete.execute, result!.content).toHaveBeenCalledTimes(1);
+    expect(result!.content).not.toContain("Sub-agent failed");
+  }, 30_000);
 });
