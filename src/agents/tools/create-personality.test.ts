@@ -405,3 +405,15 @@ describe("CreatePersonalityTool", () => {
     });
   });
 });
+
+describe("create_personality with a content that is not text", () => {
+  it.each([
+    ["an object", { text: "be brief" }],
+    ["a list", ["be brief"]],
+  ])("saves nothing over the profile when content is %s", async (_label, content) => {
+    const ctx = makeContext();
+    const result = await new CreatePersonalityTool().execute({ name: "my-persona", content }, ctx);
+    expect(result.isError).toBe(true);
+    expect(ctx.soulLoader.saveProfile).not.toHaveBeenCalled();
+  });
+});

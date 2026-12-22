@@ -1,5 +1,5 @@
 import { FileWriteTool, writeFileInsideRoot } from "./file-write.js";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rmSync, existsSync } from "node:fs";
@@ -154,5 +154,32 @@ describe("FileWriteTool TOCTOU containment", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("file_write with a malformed call", () => {
+  const original = "public class Lantern { public int Oil; }\n";
+
+  // Nothing checks a call against the schema before execute, so a dropped or
+  // misnamed argument arrives here; it must not empty the file it names.
+  it.each([
+    ["no content", { path: "Lantern.cs" }],
+    ["content under another name", { path: "Lantern.cs", contents: "new text" }],
+    ["null content", { path: "Lantern.cs", content: null }],
+    ["an object as content", { path: "Lantern.cs", content: { text: "new text" } }],
+    ["a list as content", { path: "Lantern.cs", content: ["new text"] }],
+    ["no path", { content: "new text" }],
+  ])("refuses %s and leaves the file as it was", async (_label, input) => {
+    writeFileSync(join(tempDir, "Lantern.cs"), original);
+    const result = await tool.execute(input, ctx);
+    expect(result.isError).toBe(true);
+    expect(readFileSync(join(tempDir, "Lantern.cs"), "utf-8")).toBe(original);
+  });
+
+  it("still empties a file when an empty string is passed", async () => {
+    writeFileSync(join(tempDir, "Emptied.cs"), original);
+    const result = await tool.execute({ path: "Emptied.cs", content: "" }, ctx);
+    expect(result.isError).toBeUndefined();
+    expect(readFileSync(join(tempDir, "Emptied.cs"), "utf-8")).toBe("");
   });
 });

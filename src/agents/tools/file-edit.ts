@@ -4,6 +4,7 @@ import { manifestWriteRefusal } from "../../security/framework-package-path.js";
 import { GIT_INTERNALS_ERROR, isGitInternalsPath } from "./git-internals-guard.js";
 import { writeFileInsideRoot } from "./file-write.js";
 import { indexRunFileChanges } from "../multi/lease-code-index.js";
+import { requireNonEmptyString, requireString, summarizeInput } from "./tool-input.js";
 import type { ITool, ToolContext, ToolExecutionResult } from "./tool.interface.js";
 
 export class FileEditTool implements ITool {
@@ -212,69 +213,4 @@ async function lockPathForEdit(fullPath: string): Promise<() => void> {
     release();
     if (editLocks.get(fullPath) === tail) editLocks.delete(fullPath);
   };
-}
-
-// ─── Input validation helpers ─────────────────────────────────────────────────
-
-const INPUT_PREVIEW_MAX = 200;
-
-type FieldResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ToolExecutionResult };
-
-function summarizeInput(input: Record<string, unknown>): string {
-  try {
-    const s = JSON.stringify(input);
-    return s.length > INPUT_PREVIEW_MAX ? `${s.slice(0, INPUT_PREVIEW_MAX)}…(truncated)` : s;
-  } catch {
-    return "[unserializable input]";
-  }
-}
-
-/** Require the field to be present AND a string (may be empty). */
-function requireString(
-  input: Record<string, unknown>,
-  field: string,
-  preview: string,
-): FieldResult<string> {
-  const raw = input[field];
-  if (raw === undefined || raw === null) {
-    return {
-      ok: false,
-      error: {
-        content: `Error: '${field}' is required. Received input: ${preview}`,
-        isError: true,
-      },
-    };
-  }
-  if (typeof raw !== "string") {
-    return {
-      ok: false,
-      error: {
-        content: `Error: '${field}' must be a string, got ${typeof raw}. Received input: ${preview}`,
-        isError: true,
-      },
-    };
-  }
-  return { ok: true, value: raw };
-}
-
-/** Like requireString but also rejects empty strings. */
-function requireNonEmptyString(
-  input: Record<string, unknown>,
-  field: string,
-  preview: string,
-): FieldResult<string> {
-  const result = requireString(input, field, preview);
-  if (!result.ok) return result;
-  if (result.value.length === 0) {
-    return {
-      ok: false,
-      error: {
-        content: `Error: '${field}' is required (must be a non-empty string). Received input: ${preview}`,
-        isError: true,
-      },
-    };
-  }
-  return result;
 }

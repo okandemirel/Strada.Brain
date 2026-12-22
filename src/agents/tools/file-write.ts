@@ -7,6 +7,7 @@ import { manifestWriteRefusal } from "../../security/framework-package-path.js";
 import { openNoFollow } from "../../security/open-no-follow.js";
 import { GIT_INTERNALS_ERROR, isGitInternalsPath } from "./git-internals-guard.js";
 import { indexRunFileChanges } from "../multi/lease-code-index.js";
+import { requireNonEmptyString, requireString, summarizeInput } from "./tool-input.js";
 import {
   generateUnityGuid,
   generateMetaContent,
@@ -34,7 +35,7 @@ export class FileWriteTool implements ITool {
       },
       content: {
         type: "string",
-        description: "The complete file content to write",
+        description: "The complete file content to write. Required: pass \"\" only to empty the file.",
       },
     },
     required: ["path", "content"],
@@ -51,12 +52,15 @@ export class FileWriteTool implements ITool {
       };
     }
 
-    const relPath = String(input["path"] ?? "");
-    const content = String(input["content"] ?? "");
-
-    if (!relPath) {
-      return { content: "Error: 'path' is required", isError: true };
-    }
+    // Nothing checks a call against the schema before this, and a content that
+    // was dropped or misnamed must not be read as "": that empties the file.
+    const preview = summarizeInput(input);
+    const pathResult = requireNonEmptyString(input, "path", preview);
+    if (!pathResult.ok) return pathResult.error;
+    const contentResult = requireString(input, "content", preview);
+    if (!contentResult.ok) return contentResult.error;
+    const relPath = pathResult.value;
+    const content = contentResult.value;
 
     // allowMissingParents: this tool creates the directory chain itself
     // (mkdir recursive, below). Without it the guard refused every write into a

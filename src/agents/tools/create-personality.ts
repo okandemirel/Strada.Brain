@@ -7,6 +7,7 @@
 import type { ITool, ToolContext, ToolExecutionResult } from "./tool.interface.js";
 import { getLogger } from "../../utils/logger.js";
 import { hasSoulLoaderWithPersistence, hasUserProfileStore } from "./personality-context.js";
+import { requireString, summarizeInput } from "./tool-input.js";
 
 /** Reserved profile names that cannot be overwritten by users */
 const RESERVED_NAMES = new Set(["default", "casual", "formal", "minimal"]);
@@ -69,7 +70,11 @@ export class CreatePersonalityTool implements ITool {
   ): Promise<ToolExecutionResult> {
     const logger = getLogger();
     const name = String(input.name ?? "").toLowerCase().trim();
-    const content = String(input.content ?? "").trim();
+    // Saving replaces a profile, so only the text the call carried may be saved.
+    // A missing one reads as "" and is refused as empty below.
+    const contentResult = requireString({ content: input.content ?? "" }, "content", summarizeInput(input));
+    if (!contentResult.ok) return contentResult.error;
+    const content = contentResult.value.trim();
 
     // Validate name format
     if (!name || !NAME_PATTERN.test(name)) {
