@@ -214,6 +214,7 @@ fn compiled_as_node_compiles_it() {
         "LIKE_DOESNT_MATCH_BLOBS",
         "DEFAULT_FOREIGN_KEYS",
         "ENABLE_FTS5",
+        "ENABLE_MATH_FUNCTIONS",
     ] {
         assert!(options.iter().any(|o| o == wanted), "{wanted}: {options:?}");
     }

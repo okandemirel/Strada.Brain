@@ -44,6 +44,8 @@ const BARE = [
   "CREATE TABLE p (id INTEGER PRIMARY KEY)", "CREATE TABLE c (p REFERENCES p(id))", "INSERT INTO c VALUES (1)",
   "PRAGMA page_size", "PRAGMA wal_autocheckpoint", "PRAGMA mmap_size", "PRAGMA secure_delete", "PRAGMA auto_vacuum",
   "PRAGMA trusted_schema", "PRAGMA legacy_alter_table", "PRAGMA temp_store", "PRAGMA locking_mode",
+  "SELECT sqrt(16) AS s, pow(2, 10) AS p, floor(1.5) AS f", "SELECT median(column1) AS m FROM (VALUES (1), (2), (9))",
+  "CREATE VIRTUAL TABLE f4 USING fts4(x)", "CREATE VIRTUAL TABLE g USING geopoly()", "SELECT $a::b(c) AS v",
 ];
 add("a bare connection", "statements", [BARE], (root) => {
   const db = new Database(join(root, "x.db"));
@@ -141,7 +143,7 @@ add("fails busy", "busy", [], (root) => {
 });
 
 // Opening: the name given, and what has to be there.
-const names = ["$T/x.db", "  $T/y.db  ", "$T/no/such/x.db", "$T", "$T/plain", ":memory:", "  :memory:  ", "", "$T/a: b.db", "$T/dir/a: b"];
+const names = ["$T/x.db", "  $T/y.db  ", "$T/no/such/x.db", "$T", "$T/plain", ":memory:", "  :memory:  ", "", "$T/a: b.db", "$T/dir/a: b", "file:$T/z.db"];
 for (const name of names) {
   add(`open ${JSON.stringify(name)}`, "open", [name], (root) => {
     writeFileSync(join(root, "plain"), "not a database ".repeat(20));
