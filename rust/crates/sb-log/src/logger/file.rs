@@ -4,11 +4,14 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use sb_js::path;
+
+use super::LoggerError;
+use crate::node_fs;
 
 const MAX_SIZE: u64 = 10 * 1024 * 1024;
 const MAX_FILES: u32 = 5;
@@ -23,7 +26,7 @@ pub(super) struct RotatingFile {
 }
 
 impl RotatingFile {
-    pub(super) fn open(full: PathBuf) -> io::Result<Self> {
+    pub(super) fn open(full: PathBuf) -> Result<Self, LoggerError> {
         let full = full.to_string_lossy().into_owned();
         let name = path::basename(&full);
         let ext = path::extname(&full);
@@ -34,16 +37,18 @@ impl RotatingFile {
             size: 0,
             file: None,
         };
-        fs::create_dir_all(&log.dir)?;
+        if !log.dir.exists() {
+            node_fs::make_dirs(&log.dir).map_err(failed("mkdir", &log.dir))?;
+        }
         match fs::metadata(log.live()) {
             Ok(meta) => {
                 log.size = meta.len();
                 if log.size >= MAX_SIZE {
-                    log.rotate();
+                    log.rotate()?;
                 }
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e),
+            Err(e) => return Err(failed("stat", &log.live())(e)),
         }
         log.reopen();
         Ok(log)
@@ -67,12 +72,11 @@ impl RotatingFile {
             .ok();
     }
 
-    pub(super) fn write(&mut self, line: &str) {
-        let Some(file) = &mut self.file else {
-            return;
-        };
+    /// The error is one that ends the process; no line reaches the file after it.
+    pub(super) fn write(&mut self, line: &str) -> Option<LoggerError> {
+        let file = self.file.as_mut()?;
         if file.write_all(line.as_bytes()).is_err() {
-            return;
+            return None;
         }
         #[allow(clippy::disallowed_methods)] // bytes on disk, as `Buffer.byteLength` counts them
         {
@@ -80,15 +84,23 @@ impl RotatingFile {
         }
         if self.size >= MAX_SIZE {
             self.file = None;
-            self.rotate();
+            if let Err(error) = self.rotate() {
+                return Some(error);
+            }
             self.reopen();
         }
+        None
     }
 
-    /// Compresses the live file away. When it cannot be, it stays and keeps growing.
-    fn rotate(&mut self) {
-        if self.compress().is_err() {
-            return;
+    /// Compresses the live file away and moves the archives up. A live file that cannot be
+    /// removed stays and keeps growing; the next line tries again.
+    fn rotate(&mut self) -> Result<(), LoggerError> {
+        let live = self.live();
+        if live.exists() {
+            compress(&live, &self.archive(None))?;
+            if fs::remove_file(&live).is_err() {
+                return Ok(());
+            }
         }
         self.size = 0;
         // `<name>3.gz` to `<name>4.gz` and down; a rename that fails ends the shifting.
@@ -99,14 +111,28 @@ impl RotatingFile {
             }
         }
         let _ = fs::rename(self.archive(None), self.archive(Some(1)));
+        Ok(())
     }
+}
 
-    fn compress(&self) -> io::Result<()> {
-        let mut input = File::open(self.live())?;
-        let output = File::create(self.archive(None))?;
-        let mut zipped = GzEncoder::new(output, Compression::default());
-        io::copy(&mut input, &mut zipped)?;
-        zipped.finish()?;
-        fs::remove_file(self.live())
+fn compress(live: &Path, archive: &Path) -> Result<(), LoggerError> {
+    let mut input = File::open(live).map_err(failed("open", live))?;
+    let output = File::create(archive).map_err(failed("open", archive))?;
+    let mut zipped = GzEncoder::new(output, Compression::default());
+    io::copy(&mut input, &mut zipped)
+        .and_then(|_| zipped.finish())
+        .map(|_| ())
+        .map_err(|source| LoggerError::File {
+            syscall: "write",
+            path: None,
+            source,
+        })
+}
+
+fn failed<'a>(syscall: &'static str, path: &'a Path) -> impl Fn(io::Error) -> LoggerError + 'a {
+    move |source| LoggerError::File {
+        syscall,
+        path: Some(path.to_owned()),
+        source,
     }
 }

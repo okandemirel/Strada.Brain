@@ -393,21 +393,21 @@ fn should_reflect_excluded_patterns() {
 
 #[test]
 fn should_track_bytes_removed_correctly() {
-    assert!(sanitize(&openai()).stats.bytes_removed > 0);
+    assert!(sanitize(&openai()).stats.bytes_removed > 0.0);
 }
 
 #[test]
 fn never_reports_negative_bytes_removed_when_the_marker_is_longer_than_the_secret_l9() {
     let result = sanitize("pwd=abcd");
     assert!(result.content.contains("[REDACTED]"));
-    assert!(result.stats.bytes_removed >= 0);
+    assert!(result.stats.bytes_removed >= 0.0);
 }
 
 #[test]
 fn counts_truncated_source_bytes_not_the_marker_length_l9() {
     let result = run(&capped(100.0), &"x".repeat(160));
     assert!(result.was_sanitized);
-    assert_eq!(result.stats.bytes_removed, 60);
+    assert_eq!(result.stats.bytes_removed, 60.0);
 }
 
 #[test]

@@ -5,14 +5,28 @@
 mod common;
 
 use std::cell::Cell;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use common::{TempDir, fake_key};
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
-use sb_log::logger::{LoggerConfig, date_value, error_value};
-use sb_log::{LogEntry, Logger, set_sanitization_callback};
+use sb_log::logger::{LoggerConfig, Meta, MetaValue, date_value, error_value};
+use sb_log::{Level, LogEntry, Logger, set_sanitization_callback};
+
+struct Shared(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
 
 struct Fixture {
     logger: Logger,
@@ -44,7 +58,7 @@ impl Fixture {
     }
 }
 
-fn meta<const N: usize>(entries: [(&str, Value); N]) -> Option<Object> {
+fn meta<const N: usize>(entries: [(&str, MetaValue); N]) -> Option<Meta> {
     Some(entries.into_iter().collect())
 }
 
@@ -64,7 +78,10 @@ fn redacts_secrets_on_the_file_transport_not_just_the_ring_buffer() {
     f.logger
         .info(
             "provider configured",
-            meta([("apiKey", canary.as_str().into()), ("nested", nested)]),
+            meta([
+                ("apiKey", canary.as_str().into()),
+                ("nested", nested.into()),
+            ]),
         )
         .unwrap();
     f.logger
@@ -200,7 +217,11 @@ fn survives_circular_meta_instead_of_throwing_into_the_caller() {
     }
     let logged = f.logger.info(
         "circ-meta",
-        meta([("circ", deep), ("a", shared.clone()), ("b", shared.clone())]),
+        meta([
+            ("circ", deep.into()),
+            ("a", shared.clone().into()),
+            ("b", shared.clone().into()),
+        ]),
     );
     assert_eq!(logged, Ok(()));
 
@@ -223,7 +244,7 @@ fn keeps_dates_errors_and_maps_instead_of_logging() {
     f.logger
         .info(
             "typed-meta",
-            meta([("at", date_value(0.0)), ("error", error), ("m", map)]),
+            meta([("at", date_value(0.0)), ("error", error), ("m", map.into())]),
         )
         .unwrap();
 
@@ -249,6 +270,103 @@ fn does_not_silently_cut_long_values_at_the_tool_output_cap() {
     let on_disk = f.on_disk();
     assert!(on_disk.contains("END-OF-BODY"));
     assert!(!on_disk.contains("(truncated)"));
+}
+
+/// The original's case reads a getter under the meta; an owned value has none. What the early
+/// return keeps a filtered-out line from is the clock and every sink.
+#[test]
+fn a_filtered_out_call_reads_no_clock_and_reaches_no_sink() {
+    let reads = Arc::new(AtomicU64::new(0));
+    let counted = reads.clone();
+    let f = Fixture::new(|config| {
+        config.clock = Box::new(move || counted.fetch_add(1, Ordering::Relaxed) as f64);
+    });
+    let token = meta([("detail", "token=abcdefghijklmnopqrstuvwxyz".into())]);
+    f.logger.debug("suppressed", token).unwrap();
+
+    assert_eq!(reads.load(Ordering::Relaxed), 0);
+    assert_eq!(f.on_disk(), "");
+    assert!(f.logger.ring_buffer().is_empty());
+}
+
+#[test]
+fn keeps_a_line_whose_meta_says_exception_true_from_every_sink() {
+    let console = Arc::new(Mutex::new(Vec::new()));
+    let printed = console.clone();
+    let f = Fixture::new(|config| config.console = Box::new(Shared(printed)));
+    f.logger
+        .error("request failed", meta([("exception", true.into())]))
+        .unwrap();
+    assert!(console.lock().unwrap().is_empty());
+    assert_eq!(f.on_disk(), "");
+    assert!(f.logger.ring_buffer().is_empty());
+
+    f.logger
+        .error("request failed", meta([("exception", "true".into())]))
+        .unwrap();
+    assert_eq!(f.logger.ring_buffer().len(), 1);
+}
+
+#[test]
+fn throws_for_a_message_that_has_no_text_at_every_level() {
+    let f = Fixture::new(|_| {});
+    let no_text = Value::Object([("toString", "x")].into_iter().collect());
+    for level in [Level::Info, Level::Debug] {
+        let thrown = f
+            .logger
+            .log(level, "m", meta([("message", no_text.clone().into())]))
+            .unwrap_err();
+        assert_eq!(thrown.message, "Cannot convert object to primitive value");
+    }
+    assert!(f.logger.ring_buffer().is_empty());
+}
+
+#[test]
+fn keeps_the_ring_buffer_in_the_order_of_its_times_across_threads() {
+    let next = Arc::new(AtomicU64::new(0));
+    let clock = next.clone();
+    let f = Fixture::new(|config| {
+        config.clock = Box::new(move || clock.fetch_add(1, Ordering::Relaxed) as f64);
+    });
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                for i in 0..200 {
+                    // Lines of unequal cost, so that a later one can be ready first.
+                    let body = "key ".repeat(if i % 3 == 0 { 400 } else { 1 });
+                    f.logger.info(body, None).unwrap();
+                }
+            });
+        }
+    });
+    let times: Vec<f64> = f
+        .logger
+        .ring_buffer()
+        .iter()
+        .map(|e| e.timestamp_ms)
+        .collect();
+    assert_eq!(times.len(), 500);
+    assert!(times.windows(2).all(|w| w[0] < w[1]), "out of order");
+}
+
+/// The original dies of this; here the call panics once and the file takes no more lines.
+#[test]
+fn panics_once_when_a_full_log_cannot_be_compressed() {
+    let dir = TempDir::new("logger");
+    let file = dir.path().join("test.log");
+    std::fs::write(&file, "s".repeat(10 * 1024 * 1024 - 1)).unwrap();
+    std::fs::create_dir(dir.path().join("test.log.gz")).unwrap();
+    let mut config = LoggerConfig::new("info", file.clone());
+    config.console = Box::new(std::io::sink());
+    let logger = Logger::new(config).unwrap();
+
+    let panic = catch_unwind(AssertUnwindSafe(|| logger.info("first", None))).unwrap_err();
+    let said = panic.downcast::<String>().unwrap();
+    assert!(said.starts_with("EISDIR: illegal operation on a directory, open '"));
+    let size = std::fs::metadata(&file).unwrap().len();
+    logger.info("second", None).unwrap();
+    assert_eq!(std::fs::metadata(&file).unwrap().len(), size);
+    assert_eq!(logger.ring_buffer().len(), 2);
 }
 
 thread_local! {

@@ -46,11 +46,7 @@ fn options(spec: &Value) -> SanitizeOptions {
                 pattern: RegExp::from_str(&field("source"), &field("flags")).unwrap(),
                 // The recording's function: `m.toUpperCase() + "$&"`.
                 redaction: if field("redaction") == "fn" {
-                    Redaction::Function(Arc::new(|m| {
-                        format!("{}$&", String::from_utf16_lossy(m).to_uppercase())
-                            .encode_utf16()
-                            .collect()
-                    }))
+                    Redaction::Function(Arc::new(shout))
                 } else {
                     Redaction::template(&field("redaction"))
                 },
@@ -63,6 +59,24 @@ fn options(spec: &Value) -> SanitizeOptions {
         max_length: spec.get("maxLength").map(to_number),
         debug: false,
     }
+}
+
+/// `m.toUpperCase() + "$&"`: half of a surrogate pair, which a pattern without `u` can match,
+/// stays as it is.
+fn shout(found: &[u16]) -> Vec<u16> {
+    let mut out = Vec::new();
+    for unit in char::decode_utf16(found.iter().copied()) {
+        match unit {
+            Ok(c) => {
+                for upper in c.to_uppercase() {
+                    out.extend_from_slice(upper.encode_utf16(&mut [0; 2]));
+                }
+            }
+            Err(lone) => out.push(lone.unpaired_surrogate()),
+        }
+    }
+    out.extend("$&".encode_utf16());
+    out
 }
 
 fn apply(content: &JsString, max: f64) -> Result<Value, JsError> {
@@ -82,6 +96,16 @@ fn api_key(text: &JsString) -> Result<[Value; 2], JsError> {
             redact_secrets_in_file_text_js(text)?.into(),
         ],
     })
+}
+
+fn report(sanitizer: &SecretSanitizer, texts: &Value, context: &Value) -> Value {
+    let results: Vec<_> = texts
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| sanitizer.sanitize(string(t)).unwrap())
+        .collect();
+    sanitizer::create_sanitization_report(&results, &utf8(context))
 }
 
 fn run(case: &Case) -> Result<Value, JsError> {
@@ -152,15 +176,15 @@ fn run(case: &Case) -> Result<Value, JsError> {
                     .into(),
             )
         })?,
-        "report" => {
-            let results: Vec<_> = a[0]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|t| SecretSanitizer::default().sanitize(string(t)).unwrap())
-                .collect();
-            sanitizer::create_sanitization_report(&results, &utf8(&a[1]))
-        }
+        "report" => report(&SecretSanitizer::default(), &a[0], &a[1]),
+        "reportWith" => report(&SecretSanitizer::new(options(&a[0])), &a[1], &a[2]),
+        "applyWith" => patterns::apply_secret_patterns(
+            &string(&a[1]),
+            &options(&a[0]).additional_patterns,
+            to_number(&a[2]),
+        )?
+        .to_value(),
+        "stringify" => stringified(&undefined_back(&a[0]))?,
         "depth" => {
             let array = a[0] == Value::from("array");
             let mut value = Value::from("x");
@@ -186,14 +210,7 @@ fn run(case: &Case) -> Result<Value, JsError> {
             let value = undefined_back(value);
             list([
                 counted(|| patterns::redact_secrets_deep(&value))?,
-                counted(|| {
-                    let text = patterns::stringify_redacted(&value)?;
-                    Ok(if value == Value::Undefined {
-                        Value::Null
-                    } else {
-                        text.into()
-                    })
-                })?,
+                counted(|| stringified(&value))?,
                 counted(|| sanitizer::sanitize_secrets_deep(&value))?,
             ])
         }
@@ -204,6 +221,10 @@ fn run(case: &Case) -> Result<Value, JsError> {
         }
         other => panic!("unknown op {other}"),
     })
+}
+
+fn stringified(value: &Value) -> Result<Value, JsError> {
+    Ok(patterns::stringify_redacted(value)?.map_or(Value::Undefined, Value::from))
 }
 
 fn undefined_back(value: &Value) -> Value {
@@ -277,7 +298,7 @@ fn redacts_what_the_original_redacts() {
         EVENTS.with_borrow_mut(|e| e.push(n));
     })));
     let cases = packed_cases("redaction.json");
-    assert_eq!(cases.len(), 2341);
+    assert_eq!(cases.len(), 3362);
     let cases = declared_differences(cases);
     check(&cases, |case| match run(case) {
         Ok(value) => Outcome::Ok(value),

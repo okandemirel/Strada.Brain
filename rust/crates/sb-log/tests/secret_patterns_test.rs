@@ -155,7 +155,7 @@ fn stringify_redacted_keeps_json_valid_where_regexes_over_the_serialized_form_br
     ]);
     // The old storage form: redaction ate the key/value quotes.
     assert!(json::parse(&sanitized(&json::stringify(&value).unwrap())).is_err());
-    let parsed = json::parse(&stringify_redacted(&value).unwrap()).unwrap();
+    let parsed = json::parse(&stringify_redacted(&value).unwrap().unwrap()).unwrap();
     assert_eq!(text_of(parsed.get("token")), "[REDACTED_SECRET]");
     assert_eq!(text_of(parsed.get("note")), "keep me");
 }
@@ -173,7 +173,7 @@ fn round_trips_a_structure_larger_than_the_display_cap() {
         ("output", output.as_str().into()),
         ("input", input),
     ])]);
-    let parsed = json::parse(&stringify_redacted(&steps).unwrap()).unwrap();
+    let parsed = json::parse(&stringify_redacted(&steps).unwrap().unwrap()).unwrap();
     let step = parsed.as_array().unwrap().first().unwrap();
     assert_eq!(text_of(step.get("output")), output);
     assert!(!text_of(step.get("input").unwrap().get("auth")).contains(&key));

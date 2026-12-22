@@ -1,6 +1,7 @@
 //! `runtime_paths` against `common/runtime-paths.ts` (`fixtures/sb-log/record-paths.ts`). One
 //! test, in a binary of its own: the cases move the process between folders.
 
+#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -72,6 +73,15 @@ fn run(case: &Case, tree: &str) -> Outcome {
     let a = args(&case);
     let out = match case.op.as_str() {
         "tree" => Value::Null,
+        "links" => {
+            for link in a[0].as_array().unwrap() {
+                let [path, target] = link.as_array().unwrap() else {
+                    panic!("{link:?}");
+                };
+                std::os::unix::fs::symlink(utf8(target), Path::new(tree).join(utf8(path))).unwrap();
+            }
+            Value::Null
+        }
         "installRoot" => runtime_paths::resolve_install_root(&utf8(&a[0])).into(),
         "stradaHome" => runtime_paths::resolve_strada_home(
             &env(&a[0]),
@@ -147,7 +157,7 @@ fn resolves_what_the_original_resolves() {
     let tree = dir.path().to_string_lossy().into_owned();
 
     let cases = sb_replay::load(&fixture("sb-log", "paths.json")).unwrap();
-    assert_eq!(cases.len(), 397);
+    assert_eq!(cases.len(), 416);
     build(&tree, &args(&cases[0])[0]);
     // Where the recording stood.
     std::env::set_current_dir(Path::new(&tree).join("process/cwd")).unwrap();

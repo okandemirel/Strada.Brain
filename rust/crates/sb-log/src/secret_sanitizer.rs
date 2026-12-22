@@ -13,8 +13,6 @@ pub use crate::secret_patterns::{
     set_sanitization_callback,
 };
 
-/// The depth at which `sanitize_secrets_deep` gives up, as Node's stack does.
-
 #[derive(Clone, Default)]
 pub struct SanitizeOptions {
     pub additional_patterns: Vec<SecretPattern>,
@@ -80,17 +78,14 @@ impl SecretSanitizer {
     pub fn sanitize(&self, content: impl Into<JsString>) -> Result<SanitizeResult, SanitizeError> {
         let mut stats = SanitizationStats::default();
         let mut result = content.into().into_units();
-        let mut bytes_removed = 0_i64;
+        let mut bytes_removed = 0_f64;
         let original_length = result.len();
 
         for pattern in &self.patterns {
             let Some((count, replaced)) = apply_one(pattern, &result)? else {
                 continue;
             };
-            stats.total_matches += count;
-            stats
-                .matches_by_pattern
-                .insert(pattern.name.as_str(), count as f64);
+            stats.add(&pattern.name, count);
             if self.debug {
                 // The original logs before it replaces; nothing observes the order.
                 let message = format!(
@@ -101,14 +96,14 @@ impl SecretSanitizer {
                     .map_err(SanitizeError::Logger)?
                     .info(message.as_str(), None)?;
             }
-            bytes_removed += (result.len() as i64 - replaced.len() as i64).max(0);
+            bytes_removed += (result.len() as f64 - replaced.len() as f64).max(0.0);
             result = replaced;
         }
 
         stats.bytes_removed = bytes_removed;
         let length_before_truncation = result.len();
         if cap(&mut result, self.max_length) {
-            stats.bytes_removed += (length_before_truncation as f64 - self.max_length) as i64;
+            stats.bytes_removed += length_before_truncation as f64 - self.max_length;
         }
 
         Ok(SanitizeResult {
@@ -197,7 +192,7 @@ fn walk(value: &Value, depth: &mut sb_js::DepthGuard) -> Result<Value, JsError> 
 pub fn create_sanitization_report(results: &[SanitizeResult], context: &str) -> Value {
     let mut patterns_hit: Vec<JsString> = Vec::new();
     let mut total_matches = 0_usize;
-    let mut total_bytes_removed = 0_i64;
+    let mut total_bytes_removed = 0_f64;
 
     for result in results {
         total_matches += result.stats.total_matches;
@@ -215,7 +210,7 @@ pub fn create_sanitization_report(results: &[SanitizeResult], context: &str) -> 
             ("context", Value::from(context)),
             ("totalOperations", Value::from(results.len() as f64)),
             ("totalMatches", Value::from(total_matches as f64)),
-            ("totalBytesRemoved", Value::from(total_bytes_removed as f64)),
+            ("totalBytesRemoved", Value::from(total_bytes_removed)),
             ("uniquePatternsHit", Value::from(patterns_hit)),
             // NaN for no results.
             (

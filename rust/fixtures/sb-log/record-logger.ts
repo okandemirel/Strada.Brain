@@ -1,7 +1,7 @@
 // utils/logger.ts: what one sequence of calls writes to the console, the file and the ring
 // buffer, with the clock pinned. One logger a session, each from its own copy of the module.
 import { gunzipSync } from "node:zlib";
-import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { random, recorder } from "../../crates/sb-replay/node/recorder.mjs";
@@ -60,7 +60,7 @@ function real(v: any): any {
       case "$nums":
         return Array.from({ length: d }, () => 1);
       case "$chain": {
-        let out: unknown = d[1];
+        let out: unknown = real(d[1]);
         for (let i = 0; i < d[0]; i++) out = i % 2 ? [out] : { n: out };
         return out;
       }
@@ -68,7 +68,7 @@ function real(v: any): any {
         const e: any = new Error(d.message);
         e.name = d.name;
         e.stack = d.stack;
-        if ("code" in d) e.code = d.code;
+        if ("code" in d) e.code = real(d.code);
         if ("cause" in d) e.cause = real(d.cause);
         e.dropped = "an own property the redaction leaves out";
         return e;
@@ -298,6 +298,132 @@ await rotation("rotates by size and keeps four archives", "strada-brain.log", 0,
 await rotation("a full file is rotated at start", "full.log", 10 * 1024 * 1024, 3, 3);
 await rotation("a file one byte short is appended to", "short.log", 10 * 1024 * 1024 - 1, 2, 3);
 await rotation("a name without an extension", "plain", 0, 23, 520_000);
+
+// Meta that winston itself reads: `exception` keeps a line from every transport.
+await session("meta winston reads", "info", START, [
+  { level: "error", message: "request failed", meta: { exception: true, code: 5 } },
+  { level: "error", message: "the string", meta: { exception: "true", code: 5 } },
+  { level: "error", message: "the number", meta: { exception: 1 } },
+  { level: "error", message: "false", meta: { exception: false } },
+  { level: "error", message: "percent %s keeps the line", meta: { exception: true } },
+  { level: "error", message: "rejection", meta: { rejection: true } },
+  { level: "info", message: "nested", meta: { a: { exception: true } } },
+  { level: "debug", message: "filtered", meta: { exception: true } },
+  { level: "info", message: `dropped with a key ${key}`, meta: { exception: true, message: "and more" } },
+  { level: "info", message: "after", meta: { a: 1 } },
+]);
+
+// `meta.message` is joined to the message with `String()`, before any level is looked at.
+const toStringKey = { toString: "x" };
+const joined: Call[] = [
+  { level: "info", message: "when", meta: { message: { $date: 0 } } },
+  { level: "info", message: "later", meta: { message: { $date: 1_782_871_200_789 } } },
+  { level: "info", message: "long ago", meta: { message: { $date: -62_198_755_200_000 } } },
+  { level: "info", message: "far off", meta: { message: { $date: 8.64e15 } } },
+  { level: "info", message: "never", meta: { message: { $date: "bad" } } },
+  { level: "info", message: "err", meta: { message: { $err: { name: "TypeError", message: "boom", stack: "at x" } } } },
+  { level: "info", message: "err without a message", meta: { message: { $err: { name: "TypeError", message: "", stack: "at x" } } } },
+  { level: "info", message: "err without a name", meta: { message: { $err: { name: "", message: `bare ${key}`, stack: "" } } } },
+  { level: "info", message: "map", meta: { message: { $map: [["k", "v"]] } } },
+  { level: "info", message: "empty map", meta: { message: { $map: [] } } },
+  { level: "info", message: "set", meta: { message: { $set: [1] } } },
+  { level: "info", message: "array of them", meta: { message: [{ $date: "bad" }, { $map: [] }, { $err: { name: "Error", message: "m", stack: "" } }, { $set: [] }, null, { $undef: true }, [2, [3]]] } },
+  { level: "info", message: "own toString", meta: { message: toStringKey } },
+  { level: "info", message: "own toString in an array", meta: { message: [toStringKey] } },
+  { level: "info", message: "own toString deeper", meta: { message: [1, [[{ toString: null }]]] } },
+  { level: "info", message: "own valueOf", meta: { message: { valueOf: "x" } } },
+  { level: "info", message: "own toString %s", meta: { message: toStringKey } },
+  { level: "info", message: "own toString of another key", meta: { other: toStringKey } },
+  { level: "info", message: "empty array", meta: { message: [] } },
+  { level: "info", message: "deep array", meta: { message: { $chain: [1, "x"] } } },
+  { level: "info", message: "deeper array", meta: { message: [[[[[[[[[[[[[[["bottom"]]]]]]]]]]]]]]] } },
+];
+for (const level of ["info", "warn", "bogus"]) await session(`message joined at ${level}`, level, START, joined);
+
+// What JSON cannot hold, at the depth where the walk gives up: it looks at the depth before it
+// converts, and a Map or a Set costs two levels.
+const typed: Array<[string, unknown]> = [
+  ["date", { $date: 0 }],
+  ["bad date", { $date: "bad" }],
+  ["error", { $err: { name: "Error", message: "m", stack: "s", code: { $date: 0 }, cause: { $map: [["k", 1]] } } }],
+  ["map", { $map: [["k", 1]] }],
+  ["set", { $set: [1] }],
+];
+const nested = (depth: number, leaf: unknown) => {
+  let out = leaf;
+  for (let i = 0; i < depth; i++) out = { n: out };
+  return out;
+};
+await session(
+  "typed values at depth",
+  "info",
+  START,
+  typed.flatMap(([what, leaf]) => [6, 7, 8, 9, 10, 11].map((depth): Call => ({ level: "info", message: `${what} ${depth}`, meta: { r: nested(depth, leaf) } }))),
+);
+await session("typed values", "info", START, [
+  { level: "info", message: "names", meta: { e: { $err: { name: key, message: "m", stack: "s" } } } },
+  { level: "info", message: "map keys", meta: { m: { $map: [["b", 1], ["2", key], ["a", { $set: [{ $date: 1 }] }], ["1", 4], ["__proto__", 5]] } } },
+  { level: "info", message: "inside", meta: { a: [{ $date: 0 }, { $set: [] }], b: { c: { $map: [] } }, d: { $set: [{ $err: { name: "Error", message: "m", stack: "" } }] } } },
+  { level: "info", message: "own keys", meta: { level: { $date: 0 }, timestamp: { $date: 0 }, service: { $date: 0 }, message: { $undef: true } } },
+  { level: "info", message: "long error", meta: { e: { $err: { name: "Error", message: "m".repeat(3000), stack: "s" } } } },
+]);
+
+// A log file that cannot be had. `$D` is the case's folder.
+type Step = [string, string, (string | number)?];
+function prepare(dir: string, steps: Step[]) {
+  mkdirSync(dir, { recursive: true });
+  for (const [kind, path, more] of steps) {
+    const at = join(dir, path);
+    if (kind === "file") writeFileSync(at, "x");
+    else if (kind === "sized") writeFileSync(at, "s".repeat(more as number));
+    else if (kind === "dir") mkdirSync(at);
+    else symlinkSync(more as string, at);
+  }
+}
+async function broken(name: string, steps: Step[], file: string, lines: number) {
+  const module = await load();
+  const dir = join(root, `broken${instance}`);
+  prepare(dir, steps);
+  let error: string | null = null;
+  const caught = (e: Error) => {
+    error ??= e.message;
+  };
+  process.on("uncaughtException", caught);
+  printed = [];
+  capture();
+  try {
+    const logger = module.createLogger("info", join(dir, file));
+    await sleep(300);
+    // The lines of a logger that could be had.
+    if (error === null) for (let i = 0; i < lines; i++) logger.info(`b${i}`);
+    await sleep(300);
+  } catch (e: any) {
+    error = e.message;
+  } finally {
+    release();
+    process.off("uncaughtException", caught);
+  }
+  const ring = module.getLogRingBuffer().length;
+  const message = (error as string | null)?.replaceAll(dir, "$D") ?? null;
+  record.case(name, "broken", [steps, file, lines], () => pack([message, ring, printed.length]));
+}
+const MAX = 10 * 1024 * 1024;
+const long = "n".repeat(300);
+await broken("a file as the folder", [["file", "f"]], "f/app.log", 0);
+await broken("a file above the folder", [["file", "f"]], "f/g/app.log", 0);
+await broken("a link to a file as the folder", [["file", "f"], ["link", "d", "f"]], "d/app.log", 0);
+await broken("a log that links to itself", [["link", "app.log", "app.log"]], "app.log", 0);
+await broken("a name too long", [], long, 0);
+await broken("a folder name too long", [], `${long}/app.log`, 0);
+await broken("a dangling folder", [["link", "d", "nowhere"]], "d/app.log", 0);
+await broken("a loop as the folder", [["link", "d", "d"]], "d/app.log", 0);
+await broken("a loop above the folder", [["link", "d", "d"]], "d/e/app.log", 0);
+await broken("folders to be made", [], "a/b/c/app.log", 2);
+await broken("a dangling log", [["link", "app.log", "nowhere/x.log"]], "app.log", 2);
+await broken("a folder as the log", [["dir", "app.log"]], "app.log", 2);
+await broken("a folder as the archive of a full log", [["sized", "app.log", MAX], ["dir", "app.log.gz"]], "app.log", 0);
+await broken("a folder as the archive of a filling log", [["sized", "app.log", MAX - 10], ["dir", "app.log.gz"]], "app.log", 1);
+await broken("a folder as the first archive", [["sized", "app.log", MAX], ["dir", "app1.log.gz"]], "app.log", 2);
 
 globalThis.Date = RealDate;
 record.write();

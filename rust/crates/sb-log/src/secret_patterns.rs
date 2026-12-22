@@ -44,8 +44,9 @@ pub struct SanitizationStats {
     pub total_matches: usize,
     /// Pattern name to count, in the order the patterns matched.
     pub matches_by_pattern: Object,
-    /// Negative where the markers are longer than what they replace.
-    pub bytes_removed: i64,
+    /// Negative where the markers are longer than what they replace; a fraction or infinite
+    /// where the length to cut at is.
+    pub bytes_removed: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -56,6 +57,14 @@ pub struct SanitizeResult {
 }
 
 impl SanitizationStats {
+    pub(crate) fn add(&mut self, name: &str, count: usize) {
+        self.total_matches += count;
+        // Writing a number to `__proto__` sets nothing.
+        if name != "__proto__" {
+            self.matches_by_pattern.insert(name, count as f64);
+        }
+    }
+
     /// The object the original returns.
     pub fn to_value(&self) -> Value {
         Value::Object(
@@ -65,7 +74,7 @@ impl SanitizationStats {
                     "matchesByPattern",
                     Value::Object(self.matches_by_pattern.clone()),
                 ),
-                ("bytesRemoved", Value::from(self.bytes_removed as f64)),
+                ("bytesRemoved", Value::from(self.bytes_removed)),
             ]
             .into_iter()
             .collect(),
@@ -335,10 +344,8 @@ pub fn default_secret_patterns() -> &'static [SecretPattern] {
 
 /// `content.match(pattern)`: every match with `g`; without it the first match and its groups
 /// are what the array holds.
-fn match_count(pattern: &RegExp, content: &[u16]) -> Result<usize, JsError> {
-    let mut re = pattern.clone();
-    re.last_index = 0;
-    Ok(match jsre::try_match(content, &mut re)? {
+fn match_count(re: &mut RegExp, content: &[u16]) -> Result<usize, JsError> {
+    Ok(match jsre::try_match(content, re)? {
         None => 0,
         Some(MatchResult::All(found)) => found.len(),
         Some(MatchResult::Single(_)) => 1 + re.capture_count(),
@@ -350,12 +357,14 @@ pub(crate) fn apply_one(
     pattern: &SecretPattern,
     content: &[u16],
 ) -> Result<Option<(usize, Vec<u16>)>, JsError> {
-    let count = match_count(&pattern.pattern, content)?;
+    // One object for the count and the replacement, as in the original: a sticky pattern that
+    // is not global replaces from where the count left `lastIndex`.
+    let mut re = pattern.pattern.clone();
+    re.last_index = 0;
+    let count = match_count(&mut re, content)?;
     if count == 0 {
         return Ok(None);
     }
-    let mut re = pattern.pattern.clone();
-    re.last_index = 0;
     let out = match &pattern.redaction {
         Redaction::Template(template) => jsre::try_replace(content, &mut re, template)?,
         Redaction::Function(f) => {
@@ -388,17 +397,14 @@ pub fn apply_secret_patterns(
 
     for pattern in patterns {
         if let Some((count, replaced)) = apply_one(pattern, &result)? {
-            stats.total_matches += count;
-            stats
-                .matches_by_pattern
-                .insert(pattern.name.as_str(), count as f64);
+            stats.add(&pattern.name, count);
             result = replaced;
         }
     }
 
-    stats.bytes_removed = original_length as i64 - result.len() as i64;
+    stats.bytes_removed = original_length as f64 - result.len() as f64;
     if cap(&mut result, max_length) {
-        stats.bytes_removed += TRUNCATION_MARKER.encode_utf16().count() as i64;
+        stats.bytes_removed += TRUNCATION_MARKER.encode_utf16().count() as f64;
     }
 
     Ok(SanitizeResult {
@@ -478,9 +484,12 @@ pub fn redact_secrets_deep(value: &Value) -> Result<Value, JsError> {
     redact_node(value, None, &mut DepthGuard::new(MAX_DEEP_DEPTH))
 }
 
-/// `JSON.stringify(redactSecretsDeep(value))`.
-pub fn stringify_redacted(value: &Value) -> Result<String, JsError> {
-    json::stringify(&redact_secrets_deep(value)?)
+/// `JSON.stringify(redactSecretsDeep(value))`: no text for `undefined`.
+pub fn stringify_redacted(value: &Value) -> Result<Option<String>, JsError> {
+    match redact_secrets_deep(value)? {
+        Value::Undefined => Ok(None),
+        redacted => json::stringify(&redacted).map(Some),
+    }
 }
 
 fn redact_node(

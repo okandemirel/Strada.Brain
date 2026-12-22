@@ -1,0 +1,107 @@
+//! What Node says when the file system refuses, and its recursive `mkdir`, whose errors are not
+//! the system's own.
+
+use std::io;
+use std::path::Path;
+
+/// The start of a Node system error, `ENOENT: no such file or directory`.
+#[cfg(unix)]
+pub(crate) fn reason(e: &io::Error) -> String {
+    const NAMES: &[(i32, &str)] = &[
+        (libc::EACCES, "EACCES: permission denied"),
+        (libc::EBUSY, "EBUSY: resource busy or locked"),
+        (libc::EEXIST, "EEXIST: file already exists"),
+        (libc::EFBIG, "EFBIG: file too large"),
+        (libc::EINVAL, "EINVAL: invalid argument"),
+        (libc::EIO, "EIO: i/o error"),
+        (libc::EISDIR, "EISDIR: illegal operation on a directory"),
+        (libc::ELOOP, "ELOOP: too many symbolic links encountered"),
+        (libc::EMFILE, "EMFILE: too many open files"),
+        (libc::EMLINK, "EMLINK: too many links"),
+        (libc::ENAMETOOLONG, "ENAMETOOLONG: name too long"),
+        (libc::ENFILE, "ENFILE: file table overflow"),
+        (libc::ENODEV, "ENODEV: no such device"),
+        (libc::ENOENT, "ENOENT: no such file or directory"),
+        (libc::ENOMEM, "ENOMEM: not enough memory"),
+        (libc::ENOSPC, "ENOSPC: no space left on device"),
+        (libc::ENOTDIR, "ENOTDIR: not a directory"),
+        (libc::ENXIO, "ENXIO: no such device or address"),
+        (libc::EPERM, "EPERM: operation not permitted"),
+        (libc::EROFS, "EROFS: read-only file system"),
+    ];
+    NAMES
+        .iter()
+        .find(|(code, _)| e.raw_os_error() == Some(*code))
+        .map_or_else(|| format!("UNKNOWN: {e}"), |(_, text)| (*text).to_owned())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn reason(e: &io::Error) -> String {
+    format!("UNKNOWN: {e}")
+}
+
+/// `mkdirSync(dir, { recursive: true })`, step for step as Node's `MKDirpSync` goes, because the
+/// error it gives is often that of a later `stat` and not of the `mkdir` that failed.
+#[cfg(unix)]
+pub(crate) fn make_dirs(dir: &Path) -> io::Result<()> {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let errno = io::Error::from_raw_os_error;
+    let mut pending = vec![dir.as_os_str().as_encoded_bytes().to_vec()];
+    while let Some(next) = pending.pop() {
+        let next_path = Path::new(OsStr::from_bytes(&next));
+        let Err(mut error) = std::fs::create_dir(next_path) else {
+            continue;
+        };
+        match error.raw_os_error() {
+            Some(libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM) => return Err(error),
+            Some(libc::ENOENT) => {
+                let parent = next.iter().rposition(|b| *b == b'/');
+                let parent = parent.and_then(|at| next.get(..at)).map(<[u8]>::to_vec);
+                match parent {
+                    Some(parent) => {
+                        pending.push(next);
+                        pending.push(parent);
+                        continue;
+                    }
+                    None if pending.is_empty() => error = errno(libc::EEXIST),
+                    None => continue,
+                }
+            }
+            _ => {}
+        }
+        match std::fs::metadata(next_path) {
+            Ok(found) if !found.is_dir() => {
+                let in_a_parent = error.raw_os_error() == Some(libc::EEXIST) && !pending.is_empty();
+                return Err(errno(if in_a_parent {
+                    libc::ENOTDIR
+                } else {
+                    libc::EEXIST
+                }));
+            }
+            Ok(_) => {}
+            Err(stat) => return Err(stat),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn make_dirs(dir: &Path) -> io::Result<()> {
+    std::fs::create_dir_all(dir)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::io;
+
+    /// The two the system tells apart and `io::ErrorKind` does not; no test can make either
+    /// without writing into the system's own folders.
+    #[test]
+    fn names_the_code_the_system_gave() {
+        let reason = |code| super::reason(&io::Error::from_raw_os_error(code));
+        assert_eq!(reason(libc::EPERM), "EPERM: operation not permitted");
+        assert_eq!(reason(libc::EACCES), "EACCES: permission denied");
+    }
+}

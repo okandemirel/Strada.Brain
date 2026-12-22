@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 flate2.workspace = true
+libc.workspace = true
 sb-js.workspace = true
 
 [dev-dependencies]

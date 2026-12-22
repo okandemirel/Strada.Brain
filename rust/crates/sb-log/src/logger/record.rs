@@ -1,10 +1,12 @@
 //! What one call becomes on its way to the sinks: winston's merge of the meta, the redaction
 //! format, and the ring buffer's own pass.
 
+use sb_js::date::{self, Zone};
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString, len16};
 
-use super::{Level, LogEntry};
+use super::meta::{to_js_string, truthy};
+use super::{Level, LogEntry, Meta, MetaValue};
 use crate::secret_patterns::{
     apply_secret_patterns, default_secret_patterns, sanitize_secrets_quiet,
 };
@@ -24,41 +26,6 @@ fn redact_text(text: &JsString) -> Result<JsString, JsError> {
     apply_secret_patterns(text, default_secret_patterns(), MAX_LOG_TEXT_LENGTH).map(|r| r.content)
 }
 
-/// JavaScript's truth of a value.
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
-}
-
-/// `String(value)`, as a template literal shows it.
-fn to_js_string(value: &Value, depth: usize) -> JsString {
-    match value {
-        Value::Undefined => "undefined".into(),
-        Value::Null => "null".into(),
-        Value::Bool(b) => (if *b { "true" } else { "false" }).into(),
-        Value::Number(n) => sb_js::number::number_to_string(*n).into(),
-        Value::String(s) => s.clone(),
-        Value::Array(items) => {
-            let mut out = JsString::new();
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(",");
-                }
-                if !matches!(item, Value::Undefined | Value::Null) && depth < MAX_META_DEPTH {
-                    out.push(&to_js_string(item, depth + 1));
-                }
-            }
-            out
-        }
-        Value::Object(_) => "[object Object]".into(),
-    }
-}
-
 /// winston's `%s`, `%d` and the like, which make it drop the meta.
 fn has_format_token(message: &JsString) -> bool {
     message.units().windows(2).any(|pair| {
@@ -69,63 +36,131 @@ fn has_format_token(message: &JsString) -> bool {
     })
 }
 
-/// The object the formats receive: `logger.info(message)` or `logger.info(message, meta)`.
-pub(super) fn info(level: Level, message: JsString, meta: Option<&Object>) -> Object {
+/// The message with `meta.message` after it, when winston joins the two. It does so before it
+/// looks at any level, and the joining can throw.
+pub(super) fn joined(
+    message: &JsString,
+    meta: &Meta,
+    zone: &Zone,
+) -> Result<Option<JsString>, JsError> {
+    let Some(more) = meta.get("message").filter(|v| truthy(v)) else {
+        return Ok(None);
+    };
+    if has_format_token(message) {
+        return Ok(None);
+    }
+    let mut out = message.clone();
+    out.push_str(" ");
+    out.push(&to_js_string(more, zone)?);
+    Ok(Some(out))
+}
+
+/// The object the sinks receive, redacted: `logger.info(message)` or
+/// `logger.info(message, meta)`, without its timestamp.
+pub(super) fn info(
+    level: Level,
+    message: JsString,
+    meta: Option<&Meta>,
+    zone: &Zone,
+) -> Result<Object, JsError> {
     let mut info = Object::new();
     let Some(meta) = meta else {
-        info.insert("message", message);
+        info.insert("message", redact_text(&message)?);
         info.insert("level", level.name());
         info.insert("service", SERVICE);
-        return info;
+        return Ok(info);
     };
     info.insert("service", SERVICE);
     if has_format_token(&message) {
         info.insert("level", level.name());
-        info.insert("message", message);
-        return info;
+        info.insert("message", redact_text(&message)?);
+        return Ok(info);
     }
+    let message = joined(&message, meta, zone)?.unwrap_or(message);
     for (key, value) in meta.iter() {
         // `Object.assign` sets the prototype with this key and adds no property.
-        if *key != "__proto__" {
-            info.insert(key.clone(), value.clone());
+        if *key == "__proto__" {
+            continue;
         }
+        // These are the logger's own and are written over; here they only take their place.
+        let value = if *key == "level" || *key == "message" || *key == "timestamp" {
+            Value::Null
+        } else {
+            sanitize_meta(value, 0)?
+        };
+        info.insert(key.clone(), value);
     }
     info.insert("level", level.name());
-    let mut message = message;
-    if let Some(more) = meta.get("message").filter(|v| truthy(v)) {
-        message.push_str(" ");
-        message.push(&to_js_string(more, 0));
-    }
-    info.insert("message", message);
-    info
+    info.insert("message", redact_text(&message)?);
+    Ok(info)
 }
 
-/// The `redactSecretsFormat`: the message and every other value, string by string.
-pub(super) fn redact(info: &mut Object) -> Result<(), JsError> {
-    let keys: Vec<JsString> = info.keys().cloned().collect();
-    for key in keys {
-        if key == "level" || key == "timestamp" {
-            continue;
-        }
-        let Some(value) = info.get_mut(key.clone()) else {
-            continue;
-        };
-        let redacted = if key == "message" {
-            match value {
-                Value::String(s) => Value::String(redact_text(s)?),
-                _ => continue,
+/// `sanitizeMetaValue` of what a caller gave: an `Error`, `Date`, `Map` or `Set` is converted
+/// here, after the depth is looked at. An owned value has no cycle.
+fn sanitize_meta(value: &MetaValue, depth: usize) -> Result<Value, JsError> {
+    Ok(match value {
+        MetaValue::Data(value) => sanitize_value(value, depth)?,
+        _ if depth >= MAX_META_DEPTH => "[Depth]".into(),
+        // `toJSON`, then the walk of its result, which is a string or `null`.
+        MetaValue::Date(ms) => match date::to_iso_string(*ms) {
+            Some(text) => Value::String(redact_text(&text.into())?),
+            None => Value::Null,
+        },
+        MetaValue::Error(e) => {
+            let mut out = Object::new();
+            // The name is not redacted here, unlike in the ring entry's second pass.
+            out.insert("name", e.name.clone());
+            out.insert("message", redact_text(&e.message)?);
+            if let Some(stack) = e.stack.as_ref().filter(|s| !s.is_empty()) {
+                out.insert("stack", redact_text(stack)?);
             }
-        } else {
-            sanitize_value(value, 0)?
-        };
-        *value = redacted;
-    }
-    Ok(())
+            for (key, value) in [("code", &e.code), ("cause", &e.cause)] {
+                match value {
+                    None | Some(MetaValue::Data(Value::Undefined)) => {}
+                    Some(value) => {
+                        out.insert(key, sanitize_meta(value, depth + 1)?);
+                    }
+                }
+            }
+            Value::Object(out)
+        }
+        // A `Map` or a `Set` is made into an object or an array, which is walked a level down.
+        MetaValue::Map(entries) => sanitize_object(entries.iter().map(|(k, v)| (k, v)), depth + 1)?,
+        MetaValue::Set(items) => sanitize_array(items, depth + 1)?,
+        MetaValue::Array(items) => sanitize_array(items, depth)?,
+        MetaValue::Object(meta) => sanitize_object(meta.iter(), depth)?,
+    })
 }
 
-/// `sanitizeMetaValue`: string leaves redacted, keys and shape kept. What the original does for
-/// an `Error`, a `Date`, a `Map` or a `Set` the caller has done already ([`super::error_value`]
-/// and [`super::date_value`]), and an owned value has no cycle.
+fn sanitize_array(items: &[MetaValue], depth: usize) -> Result<Value, JsError> {
+    if depth >= MAX_META_DEPTH {
+        return Ok("[Depth]".into());
+    }
+    items
+        .iter()
+        .map(|v| sanitize_meta(v, depth + 1))
+        .collect::<Result<_, _>>()
+        .map(Value::Array)
+}
+
+fn sanitize_object<'a>(
+    entries: impl Iterator<Item = (&'a JsString, &'a MetaValue)>,
+    depth: usize,
+) -> Result<Value, JsError> {
+    if depth >= MAX_META_DEPTH {
+        return Ok("[Depth]".into());
+    }
+    let mut out = Object::new();
+    for (key, value) in entries {
+        let value = sanitize_meta(value, depth + 1)?;
+        if *key != "__proto__" {
+            out.insert(key.clone(), value);
+        }
+    }
+    Ok(Value::Object(out))
+}
+
+/// The same walk over plain data.
 fn sanitize_value(value: &Value, depth: usize) -> Result<Value, JsError> {
     Ok(match value {
         Value::String(s) => Value::String(redact_text(s)?),
@@ -191,7 +226,9 @@ pub(super) fn ring_entry(
     }
     let message = message
         .as_ref()
-        .map_or_else(JsString::new, |m| to_js_string(m, 0));
+        .and_then(Value::as_str)
+        .cloned()
+        .unwrap_or_default();
     let meta = (!info.is_empty()).then(|| ring_meta(info));
     Ok(LogEntry {
         timestamp,

@@ -251,7 +251,7 @@ const values: unknown[] = [
 values.forEach((value, i) =>
   add(`deep ${i}`, "deep", [value], () => [
     counted(() => redactSecretsDeep(value)),
-    counted(() => stringifyRedacted(value) ?? null),
+    counted(() => stringifyRedacted(value)),
     counted(() => sanitizeSecretsDeep(value)),
   ]),
 );
@@ -289,6 +289,63 @@ for (let i = 0; i < 700; i++) {
     redactSensitiveText(text),
     redactSecretsInFileText(text),
   ]);
+}
+
+// Sticky patterns, lengths that are no whole number of characters, and a name that is no key.
+const oddOptions: any[] = [
+  { additionalPatterns: [custom("sticky", "a", "y", "S")] },
+  { additionalPatterns: [custom("sticky all", "a", "gy", "S")] },
+  { additionalPatterns: [custom("sticky folded", "A(b)?", "yi", "$1S")] },
+  { additionalPatterns: [custom("sticky function", "a", "y", "fn")] },
+  { additionalPatterns: [custom("__proto__", "qqq", "g", "R")] },
+  { additionalPatterns: [custom("toString", "qqq", "g", "R"), custom("7", "q", "g", "r"), custom("constructor", "r", "g", "c")] },
+  { maxLength: -Infinity },
+  { maxLength: -1e300 },
+  { maxLength: 10.5 },
+  { maxLength: -5 },
+  { maxLength: -0.5 },
+  { maxLength: 0.5 },
+  { maxLength: NaN },
+  { maxLength: Infinity },
+];
+const oddTexts = ["", "hello", "aay", "aaa", "baa", "aab", "ab ab", "qqqqqq", "hello world and more text here", join("sk-", r("a", 50))];
+oddOptions.forEach((options, i) => {
+  oddTexts.forEach((text, j) => {
+    add(`odd sanitizer ${i}.${j}`, "sanitizer", [options, text], () => {
+      const s = new SecretSanitizer(build(options));
+      return [s.sanitize(text), s.containsSecrets(text), s.getActivePatterns()];
+    });
+    if (options.additionalPatterns) {
+      add(`odd apply ${i}.${j}`, "applyWith", [options, text, 8192], () => applySecretPatterns(text, build(options).additionalPatterns, 8192));
+    }
+  });
+  add(`odd report ${i}`, "reportWith", [options, oddTexts, "odd"], () =>
+    createSanitizationReport(oddTexts.map((t) => new SecretSanitizer(build(options)).sanitize(t)), "odd"),
+  );
+});
+[undefined, null, "", "x", 0, [undefined], { a: undefined }].forEach((value, i) =>
+  add(`stringify ${i}`, "stringify", [value], () => stringifyRedacted(value)),
+);
+
+// Additions of the caller's own, at random: every flag, empty matches and replacement tokens.
+const other = random(seed + 1);
+const oneOf = <T>(list: T[]) => list[Math.floor(other() * list.length)]!;
+const sources = ["a", "a+", "a*", "^a", "a$", "(a)(b)?", "\\b", "$", "(?<n>a)", ".", "x|", "é", "\\ud83d", "😀", "[^a]*", "(?=a)", "(?<=a)b"];
+const flagSets = ["", "g", "y", "gy", "i", "yi", "m", "gm", "s", "u", "gu", "yu", "gyu"];
+const templates = ["S", "", "$1", "$2", "$&$&", "$<n>", "$`", "$'", "$$", "$0", "fn"];
+const atoms = ["a", "b", "A", "\n", " ", "x", "é", "😀", "\ud800", "pwd=abcd", join("sk-", alnum)];
+for (let i = 0; i < 800; i++) {
+  const options: any = {
+    additionalPatterns: Array.from({ length: 1 + Math.floor(other() * 2) }, (_, n) =>
+      custom(`own${n}`, oneOf(sources), oneOf(flagSets), oneOf(templates)),
+    ),
+  };
+  if (other() < 0.4) options.maxLength = oneOf([0, 1, 3, 7.5, -1, -2.5, 20, 1e9]);
+  const text = Array.from({ length: Math.floor(other() * 9) }, () => oneOf(atoms)).join("");
+  add(`random class ${seed}.${i}`, "sanitizer", [options, text], () => {
+    const s = new SecretSanitizer(build(options));
+    return [s.sanitize(text), s.containsSecrets(text), s.getActivePatterns()];
+  });
 }
 setSanitizationCallback(null);
 record.write();

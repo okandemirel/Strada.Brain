@@ -9,6 +9,8 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use sb_js::json::{self, Value};
 use sb_js::path;
 
+use crate::node_fs;
+
 /// A process environment, as text.
 pub type Env = HashMap<String, String>;
 
@@ -229,22 +231,6 @@ pub enum RuntimePathsError {
     },
 }
 
-/// The start of a Node system error, `ENOENT: no such file or directory`.
-fn node_reason(e: &io::Error) -> String {
-    use io::ErrorKind as Kind;
-    match e.kind() {
-        Kind::NotFound => "ENOENT: no such file or directory",
-        Kind::PermissionDenied => "EACCES: permission denied",
-        Kind::AlreadyExists => "EEXIST: file already exists",
-        Kind::NotADirectory => "ENOTDIR: not a directory",
-        Kind::ReadOnlyFilesystem => "EROFS: read-only file system",
-        Kind::StorageFull => "ENOSPC: no space left on device",
-        Kind::InvalidFilename => "ENAMETOOLONG: name too long",
-        _ => return format!("UNKNOWN: {e}"),
-    }
-    .to_owned()
-}
-
 impl fmt::Display for RuntimePathsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -252,32 +238,16 @@ impl fmt::Display for RuntimePathsError {
                 write!(f, "Source checkout runtime root does not exist: {root}")
             }
             RuntimePathsError::Mkdir { path, source } => {
-                write!(f, "{}, mkdir '{path}'", node_reason(source))
+                write!(f, "{}, mkdir '{path}'", node_fs::reason(source))
             }
             RuntimePathsError::Chdir { from, to, source } => {
-                write!(f, "{}, chdir '{from}' -> '{to}'", node_reason(source))
+                write!(f, "{}, chdir '{from}' -> '{to}'", node_fs::reason(source))
             }
         }
     }
 }
 
 impl std::error::Error for RuntimePathsError {}
-
-/// `mkdirSync(path, { recursive: true })`, whose errors Node words differently from the
-/// system's: a file in the way of a parent is `ENOTDIR`.
-fn make_dirs(dir: &str) -> io::Result<()> {
-    std::fs::create_dir_all(dir).map_err(|e| {
-        let in_the_way = Path::new(dir)
-            .ancestors()
-            .skip(1)
-            .any(|parent| parent.is_file());
-        if in_the_way {
-            io::ErrorKind::NotADirectory.into()
-        } else {
-            e
-        }
-    })
-}
 
 /// `initializeRuntimeEnvironment`: makes the configuration folder and moves the process there.
 pub fn initialize_runtime_environment(
@@ -291,7 +261,7 @@ pub fn initialize_runtime_environment(
         return Err(RuntimePathsError::MissingRoot(root));
     }
     if !runtime.source_checkout {
-        make_dirs(&root).map_err(|source| RuntimePathsError::Mkdir {
+        node_fs::make_dirs(Path::new(&root)).map_err(|source| RuntimePathsError::Mkdir {
             path: root.clone(),
             source,
         })?;

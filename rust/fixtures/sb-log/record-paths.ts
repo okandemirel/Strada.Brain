@@ -1,6 +1,6 @@
 // common/runtime-paths.ts over invented environments and a small invented tree. `$T` stands for
 // the tree's own folder, which differs from run to run.
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -126,6 +126,36 @@ for (const [name, installRoot, sourceCheckout, home, start] of inits) {
       return [paths, process.cwd()];
     } catch (error: any) {
       // Kept as a value so that the tree's folder is written as `$T`.
+      return { error: error.message };
+    } finally {
+      process.chdir(back_);
+    }
+  });
+}
+// Folders that cannot be made: the links are [path, target], `$T` in neither.
+const links: Array<[string, string]> = [
+  ["loop", "loop"],
+  ["dangling", "nowhere"],
+  ["to-file", "a-file"],
+  ["to-dir", "plain"],
+  ["ping", "pong"],
+  ["pong", "ping"],
+];
+for (const [path, target] of links) symlinkSync(target, join(T, path));
+record.case("the links", "links", [links], () => null);
+const long = "n".repeat(300);
+const homes = [
+  "loop", "loop/a", "loop/a/b", "ping/x", "dangling", "dangling/a", "dangling/a/b", "to-file", "to-file/a", "to-dir", "to-dir/made",
+  long, `${long}/a`, `a-file/a/b`, "made/x/../y", "made2/trailing/", "nowhere2//double", "bom/a/b/..",
+];
+for (const [i, home] of homes.entries()) {
+  add(`a home at ${i}`, "initialize", ["/opt/strada-brain", false, `$T/${home}`, "$T/plain"], (root, source, h, from) => {
+    const back_ = process.cwd();
+    process.chdir(from);
+    try {
+      const paths = initializeRuntimeEnvironment({ installRoot: root, sourceCheckout: source, env: { STRADA_HOME: h }, homeDir: "/Users/tester" });
+      return [paths, process.cwd()];
+    } catch (error: any) {
       return { error: error.message };
     } finally {
       process.chdir(back_);

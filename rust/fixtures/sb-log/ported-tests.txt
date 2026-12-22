@@ -17,6 +17,11 @@ does not silently cut long values at the tool-output cap	logger_test::does_not_s
 does not walk or redact meta for a level that is filtered out	logger_global::does_not_walk_or_redact_meta_for_a_level_that_is_filtered_out
 does NOT fire the sanitization metric callback from the ring-buffer path (Bug 3)	logger_test::does_not_fire_the_sanitization_metric_callback_from_the_ring_buffer_path_bug_3
 # no counterpart in the original: logger_global::child_logs_to_a_relative_file
+# no counterpart in the original: logger_test::a_filtered_out_call_reads_no_clock_and_reaches_no_sink
+# no counterpart in the original: logger_test::keeps_a_line_whose_meta_says_exception_true_from_every_sink
+# no counterpart in the original: logger_test::throws_for_a_message_that_has_no_text_at_every_level
+# no counterpart in the original: logger_test::keeps_the_ring_buffer_in_the_order_of_its_times_across_threads
+# no counterpart in the original: logger_test::panics_once_when_a_full_log_cannot_be_compressed
 # src/security/secret-patterns.test.ts
 redacts each match from its OWN text (no cross-record host stamping)	secret_patterns_test::redacts_each_match_from_its_own_text_no_cross_record_host_stamping
 does not $-expand function-redaction output (password containing $&)	secret_patterns_test::does_not_expand_function_redaction_output_password_containing_dollar_amp

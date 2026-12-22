@@ -1,18 +1,20 @@
 //! The logger against what the original wrote (`fixtures/sb-log/record-logger.ts`): console and
 //! file bytes, ring entries, and which lines a rotation leaves in which file.
 
+#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
 
 use std::io::{self, Read, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use common::{TempDir, args, check, list, packed_cases, string, utf8};
-use sb_js::json::{self, Object, Value};
+use sb_js::json::{self, Value};
 use sb_js::{JsString, len16};
-use sb_log::logger::{LoggerConfig, date_value, error_value};
+use sb_log::logger::{LoggerConfig, Meta, MetaValue, date_value, error_value};
 use sb_log::{Level, Logger};
 use sb_replay::{Case, Outcome, to_number};
 
@@ -37,11 +39,11 @@ impl Write for Captured {
 }
 
 /// The value a descriptor stands for, as a caller of the port would build it.
-fn real(v: &Value) -> Value {
+fn real(v: &Value) -> MetaValue {
     let object = match v {
-        Value::Array(items) => return Value::Array(items.iter().map(real).collect()),
+        Value::Array(items) => return items.iter().map(real).collect::<Vec<_>>().into(),
         Value::Object(o) => o,
-        other => return other.clone(),
+        other => return other.clone().into(),
     };
     let keys: Vec<&JsString> = object.keys().collect();
     let special = match keys.as_slice() {
@@ -52,15 +54,15 @@ fn real(v: &Value) -> Value {
     let d = d.unwrap_or(&Value::Null);
     let at = |i: usize| &d.as_array().unwrap()[i];
     match special.as_str() {
-        "$undef" => Value::Undefined,
+        "$undef" => Value::Undefined.into(),
         "$num" => match utf8(d).as_str() {
-            "NaN" => Value::Number(f64::NAN),
-            "-Infinity" => Value::Number(f64::NEG_INFINITY),
-            "-0" => Value::Number(-0.0),
+            "NaN" => f64::NAN.into(),
+            "-Infinity" => f64::NEG_INFINITY.into(),
+            "-0" => (-0.0).into(),
             other => panic!("{other}"),
         },
         "$date" => date_value(d.as_number().unwrap_or(f64::NAN)),
-        "$map" => Value::Object(
+        "$map" => MetaValue::Map(
             d.as_array()
                 .unwrap()
                 .iter()
@@ -70,16 +72,16 @@ fn real(v: &Value) -> Value {
                 })
                 .collect(),
         ),
-        "$set" => Value::Array(d.as_array().unwrap().iter().map(real).collect()),
+        "$set" => MetaValue::Set(d.as_array().unwrap().iter().map(real).collect()),
         "$rep" => utf8(at(0)).repeat(to_number(at(1)) as usize).into(),
         "$nums" => vec![1.0; to_number(d) as usize].into(),
         "$chain" => {
-            let mut out = at(1).clone();
+            let mut out = real(at(1));
             for i in 0..to_number(at(0)) as usize {
                 out = if i % 2 == 1 {
-                    Value::Array(vec![out])
+                    MetaValue::Array(vec![out])
                 } else {
-                    Value::Object([("n", out)].into_iter().collect())
+                    MetaValue::Object([("n", out)].into_iter().collect())
                 };
             }
             out
@@ -88,18 +90,18 @@ fn real(v: &Value) -> Value {
             string(d.get("name").unwrap()),
             string(d.get("message").unwrap()),
             d.get("stack").map(string),
-            d.get("code").cloned(),
+            d.get("code").map(real),
             d.get("cause").map(real),
         ),
-        _ => Value::Object(object.iter().map(|(k, v)| (k.clone(), real(v))).collect()),
+        _ => MetaValue::Object(object.iter().map(|(k, v)| (k.clone(), real(v))).collect()),
     }
 }
 
 /// The meta argument: an `Error` given as the meta is its `code`, message, stack and cause; a
 /// value that is no object is no meta.
-fn meta(spec: &Value) -> Option<Object> {
+fn meta(spec: &Value) -> Option<Meta> {
     if let Some(error) = spec.get("$errmeta") {
-        let mut out = Object::new();
+        let mut out = Meta::new();
         for key in ["code", "message", "stack", "cause"] {
             if let Some(v) = error.get(key) {
                 out.insert(key, real(v));
@@ -108,8 +110,8 @@ fn meta(spec: &Value) -> Option<Object> {
         return Some(out);
     }
     match real(spec) {
-        Value::Object(o) => Some(o),
-        Value::Array(items) => Some(
+        MetaValue::Object(o) => Some(o),
+        MetaValue::Array(items) => Some(
             items
                 .into_iter()
                 .enumerate()
@@ -117,6 +119,14 @@ fn meta(spec: &Value) -> Option<Object> {
                 .collect(),
         ),
         _ => None,
+    }
+}
+
+/// A message: text, or the descriptor of a long one.
+fn plain(v: &Value) -> Value {
+    match real(v) {
+        MetaValue::Data(value) => value,
+        other => panic!("not a message: {other:?}"),
     }
 }
 
@@ -176,13 +186,15 @@ fn run_session(spec: &[Value]) -> Value {
                 (start + i as f64 * 86_399_123.0).to_bits(),
                 Ordering::Relaxed,
             );
-            let message = real(call.get("message").unwrap());
+            let message = plain(call.get("message").unwrap());
             let level = level(&utf8(call.get("level").unwrap()));
             let threw = s
                 .logger
                 .log(level, string(&message), call.get("meta").and_then(meta))
                 .err()
-                .map_or(Value::Null, |e| e.message.into());
+                .map_or(Value::Null, |e| {
+                    format!("{:?}: {}", e.kind, e.message).into()
+                });
             let ring = s.logger.ring_buffer();
             let entry = (ring.len() > seen).then(|| ring.last().unwrap().to_value());
             seen = ring.len();
@@ -259,11 +271,49 @@ fn run_rotation(spec: &[Value]) -> Value {
     Value::Array(listing.collect())
 }
 
+/// A log file that cannot be had: the folder is made as the case says, then a logger of it.
+/// What comes back is what failed, and how many lines reached the ring buffer and the console.
+fn run_broken(spec: &[Value]) -> Value {
+    let dir = TempDir::new("broken");
+    for step in spec[0].as_array().unwrap() {
+        let step = step.as_array().unwrap();
+        let (kind, path) = (utf8(&step[0]), dir.path().join(utf8(&step[1])));
+        match kind.as_str() {
+            "file" => std::fs::write(path, "x").unwrap(),
+            "sized" => std::fs::write(path, "s".repeat(to_number(&step[2]) as usize)).unwrap(),
+            "dir" => std::fs::create_dir(path).unwrap(),
+            "link" => std::os::unix::fs::symlink(utf8(&step[2]), path).unwrap(),
+            other => panic!("{other}"),
+        }
+    }
+    let folder = dir.path().to_string_lossy().into_owned();
+    let console = Captured::default();
+    let mut config = LoggerConfig::new("info", dir.path().join(utf8(&spec[1])));
+    config.console = Box::new(console.clone());
+    let (failed, ring) = match Logger::new(config) {
+        Err(e) => (Some(e.to_string()), 0),
+        Ok(logger) => {
+            let failed = (0..to_number(&spec[2]) as usize).find_map(|i| {
+                catch_unwind(AssertUnwindSafe(|| logger.info(format!("b{i}"), None)))
+                    .err()
+                    .map(|panic| *panic.downcast::<String>().unwrap())
+            });
+            (failed, logger.ring_buffer().len())
+        }
+    };
+    list([
+        failed.map_or(Value::Null, |e| e.replace(&folder, "$D").into()),
+        (ring as f64).into(),
+        (console.take().lines().count() as f64).into(),
+    ])
+}
+
 fn run(case: &Case) -> Outcome {
     let a = args(case);
     Outcome::Ok(match case.op.as_str() {
         "session" => run_session(a),
         "rotation" => run_rotation(a),
+        "broken" => run_broken(a),
         "ring" => {
             let s = session("info", "ring.log", TempDir::new("replay"));
             for i in 0..to_number(&a[0]) as usize {
@@ -280,10 +330,54 @@ fn run(case: &Case) -> Outcome {
     })
 }
 
+/// The declared difference: the original ends a `Date` joined to a message with the name of its
+/// zone. It is taken from the expected text of the sessions that join one.
+fn zone_names_left_out(cases: &mut [Case]) {
+    fn without(value: &Value, seen: &mut usize) -> Value {
+        match value {
+            Value::String(s) => {
+                let mut text = s.to_string_lossy();
+                let before = *seen;
+                for name in ["Standard", "Daylight"] {
+                    let name = format!(" (Newfoundland {name} Time)");
+                    *seen += text.matches(&name).count();
+                    text = text.replace(&name, "");
+                }
+                // Only a text that held a name is rebuilt: others may hold lone surrogates.
+                if *seen > before {
+                    text.into()
+                } else {
+                    value.clone()
+                }
+            }
+            Value::Array(items) => Value::Array(items.iter().map(|v| without(v, seen)).collect()),
+            Value::Object(o) => Value::Object(
+                o.iter()
+                    .map(|(k, v)| (k.clone(), without(v, seen)))
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    }
+    let mut seen = 0;
+    for case in cases {
+        if let (true, Outcome::Ok(expect)) = (
+            case.name.starts_with("message joined at "),
+            &mut case.expect,
+        ) {
+            *expect = without(expect, &mut seen);
+        }
+    }
+    // Five dates, one of them invalid, and one in an array that is invalid: four names in the
+    // console, the ring and the file of the session at `info`.
+    assert_eq!(seen, 12);
+}
+
 #[test]
 fn writes_what_the_original_writes() {
     // The rotation inputs are plain, the sessions packed; unpacking leaves plain text alone.
-    let cases = packed_cases("logger.json");
-    assert_eq!(cases.len(), 19);
+    let mut cases = packed_cases("logger.json");
+    assert_eq!(cases.len(), 40);
+    zone_names_left_out(&mut cases);
     check(&cases, run);
 }

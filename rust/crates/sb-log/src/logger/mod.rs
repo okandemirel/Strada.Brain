@@ -17,8 +17,9 @@ use sb_js::date::{self, Zone};
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, JsString, path};
 
+use crate::node_fs;
 use crate::runtime_paths::{self, RuntimePathOptions};
-pub use meta::{date_value, error_value};
+pub use meta::{ErrorValue, Meta, MetaValue, date_value, error_value};
 
 const MAX_LOG_ENTRIES: usize = 500;
 
@@ -112,14 +113,27 @@ impl LoggerConfig {
 
 #[derive(Debug)]
 pub enum LoggerError {
-    /// The folder or the file of the log could not be looked at.
-    File(io::Error),
+    /// The log's folder or one of its files; the text is Node's.
+    File {
+        syscall: &'static str,
+        /// Node names none for a failed write.
+        path: Option<PathBuf>,
+        source: io::Error,
+    },
 }
 
 impl fmt::Display for LoggerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            LoggerError::File(e) => write!(f, "cannot open the log file: {e}"),
+            LoggerError::File {
+                syscall,
+                path,
+                source,
+            } => {
+                write!(f, "{}, {syscall}", node_fs::reason(source))?;
+                path.as_ref()
+                    .map_or(Ok(()), |p| write!(f, " '{}'", p.display()))
+            }
         }
     }
 }
@@ -152,7 +166,7 @@ pub struct Logger {
 
 impl Logger {
     pub fn new(config: LoggerConfig) -> Result<Self, LoggerError> {
-        let file = file::RotatingFile::open(config.file).map_err(LoggerError::File)?;
+        let file = file::RotatingFile::open(config.file)?;
         Ok(Self {
             priority: priority(&config.level),
             clock: config.clock,
@@ -171,53 +185,71 @@ impl Logger {
             .is_some_and(|configured| priority(level.name()).is_some_and(|p| p <= configured))
     }
 
-    pub fn error(&self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn error(&self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Error, message, meta)
     }
 
-    pub fn warn(&self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn warn(&self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Warn, message, meta)
     }
 
-    pub fn info(&self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn info(&self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Info, message, meta)
     }
 
-    pub fn debug(&self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn debug(&self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Debug, message, meta)
     }
 
     /// `logger.info(message, meta)`; `meta: None` is the call with the message alone. The error
-    /// is the `RangeError` redaction throws on multi-megabyte text; nothing is written then.
-    /// A sink that cannot be written loses the line and fails nothing.
+    /// is what the original throws into the caller, and nothing is written then: the
+    /// `RangeError` of redaction on multi-megabyte text, or the `TypeError` of a `meta.message`
+    /// that has no text. A sink that cannot be written loses the line and fails nothing.
+    ///
+    /// # Panics
+    ///
+    /// When a full log file cannot be compressed: nothing handles that error in the original,
+    /// and the process ends. The line has reached the console and the ring buffer by then.
     pub fn log(
         &self,
         level: Level,
         message: impl Into<JsString>,
-        meta: Option<Object>,
+        meta: Option<Meta>,
     ) -> Result<(), JsError> {
+        let message = message.into();
         if !self.is_enabled(level) {
+            if let Some(meta) = &meta {
+                record::joined(&message, meta, self.zone)?;
+            }
             return Ok(());
         }
+        // Held from before the clock is read, so that lines are in the order of their times.
+        let mut sinks = self.sinks.lock().unwrap_or_else(PoisonError::into_inner);
         let logged_at = (self.clock)();
         let timestamp = format::timestamp((self.clock)(), self.zone);
-        let mut info = record::info(level, message.into(), meta.as_ref());
+        let mut info = record::info(level, message, meta.as_ref(), self.zone)?;
         info.insert("timestamp", timestamp.as_str());
-        record::redact(&mut info)?;
+        // winston keeps a line with this from every transport.
+        if info.get("exception") == Some(&Value::Bool(true)) {
+            return Ok(());
+        }
 
         let console = format::console_line(&info, level)?;
         let line = format::file_line(&info)?;
-        let mut sinks = self.sinks.lock().unwrap_or_else(PoisonError::into_inner);
         let _ = sinks
             .console
             .write_all(format!("{console}\n").as_bytes())
             .and_then(|()| sinks.console.flush());
-        sinks.file.write(&format!("{line}\n"));
+        let fatal = sinks.file.write(&format!("{line}\n"));
 
         let entry = record::ring_entry(info, level, timestamp, logged_at)?;
         sinks.ring.push_back(entry);
         if sinks.ring.len() > MAX_LOG_ENTRIES {
             sinks.ring.pop_front();
+        }
+        drop(sinks);
+        if let Some(error) = fatal {
+            panic!("{error}");
         }
         Ok(())
     }
@@ -270,24 +302,24 @@ impl SafeLogger {
         self,
         level: Level,
         message: impl Into<JsString>,
-        meta: Option<Object>,
+        meta: Option<Meta>,
     ) -> Result<(), JsError> {
         self.0.map_or(Ok(()), |l| l.log(level, message, meta))
     }
 
-    pub fn error(self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn error(self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Error, message, meta)
     }
 
-    pub fn warn(self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn warn(self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Warn, message, meta)
     }
 
-    pub fn info(self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn info(self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Info, message, meta)
     }
 
-    pub fn debug(self, message: impl Into<JsString>, meta: Option<Object>) -> Result<(), JsError> {
+    pub fn debug(self, message: impl Into<JsString>, meta: Option<Meta>) -> Result<(), JsError> {
         self.log(Level::Debug, message, meta)
     }
 }
@@ -315,14 +347,12 @@ macro_rules! log {
     ($level:ident, $message:expr, $($key:expr => $value:expr),+ $(,)?) => {
         if let Some(logger) = $crate::logger() {
             if logger.is_enabled($crate::Level::$level) {
-                let meta = [$(($key, $crate::logger::MetaValue::from($value))),+]
-                    .into_iter()
-                    .collect();
+                let meta: $crate::logger::Meta =
+                    [$(($key, $crate::logger::MetaValue::from($value))),+]
+                        .into_iter()
+                        .collect();
                 let _ = logger.log($crate::Level::$level, $message, Some(meta));
             }
         }
     };
 }
-
-/// The value type of a meta entry, so that the macro needs no other import.
-pub type MetaValue = Value;
