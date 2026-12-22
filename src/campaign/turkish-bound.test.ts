@@ -27,6 +27,7 @@ describe("a Turkish comparison with a denied verb turns", () => {
     ["_'dan fazla sandık sahneden çıkarılmamalı", "max"],
     ["_ saniyeden uzun sürmesin", "max"],
     ["_ saniyeyi geçmemesi gerekir", "max"],
+    ["_'dan fazla kart ve jeton olmamalı", "max"],
   ])("%s → %s", (phrase, side) => {
     expect(read(phrase)).toEqual({ side, strict: false });
   });
@@ -38,6 +39,9 @@ describe("a Turkish comparison with a denied verb turns", () => {
     ["_ saniyeyi geçmesi gerekir", "min"],
     ["_ saniyeden kısa tamamlanmalı", "max"],
     ["_ fps'in altına düşmesi bir hatadır", "max"],
+    ["_ saniyeden uzun sürer ve oyuncu sıkılmaz", "min"],
+    ["_'dan fazla puan toplar ama elenmez", "min"],
+    ["_'dan fazla olur fakat kaybolmaz", "min"],
     // The denial belongs to another clause.
     ["_'dan fazla düşman olursa oyun kolaylaşmaz", "min"],
     ["_'dan fazla puan alan oyuncu elenmez", "min"],

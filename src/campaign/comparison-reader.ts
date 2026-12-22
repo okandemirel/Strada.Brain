@@ -122,9 +122,13 @@ const TURKISH_NEGATIVE_RE =
   /(?<!\p{L})(?:\p{L}{2,}?(?:m[ae]z(?!\p{L})|m[ae]zl[ae]r(?!\p{L})|m[ae]m[ae](?:l[ıi]|s[ıi])|m[ae]s[ıi]n(?:l[ae]r)?(?!\p{L})|m[ae]y(?:[ae]c[ae]|[ıi]n)|m[ıiuü]yor)\p{L}*|değil\p{L}*)/iu;
 /** "düşmeden", "kısa olmayan": negative only as the comparison's own verb, the word beside it. */
 const TURKISH_NEGATIVE_BESIDE_RE = /^\s*(?:asla\s+)?\p{L}{2,}?(?:m[ae]d[ae]n|m[ae]yan|m[ae]yen|m[ae]ks[ıi]z[ıi]n)(?!\p{L})/iu;
-/** Where the comparison's clause ends: punctuation, a figure, a condition, a new subject's participle. */
+/**
+ * Where the comparison's clause ends: punctuation, a figure, a condition, a new
+ * subject's participle, "ama", or a "ve" after a finished verb ("sürer ve …";
+ * "kart ve jeton olmamalı" joins two nouns).
+ */
 const TURKISH_CLAUSE_END_RE =
-  /[.;,!?\n]|\d|(?<!\p{L})(?:ise|alan|olan|kalan|\p{L}+(?:[ıiuüae]rs[ae]|[ıiuü]nc[ae]|rken))(?!\p{L})/iu;
+  /[.;,!?\n]|\d|(?<!\p{L})(?:ise|alan|olan|kalan|ama|fakat|ancak|çünkü|\p{L}+(?:[ıiuüae]rs[ae]|[ıiuü]nc[ae]|rken))(?!\p{L})|(?<=(?<!\p{L})(?:olur|sürer|kalır|çalışır|çıkar|geçer|gelir|aşar|düşer|\p{L}+(?:m[ae]l[ıi]|yor|[ae]c[ae]k|[ıiuü]l[ıi]r))\s+)ve(?!\p{L})/iu;
 
 /** "30 altına satılır" sells for thirty gold: a bare figure's "altına" needs a verb of falling. */
 const GOLD_RE = /^\s+altına(?!\s+(?:asla\s+)?(?:düş|in))/iu;
