@@ -45,6 +45,7 @@
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { realpath } from "node:fs/promises";
 import {
   applyUndo,
   isReviewId,
@@ -64,6 +65,7 @@ import {
   setInstanceIdentityStore,
   type InstanceIdentityStoreView,
 } from "../channels/web/instance-authorization.js";
+import { chatWorkStore } from "../tasks/chat-work-store.js";
 import { getLoggerSafe } from "../utils/logger.js";
 // Round 12 #12 / CHN-1: an id that does not decode is a 400, never a throw.
 import { safeDecodeSegment } from "./route-segment.js";
@@ -530,6 +532,9 @@ async function applyDecisions(
     });
     return;
   }
+  // Undoing a change trust let through takes that trust back (ADR-017).
+  const project = await realpath(record.projectRoot).catch(() => record.projectRoot);
+  chatWorkStore().forgetUndone(project, [...result.restored, ...result.deleted].map(normalizeReviewPath));
   const response: DecisionsResponse = {
     reviewId: result.reviewId,
     outcome: result.status,

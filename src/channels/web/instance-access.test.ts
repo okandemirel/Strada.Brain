@@ -345,6 +345,7 @@ describe("instance access model — privileged chat commands (round 13 #11)", ()
     expect(surfaceOf("daemon", ["start"])).toBe("instance:control");
     expect(surfaceOf("autonomous", ["on", "24"])).toBe("instance:control");
     expect(surfaceOf("autonomous", ["off"])).toBe("instance:control");
+    expect(surfaceOf("autonomous", ["trust", "reset"])).toBe("instance:control");
     expect(surfaceOf("model", ["pin", "openai/gpt-5"])).toBe("instance:control");
     expect(surfaceOf("model", ["openai"])).toBe("instance:control");
     expect(surfaceOf("campaign", ["revive"])).toBe("instance:control");
@@ -373,6 +374,7 @@ describe("instance access model — privileged chat commands (round 13 #11)", ()
     expect(isOpen("daemon", ["status"])).toBe(true);
     expect(isOpen("autonomous", [])).toBe(true);
     expect(isOpen("autonomous", ["status"])).toBe(true);
+    expect(isOpen("autonomous", ["trust"])).toBe(true);
     expect(isOpen("model", [])).toBe(true);
     expect(isOpen("model", ["list"])).toBe(true);
     expect(isOpen("model", ["info", "openai"])).toBe(true);

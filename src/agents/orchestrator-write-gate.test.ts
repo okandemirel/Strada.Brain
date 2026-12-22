@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { requestWriteConfirmation } from "./orchestrator-write-gate.js";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { CONFIRMATION_WAIT_LIMIT_MS, requestWriteConfirmation } from "./orchestrator-write-gate.js";
 import type { IChannelSender } from "../channels/channel-core.interface.js";
 
 function interactiveChannel() {
@@ -77,5 +77,20 @@ describe("requestWriteConfirmation: batch_execute (ORC-22)", () => {
     expect(details.split("\n").filter((line) => line.startsWith("- file_write"))).toHaveLength(10);
     expect(details).toContain("…and 15 more");
     expect(details.length).toBeLessThan(2_000);
+  });
+});
+
+describe("requestWriteConfirmation: a channel that never answers", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives up after the wait limit and reports nobody answered", async () => {
+    vi.useFakeTimers();
+    const channel = { sendText: vi.fn(), requestConfirmation: vi.fn(() => new Promise<string>(() => {})) };
+    const outcome = requestWriteConfirmation(channel as never, "chat", "user", "git_push", {});
+    await vi.advanceTimersByTimeAsync(CONFIRMATION_WAIT_LIMIT_MS);
+
+    await expect(outcome).resolves.toBe("unavailable");
   });
 });

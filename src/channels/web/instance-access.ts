@@ -586,7 +586,7 @@ const COMMAND_PRIVILEGE: Readonly<Record<TaskCommand, CommandRule>> = {
   continue: { kind: "never" },
   // Controlling the one shared daemon.
   daemon: { kind: "when-write", surface: "instance:control", writes: ["start", "stop", "restart"] },
-  autonomous: { kind: "when-write", surface: "instance:control", writes: ["on", "off"] },
+  autonomous: { kind: "when-write", surface: "instance:control", writes: ["on", "off", "trust reset"] },
   model: { kind: "unless-read", surface: "instance:control", reads: ["list", "listele", "info", "bilgi"] },
   // Waiving a GDD row takes it out of the scope gate's judgement: a person's
   // decision, never a guest's. `rows` and `rejudge` only read.
@@ -634,8 +634,12 @@ export function commandPrivilege(
       if (!sub || rule.reads.includes(sub)) return OPEN;
       return { kind: "owner-only", surface: rule.surface };
     }
-    case "when-write":
-      return rule.writes.includes(sub) ? { kind: "owner-only", surface: rule.surface } : OPEN;
+    case "when-write": {
+      // A write may be a subcommand and its argument ("trust reset").
+      const two = `${sub} ${(args[1] ?? "").trim().toLowerCase()}`;
+      const writes = rule.writes.includes(sub) || rule.writes.includes(two);
+      return writes ? { kind: "owner-only", surface: rule.surface } : OPEN;
+    }
     case "names-task": {
       const taskId = taskArgument(args, rule.at);
       return taskId ? { kind: "task", taskId } : OPEN;

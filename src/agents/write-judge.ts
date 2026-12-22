@@ -17,7 +17,7 @@
 
 import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isAtOrInside, isStrictlyInside } from "../common/path-containment.js";
 import { runProcess } from "../utils/process-runner.js";
 import { historyShellCommand } from "../security/dm-policy.js";
@@ -187,7 +187,7 @@ async function targetOf(roots: Roots, raw: string): Promise<Target | null> {
   if (roots.leased && isAbsolute(raw) && !isAtOrInside(roots.run, file) && isAtOrInside(roots.source, file)) {
     file = join(roots.run, relative(roots.source, file));
   }
-  return isStrictlyInside(roots.run, file) ? { path: relative(roots.run, file), file } : null;
+  return isStrictlyInside(roots.run, file) ? { path: relative(roots.run, file).split(sep).join("/"), file } : null;
 }
 
 export async function judgeWrite(operations: readonly Operation[], context: JudgeContext, ledger: Ledger): Promise<Judged> {

@@ -47,7 +47,7 @@ const SIZE_BASELINE: Readonly<Record<string, number>> = {
   "src/campaign/acceptance-files.ts": 2619,
   "src/agents/tools/browser-automation.ts": 2457,
   "src/core/database-backup.ts": 2394,
-  "src/tasks/command-handler.ts": 2291,
+  "src/tasks/command-handler.ts": 2219,
   "src/agents/autonomy/strada-conformance.ts": 2206,
   "src/core/auto-updater.ts": 2126,
   "src/agents/autonomy/built-as-specified.ts": 2008,

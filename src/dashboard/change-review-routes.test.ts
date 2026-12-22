@@ -14,7 +14,7 @@
  * were actually kept.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { WorkspaceLeaseManager } from "../agents/multi/workspace-lease-manager.js";
@@ -24,6 +24,7 @@ import {
   setChangeReviewIdentityStore,
   type ChangeReviewIdentityStore,
 } from "./change-review-routes.js";
+import { chatWorkStore } from "../tasks/chat-work-store.js";
 import {
   createChunkedReq,
   createMockReq,
@@ -173,6 +174,23 @@ describe("change-review routes: a rejection reverts the project", () => {
     expect(existsSync(join(source, NEW))).toBe(false);
     // And the record says so, so a reload does not offer the undo again.
     expect(readChangeReview(source, reviewId)!.status).toBe("undone");
+  });
+
+  it("takes back the trust that let an undone change through (ADR-017)", async () => {
+    const reviewId = await publishRun();
+    const project = realpathSync(source);
+    chatWorkStore().use("t1", project, "sender", "unkept-overwrite", true, ["Assets/Scripts/Existing.cs"]);
+    chatWorkStore().settle("t1", "completed");
+    expect(chatWorkStore().streak(project, "sender", "unkept-overwrite")).toBe(1);
+
+    await call("POST", `/api/workspace/change-review/${reviewId}/decisions`, {
+      decisions: [
+        { path: "Assets/Scripts/Existing.cs", decision: "undo" },
+        { path: "Assets/Scripts/New.cs", decision: "undo" },
+      ],
+    });
+
+    expect(chatWorkStore().streak(project, "sender", "unkept-overwrite")).toBe(0);
   });
 
   it("reports what it did in terms the portal can trust: only `applied` names a reverted path", async () => {

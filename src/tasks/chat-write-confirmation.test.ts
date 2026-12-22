@@ -35,7 +35,7 @@ vi.mock("../agents/context/strada-knowledge.js", () => ({
 
 /** What a process loads. A restart is a second load: nothing in memory survives it. */
 async function loadProcess() {
-  const [orchestrator, executor, router, manager, storage, profiles, logger, gate, bootstrap, leases] = await Promise.all([
+  const [orchestrator, executor, router, manager, storage, profiles, logger, gate, bootstrap, leases, commands] = await Promise.all([
     import("../agents/orchestrator.js"),
     import("./background-executor.js"),
     import("./message-router.js"),
@@ -46,9 +46,10 @@ async function loadProcess() {
     import("../agents/orchestrator-write-gate.js"),
     import("../core/bootstrap.js"),
     import("../agents/multi/workspace-lease-manager.js"),
+    import("./autonomous-command.js"),
   ]);
   logger.createLogger("error", join(tmpdir(), "strada-chat-confirm-test.log"));
-  return { ...orchestrator, ...executor, ...router, ...manager, ...storage, ...profiles, ...gate, ...bootstrap, ...leases };
+  return { ...orchestrator, ...executor, ...router, ...manager, ...storage, ...profiles, ...gate, ...bootstrap, ...leases, ...commands };
 }
 
 const processOne = await loadProcess();
@@ -952,5 +953,73 @@ describe("trust earned by yes answers", () => {
 
     expect(second.requestConfirmation).not.toHaveBeenCalled();
     expect(second.deleteTool.execute).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a rerun outside the task manager (/retry of a blocked task)", () => {
+  async function rerunAfter(answer: string) {
+    const run = setup({ answer: async () => answer });
+    await run.send();
+    await run.settled();
+    const id = run.only().id;
+    run.storage.updateBlocked(id as never, "blocked");
+
+    run.resetScript();
+    put(run.dir, "notes/a.txt");
+    const orch = run.orch as unknown as {
+      taskManager: unknown;
+      resubmitBlockedTask(id: string, options: object): Promise<{ status: string }>;
+      sessionManager: { sessionLocks: Map<string, Promise<unknown>> };
+    };
+    orch.taskManager = run.tasks;
+    expect(await orch.resubmitBlockedTask(id, { userId: SENDER })).toEqual({ status: "submitted" });
+    await orch.sessionManager.sessionLocks.get(CHAT);
+    return run;
+  }
+
+  it("keeps the no of the task it reruns", async () => {
+    const run = await rerunAfter("No");
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(1);
+    expect(run.deleteTool.execute).not.toHaveBeenCalled();
+  });
+
+  it("asks its sender after a yes", async () => {
+    const run = await rerunAfter("Yes");
+
+    expect(run.requestConfirmation).toHaveBeenCalledTimes(2);
+    expect(run.deleteTool.execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("/autonomous trust", () => {
+  const command = async (run: ReturnType<typeof gate>, args: string[]) => {
+    const { runAutonomousCommand } = processOne;
+    const sendText = vi.fn().mockResolvedValue(undefined);
+    await runAutonomousCommand(
+      {
+        channel: { sendText } as never, dmPolicy: undefined, userProfileStore: undefined, identityKey: "key",
+        defaultEnabled: false, defaultHours: 24, heartbeatLoop: undefined,
+      },
+      CHAT,
+      args,
+      SENDER,
+    );
+    return sendText.mock.calls[0]![1] as string;
+  };
+
+  it("shows what the sender's own yes answers earned, and reset clears it", async () => {
+    const run = gate();
+    expect(await command(run, ["trust"])).toBe("No trust earned yet.");
+    const id = run.task();
+    for (const name of ["1", "2", "3"]) {
+      run.existing(`loose/${name}.txt`);
+      await run.call("file_delete", { path: `loose/${name}.txt` }, { runId: id });
+    }
+    run.tasks.complete(id as never, "Done.");
+
+    expect(await command(run, ["trust"])).toMatch(/deleting files nothing keeps a copy of.*3 yes in a row, approved up to 3 files/);
+    expect(await command(run, ["trust", "reset"])).toContain("Trust reset");
+    expect(await command(run, ["trust"])).toBe("No trust earned yet.");
   });
 });

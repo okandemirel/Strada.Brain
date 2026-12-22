@@ -14,7 +14,7 @@ import type { DMPolicy } from "../security/dm-policy.js";
 import { projectScopeMatches } from "../learning/runtime-artifact-manager.js";
 import type { RuntimeArtifactManager } from "../learning/runtime-artifact-manager.js";
 import type { UserProfileStore } from "../memory/unified/user-profile-store.js";
-import { resolveAutonomousModeWithDefault } from "../memory/unified/user-profile-store.js";
+import { runAutonomousCommand } from "./autonomous-command.js";
 import type { SoulLoader } from "../agents/soul/index.js";
 import type { ExecutionTrace, PhaseOutcome, PhaseScore, RoutingDecision } from "../agent-core/routing/routing-types.js";
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
@@ -215,7 +215,7 @@ interface ProviderRouterRef {
 }
 
 /** Structural interface for HeartbeatLoop to avoid circular dependency */
-interface HeartbeatLoopRef {
+export interface HeartbeatLoopRef {
   start(): void;
   stop(): void;
   isRunning(): boolean;
@@ -708,6 +708,7 @@ export class CommandHandler {
       `\`/autonomous on [hours]\` - Enable autonomous mode (default: ${this.autonomousDefaultHours}h, max: 168h)`,
       "`/autonomous off` - Disable autonomous mode",
       "`/autonomous` - Show autonomous mode status",
+      "`/autonomous trust [reset]` - Show or clear what your yes answers now approve",
       "",
       "*Personality*",
       "",
@@ -1227,93 +1228,20 @@ export class CommandHandler {
   }
 
   private async handleAutonomous(chatId: string, args: string[], userId?: string): Promise<void> {
-    if (!this.dmPolicy || !this.userProfileStore) {
-      await this.channel.sendText(chatId, "Autonomous mode requires profile store.");
-      return;
-    }
-
-    const identityKey = this.getIdentityKey(chatId, userId);
-    const subcommand = args[0]?.toLowerCase();
-
-    // status / no args → show current state
-    if (!subcommand || subcommand === "status") {
-      const result = await resolveAutonomousModeWithDefault(
-        this.userProfileStore,
-        identityKey,
-        {
-          enabled: this.autonomousDefaultEnabled,
-          hours: this.autonomousDefaultHours,
-        },
-      );
-      if (!result.enabled) {
-        this.dmPolicy.initFromProfile(chatId, { autonomousMode: false }, identityKey);
-        await this.channel.sendText(chatId, "Autonomous mode is currently disabled.");
-        return;
-      }
-
-      this.dmPolicy.initFromProfile(chatId, {
-        autonomousMode: true,
-        autonomousExpiresAt: result.expiresAt,
-      }, identityKey);
-
-      if (result.remainingMs !== undefined && result.remainingMs > 0) {
-        const hours = Math.round(result.remainingMs / 3600_000 * 10) / 10;
-        await this.channel.sendText(chatId, `Autonomous mode is enabled. ${hours}h remaining.`);
-      } else if (result.expiresAt !== undefined) {
-        await this.channel.sendText(chatId, "Autonomous mode is enabled (expired, pending refresh).");
-      } else {
-        await this.channel.sendText(chatId, "Autonomous mode is enabled.");
-      }
-      return;
-    }
-
-    // on [hours]
-    if (subcommand === "on") {
-      const MIN_HOURS = 1;
-      const MAX_HOURS = 168;
-
-      let hours = this.autonomousDefaultHours;
-      const hoursArg = args[1];
-      if (hoursArg) {
-        const parsed = Number(hoursArg);
-        if (isNaN(parsed) || parsed < MIN_HOURS || parsed > MAX_HOURS) {
-          await this.channel.sendText(
-            chatId,
-            `Invalid hours. Must be between ${MIN_HOURS} and ${MAX_HOURS}.`,
-          );
-          return;
-        }
-        hours = parsed;
-      }
-
-      const expiresAt = Date.now() + hours * 3600_000;
-      await this.userProfileStore.setAutonomousMode(identityKey, true, expiresAt);
-      this.dmPolicy.initFromProfile(chatId, { autonomousMode: true, autonomousExpiresAt: expiresAt }, identityKey);
-      // Propagate autonomous mode to daemon security policy (with expiry for auto-revocation)
-      this.heartbeatLoopRef?.getSecurityPolicy?.()?.setAutonomousOverride(true, expiresAt);
-
-      await this.channel.sendText(
-        chatId,
-        `Autonomous mode enabled for ${hours} hours. I'll execute tasks without asking for approval.`,
-      );
-      return;
-    }
-
-    // off
-    if (subcommand === "off") {
-      await this.userProfileStore.setAutonomousMode(identityKey, false);
-      this.dmPolicy.initFromProfile(chatId, { autonomousMode: false }, identityKey);
-      // Propagate autonomous mode off to daemon security policy
-      this.heartbeatLoopRef?.getSecurityPolicy?.()?.setAutonomousOverride(false);
-
-      await this.channel.sendText(
-        chatId,
-        "Autonomous mode disabled. I'll ask for approval before sensitive operations.",
-      );
-      return;
-    }
-
-    await this.channel.sendText(chatId, "Usage: /autonomous on [hours] | off | status");
+    await runAutonomousCommand(
+      {
+        channel: this.channel,
+        dmPolicy: this.dmPolicy,
+        userProfileStore: this.userProfileStore,
+        identityKey: this.getIdentityKey(chatId, userId),
+        defaultEnabled: this.autonomousDefaultEnabled,
+        defaultHours: this.autonomousDefaultHours,
+        heartbeatLoop: this.heartbeatLoopRef,
+      },
+      chatId,
+      args,
+      userId,
+    );
   }
 
   private async handlePersona(chatId: string, args: string[], userId?: string): Promise<void> {
