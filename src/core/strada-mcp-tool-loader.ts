@@ -722,31 +722,17 @@ export class StradaMcpRuntime {
     this.syncAllToolMetadata();
   }
 
-  createToolExecutionContext(context: ToolContext): {
-    projectPath: string;
-    workingDirectory: string;
-    readOnly: boolean;
-    unityBridgeConnected: boolean;
-    allowedPaths?: string[];
-    userAuthorizedPaths?: readonly string[];
-  } {
+  createToolExecutionContext(context: ToolContext): ToolContext & { unityBridgeConnected: boolean; allowedPaths?: string[] } {
     return {
-      projectPath: context.projectPath,
-      workingDirectory: context.workingDirectory,
-      readOnly: context.readOnly,
+      // THE WHOLE CONTEXT, not a copy of the fields Strada.MCP declares:
+      // batch_execute hands this object on to Brain tools, which need the run's
+      // source project (a leased run is redirected by it), its signal, vaults
+      // and requester. A hand-listed copy dropped every one of them.
+      ...context,
       unityBridgeConnected: this.bridgeConnected,
+      // userAuthorizedPaths is deliberately not folded in here: allowedPaths also
+      // gates write and delete, and naming a file to be read permits neither.
       allowedPaths: resolveAllowedPaths(this.toolContext.allowedPaths, context.projectPath),
-      // Carried across the boundary, or every MCP tool loses it. Measured: a run
-      // reached for the design document through batch_execute — an MCP tool —
-      // and was refused "Path resolves outside the project directory" for a file
-      // the user had named in the request that started the run. This adapter
-      // builds a new object, so a field that is not listed here does not exist
-      // on the other side.
-      //
-      // Deliberately not folded into allowedPaths: that also gates file_write,
-      // file_delete and file_rename, and naming a file to be read is not
-      // permission to overwrite it.
-      userAuthorizedPaths: context.userAuthorizedPaths,
     };
   }
 
@@ -1473,9 +1459,7 @@ class StradaMcpToolAdapter implements ITool {
       const exec = this.tool.execute(
         coerceDeclaredTypes(input, this.inputSchema),
         this.runtime?.createToolExecutionContext(context) ?? {
-          projectPath: context.projectPath,
-          workingDirectory: context.workingDirectory,
-          readOnly: context.readOnly,
+          ...context,
           unityBridgeConnected: false,
           // Same reasoning as resolveAllowedPaths: the sandbox is whatever
           // project this call was handed, which under a lease is the workspace.
