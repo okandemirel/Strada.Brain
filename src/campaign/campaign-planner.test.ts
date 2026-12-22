@@ -176,6 +176,8 @@ describe("a measured line's own framing is not evidence about a requirement", ()
     ["Art gallery: absent", commit("Assets/Art/Lantern.png")],
     ["Mesh editor: absent", commit("Assets/Art/Generated/Meshes/Lantern.obj")],
     ["Script editor: absent", commit("Assets/My Game/Scripts/Lantern.cs")],
+    ["Asset bundles: absent", commit("Assets/Scripts/Old.cs -> Assets/Scripts/New.cs")],
+    ["Asset bundles: absent", "shipped tree: Assets/Art/Lantern.png is used by Assets/Art/Wick.png"],
     ["Script editor: absent", commit('"Assets/My Game (Demo)/Scripts/Lantern.cs", Assets/Big Art/Old Stuff/Scripts/Wick.cs')],
   ])("leaves %s open on %s", (requirement, fact) => {
     expect(quoteIsAbout(requirement, fact)).toBe(false);

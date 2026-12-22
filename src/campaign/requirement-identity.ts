@@ -698,9 +698,10 @@ export function decodeIdentities(encoded: readonly string[]): RequirementIdentit
 /**
  * A Unity path, and the folders in one that say what KIND of file it holds, not
  * which feature. A folder name may hold spaces; "Level Editor/" is then a
- * feature folder, not the container "Editor/".
+ * feature folder, not the container "Editor/". No folder runs across the start
+ * of the next path on the line.
  */
-const UNITY_PATH = /\b(?:Assets|Packages|ProjectSettings)\/(?:[^/,;:"`\n]+\/)*[\w.@-]*/g;
+const UNITY_PATH = /\b(?:Assets|Packages|ProjectSettings)\/(?:(?:(?!\b(?:Assets|Packages|ProjectSettings)\/)[^/,;:"`\n])+\/)*[\w.@-]*/g;
 const CONTAINER_FOLDER = new RegExp(
   "(?<! )\\b(?:Assets|Packages|ProjectSettings|Scripts|Scenes|Prefabs|Resources|Plugins|Editor|Runtime|Art|Audio|Generated|" +
     "Meshes|Models|Sprites|Textures|Materials|Animations|Shaders|Fonts|Settings)\\/",
