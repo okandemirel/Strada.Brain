@@ -172,6 +172,9 @@ describe("a measured line's own framing is not evidence about a requirement", ()
     ["Script console: absent", commit("Assets/Scripts/Lantern.cs")],
     ["Prefab variants: absent", "shipped tree: Assets/Prefabs/Lantern.prefab present"],
     ["Document scanner: absent", "document numbers: 39 levels claimed; 39 played to an outcome"],
+    ["Audio settings: absent", commit("Assets/Audio/Generated/Bell.wav")],
+    ["Art gallery: absent", commit("Assets/Art/Lantern.png")],
+    ["Mesh editor: absent", commit("Assets/Art/Generated/Meshes/Lantern.obj")],
   ])("leaves %s open on %s", (requirement, fact) => {
     expect(quoteIsAbout(requirement, fact)).toBe(false);
   });
@@ -181,6 +184,7 @@ describe("a measured line's own framing is not evidence about a requirement", ()
     ["Save file: absent", commit("Assets/Scripts/SaveFile.cs")],
     ["Scene transitions: absent", commit("Assets/Scripts/SceneTransition.cs")],
     ["Lantern lighting: absent", commit("Assets/Scenes/Lantern.unity")],
+    ["Inventory: absent", commit("Assets/Scripts/Inventory/Slot.cs")],
   ])("still closes %s on %s", (requirement, fact) => {
     expect(quoteIsAbout(requirement, fact)).toBe(true);
   });

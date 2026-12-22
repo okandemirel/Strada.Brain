@@ -695,6 +695,14 @@ export function decodeIdentities(encoded: readonly string[]): RequirementIdentit
   return out;
 }
 
+/** A Unity path, and the folders in one that say what KIND of file it holds, not which feature. */
+const UNITY_PATH = /\b(?:Assets|Packages|ProjectSettings)\/[\w.@/-]*/g;
+const CONTAINER_FOLDER = new RegExp(
+  "\\b(?:Assets|Packages|ProjectSettings|Scripts|Scenes|Prefabs|Resources|Plugins|Editor|Runtime|Art|Audio|Generated|" +
+    "Meshes|Models|Sprites|Textures|Materials|Animations|Shaders|Fonts|Settings)\\/",
+  "g",
+);
+
 /**
  * What a measured line says about the GAME: without its record label, the
  * commit frame, and Unity's container-folder and file-type words. Those name
@@ -706,6 +714,6 @@ export function measuredContent(fact: string): string {
     .replace(/^\s*(?:landed|shipped tree|document numbers):/i, " ")
     .replace(/\bcommitted\s+\d+\s+file\(s\)\s+as\s+`?[0-9a-f]+`?/i, " ")
     .replace(/\bfile\(s\)|\band\s+\d+\s+more\b/gi, " ")
-    .replace(/\b(?:Assets|Packages|ProjectSettings|Scripts|Scenes|Prefabs|Resources|Plugins|Editor|Runtime)\//g, " ")
-    .replace(/\.(?:cs|unity|asset|prefab|meta|asmdef|mat|shader|anim|controller|png|jpe?g|wav|mp3|ogg|json|md)\b/gi, " ");
+    .replace(UNITY_PATH, (path) => path.replace(CONTAINER_FOLDER, " "))
+    .replace(/\.(?:cs|unity|asset|prefab|meta|asmdef|mat|shader|anim|controller|png|jpe?g|wav|mp3|ogg|obj|fbx|json|md)\b/gi, " ");
 }
