@@ -90,6 +90,7 @@ function instructionIsConditional(text: string, at: number): boolean {
 
 /** "Do not forget to run X" demands X. */
 const REMINDER_RE = /\b(?:forget|fail|omit|neglect|skip)\b/i;
+const DOUBLE_DENIAL_RE = /(?:\b(?:not|never|cannot|no)\b|n['’]t\b)[^.\n;,]*\bwithout\b/i;
 const INSTEAD_RE = /\b(?:instead\s+of|rather\s+than|no\s+need\s+to|avoid)\b[^.\n;,]*$/i;
 /** "The scene built using unity_x" reports what was done; "must be built using" still asks. */
 const REPORTS_DONE_RE =
@@ -105,7 +106,8 @@ function instructionIsDenied(text: string, call: { at: number; words: string }):
   // A denial stops at "until"/"before": "do not report done until you run X".
   const before = text.slice(Math.max(0, call.at - 80), call.at).split(/\b(?:before|until|then|after)\b/i).pop()!;
   if (/^(?:using|via|through)\b/i.test(call.words) && REPORTS_DONE_RE.test(before)) return true;
-  if (REMINDER_RE.test(before)) return false;
+  // Two denials demand: "never deliver without using unity_x".
+  if (REMINDER_RE.test(before) || DOUBLE_DENIAL_RE.test(before)) return false;
   return negationBefore(before).negated || INSTEAD_RE.test(before);
 }
 

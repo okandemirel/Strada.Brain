@@ -561,6 +561,9 @@ describe("a prohibition is not a requirement", () => {
     "Do not edit files before you run unity_build_player.",
     "The player must be built using unity_build_player.",
     "Never skip the build: run unity_build_player.",
+    "Never deliver without using unity_build_player.",
+    "Do not finish without a call to unity_build_player.",
+    "Don't stop without running the step via unity_build_player.",
   ])("still demands it: %s", (prompt) => {
     expect(requiredToolsInPrompt(prompt)).toEqual(["unity_build_player"]);
   });
