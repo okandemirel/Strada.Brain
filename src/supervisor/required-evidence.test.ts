@@ -574,3 +574,32 @@ describe("a prohibition is not a requirement", () => {
     expect(requiredToolArguments(prompt)).toEqual([{ tool: "unity_build_player", key: "target", value: "Android" }]);
   });
 });
+
+describe("a negation governs its own verb, not the next one", () => {
+  it.each([
+    "Do not modify code just run unity_playthrough.",
+    "No need to rebuild just run unity_playthrough.",
+    "Avoid editing scripts and run unity_playthrough.",
+    "There are no unit tests so run unity_playthrough.",
+    "Do not hesitate to use unity_playthrough.",
+    "Without touching the scene run unity_playthrough.",
+    "Instead of guessing run unity_playthrough.",
+    "Results are produced using unity_playthrough.",
+    "Make sure the menu is not blank using unity_playthrough.",
+    "Verify the lamp does not flicker using unity_playthrough.",
+  ])("demands it: %s", (prompt) => {
+    expect(requiredToolsInPrompt(prompt)).toEqual(["unity_playthrough"]);
+  });
+
+  it.each([
+    "Never call unity_delete_scene or use unity_delete_asset.",
+    "Neither run unity_build_player nor call unity_playthrough.",
+    "Do not build or run unity_build_player.",
+    "Under no circumstances run unity_delete_scene.",
+    "Avoid using unity_delete_scene.",
+    "Do not create new scenes using unity_create_scene.",
+    "The pond must not be built using unity_create_scene.",
+  ])("demands nothing: %s", (prompt) => {
+    expect(requiredToolsInPrompt(prompt)).toEqual([]);
+  });
+});

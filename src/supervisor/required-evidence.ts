@@ -14,7 +14,7 @@
 // The producer's per-run cap: "all" resolves to sessions 1..min(catalogue,
 // cap), so coverage of "all" is judged against it (round 5 #7).
 import { MAX_SESSIONS_PER_RUN } from "../campaign/producer-evidence.js";
-import { negationBefore } from "../campaign/comparison-reader.js";
+import { negationBefore } from "../campaign/negation-scope.js";
 
 /** Tools the task's text tells the worker to run: "run unity_playthrough", "Run the unity_build_player". */
 /**
@@ -89,12 +89,17 @@ function instructionIsConditional(text: string, at: number): boolean {
 }
 
 /** "Do not forget to run X" demands X. */
-const REMINDER_RE = /\b(?:forget|fail|omit|neglect|skip)\b/i;
+const REMINDER_RE = /\b(?:forget|fail|omit|neglect|skip|hesitate)\b/i;
 const DOUBLE_DENIAL_RE = /(?:\b(?:not|never|cannot|no)\b|n['’]t\b)[^.\n;,]*\bwithout\b/i;
-const INSTEAD_RE = /\b(?:instead\s+of|rather\s+than|no\s+need\s+to|avoid)\b[^.\n;,]*$/i;
-/** "The scene built using unity_x" reports what was done; "must be built using" still asks. */
+/**
+ * "The scene built using unity_x" reports what was done; "must be built using"
+ * and "scenes are created using" still ask.
+ */
 const REPORTS_DONE_RE =
-  /(?<!\bbe\s)\b(?:built|created|made|generated|produced|assembled|written|saved|placed|added|spawned|imported|configured)\b(?:\s+[\w'-]+){0,2}\s*$/i;
+  /(?<!\b(?:be|is|are|gets)\s(?:\w+ly\s)?)\b(?:built|created|made|generated|produced|assembled|written|saved|placed|added|spawned|imported|configured)\b(?:\s+[\w'-]+){0,2}\s*$/i;
+/** "Make sure the menu is not blank using unity_x": what is denied is what gets checked. */
+const CHECKS_A_DENIAL_RE =
+  /\b(?:make\s+sure|ensure|verify|check|confirm|prove)\b[^.\n;]*?(?:\b(?:not|no|never|nothing|without)\b|n['’]t\b)/i;
 
 /**
  * Is the instruction a prohibition, or no instruction at all? "Do not run
@@ -104,11 +109,13 @@ const REPORTS_DONE_RE =
 function instructionIsDenied(text: string, call: { at: number; words: string }): boolean {
   if (/\b(?:no|not|never)\b/i.test(call.words)) return true;
   // A denial stops at "until"/"before": "do not report done until you run X".
-  const before = text.slice(Math.max(0, call.at - 80), call.at).split(/\b(?:before|until|then|after)\b/i).pop()!;
-  if (/^(?:using|via|through)\b/i.test(call.words) && REPORTS_DONE_RE.test(before)) return true;
+  const before = text.slice(Math.max(0, call.at - 120), call.at).split(/\b(?:before|until|then|after)\b/i).pop()!;
+  const method = /^(?:using|via|through)\b/i.test(call.words);
+  if (method && REPORTS_DONE_RE.test(before)) return true;
   // Two denials demand: "never deliver without using unity_x".
   if (REMINDER_RE.test(before) || DOUBLE_DENIAL_RE.test(before)) return false;
-  return negationBefore(before).negated || INSTEAD_RE.test(before);
+  if (method && CHECKS_A_DENIAL_RE.test(before)) return false;
+  return negationBefore(before, method ? "method" : "verb").negated;
 }
 
 /** The offset at which the clause containing `from` ends. */

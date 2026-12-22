@@ -52,6 +52,20 @@ const ENGLISH: Row[] = [
   ["there is no timer and a run lasts more than _", "min", true],
   ["if you do not hurry, a run lasts over _", "min", true],
   ["not only more than _", "min", true],
+  // The negator governs another verb or noun, not the comparison.
+  ["a player who has not died earns more than _", "min", true],
+  ["a player who has no lives left waits over _", "min", true],
+  ["you will never get bored with more than _", "min", true],
+  ["players who do not pay still get over _", "min", true],
+  ["no two of the more than _", "min", true],
+  // Its own verb, an object of it, or a coordinated one.
+  ["the list must not contain rounds longer than _", "max"],
+  ["does not take the player longer than _", "max"],
+  ["is not allowed to hold more than _", "max"],
+  ["should not be able to carry more than _", "max"],
+  ["do not pause or drop below _", "min"],
+  ["under no circumstances exceed _", "max"],
+  ["avoid rounds longer than _", "max"],
   // Nothing to tell the direction by.
   ["not at least _", "unclear"],
   ["there are _ of them", "none"],

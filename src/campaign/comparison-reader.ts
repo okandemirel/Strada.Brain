@@ -11,6 +11,7 @@
  *
  * Nothing here knows a game's words.
  */
+import { negationBefore } from "./negation-scope.js";
 
 export type BoundSide = "min" | "max" | "eq";
 
@@ -119,36 +120,6 @@ function turkishAfter(after: string): Bound | undefined {
   const verbs = (found.rest.split(/[.;,!?\n]/)[0] ?? "").trim().split(/\s+/).slice(0, 4).join(" ");
   if (!TURKISH_NEGATIVE_RE.test(verbs)) return { side: found.side, strict: true };
   return { side: found.side === "min" ? "max" : "min", strict: false };
-}
-
-/** Where a negation stops reaching: another clause, or another figure. */
-const SCOPE_BREAK_RE =
-  /[.;:!?\n,()[\]|—–]|\d|(?<![\p{L}])(?:and|or|but|if|when|while|unless|who|that|which|where|because|then|until|ve|ama|und|aber|pero|mais)(?![\p{L}])/giu;
-const NEGATOR_RE = /^(?:not|no|never|cannot|without|nor|nicht|nie|niemals|kein\p{L}*|nunca|jamás|sin|pas|jamais|sans|\p{L}+n['’]t)$/iu;
-/** "Players with no boosters need more than 5" denies the boosters, not the figure. */
-const DENIES_A_NOUN_RE = /^(?:with|in|on|for|of|by|at|after|before)$/iu;
-
-/**
- * Is the phrase that ends `before` denied? `adjacent` when the denial stands
- * directly against it.
- */
-export function negationBefore(before: string): { negated: boolean; adjacent: boolean } {
-  const plain = before
-    .replace(/,\s*(?:ever|at\s+any\s+(?:point|time)|under\s+any\s+circumstances|for\s+any\s+reason)\s*,/giu, " ")
-    .replace(/\bnot\s+(?:only|just)\b/giu, " ");
-  let from = 0;
-  for (const m of plain.matchAll(SCOPE_BREAK_RE)) from = m.index + m[0].length;
-  const words = plain.slice(from).split(/[^\p{L}\p{N}'’-]+/u).filter((w) => w !== "").slice(-7);
-  for (let i = words.length - 1; i >= 0; i--) {
-    const word = words[i]!;
-    if (!NEGATOR_RE.test(word)) continue;
-    const adjacent = i === words.length - 1;
-    if (!adjacent && /^no$/iu.test(word) && DENIES_A_NOUN_RE.test(words[i - 1] ?? "")) continue;
-    // "without boosters" is a circumstance; "without ever exceeding" is a denial.
-    if (!adjacent && /^without$/iu.test(word) && !words.slice(i + 1).some((w) => /ing$/iu.test(w))) continue;
-    return { negated: true, adjacent };
-  }
-  return { negated: false, adjacent: false };
 }
 
 /**
