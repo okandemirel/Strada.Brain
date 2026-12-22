@@ -54,6 +54,7 @@ import { assessSceneHygiene, renderSceneHygiene } from "./scene-hygiene.js";
 import { readPlaythroughVerdict, describePlaythrough, playthroughDirective, PLAYER_PLAYTHROUGH_VERDICT_REL } from "./playthrough-verdict.js";
 import { withWorstPerf } from "./playthrough-worst-perf.js";
 import { holdForBudget, workedMs } from "./campaign-budget-wait.js";
+import { unattendedNote } from "../tasks/pending-question.js";
 import { gddPlatform, buildSatisfiesTarget, artifactIsForeign, hostTarget, type BuildTarget } from "./gdd-platform.js";
 import { identityAnswersSpec, readProjectIdentity } from "./project-identity.js";
 import { describeNegativeControls, runNegativeControls } from "./negative-controls.js";
@@ -3333,7 +3334,7 @@ export class CampaignManager {
     const task = this.taskManager.submit(
       campaign.chatId,
       campaign.channelType,
-      `${milestone.prompt}${acceptance}${priorProgress}`,
+      `${milestone.prompt}${acceptance}${priorProgress}${unattendedNote(prevTaskId ? this.taskManager.findLatestLineageTask(prevTaskId) : null)}`,
       {
         userId: campaign.userId,
         conversationId: campaign.conversationId,

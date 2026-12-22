@@ -84,6 +84,14 @@ describe("portDispatchEndTurn carries a blocked settlement (audit 01.1)", () => 
     expect(out.continueRun).toBeFalsy();
   });
 
+  it("a question keeps saying it is one, and an unmet condition does not", async () => {
+    bgEndTurn.mockResolvedValue({ flow: "done", visibleText: "Which palette?", newState: state(), status: "blocked", awaitsAnswer: true });
+    expect((await portDispatchEndTurn(deps(), params("background"), runCtx())).awaitsAnswer).toBe(true);
+
+    bgEndTurn.mockResolvedValue({ flow: "done", visibleText: "NOT DELIVERED: …", newState: state(), status: "blocked" });
+    expect((await portDispatchEndTurn(deps(), params("background"), runCtx())).awaitsAnswer).toBeUndefined();
+  });
+
   it("a loop-detected stop (flow blocked) → terminalStatus blocked in background", async () => {
     bgEndTurn.mockResolvedValue({ flow: "blocked", visibleText: "stopped: repeating itself" });
     const out = await portDispatchEndTurn(deps(), params("background"), runCtx());

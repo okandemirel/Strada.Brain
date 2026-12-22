@@ -137,6 +137,7 @@ describe("handleBgEndTurn", () => {
     if (result.flow === "done") {
       expect(result.visibleText).toBe("What do you mean?");
       expect(result.status).toBe("blocked");
+      expect(result.awaitsAnswer).toBe(true);
     }
 
     vi.restoreAllMocks();
@@ -277,6 +278,64 @@ describe("handleBgEndTurn", () => {
     });
 
     vi.restoreAllMocks();
+  });
+});
+
+describe("handleBgEndTurn: a plan held for approval waits on a person", () => {
+  const context = (): BgEndTurnContext => ({
+    chatId: "test-chat",
+    identityKey: "test-user",
+    prompt: "test prompt",
+    responseText: "draft text",
+    executionStrategy: makeMinimalStrategy(),
+    executionJournal: { recordVerifierResult: vi.fn() },
+    selfVerification: makeMinimalSelfVerification(),
+    stradaConformance: {},
+    taskStartedAtMs: Date.now(),
+    currentToolNames: [],
+    currentAssignment: makeMinimalAssignment(),
+    interventionDeps: makeMinimalInterventionDeps(),
+    session: makeMinimalSession(),
+    recordPhaseOutcome: vi.fn(),
+    buildPhaseOutcomeTelemetry: vi.fn(),
+    progressAssessmentEnabled: false,
+    controlLoopTracker: { markVerificationClean: vi.fn() },
+    progressTitle: "Test",
+    progressLanguage: "en",
+    iteration: 0,
+    systemPrompt: "test",
+    emitProgress: vi.fn(),
+    buildStructuredProgressSignal: vi.fn((_p: unknown, _t: unknown, s: unknown) => s),
+    getClarificationContext: () => ({ interactionConfig: {}, toolMetadataByName: {} }),
+    formatBoundaryVisibleText: vi.fn((b: { visibleText: string }) => b.visibleText),
+    appendVisibleAssistantMessage: vi.fn(),
+    synthesizeUserFacingResponse: vi.fn(async () => "handoff draft"),
+    persistSessionToMemory: vi.fn(async () => {}),
+    getVisibleTranscript: vi.fn(() => []),
+  }) as unknown as BgEndTurnContext;
+
+  /** The turn's action when the boundary reads `kinds`, before and after synthesis. */
+  async function endTurn(...kinds: string[]) {
+    const pipeline = await import("./orchestrator-intervention-pipeline.js");
+    const clarification = await import("./orchestrator-clarification.js");
+    vi.spyOn(pipeline, "resolveDraftClarificationIntervention").mockResolvedValueOnce({ kind: "none" } as any);
+    vi.spyOn(pipeline, "resolveVerifierIntervention").mockResolvedValueOnce({ kind: "approve", result: { summary: "ok" } } as any);
+    const boundary = vi.spyOn(clarification, "decideUserVisibleBoundary");
+    for (const kind of kinds) boundary.mockReturnValueOnce({ kind, visibleText: "Plan: three steps." } as any);
+    const result = await handleBgEndTurn(createInitialState(), context());
+    vi.restoreAllMocks();
+    return result;
+  }
+
+  it.each([["the first boundary", ["plan_review"]], ["the boundary after synthesis", ["final_answer", "plan_review"]]])(
+    "at %s",
+    async (_where, kinds) => {
+      expect(await endTurn(...kinds)).toMatchObject({ flow: "done", status: "blocked", awaitsAnswer: true });
+    },
+  );
+
+  it.each([["terminal_failure"], ["final_answer", "terminal_failure"]])("a failure report does not (%s)", async (...kinds) => {
+    expect(await endTurn(...kinds)).toMatchObject({ flow: "done", status: "failed", awaitsAnswer: false });
   });
 });
 

@@ -275,6 +275,8 @@ export interface EndTurnDispatchResult {
    *  a terminal_failure boundary (an honest "could not do it" report) settles "failed" so the
    *  task boundary can tell it apart from success. Absent = keep the spine's default. */
   readonly terminalStatus?: "failed" | "blocked";
+  /** The blocked turn asked something only a person can answer. */
+  readonly awaitsAnswer?: boolean;
 }
 
 export interface PlanPhaseParams {

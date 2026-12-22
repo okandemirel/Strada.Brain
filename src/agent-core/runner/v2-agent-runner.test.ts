@@ -806,6 +806,22 @@ describe("V2AgentRunner — D1/D2 spine equivalence (reflection decision routing
     expect(result.status).toBe("blocked");
   });
 
+  it("a blocked end turn that asked a question says so in the run's reason", async () => {
+    const handles = mkPlane();
+    const gateway = new ModelGateway(scriptedStream([mkResponse({ text: "Which palette?", stopReason: "end_turn" })]));
+    const port = mkPort(mkProvider());
+    port.spies.dispatchEndTurn.mockImplementationOnce(async (p: { agentState: AgentState }) => ({
+      agentState: { ...p.agentState, phase: AgentPhase.COMPLETE },
+      finalText: "Which palette?",
+      terminalStatus: "blocked" as const,
+      awaitsAnswer: true,
+    }));
+    const runner = mkRunner(handles.plane, gateway, port, handles.clock);
+    const result = await drive(handles.clock, runner.run(mkRequest(), mkIO("background")));
+    expect(result.status).toBe("blocked");
+    expect(result.reason).toBe("blocked:question");
+  });
+
   it("D1: a parsed CONTINUE reflection continues the loop instead of force-terminating", async () => {
     const handles = mkPlane();
     const provider = mkProvider();

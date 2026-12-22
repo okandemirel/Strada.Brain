@@ -93,6 +93,7 @@ import {
 import { DEFAULT_TASK_INACTIVITY_TIMEOUT_MS } from "../config/config.js";
 import { terminalMessage } from "./terminal-message.js";
 import { BUDGET_WAIT_MARKER } from "./budget-wait.js";
+import { awaitsAnswer, QUESTION_NOTICE, GATE_QUESTION_NOTICE } from "./pending-question.js";
 
 const GOAL_CANVAS_SUMMARY_WIDTH = 320;
 
@@ -2117,7 +2118,8 @@ export class BackgroundExecutor {
         // looks at a blocked row, so only a restart or a person could move it
         // (Codex 2026-09-11 M#1). Indefinite parking is for a run that is
         // actually waiting on someone.
-        if (!AWAITS_A_PERSON_RE.test(blockedMessage)) {
+        const asked = awaitsAnswer(result.workerResult.reason);
+        if (!asked && !AWAITS_A_PERSON_RE.test(blockedMessage)) {
           // The RESOLVED message, not the bare reason: a reflection that
           // settled "NOT DELIVERED — <unmet condition>" reaches here as reason
           // "blocked", and the keep-alive stored "Transient failure — blocked"
@@ -2135,7 +2137,10 @@ export class BackgroundExecutor {
           }
         }
         requestFailed = true;
-        this.taskManager.block(task.id, blockedMessage);
+        announceBlockedOnce(this.taskManager, task.id, () => {
+          this.taskManager?.block(task.id, blockedMessage);
+          if (asked) try { this.taskManager?.appendTaskNotice(task.id, QUESTION_NOTICE); } catch { /* visibility best-effort */ }
+        });
         return;
       }
 
@@ -2795,9 +2800,7 @@ export class BackgroundExecutor {
     // (measured 2026-08-24): deliver it to the channel and wait.
     if (/ask_user/i.test(reason)) {
       const gateAsk = /gate|repeated|health/i.test(reason);
-      const message = gateAsk
-        ? "Paused after repeated failures. Reply with guidance (what to change or try) and the work continues from that point."
-        : "Paused on a question for you. Reply here with your answer and the work continues from that exact point.";
+      const message = gateAsk ? GATE_QUESTION_NOTICE : QUESTION_NOTICE;
       try {
         this.taskManager.appendTaskNotice(task.id, message);
       } catch { /* visibility best-effort */ }
@@ -3288,10 +3291,7 @@ export class BackgroundExecutor {
       announceBlockedOnce(this.taskManager, task.id, () => {
         block();
         try {
-          this.taskManager?.appendTaskNotice(
-            task.id,
-            "Paused on a question for you. Reply here with your answer and the work continues from that exact point.",
-          );
+          this.taskManager?.appendTaskNotice(task.id, QUESTION_NOTICE);
         } catch { /* visibility is best-effort */ }
       });
       getLogger().warn("Goal paused on a question for the user — auto-resume skipped", {

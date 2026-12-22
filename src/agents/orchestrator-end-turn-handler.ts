@@ -128,7 +128,8 @@ export function shouldSynthesize(
 
 export type EndTurnLoopAction =
   | { flow: "continue"; newState: AgentState }
-  | { flow: "done"; visibleText: string; newState: AgentState; status?: "blocked" | "completed" | "failed" }
+  /** `awaitsAnswer`: the block is a question (or a plan) only a person can answer. */
+  | { flow: "done"; visibleText: string; newState: AgentState; status?: "blocked" | "completed" | "failed"; awaitsAnswer?: boolean }
   | { flow: "blocked"; visibleText: string; status?: "blocked" | "completed" | "failed" };
 
 // ─── Context interfaces ────────────────────────────────────────────────────────
@@ -311,6 +312,7 @@ export async function handleBgEndTurn(
       visibleText: clarificationIntervention.message,
       newState: agentState,
       status: "blocked",
+      awaitsAnswer: true,
     };
   }
 
@@ -372,6 +374,7 @@ export async function handleBgEndTurn(
       // terminal_failure = an honest "could not do it" report; it must settle
       // the task as failed, never as completed.
       status: rawBoundary.kind === "plan_review" ? "blocked" : "failed",
+      awaitsAnswer: rawBoundary.kind === "plan_review",
     };
   }
 
@@ -564,7 +567,7 @@ export async function handleBgEndTurn(
       ctx.getVisibleTranscript(ctx.session),
       /* force */ true,
     );
-    return { flow: "done", visibleText: surfacedText, newState: agentState, status };
+    return { flow: "done", visibleText: surfacedText, newState: agentState, status, awaitsAnswer: status === "blocked" };
   }
 
   // 6. Approved finish path

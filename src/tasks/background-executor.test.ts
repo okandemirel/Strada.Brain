@@ -2242,6 +2242,40 @@ describe("BackgroundExecutor - Blocked worker results", () => {
     expect(kept).toEqual([]);
   });
 
+  it.each(["blocked:question", "blocked:ask_user"])(
+    "a run that asked waits for the answer with the whole question shown, not retried (%s)",
+    async (reason) => {
+      // Longer than the 160 characters a "Transient failure" kept of it.
+      const question =
+        "**Clarification needed:** the design names two progression systems and they cannot both be built\n\n" +
+        "Which one unlocks new tree species in the orchard game?\n\n" +
+        "1. Seeds earned per harvest *(recommended)*\n2. A fixed order tied to the season number";
+      const executor = new BackgroundExecutor({
+        orchestrator: {
+          runWorkerTask: vi.fn().mockResolvedValue({
+            status: "blocked", reason, finalSummary: question, visibleResponse: question,
+            provider: "mock", catalogVersion: "mock:default", assignmentVersion: 0,
+            touchedFiles: [], toolTrace: [], verificationResults: [], reviewFindings: [], artifacts: [],
+          }),
+        } as any,
+      });
+      const mockTaskManager = {
+        updateStatus: vi.fn(), complete: vi.fn(), fail: vi.fn(), block: vi.fn(), appendTaskNotice: vi.fn(),
+        retryTask: vi.fn(), listTasks: () => [], getStatus: () => null,
+      };
+      executor.setTaskManager(mockTaskManager as any);
+
+      executor.enqueue(createTestTask(undefined, { origin: "user" }), new AbortController().signal, vi.fn());
+      await vi.waitFor(() => { expect(mockTaskManager.block).toHaveBeenCalled(); });
+
+      expect(mockTaskManager.block.mock.calls).toEqual([["task_test123", question]]);
+      expect(mockTaskManager.appendTaskNotice).toHaveBeenCalledWith(
+        "task_test123",
+        "Paused on a question for you. Reply here with your answer and the work continues.",
+      );
+    },
+  );
+
   it("a retried block keeps the measured condition, not the bare tag (Codex 2026-09-17 #3)", async () => {
     // The runner reports reason "blocked"; the explanation ("NOT DELIVERED —
     // save/load never verified") is the output. The keep-alive was handed the

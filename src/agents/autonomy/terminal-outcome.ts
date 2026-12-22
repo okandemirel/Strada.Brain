@@ -95,6 +95,7 @@ function readReason(reason: string): ReasonReading | undefined {
     reason === "failed" ||
     reason === "terminal-failure" ||
     reason === "blocked" ||
+    reason === "blocked:question" ||
     reason === "self-managed-write-rejected"
   ) {
     return { key: "task_stuck" };

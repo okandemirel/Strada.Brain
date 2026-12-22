@@ -82,6 +82,7 @@ describe("the run's terminal as a key", () => {
     ["terminal-failure", "failed", quota, "task_stuck"],
     ["failed", "failed", quota, "task_stuck"],
     ["blocked", "blocked", undefined, "task_stuck"],
+    ["blocked:question", "blocked", undefined, "task_stuck"],
     ["self-managed-write-rejected", "blocked", undefined, "task_stuck"],
     ["user-cancel", "completed", undefined, "interrupted"],
     ["task-winddown", "completed", undefined, "interrupted"],

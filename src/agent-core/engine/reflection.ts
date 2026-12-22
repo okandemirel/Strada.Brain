@@ -515,7 +515,7 @@ export async function portDispatchEndTurn(
         ...(action.status === "failed"
           ? { terminalStatus: "failed" as const }
           : action.status === "blocked"
-            ? blockedTerminal(params.mode)
+            ? { ...blockedTerminal(params.mode), ...(action.awaitsAnswer ? { awaitsAnswer: true } : {}) }
             : {}),
       };
     }

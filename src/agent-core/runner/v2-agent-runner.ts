@@ -877,7 +877,7 @@ export class V2AgentRunner implements AgentRunner {
             // terminal_failure report) — carry it instead of the default
             // "completed" so the task boundary records what actually happened.
             terminalStatus = end.terminalStatus;
-            terminalReason = end.terminalStatus === "failed" ? "terminal-failure" : "blocked";
+            terminalReason = end.terminalStatus === "failed" ? "terminal-failure" : end.awaitsAnswer ? "blocked:question" : "blocked";
           }
           emit({ type: "step.completed", step: stepNo, phase: state.phase });
           emit({ type: "run.ending", reason: "end_turn" });
