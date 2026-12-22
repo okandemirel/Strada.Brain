@@ -93,7 +93,7 @@ import {
 import { DEFAULT_TASK_INACTIVITY_TIMEOUT_MS } from "../config/config.js";
 import { terminalMessage } from "./terminal-message.js";
 import { BUDGET_WAIT_MARKER } from "./budget-wait.js";
-import { awaitsAnswer, questionNoticeFor, QUESTION_CODE_RE, QUESTION_NOTICE, GATE_QUESTION_NOTICE } from "./pending-question.js";
+import { awaitsAnswer, questionNoticeFor, QUESTION_CODE_RE } from "./pending-question.js";
 
 const GOAL_CANVAS_SUMMARY_WIDTH = 320;
 
@@ -2799,8 +2799,7 @@ export class BackgroundExecutor {
     // retry. Auto-resubmitting would re-ask the same question into the void
     // (measured 2026-08-24): deliver it to the channel and wait.
     if (/ask_user/i.test(reason)) {
-      const gateAsk = /gate|repeated|health/i.test(reason);
-      const message = gateAsk ? GATE_QUESTION_NOTICE : QUESTION_NOTICE;
+      const message = questionNoticeFor(task, /gate|repeated|health/i.test(reason));
       try {
         this.taskManager.appendTaskNotice(task.id, message);
       } catch { /* visibility best-effort */ }
@@ -3291,7 +3290,7 @@ export class BackgroundExecutor {
       announceBlockedOnce(this.taskManager, task.id, () => {
         block();
         try {
-          this.taskManager?.appendTaskNotice(task.id, QUESTION_NOTICE);
+          if (task.origin !== "daemon") this.taskManager?.appendTaskNotice(task.id, questionNoticeFor(task));
         } catch { /* visibility is best-effort */ }
       });
       getLogger().warn("Goal paused on a question for the user — auto-resume skipped", {

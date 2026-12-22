@@ -6,6 +6,7 @@ import { join } from "node:path";
 import os from "node:os";
 import { hostname } from "node:os";
 import { BackgroundExecutor } from "./background-executor.js";
+import { CAMPAIGN_QUESTION_NOTICE, GATE_QUESTION_NOTICE } from "./pending-question.js";
 import { notifyTaskLiveness } from "../agents/liveness-hub.js";
 import { currentRunDesignDoc } from "../agents/autonomy/run-design-doc.js";
 import type { Task } from "./types.js";
@@ -2299,6 +2300,53 @@ describe("BackgroundExecutor - Blocked worker results", () => {
       "task_test123",
       "Paused on a question. This campaign sprint does not wait for a reply; a retried attempt is told to decide for itself.",
     );
+  });
+
+  it.each(["blocked:ask_user", "blocked:ask_user after repeated gate failures"])(
+    "a campaign sprint asked to resume (%s) is not told to reply",
+    async (reason) => {
+      const executor = new BackgroundExecutor({
+        orchestrator: {
+          runWorkerTask: vi.fn().mockResolvedValue({
+            status: "failed", reason, finalSummary: "stopped", visibleResponse: "stopped",
+            provider: "mock", catalogVersion: "mock:default", assignmentVersion: 0,
+            touchedFiles: [], toolTrace: [], verificationResults: [], reviewFindings: [], artifacts: [],
+          }),
+        } as any,
+      });
+      const mockTaskManager = {
+        updateStatus: vi.fn(), complete: vi.fn(), fail: vi.fn(), block: vi.fn(), appendTaskNotice: vi.fn(),
+        listTasks: () => [], getStatus: () => null,
+      };
+      executor.setTaskManager(mockTaskManager as any);
+
+      executor.enqueue(createTestTask(undefined, { origin: "user", campaignId: "campaign-1" }), new AbortController().signal, vi.fn());
+      await vi.waitFor(() => { expect(mockTaskManager.fail).toHaveBeenCalled(); });
+
+      expect(mockTaskManager.appendTaskNotice.mock.calls).toEqual([["task_test123", CAMPAIGN_QUESTION_NOTICE]]);
+    },
+  );
+
+  it("a person's own run stopped by a gate is asked for guidance, not for an answer", async () => {
+    const executor = new BackgroundExecutor({
+      orchestrator: {
+        runWorkerTask: vi.fn().mockResolvedValue({
+          status: "failed", reason: "blocked:ask_user after repeated gate failures", finalSummary: "stopped",
+          visibleResponse: "stopped", provider: "mock", catalogVersion: "mock:default", assignmentVersion: 0,
+          touchedFiles: [], toolTrace: [], verificationResults: [], reviewFindings: [], artifacts: [],
+        }),
+      } as any,
+    });
+    const mockTaskManager = {
+      updateStatus: vi.fn(), complete: vi.fn(), fail: vi.fn(), block: vi.fn(), appendTaskNotice: vi.fn(),
+      listTasks: () => [], getStatus: () => null,
+    };
+    executor.setTaskManager(mockTaskManager as any);
+
+    executor.enqueue(createTestTask(undefined, { origin: "user" }), new AbortController().signal, vi.fn());
+    await vi.waitFor(() => { expect(mockTaskManager.fail).toHaveBeenCalled(); });
+
+    expect(mockTaskManager.appendTaskNotice.mock.calls).toEqual([["task_test123", GATE_QUESTION_NOTICE]]);
   });
 
   it("a daemon's own question promises no reply that would be read", async () => {

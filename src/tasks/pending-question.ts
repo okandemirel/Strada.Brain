@@ -24,8 +24,10 @@ export const GATE_QUESTION_NOTICE =
 export const CAMPAIGN_QUESTION_NOTICE =
   "Paused on a question. This campaign sprint does not wait for a reply; a retried attempt is told to decide for itself.";
 
-export function questionNoticeFor(task: { campaignId?: string }): string {
-  return task.campaignId ? CAMPAIGN_QUESTION_NOTICE : QUESTION_NOTICE;
+/** The notice a stopped run gets; `gate` for one that stopped after repeated failures. */
+export function questionNoticeFor(task: { campaignId?: string }, gate = false): string {
+  if (task.campaignId) return CAMPAIGN_QUESTION_NOTICE;
+  return gate ? GATE_QUESTION_NOTICE : QUESTION_NOTICE;
 }
 
 /** True when the run's reason code says a person has to answer before it can go on. */

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { BackgroundExecutor } from "./background-executor.js";
+import { CAMPAIGN_QUESTION_NOTICE } from "./pending-question.js";
 
 vi.mock("../utils/logger.js", () => ({
   getLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -38,10 +39,10 @@ describe("the block a stopped goal is given", () => {
       allProvidersCoolingDownMs: () => 0,
       lineageRootTaskId: () => "task_root",
     });
-    const resume = (outcomes: readonly string[] = ["goal_a failed on deepseek: boom"]): void =>
+    const resume = (outcomes: readonly string[] = ["goal_a failed on deepseek: boom"], stopped: object = task): void =>
       (executor as unknown as {
         autoResumeBlockedGoal(t: unknown, tr: unknown, s: number, o: readonly string[], m: string): void;
-      }).autoResumeBlockedGoal(task, tree, 0, outcomes, STOPPED);
+      }).autoResumeBlockedGoal(stopped, tree, 0, outcomes, STOPPED);
     return { taskManager, resume };
   }
 
@@ -103,6 +104,17 @@ describe("the block a stopped goal is given", () => {
     expect(taskManager.retryGoalRoot).not.toHaveBeenCalled();
     expect(taskManager.replanGoalRoot).not.toHaveBeenCalled();
     expect(taskManager.appendTaskNotice).toHaveBeenCalledWith(task.id, expect.stringContaining("Paused on a question"));
+  });
+
+  it("asks for no reply where none is read: a campaign sprint, a daemon's own goal", () => {
+    const sprint = harness();
+    sprint.resume(["goal_a blocked on deepseek: blocked:ask_user"], { ...task, campaignId: "campaign-1" });
+    expect(sprint.taskManager.appendTaskNotice.mock.calls).toEqual([[task.id, CAMPAIGN_QUESTION_NOTICE]]);
+
+    const daemon = harness();
+    daemon.resume(["goal_a blocked on deepseek: blocked:ask_user"], { ...task, origin: "daemon" });
+    expect(daemon.taskManager.block).toHaveBeenCalledTimes(1);
+    expect(daemon.taskManager.appendTaskNotice).not.toHaveBeenCalled();
   });
 
   const NOT_STARTED = "The automatic retry above could not be started";
