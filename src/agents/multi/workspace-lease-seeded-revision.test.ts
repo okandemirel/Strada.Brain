@@ -206,7 +206,7 @@ describe("a seed written by the previous version", () => {
     writeFileSync(inProject(), "two jars, committed during seeding\n");
     commitEverything("the user's commit");
     const sidecar = `${lease.path}.seed.json`;
-    const { seedRevision: _revision, baseline: _baseline, submoduleBaselines: _subs, ...kept } = JSON.parse(readFileSync(sidecar, "utf8"));
+    const { seedRevision: _revision, baseline: _baseline, ...kept } = JSON.parse(readFileSync(sidecar, "utf8"));
     writeFileSync(sidecar, JSON.stringify({ ...kept, seedHead: git(source, "rev-parse", "HEAD") }));
     const moved = orphan(lease.path);
 

@@ -3,10 +3,26 @@
  */
 
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isFrameworkPackagePath } from "../../security/framework-package-path.js";
 import { getLoggerSafe } from "../../utils/logger.js";
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
+
+/** The paths of the lease's submodules, as its .gitmodules names them. */
+export async function listSubmodulePaths(commandRunner: WorkspaceCommandRunner, workspacePath: string, timeoutMs: number): Promise<string[]> {
+  if (!existsSync(join(workspacePath, ".gitmodules"))) return [];
+  const listing = await commandRunner({
+    command: "git",
+    args: ["-C", workspacePath, "config", "--file", ".gitmodules", "--get-regexp", "^submodule\\..*\\.path$"],
+    cwd: workspacePath,
+    timeoutMs,
+  });
+  if (listing.exitCode !== 0) return [];
+  return listing.stdout
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/).slice(1).join(" "))
+    .filter(Boolean);
+}
 
 /**
  * Commits the agent made INSIDE a submodule of its worktree (2026-09-10).
@@ -25,26 +41,21 @@ import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
  * parent's gitlink is left as an uncommitted change for the next project
  * commit, and named in the log. A submodule whose heads have diverged is
  * skipped and said so; nothing is force-moved.
+ *
+ * Only commits made after the lease's baseline move the project. When the
+ * project's submodule no longer holds that baseline (the user dropped or
+ * rewrote a commit the lease was built on), or the baseline is unknown, the
+ * lease's head is kept on a salvage branch there and HEAD stays.
  */
 export async function replaySubmoduleCommits(
   commandRunner: WorkspaceCommandRunner,
   sourceRoot: string,
   workspacePath: string,
   timeoutMs: number,
+  baselines: Readonly<Record<string, string>> | undefined,
 ): Promise<Array<{ path: string; replayed: number; note?: string }>> {
   const out: Array<{ path: string; replayed: number; note?: string }> = [];
-  if (!existsSync(join(workspacePath, ".gitmodules"))) return out;
-  const listing = await commandRunner({
-    command: "git",
-    args: ["-C", workspacePath, "config", "--file", ".gitmodules", "--get-regexp", "^submodule\\..*\\.path$"],
-    cwd: workspacePath,
-    timeoutMs,
-  });
-  if (listing.exitCode !== 0) return out;
-  const paths = listing.stdout
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/).slice(1).join(" "))
-    .filter(Boolean);
+  const paths = await listSubmodulePaths(commandRunner, workspacePath, timeoutMs);
   for (const subPath of paths) {
     const leaseSub = join(workspacePath, subPath);
     const projectSub = join(sourceRoot, subPath);
@@ -53,12 +64,24 @@ export async function replaySubmoduleCommits(
       commandRunner({ command: "git", args: ["-C", cwd, ...args], cwd, timeoutMs });
     const leaseHead = (await run(leaseSub, ["rev-parse", "--verify", "HEAD"])).stdout.trim();
     const projectHead = (await run(projectSub, ["rev-parse", "--verify", "HEAD"])).stdout.trim();
-    if (!leaseHead || !projectHead || leaseHead === projectHead) continue;
+    const baseline = baselines?.[subPath];
+    if (!leaseHead || !projectHead || leaseHead === projectHead || leaseHead === baseline) continue;
     // A framework submodule is upstream's code at a recorded commit: an
     // agent's commits in it are not moved into the project (WP-1.2).
     if (isFrameworkPackagePath(subPath)) {
       out.push({ path: subPath, replayed: 0, note: "a Strada framework package — agent commits in it are not replayed" });
       getLoggerSafe().warn("Lease submodule commits NOT replayed — a Strada framework package", { submodule: subPath });
+      continue;
+    }
+    if (baseline === undefined || (await run(projectSub, ["merge-base", "--is-ancestor", baseline, projectHead])).exitCode !== 0) {
+      const why = baseline === undefined
+        ? "where the lease's commits start is unknown"
+        : "the project's submodule no longer holds the commit the lease was built on";
+      const branch = `lease-salvage/${basename(workspacePath)}`;
+      const kept = await run(projectSub, ["-c", "protocol.file.allow=always", "fetch", "-q", leaseSub, `+${leaseHead}:refs/heads/${branch}`]);
+      const where = kept.exitCode === 0 ? `kept on ${branch}` : `could not be kept: ${kept.stderr.trim().slice(0, 160)}`;
+      out.push({ path: subPath, replayed: 0, note: `${why} — the lease's submodule commits were not replayed; ${where}` });
+      getLoggerSafe().warn("Lease submodule commits NOT replayed", { submodule: subPath, why, branch, kept: kept.exitCode === 0 });
       continue;
     }
     const ahead = await run(leaseSub, ["rev-list", "--reverse", `${projectHead}..${leaseHead}`]);

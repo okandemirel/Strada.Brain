@@ -84,7 +84,7 @@ or the web chat. The ones an operator needs:
 | Provider health / cooldowns | `~/.strada/provider-health.json` (identity = endpoint\|model\|key hash; credential cooldown 8 h) | provider fallback chain |
 | Lease workspaces | `$TMPDIR/strada-workspaces/<task>-<uuid>` (git worktrees under `<project>/.git/worktrees`), `.strada-lease-owner.json` names the owning pid | workspace lease manager |
 | Lease conflicts (project kept, agent copy quarantined) | `<project>/.strada/lease-conflicts/<lease>/` | lease commit |
-| Salvage branches (commits that did not land) | `git -C <project> branch --list "lease-salvage/*"` | lease release |
+| Salvage branches (commits that did not land) | `git -C <project> branch --list "lease-salvage/*"` (the same in a submodule) | lease release, boot salvage |
 | Tasks | `~/.strada/tasks.db` | task manager |
 | Campaigns | `~/.strada/strada.db` | campaign storage |
 
@@ -107,7 +107,7 @@ batch editor is always NOT MEASURED — it is a loop rate, not the player's.
 | Mission keeps failing verification with the same reason | `/campaign`, the mission's `Mission keep-alive scheduled … reason` lines | the reason is the work; the system retries with backoff (attempt N, up to 8 min) |
 | Real tree red | `/guardian` | the guardian opens its own fix task (workspacePolicy none); a play-through rung runs after a green compile at most every 20 min |
 | Two Unity runs at once | log `Waited for the Unity editor … behind …` | expected: batch-mode tools queue on the editor lock |
-| Lease dir left behind after a crash | `.strada-lease-owner.json` pid not alive | the next boot salvages it (commits to a `lease-salvage/*` branch) — do not delete by hand |
+| Lease dir left behind after a crash | `.strada-lease-owner.json` pid not alive | the next boot salvages it: it publishes the files, replays the commits made in the lease, and keeps what it could not replay on a `lease-salvage/*` branch — a lease left by an older version has every commit kept there and none replayed. Do not delete it by hand |
 | `Task workspace had conflicting files — project kept, agent copy quarantined` | `<project>/.strada/lease-conflicts/` | the project's copy won because it changed during the run, a commit made while the workspace was being set up included; merge by hand if the agent's copy is wanted. A crashed lease left by an older version keeps every file whose timestamp moved this way |
 
 ## 6b. The portal's instance owner (shared instances)

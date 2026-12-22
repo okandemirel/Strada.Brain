@@ -57,10 +57,18 @@ export function leaseSeedPath(leasePath: string): string {
   return `${leasePath}${LEASE_SEED_SUFFIX}`;
 }
 
+/** Where the worker's commits start, in the lease and in each of its submodules. */
+export interface LeaseBaseline {
+  readonly commit: string;
+  readonly submodules: Readonly<Record<string, string>>;
+}
+
 export interface PersistedLeaseSeed {
   readonly seedHead: string | undefined;
   readonly leaseSeed: ReadonlyMap<string, SeedStamp>;
   readonly sourceSeed: ReadonlyMap<string, SeedStamp>;
+  /** Absent for a temp copy, and in a sidecar from before it was recorded. */
+  readonly baseline?: LeaseBaseline;
 }
 
 export function writeLeaseSeed(leasePath: string, seed: PersistedLeaseSeed): void {
@@ -72,6 +80,7 @@ export function writeLeaseSeed(leasePath: string, seed: PersistedLeaseSeed): voi
       JSON.stringify({
         // Not `seedHead`, the key of seeds that named the HEAD after seeding.
         seedRevision: seed.seedHead ?? null,
+        baseline: seed.baseline,
         leaseSeed: [...seed.leaseSeed.entries()].map(entry),
         sourceSeed: [...seed.sourceSeed.entries()].map(entry),
       }),
@@ -91,6 +100,7 @@ export function readLeaseSeed(leasePath: string): PersistedLeaseSeed | undefined
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as {
       seedRevision?: unknown;
+      baseline?: { commit?: unknown; submodules?: unknown };
       leaseSeed?: unknown;
       sourceSeed?: unknown;
     };
@@ -124,7 +134,11 @@ export function readLeaseSeed(leasePath: string): PersistedLeaseSeed | undefined
     const sourceSeed = toMap(raw.sourceSeed);
     if (!leaseSeed || !sourceSeed) return undefined;
     // An older seed's revision is unknown: a file that moved is then kept for review.
-    return { seedHead: typeof raw.seedRevision === "string" ? raw.seedRevision : undefined, leaseSeed, sourceSeed };
+    const { commit, submodules } = raw.baseline ?? {};
+    const baseline = typeof commit === "string" && typeof submodules === "object" && submodules !== null
+      ? { commit, submodules: submodules as Record<string, string> }
+      : undefined;
+    return { seedHead: typeof raw.seedRevision === "string" ? raw.seedRevision : undefined, leaseSeed, sourceSeed, ...(baseline ? { baseline } : {}) };
   } catch {
     return undefined;
   }

@@ -3,8 +3,12 @@
  * the salvage branch that keeps those the project did not receive.
  */
 
-import { basename } from "node:path";
+import { statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { getLoggerSafe } from "../../utils/logger.js";
+import type { LeaseBaseline } from "./lease-seed-sidecar.js";
+import { readHead } from "./lease-seed-revision.js";
+import { listSubmodulePaths } from "./lease-submodule-replay.js";
 import type { WorkspaceCommandRunner } from "./workspace-lease-manager.js";
 
 /** Author of the lease's seed commit; the one commit in a lease that is never the agent's. */
@@ -18,9 +22,30 @@ export interface LeaseCommit {
 }
 
 /**
+ * Where the worker's commits start: the lease's HEAD once seeding is over, seed
+ * commit included, and that of each submodule it checked out.
+ */
+export async function readLeaseBaseline(run: WorkspaceCommandRunner, workspacePath: string, timeoutMs: number): Promise<LeaseBaseline | undefined> {
+  const commit = await readHead(run, workspacePath);
+  if (commit === undefined) return undefined;
+  const submodules: Record<string, string> = {};
+  for (const subPath of await listSubmodulePaths(run, workspacePath, timeoutMs)) {
+    const head = await readHead(run, join(workspacePath, subPath));
+    if (head !== undefined) submodules[subPath] = head;
+  }
+  return { commit, submodules };
+}
+
+/**
  * The lease's own commits, oldest first — and whether every one of them
  * could be READ (`onUnreadable`). The seed commit (the project's uncommitted
  * state, authored by the lease itself) is not the agent's and is left out.
+ *
+ * Only what was made after `baseline`. "On no branch" alone also named the
+ * user's own commits that they amended, rebased away or dropped while the lease
+ * ran, and replay put them back. Without a baseline (a lease seeded by an older
+ * version) the list may hold such commits: fit for a salvage branch, never for
+ * replay.
  *
  * A `git show` that failed used to drop its commit from the list, so a
  * two-commit series looked like a one-commit series and the replay published
@@ -37,10 +62,11 @@ export async function listLeaseCommits(
   run: WorkspaceCommandRunner,
   workspacePath: string,
   timeoutMs: number,
+  baseline: string | undefined,
   onUnreadable: () => void = () => {},
 ): Promise<LeaseCommit[]> {
   const git = (args: string[]) => run({ command: "git", args: ["-C", workspacePath, ...args], cwd: workspacePath, timeoutMs });
-  const list = await git(["rev-list", "--reverse", "HEAD", "--not", "--branches", "--tags", "--remotes"]);
+  const list = await git(["rev-list", "--reverse", "HEAD", "--not", ...(baseline ? [baseline] : []), "--branches", "--tags", "--remotes"]);
   if (list.exitCode !== 0) return [];
   const commits: LeaseCommit[] = [];
   for (const sha of list.stdout.split(/\s+/).filter(Boolean)) {
@@ -63,19 +89,23 @@ export async function listLeaseCommits(
  * produce commits on a detached HEAD that become unreachable the moment the
  * worktree is removed — a sprint's whole commit history silently garbage-
  * collectable. The objects already live in the shared store; a branch in the
- * source repo is all it takes to keep them. Best-effort, never blocks removal.
+ * source repo is all it takes to keep them. Never throws; false means commits
+ * the project did not receive could not be put on the branch.
  */
 export async function preserveLeaseCommits(
   run: WorkspaceCommandRunner,
   projectRoot: string,
   workspacePath: string,
   timeoutMs: number,
+  baseline: string | undefined,
   replayed: ReadonlySet<string> = new Set(),
-): Promise<void> {
+): Promise<boolean> {
   try {
-    const commits = await listLeaseCommits(run, workspacePath, timeoutMs);
+    // A temp copy has no commits of its own, and git run in it may answer for a repository around it.
+    if (!statSync(join(workspacePath, ".git"), { throwIfNoEntry: false })?.isFile()) return true;
+    const commits = await listLeaseCommits(run, workspacePath, timeoutMs, baseline);
     const stranded = commits.filter((c) => !replayed.has(c.sha));
-    if (stranded.length === 0) return;
+    if (stranded.length === 0) return true;
     const sha = stranded[stranded.length - 1]!.sha;
     const branch = `lease-salvage/${basename(workspacePath)}`;
     const result = await run({ command: "git", args: ["-C", projectRoot, "branch", "--force", branch, sha], cwd: projectRoot, timeoutMs });
@@ -85,10 +115,13 @@ export async function preserveLeaseCommits(
         commits: stranded.length,
         replayedIntoProject: replayed.size,
       });
+      return true;
     }
-  } catch {
-    // Preservation is best-effort; removal proceeds regardless.
+    getLoggerSafe().warn("Could not put lease commits on a salvage branch", { branch, commits: stranded.length, stderr: result.stderr.trim().slice(0, 200) });
+  } catch (err) {
+    getLoggerSafe().warn("Could not preserve lease commits", { workspacePath, error: err instanceof Error ? err.message : String(err) });
   }
+  return false;
 }
 
 /** The lease's CURRENT sha for each path; undefined = could not be read. */

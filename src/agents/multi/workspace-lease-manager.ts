@@ -25,10 +25,10 @@ import type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 export type { WorkspaceCommitResult } from "./workspace-commit-result.js";
 import { indexChangedFiles, indexPublishedFiles, LEASE_SALVAGE, publishedPaths, registerCheckoutCodeIndex, type PublishedCodeIndex } from "./lease-code-index.js";
 import { clearCommitLedger, readCommitLedger, writeCommitLedger } from "./lease-commit-ledger.js";
-import { hashLeasePaths, LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits, readCommitDiffs, type LeaseDiffEntry } from "./lease-commit-list.js";
+import { hashLeasePaths, LEASE_SEED_EMAIL, listLeaseCommits, preserveLeaseCommits, readCommitDiffs, readLeaseBaseline, type LeaseDiffEntry } from "./lease-commit-list.js";
 import { readHead, seedHeadVerdict, seededRevision } from "./lease-seed-revision.js";
 import { replaySubmoduleCommits } from "./lease-submodule-replay.js";
-import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
+import { leaseSeedPath, readLeaseSeed, writeLeaseSeed, type LeaseBaseline, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readLeaseSeed, writeLeaseSeed, type PersistedLeaseSeed, type SeedStamp } from "./lease-seed-sidecar.js";
 export { readCommitLedger, type LeaseCommitLedger } from "./lease-commit-ledger.js";
 
@@ -450,6 +450,7 @@ export class WorkspaceLeaseManager {
   private readonly commandRunner: WorkspaceCommandRunner;
   /** Lease path → shas of its commits that already landed on the project's HEAD (so salvage skips them). */
   private readonly replayedLeaseCommits = new Map<string, Set<string>>();
+  private readonly leaseBaselines = new Map<string, LeaseBaseline | undefined>();
   private readonly worktreeTimeoutMs: number;
   private readonly projectLockTimeoutMs: number;
   private readonly codeIndex?: PublishedCodeIndex;
@@ -628,6 +629,7 @@ export class WorkspaceLeaseManager {
           });
         }
         const quarantineRoot = join(this.projectRoot, ".strada", "lease-conflicts", `orphan-${name.slice(0, 8)}`);
+        this.leaseBaselines.set(orphanPath, seed?.baseline);
         const result = seed
           ? await this.commitLease(this.projectRoot, orphanPath, seed.leaseSeed, seed.sourceSeed, seed.seedHead, quarantineRoot)
           : await this.commitLease(
@@ -670,6 +672,7 @@ export class WorkspaceLeaseManager {
           });
           continue;
         }
+        if (!(await this.preserveCommits(orphanPath))) { leftInPlace += 1; continue; } // the directory holds their last ref
         this.removeDirectory(orphanPath);
         rmSync(leaseClaimPath(orphanPath), { force: true }); // a crashed seed's claim goes with it
         rmSync(leaseSeedPath(orphanPath), { force: true });
@@ -836,7 +839,9 @@ export class WorkspaceLeaseManager {
     // For a file whose stamp moved, `<seedHead>:<path>` is what the lease was given, so content answers
     // "did the user change it", not a timestamp a merge or a reimport bumps (measured 2026-09-07 21:32).
     const seedHead = await seededRevision(this.commandRunner, { sourceRoot, workspacePath, worktree: kind === "git-worktree", takenFrom, leaseSeed, sourceSeed });
-    writeLeaseSeed(workspacePath, { seedHead, leaseSeed, sourceSeed });
+    const baseline = kind === "git-worktree" ? await readLeaseBaseline(this.commandRunner, workspacePath, this.worktreeTimeoutMs) : undefined;
+    this.leaseBaselines.set(workspacePath, baseline);
+    writeLeaseSeed(workspacePath, { seedHead, leaseSeed, sourceSeed, baseline });
     await this.waitForSeedTick(workspacePath, leaseSeed);
 
     let released = false;
@@ -1218,13 +1223,15 @@ export class WorkspaceLeaseManager {
     const isHeld = (rel: string): boolean => heldRels.has(rel) || heldPrefixes.some((p) => rel.startsWith(p));
     if (resolve(sourceRoot) !== resolve(this.projectRoot)) return undefined; // a lease of a lease: no branch to land on
     this.unreadableLeaseCommits.delete(workspacePath);
-    const commits = await listLeaseCommits(this.commandRunner, workspacePath, this.worktreeTimeoutMs, () => this.unreadableLeaseCommits.add(workspacePath));
+    const baseline = this.leaseBaselines.get(workspacePath);
+    const commits = await listLeaseCommits(this.commandRunner, workspacePath, this.worktreeTimeoutMs, baseline?.commit, () => this.unreadableLeaseCommits.add(workspacePath));
     const commitListComplete = !this.unreadableLeaseCommits.has(workspacePath);
-    if (commits.length === 0) {
+    if (commits.length === 0 || !baseline) {
+      if (commits.length > 0) getLoggerSafe().warn("Lease commits NOT replayed — where they start is unknown; kept on a salvage branch", { workspacePath, commits: commits.length });
       // Nothing in the parent, but the agent may have committed inside a
       // submodule (2026-09-10) — those live in the submodule's own history.
-      const submodules = await replaySubmoduleCommits(this.commandRunner, sourceRoot, workspacePath, this.worktreeTimeoutMs);
-      return submodules.length > 0 ? { report: { replayed: 0, skipped: 0, shas: [], submodules } } : undefined;
+      const submodules = await replaySubmoduleCommits(this.commandRunner, sourceRoot, workspacePath, this.worktreeTimeoutMs, baseline?.submodules);
+      return submodules.length > 0 || commits.length > 0 ? { report: { replayed: 0, skipped: commits.length, shas: [], ...(submodules.length > 0 ? { submodules } : {}) } } : undefined;
     }
 
     const git = (args: string[], extra?: { env?: Record<string, string | undefined>; maxOutput?: number }) =>
@@ -1434,7 +1441,7 @@ export class WorkspaceLeaseManager {
         subjects: commits.filter((c) => replayedShas.has(c.sha)).map((c) => c.message.split("\n")[0]?.slice(0, 80)).slice(0, 5),
       });
     }
-    const submodules = await replaySubmoduleCommits(this.commandRunner, sourceRoot, workspacePath, this.worktreeTimeoutMs);
+    const submodules = await replaySubmoduleCommits(this.commandRunner, sourceRoot, workspacePath, this.worktreeTimeoutMs, baseline.submodules);
     // The commits the project ACTUALLY received, and the sha they were built
     // on. `projectShas` is emptied on every path that left the branch where it
     // was, so a non-empty list is the proof that HEAD moved — and the base is
@@ -1449,9 +1456,15 @@ export class WorkspaceLeaseManager {
     };
   }
 
-  private async removeGitWorktree(workspacePath: string): Promise<void> {
-    await preserveLeaseCommits(this.commandRunner, this.projectRoot, workspacePath, this.worktreeTimeoutMs, this.replayedLeaseCommits.get(workspacePath));
+  private async preserveCommits(workspacePath: string): Promise<boolean> {
+    const kept = await preserveLeaseCommits(this.commandRunner, this.projectRoot, workspacePath, this.worktreeTimeoutMs, this.leaseBaselines.get(workspacePath)?.commit, this.replayedLeaseCommits.get(workspacePath));
     this.replayedLeaseCommits.delete(workspacePath);
+    this.leaseBaselines.delete(workspacePath);
+    return kept;
+  }
+
+  private async removeGitWorktree(workspacePath: string): Promise<void> {
+    await this.preserveCommits(workspacePath);
     const result = await this.commandRunner({
       command: "git",
       args: ["-C", this.projectRoot, "worktree", "remove", "--force", workspacePath],
