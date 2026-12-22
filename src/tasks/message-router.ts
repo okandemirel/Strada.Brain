@@ -143,6 +143,7 @@ export class MessageRouter {
   async preRoute(msg: IncomingMessage): Promise<boolean> {
     const text = msg.text ?? "";
     if (!text.trim()) return false;
+    this.campaignManager?.followRequester(msg);
     const classification = detectCommand(text);
     if (classification.type === "command") {
       await this.route(msg);
@@ -171,6 +172,7 @@ export class MessageRouter {
     if (!text.trim()) return;
 
     await this.sendStartupNotice(chatId);
+    this.campaignManager?.followRequester(msg);
 
     const classification = detectCommand(text);
 

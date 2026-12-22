@@ -863,6 +863,19 @@ export class CampaignStorage {
   }
 
   /**
+   * Move one person's campaigns to the chat they are writing from. A web chat id
+   * is the socket's: after a restart or a long disconnect the same person has a
+   * new one, and every lookup below is by chat id. Their identity and
+   * conversation stay; a channel that names no conversation moves nothing.
+   */
+  followRequester(from: { chatId: string; channelType: string; userId: string; conversationId?: string }): number {
+    if (!from.userId || !from.conversationId) return 0;
+    return this.db
+      .prepare("UPDATE campaigns SET chat_id = ? WHERE chat_id <> ? AND channel_type = ? AND user_id = ? AND conversation_id = ?")
+      .run(from.chatId, from.chatId, from.channelType, from.userId, from.conversationId).changes;
+  }
+
+  /**
    * Newest campaign on this chat that "kampanya devam" may revive.
    *
    * Failed and cancelled ones, and — audited 2026-09-06 — a `done` one whose

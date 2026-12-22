@@ -16,7 +16,7 @@ describe("MessageRouter.preRoute", () => {
   function routerWith(campaignHandled: boolean, recovered = false) {
     const router = Object.create(MessageRouter.prototype) as MessageRouter;
     const tryHandleIncoming = vi.fn(async () => campaignHandled);
-    (router as unknown as { campaignManager: unknown }).campaignManager = { tryHandleIncoming };
+    (router as unknown as { campaignManager: unknown }).campaignManager = { tryHandleIncoming, followRequester: vi.fn() };
     const tryHandleImplicitRecovery = vi.fn(async () => recovered);
     (router as unknown as { commandHandler: unknown }).commandHandler = { tryHandleImplicitRecovery };
     const route = vi.fn(async () => {});

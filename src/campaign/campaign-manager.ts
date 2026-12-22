@@ -1506,6 +1506,15 @@ export class CampaignManager {
     return newest && this.startFromGdd(ctx, newest.text, newest.path);
   }
 
+  /** Run before a message is read, as a command or as a reply: the campaigns it may mean are found by its chat. */
+  followRequester(msg: IncomingMessage): void {
+    try {
+      this.storage.followRequester(msg);
+    } catch (err) {
+      getLoggerSafe().warn("Could not move campaigns to the requester's chat", { chatId: msg.chatId, error: String(err) });
+    }
+  }
+
   /**
    * Router entry point: approval-gate replies first, then new-campaign
    * intent. Returns true when the message was consumed by the campaign layer.
