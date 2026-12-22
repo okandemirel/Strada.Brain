@@ -6,7 +6,8 @@
 
 import type { IncomingMessage, Attachment } from "../channels/channel-messages.interface.js";
 import { extractDocumentText } from "../agents/tools/document-text.js";
-import { BUILD_INTENT_RE, proseOf, refersToGdd, wholeGameRequest, withoutMarkup, type CampaignIntent } from "./campaign-intake.js";
+import { BUILD_INTENT_RE, nameSaysDesign, proseOf, speaksOfTheGdd, wholeGameRequest, withoutMarkup, type CampaignIntent } from "./campaign-intake.js";
+import { captionForm, SAYS_SOMETHING_ELSE_RE } from "./campaign-caption.js";
 
 /**
  * A caption asking for work on the document itself — fix, proofread,
@@ -35,31 +36,31 @@ export function attachedDesignIntent(msg: IncomingMessage, text: string): Campai
     if (!isExtractableDocument(attachment) || !attachment.data) continue;
     const extractedText = extractDocumentText(attachment.name, attachment.data);
     if (extractedText && extractedText.trim().length >= 200) {
-      // A document with real prose + (build intent OR a GDD-shaped name or no text at all).
-      // …UNLESS THE CAPTION ASKS FOR WORK ON THE DOCUMENT: "fix the typo in
-      // this" with Foo_GDD.md attached was an immediate build of the game.
       const asksForWork = WORK_ON_DOCUMENT_RE.test(text);
       const prose = proseOf(withoutMarkup(text));
+      // ONLY A CLEAR REQUEST BUILDS AT ONCE: a whole-game build, or, beside a
+      // document that is plainly the design, no words of one's own — nothing,
+      // a label, or "build it". A GDD in the file's name was enough before, so
+      // a question or a report with the design attached started the build.
       // …AND ONLY A WHOLE-GAME BUILD IS ONE. An adverb or a causative is none:
       // "Add end-to-end tests" and "Make the game run faster" with a log
       // attached planned a build from the log.
       const request = wholeGameRequest(prose);
-      const buildsGame = request === "firm";
-      // …NOR IS A BUILD THE CAPTION TURNS DOWN OR ASKS ABOUT: "Don't build the
-      // game from this yet" built it, through the GDD in the file's name.
-      const declined = !buildsGame && BUILD_INTENT_RE.test(prose);
-      if (!text || buildsGame || (!asksForWork && !declined && (refersToGdd(attachment.name) || refersToGdd(text)))) {
-        return { kind: "gdd-attachment", gddText: extractedText, sourceName: attachment.name };
-      }
-      // …AND ONE ASKED FOR TENTATIVELY, OR REPORTED, IS CONFIRMED AT THE GATE:
-      // "Can we build the game from this?" started nothing, and "When I build
-      // the game from this GDD, Unity crashes" nothing either.
-      if (request === "tentative" && !asksForWork) {
-        return { kind: "gdd-attachment", gddText: extractedText, sourceName: attachment.name, confirm: true };
-      }
+      const form = captionForm(text, attachment.name);
+      const isDesign = nameSaysDesign(attachment.name) || speaksOfTheGdd(prose);
+      const built: CampaignIntent = { kind: "gdd-attachment", gddText: extractedText, sourceName: attachment.name };
+      if (request === "firm" || (isDesign && form !== "other")) return built;
+      // …ONE ASKED FOR TENTATIVELY, OR REPORTED, IS CONFIRMED AT THE GATE, and
+      // so is a document sent with no words that does not say it is a design.
+      if ((request === "tentative" && !asksForWork) || form === "empty") return { ...built, confirm: true };
       // The message is about the document it carried, which was read: the
       // rules below would draft its caption as an idea, or call it unreadable.
-      if (asksForWork || declined) return undefined;
+      // A build turned down or asked about ("Don't build it from this yet") is
+      // one of these.
+      if (asksForWork || BUILD_INTENT_RE.test(prose)) return undefined;
+      // …AND WHAT IS LEFT BESIDE A DESIGN IS UNCLEAR, SO IT IS ASKED ABOUT,
+      // unless it is a question, a report or other work.
+      if (isDesign) return SAYS_SOMETHING_ELSE_RE.test(prose) ? undefined : { ...built, confirm: true };
     }
   }
   return null;

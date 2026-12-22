@@ -25,7 +25,7 @@ import { attachedDesignIntent, unreadDocumentIn } from "./campaign-attached-desi
 
 export type CampaignIntent =
   | { kind: "idea"; ideaText: string }
-  /** `confirm`: the caption asks for the build tentatively or reports one — the user confirms the document at the approval gate first. */
+  /** `confirm`: nothing plainly asks to build from it — the user confirms the document at the approval gate first. */
   | { kind: "gdd-attachment"; gddText: string; sourceName: string; confirm?: true }
   /** Build at once from the document the message named — or, with no path, the newest GDD under docs/. */
   | { kind: "gdd-from-docs"; path?: string }
@@ -88,7 +88,7 @@ export const BUILD_INTENT_RE = new RegExp(
 const GDD_ACRONYM_RE = /(?:(?<![\p{L}\p{N}])(?:gdd|Gdd|GDD)|(?<=\p{Ll})(?:Gdd|GDD))s?(?![\p{L}])/u;
 const GDD_SPELLED_RE = /(?<![\p{L}\p{N}])game[\s_-]*design[\s_-]*doc(?:ument)?s?(?![\p{L}])/iu;
 
-export function refersToGdd(text: string): boolean {
+function refersToGdd(text: string): boolean {
   const words = withoutCodeFiles(text);
   return GDD_ACRONYM_RE.test(words) || GDD_SPELLED_RE.test(words);
 }
@@ -100,7 +100,7 @@ const GDD_REFERENCES_RES = [GDD_ACRONYM_RE, GDD_SPELLED_RE].map((re) => new RegE
  * a GDD, but build a game where…" built whatever design docs/ held, ungated,
  * in place of the idea the message carried.
  */
-function speaksOfTheGdd(text: string): boolean {
+export function speaksOfTheGdd(text: string): boolean {
   const words = withoutCodeFiles(text);
   return GDD_REFERENCES_RES.some((re) => [...words.matchAll(re)].some((m) => !turnedAway(words, { at: m.index, end: m.index + m[0].length }, true)));
 }
@@ -1039,7 +1039,7 @@ const GAME_WORDS = new Set(["game", "oyun", "oyunun"]);
 const DOCUMENT_WORDS = new Set(["doc", "document", "belge", "belgesi", "doküman", "dokümanı"]);
 
 /** A document whose own name says it is the game's design: GDD, game design, tasarım. */
-function nameSaysDesign(path: string): boolean {
+export function nameSaysDesign(path: string): boolean {
   if (refersToGdd(path.split(/[\\/]/).pop()!)) return true;
   const words = documentWords(path).filter((word) => !/^v?\p{N}+$/u.test(word));
   const at = words.findIndex((word) => DESIGN_WORDS.has(word));

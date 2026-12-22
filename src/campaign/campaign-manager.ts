@@ -1559,7 +1559,7 @@ export class CampaignManager {
         // every sprint prompt reference a durable, committable path.
         const gddPath = this.persistSuppliedGdd(intent.gddText, intent.sourceName);
         if (intent.confirm) {
-          const held = this.holdAtApprovalGate(ctx, msg.text, intent.gddText, gddPath);
+          const held = this.holdAtApprovalGate(ctx, msg.text.trim() || intent.sourceName, intent.gddText, gddPath);
           const kept = held.gddPath !== undefined ? `, kept as \`${held.gddPath}\`` : "";
           await this.tell(
             held,
