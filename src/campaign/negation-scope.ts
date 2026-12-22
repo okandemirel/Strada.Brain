@@ -16,18 +16,18 @@ export type Governed = "bound" | "verb" | "method";
 
 /** Where a negation stops reaching: another clause, or another figure. */
 const SCOPE_BREAK_RE =
-  /[.;:!?\n,()[\]|—–]|\d|(?<![\p{L}])(?:and|but|so|just|if|when|while|unless|who|that|which|where|because|then|until|ve|ama|und|aber|pero|mais)(?![\p{L}])/giu;
+  /[.;:!?\n,()[\]|—–]|\d|(?<![\p{L}])(?:and|but|so|still|just|if|when|while|unless|who|that|which|where|because|then|until|ve|ama|und|aber|pero|mais)(?![\p{L}])/giu;
 const NEGATOR_RE = /^(?:not|no|never|cannot|without|nor|neither|avoid(?:s|ing)?|nicht|nie|niemals|kein\p{L}*|nunca|jamás|sin|pas|jamais|sans|\p{L}+n['’]t)$/iu;
 
 const AUXILIARY_RE = /^(?:be|been|being|is|are|am|was|were|do|does|did|have|has|had|can|could|may|might|must|shall|should|will|would)$/iu;
 /** Adverbs, and the verbs that only hand the action on to the next one. */
 const PASSED_OVER_RE =
-  /^(?:ever|even|actually|really|again|also|yet|now|\p{L}+ly|need(?:s|ed)?|try|tries|want(?:s)?|going|able|allowed|supposed|attempt|plan|bother|to)$/iu;
+  /^(?:ever|even|actually|really|again|also|yet|now|\p{L}+ly|need(?:s|ed)?|try|tries|want(?:s)?|going|able|allowed|supposed|forced|required|permitted|expected|acceptable|okay|ok|possible|attempt|plan|bother|to)$/iu;
 const PREPOSITION_RE = /^(?:at|for|with|by|in|on|of|into|onto|past|up|down|from)$/iu;
 const DETERMINER_RE = /^(?:a|an|the|your|its|their|his|her|our|this|these|those|any|each)$/iu;
 /** Verbs whose object is the counted thing: "must not contain rounds longer than". */
 const TAKES_THE_COUNTED_RE =
-  /^(?:contain|include|hold|show|feature|spawn|keep|offer|leave|give|put|place|require|make|create|add|use|have)(?:s|d|ed|ing)?$/iu;
+  /^(?:contain|include|hold|show|feature|spawn|keep|offer|leave|give|put|place|require|make|create|add|use|have|see|watch|face|display)(?:s|d|ed|ing)?$/iu;
 const CAUSATIVE_RE = /^(?:let(?:s|ting)?|allow(?:s|ing)?)$/iu;
 /** "No round is shorter than": the negator opens the subject. */
 const BEFORE_A_SUBJECT_RE = /^(?:there|is|are|be|will|must|should|can|may|shall|would|could)$/iu;
@@ -75,7 +75,8 @@ function governs(negator: string, prior: readonly string[], gap: readonly string
  */
 export function negationBefore(before: string, governed: Governed = "bound"): { negated: boolean; adjacent: boolean } {
   const plain = before
-    .replace(/,\s*(?:ever|at\s+any\s+(?:point|time)|under\s+any\s+circumstances|for\s+any\s+reason)\s*,/giu, " ")
+    .replace(/,\s*ever\s*,/giu, " ")
+    .replace(/,?\s*\b(?:at\s+any\s+(?:point|time)|under\s+any\s+circumstances|for\s+any\s+reason)\b\s*,?/giu, " ")
     .replace(/\b(?:under\s+no\s+circumstances|at\s+no\s+(?:point|time)|on\s+no\s+account|in\s+no\s+case)\b/giu, "never")
     .replace(/\b(?:instead\s+of|rather\s+than)\b/giu, "avoid")
     .replace(/\bnot\s+(?:only|just)\b/giu, " ")

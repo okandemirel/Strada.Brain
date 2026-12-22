@@ -596,6 +596,7 @@ describe("a negation governs its own verb, not the next one", () => {
     "Neither run unity_build_player nor call unity_playthrough.",
     "Do not build or run unity_build_player.",
     "Under no circumstances run unity_delete_scene.",
+    "Do not under any circumstances run unity_delete_scene.",
     "Avoid using unity_delete_scene.",
     "Do not create new scenes using unity_create_scene.",
     "The pond must not be built using unity_create_scene.",

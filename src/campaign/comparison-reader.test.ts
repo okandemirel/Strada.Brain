@@ -75,6 +75,9 @@ const ENGLISH: Row[] = [
   ["do not pause or drop below _", "min"],
   ["under no circumstances exceed _", "max"],
   ["avoid rounds longer than _", "max"],
+  ["players should not be forced to watch ads longer than _", "max"],
+  ["it is not acceptable to drop below _", "min"],
+  ["players who do not play still see more than _", "min", true],
   // Nothing to tell the direction by.
   ["not at least _", "unclear"],
   ["there are _ of them", "none"],
