@@ -20,6 +20,10 @@ import {
   type CampaignIntent,
 } from "./campaign-intake.js";
 import { captionForm, SAYS_SOMETHING_ELSE_RE } from "./campaign-caption.js";
+import { DELIVERY_STEPS_RE } from "./campaign-delivery-order.js";
+
+/** An order speaks of the game when it names it, or says how far the build goes. */
+const NAMES_THE_GAME_RE = /(?<![\p{L}])(?:game|oyun\p{L}*)(?![\p{L}])/iu;
 
 /**
  * A caption asking for work on the document itself — fix, proofread,
@@ -136,12 +140,12 @@ export function attachedDesignIntent(msg: IncomingMessage, text: string): Campai
 
 /** What the caption asks of the design it carried: a build, a confirmation, or (undefined) something else. */
 function captionIntent(design: { name: string; gddText: string }, text: string): Extract<CampaignIntent, { kind: "gdd-attachment" }> | undefined {
-  const asksForWork = WORK_ON_DOCUMENT_RE.test(text);
   const prose = proseOf(withoutMarkup(text));
   // ONLY A CLEAR REQUEST BUILDS AT ONCE: a whole-game build, or, beside a
   // document that is plainly the design, no words of one's own — nothing,
-  // a label, or "build it". A GDD in the file's name was enough before, so
-  // a question or a report with the design attached started the build.
+  // a label, or an order to build it. A GDD in the file's name was enough
+  // before, so a question or a report with the design attached started the
+  // build.
   // …AND ONLY A WHOLE-GAME BUILD IS ONE. An adverb or a causative is none:
   // "Add end-to-end tests" and "Make the game run faster" with a log
   // attached planned a build from the log.
@@ -150,18 +154,21 @@ function captionIntent(design: { name: string; gddText: string }, text: string):
   const isDesign = nameSaysDesign(design.name) || speaksOfTheGdd(prose);
   const built: CampaignIntent = { kind: "gdd-attachment", gddText: design.gddText, sourceName: design.name };
   if (request === "firm" || (isDesign && form !== "other")) return built;
+  // …AN ORDER TO BUILD THE GAME FROM A FILE THAT DOES NOT SAY IT IS THE
+  // DESIGN is confirmed: "Implement this" beside one stays the user's task.
+  const ordersTheGame = form === "order" && (BUILD_INTENT_RE.test(prose) || NAMES_THE_GAME_RE.test(prose));
+  // What the message says beyond the delivery steps of a build it asks for.
+  const said = BUILD_INTENT_RE.test(prose) ? prose.replace(DELIVERY_STEPS_RE, " ") : prose;
+  const asksForWork = WORK_ON_DOCUMENT_RE.test(said);
   // …ONE ASKED FOR TENTATIVELY, OR REPORTED, IS CONFIRMED AT THE GATE, and
   // so is a document sent with no words that does not say it is a design.
-  if ((request === "tentative" && !asksForWork) || form === "empty") return { ...built, confirm: true };
-  // The message is about the document it carried, which was read: the
-  // rules below would draft its caption as an idea, or call it unreadable.
-  // A build turned down or asked about ("Don't build it from this yet") is
-  // one of these.
-  if (asksForWork || BUILD_INTENT_RE.test(prose)) return undefined;
+  if (ordersTheGame || (request === "tentative" && !asksForWork) || form === "empty") return { ...built, confirm: true };
   // …AND WHAT IS LEFT BESIDE A DESIGN IS UNCLEAR, SO IT IS ASKED ABOUT,
-  // unless it is a question, a report or other work.
-  if (isDesign) return SAYS_SOMETHING_ELSE_RE.test(prose) ? undefined : { ...built, confirm: true };
-  return undefined;
+  // unless it is work on the document, a question, a report, a build turned
+  // down ("Don't build it from this yet") or other work. Anything else beside
+  // another file is the message about that file: the rules below would draft
+  // its caption as an idea, or call it unreadable.
+  return isDesign && !asksForWork && !SAYS_SOMETHING_ELSE_RE.test(said) ? { ...built, confirm: true } : undefined;
 }
 
 /** The first document the message carried bytes for, and why no design came out of it. */

@@ -80,3 +80,61 @@ describe("a clear request still starts at once", () => {
     expect(shared(text, name)).toEqual(atOnce(name));
   });
 });
+
+describe("an order to build and deliver is a clear request", () => {
+  it.each([
+    "Bu oyunu baştan sona geliştirip test edip build edip cihaza kur",
+    "Develop this end to end, test it and install it on my phone",
+    "Ekteki GDD'yi baştan sona geliştir",
+    "GDD'yi baştan sona geliştir",
+    "Oyunu baştan sona geliştirip cihaza kur",
+    "Bunu baştan sona yap, test et ve telefonuma kur",
+    "Develop it from scratch and ship it to my phone",
+    "Build the whole thing from scratch",
+    "Please implement the attached design document end to end",
+    "Baştan sona yap",
+    "Build it, test it and put it on my phone",
+    "Develop this end to end, test it, fix any bugs and install it on my phone",
+    "Here is the GDD, build it",
+    "Here's our GDD. Please develop the whole game.",
+    "I want this game built",
+    "İşte GDD, bunu yap",
+  ])("%s", (text) => {
+    expect(shared(text, GDD)).toEqual(atOnce(GDD));
+  });
+
+  it.each(["Here is the GDD, build it", "Here's our GDD. Please develop the whole game."])("%s, under any file name", (text) => {
+    expect(shared(text, "Harbor_Light.txt")).toEqual(atOnce("Harbor_Light.txt"));
+  });
+});
+
+describe("an order that is not plainly about the design is confirmed", () => {
+  it.each([
+    "Bu oyunu baştan sona geliştirip test edip build edip cihaza kur",
+    "Develop this end to end, test it and install it on my phone",
+    "I want this game built",
+  ])("%s (a file that does not say it is a design)", (text) => {
+    expect(shared(text, "Harbor_Light.txt")).toEqual(atTheGate("Harbor_Light.txt"));
+  });
+
+  it.each([
+    "Develop this end to end, make it feel great, test it and install it on my phone",
+    "Ekteki tasarımdan baştan sona harika bir şey çıkar, test edip cihaza kur",
+  ])("%s (more than the order)", (text) => {
+    expect(shared(text, GDD)).toEqual(atTheGate(GDD));
+  });
+
+  it.each([
+    "Add end-to-end tests for the inventory screen",
+    "Rewrite the save system from scratch",
+    "Did you build it",
+    "Build this?",
+    "Don't build it end to end yet",
+  ])("%s → still no campaign", (text) => {
+    expect(shared(text, GDD)).toBeUndefined();
+  });
+
+  it("an order about a file that is neither a design nor the game stays a task", () => {
+    expect(shared("Implement this", "feature.txt")).toBeUndefined();
+  });
+});

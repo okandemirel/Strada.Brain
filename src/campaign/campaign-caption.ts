@@ -6,6 +6,7 @@
  */
 
 import { FILE_ATTACHMENT_PLACEHOLDERS } from "../common/attachment-placeholders.js";
+import { isDeliveryOrder } from "./campaign-delivery-order.js";
 
 /** Words a caption that only labels its document is made of ("here is the GDD", "işte tasarım dokümanı"). */
 const LABEL_WORDS = new Set(
@@ -14,14 +15,6 @@ const LABEL_WORDS = new Set(
     "işte ekte ektedir ek bu şu bizim benim dosya dosyası dosyam belge belgesi doküman dokümanı dokümanımız oyun oyunun oyunumuzun tasarım tasarımı bak al buyur buyurun selam merhaba lütfen teşekkürler si"
   ).split(" "),
 );
-
-/** A short order about the attached document itself: "build it", "implement this", "bunu yap". */
-const ORDER_RES = [
-  /^(?:(?:hey|hi|ok|okay|so|now|please|pls)[\s,!]+)*(?:(?:(?:can|could|would|will)\s+you|i\s+(?:want|need)\s+you\s+to|let['’]?s)\s+(?:please\s+)?)?(?:build|make|develop|implement|do)\s+(?:(?:it|this|that)(?:\s+one)?|(?:this|the|the\s+attached)\s+(?:gdd|design|document|doc|game))(?:\s+(?:please|now|for\s+me|from\s+scratch|end[- ]?to[- ]?end))*\s*[.!?]*$/u,
-  /^(?:lütfen\s+)?(?:bunu|şunu)(?:\s+(?:baştan\s+sona|sıfırdan))?\s+(?:yap|yapar\s+mısın|geliştir|uygula|kodla|inşa\s+et|hayata\s+geçir)(?:\s+lütfen)?\s*[.!?]*$/u,
-];
-/** "build this?" asks about the build; only a polite opener makes its question mark a request. */
-const POLITE_OPENER_RE = /(?:^|\s)(?:(?:can|could|would|will)\s+you|mısın)/u;
 
 /**
  * A caption that says something of its own: a question, a report, a "not yet"
@@ -38,7 +31,8 @@ export const SAYS_SOMETHING_ELSE_RE = new RegExp(
 
 /**
  * The caption's shape: nothing at all (or the portal's file-only placeholder),
- * a label for the file, a short order about it, or something of its own.
+ * a label for the file, an order to build it (campaign-delivery-order.ts), or
+ * something of its own.
  */
 export function captionForm(text: string, fileName: string): "empty" | "label" | "order" | "other" {
   // "İ" lower-cases to two characters; read it as the plain "i" the words above are written with.
@@ -50,9 +44,10 @@ export function captionForm(text: string, fileName: string): "empty" | "label" |
   caption = caption.split(file).join(" ");
   if (/[_-]/.test(stem)) caption = caption.split(stem).join(" ");
   caption = caption.trim();
-  if (ORDER_RES.some((re) => re.test(caption)) && (!caption.endsWith("?") || POLITE_OPENER_RE.test(caption))) return "order";
+  const isLabel = (words: string[]): boolean => words.every((word) => LABEL_WORDS.has(word));
+  if (isDeliveryOrder(caption, isLabel)) return "order";
   if (caption.includes("?")) return "other";
   const words = caption.match(/[\p{L}\p{N}]+/gu) ?? [];
   if (words.length === 0) return "empty";
-  return words.every((word) => LABEL_WORDS.has(word)) ? "label" : "other";
+  return isLabel(words) ? "label" : "other";
 }
