@@ -24,6 +24,7 @@ import type { GoalStorage } from "../goals/goal-storage.js";
 import { prepareTreeForResume, prepareTreeForRetry } from "../goals/goal-resume.js";
 import { stripVisibleProviderArtifacts } from "../agents/orchestrator-text-utils.js";
 import type { MessageContent } from "../agents/providers/provider-core.interface.js";
+import { formatPriorProgress } from "./prior-progress.js";
 import { BlockAnnouncementHold } from "./block-announcement.js";
 import type { PendingTaskCheckpoint, TaskCheckpointStore } from "./task-checkpoint-store.js";
 
@@ -770,15 +771,7 @@ export class TaskManager extends EventEmitter {
       const checkpoint = this.checkpointStore?.loadByTaskIdSync?.(latest.id);
       const touched = (checkpoint?.touchedFiles ?? []).slice(0, 30);
       const resultTail = stripRetryMachinery(latest.result ?? "").slice(-400);
-      if (touched.length === 0 && !resultTail) return "";
-      const lines: string[] = ["\n\nPREVIOUS ATTEMPT PROGRESS (verify before redoing any of it):"];
-      if (touched.length > 0) {
-        lines.push(`Files the previous attempt already created/modified:\n${touched.map((f) => `- ${f}`).join("\n")}`);
-      }
-      if (resultTail) {
-        lines.push(`Its final report ended with:\n${resultTail}`);
-      }
-      return lines.join("\n");
+      return formatPriorProgress(touched, resultTail);
     } catch {
       return "";
     }
