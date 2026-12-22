@@ -11038,7 +11038,7 @@ export class CampaignManager {
     if (active.length > 0) {
       return active.reduce((newest, c) => (c.updatedAt > newest.updatedAt ? c : newest));
     }
-    const terminal = this.storage.listRecentTerminal(50).filter(this.isOurs);
+    const terminal = this.storage.listRecentTerminal(-1, true).filter(this.isOurs); // a failed one too; -1: no limit
     if (terminal.length === 0) return undefined;
     return terminal.reduce((newest, c) => (c.updatedAt > newest.updatedAt ? c : newest));
   }

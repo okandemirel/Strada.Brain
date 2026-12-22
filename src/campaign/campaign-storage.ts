@@ -881,10 +881,10 @@ export class CampaignStorage {
    * at it — and the executor's keep-alive happily revives its blocked tasks
    * on every restart (audited 2026-09-03).
    */
-  listRecentTerminal(limit = 10): Campaign[] {
+  listRecentTerminal(limit = 10, includeFailed = false): Campaign[] {
     const rows = this.db
       .prepare(
-        "SELECT * FROM campaigns WHERE state IN ('done', 'cancelled') ORDER BY updated_at DESC LIMIT ?",
+        `SELECT * FROM campaigns WHERE state IN ('done', 'cancelled'${includeFailed ? ", 'failed'" : ""}) ORDER BY updated_at DESC LIMIT ?`,
       )
       .all(limit) as CampaignRow[];
     return rows.map(rowToCampaign);
