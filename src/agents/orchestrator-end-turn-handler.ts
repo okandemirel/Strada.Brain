@@ -35,7 +35,7 @@ import {
   type LoopRecoveryKind,
 } from "./orchestrator-loop-recovery-call.js";
 import type { ClarificationContext } from "./orchestrator-clarification.js";
-import { isTerminalFailureReport } from "./autonomy/verifier-pipeline.js";
+import { isTerminalFailureReport, settleFailureReport } from "./autonomy/failure-settlement.js";
 import {
   decideUserVisibleBoundary as decideUserVisibleBoundaryHelper,
 } from "./orchestrator-clarification.js";
@@ -500,7 +500,7 @@ export async function handleBgEndTurn(
   // the v2 result projection attributes provider/model from runCtx.lastAssignment instead.)
 
   // 5. Second boundary check on synthesized text
-  const finalBoundary = decideUserVisibleBoundaryHelper(ctx.getClarificationContext(), {
+  const finalBoundary = settleFailureReport(verifierIntervention.result, ctx.responseText, decideUserVisibleBoundaryHelper(ctx.getClarificationContext(), {
     chatId: ctx.chatId,
     prompt: ctx.prompt,
     workerDraft: ctx.responseText ?? "",
@@ -511,7 +511,7 @@ export async function handleBgEndTurn(
     taskStartedAtMs: ctx.taskStartedAtMs,
     availableToolNames: ctx.currentToolNames,
     terminalFailureReported: terminalFailureDetected,
-  });
+  }));
 
   if (finalBoundary.kind === "internal_continue" && finalBoundary.gate) {
     const loopRecovery = await runBgLoopRecovery(
@@ -776,7 +776,7 @@ export async function handleInteractiveEndTurn(
 
   // 4. Visibility decision pipeline
   if (ctx.responseText) {
-    const visibilityDecision = await resolveVisibleDraftDecisionPipeline({
+    const visibilityDecision = settleFailureReport(verifierIntervention.result, ctx.responseText, await resolveVisibleDraftDecisionPipeline({
       chatId: ctx.chatId,
       identityKey: ctx.identityKey,
       prompt: ctx.prompt,
@@ -791,7 +791,7 @@ export async function handleInteractiveEndTurn(
       // the boundary; the interactive path never computed it.
       terminalFailureReported: isTerminalFailureReport(ctx.responseText),
       usageHandler: ctx.usageHandler,
-    }, ctx.interventionDeps);
+    }, ctx.interventionDeps));
 
     // 4a. Internal continue
     if (visibilityDecision.kind === "internal_continue" && visibilityDecision.gate) {

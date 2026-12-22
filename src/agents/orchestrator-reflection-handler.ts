@@ -35,7 +35,7 @@ import {
   type LoopRecoveryKind,
 } from "./orchestrator-loop-recovery-call.js";
 import type { ClarificationContext } from "./orchestrator-clarification.js";
-import { isTerminalFailureReport } from "./autonomy/verifier-pipeline.js";
+import { isTerminalFailureReport, settleFailureReport } from "./autonomy/failure-settlement.js";
 import {
   decideUserVisibleBoundary as decideUserVisibleBoundaryHelper,
 } from "./orchestrator-clarification.js";
@@ -534,7 +534,7 @@ async function evaluateBgReflectionCompletion(
     systemPrompt: ctx.systemPrompt,
     usageHandler: ctx.usageHandler,
   });
-  const finalBoundary = decideUserVisibleBoundaryHelper(ctx.getClarificationContext(), {
+  const finalBoundary = settleFailureReport(verifierIntervention.result, ctx.responseText, decideUserVisibleBoundaryHelper(ctx.getClarificationContext(), {
     chatId: ctx.chatId,
     prompt: ctx.prompt,
     workerDraft: ctx.responseText ?? "",
@@ -545,7 +545,7 @@ async function evaluateBgReflectionCompletion(
     taskStartedAtMs: ctx.taskStartedAtMs,
     availableToolNames: ctx.currentToolNames,
     terminalFailureReported: terminalFailureDetected,
-  });
+  }));
 
   if (finalBoundary.kind === "internal_continue" && finalBoundary.gate) {
     return {
@@ -874,7 +874,7 @@ export async function handleInteractiveReflectionDone(
   }
 
   // 3. Visibility decision pipeline
-  const visibilityDecision = await resolveVisibleDraftDecisionPipeline({
+  const visibilityDecision = settleFailureReport(verifierIntervention.result, ctx.responseText, await resolveVisibleDraftDecisionPipeline({
     chatId: ctx.chatId,
     identityKey: ctx.identityKey,
     prompt: ctx.prompt,
@@ -888,7 +888,7 @@ export async function handleInteractiveReflectionDone(
     // audited 2026-09-02: the background route feeds this to the boundary.
     terminalFailureReported: isTerminalFailureReport(ctx.responseText),
     usageHandler: ctx.usageHandler,
-  }, ctx.interventionDeps);
+  }, ctx.interventionDeps));
 
   if (visibilityDecision.kind === "internal_continue" && visibilityDecision.gate) {
     const loopRecovery = await runInteractiveLoopRecovery(

@@ -415,7 +415,7 @@ export function draftClaimsWorkDone(draft: string | null | undefined): boolean {
 /** Task types whose completion means something changed or something was run — never only read. */
 // A string set, not TaskType: the classifier's own vocabulary carries
 // "implementation" alongside the routing union's "code-generation".
-const WORK_TASK_TYPES: ReadonlySet<string> = new Set([
+export const WORK_TASK_TYPES: ReadonlySet<string> = new Set([
   "implementation",
   "code-generation",
   "refactoring",
