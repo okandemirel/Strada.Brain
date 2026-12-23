@@ -159,6 +159,13 @@ describe("the acceptance writer", () => {
     expect(built).toMatchObject([{ baseline, order: [] }]);
   });
 
+  it("may be a chosen model when every configured model worked on the milestone", () => {
+    offers = [{ seat: "gamma", model: "g-1" }];
+    const picked = author().pickWriter(["a-1", "b-1"])!;
+    expect(`${picked.writer.provider}:${picked.writer.model}:${picked.writer.independence}`).toBe("gamma:g-1:different-model");
+    expect(picked.disclosure).toBeUndefined();
+  });
+
   it("stays as configured, and a configured seat with no model keeps the seat", () => {
     offers = [{ seat: "gamma", model: "g-1" }, { seat: "beta", model: "b-9" }];
     expect(writer({ provider: "beta", model: "b-1" })).toBe("beta:b-1:different-model");

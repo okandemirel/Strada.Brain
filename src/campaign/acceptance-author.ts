@@ -382,6 +382,9 @@ export class AcceptanceAuthor implements AcceptanceAuthorLike {
     for (const c of usable) {
       const provider = this.materialize(c);
       if (!provider) continue;
+      // Every configured model worked on it: one the account also serves may not have.
+      const other = workers.size > 0 ? this.substituted(c, workers) : undefined;
+      if (other) return other;
       const why =
         workers.size === 0
           ? "the models that worked on the milestone were not recorded, so no writer can be shown to be another"
