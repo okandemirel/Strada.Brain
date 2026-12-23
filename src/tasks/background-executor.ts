@@ -23,6 +23,7 @@ import type {
 import { getTaskConversationKey, TaskStatus } from "./types.js";
 import { markSystemInterruption, SHUTDOWN_ABORT_REASON } from "./interruption.js";
 import { lineageCancelled } from "./lineage-state.js";
+import { staleWakeReason } from "./mission-wake.js";
 import { announceBlockedOnce } from "./block-announcement.js";
 import { judgePublication, recorderOutputIn, type LeaseCommitResult } from "./publication.js";
 import { existsSync } from "node:fs";
@@ -562,7 +563,7 @@ export class BackgroundExecutor {
             this.scheduleMissionKeepAlive(task, rearmReason, { spendAttempt: false });
           } else {
             this.schedule(
-              () => this.scheduleMissionKeepAlive(task, rearmReason, { spendAttempt: false }),
+              () => { if (!this.wakeIsStale(task)) this.scheduleMissionKeepAlive(task, rearmReason, { spendAttempt: false }); },
               staggerMs,
             );
           }
@@ -2882,6 +2883,7 @@ export class BackgroundExecutor {
         this.keepAliveArmedHere?.add(String(task.id));
         this.schedule(() => {
           try {
+            if (this.wakeIsStale(task)) return;
             // EVERY probe on this path can throw — the budget predicate reads
             // storage — and the empty catch below took the last scheduled
             // recovery with it, parking the mission until a restart (Codex
@@ -2998,18 +3000,16 @@ export class BackgroundExecutor {
           return t.prompt.slice(0, 160);
         }
       };
-      // A CANCELLED tip means someone stopped this mission on purpose — the
-      // campaign cancels its lineages when it finishes, and reviving them
-      // resubmits work against a project the campaign has already delivered
-      // (measured live 2026-09-03: revivals after delivery, each able to write
-      // to the project the user was inspecting).
-      // A deliberate stop outranks a keep-alive.
+      // A deliberate stop outranks a keep-alive, and is judged before anything re-parks the
+      // row. A CANCELLED tip means someone stopped this mission on purpose — the campaign
+      // cancels its lineages when it finishes, and reviving them resubmits work against a
+      // project the campaign has already delivered (measured live 2026-09-03). The ANCESTRY,
+      // not just the tip (lineage-state.ts).
+      if (this.isLineageCancelled(task)) this.missionRetries.delete(key);
+      if (this.wakeIsStale(task)) return;
+      // Still cooling at the re-poll: this wake was a measurement, not an
+      // attempt. Give the attempt back and park again on the fresh horizon.
       try {
-        // The ANCESTRY, not just the tip: a continuation that minted a fresh
-        // task after the cancel would otherwise walk around this guard
-        // (audited 2026-09-03).
-        // Still cooling at the re-poll: this wake was a measurement, not an
-        // attempt. Give the attempt back and park again on the fresh horizon.
         if (cooldownWaitCapped && this.allProvidersCoolingDownMs() > 0) {
           this.missionRetries.set(key, decision.attempt);
           getLoggerSafe().info("Mission keep-alive re-polled the outage — still cooling, parking again without spending an attempt", {
@@ -3023,15 +3023,6 @@ export class BackgroundExecutor {
           // had just been given back, and at the cap the poll itself printed
           // "MISSION STOPPED — needs you" without any retry having run.
           this.scheduleMissionKeepAlive(task, reason, { spendAttempt });
-          return;
-        }
-        if (this.isLineageCancelled(task)) {
-          const tip = this.lineageTipOf(task);
-          this.missionRetries.delete(key);
-          getLoggerSafe().info("Mission keep-alive retry abandoned — the lineage was cancelled", {
-            taskId: task.id,
-            tipId: (tip as { id?: string } | null | undefined)?.id,
-          });
           return;
         }
       } catch { /* status unreadable — fall through to the ordinary guards */ }
@@ -3200,6 +3191,13 @@ export class BackgroundExecutor {
     } catch {
       return null;
     }
+  }
+
+  /** True when a mission timer woke after its mission was cancelled or taken over (mission-wake.ts). */
+  private wakeIsStale(task: Task): boolean {
+    const why = this.isLineageCancelled(task) ? "the lineage was cancelled" : staleWakeReason(this.taskManager, task, this.lineageTipOf(task));
+    if (why !== null) getLoggerSafe().info("Mission timer dropped", { taskId: task.id, why });
+    return why !== null;
   }
 
   /** True when any task in this lineage was deliberately cancelled (lineage-state.ts). */
