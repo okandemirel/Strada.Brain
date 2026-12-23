@@ -46,6 +46,7 @@ let checkpoints: TaskCheckpointStore;
 let manager: TaskManager;
 let handler: CommandHandler;
 let said: string[];
+let orch: InstanceType<typeof Orchestrator>;
 let chat: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
@@ -67,7 +68,7 @@ beforeEach(() => {
     sendText: vi.fn(async (_chat: string, text: string) => { said.push(text); }),
     sendMarkdown: vi.fn(async (_chat: string, text: string) => { said.push(text); }),
   };
-  const orch = new Orchestrator({
+  orch = new Orchestrator({
     providerManager: {
       getProvider: vi.fn(() => provider),
       getActiveInfo: () => ({ providerName: "mock", model: "mock-model", isDefault: true }),
@@ -86,7 +87,9 @@ beforeEach(() => {
   handler.setOrchestrator(orch as never);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // Session writes land in the directory: wait for them before removing it.
+  await orch.dispose();
   checkpoints.close();
   storage.close();
   rmSync(dir, { recursive: true, force: true });
