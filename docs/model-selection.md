@@ -76,7 +76,8 @@ trial model. The message you type is never a trial.
 
 Each run files one verdict for the exact model that did the work: success, or
 failure when the work was sent back, blocked, failed verification, or the model
-reported that it could not do it. An outage, a quota or a refusal files nothing,
+reported that it could not do it, including because of a blocker outside its
+reach. An outage, a quota or a refused request files nothing,
 and neither does a review's own judgement.
 
 Over the last 30 days (newest 30), `score = (successes + 2) / (n + 4)`:
@@ -130,7 +131,7 @@ empty answers in a row.
   score 0.78, so a current model scoring above 0.83 (roughly 85 to 90 percent
   success) is not replaced, and the newcomer is not tried again until its
   verdicts are older than 30 days.
-- A supervisor node is classified from its whole prompt, which usually reads as
+- A supervisor node is classified from its whole prompt, which can read as
   planning, so a node that reports it could not do implementation work can be
   counted as a success.
 - A delegated code change that ends at the iteration limit files no verdict.
