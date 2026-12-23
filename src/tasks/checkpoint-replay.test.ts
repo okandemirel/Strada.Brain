@@ -259,3 +259,13 @@ describe("a failed replay's checkpoint goes back", () => {
     expect(await checkpoints.loadByTaskId("task_1")).toMatchObject({ stage: "provider_failed" });
   });
 });
+
+// A report that the budget was raised carries no figure to set, only the wish to go on.
+describe("a budget report with no figure resumes the checkpoint", () => {
+  it("by the sentence alone, without touching the budget", async () => {
+    task("task_blocked", TaskStatus.blocked);
+    await checkpoint("task_blocked");
+    await expect(handler.tryHandleImplicitRecovery(CHAT, "bütçeyi artırdım devam et")).resolves.toBe(true);
+    expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledTimes(1);
+  });
+});

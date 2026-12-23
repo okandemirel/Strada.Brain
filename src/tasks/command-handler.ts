@@ -1869,7 +1869,7 @@ export class CommandHandler {
       return true;
     }
 
-    if ((intent.kind === "retry" || intent.kind === "resume") && intent.confidence >= MIN_CONFIDENCE) {
+    if ((intent.kind === "retry" || intent.kind === "resume" || (intent.kind === "update_budget" && intent.andContinue)) && intent.confidence >= MIN_CONFIDENCE) {
       if (await this.refuseWhileRunning(chatId, cp.taskId)) return true;
       await this.channel.sendMarkdown(chatId, "▶️ Resuming last task...");
       await this.triggerCheckpointResume(chatId, cp.taskId, userId);

@@ -11,14 +11,14 @@
  * says more than "go on" never reaches the confidence a caller acts on.
  */
 
-import { isBareRecoveryMessage } from "./recovery-phrasing.js";
+import { isBareRecoveryMessage, reportsRepair } from "./recovery-phrasing.js";
 
 // Types
 
 export type RecoveryIntent =
   | { kind: "resume"; confidence: number; keywords: string[] }
   | { kind: "retry"; confidence: number; keywords: string[] }
-  | { kind: "update_budget"; confidence: number; keywords: string[]; tokenK?: number }
+  | { kind: "update_budget"; confidence: number; keywords: string[]; tokenK?: number; andContinue?: boolean }
   | { kind: "none"; confidence: 0 };
 
 export interface IntentParseContext {
@@ -150,6 +150,7 @@ function normalize(input: string): string {
     .replace(/ı/g, "i")
     .replace(/İ/g, "i")
     .replace(/\u0307/g, "") // "İ".toLowerCase() leaves its dot behind
+    .replace(/artt(?=i)/g, "art") // "artırdım" and "arttırdım" are both written
     .replace(/ç/g, "c")
     .replace(/ğ/g, "g")
     .replace(/ö/g, "o")
@@ -257,12 +258,14 @@ function classify(ctx: IntentParseContext): RecoveryIntent {
 
   // 1. Budget-update intent (highest precedence)
   const tokenK = extractTokenK(low);
+  // With no figure to set, a report that also says go on is a request to resume.
+  const goOn = [retryDirectHits, resumeDirectHits, retryKeywordHits, resumeKeywordHits].some((hits) => hits.length > 0);
   if (budgetDirectHits.length > 0) {
     return {
       kind: "update_budget",
       confidence: 0.9,
       keywords: dedupe(budgetDirectHits),
-      ...(tokenK !== undefined ? { tokenK } : {}),
+      ...(tokenK !== undefined ? { tokenK } : goOn ? { andContinue: true } : {}),
     };
   }
   // Keyword + explicit number (e.g. "budget 500k") → strong signal even without full phrase.
@@ -278,7 +281,8 @@ function classify(ctx: IntentParseContext): RecoveryIntent {
   if (
     ctx.hasPendingCheckpoint &&
     ctx.lastCheckpointStage === "budget_exceeded" &&
-    budgetKeywordHits.length > 0
+    budgetKeywordHits.length > 0 &&
+    !(goOn && reportsRepair(raw))
   ) {
     return {
       kind: "update_budget",

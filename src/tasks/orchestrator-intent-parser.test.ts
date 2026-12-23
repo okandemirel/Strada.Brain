@@ -168,3 +168,62 @@ describe("the politeness around 'go on' does not make it a new request", () => {
     },
   );
 });
+
+// Ordinary ways of saying "go on" beside a pending checkpoint. A phrase that
+// falls below the action threshold is submitted as a new task of that sentence.
+describe("ways of saying go on", () => {
+  const goesOn = (message: string, stage = "provider_failed"): boolean => {
+    const r = parseRecoveryIntent({ message, hasPendingCheckpoint: true, lastCheckpointStage: stage });
+    if (r.confidence < 0.8) return false;
+    return r.kind === "retry" || r.kind === "resume" || (r.kind === "update_budget" && (r.andContinue === true || r.tokenK !== undefined));
+  };
+  const inEitherStage = (message: string) => [goesOn(message), goesOn(message, "budget_exceeded")];
+
+  it.each([
+    "I added credits, try again", "I fixed the API key, try again", "I topped up the balance, continue",
+    "I've renewed the subscription, retry it", "fixed the connection, try again", "we added more credits, keep going",
+    "I sorted out the quota, resume", "I increased the limit, continue", "I raised the budget, try again",
+    "anahtarı düzelttim tekrar dene", "krediyi yükledim devam et", "kotayı yeniledim tekrar dene",
+    "interneti düzelttim, kaldığın yerden devam et", "API anahtarını değiştirdim devam et",
+  ])("after saying what was repaired: %j", (message) => {
+    expect(inEitherStage(message)).toEqual([true, true]);
+  });
+
+  it.each([
+    "bütçeyi artırdım devam et", "bütçeyi arttırdım devam et", "limiti artırdım tekrar dene", "limiti arttırdım, devam edelim",
+    "butceyi artirdim, devam",
+  ])("after a budget report with no figure, in either spelling: %j", (message) => {
+    expect(inEitherStage(message)).toEqual([true, true]);
+  });
+
+  it.each([
+    "continue with the task", "continue working", "continue the work", "please continue working on it",
+    "continue from where you stopped", "resume where you stopped", "continue with that", "carry on with the work",
+    "continue the job", "resume from where it stopped", "continue the previous task",
+    "göreve devam et", "işe devam et", "çalışmaya devam et", "durduğun yerden devam et",
+  ])("naming the work already under way: %j", (message) => {
+    expect(inEitherStage(message)).toEqual([true, true]);
+  });
+
+  it.each([
+    "sure, continue", "great, continue", "alright, keep going", "perfect, carry on", "yeah try again", "cool, resume",
+    "nice, continue please", "go on, continue", "let's continue", "you can continue now",
+    "peki devam et", "harika devam et", "süper, devam edelim", "güzel, tekrar dene", "olur devam et", "devam et bakalım",
+  ])("after an acknowledgement: %j", (message) => {
+    expect(inEitherStage(message)).toEqual([true, true]);
+  });
+
+  it.each([
+    "I didn't fix the key, do not retry", "I changed the key colour, continue the footer",
+    "I added a token counter, continue the sidebar", "I fixed the login bug, try the signup flow again",
+    "continue working on the export feature", "continue with the settings page", "great, now add dark mode",
+    "sure, but first add a logout button", "increase the limit and continue the report page",
+    "göreve yeni bir buton ekle", "bütçe sayfasına devam et butonu ekle", "I added a credits screen, make it scroll",
+  ])("but a request of its own stays one: %j", (message) => {
+    expect(inEitherStage(message)).toEqual([false, false]);
+  });
+
+  it("a budget report that does not ask to go on resumes nothing", () => {
+    expect(inEitherStage("bütçeyi artırdım")).toEqual([false, false]);
+  });
+});
