@@ -1,7 +1,9 @@
 /**
  * A model's request shape, laid over its provider class's declaration (design
  * section 3). Facts turn a request field off, never on: a feed that says a
- * model takes `response_format` does not make a seat send it.
+ * model takes `response_format` does not make a seat send it. Only a probe that
+ * sent the field to that (seat, model) does, or a rejection of it that turns it
+ * off.
  *
  * The overlay is live. Providers are built before the feeds are loaded and are
  * cached for the life of the process, so `capabilities` reads the facts each
@@ -9,6 +11,7 @@
  */
 
 import type { ProviderCapabilities } from "../provider-core.interface.js";
+import { httpStatusOf } from "../provider-error-status.js";
 import type { ModelFacts } from "./model-facts.js";
 
 export type ModelShapeFacts = Pick<ModelFacts, "contextWindow" | "maxOutputTokens" | "supportsVision" | "reasoningEfforts"> & {
@@ -28,6 +31,52 @@ export function installModelShapeLookup(lookup: ModelShapeLookup): () => void {
   };
 }
 
+/** What a probe (or a rejection) established about `response_format` on a (seat, model). */
+let probedFormat: ((seat: string, model: string) => boolean | undefined) | undefined;
+let formatRefused: ((seat: string, model: string) => void) | undefined;
+
+/** Install the roster's side; the returned function removes it unless another has replaced it. */
+export function installProbedShape(
+  responseFormat: (seat: string, model: string) => boolean | undefined,
+  onRefused: (seat: string, model: string) => void,
+): () => void {
+  probedFormat = responseFormat;
+  formatRefused = onRefused;
+  return () => {
+    if (probedFormat === responseFormat) probedFormat = formatRefused = undefined;
+  };
+}
+
+const identities = new WeakMap<object, { seat: string; model: string }>();
+const refusers = new WeakSet<object>();
+
+/** A 400 that names the structured-output field: the endpoint does not take it. */
+export function isResponseFormatRejection(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return httpStatusOf(error, message) === 400 && /response_format|json_schema|output_config|structured[ _-]?outputs?/iu.test(message);
+}
+
+/** The endpoint refused the field: this instance stops sending it, and the roster learns it. */
+export function noteResponseFormatRefused(provider: object): void {
+  refusers.add(provider);
+  const identity = identities.get(provider);
+  if (identity) formatRefused?.(identity.seat, identity.model);
+}
+
+export function wasResponseFormatRefused(provider: object): boolean {
+  return refusers.has(provider);
+}
+
+/** For the probe's own instance only: send the field whatever is known, to find out. */
+export function forceResponseFormat(provider: { readonly capabilities: ProviderCapabilities }): void {
+  Object.defineProperty(provider, "capabilities", {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: { ...provider.capabilities, structuredOutput: true },
+  });
+}
+
 /**
  * `base` as this model narrows it.
  *
@@ -40,16 +89,18 @@ export function shapeCapabilities(
   base: ProviderCapabilities,
   facts: ModelShapeFacts | undefined,
   capFromFacts: boolean,
+  probed?: boolean,
 ): ProviderCapabilities {
-  if (!facts) return base;
-  const { contextWindow: window, maxOutputTokens: cap, reasoningEfforts: efforts } = facts;
+  if (!facts && probed === undefined) return base;
+  const stated: ModelShapeFacts = facts ?? {};
+  const { contextWindow: window, maxOutputTokens: cap, reasoningEfforts: efforts } = stated;
   const effort = base.reasoningEffort;
   return {
     ...base,
     maxTokens: cap === undefined ? base.maxTokens : capFromFacts ? cap : Math.min(base.maxTokens, cap),
     contextWindow: window === undefined ? base.contextWindow : Math.min(base.contextWindow ?? window, window),
-    vision: base.vision && facts.supportsVision !== false,
-    structuredOutput: base.structuredOutput && facts.structuredOutput !== false,
+    vision: base.vision && stated.supportsVision !== false,
+    structuredOutput: probed ?? (base.structuredOutput && stated.structuredOutput !== false),
     reasoningEffort: effort && efforts && !efforts.includes(effort) ? undefined : effort,
   };
 }
@@ -76,7 +127,9 @@ export function overlayModelShape(
   model: string,
   capFromFacts: boolean,
 ): void {
-  liveCapabilities(provider, (base) => shapeCapabilities(base, shapeLookup?.(seat, model), capFromFacts));
+  identities.set(provider, { seat, model });
+  liveCapabilities(provider, (base) =>
+    shapeCapabilities(base, shapeLookup?.(seat, model), capFromFacts, probedFormat?.(seat, model)));
 }
 
 /** A chain's limits: the primary's cap, the widest window, and what some or every member can do. */

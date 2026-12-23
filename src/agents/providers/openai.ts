@@ -28,6 +28,7 @@ import {
 } from "./codex-model-rejection.js";
 import { readCodexCacheModels } from "./chatgpt-subscription-models.js";
 import { parseModelList } from "./selection/served-list.js";
+import { isResponseFormatRejection, noteResponseFormatRefused, wasResponseFormatRefused } from "./selection/model-shape.js";
 import { randomUUID } from "node:crypto";
 import { releaseStreamReader } from "../../common/stream-reader.js";
 import {
@@ -992,6 +993,11 @@ export class OpenAIProvider implements IAIProvider, IStreamingProvider {
     } catch (error) {
       const asked = this.effectiveReasoningEffort();
       const message = error instanceof Error ? error.message : String(error);
+      if (!wasResponseFormatRefused(this) && isResponseFormatRejection(error) && "response_format" in buildBody()) {
+        noteResponseFormatRefused(this);
+        getLogger().warn(`${this.name} dropped response_format`, { model: this.model, endpointSaid: message.slice(0, 200) });
+        return send();
+      }
       // An endpoint that tells us it wants the newer output-cap name (Azure and
       // other OpenAI-hosted reasoning deployments) is believed once, like the
       // reasoning_effort correction below.
@@ -1048,7 +1054,7 @@ export class OpenAIProvider implements IAIProvider, IStreamingProvider {
     // feature set, and several reject an unknown response_format with a 400.
     // A caller that passes a schema to every provider it is handed (the
     // consensus reviewer does) must not turn that into a failed request.
-    if (responseSchema && this.capabilities.structuredOutput) {
+    if (responseSchema && this.capabilities.structuredOutput && !wasResponseFormatRefused(this)) {
       // `strict: true` is what makes this constrained decoding rather than a
       // hint. It requires the schema to be an object with
       // additionalProperties:false and every property listed in `required` —
