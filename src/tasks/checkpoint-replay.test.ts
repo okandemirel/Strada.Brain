@@ -176,3 +176,36 @@ describe("the checkpoint of finished or cancelled work is not replayed", () => {
     expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledWith(CHAT, expect.objectContaining({ taskId: "task_stuck" }));
   });
 });
+
+// The rows hold the whole prompt, and a task row can be pruned from history: the
+// checkpoint goes when the work does, not only when somebody next asks for it.
+describe("finishing or cancelling a task removes its checkpoints", () => {
+  async function rows(...ids: string[]): Promise<string[]> {
+    const left: string[] = [];
+    for (const id of ids) if (await checkpoints.loadByTaskId(id)) left.push(id);
+    return left;
+  }
+
+  it.each([
+    ["completes", () => manager.complete("task_1" as never, "done")],
+    ["is cancelled", () => manager.cancel("task_1" as never, { reason: "user" })],
+  ])("when it %s: its own, its steps' and its earlier attempts'", async (_case, end) => {
+    task("task_0", TaskStatus.failed, { createdAt: 1 });
+    task("task_1", TaskStatus.executing, { parentId: "task_0" as Task["id"] });
+    task("task_10", TaskStatus.blocked);
+    for (const id of ["task_0", "task_1", "task_1:node_1", "task_10"]) await checkpoint(id);
+    manager.setCheckpointStore(checkpoints);
+
+    end();
+
+    await vi.waitFor(async () => expect(await rows("task_0", "task_1", "task_1:node_1", "task_10")).toEqual(["task_10"]));
+  });
+
+  it("keeps the rows of an attempt the campaign cancelled only to resubmit", async () => {
+    task("task_1", TaskStatus.executing);
+    await checkpoint("task_1");
+    manager.setCheckpointStore(checkpoints);
+    manager.cancel("task_1" as never, { reason: "superseded" });
+    expect(await rows("task_1")).toEqual(["task_1"]);
+  });
+});

@@ -2,6 +2,7 @@
  * Replaying a checkpoint by hand (`/retry`, `/continue`, a plain "continue"):
  * what the chat is told, and whether the replay may run at all.
  */
+import { getLoggerSafe } from "../utils/logger.js";
 import { ACTIVE_STATUSES, TaskStatus, type Task, type TaskId } from "./types.js";
 import type { PendingTaskCheckpoint, TaskCheckpointStore } from "./task-checkpoint-store.js";
 
@@ -40,6 +41,31 @@ export async function replayableCheckpoint(
     if (status !== TaskStatus.completed && status !== TaskStatus.cancelled) return cp;
     await store.clear(cp.taskId);
   }
+}
+
+/**
+ * Delete a task's checkpoints, and its earlier attempts', when it completes or
+ * is cancelled. A cancel that only hands the work to a resubmission keeps them.
+ */
+export function forgetFinishedCheckpoints(
+  tasks: ReplayTasks & { on(event: string, listener: (taskId: TaskId) => void): unknown },
+  store: Pick<TaskCheckpointStore, "clearRun">,
+): void {
+  const forget = (taskId: TaskId): void => {
+    const seen = new Set<string>();
+    let id: TaskId | undefined = taskId;
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      void store.clearRun(id).catch((error: unknown) => {
+        getLoggerSafe().warn("Checkpoint of a finished task could not be cleared", { taskId, error: String(error) });
+      });
+      id = tasks.getStatus?.(id)?.parentId;
+    }
+  };
+  tasks.on("task:completed", forget);
+  tasks.on("task:cancelled", (taskId) => {
+    if (tasks.getStatus?.(taskId)?.cancelReason !== "superseded") forget(taskId);
+  });
 }
 
 /** The attempt that is running (or parked to run) right now, which a replay would duplicate. */

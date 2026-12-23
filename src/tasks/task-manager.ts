@@ -9,6 +9,7 @@
 import { EventEmitter } from "node:events";
 import { markSystemInterruption, SUPERSEDED_BY_RETRY } from "./interruption.js";
 import { completedWorkLines } from "./replan-context.js";
+import { forgetFinishedCheckpoints } from "./checkpoint-replay.js";
 import type { Task, TaskId, TaskProgressUpdate } from "./types.js";
 import { TaskStatus, ACTIVE_STATUSES, TERMINAL_STATUSES, generateTaskId, getTaskConversationKey } from "./types.js";
 import { getTaskProgressMessage, toTaskProgressSignal } from "./progress-signals.js";
@@ -84,6 +85,7 @@ export class TaskManager extends EventEmitter {
 
   setCheckpointStore(store: TaskCheckpointStore): void {
     this.checkpointStore = store;
+    forgetFinishedCheckpoints(this, store);
   }
 
   /**

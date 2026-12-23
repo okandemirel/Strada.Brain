@@ -296,6 +296,12 @@ export class TaskCheckpointStore {
     this.getStmt("clear").run(taskId);
   }
 
+  /** Remove a task's own checkpoint and those of its supervised steps (`<taskId>:<nodeId>`). */
+  async clearRun(taskId: string): Promise<void> {
+    this.ensureConnection();
+    this.getStmt("clearRun").run(taskId, taskId, taskId);
+  }
+
   async listRecent(
     chatId: string,
     limit: number = 10,
@@ -381,6 +387,7 @@ export class TaskCheckpointStore {
         LIMIT ?
       `,
       clear: `DELETE FROM task_checkpoints WHERE task_id = ?`,
+      clearRun: `DELETE FROM task_checkpoints WHERE task_id = ? OR substr(task_id, 1, length(?) + 1) = ? || ':'`,
     };
 
     for (const [name, sql] of Object.entries(stmts)) {
