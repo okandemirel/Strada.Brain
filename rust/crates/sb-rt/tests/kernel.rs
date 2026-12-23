@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use sb_rt::{
     AbortReason, AbortSignal, Aborted, Hooks, Owned, Task, Thrown, abortable, ambient_of, detach,
-    idle, set_timeout, sleep, start, with_ambient, without_ambient, yield_now,
+    idle, set_immediate, set_timeout, sleep, start, with_ambient, without_ambient, yield_now,
 };
 
 type Log = Owned<Vec<String>>;
@@ -255,10 +255,21 @@ fn start_and_timers_work_from_a_librarys_task() {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
             sleep(1.0).await;
             push(&library, "slept");
-            finished.settle(());
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            set_immediate().await;
+            push(&library, "immediate");
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            let timed = library.clone();
+            set_timeout(1.0, move || {
+                push(&timed, "timed out");
+                finished.settle(());
+            });
         });
         done.await;
     })
     .unwrap();
-    assert_eq!(order.with(|lines| lines.clone()), ["started", "slept"]);
+    assert_eq!(
+        order.with(|lines| lines.clone()),
+        ["started", "slept", "immediate", "timed out"]
+    );
 }
