@@ -235,3 +235,34 @@ describe("detectCommand build commands (2026-09-09)", () => {
     expect(detectCommand(text)).toEqual({ type: "command", command, args });
   });
 });
+
+// "cancel it…" or "devam et…" at the start of a sentence is not the command.
+describe("an action phrase is a command only when it is the whole message", () => {
+  it.each([
+    "iptal etme",
+    "cancel items that are older than a week",
+    "cancel it only if the build fails",
+    "duraklatma menüsü ekle",
+    "pause items in the queue should be grey",
+    "devam etme",
+    "devam et, sonra menüye bir düğme ekle",
+    "resume tasks page needs a filter",
+  ])("treats %j as a request", (text) => {
+    expect(detectCommand(text).type).toBe("task_request");
+  });
+
+  it.each([
+    ["iptal et", "cancel", []],
+    ["İptal et lütfen.", "cancel", []],
+    ["cancel it", "cancel", []],
+    ["cancel task_1a2b3c4d", "cancel", ["task_1a2b3c4d"]],
+    ["pause task", "pause", []],
+    ["duraklat", "pause", []],
+    ["devam et", "resume", []],
+    ["devam et.", "resume", []],
+    ["devam et task_1a2b3c4d", "resume", ["task_1a2b3c4d"]],
+    ["resume task task_1a2b3c4d", "resume", ["task_1a2b3c4d"]],
+  ])("still reads %j as a command", (text, command, args) => {
+    expect(detectCommand(text)).toEqual({ type: "command", command, args });
+  });
+});
