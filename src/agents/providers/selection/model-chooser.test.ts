@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTING_PRESETS } from "../../../agent-core/routing/routing-presets.js";
+import type { RoutingDecision } from "../../../agent-core/routing/routing-types.js";
 import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
 import { withRunProvenance, taskProvenance } from "../../../learning/run-provenance.js";
 import { HOLD_IDLE_MS, seatModelKey, withSelectionConversation, type SelectionRun } from "./conversation-hold.js";
@@ -147,6 +148,13 @@ describe("the owner's limits", () => {
     expect(picked({ settings: { pins } }, { failed: new Set([seatModelKey("alpha", "new-mid")]) })).toBeUndefined();
   });
 
+  it("reads an OpenCode id the same with and without the seat's namespace", () => {
+    const seats = [{ seat: "opencode", configuredModel: "opencode/base-1" }, { seat: "beta", configuredModel: "other-1" }];
+    const records = [record("opencode", "base-1", 1, 8), record("beta", "other-1", 6, 6)];
+
+    expect(picked({ seats, records }, { baseline: { seat: "opencode", model: "opencode/base-1" } })).toBe("beta:other-1");
+  });
+
   it("never pick a benched model, one that left its list, or one that failed the conversation", () => {
     const base = world("new-cheap");
     expect(picked(base)).toBe("alpha:new-cheap");
@@ -251,6 +259,16 @@ describe("the choice is held for the conversation", () => {
     expect(withSelectionConversation({ ...chat, delegated: true }, () => selector.substitute(providers, request))).toBeUndefined();
     expect(withSelectionConversation(chat, () => selector.substitute({ ...providers, choosesModels: false }, request))).toBeUndefined();
     expect(log.info.mock.calls.filter(([message]) => message === "Model pick")).toEqual([]);
+  });
+
+  it("shows a substitution in the routing view, naming both models", () => {
+    const decisions: RoutingDecision[] = [];
+    const shown = new ModelSelector(chooser({ passed: [["alpha", "new-cheap"]], records: [proven("new-cheap")] }), (d) => decisions.push(d), () => now);
+
+    shown.substitute(providers, { ...request, identityKey: "owner", task: { type: "debugging", complexity: "moderate", criticality: "medium" } });
+
+    expect(decisions).toEqual([expect.objectContaining({ provider: "alpha", model: "new-cheap", identityKey: "owner" })]);
+    expect(decisions[0]!.reason).toContain("alpha:new-cheap instead of alpha:base-1");
   });
 
   it("explains a choice in one line, once per conversation", () => {

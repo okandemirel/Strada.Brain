@@ -103,7 +103,8 @@ export class ModelSelector {
       this.record({
         provider: pick.seat,
         model: pick.model,
-        reason: `model selection: ${pick.why} (instead of ${line.baseline})`,
+        // The model is in the reason too: the chat's routing view prints no model column.
+        reason: `model selection: ${pick.seat}:${pick.model} instead of ${line.baseline}, ${pick.why}`,
         task: request.task,
         timestamp: this.now(),
         identityKey: request.identityKey,

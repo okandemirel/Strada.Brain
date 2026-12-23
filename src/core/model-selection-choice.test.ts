@@ -333,7 +333,7 @@ describe("auto with an empty roster", () => {
     const assignments = [strategy.planner, strategy.executor, strategy.reviewer, strategy.synthesizer];
     for (const stop of cleanup.splice(0).reverse()) stop();
     return {
-      seats: assignments.map((a) => `${a.role}=${a.providerName}:${a.modelId}`),
+      seats: assignments.map((a) => `${a.role}=${a.providerName}:${a.modelId} via ${a.provider.name}`),
       multiple: strategy.usesMultipleProviders,
     };
   }

@@ -185,6 +185,32 @@ describe("a newcomer on a recovering seat", () => {
 });
 
 describe("members built by the registry", () => {
+  it("sends a subscription's picked model only for the member picked from its list", async () => {
+    vi.stubEnv("OPENAI_MODEL", "gpt-pinned");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      asked.push((JSON.parse(init.body) as { model: string }).model);
+      return new Response("refused", { status: 400 });
+    }));
+    const chain = buildProviderChain([], {
+      openai: {
+        openaiAuthMode: "chatgpt-subscription",
+        openaiSubscriptionAccessToken: fakeKey("sk-", "test-subscription"),
+        openaiSubscriptionAccountId: "account",
+      },
+    }, {
+      members: [
+        { seat: "openai", model: "gpt-listed", newcomer: true, accountListedModel: true },
+        { seat: "openai", model: "gpt-own" },
+      ],
+    });
+
+    await chain.chat("s", [{ role: "user", content: "hi" }], []).catch(() => undefined);
+
+    expect(asked).toEqual(["gpt-listed", "gpt-pinned"]);
+    vi.unstubAllEnvs();
+  });
+
   it("asks one seat for two models, and a refused newcomer leaves the call to the configured one", async () => {
     const asked: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {

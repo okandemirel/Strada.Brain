@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { runProvenance } from "../learning/run-provenance.js";
 import { SHUTDOWN_ABORT_REASON, systemInterrupted } from "./interruption.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -5216,5 +5217,34 @@ describe("BackgroundExecutor - a campaign task's runs are held to its GDD", () =
     executor.enqueue(createTestTask(undefined, { campaignId: "cmp_1" }), new AbortController().signal, vi.fn());
     await vi.waitFor(() => expect(mockTaskManager.complete).toHaveBeenCalledTimes(1), { timeout: 5000 });
     expect(docs).toEqual([undefined]);
+  });
+});
+
+describe("BackgroundExecutor - whose conversation a run is", () => {
+  it.each<[string, Partial<Task>, boolean | undefined]>([
+    ["a chat message's", {}, undefined],
+    ["a campaign's", { campaignId: "campaign_1" }, true],
+    ["an agent's", { agentId: "agent_1" }, true],
+    ["the daemon's", { origin: "daemon" }, true],
+  ])("marks %s run", async (_whose, fields, unattended) => {
+    const orchestrator = createMockOrchestrator();
+    let seen: ReturnType<typeof runProvenance> = null;
+    orchestrator.runBackgroundTask.mockImplementation(async () => {
+      seen = runProvenance();
+      return "task done";
+    });
+    const executor = new BackgroundExecutor({
+      orchestrator: orchestrator as any,
+      decomposer: undefined,
+      aiProvider: undefined,
+      channel: undefined,
+    });
+    executor.setTaskManager({ updateStatus: vi.fn(), complete: vi.fn(), fail: vi.fn(), block: vi.fn() } as any);
+
+    executor.enqueue(createTestTask(undefined, fields), new AbortController().signal, vi.fn());
+
+    await vi.waitFor(() => expect(seen).not.toBeNull(), { timeout: 5000 });
+    expect(seen).toMatchObject({ runId: "task_test123" });
+    expect((seen as { unattended?: boolean } | null)?.unattended).toBe(unattended);
   });
 });
