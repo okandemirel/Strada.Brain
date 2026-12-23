@@ -39,6 +39,8 @@ export interface RoutingDecision {
   readonly task: TaskClassification;
   readonly timestamp: number;
   readonly identityKey?: string;
+  /** Belongs to no one chat (a choice made for a run or a shared service): every chat's view lists it. */
+  readonly shared?: boolean;
   readonly catalogSignal?: {
     readonly freshnessScore: number;
     readonly alignmentScore: number;

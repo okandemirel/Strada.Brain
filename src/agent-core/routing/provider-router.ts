@@ -418,7 +418,7 @@ export class ProviderRouter {
    */
   getRecentDecisions(n: number, identityKey?: string): RoutingDecision[] {
     const relevant = identityKey
-      ? this.decisions.filter((decision) => decision.identityKey === identityKey)
+      ? this.decisions.filter((decision) => decision.shared || decision.identityKey === identityKey)
       : this.decisions;
     return relevant.slice(-n);
   }

@@ -5,7 +5,7 @@
  * installed every place behaves exactly as without it.
  */
 
-import type { RoutingDecision, TaskClassification } from "../../../agent-core/routing/routing-types.js";
+import type { RoutingDecision, TaskClassification, TaskType } from "../../../agent-core/routing/routing-types.js";
 import { getLoggerSafe } from "../../../utils/logger.js";
 import type { WorkloadType } from "../provider-behavioral-profiles.js";
 import type { IAIProvider } from "../provider.interface.js";
@@ -148,19 +148,30 @@ export class ModelSelector {
       why: pick?.why ?? "nothing is measured better, so today's choice stands",
     };
     getLoggerSafe().info("Model pick", line);
-    if (pick && request.task) {
+    if (pick) {
       this.record({
         provider: pick.seat,
         model: pick.model,
         // The model is in the reason too: the chat's routing view prints no model column.
         reason: `model selection: ${pick.seat}:${pick.model} instead of ${line.baseline}, ${pick.why}`,
-        task: request.task,
+        task: request.task ?? { type: TASK_TYPE_OF[request.kind], complexity: "moderate", criticality: "medium" },
         timestamp: this.now(),
-        identityKey: request.identityKey,
+        identityKey: request.identityKey || undefined,
+        shared: request.identityKey ? undefined : true,
       });
     }
   }
 }
+
+/** For the routing view, where the asking place classified no task. */
+const TASK_TYPE_OF: Record<SubstitutionRequest["kind"], TaskType> = {
+  planning: "planning",
+  implementation: "code-generation",
+  review: "code-review",
+  analysis: "analysis",
+  coordination: "simple-question",
+  debugging: "debugging",
+};
 
 let active: ModelSelector | undefined;
 

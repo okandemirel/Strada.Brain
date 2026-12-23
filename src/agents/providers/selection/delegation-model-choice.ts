@@ -78,7 +78,6 @@ function substituted(
     role: kind === "review" ? "unmeasured" : "worker",
     seat: providerRecordKey(baseline.name),
     model: baseline.model,
-    identityKey: `delegation-${run}`,
     tier,
     trial: tier === "cheap" && !escalatedFrom && kind !== "review",
     task,

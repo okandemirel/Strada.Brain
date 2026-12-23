@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProviderRouter } from "../../../agent-core/routing/provider-router.js";
 import { ROUTING_PRESETS } from "../../../agent-core/routing/routing-presets.js";
+import type { RoutingDecision } from "../../../agent-core/routing/routing-types.js";
 import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
 import { DEFAULT_TASK_CONFIG } from "../../../config/config-types.js";
 import type { IEventBus, LearningEventMap } from "../../../core/event-bus.js";
@@ -113,7 +114,7 @@ afterEach(() => {
 });
 
 /** One configured model and one newcomer that passed the probe, both on one seat. */
-function installSelection(): void {
+function installSelection(record: (decision: RoutingDecision) => void = () => {}): void {
   const seats = { list: () => [{ seat: SEAT, configuredModel: "own-model" }] };
   const settings: ModelSelectionConfig = { mode: "auto", pins: [], exclude: [], probesPerDay: 3 };
   const price = () => ({ input: 1, output: 1 });
@@ -132,7 +133,7 @@ function installSelection(): void {
     weights: () => ROUTING_PRESETS.balanced,
     now: Date.now,
   });
-  cleanups.push(installModelSelector(new ModelSelector(chooser, () => {}, Date.now)));
+  cleanups.push(installModelSelector(new ModelSelector(chooser, record, Date.now)));
 }
 
 function proven(): void {
@@ -299,6 +300,14 @@ describe("a delegated sub-agent's model", () => {
 
     expect(picks("local").filter(Boolean)).toEqual([]);
     expect(picks().filter(Boolean)).toEqual(["new-model"]);
+  });
+
+  it("shows its substitution in every chat's routing view", async () => {
+    const decisions: RoutingDecision[] = [];
+    installSelection((decision) => decisions.push(decision));
+    proven();
+    await delegate(manager());
+    expect(decisions.map((decision) => [decision.model, decision.shared])).toEqual([["new-model", true]]);
   });
 
   it("files its verdict under the model that did the work", async () => {
