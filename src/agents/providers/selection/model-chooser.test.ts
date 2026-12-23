@@ -279,3 +279,75 @@ describe("the choice is held for the conversation", () => {
     expect(lines).toEqual([["Model pick", expect.objectContaining({ seat: "alpha", model: "new-cheap", baseline: "alpha:base-1", substituted: true, label: "strong", n: 6, held: true })]]);
   });
 });
+
+describe("what the asking place may take", () => {
+  const world: World = { passed: [["alpha", "new-cheap"], ["alpha", "new-mid"]], records: [proven("new-cheap"), proven("new-mid")] };
+
+  it("leaves out what it does not allow, a pinned model included", () => {
+    expect(picked(world, { allows: (candidate) => candidate.model !== "new-cheap" })).toBe("alpha:new-mid");
+    const pinned: World = { ...world, settings: { pins: [{ seat: "alpha", model: "new-cheap" }] } };
+    expect(picked(pinned, { allows: (candidate) => candidate.model !== "new-cheap" })).toBeUndefined();
+  });
+
+  it("never costs more than the current model for a cheap tier, and takes the best for a premium one", () => {
+    const dear: World = { passed: [["alpha", "new-dear"]], records: [proven("new-dear")], settings: { priceCeiling: 100 } };
+    expect(picked(dear)).toBe("alpha:new-dear");
+    expect(picked(dear, { tier: "cheap" })).toBeUndefined();
+    const ranked: World = {
+      passed: [["alpha", "new-cheap"], ["alpha", "new-mid"]],
+      records: [record("alpha", "new-cheap", 7, 9), proven("new-mid")],
+    };
+    expect(picked(ranked, { tier: "premium" })).toBe("alpha:new-mid");
+  });
+
+  it("keeps a local tier on local seats", () => {
+    expect(picked(world, { tier: "local" })).toBeUndefined();
+  });
+
+  it("takes only a model known to see images when the work needs it", () => {
+    expect(picked(world, { vision: true })).toBeUndefined();
+  });
+});
+
+describe("the trial", () => {
+  const passed: Array<[string, string]> = [["alpha", "new-cheap"], ["alpha", "new-mid"]];
+  const tried = (world: World, request: Partial<ChoiceRequest> = {}) => {
+    const pick = chooser(world).trial({ ...ask, ...request });
+    return pick && `${pick.seat}:${pick.model}`;
+  };
+
+  it("finishes the newcomer with the most verdicts before starting another", () => {
+    expect(tried({ passed, records: [record("alpha", "new-mid", 2, 3)] })).toBe("alpha:new-mid");
+  });
+
+  it("stops at weak, and at ten verdicts without good", () => {
+    const only: Array<[string, string]> = [["alpha", "new-cheap"]];
+    expect(tried({ passed: only, records: [record("alpha", "new-cheap", 0, 4)] })).toBe("alpha:new-cheap");
+    expect(tried({ passed: only, records: [record("alpha", "new-cheap", 0, 5)] })).toBeUndefined();
+    expect(tried({ passed: only, records: [record("alpha", "new-cheap", 5, 9)] })).toBe("alpha:new-cheap");
+    expect(tried({ passed: only, records: [record("alpha", "new-cheap", 5, 10)] })).toBeUndefined();
+  });
+
+  it("never takes one of the owner's own models, a model over the limits, or a paid one while a free seat is live", () => {
+    expect(tried({})).toBeUndefined();
+    expect(tried({ passed, settings: { exclude: ["new-*"] } })).toBeUndefined();
+    expect(tried({ passed, settings: { pins: [{ seat: "alpha", model: "base-1" }] } })).toBeUndefined();
+    const free: World = { seats: [{ seat: "alpha", configuredModel: "own-free" }], passed: [["alpha", "new-cheap"]] };
+    expect(tried(free, { baseline: { seat: "alpha", model: "own-free" } })).toBeUndefined();
+  });
+
+  it("takes every fifth low-risk pick of a kind, and no other pick", () => {
+    const selector = new ModelSelector(chooser({ passed: [["alpha", "new-cheap"]] }), () => {}, () => now);
+    const providers: PickedProviders = { buildPickedProvider: () => null };
+    const turn = (trial: boolean, kind: ChoiceRequest["kind"] = "implementation", role: ChoiceRequest["role"] = "worker") =>
+      selector.substitute(providers, { kind, role, seat: "alpha", model: "base-1", held: false, trial })?.pick.model;
+
+    expect(Array.from({ length: 20 }, () => turn(false)).filter(Boolean)).toEqual([]);
+    const low = Array.from({ length: 10 }, () => [turn(true), turn(true, "analysis")]);
+    expect(low.map(([first]) => first)).toEqual([
+      undefined, undefined, undefined, undefined, "new-cheap", undefined, undefined, undefined, undefined, "new-cheap",
+    ]);
+    expect(low.filter(([, second]) => second === "new-cheap")).toHaveLength(2);
+    expect(Array.from({ length: 10 }, () => turn(true, "review", "unmeasured")).filter(Boolean)).toEqual([]);
+  });
+});

@@ -40,11 +40,13 @@ export function taskAwareProvider(
   options?: TaskAwareOptions,
 ): IAIProvider | null {
   let modelId = options?.modelId;
-  const substitution = options?.pinned === true ? undefined : options?.substitution;
+  // An assigned run is pinned to its pick, and still falls back to what it stood in for.
+  const substitution = options?.pinned === true && !options.substitution?.assigned ? undefined : options?.substitution;
   if (substitution && substitution.pick.seat === primaryName && substitution.pick.model === modelId) {
     const { pick, baseline } = substitution;
     if (!failedInConversation(pick.seat, pick.model)) {
-      return seats.buildPickedProvider?.(pick, baseline, rankedSeats(router, task, phase, options?.identityKey)) ?? null;
+      const rest = substitution.assigned ? [] : rankedSeats(router, task, phase, options?.identityKey);
+      return seats.buildPickedProvider?.(pick, baseline, rest) ?? null;
     }
     // It failed this conversation: the turn goes to what it stood in for.
     primaryName = baseline.seat;

@@ -101,12 +101,25 @@ interface Worker {
 export class ModelVerdicts {
   /** run → who did its latest work. In memory: verification follows in the same process. */
   private readonly workers = new Map<string, Worker>();
+  /** run → the kind of work it was assigned as, where a choice was made for it. */
+  private readonly kinds = new Map<string, WorkloadType>();
 
   constructor(
     private readonly roster: ModelRoster,
     private readonly isSeat: (seat: string) => boolean,
     private readonly now: () => number,
   ) {}
+
+  noteRunKind(run: string, kind: WorkloadType): void {
+    this.kinds.delete(run);
+    this.kinds.set(run, kind);
+    if (this.kinds.size > REMEMBERED_RUNS) this.kinds.delete(this.kinds.keys().next().value!);
+  }
+
+  /** Who did the run's latest work; undefined when that is not known exactly. */
+  workerOf(run: string): { readonly seat: string; readonly model: string } | undefined {
+    return this.workers.get(run);
+  }
 
   noteTrace(trace: ExecutionTrace): void {
     const run = trace.taskRunId;
@@ -115,7 +128,7 @@ export class ModelVerdicts {
     const exact = this.exactModel(trace);
     this.workers.delete(run);
     if (!exact) return;
-    this.workers.set(run, { ...exact, kind: TASK_TYPE_TO_WORKLOAD[trace.task.type] });
+    this.workers.set(run, { ...exact, kind: this.kinds.get(run) ?? TASK_TYPE_TO_WORKLOAD[trace.task.type] });
     if (this.workers.size > REMEMBERED_RUNS) this.workers.delete(this.workers.keys().next().value!);
   }
 
@@ -123,7 +136,8 @@ export class ModelVerdicts {
     const success = judgedOutcome(outcome);
     const exact = this.exactModel(outcome);
     if (success === undefined || !exact || !outcome.taskRunId) return;
-    this.file({ ...exact, kind: TASK_TYPE_TO_WORKLOAD[outcome.task.type], run: outcome.taskRunId, success });
+    const kind = this.kinds.get(outcome.taskRunId) ?? TASK_TYPE_TO_WORKLOAD[outcome.task.type];
+    this.file({ ...exact, kind, run: outcome.taskRunId, success });
   }
 
   /** A verifier's pass or fail replaces what the run's worker said of itself. */
@@ -198,6 +212,8 @@ function safely(note: (verdicts: ModelVerdicts) => void): void {
   }
 }
 
+export const noteRunKind = (run: string, kind: WorkloadType): void => safely((verdicts) => verdicts.noteRunKind(run, kind));
+export const workerOfRun = (run: string): { readonly seat: string; readonly model: string } | undefined => active?.workerOf(run);
 export const noteModelTrace = (trace: ExecutionTrace): void => safely((verdicts) => verdicts.noteTrace(trace));
 export const noteModelOutcome = (outcome: PhaseOutcome): void => safely((verdicts) => verdicts.noteOutcome(outcome));
 export const noteNodeVerification = (run: string, success: boolean): void =>

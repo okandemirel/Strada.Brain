@@ -11,7 +11,8 @@ import type { WorkloadType } from "../provider-behavioral-profiles.js";
 import type { IAIProvider } from "../provider.interface.js";
 import type { ChainMember } from "../provider-registry.js";
 import { ConversationHolds, conversationKey, seatModelKey, selectionRun } from "./conversation-hold.js";
-import type { ChoiceRole, ModelChooser, ModelPick, SeatModel } from "./model-chooser.js";
+import type { ChoiceRequest, ChoiceRole, ModelChooser, ModelPick, SeatModel } from "./model-chooser.js";
+import { TrialCounter } from "./trial-policy.js";
 
 /** What a place asks of its provider manager; one without `buildPickedProvider` is left alone. */
 export interface PickedProviders {
@@ -33,26 +34,51 @@ export interface SubstitutionRequest {
   readonly held?: boolean;
   /** Lets the dashboard's routing view show the choice. */
   readonly task?: TaskClassification;
+  readonly allows?: ChoiceRequest["allows"];
+  readonly tier?: ChoiceRequest["tier"];
+  readonly vision?: boolean;
+  /** Low-risk work (a cheap delegation, an unflagged node): every fifth such pick of a kind is a trial. */
+  readonly trial?: boolean;
+  /** Chosen for a run that has not started, so the rule against switching inside a run does not apply. */
+  readonly ownRun?: boolean;
 }
 
 export interface Substitution {
   readonly pick: ModelPick;
   readonly baseline: SeatModel;
+  /** Chosen when the run was assigned: it runs the pick and then the baseline, nothing else. */
+  readonly assigned?: boolean;
 }
+
+/** Assigned runs remembered until they start. */
+const ASSIGNED_RUNS = 1000;
 
 export class ModelSelector {
   private readonly holds: ConversationHolds<ModelPick>;
+  private readonly trials = new TrialCounter();
+  private readonly runs = new Map<string, Substitution>();
 
   constructor(
-    private readonly chooser: Pick<ModelChooser, "choose">,
+    private readonly chooser: Pick<ModelChooser, "choose" | "trial">,
     private readonly record: (decision: RoutingDecision) => void,
     private readonly now: () => number,
   ) {
     this.holds = new ConversationHolds(now);
   }
 
+  assign(run: string, substitution: Substitution): void {
+    this.runs.delete(run);
+    this.runs.set(run, { ...substitution, assigned: true });
+    if (this.runs.size > ASSIGNED_RUNS) this.runs.delete(this.runs.keys().next().value!);
+  }
+
+  assignment(run: string): Substitution | undefined {
+    return this.runs.get(run);
+  }
+
   substitute(providers: PickedProviders, request: SubstitutionRequest): Substitution | undefined {
-    if (!providers.buildPickedProvider || providers.choosesModels === false || selectionRun()?.delegated) return undefined;
+    if (!providers.buildPickedProvider) return undefined;
+    if (!request.ownRun && (providers.choosesModels === false || selectionRun()?.delegated)) return undefined;
     const active = request.identityKey === undefined ? undefined : providers.getActiveInfo?.(request.identityKey);
     if (active?.selectionMode === "strada-hard-pin") return undefined;
     const model = request.model
@@ -65,7 +91,10 @@ export class ModelSelector {
     let decided = false;
     const decide = (failed?: ReadonlySet<string>): ModelPick | undefined => {
       decided = true;
-      return this.chooser.choose({ kind: request.kind, role, baseline, failed });
+      const { kind, allows, tier, vision } = request;
+      const choice: ChoiceRequest = { kind, role, baseline, failed, allows, tier, vision };
+      const due = request.trial === true && role === "worker" && this.trials.due(kind);
+      return (due ? this.chooser.trial(choice) : undefined) ?? this.chooser.choose(choice);
     };
     const signature = active ? `${active.selectionMode ?? ""}:${active.providerName}:${active.model}` : "";
     const pick = key === undefined ? decide() : this.holds.choose(key, signature, seatModelKey(baseline.seat, baseline.model), decide);
@@ -152,6 +181,10 @@ export function pickedMembers(pick: ModelPick, baseline: SeatModel, seats: reado
   for (const other of seats) if (other !== baseline.seat) members.push({ seat: other });
   return members;
 }
+
+export const selectorInstalled = (): boolean => active !== undefined;
+export const assignRun = (run: string, substitution: Substitution): void => active?.assign(run, substitution);
+export const assignmentOf = (run: string): Substitution | undefined => active?.assignment(run);
 
 export const noteMemberFailed = (seat: string, model: string): void => active?.memberFailed(seat, model);
 export const failedInConversation = (seat: string, model: string): boolean => active?.failedHere(seat, model) ?? false;

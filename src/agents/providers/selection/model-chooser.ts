@@ -14,6 +14,7 @@ import type { ModelShapeFacts } from "./model-shape.js";
 import type { ModelRecord, VerdictRecord } from "./model-verdicts.js";
 import { blended, type OwnerLimits } from "./owner-limits.js";
 import type { ProbeSeats } from "./probe-seats.js";
+import { byTrialOrder, stillOnTrial } from "./trial-policy.js";
 
 /** A newcomer may score this much under the baseline and still replace it. */
 const NEWCOMER_MARGIN = 0.05;
@@ -37,6 +38,12 @@ export interface ChoiceRequest {
   readonly baseline: SeatModel;
   /** seatModelKey of the models that already failed this conversation. */
   readonly failed?: ReadonlySet<string>;
+  /** What the asking place may not take: a reviewed worker's seat, say. */
+  readonly allows?: (candidate: SeatModel) => boolean;
+  /** The delegation tier asked for: cheap never costs more, premium takes the best, local stays local. */
+  readonly tier?: "local" | "cheap" | "standard" | "premium";
+  /** The work needs to see images. */
+  readonly vision?: boolean;
 }
 
 export interface ModelPick extends SeatModel {
@@ -58,7 +65,7 @@ export interface ChooserDeps {
   readonly roster: Pick<ModelRoster, "list" | "benchedUntil">;
   readonly records: () => readonly ModelRecord[];
   readonly price: (seat: string, model: string) => ModelRates | undefined;
-  readonly facts: (seat: string, model: string) => Pick<ModelShapeFacts, "contextWindow" | "supportsVision"> | undefined;
+  readonly facts: (seat: string, model: string) => Pick<ModelShapeFacts, "contextWindow" | "supportsVision" | "releaseDate"> | undefined;
   /** The seat passes the health gate. */
   readonly available: (seat: string) => boolean;
   readonly weights: () => RoutingWeights;
@@ -81,7 +88,8 @@ export class ModelChooser {
     const baselineKey = seatModelKey(baseline.seat, baseline.model);
     const pins = this.deps.limits.pinnedModels(baseline.seat);
     if (pins.length > 0 && !pins.some((model) => seatModelKey(baseline.seat, model) === baselineKey)) {
-      const model = pins.find((pin) => !failed.has(seatModelKey(baseline.seat, pin)));
+      const model = pins.find((pin) => !failed.has(seatModelKey(baseline.seat, pin))
+        && request.allows?.({ seat: baseline.seat, model: pin }) !== false);
       return model === undefined ? undefined : this.pick({ seat: baseline.seat, model, newcomer: false }, "MODEL_PINS pins the seat to it");
     }
     // A pinned seat running its pin is not replaced from elsewhere either.
@@ -105,23 +113,16 @@ export class ModelChooser {
       if (key === baselineKey || failed.has(key) || !proven(verdicts)) return false;
       // Another of the owner's own models replaces only a baseline measured weak.
       if (candidate.newcomer ? verdicts.score < ownScore - NEWCOMER_MARGIN : own?.label !== "weak") return false;
-      return this.usable(candidate) && this.capableAs(candidate, baseline);
+      return this.fits(candidate, request);
     });
     if (qualified.length === 0) return undefined;
-
-    // A paid model never takes over while a free seat is live.
-    const everyone: SeatModel[] = [baseline, ...candidates.filter((c) => !c.newcomer), ...qualified];
-    const { chosen } = this.freeFirst.split(
-      everyone,
-      everyone.filter((entry) => this.deps.available(entry.seat)),
-      (entry) => ({ name: entry.seat, model: entry.model }),
-    );
-    const open = qualified.filter((candidate) => chosen.includes(candidate));
+    const open = this.freeSeatsOnly(baseline, candidates, qualified);
     const weights = this.deps.weights();
     const ceiling = this.deps.limits.ceiling().value;
     const worth = (candidate: Candidate): number => {
       const price = this.deps.price(candidate.seat, candidate.model);
       const share = price === undefined ? 1 : ceiling > 0 ? Math.min(blended(price) / ceiling, 1) : blended(price) > 0 ? 1 : 0;
+      if (request.tier === "premium") return judged(candidate)!.score;
       return weights.capabilityWeight * judged(candidate)!.score + weights.costWeight * (1 - share);
     };
     // The sort is stable, so a tie goes to configured order.
@@ -132,6 +133,49 @@ export class ModelChooser {
       ? `${verdicts.label} on ${request.role === "worker" ? request.kind : "all work"}, and the current model is not measured better`
       : `${verdicts.label}, and the current model is weak`;
     return this.pick(best, why, verdicts);
+  }
+
+  /** The newcomer whose turn it is to be tried on this kind of work; undefined when none is. */
+  trial(request: ChoiceRequest): ModelPick | undefined {
+    const { baseline, kind } = request;
+    if (this.deps.limits.pinnedModels(baseline.seat).length > 0) return undefined;
+    const records = new Map(this.deps.records().map((record) => [seatModelKey(record.seat, record.model), record]));
+    const candidates = this.candidates();
+    const waiting = candidates.flatMap((candidate) => {
+      const key = seatModelKey(candidate.seat, candidate.model);
+      const verdicts = records.get(key)?.kinds[kind];
+      if (!candidate.newcomer || key === seatModelKey(baseline.seat, baseline.model) || request.failed?.has(key)) return [];
+      if (!stillOnTrial(verdicts) || !this.fits(candidate, request)) return [];
+      const releaseDate = this.deps.facts(candidate.seat, candidate.model)?.releaseDate;
+      return [{ ...candidate, verdicts, n: verdicts?.n ?? 0, releaseDate }];
+    });
+    const next = this.freeSeatsOnly(baseline, candidates, waiting).sort(byTrialOrder)[0];
+    return next && this.pick(next, `trial: ${next.n} verdicts on ${kind}, and this is low-risk work`, next.verdicts);
+  }
+
+  /** Live, unbenched, able to do what the current model can, and allowed for this asking place and tier. */
+  private fits(candidate: SeatModel, request: ChoiceRequest): boolean {
+    const { baseline, tier } = request;
+    if (request.allows?.(candidate) === false) return false;
+    if (tier === "local" && candidate.seat !== "ollama") return false;
+    if (tier === "cheap") {
+      const price = this.deps.price(candidate.seat, candidate.model);
+      const own = this.deps.price(baseline.seat, baseline.model);
+      if (!price || blended(price) > (own ? blended(own) : 0)) return false;
+    }
+    if (request.vision && this.deps.facts(candidate.seat, candidate.model)?.supportsVision !== true) return false;
+    return this.usable(candidate) && this.capableAs(candidate, baseline);
+  }
+
+  /** A paid model never takes over while a free seat is live. */
+  private freeSeatsOnly<T extends Candidate>(baseline: SeatModel, candidates: readonly Candidate[], qualified: readonly T[]): T[] {
+    const everyone: SeatModel[] = [baseline, ...candidates.filter((c) => !c.newcomer), ...qualified];
+    const { chosen } = this.freeFirst.split(
+      everyone,
+      everyone.filter((entry) => this.deps.available(entry.seat)),
+      (entry) => ({ name: entry.seat, model: entry.model }),
+    );
+    return qualified.filter((candidate) => chosen.includes(candidate));
   }
 
   private pick(candidate: Candidate, why: string, verdicts?: VerdictRecord): ModelPick {
