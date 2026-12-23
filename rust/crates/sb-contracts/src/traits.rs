@@ -220,6 +220,10 @@ pub trait ToolCatalog {
 
 #[async_trait::async_trait(?Send)]
 pub trait CampaignControl {
+    fn follow_requester(
+        &self,
+        msg: crate::channels_channel_messages_interface::IncomingMessage,
+    ) -> Result<(), crate::AppError>;
     async fn try_handle_incoming(
         &self,
         msg: crate::channels_channel_messages_interface::IncomingMessage,
@@ -231,19 +235,6 @@ pub trait UpdateControl {
     async fn request_immediate_check(
         &self,
     ) -> Result<crate::core_auto_updater::UpdateCheckResult, crate::AppError>;
-}
-
-#[async_trait::async_trait(?Send)]
-pub trait DaemonControl {
-    fn approval_queue(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn notification_router(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn digest_reporter(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn consolidation_engine(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn heartbeat_loop(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn storage(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn budget_tracker(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn agent_manager(&self) -> std::rc::Rc<dyn std::any::Any>;
-    fn tier_router(&self) -> std::rc::Rc<dyn std::any::Any>;
 }
 
 #[derive(Clone)]
