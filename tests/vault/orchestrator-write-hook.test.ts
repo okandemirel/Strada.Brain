@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { applyWriteHookToToolResult } from '../../src/agents/orchestrator.js';
+import { applyWriteHookToToolResult } from '../../src/agents/orchestrator-free-helpers.js';
 
 describe('applyWriteHookToToolResult', () => {
   it('invokes hook for Edit tool with path output', async () => {
