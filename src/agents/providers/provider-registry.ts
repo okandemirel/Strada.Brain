@@ -256,8 +256,9 @@ function buildProvider(config: ProviderConfig): IAIProvider {
     throw new Error(`${preset?.label ?? name} provider requires an API key`);
   }
 
-  // Which feed provider prices this seat depends on where it points.
-  recordSeatEndpoint(name, baseUrl);
+  // Which feed provider prices this seat depends on where it points. Only a
+  // configured URL is recorded: a caller that passes none says nothing about it.
+  if (config.baseUrl) recordSeatEndpoint(name, config.baseUrl);
 
   // Use dedicated class if available, otherwise fall back to generic OpenAIProvider
   const ProviderClass = PROVIDER_CLASS_MAP[name];

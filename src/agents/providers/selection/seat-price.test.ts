@@ -71,6 +71,14 @@ describe("price by seat and model", () => {
     opencodeSeat(OPENCODE_ZEN_BASE_URL);
   });
 
+  it("a provider built without a base URL does not move a Go seat back to Zen", () => {
+    opencodeSeat(OPENCODE_GO_BASE_URL);
+    createProvider({ name: "opencode", apiKey: fakeKey("sk-", "seat-price") });
+
+    expect(resolveCostRates("opencode", "seed-large")).toMatchObject({ input: 0.5, output: 2 });
+    opencodeSeat(OPENCODE_ZEN_BASE_URL);
+  });
+
   it("with no row for the gateway the price is unknown, not the maker's", () => {
     expect(service.getSeatPrice("opencode", "seed-maker-only")).toBeUndefined();
     // Billing keeps the seat's own table rate, and routing reads no price.
