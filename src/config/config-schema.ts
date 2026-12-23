@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import { campaignSchemaFields } from "./campaign-settings.js";
+import { modelSchemaFields } from "./model-selection-settings.js";
 import { DEFAULT_BIND_HOST, bindHostSchema } from "./bind-host.js";
 import {
   DEFAULT_STRADA_CORE_REPO_URL,
@@ -259,15 +260,7 @@ export const configSchema = z
 
     // Model Intelligence
     modelIntelligenceEnabled: boolFromString(true),
-    modelIntelligenceRefreshHours: z
-      .string()
-      .transform((s) => parseInt(s, 10))
-      .pipe(z.number().int().min(1).max(168))
-      .prefault("24"),
-    modelIntelligenceDbPath: z.string().default(".strada-memory/model-intelligence.db"),
-    modelIntelligenceProviderSourcesPath: z
-      .string()
-      .default("src/agents/providers/provider-sources.json"),
+    ...modelSchemaFields,
 
     // Memory
     memoryEnabled: boolFromString(true),

@@ -22,6 +22,7 @@ import { getPreset } from "./presets.js";
 import { findRetiredSettings } from "./retired-settings.js";
 import { parseScopeGateMode } from "./scope-gate-mode.js";
 import { campaignConfigFrom, campaignEnvVars, type CampaignEnvVars } from "./campaign-settings.js";
+import { modelConfigFrom, modelEnvVars, type ModelEnvVars } from "./model-selection-settings.js";
 import type { Config } from "./config-types.js";
 import { configSchema } from "./config-schema.js";
 export * from "./config-types.js";
@@ -276,12 +277,7 @@ export function validateConfig(raw: unknown): ConfigValidationResult {
       port: rawConfig.prometheusPort,
     },
 
-    modelIntelligence: {
-      enabled: rawConfig.modelIntelligenceEnabled,
-      refreshHours: rawConfig.modelIntelligenceRefreshHours,
-      dbPath: rawConfig.modelIntelligenceDbPath,
-      providerSourcesPath: rawConfig.modelIntelligenceProviderSourcesPath,
-    },
+    ...modelConfigFrom(rawConfig),
 
     memory: {
       enabled: rawConfig.memoryEnabled,
@@ -823,7 +819,7 @@ export const secretPatterns: SecretPattern[] = [
 /**
  * Raw environment values - all values are strings or undefined
  */
-interface EnvVars extends CampaignEnvVars {
+interface EnvVars extends CampaignEnvVars, ModelEnvVars {
   anthropicApiKey: string | undefined;
   anthropicAuthMode: string | undefined;
   anthropicAuthToken: string | undefined;
@@ -891,10 +887,6 @@ interface EnvVars extends CampaignEnvVars {
   ollamaBaseUrl: string | undefined;
   prometheusEnabled: string | undefined;
   prometheusPort: string | undefined;
-  modelIntelligenceEnabled: string | undefined;
-  modelIntelligenceRefreshHours: string | undefined;
-  modelIntelligenceDbPath: string | undefined;
-  modelIntelligenceProviderSourcesPath: string | undefined;
   memoryEnabled: string | undefined;
   memoryDbPath: string | undefined;
   memoryBackend: string | undefined;
@@ -1327,10 +1319,7 @@ function loadFromEnv(env: Record<string, string | undefined>): EnvVars {
     ollamaBaseUrl: env["OLLAMA_BASE_URL"],
     prometheusEnabled: env["ENABLE_PROMETHEUS"],
     prometheusPort: env["PROMETHEUS_PORT"],
-    modelIntelligenceEnabled: env["MODEL_INTELLIGENCE_ENABLED"],
-    modelIntelligenceRefreshHours: env["MODEL_INTELLIGENCE_REFRESH_HOURS"],
-    modelIntelligenceDbPath: env["MODEL_INTELLIGENCE_DB_PATH"],
-    modelIntelligenceProviderSourcesPath: env["MODEL_INTELLIGENCE_PROVIDER_SOURCES_PATH"],
+    ...modelEnvVars(env),
     memoryEnabled: env["MEMORY_ENABLED"],
     memoryDbPath: env["MEMORY_DB_PATH"],
     memoryBackend: env["MEMORY_BACKEND"],

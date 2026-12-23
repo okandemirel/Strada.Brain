@@ -23,6 +23,7 @@ import type {
   ToolChainConfig,
 } from "./subsystem-config-types.js";
 import type { CampaignConfig, CampaignEnvVarName } from "./campaign-settings.js";
+import type { ModelEnvVarName } from "./model-selection-settings.js";
 
 // =============================================================================
 // ENVIRONMENT VARIABLE TYPES
@@ -314,11 +315,8 @@ export type EnvVarName =
   // Daemon Full Autonomy
   | "STRADA_DAEMON_FULL_AUTONOMY"
 
-  // Model Intelligence Service
-  | "MODEL_INTELLIGENCE_ENABLED"
-  | "MODEL_INTELLIGENCE_REFRESH_HOURS"
-  | "MODEL_INTELLIGENCE_DB_PATH"
-  | "MODEL_INTELLIGENCE_PROVIDER_SOURCES_PATH"
+  // Model Intelligence Service and model selection
+  | ModelEnvVarName
 
   // Provider Routing
   | "ROUTING_PRESET"
