@@ -47,10 +47,11 @@ pub const TYPESCRIPT: LanguageFn = unsafe { LanguageFn::from_raw(ffi::tree_sitte
 /// surrogate pair that straddles the end of a chunk is lexed as two lone halves.
 pub const CHUNK_UNITS: usize = 5119;
 
-/// The most a parse may hold at once: the size the heap of `web-tree-sitter.wasm` cannot grow
-/// past. The bytes counted here are native ones, which are close to those of the WebAssembly
-/// build but not equal, so near the limit (about 1.8 to 2 GiB) one gives up and the other not.
-pub const MEMORY_LIMIT: usize = 1 << 31;
+/// The most a parse may hold at once, 2.5 GiB. It stands for the 2 GiB that the heap of
+/// `web-tree-sitter.wasm` cannot grow past: what holds pointers is larger here, and inputs Node
+/// still parses were measured at up to 1.17 times 2 GiB. The margin goes one way: some inputs
+/// that Node gives up on are parsed here.
+pub const MEMORY_LIMIT: usize = 5 << 29;
 
 /// What `web-tree-sitter` throws when the parser needs more than its heap holds. Text such as
 /// `a<a<a<`, a few tens of kilobytes of it, needs memory that grows with its length squared.

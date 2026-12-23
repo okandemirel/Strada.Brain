@@ -386,6 +386,8 @@ async function parseAlone(lang: TreeSitterLang, name: string, parts: Parts) {
 await parseAlone("csharp", "generics left open, odd end", [["a<", 3000], ["a", 1]]);
 // Parsed: about 1.8 GiB.
 await parseAlone("csharp", "generics left open", [["a<", 12_500]]);
+// Parsed, though the port counts 2.3 GiB for it: what holds native pointers is larger here.
+await parseAlone("csharp", "tuples left open, 2 MiB", [["(a,", 699_050], ["(a", 1]]);
 // Refused.
 for (const pairs of [15_000, 25_000, 1_048_576]) {
   await parseAlone("csharp", "too many generics left open", [["a<", pairs]]);
