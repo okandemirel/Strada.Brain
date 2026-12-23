@@ -103,6 +103,13 @@ describe("the supervisor stage", () => {
     expect(assignmentOf("task-1:n4")).toMatchObject({ assigned: true, pick: { seat: "gamma", model: "g-1" }, baseline: { model: "a-1" } });
   });
 
+  it("asks for a reviewing node as an unmeasured role, never as a trial", () => {
+    built().providerAssigner.assignNodes(
+      [node("r1", "Review the lantern counter code")], 1, { taskRunId: "task-3", chatId: "chat-1" },
+    );
+    expect(asked).toMatchObject([{ role: "unmeasured", kind: "review", trial: false }]);
+  });
+
   it("assigns as before when the chooser names nothing", () => {
     const nodes = [node("n1", "Create the lantern counter")];
     const assigner = built().providerAssigner;

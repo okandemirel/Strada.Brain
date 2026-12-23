@@ -272,4 +272,14 @@ describe("a delegated sub-agent's model", () => {
     await delegate(sub);
     expect(filed()).toEqual([`${SEAT}:own-model:analysis:true`, `${SEAT}:new-model:analysis:true`]);
   });
+
+  it("gives a review the reviewing rules: a short strong record takes other work and no review", async () => {
+    installSelection();
+    const verdicts = recordOf(Array.from({ length: 6 }, () => ({ success: true })));
+    records = [{ seat: SEAT, model: "new-model", kinds: { analysis: verdicts, review: verdicts }, pooled: verdicts }];
+    const sub = manager();
+
+    expect(new Set(await delegate(sub, "file_summary"))).toEqual(new Set(["new-model"]));
+    expect(new Set(await delegate(sub, "code_review"))).toEqual(new Set(["own-model"]));
+  });
 });

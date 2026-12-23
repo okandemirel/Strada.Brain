@@ -194,7 +194,7 @@ describe("a substituted model, from boot to the wire", () => {
     await orchestrator.dispose?.();
   }, 90_000);
 
-  it("is not asked for a supervisor node, which is not chosen for yet", async () => {
+  it("is not substituted inside a supervisor node's own turns: a node is chosen for before its run", async () => {
     const orchestrator = orchestratorFor(harness("auto", { newcomer: true }));
 
     expect(await message(orchestrator, "owner", "supervisor-node")).not.toContain(NEWCOMER);
