@@ -144,5 +144,5 @@ fn matches_what_the_libraries_match() {
         }
     }
     let report = assert_replay(&fixture, run);
-    assert!(report.total > 6490, "{}", report.total);
+    assert!(report.total > 6510, "{}", report.total);
 }

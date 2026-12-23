@@ -1,5 +1,7 @@
 //! `brace-expansion` 5 with `balanced-match`, and `minimatch.braceExpand` in front of it.
 
+use std::collections::HashSet;
+
 use crate::number::number_to_string;
 
 /// The default `braceExpandMax`.
@@ -10,10 +12,13 @@ const MAX_REWRITES: usize = 1_000;
 
 /// What the escaped characters are stood in for while braces are read, each with the escape it
 /// replaces and the character it becomes. The original tells them from the text by a random
-/// number; here by a run of `\u{1}` longer than any in the text.
+/// number; here by a character the pattern does not hold, so an expansion, which only joins
+/// pieces of the pattern and ASCII, cannot spell one.
 fn stand_ins(pattern: &str) -> [(&'static str, String, &'static str); 5] {
-    let longest = pattern.split(|c| c != '\u{1}').map(crate::len16).max();
-    let mark = "\u{1}".repeat(longest.unwrap_or(0) + 1);
+    let held: HashSet<char> = pattern.chars().filter(|c| !c.is_ascii()).collect();
+    let private_use = '\u{e000}';
+    let mark = (private_use..=char::MAX).find(|c| !held.contains(c));
+    let mark = mark.unwrap_or(private_use);
     [
         ("\\\\", "SLASH", "\\"),
         ("\\{", "OPEN", "{"),

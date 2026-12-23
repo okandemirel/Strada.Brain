@@ -416,7 +416,7 @@ fn parses_but_for_its_host(url: &str) -> Option<bool> {
     let after_user = authority.rsplit('@').next()?;
     let host = after_user.split(':').next()?;
     lookalike_host(host)?;
-    // `host` is a piece of `url`.
+    // `host` is a slice of `url`, so the distance between their starts is where it sits.
     let start = (host.as_ptr() as usize).checked_sub(url.as_ptr() as usize)?;
     let (before, rest) = url.split_at_checked(start)?;
     let after = rest.strip_prefix(host)?;

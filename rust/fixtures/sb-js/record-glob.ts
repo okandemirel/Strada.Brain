@@ -174,4 +174,17 @@ const spelled = ["SLASH", "OPEN", "CLOSE", "COMMA", "PERIOD"].flatMap((name) => 
 for (const [i, pattern] of spelled.entries()) {
   record.case(`brace stand-in ${i}`, "brace", [pattern, null], () => braceExpand(pattern));
 }
+// The same, assembled by the expansion out of runs the pattern holds apart.
+const joined = ["SLASH", "OPEN", "CLOSE", "COMMA", "PERIOD"].flatMap((name) => {
+  const head = `\0${name}\u0001`;
+  return [
+    `${head}{\u0001,a}\0`,
+    `{${head},a}{\u0001,b}\0`,
+    `${head}{}{\u0001,a}{\u0001,b}\0`,
+    `{\\},x}${head}{\u0001,a}\0`,
+  ];
+});
+for (const [i, pattern] of joined.entries()) {
+  record.case(`brace assembled ${i}`, "brace", [pattern, null], () => braceExpand(pattern));
+}
 record.write();
