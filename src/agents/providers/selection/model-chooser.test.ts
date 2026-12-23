@@ -375,6 +375,16 @@ describe("the trial", () => {
     expect(tried({ passed: only, records: [current, record("alpha", "new-cheap", 24, 30)] })).toBeUndefined();
   });
 
+  it("gives a model that files no verdict thirty turns on a kind, then the next one its turn", () => {
+    const same = chooser({ passed });
+    const turns = Array.from({ length: 62 }, () => same.trial(ask)?.model);
+    expect(new Set(turns.slice(0, 30)).size).toBe(1);
+    expect(new Set(turns.slice(30, 60)).size).toBe(1);
+    expect(turns[30]).not.toBe(turns[0]);
+    expect(turns.slice(60)).toEqual([undefined, undefined]);
+    expect(same.trial({ ...ask, kind: "analysis" })).toBeDefined();
+  });
+
   it("never takes one of the owner's own models, a model over the limits, or a paid one while a free seat is live", () => {
     expect(tried({})).toBeUndefined();
     expect(tried({ passed, settings: { exclude: ["new-*"] } })).toBeUndefined();

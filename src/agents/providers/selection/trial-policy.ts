@@ -2,7 +2,8 @@
  * The trial (design section 5): a passed newcomer has no record, so it is tried
  * on low-risk work only. Every fifth low-risk pick of a kind goes to one trial
  * model, until its record lets it replace the current model, is weak, is still
- * mixed after ten verdicts, or holds as many verdicts as a record counts.
+ * mixed after ten verdicts, holds as many verdicts as a record counts, or has
+ * had that many turns since the boot.
  *
  * Only a cheap-tier delegation and a supervisor node whose task names no risk
  * ask for one. A task run made from a chat message never does: every message is a
@@ -15,6 +16,8 @@ import type { VerdictRecord } from "./model-verdicts.js";
 
 export const TRIAL_EVERY = 5;
 export const TRIAL_MAX_VERDICTS = 10;
+/** A model that keeps filing nothing stays unproven: its turns on a kind end here, until a restart. */
+export const TRIAL_MAX_RUNS = MAX_EFFECTIVE_SAMPLES;
 
 /** Counts the low-risk picks of each kind. In memory: a restart starts the count again. */
 export class TrialCounter {

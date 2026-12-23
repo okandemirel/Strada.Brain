@@ -91,7 +91,11 @@ describe("a substituted newcomer that fails", () => {
       attemptMeta: [{ provider: SEAT, model: "own-model" }],
     });
     await expect(chain.chat("sys", [], [])).rejects.toThrow("not found");
+    await expect(chain.chat("sys", [], [])).rejects.toThrow("not found");
     expect(stale).toEqual([SEAT]);
+    now += HOUR;
+    await expect(chain.chat("sys", [], [])).rejects.toThrow("not found");
+    expect(stale).toEqual([SEAT, SEAT]);
   });
 
   it("is benched by the third empty or broken answer in a row, not the first", async () => {

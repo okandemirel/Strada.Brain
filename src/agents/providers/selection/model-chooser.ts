@@ -14,7 +14,7 @@ import type { ModelShapeFacts } from "./model-shape.js";
 import type { ModelRecord, VerdictRecord } from "./model-verdicts.js";
 import { blended, type OwnerLimits } from "./owner-limits.js";
 import type { ProbeSeats } from "./probe-seats.js";
-import { byTrialOrder, stillOnTrial } from "./trial-policy.js";
+import { byTrialOrder, stillOnTrial, TRIAL_MAX_RUNS } from "./trial-policy.js";
 
 /** A newcomer may score this much under the baseline and still replace it. */
 const NEWCOMER_MARGIN = 0.05;
@@ -90,6 +90,8 @@ function barOf(own: VerdictRecord | undefined): number {
 
 export class ModelChooser {
   private readonly freeFirst = new FreeSeatsFirst("model selection");
+  /** Trial turns given since the boot, by model and kind. */
+  private readonly tried = new Map<string, number>();
 
   constructor(private readonly deps: ChooserDeps) {}
 
@@ -193,12 +195,16 @@ export class ModelChooser {
       const key = seatModelKey(candidate.seat, candidate.model);
       const verdicts = records.get(key)?.kinds[kind];
       if (!candidate.newcomer || key === seatModelKey(baseline.seat, baseline.model) || request.failed?.has(key)) return [];
+      if ((this.tried.get(`${key}\u0000${kind}`) ?? 0) >= TRIAL_MAX_RUNS) return [];
       if (!stillOnTrial(verdicts, bar) || !this.fits(candidate, request)) return [];
       const releaseDate = this.deps.facts(candidate.seat, candidate.model)?.releaseDate;
       return [{ ...candidate, verdicts, n: verdicts?.n ?? 0, releaseDate }];
     });
     const next = this.freeSeatsOnly(baseline, candidates, waiting).sort(byTrialOrder)[0];
-    return next && this.pick(next, `trial: ${next.n} verdicts on ${kind}, and this is low-risk work`, next.verdicts);
+    if (!next) return undefined;
+    const turn = `${seatModelKey(next.seat, next.model)}\u0000${kind}`;
+    this.tried.set(turn, (this.tried.get(turn) ?? 0) + 1);
+    return this.pick(next, `trial: ${next.n} verdicts on ${kind}, and this is low-risk work`, next.verdicts);
   }
 
   /** Live, unbenched, able to do what the current model can, and allowed for this asking place and tier. */

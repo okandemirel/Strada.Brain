@@ -75,6 +75,8 @@ let refusal: { status: number; message: string } | undefined;
 /** The model of every request, in order; probe calls apart from the agent's. */
 let probed: string[] = [];
 let asked: string[] = [];
+/** Of those, the turns that may use tools: the work itself. */
+let worked: string[] = [];
 
 type Body = { model: string; stream?: boolean; tools?: unknown[]; messages: Array<{ role: string; content?: unknown }> };
 
@@ -133,6 +135,7 @@ async function account(req: IncomingMessage, res: ServerResponse): Promise<void>
   const body = await bodyOf(req);
   const probe = JSON.stringify(body.messages[0]).includes("capability check");
   (probe ? probed : asked).push(body.model);
+  if (!probe && body.tools?.length) worked.push(body.model);
   if (!listed.includes(body.model)) return send(res, 404, { error: { message: "model not found" } });
   if (!probe && refusal && body.model === NEWCOMER) {
     return send(res, refusal.status, { error: { message: refusal.message } });
@@ -450,6 +453,15 @@ describe("the scripted run", () => {
     expect(await delegate(IMPLEMENT)).not.toContain(NEWCOMER);
     vi.setSystemTime(Date.now() + 2 * HOUR);
     expect(await delegate(IMPLEMENT)).toContain(NEWCOMER);
+
+    // The account stops serving the configured model: no turn of the work asks it again. (The
+    // sub-agent's own reviewer calls still name it; they fail and the run goes on.)
+    listed = [NEWCOMER];
+    await catalog.refresh();
+    worked = [];
+    await delegate(IMPLEMENT);
+    expect(new Set(worked)).toEqual(new Set([NEWCOMER]));
+
     await relist([CONFIGURED], "gone");
     expect(await delegate(IMPLEMENT)).not.toContain(NEWCOMER);
     expect(await node(IMPLEMENT)).not.toContain(NEWCOMER);

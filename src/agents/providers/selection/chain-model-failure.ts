@@ -270,6 +270,8 @@ export function recordClassifiedFailure(
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
+/** How often a refused configured model may have its seat's list read again. */
+const STALE_EVERY_MS = 10 * MINUTE_MS;
 /** For a rate or quota refusal that did not say how long to wait. */
 const REFUSED_BENCH_MS = 45 * MINUTE_MS;
 
@@ -315,10 +317,16 @@ export function rosterBenches(
   now: () => number,
   listIsStale: (seat: string) => void,
 ): ModelBenches {
+  // A configured model is not benched: without this every refused call would read the list.
+  const read = new Map<string, number>();
   return {
     benched: (seat, model) => roster.benchedUntil(seat, model, now()) !== undefined,
     answered: (seat, model) => roster.clearStrikes(seat, model),
-    stale: listIsStale,
+    stale: (seat) => {
+      if (now() - (read.get(seat) ?? -Infinity) < STALE_EVERY_MS) return;
+      read.set(seat, now());
+      listIsStale(seat);
+    },
     failed: (seat, model, failure) => {
       const until = failure.kind === "bench"
         ? roster.bench(seat, model, failure.ms, failure.reason, now())
