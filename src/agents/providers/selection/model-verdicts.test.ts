@@ -212,3 +212,18 @@ describe("a verification of a run's work", () => {
     expect(counts()).toEqual([]);
   });
 });
+
+describe("a run that was chosen for", () => {
+  it("files its verdicts under the kind it was chosen for, not the one its prompt reads as", () => {
+    const { verdicts, outcome, trace } = setup();
+    verdicts.noteRunKind("run-1", "analysis");
+
+    trace();
+    outcome();
+    verdicts.noteVerification("run-1", false);
+
+    const [record] = verdicts.records();
+    expect(Object.keys(record!.kinds)).toEqual(["analysis"]);
+    expect(record!.kinds.analysis).toMatchObject({ successes: 0, n: 1 });
+  });
+});

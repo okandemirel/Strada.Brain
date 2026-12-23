@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ProviderRouter } from "../../../agent-core/routing/provider-router.js";
 import { ROUTING_PRESETS } from "../../../agent-core/routing/routing-presets.js";
 import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
 import { DEFAULT_TASK_CONFIG } from "../../../config/config-types.js";
@@ -24,10 +25,11 @@ import type { DelegationConfig, ModelTier } from "../../multi/delegation/delegat
 import { TierRouter } from "../../multi/delegation/tier-router.js";
 import { ProviderHealthRegistry } from "../provider-health.js";
 import { installModelBenches, rosterBenches } from "./chain-model-failure.js";
+import { delegationModelChoice } from "./delegation-model-choice.js";
 import { ModelChooser } from "./model-chooser.js";
 import { ModelRoster } from "./model-roster.js";
 import { installModelSelector, ModelSelector } from "./model-selector.js";
-import { recordOf, type ModelRecord } from "./model-verdicts.js";
+import { installModelVerdicts, ModelVerdicts, recordOf, type ModelRecord } from "./model-verdicts.js";
 import { OwnerLimits } from "./owner-limits.js";
 
 vi.mock("../../../utils/logger.js", () => {
@@ -50,6 +52,7 @@ const CONFIG: DelegationConfig = {
   types: [
     { name: "file_summary", tier: "cheap", timeoutMs: 60_000, maxIterations: 3 },
     { name: "code_review", tier: "cheap", timeoutMs: 60_000, maxIterations: 3 },
+    { name: "module_outline", tier: "standard", timeoutMs: 60_000, maxIterations: 3 },
   ],
   verbosity: "quiet",
 };
@@ -124,13 +127,14 @@ function proven(): void {
   records = [{ seat: SEAT, model: "new-model", kinds: { coordination: verdicts, analysis: verdicts }, pooled: verdicts }];
 }
 
-function manager(tierRouter = new TierRouter(TIERS)): DelegationManager {
+function manager(tierRouter = new TierRouter(TIERS), providerRouter?: ProviderRouter): DelegationManager {
   const budgetTracker = new AgentBudgetTracker(daemonStorage);
   budgetTracker.initialize();
   const toolRegistry = new ToolRegistry();
   const built = new DelegationManager({
     config: CONFIG,
     tierRouter,
+    providerRouter,
     delegationLog: new DelegationLog(daemonStorage.getDatabase()),
     eventBus: { emit: vi.fn(), on: vi.fn(), off: vi.fn() } as unknown as IEventBus<LearningEventMap>,
     budgetTracker,
@@ -220,5 +224,52 @@ describe("a delegated sub-agent's model", () => {
     const router = new TierRouter(TIERS);
     router.setOverride("file_summary", "standard");
     expect(new Set(await delegate(manager(router)))).toEqual(new Set(["own-model"]));
+  });
+
+  it("is never a trial's above the cheap tier", async () => {
+    installSelection();
+    const sub = manager();
+    const runs: string[] = [];
+    for (let i = 0; i < 5; i++) runs.push([...new Set(await delegate(sub, "module_outline"))].join(","));
+
+    expect(new Set(runs)).toEqual(new Set(["own-model"]));
+  });
+
+  it("is never a trial's on a retry at a higher tier", () => {
+    installSelection();
+    const picks = (escalatedFrom?: ModelTier) => Array.from({ length: 5 }, (_, i) => delegationModelChoice(
+      { buildPickedProvider: () => ({}) as never },
+      undefined,
+      {
+        run: `run-${escalatedFrom ?? "first"}-${i}`, tier: "cheap", type: "file_summary", escalatedFrom,
+        task: "Explain how the lantern counter keeps its total.", baseline: { name: SEAT, model: "own-model" },
+      },
+    )?.model);
+
+    expect(picks("local").filter(Boolean)).toEqual([]);
+    expect(picks().filter(Boolean)).toEqual(["new-model"]);
+  });
+
+  it("files its verdict under the model that did the work", async () => {
+    installSelection();
+    proven();
+    cleanups.push(installModelVerdicts(new ModelVerdicts(roster, () => true, Date.now)));
+    // Production hands every sub-agent the router, which is what records outcomes.
+    const seat = { name: SEAT, label: SEAT, defaultModel: "own-model" };
+    const router = new ProviderRouter({
+      listAvailable: () => [seat],
+      listExecutionCandidates: () => [seat],
+      isAvailable: () => true,
+      getActiveInfo: () => ({ providerName: SEAT, model: "own-model" }),
+    } as never, "balanced");
+    const sub = manager(new TierRouter(TIERS), router);
+    const filed = () => roster.verdicts(0).map((row) => `${row.seat}:${row.model}:${row.kind}:${row.success}`);
+
+    await delegate(sub);
+    expect(filed()).toEqual([`${SEAT}:new-model:analysis:true`]);
+
+    refused.add("new-model");
+    await delegate(sub);
+    expect(filed()).toEqual([`${SEAT}:own-model:analysis:true`, `${SEAT}:new-model:analysis:true`]);
   });
 });

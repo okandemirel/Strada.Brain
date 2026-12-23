@@ -87,7 +87,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function harness(mode: "auto" | "off", options: { newcomer?: boolean } = {}) {
+function harness(mode: "auto" | "off", options: { newcomer?: boolean; unmeasured?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "model-selection-choice-"));
   dirs.push(dir);
   mkdirSync(join(dir, "project", "Assets"), { recursive: true });
@@ -99,7 +99,7 @@ function harness(mode: "auto" | "off", options: { newcomer?: boolean } = {}) {
     const roster = new ModelRoster(join(dir, "model-roster.db"));
     roster.sync("qwen", [configured["qwen"]!, NEWCOMER], Date.now());
     roster.record("qwen", NEWCOMER, { state: "passed" }, Date.now());
-    for (const kind of KINDS) {
+    for (const kind of options.unmeasured ? [] : KINDS) {
       for (let run = 0; run < 10; run++) {
         roster.recordVerdict({ seat: "qwen", model: NEWCOMER, kind, run: `seed-${run}`, success: true, at: Date.now() }, 0);
       }
@@ -200,6 +200,16 @@ describe("a substituted model, from boot to the wire", () => {
     expect(await message(orchestrator, "owner", "supervisor-node")).not.toContain(NEWCOMER);
     await orchestrator.dispose?.();
   }, 60_000);
+
+  it("is never a trial for a chat message, however many there are", async () => {
+    const orchestrator = orchestratorFor(harness("auto", { newcomer: true, unmeasured: true }));
+
+    // A trial takes every fifth low-risk pick of a kind: ten messages would reach it twice.
+    for (let chat = 0; chat < 10; chat++) {
+      expect(await message(orchestrator, `chat-${chat}`)).not.toContain(NEWCOMER);
+    }
+    await orchestrator.dispose?.();
+  }, 90_000);
 
   it("is never asked with selection off", async () => {
     const orchestrator = orchestratorFor(harness("off", { newcomer: true }));
