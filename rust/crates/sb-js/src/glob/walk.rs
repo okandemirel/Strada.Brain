@@ -6,7 +6,7 @@
 //! come, first served: the order the original has when its reads finish in the order they were
 //! asked for.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
@@ -81,9 +81,12 @@ struct Node {
     kind: u16,
     children: Option<Children>,
     depth: usize,
-    full: String,
-    /// The path relative to the walk's directory.
-    relative: String,
+    /// The full path, made when first asked for and kept from then on: a later rename does not
+    /// reach it. So which spelling a path has depends on what asked before the parent was listed.
+    full: OnceCell<String>,
+    /// The path relative to the walk's directory, held only for that directory and the ones
+    /// above it, short of the root. Every other is made anew, from the names of the moment.
+    held_relative: Option<String>,
 }
 
 fn file_type_bits(file_type: std::fs::FileType) -> u16 {
@@ -125,38 +128,47 @@ impl Tree {
     }
 
     fn add(&mut self, name: &str, kind: u16, parent: Option<Id>) -> Id {
-        let (depth, full, relative) = match parent {
-            None => (0, name.to_owned(), name.to_owned()),
-            Some(parent) => {
-                let p = self.node(parent);
-                let join = |base: &str, bare: bool| {
-                    if bare {
-                        format!("{base}{name}")
-                    } else {
-                        format!("{base}{}{name}", self.separator)
-                    }
-                };
-                // The root already ends in a separator.
-                let root = p.parent.is_none();
-                (
-                    p.depth + 1,
-                    join(&p.full, root),
-                    join(&p.relative, root || p.relative.is_empty()),
-                )
-            }
-        };
         let node = Node {
             name: name.to_owned(),
             match_name: self.match_name(name),
             parent,
             kind,
             children: None,
-            depth,
-            full,
-            relative,
+            depth: parent.map_or(0, |p| self.node(p).depth + 1),
+            full: OnceCell::new(),
+            held_relative: None,
         };
         self.nodes.push(node);
         self.nodes.len() - 1
+    }
+
+    /// `name` under the path `base` of the node `parent`.
+    fn join(&self, base: &str, parent: Id, name: &str) -> String {
+        // The root already ends in a separator.
+        if base.is_empty() || self.node(parent).parent.is_none() {
+            format!("{base}{name}")
+        } else {
+            format!("{base}{}{name}", self.separator)
+        }
+    }
+
+    /// `.fullpath()`.
+    fn full(&self, id: Id) -> &str {
+        let node = self.node(id);
+        node.full.get_or_init(|| match node.parent {
+            None => node.name.clone(),
+            Some(parent) => self.join(self.full(parent), parent, &node.name),
+        })
+    }
+
+    /// `.relative()`.
+    fn relative(&self, id: Id) -> String {
+        let node = self.node(id);
+        match (&node.held_relative, node.parent) {
+            (Some(held), _) => held.clone(),
+            (None, None) => node.name.clone(),
+            (None, Some(parent)) => self.join(&self.relative(parent), parent, &node.name),
+        }
     }
 
     fn children(&mut self, id: Id) -> &mut Children {
@@ -194,6 +206,12 @@ impl Tree {
         }
         let missing = if self.can_read(id) { UNKNOWN } else { MISSING };
         let child = self.add(name, missing, Some(id));
+        // Under a directory whose path is made, a name a pattern gives gets its path at once.
+        if let Some(full) = self.node(id).full.get() {
+            let made = self.join(full, id, name);
+            // The node is new: nothing has set it.
+            let _ = self.node(child).full.set(made);
+        }
         self.children(id).list.push_back(child);
         child
     }
@@ -283,13 +301,13 @@ impl Tree {
         }
     }
 
-    /// Gives a node the name the disk has. Its paths, if already made, keep the old one.
+    /// Gives a node the name the disk has. Its full path, if already made, keeps the old one.
     fn rename(&mut self, id: Id, name: &str) {
         name.clone_into(&mut self.node_mut(id).name);
     }
 
     fn read_directory(&mut self, id: Id) {
-        let path = PathBuf::from(&self.node(id).full);
+        let path = PathBuf::from(self.full(id));
         match crate::dir::read_dir_sorted(&path) {
             Ok(entries) => {
                 for entry in entries {
@@ -329,11 +347,10 @@ impl Tree {
         }
     }
 
+    /// The answer of an `lstat` already asked: whether the node was thought to exist is
+    /// decided by who asks, and a listing of its parent since then does not stop it.
     fn lstat(&mut self, id: Id) -> bool {
-        if self.node(id).kind & MISSING != 0 {
-            return false;
-        }
-        match std::fs::symlink_metadata(&self.node(id).full) {
+        match std::fs::symlink_metadata(self.full(id)) {
             Ok(metadata) => {
                 let kind = file_type_bits(metadata.file_type());
                 let node = self.node_mut(id);
@@ -564,31 +581,38 @@ struct Walker<'a> {
     ready: VecDeque<(Id, bool)>,
     /// Walks waiting for a directory, in the order they asked.
     waiting: HashMap<Id, Vec<Processor>>,
+    /// The nodes already given, which count as ignored from then on.
+    seen: HashSet<Id>,
+    /// The paths already given: two nodes can spell one.
     emitted: HashSet<String>,
     out: Vec<String>,
 }
 
 impl Walker<'_> {
-    fn relative_of(&self, id: Id) -> &str {
-        if id == self.tree.cwd {
-            ""
+    /// `relative() || "."`.
+    fn relative_of(&self, id: Id) -> String {
+        let relative = self.tree.relative(id);
+        if relative.is_empty() {
+            ".".to_owned()
         } else {
-            &self.tree.node(id).relative
+            relative
         }
     }
 
+    /// The full path is asked for before anything is matched, and so is made here if not yet.
     fn ignored(&self, id: Id) -> bool {
+        if self.seen.contains(&id) {
+            return true;
+        }
         match &self.ignore {
             Ignored::Nothing => false,
-            Ignored::Paths(outside) => outside(&self.tree.node(id).full),
+            Ignored::Paths(outside) => outside(self.tree.full(id)),
             Ignored::Patterns(lists) => {
-                let full = &self.tree.node(id).full;
-                let relative = Some(self.relative_of(id))
-                    .filter(|r| !r.is_empty())
-                    .unwrap_or(".");
+                let full = self.tree.full(id);
+                let relative = self.relative_of(id);
                 let either =
                     |m: &Minimatch, path: &str| m.matches(path) || m.matches(&format!("{path}/"));
-                lists.relative.iter().any(|m| either(m, relative))
+                lists.relative.iter().any(|m| either(m, &relative))
                     || lists.absolute.iter().any(|m| either(m, full))
             }
         }
@@ -597,13 +621,10 @@ impl Walker<'_> {
     fn children_ignored(&self, id: Id) -> bool {
         match &self.ignore {
             Ignored::Nothing => false,
-            Ignored::Paths(outside) => outside(&self.tree.node(id).full),
+            Ignored::Paths(outside) => outside(self.tree.full(id)),
             Ignored::Patterns(lists) => {
-                let full = format!("{}/", self.tree.node(id).full);
-                let relative = Some(self.relative_of(id))
-                    .filter(|r| !r.is_empty())
-                    .unwrap_or(".");
-                let relative = format!("{relative}/");
+                let full = format!("{}/", self.tree.full(id));
+                let relative = format!("{}/", self.relative_of(id));
                 lists.relative_children.iter().any(|m| m.matches(&relative))
                     || lists.absolute_children.iter().any(|m| m.matches(&full))
             }
@@ -638,15 +659,11 @@ impl Walker<'_> {
         if self.ignored(node) {
             return;
         }
+        self.seen.insert(node);
         let text = if self.absolute || absolute {
-            self.tree.node(node).full.clone()
+            self.tree.full(node).to_owned()
         } else {
-            let relative = self.relative_of(node);
-            if relative.is_empty() {
-                ".".to_owned()
-            } else {
-                relative.to_owned()
-            }
+            self.relative_of(node)
         };
         if self.emitted.insert(text.clone()) {
             self.out.push(text);
@@ -689,14 +706,14 @@ impl Walker<'_> {
     fn has_walked(&self, found: &Processor, node: Id, at: At) -> bool {
         found
             .walked
-            .get(&self.tree.node(node).full)
+            .get(self.tree.full(node))
             .is_some_and(|set| set.borrow().contains(&self.patterns.glob_string(at)))
     }
 
     fn store_walked(&self, found: &mut Processor, node: Id, at: At) {
         found
             .walked
-            .entry(self.tree.node(node).full.clone())
+            .entry(self.tree.full(node).to_owned())
             .or_default()
             .borrow_mut()
             .insert(self.patterns.glob_string(at));
@@ -906,9 +923,9 @@ impl Walker<'_> {
                     }
                 }
                 Some(Task::Read(id)) => {
-                    if self.tree.can_read(id) {
-                        self.tree.read_directory(id);
-                    }
+                    // Asked when it could be read; what the parent's listing has said of it
+                    // since does not take the answer away.
+                    self.tree.read_directory(id);
                     let waiting = self.waiting.remove(&id).unwrap_or_default();
                     let entries = self.tree.read_entries(id);
                     for found in waiting {
@@ -1004,17 +1021,17 @@ fn tree_at(cwd: &Path, nocase: bool) -> Result<Tree, JsError> {
     let count = parts.len();
     for (i, part) in parts.iter().enumerate() {
         let child = tree.add(part, UNKNOWN, Some(node));
-        tree.node_mut(child).relative =
-            vec![".."; count - 1 - i].join(std::path::MAIN_SEPARATOR_STR);
+        tree.node_mut(child).held_relative =
+            Some(vec![".."; count - 1 - i].join(std::path::MAIN_SEPARATOR_STR));
         tree.children(node).list.push_back(child);
         node = child;
     }
-    tree.node_mut(0).relative = vec![".."; count].join(std::path::MAIN_SEPARATOR_STR);
     tree.cwd = node;
     Ok(tree)
 }
 
-/// `await glob(patterns, options)`.
+/// `await glob(patterns, options)`. It reads the file system on the calling thread: an async
+/// caller runs it as blocking work.
 pub fn glob(patterns: &[&str], options: &Glob<'_>) -> Result<Vec<String>, JsError> {
     let platform = options.platform;
     let matching = nobrace_options(platform, platform.nocase(), false);
@@ -1061,6 +1078,7 @@ pub fn glob(patterns: &[&str], options: &Glob<'_>) -> Result<Vec<String>, JsErro
         tasks: VecDeque::new(),
         ready: VecDeque::new(),
         waiting: HashMap::new(),
+        seen: HashSet::new(),
         emitted: HashSet::new(),
         out: Vec::new(),
     };

@@ -110,13 +110,14 @@ const outside = (base: string) => {
 };
 
 let n = 0;
-async function run(pattern: string | string[], cwd: string, set: Record<string, unknown>) {
+async function run(pattern: string | string[], cwd: string, set: Record<string, unknown>, tree = "") {
   const platform = set.platform as string;
   const name = `walk ${n++} ${JSON.stringify(pattern)}`;
-  const fold = folded.has(pattern as string) || cwd === "assets";
-  await record.caseAsync(name, "glob", [pattern, cwd, set, fold], async () => {
-    const at = join(root, cwd);
-    const real = (s: string) => s.replace("<root>", root);
+  const fold = tree !== "" || folded.has(pattern as string) || cwd === "assets";
+  await record.caseAsync(name, "glob", [pattern, cwd, set, fold, ...(tree ? [tree] : [])], async () => {
+    const top = tree ? join(base, tree) : root;
+    const at = isAbsolute(cwd) ? cwd : join(top, cwd);
+    const real = (s: string) => s.replace("<root>", top);
     const list = (Array.isArray(pattern) ? pattern : [pattern]).map(real);
     const ignore = set.ignore as string[] | "outside" | null;
     const options: Record<string, unknown> = {
@@ -130,7 +131,7 @@ async function run(pattern: string | string[], cwd: string, set: Record<string, 
     };
     if (!options.absolute) delete options.absolute;
     const found = (await glob(typeof pattern === "string" ? list[0]! : list, options)) as string[];
-    return found.map((path) => path.replace(root, "<root>").replace(base, "<base>"));
+    return found.map((path) => path.replace(top, "<root>").replace(base, "<base>"));
   });
 }
 
@@ -158,5 +159,75 @@ for (let i = 0; i < 900; i++) {
 }
 // `/**` is a whole disk; confined, it is nothing.
 await run("/**", "", { ...plain, ignore: "outside" });
+
+// A second tree, for patterns that spell a name otherwise than the disk does: a file system that
+// folds case and normal form opens it either way, and the walk learns the real name only when the
+// parent is listed. Some of the names (ss for ß) it folds and lower-casing does not.
+const spelled = [
+  "\u00df/x", "\u00df/\u03c2", "Assets/a.cs", "Assets/sub/b.cs", "Src/a.ts", "k/a.cs",
+  "\u00c9/x.cs", "caf\u00e9/a.cs", "Docs/Sub/d.md", "top.cs", "\u00df/d/e",
+];
+mkdirSync(join(base, "spell"));
+for (const file of spelled) {
+  mkdirSync(join(base, "spell", file, ".."), { recursive: true });
+  writeFileSync(join(base, "spell", file), "");
+}
+record.case("tree spell", "tree", [spelled, [], [], "spell"], () => true);
+
+const respelled: (string | string[])[] = [
+  ["*/q", "SS/*"], "{*/q,SS/*}", ["SS/*"], ["SS/*", "**"], ["*/q", "SS/x"], ["*", "SS"], ["SS", "*"],
+  ["SS/*", "*/*"], ["ss/\u03a3", "*/q"], "{assets/*.cs,*}", "{SRC/*,*}", ["K/*", "**"], ["\u212a/*", "**"],
+  ["\u00e9/*", "**"], "{cafe\u0301/*,*}", "{assets,*}", "{*,assets}", ["assets", "**"], ["assets/**", "*"],
+  "{assets/**,*}", ["assets/sub/*.cs", "*/*"], ["ASSETS/SUB", "**"], ["docs/sub/*.md", "**"],
+  "{DOCS/SUB/*,*/*,*}", ["assets/*.cs", "Assets/**"], ["Assets/**", "assets/*.cs"], ["assets/a.cs", "*/*"],
+  ["assets/A.CS", "assets/*"], ["assets/missing", "**"], ["src/**/*.ts", "*"], ["assets/*", "SRC", "*"],
+  ["a*", "<root>/Assets", "Assets"], ["<root>/Assets", "Assets"], ["Assets", "<root>/Assets"],
+  ["<root>/Assets/a.cs", "Assets/*"], ["<root>/assets/*.cs", "*"], ["<root>/assets/*.cs", "<root>/*"],
+  // A name asked for only after the listing of its parent is, climbing over from another walk:
+  // the `lstat` is still made, and keeps the pattern's spelling.
+  ["SS/*/e", "*/q"], ["SS/*/E", "*/q"], ["Assets/*/../../Src/A.TS", "Src/**"],
+  ["Assets/*/../../Src/A.TS", "Src/*.md"], ["Assets/*/../../SS/x", "*/q"], ["Assets/*/../../k/A.CS", "K/*"],
+  ["Assets/*/../../SS/d/e", "Src/*", "*/q"], ["Assets/**/../Src/A.TS", "Src/**"],
+  ["Assets/**/../k/A.CS", "K/**"], ["Assets/**/../SS/d/E", "SS/**"],
+  // `**/..` with one part after it is what `minimatch` leaves climbing.
+  "Assets/**/../TOP.CS", ["Assets/**/../TOP.CS", "*"], "assets/**/../SRC",
+];
+const spellSets = [
+  plain,
+  { ...plain, nodir: true },
+  { ...plain, absolute: true },
+  { ...plain, ignore: ["nothing"] },
+  { ...plain, nodir: true, maxDepth: 20, ignore: "outside" },
+  { ...plain, ignore: ["assets/**", "SRC/*"] },
+];
+for (const pattern of respelled) {
+  for (const set of spellSets) await run(pattern, "", set, "spell");
+}
+const spellings = [
+  "assets", "Assets", "ASSETS", "SS", "\u00df", "ss", "src", "Src", "k", "K", "\u00e9", "\u00c9",
+  "cafe\u0301", "caf\u00e9", "docs", "Docs", "sub", "SUB", "*", "*", "*", "**", "**", "*.cs",
+  "x", "\u03c2", "\u03a3", "a.cs", "A.CS", "d.md", "top.cs", "..", ".", "d", "e", "E",
+];
+const respell = () =>
+  Array.from({ length: 1 + Math.floor(next() * 3) }, () => pick(spellings)).join("/");
+for (let i = 0; i < 600; i++) {
+  const many = Array.from({ length: 1 + Math.floor(next() * 3) }, respell);
+  const escapes = many.some((pattern) => pattern.includes(".."));
+  await run(many, pick(["", "", "", "assets", "DOCS"]), {
+    absolute: next() < 0.2,
+    nodir: next() < 0.3,
+    maxDepth: escapes || next() < 0.2 ? pick([1, 2, 3, 20]) : null,
+    ignore: escapes ? "outside" : pick([null, null, null, ["nothing"], ["assets/**"], ["**/a.cs"], ["SS/*"]]),
+    platform: "darwin",
+  }, "spell");
+}
+// A child of the file system root that is not above the walk is named from that root.
+for (const ignore of [null, ["**/dev"], ["*/dev"], ["../**/dev"]]) {
+  await run("/dev", "", { ...plain, ignore });
+}
+// Walked from the root itself, the root keeps its own name and its children are named from it.
+for (const pattern of [".", "de?", "dev", "./dev"]) {
+  for (const ignore of [null, ["dev"], ["/dev"], ["**/dev"]]) await run(pattern, "/", { ...plain, ignore });
+}
 rmSync(base, { recursive: true, force: true });
 record.write();

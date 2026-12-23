@@ -1,4 +1,4 @@
-//! `sb_js::glob::glob` against `glob` (`fixtures/sb-js/record-walk.ts`), over the same tree.
+//! `sb_js::glob::glob` against `glob` (`fixtures/sb-js/record-walk.ts`), over the same trees.
 //!
 //! Recorded on a file system that ignores case, with links: it is replayed on macOS, and on
 //! other Unix systems without the cases that rest on that.
@@ -22,6 +22,13 @@ fn texts(value: Option<&Value>) -> Vec<String> {
     }
 }
 
+/// The tree a case walks, by the name it gives after its four fixed arguments.
+fn tree_of(base: &str, name: Option<&Value>) -> String {
+    let name = texts(name).concat();
+    let name = if name.is_empty() { "tree" } else { &name };
+    format!("{base}/{name}")
+}
+
 fn build(root: &Path, case: &Case) {
     let args = case.input.as_array().unwrap_or_default();
     let fail = |e: std::io::Error| panic!("building the tree: {e}");
@@ -41,8 +48,9 @@ fn build(root: &Path, case: &Case) {
     }
 }
 
-fn run(base: &str, root: &str, case: &Case) -> Outcome {
+fn run(base: &str, case: &Case) -> Outcome {
     let args = case.input.as_array().unwrap_or_default();
+    let root = &tree_of(base, args.get(4));
     let real = |s: String| s.replace("<root>", root);
     let patterns: Vec<String> = texts(args.first()).into_iter().map(real).collect();
     let patterns: Vec<&str> = patterns.iter().map(String::as_str).collect();
@@ -95,14 +103,17 @@ fn walks_as_glob_walks() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/walk.json");
     let temp = TempDir::new().unwrap_or_else(|e| panic!("{e}"));
     let base = temp.path();
-    let root = format!("{base}/tree");
     let cases = load(&fixture).unwrap_or_else(|e| panic!("{e}"));
-    let tree = cases.iter().find(|c| c.op == "tree");
-    build(Path::new(&root), tree.unwrap_or_else(|| panic!("no tree")));
+    let trees: Vec<&Case> = cases.iter().filter(|c| c.op == "tree").collect();
+    assert_eq!(trees.len(), 2);
+    for tree in trees {
+        let args = tree.input.as_array().unwrap_or_default();
+        build(Path::new(&tree_of(&base, args.get(3))), tree);
+    }
     if std::env::var_os("SB_SHOW").is_some() {
         let mut shown = 0;
         for case in cases.iter().filter(|c| c.op == "glob") {
-            let got = run(&base, &root, case);
+            let got = run(&base, case);
             if got != case.expect && shown < 8 {
                 shown += 1;
                 let input = sb_js::json::stringify(&case.input).unwrap_or_default();
@@ -123,9 +134,9 @@ fn walks_as_glob_walks() {
             "tree" => Outcome::Ok(true.into()),
             // A case that rests on a file system ignoring case is taken as read elsewhere.
             "glob" if folds == Some(true) && !cfg!(target_os = "macos") => case.expect.clone(),
-            "glob" => run(&base, &root, case),
+            "glob" => run(&base, case),
             op => Outcome::error("unknown", op),
         }
     });
-    assert!(report.total > 1300, "{}", report.total);
+    assert!(report.total > 2250, "{}", report.total);
 }
