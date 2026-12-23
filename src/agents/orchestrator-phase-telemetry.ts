@@ -15,6 +15,7 @@ import type {
   TaskClassification,
   VerifierDecision,
 } from "../agent-core/routing/routing-types.js";
+import { isChainName } from "./providers/provider-identity.js";
 import { derivePhaseVerdict } from "../agent-core/routing/phase-verdict.js";
 import {
   extractApproachSummary,
@@ -30,6 +31,11 @@ interface TelemetryAssignment {
   reason: string;
   traceSource?: ExecutionTraceSource;
   servedBy?: ProviderServedBy;
+  provider?: { readonly name: string };
+}
+
+function unconfirmedModel(assignment: TelemetryAssignment): { modelUnconfirmed?: true } {
+  return !assignment.servedBy?.model && isChainName(assignment.provider?.name) ? { modelUnconfirmed: true } : {};
 }
 
 /**
@@ -128,6 +134,7 @@ export function buildExecutionTraceRecord(params: {
   return {
     provider: served.provider,
     model: served.model,
+    ...unconfirmedModel(params.assignment),
     role: params.assignment.role,
     phase: params.phase,
     source: params.source ?? resolveExecutionTraceSource(params.assignment),
@@ -159,6 +166,7 @@ export function buildPhaseOutcomeRecord(params: {
   return {
     provider: served.provider,
     model: served.model,
+    ...unconfirmedModel(params.assignment),
     role: params.assignment.role,
     phase: params.phase,
     source: params.source ?? resolveExecutionTraceSource(params.assignment),

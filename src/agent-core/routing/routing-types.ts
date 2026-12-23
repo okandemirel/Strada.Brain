@@ -94,6 +94,8 @@ export type ExecutionTraceSource =
 export interface ExecutionTrace {
   readonly provider: string;
   readonly model?: string;
+  /** A fallback chain carried the call and named no member: `model` is only the pick. */
+  readonly modelUnconfirmed?: boolean;
   readonly role: ExecutionRole;
   readonly phase: ExecutionPhase;
   readonly source: ExecutionTraceSource;
@@ -130,6 +132,8 @@ export interface PhaseOutcomeTelemetry {
 export interface PhaseOutcome {
   readonly provider: string;
   readonly model?: string;
+  /** As on ExecutionTrace. */
+  readonly modelUnconfirmed?: boolean;
   readonly role: ExecutionRole;
   readonly phase: ExecutionPhase;
   readonly source: ExecutionTraceSource;

@@ -1,6 +1,7 @@
 /**
  * Boot wiring of model selection: the roster, what it and the served lists tell
- * the providers about request shapes, the probe scheduler and the dashboard view.
+ * the providers about request shapes, the probe scheduler, the verdicts on the
+ * work each model does and the dashboard view.
  */
 
 import { dirname, join } from "node:path";
@@ -10,6 +11,7 @@ import { feedModelId } from "../agents/providers/selection/model-facts.js";
 import { ModelRoster } from "../agents/providers/selection/model-roster.js";
 import { installProbedShape, installServedLimits, statedFacts } from "../agents/providers/selection/model-shape.js";
 import { ProbeScheduler } from "../agents/providers/selection/probe-scheduler.js";
+import { installModelVerdicts, ModelVerdicts } from "../agents/providers/selection/model-verdicts.js";
 import { installRosterView } from "../agents/providers/selection/roster-view.js";
 import { seatPrice } from "../agents/providers/selection/seat-price.js";
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
@@ -63,8 +65,11 @@ export function startModelSelection(params: ModelSelectionParams): { stop(): voi
     now: Date.now,
   });
 
+  // Kept with selection off too: a verdict is a measurement, not a choice.
+  const verdicts = new ModelVerdicts(roster, (seat) => seats.list().some((entry) => entry.seat === seat), Date.now);
   const uninstall = [
-    installRosterView(() => scheduler.view()),
+    installModelVerdicts(verdicts),
+    installRosterView(() => ({ ...scheduler.view(), records: verdicts.records() })),
     // A shape fact, not a choice: it holds with selection off too.
     installServedLimits((seat, model) => {
       const entry = listed(seat, model);

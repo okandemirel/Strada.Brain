@@ -1,0 +1,206 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ExecutionPhase, ExecutionTraceSource, PhaseOutcomeStatus } from "../../../agent-core/routing/routing-types.js";
+import { createLogger } from "../../../utils/logger.js";
+import { buildExecutionTraceRecord, buildPhaseOutcomeRecord, buildPhaseOutcomeTelemetry } from "../../orchestrator-phase-telemetry.js";
+import { DAY_MS, ModelRoster } from "./model-roster.js";
+import { ModelVerdicts, recordOf } from "./model-verdicts.js";
+
+const dir = mkdtempSync(join(tmpdir(), "model-verdicts-"));
+beforeAll(() => {
+  createLogger("error", join(dir, "test.log"));
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+interface Turn {
+  run?: string;
+  status?: PhaseOutcomeStatus;
+  source?: ExecutionTraceSource;
+  phase?: ExecutionPhase;
+  role?: "executor" | "reviewer" | "synthesizer";
+  seat?: string;
+  model?: string;
+  /** The object the assignment holds: a bare seat unless it is a chain. */
+  holder?: string;
+  servedBy?: { provider: string; model?: string };
+  outputTokens?: number;
+}
+
+function setup() {
+  const clock = { now: 100 * DAY_MS };
+  const roster = new ModelRoster(":memory:");
+  const verdicts = new ModelVerdicts(roster, (seat) => seat === "alpha" || seat === "beta", () => clock.now);
+  const params = (turn: Turn) => ({
+    identityKey: "owner",
+    assignment: {
+      providerName: turn.seat ?? "alpha",
+      modelId: turn.model ?? "large-1",
+      role: turn.role ?? "executor",
+      reason: "r",
+      provider: { name: turn.holder ?? "Alpha (display label)" },
+      servedBy: turn.servedBy,
+    },
+    phase: turn.phase ?? "executing",
+    source: turn.source,
+    task: { type: "code-generation" as const, complexity: "moderate" as const, criticality: "medium" as const },
+    timestampMs: clock.now,
+    taskRunId: turn.run ?? "run-1",
+  });
+  const outcome = (turn: Turn = {}) => verdicts.noteOutcome(buildPhaseOutcomeRecord({
+    ...params(turn),
+    status: turn.status ?? "approved",
+    telemetry: buildPhaseOutcomeTelemetry(
+      turn.outputTokens ? { usage: { inputTokens: 1, outputTokens: turn.outputTokens, totalTokens: 1 + turn.outputTokens } } : {},
+    ),
+  }));
+  const trace = (turn: Turn = {}) => verdicts.noteTrace(buildExecutionTraceRecord(params(turn)));
+  const counts = () => verdicts.records().map((record) => ({
+    model: `${record.seat}:${record.model}`,
+    implementation: record.kinds.implementation && [record.kinds.implementation.successes, record.kinds.implementation.n],
+    pooled: [record.pooled.successes, record.pooled.n],
+  }));
+  return { clock, verdicts, outcome, trace, counts };
+}
+
+const one = (successes: number, n: number, model = "alpha:large-1") =>
+  [{ model, implementation: [successes, n], pooled: [successes, n] }];
+
+describe("what counts as a verdict", () => {
+  it.each(["shell-review", "visibility-review", "clarification-review", "completion-review", "consensus-review"] as const)(
+    "a %s changes no count, the pooled one included",
+    (source) => {
+      const { outcome, counts } = setup();
+      outcome({ run: "seed" });
+
+      for (const status of ["approved", "blocked", "replanned", "failed"] as const) {
+        outcome({ run: `r-${status}`, source, phase: source, role: "reviewer", status, outputTokens: 5 });
+      }
+
+      expect(counts()).toEqual(one(1, 1));
+    },
+  );
+
+  it("a reviewer's status on a work source, or a review phase with no source, is still not work", () => {
+    const { outcome, counts } = setup();
+
+    outcome({ role: "reviewer", status: "blocked" });
+    outcome({ phase: "completion-review", status: "blocked" });
+
+    expect(counts()).toEqual([]);
+  });
+
+  it("counts a run with several replans once, by its last verdict", () => {
+    const { outcome, counts } = setup();
+
+    outcome({ status: "replanned" });
+    outcome({ status: "replanned" });
+    outcome({ status: "continued" });
+    expect(counts()).toEqual(one(0, 1));
+
+    outcome({ status: "approved" });
+    outcome({ status: "continued" });
+    expect(counts()).toEqual(one(1, 1));
+  });
+
+  it("records nothing when the call itself failed, and a failure when the model answered nothing usable", () => {
+    const { outcome, counts } = setup();
+
+    outcome({ run: "outage", source: "synthesis", phase: "synthesis", role: "synthesizer", status: "failed" });
+    outcome({ run: "executing", status: "failed", outputTokens: 5 });
+    expect(counts()).toEqual([]);
+
+    outcome({ run: "empty", source: "synthesis", phase: "synthesis", role: "synthesizer", status: "failed", outputTokens: 5 });
+    expect(counts()).toEqual(one(0, 1));
+  });
+
+  it("names the member that served; a chain that named none records nothing", () => {
+    const { outcome, counts } = setup();
+
+    outcome({ run: "a", holder: "chain(alpha)" });
+    outcome({ run: "b", holder: "chain(alpha→beta)", servedBy: { provider: "beta" } });
+    expect(counts()).toEqual([]);
+
+    outcome({ run: "c", holder: "chain(alpha→beta)", servedBy: { provider: "beta", model: "small-1" } });
+    expect(counts()).toEqual(one(1, 1, "beta:small-1"));
+  });
+
+  it("records nothing for a name that is no configured seat", () => {
+    const { outcome, counts } = setup();
+
+    outcome({ seat: "Alpha (display label)" });
+    outcome({ seat: "chain(alpha)" });
+
+    expect(counts()).toEqual([]);
+  });
+});
+
+describe("labels", () => {
+  const verdicts = (successes: number, failures: number) => [
+    ...Array.from({ length: successes }, () => ({ success: true })),
+    ...Array.from({ length: failures }, () => ({ success: false })),
+  ];
+
+  it("leaves anything under five verdicts unproven", () => {
+    for (const [s, f] of [[1, 0], [0, 1], [4, 0], [0, 4]] as const) {
+      expect(recordOf(verdicts(s, f)).label).toBe("unproven");
+    }
+  });
+
+  it("grades from the score with its prior", () => {
+    expect(recordOf(verdicts(5, 0))).toMatchObject({ n: 5, score: 7 / 9, label: "strong" });
+    expect(recordOf(verdicts(4, 1)).label).toBe("good");
+    expect(recordOf(verdicts(3, 2)).label).toBe("mixed");
+    expect(recordOf(verdicts(1, 4)).label).toBe("weak");
+  });
+
+  it("counts at most the newest thirty", () => {
+    expect(recordOf([...verdicts(30, 0), ...verdicts(0, 30)])).toMatchObject({ n: 30, successes: 30 });
+  });
+
+  it("drops verdicts older than thirty days", () => {
+    const { clock, outcome, counts } = setup();
+    outcome({ run: "old", status: "blocked" });
+    clock.now += 29 * DAY_MS;
+    outcome({ run: "new" });
+    expect(counts()).toEqual(one(1, 2));
+
+    clock.now += 2 * DAY_MS;
+    expect(counts()).toEqual(one(1, 1));
+  });
+});
+
+describe("a verification of a run's work", () => {
+  it("replaces the worker's own verdict, for the model that served its last call", () => {
+    const { verdicts, outcome, trace, counts } = setup();
+    trace();
+    outcome();
+    trace({ source: "synthesis", phase: "synthesis", role: "synthesizer", model: "writer-1" });
+    trace({ source: "shell-review", phase: "shell-review", role: "reviewer", model: "judge-1" });
+
+    verdicts.noteVerification("run-1", false);
+
+    expect(counts()).toEqual(one(0, 1));
+  });
+
+  it("files a run whose worker said nothing that counts", () => {
+    const { verdicts, trace, counts } = setup();
+    trace();
+
+    verdicts.noteVerification("run-1", true);
+
+    expect(counts()).toEqual(one(1, 1));
+  });
+
+  it("records nothing when who did the work is not known", () => {
+    const { verdicts, trace, counts } = setup();
+    trace();
+    trace({ holder: "chain(alpha)" });
+
+    verdicts.noteVerification("run-1", true);
+    verdicts.noteVerification("run-unseen", true);
+
+    expect(counts()).toEqual([]);
+  });
+});

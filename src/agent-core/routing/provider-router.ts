@@ -18,6 +18,7 @@ import type {
   PhaseScore,
   ExecutionPhase,
 } from "./routing-types.js";
+import { noteModelOutcome, noteModelTrace, TASK_TYPE_TO_WORKLOAD } from "../../agents/providers/selection/model-verdicts.js";
 import { ROUTING_PRESETS } from "./routing-presets.js";
 import { FreeSeatsFirst } from "./free-seats-first.js";
 import type { ProviderCapabilities } from "../../agents/providers/provider.interface.js";
@@ -117,18 +118,6 @@ type AvailableProvider = {
   defaultModel: string;
   capabilities?: ProviderCapabilities | null;
 } & CatalogTelemetry;
-
-const TASK_TYPE_TO_WORKLOAD: Record<TaskType, ProviderWorkload> = {
-  planning: "planning",
-  "code-generation": "implementation",
-  "code-review": "review",
-  "simple-question": "coordination",
-  conversational: "coordination",
-  analysis: "analysis",
-  refactoring: "implementation",
-  "destructive-operation": "debugging",
-  debugging: "debugging",
-};
 
 /* ------------------------------------------------------------------ */
 /*  Public API                                                        */
@@ -442,6 +431,7 @@ export class ProviderRouter {
     if (this.executionTraces.length > MAX_DECISIONS) {
       this.executionTraces.splice(0, this.executionTraces.length - MAX_DECISIONS);
     }
+    noteModelTrace(trace);
   }
 
   /**
@@ -461,6 +451,7 @@ export class ProviderRouter {
     }
     // Tier 2: fold the outcome into the dynamic per-model behavioral profiles.
     this.dynamicProfiles?.ingest(outcome);
+    noteModelOutcome(outcome);
   }
 
   getRecentPhaseOutcomes(n: number, identityKey?: string): PhaseOutcome[] {

@@ -1,7 +1,9 @@
 /**
  * What an operator sees of model selection (design section 10): the `roster`
- * block of `/api/models/scores`. The scheduler installs the reader at boot.
+ * block of `/api/models/scores`. Boot installs the reader.
  */
+
+import type { ModelRecord } from "./model-verdicts.js";
 
 export interface RosterCandidate {
   readonly seat: string;
@@ -27,6 +29,8 @@ export interface RosterView {
   /** `listed` false: the seat's list was never read, so only its configured model is offered. */
   readonly seats: ReadonlyArray<{ readonly seat: string; readonly configuredModel: string; readonly listed: boolean }>;
   readonly candidates: readonly RosterCandidate[];
+  /** Label and n per kind, and pooled, for every (seat, model) judged in the last 30 days. */
+  readonly records?: readonly ModelRecord[];
 }
 
 let reader: (() => RosterView) | undefined;

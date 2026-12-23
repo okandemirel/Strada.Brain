@@ -1,7 +1,8 @@
 /**
  * The roster: what probing has learned about each (seat, model) (design
  * sections 4, 5 and 9). It holds no model list of its own — what an account
- * serves is the served catalog's — only results, attempts and retry times.
+ * serves is the served catalog's — only results, attempts, retry times and the
+ * verdicts on the work each did (model-verdicts.ts).
  */
 
 import { mkdirSync } from "node:fs";
@@ -9,6 +10,7 @@ import { dirname } from "node:path";
 import Database from "better-sqlite3";
 import { configureSqlitePragmas } from "../../../memory/unified/sqlite-pragmas.js";
 import { getLoggerSafe } from "../../../utils/logger.js";
+import { isChainName } from "../provider-identity.js";
 import { feedModelId } from "./model-facts.js";
 
 export type RosterState = "found" | "passed" | "rejected" | "unmeasured";
@@ -59,6 +61,16 @@ interface Columns {
   gone_at: number | null;
 }
 
+/** One run's verdict on one (seat, model) for one kind of work. */
+export interface VerdictRow {
+  readonly seat: string;
+  readonly model: string;
+  readonly kind: string;
+  readonly run: string;
+  readonly success: boolean;
+  readonly at: number;
+}
+
 const key = (seat: string, model: string): string => `${seat}\u0000${feedModelId(seat, model)}`;
 
 function rowOf(c: Columns): RosterRow {
@@ -96,6 +108,11 @@ export class ModelRoster {
         PRIMARY KEY (seat, model)
       );
       CREATE TABLE IF NOT EXISTS probe_attempts (at INTEGER NOT NULL, seat TEXT NOT NULL, model TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS verdicts (
+        seat TEXT NOT NULL, model TEXT NOT NULL, kind TEXT NOT NULL, run TEXT NOT NULL,
+        success INTEGER NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY (seat, model, kind, run)
+      );
     `);
     for (const columns of this.db.prepare("SELECT * FROM roster").all() as Columns[]) {
       this.rows.set(key(columns.seat, columns.model), rowOf(columns));
@@ -189,6 +206,26 @@ export class ModelRoster {
       probedAt: now,
       nextAttemptAt: retry === undefined ? undefined : now + retry,
     });
+  }
+
+  /** Replaces the run's earlier verdict of the same kind; rows older than `keepSince` are dropped. */
+  recordVerdict(row: VerdictRow, keepSince: number): void {
+    if (isChainName(row.seat)) return;
+    this.db.transaction(() => {
+      this.db.prepare("DELETE FROM verdicts WHERE at < ?").run(keepSince);
+      this.db.prepare("INSERT OR REPLACE INTO verdicts VALUES (?, ?, ?, ?, ?, ?)").run(
+        row.seat, feedModelId(row.seat, row.model), row.kind, row.run, row.success ? 1 : 0, row.at,
+      );
+    })();
+  }
+
+  /** Newest first: all of them, or those of one (seat, model). */
+  verdicts(since: number, seat?: string, model?: string): VerdictRow[] {
+    const one = seat !== undefined && model !== undefined;
+    const rows = this.db
+      .prepare(`SELECT * FROM verdicts WHERE at >= ?${one ? " AND seat = ? AND model = ?" : ""} ORDER BY at DESC, rowid DESC`)
+      .all(...(one ? [since, seat, feedModelId(seat, model)] : [since])) as Array<Omit<VerdictRow, "success"> & { success: number }>;
+    return rows.map((row) => ({ ...row, success: row.success === 1 }));
   }
 
   close(): void {
