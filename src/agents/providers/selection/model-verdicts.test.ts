@@ -260,8 +260,28 @@ describe("a reported success is held against what the run showed", () => {
     expect(read("We cannot call this from a worker thread, so the value is cached.").admits).toBe(false);
   });
 
-  it("work claimed with nothing changed is a failure; code in the answer is not nothing", () => {
-    expect(judged("The lamp counter total is ready.", ["file_read"])).toBe(false);
+  it.each(["I created the lamp counter.", "Implemented the counter.", "- Added the counter.", "Done.", "Sayacı ekledim."])(
+    "work claimed as its own with nothing changed is a failure: %s",
+    (report) => expect(judged(report, ["file_read"])).toBe(false),
+  );
+
+  it.each([
+    "It works by summing the lamp hours of each bed.",
+    "It crashes because someone deleted the handler.",
+    "You can use a dictionary; this was removed in version 2.",
+  ])("an answer about the project claims nothing: %s", (report) => {
+    expect(judged(report, ["file_read"])).toBeUndefined();
+    expect(judgedSuccess("debugging", read(report))).toBeUndefined();
+  });
+
+  it("what stands undone fails work that should change something, not a finding that says so", () => {
+    const report = "The save bug is still not fixed upstream.";
+    expect(judged(report)).toBe(false);
+    expect(judgedSuccess("analysis", read(report))).toBe(true);
+  });
+
+  it("no success is counted on a say-so alone, and code in the answer is not nothing", () => {
+    expect(judged("The lamp counter total is ready.", ["file_read"])).toBeUndefined();
     expect(judged("I wrote it:\n```ts\nconst total = 4;\n```")).toBeUndefined();
     expect(judged("The counter keeps its total in memory, one per lamp.")).toBeUndefined();
     expect(judgedSuccess("analysis", read("The lamp counter total is ready."))).toBe(true);
@@ -275,7 +295,7 @@ describe("a reported success is held against what the run showed", () => {
     expect(runEvidence("Done.", [{ toolName: "file_write", success: false }], []).changed).toBe("no");
   });
 
-  const nothing = runEvidence("The lamp counter total is ready.", [], []);
+  const nothing = runEvidence("I created the lamp counter total.", [], []);
   const silent = runEvidence("The counter keeps its total in memory.", [], []);
 
   it("takes back a success filed before the run finished, or one filed after it", () => {

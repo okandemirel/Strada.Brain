@@ -57,9 +57,18 @@ const OWN_WORK_NOT_DONE =
  */
 export function reportAdmitsFailure(draft: string, changed: boolean): boolean {
   const text = normalizeReport(draft);
-  if (statesLeftUndone(text)) return true;
+  return OWN_WORK_NOT_DONE.test(text) && !(changed && draftClaimsWorkDone(withoutOwnFailurePhrases(text)));
+}
+
+/**
+ * Whether a report says a piece of work stands undone, in any person. Read only
+ * for work that should have left a change: in a diagnosis "the bug is still not
+ * fixed upstream" is the answer, not a failure to give it.
+ */
+export function reportLeavesUndone(draft: string, changed: boolean): boolean {
+  const text = normalizeReport(draft);
   const rest = withoutOwnFailurePhrases(text);
-  return (rest !== text || OWN_WORK_NOT_DONE.test(text)) && !(changed && draftClaimsWorkDone(rest));
+  return statesLeftUndone(text) || (rest !== text && !(changed && draftClaimsWorkDone(rest)));
 }
 
 /** The boundary's decision, turned terminal when the report it would surface is a failed run's. */

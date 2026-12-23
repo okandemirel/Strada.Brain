@@ -99,6 +99,7 @@ export function judgedSuccess(kind: WorkloadType, evidence: RunEvidence | undefi
   if (evidence.admits) return false;
   // Only work that leaves a change behind can be seen not to have happened.
   if (kind !== "implementation" && kind !== "debugging") return true;
+  if (evidence.undone) return false;
   if (evidence.changed === "yes") return true;
   return evidence.changed === "no" && evidence.claims ? false : undefined;
 }
