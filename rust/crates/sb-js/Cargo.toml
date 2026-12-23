@@ -11,10 +11,12 @@ publish.workspace = true
 hashlink.workspace = true
 icu_collator.workspace = true
 icu_normalizer.workspace = true
+idna.workspace = true
 ryu-js.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 stacker.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 sb-replay.workspace = true

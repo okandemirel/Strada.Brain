@@ -1,0 +1,23 @@
+{"unit":"sb-js dir","cases":[
+{"name":"tree","op":"tree","in":[["names/b","names/a10","names/a2","names/A1","names/Z","names/_x","names/.hidden","names/-dash","names/~t","names/é","names/ß","names/ü","names/日本","names/𝔘","names/","names/�","names/x y","names/a.b","names/a-b","names/a_b","names/aa","names/{","names/}","names/[1]","tree/b/1","tree/b/bb/2","tree/a/3","tree/a/aa/4","tree/c/5","tree/Z","tree/.h/x","target/deep/q"],["tree/empty","names/dir","loop/in"],[["../target","tree/link"],["a/3","tree/file-link"],["nowhere","tree/broken"],["..","loop/in/up"]]],"ok":true},
+{"name":"sorted names","op":"sorted","in":["names"],"ok":[["-dash","file"],[".hidden","file"],["A1","file"],["Z","file"],["[1]","file"],["_x","file"],["a-b","file"],["a.b","file"],["a10","file"],["a2","file"],["a_b","file"],["aa","file"],["b","file"],["dir","dir"],["x y","file"],["{","file"],["}","file"],["~t","file"],["ß","file"],["é","file"],["ü","file"],["日本","file"],["","file"],["�","file"],["𝔘","file"]]},
+{"name":"sorted async names","op":"sorted","in":["names"],"ok":[["-dash","file"],[".hidden","file"],["A1","file"],["Z","file"],["[1]","file"],["_x","file"],["a-b","file"],["a.b","file"],["a10","file"],["a2","file"],["a_b","file"],["aa","file"],["b","file"],["dir","dir"],["x y","file"],["{","file"],["}","file"],["~t","file"],["ß","file"],["é","file"],["ü","file"],["日本","file"],["","file"],["�","file"],["𝔘","file"]]},
+{"name":"sorted tree","op":"sorted","in":["tree"],"ok":[[".h","dir"],["Z","file"],["a","dir"],["b","dir"],["broken","link"],["c","dir"],["empty","dir"],["file-link","link"],["link","link"]]},
+{"name":"sorted async tree","op":"sorted","in":["tree"],"ok":[[".h","dir"],["Z","file"],["a","dir"],["b","dir"],["broken","link"],["c","dir"],["empty","dir"],["file-link","link"],["link","link"]]},
+{"name":"sorted tree/link","op":"sorted","in":["tree/link"],"ok":[["deep","dir"]]},
+{"name":"sorted async tree/link","op":"sorted","in":["tree/link"],"ok":[["deep","dir"]]},
+{"name":"sorted tree/empty","op":"sorted","in":["tree/empty"],"ok":[]},
+{"name":"sorted async tree/empty","op":"sorted","in":["tree/empty"],"ok":[]},
+{"name":"sorted target","op":"sorted","in":["target"],"ok":[["deep","dir"]]},
+{"name":"sorted async target","op":"sorted","in":["target"],"ok":[["deep","dir"]]},
+{"name":"recursive names","op":"recursive","in":["names"],"ok":["-dash",".hidden","A1","Z","[1]","_x","a-b","a.b","a10","a2","a_b","aa","b","dir","x y","{","}","~t","ß","é","ü","日本","","�","𝔘"]},
+{"name":"recursive async names","op":"recursive","in":["names"],"ok":["-dash",".hidden","A1","Z","[1]","_x","a-b","a.b","a10","a2","a_b","aa","b","dir","x y","{","}","~t","ß","é","ü","日本","","�","𝔘"]},
+{"name":"recursive typed names","op":"typed","in":["names"],"ok":[["-dash","file"],[".hidden","file"],["A1","file"],["Z","file"],["[1]","file"],["_x","file"],["a-b","file"],["a.b","file"],["a10","file"],["a2","file"],["a_b","file"],["aa","file"],["b","file"],["dir","dir"],["x y","file"],["{","file"],["}","file"],["~t","file"],["ß","file"],["é","file"],["ü","file"],["日本","file"],["","file"],["�","file"],["𝔘","file"]]},
+{"name":"recursive tree","op":"recursive","in":["tree"],"ok":[".h","Z","a","b","broken","c","empty","file-link","link",".h/x","a/3","a/aa","b/1","b/bb","c/5","link/deep","a/aa/4","b/bb/2","link/deep/q"]},
+{"name":"recursive async tree","op":"recursive","in":["tree"],"ok":[".h","Z","a","b","broken","c","empty","file-link","link",".h/x","a/3","a/aa","b/1","b/bb","c/5","link/deep","a/aa/4","b/bb/2","link/deep/q"]},
+{"name":"recursive typed tree","op":"typed","in":["tree"],"ok":[[".h","dir"],["Z","file"],["a","dir"],["b","dir"],["broken","link"],["c","dir"],["empty","dir"],["file-link","link"],["link","link"],[".h/x","file"],["a/3","file"],["a/aa","dir"],["b/1","file"],["b/bb","dir"],["c/5","file"],["link/deep","dir"],["a/aa/4","file"],["b/bb/2","file"],["link/deep/q","file"]]},
+{"name":"recursive target","op":"recursive","in":["target"],"ok":["deep","deep/q"]},
+{"name":"recursive async target","op":"recursive","in":["target"],"ok":["deep","deep/q"]},
+{"name":"recursive typed target","op":"typed","in":["target"],"ok":[["deep","dir"],["deep/q","file"]]},
+{"name":"recursive loop","op":"loop","in":["loop"],"ok":["in","in/up","in/up/in","in/up/in/up"]}
+]}

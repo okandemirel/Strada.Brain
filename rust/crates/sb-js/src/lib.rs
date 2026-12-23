@@ -4,6 +4,7 @@
 mod collate;
 pub mod date;
 mod depth;
+pub mod dir;
 mod error;
 mod inspect;
 mod js_string;
@@ -17,6 +18,8 @@ mod sort;
 mod template;
 mod text;
 mod timer;
+pub mod unicode;
+pub mod uri;
 mod utf16;
 
 pub use collate::locale_compare;
