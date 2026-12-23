@@ -17,7 +17,7 @@ import type {
 import { getLoggerSafe } from "../../../utils/logger.js";
 import { MAX_EFFECTIVE_SAMPLES, PROFILE_PRIOR_WEIGHT } from "../dynamic-behavioral-profiles.js";
 import type { WorkloadType } from "../provider-behavioral-profiles.js";
-import { canonicalizeProviderName, isChainName } from "../provider-identity.js";
+import { isChainName, providerRecordKey } from "../provider-identity.js";
 import { DAY_MS, type ModelRoster, type VerdictRow } from "./model-roster.js";
 
 /** The kind of work a task is. */
@@ -162,7 +162,7 @@ export class ModelVerdicts {
   /** The seat and model that did the work; undefined when that is not known exactly. */
   private exactModel(record: { provider: string; model?: string; modelUnconfirmed?: boolean }) {
     if (record.modelUnconfirmed || !record.model || isChainName(record.provider)) return undefined;
-    const seat = canonicalizeProviderName(record.provider) ?? record.provider.trim().toLowerCase();
+    const seat = providerRecordKey(record.provider);
     return this.isSeat(seat) ? { seat, model: record.model } : undefined;
   }
 

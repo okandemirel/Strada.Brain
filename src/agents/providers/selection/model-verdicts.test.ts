@@ -31,7 +31,7 @@ interface Turn {
 function setup() {
   const clock = { now: 100 * DAY_MS };
   const roster = new ModelRoster(":memory:");
-  const verdicts = new ModelVerdicts(roster, (seat) => seat === "alpha" || seat === "beta", () => clock.now);
+  const verdicts = new ModelVerdicts(roster, (seat) => ["alpha", "beta", "claude"].includes(seat), () => clock.now);
   const params = (turn: Turn) => ({
     identityKey: "owner",
     assignment: {
@@ -124,6 +124,14 @@ describe("what counts as a verdict", () => {
 
     outcome({ run: "c", holder: "chain(alpha→beta)", servedBy: { provider: "beta", model: "small-1" } });
     expect(counts()).toEqual(one(1, 1, "beta:small-1"));
+  });
+
+  it("files a member named anthropic under the claude seat", () => {
+    const { outcome, counts } = setup();
+
+    outcome({ servedBy: { provider: "anthropic", model: "small-1" } });
+
+    expect(counts()).toEqual(one(1, 1, "claude:small-1"));
   });
 
   it("records nothing for a name that is no configured seat", () => {

@@ -19,6 +19,7 @@ import { ProviderRouter } from "../agent-core/routing/provider-router.js";
 import { DynamicBehavioralProfileStore } from "../agents/providers/dynamic-behavioral-profiles.js";
 import { FallbackChainProvider } from "../agents/providers/fallback-chain.js";
 import type { IAIProvider } from "../agents/providers/provider.interface.js";
+import { probeSeats } from "../agents/providers/selection/probe-seats.js";
 import { readRosterView } from "../agents/providers/selection/roster-view.js";
 import { supervisorNodeRunId } from "../supervisor/node-scope.js";
 import type { NodeResult, SupervisorContext } from "../supervisor/supervisor-types.js";
@@ -38,7 +39,11 @@ beforeAll(() => {
     },
     served: {
       catalog: { getProviderModels: () => [] },
-      seats: { list: () => [{ seat: "claude", configuredModel: "large-1" }] },
+      seats: probeSeats(
+        { listAvailable: () => [{ name: "claude", label: "Anthropic Claude", defaultModel: "large-1" }], allowsProvider: () => true },
+        {},
+        {},
+      ),
     },
     logger: getLogger(),
   } as unknown as ModelSelectionParams);
