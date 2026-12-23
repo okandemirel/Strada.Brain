@@ -262,3 +262,59 @@ describe("with no ledger installed (task #71)", () => {
 
   afterEach(() => installProviderUsageLedger(undefined));
 });
+
+describe("a direct call on a bare provider names who is billed (design section 3)", () => {
+  const PROBE = {
+    purpose: "test-probe",
+    ownerless: "daemon",
+    served: { provider: "opencode", model: "some-model-free" },
+  } as const;
+
+  /** A real ledger that also records what each billing was handed. */
+  function recordingLedger(): { served: unknown[] } {
+    const served: unknown[] = [];
+    installProviderUsageLedger({ record: (s) => served.push({ provider: s.provider, model: s.model }) });
+    return { served };
+  }
+
+  it("a reply is booked under the seat and exact model: a free model costs nothing", async () => {
+    const provider = scriptedProvider("OpenCode (Zen/Go)", [{ text: "ok", usage: usage(1000, 2000) }]);
+
+    await billedChat(provider, PROBE, "sys", MSG, []);
+
+    expect(harness.counted()).toEqual({ input: 1000, output: 2000, dailyTokens: 3000 });
+    // At the unknown-provider rate this was a $0.022 ledger row.
+    expect(harness.booked).toEqual([]);
+
+    const ledger = recordingLedger();
+    await billedChat(provider, PROBE, "sys", MSG, []);
+    expect(ledger.served).toEqual([{ provider: "opencode", model: "some-model-free" }]);
+  });
+
+  it("a call that throws after spending is booked the same way", async () => {
+    const thrown = Object.assign(new Error("upstream 500"), { usage: usage(1000, 2000) });
+    const provider = scriptedProvider("OpenCode (Zen/Go)", [thrown]);
+
+    await expect(billedChat(provider, PROBE, "sys", MSG, [])).rejects.toThrow("upstream 500");
+
+    expect(harness.counted()).toEqual({ input: 1000, output: 2000, dailyTokens: 3000 });
+    expect(harness.booked).toEqual([]);
+
+    const ledger = recordingLedger();
+    await expect(billedChat(provider, PROBE, "sys", MSG, [])).rejects.toThrow("upstream 500");
+    expect(ledger.served).toEqual([{ provider: "opencode", model: "some-model-free" }]);
+  });
+
+  it("a reply that names who served it is billed under that name, not the asked one", async () => {
+    const provider = scriptedProvider("chain(a→b)", [{ text: "ok", usage: usage(10, 1) }]);
+    provider.chat.mockResolvedValueOnce({
+      text: "ok", toolCalls: [], stopReason: "end_turn", usage: usage(10, 1),
+      servedBy: { provider: "kimi", model: "kimi-for-coding" },
+    });
+    const ledger = recordingLedger();
+
+    await billedChat(provider, PROBE, "sys", MSG, []);
+
+    expect(ledger.served).toEqual([{ provider: "kimi", model: "kimi-for-coding" }]);
+  });
+});

@@ -62,10 +62,12 @@ export function reportServedUsage(
   sink: ServedUsageSink | undefined,
   response: Pick<ProviderResponse, "usage" | "servedBy" | "auxiliaryUsage">,
   providerName: string,
+  asked?: AskedModel,
 ): UnmeasuredUsage | undefined {
-  const provider = response.servedBy?.provider ?? providerName;
-  const model = response.servedBy?.model;
-  const served = { provider, ...(model === undefined ? {} : { model }) };
+  // What the reply says about itself first, then what the caller says it asked.
+  const served = response.servedBy
+    ? identity(response.servedBy.provider, response.servedBy.model)
+    : identity(asked?.provider ?? providerName, asked?.model);
   // The attempts this reply superseded inside the chain (an empty answer retried,
   // a fall-over): consumed, and billed the way a model turn bills them.
   const lost = response.auxiliaryUsage;
@@ -87,7 +89,12 @@ export function reportServedUsage(
  * the worker's model turns bill that, and so does every direct call. Returns
  * whether anything was billed — false means the attempt's spend was not measured.
  */
-export function reportFailedCallUsage(sink: ServedUsageSink | undefined, err: unknown, providerName: string): boolean {
+export function reportFailedCallUsage(
+  sink: ServedUsageSink | undefined,
+  err: unknown,
+  providerName: string,
+  asked?: AskedModel,
+): boolean {
   const e = err as { usage?: TokenUsage; usageBy?: readonly LostUsagePart[] } | null;
   // Who spent it: each chain member's share is billed under that member's own
   // name, so the cost model prices it at the right tariff (task #90).
@@ -98,8 +105,12 @@ export function reportFailedCallUsage(sink: ServedUsageSink | undefined, err: un
   }
   const spent = e?.usage;
   if (!hasTokens(spent)) return false;
-  sink?.({ provider: providerName, usage: spent });
+  sink?.({ ...identity(asked?.provider ?? providerName, asked?.model), usage: spent });
   return true;
+}
+
+function identity(provider: string, model: string | undefined): { provider: string; model?: string } {
+  return { provider, ...(model ? { model } : {}) };
 }
 
 function hasTokens(usage: TokenUsage | undefined): usage is TokenUsage {
@@ -108,12 +119,24 @@ function hasTokens(usage: TokenUsage | undefined): usage is TokenUsage {
 
 // ─── Who pays ────────────────────────────────────────────────────────────────
 
+/**
+ * The seat (registry name) and exact model a direct call on a bare provider was
+ * sent to. A bare provider is named by its display label and its reply carries
+ * no servedBy, so without this the call is priced at an unknown provider's
+ * fallback rate, a free model included.
+ */
+export interface AskedModel {
+  readonly provider: string;
+  readonly model?: string;
+}
+
 /** The call is part of a run: it bills the run's own sink, as the run's model turns do. */
 export interface RunBilling {
   /** What the call is for, in logs ("supervisor-verification"). */
   readonly purpose: string;
   /** The run's onUsage. Absent on an interactive run, whose turns bill the counters only. */
   readonly run: { readonly onUsage?: (usage: TaskUsageEvent) => void };
+  readonly served?: AskedModel;
 }
 
 /** The call belongs to no run: it is booked to the cost ledger under this budget source. */
@@ -123,6 +146,7 @@ export interface OwnerlessBilling {
   readonly ownerless: BudgetSource;
   /** The campaign the call is for, written on its ledger row (sumBudgetForCampaign counts it; task #73). */
   readonly campaignId?: string;
+  readonly served?: AskedModel;
 }
 
 export type ProviderCallBilling = RunBilling | OwnerlessBilling;
@@ -161,7 +185,7 @@ async function billed(
   try {
     response = await call();
   } catch (err) {
-    if (!reportFailedCallUsage(sink, err, provider.name)) {
+    if (!reportFailedCallUsage(sink, err, provider.name, billing.served)) {
       getLoggerSafe().warn("Provider call usage not measured — the call threw before a reply", {
         purpose: billing.purpose,
         provider: provider.name,
@@ -169,7 +193,7 @@ async function billed(
     }
     throw err;
   }
-  const unmeasured = reportServedUsage(sink, response, provider.name);
+  const unmeasured = reportServedUsage(sink, response, provider.name, billing.served);
   if (unmeasured) {
     getLoggerSafe().warn("Provider call usage not measured — nothing billed for this call", { purpose: billing.purpose, ...unmeasured });
   }

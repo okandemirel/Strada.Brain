@@ -818,7 +818,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         // hand the waiters a failure the provider never made.
         const probe = (async () => {
           try {
-            await billedChat(provider, { purpose: "provider-health-probe", ownerless: "daemon" }, "Reply with OK",
+            await billedChat(provider, { purpose: "provider-health-probe", ownerless: "daemon", served: this.attemptMeta[i] }, "Reply with OK",
               [{ role: "user", content: "health check" }] as ConversationMessage[],
               [], // no tools
               { signal: AbortSignal.timeout(this.probeBudgetFor(provider)) },

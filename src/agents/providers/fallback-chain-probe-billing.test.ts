@@ -57,6 +57,20 @@ describe("FallbackChainProvider — the recovery probe bills as daemon spend (ta
     });
   });
 
+  it("the probe is booked under the member's seat and model, so a free one books nothing", async () => {
+    const member = scriptedProvider("OpenCode (Zen/Go)", [
+      { text: "OK", usage: usage(1000, 2000) },
+      { text: "the real answer", usage: usage(1, 1) },
+    ]);
+    recovering("OpenCode (Zen/Go)");
+
+    await new FallbackChainProvider([member], { attemptMeta: [{ provider: "opencode", model: "some-model-free" }] })
+      .chat("sys", [{ role: "user", content: "hi" }], []);
+
+    expect(ledger.counted()).toEqual({ input: 1000, output: 2000, dailyTokens: 3000 });
+    expect(ledger.booked).toEqual([]);
+  });
+
   it("a probe that throws after spending bills what it spent", async () => {
     const spent = Object.assign(new Error("upstream 500"), { usage: usage(9, 0) });
     const member = scriptedProvider("deepseek", [spent]);
