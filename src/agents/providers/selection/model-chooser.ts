@@ -165,7 +165,8 @@ export class ModelChooser {
   /**
    * Whether a choice kept from earlier may still run: a conversation holds it
    * for hours, and the owner's limits and the seat's list are read now. No
-   * pick keeps the current model, which must still be served.
+   * pick keeps the current model, which must still be served. A pick whose seat
+   * is cooling down stands: the call falls back, and the seat comes back.
    */
   stands(pick: ModelPick | undefined, baseline: SeatModel): boolean {
     if (!pick) return !this.gone(baseline);
@@ -173,7 +174,7 @@ export class ModelChooser {
     if (this.deps.limits.pinnedModels(pick.seat).some((pin) => seatModelKey(pick.seat, pin) === key)) return true;
     const candidates = this.candidates();
     const current = candidates.find((candidate) => seatModelKey(candidate.seat, candidate.model) === key);
-    return current !== undefined && this.freeSeatsOnly(baseline, candidates, [current]).length > 0;
+    return current !== undefined && this.freeSeatsOnly(baseline, candidates, [current], pick.seat).length > 0;
   }
 
   /** What is known of the model that runs a kind of work, chosen or not: for the line each choice writes. */
@@ -223,12 +224,12 @@ export class ModelChooser {
   }
 
   /** A paid model never takes over while a free seat is live. */
-  private freeSeatsOnly<T extends Candidate>(baseline: SeatModel, candidates: readonly Candidate[], qualified: readonly T[]): T[] {
+  private freeSeatsOnly<T extends Candidate>(baseline: SeatModel, candidates: readonly Candidate[], qualified: readonly T[], heldSeat?: string): T[] {
     const current = this.gone(baseline) ? [] : [baseline];
     const everyone: SeatModel[] = [...current, ...candidates.filter((c) => !c.newcomer), ...qualified];
     const { chosen } = this.freeFirst.split(
       everyone,
-      everyone.filter((entry) => this.deps.available(entry.seat)),
+      everyone.filter((entry) => entry.seat === heldSeat || this.deps.available(entry.seat)),
       (entry) => ({ name: entry.seat, model: entry.model }),
     );
     return qualified.filter((candidate) => chosen.includes(candidate));

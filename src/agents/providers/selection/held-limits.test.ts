@@ -107,6 +107,14 @@ describe("a held choice", () => {
     expect(chat(chosen, "alpha", "base-free")).toBeUndefined();
   });
 
+  it("outlives a cooldown of its seat", () => {
+    const chosen = held();
+    down.add("beta");
+    expect(chat(chosen, "beta", "harbor-chat")).toBe("beta:harbor-next");
+    down.delete("beta");
+    expect(chat(chosen, "beta", "harbor-chat")).toBe("beta:harbor-next");
+  });
+
   it("ends when its price goes above the ceiling", () => {
     const chosen = held();
     prices["harbor-next"] = 500;
