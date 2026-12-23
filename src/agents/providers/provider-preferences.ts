@@ -49,6 +49,7 @@ export class ProviderPreferenceStore {
           updated_at INTEGER NOT NULL
         )
       `);
+      this.db.exec("CREATE TABLE IF NOT EXISTS preference_marks (mark TEXT PRIMARY KEY)");
       const columns = this.db.pragma("table_info(provider_preferences)") as Array<{ name: string }>;
       if (!columns.some((column) => column.name === "selection_mode")) {
         this.db.exec(
@@ -135,6 +136,14 @@ export class ProviderPreferenceStore {
 
   delete(chatId: string): void {
     this.stmtDelete.run(chatId);
+  }
+
+  /**
+   * True the first time `mark` is asked for on this database, false ever after,
+   * restarts included: what makes a one-time step run once.
+   */
+  claimOnce(mark: string): boolean {
+    return this.db!.prepare("INSERT OR IGNORE INTO preference_marks VALUES (?)").run(mark).changes > 0;
   }
 
   close(): void {

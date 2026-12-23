@@ -190,6 +190,8 @@ export class ProviderManager {
    * churn without forcing the user to re-select. Never overwrites an existing global.
    */
   private seedGlobalDefaultFromMostRecent(): void {
+    // Once ever: a mirror that `/model reset` removed is not rebuilt from another chat's row.
+    if (this.preferences.claimOnce?.("global-default-seeded") === false) return;
     if (this.preferences.get(ProviderManager.GLOBAL_PREFERENCE_KEY)) {
       return;
     }
@@ -517,8 +519,10 @@ export class ProviderManager {
     });
   }
 
+  /** `/model reset`: the chat's row and the brain-wide mirror, so a pin is undone everywhere. */
   clearPreference(chatId: string): void {
     this.preferences.delete(chatId);
+    this.preferences.delete(ProviderManager.GLOBAL_PREFERENCE_KEY);
     getLogger().info("Provider preference cleared", { chatId });
   }
 
