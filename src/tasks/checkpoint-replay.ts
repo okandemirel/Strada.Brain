@@ -173,8 +173,8 @@ export function runningAttempt(tasks: ReplayTasks, runId: string): Task | null {
 }
 
 export function stillRunningNotice(task: Task): string {
-  // A blocked row is only "running" while a replay by hand holds it.
-  if (task.status === TaskStatus.blocked) {
+  // A row that is not active is only "running" while a replay by hand holds it.
+  if (!ACTIVE_STATUSES.has(task.status)) {
     return `Task \`${task.id}\` is being replayed right now — it was not started a second time. / ` +
       `Görev \`${task.id}\` şu anda yeniden çalıştırılıyor; ikinci kez başlatılmadı.`;
   }

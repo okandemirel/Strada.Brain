@@ -269,3 +269,20 @@ describe("a budget report with no figure resumes the checkpoint", () => {
     expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a row under replay is described as being replayed, whatever its status", () => {
+  it.each([TaskStatus.blocked, TaskStatus.failed])("a %s one", async (status) => {
+    task("task_held", status);
+    await checkpoint("task_held");
+    orchestrator.continueFromCheckpoint.mockResolvedValueOnce({ status: "resumed", carried: new Promise<boolean>(() => {}) } as never);
+    await handler.handle(CHAT, "continue", []);
+    await checkpoint("task_held"); // the replay's own rolling checkpoint
+    said.length = 0;
+
+    await handler.handle(CHAT, "retry", []);
+
+    expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledTimes(1);
+    expect(said.join("\n")).toContain("being replayed");
+    expect(said.join("\n")).not.toContain("/cancel");
+  });
+});
