@@ -230,6 +230,8 @@ export class MessageRouter {
 
   /** The implicit-recovery probe; true when it consumed the message. */
   private async tryImplicitRecovery(msg: IncomingMessage): Promise<boolean> {
+    // An attachment is content of its own: consuming the message would drop it.
+    if (msg.attachments?.length) return false;
     const logger = getLogger();
     try {
       const handled = await this.commandHandler.tryHandleImplicitRecovery(

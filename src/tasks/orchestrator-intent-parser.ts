@@ -7,8 +7,11 @@
  * automatic resume from the most recent {@link PendingTaskCheckpoint}
  * without requiring the user to type an explicit slash command.
  *
- * Bilingual (TR + EN). No LLM. Deterministic keyword + fuzzy matching.
+ * Bilingual (TR + EN). No LLM. Deterministic keyword matching; a message that
+ * says more than "go on" never reaches the confidence a caller acts on.
  */
+
+import { isBareRecoveryMessage } from "./recovery-phrasing.js";
 
 // Types
 
@@ -124,6 +127,19 @@ const BUDGET_KEYWORDS: readonly string[] = [
   "increased",
 ];
 
+/** Words a budget remark is built from, around its figure ("Bütçeyi 500k arttırdım"). */
+const BUDGET_WORDS: readonly string[] = [
+  "bütçeyi", "limiti", "limitini", "arttırdım", "yükselttim", "güncelledim", "daha fazla",
+  "updated", "bigger", "more",
+];
+
+const ALL_PHRASES: readonly string[] = [
+  ...BUDGET_WORDS, ...RETRY_DIRECT, ...RETRY_KEYWORDS, ...RESUME_DIRECT, ...RESUME_KEYWORDS, ...BUDGET_DIRECT, ...BUDGET_KEYWORDS,
+];
+
+/** A keyword hit inside a longer request: reported, but below what anyone acts on. */
+const MENTION_CONFIDENCE = 0.5;
+
 // Normalization
 
 /** Lowercase, strip Turkish diacritics, collapse whitespace. */
@@ -132,6 +148,7 @@ function normalize(input: string): string {
   const stripped = lowered
     .replace(/ı/g, "i")
     .replace(/İ/g, "i")
+    .replace(/\u0307/g, "") // "İ".toLowerCase() leaves its dot behind
     .replace(/ç/g, "c")
     .replace(/ğ/g, "g")
     .replace(/ö/g, "o")
@@ -198,6 +215,12 @@ function extractTokenK(message: string): number | undefined {
  * caller will typically raise the budget first, then retry.
  */
 export function parseRecoveryIntent(ctx: IntentParseContext): RecoveryIntent {
+  const intent = classify(ctx);
+  if (intent.kind === "none" || intent.confidence <= MENTION_CONFIDENCE) return intent;
+  return isBareRecoveryMessage(ctx.message, ALL_PHRASES) ? intent : { ...intent, confidence: MENTION_CONFIDENCE };
+}
+
+function classify(ctx: IntentParseContext): RecoveryIntent {
   const raw = (ctx.message ?? "").trim();
   if (!raw) return { kind: "none", confidence: 0 };
 

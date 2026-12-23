@@ -54,4 +54,14 @@ describe("MessageRouter.preRoute", () => {
     expect(consumed).toBe(false);
     expect(route).not.toHaveBeenCalled();
   });
+
+  it("never probes a message with an attachment: it is more than 'go on'", async () => {
+    const { router, tryHandleImplicitRecovery } = routerWith(false, true);
+    const consumed = await router.preRoute({
+      chatId: "c", text: "continue", channelType: "cli", userId: "u",
+      attachments: [{ type: "image", name: "mock.png" }],
+    } as never);
+    expect(consumed).toBe(false);
+    expect(tryHandleImplicitRecovery).not.toHaveBeenCalled();
+  });
 });

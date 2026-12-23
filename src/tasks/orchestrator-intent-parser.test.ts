@@ -103,3 +103,42 @@ describe("parseRecoveryIntent", () => {
     expect(r.kind).toBe("none");
   });
 });
+
+// A recovery word inside a new request resumed an old checkpoint and dropped the request.
+describe("a message that says more than 'go on' is not a recovery request", () => {
+  const actsOn = (message: string): boolean => {
+    const intent = parseRecoveryIntent({ message, hasPendingCheckpoint: true, lastCheckpointStage: "budget_exceeded" });
+    return intent.kind !== "none" && intent.confidence >= 0.8;
+  };
+
+  it.each([
+    "Add a Continue button to the invoice page",
+    "Add a Try Again button to the error screen",
+    "The export dialog needs a resume option",
+    "Do not continue",
+    "devam etme",
+    "don't retry it, start something else",
+    "Rerun the import whenever the file changes",
+    "Fiyat tablosuna 'devam et' düğmesi ekle",
+    "Add a limit of 5k rows to the export",
+    "Show the raised budget in the report header",
+  ])("leaves %j alone", (message) => {
+    expect(actsOn(message)).toBe(false);
+  });
+
+  it.each([
+    "continue",
+    "Please continue.",
+    "resume the task",
+    "try again please",
+    "tekrar dene",
+    "Devam et lütfen!",
+    "kaldığın yerden devam et",
+    "DEVAM EDELİM",
+    "I've raised the budget, keep going",
+    "limiti yükselttim, devam et",
+    "budget 500k",
+  ])("still acts on %j", (message) => {
+    expect(actsOn(message)).toBe(true);
+  });
+});
