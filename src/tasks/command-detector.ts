@@ -70,11 +70,11 @@ const PREFIX_COMMANDS: Record<string, TaskCommand> = {
 
 /**
  * A phrase that stops or restarts work is the command only when it is the whole
- * message (a task id and a "please" aside). "iptal etme" and "cancel items older
+ * message (a task id and "please" or "now" aside). "iptal etme" and "cancel items older
  * than a week" begin the same way and mean something else.
  */
 function action(phrase: string): RegExp {
-  return new RegExp(`^(?:${phrase})(?:\\s+(?<taskId>task_[\\w-]+))?(?:\\s+(?:lütfen|please))?\\s*[.!]*$`, "iu");
+  return new RegExp(`^(?:${phrase})(?:\\s+(?<taskId>task_[\\w-]+))?(?:[\\s,]+(?:right\\s+now|now|please|pls|lütfen|hemen|şimdi))*\\s*[.!]*$`, "iu");
 }
 
 const KEYWORD_PATTERNS: Array<{ pattern: RegExp; command: TaskCommand }> = [

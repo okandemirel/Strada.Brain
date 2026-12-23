@@ -266,3 +266,19 @@ describe("an action phrase is a command only when it is the whole message", () =
     expect(detectCommand(text)).toEqual({ type: "command", command, args });
   });
 });
+
+// A stop that carries "now" or a polite "please" is still a stop, not new work.
+describe("an action phrase may carry urgency or politeness", () => {
+  it.each([
+    ["cancel it now", "cancel"],
+    ["cancel it, please", "cancel"],
+    ["cancel task right now!", "cancel"],
+    ["iptal et hemen", "cancel"],
+    ["iptal et, lütfen", "cancel"],
+    ["pause it now please", "pause"],
+    ["duraklat şimdi", "pause"],
+    ["devam et hemen", "resume"],
+  ])("reads %j as the command", (text, command) => {
+    expect(detectCommand(text)).toEqual({ type: "command", command, args: [] });
+  });
+});
