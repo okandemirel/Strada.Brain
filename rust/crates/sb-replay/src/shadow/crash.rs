@@ -31,6 +31,9 @@ impl Crash {
 pub struct Matrix {
     /// Where the port left something else than the original at the point.
     pub at_crash: Vec<Difference>,
+    /// Where the three crashes after the first one stopped: the original once more, then the
+    /// port twice. The first is `crashed.stopped_at`.
+    pub stopped_at: Vec<String>,
     /// Where a recovery ended otherwise than the original recovering from the original.
     pub recovered: Vec<Difference>,
     /// What the original left at the point.
@@ -69,6 +72,7 @@ impl Bench {
         let baseline = self.resume(original, recovery)?;
         let mut at_crash = Vec::new();
         let mut recovered = Vec::new();
+        let mut stopped_at = Vec::new();
         let sides = [("the original", original), ("the port", port)];
         for (first, one) in sides {
             for (second, other) in sides {
@@ -76,6 +80,7 @@ impl Bench {
                     continue;
                 }
                 let left = self.crash(one, input, crash)?;
+                stopped_at.extend(left.stopped_at.clone());
                 at_crash.extend(labelled(
                     format!("crash of {first}"),
                     differences(&crashed, &left),
@@ -89,6 +94,7 @@ impl Bench {
         }
         Ok(Matrix {
             at_crash,
+            stopped_at,
             recovered,
             crashed,
             recovery: baseline,

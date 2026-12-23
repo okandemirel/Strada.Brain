@@ -13,7 +13,8 @@ export function dump(db) {
     const info = query(`PRAGMA table_info(${quoted(name)})`);
     const columns = info.flatMap(({ name: column }, i) => [
       `typeof(${quoted(column)}) AS t${i}`,
-      `quote(${quoted(column)}) AS q${i}`,
+      // `quote` and `hex` write a negative zero as `0.0`.
+      `CASE WHEN typeof(${quoted(column)}) = 'real' AND ${quoted(column)} = 0 AND atan2(${quoted(column)}, -1) < 0 THEN '-0.0' ELSE quote(${quoted(column)}) END AS q${i}`,
       `hex(${quoted(column)}) AS h${i}`,
     ]);
     // `quote` stops at a NUL: rows alike up to there are told apart by their bytes.

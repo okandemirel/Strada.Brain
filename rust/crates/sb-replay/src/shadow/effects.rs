@@ -48,6 +48,9 @@ pub struct Effects {
     /// Every entry under the root, by its path.
     pub tree: BTreeMap<String, Entry>,
     pub requests: Vec<Request>,
+    /// The name of the crash point the run was killed at. Not compared: a script of several
+    /// statements is one point to the original and one per statement to the port.
+    pub stopped_at: Option<String>,
 }
 
 const SIDECARS: [&str; 3] = ["-journal", "-shm", "-wal"];
@@ -120,6 +123,7 @@ impl Bench {
             stdout: without_pid(ran.stdout, ran.pid),
             stderr: without_pid(ran.stderr, ran.pid),
             tree,
+            stopped_at: ran.stopped_at,
             requests: self
                 .sink
                 .as_ref()

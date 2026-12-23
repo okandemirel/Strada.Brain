@@ -15,7 +15,7 @@ const STORE: &str = "
     PRAGMA journal_mode = WAL;
     PRAGMA wal_autocheckpoint = 0;
     PRAGMA user_version = 3;
-    CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT, vector BLOB, n REAL);
+    CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT, vector BLOB, n REAL, loose);
     CREATE TABLE links (a TEXT, b TEXT, PRIMARY KEY (a, b)) WITHOUT ROWID;
     CREATE VIRTUAL TABLE notes_fts USING fts5(body);
     CREATE INDEX notes_body ON notes (body);
@@ -23,7 +23,7 @@ const STORE: &str = "
     CREATE TRIGGER indexed AFTER INSERT ON notes BEGIN
       INSERT INTO notes_fts (rowid, body) VALUES (new.id, new.body);
     END;
-    INSERT INTO notes (body, vector, n) VALUES ('first note', x'00ff10', 1.5);
+    INSERT INTO notes (body, vector, n, loose) VALUES ('first note', x'00ff10', 1.5, 0.0);
     INSERT INTO notes (body, vector, n) VALUES ('a' || char(0) || 'b', NULL, -0.0);
     INSERT INTO links VALUES ('x', 'y');
 ";
@@ -91,6 +91,11 @@ fn each_planted_difference_is_reported_where_it_is() {
         // One unit in the last place.
         (
             "UPDATE notes SET n = 1.5000000000000002 WHERE id = 1",
+            "tables.notes.rows[",
+        ),
+        // A column with no type keeps the sign of a zero.
+        (
+            "UPDATE notes SET loose = -0.0 WHERE id = 1",
             "tables.notes.rows[",
         ),
         (

@@ -36,7 +36,11 @@ pub fn dump<E>(mut query: impl FnMut(&str) -> Result<Vec<Value>, E>) -> Result<V
         for (i, column) in info.iter().enumerate() {
             let column = quoted(&text(column, "name"));
             columns.push(format!("typeof({column}) AS t{i}"));
-            columns.push(format!("quote({column}) AS q{i}"));
+            // `quote` and `hex` write a negative zero as `0.0`.
+            columns.push(format!(
+                "CASE WHEN typeof({column}) = 'real' AND {column} = 0 AND atan2({column}, -1) < 0 \
+                 THEN '-0.0' ELSE quote({column}) END AS q{i}"
+            ));
             columns.push(format!("hex({column}) AS h{i}"));
             order.push(format!("q{i}"));
             // `quote` stops at a NUL: rows alike up to there are told apart by their bytes.

@@ -156,6 +156,7 @@ struct Ran {
     exit: Exit,
     stdout: Vec<u8>,
     stderr: Vec<u8>,
+    stopped_at: Option<String>,
 }
 
 fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
@@ -341,7 +342,12 @@ impl Bench {
                 stderr: said(),
             });
         }
+        let stopped_at = match stop {
+            Some(_) => Some(std::fs::read_to_string(&announce)?),
+            None => None,
+        };
         Ok(Ran {
+            stopped_at,
             pid,
             exit: Exit {
                 code: status.code(),
