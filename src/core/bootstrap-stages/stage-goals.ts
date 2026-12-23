@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { chosenProvider } from "../../agents/providers/selection/chosen-provider.js";
+import { chosenProvider, type BootProviders } from "../../agents/providers/selection/chosen-provider.js";
 import type * as winston from "winston";
 import type { Config } from "../../config/config.js";
 import type { IMemoryManager } from "../../memory/memory.interface.js";
@@ -11,7 +11,6 @@ import { GoalStorage, GoalDecomposer, detectInterruptedTrees } from "../../goals
 import type { GoalTree } from "../../goals/types.js";
 import { buildCrashRecoveryContext } from "../../identity/crash-recovery.js";
 import type { CrashRecoveryContext } from "../../identity/crash-recovery.js";
-import type { IAIProvider } from "../../agents/providers/provider.interface.js";
 import { ToolRegistry } from "../tool-registry.js";
 import type { ProviderManager } from "../../agents/providers/provider-manager.js";
 import type { IEventBus, LearningEventMap } from "../event-bus.js";
@@ -37,20 +36,22 @@ export function initializeGoalContextStage(
   params: {
     config: Config;
     logger: winston.Logger;
-    provider: IAIProvider;
+    /** The decomposer is held from boot, so its planning model is asked for per call. */
+    providers: BootProviders;
     identityManager?: IdentityStateManager;
   },
   deps: GoalContextStageDeps = {},
 ): GoalContextStageResult {
   let goalStorage: GoalStorage | undefined;
   let goalDecomposer: GoalDecomposer | undefined;
+  const provider = chosenProvider(params.providers, "planning");
   try {
     const goalsDbPath = join(params.config.memory.dbPath, "goals.db");
     goalStorage = deps.createGoalStorage?.(goalsDbPath) ?? new GoalStorage(goalsDbPath);
     goalStorage.initialize();
     goalStorage.pruneOldTrees();
-    goalDecomposer = deps.createGoalDecomposer?.(params.provider, params.config.goalMaxDepth)
-      ?? new GoalDecomposer(params.provider, params.config.goalMaxDepth, undefined, {
+    goalDecomposer = deps.createGoalDecomposer?.(provider, params.config.goalMaxDepth)
+      ?? new GoalDecomposer(provider, params.config.goalMaxDepth, undefined, {
         streamingEnabled: params.config.streamingEnabled,
       });
     params.logger.info("GoalDecomposer initialized", {

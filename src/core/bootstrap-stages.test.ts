@@ -574,7 +574,7 @@ describe("bootstrap-stages", () => {
     const result = initializeGoalContextStage({
       config: makeConfig(),
       logger,
-      provider: { name: "mock-provider" } as any,
+      providers: { getProvider: () => ({ name: "mock-provider" }) } as any,
       identityManager,
     }, {
       createGoalStorage: vi.fn().mockReturnValue(goalStorage),
@@ -606,7 +606,7 @@ describe("bootstrap-stages", () => {
     initializeGoalContextStage({
       config: makeConfig(),
       logger,
-      provider: { name: "mock-provider" } as any,
+      providers: { getProvider: () => ({ name: "mock-provider" }) } as any,
       identityManager: {
         wasCrash: vi.fn().mockReturnValue(true),
         getState: vi.fn().mockReturnValue({ bootCount: 3 }),
@@ -636,7 +636,7 @@ describe("bootstrap-stages", () => {
     const result = initializeGoalContextStage({
       config: makeConfig({ streamingEnabled: false }),
       logger: createMockLogger(),
-      provider: provider as never,
+      providers: { getProvider: () => provider } as never,
     }, {
       createGoalStorage: vi.fn().mockReturnValue({ initialize: vi.fn(), pruneOldTrees: vi.fn() }),
       detectInterruptedTrees: vi.fn().mockReturnValue([]),

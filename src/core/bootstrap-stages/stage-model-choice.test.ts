@@ -5,7 +5,7 @@
  */
 
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,10 +18,12 @@ import type { TaggedGoalNode } from "../../supervisor/supervisor-types.js";
 import type { Config } from "../config/config.js";
 import { initializeMemoryConsolidationStage } from "./stage-agents.js";
 import { registerDashboardPostBootStage } from "./stage-finalization.js";
-import { initializeToolChainStage } from "./stage-goals.js";
+import { initializeGoalContextStage, initializeToolChainStage } from "./stage-goals.js";
 import { initializeSessionRuntimeStage, initializeTaskRuntimeStage } from "./stage-runtime.js";
 import { initializeSupervisorStage } from "./stage-supervisor.js";
 
+// The stages open a log file and SQLite databases here and not every one is
+// closed; the global teardown removes the run root.
 const root = mkdtempSync(join(tmpdir(), "stage-model-choice-"));
 createLogger("error", join(root, "test.log"));
 
@@ -46,6 +48,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  vi.unstubAllEnvs();
 });
 
 function manager() {
@@ -198,6 +201,22 @@ describe("the task runtime stage", () => {
   });
 });
 
+describe("the goal context stage", () => {
+  it("asks for the decomposer's planning model", async () => {
+    let held: IAIProvider | undefined;
+    initializeGoalContextStage(
+      { config: { memory: { dbPath: root } } as unknown as Config, logger, providers: manager() as never },
+      {
+        createGoalStorage: () => ({ initialize: vi.fn(), pruneOldTrees: vi.fn() }) as never,
+        createGoalDecomposer: (given: IAIProvider) => { held = given; return {} as never; },
+        detectInterruptedTrees: () => [],
+      },
+    );
+    await say(held!);
+    expect(asked).toMatchObject([{ kind: "planning", trial: false }]);
+  });
+});
+
 describe("the tool chain and dashboard stages", () => {
   it("ask for the chain synthesizer", async () => {
     let held: IAIProvider | undefined;
@@ -245,7 +264,7 @@ describe("the tool chain and dashboard stages", () => {
 });
 
 describe("the memory consolidation stage", () => {
-  it("asks for the summarizer", async () => {
+  async function summarize(): Promise<void> {
     let options: { summarizeWithLLM(texts: string[]): Promise<unknown> } | undefined;
     await initializeMemoryConsolidationStage(
       {
@@ -265,8 +284,16 @@ describe("the memory consolidation stage", () => {
       },
     );
     await options!.summarizeWithLLM(["a", "b"]);
+  }
+
+  it("asks for the summarizer", async () => {
+    await summarize();
     expect(asked).toMatchObject([{ kind: "analysis", trial: false }]);
   });
-});
 
-process.on("exit", () => rmSync(root, { recursive: true, force: true }));
+  it("leaves a tier set in the environment as it is", async () => {
+    vi.stubEnv("DELEGATION_TIER_CHEAP", "alpha:a-1");
+    await summarize();
+    expect(asked).toEqual([]);
+  });
+});
