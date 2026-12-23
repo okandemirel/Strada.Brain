@@ -1268,7 +1268,6 @@ export class DelegationManager {
     const strict = this.opts.chainIsExhaustive === true && chain.length > 0;
     const head = providerName.trim().toLowerCase();
     const order = !strict ? [] : chain.includes(head) ? [head, ...chain.filter((n) => n !== head)] : chain;
-    // The tier's model was chosen for this sub-agent: selection does not substitute it here.
     return Object.assign(new ProviderManager(
       provider,
       this.opts.providerCredentials ?? {},
