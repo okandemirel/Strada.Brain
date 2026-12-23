@@ -231,6 +231,7 @@ import {
   resolveServedIdentity,
   toExecutionPhase as toExecutionPhaseModel,
 } from "./orchestrator-phase-telemetry.js";
+import { clarificationReviewAssignment } from "./providers/selection/clarification-review-assignment.js";
 import {
   type WorkerRunResult,
   type WorkspaceLease,
@@ -239,7 +240,6 @@ import type { SupervisorResult } from "../supervisor/supervisor-types.js";
 import {
   buildStaticSupervisorAssignment as buildStaticSupervisorAssignmentHelper,
   buildCatalogAssignmentMetadata as buildCatalogAssignmentMetadataHelper,
-  resolveProviderModelId as resolveProviderModelIdHelper,
 
   buildSupervisorExecutionStrategy as buildSupervisorExecutionStrategyHelper,
   buildSupervisorRolePrompt as buildSupervisorRolePromptHelper,
@@ -2097,10 +2097,6 @@ export class Orchestrator {
     return buildCatalogAssignmentMetadataHelper(this.getSupervisorRoutingContext(), providerName, modelId, identityKey, assignmentVersion);
   }
 
-  private resolveProviderModelId(providerName: string, identityKey: string): string | undefined {
-    return resolveProviderModelIdHelper(this.getSupervisorRoutingContext(), providerName, identityKey);
-  }
-
 
 
   private buildSupervisorExecutionStrategy(
@@ -3165,7 +3161,7 @@ export class Orchestrator {
     // Fallback to the static base prompt when no live thunk is supplied.
     const resolveSystemPrompt = getSystemPrompt ?? (() => this.systemPrompt);
     return {
-      getReviewerAssignment: (id, s) => this.getClarificationReviewAssignment(id, s),
+      getReviewerAssignment: (id, s) => clarificationReviewAssignment(this.getSupervisorRoutingContext(), id, s),
       classifyTask: (p) => this.taskClassifier.classify(p),
       buildSupervisorRolePrompt: (s, a) => this.buildSupervisorRolePrompt(s, a),
       get systemPrompt(): string {
@@ -3190,41 +3186,6 @@ export class Orchestrator {
       buildStructuredProgressSignal: (prompt, title, signal, lang) => this.buildStructuredProgressSignal(prompt, title, signal, lang),
       isAutonomousActive: (chatId, userId) => this.dmPolicy?.isAutonomousActive(chatId, userId) ?? false,
     };
-  }
-
-  private getClarificationReviewAssignment(
-    identityKey: string,
-    strategy?: SupervisorExecutionStrategy,
-  ): SupervisorAssignment {
-    if (strategy) {
-      return this.buildStaticSupervisorAssignment(
-        "reviewer",
-        strategy.reviewer.providerName,
-        strategy.reviewer.modelId,
-        strategy.reviewer.provider,
-        "reviewed whether clarification should stay internal or be surfaced to the user",
-        "clarification-review",
-        {
-          assignmentVersion: strategy.reviewer.assignmentVersion,
-          catalogVersion: strategy.reviewer.catalogVersion,
-        },
-      );
-    }
-
-    const fallbackProvider = this.providerManager.getProvider(identityKey);
-    return this.buildStaticSupervisorAssignment(
-      "reviewer",
-      fallbackProvider.name,
-      this.resolveProviderModelId(fallbackProvider.name, identityKey),
-      fallbackProvider,
-      "reviewed whether clarification should stay internal or be surfaced to the user",
-      "clarification-review",
-      this.buildCatalogAssignmentMetadata(
-        fallbackProvider.name,
-        this.resolveProviderModelId(fallbackProvider.name, identityKey),
-        identityKey,
-      ),
-    );
   }
 
   private async resolveAskUserClarificationIntervention(params: {
