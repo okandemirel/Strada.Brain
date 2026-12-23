@@ -271,6 +271,7 @@ import {
 import type { SupervisorBrain } from "../supervisor/supervisor-brain.js";
 import { inChatLineage, ruleOnChatWrite, withChatWork, type ChatWriteHost, type ChatWriteRuling } from "./orchestrator-write-gate.js";
 import { rejectWhenAborted } from "./orchestrator-free-helpers.js";
+import { cancelledToolResult } from "./tool-call-cancel.js";
 import {
   buildTrajectoryReplayContext as buildTrajectoryReplayContextHelper,
   type TrajectoryReplayDeps,
@@ -5384,6 +5385,7 @@ export class Orchestrator {
     ctx: ToolCallGateContext,
   ): Promise<ToolResult> {
     const { chatId, mode, options, toolContext, goalCtx, logger } = ctx;
+    if (options.signal?.aborted) return cancelledToolResult(tc.id);
 
     // The phase's write restriction used to live only in
     // buildWorkerToolDefinitions — that is, in what the model was SHOWN. A write
@@ -5723,6 +5725,9 @@ export class Orchestrator {
         return { toolCallId: activeToolCall.id, content: ruling.refusal, isError: false };
       }
     }
+
+    // Asked again here: a confirmation or a review above may have waited through a cancel.
+    if (options.signal?.aborted) return cancelledToolResult(activeToolCall.id);
 
     const toolStart = Date.now();
     const substepId = `${activeToolCall.name}-${order}`;
