@@ -16,7 +16,14 @@ fn main() {
         PathBuf::from("src/csharp_scanner.c"),
         PathBuf::from("src/typescript_scanner.c"),
         PathBuf::from("src/wasm_ctype.c"),
+        PathBuf::from("src/memory.c"),
     ];
+    // Where the `tree-sitter` crate keeps `tree_sitter/api.h`.
+    let library = env::var_os("DEP_TREE_SITTER_INCLUDE").expect("set by the tree-sitter crate");
+    // What the sources include from their own packages.
+    let headers = [&csharp, &typescript].into_iter().flat_map(|src| {
+        ["parser.h", "array.h", "alloc.h"].map(|header| src.join("tree_sitter").join(header))
+    });
     let included = [
         csharp.join("scanner.c"),
         typescript.join("scanner.c"),
@@ -24,7 +31,8 @@ fn main() {
         PathBuf::from("src/wasm_ctype.h"),
         PathBuf::from("build.rs"),
     ];
-    for file in compiled.iter().chain(&included) {
+    let headers: Vec<PathBuf> = headers.collect();
+    for file in compiled.iter().chain(&included).chain(&headers) {
         assert!(
             file.is_file(),
             "{} is missing: run `npm ci` in the repository root first",
@@ -39,6 +47,9 @@ fn main() {
         .include(&modules)
         // `common/scanner.h` has no `tree_sitter/parser.h` beside it, as the other sources do.
         .include(&typescript)
+        .include(library)
+        // The scanners allocate through tree-sitter's hooks, so that `memory.c` counts them.
+        .define("TREE_SITTER_REUSE_ALLOCATOR", None)
         .files(compiled)
         .warnings(false);
     if env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|env| env == "msvc") {

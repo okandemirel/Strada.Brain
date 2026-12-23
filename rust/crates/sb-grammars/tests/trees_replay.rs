@@ -8,11 +8,12 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use sb_grammars::{CSHARP, TYPESCRIPT, parse};
+use sb_grammars::{Aborted, CSHARP, TYPESCRIPT, parse};
 use sb_js::json::{self, Value};
 use sb_replay::{Case, Outcome, assert_replay, object};
 use sha2::{Digest, Sha256};
-use tree_sitter::{Language, Parser, Tree};
+use tree_sitter::{Language, Tree};
+use tree_sitter_language::LanguageFn;
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -29,10 +30,10 @@ fn items(value: &Value) -> &[Value] {
     value.as_array().expect("an array in the fixture")
 }
 
-fn language(name: &str) -> Language {
+fn loaded(name: &str) -> LanguageFn {
     match name {
-        "csharp" => CSHARP.into(),
-        "typescript" => TYPESCRIPT.into(),
+        "csharp" => CSHARP,
+        "typescript" => TYPESCRIPT,
         other => panic!("no grammar {other}"),
     }
 }
@@ -104,12 +105,11 @@ fn lines_of(tree: &Tree, keep: bool) -> Value {
     Value::Object(result.into_iter().collect())
 }
 
-fn tree(lang: &str, source: &[u16], keep: bool) -> Value {
-    let mut parser = Parser::new();
-    parser
-        .set_language(&language(lang))
-        .expect("the grammar is of a version the library reads");
-    lines_of(&parse(&mut parser, source).expect("a tree"), keep)
+fn tree(lang: &str, source: &[u16], keep: bool) -> Outcome {
+    match parse(loaded(lang), source) {
+        Ok(tree) => Outcome::ok(lines_of(&tree, keep)),
+        Err(error) => Outcome::error(Aborted::NAME, error.to_string()),
+    }
 }
 
 /// The input of a case: `[[text, times], ...]`.
@@ -128,7 +128,7 @@ fn source(parts: &Value) -> Vec<u16> {
 }
 
 fn grammar(name: &str) -> Value {
-    let language = language(name);
+    let language = Language::from(loaded(name));
     let kinds = (0..language.node_kind_count() as u16)
         .map(|id| {
             Value::Array(vec![
@@ -153,6 +153,31 @@ fn grammar(name: &str) -> Value {
         ("kinds", Value::Array(kinds)),
         ("fields", Value::Array(fields)),
     ])
+}
+
+/// The parse table: for every state, where each symbol leads and which may come next.
+fn transitions(name: &str) -> Value {
+    let language = Language::from(loaded(name));
+    let symbols = language.node_kind_count() as u16;
+    let mut hash = Sha256::new();
+    let mut line = String::new();
+    for state in 0..language.parse_state_count() as u16 {
+        line.clear();
+        write!(line, "{state}:").expect("writing to a string");
+        for symbol in 0..symbols {
+            write!(line, " {}", language.next_state(state, symbol)).expect("writing to a string");
+        }
+        line.push_str(" |");
+        let next = language
+            .lookahead_iterator(state)
+            .expect("a state of the grammar");
+        for symbol in next {
+            write!(line, " {symbol}").expect("writing to a string");
+        }
+        line.push('\n');
+        hash.update(line.as_bytes());
+    }
+    object([("sha256", hex(hash.finalize()).into())])
 }
 
 #[allow(unsafe_code)] // FFI: the character classes the scanners were compiled against.
@@ -207,10 +232,11 @@ fn run(case: &Case) -> Outcome {
     match case.op.as_str() {
         "packages" => Outcome::ok(packages()),
         "language" => Outcome::ok(grammar(&text(&input()[0]))),
+        "transitions" => Outcome::ok(transitions(&text(&input()[0]))),
         "ctype" => Outcome::ok(ctype(&text(&input()[0]))),
         "parse" => {
             let keep = matches!(&case.expect, Outcome::Ok(ok) if ok.get("lines").is_some());
-            Outcome::ok(tree(&text(&input()[0]), &source(&input()[1]), keep))
+            tree(&text(&input()[0]), &source(&input()[1]), keep)
         }
         "file" => {
             let path = text(&input()[0]);
@@ -221,7 +247,12 @@ fn run(case: &Case) -> Outcome {
                 return Outcome::error("stale", format!("{path} changed: record again"));
             }
             let units: Vec<u16> = content.encode_utf16().collect();
-            Outcome::ok(tree("typescript", &units, false))
+            let lang = if path.ends_with(".cs") {
+                "csharp"
+            } else {
+                "typescript"
+            };
+            tree(lang, &units, false)
         }
         other => Outcome::error("unknown", other),
     }

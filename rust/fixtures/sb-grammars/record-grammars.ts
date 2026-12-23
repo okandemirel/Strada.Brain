@@ -1,6 +1,7 @@
 // Records the trees `src/vault/symbol-extractor/tree-sitter-loader.ts` gives: of invented C# and
-// TypeScript, whole, broken and huge, and of every TypeScript file of the repository. Also what
-// the two grammars hold and the character classes their scanners call.
+// TypeScript, whole, broken and huge, of those it gives up on for want of memory, and of every
+// TypeScript and C# file of the repository. Also what the two grammars hold and the character
+// classes their scanners call.
 //
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-grammars/record-grammars.ts \
 //     rust/fixtures/sb-grammars/grammars.json
@@ -9,6 +10,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   loadLanguageParser,
   type TreeSitterLang,
@@ -24,6 +26,20 @@ const below = (n: number): number => Math.floor(rand() * n);
 const pick = <T>(items: readonly T[]): T => items[below(items.length)]!;
 const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
 const LANGS = ["csharp", "typescript"] as const;
+
+type Parts = [string, number][];
+const expand = (parts: Parts): string => parts.map(([text, times]) => text.repeat(times)).join("");
+
+// A process of `parseAlone`: one parse, printed.
+if (process.env.SB_ALONE !== undefined) {
+  const [lang, parts] = JSON.parse(process.env.SB_ALONE) as [TreeSitterLang, Parts];
+  const outcome = await tree(lang, expand(parts), 0).then(
+    (ok) => ({ ok }),
+    (error: Error) => ({ err: { name: error.name, message: error.message } }),
+  );
+  process.stdout.write(JSON.stringify(outcome));
+  process.exit(0);
+}
 
 // ── what was recorded with ───────────────────────────────────────────────────
 record.case("packages", "packages", [], () =>
@@ -107,11 +123,10 @@ async function tree(lang: TreeSitterLang, source: string, keep: number) {
 }
 
 /** An input as `[[text, times], ...]`, so that a huge one takes a line of the fixture. */
-type Parts = [string, number][];
 let count = 0;
 async function parse(lang: TreeSitterLang, name: string, parts: string | Parts, keep = 0) {
   const list: Parts = typeof parts === "string" ? [[parts, 1]] : parts;
-  const source = list.map(([text, times]) => text.repeat(times)).join("");
+  const source = expand(list);
   count += 1;
   await record.caseAsync(`${count} ${lang} ${name}`, "parse", [lang, list], () => tree(lang, source, keep));
 }
@@ -317,13 +332,79 @@ for (const [lang, programs, times] of [["csharp", CSHARP, 900], ["typescript", T
   }
 }
 
+// Chunk ends past the first.
+for (const [lang, prefix, suffix] of [
+  ["csharp", "class A { int ", "; }"],
+  ["typescript", "let ", " = 1;"],
+] as const) {
+  for (const chunk of [2, 3]) {
+    for (let at = chunk * 5119 - 2; at <= chunk * 5119 + 1; at++) {
+      for (const [what, text] of [["astral identifier", "a𠀀b"], ["astral pair", "𝐚𝐛"]] as const) {
+        await parse(lang, `chunk ${what} at ${at}`, [[prefix, 1], [" ", at - prefix.length - 1], [text, 1], [suffix, 1]]);
+      }
+    }
+  }
+}
+
+// The parse table: for every state, where each symbol leads and which may come next.
+for (const lang of LANGS) {
+  const parser = await loadLanguageParser(lang);
+  const language = parser.language!;
+  record.case(`transitions ${lang}`, "transitions", [lang], () => {
+    const hash = createHash("sha256");
+    for (let state = 0; state < language.stateCount; state++) {
+      let line = `${state}:`;
+      for (let symbol = 0; symbol < language.nodeTypeCount; symbol++) line += ` ${language.nextState(state, symbol)}`;
+      line += " |";
+      const next = language.lookaheadIterator(state)!;
+      // The iterator yields names; the id beside each is what is compared.
+      for (const _ of next) line += ` ${next.currentTypeId}`;
+      next.delete();
+      hash.update(`${line}\n`);
+    }
+    return { sha256: hash.digest("hex") };
+  });
+  parser.delete();
+}
+
+// What needs more memory than the WebAssembly heap has, and what only just does not. An abort
+// leaves that heap unusable for large inputs, so each is parsed by a process of its own.
+async function parseAlone(lang: TreeSitterLang, name: string, parts: Parts) {
+  count += 1;
+  await record.caseAsync(`${count} ${lang} ${name}`, "parse", [lang, parts], () => {
+    const out = execFileSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url)], {
+      env: { ...process.env, SB_ALONE: JSON.stringify([lang, parts]) },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const outcome = JSON.parse(out) as { ok?: unknown; err?: { name: string; message: string } };
+    if (outcome.err) throw Object.assign(new Error(outcome.err.message), { name: outcome.err.name });
+    return outcome.ok;
+  });
+}
+// Parsed: about 0.7 GiB of the 2.
+await parseAlone("csharp", "generics left open, odd end", [["a<", 3000], ["a", 1]]);
+// Parsed: about 1.8 GiB.
+await parseAlone("csharp", "generics left open", [["a<", 12_500]]);
+// Refused.
+for (const pairs of [15_000, 25_000, 1_048_576]) {
+  await parseAlone("csharp", "too many generics left open", [["a<", pairs]]);
+}
+await parseAlone("csharp", "too many element starts", [["<a ", 10_000]]);
+await parseAlone("typescript", "too many generics left open", [["a<b,c<", 8_000]]);
+await parseAlone("typescript", "too many type arguments left open", [["a<a,", 12_000]]);
+// The next parse of the port, after a refused one.
+await parse("csharp", "after a refused one", "class A { void M() { x = a < b; } }", 150);
+
 // The repository's own TypeScript; `.tsx` files too, which the original parses with this grammar.
-const files = execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", ":!rust"], { encoding: "utf8", maxBuffer: 1 << 26 })
+// The C# files it tracks are invented test projects.
+const files = execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.cs", ":!rust"], { encoding: "utf8", maxBuffer: 1 << 26 })
   .split("\0")
   .filter(Boolean);
 for (const path of files) {
   const source = readFileSync(path, "utf8");
-  await record.caseAsync(`file ${path}`, "file", [path, sha(source)], () => tree("typescript", source, 0));
+  const lang = path.endsWith(".cs") ? "csharp" : "typescript";
+  await record.caseAsync(`file ${path}`, "file", [path, sha(source)], () => tree(lang, source, 0));
 }
 
 record.write();
