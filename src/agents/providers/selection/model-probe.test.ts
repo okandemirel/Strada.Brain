@@ -6,6 +6,7 @@ import { fakeProbeEndpoint, PROBE_ARGUMENTS, PROBE_SUMMARY, type FakeBehaviour }
 import { createLogger } from "../../../utils/logger.js";
 import { ToolRegistry } from "../../../core/tool-registry.js";
 import { createProvider } from "../provider-registry.js";
+import { ProviderHealthRegistry } from "../provider-health.js";
 import { MAX_PROBE_CALLS, PROBE_MAX_TOKENS, PROBE_RETRY_MAX_TOKENS, PROBE_TOOL, probeModel, type ProbeTarget } from "./model-probe.js";
 import { installProbedShape } from "./model-shape.js";
 
@@ -51,6 +52,13 @@ describe("the probe", () => {
     expect(bodies).toHaveLength(6);
   });
 
+  it("asks without the field after any 400 naming it, whatever the wording", async () => {
+    const { outcome, bodies } = await run("opencode", (step, body) =>
+      step === "structured" && "response_format" in body ? { status: 400, error: "response_format: bad request" } : undefined);
+    expect(outcome).toEqual({ state: "passed", responseFormat: false, calls: 6 });
+    expect(bodies).toHaveLength(6);
+  });
+
   it("rejects a model that accepts the field and returns something else, and leaves the field off", async () => {
     const { outcome } = await run("opencode", (step) => (step === "structured" ? { text: "North has 12 plants." } : undefined));
     expect(outcome).toMatchObject({ state: "rejected", failedCheck: "structured", responseFormat: false });
@@ -91,6 +99,7 @@ describe("the probe", () => {
     expect(worst.bodies).toHaveLength(MAX_PROBE_CALLS);
   });
 
+  // A real provider of the configured seat: anything it recorded would bench that seat.
   it.each([
     [429, "rate limit reached", "unmeasured"],
     [500, "upstream error", "unmeasured"],
@@ -98,7 +107,9 @@ describe("the probe", () => {
     [404, "model some-model does not exist", "rejected"],
     [400, "this request is not valid for the model", "rejected"],
     [400, "insufficient balance", "unmeasured"],
-  ])("reads a %i '%s' as %s", { timeout: 60_000 }, async (status, error, state) => {
+    [429, "You exceeded your current quota", "unmeasured"],
+  ])("reads a %i '%s' as %s and writes no seat health", { timeout: 60_000 }, async (status, error, state) => {
+    ProviderHealthRegistry.resetInstance();
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1_000 });
     try {
       const bodies = fakeProbeEndpoint(() => ({ status, error }));
@@ -106,6 +117,7 @@ describe("the probe", () => {
       await vi.runAllTimersAsync();
       await expect(pending).resolves.toMatchObject({ state });
       expect(bodies.length).toBeGreaterThan(0);
+      expect([...ProviderHealthRegistry.getInstance().getAllEntries()]).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
@@ -150,6 +162,33 @@ describe("response_format on a seat whose class does not send it", () => {
     expect(bodies.map((body) => "response_format" in body)).toEqual([true, false, false]);
     expect(refused).toEqual(["opencode:some-model"]);
   });
+
+  it.each([
+    "Invalid schema for response_format 's': In context=(), 'additionalProperties' is required to be supplied and to be false.",
+    "output_config.format.schema: For 'array' type, property 'maxItems' is not supported",
+    "response_format: the schema is too large",
+  ])("stays on when the endpoint complains about one caller's schema: %s", async (complaint) => {
+    const refused: string[] = [];
+    uninstall = installProbedShape(() => true, (seat) => refused.push(seat));
+    const bodies = fakeProbeEndpoint(() => ({ status: 400, error: complaint }));
+    const seat = provider("opencode");
+    await expect(seat.chat("s", [{ role: "user", content: "JSON object" }], [], { responseSchema: schema })).rejects.toThrow();
+    expect(bodies).toHaveLength(1);
+    expect(seat.capabilities.structuredOutput).toBe(true);
+    expect(refused).toEqual([]);
+  });
+
+  it.each([
+    "Invalid parameter: 'response_format' of type 'json_schema' is not supported with this model.",
+    "This response_format type is unavailable now",
+    "Unrecognized request argument supplied: response_format",
+  ])("is turned off by: %s", async (message) => {
+    const refused: string[] = [];
+    uninstall = installProbedShape(() => true, (seat) => refused.push(seat));
+    fakeProbeEndpoint((_step, body) => ("response_format" in body ? { status: 400, error: message } : { text: "{}" }));
+    await provider("opencode").chat("s", [{ role: "user", content: "JSON object" }], [], { responseSchema: schema });
+    expect(refused).toEqual(["opencode"]);
+  });
 });
 
 /** Every `type` and keyword a JSON Schema uses, walking only where a schema can sit. */
@@ -174,6 +213,7 @@ describe("the probe's tool schema", () => {
   it("covers every JSON Schema construct the built-in tools use", async () => {
     const registry = new ToolRegistry();
     await registry.initialize({ unityProjectPath: dir, readOnly: false, security: {} } as never, {} as never);
+    await registry.waitForRegistrations();
     const tools = registry.getAllTools();
     expect(tools.length).toBeGreaterThan(30);
 

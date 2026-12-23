@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PROBE_ARGUMENTS, PROBE_CSHARP, PROBE_SUMMARY } from "../../../tests/helpers/probe-endpoint.js";
+import { UnifiedBudgetManager } from "../../../budget/unified-budget-manager.js";
+import { DaemonStorage } from "../../../daemon/daemon-storage.js";
 import { createLogger } from "../../../utils/logger.js";
 import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
 import type { IAIProvider } from "../provider.interface.js";
 import type { ProviderResponse, ServedModel } from "../provider-core.interface.js";
-import { ProviderHealthRegistry } from "../provider-health.js";
 import { DAY_MS, ModelRoster } from "./model-roster.js";
 import { ProbeScheduler, type ProbeSchedulerDeps } from "./probe-scheduler.js";
 
@@ -183,15 +184,10 @@ describe("results", () => {
     expect(probed).toHaveLength(2);
   });
 
-  it("writes a roster row for a failed probe and no seat health", async () => {
-    const failure = vi.spyOn(ProviderHealthRegistry.prototype, "recordFailure");
-    const overloaded = vi.spyOn(ProviderHealthRegistry.prototype, "recordOverloaded");
-    const quota = vi.spyOn(ProviderHealthRegistry.prototype, "recordQuotaExhausted");
+  it("writes a roster row for a failed probe", async () => {
     const { scheduler, roster } = setup({ lists: { alpha: models("one-free") }, behaviour: () => "429" });
     await scheduler.runOnce();
-    expect(roster.get("alpha", "one-free")?.state).toBe("unmeasured");
-    expect([...failure.mock.calls, ...overloaded.mock.calls, ...quota.mock.calls]).toEqual([]);
-    vi.restoreAllMocks();
+    expect(roster.get("alpha", "one-free")).toMatchObject({ state: "unmeasured", reason: expect.stringContaining("429") });
   });
 });
 
@@ -214,6 +210,28 @@ describe("the budget gate", () => {
     await scheduler.runOnce();
     expect(roster.get("alpha", "paid-new")).toMatchObject({ state: "found", attempts: 0 });
     expect(roster.get("alpha", "a-free")?.state).toBe("passed");
+  });
+
+  it.each([
+    ["daily", { dailyLimitUsd: 1 }],
+    ["daemon", { subLimits: { daemonDailyUsd: 1, agentDefaultUsd: 0, verificationPct: 0.15 } }],
+  ])("sends nothing for a paid model once the %s wall of the real budget manager is reached", async (wall, limits) => {
+    const storage = new DaemonStorage(join(dir, `${wall}.db`));
+    storage.initialize();
+    storage.migrateBudgetSource();
+    try {
+      const budget = new UnifiedBudgetManager(storage, { emit: () => {} }, {});
+      budget.updateConfig(limits);
+      budget.recordCost(1, "daemon", {});
+      const { scheduler, roster, probed } = setup({ lists, budget });
+      await scheduler.runOnce();
+      // The fake provider answers in order, so a paid probe that called it would have a verdict.
+      expect(probed).toEqual(["a-free", "paid-new"]);
+      expect(roster.get("alpha", "a-free")?.state).toBe("passed");
+      expect(roster.get("alpha", "paid-new")).toMatchObject({ state: "found", attempts: 0 });
+    } finally {
+      storage.close();
+    }
   });
 
   it("gives no verdict when the wall is reached part way", async () => {

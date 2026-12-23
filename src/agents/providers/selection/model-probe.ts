@@ -17,7 +17,7 @@ import type { IAIProvider, ResponseSchema } from "../provider.interface.js";
 import type { ConversationMessage, ProviderResponse, ToolDefinition } from "../provider-core.interface.js";
 import { httpStatusOf, MODEL_UNSUPPORTED_RE } from "../provider-error-status.js";
 import type { ProbeCheck, ProbeVerdict } from "./model-roster.js";
-import { forceResponseFormat, isResponseFormatRejection, noteResponseFormatRefused, wasResponseFormatRefused } from "./model-shape.js";
+import { forceResponseFormat, namesResponseFormat, noteResponseFormatRefused, wasResponseFormatRefused } from "./model-shape.js";
 
 export const PROBE_MAX_TOKENS = 2_048;
 export const PROBE_RETRY_MAX_TOKENS = 4_096;
@@ -206,7 +206,7 @@ export async function probeModel(target: ProbeTarget): Promise<ProbeOutcome> {
         calls += 1;
       }
     } catch (error) {
-      if (!isResponseFormatRejection(error)) throw error;
+      if (!namesResponseFormat(error)) throw error;
       noteResponseFormatRefused(provider);
       refused = true;
       reply = await ask(question);

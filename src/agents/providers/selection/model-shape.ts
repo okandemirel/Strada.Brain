@@ -71,10 +71,23 @@ export function statedFacts(seat: string, model: string): ModelShapeFacts | unde
 const identities = new WeakMap<object, { seat: string; model: string }>();
 const refusers = new WeakSet<object>();
 
-/** A 400 that names the structured-output field: the endpoint does not take it. */
+const FORMAT_FIELD = /response[_ ]format|json_schema|output_config|structured[ _-]?outputs?/iu;
+/** Words that say the endpoint does not take the field, or its type. */
+const NOT_TAKEN =
+  /not (?:currently )?(?:supported|available|permitted|allowed)|unsupported|does(?: not|n't) support|is unavailable|unrecogni[sz]ed|unknown (?:parameter|field|name|argument)|must be one of/iu;
+/** A complaint about one caller's schema, which the next caller's may not earn. */
+const ABOUT_THE_SCHEMA = /invalid (?:json[ _])?schema|format\.schema|json_schema\.schema|additionalProperties|In context=/iu;
+
+/** A 400 that names the structured-output field. For the probe, whose schema is known to be good. */
+export function namesResponseFormat(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return httpStatusOf(error, message) === 400 && FORMAT_FIELD.test(message);
+}
+
+/** A 400 saying the endpoint does not take the field: what turns it off for good. */
 export function isResponseFormatRejection(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return httpStatusOf(error, message) === 400 && /response_format|json_schema|output_config|structured[ _-]?outputs?/iu.test(message);
+  return namesResponseFormat(error) && NOT_TAKEN.test(message) && !ABOUT_THE_SCHEMA.test(message);
 }
 
 /** The endpoint refused the field: this instance stops sending it, and the roster learns it. */
