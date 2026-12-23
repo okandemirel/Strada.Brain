@@ -8,6 +8,7 @@ use rusqlite::{Connection, Rows, Statement};
 use sb_js::json::{Object, Value};
 
 use crate::DbError;
+use crate::observe::around;
 
 const UNBINDABLE: &str = "SQLite3 can only bind numbers, strings, bigints, buffers, and null";
 const TOO_MANY: &str = "Too many parameter values were provided";
@@ -110,9 +111,12 @@ fn rows(
     params: &[Value],
     limit: usize,
 ) -> Result<Vec<Object>, DbError> {
+    // A text that cannot be prepared is no call: the original fails in `prepare`.
     let mut statement = connection.prepare_cached(sql)?;
-    bind(&mut statement, params)?;
-    collect(statement.raw_query(), limit)
+    around(sql, || {
+        bind(&mut statement, params)?;
+        collect(statement.raw_query(), limit)
+    })
 }
 
 /// `statement.get(...params)`: the first row.
@@ -132,13 +136,15 @@ pub fn all(connection: &Connection, sql: &str, params: &[Value]) -> Result<Vec<O
 /// `statement.run(...params)`: the number of rows the statement changed.
 pub fn run(connection: &Connection, sql: &str, params: &[Value]) -> Result<usize, DbError> {
     let mut statement = connection.prepare_cached(sql)?;
-    bind(&mut statement, params)?;
-    Ok(statement.raw_execute()?)
+    around(sql, || {
+        bind(&mut statement, params)?;
+        Ok(statement.raw_execute()?)
+    })
 }
 
 /// `database.exec(sql)`.
 pub fn exec(connection: &Connection, sql: &str) -> Result<(), DbError> {
-    Ok(connection.execute_batch(sql)?)
+    around(sql, || Ok(connection.execute_batch(sql)?))
 }
 
 /// `database.prepare(sql)`, kept for later: a statement that cannot be prepared fails here.
@@ -149,6 +155,7 @@ pub fn check(connection: &Connection, sql: &str) -> Result<(), DbError> {
 
 /// `database.pragma(source)`.
 pub fn pragma(connection: &Connection, source: &str) -> Result<Vec<Object>, DbError> {
-    let mut statement = connection.prepare(&format!("PRAGMA {source}"))?;
-    collect(statement.raw_query(), usize::MAX)
+    let sql = format!("PRAGMA {source}");
+    let mut statement = connection.prepare(&sql)?;
+    around(&sql, || collect(statement.raw_query(), usize::MAX))
 }
