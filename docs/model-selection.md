@@ -37,8 +37,9 @@ Limits that always hold:
 - A pinned seat sends its pinned model wherever it is asked, also as a
   fallback. A pin the account does not serve fails on that seat, and the call
   goes where your chain sends a failed one.
-- A pin stays: `MODEL_PINS`, a delegation tier set by `DELEGATION_TIER_*` or on
-  the dashboard, `CAMPAIGN_ACCEPTANCE_WRITER`, and `/model pin`. Undo a
+- A pin stays: `MODEL_PINS`, `CAMPAIGN_ACCEPTANCE_WRITER` and `/model pin`. A
+  delegation tier set by `DELEGATION_TIER_*` or on the dashboard is left out of
+  selection (but see the limit on tier models below). Undo a
   `/model pin` with `/model reset`. A plain `/model` choice is not a pin: a model
   measured better may replace it.
 - `OPENAI_MODEL` on a ChatGPT subscription is sent unless a model from that
@@ -85,10 +86,11 @@ reach. An outage, a quota or a refused request files nothing,
 and neither does a review's own judgement.
 
 A reported success is also held against what the run shows. An answer that says
-the work was not done is a failure. For implementation and debugging, a success
-needs a changed file: claiming work with nothing changed is a failure, an answer
-that claims none counts nothing, and a run whose only possible changes went
-through a shell or an engine tool counts only if a verifier judged it.
+it could not do the work is a failure. For implementation and debugging, a
+success needs a changed file: saying it did work when nothing changed, or that
+the work stands undone, is a failure; any other answer with nothing changed
+counts nothing; and a run whose only possible changes went through a shell or an
+engine tool counts only if a verifier judged it.
 
 Over the last 30 days (newest 30), `score = (successes + 2) / (n + 4)`:
 
@@ -101,7 +103,8 @@ Over the last 30 days (newest 30), `score = (successes + 2) / (n + 4)`:
 | weak | score 0.40 or less |
 
 A trial stops for a kind once the model's record there can replace the current
-model, is weak, is still mixed after 10 verdicts, or holds 30 verdicts.
+model, is weak, is still mixed after 10 verdicts, holds 30 verdicts, or has had
+30 trial turns on that kind since the boot.
 
 ## When the model changes
 
@@ -113,7 +116,8 @@ model, is weak, is still mixed after 10 verdicts, or holds 30 verdicts.
 - Price alone changes nothing.
 - A current model that the seat's list named and no longer names is left for any
   model inside your limits, one that is not weak first. A refusal that says the
-  seat does not serve a model reads that seat's list again.
+  seat does not serve a model reads that seat's list again, at most once in ten
+  minutes.
 
 A choice is held for a chat until the model fails there, you change `/model`,
 24 hours pass idle, or Brain restarts. It is also dropped as soon as your limits
@@ -148,8 +152,11 @@ empty answers in a row.
   Turkish forms). Other wording can pass as a success for planning, review,
   analysis and coordination, where no changed file is expected.
 - A delegated code change that ends at the iteration limit files no verdict.
-- A delegation tier's model name is not what the sub-agent sends: it runs the
-  seat's configured model, or the model chosen here.
+- A delegation tier's model name is not what the sub-agent sends, set by
+  `DELEGATION_TIER_*` or not: it runs the seat's configured model, or the model
+  chosen here.
+- Reviewer calls inside a delegated sub-agent still name the seat's configured
+  model after the account has dropped it; they fail and the run goes on.
 - A model the account refuses while its list still names it is not replaced
   within the same call, unless it was a substituted one.
 - Trials happen only in delegations and supervisor nodes. An installation that
