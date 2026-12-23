@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { CommandHandler } from "./command-handler.js";
 import { MessageRouter } from "./message-router.js";
 import { createLogger } from "../utils/logger.js";
 
@@ -64,4 +65,30 @@ describe("MessageRouter.preRoute", () => {
     expect(consumed).toBe(false);
     expect(tryHandleImplicitRecovery).not.toHaveBeenCalled();
   });
+});
+
+// The same through the real router: nothing may be queued beside the task it was meant to stop.
+describe("a stop request reaches the running task", () => {
+  it.each(["iptal et görevi", "iptal et bunu", "cancel it thanks", "cancel it, thank you"])(
+    "%j cancels it and submits nothing",
+    async (text) => {
+      createLogger("error", "/tmp/strada-message-router-preroute-test.log");
+      const cancel = vi.fn(() => true);
+      const submit = vi.fn();
+      const tasks = {
+        listTasks: () => [{ id: "task_live", chatId: "c", status: "executing", userId: "u" }],
+        listActiveTasks: () => [],
+        cancel,
+        submit,
+      };
+      const channel = { sendText: vi.fn(async () => {}), sendMarkdown: vi.fn(async () => {}) };
+      const handler = new CommandHandler(tasks as never, channel as never);
+      const router = new MessageRouter(tasks as never, handler, channel as never, [], { burstWindowMs: 1, maxBurstMessages: 1 });
+
+      await router.route({ chatId: "c", text, channelType: "cli", userId: "u" } as never);
+
+      expect(cancel).toHaveBeenCalledWith("task_live", { reason: "user" });
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
 });

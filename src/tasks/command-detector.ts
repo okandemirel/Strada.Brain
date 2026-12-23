@@ -68,19 +68,36 @@ const PREFIX_COMMANDS: Record<string, TaskCommand> = {
 
 // ─── Keyword Patterns (bilingual TR/EN) ──────────────────────────────────────────
 
+const POLITE = "right\\s+now|now|please|pls|lütfen|hemen|şimdi";
+
+/**
+ * What a stop may add without meaning something else: words pointing back at the
+ * task, and thanks. A closed set, because any other noun makes it a request.
+ */
+const ABOUT_THE_TASK = [
+  "bunu", "[şs]unu", "onu", "(?:(?:[şs]u|bu|o)\\s+)?(?:g[öo]revi|i[şs]i)",
+  "it", "this(?:\\s+task)?", "that(?:\\s+task)?", "the(?:\\s+current)?\\s+task",
+  "thanks", "thank\\s+you", "te[şs]ekkürler", "art[ıi]k", "for\\s+now", "[şs]imdilik",
+].join("|");
+
 /**
  * A phrase that stops or restarts work is the command only when it is the whole
- * message (a task id and "please" or "now" aside). "iptal etme" and "cancel items older
- * than a week" begin the same way and mean something else.
+ * message (a task id and the words allowed after it aside). "iptal etme" and
+ * "cancel items older than a week" begin the same way and mean something else.
  */
-function action(phrase: string): RegExp {
-  return new RegExp(`^(?:${phrase})(?:\\s+(?<taskId>task_[\\w-]+))?(?:[\\s,]+(?:right\\s+now|now|please|pls|lütfen|hemen|şimdi))*\\s*[.!]*$`, "iu");
+function action(phrase: string, extra = ""): RegExp {
+  const words = `(?:[\\s,]+(?:${extra ? `${POLITE}|${extra}` : POLITE}))*`;
+  return new RegExp(`^(?:${phrase})${words}(?:[\\s,]+(?<taskId>task_[\\w-]+)${words})?\\s*[.!]*$`, "iu");
 }
+
+// English "cancel"/"pause" alone is a word of too many requests: it needs what it stops.
+const english = (verb: string): string =>
+  `${verb}(?:\\s+(?:task|it))?(?=\\s+task_)|${verb}\\s+(?:task|it|this(?:\\s+task)?|that(?:\\s+task)?|the(?:\\s+current)?\\s+task)`;
 
 const KEYWORD_PATTERNS: Array<{ pattern: RegExp; command: TaskCommand }> = [
   // Cancel
-  { pattern: action("[iİ]ptal\\s+et"), command: "cancel" },
-  { pattern: action("cancel(?:\\s+(?:task|it))?(?=\\s+task_)|cancel\\s+(?:task|it)"), command: "cancel" },
+  { pattern: action("[iİ]ptal\\s+et", ABOUT_THE_TASK), command: "cancel" },
+  { pattern: action(english("cancel"), ABOUT_THE_TASK), command: "cancel" },
   // Status
   { pattern: /^durumu?\s+ne/i, command: "status" },
   { pattern: /^(ne\s+)?durumdas?[ıi]?n?/i, command: "status" },
@@ -90,8 +107,8 @@ const KEYWORD_PATTERNS: Array<{ pattern: RegExp; command: TaskCommand }> = [
   { pattern: /^görevleri?(mi?)?\s+(göster|listele)/i, command: "tasks" },
   { pattern: /^(show|list)\s+(my\s+)?tasks/i, command: "tasks" },
   // Pause
-  { pattern: action("duraklat"), command: "pause" },
-  { pattern: action("pause(?:\\s+(?:task|it))?(?=\\s+task_)|pause\\s+(?:task|it)"), command: "pause" },
+  { pattern: action("duraklat", ABOUT_THE_TASK), command: "pause" },
+  { pattern: action(english("pause"), ABOUT_THE_TASK), command: "pause" },
   // Resume
   { pattern: action("devam\\s+et"), command: "resume" },
   { pattern: action("resume(?:\\s+(?:task|it))?(?=\\s+task_)|resume\\s+(?:task|it)"), command: "resume" },

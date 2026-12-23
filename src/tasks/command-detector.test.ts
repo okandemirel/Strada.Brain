@@ -282,3 +282,35 @@ describe("an action phrase may carry urgency or politeness", () => {
     expect(detectCommand(text)).toEqual({ type: "command", command, args: [] });
   });
 });
+
+// A stop that names the task, or thanks, is still a stop: queued as new work it
+// leaves the running task running and says nothing.
+describe("a stop may name the task it stops", () => {
+  it.each([
+    "iptal et görevi", "iptal et bunu", "iptal et artık", "iptal et şu görevi", "iptal et bu işi", "iptal et onu lütfen",
+    "iptal et gorevi", "iptal et, teşekkürler", "iptal et şimdilik",
+    "cancel it thanks", "cancel it, thank you", "cancel this", "cancel that task", "cancel the task, please",
+    "cancel the current task for now", "cancel it for now, thanks",
+  ])("reads %j as cancel", (text) => {
+    expect(detectCommand(text)).toEqual({ type: "command", command: "cancel", args: [] });
+  });
+
+  it.each(["duraklat bunu", "duraklat şu görevi", "pause it for now", "pause this task", "pause that, thanks"])(
+    "reads %j as pause",
+    (text) => {
+      expect(detectCommand(text)).toEqual({ type: "command", command: "pause", args: [] });
+    },
+  );
+
+  it("keeps the task id named after those words", () => {
+    expect(detectCommand("iptal et görevi task_1a2b3c4d")).toEqual({ type: "command", command: "cancel", args: ["task_1a2b3c4d"] });
+  });
+
+  it.each([
+    "iptal et butonu ekle", "iptal et bunu ve yenisini yaz", "iptal et görevi listesinden sil",
+    "cancel the task list feature", "cancel this order when the cart is empty", "cancel that subscription",
+    "pause this menu while the dialog is open", "thanks, cancel button is broken", "cancel task_1a2b3c4d task_5e6f7a8b",
+  ])("but treats %j as a request", (text) => {
+    expect(detectCommand(text).type).toBe("task_request");
+  });
+});
