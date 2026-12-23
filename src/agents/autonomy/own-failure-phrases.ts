@@ -104,6 +104,11 @@ function draftReportsDelivery(normalized: string): boolean {
   return DELIVERY_REPORTED.some((pattern) => pattern.test(normalized));
 }
 
+/** The thing asked for reported as there, or the checks as green. */
+export function reportsSuccess(normalized: string): boolean {
+  return draftReportsDelivery(normalized) || CHECKS_REPORTED_GREEN.test(normalized);
+}
+
 /**
  * `normalized` without the inabilities that leave the work done: an aside, or a
  * way that was given up for one that then succeeded. Only a draft that reports
@@ -111,13 +116,12 @@ function draftReportsDelivery(normalized: string): boolean {
  * whole outcome.
  */
 export function withoutAsides(normalized: string, claimsWork: (draft: string) => boolean): string {
-  const succeeded = (text: string) => draftReportsDelivery(text) || CHECKS_REPORTED_GREEN.test(text);
   const workedAround = WORKED_AROUND.exec(normalized);
-  const rest = workedAround && succeeded(normalized.slice(workedAround.index + workedAround[0].length))
+  const rest = workedAround && reportsSuccess(normalized.slice(workedAround.index + workedAround[0].length))
     ? normalized.replace(WORKED_AROUND, " ")
     : normalized;
   const withoutStatements = rest.replace(ASIDE_STATEMENT, " ");
-  return succeeded(withoutStatements) || claimsWork(withoutStatements) ? withoutStatements : rest;
+  return reportsSuccess(withoutStatements) || claimsWork(withoutStatements) ? withoutStatements : rest;
 }
 
 /** Failure statements the word lists miss: contracted or elided "not able to", and "was not completed". */

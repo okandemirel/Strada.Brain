@@ -96,10 +96,13 @@ export function judgedOutcome(outcome: PhaseOutcome): boolean | undefined {
 /** A reported success of `kind`, held against what the run showed; undefined says nothing. */
 export function judgedSuccess(kind: WorkloadType, evidence: RunEvidence | undefined): boolean | undefined {
   if (!evidence) return true;
-  if (evidence.admits) return false;
+  // Words alone do not fail a run that changed something: they may be about a
+  // step given up on the way, so nothing is filed and a verifier's word counts.
+  const admitted = evidence.admits ? (evidence.changed === "no" ? false : undefined) : true;
   // Only work that leaves a change behind can be seen not to have happened.
-  if (kind !== "implementation" && kind !== "debugging") return true;
+  if (kind !== "implementation" && kind !== "debugging") return admitted;
   if (evidence.undone) return false;
+  if (!admitted) return admitted;
   if (evidence.changed === "yes") return true;
   return evidence.changed === "no" && evidence.claims ? false : undefined;
 }

@@ -295,6 +295,36 @@ describe("a reported success is held against what the run showed", () => {
     expect(runEvidence("Done.", [{ toolName: "file_write", success: false }], []).changed).toBe("no");
   });
 
+  // Work that succeeded, in reports that also name something that did not.
+  it.each([
+    "Scoring now increments when a lamp is lit. Tests pass (12/12). I couldn't do the on-device playtest from here.",
+    "Skor sistemi eklendi, derleme ve testler geçiyor. Cihazda test yapamadım.",
+    "I couldn't fix it by changing the prefab, so the spawn logic moved into LevelService. Tests are green.",
+    "Başta hatayı çözemedim; sonra asıl neden bulundu ve düzeltildi. Testler geçiyor.",
+  ])("a step given up on the way does not fail a run that changed something: %s", (report) => {
+    expect(judged(report, [], ["counter.ts"])).not.toBe(false);
+    const { verdicts, trace, outcome, counts } = setup();
+    trace();
+    outcome();
+    verdicts.noteRunResult("run-1", read(report, [], ["counter.ts"]));
+    verdicts.noteVerification("run-1", true);
+    expect(counts()).toEqual(one(1, 1));
+  });
+
+  it.each([
+    ["analysis", "The console shows one error: Unable to resolve reference 'Harbor.Core'. It happens because the assembly is missing."],
+    ["analysis", "Root cause: the importer logs \"Error: unable to complete the request\" when the file is locked."],
+    ["analysis", "Özet: sayaç toplamı bellekte tutuyor. Cihazda deneme yapamadım, kaynaktan okudum."],
+    ["review", "The change is sound. The task is blocked on the main thread only while the save file is read, which is acceptable."],
+  ] as const)("a finding that quotes or describes a failure is an answer (%s): %s", (kind, report) => {
+    expect(judgedSuccess(kind, read(report))).toBe(true);
+  });
+
+  it("a change that leaves the bug standing is still a failure", () => {
+    expect(judged("I changed the counter, but the crash still could not be fixed.", [], ["counter.ts"])).toBe(false);
+    expect(judged("I was unable to fix the crash.", [], ["counter.ts"])).toBe(false);
+  });
+
   const nothing = runEvidence("I created the lamp counter total.", [], []);
   const silent = runEvidence("The counter keeps its total in memory.", [], []);
 

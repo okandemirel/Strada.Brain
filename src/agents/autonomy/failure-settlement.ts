@@ -7,7 +7,14 @@
  * so "I could not get this to compile" closed its task as completed. The
  * verdict is read here, from what the verifier measured.
  */
-import { normalizeReport, statesLeftUndone, UNDONE_REPORTS, withoutOwnFailurePhrases } from "./own-failure-phrases.js";
+import {
+  normalizeReport,
+  reportsSuccess,
+  statesLeftUndone,
+  UNDONE_REPORTS,
+  withoutAsides,
+  withoutOwnFailurePhrases,
+} from "./own-failure-phrases.js";
 import {
   draftClaimsWorkDone,
   isTerminalFailureReport,
@@ -46,17 +53,20 @@ function reportSettlesFailed(result: VerifierPipelineResult, draft: string): boo
  * The run saying, about itself, that the work did not get done. Narrower than
  * RUN_ADMITS_FAILURE, which is read only for tasks already known to be work:
  * this one reads any report, where "we cannot call this from a thread" explains
- * something and admits nothing.
+ * something and admits nothing. "error: unable to resolve …" quotes a tool, so
+ * a colon does not open the run's own sentence, and "blocked on the main
+ * thread" describes the code. The Turkish verbs take any object ("cihazda test
+ * yapamadım"), so theirs has to be the work itself.
  */
 const OWN_WORK_NOT_DONE =
-  /\b(?:i\s+(?:could\s+not|couldn'?t|cannot|can'?t|was\s+unable\s+to|am\s+unable\s+to|was\s+not\s+able\s+to|failed\s+to|did\s+not\s+manage\s+to|didn'?t\s+manage\s+to)|we\s+(?:could\s+not|couldn'?t|were\s+unable\s+to|failed\s+to))\s+(?:\w+ly\s+)?(?:finish|complete|implement|fix|resolve|deliver|create|write|apply|add|build|do\s+(?:it|this|the))\b|\b(?:i\s+am|i'm|(?:task|run|work)\s+is)\s+(?:still\s+)?blocked\b|(?:^\W*|[.!?:;]\s+)unable\s+to\s+(?:finish|complete|implement|fix|resolve|deliver)\b|(?:tamamlayamadım|bitiremedim|yapamadım|oluşturamadım|çözemedim)/u;
+  /\b(?:i\s+(?:could\s+not|couldn'?t|cannot|can'?t|was\s+unable\s+to|am\s+unable\s+to|was\s+not\s+able\s+to|failed\s+to|did\s+not\s+manage\s+to|didn'?t\s+manage\s+to)|we\s+(?:could\s+not|couldn'?t|were\s+unable\s+to|failed\s+to))\s+(?:\w+ly\s+)?(?:finish|complete|implement|fix|resolve|deliver|create|write|apply|add|build|do\s+(?:it|this|the))\b|\b(?:i\s+am|i'm|(?:task|run|work)\s+is)\s+(?:still\s+)?blocked\b(?!\s+on\s+the\b)|(?:^\W*|[.!?;]\s+|\n\s*)unable\s+to\s+(?:finish|complete|implement|fix|resolve|deliver)\b|(?<!(?:başta|önce)[^.!?\n]*)(?:tamamlayamadım|bitiremedim|(?:bunu|işi|görevi|isteneni|istediğini|hatayı|sorunu)\s+(?:yapamadım|oluşturamadım|çözemedim))/u;
 
 /**
  * Whether a report says its own run did not do the work. A run that changed
  * something and reports other work as done is not read as a failed one.
  */
 export function reportAdmitsFailure(draft: string, changed: boolean): boolean {
-  const text = normalizeReport(draft);
+  const text = withoutAsides(normalizeReport(draft), draftClaimsWorkDone);
   return OWN_WORK_NOT_DONE.test(text) && !(changed && draftClaimsWorkDone(withoutOwnFailurePhrases(text)));
 }
 
@@ -66,9 +76,9 @@ export function reportAdmitsFailure(draft: string, changed: boolean): boolean {
  * fixed upstream" is the answer, not a failure to give it.
  */
 export function reportLeavesUndone(draft: string, changed: boolean): boolean {
-  const text = normalizeReport(draft);
+  const text = withoutAsides(normalizeReport(draft), draftClaimsWorkDone);
   const rest = withoutOwnFailurePhrases(text);
-  return statesLeftUndone(text) || (rest !== text && !(changed && draftClaimsWorkDone(rest)));
+  return statesLeftUndone(text) || (rest !== text && !(changed && (draftClaimsWorkDone(rest) || reportsSuccess(rest))));
 }
 
 /** The boundary's decision, turned terminal when the report it would surface is a failed run's. */
