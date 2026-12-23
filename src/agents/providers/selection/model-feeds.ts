@@ -345,11 +345,14 @@ const ModelsDevModelSchema = z.object({
 
 type ModelsDevModel = z.infer<typeof ModelsDevModelSchema>;
 
-/** Unknown when the feed lists no reasoning options; none accepted when it lists options without "effort". */
+/**
+ * The values of the "effort" option. A listing without one (a toggle, a token
+ * budget) does not say which `reasoning_effort` the endpoint takes, so it is
+ * unknown and what a seat already sends stands.
+ */
 function reasoningEfforts(model: ModelsDevModel): string[] | undefined {
-  if (!model.reasoning_options) return undefined;
-  const effort = model.reasoning_options.find((option) => option.type === "effort");
-  return (effort?.values ?? []).filter((value): value is string => typeof value === "string");
+  const values = model.reasoning_options?.find((option) => option.type === "effort")?.values;
+  return values?.filter((value): value is string => typeof value === "string");
 }
 
 function modelsDevFacts(model: ModelsDevModel, feedProvider: string, id: string): ModelFactRow {

@@ -20,7 +20,11 @@ vi.mock("../../../utils/logger.js", () => {
 
 const MODELS_DEV = {
   anthropic: {
-    models: { "seed-claude-next": { id: "seed-claude-next", limit: { context: 200_000, output: 64_000 } } },
+    models: {
+      "seed-claude-next": { id: "seed-claude-next", limit: { context: 200_000, output: 64_000 } },
+      "claude-haiku-4-5": { id: "claude-haiku-4-5", limit: { context: 200_000, output: 999_000 } },
+      "claude-opus-5": { id: "claude-opus-5", limit: { context: 1_000_000, output: 32_000 } },
+    },
   },
   opencode: {
     models: {
@@ -32,6 +36,7 @@ const MODELS_DEV = {
         reasoning_options: [{ type: "effort", values: ["high"] }],
         structured_output: true,
       },
+      "seed-toggle": { id: "seed-toggle", reasoning: true, reasoning_options: [{ type: "toggle" }] },
       "seed-huge": {
         id: "seed-huge",
         limit: { context: 2_000_000, output: 500_000 },
@@ -120,6 +125,25 @@ describe("a provider's request shape follows the model's facts", () => {
     expect(sent[0]).toMatchObject({ model: "seed-claude-next" });
     // The SDK's non-streaming ceiling is below the model's 64,000.
     expect(sent[0]!["max_tokens"]).toBeGreaterThan(8_192);
+  });
+
+  it("keeps the effort a seat sends when the listing names no effort values", async () => {
+    const provider = opencode("seed-toggle");
+
+    await boot();
+
+    expect(provider.capabilities.reasoningEffort).toBe("low");
+  });
+
+  it("only lowers the cap of a Claude model the catalogue lists", async () => {
+    const claude = (model: string) => createProvider({ name: "claude", apiKey: fakeKey("sk-ant-", "model-shape"), model });
+    const haiku = claude("claude-haiku-4-5");
+    const opus = claude("claude-opus-5");
+
+    await boot();
+
+    expect(haiku.capabilities.maxTokens).toBe(64_000);
+    expect(opus.capabilities.maxTokens).toBe(32_000);
   });
 
   it("a chain built before the feeds reports its members' narrowed limits", async () => {

@@ -20,6 +20,7 @@ import { getLogger } from "../../utils/logger.js";
 import { hasAnthropicSubscriptionCredential, hasOpenAISubscriptionCredential } from "./subscription-credential.js";
 import { recordSeatEndpoint } from "./selection/seat-price.js";
 import { overlayModelShape } from "./selection/model-shape.js";
+import { isListedClaudeModel } from "./claude-model-catalog.js";
 
 /**
  * Maps provider names to their dedicated class constructors.
@@ -183,7 +184,8 @@ export function createProvider(config: ProviderConfig): IAIProvider {
   const model =
     config.model
     ?? (claude ? DEFAULT_CLAUDE_MODEL : name === "ollama" ? "llama3.3" : PROVIDER_PRESETS[name]?.defaultModel ?? "gpt-4o");
-  overlayModelShape(provider, name, model, claude);
+  // A Claude id the catalogue does not list runs on a guessed cap; there the stated one replaces it.
+  overlayModelShape(provider, name, model, claude && !isListedClaudeModel(model));
   return provider;
 }
 

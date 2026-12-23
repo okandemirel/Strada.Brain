@@ -98,9 +98,16 @@ const UNLISTED_CLAUDE_MAX_OUTPUT_TOKENS = 8_192;
  */
 export const CLAUDE_NONSTREAMING_MAX_TOKENS = Math.floor((128_000 * 10) / 60);
 
+function catalogRow(model: string): (typeof CLAUDE_MODEL_CATALOG)[number] | undefined {
+  const undated = model.replace(/-\d{8}$/u, "");
+  return CLAUDE_MODEL_CATALOG.find((row) => row.id === model || row.id === undated);
+}
+
+export function isListedClaudeModel(model: string): boolean {
+  return catalogRow(model) !== undefined;
+}
+
 /** The output limit, thinking included, of a model id as configured (dated or not). */
 export function claudeMaxOutputTokens(model: string): number {
-  const undated = model.replace(/-\d{8}$/u, "");
-  const entry = CLAUDE_MODEL_CATALOG.find((row) => row.id === model || row.id === undated);
-  return entry?.maxOutputTokens ?? UNLISTED_CLAUDE_MAX_OUTPUT_TOKENS;
+  return catalogRow(model)?.maxOutputTokens ?? UNLISTED_CLAUDE_MAX_OUTPUT_TOKENS;
 }

@@ -31,10 +31,10 @@ export function installModelShapeLookup(lookup: ModelShapeLookup): () => void {
 /**
  * `base` as this model narrows it.
  *
- * `capFromFacts`: the class's output cap is itself a guess about the model
- * (Claude's catalogue, 8,192 for an id it does not list), so the stated cap
- * replaces it. Every other class declares a cap measured or configured for its
- * endpoint, which a fact may lower and never raise.
+ * `capFromFacts`: the class's output cap is only a guess (8,192 for a Claude id
+ * the catalogue does not list), so the stated cap replaces it. Every other cap
+ * was measured, configured or catalogued, and a fact may lower it and never
+ * raise it: too high is a 400 on every call.
  */
 export function shapeCapabilities(
   base: ProviderCapabilities,
