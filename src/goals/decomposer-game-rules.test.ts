@@ -72,6 +72,8 @@ describe("planning a game", () => {
     const prompt = await decompositionPrompt();
 
     expect(prompt).toContain("A HANDHELD BUILD IS ALSO RUN ON A DEVICE");
+    // …and a design that names no system gets a phone build too (phone-build.ts).
+    expect(prompt).toContain("or asks for a phone or tablet and names no system (delivery then also builds a phone player");
     expect(prompt).toContain("unity_install_player");
     expect(prompt).toContain("a crash, an exception or an app that quits");
   });

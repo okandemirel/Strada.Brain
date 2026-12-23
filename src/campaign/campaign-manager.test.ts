@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { EvidenceLedger, artifactDigest } from "./evidence-ledger.js";
 import { DELIVERY_PIECE_ORDER, DeliveryPackageStore, assembleDeliveryPackage } from "./delivery-package.js";
 import { ProducerFailure } from "./producer-failure.js";
+import { buildEvidenceFromToolResult } from "../core/bootstrap-stages/stage-runtime.js";
 import { requirementKey, CampaignManager as ProductCampaignManager, stripTimeBoxDirectives, UNMEASURABLE_PROOF_RE, UNRUNNABLE_HERE_RE, hasUnmeasurableProof, proofsSpanTwoRevisions } from "./campaign-manager.js";
 import { missingRequiredEvidence, requiredToolsInPrompt } from "../supervisor/required-evidence.js";
 import { CampaignStorage } from "./campaign-storage.js";
@@ -11440,8 +11441,9 @@ describe("CampaignManager", () => {
       gdd: string,
       answer: (runId: string, artifactPath: string, platform: string) => { content: string; receipt?: string; unavailable?: boolean },
       built?: { target: string; artifactPath: string },
-      buildOf?: (target: string | undefined, apk: string) => import("./types.js").PlayerBuildEvidence,
+      buildOf?: (target: string | undefined, apk: string, runId?: string) => import("./types.js").PlayerBuildEvidence,
       simulatorExport?: import("./device-run.js").DeviceInstaller["simulatorExport"],
+      over: { namesADevice?: boolean; runPlayer?: (root: string, artifactPath: string) => Promise<{ receipt?: string }> } = {},
     ) => {
       installs = [];
       mkdirSync(join(projectRoot, "Builds", "android"), { recursive: true });
@@ -11459,14 +11461,14 @@ describe("CampaignManager", () => {
         deliveryResumeDelayMs: 20,
         runPlaymodeSuite: suiteRunner,
         verifyCompile: async () => ({ ok: true, ran: true, errors: 0 }),
-        buildPlayer: async (_root: string, target?: string) => buildOf?.(target, apk) ?? ({
+        buildPlayer: async (_root: string, target?: string, runId?: string) => buildOf?.(target, apk, runId) ?? ({
           ran: true, ok: true, target: "Android", artifactPath: apk, sizeBytes: 60_000_000, durationMs: 90_000, scenes: 2, ...built,
         }),
-        runPlayer: async () => {
+        runPlayer: over.runPlayer ?? (async () => {
           throw new Error(`Error: ${apk} is not a player this machine can run (an .apk, WebGL folder or missing executable) — nothing was played.`);
-        },
+        }),
         deviceInstaller: {
-          namesADevice: false,
+          namesADevice: over.namesADevice ?? false,
           install: async (_root: string, artifactPath: string, platform: "android" | "ios", runId: string) => {
             installs.push({ artifactPath, platform });
             return answer(runId, artifactPath, platform);
@@ -11684,6 +11686,300 @@ describe("CampaignManager", () => {
       expect(report()).not.toMatch(/ON A DEVICE/);
       // No empty slot where the device lines would have gone.
       expect(report()).not.toMatch(/GDD: `[^`]*`\n\n\n/);
+    });
+
+    /**
+     * A design that asks for a phone and names no system used to get the
+     * project's own (desktop) player only, so nothing ever reached a device.
+     */
+    describe("a phone design that names no system", () => {
+      const NO_SYSTEM = "# GDD\n\nA tide-pool sorting game for tablets.";
+      // "No Android version" leaves ios as the one to choose, on every host.
+      const IOS_ONLY = "# GDD\n\nA tide-pool sorting game for tablets. No Android version.";
+      const preferred = process.platform === "darwin" ? "ios" : "android";
+      const other = preferred === "ios" ? "android" : "ios";
+      let asked: string[];
+
+      const desktop = (): import("./types.js").PlayerBuildEvidence => {
+        const app = join(projectRoot, "Builds", "desktop", "Game.app");
+        mkdirSync(join(app, "Contents", "MacOS"), { recursive: true });
+        writeFileSync(join(app, "Contents", "MacOS", "Game"), "binary");
+        return { ran: true, ok: true, target: "StandaloneOSX", artifactPath: app, sizeBytes: 88_000_000, scenes: 2 };
+      };
+      const phone = (platform: string, sdk?: "device" | "simulator"): import("./types.js").PlayerBuildEvidence => {
+        const named: Record<string, string> = {
+          android: join("android", "Game.apk"),
+          ios: sdk === "simulator" ? "ios-simulator" : "ios",
+          windows: join("windows", "Game.exe"),
+          webgl: join("webgl", "index.html"),
+        };
+        const out = join(projectRoot, "Builds", named[platform]!);
+        if (platform === "windows" || platform === "webgl") {
+          mkdirSync(join(out, ".."), { recursive: true });
+          writeFileSync(out, "MZ");
+        }
+        if (platform === "ios") {
+          mkdirSync(join(out, "Unity-iPhone.xcodeproj"), { recursive: true });
+          writeFileSync(join(out, "Unity-iPhone.xcodeproj", "project.pbxproj"), `SDKROOT = ${sdk ?? "iphoneos"};`);
+        }
+        return { ran: true, ok: true, target: platform, artifactPath: out, sizeBytes: 60_000_000, scenes: 2, ...(sdk ? { iosSdk: sdk } : {}) };
+      };
+      /** A build that failed, as unity_build_player words it and stamps it for a ticketed run. */
+      const failedBuild = (runId: string, platform: string, exitCode: number, error: string, iosSdk?: string) =>
+        buildEvidenceFromToolResult({
+          isError: true,
+          content:
+            `PLAYER BUILD FAILED.\n\n\`\`\`json\n${JSON.stringify({
+              ok: false,
+              reasons: [error, `Unity exited ${exitCode}`],
+              result: { built: false, exitCode, target: platform, scenes: [], errors: [error], ...(iosSdk ? { iosSdk } : {}) },
+              artifact: null,
+            })}\n\`\`\`` +
+            `\n\n\`\`\`strada-evidence\n${JSON.stringify({
+              schemaVersion: 1, runId, kind: "player-build", medium: "builder", revision: "", target: platform,
+              execution: { completed: true, exitCode, timedOut: false },
+            })}\n\`\`\``,
+        });
+      const noModule = (runId: string, platform: string, sdk?: string) =>
+        failedBuild(runId, platform, 23,
+          `build target ${platform} is not supported by this Editor install — the ${platform} build support module is missing`, sdk);
+
+      /**
+       * The route with a desktop project build that plays, and a builder for
+       * the phone platforms: `answers` overrides what one platform's build says.
+       */
+      const phoneRoute = async (
+        gdd: string,
+        answers: Partial<Record<string, (runId: string, sdk?: "simulator") => import("./types.js").PlayerBuildEvidence>> = {},
+        opts: { namesADevice?: boolean; install?: typeof installAnswer; project?: () => import("./types.js").PlayerBuildEvidence } = {},
+      ) => {
+        asked = [];
+        const answer = (platform: string, runId: string, sdk?: "simulator") =>
+          answers[platform]?.(runId, sdk) ?? (platform === "macos" ? desktop() : phone(platform, sdk));
+        return toFinalSprint(
+          gdd,
+          opts.install ?? installAnswer,
+          undefined,
+          (target, _apk, runId) => {
+            asked.push(target ?? "project");
+            if (target === undefined) return (opts.project ?? desktop)();
+            return answer(target, runId!);
+          },
+          () => ({
+            build: async (runId: string) => {
+              asked.push("ios-simulator");
+              return answer("ios", runId, "simulator");
+            },
+          }),
+          {
+            ...(opts.namesADevice ? { namesADevice: true } : {}),
+            runPlayer: async (root, artifactPath) => {
+              if (!artifactPath.endsWith(".app")) {
+                throw new Error(`Error: ${artifactPath} is not a player this machine can run (an .apk, WebGL folder or missing executable) — nothing was played.`);
+              }
+              writePlayerVerdict(true, {}, root);
+              return {};
+            },
+          },
+        );
+      };
+      /** What the builder is asked, in order, for one platform on a machine with no named device. */
+      const askedFor = (platform: string): string => (platform === "ios" ? "ios-simulator" : platform);
+
+      it("builds a phone player beside the project's own, installs it and delivers", async () => {
+        const { id } = await phoneRoute(NO_SYSTEM);
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(asked).toEqual(["project", askedFor(preferred)]);
+        expect(installs.map((i) => i.platform)).toEqual([preferred]);
+        expect(text).toContain(`names no system, so ${preferred} was chosen`);
+        expect(text).toContain(`ON A DEVICE (${preferred}): installed and ran`);
+        expect(text).not.toContain("no proven Android or iOS build");
+        expect(text).not.toContain("never run on a machine that can run it");
+        // The project's own build stays the primary.
+        expect(storage.get(id)!.milestones[2]!.buildVerdict?.artifactPath).toContain("Game.app");
+      });
+
+      it("asks for the simulator export straight away when no device is named", async () => {
+        const { id } = await phoneRoute(IOS_ONLY);
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(asked).toEqual(["project", "ios-simulator"]);
+        expect(installs).toEqual([{ artifactPath: join(projectRoot, "Builds", "ios-simulator"), platform: "ios" }]);
+        expect(text).toContain("It is a simulator export");
+        expect(text).toContain("CAMPAIGN_DEVICE_ID");
+      });
+
+      it("makes the ordinary iOS build when the owner named a device", async () => {
+        const { id } = await phoneRoute(IOS_ONLY, {}, { namesADevice: true });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(asked).toEqual(["project", "ios"]);
+        expect(installs).toEqual([{ artifactPath: join(projectRoot, "Builds", "ios"), platform: "ios" }]);
+        expect(text).not.toContain("It is a simulator export");
+      });
+
+      it("falls back to the ordinary build when the simulator export states no SDK (an older Strada.Core)", async () => {
+        const { id } = await phoneRoute(IOS_ONLY, {
+          ios: (runId, sdk) => sdk === undefined
+            ? phone("ios")
+            : failedBuild(runId, "ios", 0, "the build result does not state the iOS SDK: update Strada.Core."),
+        });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(asked).toEqual(["project", "ios-simulator", "ios"]);
+        expect(installs[0]).toEqual({ artifactPath: join(projectRoot, "Builds", "ios"), platform: "ios" });
+        expect(text).not.toContain("PHONE BUILD FAILED");
+      });
+
+      it("tries the other phone platform when the Editor has no module for the first", async () => {
+        const { id } = await phoneRoute(NO_SYSTEM, { [preferred]: (runId, sdk) => noModule(runId, preferred, sdk) });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(asked).toEqual(["project", askedFor(preferred), askedFor(other)]);
+        expect(installs.map((i) => i.platform)).toEqual([other]);
+        expect(text).toContain(`names no system, so ${other} was chosen`);
+        expect(text).toContain(`the ${preferred} build support module is missing`);
+      });
+
+      it("delivers, saying which phone build was not made and how to get it, when neither module is there", async () => {
+        const { id } = await phoneRoute(NO_SYSTEM, {
+          android: (runId) => noModule(runId, "android"),
+          ios: (runId, sdk) => noModule(runId, "ios", sdk),
+        });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(installs).toEqual([]);
+        expect(text).toContain("names no system, and NO PHONE BUILD was made");
+        expect(text).toContain("the android build support module is missing");
+        expect(text).toContain("the ios build support module is missing");
+        expect(text).toContain("Unity Hub");
+      });
+
+      it("delivers when the phone build could not run here at all, and says why", async () => {
+        const { id } = await phoneRoute(IOS_ONLY, {
+          ios: () => ({ ran: false, detail: "Error: no Unity editor found for this project." }),
+        });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(text).toContain("NO PHONE BUILD was made");
+        expect(text).toContain("no Unity editor found");
+      });
+
+      it("sends a phone build that fails for the game's own reasons back to work with its errors", async () => {
+        const ERROR = "Assets/Scripts/Shell.cs(4,2): error CS0103: The name 'Tide' does not exist in the current context";
+        let broken = true;
+        const { id } = await phoneRoute(IOS_ONLY, {
+          ios: (runId, sdk) => (broken ? failedBuild(runId, "ios", 22, ERROR, "simulator") : phone("ios", sdk)),
+        });
+        await settleFinal(id);
+        await waitFor(() => expect(tasks.submitted).toHaveLength(4));
+        expect(tasks.submitted[3]!.prompt).toContain("PHONE BUILD FAILED");
+        expect(tasks.submitted[3]!.prompt).toContain(ERROR);
+        expect(tasks.submitted[3]!.prompt).toContain('iosSdk "simulator"');
+        expect(storage.get(id)!.state).toBe("executing");
+        expect(storage.get(id)!.milestones[2]!.deliveryProofsMissing?.join(" ")).toContain("the ios one failed");
+        expect(storage.get(id)!.milestones[2]!.deliveryFailureKinds).toContain("buildBroken");
+        broken = false;
+        await settleFinal(id);
+        expect(await delivered(id)).toContain("ON A DEVICE (ios): installed and ran");
+      });
+
+      it("does not install a phone build whose receipt is refused, and still delivers", async () => {
+        const { id } = await phoneRoute(IOS_ONLY, {
+          ios: (_runId, sdk) => ({
+            ...phone("ios", sdk),
+            receipt: JSON.stringify({
+              schemaVersion: 1, runId: "another run", kind: "player-build", medium: "builder", revision: "", target: "ios",
+              execution: { completed: true, exitCode: 0, timedOut: false },
+            }),
+          }),
+        });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(installs).toEqual([]);
+        expect(text).toContain("NO PHONE BUILD was made");
+        expect(text).toContain("receipt was refused");
+      });
+
+      it("does not take a phone build that produced another platform for one", async () => {
+        const { id } = await phoneRoute(IOS_ONLY, { ios: () => desktop() });
+        await settleFinal(id);
+        await waitFor(() => expect(tasks.submitted).toHaveLength(4));
+        expect(tasks.submitted[3]!.prompt).toContain("the build asked for ios and produced StandaloneOSX");
+      });
+
+      it("is not delivered while the phone build keeps failing, and the report says it failed", async () => {
+        const { id } = await phoneRoute(IOS_ONLY, {
+          ios: (runId) => failedBuild(runId, "ios", 22, "CS0103: Tide does not exist", "simulator"),
+        });
+        for (let round = 0; round < 12 && storage.get(id)!.state === "executing"; round++) await settleFinal(id);
+        expect(storage.get(id)!.state).not.toBe("done");
+        await waitFor(() => expect(report()).toContain("ios was chosen and its build FAILED"), { timeout: 15_000 });
+      });
+
+      it("still asks for the project's own target after a phone build switched the Editor", async () => {
+        // The builder leaves the Editor on what it last built: from here on,
+        // "no target" means the phone.
+        let editorOn: "desktop" | "ios" = "desktop";
+        let crashing = true;
+        const { id } = await phoneRoute(IOS_ONLY, {
+          ios: (_runId, sdk) => {
+            editorOn = "ios";
+            return phone("ios", sdk);
+          },
+          macos: () => {
+            editorOn = "desktop";
+            return desktop();
+          },
+        }, {
+          project: () => (editorOn === "ios" ? phone("ios") : desktop()),
+          install: (runId, artifactPath, platform) => installAnswer(runId, artifactPath, platform,
+            crashing ? { ok: false, stillRunning: false, crashLines: [CRASH] } : {}),
+        });
+        await settleFinal(id);
+        await waitFor(() => expect(tasks.submitted).toHaveLength(4));
+        expect(tasks.submitted[3]!.prompt).toContain('unity_build_player (target "ios", iosSdk "simulator")');
+        crashing = false;
+        await settleFinal(id);
+        await delivered(id);
+        expect(asked).toEqual(["project", "ios-simulator", "macos", "ios-simulator"]);
+        expect(storage.get(id)!.milestones[2]!.buildVerdict?.artifactPath).toContain("Game.app");
+      });
+
+      it("a phone build that was not tried on a device still delivers", async () => {
+        const { id } = await phoneRoute(NO_SYSTEM, {}, {
+          install: (runId, artifactPath, platform) => installAnswer(runId, artifactPath, platform, {
+            ok: false, installed: false, launched: false, stillRunning: null, logObserved: false, target: null, screenshotPath: null,
+            reasons: ["nothing is booted."],
+          }),
+        });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(text).toContain(`NOT TRIED ON A DEVICE (${preferred}): nothing is booted.`);
+        expect(text).not.toContain("never run on a machine that can run it");
+      });
+
+      it("adds no second build when the project's own build is already for a phone", async () => {
+        const { id } = await phoneRoute(NO_SYSTEM, {}, { project: () => phone("android") });
+        await settleFinal(id);
+        const text = await delivered(id);
+        expect(asked).toEqual(["project"]);
+        expect(installs.map((i) => i.platform)).toEqual(["android"]);
+        expect(text).toContain("names no system; the project's own build is already for android");
+      });
+
+      it.each([
+        ["# GDD\n\nA tide-pool sorting game.", ["project"]],
+        ["# GDD\n\nA tide-pool sorting game for tablets. Ships on Android.", ["android"]],
+        ["# GDD\n\nShips on Windows. There is no mobile version.", ["windows"]],
+        ["# GDD\n\nA tide-pool sorting game for the web browser. Not for tablets.", ["webgl"]],
+      ])("any other design asks the builder exactly as before: %j", async (gdd, expected) => {
+        const { id } = await phoneRoute(gdd);
+        await settleFinal(id);
+        expect(asked).toEqual(expected);
+        expect(report()).not.toContain("names no system");
+      });
     });
   });
 });

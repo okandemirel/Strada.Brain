@@ -63,6 +63,10 @@ export interface DeviceRunEvidence {
   readonly targetKind?: string;
   /** What ran is a simulator export built for this trial, not the delivered build. */
   readonly onSimulatorExport?: boolean;
+  /** The campaign chose this platform and built it beside the project's own build (phone-build.ts). */
+  readonly chosenPlatform?: true;
+  /** The build installed was made as a simulator export. */
+  readonly simulatorSdk?: true;
   readonly watchedSeconds?: number;
   /** Relative to the project root. */
   readonly screenshot?: string;
@@ -77,6 +81,7 @@ export interface MobileArtifact {
   readonly artifactPath: string;
   /** The builder stated this is already a Simulator-SDK export: there is no other one to make. */
   readonly simulatorSdk?: true;
+  readonly chosenPlatform?: true;
 }
 
 /** The mobile artifacts a handheld design's proven build left, one per platform. */
@@ -96,7 +101,13 @@ export function deviceArtifactsOf(
   for (const { target, artifactPath, iosSdk } of built) {
     const platform = (targetOfBuild(target) ?? targetOfBuild(artifactPath)) as MobilePlatform | undefined;
     if (platform === undefined || !MOBILE_TARGETS.has(platform) || byPlatform.has(platform)) continue;
-    byPlatform.set(platform, { platform, artifactPath, ...(iosSdk === "simulator" ? { simulatorSdk: true as const } : {}) });
+    const chosen = build.phoneBuild?.outcome === "built" && build.phoneBuild.platform === platform;
+    byPlatform.set(platform, {
+      platform,
+      artifactPath,
+      ...(iosSdk === "simulator" ? { simulatorSdk: true as const } : {}),
+      ...(chosen ? { chosenPlatform: true as const } : {}),
+    });
   }
   return [...byPlatform.values()];
 }
@@ -149,15 +160,20 @@ export interface DeviceStage {
 /** The stage: each artifact installed under its own ticket, one after the other. */
 export async function runDeviceStage(params: DeviceStage): Promise<DeviceRunEvidence[]> {
   const runs: DeviceRunEvidence[] = [];
-  for (const { platform, artifactPath, simulatorSdk } of params.artifacts) {
-    const run = await installOne(params, platform, artifactPath);
+  for (const { platform, artifactPath, simulatorSdk, chosenPlatform } of params.artifacts) {
+    const installed = await installOne(params, platform, artifactPath);
+    const run = {
+      ...installed,
+      ...(simulatorSdk ? { simulatorSdk } : {}),
+      ...(chosenPlatform ? { chosenPlatform } : {}),
+    };
     const refusedBySimulator = platform === "ios" && !simulatorSdk && run.status === "not-tried" && run.targetKind === "simulator";
     runs.push(refusedBySimulator ? await onSimulatorExport(params, run) : run);
   }
   return runs;
 }
 
-const withReceipt = <T extends { readonly receipt?: string }>(value: T): { value: T; receipt?: string } =>
+export const withReceipt = <T extends { readonly receipt?: string }>(value: T): { value: T; receipt?: string } =>
   ({ value, ...(value.receipt === undefined ? {} : { receipt: value.receipt }) });
 
 const why = (err: unknown): string => oneLine(err instanceof Error ? err.message : String(err));
@@ -243,7 +259,7 @@ function parseVerdict(content: string): ProducerVerdict | undefined {
 }
 
 /** Device log text goes into a report and a worker's prompt: one capped line each. */
-function oneLine(text: string, max = 300): string {
+export function oneLine(text: string, max = 300): string {
   return sanitizeSecrets(text.replace(/[\u0000-\u001f\u007f]+/g, " ").trim()).slice(0, max);
 }
 
@@ -324,6 +340,10 @@ function howToTry(run: DeviceRunEvidence): string {
     return `start an Android emulator (\`emulator -list-avds\`, then \`emulator -avd <name>\`) or unlock a connected phone, then run ${install} and open the app; ` +
       "to have the campaign use a phone, set CAMPAIGN_DEVICE_ID to its `adb devices` serial.";
   }
+  if (run.chosenPlatform && run.simulatorSdk) {
+    return `open "${run.artifactPath}/Unity-iPhone.xcodeproj" in Xcode, choose a simulator and press Run, ` +
+      `or boot one and run unity_install_player with artifactPath "${run.artifactPath}".`;
+  }
   const open = /\.app\/?$/i.test(run.artifactPath)
     ? `\`xcrun simctl install booted "${run.artifactPath}"\``
     : `open "${run.artifactPath}/Unity-iPhone.xcodeproj" in Xcode and press Run`;
@@ -379,10 +399,16 @@ export function deviceDefectClause(runs: readonly DeviceRunEvidence[] | undefine
     .map((r) =>
       `\nDEVICE RUN FAILED: the campaign installed the ${r.platform} build on ${r.target ?? "a device"} (unity_install_player) and ${r.detail}.` +
       (r.lines?.length ? ` Its log:\n${r.lines.map((l) => `  ${l}`).join("\n")}\n` : " ") +
-      `Fix what it shows and build again with unity_build_player${r.onSimulatorExport ? ' (target "ios", iosSdk "simulator")' : ""}; ` +
+      `Fix what it shows and build again with unity_build_player${rebuildArguments(r)}; ` +
       "unity_install_player runs that build the same way, and the delivery installs it again itself.",
     )
     .join("");
+}
+
+/** What unity_build_player is asked so that it rebuilds what ran, not the project's own target. */
+function rebuildArguments(run: DeviceRunEvidence): string {
+  if (run.onSimulatorExport || (run.chosenPlatform && run.simulatorSdk)) return ' (target "ios", iosSdk "simulator")';
+  return run.chosenPlatform ? ` (target "${run.platform}")` : "";
 }
 
 /** Is this unrunnable-here build the one the device stage answers for? */

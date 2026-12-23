@@ -339,7 +339,7 @@ describe("parsePlayerBuildOutput", () => {
 
   it("a built player: ran, ok, artifact path and size, target, duration, scene count", () => {
     expect(parsePlayerBuildOutput(built)).toEqual({
-      ran: true, ok: true, reasons: [], target: "StandaloneOSX", durationMs: 118_000, scenes: 2,
+      ran: true, ok: true, reasons: [], target: "StandaloneOSX", durationMs: 118_000, scenes: 2, builderExitCode: 0,
       artifactPath: realArtifact, sizeBytes: 88_000_000,
       detail: "PLAYER BUILT (StandaloneOSX).", measuredAt: "2026-09-10T13:00:00.000Z",
     });

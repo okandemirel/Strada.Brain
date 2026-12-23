@@ -1325,7 +1325,7 @@ export function parsePlayerBuildOutput(content: string): import("../../campaign/
   let parsed: {
     ok?: unknown;
     reasons?: unknown;
-    result?: { target?: unknown; durationMs?: unknown; scenes?: unknown; iosSdk?: unknown } | null;
+    result?: { target?: unknown; durationMs?: unknown; scenes?: unknown; iosSdk?: unknown; exitCode?: unknown } | null;
     artifact?: { path?: unknown; exists?: unknown; sizeBytes?: unknown } | null;
     measuredAt?: unknown;
   };
@@ -1358,7 +1358,7 @@ export function parsePlayerBuildOutput(content: string): import("../../campaign/
     ok,
     reasons,
     target: str(parsed.result?.target),
-    iosSdk: str(parsed.result?.iosSdk),
+    iosSdk: str(parsed.result?.iosSdk), builderExitCode: num(parsed.result?.exitCode),
     durationMs: num(parsed.result?.durationMs),
     scenes: Array.isArray(parsed.result?.scenes) ? parsed.result!.scenes.length : undefined,
     ...(parsed.artifact?.exists === true ? { artifactPath: str(parsed.artifact.path), sizeBytes: num(parsed.artifact.sizeBytes) } : {}),

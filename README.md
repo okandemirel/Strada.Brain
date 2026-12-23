@@ -1030,6 +1030,8 @@ That same learning path now materializes runtime self-improvement artifacts. Rep
 
 When a design document targets Android or iOS, the campaign installs the player it built, launches it and watches it (Strada.MCP `unity_install_player`). A crash, an exception or an app that quits goes back into work. When there is nothing to run it on, the campaign still finishes and the delivery says the game was not tried on a device, why, and how to try it.
 
+A design that asks for a phone or tablet and names no system also gets one phone build beside the project's own: iOS on macOS, Android elsewhere, or the other one when the Editor has no build support module for the first. Without `CAMPAIGN_DEVICE_ID` an iOS one is exported for the simulator. The delivery says which platform was chosen; a phone build this machine cannot make does not block it, and one that fails on the game's own errors goes back into work.
+
 An iOS export that a simulator will not take (a Device SDK project) is built once more for the simulator (`unity_build_player` with `iosSdk: "simulator"`, written to `Builds/ios-simulator`; the delivered build and the project settings are left as they are). This needs a Strada.MCP and a Strada.Core that offer the option; without them the delivery says so.
 
 | Variable | Default | Description |

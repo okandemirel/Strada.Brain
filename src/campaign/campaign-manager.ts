@@ -56,6 +56,7 @@ import { withWorstPerf } from "./playthrough-worst-perf.js";
 import { holdForBudget, workedMs } from "./campaign-budget-wait.js";
 import { unattendedNote } from "../tasks/pending-question.js";
 import { gddPlatform, buildSatisfiesTarget, artifactIsForeign, hostTarget, type BuildTarget } from "./gdd-platform.js";
+import { keptProjectTarget, phoneBuildClause, phoneBuildLines, phoneBuildProofs, ticketedBuild, withPhoneBuild } from "./phone-build.js";
 import { deliveryFailureKinds, STRUCTURED_SIGNATURE_PREFIX } from "./delivery-failure-kinds.js";
 import { DEVICE_CAPTURE_DIR, deviceArtifactsOf, deviceDefectClause, deviceProofs, deviceReportLines, deviceStageAnswers, runDeviceStage, type DeviceInstaller } from "./device-run.js";
 import { identityAnswersSpec, readProjectIdentity } from "./project-identity.js";
@@ -4613,7 +4614,7 @@ export class CampaignManager {
         ticketed: (binding, run, onDecision) => this.underTicket(campaign, milestone, binding, run, onDecision),
       }) : undefined;
       if (devices !== undefined) milestone.deviceRuns = devices;
-      const deviceFailures = deviceProofs(devices);
+      const deviceFailures = [...phoneBuildProofs(build), ...deviceProofs(devices)];
       const playerBroken = player !== undefined && player.found && player.ok !== true;
       // An artifact in hand that was never played to a verdict — no runner,
       // the run could not start, or it left no file — is a missing proof too.
@@ -4781,7 +4782,7 @@ export class CampaignManager {
           playthroughUndriveable: typeof playthrough?.missing === "string" && playthrough.missing.length > 0,
           playthroughNoActions: playthrough?.found === true && playthrough.ok !== true && (playthrough.actions ?? 0) === 0,
           playthroughNoFrames: playthrough?.found === true && playthrough.ok !== true && (playthrough.frames?.count ?? 0) === 0,
-          buildBroken,
+          buildBroken: buildBroken || phoneBuildProofs(build).length > 0,
           buildNotRun,
           playerMissing,
           playerBroken,
@@ -4791,7 +4792,7 @@ export class CampaignManager {
           // The newly required proof had NO structured identity: an unbuilt
           // platform was the only failure and the kinds list came back empty,
           // so the budget fell back to prose (Codex 2026-09-11 L#10).
-          deviceBroken: deviceFailures.length > 0,
+          deviceBroken: deviceProofs(devices).length > 0,
           targetUnbuilt: unbuiltTargets.length > 0,
           scopeRowsFailing: scopeProofs?.rowsFailing === true,
           scopeChecksFaulted: scopeProofs?.checksFaulted === true,
@@ -4852,7 +4853,7 @@ export class CampaignManager {
           playthroughClause +
           claimsClause +
           buildClause +
-          playerClause + deviceDefectClause(devices);
+          playerClause + deviceDefectClause(devices) + phoneBuildClause(build);
         // SAY EVERYTHING THAT IS WRONG, NOT ONE THING AT A TIME. The
         // structural check runs only after this gate passes, so a sprint stuck
         // here never learns its scenes render nothing — measured live
@@ -7405,33 +7406,19 @@ export class CampaignManager {
     // EVERY artifact, not just the first: a second required platform was
     // built and then never played (Codex 2026-09-12 W#11).
     const artifacts: Array<{ target?: string; artifactPath: string }> = [];
+    // UNDER A TICKET: what was asked for is on disk before the builder runs,
+    // and what came back is judged after (Codex 2026-09-12 AC). The decision
+    // reaches the slot it was made for: the build never asked, so a refused
+    // build receipt still shipped its artifact (plan 1.2).
+    const ticketed = (target: BuildTarget | undefined, make: (runId: string) => Promise<PlayerBuildEvidence>) =>
+      ticketedBuild(
+        (run, onDecision) => this.underTicket(campaign, campaign?.milestones[campaign.currentMilestone],
+          { kind: "player-build", medium: "builder", ...(target === undefined ? {} : { target }) }, run, onDecision),
+        (decision) => this.refusedProof(decision, "player-build"),
+        make,
+      );
     for (const target of wanted) {
-      let built: PlayerBuildEvidence;
-      let buildDecision: EvidenceDecision | undefined;
-      try {
-        // UNDER A TICKET: what was asked for is on disk before the builder
-        // runs, and what came back is judged after (Codex 2026-09-12 AC).
-        built = await this.underTicket(
-          campaign,
-          campaign?.milestones[campaign.currentMilestone],
-          { kind: "player-build", medium: "builder", ...(target === undefined ? {} : { target }) },
-          async (runId) => {
-            const value = await this.buildPlayer!(this.projectRoot, target, runId);
-            return { value, ...(value.receipt === undefined ? {} : { receipt: value.receipt }) };
-          },
-          // …and the decision reaches the slot it was made for: the build
-          // never asked, so a refused build receipt still shipped its
-          // artifact (plan 1.2).
-          (decision) => { buildDecision = decision; },
-        );
-      } catch (err) {
-        built = {
-          ran: false,
-          detail: `the player build could not run (${err instanceof Error ? err.message : String(err)})`,
-        };
-      }
-      const refusedBuild = this.refusedProof(buildDecision, "player-build");
-      if (refusedBuild !== undefined) built = { ran: false, detail: refusedBuild };
+      const { built } = await ticketed(target, (runId) => this.buildPlayer!(this.projectRoot, target ?? keptProjectTarget(campaign?.milestones), runId));
       // A build that succeeded but named a DIFFERENT platform has not built
       // this one: a valid StandaloneOSX artifact used to satisfy "Release on
       // Windows" and the campaign reached `done` (Codex 2026-09-11 L#12).
@@ -7470,12 +7457,15 @@ export class CampaignManager {
       }
     }
     const base = primary ?? { ran: false, detail: "no build was attempted" };
-    return {
+    return withPhoneBuild({
       ...base,
       ...(platform.target ? { requestedTarget: platform.target } : {}),
       ...(unbuilt.length > 0 ? { unbuiltTargets: unbuilt } : {}),
       ...(artifacts.length > 0 ? { artifacts } : {}),
-    };
+    }, {
+      gddText: this.gddTextOf(campaign), projectRoot: this.projectRoot, installer: this.deviceInstaller, ticketed,
+      build: (target, runId) => this.buildPlayer!(this.projectRoot, target, runId), milestone: campaign?.milestones[campaign.currentMilestone],
+    });
   }
 
   /**
@@ -9868,7 +9858,7 @@ export class CampaignManager {
     ];
     // WHETHER IT WAS TRIED ON A DEVICE, up where the headline is read (device-run.ts).
     const built = [...campaign.milestones].reverse().find((m) => m.buildVerdict !== undefined);
-    const onDevice = built && this.deviceInstaller ? deviceReportLines(this.gddTextOf(campaign), built.deviceRuns) : [];
+    const onDevice = built && this.deviceInstaller ? [...phoneBuildLines(built.buildVerdict), ...deviceReportLines(this.gddTextOf(campaign), built.deviceRuns)] : [];
     if (onDevice.length > 0) lines.push(...onDevice, "");
     // WHAT EACH MILESTONE WAS JUDGED ON. A measured campaign went green sprint
     // after sprint on prose and no line here said which GDD rows any sprint had been

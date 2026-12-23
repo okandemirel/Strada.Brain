@@ -231,6 +231,8 @@ export interface CampaignMilestone {
    * `ran: false` is disclosed as NOT MEASURED, never treated as a pass.
    */
   buildVerdict?: PlayerBuildEvidence;
+  /** The project's own build target, kept once a phone build was made beside it (phone-build.ts). */
+  projectBuildTarget?: string;
   /** The tool's own sentence when the Unity account link was dead during this sprint (see TaskTestVerdict). */
   assetSourcingBlind?: string;
   /** The channel was told once about it; later sprints do not repeat it. */
@@ -743,6 +745,19 @@ export interface RuntimeSceneDump {
   primitiveMeshes: number;
 }
 
+/** The phone platform chosen for a design that names none, and what became of its build. */
+export interface PhoneBuildRecord {
+  readonly platform: "android" | "ios";
+  /** `project`: the project's own build is already for it. `not-built`: this machine could not. */
+  readonly outcome: "project" | "built" | "failed" | "not-built";
+  /** The platforms this Editor has no build support for, in the builder's words. */
+  readonly missing?: readonly string[];
+  /** Why this platform's build was not made or did not pass. */
+  readonly why?: string;
+  /** It is, or was to be, a simulator export. */
+  readonly simulatorSdk?: true;
+}
+
 export interface PlayerBuildEvidence {
   /**
    * The producer's RECEIPT for this dispatch, verbatim, when it emitted one:
@@ -768,6 +783,10 @@ export interface PlayerBuildEvidence {
   readonly artifacts?: ReadonlyArray<{ readonly target?: string; readonly artifactPath: string; readonly iosSdk?: string }>;
   /** The SDK the builder says an iOS export was made for; an older one says none. */
   readonly iosSdk?: string;
+  /** The exit code the builder's own report states, when it wrote one. */
+  readonly builderExitCode?: number;
+  /** Set when the design asks for a phone and names no system (phone-build.ts). */
+  readonly phoneBuild?: PhoneBuildRecord;
   /** The build tool ran to a verdict (ok or failed). false = could not run / not attempted. */
   ran: boolean;
   ok?: boolean;

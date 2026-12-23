@@ -162,6 +162,12 @@ function isExcluded(text: string, at: number): boolean {
   return EXCLUDED_BEFORE.test(boundary >= 0 ? window.slice(boundary + 1) : window);
 }
 
+/** The operating systems the document names only to refuse: "no iOS version". */
+export function refusedTargets(gddText: string | undefined): BuildTarget[] {
+  const text = withoutEmphasis(gddText ?? "");
+  return PLATFORM_PATTERNS.filter(([, re]) => [...text.matchAll(re)].some((m) => isExcluded(text, m.index ?? 0))).map(([t]) => t);
+}
+
 /**
  * A "PC" that names a DISTRIBUTION, not a build target.
  *
