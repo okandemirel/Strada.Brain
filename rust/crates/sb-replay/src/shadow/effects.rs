@@ -55,8 +55,7 @@ pub struct Effects {
     /// Something the program started was still running after it, and was killed.
     pub left_running: bool,
     pub requests: Vec<Request>,
-    /// The name of the crash point the run was killed at. Not compared: a script of several
-    /// statements is one point to the original and one per statement to the port.
+    /// The name of the crash point the run was killed at. Not part of [`differences`].
     pub stopped_at: Option<String>,
 }
 

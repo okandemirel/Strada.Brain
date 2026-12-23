@@ -143,9 +143,7 @@ fn both_sides_leave_and_recover_the_same_at_each_point() {
         // A statement by itself is the same point to both, to the letter.
         let first = matrix.crashed.stopped_at.clone().unwrap();
         assert!(first.starts_with(point), "{first}");
-        if point.contains(" sql INSERT ") {
-            assert_eq!(matrix.stopped_at, [first.as_str(); 3], "{point} #{nth}");
-        }
+        assert_eq!(matrix.stopped_at, [first.as_str(); 3], "{point} #{nth}");
     }
 }
 
