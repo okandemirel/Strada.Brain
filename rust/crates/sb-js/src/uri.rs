@@ -311,3 +311,35 @@ pub fn file_url_to_path(text: &str, windows: bool) -> Option<String> {
     let letter = chars.next()?;
     (letter.is_ascii_alphabetic() && chars.next() == Some(':')).then_some(after)
 }
+
+/// `URL.canParse(input)`.
+///
+/// The `url` crate differs from Node in two ways, settled here: Node takes an ASCII host with a
+/// label that only looks like punycode (`xn--a`), and refuses a `user@` with no host after it.
+pub fn can_parse_url(input: &str) -> bool {
+    let kept: String = input
+        .chars()
+        .filter(|&c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect();
+    if let Ok(parsed) = url::Url::parse(&kept) {
+        return !(parsed.has_authority() && credentials_without_host(&kept));
+    }
+    // In a host that is not ASCII, such a label is refused by both.
+    let folded = kept.to_ascii_lowercase();
+    if !folded.contains("xn--") {
+        return false;
+    }
+    let plain = folded.replace("xn--", "xnaa");
+    url::Url::parse(&plain)
+        .is_ok_and(|parsed| !parsed.host_str().is_some_and(|host| host.contains("xn--")))
+}
+
+fn credentials_without_host(url: &str) -> bool {
+    let Some((_, rest)) = url.split_once("://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    authority
+        .rsplit_once('@')
+        .is_some_and(|(_, host)| host.is_empty() || host.starts_with(':'))
+}

@@ -62,6 +62,11 @@ impl Regex {
         self.inner.last_index = index;
     }
 
+    /// `re.source`: the pattern as it can stand between slashes.
+    pub fn source(&self) -> JsString {
+        JsString::from_units(self.inner.source())
+    }
+
     /// The engine's own object, for calls on UTF-16 text.
     pub fn engine(&mut self) -> &mut RegExp {
         &mut self.inner
