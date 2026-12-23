@@ -1478,3 +1478,42 @@ describe("describeCoolingChain", () => {
     expect(said).toContain("1m left");
   });
 });
+
+describe("one seat listed twice", () => {
+  // A chooser puts a second model of the same seat behind the first one, so the
+  // chain's members are no longer one per seat.
+  const errors: Array<[string, Error]> = [
+    ["an overload", new Error("API error 503: overloaded")],
+    ["a rate limit", new Error("API error 429: rate-limited")],
+    ["a quota refusal", new Error("API error 403: usage quota exceeded")],
+  ];
+
+  async function cooldownAfter(members: number, error: Error): Promise<number> {
+    ProviderHealthRegistry.resetInstance();
+    const seat = { ...createMockProvider({ text: "never" }), name: "opencode" };
+    (seat.chat as ReturnType<typeof vi.fn>).mockRejectedValue(error);
+    const chain = new FallbackChainProvider(Array.from({ length: members }, () => seat));
+    expect(chain.providerCount).toBe(1);
+    await expect(chain.chat("sys", [], [])).rejects.toThrow();
+    return ProviderHealthRegistry.getInstance().getEntry("opencode")!.cooldownUntil! - Date.now();
+  }
+
+  it.each(errors)("cools for %s as long as the seat alone", async (_what, error) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const alone = await cooldownAfter(1, error);
+      expect(await cooldownAfter(2, error)).toBe(alone);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is named once when the whole chain is cooling", async () => {
+    const seat = { ...createMockProvider({ text: "never" }), name: "opencode" };
+    ProviderHealthRegistry.resetInstance();
+    ProviderHealthRegistry.getInstance().recordQuotaExhausted("opencode", "usage quota exhausted");
+    const chain = new FallbackChainProvider([seat, seat]);
+    const failure = await chain.chat("sys", [], []).then(() => "", (error: Error) => error.message);
+    expect(failure.match(/opencode: /gu)).toHaveLength(1);
+  });
+});

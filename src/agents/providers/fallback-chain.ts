@@ -132,8 +132,11 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
   private readonly onModelUnresponsive?: (provider: string, model: string) => void;
   /** Called when an attempt succeeds (clears a model's unresponsive streak). */
   private readonly onModelResponsive?: (provider: string, model: string) => void;
-  /** Number of providers in this chain (used for single-provider detection). */
-  get providerCount(): number { return this.providers.length; }
+  /**
+   * Distinct seats, not members (used for single-provider detection): one seat
+   * listed twice, with two models, is still one seat with nothing to fall to.
+   */
+  get providerCount(): number { return distinctSeats(this.providers).length; }
   /** Guards against thundering-herd concurrent probes to the same recovering provider. */
   /**
    * Recovery probes in flight, by provider, so a second caller WAITS for the
@@ -286,7 +289,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
    * over. With attemptTimeoutMs <= 0 the attempt runs unbounded (back-compat).
    */
   private recordSeatFailure(health: ProviderHealthRegistry, provider: IAIProvider, error: unknown, errorMsg: string): void {
-    recordClassifiedFailure(health, provider.name, error, errorMsg, this.providers.length === 1,
+    recordClassifiedFailure(health, provider.name, error, errorMsg, this.providerCount === 1,
       () => this.warnModelMismatchOnce(provider, errorMsg));
   }
 
@@ -779,7 +782,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         // below): a quota stop will not heal in minutes, so a medium cooldown would just
         // re-pick the dead provider next call.
         const isQuotaHardStop = error instanceof QuotaExhaustedError || QUOTA_HARD_STOP_RE.test(errorMsg);
-        const isSingleProvider = this.providers.length === 1;
+        const isSingleProvider = this.providerCount === 1;
         // A refused key is benched before the redundancy check below reads the
         // chain: classified generically first, it counted twice and never warned.
         if (isCredentialRejection(error)) health.recordCredentialRejected(provider.name, errorMsg, health.liveSuccessor(this.providers.map((p) => p.name), provider.name));
@@ -792,13 +795,14 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         // with at most one working provider, so a dead fallback (expired key,
         // unsupported model) is surfaced instead of silently leaving a single point
         // of failure — health membership != real availability (audit #19).
-        if (this.providers.length > 1) {
-          const availableCount = this.providers.filter((p) => health.isAvailable(p.name)).length;
+        const seats = distinctSeats(this.providers);
+        if (seats.length > 1) {
+          const availableCount = seats.filter((p) => health.isAvailable(p.name)).length;
           if (availableCount <= 1 && !this.spofWarned) {
             this.spofWarned = true;
-            const live = this.providers.find((p) => health.isAvailable(p.name));
+            const live = seats.find((p) => health.isAvailable(p.name));
             logger.warn("Provider chain collapsed to a single working provider — no real fallback remains", {
-              configured: this.providers.length,
+              configured: seats.length,
               available: availableCount,
               liveProvider: live?.name ?? "none",
               hint: "A configured fallback is failing health (e.g. expired key or unsupported model). Fix it via PROVIDER_CHAIN / credentials so the chain keeps redundancy.",
@@ -943,7 +947,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
     } else if (probeFailed > 0) {
       // A call that finds a probe in flight waits for its verdict, so every
       // probed provider lands here as failed or goes on to real traffic.
-      const cooled = this.providers.length - probeFailed;
+      const cooled = this.providerCount - probeFailed;
       detail = `${probeFailed} provider(s) failed the recovery probe`
         + (cooled > 0 ? `, ${cooled} still in cooldown` : "")
         + `. Last probe error: ${sanitizeSecrets(lastError?.message ?? "")}`;
@@ -964,6 +968,11 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
   }
 }
 
+/** One member per seat: health, probes and cooldowns are keyed by the seat's name. */
+function distinctSeats<T extends { readonly name: string }>(members: readonly T[]): T[] {
+  return [...new Map(members.map((member) => [member.name, member])).values()];
+}
+
 /**
  * Who is cooling, why, and when the chain has capacity again.
  *
@@ -980,7 +989,7 @@ export function describeCoolingChain(
 ): string {
   const parts: string[] = [];
   let soonest = Number.POSITIVE_INFINITY;
-  for (const provider of providers) {
+  for (const provider of distinctSeats(providers)) {
     const entry = entryOf(provider.name);
     const leftMs = (entry?.cooldownUntil ?? 0) - now;
     if (leftMs > 0 && leftMs < soonest) soonest = leftMs;
