@@ -4,7 +4,7 @@
  * probe scheduler and the chooser both read them here.
  */
 
-import type { ModelRates } from "../../../common/cost-model.js";
+import { isFreeModelId, type ModelRates } from "../../../common/cost-model.js";
 import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
 import { blendedPrice, isNeverAutoSelected, parseTierSpec } from "../../multi/delegation/tier-resolution.js";
 import { providerRecordKey } from "../provider-identity.js";
@@ -113,6 +113,10 @@ export class OwnerLimits {
       return "the seat is pinned to another model";
     }
     if (NON_CHAT_TYPE.test(entry.type ?? "") || isNeverAutoSelected(entry.id)) return "not a chat model";
+    // A free tier may keep or train on what it is sent, so using one is the owner's decision (a pin that got here names it).
+    if (pins.length === 0 && isFreeModelId(entry.id) && !this.configuredModels().some(({ model }) => isFreeModelId(model))) {
+      return "free tier, and no free model is configured";
+    }
     if (!price) return "price unknown";
     if (blended(price) > ceiling) return "price above the ceiling";
     return undefined;

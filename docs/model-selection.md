@@ -34,6 +34,8 @@ Limits that always hold:
 - An excluded model is never probed or picked.
 - A model with an unknown price counts as above the ceiling.
 - A paid model does not take over while a free seat is live.
+- A free model (an id ending in `-free` or `:free`) is found but not used unless
+  you configured a free model yourself: some free tiers keep or train on prompts.
 - A pinned seat sends its pinned model wherever it is asked, also as a
   fallback. A pin the account does not serve fails on that seat, and the call
   goes where your chain sends a failed one.
@@ -162,5 +164,5 @@ empty answers in a row.
 - Trials happen only in delegations and supervisor nodes. An installation that
   only chats never tries a newcomer.
 - A chat's choice is made at its start and covers the kinds of work that follow.
-- A free or new model on trial sees project content; some providers keep or train
+- A new model on trial sees project content; some providers keep or train
   on prompts.

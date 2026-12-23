@@ -60,7 +60,10 @@ const configuredModel: Record<string, string> = { alpha: "incumbent", beta: "oth
 /** $ per million, both directions; a "-free" id is 0, "unpriced" is unknown. */
 const PRICES: Record<string, number> = { incumbent: 4, "other-incumbent": 1, cheap: 1, dear: 9, "tier-model": 20, newer: 1, older: 1, "paid-new": 2 };
 
-function setup({ lists, behaviour = () => "passes", settings, budget, specs = [] }: Setup) {
+/** The owner runs a free model himself, so found ones may be probed. */
+const OWN_FREE = ["alpha:own-free", "beta:own-free"];
+
+function setup({ lists, behaviour = () => "passes", settings, budget, specs = OWN_FREE }: Setup) {
   let now = 10 * DAY_MS;
   const probed: string[] = [];
   const roster = new ModelRoster(":memory:");
@@ -95,6 +98,7 @@ describe("who is probed", () => {
     const { scheduler, probed } = setup({
       lists: { alpha: [...models("incumbent", "cheap", "dear", "unpriced", "banned-free", "tts-1-free"), { id: "draw-free", type: "image" }] },
       settings: { exclude: ["banned*"], probesPerDay: 100 },
+      specs: [],
     });
     await scheduler.runOnce();
 

@@ -30,3 +30,30 @@ describe("MODEL_EXCLUDE names a model however it is written", () => {
     expect(limits(pattern).excluded(seat, model)).toBe(false);
   });
 });
+
+describe("a free tier may keep what it is sent, so the owner opts in by configuring one", () => {
+  const FREE = { input: 0, output: 0 };
+  const owner = (configuredModel: string, configuredSpecs: string[] = [], pins: Array<{ seat: string; model: string }> = []) =>
+    new OwnerLimits({
+      settings: { mode: "auto", pins, exclude: [], probesPerDay: 3 },
+      seats: { list: () => [{ seat: "opencode", configuredModel }] as never },
+      configuredSpecs,
+      price: () => FREE,
+    });
+
+  it("refuses a found free model when every configured model is paid", () => {
+    const limits = owner("harbor-paid");
+    expect(limits.refusal("opencode", { id: "lantern-free" }, FREE, 5)).toBe("free tier, and no free model is configured");
+    expect(limits.refusal("opencode", { id: "lantern-next" }, FREE, 5)).toBeUndefined();
+  });
+
+  it("allows it once the owner runs a free model himself, as a seat's model or a stated one", () => {
+    expect(owner("harbor-free").refusal("opencode", { id: "lantern-free" }, FREE, 5)).toBeUndefined();
+    expect(owner("harbor-paid", ["opencode:harbor-free"]).refusal("opencode", { id: "lantern-free" }, FREE, 5)).toBeUndefined();
+  });
+
+  it("allows a free model the owner pinned by name", () => {
+    const pinned = owner("harbor-paid", [], [{ seat: "opencode", model: "lantern-free" }]);
+    expect(pinned.refusal("opencode", { id: "lantern-free" }, FREE, 5)).toBeUndefined();
+  });
+});
