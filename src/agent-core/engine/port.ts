@@ -96,6 +96,8 @@ export interface PortDeps extends ToolTurnDeps {
     epoch: number;
     touchedFiles?: readonly string[];
   }): Promise<void>;
+  /** Drop the checkpoint a finished run saved. Absent without a checkpoint store. */
+  clearRunCheckpoint?(taskId: string): Promise<void>;
   withTaskExecutionContext<T>(
     context: { chatId: string; conversationId?: string; userId?: string; identityKey: string; taskRunId: string },
     run: () => Promise<T>,
@@ -142,6 +144,7 @@ export function createAgentCorePort(
     // The closure cell the runCtx-bound methods read lazily. setupRun populates it before the
     // first per-iteration call; the spine never touches it.
     const cell: { ctx: EngineRunContext | undefined } = { ctx: undefined };
+    let rolledCheckpointId: string | undefined;
     const ctx = (): EngineRunContext => {
       if (!cell.ctx) throw new Error("AgentCorePort: setupRun must run before this method");
       return cell.ctx;
@@ -309,7 +312,10 @@ export function createAgentCorePort(
         if (c.lastAssignment) c.lastAssignment = { ...c.lastAssignment, servedBy };
       },
       saveBudgetExceededCheckpoint: (params) => deps.saveBudgetExceededCheckpoint(params),
-      saveRollingCheckpoint: (params) => deps.saveRollingCheckpoint(params),
+      saveRollingCheckpoint: (params) => {
+        rolledCheckpointId = params.taskId;
+        return deps.saveRollingCheckpoint(params);
+      },
 
       // ── D. the verdict bridge (ADAPT: record into tracker, RETURN INPUT, no verdict) ─────────
       classifyFailureForVerdict: (params: ClassifyFailureParams): FailureVerdictContribution =>
@@ -481,6 +487,13 @@ export function createAgentCorePort(
         // recorded trajectory and the instinct-credit settle so they cannot disagree about a run.
         const runSucceeded = !cancelled && !failedVerdict && endedDone;
         try {
+        // A rolled-over run that finished its work has nothing left to replay: the row it
+        // saved would otherwise answer a later "continue". Every other ending keeps it.
+        if (runSucceeded && rolledCheckpointId !== undefined) {
+          await deps.clearRunCheckpoint?.(rolledCheckpointId)?.catch((error: unknown) => {
+            getLoggerSafe().warn("Checkpoint of a finished run could not be cleared", { chatId: c.chatId, error: String(error) });
+          });
+        }
         engine.recordMetricEnd(c.metricId, {
           agentPhase: runSucceeded ? AgentPhase.COMPLETE : AgentPhase.FAILED,
           iterations: state.iteration,

@@ -916,6 +916,28 @@ describe("V2AgentRunner — REAL port + REAL gateway (provider.chat scripted)", 
     expect(resetBudgetWindowSpy).toHaveBeenCalled();
   });
 
+  // A run that rolled over left its checkpoint behind for good, and a later "continue"
+  // replayed work that had been delivered.
+  it.each([
+    ["drops the rolling checkpoint of a run that finished", 5, ["task-run-9"]],
+    ["keeps the rolling checkpoint of a run that ran out of epochs", 2, []],
+  ])("%s", async (_case, backgroundMaxEpochs, cleared) => {
+    const provider = mkScriptedProvider();
+    const working = resp({ text: "working", stopReason: "tool_use", toolCalls: [{ id: "tc-1", name: "edit_file", input: { path: "a.cs" } }] });
+    provider.chat.mockResolvedValue(resp({ text: "all done", stopReason: "end_turn" }));
+    provider.chat.mockResolvedValueOnce(resp({ text: "plan", stopReason: "end_turn" })).mockResolvedValueOnce(working);
+    if (backgroundMaxEpochs === 2) provider.chat.mockResolvedValue(working);
+    const taskConfig = { ...DEFAULT_TASK_CONFIG, backgroundEpochMaxIterations: 1, backgroundMaxEpochs } as TaskConfig;
+    const h = buildHarness(provider, undefined, undefined, undefined, taskConfig);
+    const store = { save: vi.fn(async () => {}), clear: vi.fn(async () => {}), loadByTaskIdSync: () => null };
+    h.orch.setTaskCheckpointStore(store as never);
+
+    await drive(h.clock, h.runner.run(mkRequest({ taskRunId: "task-run-9" }), mkIO("background")));
+
+    expect(store.save).toHaveBeenCalled();
+    expect(store.clear.mock.calls.map((c) => (c as unknown[])[0])).toEqual(cleared);
+  });
+
   it("the rolling epoch checkpoint records the owner's channel and conversation for the resume", async () => {
     // A resume replays the checkpoint's prompt as its owner, where they were talking. Without
     // these the web channel's resume ran under the connection's chatId instead of the profile.

@@ -1468,6 +1468,7 @@ export class Orchestrator {
         this.maybeCompactSession(session, providerName, modelId, systemPrompt, toolChars),
       saveBudgetExceededCheckpoint: (params) => this.saveBudgetExceededCheckpoint(params),
       saveRollingCheckpoint: (params) => this.saveRollingCheckpoint(params),
+      clearRunCheckpoint: async (taskId) => this.checkpointStore?.clear(taskId),
       withTaskExecutionContext: (context, run) => this.withTaskExecutionContext(context, run),
       portOnEpochRollover: (continued, epoch, agentState, runCtx) =>
         this.portOnEpochRollover(continued, epoch, agentState, runCtx),
