@@ -34,7 +34,7 @@ fn run(case: &Case) -> Outcome {
 #[test]
 fn every_recorded_order_is_kept() {
     let report = assert_replay(&fixture(), run);
-    assert_eq!(report.total, 930);
+    assert_eq!(report.total, 933);
 }
 
 /// Awaiting an async function's future directly is a tick shorter than Node: the porting rule is

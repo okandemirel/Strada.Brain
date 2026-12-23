@@ -262,6 +262,17 @@ async function runAsync(program: Program): Promise<string[]> {
       } catch {
         out.push(`${who} gave up on ${args[0]}`);
       }
+    } else if (op === "giveUpThen") {
+      // In one function: what the given-up wait leaves behind meets the next wait here.
+      const [first, signal, next] = args;
+      try {
+        await abortable(promises.get(first)!, controller(signal).signal);
+      } catch {
+        out.push(`${who} gave up on ${first}`);
+      }
+      if (next === null) await immediate();
+      else await promises.get(next);
+      out.push(`${who} went on`);
     } else throw new Error(`no such step: ${op}`);
   }
 
@@ -1136,5 +1147,51 @@ await window("a clock that goes back", [
   [160000, "a"],
   [-1000000, "a"],
 ]);
+
+await program(
+  "a wait given up in a function does not end its next setImmediate",
+  tasks({ t: [["giveUpThen", "a", "s", null]], e: [["immediate"], ["log", "earlier immediate"]] }, [
+    ["defer", "a"],
+    ["start", "t", "pt"],
+    ["start", "e", "pe"],
+    ["abort", "s"],
+    ["yield"],
+    ["yield"],
+    ["resolve", "a"],
+    ["yield"],
+    ["log", "m0"],
+    ["yield"],
+    ["log", "m1"],
+    ["sleep", 10],
+  ]),
+);
+await program(
+  "a wait given up in a function takes no place for its next await",
+  tasks({ t: [["giveUpThen", "a", "s", "b"]], x: [["await", "x"]] }, [
+    ["defer", "a"],
+    ["defer", "b"],
+    ["defer", "x"],
+    ["start", "t", "pt"],
+    ["start", "x", "px"],
+    ["abort", "s"],
+    ["yield"],
+    ["yield"],
+    ["yield"],
+    ["resolve", "a"],
+    ["resolve", "x"],
+    ["resolve", "b"],
+    ["sleep", 5],
+  ]),
+);
+await program(
+  "an abort wins over work that settled just before it",
+  tasks({ t: [["abortable", "a", "s"]] }, [
+    ["defer", "a"],
+    ["start", "t", "pt"],
+    // One callback, so no microtask runs between the two.
+    ["immediateDo", "both", [["resolve", "a"], ["abort", "s"]]],
+    ["sleep", 5],
+  ]),
+);
 
 record.write();

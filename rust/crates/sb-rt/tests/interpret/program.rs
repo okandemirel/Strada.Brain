@@ -216,6 +216,25 @@ async fn wait(world: Rc<World>, who: String, step: Value) {
                 Err(_) => format!("{who} gave up on {}", text(first)),
             }
         }
+        "giveUpThen" => {
+            // One function: the wait that is given up and the next one share a task.
+            let (first, next) = (text(first), arg(&step, 3).clone());
+            let Some(promise) = world.promise(&first) else {
+                return;
+            };
+            let controller = world.controller(text(arg(&step, 2)));
+            if abortable(promise.into_future(), controller.signal())
+                .await
+                .is_err()
+            {
+                say(&world.out, format!("{who} gave up on {first}"));
+            }
+            match world.promise(&text(&next)) {
+                Some(next) => next.await,
+                None => set_immediate().await,
+            }
+            format!("{who} went on")
+        }
         other => panic!("no such step: {other}"),
     };
     say(&world.out, line);
