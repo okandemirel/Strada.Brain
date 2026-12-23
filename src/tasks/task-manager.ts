@@ -8,6 +8,7 @@
 
 import { EventEmitter } from "node:events";
 import { markSystemInterruption } from "./interruption.js";
+import { completedWorkLines } from "./replan-context.js";
 import type { Task, TaskId, TaskProgressUpdate } from "./types.js";
 import { TaskStatus, ACTIVE_STATUSES, TERMINAL_STATUSES, generateTaskId, getTaskConversationKey } from "./types.js";
 import { getTaskProgressMessage, toTaskProgressSignal } from "./progress-signals.js";
@@ -565,21 +566,8 @@ export class TaskManager extends EventEmitter {
         lines.push(`- ${sanitizeSecrets(reason)}`);
       }
     }
-    // The replan preface promises "Completed work still stands; keep it" —
-    // but this submission deliberately carries no goalTree, so the fresh
-    // decomposition could not SEE that work and re-planned it from scratch.
-    // Name what is already done so the new plan builds on it.
     try {
-      const tree = this.goalStorage?.getTree(goalRootId as GoalNodeId);
-      const done = tree
-        ? [...tree.nodes.values()].filter((n) => n.id !== tree.rootId && n.status === "completed")
-        : [];
-      if (done.length > 0) {
-        lines.push("", "Already COMPLETED in previous rounds (do not re-plan these):");
-        for (const n of done.slice(0, 12)) {
-          lines.push(`- ${n.task}${n.result ? ` → ${n.result.slice(0, 160)}` : ""}`);
-        }
-      }
+      lines.push(...completedWorkLines(this.goalStorage?.getTree(goalRootId as GoalNodeId)));
     } catch {
       // Best-effort enrichment.
     }
