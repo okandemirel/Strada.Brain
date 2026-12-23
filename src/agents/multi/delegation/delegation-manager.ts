@@ -57,6 +57,7 @@ import {
   type RunnerHostOrchestrator,
 } from "../../../agent-core/runner/index.js";
 import { createBudget, type Budget } from "../../../agent-core/control/budget.js";
+import { CaptureChannel } from "./capture-channel.js";
 
 /** How long an aborted sub-agent run may take to settle before its lease is committed and released. */
 export const DELEGATION_ABORT_GRACE_MS = 90_000;
@@ -186,39 +187,6 @@ interface ResolvedDelegationProviderConfig {
 // =============================================================================
 // CAPTURE CHANNEL
 // =============================================================================
-
-/**
- * Minimal IChannelAdapter that captures sub-agent output instead of sending
- * it to a real channel. The Orchestrator calls channel.sendText/sendMarkdown
- * with the final response, and CaptureChannel records it.
- */
-class CaptureChannel implements IChannelAdapter {
-  readonly name = "capture";
-  private captured = "";
-
-  async connect(): Promise<void> {
-    /* no-op */
-  }
-  async disconnect(): Promise<void> {
-    /* no-op */
-  }
-  isHealthy(): boolean {
-    return true;
-  }
-  onMessage(): void {
-    /* no-op */
-  }
-  async sendText(_chatId: string, text: string): Promise<void> {
-    this.captured += (this.captured ? "\n" : "") + text;
-  }
-  async sendMarkdown(_chatId: string, markdown: string): Promise<void> {
-    this.captured += (this.captured ? "\n" : "") + markdown;
-  }
-
-  getLastResponse(): string {
-    return this.captured;
-  }
-}
 
 // =============================================================================
 // DELEGATION MANAGER
