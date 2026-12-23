@@ -53,6 +53,10 @@ export interface ResolvedCostRates {
 /** Models whose id declares them free (OpenCode Zen "-free" tier, OpenRouter ":free" variants). */
 const FREE_MODEL_ID = /(-|:)free$/i;
 
+export function isFreeModelId(model: string): boolean {
+  return FREE_MODEL_ID.test(model);
+}
+
 /** Providers already warned about — one warning per unpriced name per process. */
 const unpricedProvidersSeen = new Set<string>();
 

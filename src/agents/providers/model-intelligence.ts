@@ -34,6 +34,7 @@ import {
   mergeEnrichment,
   safeTextParse,
 } from "./selection/model-feeds.js";
+import { evidencedPrice } from "./selection/model-facts.js";
 
 // Re-export RefreshResult so existing consumers of this module are unaffected
 export type { RefreshResult } from "./provider-types.js";
@@ -47,8 +48,9 @@ export interface ModelInfo {
   readonly provider: string;
   readonly contextWindow: number;
   readonly maxOutputTokens: number;
-  readonly inputPricePerMillion: number;
-  readonly outputPricePerMillion: number;
+  /** Absent: the price is unknown. 0 means free by rule, never "not stated". */
+  readonly inputPricePerMillion?: number;
+  readonly outputPricePerMillion?: number;
   readonly supportsVision: boolean;
   readonly supportsThinking: boolean;
   readonly supportsToolCalling: boolean;
@@ -366,8 +368,9 @@ function rowToModelInfo(row: ModelRow): ModelInfo {
     provider: row.provider,
     contextWindow: row.context_window,
     maxOutputTokens: row.max_output_tokens,
-    inputPricePerMillion: row.input_price_per_million,
-    outputPricePerMillion: row.output_price_per_million,
+    // The column holds 0 for unknown; free by rule is read back as 0.
+    inputPricePerMillion: evidencedPrice(row.input_price_per_million, row.provider, row.id),
+    outputPricePerMillion: evidencedPrice(row.output_price_per_million, row.provider, row.id),
     supportsVision: row.supports_vision === 1,
     supportsThinking: row.supports_thinking === 1,
     supportsToolCalling: row.supports_tool_calling === 1,
@@ -784,8 +787,8 @@ export class ModelIntelligenceService {
             m.provider,
             m.contextWindow,
             m.maxOutputTokens,
-            m.inputPricePerMillion,
-            m.outputPricePerMillion,
+            m.inputPricePerMillion ?? 0,
+            m.outputPricePerMillion ?? 0,
             m.supportsVision ? 1 : 0,
             m.supportsThinking ? 1 : 0,
             m.supportsToolCalling ? 1 : 0,

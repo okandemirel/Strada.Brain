@@ -937,3 +937,66 @@ describe("ModelIntelligenceService — static catalog precedence and feed keying
     expect(service.getProviderModels("kimi").map((m) => m.id)).toContain("kimi-devgap");
   });
 });
+
+// ============================================================================
+// 5. An unknown price is unknown, never 0 (model selection, design section 2)
+// ============================================================================
+
+describe("ModelIntelligenceService — an unknown price stays unknown", () => {
+  const row = { max_input_tokens: 32_000, mode: "chat", litellm_provider: "openai" };
+  const litellm = {
+    "seed-priceless": row,
+    "seed-zero": { ...row, input_cost_per_token: 0, output_cost_per_token: 0 },
+    "seed-tiny": { ...row, input_cost_per_token: 0.000000004, output_cost_per_token: 0.000000004 },
+    "seed-thing-free": { ...row, input_cost_per_token: 0.000001, output_cost_per_token: 0.000002 },
+    "ollama/seed-local": { max_input_tokens: 8_000, mode: "chat", litellm_provider: "ollama" },
+  };
+  const modelsDev = {
+    openai: { models: { "dev-zero": { id: "dev-zero", limit: { context: 8_000 }, cost: { input: 0, output: 0 } } } },
+  };
+  let service: ModelIntelligenceService;
+  let dir: string;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dir = mkdtempSync(join(tmpdir(), "strada-mi-price-"));
+    mockFetch.mockImplementation(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("litellm")) return { ok: true, json: async () => litellm };
+      if (url.includes("models.dev")) return { ok: true, json: async () => modelsDev };
+      throw new Error("offline");
+    });
+    service = new ModelIntelligenceService({ providerSourcesPath: join(dir, "no-sources.json") });
+  });
+
+  afterEach(() => {
+    service.shutdown();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function expectPrices(from: ModelIntelligenceService): void {
+    const price = (id: string) => {
+      const info = from.getModelInfo(id)!;
+      return [info.inputPricePerMillion, info.outputPricePerMillion];
+    };
+    expect(price("seed-priceless")).toEqual([undefined, undefined]);
+    expect(price("seed-zero")).toEqual([undefined, undefined]);
+    expect(price("dev-zero")).toEqual([undefined, undefined]);
+    expect(price("seed-tiny")).toEqual([0.004, 0.004]);
+    expect(price("seed-thing-free")).toEqual([0, 0]);
+    expect(price("seed-local")).toEqual([0, 0]);
+  }
+
+  it("reads no price, or 0 for a model that is not free by rule, as unknown — also after a restart", async () => {
+    const dbPath = join(dir, "models.db");
+    await service.initialize(dbPath);
+    expectPrices(service);
+    service.shutdown();
+
+    mockFetch.mockRejectedValue(new Error("offline"));
+    const reloaded = new ModelIntelligenceService({ providerSourcesPath: join(dir, "no-sources.json") });
+    await reloaded.initialize(dbPath);
+    expectPrices(reloaded);
+    reloaded.shutdown();
+  });
+});

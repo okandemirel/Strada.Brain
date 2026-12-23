@@ -9,6 +9,7 @@ import { getLogger } from "../../../utils/logger.js";
 import { releaseStreamReader } from "../../../common/stream-reader.js";
 import { providerRecordKey } from "../provider-identity.js";
 import type { ModelInfo } from "../model-intelligence.js";
+import { evidencedPrice } from "./model-facts.js";
 
 // ---------------------------------------------------------------------------
 // Provider name inference
@@ -161,6 +162,26 @@ function preferFeedRow(existing: { provider?: string } | undefined, candidate: {
   return existing.provider !== maker && candidate.provider === maker;
 }
 
+/** The price fields a row states or implies; an unknown one is left out. */
+function priceFields(
+  input: number | null | undefined,
+  output: number | null | undefined,
+  provider: string,
+  id: string,
+): { inputPricePerMillion?: number; outputPricePerMillion?: number } {
+  const inputPrice = evidencedPrice(input, provider, id);
+  const outputPrice = evidencedPrice(output, provider, id);
+  return {
+    ...(inputPrice === undefined ? {} : { inputPricePerMillion: inputPrice }),
+    ...(outputPrice === undefined ? {} : { outputPricePerMillion: outputPrice }),
+  };
+}
+
+/** LiteLLM prices are per token. Six decimals: a cent rounding turned $0.004/M into 0. */
+function perMillion(perToken: number | null | undefined): number | undefined {
+  return perToken === null || perToken === undefined ? undefined : Math.round(perToken * 1_000_000 * 1_000_000) / 1_000_000;
+}
+
 /** Finite and not negative: a feed's limit or price, or nothing. */
 const feedNumber = z.number().nonnegative().nullish();
 
@@ -216,10 +237,6 @@ function parseLiteLLMFeed(data: unknown, now: number): Map<string, ModelInfo> {
       (entry.max_input_tokens ?? entry.max_tokens)
       ?? (maxOutputTokens > 0 ? maxOutputTokens : 8000);
 
-    // Prices in LiteLLM are per-token; convert to per-million
-    const inputPricePerMillion = (entry.input_cost_per_token ?? 0) * 1_000_000;
-    const outputPricePerMillion = (entry.output_cost_per_token ?? 0) * 1_000_000;
-
     // Strip the route prefix: "groq/llama-3.3-70b-versatile" is Groq's
     // "llama-3.3-70b-versatile", "openrouter/anthropic/x" is OpenRouter's "anthropic/x".
     const slashIdx = key.indexOf("/");
@@ -237,8 +254,7 @@ function parseLiteLLMFeed(data: unknown, now: number): Map<string, ModelInfo> {
       provider,
       contextWindow,
       maxOutputTokens,
-      inputPricePerMillion: Math.round(inputPricePerMillion * 100) / 100,
-      outputPricePerMillion: Math.round(outputPricePerMillion * 100) / 100,
+      ...priceFields(perMillion(entry.input_cost_per_token), perMillion(entry.output_cost_per_token), provider, id),
       supportsVision: entry.supports_vision ?? false,
       supportsThinking: /claude-(opus|sonnet)|deepseek|kimi-k2|o[34]-|qwen.*thinking/i.test(id),
       supportsToolCalling:
@@ -328,8 +344,7 @@ function parseModelsDevFeed(data: unknown, now: number): Map<string, Partial<Mod
         lastUpdated: now,
         ...(model.limit?.context ? { contextWindow: model.limit.context } : {}),
         ...(model.limit?.output ? { maxOutputTokens: model.limit.output } : {}),
-        ...(model.cost?.input != null ? { inputPricePerMillion: model.cost.input } : {}),
-        ...(model.cost?.output != null ? { outputPricePerMillion: model.cost.output } : {}),
+        ...priceFields(model.cost?.input, model.cost?.output, provider, id),
         ...(inputs ? { supportsVision: inputs.includes("image") } : {}),
         ...(model.tool_call != null ? { supportsToolCalling: model.tool_call } : {}),
         ...(model.reasoning != null ? { supportsThinking: model.reasoning } : {}),
@@ -395,8 +410,8 @@ export function mergeEnrichment(
         provider: partial.provider ?? inferProvider(id),
         contextWindow: partial.contextWindow,
         maxOutputTokens: partial.maxOutputTokens ?? 0,
-        inputPricePerMillion: partial.inputPricePerMillion ?? 0,
-        outputPricePerMillion: partial.outputPricePerMillion ?? 0,
+        inputPricePerMillion: partial.inputPricePerMillion,
+        outputPricePerMillion: partial.outputPricePerMillion,
         supportsVision: partial.supportsVision ?? false,
         supportsThinking: partial.supportsThinking ?? false,
         supportsToolCalling: partial.supportsToolCalling ?? false,

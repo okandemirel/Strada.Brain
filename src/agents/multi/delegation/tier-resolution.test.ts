@@ -459,3 +459,17 @@ describe("parseTierSpec", () => {
     expect(parseTierSpec(spec)).toBeUndefined();
   });
 });
+
+describe("a model whose price is unknown", () => {
+  it("is not auto-selected for any tier, and is never read as free", () => {
+    const unpriced = model({
+      id: "mystery-large", provider: "openrouter",
+      contextWindow: 1_000_000, maxOutputTokens: 128_000, supportsVision: true, supportsThinking: true,
+      inputPricePerMillion: undefined, outputPricePerMillion: undefined,
+    });
+
+    const { tiers } = resolveTierMap({ configured: {}, catalog: [unpriced], availableProviders: ["openrouter"] });
+
+    expect(tiers).toEqual({});
+  });
+});

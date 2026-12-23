@@ -22,6 +22,7 @@
  */
 
 import type { ModelInfo } from "../../providers/model-intelligence.js";
+import { LOCAL_PROVIDERS } from "../../providers/selection/model-facts.js";
 import type { ModelTier } from "./delegation-types.js";
 
 /** Tiers in ascending capability order. */
@@ -76,8 +77,6 @@ export interface ResolveTierMapResult {
 }
 
 /** Providers that run locally and therefore cost nothing per token. */
-const LOCAL_PROVIDERS = new Set(["ollama", "llamacpp", "lmstudio", "vllm"]);
-
 /**
  * Ids that must never be auto-selected, even when they score well.
  *
@@ -143,6 +142,8 @@ export function familyKey(provider: string, id: string): string {
 /** Blended $/1M price used for cost comparisons — output is weighted higher
  *  because delegated sub-agent turns are output-heavy. */
 function blendedPrice(m: ModelInfo): number {
+  // An unknown price is above every ceiling: never free, never auto-selected.
+  if (m.inputPricePerMillion === undefined || m.outputPricePerMillion === undefined) return Number.POSITIVE_INFINITY;
   return m.inputPricePerMillion * 0.25 + m.outputPricePerMillion * 0.75;
 }
 
