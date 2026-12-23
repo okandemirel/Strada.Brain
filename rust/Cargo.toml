@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 sb-js = { path = "crates/sb-js" }
 sb-log = { path = "crates/sb-log" }
+sb-rt = { path = "crates/sb-rt" }
 sb-sqlite = { path = "crates/sb-sqlite" }
 sb-replay = { path = "crates/sb-replay" }
 sb-values = { path = "crates/sb-values" }

@@ -4,7 +4,8 @@
 //! outside, in wake order. A wake from outside (a socket, a timer, another thread, a task a
 //! library spawned on tokio) is a macrotask: one at a time, with the microtasks drained after
 //! each. Tokio's own `LocalSet` cannot give this order: it queues a new task when it is spawned,
-//! so two tasks resume in the order they were started, not the order their awaits settled.
+//! so two tasks resume in the order they were started, not the order their awaits settled. It is
+//! here only for the libraries that need one.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -34,6 +35,8 @@ thread_local! {
     static CURRENT: RefCell<Option<Rc<Exec>>> = const { RefCell::new(None) };
     /// Set while a task of this thread is being polled: what wakes then is a microtask.
     static IN_TASK: Cell<bool> = const { Cell::new(false) };
+    /// Set while the driver runs. What is queued or armed outside it has to wake it.
+    static IN_DRIVER: Cell<bool> = const { Cell::new(false) };
 }
 
 #[derive(Default)]
@@ -50,6 +53,18 @@ struct Shared(Mutex<Queues>);
 impl Shared {
     fn queues(&self) -> MutexGuard<'_, Queues> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// For a queue or a timer changed while the driver may be asleep: by a library's task, or
+    /// from another thread.
+    fn wake_driver(&self) {
+        if IN_DRIVER.get() {
+            return;
+        }
+        let driver = self.queues().driver.clone();
+        if let Some(driver) = driver {
+            driver.wake();
+        }
     }
 }
 
@@ -73,19 +88,16 @@ impl Wake for TaskWaker {
         if self.queued.fetch_max(kind, Ordering::AcqRel) >= kind {
             return;
         }
-        let driver = {
+        {
             let mut queues = self.shared.queues();
-            if inside {
-                queues.micro.push_back(self.id);
-                None
+            let queue = if inside {
+                &mut queues.micro
             } else {
-                queues.macros.push_back(self.id);
-                queues.driver.clone()
-            }
-        };
-        if let Some(driver) = driver {
-            driver.wake();
+                &mut queues.macros
+            };
+            queue.push_back(self.id);
         }
+        self.shared.wake_driver();
     }
 }
 
@@ -235,10 +247,27 @@ impl Exec {
     }
 }
 
+struct Driving;
+
+impl Driving {
+    fn enter() -> Driving {
+        IN_DRIVER.set(true);
+        Driving
+    }
+}
+
+/// On a panic too.
+impl Drop for Driving {
+    fn drop(&mut self) {
+        IN_DRIVER.set(false);
+    }
+}
+
 /// Runs until the task has a value.
 async fn drive<T: Clone + 'static>(exec: Rc<Exec>, root: Task<T>) -> T {
     let mut alarm = std::pin::pin!(tokio::time::sleep(Duration::ZERO));
     poll_fn(move |cx| {
+        let _driving = Driving::enter();
         exec.shared.queues().driver = Some(cx.waker().clone());
         loop {
             exec.fire_timers();
@@ -292,6 +321,7 @@ pub fn run<T: Clone + 'static>(main: impl Future<Output = T> + 'static) -> std::
     run_with(Hooks::default(), main)
 }
 
+#[allow(clippy::disallowed_types)]
 pub fn run_with<T: Clone + 'static>(
     hooks: Hooks,
     main: impl Future<Output = T> + 'static,
@@ -311,13 +341,17 @@ pub fn run_with<T: Clone + 'static>(
     });
     let outer = CURRENT.replace(Some(exec.clone()));
     let value = catch_unwind(AssertUnwindSafe(|| {
+        // The set is for libraries that call `spawn_local`; its tasks wake ours as sockets do.
         // Unconstrained: tokio's cooperative budget would answer `Pending` for something that
         // is ready, and the task would resume out of order.
-        runtime.block_on(tokio::task::unconstrained(async {
-            let root = start(main);
-            exec.check_panic();
-            drive(exec.clone(), root).await
-        }))
+        tokio::task::LocalSet::new().block_on(
+            &runtime,
+            tokio::task::unconstrained(async {
+                let root = start(main);
+                exec.check_panic();
+                drive(exec.clone(), root).await
+            }),
+        )
     }));
     // Dropped while the kernel is still current: a future may clear a timer as it goes.
     let left = std::mem::take(&mut *exec.tasks.borrow_mut());
@@ -423,6 +457,7 @@ impl Future for Sleep {
         };
         self.key = Some(key);
         exec.timers.borrow_mut().insert(key, cx.waker().clone());
+        exec.shared.wake_driver();
         Poll::Pending
     }
 }
@@ -465,6 +500,8 @@ pub fn set_timeout(ms: f64, callback: impl FnOnce() + 'static) -> TimerHandle {
 /// for tests and for draining, not a proof that nothing more will happen.
 pub fn idle() -> Task<()> {
     let task = Task::pending();
-    exec().idle.borrow_mut().push(task.clone());
+    let exec = exec();
+    exec.idle.borrow_mut().push(task.clone());
+    exec.shared.wake_driver();
     task
 }

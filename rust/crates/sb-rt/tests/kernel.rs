@@ -232,3 +232,33 @@ fn a_local_set_resumes_in_spawn_order_where_node_does_not() {
     });
     assert_eq!(*order.borrow(), ["a", "b"]);
 }
+
+/// A library's callback runs in a task of the set, not of the kernel: what it starts and the
+/// timers it sets still have to run, with the kernel asleep.
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn start_and_timers_work_from_a_librarys_task() {
+    let order = log();
+    let out = order.clone();
+    sb_rt::run(async move {
+        let done: Task<()> = Task::pending();
+        let (finished, library) = (done.clone(), out.clone());
+        tokio::task::spawn_local(async move {
+            // After the kernel has gone to sleep.
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            let started = library.clone();
+            start(async move {
+                yield_now().await;
+                push(&started, "started");
+            })
+            .await;
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            sleep(1.0).await;
+            push(&library, "slept");
+            finished.settle(());
+        });
+        done.await;
+    })
+    .unwrap();
+    assert_eq!(order.with(|lines| lines.clone()), ["started", "slept"]);
+}
