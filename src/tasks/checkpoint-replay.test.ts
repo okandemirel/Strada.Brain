@@ -140,6 +140,18 @@ describe("a blocked task replayed by hand is set aside", () => {
   });
 });
 
+describe("a new request is not taken as recovery", () => {
+  it.each(["Add a Continue button to the invoice page", "do not continue"])(
+    "leaves %j for the task queue, with a checkpoint pending",
+    async (message) => {
+      task("task_blocked", TaskStatus.blocked);
+      await checkpoint("task_blocked");
+      await expect(handler.tryHandleImplicitRecovery(CHAT, message)).resolves.toBe(false);
+      expect(orchestrator.continueFromCheckpoint).not.toHaveBeenCalled();
+    },
+  );
+});
+
 // Rows written by an epoch rollover outlived the work they belonged to.
 describe("the checkpoint of finished or cancelled work is not replayed", () => {
   it.each([
