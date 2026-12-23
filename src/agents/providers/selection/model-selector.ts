@@ -68,7 +68,7 @@ export class ModelSelector {
       return this.chooser.choose({ kind: request.kind, role, baseline, failed });
     };
     const signature = active ? `${active.selectionMode ?? ""}:${active.providerName}:${active.model}` : "";
-    const pick = key === undefined ? decide() : this.holds.choose(key, signature, decide);
+    const pick = key === undefined ? decide() : this.holds.choose(key, signature, seatModelKey(baseline.seat, baseline.model), decide);
     if (decided) this.explain(request, baseline, pick, key !== undefined);
     return pick && { pick, baseline };
   }

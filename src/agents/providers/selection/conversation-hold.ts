@@ -49,7 +49,7 @@ interface Held<T> {
   /** What the owner's setting was when the choice was made. */
   signature: string;
   /** Absent until a choice is made, and again once it must be made anew. */
-  decision?: { readonly pick: T | undefined };
+  decision?: { readonly pick: T | undefined; readonly baseline: string };
   readonly failed: Set<string>;
   usedAt: number;
 }
@@ -59,10 +59,18 @@ export class ConversationHolds<T extends { readonly seat: string; readonly model
 
   constructor(private readonly now: () => number) {}
 
-  /** The conversation's choice, made by `decide` when it has none. */
-  choose(key: string, signature: string, decide: (failed: ReadonlySet<string>) => T | undefined): T | undefined {
+  /**
+   * The conversation's choice, made by `decide` when it has none. `baseline` is
+   * the seatModelKey of what today's code would run.
+   */
+  choose(
+    key: string,
+    signature: string,
+    baseline: string,
+    decide: (failed: ReadonlySet<string>) => T | undefined,
+  ): T | undefined {
     const entry = this.entry(key, signature);
-    entry.decision ??= { pick: decide(entry.failed) };
+    entry.decision ??= { pick: decide(entry.failed), baseline };
     return entry.decision.pick;
   }
 
@@ -72,17 +80,21 @@ export class ConversationHolds<T extends { readonly seat: string; readonly model
 
   /**
    * A model failed this conversation: it is not picked for it again. A failed
-   * pick leaves the conversation on what today's code runs; any other failure
-   * makes the choice open again.
+   * pick leaves the conversation on what today's code runs. When that fails
+   * with no pick in place, the choice is open again; another member's failure
+   * (a reviewer's, a fallback's) changes nothing.
    */
   failed(key: string, seat: string, model: string): void {
     const entry = this.held.get(key);
     if (!entry) return;
     const failed = seatModelKey(seat, model);
     entry.failed.add(failed);
-    const pick = entry.decision?.pick;
-    if (pick && seatModelKey(pick.seat, pick.model) === failed) entry.decision = { pick: undefined };
-    else if (!pick) entry.decision = undefined;
+    const { decision } = entry;
+    if (decision?.pick && seatModelKey(decision.pick.seat, decision.pick.model) === failed) {
+      entry.decision = { pick: undefined, baseline: decision.baseline };
+    } else if (decision && !decision.pick && decision.baseline === failed) {
+      entry.decision = undefined;
+    }
   }
 
   private entry(key: string, signature: string): Held<T> {

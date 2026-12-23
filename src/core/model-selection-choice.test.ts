@@ -274,6 +274,28 @@ describe("the other places that call a model", () => {
     expect(next.substitution).toBe(strategy.executor.substitution);
   });
 
+  it("a substitute that is also the routed reviewer does not review its own work", () => {
+    const world = harness("auto");
+    const roster = new ModelRoster(join(world.dir, "model-roster.db"));
+    for (const [seat, success] of [["kimi", false], ["qwen", true]] as const) {
+      for (const kind of KINDS) {
+        for (let run = 0; run < 10; run++) {
+          roster.recordVerdict({ seat, model: world.configured[seat]!, kind, run: `r${run}`, success, at: Date.now() }, 0);
+        }
+      }
+    }
+    roster.close();
+    const router = {
+      resolve: (task: unknown, phase?: string) => ({ provider: phase === "reflecting" ? "qwen" : "kimi", reason: "routed", task, timestamp: 0 }),
+    } as unknown as ProviderRouter;
+
+    const strategy = strategyFor({ ...world, router });
+
+    expect(strategy.executor.providerName).toBe("qwen");
+    expect(strategy.reviewer).toMatchObject({ role: "reviewer", providerName: "kimi", modelId: world.configured["kimi"] });
+    expect(strategy.usesMultipleProviders).toBe(true);
+  });
+
   it("a delegated sub-agent keeps the models its tier gave it", () => {
     const world = harness("auto", { newcomer: true });
     const build = (DelegationManager.prototype as unknown as {

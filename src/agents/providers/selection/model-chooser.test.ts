@@ -223,6 +223,16 @@ describe("the choice is held for the conversation", () => {
     expect(choose({ chatId: "guest" })).toBe("new-cheap");
   });
 
+  it("only the current model failing opens a kept 'no change' again", () => {
+    records = [];
+    expect(choose()).toBeUndefined();
+    records = [proven("new-cheap")];
+    withSelectionConversation(chat, () => selector.memberFailed("beta", "other-1"));
+    expect(choose()).toBeUndefined();
+    withSelectionConversation(chat, () => selector.memberFailed("alpha", "base-1"));
+    expect(choose()).toBe("new-cheap");
+  });
+
   it("an owner's change of the chat's model opens the choice again", () => {
     let model = "base-1";
     const live: PickedProviders = { ...providers, getActiveInfo: () => ({ providerName: "alpha", model, selectionMode: "strada-preference-bias" }) };

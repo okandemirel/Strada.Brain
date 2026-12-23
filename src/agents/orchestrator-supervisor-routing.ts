@@ -383,7 +383,7 @@ export function resolveSupervisorAssignment(
 /**
  * The chooser's substitution for the worker conversation: planner, executor and
  * synthesizer, judged against the executor. A reviewer is a call of its own and
- * stays as routed.
+ * stays as routed, unless it is the pick itself.
  */
 function withModelSelection(
   ctx: SupervisorRoutingContext,
@@ -415,9 +415,15 @@ function withModelSelection(
   const planner = picked(strategy.planner);
   const executor = picked(strategy.executor);
   const synthesizer = picked(strategy.synthesizer);
-  const served = [planner, executor, strategy.reviewer, synthesizer]
+  // The pick must not review its own work: review then stays with what it replaced.
+  const reviewsItself = seatModelKey(strategy.reviewer.providerName, strategy.reviewer.modelId ?? "")
+    === seatModelKey(pick.seat, pick.model);
+  const reviewer: SupervisorAssignment = reviewsItself
+    ? { ...worker, role: "reviewer", reason: "kept review on the model the worker's substitute replaced" }
+    : strategy.reviewer;
+  const served = [planner, executor, reviewer, synthesizer]
     .map((assignment) => seatModelKey(assignment.providerName, assignment.modelId ?? ""));
-  return { ...strategy, planner, executor, synthesizer, usesMultipleProviders: new Set(served).size > 1 };
+  return { ...strategy, planner, executor, reviewer, synthesizer, usesMultipleProviders: new Set(served).size > 1 };
 }
 
 export function buildSupervisorExecutionStrategy(
