@@ -74,6 +74,7 @@ async function session(name: string, steps: Step[], options: Options = {}) {
       case "loadByTaskId": return store.loadByTaskId(a[0]);
       case "loadByTaskIdSync": return store.loadByTaskIdSync(a[0]);
       case "clear": return store.clear(a[0]);
+      case "clearRun": return store.clearRun(a[0]);
       case "listRecent": return store.listRecent(a[0], a[1], a[2]);
       case "sql": return beside((db) => void db.exec(a[0]));
       case "dump": return beside(dump);
@@ -504,6 +505,39 @@ for (const [i, dir] of refusedDirectories.entries()) {
 // A lock holder whose words cannot be turned into text.
 await session("maintenance: a purpose with a toString of its own", [
   ["lock", live.replace('"restore"', '{"toString":1}')], ["init"], save(),
+]);
+
+// `clearRun`: a task's row and the rows of its steps, by a prefix compare and not by `LIKE`.
+const saved = (...ids: string[]): Step[] => ids.map((taskId) => save({ taskId }));
+const cleared = (name: string, ids: string[], ...targets: string[]) =>
+  open(`clear run: ${name}`, [...saved(...ids), ...targets.flatMap((t): Step[] => [["clearRun", t], ["dump"]])]);
+await cleared("own row and its steps", ["task_1", "task_1:n1", "task_1:n2:x", "task_1:", "task_10", "task_1;n", "xtask_1:n", "task"], "task_1");
+await cleared("a step id takes only what is below it", ["a", "a:b", "a:b:c", "a:bc"], "a:b", "never");
+await cleared("empty id", ["", ":x", "a", "a:b"], "");
+await cleared("case and wildcards", ["T", "T:n", "t", "t:n", "%:n", "_:n", "ab:n"], "t", "%", "_");
+await cleared("quotes", ["a'b", "a'b:n", "a", 'q"', 'q":n'], "a'b", 'q"');
+await cleared("an id that save cut", ["x".repeat(300), `${"y".repeat(250)}:node-1`], "x".repeat(300), "x".repeat(256), "y".repeat(250));
+await cleared("nul in the id", ["a\u0000b", "a\u0000b:n", "a\u0000c:n", "a", "a:n"], "a\u0000b", "a");
+await cleared("astral", [astral, `${astral}:n`, `${astral}x`, `${astral}${astral}:n`], astral);
+await cleared("lone surrogates", ["\ud800", "\ud800:n", "\ufffd:n", "\udc00:n"], "\ud800");
+await open("clear run: rows other writers left", [
+  ["save", cp({ taskId: undefined })], insert("5", "'{}'"), insert("5:n", "'{}'"), insert("6", "'{}'"),
+  ["sql", "INSERT INTO task_checkpoints (task_id, chat_id, timestamp, stage, payload, user_id) VALUES (x'37', 'chat-1', 5, 's', '{}', NULL), (x'373A6E', 'chat-1', 5, 's', '{}', NULL)"],
+  ["clearRun", "5"], ["clearRun", "7"], ["clearRun", ""], ["dump"],
+]);
+await session("clear run: before initialize", [["clearRun", "x"]]);
+await open("clear run: after close", [save(), ["close"], ["clearRun", "task_1"], ["init"], ["clearRun", "task_1"], id("task_1")]);
+await open("clear run: under maintenance", [save(), ["lock", live], ["clearRun", "task_1"], id("task_1")]);
+await open("clear run: at the call", [
+  save(), save({ taskId: "task_1:n" }), ["start", "a", "clearRun", "task_1"], id("task_1"), id("task_1:n"), ["await", "a"],
+]);
+await session("clear run: the statement cannot be prepared", [
+  ["dir", "db"], ["sql", `CREATE TABLE task_checkpoints (${COLUMNS}); ${TRIGGER}`], ["init"], save(),
+  ["clearRun", "task_1"], ["sql", "DROP TRIGGER t"], ["clearRun", "task_1"], ["init"], ["clearRun", "task_1"], id("task_1"),
+]);
+await open("clear run: the table changed", [
+  save(), ["sql", "ALTER TABLE task_checkpoints RENAME COLUMN task_id TO other"], ["clearRun", "task_1"],
+  ["sql", "DROP TABLE task_checkpoints"], ["clearRun", "task_1"],
 ]);
 
 record.write();

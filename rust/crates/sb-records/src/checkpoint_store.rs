@@ -123,9 +123,13 @@ const CLEAR: Statement = Statement {
     name: "clear",
     sql: "DELETE FROM task_checkpoints WHERE task_id = ?",
 };
+const CLEAR_RUN: Statement = Statement {
+    name: "clearRun",
+    sql: "DELETE FROM task_checkpoints WHERE task_id = ? OR substr(task_id, 1, length(?) + 1) = ? || ':'",
+};
 
 /// In the order they are prepared. Those before the first that cannot be are usable.
-const STATEMENTS: [Statement; 8] = [
+const STATEMENTS: [Statement; 9] = [
     UPSERT,
     LATEST_BY_CHAT,
     LATEST_BY_USER_OR_LEGACY,
@@ -134,6 +138,7 @@ const STATEMENTS: [Statement; 8] = [
     LIST_BY_CHAT,
     LIST_BY_USER_OR_LEGACY,
     CLEAR,
+    CLEAR_RUN,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -528,6 +533,19 @@ impl TaskCheckpointStore {
         self.ensure_connection()?;
         let params = [Value::String(task_id.clone())];
         self.with_statement(CLEAR, move |c, sql| sb_sqlite::run(c, sql, &params))?;
+        Ok(())
+    }
+
+    /// Removes a task's own checkpoint and those of its supervised steps (`<taskId>:<nodeId>`).
+    pub fn clear_run(&self, task_id: &JsString) -> Ready<Result<(), DbError>> {
+        ready(self.delete_run(task_id))
+    }
+
+    fn delete_run(&self, task_id: &JsString) -> Result<(), DbError> {
+        self.ensure_connection()?;
+        let id = Value::String(task_id.clone());
+        let params = [id.clone(), id.clone(), id];
+        self.with_statement(CLEAR_RUN, move |c, sql| sb_sqlite::run(c, sql, &params))?;
         Ok(())
     }
 

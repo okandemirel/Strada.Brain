@@ -161,6 +161,7 @@ impl Session {
             "loadByTaskId" => started(self.store.load_by_task_id(&text(0)), loaded),
             "loadShape" => started(self.store.load_by_task_id(&text(0)), summary),
             "clear" => started(self.store.clear(&text(0)), done),
+            "clearRun" => started(self.store.clear_run(&text(0)), done),
             "listRecent" => {
                 // `null` binds as NULL, which is what SQLite makes of a NaN.
                 let limit = match arg(1) {
@@ -291,5 +292,5 @@ fn sessions_recorded_from_the_original_replay_equal() {
     let report = assert_replay(&fixture("checkpoint.json"), |case| {
         Outcome::Ok(session(&db, &case.input))
     });
-    assert!(report.total >= 500, "{report}");
+    assert!(report.total >= 515, "{report}");
 }
