@@ -11866,6 +11866,21 @@ describe("CampaignManager", () => {
         expect(text).toContain("no Unity editor found");
       });
 
+      it("gives the worker the compiler's words when a build the document names fails", async () => {
+        // The builder exits non-zero on a failed build and its receipt is refused
+        // for it: the errors were lost and the gate said nothing had been built.
+        const ERROR = "Assets/Scripts/Shell.cs(4,2): error CS0103: The name 'Tide' does not exist in the current context";
+        const { id } = await phoneRoute("# GDD\n\nA tide-pool sorting game for Windows.", {
+          windows: (runId) => failedBuild(runId, "windows", 22, ERROR),
+        });
+        await settleFinal(id);
+        await waitFor(() => expect(tasks.submitted).toHaveLength(4));
+        expect(tasks.submitted[3]!.prompt).toContain("PLAYER BUILD FAILED");
+        expect(tasks.submitted[3]!.prompt).toContain(ERROR);
+        expect(storage.get(id)!.milestones[2]!.buildVerdict).toMatchObject({ ran: true, ok: false });
+        expect(storage.get(id)!.milestones[2]!.deliveryFailureKinds).toContain("buildBroken");
+      });
+
       it("sends a phone build that fails for the game's own reasons back to work with its errors", async () => {
         const ERROR = "Assets/Scripts/Shell.cs(4,2): error CS0103: The name 'Tide' does not exist in the current context";
         let broken = true;

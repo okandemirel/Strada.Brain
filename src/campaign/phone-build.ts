@@ -21,7 +21,7 @@ import type { CampaignMilestone, PhoneBuildRecord, PlayerBuildEvidence } from ".
 const NO_BUILD_SUPPORT_EXIT = 23;
 
 export interface TicketedBuild {
-  /** What the campaign may credit: a refused receipt leaves a build that did not run. */
+  /** What the campaign may credit: a pass whose receipt is refused is a build that did not run. */
   readonly built: PlayerBuildEvidence;
   /** What the producer answered, whatever was made of its receipt. */
   readonly said: PlayerBuildEvidence;
@@ -44,7 +44,10 @@ export async function ticketedBuild(
     said = { ran: false, detail: `the player build could not run (${err instanceof Error ? err.message : String(err)})` };
   }
   const refused = refusalOf(decision);
-  return { said, built: refused === undefined ? said : { ran: false, detail: refused } };
+  // Only a pass needs a receipt. The receiver refuses a non-zero exit, which is
+  // how every failed build ends: its errors are the worker's, not "did not run".
+  const failed = said.ran && said.ok !== true;
+  return { said, built: refused === undefined || failed ? said : { ran: false, detail: refused } };
 }
 
 /** The phone platforms to try, the one this machine can run first; one the document refuses is left out. */
@@ -136,19 +139,14 @@ async function attempt(
   return tried.outcome === "built" ? tried : { ...tried, simulatorSdk: true };
 }
 
-function judge(platform: MobilePlatform, { built, said }: TicketedBuild, project: PlayerBuildEvidence): Attempt {
-  // A FAILURE needs no receipt to be believed (the receiver refuses a
-  // producer's non-zero exit); only a pass does.
-  const failed = said.ran && said.ok !== true;
-  const answer = failed ? said : built;
-  const why = oneLine(answer.reasons?.slice(0, 4).join("; ") || answer.detail || "no reason recorded", 600);
-  if (failed && answer.builderExitCode === NO_BUILD_SUPPORT_EXIT) return { outcome: "no-module", why };
-  if (!answer.ran) return { outcome: "not-built", why };
-  if (failed) return { outcome: "failed", why };
-  const { artifactPath, iosSdk } = answer;
+function judge(platform: MobilePlatform, { built }: TicketedBuild, project: PlayerBuildEvidence): Attempt {
+  const why = oneLine(built.reasons?.slice(0, 4).join("; ") || built.detail || "no reason recorded", 600);
+  if (!built.ran) return { outcome: "not-built", why };
+  if (built.ok !== true) return { outcome: built.builderExitCode === NO_BUILD_SUPPORT_EXIT ? "no-module" : "failed", why };
+  const { artifactPath, iosSdk } = built;
   const own = artifactPath !== undefined && !project.artifacts?.some((a) => a.artifactPath === artifactPath);
-  if (!own || !buildSatisfiesTarget(platform, answer.target, artifactPath)) {
-    return { outcome: "failed", why: `the build asked for ${platform} and produced ${answer.target ?? artifactPath ?? "an unnamed artifact"}` };
+  if (!own || !buildSatisfiesTarget(platform, built.target, artifactPath)) {
+    return { outcome: "failed", why: `the build asked for ${platform} and produced ${built.target ?? artifactPath ?? "an unnamed artifact"}` };
   }
   return { outcome: "built", artifactPath, ...(iosSdk ? { iosSdk } : {}) };
 }
