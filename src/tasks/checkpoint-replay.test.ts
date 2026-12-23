@@ -119,3 +119,23 @@ describe("a task that is still running is not replayed", () => {
     expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledTimes(2);
   });
 });
+
+// A blocked row keeps a pending automatic retry (and the restart re-arm). Both
+// act only on a row that is still blocked, so a replay by hand takes it over.
+describe("a blocked task replayed by hand is set aside", () => {
+  it.each(BY_HAND)("by %s", async (_case, ask) => {
+    task("task_blocked", TaskStatus.blocked);
+    await checkpoint("task_blocked");
+    await ask();
+    expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledTimes(1);
+    expect(storage.load("task_blocked" as never)?.status).toBe(TaskStatus.failed);
+  });
+
+  it("but stays blocked when the replay did not start", async () => {
+    orchestrator.continueFromCheckpoint.mockResolvedValueOnce({ status: "error", reason: "resume_in_flight" } as never);
+    task("task_blocked", TaskStatus.blocked);
+    await checkpoint("task_blocked");
+    await handler.handle(CHAT, "retry", []);
+    expect(storage.load("task_blocked" as never)?.status).toBe(TaskStatus.blocked);
+  });
+});

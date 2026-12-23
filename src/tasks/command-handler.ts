@@ -20,7 +20,7 @@ import type { ExecutionTrace, PhaseOutcome, PhaseScore, RoutingDecision } from "
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import type { TaskCheckpointStore, PendingTaskCheckpoint } from "./task-checkpoint-store.js";
 import { parseRecoveryIntent } from "./orchestrator-intent-parser.js";
-import { describeResumeFailure, formatCheckpointStage, runningAttempt, stillRunningNotice, truncate } from "./checkpoint-replay.js";
+import { describeResumeFailure, formatCheckpointStage, runningAttempt, setAsideReplayed, stillRunningNotice, truncate } from "./checkpoint-replay.js";
 import type { IVault } from "../vault/vault.interface.js";
 import type { VaultRegistry } from "../vault/vault-registry.js";
 import { ShellExecTool } from "../agents/tools/shell-exec.js";
@@ -1771,6 +1771,7 @@ export class CommandHandler {
           userId,
         });
         if (result.status === "resumed") {
+          setAsideReplayed(this.taskManager, cp.taskId);
           footer = "▶️ Resumed. Watching for new activity...";
         } else if (result.status === "not_found") {
           footer = describeResumeFailure("not_found");
@@ -1905,7 +1906,9 @@ export class CommandHandler {
     // Forward userId for the orchestrator's ownership guard. Undefined is
     // passed through verbatim so legacy / unknown-caller paths still work.
     const resumeRes = await orchestrator.continueFromCheckpoint(chatId, { taskId, userId });
-    if (resumeRes.status !== "resumed") {
+    if (resumeRes.status === "resumed") {
+      setAsideReplayed(this.taskManager, taskId);
+    } else {
       // Use the canonical bilingual reason mapper instead of leaking the raw
       // internal state name (e.g. `resume_in_flight`) to the portal.
       const mapped = describeResumeFailure(resumeRes.reason);

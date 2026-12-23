@@ -9,6 +9,7 @@ export interface ReplayTasks {
   getStatus?(taskId: TaskId): Task | null;
   findLineageRootId?(taskId: TaskId): TaskId | null;
   findLatestLineageTask?(rootId: TaskId): Task | null;
+  setAsideBlocked?(taskId: TaskId): void;
 }
 
 /** The newest attempt of the task a run id belongs to; null for a run no task row backs. */
@@ -24,6 +25,16 @@ export function latestAttempt(tasks: ReplayTasks, runId: string): Task | null {
 export function runningAttempt(tasks: ReplayTasks, runId: string): Task | null {
   const latest = latestAttempt(tasks, runId);
   return latest && ACTIVE_STATUSES.has(latest.status) ? latest : null;
+}
+
+/**
+ * A replay by hand takes the mission over. The blocked row it replays is set
+ * aside (as /retry without a checkpoint does), so that its pending automatic
+ * retry and the restart re-arm do not run the same work again.
+ */
+export function setAsideReplayed(tasks: ReplayTasks, runId: string): void {
+  const latest = latestAttempt(tasks, runId);
+  if (latest) tasks.setAsideBlocked?.(latest.id);
 }
 
 export function stillRunningNotice(task: Task): string {

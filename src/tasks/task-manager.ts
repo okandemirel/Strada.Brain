@@ -7,7 +7,7 @@
  */
 
 import { EventEmitter } from "node:events";
-import { markSystemInterruption } from "./interruption.js";
+import { markSystemInterruption, SUPERSEDED_BY_RETRY } from "./interruption.js";
 import { completedWorkLines } from "./replan-context.js";
 import type { Task, TaskId, TaskProgressUpdate } from "./types.js";
 import { TaskStatus, ACTIVE_STATUSES, TERMINAL_STATUSES, generateTaskId, getTaskConversationKey } from "./types.js";
@@ -866,6 +866,13 @@ export class TaskManager extends EventEmitter {
     if (this.storage.updateBlocked(taskId, combined) === false) return;
     this.blockAnnouncements.announce(taskId, combined, "notice");
     getLogger().info("Task notice appended", { taskId, noticeLength: notice.length });
+  }
+
+  /** A replay by hand takes a blocked task over: set aside as /retry does, no failure announced. */
+  setAsideBlocked(taskId: TaskId): void {
+    if (this.storage.load(taskId)?.status !== TaskStatus.blocked) return;
+    this.storage.updateError(taskId, SUPERSEDED_BY_RETRY);
+    this.emit("task:status", taskId, TaskStatus.failed);
   }
 
   /** Update task status. */
