@@ -1,6 +1,8 @@
 /**
  * The model of one supervisor node: the assigner's pick is the baseline. A node
- * that is not critical is low-risk work, so it is where a newcomer may be tried.
+ * whose task names no risk is low-risk work, so it is where a newcomer may be
+ * tried. Being critical is not the test: a node's profile prefers quality
+ * unless it says otherwise, so ordinary work would never be tried.
  */
 
 import { TaskClassifier } from "../agent-core/routing/task-classifier.js";
@@ -11,9 +13,11 @@ import { TASK_TYPE_TO_WORKLOAD } from "../agents/providers/selection/model-verdi
 import { supervisorNodeRunId } from "./node-scope.js";
 import type { TaggedGoalNode } from "./supervisor-types.js";
 
-/** The nodes whose work is verified under critical-only verification, and which never try a model. */
+const NAMED_RISK = /\bcritical\b|\bsecurity\b|\bproduction\b|\breview carefully\b/i;
+
+/** The nodes whose work is verified under critical-only verification. */
 export function isCriticalNode(node: TaggedGoalNode): boolean {
-  return /\bcritical\b|\bsecurity\b|\bproduction\b|\breview carefully\b/i.test(node.task)
+  return NAMED_RISK.test(node.task)
     || (
       node.capabilityProfile.preference === "quality" &&
       node.capabilityProfile.confidence >= 0.7
@@ -43,7 +47,7 @@ export function supervisorNodeChoice(providers: PickedProviders): NodeChoice {
       model: node.assignedModel,
       identityKey: run.chatId,
       vision: node.capabilityProfile.primary.includes("vision"),
-      trial: kind !== "review" && !isCriticalNode(node),
+      trial: kind !== "review" && !NAMED_RISK.test(node.task) && !node.capabilityProfile.primary.includes("vision"),
       task,
     });
     return substitution
