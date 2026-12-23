@@ -772,26 +772,17 @@ describe("ModelIntelligenceService — static catalog precedence and feed keying
     });
   }
 
-  it("a feed row never overwrites a model the static catalog declares", async () => {
+  it("another provider's row never changes a model the static catalog declares", async () => {
     const declared = HARDCODED_MODELS.get("claude-sonnet-5")!;
-    feeds(
-      {
-        "claude-sonnet-5": {
-          max_input_tokens: 2_000_000,
-          max_output_tokens: 1,
-          input_cost_per_token: 0.001,
-          litellm_provider: "openai",
-          mode: "chat",
-        },
+    feeds({
+      "claude-sonnet-5": {
+        max_input_tokens: 2_000_000,
+        max_output_tokens: 1,
+        input_cost_per_token: 0.001,
+        litellm_provider: "openai",
+        mode: "chat",
       },
-      {
-        anthropic: {
-          models: {
-            "claude-sonnet-5": { id: "claude-sonnet-5", limit: { context: 3, output: 3 }, tool_call: false },
-          },
-        },
-      },
-    );
+    });
 
     await service.refresh();
 
@@ -799,6 +790,72 @@ describe("ModelIntelligenceService — static catalog precedence and feed keying
     expect(service.getAllModels().find((m) => m.id === "claude-sonnet-5")).toEqual(declared);
     expect(service.getProviderModels("claude").map((m) => m.id)).toContain("claude-sonnet-5");
     expect(service.getProviderModels("openai").map((m) => m.id)).not.toContain("claude-sonnet-5");
+  });
+
+  it("the declaring provider's price wins over the hand-written one, also after a restart", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "strada-mi-"));
+    const dbPath = join(dir, "models.db");
+    try {
+      // The price only: every limit the feed leaves out comes from the static row.
+      feeds({
+        "claude-sonnet-5": {
+          max_input_tokens: 1_000_000,
+          input_cost_per_token: 0.000002,
+          output_cost_per_token: 0.00001,
+          litellm_provider: "anthropic",
+          mode: "chat",
+        },
+      });
+      await service.initialize(dbPath);
+
+      const expected = {
+        id: "claude-sonnet-5",
+        provider: "claude",
+        inputPricePerMillion: 2,
+        outputPricePerMillion: 10,
+        maxOutputTokens: 128_000,
+        supportsVision: true,
+        supportsToolCalling: true,
+      };
+      expect(service.getModelInfo("claude-sonnet-5")).toMatchObject(expected);
+      service.shutdown();
+
+      mockFetch.mockRejectedValue(new Error("offline"));
+      const reloaded = new ModelIntelligenceService({
+        providerSourcesPath: "/tmp/strada-test-missing-provider-sources.json",
+      });
+      await reloaded.initialize(dbPath);
+      expect(reloaded.getModelInfo("claude-sonnet-5")).toMatchObject(expected);
+      reloaded.shutdown();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("models.dev is believed before LiteLLM, and a listed model without a price has an unknown price", async () => {
+    feeds(
+      {
+        "claude-sonnet-5": { max_input_tokens: 1_000_000, input_cost_per_token: 0.000003, output_cost_per_token: 0.000015, litellm_provider: "anthropic", mode: "chat" },
+        "claude-opus-5": { max_input_tokens: 1_000_000, litellm_provider: "anthropic", mode: "chat" },
+      },
+      { anthropic: { models: { "claude-sonnet-5": { id: "claude-sonnet-5", cost: { input: 2, output: 10 } } } } },
+    );
+
+    await service.refresh();
+
+    expect(service.getModelInfo("claude-sonnet-5")).toMatchObject({ inputPricePerMillion: 2, outputPricePerMillion: 10 });
+    expect(service.getModelInfo("claude-opus-5")!.inputPricePerMillion).toBeUndefined();
+  });
+
+  it("a feed that is down keeps the facts it last stated", async () => {
+    const lite = { "seed-gap": { max_input_tokens: 32_000, litellm_provider: "openai", mode: "chat" } };
+    const zen = { opencode: { models: { "qwen3.6-plus": { id: "qwen3.6-plus", cost: { input: 0.4, output: 1.6 } } } } };
+    feeds(lite, zen);
+    await service.refresh();
+    feeds(lite);
+    await service.refresh();
+
+    expect(service.getModelInfo("qwen3.6-plus")).toMatchObject({ inputPricePerMillion: 0.4, outputPricePerMillion: 1.6 });
   });
 
   it("a cache written by an older build cannot override the static catalog either", async () => {

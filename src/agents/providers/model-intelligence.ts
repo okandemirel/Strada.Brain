@@ -5,9 +5,9 @@
  * external sources (LiteLLM, models.dev), caches in SQLite, and provides
  * a hardcoded fallback registry for offline operation.
  *
- * Merge strategy: LiteLLM (primary) -> models.dev (enrichment) -> SQLite cache, with the
- * hardcoded static catalog laid over all of it: a model it declares is always the static
- * entry, and remote data only adds models it does not declare.
+ * Merge strategy: LiteLLM (primary) -> models.dev (enrichment) -> SQLite cache. The
+ * hardcoded static catalog only fills gaps: where a feed lists a declared model under
+ * its own provider, what the feed states wins (selection/model-facts.ts).
  * Refresh interval: 24h by default (configured by runtime config).
  */
 
@@ -34,7 +34,7 @@ import {
   mergeEnrichment,
   safeTextParse,
 } from "./selection/model-feeds.js";
-import { evidencedPrice } from "./selection/model-facts.js";
+import { evidencedPrice, ModelFactsStore } from "./selection/model-facts.js";
 
 // Re-export RefreshResult so existing consumers of this module are unaffected
 export type { RefreshResult } from "./provider-types.js";
@@ -314,16 +314,31 @@ function buildHardcoded(): Map<string, ModelInfo> {
 export const HARDCODED_MODELS: Map<string, ModelInfo> = buildHardcoded();
 
 /**
- * Lay the static catalog over remote data. The static catalog is the single
- * source of truth for the models it declares — their identity and declared
- * limits — and remote feeds only fill in models it does not know. A feed row
- * for a declared id is replaced, never merged: a feed's context window or
- * provider for a model Strada has pinned must not change what Strada plans
- * against.
+ * Add the models the static catalog declares. A declared row keeps its id and
+ * provider (Strada's identity for it) and fills whatever the feeds do not state.
+ * Where a feed lists the model under that provider, the feed's limits, price and
+ * capabilities win: the hand-written figures go stale (Claude Sonnet 5 was held
+ * at 3/15 dollars long after its price fell). A listing without a price leaves
+ * the price unknown, and another provider's listing says nothing about this row.
  */
-function overlayStaticCatalog(models: Map<string, ModelInfo>): void {
-  for (const [id, model] of HARDCODED_MODELS) {
-    models.set(id, model);
+function fillFromStaticCatalog(models: Map<string, ModelInfo>, facts: ModelFactsStore): void {
+  for (const [id, declared] of HARDCODED_MODELS) {
+    const feed = facts.get(declared.provider, id);
+    models.set(
+      id,
+      feed
+        ? {
+            ...declared,
+            contextWindow: feed.contextWindow ?? declared.contextWindow,
+            maxOutputTokens: feed.maxOutputTokens ?? declared.maxOutputTokens,
+            inputPricePerMillion: feed.inputPricePerMillion,
+            outputPricePerMillion: feed.outputPricePerMillion,
+            supportsVision: feed.supportsVision ?? declared.supportsVision,
+            supportsToolCalling: feed.supportsToolCalling ?? declared.supportsToolCalling,
+            supportsThinking: feed.supportsThinking ?? declared.supportsThinking,
+          }
+        : declared,
+    );
   }
 }
 
@@ -397,6 +412,7 @@ export interface InitializeModelIntelligenceOptions {
 export class ModelIntelligenceService {
   private db: Database.Database | null = null;
   private models: Map<string, ModelInfo> = new Map();
+  private readonly facts = new ModelFactsStore();
   private providerSnapshots: Map<string, ProviderOfficialSnapshot> = new Map();
   private refreshTimer: NodeJS.Timeout | null = null;
   private lastRefreshTimestamp = 0;
@@ -418,7 +434,8 @@ export class ModelIntelligenceService {
   }
 
   private needsRefresh(): boolean {
-    return this.isStale();
+    // A cache from a build without per-provider facts is stale however new it is.
+    return this.isStale() || this.facts.isEmpty;
   }
 
   /**
@@ -441,6 +458,7 @@ export class ModelIntelligenceService {
       configureSqlitePragmas(this.db, "preferences");
       this.createTables();
       this.prepareStatements();
+      this.facts.attach(this.db);
       this.loadFromDb();
 
       logger.info("ModelIntelligence initialized", {
@@ -496,7 +514,9 @@ export class ModelIntelligenceService {
     // 1. Try LiteLLM (primary)
     let fetched: Map<string, ModelInfo>;
     try {
-      fetched = await fetchLiteLLM();
+      const feed = await fetchLiteLLM();
+      this.facts.replace("litellm", feed.facts);
+      fetched = feed.models;
     } catch (error) {
       const msg = `LiteLLM: ${error instanceof Error ? error.message : String(error)}`;
       errors.push(msg);
@@ -506,7 +526,9 @@ export class ModelIntelligenceService {
     // 2. Try models.dev (enrichment)
     let enrichment: Map<string, Partial<ModelInfo>>;
     try {
-      enrichment = await fetchModelsDev();
+      const feed = await fetchModelsDev();
+      this.facts.replace("models.dev", feed.facts);
+      enrichment = feed.models;
     } catch (error) {
       const msg = `models.dev: ${error instanceof Error ? error.message : String(error)}`;
       errors.push(msg);
@@ -516,7 +538,7 @@ export class ModelIntelligenceService {
     // 3. Merge enrichment into primary
     if (fetched.size > 0) {
       mergeEnrichment(fetched, enrichment);
-      overlayStaticCatalog(fetched);
+      fillFromStaticCatalog(fetched, this.facts);
       this.models = fetched;
 
       this.saveToDb();
@@ -539,7 +561,7 @@ export class ModelIntelligenceService {
           this.models.set(id, model);
         }
       }
-      overlayStaticCatalog(this.models);
+      fillFromStaticCatalog(this.models, this.facts);
 
       this.saveToDb();
       this.setLastRefresh(Date.now());
@@ -576,15 +598,16 @@ export class ModelIntelligenceService {
    * first, then the prefix-stripped tail, against both the live and hardcoded maps.
    */
   getModelInfo(modelId: string): ModelInfo | undefined {
-    // Static catalog first: it is the source of truth for the models it declares.
-    const exact = HARDCODED_MODELS.get(modelId) ?? this.models.get(modelId);
+    // The registry holds the declared models already filled from the feeds; the
+    // static catalog alone answers only before a registry is loaded.
+    const exact = this.models.get(modelId) ?? HARDCODED_MODELS.get(modelId);
     if (exact) return exact;
 
     const slashIdx = modelId.lastIndexOf("/");
     if (slashIdx >= 0) {
       const stripped = modelId.slice(slashIdx + 1);
       if (stripped && stripped !== modelId) {
-        return HARDCODED_MODELS.get(stripped) ?? this.models.get(stripped);
+        return this.models.get(stripped) ?? HARDCODED_MODELS.get(stripped);
       }
     }
     return undefined;
@@ -653,6 +676,7 @@ export class ModelIntelligenceService {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
     }
+    this.facts.detach();
     this.db?.close();
     this.db = null;
   }
@@ -744,7 +768,7 @@ export class ModelIntelligenceService {
         const model = rowToModelInfo(row);
         this.models.set(row.id, { ...model, provider: feedProviderKey(model.provider) });
       }
-      if (this.models.size > 0) overlayStaticCatalog(this.models);
+      if (this.models.size > 0) fillFromStaticCatalog(this.models, this.facts);
     } catch {
       // DB might be empty on first run
     }

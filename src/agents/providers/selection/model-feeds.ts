@@ -9,7 +9,7 @@ import { getLogger } from "../../../utils/logger.js";
 import { releaseStreamReader } from "../../../common/stream-reader.js";
 import { providerRecordKey } from "../provider-identity.js";
 import type { ModelInfo } from "../model-intelligence.js";
-import { evidencedPrice } from "./model-facts.js";
+import { evidencedPrice, type ModelFactRow } from "./model-facts.js";
 
 // ---------------------------------------------------------------------------
 // Provider name inference
@@ -216,9 +216,16 @@ const LiteLLMEntrySchema = z.object({
  */
 const LITELLM_CHAT_MODES = new Set(["chat", "responses"]);
 
-function parseLiteLLMFeed(data: unknown, now: number): Map<string, ModelInfo> {
+/** One fetched feed: a row per model id for the registry, and a fact row per (provider, model). */
+export interface Feed<Row> {
+  readonly models: Map<string, Row>;
+  readonly facts: ModelFactRow[];
+}
+
+function parseLiteLLMFeed(data: unknown, now: number): Feed<ModelInfo> {
   const map = new Map<string, ModelInfo>();
-  if (!data || typeof data !== "object" || Array.isArray(data)) return map;
+  const facts: ModelFactRow[] = [];
+  if (!data || typeof data !== "object" || Array.isArray(data)) return { models: map, facts };
 
   for (const [key, raw] of Object.entries(data)) {
     const parsed = LiteLLMEntrySchema.safeParse(raw);
@@ -247,6 +254,18 @@ function parseLiteLLMFeed(data: unknown, now: number): Map<string, ModelInfo> {
       ? feedProviderKey(entry.litellm_provider)
       : inferProvider(id, key);
 
+    if (entry.litellm_provider) {
+      facts.push({
+        feedProvider: provider,
+        model: id,
+        contextWindow: entry.max_input_tokens || undefined,
+        maxOutputTokens: entry.max_output_tokens || undefined,
+        ...priceFields(perMillion(entry.input_cost_per_token), perMillion(entry.output_cost_per_token), provider, id),
+        supportsVision: entry.supports_vision ?? undefined,
+        supportsToolCalling: entry.supports_function_calling ?? entry.supports_tool_choice ?? undefined,
+      });
+    }
+
     if (!preferFeedRow(map.get(id), { provider }, id)) continue;
 
     map.set(id, {
@@ -263,12 +282,12 @@ function parseLiteLLMFeed(data: unknown, now: number): Map<string, ModelInfo> {
       lastUpdated: now,
     });
   }
-  return map;
+  return { models: map, facts };
 }
 
-export async function fetchLiteLLM(): Promise<Map<string, ModelInfo>> {
+export async function fetchLiteLLM(): Promise<Feed<ModelInfo>> {
   const logger = getLogger();
-  let map = new Map<string, ModelInfo>();
+  let feed: Feed<ModelInfo> = { models: new Map(), facts: [] };
 
   try {
     const response = await fetch(LITELLM_URL, {
@@ -277,20 +296,20 @@ export async function fetchLiteLLM(): Promise<Map<string, ModelInfo>> {
 
     if (!response.ok) {
       logger.warn("LiteLLM fetch failed", { status: response.status });
-      return map;
+      return feed;
     }
 
     const data = await safeJsonParse<unknown>(response, "LiteLLM");
-    map = parseLiteLLMFeed(data, Date.now());
+    feed = parseLiteLLMFeed(data, Date.now());
 
-    logger.info("LiteLLM fetch complete", { modelCount: map.size });
+    logger.info("LiteLLM fetch complete", { modelCount: feed.models.size });
   } catch (error) {
     logger.warn("LiteLLM fetch error", {
       error: error instanceof Error ? error.message : String(error),
     });
   }
 
-  return map;
+  return feed;
 }
 
 // ---------------------------------------------------------------------------
@@ -318,13 +337,46 @@ const ModelsDevModelSchema = z.object({
   // Already per million tokens, unlike LiteLLM's per-token prices.
   cost: z.object({ input: feedNumber, output: feedNumber }).nullish(),
   limit: z.object({ context: feedNumber, output: feedNumber }).nullish(),
+  // `[{type: "effort", values: [...]}, {type: "toggle"}, …]` (models.dev core schema).
+  reasoning_options: z.array(z.object({ type: z.string(), values: z.array(z.unknown()).nullish() })).nullish(),
+  release_date: z.string().nullish(),
+  status: z.string().nullish(),
 });
 
-function parseModelsDevFeed(data: unknown, now: number): Map<string, Partial<ModelInfo>> {
-  const map = new Map<string, Partial<ModelInfo>>();
-  if (!data || typeof data !== "object" || Array.isArray(data)) return map;
+type ModelsDevModel = z.infer<typeof ModelsDevModelSchema>;
 
-  for (const [providerId, rawProvider] of Object.entries(data)) {
+/** Unknown when the feed lists no reasoning options; none accepted when it lists options without "effort". */
+function reasoningEfforts(model: ModelsDevModel): string[] | undefined {
+  if (!model.reasoning_options) return undefined;
+  const effort = model.reasoning_options.find((option) => option.type === "effort");
+  return (effort?.values ?? []).filter((value): value is string => typeof value === "string");
+}
+
+function modelsDevFacts(model: ModelsDevModel, feedProvider: string, id: string): ModelFactRow {
+  const inputs = model.modalities?.input;
+  return {
+    feedProvider,
+    model: id,
+    contextWindow: model.limit?.context || undefined,
+    maxOutputTokens: model.limit?.output || undefined,
+    ...priceFields(model.cost?.input, model.cost?.output, feedProvider, id),
+    supportsVision: inputs ? inputs.includes("image") : undefined,
+    supportsToolCalling: model.tool_call ?? undefined,
+    supportsThinking: model.reasoning ?? undefined,
+    reasoningEfforts: reasoningEfforts(model),
+    releaseDate: model.release_date ?? undefined,
+    status: model.status ?? undefined,
+  };
+}
+
+function parseModelsDevFeed(data: unknown, now: number): Feed<Partial<ModelInfo>> {
+  const map = new Map<string, Partial<ModelInfo>>();
+  const facts: ModelFactRow[] = [];
+  if (!data || typeof data !== "object" || Array.isArray(data)) return { models: map, facts };
+
+  // A vendor's "-cn" twin shares its key here ("moonshotai-cn"): read it last, so it only fills gaps.
+  const providers = Object.entries(data).sort(([a], [b]) => Number(a.endsWith("-cn")) - Number(b.endsWith("-cn")));
+  for (const [providerId, rawProvider] of providers) {
     const providerEntry = ModelsDevProviderSchema.safeParse(rawProvider);
     if (!providerEntry.success) continue;
     const provider = feedProviderKey(providerId);
@@ -335,6 +387,7 @@ function parseModelsDevFeed(data: unknown, now: number): Map<string, Partial<Mod
       const model = parsed.data;
       const id = model.id ?? modelKey;
       if (!id) continue;
+      facts.push(modelsDevFacts(model, provider, id));
       if (!preferFeedRow(map.get(id), { provider }, id)) continue;
 
       const inputs = model.modalities?.input;
@@ -351,12 +404,12 @@ function parseModelsDevFeed(data: unknown, now: number): Map<string, Partial<Mod
       });
     }
   }
-  return map;
+  return { models: map, facts };
 }
 
-export async function fetchModelsDev(): Promise<Map<string, Partial<ModelInfo>>> {
+export async function fetchModelsDev(): Promise<Feed<Partial<ModelInfo>>> {
   const logger = getLogger();
-  let map = new Map<string, Partial<ModelInfo>>();
+  let feed: Feed<Partial<ModelInfo>> = { models: new Map(), facts: [] };
 
   try {
     const response = await fetch(MODELS_DEV_URL, {
@@ -365,20 +418,20 @@ export async function fetchModelsDev(): Promise<Map<string, Partial<ModelInfo>>>
 
     if (!response.ok) {
       logger.warn("models.dev fetch failed", { status: response.status });
-      return map;
+      return feed;
     }
 
     const data = await safeJsonParse<unknown>(response, "models.dev");
-    map = parseModelsDevFeed(data, Date.now());
+    feed = parseModelsDevFeed(data, Date.now());
 
-    logger.info("models.dev fetch complete", { modelCount: map.size });
+    logger.info("models.dev fetch complete", { modelCount: feed.models.size });
   } catch (error) {
     logger.warn("models.dev fetch error", {
       error: error instanceof Error ? error.message : String(error),
     });
   }
 
-  return map;
+  return feed;
 }
 
 // ---------------------------------------------------------------------------
@@ -386,8 +439,9 @@ export async function fetchModelsDev(): Promise<Map<string, Partial<ModelInfo>>>
 // ---------------------------------------------------------------------------
 
 /**
- * Merge models.dev partial data into a full ModelInfo map.
- * models.dev enriches boolean capabilities but does not overwrite numeric fields.
+ * Merge models.dev partial data into a full ModelInfo map. models.dev enriches
+ * boolean capabilities; its price wins for a row of the same provider, and the
+ * limits stay LiteLLM's.
  */
 export function mergeEnrichment(
   primary: Map<string, ModelInfo>,
@@ -396,9 +450,11 @@ export function mergeEnrichment(
   for (const [id, partial] of enrichment) {
     const existing = primary.get(id);
     if (existing) {
-      // Enrich boolean fields only (primary wins on numeric fields)
+      const sameProvider = partial.provider === existing.provider;
       primary.set(id, {
         ...existing,
+        ...(sameProvider && partial.inputPricePerMillion !== undefined ? { inputPricePerMillion: partial.inputPricePerMillion } : {}),
+        ...(sameProvider && partial.outputPricePerMillion !== undefined ? { outputPricePerMillion: partial.outputPricePerMillion } : {}),
         supportsVision: existing.supportsVision || (partial.supportsVision ?? false),
         supportsToolCalling: existing.supportsToolCalling || (partial.supportsToolCalling ?? false),
       });
