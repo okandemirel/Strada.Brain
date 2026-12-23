@@ -23,7 +23,7 @@ import type {
   ToolChainConfig,
 } from "./subsystem-config-types.js";
 import type { CampaignConfig, CampaignEnvVarName } from "./campaign-settings.js";
-import type { ModelEnvVarName } from "./model-selection-settings.js";
+import type { ModelEnvVarName, ModelSelectionConfig } from "./model-selection-settings.js";
 
 // =============================================================================
 // ENVIRONMENT VARIABLE TYPES
@@ -823,6 +823,7 @@ export interface Config {
   readonly websocketDashboard: WebSocketDashboardConfig;
   readonly prometheus: PrometheusConfig;
   readonly modelIntelligence: ModelIntelligenceConfig;
+  readonly modelSelection: ModelSelectionConfig;
 
   // Memory
   readonly memory: MemoryConfig;
