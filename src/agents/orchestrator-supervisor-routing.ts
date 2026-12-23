@@ -197,6 +197,15 @@ export function getProviderByNameOrFallback(
     : { providerName: normalizedFallbackName, provider: fallbackProvider, usedFallback: true };
 }
 
+/**
+ * The seat an assignment names when the provider came from `getProvider`: that
+ * object is usually a fallback chain, whose own name is no seat.
+ */
+export function activeSeatName(ctx: SupervisorRoutingContext, identityKey: string, provider: IAIProvider): string {
+  const active = ctx.providerManager.getActiveInfo?.(identityKey)?.providerName;
+  return canonicalizeProviderName(active) ?? active ?? provider.name;
+}
+
 export function resolveProviderModelId(
   ctx: SupervisorRoutingContext,
   providerName: string,

@@ -1,6 +1,7 @@
 /** Who reviews whether a clarification stays internal or is put to the user. */
 
 import {
+  activeSeatName,
   buildCatalogAssignmentMetadata,
   buildStaticSupervisorAssignment,
   resolveProviderModelId,
@@ -29,15 +30,16 @@ export function clarificationReviewAssignment(
     );
   }
 
-  const fallbackProvider = ctx.providerManager.getProvider(identityKey);
-  const model = resolveProviderModelId(ctx, fallbackProvider.name, identityKey);
+  const provider = ctx.providerManager.getProvider(identityKey);
+  const seat = activeSeatName(ctx, identityKey, provider);
+  const model = resolveProviderModelId(ctx, seat, identityKey);
   return buildStaticSupervisorAssignment(
     "reviewer",
-    fallbackProvider.name,
+    seat,
     model,
-    fallbackProvider,
+    provider,
     REASON,
     "clarification-review",
-    buildCatalogAssignmentMetadata(ctx, fallbackProvider.name, model, identityKey),
+    buildCatalogAssignmentMetadata(ctx, seat, model, identityKey),
   );
 }
