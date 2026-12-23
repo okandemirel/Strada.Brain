@@ -23,6 +23,8 @@ import type { ActionDecision, AgentCoreConfig, BudgetTrackerRef, InstinctRetriev
 import { DEFAULT_AGENT_CORE_CONFIG } from "./agent-core-types.js";
 import type { ProviderRouter } from "./routing/provider-router.js";
 import { TaskClassifier } from "./routing/task-classifier.js";
+import { pickedProvider, type PickedProviders } from "../agents/providers/selection/model-selector.js";
+import { TASK_TYPE_TO_WORKLOAD } from "../agents/providers/selection/model-verdicts.js";
 
 /** The autonomous loop's reasoning belongs to no run; the tasks it submits are origin "daemon", so its calls book there too. */
 const AGENT_CORE_REASONING_BILLING: OwnerlessBilling = { purpose: "agent-core-reasoning", ownerless: "daemon" };
@@ -53,6 +55,8 @@ const PRIORITY_THRESHOLD_OVERRIDE_TTL_MS = 30 * 60_000;
 const BELOW_THRESHOLD_RECHECK_MINUTES = 5;
 /** Messages decided before anyone has written to the daemon: the newest few are kept. */
 const MAX_HELD_FOR_OPERATOR = 10;
+
+type MaterializingManager = PickedProviders & { getProviderByName(name: string, model?: string): IAIProvider | null };
 
 export class AgentCore {
   /**
@@ -85,7 +89,7 @@ export class AgentCore {
   private readonly providerRouter?: ProviderRouter;
   private readonly taskClassifier = new TaskClassifier();
   /** ProviderManager reference — needed to materialize routing decisions. */
-  private readonly providerManagerRef?: { getProviderByName(name: string): IAIProvider | null };
+  private readonly providerManagerRef?: MaterializingManager;
   /** Runtime overrides set by the 'adjust' action */
   private runtimeOverrides: {
     priorityThreshold?: number;
@@ -107,7 +111,7 @@ export class AgentCore {
     private readonly instinctRetriever?: InstinctRetrieverRef,
     config?: Partial<AgentCoreConfig>,
     providerRouter?: ProviderRouter,
-    providerManagerRef?: { getProviderByName(name: string): IAIProvider | null },
+    providerManagerRef?: MaterializingManager,
   ) {
     this.config = { ...DEFAULT_AGENT_CORE_CONFIG, ...config };
     this.providerRouter = providerRouter;
@@ -250,7 +254,9 @@ export class AgentCore {
           const taskClass = this.taskClassifier.classify(ranked[0]!.summary);
           const routed = this.providerRouter.resolve(taskClass);
           if (routed) {
-            const resolved = this.providerManagerRef.getProviderByName(routed.provider);
+            const resolved =
+              pickedProvider(this.providerManagerRef, { kind: TASK_TYPE_TO_WORKLOAD[taskClass.type], seat: routed.provider, model: routed.model, task: taskClass, held: false })?.provider
+              ?? this.providerManagerRef.getProviderByName(routed.provider, routed.model);
             if (resolved) activeProvider = resolved;
           }
         } catch {

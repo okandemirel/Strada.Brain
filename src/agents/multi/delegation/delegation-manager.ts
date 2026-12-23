@@ -1268,7 +1268,8 @@ export class DelegationManager {
     const strict = this.opts.chainIsExhaustive === true && chain.length > 0;
     const head = providerName.trim().toLowerCase();
     const order = !strict ? [] : chain.includes(head) ? [head, ...chain.filter((n) => n !== head)] : chain;
-    return new ProviderManager(
+    // The tier's model was chosen for this sub-agent: selection does not substitute it here.
+    return Object.assign(new ProviderManager(
       provider,
       this.opts.providerCredentials ?? {},
       this.opts.providerModels, // modelOverrides — sub-agent chains keep the deployment's pinned models
@@ -1278,7 +1279,7 @@ export class DelegationManager {
       this.opts.providerBaseUrls, // baseUrlOverrides — keeps sub-agent chains on the configured (Go) endpoint
       this.opts.providerResponseTimeoutMs, // first-response timeout so dead tier providers fail over fast
       strict,
-    );
+    ), { choosesModels: false });
   }
 
   /** Is this provider inside the operator's chain, when that chain is exhaustive? */

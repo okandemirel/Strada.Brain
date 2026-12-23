@@ -1,0 +1,253 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ROUTING_PRESETS } from "../../../agent-core/routing/routing-presets.js";
+import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
+import { withRunProvenance, taskProvenance } from "../../../learning/run-provenance.js";
+import { HOLD_IDLE_MS, seatModelKey, withSelectionConversation, type SelectionRun } from "./conversation-hold.js";
+import { ModelChooser, type ChooserDeps, type ChoiceRequest } from "./model-chooser.js";
+import { ModelRoster } from "./model-roster.js";
+import { ModelSelector, type PickedProviders } from "./model-selector.js";
+import { recordOf, type ModelRecord } from "./model-verdicts.js";
+import { OwnerLimits } from "./owner-limits.js";
+
+const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock("../../../utils/logger.js", () => ({ getLogger: () => log, getLoggerSafe: () => log }));
+
+const HOUR = 60 * 60 * 1000;
+const PRICES: Record<string, number | undefined> = {
+  "base-1": 4, "other-1": 4, "new-cheap": 1, "new-mid": 2, "new-dear": 40, "new-unpriced": undefined,
+};
+
+/** `wins` successes out of `n`, for one kind and pooled. */
+function record(seat: string, model: string, wins: number, n: number, kind = "implementation"): ModelRecord {
+  const verdicts = recordOf(Array.from({ length: n }, (_, i) => ({ success: i < wins })));
+  return { seat, model, kinds: { [kind]: verdicts }, pooled: verdicts };
+}
+
+interface World {
+  settings?: Partial<ModelSelectionConfig>;
+  records?: ModelRecord[];
+  passed?: Array<[string, string]>;
+  unavailable?: string[];
+  seats?: Array<{ seat: string; configuredModel: string }>;
+  windows?: Record<string, number>;
+}
+
+let roster: ModelRoster;
+let now: number;
+beforeEach(() => {
+  roster = new ModelRoster(":memory:");
+  now = 1_000_000_000;
+});
+afterEach(() => roster.close());
+
+function chooser(world: World): ModelChooser {
+  const seats = world.seats ?? [{ seat: "alpha", configuredModel: "base-1" }, { seat: "beta", configuredModel: "other-1" }];
+  const listed: Record<string, string[]> = Object.fromEntries(seats.map(({ seat, configuredModel }) => [seat, [configuredModel]]));
+  for (const [seat, model] of world.passed ?? []) {
+    listed[seat]!.push(model);
+    roster.sync(seat, listed[seat]!, now);
+    roster.record(seat, model, { state: "passed" }, now);
+  }
+  const price: ChooserDeps["price"] = (_seat, model) => {
+    const value = model.endsWith("-free") ? 0 : PRICES[model];
+    return value === undefined ? undefined : { input: value, output: value };
+  };
+  const list = { list: () => seats };
+  const limits = new OwnerLimits({
+    settings: { mode: "auto", pins: [], exclude: [], probesPerDay: 3, ...world.settings },
+    seats: list,
+    configuredSpecs: [],
+    price,
+  });
+  return new ModelChooser({
+    limits,
+    seats: list,
+    served: (seat) => (listed[seat] ?? []).map((id) => ({ id })),
+    roster,
+    records: () => world.records ?? [],
+    price,
+    facts: (_seat, model) => (world.windows?.[model] === undefined ? undefined : { contextWindow: world.windows[model] }),
+    available: (seat) => !(world.unavailable ?? []).includes(seat),
+    weights: () => ROUTING_PRESETS.balanced,
+    now: () => now,
+  });
+}
+
+const ask: ChoiceRequest = { kind: "implementation", role: "worker", baseline: { seat: "alpha", model: "base-1" } };
+const picked = (world: World, request: Partial<ChoiceRequest> = {}) => {
+  const pick = chooser(world).choose({ ...ask, ...request });
+  return pick && `${pick.seat}:${pick.model}`;
+};
+const proven = (model: string, seat = "alpha") => record(seat, model, 6, 6);
+
+describe("what makes a model replace the current one", () => {
+  it("price alone never does", () => {
+    expect(picked({ passed: [["alpha", "new-cheap"]] })).toBeUndefined();
+  });
+
+  it("a newcomer good at the kind of work does, and says why", () => {
+    const pick = chooser({ passed: [["alpha", "new-cheap"]], records: [proven("new-cheap")] }).choose(ask);
+
+    expect(pick).toMatchObject({ seat: "alpha", model: "new-cheap", newcomer: true, accountListedModel: true, label: "strong", n: 6, price: 1 });
+    expect(pick!.why).toContain("implementation");
+  });
+
+  it("not one that scores under the measured current model", () => {
+    const records = [record("alpha", "base-1", 20, 20), record("alpha", "new-cheap", 5, 7)];
+    expect(picked({ passed: [["alpha", "new-cheap"]], records })).toBeUndefined();
+  });
+
+  it("not one proven on another kind of work", () => {
+    const records = [record("alpha", "new-cheap", 6, 6, "planning")];
+    expect(picked({ passed: [["alpha", "new-cheap"]], records })).toBeUndefined();
+  });
+
+  it("another of the owner's own models only when the current one is weak", () => {
+    const good = proven("other-1", "beta");
+    expect(picked({ records: [good] })).toBeUndefined();
+    expect(picked({ records: [good, record("alpha", "base-1", 4, 6)] })).toBeUndefined();
+    expect(picked({ records: [good, record("alpha", "base-1", 1, 8)] })).toBe("beta:other-1");
+  });
+
+  it("a reviewer's seat only for a strong record of ten", () => {
+    const world = (n: number): World => ({ passed: [["alpha", "new-cheap"]], records: [record("alpha", "new-cheap", n, n)] });
+    expect(picked(world(9), { role: "unmeasured", kind: "review" })).toBeUndefined();
+    expect(picked(world(10), { role: "unmeasured", kind: "review" })).toBe("alpha:new-cheap");
+  });
+
+  it("the better worth of two, by the preset's weights", () => {
+    const world: World = {
+      passed: [["alpha", "new-mid"], ["alpha", "new-cheap"]],
+      records: [record("alpha", "new-mid", 6, 6), record("alpha", "new-cheap", 6, 6)],
+    };
+    expect(picked(world)).toBe("alpha:new-cheap");
+  });
+});
+
+describe("the owner's limits", () => {
+  const world = (model: string, more: World = {}): World => ({ passed: [["alpha", model]], records: [proven(model)], ...more });
+
+  it.each([
+    ["an unknown price", world("new-unpriced")],
+    ["a price over the ceiling", world("new-dear")],
+    ["MODEL_EXCLUDE", world("new-cheap", { settings: { exclude: ["new-*"] } })],
+    ["a seat pinned to its current model", world("new-cheap", { settings: { pins: [{ seat: "alpha", model: "base-1" }] } })],
+    ["a smaller context window", world("new-cheap", { windows: { "base-1": 200_000, "new-cheap": 100_000 } })],
+  ])("never pick a model with %s", (_why, limited) => {
+    expect(picked(limited)).toBeUndefined();
+  });
+
+  it("an explicit ceiling admits what the derived one refuses", () => {
+    expect(picked(world("new-dear", { settings: { priceCeiling: 50 } }))).toBe("alpha:new-dear");
+  });
+
+  it("MODEL_PINS moves the pinned seat to its pin without any verdict", () => {
+    const pins = [{ seat: "alpha", model: "new-mid" }];
+    expect(chooser({ settings: { pins } }).choose(ask)).toMatchObject({ seat: "alpha", model: "new-mid", newcomer: false });
+    expect(picked({ settings: { pins } }, { failed: new Set([seatModelKey("alpha", "new-mid")]) })).toBeUndefined();
+  });
+
+  it("never pick a benched model, one that left its list, or one that failed the conversation", () => {
+    const base = world("new-cheap");
+    expect(picked(base)).toBe("alpha:new-cheap");
+    expect(picked(base, { failed: new Set([seatModelKey("alpha", "new-cheap")]) })).toBeUndefined();
+    roster.bench("alpha", "new-cheap", HOUR, "refused", now);
+    expect(picked(base)).toBeUndefined();
+    now += 2 * HOUR;
+    roster.sync("alpha", ["base-1"], now);
+    expect(chooser({ records: base.records }).choose(ask)).toBeUndefined();
+  });
+
+  it("a paid model never takes over from a free one while a free seat is live", () => {
+    const seats = [{ seat: "alpha", configuredModel: "base-free" }, { seat: "beta", configuredModel: "other-1" }];
+    const free = (more: World = {}): World => ({ seats, passed: [["beta", "new-cheap"]], records: [proven("new-cheap", "beta")], settings: { priceCeiling: 10 }, ...more });
+    const baseline = { seat: "alpha", model: "base-free" };
+
+    expect(picked(free(), { baseline })).toBeUndefined();
+    expect(picked(free({ unavailable: ["alpha"] }), { baseline })).toBe("beta:new-cheap");
+  });
+});
+
+describe("the choice is held for the conversation", () => {
+  const providers: PickedProviders = { buildPickedProvider: () => null };
+  const request = { kind: "implementation" as const, seat: "alpha", model: "base-1" };
+  let records: ModelRecord[];
+  let selector: ModelSelector;
+
+  beforeEach(() => {
+    records = [proven("new-cheap")];
+    const live: World = {
+      passed: [["alpha", "new-cheap"]],
+      get records() { return records; },
+    };
+    selector = new ModelSelector(chooser(live), () => {}, () => now);
+  });
+
+  const chat: SelectionRun = { chatId: "owner", taskRunId: "run-1" };
+  const choose = (run: SelectionRun = chat, task?: Parameters<typeof taskProvenance>[0], more: Partial<typeof request & { identityKey: string }> = {}) =>
+    withRunProvenance(task ? taskProvenance(task) : null, () =>
+      withSelectionConversation(run, () => selector.substitute(providers, { ...request, ...more })?.pick.model));
+
+  it("the next message of the chat keeps the model, and a new chat decides again", () => {
+    expect(choose()).toBe("new-cheap");
+    records = [];
+    expect(choose({ chatId: "owner", taskRunId: "run-2" }, { id: "run-2", origin: "user" })).toBe("new-cheap");
+    expect(choose({ chatId: "guest", taskRunId: "run-3" })).toBeUndefined();
+  });
+
+  it("a kept 'no change' stays too", () => {
+    records = [];
+    expect(choose()).toBeUndefined();
+    records = [proven("new-cheap")];
+    expect(choose()).toBeUndefined();
+    now += HOLD_IDLE_MS + 1;
+    expect(choose()).toBe("new-cheap");
+  });
+
+  it.each([
+    ["campaign", { id: "run-2", campaignId: "c1" }],
+    ["daemon", { id: "run-2", origin: "daemon" }],
+    ["agent", { id: "run-2", agentId: "a1" }],
+  ])("a %s task run decides for itself", (_kind, task) => {
+    expect(choose()).toBe("new-cheap");
+    records = [];
+    expect(choose({ chatId: "owner", taskRunId: "run-2" }, task)).toBeUndefined();
+  });
+
+  it("a model that failed a conversation is not picked for it again", () => {
+    expect(choose()).toBe("new-cheap");
+    withSelectionConversation(chat, () => selector.memberFailed("alpha", "new-cheap"));
+    expect(choose()).toBeUndefined();
+    now += HOUR;
+    expect(choose()).toBeUndefined();
+    expect(choose({ chatId: "guest" })).toBe("new-cheap");
+  });
+
+  it("an owner's change of the chat's model opens the choice again", () => {
+    let model = "base-1";
+    const live: PickedProviders = { ...providers, getActiveInfo: () => ({ providerName: "alpha", model, selectionMode: "strada-preference-bias" }) };
+    const pick = () => withSelectionConversation(chat, () => selector.substitute(live, { ...request, identityKey: "owner" })?.pick.model);
+    records = [];
+    expect(pick()).toBeUndefined();
+    records = [proven("new-cheap")];
+    model = "base-2";
+    // An unpinned /model choice is what the pick is measured against, not a pin.
+    expect(pick()).toBe("new-cheap");
+  });
+
+  it("leaves a hard pin, a delegated node and a sub-agent's own tier alone", () => {
+    const pinned: PickedProviders = { ...providers, getActiveInfo: () => ({ providerName: "alpha", model: "base-1", selectionMode: "strada-hard-pin" }) };
+    expect(withSelectionConversation(chat, () => selector.substitute(pinned, { ...request, identityKey: "owner" }))).toBeUndefined();
+    expect(withSelectionConversation({ ...chat, delegated: true }, () => selector.substitute(providers, request))).toBeUndefined();
+    expect(withSelectionConversation(chat, () => selector.substitute({ ...providers, choosesModels: false }, request))).toBeUndefined();
+    expect(log.info.mock.calls.filter(([message]) => message === "Model pick")).toEqual([]);
+  });
+
+  it("explains a choice in one line, once per conversation", () => {
+    log.info.mockClear();
+    choose();
+    choose();
+    const lines = log.info.mock.calls.filter(([message]) => message === "Model pick");
+    expect(lines).toEqual([["Model pick", expect.objectContaining({ seat: "alpha", model: "new-cheap", baseline: "alpha:base-1", substituted: true, label: "strong", n: 6, held: true })]]);
+  });
+});

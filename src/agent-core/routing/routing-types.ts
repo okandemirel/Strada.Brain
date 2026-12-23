@@ -33,6 +33,8 @@ export interface RoutingWeights {
 
 export interface RoutingDecision {
   readonly provider: string;
+  /** Named when model selection substituted one; otherwise the seat's own. */
+  readonly model?: string;
   readonly reason: string;
   readonly task: TaskClassification;
   readonly timestamp: number;

@@ -1862,7 +1862,7 @@ async function bootstrapImpl(
     logger,
   });
   const modelSelection = startModelSelection({
-    config, served: providerInit.served, budget: sharedUnifiedBudgetManager, modelIntelligence, logger,
+    config, served: providerInit.served, budget: sharedUnifiedBudgetManager, modelIntelligence, logger, router: providerRouter,
   });
   if (modelSelection) {
     stoppableServers.push(modelSelection);

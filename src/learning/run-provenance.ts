@@ -21,6 +21,23 @@ export interface RunProvenance {
   readonly runId?: string;
   /** The campaign the run serves, when it serves one. */
   readonly campaignId?: string;
+  /** No person sends the next message: a campaign, daemon or agent run. */
+  readonly unattended?: boolean;
+}
+
+/** The identity of a task's run. */
+export function taskProvenance(task: {
+  readonly id: string;
+  readonly campaignId?: string;
+  readonly agentId?: string;
+  readonly origin?: string;
+}): RunProvenance {
+  const unattended = task.campaignId !== undefined || task.agentId !== undefined || task.origin === "daemon";
+  return {
+    runId: task.id,
+    ...(task.campaignId === undefined ? {} : { campaignId: task.campaignId }),
+    ...(unattended ? { unattended } : {}),
+  };
 }
 
 const current = new AsyncLocalStorage<RunProvenance | null>();

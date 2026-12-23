@@ -19,6 +19,9 @@ import { ProviderHealthRegistry } from "./providers/provider-health.js";
 import { createCatalogVersion } from "./supervisor/supervisor-types.js";
 import { TaskClassifier } from "../agent-core/routing/task-classifier.js";
 import { stripVisibleProviderArtifacts } from "./orchestrator-text-utils.js";
+import { seatModelKey } from "./providers/selection/conversation-hold.js";
+import { pickedProvider, type Substitution } from "./providers/selection/model-selector.js";
+import { TASK_TYPE_TO_WORKLOAD } from "./providers/selection/model-verdicts.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -39,6 +42,8 @@ export interface SupervisorAssignment {
    * stays the router's pick; telemetry attributes to this when present.
    */
   servedBy?: ProviderServedBy;
+  /** Set when model selection chose this assignment's model in place of another. */
+  substitution?: Substitution;
 }
 
 export interface SupervisorExecutionStrategy {
@@ -375,6 +380,46 @@ export function resolveSupervisorAssignment(
   );
 }
 
+/**
+ * The chooser's substitution for the worker conversation: planner, executor and
+ * synthesizer, judged against the executor. A reviewer is a call of its own and
+ * stays as routed.
+ */
+function withModelSelection(
+  ctx: SupervisorRoutingContext,
+  strategy: SupervisorExecutionStrategy,
+  identityKey: string,
+): SupervisorExecutionStrategy {
+  const worker = strategy.executor;
+  const chosen = pickedProvider(ctx.providerManager, {
+    kind: TASK_TYPE_TO_WORKLOAD[strategy.task.type],
+    seat: worker.providerName,
+    model: worker.modelId,
+    identityKey,
+    task: strategy.task,
+  });
+  if (!chosen) return strategy;
+  const { pick, baseline, provider } = chosen;
+  const picked = (assignment: SupervisorAssignment): SupervisorAssignment => ({
+    ...buildStaticSupervisorAssignment(
+      assignment.role,
+      pick.seat,
+      pick.model,
+      provider,
+      `model selection: ${pick.why}`,
+      undefined,
+      buildCatalogAssignmentMetadata(ctx, pick.seat, pick.model, identityKey),
+    ),
+    substitution: { pick, baseline },
+  });
+  const planner = picked(strategy.planner);
+  const executor = picked(strategy.executor);
+  const synthesizer = picked(strategy.synthesizer);
+  const served = [planner, executor, strategy.reviewer, synthesizer]
+    .map((assignment) => seatModelKey(assignment.providerName, assignment.modelId ?? ""));
+  return { ...strategy, planner, executor, synthesizer, usesMultipleProviders: new Set(served).size > 1 };
+}
+
 export function buildSupervisorExecutionStrategy(
   ctx: SupervisorRoutingContext,
   prompt: string,
@@ -545,14 +590,14 @@ export function buildSupervisorExecutionStrategy(
     synthesizer.providerName,
   ]);
 
-  return {
+  return withModelSelection(ctx, {
     task,
     planner,
     executor,
     reviewer,
     synthesizer,
     usesMultipleProviders: uniqueProviders.size > 1,
-  };
+  }, identityKey);
 }
 
 function getSupervisorAssignmentForPhase(
@@ -583,7 +628,7 @@ export function getPinnedToolTurnAssignment(
   }
 
   const role = getSupervisorAssignmentForPhase(strategy, phase).role;
-  return buildStaticSupervisorAssignment(
+  const pinned = buildStaticSupervisorAssignment(
     role,
     pinnedProvider.providerName,
     pinnedProvider.modelId,
@@ -595,6 +640,7 @@ export function getPinnedToolTurnAssignment(
       catalogVersion: pinnedProvider.catalogVersion,
     },
   );
+  return pinnedProvider.substitution ? { ...pinned, substitution: pinnedProvider.substitution } : pinned;
 }
 
 export function buildSupervisorRolePrompt(

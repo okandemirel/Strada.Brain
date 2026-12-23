@@ -1,0 +1,156 @@
+/**
+ * The one helper every place that chooses a model goes through (design section
+ * 7): it takes what today's code would run and returns the substitution, held
+ * per conversation. Boot installs it only with selection on, so with none
+ * installed every place behaves exactly as without it.
+ */
+
+import type { RoutingDecision, TaskClassification } from "../../../agent-core/routing/routing-types.js";
+import { getLoggerSafe } from "../../../utils/logger.js";
+import type { WorkloadType } from "../provider-behavioral-profiles.js";
+import type { IAIProvider } from "../provider.interface.js";
+import type { ChainMember } from "../provider-registry.js";
+import { ConversationHolds, conversationKey, seatModelKey, selectionRun } from "./conversation-hold.js";
+import type { ChoiceRole, ModelChooser, ModelPick, SeatModel } from "./model-chooser.js";
+
+/** What a place asks of its provider manager; one without `buildPickedProvider` is left alone. */
+export interface PickedProviders {
+  /** False: this manager runs the models it was built with (a delegated sub-agent's, whose tier is pinned). */
+  readonly choosesModels?: boolean;
+  getActiveInfo?(identityKey: string): { providerName?: string; model?: string; selectionMode?: string } | undefined;
+  listAvailable?(): ReadonlyArray<{ readonly name: string; readonly defaultModel?: string }>;
+  buildPickedProvider?(pick: ModelPick, baseline: SeatModel, order?: readonly string[]): IAIProvider | null;
+}
+
+export interface SubstitutionRequest {
+  readonly kind: WorkloadType;
+  readonly role?: ChoiceRole;
+  /** What today's code would run; no model means the seat's configured one. */
+  readonly seat: string;
+  readonly model?: string;
+  readonly identityKey?: string;
+  /** False for a call of its own, which no conversation keeps (a review). */
+  readonly held?: boolean;
+  /** Lets the dashboard's routing view show the choice. */
+  readonly task?: TaskClassification;
+}
+
+export interface Substitution {
+  readonly pick: ModelPick;
+  readonly baseline: SeatModel;
+}
+
+export class ModelSelector {
+  private readonly holds: ConversationHolds<ModelPick>;
+
+  constructor(
+    private readonly chooser: Pick<ModelChooser, "choose">,
+    private readonly record: (decision: RoutingDecision) => void,
+    private readonly now: () => number,
+  ) {
+    this.holds = new ConversationHolds(now);
+  }
+
+  substitute(providers: PickedProviders, request: SubstitutionRequest): Substitution | undefined {
+    if (!providers.buildPickedProvider || providers.choosesModels === false || selectionRun()?.delegated) return undefined;
+    const active = request.identityKey === undefined ? undefined : providers.getActiveInfo?.(request.identityKey);
+    if (active?.selectionMode === "strada-hard-pin") return undefined;
+    const model = request.model
+      ?? providers.listAvailable?.().find((entry) => entry.name === request.seat)?.defaultModel;
+    if (model === undefined) return undefined;
+
+    const baseline = { seat: request.seat, model };
+    const role = request.role ?? "worker";
+    const key = request.held === false ? undefined : conversationKey();
+    let decided = false;
+    const decide = (failed?: ReadonlySet<string>): ModelPick | undefined => {
+      decided = true;
+      return this.chooser.choose({ kind: request.kind, role, baseline, failed });
+    };
+    const signature = active ? `${active.selectionMode ?? ""}:${active.providerName}:${active.model}` : "";
+    const pick = key === undefined ? decide() : this.holds.choose(key, signature, decide);
+    if (decided) this.explain(request, baseline, pick, key !== undefined);
+    return pick && { pick, baseline };
+  }
+
+  /** A model failed the running conversation. */
+  memberFailed(seat: string, model: string): void {
+    const key = conversationKey();
+    if (key !== undefined) this.holds.failed(key, seat, model);
+  }
+
+  failedHere(seat: string, model: string): boolean {
+    const key = conversationKey();
+    return key !== undefined && this.holds.failedHere(key, seat, model);
+  }
+
+  private explain(request: SubstitutionRequest, baseline: SeatModel, pick: ModelPick | undefined, held: boolean): void {
+    const line = {
+      kind: request.kind,
+      seat: pick?.seat ?? baseline.seat,
+      model: pick?.model ?? baseline.model,
+      baseline: `${baseline.seat}:${baseline.model}`,
+      substituted: pick !== undefined,
+      label: pick?.label,
+      n: pick?.n,
+      price: pick?.price,
+      held,
+      why: pick?.why ?? "nothing is measured better, so today's choice stands",
+    };
+    if (pick || held) getLoggerSafe().info("Model pick", line);
+    else getLoggerSafe().debug("Model pick", line);
+    if (pick && request.task) {
+      this.record({
+        provider: pick.seat,
+        model: pick.model,
+        reason: `model selection: ${pick.why} (instead of ${line.baseline})`,
+        task: request.task,
+        timestamp: this.now(),
+        identityKey: request.identityKey,
+      });
+    }
+  }
+}
+
+let active: ModelSelector | undefined;
+
+/** The returned function removes the selector unless another has replaced it. */
+export function installModelSelector(selector: ModelSelector): () => void {
+  active = selector;
+  return () => {
+    if (active === selector) active = undefined;
+  };
+}
+
+/** A run never fails because a model could not be chosen: today's choice stands. */
+export function substituteModel(providers: PickedProviders, request: SubstitutionRequest): Substitution | undefined {
+  try {
+    return active?.substitute(providers, request);
+  } catch (error) {
+    getLoggerSafe().warn("Model selection failed", { error: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
+/** The substitution and the provider that runs it; undefined when today's choice stands. */
+export function pickedProvider(
+  providers: PickedProviders,
+  request: SubstitutionRequest,
+  order?: readonly string[],
+): (Substitution & { readonly provider: IAIProvider }) | undefined {
+  const substitution = substituteModel(providers, request);
+  const provider = substitution && providers.buildPickedProvider?.(substitution.pick, substitution.baseline, order);
+  return substitution && provider ? { ...substitution, provider } : undefined;
+}
+
+/** A chosen model first, then what today's code would have run, then today's other seats. */
+export function pickedMembers(pick: ModelPick, baseline: SeatModel, seats: readonly string[]): ChainMember[] {
+  const { seat, model, newcomer, accountListedModel } = pick;
+  const members: ChainMember[] = [{ seat, model, newcomer, accountListedModel }];
+  if (seatModelKey(seat, model) !== seatModelKey(baseline.seat, baseline.model)) members.push({ ...baseline });
+  for (const other of seats) if (other !== baseline.seat) members.push({ seat: other });
+  return members;
+}
+
+export const noteMemberFailed = (seat: string, model: string): void => active?.memberFailed(seat, model);
+export const failedInConversation = (seat: string, model: string): boolean => active?.failedHere(seat, model) ?? false;

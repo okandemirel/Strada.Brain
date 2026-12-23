@@ -248,6 +248,8 @@ import {
   type SupervisorExecutionStrategy,
   type SupervisorRole,
 } from "./orchestrator-supervisor-routing.js";
+import { withSelectionConversation } from "./providers/selection/conversation-hold.js";
+import { pickedProvider } from "./providers/selection/model-selector.js";
 import { taskAwareProvider } from "./providers/selection/task-aware-provider.js";
 import {
   buildSupervisorActivationNarrative,
@@ -342,7 +344,7 @@ interface TaskExecutionContext {
   readonly conversationId?: string;
   readonly userId?: string;
   readonly identityKey?: string;
-  readonly taskRunId?: string; readonly answering?: boolean; // a message answered on the spot
+  readonly taskRunId?: string; readonly answering?: boolean; readonly delegated?: boolean; // answering: on the spot
 }
 
 /** Whose answer an install prompt is waiting for: this chat, this person (ORC-19). */
@@ -1487,7 +1489,7 @@ export class Orchestrator {
     const runKey = context.taskRunId ? `${context.chatId}\u0000${context.taskRunId}` : undefined;
     if (runKey) this.activeRunScopes.set(runKey, (this.activeRunScopes.get(runKey) ?? 0) + 1);
     try {
-      return await this.taskContext.run(context, () => withChatWork(this.chatWriteHost(), context, run));
+      return await this.taskContext.run(context, () => withSelectionConversation(context, () => withChatWork(this.chatWriteHost(), context, run)));
     } finally {
       if (runKey) {
         const remaining = (this.activeRunScopes.get(runKey) ?? 1) - 1;
@@ -1729,7 +1731,9 @@ export class Orchestrator {
       providerManager.getPrimaryProviderByName?.(activeProviderName, activeInfo.model)
       ?? this.providerManager.getProvider(identityKey);
     if (preferredProvider.capabilities.vision) {
-      return preferredProvider;
+      // A call of its own, sent bare today: a chosen model keeps only what it stands in for behind it.
+      const chosen = pickedProvider(this.providerManager, { kind: "planning", seat: activeProviderName, model: activeInfo.model, identityKey, held: false }, [activeProviderName]);
+      return chosen?.provider ?? preferredProvider;
     }
 
     for (const candidate of this.providerManager.listExecutionCandidates(identityKey)) {

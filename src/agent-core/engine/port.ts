@@ -14,6 +14,7 @@
  */
 
 import { getLoggerSafe } from "../../utils/logger.js";
+import type { TaskAwareOptions } from "../../agents/providers/selection/task-aware-provider.js";
 import type { AgentEngine } from "./agent-engine.js";
 import type { ToolTurnDeps } from "./tool-turn.js";
 import type { EngineRunContext } from "./engine-deps.js";
@@ -78,7 +79,7 @@ export interface PortDeps extends ToolTurnDeps {
     primaryName: string,
     task?: TaskClassification,
     phase?: string,
-    options?: { modelId?: string; identityKey?: string; pinned?: boolean },
+    options?: TaskAwareOptions,
   ): IAIProvider | null;
   maybeCompactSession(session: Session, providerName: string, modelId?: string, systemPrompt?: string, toolChars?: number): void;
   saveBudgetExceededCheckpoint(params: {
@@ -99,7 +100,7 @@ export interface PortDeps extends ToolTurnDeps {
   /** Drop the checkpoint a finished run saved. Absent without a checkpoint store. */
   clearRunCheckpoint?(taskId: string): Promise<void>;
   withTaskExecutionContext<T>(
-    context: { chatId: string; conversationId?: string; userId?: string; identityKey: string; taskRunId: string },
+    context: { chatId: string; conversationId?: string; userId?: string; identityKey: string; taskRunId: string; delegated?: boolean },
     run: () => Promise<T>,
   ): Promise<T>;
   portOnEpochRollover(continued: boolean, epoch: number, agentState: AgentState, runCtx: EngineRunContext): void;
@@ -190,6 +191,7 @@ export function createAgentCorePort(
             userId: input.userId,
             identityKey,
             taskRunId,
+            delegated: input.mode === "supervisor-node" || undefined,
           },
           fn,
         );
@@ -272,6 +274,7 @@ export function createAgentCorePort(
               // The PIN, not "one provider in the strategy": a soft preference that routed every
               // role to one provider must still fail over within the turn.
               pinned: prepared.executionStrategy.providerPinned === true,
+              substitution: prepared.currentAssignment.substitution,
             },
           ) ?? prepared.currentProvider;
         return { ...prepared, currentProvider: resilientProvider } as PortPreparedIteration; // currentToolDefinitions is GatewayToolDefinition[]

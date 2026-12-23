@@ -58,6 +58,7 @@ import {
   type AccountingDeps,
 } from "./accounting.js";
 import type { SynthesisDeps } from "./synthesis.js";
+import { pickedProvider } from "../../agents/providers/selection/model-selector.js";
 
 /** The dependency slice the review/verify cluster reads (grows only with this module). */
 export interface ReviewDeps extends AccountingDeps, SynthesisDeps {
@@ -220,7 +221,7 @@ export async function reviewShellCommandWithProvider(
   input: Record<string, unknown>,
 ): Promise<SelfManagedWriteReview> {
   const identityKey = resolveIdentityKey(chatId, options.userId, undefined, deps.userProfileStore);
-  const provider = deps.providerManager.getProvider(identityKey);
+  let provider = deps.providerManager.getProvider(identityKey);
   const taskPrompt = normalizePolicyText(options.taskPrompt);
   const recentContext = summarizeMessagesForShellReview(options.sessionMessages);
   const workingDirectory = normalizePolicyText(input["working_directory"]) || ".";
@@ -237,6 +238,12 @@ export async function reviewShellCommandWithProvider(
     "reviewed whether a write-capable shell command should run autonomously",
   );
   const reviewTask = deps.taskClassifier.classify(taskPrompt || command);
+  // A call of its own, and a role nothing measures: only a long, strong record replaces the seat.
+  const chosen = pickedProvider(deps.providerManager, { kind: "review", role: "unmeasured", seat, model: reviewAssignment.modelId, identityKey, held: false, task: reviewTask });
+  if (chosen) {
+    provider = chosen.provider;
+    reviewAssignment = buildStaticSupervisorAssignmentHelper("reviewer", chosen.pick.seat, chosen.pick.model, provider, reviewAssignment.reason);
+  }
 
   // Deterministic pre-approval for canonical project-scoped build/test/run
   // commands (Unity batchmode, dotnet build/test inside this project) may

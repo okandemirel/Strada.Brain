@@ -6,11 +6,13 @@
 
 import type { ExecutionPhase, TaskClassification } from "../../../agent-core/routing/routing-types.js";
 import type { IAIProvider } from "../provider.interface.js";
+import { failedInConversation, type PickedProviders, type Substitution } from "./model-selector.js";
 
 export interface TaskAwareSeats {
   getProviderByName?(name: string, model?: string): IAIProvider | null;
   getPrimaryProviderByName?(name: string, model?: string): IAIProvider | null;
   buildResilientProviderWithOrder?(order: string[], primaryModel?: string): IAIProvider | null;
+  buildPickedProvider?: PickedProviders["buildPickedProvider"];
 }
 
 export interface TaskAwareRouter {
@@ -25,6 +27,8 @@ export interface TaskAwareOptions {
   readonly modelId?: string;
   readonly identityKey?: string;
   readonly pinned?: boolean;
+  /** The assignment's model was substituted: it is sent with what it stands in for behind it. */
+  readonly substitution?: Substitution;
 }
 
 export function taskAwareProvider(
@@ -35,7 +39,17 @@ export function taskAwareProvider(
   phase?: string,
   options?: TaskAwareOptions,
 ): IAIProvider | null {
-  const modelId = options?.modelId;
+  let modelId = options?.modelId;
+  const substitution = options?.pinned === true ? undefined : options?.substitution;
+  if (substitution && substitution.pick.seat === primaryName && substitution.pick.model === modelId) {
+    const { pick, baseline } = substitution;
+    if (!failedInConversation(pick.seat, pick.model)) {
+      return seats.buildPickedProvider?.(pick, baseline, rankedSeats(router, task, phase, options?.identityKey)) ?? null;
+    }
+    // It failed this conversation: the turn goes to what it stood in for.
+    primaryName = baseline.seat;
+    modelId = baseline.model;
+  }
 
   // Honor a PINNED strategy (user hard pin, supervisor node pin) exactly: materialize the
   // BARE pinned provider AND model (getPrimaryProviderByName → buildPrimaryProvider, the same
@@ -80,5 +94,20 @@ export function taskAwareProvider(
   } catch {
     // Fallback to the selected provider + model on any router error
     return seats.getProviderByName?.(primaryName, modelId) ?? null;
+  }
+}
+
+function rankedSeats(
+  router: TaskAwareRouter | undefined,
+  task: TaskClassification | undefined,
+  phase: string | undefined,
+  identityKey: string | undefined,
+): string[] | undefined {
+  if (!router || !task) return undefined;
+  try {
+    const ranked = router.resolveRanked(task, phase as ExecutionPhase | undefined, identityKey ? { identityKey } : undefined);
+    return ranked.length > 0 ? ranked : undefined;
+  } catch {
+    return undefined;
   }
 }

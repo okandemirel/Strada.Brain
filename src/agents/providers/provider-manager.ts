@@ -8,6 +8,8 @@
 
 import { join } from "node:path";
 import type { IAIProvider } from "./provider.interface.js";
+import type { ModelPick, SeatModel } from "./selection/model-chooser.js";
+import { pickedMembers } from "./selection/model-selector.js";
 import type { ProviderCapabilities } from "./provider.interface.js";
 import { buildProviderChain, createProvider, PROVIDER_PRESETS } from "./provider-registry.js";
 import { DEFAULT_CLAUDE_MODEL } from "./claude.js";
@@ -676,6 +678,35 @@ export class ProviderManager {
     } catch (error) {
       getLogger().warn("Failed to create provider chain with custom order", {
         order: normalizedOrder,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
+  }
+
+  /** A chosen model first, then what today's code would have run, then today's other seats (design section 6). */
+  buildPickedProvider(pick: ModelPick, baseline: SeatModel, order?: readonly string[]): IAIProvider | null {
+    if (!this.allowsProvider(pick.seat)) return null;
+    const rest = (order ?? this.buildFallbackOrder(baseline.seat)).filter((name) => this.allowsProvider(name));
+    const members = pickedMembers(pick, baseline, rest);
+    const cacheKey = `picked:${members.map((m) => `${m.seat}:${m.model ?? ""}:${m.newcomer === true}`).join(">")}`;
+    const cached = this.providerCache.get(cacheKey);
+    if (cached) return cached;
+    try {
+      const provider = buildProviderChain([], this.providerCredentials, {
+        members,
+        models: this.modelOverrides,
+        baseUrls: this.resolveBaseUrlOverrides(),
+        attemptTimeoutMs: this.providerResponseTimeoutMs,
+        onModelUnresponsive: (p, m) => this.recordModelUnresponsive(p, m),
+        onModelResponsive: (p, m) => this.recordModelResponsive(p, m),
+      });
+      this.providerCache.set(cacheKey, provider);
+      return provider;
+    } catch (error) {
+      getLogger().warn("Failed to create the chain for a chosen model", {
+        provider: pick.seat,
+        model: pick.model,
         error: error instanceof Error ? error.message : String(error),
       });
       return null;

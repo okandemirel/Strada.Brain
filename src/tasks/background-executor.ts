@@ -34,7 +34,7 @@ import type { ITaskManager, IOrchestrator, SupervisorAdmissionDecision } from ".
 import { resolveConversationScope } from "../agents/orchestrator-text-utils.js";
 import { subscribeTaskLiveness } from "../agents/liveness-hub.js";
 import { withRunDesignDoc, type RunDesignDoc } from "../agents/autonomy/run-design-doc.js";
-import { withRunProvenance } from "../learning/run-provenance.js";
+import { withRunProvenance, taskProvenance } from "../learning/run-provenance.js";
 import { withRunBudget } from "../agent-core/control/budget-scope.js";
 import {
   deriveTestVerdict,
@@ -1391,7 +1391,7 @@ export class BackgroundExecutor {
       // The run's identity rides with its document: what this task learns records which task
       // learned it and which campaign — measured 2026-10-14, ten instincts had no origin at all.
       withRunProvenance(
-        { runId: entry.task.id, ...(entry.task.campaignId === undefined ? {} : { campaignId: entry.task.campaignId }) },
+        taskProvenance(entry.task),
         () => withRunDesignDoc(this.designDocFor(entry.task), () => withRunBudget(null, () => this.executeTask(timedEntry))),
       )
         .catch((err) => {

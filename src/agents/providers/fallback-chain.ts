@@ -32,6 +32,7 @@ import {
   noteNewcomerAnswer,
   noteNewcomerFailure,
 } from "./selection/chain-model-failure.js";
+import { noteMemberFailed } from "./selection/model-selector.js";
 
 /**
  * Check whether a provider error is likely caused by the request itself
@@ -179,7 +180,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
     this.attemptMeta = options.attemptMeta ?? [];
     this.onModelUnresponsive = options.onModelUnresponsive;
     this.onModelResponsive = options.onModelResponsive;
-    this.onMemberFailure = options.onMemberFailure;
+    this.onMemberFailure = options.onMemberFailure ?? noteMemberFailed;
     this.name = `chain(${providers.map((p) => p.name).join("→")})`;
     chainCapabilities(this as { capabilities: ProviderCapabilities }, providers);
   }
