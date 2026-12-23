@@ -6,6 +6,8 @@
 
 use sb_js::json::{Object, Value};
 
+use crate::{Difference, first_difference};
+
 fn quoted(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
@@ -30,13 +32,17 @@ pub fn dump<E>(mut query: impl FnMut(&str) -> Result<Vec<Value>, E>) -> Result<V
         let info = query(&format!("PRAGMA table_info({table})"))?;
         let mut columns = Vec::new();
         let mut order = Vec::new();
+        let mut bytes = Vec::new();
         for (i, column) in info.iter().enumerate() {
             let column = quoted(&text(column, "name"));
             columns.push(format!("typeof({column}) AS t{i}"));
             columns.push(format!("quote({column}) AS q{i}"));
             columns.push(format!("hex({column}) AS h{i}"));
             order.push(format!("q{i}"));
+            // `quote` stops at a NUL: rows alike up to there are told apart by their bytes.
+            bytes.push(format!("h{i}"));
         }
+        order.append(&mut bytes);
         let rows = query(&format!(
             "SELECT {} FROM {table} ORDER BY {}",
             columns.join(", "),
@@ -53,4 +59,38 @@ pub fn dump<E>(mut query: impl FnMut(&str) -> Result<Vec<Value>, E>) -> Result<V
     out.insert("journalMode", query("PRAGMA journal_mode")?);
     out.insert("userVersion", query("PRAGMA user_version")?);
     Ok(Value::Object(out))
+}
+
+/// Every part of two dumps that differs: the definitions, each table by name, each setting.
+/// A path reads `tables.<name>.rows[<i>]...`.
+pub fn differences(expected: &Value, actual: &Value) -> Vec<Difference> {
+    let part = |name: String, expected: Option<&Value>, actual: Option<&Value>| {
+        let missing = Value::from("nothing");
+        let mut found = first_difference(expected.unwrap_or(&missing), actual.unwrap_or(&missing))?;
+        found.path = found.path.replacen('$', &name, 1);
+        Some(found)
+    };
+    let tables = |dump: &Value| match dump.get("tables") {
+        Some(Value::Object(tables)) => tables.iter().map(|(k, _)| k.to_string_lossy()).collect(),
+        _ => Vec::new(),
+    };
+    let mut names: Vec<String> = tables(expected);
+    for name in tables(actual) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let mut out: Vec<Difference> = ["master", "journalMode", "userVersion"]
+        .into_iter()
+        .filter_map(|key| part(key.to_owned(), expected.get(key), actual.get(key)))
+        .collect();
+    out.extend(names.iter().filter_map(|name| {
+        let of = |dump: &Value| dump.get("tables").and_then(|t| t.get(name)).cloned();
+        part(
+            format!("tables.{name}"),
+            of(expected).as_ref(),
+            of(actual).as_ref(),
+        )
+    }));
+    out
 }

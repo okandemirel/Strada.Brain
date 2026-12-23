@@ -17,3 +17,8 @@ sb-replay.workspace = true
 
 [lints]
 workspace = true
+
+# The test binary is also the port's side of the crash run.
+[[test]]
+name = "crash"
+harness = false

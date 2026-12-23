@@ -16,7 +16,8 @@ export function dump(db) {
       `quote(${quoted(column)}) AS q${i}`,
       `hex(${quoted(column)}) AS h${i}`,
     ]);
-    const order = info.map((_, i) => `q${i}`).join(", ");
+    // `quote` stops at a NUL: rows alike up to there are told apart by their bytes.
+    const order = [...info.map((_, i) => `q${i}`), ...info.map((_, i) => `h${i}`)].join(", ");
     const rows = query(`SELECT ${columns.join(", ")} FROM ${quoted(name)} ORDER BY ${order}`);
     tables[name] = { info, rows };
   }

@@ -10,5 +10,9 @@ publish.workspace = true
 [dependencies]
 sb-js.workspace = true
 
+[dev-dependencies]
+# For the proofs of the tools only: the tools themselves link no database.
+sb-sqlite.workspace = true
+
 [lints]
 workspace = true

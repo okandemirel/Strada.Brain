@@ -5,8 +5,12 @@
 //! "message"}}]}`. What JSON cannot hold is `{"$js": "undefined" | "NaN" | "Infinity" |
 //! "-Infinity" | "-0"}`.
 
+pub mod crash;
 mod diff;
 pub mod schema;
+#[cfg(unix)]
+pub mod shadow;
+pub mod sink;
 mod temp;
 
 use std::collections::BTreeMap;
