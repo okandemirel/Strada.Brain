@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CommandHandler } from "./command-handler.js";
+import { TaskCheckpointStore } from "./task-checkpoint-store.js";
+import { TaskManager } from "./task-manager.js";
+import { TaskStorage } from "./task-storage.js";
+import { TaskStatus, type Task } from "./types.js";
+
+vi.mock("../utils/logger.js", () => {
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  return { getLoggerSafe: () => log, getLogger: () => log, createLogger: () => log };
+});
+
+const CHAT = "chat-1";
+
+let dir: string;
+let storage: TaskStorage;
+let checkpoints: TaskCheckpointStore;
+let manager: TaskManager;
+let handler: CommandHandler;
+const said: string[] = [];
+const orchestrator = {
+  continueFromCheckpoint: vi.fn(async () => ({ status: "resumed" as const })),
+  resubmitBlockedTask: vi.fn(async () => ({ status: "submitted" as const })),
+};
+
+function task(id: string, status: TaskStatus, over: Partial<Task> = {}): Task {
+  const row: Task = {
+    id: id as Task["id"], chatId: CHAT, channelType: "cli", title: id, status, prompt: "Build the invoice page",
+    progress: [], createdAt: Date.now(), updatedAt: Date.now(), ...over,
+  };
+  storage.save(row);
+  return row;
+}
+
+async function checkpoint(taskId: string, timestamp = Date.now()): Promise<void> {
+  await checkpoints.save({
+    taskId, chatId: CHAT, timestamp, stage: "provider_failed", lastUserMessage: "Build the invoice page", touchedFiles: [],
+  });
+}
+
+const BY_HAND: Array<[string, () => Promise<unknown>]> = [
+  ["/continue", () => handler.handle(CHAT, "continue", [])],
+  ["/retry", () => handler.handle(CHAT, "retry", [])],
+  ["a plain 'devam et'", () => handler.tryHandleImplicitRecovery(CHAT, "devam et")],
+  ["a budget sentence", () => handler.tryHandleImplicitRecovery(CHAT, "budget 500k")],
+];
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "checkpoint-replay-"));
+  storage = new TaskStorage(join(dir, "tasks.db"));
+  storage.initialize();
+  checkpoints = new TaskCheckpointStore(join(dir, "checkpoints.db"));
+  checkpoints.initialize();
+  manager = new TaskManager(storage, { resumeConversation: vi.fn() } as never);
+  said.length = 0;
+  orchestrator.continueFromCheckpoint.mockClear();
+  orchestrator.resubmitBlockedTask.mockClear();
+  const channel = {
+    sendText: vi.fn(async (_chat: string, text: string) => { said.push(text); }),
+    sendMarkdown: vi.fn(async (_chat: string, text: string) => { said.push(text); }),
+  };
+  handler = new CommandHandler(manager, channel as never);
+  handler.setTaskCheckpointStore(checkpoints);
+  handler.setOrchestrator(orchestrator as never);
+  handler.setUnifiedBudgetManager({ updateConfig: vi.fn() } as never);
+});
+
+afterEach(() => {
+  checkpoints.close();
+  storage.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe("a task that is still running is not replayed", () => {
+  it.each(BY_HAND)("%s reports the running task instead", async (_case, ask) => {
+    task("task_live", TaskStatus.executing);
+    await checkpoint("task_live");
+
+    await ask();
+
+    expect(orchestrator.continueFromCheckpoint).not.toHaveBeenCalled();
+    expect(said.join("\n")).toContain("task_live");
+    expect(said.join("\n")).toContain("executing");
+    expect(await checkpoints.loadByTaskId("task_live")).not.toBeNull();
+  });
+
+  it("the same for a step of a running supervised task", async () => {
+    task("task_live", TaskStatus.executing);
+    await checkpoint("task_live:node_2");
+    await handler.handle(CHAT, "continue", []);
+    expect(orchestrator.continueFromCheckpoint).not.toHaveBeenCalled();
+  });
+
+  it("the same when the retry of an older checkpoint is what is running", async () => {
+    task("task_old", TaskStatus.blocked, { createdAt: 1 });
+    task("task_retry", TaskStatus.pending, { parentId: "task_old" as Task["id"] });
+    await checkpoint("task_old");
+    await handler.handle(CHAT, "retry", []);
+    expect(orchestrator.continueFromCheckpoint).not.toHaveBeenCalled();
+    expect(said.join("\n")).toContain("task_retry");
+  });
+
+  it("/retry without a checkpoint does not resubmit a task whose later attempt is running", async () => {
+    task("task_old", TaskStatus.blocked, { createdAt: 1 });
+    task("task_retry", TaskStatus.executing, { parentId: "task_old" as Task["id"] });
+    await handler.handle(CHAT, "retry", []);
+    expect(orchestrator.resubmitBlockedTask).not.toHaveBeenCalled();
+  });
+
+  it("still replays a blocked task, and an interactive run that has no task row", async () => {
+    task("task_blocked", TaskStatus.blocked);
+    await checkpoint("task_blocked", 1);
+    await handler.handle(CHAT, "continue", []);
+    await checkpoint("taskrun_interactive", 2);
+    await handler.handle(CHAT, "continue", []);
+    expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledTimes(2);
+  });
+});

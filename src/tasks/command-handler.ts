@@ -20,7 +20,7 @@ import type { ExecutionTrace, PhaseOutcome, PhaseScore, RoutingDecision } from "
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import type { TaskCheckpointStore, PendingTaskCheckpoint } from "./task-checkpoint-store.js";
 import { parseRecoveryIntent } from "./orchestrator-intent-parser.js";
-import { describeResumeFailure, formatCheckpointStage, truncate } from "./checkpoint-replay.js";
+import { describeResumeFailure, formatCheckpointStage, runningAttempt, stillRunningNotice, truncate } from "./checkpoint-replay.js";
 import type { IVault } from "../vault/vault.interface.js";
 import type { VaultRegistry } from "../vault/vault-registry.js";
 import { ShellExecTool } from "../agents/tools/shell-exec.js";
@@ -1711,6 +1711,7 @@ export class CommandHandler {
         );
         return;
       }
+      if (await this.refuseWhileRunning(chatId, blocked.id)) return;
       await this.channel.sendText(
         chatId,
         `No checkpoint stored — resubmitting blocked task \`${blocked.id}\` from its original prompt.`,
@@ -1726,6 +1727,8 @@ export class CommandHandler {
       }
       return;
     }
+
+    if (await this.refuseWhileRunning(chatId, cp.taskId)) return;
 
     const stageLabel = formatCheckpointStage(cp.stage);
     const touched = cp.touchedFiles.length > 0
@@ -1878,6 +1881,7 @@ export class CommandHandler {
     }
 
     if ((intent.kind === "retry" || intent.kind === "resume") && intent.confidence >= MIN_CONFIDENCE) {
+      if (await this.refuseWhileRunning(chatId, cp.taskId)) return true;
       await this.channel.sendMarkdown(chatId, "▶️ Resuming last task...");
       await this.triggerCheckpointResume(chatId, cp.taskId, userId);
       return true;
@@ -1897,7 +1901,7 @@ export class CommandHandler {
     userId?: string,
   ): Promise<void> {
     const orchestrator = this.orchestratorRef;
-    if (!orchestrator) return;
+    if (!orchestrator || (await this.refuseWhileRunning(chatId, taskId))) return;
     // Forward userId for the orchestrator's ownership guard. Undefined is
     // passed through verbatim so legacy / unknown-caller paths still work.
     const resumeRes = await orchestrator.continueFromCheckpoint(chatId, { taskId, userId });
@@ -1910,6 +1914,13 @@ export class CommandHandler {
         `Could not resume automatically. ${mapped} Type /retry to try again.`,
       );
     }
+  }
+
+  /** True, with the chat told why, when replaying this run would start a second copy of it. */
+  private async refuseWhileRunning(chatId: string, runId: string): Promise<boolean> {
+    const running = runningAttempt(this.taskManager, runId);
+    if (running) await this.channel.sendText(chatId, stillRunningNotice(running));
+    return running !== null;
   }
 
   // ─── Formatting ─────────────────────────────────────────────────────────────

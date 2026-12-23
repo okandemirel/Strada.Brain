@@ -2,6 +2,34 @@
  * Replaying a checkpoint by hand (`/retry`, `/continue`, a plain "continue"):
  * what the chat is told, and whether the replay may run at all.
  */
+import { ACTIVE_STATUSES, type Task, type TaskId } from "./types.js";
+
+/** The task reads a replay needs. Optional: a runtime without them replays as before. */
+export interface ReplayTasks {
+  getStatus?(taskId: TaskId): Task | null;
+  findLineageRootId?(taskId: TaskId): TaskId | null;
+  findLatestLineageTask?(rootId: TaskId): Task | null;
+}
+
+/** The newest attempt of the task a run id belongs to; null for a run no task row backs. */
+export function latestAttempt(tasks: ReplayTasks, runId: string): Task | null {
+  // A supervised step checkpoints as `<taskId>:<nodeId>`.
+  const owner = runId.split(":", 1)[0] as TaskId;
+  const row = tasks.getStatus?.(owner) ?? null;
+  if (!row) return null;
+  return tasks.findLatestLineageTask?.(tasks.findLineageRootId?.(owner) ?? owner) ?? row;
+}
+
+/** The attempt that is running (or parked to run) right now, which a replay would duplicate. */
+export function runningAttempt(tasks: ReplayTasks, runId: string): Task | null {
+  const latest = latestAttempt(tasks, runId);
+  return latest && ACTIVE_STATUSES.has(latest.status) ? latest : null;
+}
+
+export function stillRunningNotice(task: Task): string {
+  return `Task \`${task.id}\` is ${task.status} — it was not started a second time. /cancel ${task.id} stops it; /resume ${task.id} continues a paused one. / ` +
+    `Görev \`${task.id}\` hâlâ sürüyor (${task.status}); ikinci kez başlatılmadı.`;
+}
 
 export function formatCheckpointStage(stage: string): string {
   switch (stage) {
