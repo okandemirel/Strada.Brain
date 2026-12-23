@@ -229,5 +229,29 @@ for (const ignore of [null, ["**/dev"], ["*/dev"], ["../**/dev"]]) {
 for (const pattern of [".", "de?", "dev", "./dev"]) {
   for (const ignore of [null, ["dev"], ["/dev"], ["**/dev"]]) await run(pattern, "/", { ...plain, ignore });
 }
+// The globbing `rag/file-pattern.test.ts` holds its filter against: its tree, its patterns, and
+// the pair of patterns it makes of each. The filter itself belongs to its unit.
+const filtered = [
+  "Assets/Scripts/Combat/Damage.cs", "Assets/Scripts/UI/Hud.cs", "Assets/Hud.cs", "Assets/UI/Hud.cs",
+  "Packages/Core/Runtime/Bus.cs", "Assets/Shaders/Toon.shader", "Damage.cs", "Assets/.hidden/Secret.cs",
+  ".github/workflows/ci.yml", "Assets/Scripts/Combat/Sub/Deep.cs", "Assets/{a}.cs", "Assets/.env",
+];
+mkdirSync(join(base, "pattern"));
+for (const file of filtered) {
+  mkdirSync(join(base, "pattern", file, ".."), { recursive: true });
+  writeFileSync(join(base, "pattern", file), "");
+}
+record.case("tree pattern", "tree", [filtered, [], [], "pattern"], () => true);
+for (const pattern of [
+  "**/Combat/**", "Assets/**/*.cs", "Assets/Scripts/Combat", "Assets/Scripts/Combat/",
+  "**/*.cs", "*.cs", "Assets/*/Hud.cs", "**/*.{cs,shader}", "{Assets,Packages}/**/*.cs",
+  "Assets/Scripts/[CU]*/**", "Assets/Scripts/[!C]*/*.cs", "Assets/Scripts/[A-D]*/*", "**/Dam?ge.cs",
+  "**/*Damage*", "Assets/**/Combat/*.cs", "./Assets/**", "**", "**/.hidden/**", "**/.*",
+  "Assets/Scripts/Combat/Damage.cs", "**/combat/**", "ASSETS/**/*.CS", "**/ui/*", "Assets/{Scripts/UI,Shaders}",
+  "**/{a}.cs", "#*", "!Assets/**",
+]) {
+  const whole = pattern.replace(/\/+$/, "").replace(/(\/\*\*)+$/, "") || pattern;
+  await run([whole, `${whole}/**`], "", { ...plain, nodir: true }, "pattern");
+}
 rmSync(base, { recursive: true, force: true });
 record.write();

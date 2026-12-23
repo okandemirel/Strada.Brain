@@ -105,7 +105,7 @@ fn walks_as_glob_walks() {
     let base = temp.path();
     let cases = load(&fixture).unwrap_or_else(|e| panic!("{e}"));
     let trees: Vec<&Case> = cases.iter().filter(|c| c.op == "tree").collect();
-    assert_eq!(trees.len(), 2);
+    assert_eq!(trees.len(), 3);
     for tree in trees {
         let args = tree.input.as_array().unwrap_or_default();
         build(Path::new(&tree_of(&base, args.get(3))), tree);
@@ -138,5 +138,5 @@ fn walks_as_glob_walks() {
             op => Outcome::error("unknown", op),
         }
     });
-    assert!(report.total > 2250, "{}", report.total);
+    assert!(report.total > 2280, "{}", report.total);
 }
