@@ -25,6 +25,7 @@ import { DelegationManager } from "../../multi/delegation/delegation-manager.js"
 import type { DelegationConfig, ModelTier } from "../../multi/delegation/delegation-types.js";
 import { TierRouter } from "../../multi/delegation/tier-router.js";
 import { ProviderHealthRegistry } from "../provider-health.js";
+import { ProviderPreferenceStore } from "../provider-preferences.js";
 import { installModelBenches, rosterBenches } from "./chain-model-failure.js";
 import { delegationModelChoice } from "./delegation-model-choice.js";
 import { ModelChooser } from "./model-chooser.js";
@@ -186,10 +187,24 @@ async function delegate(sub: DelegationManager, type = "file_summary"): Promise<
     mode: "sync",
     toolContext: { projectPath: join(dir, "project"), workingDirectory: dir, readOnly: false } as never,
   });
-  console.log("SENT", sent.join(","), result.content.slice(0,80));
   expect(result.content).toContain(answer);
   return sent.slice(from);
 }
+
+it("a delegation closes the preferences database it opened, whether its run succeeds or fails", async () => {
+  const opened = vi.spyOn(ProviderPreferenceStore.prototype, "initialize");
+  const closed = vi.spyOn(ProviderPreferenceStore.prototype, "close");
+  cleanups.push(() => vi.restoreAllMocks());
+  installSelection();
+
+  await delegate(manager());
+  expect(closed.mock.contexts).toEqual(opened.mock.contexts);
+
+  broken.add("own-model").add("new-model");
+  await delegate(manager()).catch(() => {});
+  expect(opened.mock.calls.length).toBeGreaterThan(1);
+  expect(new Set(closed.mock.contexts)).toEqual(new Set(opened.mock.contexts));
+}, 60_000);
 
 describe("a delegated sub-agent's model", () => {
   it("is the tier's while nothing is measured better", async () => {

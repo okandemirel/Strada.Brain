@@ -1114,10 +1114,10 @@ export class DelegationManager {
       } else {
         await workspaceLease?.release().catch(() => {});
       }
-      // The delegate's entry in the shared store is per-run: drop it with the
-      // run, or every delegation leaves one behind for the daemon's lifetime.
+      // Per run: its store entry, and its connection to the preferences database.
       this.opts.authorizedPathsStore?.delete(delegateChatId);
       await delegateOrchestrator?.dispose();
+      providerManager.shutdown();
       this.cleanup(subAgentId);
       markSettled();
     }
