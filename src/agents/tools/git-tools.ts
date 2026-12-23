@@ -44,12 +44,17 @@ function scrubCredentials(text: string): string {
   return text.replace(CREDENTIAL_URL_PATTERN, "$1[REDACTED]$2");
 }
 
-async function runGit(args: string[], cwd: string): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+/**
+ * `signal` is passed for commit and push only: they run hooks and reach remotes.
+ * Killing a checkout or a stash half way would leave the working tree in between.
+ */
+async function runGit(args: string[], cwd: string, signal?: AbortSignal): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const result = await runProcess({
     command: "git",
     args,
     cwd,
     timeoutMs: GIT_TIMEOUT_MS,
+    signal,
     // Default-deny environment, as for shell_exec: git runs the repository's
     // hooks (and filters), which must not inherit this process's provider
     // keys and bot tokens. See shell-env-policy.ts.
@@ -428,7 +433,7 @@ export class GitCommitTool implements ITool {
     }
 
     // Commit
-    const commitResult = await runGit(["commit", "-m", message], context.projectPath);
+    const commitResult = await runGit(["commit", "-m", message], context.projectPath, context.signal);
     if (commitResult.exitCode !== 0) {
       return {
         content: `Error: commit failed\n${commitResult.stderr}\n${commitResult.stdout}`,
@@ -642,7 +647,7 @@ export class GitPushTool implements ITool {
     args.push(remoteCheck.value);
     if (refspec) args.push(refspec);
 
-    const result = await runGit(args, context.projectPath);
+    const result = await runGit(args, context.projectPath, context.signal);
     if (result.exitCode !== 0) {
       return { content: `Error: push failed\n${result.stderr}`, isError: true };
     }

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { ShellExecTool } from "./shell-exec.js";
@@ -330,5 +330,14 @@ describe("the shell applies the same sensitive-path blocklist as the file tools 
     const result = await tool.execute({ command: "cat .env" }, { projectPath: process.cwd(), workingDirectory: process.cwd(), readOnly: false } as never);
     expect(result.isError).toBe(true);
     expect(result.content).toContain("sensitive path (.env)");
+  });
+});
+
+describe("a cancelled run", () => {
+  it("does not leave the command running: shell_exec is handed the run's signal", async () => {
+    const result = await tool.execute({ command: "echo ran > marker.txt" }, { ...ctx, signal: AbortSignal.abort() });
+
+    expect(result.isError).toBe(true);
+    await expect(stat(join(tempDir, "marker.txt"))).rejects.toThrow();
   });
 });

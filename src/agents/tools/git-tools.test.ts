@@ -851,3 +851,39 @@ describe("git path arguments accept the Windows separator (TLS-15)", () => {
     expect(ref.content).toContain("invalid characters");
   });
 });
+
+// A commit or a push runs the repository's hooks and may talk to a remote: a
+// cancel has to stop it, not wait it out.
+describe("a cancelled run stops git commit and git push", () => {
+  const rev = (cwd: string, ref: string): string =>
+    execFileSync("git", ["rev-parse", ref], { cwd, env: gitEnv, encoding: "utf8" }).trim();
+
+  it("does not commit", async () => {
+    await writeFile(join(tempDir, "file.txt"), "changed\n");
+    const head = rev(tempDir, "HEAD");
+
+    const result = await new GitCommitTool().execute(
+      { message: "late", files: ["file.txt"] },
+      { ...ctx, signal: AbortSignal.abort() },
+    );
+
+    expect(result.isError).toBe(true);
+    expect(rev(tempDir, "HEAD")).toBe(head);
+  });
+
+  it("does not push", async () => {
+    const remote = await mkdtemp(join(tmpdir(), "git-remote-"));
+    try {
+      execFileSync("git", ["init", "--bare", remote], { env: gitEnv, stdio: "pipe" });
+      git(`remote add origin "${remote}"`);
+
+      const branch = execFileSync("git", ["branch", "--show-current"], { cwd: tempDir, env: gitEnv, encoding: "utf8" }).trim();
+      const result = await new GitPushTool().execute({ branch }, { ...ctx, signal: AbortSignal.abort() });
+
+      expect(result.isError).toBe(true);
+      expect(execFileSync("git", ["for-each-ref"], { cwd: remote, env: gitEnv, encoding: "utf8" })).toBe("");
+    } finally {
+      await rm(remote, { recursive: true, force: true });
+    }
+  });
+});

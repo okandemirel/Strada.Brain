@@ -11,8 +11,8 @@
  * stdout pipe open, and 'close' waits on the pipe.
  */
 
-import { describe, it, expect } from "vitest";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { describe, it, expect, vi } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runProcess } from "./process-runner.js";
@@ -292,4 +292,60 @@ describe("output past the capture cap", () => {
     expect(result.stdoutDropped).toBe(0);
     expect(result.stderrDropped).toBe(0);
   });
+});
+
+describe("a cancelled command", () => {
+  const WAITS = 'require("fs").writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)';
+
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it("is killed, and reported as cancelled rather than as a timeout", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "strada-cancel-"));
+    const pidFile = join(dir, "pid");
+    const controller = new AbortController();
+    try {
+      const running = runProcess({
+        command: process.execPath,
+        args: ["-e", WAITS, pidFile],
+        cwd: process.cwd(),
+        timeoutMs: 15_000,
+        signal: controller.signal,
+      });
+      await vi.waitFor(() => expect(readFileSync(pidFile, "utf8")).not.toBe(""), { timeout: 10_000 });
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      controller.abort();
+      const result = await running;
+
+      expect(result).toMatchObject({ cancelled: true, timedOut: false, exitCode: 130 });
+      expect(result.stderr).toContain("cancelled");
+      await vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout: 5_000 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it("is never started when the run is already cancelled", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "strada-cancel-"));
+    const pidFile = join(dir, "pid");
+    try {
+      const result = await runProcess({
+        command: process.execPath,
+        args: ["-e", 'require("fs").writeFileSync(process.argv[1], "ran")', pidFile],
+        cwd: process.cwd(),
+        timeoutMs: 15_000,
+        signal: AbortSignal.abort(),
+      });
+      expect(result.cancelled).toBe(true);
+      expect(existsSync(pidFile)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

@@ -306,6 +306,7 @@ export class ShellExecTool implements ITool {
         cwd,
         timeoutMs,
         env: childEnv,
+        signal: context.signal,
       });
       const stale = await dotnet?.settle(result);
       const body = stale ? `${stale}\n\n${formatResult(command, result)}` : formatResult(command, result);

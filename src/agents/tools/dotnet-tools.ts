@@ -15,12 +15,14 @@ function run(
   args: string[],
   cwd: string,
   timeoutMs: number,
+  signal?: AbortSignal,
 ) {
   return runProcess({
     command,
     args,
     cwd,
     timeoutMs,
+    signal,
     // Default-deny environment, as for shell_exec: build and test run the
     // project's own MSBuild targets and test code, which must not inherit
     // this process's provider keys and bot tokens. See shell-env-policy.ts.
@@ -366,7 +368,7 @@ export class DotnetBuildTool implements ITool {
     // Verbosity for parseable output
     args.push("-v", "minimal");
 
-    const result = await run("dotnet", args, context.projectPath, BUILD_TIMEOUT_MS);
+    const result = await run("dotnet", args, context.projectPath, BUILD_TIMEOUT_MS, context.signal);
 
     const combined = result.stdout + "\n" + result.stderr;
     const parsed = parseBuildOutput(combined);
@@ -661,7 +663,7 @@ export class DotnetTestTool implements ITool {
     args.push("--logger", "trx", "--results-directory", resultsDir);
 
     try {
-      const result = await run("dotnet", args, context.projectPath, TEST_TIMEOUT_MS);
+      const result = await run("dotnet", args, context.projectPath, TEST_TIMEOUT_MS, context.signal);
       const combined = result.stdout + "\n" + result.stderr;
       const { reports, unreadable } = await readTrxReports(resultsDir);
       // A run that built is a build: a clean exit leaves bin/ current, and a

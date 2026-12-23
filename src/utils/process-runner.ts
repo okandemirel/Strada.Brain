@@ -11,6 +11,8 @@ export interface RunOptions {
   timeoutMs: number;
   env?: Record<string, string | undefined>;
   maxOutput?: number;
+  /** The run's cancel signal: an abort kills the command and everything it started. */
+  signal?: AbortSignal;
 }
 
 export interface RunResult {
@@ -26,7 +28,11 @@ export interface RunResult {
    */
   stdoutDropped: number;
   stderrDropped: number;
+  /** True when the run's signal stopped the command (exit code 130). */
+  cancelled?: boolean;
 }
+
+const CANCELLED_NOTE = "[cancelled: the run was stopped; the command and everything it started were killed]";
 
 /**
  * How a timeout reaches the command AND everything it started.
@@ -120,17 +126,25 @@ function createStreamCapture(maxOutput: number): {
 }
 
 /**
- * Spawn a child process, capture stdout/stderr, enforce timeout.
+ * Spawn a child process, capture stdout/stderr, enforce timeout and cancel.
  * Shared by shell-exec, git-tools, and dotnet-tools.
  */
 export function runProcess(opts: RunOptions): Promise<RunResult> {
   const maxOutput = opts.maxOutput ?? DEFAULT_MAX_OUTPUT;
+
+  if (opts.signal?.aborted) {
+    return Promise.resolve({
+      stdout: "", stderr: "[cancelled: the run was stopped before the command started]",
+      stdoutDropped: 0, stderrDropped: 0, exitCode: 130, timedOut: false, cancelled: true, durationMs: 0,
+    });
+  }
 
   return new Promise((resolve) => {
     const start = Date.now();
     const stdout = createStreamCapture(maxOutput);
     const stderr = createStreamCapture(maxOutput);
     let timedOut = false;
+    let cancelled = false;
 
     const platform = process.platform;
     const child = spawn(opts.command, opts.args, {
@@ -199,11 +213,13 @@ export function runProcess(opts: RunOptions): Promise<RunResult> {
       clearTimeout(timer);
       if (killTimer) clearTimeout(killTimer);
       if (abandonTimer) clearTimeout(abandonTimer);
-      resolve(result);
+      opts.signal?.removeEventListener("abort", onAbort);
+      resolve(cancelled ? { ...result, exitCode: 130, cancelled, stderr: `${result.stderr}\n${CANCELLED_NOTE}`.trim() } : result);
     };
 
-    const timer = setTimeout(() => {
-      timedOut = true;
+    // A timeout and a cancel end the command the same way.
+    const stop = (): void => {
+      if (killTimer) return;
       killTree("SIGTERM");
       killTimer = setTimeout(() => killTree("SIGKILL"), 5000);
       // 'close' waits for the stdio pipes, and a process we failed to kill
@@ -214,11 +230,23 @@ export function runProcess(opts: RunOptions): Promise<RunResult> {
         finish({
           ...capped(),
           exitCode: 124,
-          timedOut: true,
+          timedOut,
           durationMs: Date.now() - start,
         });
       }, 8000);
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
     }, opts.timeoutMs);
+
+    const onAbort = (): void => {
+      cancelled = true;
+      clearTimeout(timer);
+      stop();
+    };
+    opts.signal?.addEventListener("abort", onAbort, { once: true });
 
     child.on("close", (code) => {
       finish({

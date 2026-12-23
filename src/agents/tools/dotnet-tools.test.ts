@@ -874,3 +874,17 @@ describe("dotnet tools spawn with the default-deny environment", () => {
     }
   });
 });
+
+describe("a cancelled run stops the dotnet process", () => {
+  it.each([
+    ["dotnet_build", new DotnetBuildTool()],
+    ["dotnet_test", new DotnetTestTool()],
+  ])("%s hands the run's signal to the process", async (_name, tool) => {
+    const controller = new AbortController();
+    vi.mocked(runProcess).mockClear();
+
+    await tool.execute({}, { ...ctx, signal: controller.signal });
+
+    expect(vi.mocked(runProcess).mock.calls.at(-1)![0].signal).toBe(controller.signal);
+  });
+});
