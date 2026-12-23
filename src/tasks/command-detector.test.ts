@@ -291,6 +291,7 @@ describe("a stop may name the task it stops", () => {
     "iptal et gorevi", "iptal et, teşekkürler", "iptal et şimdilik",
     "cancel it thanks", "cancel it, thank you", "cancel this", "cancel that task", "cancel the task, please",
     "cancel the current task for now", "cancel it for now, thanks",
+    "cancel it. thanks", "iptal et. teşekkürler", "cancel it! thank you",
   ])("reads %j as cancel", (text) => {
     expect(detectCommand(text)).toEqual({ type: "command", command: "cancel", args: [] });
   });
@@ -309,7 +310,7 @@ describe("a stop may name the task it stops", () => {
   it.each([
     "iptal et butonu ekle", "iptal et bunu ve yenisini yaz", "iptal et görevi listesinden sil",
     "cancel the task list feature", "cancel this order when the cart is empty", "cancel that subscription",
-    "pause this menu while the dialog is open", "thanks, cancel button is broken", "cancel task_1a2b3c4d task_5e6f7a8b",
+    "pause this menu while the dialog is open", "cancel it. add a logout button", "iptal et. sonra menüyü yaz", "thanks, cancel button is broken", "cancel task_1a2b3c4d task_5e6f7a8b",
   ])("but treats %j as a request", (text) => {
     expect(detectCommand(text).type).toBe("task_request");
   });

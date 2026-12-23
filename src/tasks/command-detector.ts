@@ -86,8 +86,8 @@ const ABOUT_THE_TASK = [
  * "cancel items older than a week" begin the same way and mean something else.
  */
 function action(phrase: string, extra = ""): RegExp {
-  const words = `(?:[\\s,]+(?:${extra ? `${POLITE}|${extra}` : POLITE}))*`;
-  return new RegExp(`^(?:${phrase})${words}(?:[\\s,]+(?<taskId>task_[\\w-]+)${words})?\\s*[.!]*$`, "iu");
+  const words = `(?:[\\s,.!]+(?:${extra ? `${POLITE}|${extra}` : POLITE}))*`;
+  return new RegExp(`^(?:${phrase})${words}(?:[\\s,.!]+(?<taskId>task_[\\w-]+)${words})?\\s*[.!]*$`, "iu");
 }
 
 // English "cancel"/"pause" alone is a word of too many requests: it needs what it stops.
