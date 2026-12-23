@@ -857,7 +857,7 @@ export class TaskManager extends EventEmitter {
   /** Mark a task as blocked with a checkpoint summary. */
   block(taskId: TaskId, result: string): void {
     const sanitizedResult = redactSecrets(stripVisibleProviderArtifacts(result));
-    this.storage.updateBlocked(taskId, sanitizedResult);
+    if (this.storage.updateBlocked(taskId, sanitizedResult) === false) return; // cancelled
     this.abortControllers.delete(taskId);
     this.blockAnnouncements.announce(taskId, sanitizedResult, "block");
     getLogger().warn("Task blocked", { taskId, resultLength: sanitizedResult.length });
@@ -875,7 +875,7 @@ export class TaskManager extends EventEmitter {
     if (!task) return;
     const existing = task.result?.trim() ?? "";
     const combined = `${existing}${existing ? "\n\n" : ""}${sanitizeSecrets(notice)}`;
-    this.storage.updateBlocked(taskId, combined);
+    if (this.storage.updateBlocked(taskId, combined) === false) return;
     this.blockAnnouncements.announce(taskId, combined, "notice");
     getLogger().info("Task notice appended", { taskId, noticeLength: notice.length });
   }

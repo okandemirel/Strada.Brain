@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { TaskManager } from "./task-manager.js";
+import { TaskStorage } from "./task-storage.js";
 import { TaskStatus } from "./types.js";
 import { createLogger } from "../utils/logger.js";
 
@@ -39,5 +43,39 @@ describe("cancelling a parked task", () => {
       expect(manager.cancel("task_1" as never)).toBe(false);
       expect(updates).toHaveLength(0);
     }
+  });
+});
+
+describe("a cancelled task stays cancelled", () => {
+  let dir: string;
+  let storage: TaskStorage;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cancel-stays-"));
+    storage = new TaskStorage(join(dir, "tasks.db"));
+    storage.initialize();
+  });
+  afterEach(() => {
+    storage.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["a block", (m: TaskManager) => m.block("task_c" as never, "Transient failure. Auto-retry 1/10 in ~30s.")],
+    ["a notice", (m: TaskManager) => m.appendTaskNotice("task_c" as never, "MISSION STOPPED — needs you.")],
+  ])("is not turned back into a blocked task by %s written afterwards", (_case, write) => {
+    storage.save({
+      id: "task_c" as never, chatId: "c", channelType: "cli", title: "t", status: TaskStatus.blocked,
+      prompt: "p", progress: [], createdAt: 1, updatedAt: 1,
+    });
+    const manager = new TaskManager(storage, { resumeConversation: vi.fn() } as never);
+    const announced = vi.fn();
+    manager.on("task:blocked", announced);
+
+    expect(manager.cancel("task_c" as never, { reason: "user" })).toBe(true);
+    write(manager);
+
+    expect(storage.load("task_c" as never)?.status).toBe(TaskStatus.cancelled);
+    expect(announced).not.toHaveBeenCalled();
   });
 });

@@ -232,9 +232,13 @@ export class TaskStorage {
     if (!systemInterrupted(error) && error !== SUPERSEDED_BY_RETRY) this.chatWork!.settle(id, "failed");
   }
 
-  updateBlocked(id: TaskId, result: string): void {
+  /**
+   * False when nothing was written: the task is cancelled, and a cancel is final. A block or a
+   * notice arriving late (a keep-alive re-parking) must not bring the task back.
+   */
+  updateBlocked(id: TaskId, result: string): boolean {
     this.ensureConnection();
-    this.getStmt("updateBlocked").run(result, TaskStatus.blocked, Date.now(), Date.now(), id);
+    return this.getStmt("updateBlocked").run(result, TaskStatus.blocked, Date.now(), Date.now(), id).changes > 0;
   }
 
   updateGoalRoot(id: TaskId, goalRootId: string): void {
@@ -619,7 +623,7 @@ export class TaskStorage {
       markSuperseded: `UPDATE tasks SET status = ?, cancel_reason = ? WHERE id = ? AND status = ?`,
       updateResult: `UPDATE tasks SET result = ?, status = ?, updated_at = ?, completed_at = ? WHERE id = ?`,
       updateError: `UPDATE tasks SET error = ?, status = ?, updated_at = ?, completed_at = ? WHERE id = ?`,
-      updateBlocked: `UPDATE tasks SET result = ?, status = ?, updated_at = ?, completed_at = ? WHERE id = ?`,
+      updateBlocked: `UPDATE tasks SET result = ?, status = ?, updated_at = ?, completed_at = ? WHERE id = ? AND status != 'cancelled'`,
       updateGoalRoot: `UPDATE tasks SET goal_root_id = ?, updated_at = ? WHERE id = ?`,
       listByChatId: `SELECT * FROM tasks WHERE chat_id = ? ORDER BY created_at DESC LIMIT ?`,
       findOpenQuestion: `SELECT q.* FROM (
