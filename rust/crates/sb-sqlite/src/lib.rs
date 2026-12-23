@@ -5,6 +5,7 @@
 mod code_names;
 mod error;
 mod maintenance;
+mod observe;
 mod open;
 mod pragmas;
 mod query;
@@ -15,6 +16,7 @@ pub use maintenance::{
     MAINTENANCE_LOCK_FILE, MaintenanceExclusion, acquire_maintenance_exclusion,
     assert_no_maintenance_exclusion, current_strada_home, make_dirs,
 };
+pub use observe::on_statement;
 pub use open::open_database;
 pub use pragmas::{SqliteProfile, configure_sqlite_pragmas, validate_and_repair_sqlite};
 pub use query::{all, check, exec, get, pragma, run};

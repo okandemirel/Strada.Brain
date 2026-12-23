@@ -43,5 +43,6 @@ pub fn open_database(filename_given: &str) -> Result<Connection, DbError> {
     })?;
     connection.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
     connection.set_prepared_statement_cache_capacity(STATEMENT_CACHE);
+    crate::observe::watch(&connection);
     Ok(connection)
 }

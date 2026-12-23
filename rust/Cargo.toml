@@ -29,7 +29,7 @@ libc = "0.2"
 # Pinned to the SQLite that better-sqlite3 12.10.1 bundles (3.53.2): 3.55.0 keeps -0.0 as a
 # REAL in an INTEGER column, and both processes use one file.
 libsqlite3-sys = "=0.38.1"
-rusqlite = { version = "=0.40.0", default-features = false, features = ["bundled", "cache"] }
+rusqlite = { version = "=0.40.0", default-features = false, features = ["bundled", "cache", "trace"] }
 ryu-js = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
