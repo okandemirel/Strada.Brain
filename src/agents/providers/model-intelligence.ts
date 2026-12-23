@@ -35,7 +35,8 @@ import {
   safeTextParse,
 } from "./selection/model-feeds.js";
 import { evidencedPrice, ModelFactsStore } from "./selection/model-facts.js";
-import { seatPrice } from "./selection/seat-price.js";
+import { seatFacts, seatPrice } from "./selection/seat-price.js";
+import { installModelShapeLookup } from "./selection/model-shape.js";
 import { installModelPriceLookup, type ModelRates } from "../../common/cost-model.js";
 
 // Re-export RefreshResult so existing consumers of this module are unaffected
@@ -463,9 +464,14 @@ export class ModelIntelligenceService {
       this.prepareStatements();
       this.facts.attach(this.db);
       this.loadFromDb();
-      // Self-installed, so no construction site can forget it. The lookup reads
+      // Self-installed, so no construction site can forget them. The lookups read
       // the live facts, so a later refresh reaches providers already built.
-      this.uninstallLookups = installModelPriceLookup((provider, model) => this.getSeatPrice(provider, model));
+      const uninstallPrice = installModelPriceLookup((provider, model) => this.getSeatPrice(provider, model));
+      const uninstallShape = installModelShapeLookup((seat, model) => seatFacts(seat, model, this.facts));
+      this.uninstallLookups = () => {
+        uninstallPrice();
+        uninstallShape();
+      };
 
       logger.info("ModelIntelligence initialized", {
         cachedModels: this.models.size,

@@ -12,6 +12,7 @@ import type { TokenUsage } from "./provider-core.interface.js";
 import { LostUsage, forgetBilledUsage } from "./lost-usage.js";
 import { supportsStreaming } from "./provider.interface.js";
 import { billedChat } from "./billed-call.js";
+import { chainCapabilities } from "./selection/model-shape.js";
 import { getLogger } from "../../utils/logger.js";
 import { usageFields } from "./provider-call-log.js";
 import { ProviderHealthRegistry } from "./provider-health.js";
@@ -266,7 +267,7 @@ interface AttemptControl {
  */
 export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
   readonly name: string;
-  readonly capabilities: ProviderCapabilities;
+  declare readonly capabilities: ProviderCapabilities; // computed: chainCapabilities
   private readonly providers: IAIProvider[];
   /**
    * Per-attempt first-response hard timeout (ms); 0 disables it. A provider that
@@ -316,18 +317,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
     this.onModelUnresponsive = options.onModelUnresponsive;
     this.onModelResponsive = options.onModelResponsive;
     this.name = `chain(${providers.map((p) => p.name).join("→")})`;
-    // Aggregate capabilities - use primary provider's limits where sensible
-    this.capabilities = {
-      maxTokens: providers[0]!.capabilities.maxTokens,
-      streaming: providers.some((p) => p.capabilities.streaming),
-      structuredStreaming: providers.some((p) => p.capabilities.structuredStreaming),
-      toolCalling: providers.every((p) => p.capabilities.toolCalling),
-      vision: providers.some((p) => p.capabilities.vision),
-      systemPrompt: providers.every((p) => p.capabilities.systemPrompt),
-      contextWindow: Math.max(...providers.map(p => p.capabilities.contextWindow ?? 0)),
-      thinkingSupported: providers.some(p => p.capabilities.thinkingSupported),
-      specialFeatures: [...new Set(providers.flatMap(p => p.capabilities.specialFeatures ?? []))],
-    };
+    chainCapabilities(this as { capabilities: ProviderCapabilities }, providers);
   }
 
   /**

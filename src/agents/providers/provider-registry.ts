@@ -1,5 +1,5 @@
 import type { IAIProvider } from "./provider.interface.js";
-import { ClaudeProvider } from "./claude.js";
+import { ClaudeProvider, DEFAULT_CLAUDE_MODEL } from "./claude.js";
 import { OpenAIProvider } from "./openai.js";
 import type { AnthropicAuthMode, OpenAIAuthMode } from "../../config/config.js";
 import { OllamaProvider } from "./ollama.js";
@@ -19,6 +19,7 @@ import { createHash } from "node:crypto";
 import { getLogger } from "../../utils/logger.js";
 import { hasAnthropicSubscriptionCredential, hasOpenAISubscriptionCredential } from "./subscription-credential.js";
 import { recordSeatEndpoint } from "./selection/seat-price.js";
+import { overlayModelShape } from "./selection/model-shape.js";
 
 /**
  * Maps provider names to their dedicated class constructors.
@@ -169,9 +170,24 @@ export interface ProviderCredential {
 export type ProviderCredentialMap = Record<string, ProviderCredential | undefined>;
 
 /**
- * Build a provider from configuration.
+ * Build a provider from configuration, its request shape narrowed by what is
+ * known about the model it will ask for.
  */
 export function createProvider(config: ProviderConfig): IAIProvider {
+  const provider = buildProvider(config);
+  const { name } = config;
+  // A ChatGPT subscription sends its own pinned model, not the one configured
+  // here, so there is nothing known to lay over it.
+  if (name === "openai" && hasOpenAISubscriptionCredential(config)) return provider;
+  const claude = name === "claude" || name === "anthropic";
+  const model =
+    config.model
+    ?? (claude ? DEFAULT_CLAUDE_MODEL : name === "ollama" ? "llama3.3" : PROVIDER_PRESETS[name]?.defaultModel ?? "gpt-4o");
+  overlayModelShape(provider, name, model, claude);
+  return provider;
+}
+
+function buildProvider(config: ProviderConfig): IAIProvider {
   const { name } = config;
 
   if (name === "claude" || name === "anthropic") {

@@ -52,6 +52,20 @@ function spellings(model: string): string[] {
   return undated === model ? [model] : [model, undated];
 }
 
+/** What the feeds state about `model` on this seat. */
+export function seatFacts(
+  seat: string,
+  model: string,
+  facts: { get(feedProvider: string, model: string): ModelFacts | undefined },
+): ModelFacts | undefined {
+  const feedProvider = feedProviderForSeat(seat);
+  for (const id of spellings(model)) {
+    const listed = facts.get(feedProvider, id);
+    if (listed) return listed;
+  }
+  return undefined;
+}
+
 export function seatPrice(
   seat: string,
   model: string,
@@ -61,11 +75,8 @@ export function seatPrice(
   const key = providerRecordKey(seat);
   if (isFreeModelId(model) || LOCAL_PROVIDERS.has(key) || isFlatFeeProvider(key)) return { input: 0, output: 0 };
 
-  const feedProvider = feedProviderForSeat(key);
-  for (const id of spellings(model)) {
-    const listed = facts.get(feedProvider, id);
-    if (listed) return rates(listed);
-  }
+  const listed = seatFacts(key, model, facts);
+  if (listed) return rates(listed);
 
   // The static rows name OpenCode once, whichever account the seat is.
   const family = OPENCODE_SEAT.test(key) ? "opencode" : key;
