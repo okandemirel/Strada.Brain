@@ -84,12 +84,12 @@ export function judgedOutcome(outcome: PhaseOutcome): boolean | undefined {
   if (!isWork(outcome) || outcome.awaitsOwner) return undefined;
   if (outcome.status === "approved") return true;
   if (outcome.status === "replanned" || outcome.status === "blocked") return false;
-  // A synthesis fails either on what the model said or on the call itself (an
-  // outage, a quota, a refusal). Only an answered call has output tokens.
-  if (outcome.status === "failed" && outcome.source === "synthesis" && (outcome.telemetry?.outputTokens ?? 0) > 0) {
-    return false;
-  }
-  return undefined;
+  if (outcome.status !== "failed") return undefined;
+  // A worker phase is "failed" when the model's own draft says the work did not
+  // succeed; a call that never answered records nothing there. A synthesis also
+  // fails on the call itself (an outage, a quota, a refusal), and only an
+  // answered one has output tokens.
+  return outcome.source !== "synthesis" || (outcome.telemetry?.outputTokens ?? 0) > 0 ? false : undefined;
 }
 
 interface Worker {

@@ -104,14 +104,21 @@ describe("what counts as a verdict", () => {
     expect(counts()).toEqual(one(1, 1));
   });
 
-  it("records nothing when the call itself failed, and a failure when the model answered nothing usable", () => {
+  it("records nothing when the synthesis call itself failed, and a failure when the model answered nothing usable", () => {
     const { outcome, counts } = setup();
 
     outcome({ run: "outage", source: "synthesis", phase: "synthesis", role: "synthesizer", status: "failed" });
-    outcome({ run: "executing", status: "failed", outputTokens: 5 });
     expect(counts()).toEqual([]);
 
     outcome({ run: "empty", source: "synthesis", phase: "synthesis", role: "synthesizer", status: "failed", outputTokens: 5 });
+    expect(counts()).toEqual(one(0, 1));
+  });
+
+  it("records a failure when a worker's own answer says the work did not succeed, whatever usage its path carried", () => {
+    const { outcome, counts } = setup();
+
+    outcome({ run: "gave-up", status: "failed" });
+
     expect(counts()).toEqual(one(0, 1));
   });
 
