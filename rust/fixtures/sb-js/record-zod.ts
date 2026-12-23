@@ -641,4 +641,8 @@ for (const fn of ["id", "float", "int", "number", "trimmed", "bool:true", "bool:
   fixed(`bare ${fn}`, { t: "transform", fn }, unlike);
   fixed(`keyed ${fn}`, O({ a: { t: "transform", fn } }), [{}, { a: 1 }, { a: undefined }, { a: " x " }]);
 }
+// A key that UTF-8 cannot hold, as a step of an issue's path.
+fixed("lonePath", R(S(), N()), [{ [lone]: "x" }, { [`a${lone}b`]: "x", "\udc00": "y" }]);
+fixed("lonePathKey", R(S(["min", 2, null]), N()), [{ [lone]: 1 }, { "\udc00": "x" }]);
+fixed("lonePathNested", O({ a: R(S(), N()) }, "strict"), [{ a: { [lone]: "x" }, [lone]: 1 }]);
 record.write();

@@ -7660,5 +7660,13 @@
 {"name":"keyed json 0","op":"parse","in":["keyed json",{}],"ok":{"ok":{"a":[0.15,0.25,0.15,0.3,0.15]}}},
 {"name":"keyed json 1","op":"parse","in":["keyed json",{"a":1}],"ok":{"ok":{"a":1}}},
 {"name":"keyed json 2","op":"parse","in":["keyed json",{"a":{"$js":"undefined"}}],"ok":{"ok":{"a":[0.15,0.25,0.15,0.3,0.15]}}},
-{"name":"keyed json 3","op":"parse","in":["keyed json",{"a":" x "}],"ok":{"ok":{"a":[0.15,0.25,0.15,0.3,0.15]}}}
+{"name":"keyed json 3","op":"parse","in":["keyed json",{"a":" x "}],"ok":{"ok":{"a":[0.15,0.25,0.15,0.3,0.15]}}},
+{"name":"schema lonePath","op":"schema","in":["lonePath",{"t":"record","k":{"t":"string","c":[]},"of":{"t":"string","c":[]}}],"ok":null},
+{"name":"lonePath 0","op":"parse","in":["lonePath",{"\ud800":"x"}],"ok":{"ok":{"\ud800":"x"}}},
+{"name":"lonePath 1","op":"parse","in":["lonePath",{"a\ud800b":"x","\udc00":"y"}],"ok":{"ok":{"a\ud800b":"x","\udc00":"y"}}},
+{"name":"schema lonePathKey","op":"schema","in":["lonePathKey",{"t":"record","k":{"t":"string","c":[]},"of":{"t":"string","c":[["min",2,null]]}}],"ok":null},
+{"name":"lonePathKey 0","op":"parse","in":["lonePathKey",{"\ud800":1}],"ok":{"issues":[{"expected":"string","code":"invalid_type","path":["\ud800"],"message":"Invalid input: expected string, received number"}],"message":"[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"\\ud800\"\n    ],\n    \"message\": \"Invalid input: expected string, received number\"\n  }\n]","pretty":"✖ Invalid input: expected string, received number\n  → at [\"\\ud800\"]","paths":["\ud800"]}},
+{"name":"lonePathKey 1","op":"parse","in":["lonePathKey",{"\udc00":"x"}],"ok":{"issues":[{"origin":"string","code":"too_small","minimum":2,"inclusive":true,"path":["\udc00"],"message":"Too small: expected string to have >=2 characters"}],"message":"[\n  {\n    \"origin\": \"string\",\n    \"code\": \"too_small\",\n    \"minimum\": 2,\n    \"inclusive\": true,\n    \"path\": [\n      \"\\udc00\"\n    ],\n    \"message\": \"Too small: expected string to have >=2 characters\"\n  }\n]","pretty":"✖ Too small: expected string to have >=2 characters\n  → at [\"\\udc00\"]","paths":["\udc00"]}},
+{"name":"schema lonePathNested","op":"schema","in":["lonePathNested",{"t":"object","shape":[["a",{"t":"record","k":{"t":"string","c":[]},"of":{"t":"string","c":[]}}]],"mode":"strict","c":[]}],"ok":null},
+{"name":"lonePathNested 0","op":"parse","in":["lonePathNested",{"a":{"\ud800":"x"},"\ud800":1}],"ok":{"issues":[{"code":"unrecognized_keys","keys":["\ud800"],"path":[],"message":"Unrecognized key: \"\ud800\""}],"message":"[\n  {\n    \"code\": \"unrecognized_keys\",\n    \"keys\": [\n      \"\\ud800\"\n    ],\n    \"path\": [],\n    \"message\": \"Unrecognized key: \\\"\\ud800\\\"\"\n  }\n]","pretty":"✖ Unrecognized key: \"\ud800\"","paths":[""]}}
 ]}
