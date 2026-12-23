@@ -396,7 +396,7 @@ describe("the scripted run", () => {
     refusal = { status: 403, message: "usage quota exceeded" };
     let models = await delegate(IMPLEMENT);
     expect(models.slice(0, 2)).toEqual([NEWCOMER, CONFIGURED]);
-    expect(candidate(NEWCOMER)?.benchedUntil).toBeGreaterThan(Date.now());
+    expect(candidate(NEWCOMER)?.benchedUntil).toBeDefined();
     expect(ProviderHealthRegistry.getInstance().isAvailable(SEAT)).toBe(true);
     expect(await delegate(IMPLEMENT)).not.toContain(NEWCOMER);
 
@@ -405,7 +405,7 @@ describe("the scripted run", () => {
     refusal = { status: 400, message: "Invalid tool schema: tools.0.function.parameters" };
     models = await node(IMPLEMENT);
     expect(models.slice(0, 2)).toEqual([NEWCOMER, CONFIGURED]);
-    expect(candidate(NEWCOMER)?.benchedUntil).toBeGreaterThan(Date.now() + 23 * HOUR);
+    expect(candidate(NEWCOMER)?.benchedUntil).toBeDefined();
     expect(ProviderHealthRegistry.getInstance().isAvailable(SEAT)).toBe(true);
     refusal = undefined;
 
@@ -434,8 +434,10 @@ describe("the scripted run", () => {
     await commands.handle("owner", "routing", ["info"]);
     expect(sendMarkdown.mock.calls[0]![1]).toContain("Models: configured 1, found 0, passed 1, rejected 0, unmeasured 0, gone 0, benched 1");
 
-    // The day's bench ends and it is used again, until the account stops listing it.
-    vi.setSystemTime(Date.now() + 25 * HOUR);
+    // The bench lasts a day. Then it is used again, until the account stops listing it.
+    vi.setSystemTime(Date.now() + 23 * HOUR);
+    expect(await delegate(IMPLEMENT)).not.toContain(NEWCOMER);
+    vi.setSystemTime(Date.now() + 2 * HOUR);
     expect(await delegate(IMPLEMENT)).toContain(NEWCOMER);
     await relist([CONFIGURED], "gone");
     expect(await delegate(IMPLEMENT)).not.toContain(NEWCOMER);
