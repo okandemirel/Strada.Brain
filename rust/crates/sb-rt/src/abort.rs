@@ -5,11 +5,15 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::future::{Future, poll_fn};
 use std::rc::{Rc, Weak};
-use std::task::{Poll, Waker};
+use std::task::Poll;
+
+use sb_js::{ErrorKind, JsError};
 
 use crate::Thrown;
 use crate::cancel::CancelReason;
-use crate::exec::{set_timeout, uncaught};
+use crate::exec::{current, uncaught};
+use crate::timers::set_timeout;
+use crate::wait::Waiting;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum AbortReason {
@@ -60,11 +64,12 @@ struct Link {
 }
 
 impl Listeners {
-    fn add(&mut self, call: Listener) -> u64 {
+    /// Gives the listener back if the list will not run it, to be dropped outside the borrow.
+    fn add(&mut self, call: Listener) -> (u64, Option<Listener>) {
         self.next_id += 1;
         let id = self.next_id;
         if self.dispatched {
-            return id;
+            return (id, Some(call));
         }
         let previous = std::mem::replace(&mut self.tail, id);
         self.links.entry(previous).or_default().next = Some(id);
@@ -76,7 +81,7 @@ impl Listeners {
                 call: Some(call),
             },
         );
-        id
+        (id, None)
     }
 
     /// Unlinks, and keeps the removed one's own `next` for a dispatch that stands on it.
@@ -99,12 +104,39 @@ impl Listeners {
     }
 }
 
-#[derive(Clone, Default)]
+/// What a holder can read and listen to. Only its [`AbortController`], `any` or `timeout` can
+/// abort it.
+#[derive(Clone)]
 pub struct AbortSignal(Rc<State>);
 
-impl AbortSignal {
+/// `new AbortController()`. Clones are the same controller.
+#[derive(Clone)]
+pub struct AbortController(AbortSignal);
+
+impl Default for AbortController {
+    fn default() -> Self {
+        AbortController(AbortSignal::live())
+    }
+}
+
+impl AbortController {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn signal(&self) -> &AbortSignal {
+        &self.0
+    }
+
+    /// `abort(reason)`; the second call does nothing.
+    pub fn abort(&self, reason: AbortReason) {
+        self.0.abort(reason);
+    }
+}
+
+impl AbortSignal {
+    fn live() -> Self {
+        AbortSignal(Rc::default())
     }
 
     pub fn aborted(&self) -> bool {
@@ -120,8 +152,7 @@ impl AbortSignal {
         self.reason().map_or(Ok(()), Err)
     }
 
-    /// `controller.abort(reason)`; the second call does nothing.
-    pub fn abort(&self, reason: AbortReason) {
+    fn abort(&self, reason: AbortReason) {
         if self.aborted() {
             return;
         }
@@ -170,7 +201,8 @@ impl AbortSignal {
         &self,
         listener: impl FnOnce(&AbortReason) -> Result<(), Thrown> + 'static,
     ) -> u64 {
-        let id = self.0.listeners.borrow_mut().add(Box::new(listener));
+        let (id, refused) = self.0.listeners.borrow_mut().add(Box::new(listener));
+        drop(refused);
         self.keep_alive();
         id
     }
@@ -213,7 +245,7 @@ impl AbortSignal {
 
     /// `AbortSignal.any`.
     pub fn any(signals: &[AbortSignal]) -> AbortSignal {
-        let made = AbortSignal::new();
+        let made = AbortSignal::live();
         if let Some(reason) = signals.iter().find_map(AbortSignal::reason) {
             *made.0.reason.borrow_mut() = Some(reason);
             made.0.listeners.borrow_mut().dispatched = true;
@@ -244,13 +276,52 @@ impl AbortSignal {
         made
     }
 
-    /// `AbortSignal.timeout`.
-    pub fn timeout(ms: f64) -> AbortSignal {
-        let signal = AbortSignal::new();
+    /// `AbortSignal.timeout`, which takes a whole number of 32 bits.
+    pub fn timeout(ms: f64) -> Result<AbortSignal, JsError> {
+        let range = if ms.fract() != 0.0 || !ms.is_finite() {
+            Some("an integer")
+        } else if !(0.0..=f64::from(u32::MAX)).contains(&ms) {
+            Some(">= 0 && <= 4294967295")
+        } else {
+            None
+        };
+        if let Some(range) = range {
+            return Err(JsError {
+                kind: ErrorKind::RangeError,
+                message: format!(
+                    "The value of \"delay\" is out of range. It must be {range}. Received {}",
+                    received(ms)
+                ),
+            });
+        }
+        let signal = AbortSignal::live();
         let fire = signal.clone();
         set_timeout(ms, move || fire.abort(AbortReason::TimedOut));
-        signal
+        Ok(signal)
     }
+}
+
+/// The number as Node's argument errors print it: a large whole one with `_` between thousands,
+/// counted over its text, which for `1e+21` gives `1e_+21`.
+fn received(value: f64) -> String {
+    let text = sb_js::number::number_to_string(value);
+    if value.fract() != 0.0 || !value.is_finite() || value.abs() <= 4_294_967_296.0 {
+        return text;
+    }
+    let start = usize::from(text.starts_with('-'));
+    let chars: Vec<char> = text.chars().collect();
+    let mut end = chars.len();
+    let mut groups = Vec::new();
+    while end >= start + 4 {
+        groups.push(chars[end - 3..end].iter().collect::<String>());
+        end -= 3;
+    }
+    let mut out: String = chars[..end].iter().collect();
+    for group in groups.iter().rev() {
+        out.push('_');
+        out.push_str(group);
+    }
+    out
 }
 
 /// The signal aborted before the work finished.
@@ -263,21 +334,26 @@ pub async fn abortable<F: Future>(future: F, signal: &AbortSignal) -> Result<F::
     if let Some(reason) = signal.reason() {
         return Err(Aborted(reason));
     }
-    let waker: Rc<RefCell<Option<Waker>>> = Rc::default();
-    let woken = waker.clone();
+    // The listener queues the rejection: the wait ends at its place among the microtasks.
+    let waiting = Waiting::default();
+    let rejected = waiting.0.clone();
     let listener = signal.add_listener(move |_| {
-        if let Some(waker) = woken.take() {
-            waker.wake();
+        match current() {
+            Some(exec) => exec.microtask(rejected.job()),
+            None => drop(rejected.finish()),
         }
         Ok(())
     });
     let _listening = Listening(signal, listener);
     let mut future = std::pin::pin!(future);
     poll_fn(|cx| {
-        if let Some(reason) = signal.reason() {
+        if waiting.0.poll(cx).is_ready() {
+            let reason = signal.reason().unwrap_or(AbortReason::Aborted);
             return Poll::Ready(Err(Aborted(reason)));
         }
-        *waker.borrow_mut() = Some(cx.waker().clone());
+        if signal.aborted() {
+            return Poll::Pending;
+        }
         future.as_mut().poll(cx).map(Ok)
     })
     .await

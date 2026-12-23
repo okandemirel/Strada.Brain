@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
 use crate::Thrown;
-use crate::abort::{AbortReason, AbortSignal};
+use crate::abort::{AbortController, AbortReason, AbortSignal};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScopeLevel {
@@ -38,14 +38,41 @@ pub enum CancelReason {
     VerdictStop { cause: VerdictCause },
 }
 
+/// A deep tree hands each level a reason that holds the one above: nothing walks or frees that
+/// chain by recursion.
+impl Drop for CancelReason {
+    fn drop(&mut self) {
+        let Self::ParentCancelled { root_cause } = self else {
+            return;
+        };
+        if !matches!(**root_cause, Self::ParentCancelled { .. }) {
+            return;
+        }
+        let leaf = Rc::new(Self::UserCancel);
+        let mut next = std::mem::replace(root_cause, leaf.clone());
+        while let Some(Self::ParentCancelled { root_cause }) = Rc::get_mut(&mut next) {
+            next = std::mem::replace(root_cause, leaf.clone());
+        }
+    }
+}
+
 impl CancelReason {
+    /// The reason under every `parent-cancelled`, and how many there are.
+    fn root(&self) -> (usize, &CancelReason) {
+        let (mut wraps, mut at) = (0, self);
+        while let Self::ParentCancelled { root_cause } = at {
+            at = root_cause;
+            wraps += 1;
+        }
+        (wraps, at)
+    }
+
     /// Control-plane cancels, which never count against a provider or a capability.
     pub fn is_benign(&self) -> bool {
-        match self {
-            Self::UserCancel | Self::TaskWinddown | Self::FirstSuccessSatisfied => true,
-            Self::ParentCancelled { root_cause } => root_cause.is_benign(),
-            _ => false,
-        }
+        matches!(
+            self.root().1,
+            Self::UserCancel | Self::TaskWinddown | Self::FirstSuccessSatisfied
+        )
     }
 
     pub fn kind(&self) -> &'static str {
@@ -64,15 +91,22 @@ impl CancelReason {
 
     /// The short label for logs and events.
     pub fn describe(&self) -> String {
+        let (wraps, root) = self.root();
+        format!(
+            "{}{}{}",
+            "parent-cancelled(".repeat(wraps),
+            root.describe_root(),
+            ")".repeat(wraps)
+        )
+    }
+
+    fn describe_root(&self) -> String {
         let scope = |scope: &ScopeLevel| match scope {
             ScopeLevel::Task => "task",
             ScopeLevel::Call => "call",
         };
         let kind = self.kind();
         match self {
-            Self::ParentCancelled { root_cause } => {
-                format!("parent-cancelled({})", root_cause.describe())
-            }
             Self::ProviderStall { scope: s } | Self::HardTimeout { scope: s } => {
                 format!("{kind}:{}", scope(s))
             }
@@ -97,7 +131,7 @@ type Entries<T> = RefCell<BTreeMap<u64, T>>;
 
 #[derive(Default)]
 struct Node {
-    controller: AbortSignal,
+    controller: AbortController,
     reason: RefCell<Option<CancelReason>>,
     children: Entries<CancelToken>,
     in_flight: Entries<Callback>,
@@ -105,6 +139,20 @@ struct Node {
     next: Cell<u64>,
     /// The parent, and this token's key among its children.
     parent: Option<(Weak<Node>, u64)>,
+}
+
+/// A chain of children, dropped one by one: each inside the other would end the stack.
+impl Drop for Node {
+    fn drop(&mut self) {
+        let mut pending: Vec<CancelToken> = std::mem::take(self.children.get_mut())
+            .into_values()
+            .collect();
+        while let Some(token) = pending.pop() {
+            if let Some(mut node) = Rc::into_inner(token.0) {
+                pending.extend(std::mem::take(node.children.get_mut()).into_values());
+            }
+        }
+    }
 }
 
 impl Node {
@@ -160,7 +208,7 @@ impl CancelToken {
 
     /// The signal handed to a request.
     pub fn signal(&self) -> &AbortSignal {
-        &self.0.controller
+        self.0.controller.signal()
     }
 
     pub fn reason(&self) -> Option<CancelReason> {
@@ -169,7 +217,7 @@ impl CancelToken {
 
     /// The signal's flag: still false while the in-flight aborters and the children run.
     pub fn aborted(&self) -> bool {
-        self.0.controller.aborted()
+        self.0.controller.signal().aborted()
     }
 
     pub fn is_benign(&self) -> bool {
@@ -182,10 +230,9 @@ impl CancelToken {
 
     pub fn child(&self) -> CancelToken {
         let key = self.0.key();
-        let child = CancelToken(Rc::new(Node {
-            parent: Some((Rc::downgrade(&self.0), key)),
-            ..Node::default()
-        }));
+        let mut node = Node::default();
+        node.parent = Some((Rc::downgrade(&self.0), key));
+        let child = CancelToken(Rc::new(node));
         match self.reason() {
             Some(root) => child.cancel(CancelReason::ParentCancelled {
                 root_cause: Rc::new(root),
@@ -212,8 +259,11 @@ impl CancelToken {
         }
         let root_cause = Rc::new(reason.clone());
         while let Some(child) = pop(&self.0.children) {
-            child.cancel(CancelReason::ParentCancelled {
-                root_cause: root_cause.clone(),
+            // The fan-out recurses, and no depth of tree may end the process.
+            stacker::maybe_grow(128 * 1024, 4 * 1024 * 1024, || {
+                child.cancel(CancelReason::ParentCancelled {
+                    root_cause: root_cause.clone(),
+                });
             });
         }
         self.0

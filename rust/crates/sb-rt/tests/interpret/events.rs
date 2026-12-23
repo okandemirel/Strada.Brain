@@ -1,11 +1,11 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use sb_js::json::Value;
 use sb_rt::{Bus, BusListener, Event, Handled, NodeEmitter, Task, Thrown, set_immediate, start};
 
-use super::{Trace, arg, drain, items, say, text, whole};
+use super::{Trace, arg, drain, items, number, say, text, whole};
 
 struct Number {
     name: &'static str,
@@ -197,6 +197,40 @@ fn subscribe(world: &Rc<Busy>, step: &Value) {
         .listeners
         .borrow_mut()
         .insert(label, (event, listener));
+}
+
+/// The bus with a clock the case sets: which failures are warnings.
+pub fn window(input: &Value) -> Vec<String> {
+    let out = Trace::default();
+    let report = out.clone();
+    let clock = Rc::new(Cell::new(0.0));
+    let read = clock.clone();
+    let steps = items(input).to_vec();
+    sb_rt::run(async move {
+        let bus: Bus<Number> = Bus::new(
+            move |error| {
+                let level = if error.warn { "warn" } else { "debug" };
+                say(
+                    &report,
+                    format!("{level} {} {}", error.event, error.message),
+                );
+            },
+            move || read.get(),
+        );
+        let fails: BusListener<Number> =
+            Rc::new(|_: &Number| Handled::Done(Err(Thrown("failed".to_owned()))));
+        bus.on("a", &fails);
+        bus.on("b", &fails);
+        for step in &steps {
+            clock.set(number(arg(step, 0)));
+            bus.emit(&Number {
+                name: name(arg(step, 1)),
+                value: "0".to_owned(),
+            });
+        }
+    })
+    .unwrap();
+    out.take()
 }
 
 pub fn bus(input: &Value) -> Vec<String> {

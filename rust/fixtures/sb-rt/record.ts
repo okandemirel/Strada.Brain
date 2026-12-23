@@ -4,6 +4,8 @@
 //
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-rt/record.ts rust/fixtures/sb-rt/order.json
 import { EventEmitter } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createCancelToken, type CancelToken } from "../../../src/agent-core/control/cancel-token.js";
 import {
   describeCancelReason,
@@ -11,6 +13,7 @@ import {
   type CancelReason,
 } from "../../../src/agent-core/control/cancel-reason.js";
 import { TypedEventBus } from "../../../src/core/event-bus.js";
+import { createLogger } from "../../../src/utils/logger.js";
 import { random, recorder } from "../../crates/sb-replay/node/recorder.mjs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -24,11 +27,30 @@ const pick = <T>(items: readonly T[]): T => items[int(items.length)]!;
 const immediate = () => new Promise<void>((resolve) => setImmediate(resolve));
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Where an exception thrown by a signal listener goes. */
+/** Where an exception thrown by a signal listener goes, and a failure nobody awaits. */
 let trace: string[] = [];
 process.on("uncaughtException", (error) => {
   trace.push(`uncaught ${(error as Error).message}`);
 });
+process.on("unhandledRejection", (error) => {
+  trace.push(`unhandled ${(error as Error).message}`);
+});
+/** Synchronous work that takes this long. */
+const busy = (ms: number) => {
+  const from = Date.now();
+  while (Date.now() - from < ms);
+};
+/** What `sb_rt::abortable` is for: the wait ends with the signal, the work goes on. */
+const abortable = <T>(promise: Promise<T>, signal: AbortSignal) =>
+  new Promise<T>((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    void promise.then((value) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(value);
+    });
+  });
 /** Lets everything the program started run out, timers of a few milliseconds included. */
 async function drain() {
   await sleep(40);
@@ -114,7 +136,15 @@ async function runCancel(steps: Step[]): Promise<string[]> {
       const controller = controllers.get(args[0]);
       if (args.length > 1) controller?.abort(args[1]);
       else controller?.abort();
-    } else if (op === "timeout") signals.set(args[0], AbortSignal.timeout(args[1]));
+    } else if (op === "timeout") {
+      // What JSON cannot hold is written as a string.
+      const delay = typeof args[1] === "string" ? Number(args[1]) : args[1];
+      try {
+        signals.set(args[0], AbortSignal.timeout(delay));
+      } catch (error) {
+        out.push(`threw ${(error as Error).name} ${(error as Error).message}`);
+      }
+    }
     else if (op === "forget") signals.delete(args[0]);
     else if (op === "state") out.push(`state ${everyState()}`);
     else throw new Error(`no such step: ${op}`);
@@ -140,6 +170,14 @@ async function runAsync(program: Program): Promise<string[]> {
   const out = trace;
   const promises = new Map<string, Promise<unknown>>();
   const resolvers = new Map<string, () => void>();
+  const controllers = new Map<string, AbortController>();
+  const races = new Map<string, Promise<string>>();
+  const controller = (name: string) => {
+    if (!controllers.has(name)) controllers.set(name, new AbortController());
+    return controllers.get(name)!;
+  };
+  const named = (names: string[]) =>
+    names.filter((n) => promises.has(n)).map((n) => promises.get(n)!.then(() => n));
 
   /** The steps that do not wait. True if `step` was one of them. */
   function now(who: string, [op, ...args]: Step): boolean {
@@ -155,7 +193,30 @@ async function runAsync(program: Program): Promise<string[]> {
         out.push(`${label} fired`);
         for (const s of steps as Step[]) now(label, s);
       }, ms);
-    } else return false;
+    } else if (op === "immediateDo") {
+      const [label, steps] = args;
+      setImmediate(() => {
+        out.push(`${label} ran`);
+        for (const s of steps as Step[]) now(label, s);
+      });
+    } else if (op === "busy") busy(args[0]);
+    else if (op === "abort") controller(args[0]).abort();
+    else if (op === "fail") {
+      void (async () => {
+        throw new Error(args[0]);
+      })();
+    } else if (op === "boom") {
+      const made = new AbortController();
+      made.signal.addEventListener("abort", () => {
+        throw new Error(`${args[0]} threw`);
+      });
+      made.abort();
+    } else if (op === "outside") {
+      // Settled by a callback of its own, as a library settles one.
+      const resolve = resolvers.get(args[0]);
+      setImmediate(() => resolve?.());
+    } else if (op === "raceNow") races.set(args[0], Promise.race(named(args[1])));
+    else return false;
     return true;
   }
 
@@ -189,6 +250,18 @@ async function runAsync(program: Program): Promise<string[]> {
       if (names.length === 0) return;
       const won = await Promise.race(names.map((n) => promises.get(n)!.then(() => n)));
       out.push(`${who} raced ${won}`);
+    } else if (op === "awaitRace") {
+      const won = await races.get(args[0]);
+      out.push(`${who} raced ${won}`);
+    } else if (op === "abortable") {
+      const promise = promises.get(args[0]);
+      if (!promise) return;
+      try {
+        await abortable(promise, controller(args[1]).signal);
+        out.push(`${who} got ${args[0]}`);
+      } catch {
+        out.push(`${who} gave up on ${args[0]}`);
+      }
     } else throw new Error(`no such step: ${op}`);
   }
 
@@ -817,6 +890,251 @@ await bus("off and on during an emit", [
   ["emit", "a", 1],
   ["emit", "a", 2],
   ["shutdown"],
+]);
+
+// ---------------------------------------------------------------------------------------------
+// What an independent check found, each as the input that showed it.
+
+await program(
+  "a timer counts from the moment it is armed",
+  tasks({}, [["immediate"], ["timer", 10, "ten", []], ["busy", 6], ["timer", 7, "seven", []], ["sleep", 20]]),
+);
+await program(
+  "synchronous work before a timer is armed does not bring it closer",
+  tasks({}, [
+    ["immediate"],
+    ["busy", 15],
+    ["timer", 10, "late", []],
+    ["immediate"],
+    ["log", "one turn on"],
+    ["sleep", 12],
+  ]),
+);
+await program(
+  "a wait that was given up leaves no wake behind: setImmediate",
+  tasks(
+    {
+      t: [["abortable", "a", "s"], ["immediate"], ["log", "after the immediate"]],
+      e: [["immediate"], ["log", "earlier immediate"]],
+    },
+    [
+      ["defer", "a"],
+      ["start", "t", "pt"],
+      ["start", "e", "pe"],
+      ["abort", "s"],
+      ["yield"],
+      ["yield"],
+      ["resolve", "a"],
+      ["yield"],
+      ["log", "m0"],
+      ["yield"],
+      ["log", "m1"],
+      ["yield"],
+      ["log", "m2"],
+      ["sleep", 20],
+    ],
+  ),
+);
+await program(
+  "a wait that was given up takes no place in the queue",
+  tasks({ t: [["abortable", "a", "s"], ["await", "b"]], x: [["await", "x"]] }, [
+    ["defer", "a"],
+    ["defer", "b"],
+    ["defer", "x"],
+    ["start", "t", "pt"],
+    ["start", "x", "px"],
+    ["abort", "s"],
+    ["yield"],
+    ["yield"],
+    ["yield"],
+    ["resolve", "a"],
+    ["resolve", "x"],
+    ["resolve", "b"],
+    ["sleep", 5],
+  ]),
+);
+await program(
+  "waiters of a promise settled from outside resume in one run of microtasks",
+  tasks({ a: [["await", "p"], ["yield"]], b: [["await", "p"], ["yield"]] }, [
+    ["defer", "p"],
+    ["start", "a", "pa"],
+    ["start", "b", "pb"],
+    ["outside", "p"],
+    ["sleep", 20],
+  ]),
+);
+await program(
+  "an unhandled failure is reported after the microtasks",
+  tasks({ c: [["yield"], ["yield"]] }, [["start", "c", "pc"], ["fail", "boom"], ["log", "sync"], ["sleep", 5]]),
+);
+await program(
+  "a listener that throws in a timer is reported before the microtasks",
+  tasks({ c: [["yield"], ["yield"]] }, [
+    ["timer", 1, "t", [["start", "c", "pc"], ["boom", "x"], ["log", "sync"]]],
+    ["sleep", 20],
+  ]),
+);
+await program(
+  "a listener that throws in a microtask is reported after the microtasks",
+  tasks({ c: [["yield"], ["yield"], ["yield"], ["yield"]] }, [
+    ["start", "c", "pc"],
+    ["yield"],
+    ["boom", "x"],
+    ["log", "sync"],
+    ["sleep", 5],
+  ]),
+);
+await program(
+  "failures and thrown listeners of one run of microtasks, in their order",
+  tasks({ c: [["yield"], ["yield"]] }, [
+    ["start", "c", "pc"],
+    ["fail", "one"],
+    ["boom", "x"],
+    ["fail", "two"],
+    ["boom", "y"],
+    ["sleep", 5],
+  ]),
+);
+await program(
+  "an immediate queued by an immediate waits for the timers that are due",
+  tasks({ b: [["immediate"]] }, [
+    ["immediate"],
+    ["start", "b", "pb"],
+    ["timer", 1, "due", []],
+    ["busy", 10],
+    ["log", "first ends"],
+    ["sleep", 15],
+  ]),
+);
+await program(
+  "immediates run in the order they were set, and what one sets waits a turn",
+  tasks({}, [
+    ["immediateDo", "one", [["immediateDo", "three", []], ["timer", 1, "due", []], ["busy", 10]]],
+    ["immediateDo", "two", []],
+    ["sleep", 15],
+  ]),
+);
+await program(
+  "a fraction of a millisecond is cut off the delay",
+  tasks({}, [
+    ["immediate"],
+    ["timer", 1.5, "a", []],
+    ["timer", 1, "b", []],
+    ["timer", 2.9, "c", []],
+    ["timer", 2, "d", []],
+    ["sleep", 20],
+  ]),
+);
+await program(
+  "late timers of one delay fire together, before an earlier deadline of another",
+  tasks({}, [
+    ["immediate"],
+    ["timer", 10, "a1", []],
+    ["timer", 14, "b", []],
+    ["busy", 8],
+    ["timer", 10, "a2", []],
+    ["busy", 15],
+    ["sleep", 10],
+  ]),
+);
+await program(
+  "microtasks run between two timers of one delay",
+  tasks({ c: [["yield"], ["log", "tick"]] }, [
+    ["timer", 2, "a", [["start", "c", "pc"]]],
+    ["timer", 2, "b", []],
+    ["busy", 10],
+    ["sleep", 20],
+  ]),
+);
+await program(
+  "a race over settled promises is settled before anyone awaits it",
+  tasks({ l: [["yield"], ["log", "m0"], ["yield"], ["log", "m1"], ["yield"], ["log", "m2"]] }, [
+    ["defer", "p"],
+    ["resolve", "p"],
+    ["raceNow", "r", ["p"]],
+    ["yield"],
+    ["yield"],
+    ["yield"],
+    ["yield"],
+    ["yield"],
+    ["start", "l", "pl"],
+    ["awaitRace", "r"],
+    ["log", "raced"],
+    ["sleep", 5],
+  ]),
+);
+await program(
+  "a race stored before its winner settles and awaited after",
+  tasks({ l: [["yield"], ["log", "m0"], ["yield"], ["log", "m1"]] }, [
+    ["defer", "p"],
+    ["defer", "q"],
+    ["raceNow", "r", ["q", "p"]],
+    ["resolve", "p"],
+    ["resolve", "q"],
+    ["start", "l", "pl"],
+    ["awaitRace", "r"],
+    ["log", "raced"],
+    ["sleep", 5],
+  ]),
+);
+
+for (const [name, delay] of [
+  ["negative", -1],
+  ["not a number", "NaN"],
+  ["a fraction", 1.5],
+  ["past 32 bits", 4294967296],
+  ["far past 32 bits", 5000000000],
+  ["huge", 1e21],
+  ["infinite", "Infinity"],
+  ["zero", 0],
+  ["past the longest timer", 3000000000],
+  ["the largest accepted", 4294967295],
+] as const) {
+  await cancel(`a timeout signal of a delay that is ${name}`, [["timeout", "t", delay], ["state"]]);
+}
+
+/** The bus with the logger itself watched, and a clock the case sets. */
+async function runWindow(steps: [number, string][]): Promise<string[]> {
+  const out: string[] = [];
+  const logger = createLogger("debug", join(tmpdir(), "bus.log"));
+  for (const level of ["warn", "debug"] as const) {
+    (logger as any)[level] = (_message: string, meta: { event: string; error: string }) => {
+      out.push(`${level} ${meta.event} ${meta.error}`);
+    };
+  }
+  const bus = new TypedEventBus<Record<string, number>>();
+  const fails = () => {
+    throw new Error("failed");
+  };
+  bus.on("a", fails);
+  bus.on("b", fails);
+  const clock = Date.now;
+  for (const [at, event] of steps) {
+    Date.now = () => at;
+    bus.emit(event, 0);
+  }
+  Date.now = clock;
+  await drain();
+  return out;
+}
+const window = (name: string, steps: [number, string][]) =>
+  record.caseAsync(name, "window", steps, () => runWindow(steps));
+
+await window("one warning a minute for each event", [
+  [0, "a"],
+  [59999, "a"],
+  [60000, "a"],
+  [60001, "b"],
+  [119999, "a"],
+  [120000, "a"],
+  [120001, "b"],
+]);
+await window("a clock that goes back", [
+  [100000, "a"],
+  [10, "a"],
+  [159999, "a"],
+  [160000, "a"],
+  [-1000000, "a"],
 ]);
 
 record.write();

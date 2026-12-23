@@ -8,8 +8,9 @@ use std::pin::Pin;
 use std::rc::Rc;
 
 use crate::Thrown;
-use crate::exec::{start, yield_now};
+use crate::exec::start;
 use crate::task::Task;
+use crate::wait::yield_now;
 
 /// An event of one bus, under the name the original emits it by.
 pub trait Event {
@@ -52,11 +53,19 @@ impl<F: ?Sized> Listeners<F> {
         id
     }
 
+    /// The removed ones are dropped after the borrow: dropping one may come back here.
+    fn take_out(&self, name: &str, gone: impl Fn(&Listener<F>) -> bool) {
+        let removed: Vec<Listener<F>> = match self.by_name.borrow_mut().get_mut(name) {
+            Some(listeners) => listeners
+                .extract_if(.., |listener| gone(listener))
+                .collect(),
+            None => return,
+        };
+        drop(removed);
+    }
+
     fn remove(&self, name: &str, id: u64) {
-        let mut by_name = self.by_name.borrow_mut();
-        if let Some(listeners) = by_name.get_mut(name) {
-            listeners.retain(|listener| listener.id != id);
-        }
+        self.take_out(name, |listener| listener.id == id);
     }
 
     fn snapshot(&self, name: &str) -> Vec<Listener<F>> {
@@ -80,10 +89,7 @@ impl<F: ?Sized> Listeners<F> {
     }
 
     fn remove_call(&self, name: &str, call: &Rc<F>) {
-        let mut by_name = self.by_name.borrow_mut();
-        if let Some(listeners) = by_name.get_mut(name) {
-            listeners.retain(|listener| !Rc::ptr_eq(&listener.call, call));
-        }
+        self.take_out(name, |listener| Rc::ptr_eq(&listener.call, call));
     }
 
     fn count(&self, name: &str) -> usize {

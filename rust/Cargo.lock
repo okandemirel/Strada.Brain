@@ -1091,6 +1091,7 @@ version = "0.1.0"
 dependencies = [
  "sb-js",
  "sb-replay",
+ "stacker",
  "tokio",
 ]
 

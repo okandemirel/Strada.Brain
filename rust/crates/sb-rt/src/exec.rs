@@ -1,11 +1,12 @@
-//! The spine's scheduler: Node's two queues on top of a tokio `current_thread` runtime.
+//! The spine's scheduler: Node's event loop on top of a tokio `current_thread` runtime.
 //!
-//! A wake that comes from a task being polled is a microtask: it runs before anything from the
-//! outside, in wake order. A wake from outside (a socket, a timer, another thread, a task a
-//! library spawned on tokio) is a macrotask: one at a time, with the microtasks drained after
-//! each. Tokio's own `LocalSet` cannot give this order: it queues a new task when it is spawned,
-//! so two tasks resume in the order they were started, not the order their awaits settled. It is
-//! here only for the libraries that need one.
+//! A turn fires the timers that are due, then what was woken from outside (a socket, another
+//! thread, a task a library spawned on tokio), then the immediates queued before that phase
+//! began. After each of these come the microtasks, in the order they were queued, with what
+//! Node queues on `process.nextTick` and reports as unhandled around them. Tokio's own
+//! `LocalSet` cannot give this order: it queues a new task when it is spawned, so two tasks
+//! resume in the order they were started, not the order their awaits settled. It is here only
+//! for the libraries that need one.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -13,103 +14,40 @@ use std::future::{Future, poll_fn};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll, Wake, Waker};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use tokio::time::Instant;
 
 use crate::Thrown;
 use crate::ambient::{self, Ambient};
+use crate::queue::{Driving, IDLE, MICRO, OUTSIDE, Shared, TaskWaker, as_microtask};
 use crate::task::Task;
+use crate::timers::Timers;
+use crate::wait::{Target, Wait};
 
-type Job = Pin<Box<dyn Future<Output = ()>>>;
+type Work = Pin<Box<dyn Future<Output = ()>>>;
 type Panic = Box<dyn std::any::Any + Send>;
-
-const IDLE: u8 = 0;
-const MACRO: u8 = 1;
-const MICRO: u8 = 2;
+/// A queued step that is not a woken task.
+pub(crate) type Job = Box<dyn FnOnce(&Exec)>;
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<Exec>>> = const { RefCell::new(None) };
-    /// Set while a task of this thread is being polled: what wakes then is a microtask.
-    static IN_TASK: Cell<bool> = const { Cell::new(false) };
-    /// Set while the driver runs. What is queued or armed outside it has to wake it.
-    static IN_DRIVER: Cell<bool> = const { Cell::new(false) };
-}
-
-#[derive(Default)]
-struct Queues {
-    micro: VecDeque<u64>,
-    macros: VecDeque<u64>,
-    driver: Option<Waker>,
-}
-
-/// The part a waker needs, which may be on another thread.
-#[derive(Default)]
-struct Shared(Mutex<Queues>);
-
-impl Shared {
-    fn queues(&self) -> MutexGuard<'_, Queues> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// For a queue or a timer changed while the driver may be asleep: by a library's task, or
-    /// from another thread.
-    fn wake_driver(&self) {
-        if IN_DRIVER.get() {
-            return;
-        }
-        let driver = self.queues().driver.clone();
-        if let Some(driver) = driver {
-            driver.wake();
-        }
-    }
-}
-
-struct TaskWaker {
-    id: u64,
-    /// The queue the task stands in, so that it stands in one only.
-    queued: AtomicU8,
-    shared: Arc<Shared>,
-}
-
-impl Wake for TaskWaker {
-    fn wake(self: Arc<Self>) {
-        self.wake_by_ref();
-    }
-
-    fn wake_by_ref(self: &Arc<Self>) {
-        let inside = IN_TASK.get();
-        let kind = if inside { MICRO } else { MACRO };
-        // A microtask wake moves a task that waits as a macrotask forward; the entry it leaves
-        // behind no longer matches and is skipped.
-        if self.queued.fetch_max(kind, Ordering::AcqRel) >= kind {
-            return;
-        }
-        {
-            let mut queues = self.shared.queues();
-            let queue = if inside {
-                &mut queues.micro
-            } else {
-                &mut queues.macros
-            };
-            queue.push_back(self.id);
-        }
-        self.shared.wake_driver();
-    }
 }
 
 struct Entry {
-    job: RefCell<Option<Job>>,
+    work: RefCell<Option<Work>>,
     waker: Arc<TaskWaker>,
+    handle: Waker,
     ambient: Ambient,
 }
 
 type RejectionHook = Box<dyn Fn(&str, &Thrown)>;
 
-/// Who is told when something escapes a task.
+/// Who is told when something escapes a task. With no hooks of its own a run ends, as a Node
+/// process with no handler does.
 pub struct Hooks {
     /// A detached task failed: Node's unhandled rejection. The count of the last 60 s and the
     /// storm rule are the shutdown handler's.
@@ -121,78 +59,168 @@ pub struct Hooks {
 impl Default for Hooks {
     fn default() -> Self {
         Hooks {
-            rejection: Box::new(|_, _| {}),
-            uncaught: Box::new(|_| {}),
+            rejection: Box::new(|name, thrown| {
+                panic!("unhandled rejection in {name}: {}", thrown.0)
+            }),
+            uncaught: Box::new(|thrown| panic!("uncaught exception: {}", thrown.0)),
         }
     }
 }
 
-struct Exec {
+pub(crate) struct Exec {
     shared: Arc<Shared>,
-    tasks: RefCell<HashMap<u64, Rc<Entry>>>,
+    tasks: RefCell<BTreeMap<u64, Rc<Entry>>>,
     next: Cell<u64>,
-    /// Keyed by deadline and age, which is the order Node fires timers in.
-    timers: RefCell<BTreeMap<(Instant, u64), Waker>>,
-    /// The time new timers count from: the start of this turn, as libuv's loop time.
-    now: Cell<Instant>,
+    /// The task being polled.
+    running: Cell<Option<u64>>,
+    /// The microtasks that are not a woken task, by their place in the queue.
+    jobs: RefCell<HashMap<u64, Job>>,
+    immediates: RefCell<VecDeque<Job>>,
+    next_ticks: RefCell<VecDeque<Job>>,
+    rejections: RefCell<Vec<(&'static str, Thrown)>>,
+    pub(crate) timers: RefCell<Timers>,
+    /// Where the milliseconds of the timers count from.
+    epoch: Instant,
     idle: RefCell<Vec<Task<()>>>,
     panic: RefCell<Option<Panic>>,
     hooks: Hooks,
 }
 
-fn current() -> Option<Rc<Exec>> {
-    CURRENT.with_borrow(Clone::clone)
+pub(crate) fn current() -> Option<Rc<Exec>> {
+    CURRENT
+        .try_with(|current| current.borrow().clone())
+        .ok()
+        .flatten()
 }
 
-fn exec() -> Rc<Exec> {
+pub(crate) fn exec() -> Rc<Exec> {
     // A kernel call outside `run` is a mistake in the composition, not something data causes.
     #[allow(clippy::expect_used)]
     current().expect("sb_rt: not inside run()")
 }
 
+/// A tick for a future that a test polls by hand.
+pub(crate) async fn yield_outside_run() {
+    let mut yielded = false;
+    poll_fn(move |cx| {
+        if std::mem::replace(&mut yielded, true) {
+            return Poll::Ready(());
+        }
+        cx.waker().wake_by_ref();
+        Poll::Pending
+    })
+    .await;
+}
+
 impl Exec {
-    fn id(&self) -> u64 {
+    pub(crate) fn id(&self) -> u64 {
         let id = self.next.get();
         self.next.set(id + 1);
         id
     }
 
-    /// Takes the job and polls it once, on this stack.
+    fn now_ms(&self) -> u64 {
+        u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+
+    pub(crate) fn arm(&self, after: u64, key: u64, wait: Wait) {
+        let now = self.now_ms();
+        self.timers.borrow_mut().insert(after, now, key, wait);
+        self.shared.wake_driver();
+    }
+
+    pub(crate) fn microtask(&self, job: Job) {
+        let id = self.id();
+        self.jobs.borrow_mut().insert(id, job);
+        self.shared.queues().micro.push_back(id);
+        self.shared.wake_driver();
+    }
+
+    pub(crate) fn immediate(&self, job: Job) {
+        self.immediates.borrow_mut().push_back(job);
+        self.shared.wake_driver();
+    }
+
+    fn next_tick(&self, job: Job) {
+        self.next_ticks.borrow_mut().push_back(job);
+        self.shared.wake_driver();
+    }
+
+    fn reject(&self, name: &'static str, thrown: Thrown) {
+        self.rejections.borrow_mut().push((name, thrown));
+        self.shared.wake_driver();
+    }
+
+    /// The task whose own waker this is, if it is the one being polled.
+    pub(crate) fn running(&self, waker: &Waker) -> Option<u64> {
+        let id = self.running.get()?;
+        let tasks = self.tasks.borrow();
+        tasks.get(&id)?.handle.will_wake(waker).then_some(id)
+    }
+
+    /// A wait is over: whoever waits goes on.
+    pub(crate) fn reach(&self, wait: &Wait) {
+        match wait.finish() {
+            Some(Target::Task(id)) => {
+                let entry = self.tasks.borrow().get(&id).cloned();
+                if let Some(entry) = entry {
+                    self.poll_entry(&entry);
+                }
+            }
+            Some(Target::Other(waker)) => as_microtask(|| waker.wake()),
+            None => {}
+        }
+    }
+
+    pub(crate) fn remove_task(&self, id: u64) {
+        // Bound first: what the entry holds may call back into the kernel as it is dropped.
+        let entry = self.tasks.borrow_mut().remove(&id);
+        // A callback that removes its own task is running and has no work to take.
+        if let Some(entry) = entry {
+            let work = entry.work.borrow_mut().take();
+            drop(work);
+        }
+    }
+
+    /// Takes the work and polls it once, on this stack.
     fn poll_entry(&self, entry: &Rc<Entry>) {
-        let Some(mut job) = entry.job.borrow_mut().take() else {
+        let Some(mut work) = entry.work.borrow_mut().take() else {
             return;
         };
-        let waker = Waker::from(entry.waker.clone());
-        let was_in_task = IN_TASK.replace(true);
+        let outer_task = self.running.replace(Some(entry.waker.id));
         let outer = ambient::enter(entry.ambient.clone());
-        let polled = catch_unwind(AssertUnwindSafe(|| {
-            job.as_mut().poll(&mut Context::from_waker(&waker))
-        }));
+        // A task started by a task runs on its stack, and Node's is deeper than a thread's.
+        let polled = stacker::maybe_grow(128 * 1024, 4 * 1024 * 1024, || {
+            catch_unwind(AssertUnwindSafe(|| {
+                as_microtask(|| work.as_mut().poll(&mut Context::from_waker(&entry.handle)))
+            }))
+        });
         ambient::enter(outer);
-        IN_TASK.set(was_in_task);
+        self.running.set(outer_task);
         match polled {
-            Ok(Poll::Pending) => *entry.job.borrow_mut() = Some(job),
-            Ok(Poll::Ready(())) => {
-                self.tasks.borrow_mut().remove(&entry.waker.id);
-            }
+            Ok(Poll::Pending) => *entry.work.borrow_mut() = Some(work),
+            Ok(Poll::Ready(())) => self.remove_task(entry.waker.id),
             Err(panic) => {
-                self.tasks.borrow_mut().remove(&entry.waker.id);
+                self.remove_task(entry.waker.id);
                 // Kept until the driver sees it: unwinding into the caller would let its own
                 // cleanup catch what has to end the process.
                 self.panic.borrow_mut().get_or_insert(panic);
+                self.shared.wake_driver();
             }
         }
     }
 
-    fn spawn(&self, job: Job) -> u64 {
+    pub(crate) fn spawn(&self, work: Work) -> u64 {
         let id = self.id();
+        let waker = Arc::new(TaskWaker {
+            id,
+            queued: AtomicU8::new(IDLE),
+            shared: self.shared.clone(),
+        });
         let entry = Rc::new(Entry {
-            job: RefCell::new(Some(job)),
-            waker: Arc::new(TaskWaker {
-                id,
-                queued: AtomicU8::new(IDLE),
-                shared: self.shared.clone(),
-            }),
+            work: RefCell::new(Some(work)),
+            handle: Waker::from(waker.clone()),
+            waker,
             ambient: ambient::current(),
         });
         self.tasks.borrow_mut().insert(id, entry.clone());
@@ -200,16 +228,22 @@ impl Exec {
         id
     }
 
+    /// Runs the head of the microtask queue or of the queue of outside wakes.
     fn run_next(&self, kind: u8) -> bool {
         let id = {
             let mut queues = self.shared.queues();
             if kind == MICRO {
                 queues.micro.pop_front()
             } else {
-                queues.macros.pop_front()
+                queues.outside.pop_front()
             }
         };
         let Some(id) = id else { return false };
+        let job = self.jobs.borrow_mut().remove(&id);
+        if let Some(job) = job {
+            self.run_job(job);
+            return true;
+        }
         let entry = self.tasks.borrow().get(&id).cloned();
         if let Some(entry) = entry
             && entry
@@ -223,20 +257,56 @@ impl Exec {
         true
     }
 
-    fn fire_timers(&self) {
-        let now = Instant::now();
-        self.now.set(now);
+    fn run_job(&self, job: Job) {
+        as_microtask(|| job(self));
+    }
+
+    fn run_next_ticks(&self) {
         loop {
-            let due = {
-                let mut timers = self.timers.borrow_mut();
-                match timers.first_key_value() {
-                    Some((&(at, _), _)) if at <= now => timers.pop_first(),
-                    _ => None,
-                }
-            };
-            let Some((_, waker)) = due else { return };
-            waker.wake();
+            let job = self.next_ticks.borrow_mut().pop_front();
+            let Some(job) = job else { return };
+            self.run_job(job);
+            self.check_panic();
         }
+    }
+
+    /// Node's `processTicksAndRejections`: the ticks, then every microtask, again while there
+    /// are ticks, then the unhandled rejections, and all of it again. Code that runs as a
+    /// microtask already (`macrotask` false) has the microtasks first.
+    fn checkpoint(&self, macrotask: bool) {
+        let mut ticks = macrotask;
+        loop {
+            self.check_panic();
+            if ticks {
+                self.run_next_ticks();
+            }
+            ticks = true;
+            while self.run_next(MICRO) {
+                self.check_panic();
+            }
+            if !self.next_ticks.borrow().is_empty() {
+                continue;
+            }
+            let rejected = std::mem::take(&mut *self.rejections.borrow_mut());
+            if rejected.is_empty() {
+                return;
+            }
+            for (name, thrown) in rejected {
+                as_microtask(|| (self.hooks.rejection)(name, &thrown));
+            }
+        }
+    }
+
+    /// Nothing waits for its turn.
+    fn quiet(&self) -> bool {
+        let queued = {
+            let queues = self.shared.queues();
+            queues.micro.is_empty() && queues.outside.is_empty()
+        };
+        queued
+            && self.immediates.borrow().is_empty()
+            && self.next_ticks.borrow().is_empty()
+            && self.rejections.borrow().is_empty()
     }
 
     fn check_panic(&self) {
@@ -245,57 +315,68 @@ impl Exec {
             resume_unwind(panic);
         }
     }
-}
 
-struct Driving;
-
-impl Driving {
-    fn enter() -> Driving {
-        IN_DRIVER.set(true);
-        Driving
-    }
-}
-
-/// On a panic too.
-impl Drop for Driving {
-    fn drop(&mut self) {
-        IN_DRIVER.set(false);
+    /// One turn of the loop, after what was left by the code that ran outside it.
+    fn turn<T: Clone + 'static>(&self, root: &Task<T>, macrotask: bool) -> Option<T> {
+        self.checkpoint(macrotask);
+        if root.is_settled() {
+            return root.peek();
+        }
+        let now = self.now_ms();
+        loop {
+            let due = self.timers.borrow_mut().due(now);
+            let Some((after, wait)) = due else { break };
+            self.reach(&wait);
+            self.timers.borrow_mut().sweep(after);
+            self.checkpoint(true);
+            if root.is_settled() {
+                return root.peek();
+            }
+        }
+        // Only what already waits: what arrives during a phase waits for the next one.
+        // Bound first: a lock taken in the range would be held over the loop.
+        let outside = self.shared.queues().outside.len();
+        for _ in 0..outside {
+            self.run_next(OUTSIDE);
+            self.checkpoint(true);
+            if root.is_settled() {
+                return root.peek();
+            }
+        }
+        let immediates = self.immediates.borrow().len();
+        for _ in 0..immediates {
+            let job = self.immediates.borrow_mut().pop_front();
+            if let Some(job) = job {
+                self.run_job(job);
+            }
+            self.checkpoint(true);
+            if root.is_settled() {
+                return root.peek();
+            }
+        }
+        None
     }
 }
 
 /// Runs until the task has a value.
 async fn drive<T: Clone + 'static>(exec: Rc<Exec>, root: Task<T>) -> T {
     let mut alarm = std::pin::pin!(tokio::time::sleep(Duration::ZERO));
+    // The first turn follows `main`, which ran as a microtask.
+    let mut macrotask = false;
     poll_fn(move |cx| {
         let _driving = Driving::enter();
         exec.shared.queues().driver = Some(cx.waker().clone());
         loop {
-            exec.fire_timers();
-            // Only what already waits: what arrives during this turn waits for the next one.
-            let mut turn = exec.shared.queues().macros.len();
-            loop {
-                while exec.run_next(MICRO) {
-                    exec.check_panic();
-                }
-                exec.check_panic();
-                if let Some(value) = root.peek() {
-                    return Poll::Ready(value);
-                }
-                if turn == 0 || !exec.run_next(MACRO) {
-                    break;
-                }
-                turn -= 1;
+            let value = exec.turn(&root, std::mem::replace(&mut macrotask, true));
+            if let Some(value) = value {
+                return Poll::Ready(value);
             }
-            let waiting = {
-                let queues = exec.shared.queues();
-                !queues.micro.is_empty() || !queues.macros.is_empty()
-            };
-            if waiting {
+            if !exec.quiet() {
                 // Let tokio look at its sockets before the next turn.
                 let _ = std::pin::pin!(tokio::task::yield_now()).poll(cx);
                 return Poll::Pending;
             }
-            let next_timer = exec.timers.borrow().keys().next().map(|key| key.0);
+            let next_timer = exec.timers.borrow().next_expiry();
             let Some(at) = next_timer else {
                 let idle = std::mem::take(&mut *exec.idle.borrow_mut());
                 if idle.is_empty() {
@@ -306,7 +387,7 @@ async fn drive<T: Clone + 'static>(exec: Rc<Exec>, root: Task<T>) -> T {
                 }
                 continue;
             };
-            alarm.as_mut().reset(at);
+            alarm.as_mut().reset(exec.epoch + Duration::from_millis(at));
             if alarm.as_mut().poll(cx).is_pending() {
                 return Poll::Pending;
             }
@@ -326,6 +407,9 @@ pub fn run_with<T: Clone + 'static>(
     hooks: Hooks,
     main: impl Future<Output = T> + 'static,
 ) -> std::io::Result<T> {
+    // Read before the runtime starts its clock, so that a timer's millisecond has begun on it
+    // too when the alarm rings and the alarm is not a millisecond late.
+    let epoch = Instant::now();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -333,13 +417,19 @@ pub fn run_with<T: Clone + 'static>(
         shared: Arc::default(),
         tasks: RefCell::default(),
         next: Cell::new(0),
+        running: Cell::new(None),
+        jobs: RefCell::default(),
+        immediates: RefCell::default(),
+        next_ticks: RefCell::default(),
+        rejections: RefCell::default(),
         timers: RefCell::default(),
-        now: Cell::new(Instant::now()),
+        epoch,
         idle: RefCell::default(),
         panic: RefCell::default(),
         hooks,
     });
     let outer = CURRENT.replace(Some(exec.clone()));
+    let chain = ambient::current();
     let value = catch_unwind(AssertUnwindSafe(|| {
         // The set is for libraries that call `spawn_local`; its tasks wake ours as sockets do.
         // Unconstrained: tokio's cooperative budget would answer `Pending` for something that
@@ -348,18 +438,24 @@ pub fn run_with<T: Clone + 'static>(
             &runtime,
             tokio::task::unconstrained(async {
                 let root = start(main);
-                exec.check_panic();
                 drive(exec.clone(), root).await
             }),
         )
     }));
-    // Dropped while the kernel is still current: a future may clear a timer as it goes.
+    // Dropped while the kernel is still current, oldest first: a future may clear a timer as it
+    // goes.
     let left = std::mem::take(&mut *exec.tasks.borrow_mut());
     for entry in left.values() {
-        let job = entry.job.borrow_mut().take();
-        drop(job);
+        let work = entry.work.borrow_mut().take();
+        drop(work);
     }
+    let jobs = std::mem::take(&mut *exec.jobs.borrow_mut());
+    let immediates = std::mem::take(&mut *exec.immediates.borrow_mut());
+    let ticks = std::mem::take(&mut *exec.next_ticks.borrow_mut());
+    let timers = std::mem::take(&mut *exec.timers.borrow_mut());
+    drop((left, jobs, immediates, ticks, timers));
     drop(runtime);
+    ambient::enter(chain);
     CURRENT.set(outer);
     value.or_else(|panic| resume_unwind(panic))
 }
@@ -373,127 +469,27 @@ pub fn start<T: Clone + 'static>(future: impl Future<Output = T> + 'static) -> T
     task
 }
 
-/// [`start`] for work nobody awaits: a failure is reported as an unhandled rejection.
+/// [`start`] for work nobody awaits: a failure is reported as an unhandled rejection, once the
+/// microtasks queued by then have run.
 pub fn detach(name: &'static str, future: impl Future<Output = Result<(), Thrown>> + 'static) {
-    let exec = exec();
-    let hooks = Rc::downgrade(&exec);
-    exec.spawn(Box::pin(async move {
+    exec().spawn(Box::pin(async move {
         if let Err(thrown) = future.await
-            && let Some(exec) = hooks.upgrade()
+            && let Some(exec) = current()
         {
-            (exec.hooks.rejection)(name, &thrown);
+            exec.reject(name, thrown);
         }
     }));
 }
 
-/// Reports what an event listener threw, after the code that is running now.
+/// Reports what an event listener threw, as `process.nextTick` would.
 pub(crate) fn uncaught(thrown: Thrown) {
     let Some(exec) = current() else { return };
-    let hooks = Rc::downgrade(&exec);
-    exec.spawn(Box::pin(async move {
-        yield_now().await;
-        if let Some(exec) = hooks.upgrade() {
-            (exec.hooks.uncaught)(&thrown);
-        }
+    let chain = ambient::current();
+    exec.next_tick(Box::new(move |exec| {
+        let outer = ambient::enter(chain);
+        (exec.hooks.uncaught)(&thrown);
+        ambient::enter(outer);
     }));
-}
-
-/// One microtask: `await Promise.resolve()`.
-pub fn yield_now() -> impl Future<Output = ()> {
-    let mut yielded = false;
-    poll_fn(move |cx| {
-        if std::mem::replace(&mut yielded, true) {
-            return Poll::Ready(());
-        }
-        cx.waker().wake_by_ref();
-        Poll::Pending
-    })
-}
-
-/// `setImmediate`: after everything that is queued now.
-pub fn set_immediate() -> impl Future<Output = ()> {
-    let mut queued = false;
-    poll_fn(move |cx| {
-        if std::mem::replace(&mut queued, true) {
-            return Poll::Ready(());
-        }
-        // Woken as if from outside, which is the macrotask queue.
-        let was_in_task = IN_TASK.replace(false);
-        cx.waker().wake_by_ref();
-        IN_TASK.set(was_in_task);
-        Poll::Pending
-    })
-}
-
-/// A wait that counts from the start of this turn of the loop, with Node's clamp of the delay.
-pub fn sleep(ms: f64) -> Sleep {
-    let delay = Duration::from_secs_f64(sb_js::timer_delay(ms) / 1000.0);
-    Sleep {
-        at: exec().now.get() + delay,
-        key: None,
-    }
-}
-
-pub struct Sleep {
-    at: Instant,
-    key: Option<(Instant, u64)>,
-}
-
-impl Future for Sleep {
-    type Output = ();
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
-        let exec = exec();
-        // Due only once the driver has taken it out, so that two timers fire in their order.
-        if let Some(key) = self.key
-            && !exec.timers.borrow().contains_key(&key)
-        {
-            self.key = None;
-            return Poll::Ready(());
-        }
-        let key = match self.key {
-            Some(key) => key,
-            None => (self.at, exec.id()),
-        };
-        self.key = Some(key);
-        exec.timers.borrow_mut().insert(key, cx.waker().clone());
-        exec.shared.wake_driver();
-        Poll::Pending
-    }
-}
-
-impl Drop for Sleep {
-    fn drop(&mut self) {
-        if let (Some(key), Some(exec)) = (self.key, current()) {
-            exec.timers.borrow_mut().remove(&key);
-        }
-    }
-}
-
-/// `clearTimeout` is [`TimerHandle::clear`].
-#[derive(Clone)]
-pub struct TimerHandle(Option<u64>);
-
-impl TimerHandle {
-    pub fn clear(&self) {
-        let (Some(id), Some(exec)) = (self.0, current()) else {
-            return;
-        };
-        let entry = exec.tasks.borrow_mut().remove(&id);
-        // A callback that clears its own timer is running and has no job to take.
-        if let Some(entry) = entry {
-            let job = entry.job.borrow_mut().take();
-            drop(job);
-        }
-    }
-}
-
-pub fn set_timeout(ms: f64, callback: impl FnOnce() + 'static) -> TimerHandle {
-    let timer = sleep(ms);
-    TimerHandle(Some(exec().spawn(Box::pin(async move {
-        timer.await;
-        callback();
-    }))))
 }
 
 /// Settles once nothing is queued and no timer is pending. Sockets may still be open: this is

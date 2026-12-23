@@ -6,15 +6,13 @@ use std::cell::RefCell;
 use std::future::{Future, poll_fn};
 use std::rc::Rc;
 
-struct Link {
-    of: TypeId,
-    /// `None` hides what is below: `run(null, ...)`.
-    value: Option<Rc<dyn Any>>,
-    below: Ambient,
-}
+/// `None` hides the value of the outer chain: `run(null, ...)`.
+type Store = (TypeId, Option<Rc<dyn Any>>);
 
+/// One value per type, copied when a chain sets one, as Node copies its frame: a chain that
+/// restarts itself for ever holds as much as one that runs once.
 #[derive(Clone, Default)]
-pub struct Ambient(Option<Rc<Link>>);
+pub struct Ambient(Option<Rc<[Store]>>);
 
 thread_local! {
     static CHAIN: RefCell<Ambient> = RefCell::default();
@@ -31,22 +29,21 @@ pub(crate) fn current() -> Ambient {
 
 /// `getStore()`.
 pub fn ambient_of<T: 'static>() -> Option<Rc<T>> {
-    let mut chain = current();
-    while let Some(link) = chain.0 {
-        if link.of == TypeId::of::<T>() {
-            return link.value.clone()?.downcast().ok();
-        }
-        chain = link.below.clone();
-    }
-    None
+    let chain = current();
+    let (_, value) = chain
+        .0
+        .as_deref()?
+        .iter()
+        .find(|(of, _)| *of == TypeId::of::<T>())?;
+    value.clone()?.downcast().ok()
 }
 
 async fn under<F: Future>(of: TypeId, value: Option<Rc<dyn Any>>, future: F) -> F::Output {
-    let chain = Ambient(Some(Rc::new(Link {
-        of,
-        value,
-        below: current(),
-    })));
+    let outer = current();
+    let mut stores: Vec<Store> = outer.0.as_deref().unwrap_or_default().to_vec();
+    stores.retain(|(have, _)| *have != of);
+    stores.push((of, value));
+    let chain = Ambient(Some(stores.into()));
     let mut future = std::pin::pin!(future);
     poll_fn(move |cx| {
         let outer = enter(chain.clone());

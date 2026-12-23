@@ -26,6 +26,7 @@ fn run(case: &Case) -> Outcome {
         "async" => lines(interpret::program(&case.input, false)),
         "emitter" => lines(interpret::emitter(&case.input)),
         "bus" => lines(interpret::bus(&case.input)),
+        "window" => lines(interpret::window(&case.input)),
         other => Outcome::error("test", format!("no such op: {other}")),
     }
 }
@@ -33,7 +34,7 @@ fn run(case: &Case) -> Outcome {
 #[test]
 fn every_recorded_order_is_kept() {
     let report = assert_replay(&fixture(), run);
-    assert_eq!(report.total, 902);
+    assert_eq!(report.total, 930);
 }
 
 /// Awaiting an async function's future directly is a tick shorter than Node: the porting rule is

@@ -1,18 +1,26 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::future::Future;
+use std::future::{Future, IntoFuture};
 use std::pin::Pin;
 use std::rc::Rc;
 
 use sb_js::json::Value;
-use sb_rt::{Task, race, set_immediate, set_timeout, sleep, start, yield_now};
+use sb_rt::{
+    AbortController, AbortReason, Hooks, Task, Thrown, Won, abortable, detach, race, set_immediate,
+    set_timeout, sleep, start, yield_now,
+};
 
 use super::{Trace, arg, drain, items, number, say, text, whole};
+
+/// A race and the names that run in it.
+type Raced = (Task<Won<usize>>, Vec<String>);
 
 struct World {
     out: Trace,
     tasks: Value,
     promises: RefCell<HashMap<String, Task<()>>>,
+    controllers: RefCell<HashMap<String, AbortController>>,
+    races: RefCell<HashMap<String, Raced>>,
     /// Await `inline` calls as plain futures.
     inline: bool,
 }
@@ -25,6 +33,44 @@ impl World {
     fn keep(&self, name: String, task: Task<()>) {
         self.promises.borrow_mut().insert(name, task);
     }
+
+    fn controller(&self, name: String) -> AbortController {
+        self.controllers
+            .borrow_mut()
+            .entry(name)
+            .or_default()
+            .clone()
+    }
+
+    /// `Promise.race` of `p.then(() => name)` for each name there is: a promise a tick behind.
+    fn race(&self, names: &Value) -> Option<Raced> {
+        let (names, tasks): (Vec<String>, Vec<Task<()>>) = items(names)
+            .iter()
+            .filter_map(|name| Some((text(name), self.promise(&text(name))?)))
+            .unzip();
+        if names.is_empty() {
+            return None;
+        }
+        let named = tasks
+            .into_iter()
+            .enumerate()
+            .map(|(at, task)| {
+                let then: Task<usize> = Task::pending();
+                let settle = then.clone();
+                start(async move {
+                    task.await;
+                    settle.settle(at);
+                });
+                then
+            })
+            .collect();
+        Some((race(named), names))
+    }
+}
+
+fn busy(ms: f64) {
+    let from = std::time::Instant::now();
+    while from.elapsed().as_secs_f64() * 1000.0 < ms {}
 }
 
 /// The steps that do not wait. True if the step was one of them.
@@ -44,6 +90,45 @@ fn now(world: &Rc<World>, who: &str, step: &Value) -> bool {
         }
         "detach" => {
             start(body(world.clone(), text(first)));
+        }
+        "immediateDo" => {
+            let (label, steps, inner) = (text(first), second.clone(), world.clone());
+            // A `setImmediate` callback: what it does is done as it runs.
+            start(async move {
+                set_immediate().await;
+                say(&inner.out, format!("{label} ran"));
+                for step in items(&steps) {
+                    now(&inner, &label, step);
+                }
+            });
+        }
+        "busy" => busy(number(first)),
+        "abort" => world.controller(text(first)).abort(AbortReason::Aborted),
+        "fail" => {
+            let message = text(first);
+            detach("program", async move { Err(Thrown(message)) });
+        }
+        "boom" => {
+            let label = text(first);
+            let made = AbortController::new();
+            made.signal()
+                .add_listener(move |_| Err(Thrown(format!("{label} threw"))));
+            made.abort(AbortReason::Aborted);
+        }
+        "outside" => {
+            // Settled by a task a library spawned on tokio, as a library settles one.
+            let promise = world.promise(&text(first));
+            #[allow(clippy::disallowed_methods)]
+            tokio::task::spawn_local(async move {
+                if let Some(promise) = promise {
+                    promise.settle(());
+                }
+            });
+        }
+        "raceNow" => {
+            if let Some(made) = world.race(second) {
+                world.races.borrow_mut().insert(text(first), made);
+            }
         }
         "timer" => {
             let (label, steps, inner) = (text(second), arg(step, 3).clone(), world.clone());
@@ -109,30 +194,27 @@ async fn wait(world: Rc<World>, who: String, step: Value) {
             sleep(number(first)).await;
             format!("{who} slept {}", whole(first))
         }
-        "race" => {
-            let (names, tasks): (Vec<String>, Vec<Task<()>>) = items(first)
-                .iter()
-                .filter_map(|name| Some((text(name), world.promise(&text(name))?)))
-                .unzip();
-            if names.is_empty() {
+        "race" | "awaitRace" => {
+            let made = if op == "race" {
+                world.race(first)
+            } else {
+                world.races.borrow().get(&text(first)).cloned()
+            };
+            let Some((raced, names)) = made else {
                 return;
-            }
-            // `p.then(() => name)` for each, as the recording does: a promise a tick behind.
-            let named = tasks
-                .into_iter()
-                .enumerate()
-                .map(|(at, task)| {
-                    let then: Task<usize> = Task::pending();
-                    let settle = then.clone();
-                    start(async move {
-                        task.await;
-                        settle.settle(at);
-                    });
-                    then
-                })
-                .collect();
-            let won = race(named).await;
+            };
+            let won = raced.await;
             format!("{who} raced {}", names[won.value])
+        }
+        "abortable" => {
+            let Some(promise) = world.promise(&text(first)) else {
+                return;
+            };
+            let controller = world.controller(text(arg(&step, 2)));
+            match abortable(promise.into_future(), controller.signal()).await {
+                Ok(()) => format!("{who} got {}", text(first)),
+                Err(_) => format!("{who} gave up on {}", text(first)),
+            }
         }
         other => panic!("no such step: {other}"),
     };
@@ -144,11 +226,18 @@ pub fn program(input: &Value, inline: bool) -> Vec<String> {
         out: Trace::default(),
         tasks: input.get("tasks").cloned().unwrap_or(Value::Null),
         promises: RefCell::default(),
+        controllers: RefCell::default(),
+        races: RefCell::default(),
         inline,
     });
     let out = world.out.clone();
     let main = input.get("main").map(items).unwrap_or_default().to_vec();
-    sb_rt::run(async move {
+    let (failed, thrown_at) = (out.clone(), out.clone());
+    let hooks = Hooks {
+        rejection: Box::new(move |_, thrown| say(&failed, format!("unhandled {}", thrown.0))),
+        uncaught: Box::new(move |thrown| say(&thrown_at, format!("uncaught {}", thrown.0))),
+    };
+    sb_rt::run_with(hooks, async move {
         start(async move {
             for step in &main {
                 start(wait(world.clone(), "main".to_owned(), step.clone())).await;

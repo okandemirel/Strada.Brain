@@ -5,8 +5,8 @@ use std::rc::Rc;
 use sb_js::json::Value;
 use sb_replay::Outcome;
 use sb_rt::{
-    AbortReason, AbortSignal, CancelReason, CancelToken, Hooks, ScopeLevel, Thrown, TokenResource,
-    VerdictCause,
+    AbortController, AbortReason, AbortSignal, CancelReason, CancelToken, Hooks, ScopeLevel,
+    Thrown, TokenResource, VerdictCause,
 };
 
 use super::{Trace, arg, drain, items, number, say, text};
@@ -67,6 +67,8 @@ struct World {
     // Lists, for the order in which every state is printed.
     tokens: RefCell<Vec<(String, CancelToken)>>,
     signals: RefCell<Vec<(String, AbortSignal)>>,
+    /// Apart from the signals: `forget` drops the signal, and `abort` still reaches it.
+    controllers: RefCell<HashMap<String, AbortController>>,
     undo: RefCell<HashMap<String, Rc<dyn Fn()>>>,
 }
 
@@ -165,7 +167,14 @@ fn step(world: &Rc<World>, step_value: &Value) {
                 undo();
             }
         }
-        "controller" => put(&world.signals, text(first), AbortSignal::new()),
+        "controller" => {
+            let controller = AbortController::new();
+            put(&world.signals, text(first), controller.signal().clone());
+            world
+                .controllers
+                .borrow_mut()
+                .insert(text(first), controller);
+        }
         "any" => {
             let from: Vec<AbortSignal> = items(second)
                 .iter()
@@ -174,18 +183,29 @@ fn step(world: &Rc<World>, step_value: &Value) {
             put(&world.signals, text(first), AbortSignal::any(&from));
         }
         "abort" => {
-            if let Some(signal) = get(&world.signals, &text(first)) {
-                signal.abort(match items(step_value).len() {
+            let controller = world.controllers.borrow().get(&text(first)).cloned();
+            if let Some(controller) = controller {
+                controller.abort(match items(step_value).len() {
                     2 => AbortReason::Aborted,
                     _ => AbortReason::Cancelled(Rc::new(parse(second))),
                 });
             }
         }
-        "timeout" => put(
-            &world.signals,
-            text(first),
-            AbortSignal::timeout(number(second)),
-        ),
+        "timeout" => {
+            // What JSON cannot hold is written as a string.
+            let delay = match text(second).as_str() {
+                "NaN" => f64::NAN,
+                "Infinity" => f64::INFINITY,
+                _ => number(second),
+            };
+            match AbortSignal::timeout(delay) {
+                Ok(signal) => put(&world.signals, text(first), signal),
+                Err(error) => say(
+                    &world.out,
+                    format!("threw {:?} {}", error.kind, error.message),
+                ),
+            }
+        }
         "forget" => {
             world
                 .signals

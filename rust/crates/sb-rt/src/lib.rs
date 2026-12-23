@@ -7,6 +7,7 @@
 //!   the tick Node takes, so another chain can no longer get in between.
 //! - `await` of a promise is `.await` of a [`Task`]: one tick, settled or not.
 //! - `void f()` and an unawaited call are [`start`] or [`detach`].
+//! - `Promise.race` is [`race`], which is a [`Task`] from the call on.
 //! - `setImmediate` is [`set_immediate`]; `await Promise.resolve()` is [`yield_now`].
 
 mod abort;
@@ -15,22 +16,24 @@ mod cancel;
 mod emitter;
 mod exec;
 mod owned;
+mod queue;
 mod race;
 mod task;
+mod timers;
+mod wait;
 
-pub use abort::{AbortReason, AbortSignal, Aborted, abortable};
+pub use abort::{AbortController, AbortReason, AbortSignal, Aborted, abortable};
 pub use ambient::{Ambient, ambient_of, with_ambient, without_ambient};
 pub use cancel::{
     CancelReason, CancelToken, Registration, ScopeLevel, TokenResource, VerdictCause,
 };
 pub use emitter::{Bus, BusListener, Emit, Event, Handled, ListenerError, NodeEmitter};
-pub use exec::{
-    Hooks, TimerHandle, detach, idle, run, run_with, set_immediate, set_timeout, sleep, start,
-    yield_now,
-};
+pub use exec::{Hooks, detach, idle, run, run_with, start};
 pub use owned::Owned;
 pub use race::{Won, race};
 pub use task::Task;
+pub use timers::{Sleep, TimerHandle, set_timeout, sleep};
+pub use wait::{set_immediate, yield_now};
 
 /// What a callback threw.
 #[derive(Clone, Debug, PartialEq, Eq)]

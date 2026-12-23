@@ -4,16 +4,19 @@ use std::cell::RefCell;
 use std::future::{Future, IntoFuture};
 use std::pin::Pin;
 use std::rc::Rc;
-use std::task::{Context, Poll, Waker};
+use std::task::{Context, Poll};
+
+use crate::exec::current;
+use crate::wait::{Wait, Waiting};
 
 enum Waiter<T> {
-    Awaiter(Waker),
-    Reaction(Box<dyn FnOnce(&T)>),
+    Await(Wait),
+    Then(Box<dyn FnOnce(&T)>),
 }
 
 struct State<T> {
     value: Option<T>,
-    /// In registration order, which is the order they resume in.
+    /// In registration order, which is the order they are queued in.
     waiters: Vec<Waiter<T>>,
 }
 
@@ -35,7 +38,8 @@ impl<T: Clone + 'static> Task<T> {
         })))
     }
 
-    /// The first call wins; later ones do nothing.
+    /// The first call wins; later ones do nothing. Whoever waits is queued as a microtask, from
+    /// wherever this is called.
     pub fn settle(&self, value: T) {
         let waiters = {
             let mut state = self.0.borrow_mut();
@@ -46,10 +50,7 @@ impl<T: Clone + 'static> Task<T> {
             std::mem::take(&mut state.waiters)
         };
         for waiter in waiters {
-            match waiter {
-                Waiter::Awaiter(waker) => waker.wake(),
-                Waiter::Reaction(reaction) => reaction(&value),
-            }
+            react(waiter, &value);
         }
     }
 
@@ -61,17 +62,34 @@ impl<T: Clone + 'static> Task<T> {
         self.0.borrow().value.is_some()
     }
 
-    /// Runs `reaction` when the value is there, inside `settle`; at once if it already is.
-    pub(crate) fn react(&self, reaction: impl FnOnce(&T) + 'static) {
+    fn wait(&self, waiter: Waiter<T>) {
         let value = self.peek();
         match value {
-            Some(value) => reaction(&value),
-            None => self
-                .0
-                .borrow_mut()
-                .waiters
-                .push(Waiter::Reaction(Box::new(reaction))),
+            Some(value) => react(waiter, &value),
+            None => self.0.borrow_mut().waiters.push(waiter),
         }
+    }
+
+    /// `then`: a microtask that runs `reaction` once the value is there.
+    pub(crate) fn then(&self, reaction: impl FnOnce(&T) + 'static) {
+        self.wait(Waiter::Then(Box::new(reaction)));
+    }
+}
+
+/// Queues the reaction of one waiter. Outside `run` it happens at once.
+fn react<T: Clone + 'static>(waiter: Waiter<T>, value: &T) {
+    match (waiter, current()) {
+        (Waiter::Await(wait), Some(exec)) => exec.microtask(wait.job()),
+        (Waiter::Await(wait), None) => {
+            if let Some(crate::wait::Target::Other(waker)) = wait.finish() {
+                waker.wake();
+            }
+        }
+        (Waiter::Then(reaction), Some(exec)) => {
+            let value = value.clone();
+            exec.microtask(Box::new(move |_| reaction(&value)));
+        }
+        (Waiter::Then(reaction), None) => reaction(value),
     }
 }
 
@@ -82,8 +100,7 @@ impl<T: Clone + 'static> IntoFuture for Task<T> {
     fn into_future(self) -> Awaiting<T> {
         Awaiting {
             task: self,
-            slot: None,
-            yielded: false,
+            waiting: None,
         }
     }
 }
@@ -97,10 +114,10 @@ impl<T: Clone + 'static> IntoFuture for &Task<T> {
     }
 }
 
+/// `await` of a [`Task`]: one tick after it settles, or one from now if it has.
 pub struct Awaiting<T> {
     task: Task<T>,
-    slot: Option<usize>,
-    yielded: bool,
+    waiting: Option<Waiting>,
 }
 
 impl<T: Clone + 'static> Future for Awaiting<T> {
@@ -108,23 +125,22 @@ impl<T: Clone + 'static> Future for Awaiting<T> {
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<T> {
         let this = &mut *self;
-        let mut state = this.task.0.borrow_mut();
-        if let Some(value) = state.value.clone() {
-            // `await` of a settled promise still takes a tick.
-            if this.slot.is_none() && !std::mem::replace(&mut this.yielded, true) {
-                cx.waker().wake_by_ref();
-                return Poll::Pending;
-            }
-            return Poll::Ready(value);
-        }
-        let waiter = Waiter::Awaiter(cx.waker().clone());
-        match this.slot.and_then(|slot| state.waiters.get_mut(slot)) {
-            Some(place) => *place = waiter,
+        let wait = match &this.waiting {
+            Some(waiting) => &waiting.0,
             None => {
-                this.slot = Some(state.waiters.len());
-                state.waiters.push(waiter);
+                let waiting = this.waiting.insert(Waiting::default());
+                this.task.wait(Waiter::Await(waiting.0.clone()));
+                // A settled task outside `run` has finished the wait, with nobody to wake.
+                if waiting.0.done() {
+                    cx.waker().wake_by_ref();
+                    return Poll::Pending;
+                }
+                &waiting.0
             }
+        };
+        match (wait.poll(cx), this.task.peek()) {
+            (Poll::Ready(()), Some(value)) => Poll::Ready(value),
+            _ => Poll::Pending,
         }
-        Poll::Pending
     }
 }
