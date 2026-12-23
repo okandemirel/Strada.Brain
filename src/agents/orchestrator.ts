@@ -136,6 +136,7 @@ import {
 import type { TaskId, TaskProgressSignal, TaskUsageEvent } from "../tasks/types.js";
 import { SYSTEM_RUN_CHANNELS } from "../tasks/types.js";
 import { SUPERSEDED_BY_RETRY } from "../tasks/interruption.js";
+import { noteReplayedRun, observeReplay, restoreFailedReplay, type ReplayStart } from "../tasks/checkpoint-replay.js";
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import type { TaskCheckpointStore, PendingTaskCheckpoint } from "../tasks/task-checkpoint-store.js";
 import { buildTaskProgressSummary, type ProgressLanguage } from "../tasks/progress-signals.js";
@@ -2725,12 +2726,9 @@ export class Orchestrator {
   async continueFromCheckpoint(
     chatId: string,
     options?: { taskId?: string; userId?: string },
-  ): Promise<{
-    status: "resumed" | "not_found" | "error";
-    reason?: string;
-    checkpoint?: PendingTaskCheckpoint;
-  }> {
-    if (!this.checkpointStore) {
+  ): Promise<ReplayStart> {
+    const store = this.checkpointStore;
+    if (!store) {
       return { status: "error", reason: "no_store" };
     }
 
@@ -2746,8 +2744,8 @@ export class Orchestrator {
     let cp: PendingTaskCheckpoint | null = null;
     try {
       cp = options?.taskId
-        ? await this.checkpointStore.loadByTaskId(options.taskId)
-        : await this.checkpointStore.loadLatest(chatId);
+        ? await store.loadByTaskId(options.taskId)
+        : await store.loadLatest(chatId);
     } catch (e) {
       this.resumeInFlight.delete(chatId);
       return { status: "error", reason: e instanceof Error ? e.message : String(e) };
@@ -2830,7 +2828,7 @@ export class Orchestrator {
       // not leave us in an infinite resume loop. The user's session state
       // preserves enough context to recover if handleMessage throws.
       try {
-        await this.checkpointStore.clear(cp.taskId);
+        await store.clear(cp.taskId);
       } catch (clearErr) {
         getLogger().warn("Failed to clear checkpoint after resume trigger", {
           taskId: cp.taskId,
@@ -2845,46 +2843,40 @@ export class Orchestrator {
       // a second /retry while the first resume is still running is rejected
       // with `resume_in_flight` (CWE-362 concurrency guard).
       const restoredCheckpoint = cp;
-      void inChatLineage(cp.taskId, () => this.handleMessage(synthesized))
-        .catch(async (err) => {
+      const dispatchedAt = Date.now();
+      const carried = observeReplay(() => inChatLineage(cp.taskId, () => this.handleMessage(synthesized)))
+        .catch((err) => {
           getLogger().error("continueFromCheckpoint: handleMessage failed", {
             chatId,
             taskId: restoredCheckpoint.taskId,
             error: err instanceof Error ? err.message : String(err),
           });
-          // Restore the checkpoint so the user can /retry again. The JSDoc
-          // invariant "on exception the checkpoint is preserved" must hold
-          // even for the async-dispatched path — otherwise a transient
-          // provider failure permanently loses the resume context.
-          //
-          // Timestamp BUMP: `checkpointStore.loadLatest` orders by
-          // `timestamp DESC`. If a concurrent BG/FG failure writes a fresh
-          // checkpoint while this async handler is settling, reviving with
-          // the original `cp.timestamp` would silently be shadowed by that
-          // newer row. Bump to `Date.now()` so the restored checkpoint is
-          // always the winner for the *next* `/retry`.
-          await this.persistCheckpoint({ ...restoredCheckpoint, timestamp: Date.now() }).catch((saveErr) => {
-            getLogger().warn(
-              "continueFromCheckpoint: failed to restore checkpoint after handleMessage error",
-              {
-                taskId: restoredCheckpoint.taskId,
-                error: saveErr instanceof Error ? saveErr.message : String(saveErr),
-              },
-            );
-          });
+          return false;
+        })
+        .then(async (completed) => {
+          // A run that failed did not throw: processMessage told the chat and
+          // returned. Its checkpoint goes back so the user can /retry again.
+          if (!completed) {
+            await restoreFailedReplay(store, (kept) => this.persistCheckpoint(kept), restoredCheckpoint, dispatchedAt).catch((saveErr) => {
+              getLogger().warn(
+                "continueFromCheckpoint: failed to restore checkpoint after the replay failed",
+                {
+                  taskId: restoredCheckpoint.taskId,
+                  error: saveErr instanceof Error ? saveErr.message : String(saveErr),
+                },
+              );
+            });
+          }
+          return completed;
         })
         .finally(() => {
           this.resumeInFlight.delete(chatId);
         });
 
-      return { status: "resumed", checkpoint: cp };
+      return { status: "resumed", carried };
     } catch (e) {
       this.resumeInFlight.delete(chatId);
-      return {
-        status: "error",
-        reason: e instanceof Error ? e.message : String(e),
-        checkpoint: cp,
-      };
+      return { status: "error", reason: e instanceof Error ? e.message : String(e) };
     }
   }
 
@@ -3826,6 +3818,7 @@ export class Orchestrator {
       : undefined;
 
     let runFailed = false;
+    let runCompleted = false;
     let terminalKey: string | undefined;
     try {
       // Agent Core v2 interactive driver — THE engine (cutover Step 5 deleted the v1
@@ -3896,6 +3889,7 @@ export class Orchestrator {
         // which is the normal state of any conversation past its first turn).
         const runResult = await runner.run(request, io);
         terminalKey = this.mapTerminalReasonToMessageKey(runResult?.reason, runResult?.status);
+        runCompleted = runResult?.status === "completed";
         await renderTail; // drain the ordered resilience renders before the finally persists the transcript
       }
     } catch (error) {
@@ -3904,6 +3898,7 @@ export class Orchestrator {
       runFailed = true;
       await this.sessionManager.sendVisibleAssistantText(chatId, session, classifyErrorMessage(error));
     } finally {
+      noteReplayedRun(runCompleted && !runFailed && !isFailedTerminalKey(terminalKey));
       // A root run marks its episode terminal (rolls the workspace over on the next
       // request); a re-scoped worker run settles ONLY its own joined card via
       // joinEpisodeEnd so it never prematurely terminates the shared parent episode —

@@ -20,7 +20,7 @@ import type { ExecutionTrace, PhaseOutcome, PhaseScore, RoutingDecision } from "
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import type { TaskCheckpointStore, PendingTaskCheckpoint } from "./task-checkpoint-store.js";
 import { parseRecoveryIntent } from "./orchestrator-intent-parser.js";
-import { describeResumeFailure, formatCheckpointStage, replayableCheckpoint, runningAttempt, setAsideReplayed, stillRunningNotice, truncate } from "./checkpoint-replay.js";
+import { describeResumeFailure, formatCheckpointStage, replayByHand, replayableCheckpoint, runningAttempt, stillRunningNotice, truncate, type ReplayStart } from "./checkpoint-replay.js";
 import type { IVault } from "../vault/vault.interface.js";
 import type { VaultRegistry } from "../vault/vault-registry.js";
 import { ShellExecTool } from "../agents/tools/shell-exec.js";
@@ -237,11 +237,7 @@ interface OrchestratorRef {
   continueFromCheckpoint(
     chatId: string,
     options?: { taskId?: string; userId?: string },
-  ): Promise<{
-    status: "resumed" | "not_found" | "error";
-    reason?: string;
-    checkpoint?: PendingTaskCheckpoint;
-  }>;
+  ): Promise<ReplayStart>;
   /**
    * Resubmit a blocked task's original prompt as a fresh run. Used when /retry
    * finds no checkpoint — measured 2026-08-24: a supervisor task that blocked
@@ -1763,12 +1759,10 @@ export class CommandHandler {
         // can reject cross-user resumes. If userId is undefined we pass
         // it through as-is, which preserves legacy behaviour for single
         // -user channels and pre-migration checkpoints.
-        const result = await this.orchestratorRef.continueFromCheckpoint(chatId, {
-          taskId: cp.taskId,
-          userId,
-        });
+        const orchestrator = this.orchestratorRef;
+        const result = await replayByHand(this.taskManager, cp.taskId, () =>
+          orchestrator.continueFromCheckpoint(chatId, { taskId: cp.taskId, userId }));
         if (result.status === "resumed") {
-          setAsideReplayed(this.taskManager, cp.taskId);
           footer = "▶️ Resumed. Watching for new activity...";
         } else if (result.status === "not_found") {
           footer = describeResumeFailure("not_found");
@@ -1899,10 +1893,9 @@ export class CommandHandler {
     if (!orchestrator || (await this.refuseWhileRunning(chatId, taskId))) return;
     // Forward userId for the orchestrator's ownership guard. Undefined is
     // passed through verbatim so legacy / unknown-caller paths still work.
-    const resumeRes = await orchestrator.continueFromCheckpoint(chatId, { taskId, userId });
-    if (resumeRes.status === "resumed") {
-      setAsideReplayed(this.taskManager, taskId);
-    } else {
+    const resumeRes = await replayByHand(this.taskManager, taskId, () =>
+      orchestrator.continueFromCheckpoint(chatId, { taskId, userId }));
+    if (resumeRes.status !== "resumed") {
       // Use the canonical bilingual reason mapper instead of leaking the raw
       // internal state name (e.g. `resume_in_flight`) to the portal.
       const mapped = describeResumeFailure(resumeRes.reason);

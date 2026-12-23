@@ -3735,7 +3735,7 @@ describe("WebChannel shared instance: the ways around the owner check (round 13)
     const guest = identify(channel, GUEST_ID);
 
     const updateConfig = vi.fn();
-    const continueFromCheckpoint = vi.fn(async () => ({ status: "resumed" as const }));
+    const continueFromCheckpoint = vi.fn(async () => ({ status: "resumed" as const, carried: Promise.resolve(true) }));
     const handler = new CommandHandler(
       {} as never, channel, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
       { instanceAuthority: chatInstanceAuthority(chatChannelAccessFromConfig({} as never), channel) },

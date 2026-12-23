@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { restoreFailedReplay } from "./checkpoint-replay.js";
 import { CommandHandler } from "./command-handler.js";
 import { TaskCheckpointStore } from "./task-checkpoint-store.js";
 import { TaskManager } from "./task-manager.js";
@@ -22,7 +23,7 @@ let manager: TaskManager;
 let handler: CommandHandler;
 const said: string[] = [];
 const orchestrator = {
-  continueFromCheckpoint: vi.fn(async () => ({ status: "resumed" as const })),
+  continueFromCheckpoint: vi.fn(async () => ({ status: "resumed" as const, carried: Promise.resolve(true) })),
   resubmitBlockedTask: vi.fn(async () => ({ status: "submitted" as const })),
 };
 
@@ -219,5 +220,42 @@ describe("finishing or cancelling a task removes its checkpoints", () => {
     manager.setCheckpointStore(checkpoints);
     manager.cancel("task_1" as never, { reason: "superseded" });
     expect(await rows("task_1")).toEqual(["task_1"]);
+  });
+});
+
+// A failed run may have checkpointed itself (a budget stop), under its own run id.
+describe("a failed replay's checkpoint goes back", () => {
+  const restore = async () => {
+    const cp = (await checkpoints.loadByTaskId("task_1"))!;
+    await checkpoints.clear("task_1");
+    return (dispatchedAt: number) => restoreFailedReplay(checkpoints, (kept) => checkpoints.save(kept), cp, dispatchedAt);
+  };
+
+  it("as the newer one the run saved, linked to the task and not left twice", async () => {
+    await checkpoint("task_1", 1);
+    const back = await restore();
+    await checkpoints.save({
+      taskId: "taskrun_replay", chatId: CHAT, timestamp: 2_000, stage: "budget_exceeded",
+      lastUserMessage: "Build the invoice page", touchedFiles: ["src/invoice.ts"],
+    });
+
+    await back(1_000);
+
+    expect(await checkpoints.loadByTaskId("taskrun_replay")).toBeNull();
+    expect(await checkpoints.loadByTaskId("task_1")).toMatchObject({ stage: "budget_exceeded", touchedFiles: ["src/invoice.ts"] });
+  });
+
+  it("as it was, beside a checkpoint of other work", async () => {
+    await checkpoint("task_1", 1);
+    const back = await restore();
+    await checkpoints.save({
+      taskId: "taskrun_other", chatId: CHAT, timestamp: 2_000, stage: "budget_exceeded",
+      lastUserMessage: "Add a CSV export", touchedFiles: [],
+    });
+
+    await back(1_000);
+
+    expect(await checkpoints.loadByTaskId("taskrun_other")).not.toBeNull();
+    expect(await checkpoints.loadByTaskId("task_1")).toMatchObject({ stage: "provider_failed" });
   });
 });

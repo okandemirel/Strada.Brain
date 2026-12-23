@@ -1275,7 +1275,7 @@ describe("One owner rule for every chat command and its plain-language form (own
     handler.setTaskCheckpointStore(recorder("checkpoints", {
       loadLatest: async () => ({ taskId: "task_cp", chatId: GUEST.chatId, stage: "budget_exceeded", touchedFiles: [], lastUserMessage: "go", timestamp: 1 }),
     }) as never);
-    handler.setOrchestrator(recorder("orchestrator", { continueFromCheckpoint: async () => ({ status: "resumed" }) }) as never);
+    handler.setOrchestrator(recorder("orchestrator", { continueFromCheckpoint: async () => ({ status: "resumed", carried: Promise.resolve(true) }) }) as never);
     handler.setVaultRegistry(recorder("vaults") as never);
     handler.setProjectPath("/tmp/project-that-must-not-be-touched");
     handler.setCampaignManager(recorder("campaign") as never);

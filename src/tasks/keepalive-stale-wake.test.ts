@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackgroundExecutor } from "./background-executor.js";
+import { replayByHand } from "./checkpoint-replay.js";
 
 /**
  * A scheduled continuation is read when its timer FIRES: the mission it was
@@ -106,5 +107,69 @@ describe("a mission timer that wakes on a mission that moved on", () => {
     await vi.advanceTimersByTimeAsync(46_000);
 
     expect(h.manager.block).not.toHaveBeenCalledWith("task_b", expect.anything());
+  });
+});
+
+// A replay by hand holds the row while it runs. A timer that fires meanwhile
+// must neither start a second run nor be lost: the replay may still fail.
+describe("a mission timer that wakes while the mission is being replayed by hand", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const WAITS: Array<[string, (h: ReturnType<typeof harness>) => void]> = [
+    ["the backoff timer", (h) => { h.internals.scheduleMissionKeepAlive(h.task, "transient"); }],
+    ["the budget-window timer", (h) => { h.internals.scheduleMissionKeepAlive(h.task, "budget", { budgetWait: true }); }],
+  ];
+
+  async function replaying(h: ReturnType<typeof harness>): Promise<(carried: boolean) => Promise<void>> {
+    let settle!: (carried: boolean) => void;
+    const carried = new Promise<boolean>((resolve) => { settle = resolve; });
+    const tasks = Object.assign(h.manager, { setAsideBlocked: () => { h.task.status = "failed"; } });
+    await replayByHand(tasks as never, h.task.id, async () => ({ status: "resumed", carried }));
+    return async (value) => { settle(value); await vi.advanceTimersByTimeAsync(0); };
+  }
+
+  it.each(WAITS)("%s waits, and retries once the replay has failed", async (_case, arm) => {
+    const h = harness();
+    arm(h);
+    const settle = await replaying(h);
+    await vi.advanceTimersByTimeAsync(3 * HOUR);
+    expect(h.manager.retryTask).not.toHaveBeenCalled();
+
+    await settle(false);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(h.manager.retryTask).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(WAITS)("%s is dropped once the replay has completed", async (_case, arm) => {
+    const h = harness();
+    arm(h);
+    const settle = await replaying(h);
+    await vi.advanceTimersByTimeAsync(HOUR);
+
+    await settle(true);
+    await vi.advanceTimersByTimeAsync(3 * HOUR);
+    expect(h.manager.retryTask).not.toHaveBeenCalled();
+  });
+
+  it("the same for a restart re-arm still waiting its turn", async () => {
+    const h = harness();
+    h.rows.length = 0;
+    const first = row("task_a", { prompt: "first mission", updatedAt: 2 });
+    const second = row("task_b", { prompt: "second mission", updatedAt: 1 });
+    h.rows.push(first, second);
+    h.internals.lineageRootTaskId = (t) => t.id;
+    (h.manager as { findLatestLineageTask: (id: string) => Row | undefined }).findLatestLineageTask =
+      (id) => h.rows.find((r) => r.id === id);
+    h.internals.scheduleKeepAliveRearm();
+    await vi.advanceTimersByTimeAsync(91_000);
+    h.task.id = second.id;
+    const settle = await replaying(h);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(h.manager.block).not.toHaveBeenCalledWith("task_b", expect.anything());
+
+    await settle(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.manager.block).toHaveBeenCalledWith("task_b", expect.anything());
   });
 });

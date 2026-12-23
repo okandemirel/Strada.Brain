@@ -24,6 +24,7 @@ import { getTaskConversationKey, TaskStatus } from "./types.js";
 import { markSystemInterruption, SHUTDOWN_ABORT_REASON } from "./interruption.js";
 import { lineageCancelled } from "./lineage-state.js";
 import { staleWakeReason } from "./mission-wake.js";
+import { replayInFlight } from "./checkpoint-replay.js";
 import { announceBlockedOnce } from "./block-announcement.js";
 import { judgePublication, recorderOutputIn, type LeaseCommitResult } from "./publication.js";
 import { existsSync } from "node:fs";
@@ -352,11 +353,14 @@ export class BackgroundExecutor {
   private disposed: boolean | undefined;
 
   /** An unref'd setTimeout that shutdown() clears and that never fires after it. */
-  private schedule(fn: () => void, delayMs: number): void {
+  private schedule(fn: () => void, delayMs: number, mission?: { id: string }): void {
     if (this.disposed === true) return;
     const timer = setTimeout(() => {
       this.timers?.delete(timer);
-      if (this.disposed !== true) fn();
+      if (this.disposed === true) return;
+      // A replay by hand holds the mission: its outcome decides what this timer still does.
+      if (mission && replayInFlight(this.taskManager, mission.id)) return this.schedule(fn, 30_000, mission);
+      fn();
     }, delayMs);
     timer.unref?.();
     (this.timers ??= new Set()).add(timer);
@@ -565,6 +569,7 @@ export class BackgroundExecutor {
             this.schedule(
               () => { if (!this.wakeIsStale(task)) this.scheduleMissionKeepAlive(task, rearmReason, { spendAttempt: false }); },
               staggerMs,
+              task,
             );
           }
         }
@@ -2924,7 +2929,7 @@ export class BackgroundExecutor {
             });
             try { this.scheduleMissionKeepAlive(task, reason); } catch { /* the mission is beyond recovery here */ }
           }
-        }, 60 * 60_000);
+        }, 60 * 60_000, task);
         return true;
       }
       return false;
@@ -3062,7 +3067,7 @@ export class BackgroundExecutor {
         });
         this.scheduleMissionKeepAlive(task, `could not resubmit after backoff — ${reason.slice(0, 150)}`);
       }
-    }, effectiveBackoffMs);
+    }, effectiveBackoffMs, task);
     getLoggerSafe().info("Mission keep-alive scheduled", {
       taskId: task.id, attempt: decision.attempt + 1, backoffMs: effectiveBackoffMs, reason: reason.slice(0, 120),
       ...(cooldownWaitMs > 0 ? { waitingOutProviderCooldownMs: cooldownWaitMs } : {}),
