@@ -221,6 +221,79 @@ fn dots(segment: &str) -> Option<usize> {
     Some(count)
 }
 
+/// The text with each `%XX` read as its byte; `None` where the bytes are not UTF-8.
+fn percent_decoded(text: &str) -> Option<String> {
+    let units: Vec<u16> = text.bytes().map(u16::from).collect();
+    let mut bytes = Vec::with_capacity(units.len());
+    let mut at = 0;
+    while let Some(&unit) = units.get(at) {
+        match escape_at(&units, at) {
+            Some(byte) => {
+                bytes.push(byte);
+                at += 3;
+            }
+            None => {
+                // Each unit holds one byte of the text.
+                bytes.push(unit.to_le_bytes()[0]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8(bytes).ok()
+}
+
+/// A host the `url` crate refuses and Node takes: ASCII, with a label that only looks like
+/// punycode (`xn--a`), written so or reached through an escape. Given lower-cased, as
+/// `url.hostname` gives it.
+fn lookalike_host(written: &str) -> Option<String> {
+    let name = percent_decoded(written)?.to_ascii_lowercase();
+    // A `%` left over would be read as one more escape, and a host may not hold one.
+    if !name.is_ascii() || !name.contains("xn--") || name.contains('%') {
+        return None;
+    }
+    url::Host::parse(&name.replace("xn--", "xnaa")).ok()?;
+    Some(name)
+}
+
+/// `url.domainToUnicode` of a host already in ASCII. A label that does not decode stays. Where
+/// one decodes to right-to-left text, the direction rules are over the whole name: a decoded
+/// label that breaks them stays, and a plain one that does leaves the name as it was.
+fn domain_to_unicode(host: &str) -> String {
+    let decode = |text: &str| {
+        let (out, result) = idna::domain_to_unicode(text);
+        result.ok().map(|()| out)
+    };
+    // Beside right-to-left text a label has to satisfy the rules, and `1` does not.
+    let fits = |label: &str| label.is_empty() || decode(&format!("{label}.xn--mgbh0fb")).is_some();
+    let labels: Vec<(&str, Option<String>)> = host
+        .split('.')
+        .map(|label| {
+            // What decodes to one more `xn--` label has not decoded.
+            let decoded = label
+                .starts_with("xn--")
+                .then(|| decode(label))
+                .flatten()
+                .filter(|out| !out.starts_with("xn--"));
+            (label, decoded)
+        })
+        .collect();
+    let right_to_left = labels
+        .iter()
+        .any(|(label, decoded)| decoded.is_some() && decode(&format!("1.{label}")).is_none());
+    let plain = |label: &str| !label.starts_with("xn--");
+    if right_to_left && labels.iter().any(|(l, _)| plain(l) && !fits(l)) {
+        return host.to_owned();
+    }
+    labels
+        .into_iter()
+        .map(|(label, decoded)| match decoded {
+            Some(out) if !right_to_left || fits(label) => out,
+            _ => label.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
 /// The host and pathname `new URL(text)` gives a `file:` URL, the path left unencoded since it
 /// is decoded again straight away. The `url` crate folds leading slashes the standard keeps.
 fn parse_file_url(text: &str) -> Option<(String, String)> {
@@ -248,7 +321,10 @@ fn parse_file_url(text: &str) -> Option<(String, String)> {
                 rest = after;
             } else {
                 if !authority.is_empty() {
-                    host = url::Host::parse(authority).ok()?.to_string();
+                    host = match url::Host::parse(authority) {
+                        Ok(named) => named.to_string(),
+                        Err(_) => lookalike_host(authority)?,
+                    };
                     if host == "localhost" {
                         host.clear();
                     }
@@ -303,7 +379,7 @@ pub fn file_url_to_path(text: &str, windows: bool) -> Option<String> {
         return host.is_empty().then_some(decoded);
     }
     if !host.is_empty() {
-        return Some(format!("\\\\{}{decoded}", idna::domain_to_unicode(&host).0));
+        return Some(format!("\\\\{}{decoded}", domain_to_unicode(&host)));
     }
     // `\C:\...`: a drive letter must follow the first separator.
     let after: String = decoded.chars().skip(1).collect();
@@ -314,8 +390,8 @@ pub fn file_url_to_path(text: &str, windows: bool) -> Option<String> {
 
 /// `URL.canParse(input)`.
 ///
-/// The `url` crate differs from Node in two ways, settled here: Node takes an ASCII host with a
-/// label that only looks like punycode (`xn--a`), and refuses a `user@` with no host after it.
+/// The `url` crate differs from Node in two ways, settled here: Node takes a host that only
+/// looks like punycode (`lookalike_host`), and refuses a `user@` with no host after it.
 pub fn can_parse_url(input: &str) -> bool {
     // What the parser strips before it reads.
     let kept: String = input
@@ -331,19 +407,20 @@ pub fn can_parse_url(input: &str) -> bool {
         // In a `file:` URL an `@` is no more than a character.
         return !(parsed.scheme() != "file" && parsed.has_authority() && no_host);
     }
-    let folded = kept.to_ascii_lowercase();
-    if !folded.contains("xn--") {
-        return false;
-    }
-    // In a host that is not ASCII once unescaped, such a label is refused by both.
-    let authority = authority(&folded, true);
-    let host = authority.rsplit('@').next().unwrap_or_default();
-    let escapes_high_byte = host.split('%').skip(1).any(|after| {
-        let first = after.bytes().next();
-        matches!(first, Some(b'8'..=b'9' | b'a'..=b'f'))
-    });
-    let ascii = host.is_ascii() && !escapes_high_byte;
-    ascii && url::Url::parse(&folded.replace("xn--", "xnaa")).is_ok()
+    parses_but_for_its_host(&kept).unwrap_or(false)
+}
+
+/// Whether the URL the crate refused has a lookalike host and nothing else wrong with it.
+fn parses_but_for_its_host(url: &str) -> Option<bool> {
+    let authority = authority(url, true);
+    let after_user = authority.rsplit('@').next()?;
+    let host = after_user.split(':').next()?;
+    lookalike_host(host)?;
+    // `host` is a piece of `url`.
+    let start = (host.as_ptr() as usize).checked_sub(url.as_ptr() as usize)?;
+    let (before, rest) = url.split_at_checked(start)?;
+    let after = rest.strip_prefix(host)?;
+    Some(url::Url::parse(&format!("{before}h{after}")).is_ok())
 }
 
 fn is_special(scheme: &str) -> bool {

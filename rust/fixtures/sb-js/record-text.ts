@@ -83,4 +83,39 @@ for (const [i, text] of mixed.entries()) {
     (["NFC", "NFD", "NFKC", "NFKD"] as const).map((form) => text.normalize(form)),
   );
 }
+
+// Hosts with a label that only looks like punycode, spelled out or reached through an escape.
+const hostPieces = [
+  "xn--", "XN--", "xn--a", "x", "n", "-", "--", "%78", "%6e", "%6E", "%2d", "%2D", "%61", "%41", ".", ".",
+  "%2e", "a", "ab", "1", "0x1", "nxasmq6b", "ls8h", "é", "%C3%A9", "%", "%25", "%00", "%20", "%2F", "%40",
+  "%3A", "_", "*", "!", "~", "\u00ad", "\uff0e", "maybe", "abc-", "a-ecp", "mgbh0fb", "fiqs8s", "p1ai", "zzz",
+];
+const hosts = [
+  "xn--a", "XN--A", "%78n--a", "x%6e--", "xn--%61", "a.xn--a.b", "xn--a%2eb", "xn--a%C3%A9", "xn--a.%C3%A9",
+  "%25xn--a", "xn--a%2541", "%2578n--a", "xn--a%2F", "xn--a%40b", "xn--a%3A1", "xn--a%00", "xn--a%", "xn--%zz",
+  "xn--a.1", "1.xn--a", "xn--a.", "%C3%A9.xn--a", "xn--nxasmq6b", "XN--NXASMQ6B.xn--a", "xn--a.xn--nxasmq6b",
+  "%78n--nxasmq6b", "xn--ls8h", "xn--a-ecp", "xn--abc-", "xn--ab", "xn--0", "xn---", "xn--a-", "xn--",
+  "loc%61lhost", "xn--a:80", "u@x%6e--a", "[::1]", "x%6e--a:0", "%78n--a:99999",
+  // Right-to-left text: the direction rules are over the whole name.
+  "--.xn--mgbh0fb", "a.xn--mgbh0fb", "1.xn--mgbh0fb", "xn--mgbh0fb.1a", "xn--mgbh0fb.a1", "a_.xn--mgbh0fb",
+  "a_b.xn--mgbh0fb", "a-.xn--mgbh0fb", "xn--a.xn--mgbh0fb", "xn--mgbh0fb.xn--a", "xn--abc-.xn--mgbh0fb",
+  "xn--ls8h.xn--mgbh0fb", "xn--nxasmq6b.1.xn--mgbh0fb", "1.xn--nxasmq6b", "--.xn--nxasmq6b",
+  "xn--4dbrk0ce.xn--mgbh0fb", "xn--mgbh0fb..a", "xn--mgbh0fb.", "ab--cd.xn--mgbh0fb", "xn--zzz.xn--mgbh0fb", "XN--xn--a-ecp",
+  ...Array.from({ length: 500 }, () => draw(hostPieces, 4) || "xn--"),
+];
+const schemes = ["http://", "https:", "ws:", "ftp://", "foo://", "file://"];
+for (const [i, host] of hosts.entries()) {
+  for (const windows of [false, true]) {
+    record.case(`host file ${i} ${windows}`, "file", [`file://${host}`, windows], () => {
+      try {
+        return fileURLToPath(`file://${host}`, { windows });
+      } catch {
+        return null;
+      }
+    });
+  }
+  const at = `${pick(schemes)}${host}${pick(["", "/", "/p%78", "?q", "#xn--a", "\\C:\\x"])}`;
+  record.case(`canparse ${i}`, "canparse", [at], () => URL.canParse(at));
+  record.case(`canparse http ${i}`, "canparse", [`http://${host}/`], () => URL.canParse(`http://${host}/`));
+}
 record.write();

@@ -5,7 +5,9 @@ use std::path::Path;
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_js::unicode::{Form, normalize_js};
-use sb_js::uri::{SearchParams, decode_uri_component, encode_uri_component, file_url_to_path};
+use sb_js::uri::{
+    SearchParams, can_parse_url, decode_uri_component, encode_uri_component, file_url_to_path,
+};
 use sb_replay::{Case, Outcome, assert_replay};
 
 fn text(value: Option<&Value>) -> JsString {
@@ -56,6 +58,7 @@ fn run(case: &Case) -> Outcome {
             let path = file_url_to_path(&plain(args.first()), windows);
             Outcome::Ok(optional(path.as_deref()))
         }
+        "canparse" => Outcome::Ok(can_parse_url(&plain(args.first())).into()),
         "normalize" => {
             let input = text(args.first());
             let forms = [Form::Nfc, Form::Nfd, Form::Nfkc, Form::Nfkd];
@@ -74,5 +77,5 @@ fn run(case: &Case) -> Outcome {
 fn does_what_node_does_to_text() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/text.json");
     let report = assert_replay(&fixture, run);
-    assert!(report.total > 5000, "{}", report.total);
+    assert!(report.total > 7600, "{}", report.total);
 }
