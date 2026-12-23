@@ -292,5 +292,6 @@ fn sessions_recorded_from_the_original_replay_equal() {
     let report = assert_replay(&fixture("checkpoint.json"), |case| {
         Outcome::Ok(session(&db, &case.input))
     });
-    assert!(report.total >= 515, "{report}");
+    // 519 recorded, and 200 more when the recorder ran with `SB_SEED`, the held-out procedure.
+    assert!(matches!(report.total, 519 | 719), "{report}");
 }

@@ -199,6 +199,53 @@ fn each_reads_what_the_other_wrote_while_both_hold_the_file_open() {
     );
 }
 
+/// A run, two of its steps, and a task whose id only begins the same way.
+fn run_rows() -> String {
+    let rows = ["run", "run:step", "run:step:sub", "run2"].map(|id| {
+        format!(
+            r#"{{"taskId":"{id}","chatId":"chat-1","timestamp":7,"stage":"manual_pause","lastUserMessage":"m","touchedFiles":[]}}"#
+        )
+    });
+    format!("[{}]", rows.join(","))
+}
+
+#[test]
+fn each_clears_a_run_the_other_wrote() {
+    let dir = TempDir::new();
+    let db = Db::spawn().unwrap();
+    let mut node = Node::start(&dir);
+    let ids = |file: &str| {
+        let connection = sb_sqlite::open_database(&dir.join(file)).unwrap();
+        let sql = "SELECT task_id FROM task_checkpoints ORDER BY task_id";
+        let rows = sb_sqlite::all(&connection, sql, &[]).unwrap();
+        rows.iter()
+            .map(|row| {
+                let id = row.get("task_id").and_then(Value::as_str);
+                id.unwrap().to_string_lossy()
+            })
+            .collect::<Vec<_>>()
+    };
+
+    node.ask("init", &[dir.join("node.db").into()]);
+    node.ask("save", &[json::parse(&run_rows()).unwrap()]);
+    assert_eq!(ids("node.db").len(), 4);
+    let mut own = store(&db, &dir, "node.db");
+    own.initialize().unwrap();
+    ready(own.clear_run(&"run".into())).unwrap();
+    assert_eq!(ids("node.db"), ["run2"]);
+    let by_port = text(&node.ask("dump", &[]));
+    node.ask("close", &[]);
+
+    let mut own = store(&db, &dir, "rust.db");
+    own.initialize().unwrap();
+    save(&own, &run_rows());
+    assert_eq!(ids("rust.db").len(), 4);
+    node.ask("init", &[dir.join("rust.db").into()]);
+    node.ask("clearRun", &["run".into()]);
+    assert_eq!(ids("rust.db"), ["run2"]);
+    assert_eq!(text(&dump(&dir.join("rust.db"))), by_port);
+}
+
 #[test]
 fn both_write_at_once_and_neither_is_refused() {
     const LEAST: u32 = 200;

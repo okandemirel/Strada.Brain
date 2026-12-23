@@ -396,3 +396,31 @@ fn a_deeply_nested_property_is_saved_loaded_and_dropped_on_a_small_thread() {
         .join()
         .unwrap();
 }
+
+/// The original has no test of `clearRun` in this file; the recorded `clear run:` sessions say
+/// what goes and what stays.
+#[test]
+fn clear_run_removes_the_task_and_its_steps_and_no_other() {
+    let f = Fixture::new();
+    for task in [
+        "run",
+        "run:node-1",
+        "run:node-1:sub",
+        "run2",
+        "Run:node",
+        "a:run",
+    ] {
+        f.save(&[("taskId", text(task))]);
+    }
+    ready(f.store.clear_run(&"run".into())).unwrap();
+    let left = f.query(
+        "SELECT task_id FROM task_checkpoints ORDER BY task_id",
+        Vec::new(),
+    );
+    let left: Vec<String> = left
+        .iter()
+        .filter_map(|row| row.get("task_id").and_then(Value::as_str))
+        .map(|s| s.to_string_lossy())
+        .collect();
+    assert_eq!(left, ["Run:node", "a:run", "run2"]);
+}

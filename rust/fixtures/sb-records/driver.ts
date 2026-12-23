@@ -19,6 +19,7 @@ const operations: Record<string, (...args: any[]) => unknown> = {
   close: () => store.close(),
   save: (checkpoints: any[]) => Promise.all(checkpoints.map((c) => store.save(c))).then(() => null),
   load: (taskId: string) => store.loadByTaskId(taskId),
+  clearRun: (taskId: string) => store.clearRun(taskId),
   // Checkpoints nested too deep to send over the line.
   saveDeep: (taskId: string, depth: number) => {
     let deep: unknown = "leaf";
