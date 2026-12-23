@@ -156,6 +156,12 @@ export interface ProviderConfig {
   model?: string;
   /** Override base URL */
   baseUrl?: string;
+  /**
+   * The chooser picked `model` from this account's own served list. Only a
+   * ChatGPT subscription reads it: without it the subscription sends its pinned
+   * model whatever it is built with.
+   */
+  accountListedModel?: boolean;
 }
 
 export interface ProviderCredential {
@@ -232,6 +238,7 @@ function buildProvider(config: ProviderConfig): IAIProvider {
           accessToken: config.openaiSubscriptionAccessToken,
           accountId: config.openaiSubscriptionAccountId,
           authFile: config.openaiChatgptAuthFile,
+          accountListedModel: config.accountListedModel,
         }
       : {
           mode: "api-key" as const,
@@ -285,6 +292,17 @@ function buildProvider(config: ProviderConfig): IAIProvider {
  *
  * Returns a single provider or a FallbackChainProvider if multiple.
  */
+/** One position of an ordered chain: a seat and the model it is asked for. */
+export interface ChainMember {
+  readonly seat: string;
+  /** Absent: the model the seat is configured to run. */
+  readonly model?: string;
+  /** As ChainAttemptMeta.newcomer. */
+  readonly newcomer?: boolean;
+  /** As ProviderConfig.accountListedModel. */
+  readonly accountListedModel?: boolean;
+}
+
 export function buildProviderChain(
   providerNames: string[],
   credentials: ProviderCredentialMap,
@@ -297,6 +315,13 @@ export function buildProviderChain(
     onModelUnresponsive?: (provider: string, model: string) => void;
     /** Notified (canonical provider, model) when an attempt succeeds. */
     onModelResponsive?: (provider: string, model: string) => void;
+    /** Notified (canonical provider, model) when a member fails. */
+    onMemberFailure?: (provider: string, model: string) => void;
+    /**
+     * The chain position by position, in place of `providerNames`: a seat may
+     * appear twice, with two models.
+     */
+    members?: readonly ChainMember[];
   },
 ): IAIProvider {
   const logger = getLogger();
@@ -305,8 +330,9 @@ export function buildProviderChain(
   // `providers`, so the chain can attribute a first-response timeout to the right model.
   const attemptMeta: ChainAttemptMeta[] = [];
 
-  for (const name of providerNames) {
-    const trimmed = name.trim().toLowerCase();
+  for (const member of overrides?.members ?? providerNames.map((seat): ChainMember => ({ seat }))) {
+    const trimmed = member.seat.trim().toLowerCase();
+    const asked = member.model ?? overrides?.models?.[trimmed];
     try {
       const credential = credentials[trimmed] ?? {};
       const provider = createProvider({
@@ -318,13 +344,15 @@ export function buildProviderChain(
         openaiChatgptAuthFile: credential.openaiChatgptAuthFile,
         openaiSubscriptionAccessToken: credential.openaiSubscriptionAccessToken,
         openaiSubscriptionAccountId: credential.openaiSubscriptionAccountId,
-        model: overrides?.models?.[trimmed],
+        model: asked,
         baseUrl: overrides?.baseUrls?.[trimmed],
+        accountListedModel: member.accountListedModel,
       });
       providers.push(provider);
       attemptMeta.push({
         provider: trimmed,
-        model: overrides?.models?.[trimmed] ?? defaultModelFor(trimmed) ?? "",
+        model: asked ?? defaultModelFor(trimmed) ?? "",
+        newcomer: member.newcomer,
       });
 
       const preset = PROVIDER_PRESETS[trimmed];
@@ -349,7 +377,7 @@ export function buildProviderChain(
           ? "(subscription)"
           : undefined);
       logger.info(`Provider ready: ${provider.name}`, {
-        model: overrides?.models?.[trimmed] ?? preset?.defaultModel ?? "default",
+        model: asked ?? preset?.defaultModel ?? "default",
         key: keyFingerprint ?? "(none)",
       });
     } catch (error) {
@@ -368,5 +396,6 @@ export function buildProviderChain(
     attemptMeta,
     onModelUnresponsive: overrides?.onModelUnresponsive,
     onModelResponsive: overrides?.onModelResponsive,
+    onMemberFailure: overrides?.onMemberFailure,
   });
 }

@@ -28,6 +28,9 @@ import {
   isCredentialRejection,
   isNonRetryableRequestError,
   recordClassifiedFailure,
+  isModelBenched,
+  noteNewcomerAnswer,
+  noteNewcomerFailure,
 } from "./selection/chain-model-failure.js";
 
 /**
@@ -90,6 +93,12 @@ const DEFAULT_PROBE_TIMEOUT_MS = 15_000;
 export interface ChainAttemptMeta {
   readonly provider: string;
   readonly model: string;
+  /**
+   * A model the chooser substituted in that the owner neither configured nor
+   * chose. It writes no seat-keyed state, never ends the chain, and its
+   * failures are charged to that (seat, model) alone.
+   */
+  readonly newcomer?: boolean;
 }
 
 /**
@@ -132,6 +141,8 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
   private readonly onModelUnresponsive?: (provider: string, model: string) => void;
   /** Called when an attempt succeeds (clears a model's unresponsive streak). */
   private readonly onModelResponsive?: (provider: string, model: string) => void;
+  /** Called when any member fails, so a held pick of that model is dropped. */
+  private readonly onMemberFailure?: (provider: string, model: string) => void;
   /**
    * Distinct seats, not members (used for single-provider detection): one seat
    * listed twice, with two models, is still one seat with nothing to fall to.
@@ -158,6 +169,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
     attemptMeta?: readonly ChainAttemptMeta[];
     onModelUnresponsive?: (provider: string, model: string) => void;
     onModelResponsive?: (provider: string, model: string) => void;
+    onMemberFailure?: (provider: string, model: string) => void;
   } = {}) {
     if (providers.length === 0) {
       throw new Error("FallbackChainProvider requires at least one provider");
@@ -167,6 +179,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
     this.attemptMeta = options.attemptMeta ?? [];
     this.onModelUnresponsive = options.onModelUnresponsive;
     this.onModelResponsive = options.onModelResponsive;
+    this.onMemberFailure = options.onMemberFailure;
     this.name = `chain(${providers.map((p) => p.name).join("→")})`;
     chainCapabilities(this as { capabilities: ProviderCapabilities }, providers);
   }
@@ -555,6 +568,10 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         throw attachLost(lastError ?? abortReasonOf(callerSignal));
       }
 
+      const meta = this.attemptMeta[i];
+      const newcomer = meta?.newcomer === true;
+      if (meta?.newcomer && isModelBenched(meta.provider, meta.model)) continue;
+
       // Skip providers that are currently unhealthy (cooldown not expired)
       if (!health.isAvailable(provider.name)) {
         logger.debug(`Skipping unhealthy provider (${label})`, {
@@ -567,16 +584,23 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
       // Lightweight probe for providers that just exited cooldown but haven't proven healthy yet.
       // The probing guard prevents thundering-herd concurrent probes to the same provider.
       if (health.isRecovering(provider.name) && !this.probing.has(provider.name)) {
+        // A newcomer's model never probes: the seat's configured member does,
+        // and without one in this chain the newcomer is not asked.
+        const probeAt = newcomer
+          ? this.providers.findIndex((p, j) => p.name === provider.name && this.attemptMeta[j]?.newcomer !== true)
+          : i;
+        const prober = this.providers[probeAt];
+        if (!prober) continue;
         // The probe is shared with every call that arrives while it runs, so it
         // records its own verdict and keeps its own budget. Cancelling THIS call
         // stops it waiting, as it does a waiter; aborting the probe itself would
         // hand the waiters a failure the provider never made.
         const probe = (async () => {
           try {
-            await billedChat(provider, { purpose: "provider-health-probe", ownerless: "daemon", served: this.attemptMeta[i] }, "Reply with OK",
+            await billedChat(prober, { purpose: "provider-health-probe", ownerless: "daemon", served: this.attemptMeta[probeAt] }, "Reply with OK",
               [{ role: "user", content: "health check" }] as ConversationMessage[],
               [], // no tools
-              { signal: AbortSignal.timeout(this.probeBudgetFor(provider)) },
+              { signal: AbortSignal.timeout(this.probeBudgetFor(prober)) },
             );
           } catch (probeErr) {
             const probeMsg = probeErr instanceof Error ? probeErr.message : String(probeErr);
@@ -640,7 +664,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
       const callStartedAt = Date.now();
       try {
         // Apply thinking suppression based on reasoning timeout history (singleton state).
-        if (health.isThinkingDisabled(provider.name) && "disableThinking" in provider) {
+        if (!newcomer && health.isThinkingDisabled(provider.name) && "disableThinking" in provider) {
           (provider as { disableThinking: boolean }).disableThinking = true;
         }
 
@@ -684,9 +708,13 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
             throw new Error(`Provider "${provider.name}" returned an empty response (no text or tool calls)`);
           }
         }
-        health.recordSuccess(provider.name);
         const okMeta = this.attemptMeta[i];
-        if (okMeta) this.onModelResponsive?.(okMeta.provider, okMeta.model);
+        // A newcomer's answer says nothing about the seat's configured model.
+        if (okMeta?.newcomer) noteNewcomerAnswer(okMeta.provider, okMeta.model);
+        else {
+          health.recordSuccess(provider.name);
+          if (okMeta) this.onModelResponsive?.(okMeta.provider, okMeta.model);
+        }
         // The cost of a turn, measured: in a live campaign most of a sprint's
         // elapsed time was model waits after cheap tool calls — the model and not
         // the engine — and nothing recorded how long any model call took.
@@ -702,7 +730,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
 
         // Require 3 consecutive successes before re-enabling thinking to
         // prevent timeout→success→re-enable→timeout cycles.
-        if (health.isThinkingDisabled(provider.name)) {
+        if (!newcomer && health.isThinkingDisabled(provider.name)) {
           if (health.recordThinkingSuccess(provider.name)) {
             health.enableThinking(provider.name);
             if ("disableThinking" in provider) {
@@ -761,6 +789,20 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
           throw attachLost(lastError);
         }
 
+        if (meta) this.onMemberFailure?.(meta.provider, meta.model);
+        // A newcomer: charged to its own (seat, model), the seat untouched, and
+        // the next member is asked whatever the error was.
+        if (meta?.newcomer) {
+          noteNewcomerFailure(meta.provider, meta.model, error);
+          if (midStream) throw lastError;
+          logger.warn(`Substituted model failed, asking the next member (${label})`, {
+            provider: meta.provider,
+            model: meta.model,
+            error: sanitizeSecrets(errorMsg).slice(0, 300),
+          });
+          continue;
+        }
+
         // A first-response timeout (provider stayed silent) is a strong "this model
         // is unresponsive" signal — notify so the manager can auto-demote it from the
         // global default after a couple of strikes. A RATE-LIMITED failure is NOT an
@@ -768,7 +810,6 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
         // trigger auto-demote. Both still fall through to the normal failure handling
         // below (retryable → fail over).
         if (error instanceof FirstResponseTimeoutError) {
-          const meta = this.attemptMeta[i];
           if (meta) this.onModelUnresponsive?.(meta.provider, meta.model);
         }
 

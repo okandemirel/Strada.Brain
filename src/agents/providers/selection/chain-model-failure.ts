@@ -3,10 +3,12 @@
  * asked, and which cooldown the seat earned. A leaf beside fallback-chain.ts.
  */
 import type { ProviderHealthRegistry } from "../provider-health.js";
+import type { ModelRoster } from "./model-roster.js";
 import { QUOTA_LIMIT_RE } from "../../orchestrator-runtime-utils.js";
 import { QuotaExhaustedError, QUOTA_EXHAUSTED_PHRASE, parseResetDurationMs } from "../../../common/fetch-with-retry.js";
 import { CODEX_MODEL_UNSUPPORTED_RE } from "../codex-model-rejection.js";
 import { MODEL_UNSUPPORTED_RE, httpStatusOf, reportsHttpStatus } from "../provider-error-status.js";
+import { getLoggerSafe } from "../../../utils/logger.js";
 
 /** Regex for provider-specific reasoning protocol errors that should fall through */
 const REASONING_CONTENT_RE = /reasoning_content/i;
@@ -259,3 +261,95 @@ export function recordClassifiedFailure(
     health.recordFailure(seatName, errorMsg);
   }
 }
+
+// ─── A newcomer member (design section 6) ───────────────────────────────────
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+/** For a rate or quota refusal that did not say how long to wait. */
+const REFUSED_BENCH_MS = 45 * MINUTE_MS;
+
+/** What a newcomer's failure costs that (seat, model). The seat is charged nothing. */
+export type NewcomerFailure =
+  | { readonly kind: "bench"; readonly ms: number; readonly reason: string; readonly refreshList?: boolean }
+  | { readonly kind: "strike"; readonly reason: string };
+
+export function newcomerFailure(error: unknown): NewcomerFailure {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (MODEL_UNSUPPORTED_RE.test(msg) || CODEX_MODEL_UNSUPPORTED_RE.test(msg)) {
+    return { kind: "bench", ms: 7 * 24 * HOUR_MS, reason: "not served", refreshList: true };
+  }
+  const status = httpStatusOf(error, msg);
+  const hardStop = error instanceof QuotaExhaustedError ? error : undefined;
+  if (
+    hardStop || QUOTA_HARD_STOP_RE.test(msg) || error instanceof RateLimitedError || status === 429
+    || RATE_LIMIT_RE.test(msg) || FREE_TIER_LIMIT_RE.test(msg) || (status === 403 && QUOTA_LIMIT_RE.test(msg))
+  ) {
+    const stated = hardStop?.retryAfterMs ?? parseResetDurationMs(msg);
+    return { kind: "bench", ms: stated ?? REFUSED_BENCH_MS, reason: "rate or quota refusal" };
+  }
+  // A request field the provider could correct was retried inside the provider;
+  // a 400 that reaches the chain was not.
+  if (status === 400 || status === 401 || status === 403 || isBillingRejection(msg) || isCredentialRejection(error)) {
+    return { kind: "bench", ms: 24 * HOUR_MS, reason: `refused${status === undefined ? "" : ` (${status})`}` };
+  }
+  return { kind: "strike", reason: error instanceof FirstResponseTimeoutError ? "no response" : "failed or answered nothing" };
+}
+
+/** The roster's side of a chain: what is benched, and what a newcomer's call earned. */
+export interface ModelBenches {
+  benched(seat: string, model: string): boolean;
+  failed(seat: string, model: string, failure: NewcomerFailure): void;
+  answered(seat: string, model: string): void;
+}
+
+/** The benches as the roster keeps them; `listIsStale` reads a seat's list again. */
+export function rosterBenches(
+  roster: Pick<ModelRoster, "benchedUntil" | "bench" | "strike" | "clearStrikes">,
+  now: () => number,
+  listIsStale: (seat: string) => void,
+): ModelBenches {
+  return {
+    benched: (seat, model) => roster.benchedUntil(seat, model, now()) !== undefined,
+    answered: (seat, model) => roster.clearStrikes(seat, model),
+    failed: (seat, model, failure) => {
+      const until = failure.kind === "bench"
+        ? roster.bench(seat, model, failure.ms, failure.reason, now())
+        : roster.strike(seat, model, failure.reason, now());
+      if (until !== undefined) {
+        getLoggerSafe().info("Model benched", { seat, model, why: failure.reason, until: new Date(until).toISOString() });
+      }
+      if (failure.kind === "bench" && failure.refreshList) listIsStale(seat);
+    },
+  };
+}
+
+let benches: ModelBenches | undefined;
+
+/** The returned function removes the benches unless others have replaced them. */
+export function installModelBenches(next: ModelBenches): () => void {
+  benches = next;
+  return () => {
+    if (benches === next) benches = undefined;
+  };
+}
+
+/** A call never fails because the roster could not be read or written. */
+function withBenches<T>(use: (benches: ModelBenches) => T): T | undefined {
+  if (!benches) return undefined;
+  try {
+    return use(benches);
+  } catch (error) {
+    getLoggerSafe().warn("Model roster unavailable", { error: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
+export const isModelBenched = (seat: string, model: string): boolean =>
+  withBenches((roster) => roster.benched(seat, model)) ?? false;
+export const noteNewcomerFailure = (seat: string, model: string, error: unknown): void => {
+  withBenches((roster) => roster.failed(seat, model, newcomerFailure(error)));
+};
+export const noteNewcomerAnswer = (seat: string, model: string): void => {
+  withBenches((roster) => roster.answered(seat, model));
+};

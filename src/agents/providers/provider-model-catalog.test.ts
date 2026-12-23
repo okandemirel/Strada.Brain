@@ -10,6 +10,22 @@ function makeLoaded(): LoadedProviders {
 }
 
 describe("ProviderModelCatalog", () => {
+  it("reads one seat's list again when asked for that seat, however fresh it is", async () => {
+    const due: string[][] = [];
+    const catalog = new ProviderModelCatalog({
+      load: async (isDue) => {
+        due.push(["opencode", "deepseek"].filter(isDue));
+        return [];
+      },
+      now: () => 0,
+      ttlMs: 1000,
+    });
+
+    await catalog.refresh({ seat: "OpenCode" });
+
+    expect(due).toEqual([["opencode"]]);
+  });
+
   it("refresh() populates the cache and getProviderModels returns loaded models", async () => {
     const load = vi.fn<[], Promise<LoadedProviders>>().mockResolvedValue(makeLoaded());
     const catalog = new ProviderModelCatalog({ load, now: () => 1_000, ttlMs: 60_000 });

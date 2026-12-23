@@ -194,14 +194,17 @@ export class ProviderModelCatalog {
    * `fetchedAt = now()`), persists the snapshot, and returns a RefreshResult.
    * `onlyDue` leaves fresh entries alone. A provider the loader leaves out keeps
    * its entry. A whole-loader rejection is captured in `errors` and never thrown.
+   * `seat` reads that one list again, fresh or not.
    */
-  async refresh(options: { readonly onlyDue?: boolean } = {}): Promise<RefreshResult> {
+  async refresh(options: { readonly onlyDue?: boolean; readonly seat?: string } = {}): Promise<RefreshResult> {
     const errors: string[] = [];
     let modelsUpdated = 0;
 
     let loaded: LoadedProviders;
     try {
-      loaded = await this.load((provider) => !options.onlyDue || this.isStale(provider));
+      loaded = await this.load((provider) => options.seat === undefined
+        ? !options.onlyDue || this.isStale(provider)
+        : normalizeName(provider) === normalizeName(options.seat));
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
       return { modelsUpdated: 0, source: "cache", errors };

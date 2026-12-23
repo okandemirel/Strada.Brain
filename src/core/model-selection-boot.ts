@@ -7,6 +7,7 @@
 import { dirname, join } from "node:path";
 import type * as winston from "winston";
 import type { ModelIntelligenceService } from "../agents/providers/model-intelligence.js";
+import { installModelBenches, rosterBenches } from "../agents/providers/selection/chain-model-failure.js";
 import { feedModelId } from "../agents/providers/selection/model-facts.js";
 import { ModelRoster } from "../agents/providers/selection/model-roster.js";
 import { installProbedShape, installServedLimits, statedFacts } from "../agents/providers/selection/model-shape.js";
@@ -65,9 +66,11 @@ export function startModelSelection(params: ModelSelectionParams): { stop(): voi
     now: Date.now,
   });
 
+  const benches = installModelBenches(rosterBenches(roster, Date.now, (seat) => void catalog.refresh({ seat })));
   // Kept with selection off too: a verdict is a measurement, not a choice.
   const verdicts = new ModelVerdicts(roster, (seat) => seats.list().some((entry) => entry.seat === seat), Date.now);
   const uninstall = [
+    benches,
     installModelVerdicts(verdicts),
     installRosterView(() => ({ ...scheduler.view(), records: verdicts.records() })),
     // A shape fact, not a choice: it holds with selection off too.

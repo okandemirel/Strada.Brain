@@ -70,7 +70,6 @@ function setup({ lists, behaviour = () => "passes", settings, budget, specs = []
     settings: { mode: "auto", pins: [], exclude: [], probesPerDay: 3, ...settings },
     seats: {
       list: () => Object.keys(lists).map((seat) => ({ seat, configuredModel: configuredModel[seat] ?? "incumbent" })),
-      blocked: () => undefined,
       sendsSchema: () => true,
       create: (_seat, model) => {
         probed.push(model);

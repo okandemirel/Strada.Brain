@@ -922,6 +922,19 @@ describe("OpenAIProvider", () => {
       expect(body.model).toBe("gpt-5.4");
     });
 
+    it("sends the constructor model when the chooser picked it from the account's list", async () => {
+      process.env["OPENAI_MODEL"] = "gpt-5.4";
+      mockFetch.mockResolvedValue({ ok: true, body: okStream(), text: async () => "", headers: new Headers() });
+
+      const provider = new OpenAIProvider(
+        { mode: "chatgpt-subscription", accessToken: "access-token", accountId: "account-id", accountListedModel: true },
+        "gpt-5.6",
+      );
+      await provider.chat("system", [{ role: "user", content: "ping" }], []);
+
+      expect(JSON.parse(mockFetch.mock.calls.at(-1)![1].body).model).toBe("gpt-5.6");
+    });
+
     it("does NOT clamp the model in api-key mode — a per-call/override model is honored (regression guard)", async () => {
       process.env["OPENAI_MODEL"] = "gpt-5.4";
       mockFetch.mockResolvedValue({

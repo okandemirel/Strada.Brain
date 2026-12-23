@@ -71,6 +71,10 @@ export interface VerdictRow {
   readonly at: number;
 }
 
+/** Three empty answers in a row bench a model; each one after that doubles the bench. */
+const STRIKES_TO_BENCH = 3;
+const FIRST_STRIKE_BENCH_MS = 60 * 60 * 1000;
+
 const key = (seat: string, model: string): string => `${seat}\u0000${feedModelId(seat, model)}`;
 
 function rowOf(c: Columns): RosterRow {
@@ -108,6 +112,10 @@ export class ModelRoster {
         PRIMARY KEY (seat, model)
       );
       CREATE TABLE IF NOT EXISTS probe_attempts (at INTEGER NOT NULL, seat TEXT NOT NULL, model TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS benches (
+        seat TEXT NOT NULL, model TEXT NOT NULL, until INTEGER NOT NULL, strikes INTEGER NOT NULL, reason TEXT NOT NULL,
+        PRIMARY KEY (seat, model)
+      );
       CREATE TABLE IF NOT EXISTS verdicts (
         seat TEXT NOT NULL, model TEXT NOT NULL, kind TEXT NOT NULL, run TEXT NOT NULL,
         success INTEGER NOT NULL, at INTEGER NOT NULL,
@@ -228,8 +236,48 @@ export class ModelRoster {
     return rows.map((row) => ({ ...row, success: row.success === 1 }));
   }
 
+  /** When a benched (seat, model) may be picked again; undefined when it may now. */
+  benchedUntil(seat: string, model: string, now: number): number | undefined {
+    const until = this.benchRow(seat, model)?.until;
+    return until !== undefined && until > now ? until : undefined;
+  }
+
+  /** Not picked for `ms`. A longer bench already running is kept. */
+  bench(seat: string, model: string, ms: number, reason: string, now: number): number {
+    const row = this.benchRow(seat, model);
+    const until = Math.max(row?.until ?? 0, now + ms);
+    this.saveBench(seat, model, until, row?.strikes ?? 0, reason);
+    return until;
+  }
+
+  /** An empty answer, silence or a server error. Returns when the bench it earned ends, if it earned one. */
+  strike(seat: string, model: string, reason: string, now: number): number | undefined {
+    const row = this.benchRow(seat, model);
+    const strikes = (row?.strikes ?? 0) + 1;
+    const earned = strikes < STRIKES_TO_BENCH
+      ? undefined
+      : now + Math.min(FIRST_STRIKE_BENCH_MS * 2 ** (strikes - STRIKES_TO_BENCH), DAY_MS);
+    this.saveBench(seat, model, Math.max(row?.until ?? 0, earned ?? 0), strikes, reason);
+    return earned;
+  }
+
+  /** An answer: the strikes were not in a row. */
+  clearStrikes(seat: string, model: string): void {
+    this.db.prepare("UPDATE benches SET strikes = 0 WHERE seat = ? AND model = ?").run(seat, feedModelId(seat, model));
+  }
+
   close(): void {
     this.db.close();
+  }
+
+  private benchRow(seat: string, model: string): { until: number; strikes: number } | undefined {
+    return this.db.prepare("SELECT until, strikes FROM benches WHERE seat = ? AND model = ?")
+      .get(seat, feedModelId(seat, model)) as { until: number; strikes: number } | undefined;
+  }
+
+  private saveBench(seat: string, model: string, until: number, strikes: number, reason: string): void {
+    this.db.prepare("INSERT OR REPLACE INTO benches VALUES (?, ?, ?, ?, ?)")
+      .run(seat, feedModelId(seat, model), until, strikes, reason);
   }
 
   private save(row: RosterRow): void {

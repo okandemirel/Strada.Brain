@@ -194,8 +194,6 @@ export class ProbeScheduler {
       return "the seat is pinned to another model";
     }
     if (NON_CHAT_TYPE.test(entry.type ?? "") || isNeverAutoSelected(entry.id)) return "not a chat model";
-    const blocked = this.deps.seats.blocked(seat);
-    if (blocked) return blocked;
     if (!price) return "price unknown";
     if (blended(price) > ceiling) return "price above the ceiling";
     return undefined;

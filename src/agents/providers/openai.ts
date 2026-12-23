@@ -116,6 +116,8 @@ export type OpenAIProviderAuth =
       accessToken?: string;
       accountId?: string;
       authFile?: string;
+      /** The model was picked from this account's served list: send it, not the pinned one. */
+      accountListedModel?: boolean;
     };
 
 interface ResolvedChatGptAuth {
@@ -303,7 +305,7 @@ export class OpenAIProvider implements IAIProvider, IStreamingProvider {
     // Pin the subscription `/responses` model to the user-configured Codex model
     // (OPENAI_MODEL), so a churned per-chat/delegation model override that the
     // subscription cannot serve never reaches the request. See `chatGptModel`.
-    const envModel = this.isChatGptSubscriptionMode()
+    const envModel = this.auth.mode === "chatgpt-subscription" && !this.auth.accountListedModel
       ? process.env["OPENAI_MODEL"]?.trim()
       : undefined;
     this.chatGptModel = envModel && envModel.length > 0 ? envModel : model;
