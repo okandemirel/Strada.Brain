@@ -2,10 +2,10 @@
 
 use std::sync::Mutex;
 
-use crate::Regex;
-use crate::json::Value;
+use crate::json::{Value, array_index};
+use crate::{JsString, Regex};
 
-use super::issue::Refinement;
+use super::issue::{Refinement, template};
 
 // A schema is declared once and held for the life of the process, so what it keeps is
 // shareable between threads.
@@ -133,16 +133,52 @@ pub fn literal(value: impl Into<Value>) -> Schema {
     of(Node::OneOf(vec![value.into()]))
 }
 
-/// `z.enum([...])`.
+/// The entries as the properties of a JavaScript object made from them: a key written again
+/// keeps its place and takes the later value, and keys that read as array indices come first,
+/// in number order.
+fn as_properties<T>(entries: impl IntoIterator<Item = (JsString, T)>) -> Vec<(JsString, T)> {
+    let mut out: Vec<(JsString, T)> = Vec::new();
+    for (key, value) in entries {
+        match out.iter_mut().find(|(k, _)| *k == key) {
+            Some(slot) => slot.1 = value,
+            None => out.push((key, value)),
+        }
+    }
+    // Stable, so the other keys stay as they were written.
+    out.sort_by_key(|(key, _)| array_index(key).map_or((1, 0), |index| (0, index)));
+    out
+}
+
+/// `z.enum([...])`: the list is read as an object of its values.
 pub fn enumeration<V: Into<Value>>(values: impl IntoIterator<Item = V>) -> Schema {
-    of(Node::OneOf(values.into_iter().map(Into::into).collect()))
+    let named = values.into_iter().map(|value| {
+        let value: Value = value.into();
+        let name = match &value {
+            Value::String(s) => s.clone(),
+            other => JsString::from(template(other).unwrap_or_default()),
+        };
+        (name, value)
+    });
+    let values = as_properties(named).into_iter().map(|(_, v)| v).collect();
+    of(Node::OneOf(values))
+}
+
+fn properties(shape: impl IntoIterator<Item = (String, Schema)>) -> Vec<(String, Schema)> {
+    let named = shape
+        .into_iter()
+        .map(|(key, schema)| (JsString::from(key.as_str()), schema));
+    // The keys were made from text, so they read back as they were.
+    as_properties(named)
+        .into_iter()
+        .map(|(key, schema)| (key.to_string_lossy(), schema))
+        .collect()
 }
 
 fn shaped<K: Into<String>>(
     shape: impl IntoIterator<Item = (K, Schema)>,
     catchall: Catchall,
 ) -> Schema {
-    let shape = shape.into_iter().map(|(k, v)| (k.into(), v)).collect();
+    let shape = properties(shape.into_iter().map(|(k, v)| (k.into(), v)));
     of(Node::Object { shape, catchall })
 }
 
@@ -194,6 +230,13 @@ pub fn preprocess(
 ) -> Schema {
     let change = of(Node::Transform(Box::new(move |value, _| change(value))));
     change.pipe(schema)
+}
+
+/// `z.transform(change)`: whatever it is given goes to `change`.
+pub fn transform(
+    change: impl Fn(Value, &mut Refinement) -> Value + Send + Sync + 'static,
+) -> Schema {
+    of(Node::Transform(Box::new(change)))
 }
 
 const IPV4: &str = "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$";
@@ -383,7 +426,7 @@ impl Schema {
         self,
         change: impl Fn(Value, &mut Refinement) -> Value + Send + Sync + 'static,
     ) -> Self {
-        self.pipe(of(Node::Transform(Box::new(change))))
+        self.pipe(transform(change))
     }
 
     /// `.pipe(next)`.
@@ -396,13 +439,8 @@ impl Schema {
     #[must_use]
     pub fn extend<K: Into<String>>(mut self, more: impl IntoIterator<Item = (K, Schema)>) -> Self {
         if let Node::Object { shape, .. } = &mut self.node {
-            for (key, schema) in more {
-                let key = key.into();
-                match shape.iter_mut().find(|(k, _)| *k == key) {
-                    Some(slot) => slot.1 = schema,
-                    None => shape.push((key, schema)),
-                }
-            }
+            let more = more.into_iter().map(|(k, v)| (k.into(), v));
+            *shape = properties(std::mem::take(shape).into_iter().chain(more));
         }
         self
     }

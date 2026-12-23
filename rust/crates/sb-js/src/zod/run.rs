@@ -381,12 +381,18 @@ fn read_record(payload: &mut Payload, input: &Object, key_schema: &Schema, value
 }
 
 fn read_union(payload: &mut Payload, options: &[Schema]) {
+    // A union of one is its option, run on what the union was handed.
+    if let [only] = options {
+        only.run(payload);
+        return;
+    }
     let mut failed: Vec<Payload> = Vec::new();
     for option in options {
         let mut read = Payload::new(payload.value.clone());
         option.run(&mut read);
         if read.issues.is_empty() {
-            payload.value = read.value;
+            // The option's own result is the union's: issues it was handed are gone with it.
+            *payload = read;
             return;
         }
         failed.push(read);

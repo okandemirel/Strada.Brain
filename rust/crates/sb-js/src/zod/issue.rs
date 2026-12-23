@@ -89,14 +89,17 @@ impl Raw {
             .cloned();
         let message = match given {
             Some(message) => Value::String(message),
-            None => Value::from(self.declared.take().unwrap_or_else(|| self.wording())),
+            None => match self.declared.take() {
+                Some(declared) => Value::from(declared),
+                None => Value::String(self.wording()),
+            },
         };
         self.fields.insert("message", message);
         self.fields
     }
 
     /// The English locale.
-    fn wording(&self) -> String {
+    fn wording(&self) -> JsString {
         let field = |key: &str| text(self.fields.get(key));
         let list = |key: &str| {
             self.fields
@@ -104,19 +107,23 @@ impl Raw {
                 .and_then(Value::as_array)
                 .unwrap_or_default()
         };
-        match self.code().as_str() {
+        // What quotes a value keeps its units: a message may hold a lone surrogate.
+        let plain = match self.code().as_str() {
             "invalid_type" => format!(
                 "Invalid input: expected {}, received {}",
                 field("expected"),
                 received(&self.input)
             ),
-            "invalid_value" => match list("values") {
-                [only] => format!("Invalid input: expected {}", primitive(only)),
-                values => format!(
-                    "Invalid option: expected one of {}",
-                    values.iter().map(primitive).collect::<Vec<_>>().join("|")
-                ),
-            },
+            "invalid_value" => {
+                return match list("values") {
+                    [only] => joined("Invalid input: expected ", [primitive(only)], ""),
+                    values => joined(
+                        "Invalid option: expected one of ",
+                        values.iter().map(primitive),
+                        "|",
+                    ),
+                };
+            }
             code @ ("too_big" | "too_small") => self.size_wording(code == "too_big"),
             "invalid_format" => match field("format").as_str() {
                 "starts_with" => format!("Invalid string: must start with \"{}\"", field("prefix")),
@@ -129,22 +136,20 @@ impl Raw {
             "unrecognized_keys" => {
                 let keys = list("keys");
                 let plural = if keys.len() > 1 { "s" } else { "" };
-                let keys: Vec<String> = keys.iter().map(primitive).collect();
-                format!("Unrecognized key{plural}: {}", keys.join(", "))
+                let head = format!("Unrecognized key{plural}: ");
+                return joined(&head, keys.iter().map(primitive), ", ");
             }
             "invalid_key" => format!("Invalid key in {}", field("origin")),
             "invalid_union" if !list("options").is_empty() => {
-                let options: Vec<String> = list("options")
-                    .iter()
-                    .map(|o| format!("'{}'", text(Some(o))))
-                    .collect();
-                format!(
-                    "Invalid discriminator value. Expected {}",
-                    options.join(" | ")
-                )
+                return joined(
+                    "Invalid discriminator value. Expected ",
+                    list("options").iter().map(|option| quoted("'", option)),
+                    " | ",
+                );
             }
             _ => "Invalid input".to_owned(),
-        }
+        };
+        JsString::from(plain)
     }
 
     fn size_wording(&self, too_big: bool) -> String {
@@ -186,11 +191,34 @@ pub(super) fn template(value: &Value) -> Option<String> {
     template_string(value, &mut DepthGuard::new(MAX_NESTING)).ok()
 }
 
-/// `stringifyPrimitive`: a string in quotes, nothing escaped.
-fn primitive(value: &Value) -> String {
+/// `head`, then the parts with `between` between them.
+fn joined(head: &str, parts: impl IntoIterator<Item = JsString>, between: &str) -> JsString {
+    let mut out = JsString::from(head);
+    for (i, part) in parts.into_iter().enumerate() {
+        if i > 0 {
+            out.push_str(between);
+        }
+        out.push(&part);
+    }
+    out
+}
+
+/// `${value}` between two marks.
+fn quoted(mark: &str, value: &Value) -> JsString {
+    let mut out = JsString::from(mark);
     match value {
-        Value::String(s) => format!("\"{}\"", s.to_string_lossy()),
-        other => text(Some(other)),
+        Value::String(s) => out.push(s),
+        other => out.push_str(&text(Some(other))),
+    }
+    out.push_str(mark);
+    out
+}
+
+/// `stringifyPrimitive`: a string in quotes, nothing escaped.
+fn primitive(value: &Value) -> JsString {
+    match value {
+        Value::String(_) => quoted("\"", value),
+        other => JsString::from(text(Some(other))),
     }
 }
 

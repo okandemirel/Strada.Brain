@@ -578,4 +578,67 @@ fixed("extended", { t: "extend", of: O({ a: S(), b: N() }, "strict"), shape: Obj
   {}, { a: 1, b: 2, c: true }, { a: "1", b: "2", d: 3 }, { c: 1, b: 2, a: 3 },
 ]);
 
+
+// A shape written as pairs keeps the order it is declared in; the object made of it does not,
+// where a key reads as an array index.
+const P = (mode: string, ...shape: [string, Desc][]): Desc => ({ t: "object", shape, mode, c: [] });
+const declared = ["b", "2", "10", "a", "02", "-1", "4294967295", "4294967294", "0", "1.5"];
+fixed("indexKeys", P("strip", ...declared.map((k): [string, Desc] => [k, S()])), [{}, Object.fromEntries(declared.map((k) => [k, "v"]))]);
+fixed("indexKeysStrict", P("strict", ["b", S()], ["2", N()]), [{}, { z: 1, "7": 1, "3": 1, b: "", "2": 0 }]);
+fixed("indexKeysLoose", P("loose", ["b", S()], ["2", N()]), [{ z: 1, "7": 1, "3": 1, b: "", "2": 0 }]);
+fixed("indexExtend", { t: "extend", of: P("strip", ["b", S()], ["5", S()]), shape: [["z", S()], ["3", S()], ["b", N()], ["0", B]] }, [{}, { b: 1 }]);
+for (const [name, values] of [["indexEnum", ["a", "2", "b", "1", "01"]], ["indexEnumTwo", ["a", "2"]], ["twiceEnum", ["a", "a"]], ["twiceEnumTwo", ["b", "a", "b"]]] as const) {
+  fixed(name, E(...values), [0, "2", "z", null]);
+}
+fixed("indexTags", { t: "du", key: "kind", o: [O({ kind: E("b", "9") }), O({ kind: E("c", "1") })] }, [{ kind: "z" }, {}, { kind: "1" }]);
+
+// A union of one is its option; a union of more drops what it was handed when an option passes.
+const strictNothing = O({}, "strict");
+const after = (b: Desc): Desc => ({ t: "pipe", a: strictNothing, b });
+const never: Check = ["refine", "never", "no"];
+const unions: [string, Desc][] = [
+  ["oneString", Un(S())],
+  ["oneChecked", Un(S(["min", 2, null]))],
+  ["oneOuterCheck", { t: "union", o: [S()], c: [never] }],
+  ["oneObject", Un(O({ a: S() }))],
+  ["pipedOne", after(Un(U))],
+  ["pipedTwo", after(Un(U, S()))],
+  ["pipedSecond", after(Un(S(), U))],
+  ["pipedTwoChecked", after({ t: "union", o: [U, S()], c: [never] })],
+  ["pipedOneChecked", after({ t: "union", o: [U], c: [never] })],
+  ["pipedNone", after(Un(S(), N()))],
+  ["pipedOnlyLive", after(Un(O({}, "strip", never), S()))],
+  ["pipedOptional", after(opt(Un(U, S())))],
+  ["pipedDefault", after(def(Un(U, S()), 1))],
+  ["pipedTwice", after(after(Un(U, S())))],
+  ["pipedThenObject", after({ t: "pipe", a: Un(U, S()), b: O({ z: N() }) })],
+  ["keyedUnion", O({ k: after(Un(U, S())), j: after(Un(U)) })],
+];
+for (const [name, d] of unions) fixed(name, d, [{}, { q: 1 }, 1, "a", "abc", undefined, { a: "x", q: 1 }]);
+
+// `.length` compares the property as it is, `.min` and `.max` convert it; none of them looks at
+// a property that holds `undefined`.
+const measured = [
+  { length: "5" }, { length: [5] }, { length: "6" }, { length: "4" }, { length: 5 }, { length: 1 }, { length: 7 },
+  { length: null }, { length: undefined }, { length: true }, { length: "abc" }, { length: {} }, { length: "" },
+  { length: NaN }, {}, null, undefined, "abcde", "a", ["a"],
+];
+for (const [name, checks] of [["exactFive", [["length", 5, null]]], ["exactOne", [["length", 1, null]]], ["atMost", [["max", 1, null]]], ["atLeast", [["min", 5, null]]], ["both", [["min", 1, null], ["length", 5, null], ["max", 6, null]]]] as [string, Check[]][]) {
+  fixed(`${name}String`, S(...checks), measured);
+  fixed(`${name}Array`, A(S(), ...checks), measured);
+}
+
+// Text that UTF-8 cannot hold, in every wording that quotes what it was given.
+const lone = "\ud800";
+fixed("loneKeys", strictNothing, [{ [lone]: 1 }, { "\udc00x": 1, "a\ud800b": 2, "\u{1f600}": 3 }]);
+fixed("loneLiteral", L(`a${lone}`), [0]);
+fixed("loneEnum", E(lone, "a"), [0]);
+fixed("loneTags", { t: "du", key: "kind", o: [O({ kind: L(lone) }), O({ kind: L("b") })] }, [{ kind: "z" }]);
+
+// The stand-ins on what is not a string.
+const unlike = [1, 0, true, false, null, undefined, "", "  ", " 5 ", [], ["5"], [1, 2], {}, { a: 1 }, "null"];
+for (const fn of ["id", "float", "int", "number", "trimmed", "bool:true", "bool:false", "list", "numlist", "json"]) {
+  fixed(`bare ${fn}`, { t: "transform", fn }, unlike);
+  fixed(`keyed ${fn}`, O({ a: { t: "transform", fn } }), [{}, { a: 1 }, { a: undefined }, { a: " x " }]);
+}
 record.write();

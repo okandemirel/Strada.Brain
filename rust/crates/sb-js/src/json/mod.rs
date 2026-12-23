@@ -8,6 +8,7 @@ mod stringify;
 
 pub use convert::{from_value, to_value};
 pub use object::Object;
+pub(crate) use object::array_index;
 pub use parse::{MAX_DEPTH, parse, parse_js};
 pub use stringify::{stringify, stringify_pretty};
 

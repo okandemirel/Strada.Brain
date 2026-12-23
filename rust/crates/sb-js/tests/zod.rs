@@ -74,17 +74,28 @@ fn transform(name: &str) -> Change {
         "id" => Box::new(|v, _| v),
         "float" => Box::new(|v, _| Value::Number(parse_float(&string_of(&v).to_string_lossy()))),
         "int" => Box::new(|v, _| Value::Number(parse_int(&string_of(&v).to_string_lossy(), 10))),
-        "number" => Box::new(|v, _| match v.as_str() {
-            Some(s) if !sb_js::trim_units(s.units()).is_empty() => {
-                Value::Number(to_number(&s.to_string_lossy()))
+        "number" => Box::new(|v, _| {
+            let written = string_of(&v);
+            if v == Value::Undefined || sb_js::trim_units(written.units()).is_empty() {
+                return Value::Undefined;
             }
-            _ => Value::Undefined,
+            // `Number(v)`, which reads `null` and a boolean as they are, not as their text.
+            Value::Number(match v {
+                Value::Null => 0.0,
+                Value::Bool(b) => f64::from(u8::from(b)),
+                Value::Number(n) => n,
+                _ => to_number(&written.to_string_lossy()),
+            })
         }),
-        "trimmed" => Box::new(|v, _| match v.as_str() {
-            Some(s) if !sb_js::trim_units(s.units()).is_empty() => {
-                Value::String(JsString::from_units(sb_js::trim_units(s.units()).to_vec()))
+        "trimmed" => Box::new(|v, _| {
+            if v == Value::Undefined {
+                return Value::Undefined;
             }
-            _ => Value::Undefined,
+            let written = string_of(&v);
+            match sb_js::trim_units(written.units()) {
+                [] => Value::Undefined,
+                trimmed => Value::String(JsString::from_units(trimmed.to_vec())),
+            }
         }),
         "bool:true" => Box::new(truth(true)),
         "bool:false" => Box::new(truth(false)),
@@ -168,10 +179,7 @@ fn build(desc: &Value) -> Schema {
         "default" => of().default_value(field("v")),
         "prefault" => of().prefault(field("v")),
         "pipe" => build(&field("a")).pipe(build(&field("b"))),
-        "transform" => {
-            let change = transform(&plain(&field("fn")));
-            zod::unknown().transform(change)
-        }
+        "transform" => zod::transform(transform(&plain(&field("fn")))),
         "preprocess" => {
             let change = transform(&plain(&field("fn")));
             zod::preprocess(move |v| change(v, &mut Refinement::default()), of())
@@ -292,5 +300,5 @@ fn says_what_zod_says() {
         op => Outcome::error("unknown", op),
     };
     let report = assert_replay(&fixture, run);
-    assert!(report.total > 6000, "{}", report.total);
+    assert!(report.total > 7650, "{}", report.total);
 }

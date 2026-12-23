@@ -17,12 +17,15 @@ fn text(value: &str) -> Value {
 
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
-/// `value.length`, for a value that has one.
+/// `value.length` as a number, for a value whose `length` is not `undefined`.
 pub(super) fn length_of(value: &Value) -> Option<f64> {
     match value {
         Value::String(s) => Some(s.units().len() as f64),
         Value::Array(list) => Some(list.len() as f64),
-        Value::Object(object) => object.get("length").and_then(coerce),
+        Value::Object(object) => object
+            .get("length")
+            .filter(|length| **length != Value::Undefined)
+            .and_then(coerce),
         _ => None,
     }
 }
@@ -163,7 +166,13 @@ pub(super) fn apply(checked: &Checked, payload: &mut Payload) {
                 Value::String(s) if units >= *exact && units <= exact * 2.0 => code_points(s),
                 _ => units,
             };
-            if length != *exact {
+            // `===`: an object's `length` that is no number is not the one asked for, though
+            // it still says which side of it the value is on.
+            let held = match value {
+                Value::Object(object) => matches!(object.get("length"), Some(Value::Number(_))),
+                _ => true,
+            };
+            if !held || length != *exact {
                 let (code, key) = if length > *exact {
                     ("too_big", "maximum")
                 } else {

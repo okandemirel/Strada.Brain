@@ -12,5 +12,6 @@ mod schema;
 pub use issue::{Issues, PathSegment, Refinement};
 pub use schema::{
     Schema, array, boolean, coerce_number, discriminated_union, enumeration, ipv4, ipv6, literal,
-    loose_object, number, object, preprocess, record, strict_object, string, union, unknown,
+    loose_object, number, object, preprocess, record, strict_object, string, transform, union,
+    unknown,
 };

@@ -13,7 +13,7 @@ pub struct Object {
 }
 
 /// The number an array-index key stands for.
-fn array_index(key: &JsString) -> Option<u32> {
+pub(crate) fn array_index(key: &JsString) -> Option<u32> {
     let units = key.units();
     let digit = |u: u16| char::from_u32(u32::from(u)).and_then(|c| c.to_digit(10));
     if units.is_empty()
