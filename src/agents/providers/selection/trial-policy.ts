@@ -16,8 +16,12 @@ import type { VerdictRecord } from "./model-verdicts.js";
 
 export const TRIAL_EVERY = 5;
 export const TRIAL_MAX_VERDICTS = 10;
-/** A model that keeps filing nothing stays unproven: its turns on a kind end here, until a restart. */
-export const TRIAL_MAX_RUNS = MAX_EFFECTIVE_SAMPLES;
+/**
+ * A model that keeps filing nothing stays unproven: its turns on a kind end
+ * here, until a restart. A number of its own: the profile store imports this
+ * module in a cycle, so its constants cannot be read while this one loads.
+ */
+export const TRIAL_MAX_RUNS = 30;
 
 /** Counts the low-risk picks of each kind. In memory: a restart starts the count again. */
 export class TrialCounter {
