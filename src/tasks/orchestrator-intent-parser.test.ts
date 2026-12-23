@@ -142,3 +142,29 @@ describe("a message that says more than 'go on' is not a recovery request", () =
     expect(actsOn(message)).toBe(true);
   });
 });
+
+describe("the politeness around 'go on' does not make it a new request", () => {
+  const confidence = (message: string): number =>
+    parseRecoveryIntent({ message, hasPendingCheckpoint: true, lastCheckpointStage: "budget_exceeded" }).confidence;
+
+  it.each([
+    "can you continue?",
+    "could you try again?",
+    "would you resume the task, thanks",
+    "just continue",
+    "continue right now",
+    "go ahead and continue",
+    "hemen devam et",
+    "tekrar deneyin",
+    "devam edin lütfen",
+  ])("acts on %j", (message) => {
+    expect(confidence(message)).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it.each(["you can't retry it", "can you add a continue button", "just don't continue"])(
+    "still leaves %j alone",
+    (message) => {
+      expect(confidence(message)).toBeLessThan(0.8);
+    },
+  );
+});

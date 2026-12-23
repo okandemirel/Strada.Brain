@@ -60,6 +60,7 @@ const RESUME_DIRECT: readonly string[] = [
   // Turkish
   "devam et",
   "devam edelim",
+  "devam edin",
   "kaldığın yerden",
   "kaldigin yerden",
   "kaldığımız yerden",

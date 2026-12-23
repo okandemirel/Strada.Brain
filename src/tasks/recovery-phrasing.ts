@@ -12,7 +12,10 @@ const AROUND: readonly string[] = [
   "please", "pls", "ok", "okay", "yes", "now", "then", "so", "and", "it", "that", "again",
   "the", "the task", "the last task", "with it", "i", "i've", "i have", "my", "to", "is", "of",
   "where you left off", "from where you left off", "where we left off", "from where we left off", "you left off",
-  "lütfen", "tamam", "evet", "hadi", "haydi", "şimdi", "artık", "bir daha", "mi", "mı", "için", "ve",
+  "can you", "could you", "would you", "just", "thanks", "thank you", "right now", "go ahead",
+  "lütfen", "tamam", "evet", "hadi", "haydi", "hemen", "şimdi", "artık", "bir daha", "mi", "mı", "için", "ve",
+  // The polite plural of "tekrar dene".
+  "tekrar deneyin",
 ];
 
 const MAX_WORDS = 16;
