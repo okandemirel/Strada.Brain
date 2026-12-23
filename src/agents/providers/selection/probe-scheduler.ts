@@ -11,13 +11,11 @@ import type { UnifiedBudgetManager } from "../../../budget/unified-budget-manage
 import type { ModelRates } from "../../../common/cost-model.js";
 import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
 import { getLoggerSafe } from "../../../utils/logger.js";
-import { blendedPrice, isNeverAutoSelected, parseTierSpec } from "../../multi/delegation/tier-resolution.js";
-import { providerRecordKey } from "../provider-identity.js";
 import type { ProviderModelCatalog } from "../provider-model-catalog.js";
-import type { ServedModel } from "../provider-core.interface.js";
 import { feedModelId } from "./model-facts.js";
 import { PROBE_MAX_TOKENS, probeModel } from "./model-probe.js";
 import { DAY_MS, type ModelRoster, type RosterRow } from "./model-roster.js";
+import { blended, OwnerLimits } from "./owner-limits.js";
 import type { ProbeSeats } from "./probe-seats.js";
 import type { RosterCandidate, RosterView } from "./roster-view.js";
 
@@ -26,7 +24,6 @@ const PROBE_INPUT_TOKENS = 3_000;
 const PROBE_TIMEOUT_MS = 120_000;
 /** Due retries and newly priced models are picked up on this beat. */
 export const PROBE_TICK_MS = 30 * 60 * 1000;
-const NON_CHAT_TYPE = /image|video|transcri|speech|audio|embed|rerank|moderation/iu;
 
 export interface ProbeSchedulerDeps {
   readonly catalog: Pick<ProviderModelCatalog, "getProviderModels" | "onRefresh">;
@@ -51,27 +48,16 @@ interface Due {
   readonly row: RosterRow;
 }
 
-const blended = (price: ModelRates): number =>
-  blendedPrice({ inputPricePerMillion: price.input, outputPricePerMillion: price.output });
-
-/** A MODEL_EXCLUDE entry, matched against "model" and against "seat:model". */
-function matcher(pattern: string): (seat: string, model: string) => boolean {
-  const expression = new RegExp(
-    `^${pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join(".*")}$`,
-    "iu",
-  );
-  return (seat, model) => expression.test(model) || expression.test(`${seat}:${model}`);
-}
-
 export class ProbeScheduler {
-  private readonly excluded: ReadonlyArray<(seat: string, model: string) => boolean>;
+  /** The owner's limits, which the chooser applies too. */
+  readonly limits: OwnerLimits;
   private readonly abort = new AbortController();
   private timer: ReturnType<typeof setInterval> | undefined;
   private unsubscribe: (() => void) | undefined;
   private running = false;
 
   constructor(private readonly deps: ProbeSchedulerDeps) {
-    this.excluded = deps.settings.exclude.map(matcher);
+    this.limits = new OwnerLimits(deps);
   }
 
   /** Probe after each list refresh and on a slow tick, until `stop`. */
@@ -112,23 +98,13 @@ export class ProbeScheduler {
     }
   }
 
-  /** The price above which no newcomer is probed, and where it came from. */
   ceiling(): { readonly value: number; readonly from: RosterView["ceilingFrom"] } {
-    const set = this.deps.settings.priceCeiling;
-    if (set !== undefined) return { value: set, from: "MODEL_PRICE_CEILING" };
-    let dearest = 0;
-    for (const [seat, models] of this.configured()) {
-      for (const model of models) {
-        const price = this.deps.price(seat, model);
-        if (price) dearest = Math.max(dearest, blended(price));
-      }
-    }
-    return { value: dearest, from: "configured models" };
+    return this.limits.ceiling();
   }
 
   view(): RosterView {
     const ceiling = this.ceiling();
-    const configured = this.configured();
+    const configured = this.limits.configured();
     const seats = this.deps.seats.list().map((entry) => ({
       ...entry,
       listed: this.deps.catalog.getProviderModels(entry.seat).length > 0,
@@ -148,7 +124,7 @@ export class ProbeScheduler {
           model: entry.id,
           state: row?.state ?? "found",
           price: shown,
-          reason: this.refusal(seat, entry, price, ceiling.value) ?? row?.reason,
+          reason: this.limits.refusal(seat, entry, price, ceiling.value) ?? row?.reason,
           failedCheck: row?.failedCheck,
           responseFormat: row?.responseFormat,
           probedAt: row?.probedAt,
@@ -171,39 +147,11 @@ export class ProbeScheduler {
     };
   }
 
-  /** The owner's own models, by seat: never probed, and they set the derived ceiling. */
-  private configured(): Map<string, Set<string>> {
-    const bySeat = new Map<string, Set<string>>();
-    for (const { seat, configuredModel } of this.deps.seats.list()) {
-      bySeat.set(seat, new Set([feedModelId(seat, configuredModel)]));
-    }
-    for (const spec of this.deps.configuredSpecs) {
-      const parsed = parseTierSpec(spec);
-      if (!parsed) continue;
-      const seat = providerRecordKey(parsed.provider);
-      bySeat.get(seat)?.add(feedModelId(seat, parsed.model));
-    }
-    return bySeat;
-  }
-
-  /** Why this model is not called; undefined when the owner's limits allow it. */
-  private refusal(seat: string, entry: ServedModel, price: ModelRates | undefined, ceiling: number): string | undefined {
-    if (this.excluded.some((matches) => matches(seat, entry.id))) return "excluded by MODEL_EXCLUDE";
-    const pins = this.deps.settings.pins.filter((pin) => providerRecordKey(pin.seat) === seat);
-    if (pins.length > 0 && !pins.some((pin) => feedModelId(seat, pin.model) === feedModelId(seat, entry.id))) {
-      return "the seat is pinned to another model";
-    }
-    if (NON_CHAT_TYPE.test(entry.type ?? "") || isNeverAutoSelected(entry.id)) return "not a chat model";
-    if (!price) return "price unknown";
-    if (blended(price) > ceiling) return "price above the ceiling";
-    return undefined;
-  }
-
   /** Never probed first (free before paid, then newest), then due retries, fewest attempts first. */
   private queue(): Due[] {
     const now = this.deps.now();
     const ceiling = this.ceiling().value;
-    const configured = this.configured();
+    const configured = this.limits.configured();
     const never: Due[] = [];
     const retries: Due[] = [];
     for (const { seat } of this.deps.seats.list()) {
@@ -212,7 +160,7 @@ export class ProbeScheduler {
         const row = this.deps.roster.get(seat, entry.id);
         if (!row || row.state === "passed" || (row.nextAttemptAt ?? 0) > now) continue;
         const price = this.deps.price(seat, entry.id);
-        if (!price || this.refusal(seat, entry, price, ceiling) !== undefined) continue;
+        if (!price || this.limits.refusal(seat, entry, price, ceiling) !== undefined) continue;
         const released = entry.createdAt
           ?? (Date.parse(this.deps.releaseDate?.(seat, entry.id) ?? "") || row.firstSeenAt);
         (row.attempts === 0 ? never : retries).push({ seat, model: entry.id, price, released, row });
