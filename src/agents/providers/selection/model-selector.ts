@@ -59,7 +59,7 @@ export class ModelSelector {
   private readonly runs = new Map<string, Substitution>();
 
   constructor(
-    private readonly chooser: Pick<ModelChooser, "choose" | "trial" | "standing">,
+    private readonly chooser: Pick<ModelChooser, "choose" | "trial" | "standing" | "stands">,
     private readonly record: (decision: RoutingDecision) => void,
     private readonly now: () => number,
   ) {
@@ -97,7 +97,9 @@ export class ModelSelector {
       return (due ? this.chooser.trial(choice) : undefined) ?? this.chooser.choose(choice);
     };
     const signature = active ? `${active.selectionMode ?? ""}:${active.providerName}:${active.model}` : "";
-    const pick = key === undefined ? decide() : this.holds.choose(key, signature, seatModelKey(baseline.seat, baseline.model), decide);
+    const pick = key === undefined
+      ? decide()
+      : this.holds.choose(key, signature, seatModelKey(baseline.seat, baseline.model), decide, (held) => this.chooser.stands(held, baseline));
     if (decided) this.explain(request, baseline, pick, key !== undefined);
     return pick && { pick, baseline };
   }

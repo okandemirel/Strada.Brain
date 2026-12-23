@@ -112,16 +112,26 @@ export class ModelChooser {
       : verdicts?.label === "strong" && verdicts.n >= UNMEASURED_ROLE_VERDICTS;
     const own = judged(baseline);
     const ownScore = own && own.label !== "unproven" ? own.score : UNPROVEN_SCORE;
+    const score = (candidate: SeatModel): number => judged(candidate)?.score ?? UNPROVEN_SCORE;
+    // A current model the account no longer serves cannot be kept: any model inside the limits takes over.
+    const lost = this.gone(baseline);
 
     const candidates = this.candidates();
-    const qualified = candidates.filter((candidate) => {
+    let qualified = candidates.filter((candidate) => {
       const key = seatModelKey(candidate.seat, candidate.model);
       const verdicts = judged(candidate);
-      if (key === baselineKey || failed.has(key) || !proven(verdicts)) return false;
-      // Another of the owner's own models replaces only a baseline measured weak.
-      if (candidate.newcomer ? verdicts.score < ownScore - NEWCOMER_MARGIN : own?.label !== "weak") return false;
-      return this.fits(candidate, request);
+      if (key === baselineKey || failed.has(key)) return false;
+      if (!lost) {
+        if (!proven(verdicts)) return false;
+        // Another of the owner's own models replaces only a baseline measured weak.
+        if (candidate.newcomer ? verdicts.score < ownScore - NEWCOMER_MARGIN : own?.label !== "weak") return false;
+      }
+      return this.fits(candidate, request, lost);
     });
+    if (lost) {
+      const sound = qualified.filter((candidate) => judged(candidate)?.label !== "weak");
+      if (sound.length > 0) qualified = sound;
+    }
     if (qualified.length === 0) return undefined;
     const open = this.freeSeatsOnly(baseline, candidates, qualified);
     const weights = this.deps.weights();
@@ -129,17 +139,34 @@ export class ModelChooser {
     const worth = (candidate: Candidate): number => {
       const price = this.deps.price(candidate.seat, candidate.model);
       const share = price === undefined ? 1 : ceiling > 0 ? Math.min(blended(price) / ceiling, 1) : blended(price) > 0 ? 1 : 0;
-      if (request.tier === "premium") return judged(candidate)!.score;
-      return weights.capabilityWeight * judged(candidate)!.score + weights.costWeight * (1 - share);
+      if (request.tier === "premium") return score(candidate);
+      return weights.capabilityWeight * score(candidate) + weights.costWeight * (1 - share);
     };
     // The sort is stable, so a tie goes to configured order.
     const best = [...open].sort((a, b) => worth(b) - worth(a))[0];
     if (!best) return undefined;
-    const verdicts = judged(best)!;
-    const why = best.newcomer
-      ? `${verdicts.label} on ${request.role === "worker" ? request.kind : "all work"}, and the current model is not measured better`
-      : `${verdicts.label}, and the current model is weak`;
+    const verdicts = judged(best);
+    const label = verdicts?.label ?? "unproven";
+    const why = lost
+      ? `the current model is no longer on the seat's list, and this one is ${label}`
+      : best.newcomer
+        ? `${label} on ${request.role === "worker" ? request.kind : "all work"}, and the current model is not measured better`
+        : `${label}, and the current model is weak`;
     return this.pick(best, why, verdicts);
+  }
+
+  /**
+   * Whether a choice kept from earlier may still run: a conversation holds it
+   * for hours, and the owner's limits and the seat's list are read now. No
+   * pick keeps the current model, which must still be served.
+   */
+  stands(pick: ModelPick | undefined, baseline: SeatModel): boolean {
+    if (!pick) return !this.gone(baseline);
+    const key = seatModelKey(pick.seat, pick.model);
+    if (this.deps.limits.pinnedModels(pick.seat).some((pin) => seatModelKey(pick.seat, pin) === key)) return true;
+    const candidates = this.candidates();
+    const current = candidates.find((candidate) => seatModelKey(candidate.seat, candidate.model) === key);
+    return current !== undefined && this.freeSeatsOnly(baseline, candidates, [current]).length > 0;
   }
 
   /** What is known of the model that runs a kind of work, chosen or not: for the line each choice writes. */
@@ -169,11 +196,12 @@ export class ModelChooser {
   }
 
   /** Live, unbenched, able to do what the current model can, and allowed for this asking place and tier. */
-  private fits(candidate: SeatModel, request: ChoiceRequest): boolean {
+  private fits(candidate: SeatModel, request: ChoiceRequest, lost = false): boolean {
     const { baseline, tier } = request;
     if (request.allows?.(candidate) === false) return false;
     if (tier === "local" && candidate.seat !== "ollama") return false;
-    if (tier === "cheap") {
+    // With the current model gone, a dearer one inside the ceiling beats a run that cannot be served.
+    if (tier === "cheap" && !lost) {
       const price = this.deps.price(candidate.seat, candidate.model);
       const own = this.deps.price(baseline.seat, baseline.model);
       if (!price || blended(price) > (own ? blended(own) : 0)) return false;
@@ -184,7 +212,8 @@ export class ModelChooser {
 
   /** A paid model never takes over while a free seat is live. */
   private freeSeatsOnly<T extends Candidate>(baseline: SeatModel, candidates: readonly Candidate[], qualified: readonly T[]): T[] {
-    const everyone: SeatModel[] = [baseline, ...candidates.filter((c) => !c.newcomer), ...qualified];
+    const current = this.gone(baseline) ? [] : [baseline];
+    const everyone: SeatModel[] = [...current, ...candidates.filter((c) => !c.newcomer), ...qualified];
     const { chosen } = this.freeFirst.split(
       everyone,
       everyone.filter((entry) => this.deps.available(entry.seat)),
@@ -213,13 +242,18 @@ export class ModelChooser {
     return this.deps.served(seat).find((entry) => seatModelKey(seat, entry.id) === key);
   }
 
+  /** The seat's list was read and no longer names this model. */
+  private gone({ seat, model }: SeatModel): boolean {
+    return this.deps.served(seat).length > 0 && this.listed(seat, model) === undefined;
+  }
+
   /** The owner's own models, then the newcomers that passed the probe and stay inside his limits. */
   private candidates(): Candidate[] {
     const found = new Map<string, Candidate>();
     for (const { seat, model } of this.deps.limits.configuredModels()) {
       const pins = this.deps.limits.pinnedModels(seat);
       const key = seatModelKey(seat, model);
-      if (this.deps.limits.excluded(seat, model)) continue;
+      if (this.deps.limits.excluded(seat, model) || this.gone({ seat, model })) continue;
       if (pins.length > 0 && !pins.some((pin) => seatModelKey(seat, pin) === key)) continue;
       found.set(key, { seat, model, newcomer: false });
     }

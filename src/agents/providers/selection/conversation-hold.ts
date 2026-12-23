@@ -60,16 +60,19 @@ export class ConversationHolds<T extends { readonly seat: string; readonly model
   constructor(private readonly now: () => number) {}
 
   /**
-   * The conversation's choice, made by `decide` when it has none. `baseline` is
-   * the seatModelKey of what today's code would run.
+   * The conversation's choice, made by `decide` when it has none, or when the
+   * one it has no longer `stands`. `baseline` is the seatModelKey of what
+   * today's code would run.
    */
   choose(
     key: string,
     signature: string,
     baseline: string,
     decide: (failed: ReadonlySet<string>) => T | undefined,
+    stands: (pick: T | undefined) => boolean = () => true,
   ): T | undefined {
     const entry = this.entry(key, signature);
+    if (entry.decision && !stands(entry.decision.pick)) entry.decision = undefined;
     entry.decision ??= { pick: decide(entry.failed), baseline };
     return entry.decision.pick;
   }
