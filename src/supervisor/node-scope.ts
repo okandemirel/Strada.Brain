@@ -23,3 +23,8 @@ export const NODE_SCOPE_DIRECTIVE = [
 export function withNodeScope(nodePrompt: string): string {
   return `${nodePrompt}\n\n${NODE_SCOPE_DIRECTIVE}`;
 }
+
+/** The run one node's worker is recorded under, and the verification of it. */
+export function supervisorNodeRunId(context: { taskRunId?: string; chatId: string }, nodeId: unknown): string {
+  return `${context.taskRunId?.trim() || `supervisor:${context.chatId}`}:${String(nodeId)}`;
+}

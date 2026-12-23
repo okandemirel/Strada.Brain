@@ -8,12 +8,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { reviewShellCommandWithProvider, type ReviewDeps } from "../agent-core/engine/review.js";
-import { recordPhaseOutcome, type AccountingDeps, type RecordPhaseOutcomeParams } from "../agent-core/engine/accounting.js";
+import {
+  recordExecutionTrace,
+  recordPhaseOutcome,
+  type AccountingDeps,
+  type RecordExecutionTraceParams,
+  type RecordPhaseOutcomeParams,
+} from "../agent-core/engine/accounting.js";
 import { ProviderRouter } from "../agent-core/routing/provider-router.js";
 import { DynamicBehavioralProfileStore } from "../agents/providers/dynamic-behavioral-profiles.js";
 import { FallbackChainProvider } from "../agents/providers/fallback-chain.js";
 import type { IAIProvider } from "../agents/providers/provider.interface.js";
 import { readRosterView } from "../agents/providers/selection/roster-view.js";
+import { supervisorNodeRunId } from "../supervisor/node-scope.js";
+import type { NodeResult, SupervisorContext } from "../supervisor/supervisor-types.js";
+import { createSupervisorNodeVerifier } from "../supervisor/supervisor-verification.js";
 import { createLogger, getLogger } from "../utils/logger.js";
 import { startModelSelection, type ModelSelectionParams } from "./model-selection-boot.js";
 
@@ -62,6 +71,35 @@ describe("verdicts from the engine to the roster", () => {
     expect(readRosterView()!.records).toEqual([
       expect.objectContaining({ seat: "claude", model: "large-1", kinds: { debugging: expect.objectContaining({ n: 1, label: "unproven" }) } }),
     ]);
+  });
+
+  it("a node's traced worker and its verification reach the roster together", async () => {
+    const context = { chatId: "chat-1", taskRunId: "task-1" } as unknown as SupervisorContext;
+    const run = supervisorNodeRunId(context, "node-1");
+    const deps = { providerRouter: router().real, resolveTaskRunId: (_chat: string, id: string) => id } as unknown as AccountingDeps;
+    recordExecutionTrace(deps, {
+      identityKey: "owner",
+      assignment: { providerName: "claude", modelId: "worker-1", role: "executor", reason: "r", provider: { name: "claude" } },
+      phase: "executing",
+      task: { type: "debugging", complexity: "moderate", criticality: "medium" },
+      taskRunId: run,
+    } as unknown as RecordExecutionTraceParams);
+    const reviewer = {
+      name: "OpenAI",
+      capabilities: {},
+      chat: async () => ({ text: '{"verdict":"approve"}', toolCalls: [], stopReason: "end_turn", usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } }),
+    } as unknown as IAIProvider;
+    const verify = createSupervisorNodeVerifier(
+      { listAvailable: () => [{ name: "openai", defaultModel: "judge-1" }], getProviderByName: () => reviewer },
+      { streamingEnabled: false },
+    );
+
+    await verify(
+      { nodeId: "node-1", status: "ok", output: "done", artifacts: [], toolResults: [], provider: "claude", model: "worker-1", cost: 0, duration: 0 } as unknown as NodeResult,
+      context,
+    );
+
+    expect(countsOf("worker-1")).toBe(1);
   });
 
   it("a shell review through a chain leaves no chain key and no roster verdict", async () => {

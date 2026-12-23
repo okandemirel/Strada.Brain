@@ -8,7 +8,7 @@
 import { parseChannelSpec } from "../channels/channel-spec.js";
 import { describeProjectInventory } from "../agents/autonomy/project-inventory.js";
 import { indexFrameworkDocs } from "./bootstrap-docrag.js";
-import { withNodeScope } from "../supervisor/node-scope.js";
+import { supervisorNodeRunId, withNodeScope } from "../supervisor/node-scope.js";
 import { describeEvidenceShortfall, missingRequiredEvidence } from "../supervisor/required-evidence.js";
 import { taggedTerminalMessage } from "../tasks/terminal-message.js";
 import { leasedBridgeRefusal } from "./strada-mcp-lease-bridge.js";
@@ -186,7 +186,7 @@ export function createSupervisorExecuteNodeBridge(params: {
   return async (node, context, signal) => {
     let lastNarrative = "";
     let lastNarrativeAt = 0;
-    const nodeTaskRunId = `${context.taskRunId?.trim() || `supervisor:${context.chatId}`}:${node.id}`;
+    const nodeTaskRunId = supervisorNodeRunId(context, node.id);
     const startedAt = Date.now();
     // The worker's tool evidence, in the shape deriveTestVerdict reads. Every
     // production NodeResult carried `toolResults: []`, so a supervised sprint

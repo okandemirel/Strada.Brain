@@ -4,6 +4,9 @@ import { billedStreamOrChatText } from "../agents/providers/billed-call.js";
 import { canonicalizeProviderName, providerRecordKey } from "../agents/providers/provider-identity.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
 import { recordBareProviderOutcome } from "../agents/orchestrator-runtime-utils.js";
+import { noteNodeVerification } from "../agents/providers/selection/model-verdicts.js";
+import { supervisorNodeRunId } from "./node-scope.js";
+import { isReportOnlyRejection } from "./result-aggregator.js";
 import type {
   NodeResult,
   SupervisorContext,
@@ -216,7 +219,7 @@ export function createSupervisorNodeVerifier(
   /** STREAMING_ENABLED: false = review with chat(), never chatStream(). Default true. */
   options: { readonly streamingEnabled?: boolean } = {},
 ): (node: NodeResult, context: SupervisorContext) => Promise<VerificationVerdict> {
-  return async (node: NodeResult, context: SupervisorContext): Promise<VerificationVerdict> => {
+  return filingVerdicts(async (node: NodeResult, context: SupervisorContext): Promise<VerificationVerdict> => {
     let reviewer = chooseVerificationProvider(providerManager, node.provider, context.chatId);
     let independent = true;
     if (!reviewer) {
@@ -281,5 +284,19 @@ export function createSupervisorNodeVerifier(
         ...(independent ? {} : { independent: false }),
       };
     }
+  });
+}
+
+/** A pass or a fail is a verdict on the model that did the node's work; a flag or no answer is neither. */
+function filingVerdicts(
+  verify: (node: NodeResult, context: SupervisorContext) => Promise<VerificationVerdict>,
+): (node: NodeResult, context: SupervisorContext) => Promise<VerificationVerdict> {
+  return async (node, context) => {
+    const verdict = await verify(node, context);
+    const failed = verdict.verdict === "reject" && !isReportOnlyRejection(node, verdict.issues ?? []);
+    if (failed || verdict.verdict === "approve") {
+      noteNodeVerification(supervisorNodeRunId(context, node.nodeId), !failed);
+    }
+    return verdict;
   };
 }

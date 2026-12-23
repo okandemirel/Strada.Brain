@@ -53,6 +53,14 @@ export function isReportShapedIssue(issue: string): boolean {
     .every((w) => REPORT_FILLER_RE.test(w));
 }
 
+/**
+ * The verifier judged the report and the node's files landed: a flag, not a
+ * failure of the node.
+ */
+export function isReportOnlyRejection(node: NodeResult, issues: readonly string[]): boolean {
+  return (node.artifacts?.length ?? 0) > 0 && issues.length > 0 && issues.every((i) => isReportShapedIssue(i));
+}
+
 // =============================================================================
 // COLLECTED RESULTS
 // =============================================================================
@@ -261,7 +269,7 @@ export class ResultAggregator {
           const rejected = updatedResults[idx]!;
           const landed = rejected.artifacts?.length ?? 0;
           const issues = verdict.issues ?? [];
-          if (landed > 0 && issues.length > 0 && issues.every((i) => isReportShapedIssue(i))) {
+          if (isReportOnlyRejection(rejected, issues)) {
             // The verifier judged the REPORT; the node's files landed. Measured
             // 2026-09-09 09:18: "Task output incomplete: only meta-statement"
             // failed a node that had bound sprites and committed twice, six
