@@ -27,7 +27,7 @@ import { staleWakeReason } from "./mission-wake.js";
 import { announceBlockedOnce } from "./block-announcement.js";
 import { judgePublication, recorderOutputIn, type LeaseCommitResult } from "./publication.js";
 import { existsSync } from "node:fs";
-import { filesChangedBetween, gitAtRoot, listIntegrationBranches } from "./background-executor-git.js";
+import { mergeDeliveredBranch, filesChangedBetween, gitAtRoot, listIntegrationBranches } from "./background-executor-git.js";
 import { checkoutCodeIndex, indexChangedFiles, MILESTONE_INTEGRATION } from "../agents/multi/lease-code-index.js";
 import type { ITaskManager, IOrchestrator, SupervisorAdmissionDecision } from "./orchestrator-contract.js";
 import { resolveConversationScope } from "../agents/orchestrator-text-utils.js";
@@ -2635,11 +2635,7 @@ export class BackgroundExecutor {
           continue;
         }
         try {
-          // No `-X ours`: it resolved every conflicting hunk in favour of the
-          // current branch and then logged "Integrated" — a full integration
-          // claimed while the milestone's side was silently discarded. A real
-          // conflict now fails into the manual-integration path below.
-          await gitAtRoot(root, ["merge", "--no-ff", ref, "-m", `integrate ${branch} (post-delivery)`]);
+          await mergeDeliveredBranch(root, branch);
           this.integrationLedger.delete(branch);
           getLoggerSafe().info("Integrated delivered milestone branch", { branch, task: task.id });
         } catch (e) {
@@ -2647,9 +2643,6 @@ export class BackgroundExecutor {
           getLoggerSafe().warn("Milestone branch needs manual integration (conflict)", {
             branch, task: task.id, error: msg.slice(0, 200),
           });
-          try {
-            await gitAtRoot(root, ["merge", "--abort"]);
-          } catch { /* nothing to abort */ }
         }
       }
     } catch (e) {

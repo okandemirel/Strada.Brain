@@ -3848,6 +3848,55 @@ describe("BackgroundExecutor - integrateMilestoneBranches", () => {
     }
   });
 
+  // A person resolving a merge (or a rebase) by hand in the checkout: the delivery's
+  // merge failed, and its clean-up `merge --abort` threw their resolutions away.
+  it.each([
+    ["merge", "MERGE_HEAD"],
+    ["rebase", "REBASE_HEAD"],
+  ])("leaves the person's unfinished %s exactly as it was", async (operation, marker) => {
+    const root = mkdtempSync(join(os.tmpdir(), "milestone-user-op-"));
+    const git = (...args: string[]): string =>
+      execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "t");
+    git("config", "core.autocrlf", "false");
+    writeFileSync(join(root, "notes.txt"), "base\n");
+    git("add", "notes.txt");
+    git("commit", "-q", "-m", "base");
+    git("checkout", "-q", "-b", "their-work");
+    writeFileSync(join(root, "notes.txt"), "theirs\n");
+    git("commit", "-q", "-am", "their work");
+    git("checkout", "-q", "main");
+    git("checkout", "-q", "-b", "milestone/price-list");
+    writeFileSync(join(root, "prices.txt"), "delivered\n");
+    git("add", "prices.txt");
+    git("commit", "-q", "-m", "price list");
+    git("checkout", "-q", "main");
+    writeFileSync(join(root, "notes.txt"), "main\n");
+    git("commit", "-q", "-am", "main work");
+    // The person starts the operation, hits the conflict and writes their resolution.
+    expect(() => git(operation, "their-work")).toThrow();
+    writeFileSync(join(root, "notes.txt"), "resolved by hand\n");
+    git("add", "notes.txt");
+    const head = git("rev-parse", "HEAD");
+
+    const executor = new BackgroundExecutor({
+      orchestrator: createMockOrchestrator() as any,
+      projectPath: root,
+    });
+    try {
+      await (executor as unknown as IntegrationSeam).integrateMilestoneBranches(createTestTask(), new Set());
+
+      expect(existsSync(join(root, ".git", marker))).toBe(true);
+      expect(readFileSync(join(root, "notes.txt"), "utf8")).toBe("resolved by hand\n");
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(existsSync(join(root, "prices.txt"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("merges every un-merged milestone branch and leaves a conflicting one for the person, loudly", async () => {
     // Audited 2026-09-02: `git merge-base --is-ancestor` answers with its exit
     // code (1 = not an ancestor = needs merging) and execFileSync throws on it,
