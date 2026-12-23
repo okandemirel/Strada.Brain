@@ -317,29 +317,55 @@ pub fn file_url_to_path(text: &str, windows: bool) -> Option<String> {
 /// The `url` crate differs from Node in two ways, settled here: Node takes an ASCII host with a
 /// label that only looks like punycode (`xn--a`), and refuses a `user@` with no host after it.
 pub fn can_parse_url(input: &str) -> bool {
+    // What the parser strips before it reads.
     let kept: String = input
+        .trim_matches(|c: char| c <= ' ')
         .chars()
         .filter(|&c| !matches!(c, '\t' | '\n' | '\r'))
         .collect();
     if let Ok(parsed) = url::Url::parse(&kept) {
-        return !(parsed.has_authority() && credentials_without_host(&kept));
+        let authority = authority(&kept, is_special(parsed.scheme()));
+        let no_host = authority
+            .rsplit_once('@')
+            .is_some_and(|(_, host)| host.is_empty() || host.starts_with(':'));
+        // In a `file:` URL an `@` is no more than a character.
+        return !(parsed.scheme() != "file" && parsed.has_authority() && no_host);
     }
-    // In a host that is not ASCII, such a label is refused by both.
     let folded = kept.to_ascii_lowercase();
     if !folded.contains("xn--") {
         return false;
     }
-    let plain = folded.replace("xn--", "xnaa");
-    url::Url::parse(&plain)
-        .is_ok_and(|parsed| !parsed.host_str().is_some_and(|host| host.contains("xn--")))
+    // In a host that is not ASCII once unescaped, such a label is refused by both.
+    let authority = authority(&folded, true);
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let escapes_high_byte = host.split('%').skip(1).any(|after| {
+        let first = after.bytes().next();
+        matches!(first, Some(b'8'..=b'9' | b'a'..=b'f'))
+    });
+    let ascii = host.is_ascii() && !escapes_high_byte;
+    ascii && url::Url::parse(&folded.replace("xn--", "xnaa")).is_ok()
 }
 
-fn credentials_without_host(url: &str) -> bool {
-    let Some((_, rest)) = url.split_once("://") else {
-        return false;
+fn is_special(scheme: &str) -> bool {
+    matches!(scheme, "http" | "https" | "ws" | "wss" | "ftp" | "file")
+}
+
+/// What stands between the slashes after the scheme and the path. A special scheme reads `\`
+/// as `/` and needs no slashes at all.
+fn authority(url: &str, special: bool) -> &str {
+    let slash = move |c: char| c == '/' || (special && c == '\\');
+    let Some((_, rest)) = url.split_once(':') else {
+        return "";
     };
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    authority
-        .rsplit_once('@')
-        .is_some_and(|(_, host)| host.is_empty() || host.starts_with(':'))
+    let rest = if special {
+        rest.trim_start_matches(slash)
+    } else {
+        match rest.strip_prefix("//") {
+            Some(rest) => rest,
+            None => return "",
+        }
+    };
+    rest.split(move |c: char| slash(c) || c == '?' || c == '#')
+        .next()
+        .unwrap_or_default()
 }

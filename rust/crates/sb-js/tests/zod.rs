@@ -178,6 +178,7 @@ fn build(desc: &Value) -> Schema {
         }
         "ipv4" => zod::ipv4(),
         "ipv6" => zod::ipv6(),
+        "extend" => of().extend(shape()),
         other => panic!("no schema {other}"),
     };
     for check in list(field("c")) {
@@ -226,11 +227,21 @@ fn parsed(schema: &Schema, input: Value) -> Value {
     match schema.safe_parse(input) {
         Ok(data) => object([("ok", data)]),
         Err(error) => {
-            let issues = error.issues().iter().cloned().map(Value::Object).collect();
+            let issues = error.issues();
+            for (i, issue) in issues.iter().enumerate() {
+                let field = |key: &str| issue.get(key).and_then(Value::as_str);
+                assert_eq!(error.message_of(i), field("message"));
+                assert_eq!(Some(&JsString::from(error.code_of(i))), field("code"));
+            }
+            let paths = (0..issues.len())
+                .map(|i| Value::String(error.path_of(i)))
+                .collect();
+            let issues = issues.iter().cloned().map(Value::Object).collect();
             object([
                 ("issues", Value::Array(issues)),
                 ("message", error.message().into()),
                 ("pretty", Value::String(error.prettify())),
+                ("paths", Value::Array(paths)),
             ])
         }
     }

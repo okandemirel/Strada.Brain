@@ -98,6 +98,7 @@ function build(d: Desc): any {
     case "preprocess": s = z.preprocess(transforms[d.fn]!, build(d.of)); break;
     case "ipv4": s = z.ipv4(); break;
     case "ipv6": s = z.ipv6(); break;
+    case "extend": s = build(d.of).extend(Object.fromEntries(d.shape.map(([k, v]: [string, Desc]) => [k, build(v)]))); break;
     default: throw new Error(`no schema ${d.t}`);
   }
   for (const [name, ...a] of d.c ?? []) {
@@ -526,7 +527,9 @@ function run(schema: any, input: unknown): unknown {
   const result = schema.safeParse(input);
   if (result.success) return { ok: result.data };
   const { error } = result;
-  return { issues: error.issues, message: error.message, pretty: z.prettifyError(error) };
+  // The app joins paths itself in most places it shows an issue.
+  const paths = error.issues.map((i: any) => i.path.join("."));
+  return { issues: error.issues, message: error.message, pretty: z.prettifyError(error), paths };
 }
 
 function cases(name: string, d: Desc, count: number, wild: () => number): void {
@@ -560,7 +563,7 @@ fixed("paths", R(O({ d: N(), "a b": N(), "x.y": R(N()) })), [
 ]);
 fixed("urls", S(["url", null]), [
   "http://xn--a", "http://XN--A.b/", "http://é.xn--a", "http://xn--a.é", "http://xn--a.1", "a://@", "a://@h", "a://u@",
-  "a:/@", "a://:80", "http://a@", "git+ssh://@", "ht\ttp://x.y", " \u0000https://x.y\u001f ", "http://[::1]", "http://[::g]",
+  "a:/@", "a://:80", "http://a@", "git+ssh://@", "git+ssh://@\u0000", "file:@", "file:////@:80", "http:///\u3002@xn--a", "http://\u00e9@xn--a", "ws://$\\@/x", "file://\uff21.xn--", "ws://xn--a\u00ad\\", "ht\ttp://x.y", " \u0000https://x.y\u001f ", "http://[::1]", "http://[::g]",
 ]);
 fixed("v6", { t: "ipv6" }, ["::", "::1", "::1\n", "::@1\\", "1:2:3:4:5:6:7:8", "::1.2.3.4", "::1.2.3.04", "fe80::1%25en0", ""]);
 fixed("capped", A(S(), ["max", 2, null], ["min", 1, null]), [[1, 2, 3], [1, 2], [], "abc", "a", {}, { length: 9 }]);
@@ -569,6 +572,10 @@ fixed("lateCap", A(N(), ["refine", "never", null], ["max", 1, null]), [["a", "b"
 fixed("lengthless", S(["min", 2, null], ["max", 3, null]), [{ length: 1 }, { length: "9" }, { length: [] }, ["a"], 5, null]);
 fixed("numbers", { t: "coerce", c: [["int", null], ["positive", null], ["max", 10, null]] }, [
   [], [null], [[5]], [true], ["0x10"], [1, 2], {}, { toString: 1 }, null, "", " 3 ", 2 ** 60, -(2 ** 60), 1.5,
+]);
+
+fixed("extended", { t: "extend", of: O({ a: S(), b: N() }, "strict"), shape: Object.entries({ c: B, a: N() }) }, [
+  {}, { a: 1, b: 2, c: true }, { a: "1", b: "2", d: 3 }, { c: 1, b: 2, a: 3 },
 ]);
 
 record.write();
