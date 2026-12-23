@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { ServerResponse } from "node:http";
 import { handleProviderRoutes } from "./server-provider-routes.js";
+import { installRosterView, type RosterView } from "../agents/providers/selection/roster-view.js";
 import {
   createMockReq,
   createMockRes,
@@ -245,5 +246,35 @@ describe("handleProviderRoutes — POST /api/routing/preset", () => {
     expect(res.statusCode).toBe(200);
     expect(responseJson(res)).toEqual({ success: true, preset: "budget" });
     expect(router.setPreset).toHaveBeenCalledWith("budget");
+  });
+});
+
+describe("handleProviderRoutes — GET /api/models/scores roster", () => {
+  const view: RosterView = {
+    mode: "auto",
+    priceCeiling: 3,
+    ceilingFrom: "configured models",
+    probesPerDay: 3,
+    probesLastDay: 1,
+    seats: [{ seat: "openai", configuredModel: "m", listed: true }],
+    candidates: [{ seat: "openai", model: "n", state: "found", price: "unknown", reason: "price unknown" }],
+  };
+
+  it.each([
+    ["without router rankings", {}],
+    ["with router rankings", {
+      providerRouter: { getDynamicModelRankings: () => [], getDynamicProfileSnapshots: () => [] },
+    }],
+  ])("carries what model selection knows, %s", async (_label, ctx) => {
+    const uninstall = installRosterView(() => view);
+    try {
+      const res = createMockRes();
+      const req = Object.assign(createMockReq(), { url: "/api/models/scores", headers: {} });
+      handleProviderRoutes("/api/models/scores", "GET", req, res, makeCtx(ctx));
+      await flushAsync();
+      expect(responseJson(res)).toMatchObject({ roster: view });
+    } finally {
+      uninstall();
+    }
   });
 });

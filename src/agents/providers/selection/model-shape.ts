@@ -14,7 +14,7 @@ import type { ProviderCapabilities } from "../provider-core.interface.js";
 import { httpStatusOf } from "../provider-error-status.js";
 import type { ModelFacts } from "./model-facts.js";
 
-export type ModelShapeFacts = Pick<ModelFacts, "contextWindow" | "maxOutputTokens" | "supportsVision" | "reasoningEfforts"> & {
+export type ModelShapeFacts = Pick<ModelFacts, "contextWindow" | "maxOutputTokens" | "supportsVision" | "reasoningEfforts" | "releaseDate"> & {
   /** Only `false` is read. */
   readonly structuredOutput?: boolean;
 };
@@ -45,6 +45,27 @@ export function installProbedShape(
   return () => {
     if (probedFormat === responseFormat) probedFormat = formatRefused = undefined;
   };
+}
+
+/** The limits the seat's own list states for a model (design section 2: above the feeds). */
+export type ServedLimits = (seat: string, model: string) => Pick<ModelShapeFacts, "contextWindow" | "maxOutputTokens"> | undefined;
+let servedLimits: ServedLimits | undefined;
+
+export function installServedLimits(lookup: ServedLimits): () => void {
+  servedLimits = lookup;
+  return () => {
+    if (servedLimits === lookup) servedLimits = undefined;
+  };
+}
+
+/** What is stated about a (seat, model): its list's limits over the feed row. */
+export function statedFacts(seat: string, model: string): ModelShapeFacts | undefined {
+  const feed = shapeLookup?.(seat, model);
+  const listed = servedLimits?.(seat, model);
+  const contextWindow = listed?.contextWindow ?? feed?.contextWindow;
+  const maxOutputTokens = listed?.maxOutputTokens ?? feed?.maxOutputTokens;
+  if (contextWindow === undefined && maxOutputTokens === undefined) return feed;
+  return { ...feed, contextWindow, maxOutputTokens };
 }
 
 const identities = new WeakMap<object, { seat: string; model: string }>();
@@ -129,7 +150,7 @@ export function overlayModelShape(
 ): void {
   identities.set(provider, { seat, model });
   liveCapabilities(provider, (base) =>
-    shapeCapabilities(base, shapeLookup?.(seat, model), capFromFacts, probedFormat?.(seat, model)));
+    shapeCapabilities(base, statedFacts(seat, model), capFromFacts, probedFormat?.(seat, model)));
 }
 
 /** A chain's limits: the primary's cap, the widest window, and what some or every member can do. */

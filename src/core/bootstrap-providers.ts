@@ -14,6 +14,7 @@ import { ProviderManager } from "../agents/providers/provider-manager.js";
 import { ProviderModelCatalog } from "../agents/providers/provider-model-catalog.js";
 import { createProviderModelCatalogStore } from "../agents/providers/provider-model-catalog-store.js";
 import { loadServedLists } from "../agents/providers/selection/served-list.js";
+import { probeSeats } from "../agents/providers/selection/probe-seats.js";
 import { validateConfiguredModel } from "../agents/providers/validate-configured-model.js";
 import { CachedEmbeddingProvider } from "../rag/embeddings/embedding-cache.js";
 import {
@@ -449,6 +450,8 @@ export async function initializeAIProvider(
     notices,
     healthCheckPassed,
     chainReadiness,
+    // Held here: a later stage gives the manager the feed service as its catalog.
+    served: { catalog: modelCatalog, seats: probeSeats(providerManager, providerCredentials, baseUrlOverrides) },
   };
 }
 

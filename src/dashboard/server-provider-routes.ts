@@ -17,6 +17,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { projectScopeMatches } from "../learning/project-scope.js";
 import { WORKLOAD_TYPES as WORKLOAD_TYPE_LIST } from "../agents/providers/provider-behavioral-profiles.js";
+import { readRosterView } from "../agents/providers/selection/roster-view.js";
 import {
   DASHBOARD_IDENTITY_MAX_LENGTH,
   isDashboardIdentityPartTooLong,
@@ -390,7 +391,7 @@ export function handleProviderRoutes(
   if (method === "GET" && (url === "/api/models/scores" || url.startsWith("/api/models/scores?"))) {
     const router = ctx.providerRouter;
     if (!router?.getDynamicModelRankings || !router.getDynamicProfileSnapshots) {
-      sendJson(res, { available: false, workloads: {}, profiles: [] });
+      sendJson(res, { available: false, workloads: {}, profiles: [], roster: readRosterView() });
       return true;
     }
     const rankFor = router.getDynamicModelRankings.bind(router);
@@ -406,7 +407,7 @@ export function handleProviderRoutes(
       for (const w of workloads) {
         grouped[w] = rankFor(w, liveModels);
       }
-      sendJson(res, { available: true, workloads: grouped, profiles: snapshots() });
+      sendJson(res, { available: true, workloads: grouped, profiles: snapshots(), roster: readRosterView() });
     };
 
     // Build provider → supported-model-ids so de-supported models are pruned from

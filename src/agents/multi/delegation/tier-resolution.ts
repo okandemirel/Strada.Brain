@@ -116,8 +116,12 @@ const EXCLUDED_ID_PATTERNS: readonly RegExp[] = [
  */
 export const MAX_AUTO_DERIVED_BLENDED_PRICE = 150;
 
+export function isNeverAutoSelected(modelId: string): boolean {
+  return EXCLUDED_ID_PATTERNS.some((re) => re.test(modelId));
+}
+
 function isSelectable(m: ModelInfo): boolean {
-  if (EXCLUDED_ID_PATTERNS.some((re) => re.test(m.id))) return false;
+  if (isNeverAutoSelected(m.id)) return false;
   if (blendedPrice(m) > MAX_AUTO_DERIVED_BLENDED_PRICE) return false;
   return true;
 }
@@ -141,7 +145,7 @@ export function familyKey(provider: string, id: string): string {
 
 /** Blended $/1M price used for cost comparisons — output is weighted higher
  *  because delegated sub-agent turns are output-heavy. */
-function blendedPrice(m: ModelInfo): number {
+export function blendedPrice(m: Pick<ModelInfo, "inputPricePerMillion" | "outputPricePerMillion">): number {
   // An unknown price is above every ceiling: never free, never auto-selected.
   if (m.inputPricePerMillion === undefined || m.outputPricePerMillion === undefined) return Number.POSITIVE_INFINITY;
   return m.inputPricePerMillion * 0.25 + m.outputPricePerMillion * 0.75;

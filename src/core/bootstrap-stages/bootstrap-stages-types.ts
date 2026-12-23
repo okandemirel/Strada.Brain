@@ -70,6 +70,11 @@ export interface ProviderInitResult {
   manager: ProviderManager;
   notices: string[];
   healthCheckPassed?: boolean;
+  /** The served catalog and the seats it lists, for model selection. */
+  served?: {
+    catalog: import("../../agents/providers/provider-model-catalog.js").ProviderModelCatalog;
+    seats: import("../../agents/providers/selection/probe-seats.js").ProbeSeats;
+  };
   /** Provider-chain verdict shared with setup save and `strada doctor` (plan 2.2). */
   chainReadiness?: import("../chain-readiness.js").ChainReadinessVerdict;
 }

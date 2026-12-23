@@ -97,6 +97,8 @@ import { DigestReporter } from "../daemon/reporting/digest-reporter.js";
 import type { DaemonEventMap } from "../daemon/daemon-events.js";
 import { DaemonStorage } from "../daemon/daemon-storage.js";
 import { wireSpendCounters } from "./bootstrap-spend-counters.js";
+import { keepProfilesFlushed } from "./bootstrap-profile-flush.js";
+import { startModelSelection } from "./model-selection-boot.js";
 import { createProjectHistoryRecorder } from "../history/project-history-recorder.js";
 import { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
@@ -1431,20 +1433,9 @@ async function bootstrapImpl(
   }
   // Hoisted so the clean-shutdown handler (createShutdownHandler, below) can clear
   // it too — the disposables stack only fires on the bootstrap-FAILURE path.
-  let dynamicProfilesFlushInterval: ReturnType<typeof setInterval> | undefined;
-  if (dynamicProfiles) {
-    // Periodically persist the telemetry-blended profiles so learned per-model
-    // scores survive a restart. Unref'd so it never holds the process open.
-    dynamicProfilesFlushInterval = setInterval(() => { void dynamicProfiles.flush(); }, 60_000);
-    dynamicProfilesFlushInterval.unref?.();
-    disposables.push("dynamicProfilesFlush", () => {
-      if (dynamicProfilesFlushInterval) clearInterval(dynamicProfilesFlushInterval);
-    });
-    disposables.push("dynamicProfiles", async () => {
-      await dynamicProfiles.flush();
-      dynamicProfilePersistence?.close();
-    });
-  }
+  const dynamicProfilesFlushInterval = dynamicProfiles
+    ? keepProfilesFlushed(dynamicProfiles, dynamicProfilePersistence, disposables)
+    : undefined;
 
   const { supervisorBrain } = initializeSupervisorStage({
     // Planning gets the same live framework API the orchestrator already had.
@@ -1870,6 +1861,13 @@ async function bootstrapImpl(
     dashboard,
     logger,
   });
+  const modelSelection = startModelSelection({
+    config, served: providerInit.served, budget: sharedUnifiedBudgetManager, modelIntelligence, logger,
+  });
+  if (modelSelection) {
+    stoppableServers.push(modelSelection);
+    disposables.push("modelSelection", () => modelSelection.stop());
+  }
 
   // Initialize daemon heartbeat loop (if daemon mode enabled)
   if (options.daemonMode) {
