@@ -8,3 +8,17 @@ is first-writer-wins on reason	cancel_token_test::is_first_writer_wins_on_reason
 a child created after the parent is cancelled is born cancelled	cancel_token_test::a_child_created_after_the_parent_is_cancelled_is_born_cancelled
 registerInFlight aborts immediately if already cancelled; dispose unregisters	cancel_token_test::register_in_flight_aborts_immediately_if_already_cancelled_dispose_unregisters
 signal.aborted integrates with AbortSignal	cancel_token_test::signal_aborted_integrates_with_abort_signal
+# src/core/event-bus.test.ts
+emits event and sync listener receives correct typed payload	event_bus_test::emits_event_and_sync_listener_receives_correct_typed_payload
+emits event and async listener receives correct typed payload	event_bus_test::emits_event_and_async_listener_receives_correct_typed_payload
+multiple listeners on same event type all receive the payload	event_bus_test::multiple_listeners_on_same_event_type_all_receive_the_payload
+IEventEmitter interface only exposes emit() -- type assertion	event_bus_test::i_event_emitter_interface_only_exposes_emit_type_assertion
+on()/off() correctly subscribe/unsubscribe listeners	event_bus_test::on_off_correctly_subscribe_unsubscribe_listeners
+off() for unregistered listener does not throw	event_bus_test::off_for_unregistered_listener_does_not_throw
+shutdown() waits for in-flight async listeners to complete before resolving	event_bus_test::shutdown_waits_for_in_flight_async_listeners_to_complete_before_resolving
+shutdown() prevents new events from being processed (emit after shutdown is no-op)	event_bus_test::shutdown_prevents_new_events_from_being_processed_emit_after_shutdown_is_no_op
+listener error is caught and does not propagate to emitter or other listeners	event_bus_test::listener_error_is_caught_and_does_not_propagate_to_emitter_or_other_listeners
+events with no listeners do not throw	event_bus_test::events_with_no_listeners_do_not_throw
+# src/core/event-bus-listener-errors.test.ts
+reports a failing listener at warn, then rate-limits it to debug	event_bus_test::reports_a_failing_listener_at_warn_then_rate_limits_it_to_debug
+subscribing the same listener twice is one subscription that off() removes	event_bus_test::subscribing_the_same_listener_twice_is_one_subscription_that_off_removes

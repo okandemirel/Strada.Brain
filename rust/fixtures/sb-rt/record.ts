@@ -282,6 +282,9 @@ async function runBus(steps: Step[]): Promise<string[]> {
     } else if (op === "off") {
       const found = listeners.get(args[0]);
       if (found) bus.off(found[0], found[1]);
+    } else if (op === "again") {
+      const found = listeners.get(args[0]);
+      if (found) bus.on(found[0], found[1]);
     } else if (op === "emit") {
       bus.emit(args[0], args[1]);
       out.push(`emitted ${args[0]} ${args[1]}`);
@@ -798,6 +801,15 @@ await bus("an async listener runs to its first await inside emit", [
   ["emit", "a", 1],
   ["resolve", "x"],
   ["shutdown"],
+]);
+await bus("the same listener subscribed twice is one subscription", [
+  ["on", "a", "one", [], null, false],
+  ["again", "one"],
+  ["emit", "a", 1],
+  ["count", "a"],
+  ["off", "one"],
+  ["emit", "a", 2],
+  ["count", "a"],
 ]);
 await bus("off and on during an emit", [
   ["on", "a", "one", [["off", "two"], ["on", "a", "late", [], null, false]], null, false],

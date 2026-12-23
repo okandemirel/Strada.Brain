@@ -72,6 +72,20 @@ impl<F: ?Sized> Listeners<F> {
             .collect()
     }
 
+    fn holds(&self, name: &str, call: &Rc<F>) -> bool {
+        let by_name = self.by_name.borrow();
+        by_name
+            .get(name)
+            .is_some_and(|all| all.iter().any(|listener| Rc::ptr_eq(&listener.call, call)))
+    }
+
+    fn remove_call(&self, name: &str, call: &Rc<F>) {
+        let mut by_name = self.by_name.borrow_mut();
+        if let Some(listeners) = by_name.get_mut(name) {
+            listeners.retain(|listener| !Rc::ptr_eq(&listener.call, call));
+        }
+    }
+
     fn count(&self, name: &str) -> usize {
         self.by_name.borrow().get(name).map_or(0, Vec::len)
     }
@@ -143,6 +157,20 @@ pub struct ListenerError<'a> {
     pub warn: bool,
 }
 
+/// A subscription is the listener itself: keep the `Rc` to take it off again.
+pub type BusListener<E> = Rc<dyn Fn(&E) -> Handled>;
+
+/// The half of a bus that its producers get (`IEventEmitter`).
+pub trait Emit<E> {
+    fn emit(&self, event: &E);
+}
+
+impl<E: Event + 'static> Emit<E> for Bus<E> {
+    fn emit(&self, event: &E) {
+        Bus::emit(self, event);
+    }
+}
+
 struct BusState<E> {
     listeners: Listeners<dyn Fn(&E) -> Handled>,
     stopped: Cell<bool>,
@@ -207,12 +235,15 @@ impl<E: Event + 'static> Bus<E> {
         }))
     }
 
-    pub fn on(&self, name: &'static str, listener: impl Fn(&E) -> Handled + 'static) -> u64 {
-        self.0.listeners.add(name, Rc::new(listener), false)
+    /// A listener that is on the event already stays once.
+    pub fn on(&self, name: &'static str, listener: &BusListener<E>) {
+        if !self.0.listeners.holds(name, listener) {
+            self.0.listeners.add(name, listener.clone(), false);
+        }
     }
 
-    pub fn off(&self, name: &str, id: u64) {
-        self.0.listeners.remove(name, id);
+    pub fn off(&self, name: &str, listener: &BusListener<E>) {
+        self.0.listeners.remove_call(name, listener);
     }
 
     pub fn listener_count(&self, name: &str) -> usize {

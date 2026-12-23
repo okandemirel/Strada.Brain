@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use sb_js::json::Value;
-use sb_rt::{Bus, Event, Handled, NodeEmitter, Task, Thrown, set_immediate, start};
+use sb_rt::{Bus, BusListener, Event, Handled, NodeEmitter, Task, Thrown, set_immediate, start};
 
 use super::{Trace, arg, drain, items, say, text, whole};
 
@@ -96,7 +96,7 @@ pub fn emitter(input: &Value) -> Vec<String> {
 struct Busy {
     out: Trace,
     bus: Bus<Number>,
-    listeners: RefCell<HashMap<String, (&'static str, u64)>>,
+    listeners: RefCell<HashMap<String, (&'static str, BusListener<Number>)>>,
     promises: RefCell<HashMap<String, Task<()>>>,
 }
 
@@ -115,9 +115,15 @@ fn bus_step(world: &Rc<Busy>, step: &Value) {
         }
         "on" => subscribe(world, step),
         "off" => {
-            let found = world.listeners.borrow().get(&text(first)).copied();
-            if let Some((event, id)) = found {
-                world.bus.off(event, id);
+            let found = world.listeners.borrow().get(&text(first)).cloned();
+            if let Some((event, listener)) = found {
+                world.bus.off(event, &listener);
+            }
+        }
+        "again" => {
+            let found = world.listeners.borrow().get(&text(first)).cloned();
+            if let Some((event, listener)) = found {
+                world.bus.on(event, &listener);
             }
         }
         "emit" => {
@@ -154,7 +160,7 @@ fn subscribe(world: &Rc<Busy>, step: &Value) {
     let waits = arg(step, 4).as_str().map(|s| s.to_string_lossy());
     let throws = arg(step, 5).as_bool() == Some(true);
     let (inner, said) = (Rc::downgrade(world), label.clone());
-    let id = world.bus.on(event, move |number| {
+    let listener: BusListener<Number> = Rc::new(move |number: &Number| {
         let Some(world) = inner.upgrade() else {
             return Handled::Done(Ok(()));
         };
@@ -186,7 +192,11 @@ fn subscribe(world: &Rc<Busy>, step: &Value) {
             }
         }))
     });
-    world.listeners.borrow_mut().insert(label, (event, id));
+    world.bus.on(event, &listener);
+    world
+        .listeners
+        .borrow_mut()
+        .insert(label, (event, listener));
 }
 
 pub fn bus(input: &Value) -> Vec<String> {

@@ -23,7 +23,7 @@ pub use ambient::{Ambient, ambient_of, with_ambient, without_ambient};
 pub use cancel::{
     CancelReason, CancelToken, Registration, ScopeLevel, TokenResource, VerdictCause,
 };
-pub use emitter::{Bus, Event, Handled, ListenerError, NodeEmitter};
+pub use emitter::{Bus, BusListener, Emit, Event, Handled, ListenerError, NodeEmitter};
 pub use exec::{
     Hooks, TimerHandle, detach, idle, run, run_with, set_immediate, set_timeout, sleep, start,
     yield_now,
