@@ -3854,6 +3854,8 @@ describe("BackgroundExecutor - integrateMilestoneBranches", () => {
     ["merge", "MERGE_HEAD"],
     ["rebase", "REBASE_HEAD"],
   ])("leaves the person's unfinished %s exactly as it was", async (operation, marker) => {
+    // Under a git hook GIT_DIR and friends would aim the fixture, and the executor, at the real repository.
+    for (const name of Object.keys(process.env).filter((key) => key.startsWith("GIT_"))) vi.stubEnv(name, undefined);
     const root = mkdtempSync(join(os.tmpdir(), "milestone-user-op-"));
     const git = (...args: string[]): string =>
       execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -3893,6 +3895,7 @@ describe("BackgroundExecutor - integrateMilestoneBranches", () => {
       expect(git("rev-parse", "HEAD")).toBe(head);
       expect(existsSync(join(root, "prices.txt"))).toBe(false);
     } finally {
+      vi.unstubAllEnvs();
       rmSync(root, { recursive: true, force: true });
     }
   });
