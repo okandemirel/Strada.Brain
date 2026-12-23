@@ -34,6 +34,8 @@ ryu-js = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 stacker = "0.1"
+# The version of web-tree-sitter the original parses with.
+tree-sitter = "=0.26.9"
 tokio = { version = "1", default-features = false }
 url = "2"
 
@@ -57,6 +59,10 @@ opt-level = 1
 # The regex engine is a workspace member, so the line above does not reach it; unoptimised it is
 # nine times slower and every redaction test waits for it.
 [profile.dev.package.sb-js]
+opt-level = 2
+
+# The generated parsers are megabytes of C; unoptimised they make a huge file take seconds.
+[profile.dev.package.sb-grammars]
 opt-level = 2
 
 [profile.release]
