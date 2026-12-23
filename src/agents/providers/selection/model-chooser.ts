@@ -46,6 +46,13 @@ export interface ChoiceRequest {
   readonly vision?: boolean;
 }
 
+/** The label, the verdict count and the blended price of one model on one kind of work. */
+export interface Standing {
+  readonly label: string;
+  readonly n: number;
+  readonly price: number | "unknown";
+}
+
 export interface ModelPick extends SeatModel {
   /** Neither configured nor chosen by the owner. */
   readonly newcomer: boolean;
@@ -133,6 +140,14 @@ export class ModelChooser {
       ? `${verdicts.label} on ${request.role === "worker" ? request.kind : "all work"}, and the current model is not measured better`
       : `${verdicts.label}, and the current model is weak`;
     return this.pick(best, why, verdicts);
+  }
+
+  /** What is known of the model that runs a kind of work, chosen or not: for the line each choice writes. */
+  standing(request: Pick<ChoiceRequest, "kind" | "role">, model: SeatModel): Standing {
+    const record = this.deps.records().find((entry) => seatModelKey(entry.seat, entry.model) === seatModelKey(model.seat, model.model));
+    const verdicts = request.role === "worker" ? record?.kinds[request.kind] : record?.pooled;
+    const price = this.deps.price(model.seat, model.model);
+    return { label: verdicts?.label ?? "unproven", n: verdicts?.n ?? 0, price: price ? blended(price) : "unknown" };
   }
 
   /** The newcomer whose turn it is to be tried on this kind of work; undefined when none is. */

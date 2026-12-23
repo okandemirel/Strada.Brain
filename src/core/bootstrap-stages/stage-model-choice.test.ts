@@ -44,7 +44,7 @@ beforeEach(() => {
     asked.push({ ...request, trial });
     return offer && { ...offer, newcomer: true, accountListedModel: true, why: "test" };
   };
-  cleanups.push(installModelSelector(new ModelSelector({ choose: answer(false), trial: answer(true) }, () => {}, Date.now)));
+  cleanups.push(installModelSelector(new ModelSelector({ choose: answer(false), trial: answer(true), standing: () => ({ label: "unproven", n: 0, price: "unknown" }) }, () => {}, Date.now)));
 });
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();

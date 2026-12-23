@@ -51,7 +51,7 @@ beforeEach(() => {
     const offer = offers.find((candidate) => request.allows?.(candidate) !== false);
     return offer && { ...offer, newcomer: true, accountListedModel: true, why: "test" };
   };
-  uninstall = installModelSelector(new ModelSelector({ choose, trial: () => { throw new Error("a role asked for a trial"); } }, () => {}, Date.now));
+  uninstall = installModelSelector(new ModelSelector({ choose, trial: () => { throw new Error("a role asked for a trial"); }, standing: () => ({ label: "unproven", n: 0, price: "unknown" }) }, () => {}, Date.now));
 });
 afterEach(() => uninstall());
 

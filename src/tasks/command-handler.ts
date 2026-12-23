@@ -39,6 +39,8 @@ import type {
 } from "../channels/web/instance-access.js";
 import type { Config } from "../config/config-types.js";
 import { getLoggerSafe } from "../utils/logger.js";
+import { readRosterView } from "../agents/providers/selection/roster-view.js";
+import { routingInfoText } from "../agents/providers/selection/routing-info.js";
 
 // ── Who may act on what, from chat (TSK-6) ───────────────────────────────────
 //
@@ -1507,62 +1509,24 @@ export class CommandHandler {
       return;
     }
 
-    // info → recent decisions
+    // info → model selection and recent decisions
     if (subcommand === "info") {
       const identityKey = this.getIdentityKey(chatId, userId);
-      const decisions = this.providerRouter?.getRecentDecisions?.(10, identityKey) ?? [];
-      const executionTraces = this.providerRouter?.getRecentExecutionTraces?.(10, identityKey) ?? [];
-      const phaseOutcomes = this.providerRouter?.getRecentPhaseOutcomes?.(10, identityKey) ?? [];
-      const phaseScores = this.providerRouter?.getPhaseScoreboard?.(10, identityKey) ?? [];
-      const runtimeArtifacts = this.runtimeArtifactManager?.getRecentArtifactsForIdentity(identityKey, {
-        states: ["active", "shadow", "retired", "rejected"],
-        limit: 6,
-      }).filter((artifact) =>
-        projectScopeMatches(artifact.projectWorldFingerprint, this.projectScopeFingerprint),
-      ) ?? [];
-      if (decisions.length === 0 && executionTraces.length === 0 && phaseOutcomes.length === 0 && phaseScores.length === 0 && runtimeArtifacts.length === 0) {
-        await this.channel.sendText(chatId, "No routing decisions recorded yet.");
-        return;
-      }
-      const sections: string[] = [];
-      if (decisions.length > 0) {
-        const lines = decisions.map((decision) => {
-          const catalogSignal = decision.catalogSignal
-            ? ` freshness=\`${decision.catalogSignal.freshnessScore.toFixed(2)}\` alignment=\`${decision.catalogSignal.alignmentScore.toFixed(2)}\`${decision.catalogSignal.stale ? " stale=`yes`" : ""}`
-            : "";
-          return `\`${decision.task.type}\` -> \`${decision.provider}\`${catalogSignal} (${decision.reason})`;
-        });
-        sections.push(`*Recent Routing Decisions*\n\n${lines.join("\n")}`);
-      }
-      if (executionTraces.length > 0) {
-        const lines = executionTraces.map((trace) => {
-          const modelPart = trace.model ? ` model=\`${trace.model}\`` : "";
-          return `\`${trace.phase}/${trace.role}\` -> \`${trace.provider}\`${modelPart} source=\`${trace.source}\` (${trace.reason})`;
-        });
-        sections.push(`*Recent Runtime Execution*\n\n${lines.join("\n")}`);
-      }
-      if (phaseOutcomes.length > 0) {
-        const lines = phaseOutcomes.map((outcome) => {
-          const modelPart = outcome.model ? ` model=\`${outcome.model}\`` : "";
-          return `\`${outcome.phase}/${outcome.role}\` -> \`${outcome.provider}\`${modelPart} status=\`${outcome.status}\` source=\`${outcome.source}\` (${outcome.reason})`;
-        });
-        sections.push(`*Recent Phase Outcomes*\n\n${lines.join("\n")}`);
-      }
-      if (phaseScores.length > 0) {
-        const lines = phaseScores.map((entry) =>
-          `\`${entry.phase}/${entry.role}\` -> \`${entry.provider}\` score=\`${entry.score.toFixed(2)}\` samples=\`${entry.sampleSize}\` verifier=\`${entry.verifierCleanRate.toFixed(2)}\` rollback=\`${entry.rollbackRate.toFixed(2)}\` retries=\`${entry.avgRetryCount.toFixed(2)}\` cost=\`${Math.round(entry.avgTokenCost)}\` repeats=\`${entry.repeatedFailureCount}\` approved=\`${entry.approvedCount}\` continued=\`${entry.continuedCount}\` replanned=\`${entry.replannedCount}\` failed=\`${entry.failedCount}\``
-        );
-        sections.push(`*Adaptive Phase Scores*\n\n${lines.join("\n")}`);
-      }
-      if (runtimeArtifacts.length > 0) {
-        const lines = runtimeArtifacts.map((artifact) => {
-          const scope = artifact.projectWorldFingerprint ? "project-scoped" : "general";
-          const sampleCount = (artifact.stats.shadowSampleCount ?? 0) + (artifact.stats.activeUseCount ?? 0);
-          return `\`${artifact.kind}\` state=\`${artifact.state}\` samples=\`${sampleCount}\` clean=\`${artifact.stats.cleanCount}\` retry=\`${artifact.stats.retryCount}\` failed=\`${artifact.stats.failureCount}\` blocker=\`${artifact.stats.blockerCount}\` scope=\`${scope}\` (${artifact.lastStateReason ?? artifact.description})`;
-        });
-        sections.push(`*Runtime Self-Improvement*\n\n${lines.join("\n")}`);
-      }
-      await this.channel.sendMarkdown(chatId, sections.join("\n\n"));
+      const text = routingInfoText({
+        identityKey,
+        seats: this.providerManager,
+        roster: readRosterView(),
+        decisions: this.providerRouter?.getRecentDecisions?.(10, identityKey) ?? [],
+        executionTraces: this.providerRouter?.getRecentExecutionTraces?.(10, identityKey) ?? [],
+        phaseOutcomes: this.providerRouter?.getRecentPhaseOutcomes?.(10, identityKey) ?? [],
+        phaseScores: this.providerRouter?.getPhaseScoreboard?.(10, identityKey) ?? [],
+        artifacts: this.runtimeArtifactManager?.getRecentArtifactsForIdentity(identityKey, {
+          states: ["active", "shadow", "retired", "rejected"],
+          limit: 6,
+        }).filter((artifact) => projectScopeMatches(artifact.projectWorldFingerprint, this.projectScopeFingerprint)) ?? [],
+      });
+      if (text === undefined) await this.channel.sendText(chatId, "No routing decisions recorded yet.");
+      else await this.channel.sendMarkdown(chatId, text);
       return;
     }
 

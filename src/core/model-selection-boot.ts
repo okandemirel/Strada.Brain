@@ -18,7 +18,7 @@ import { installModelSelector, ModelSelector } from "../agents/providers/selecti
 import { installProbedShape, installServedLimits, statedFacts } from "../agents/providers/selection/model-shape.js";
 import { ProbeScheduler } from "../agents/providers/selection/probe-scheduler.js";
 import { installModelVerdicts, ModelVerdicts } from "../agents/providers/selection/model-verdicts.js";
-import { installRosterView } from "../agents/providers/selection/roster-view.js";
+import { installRosterView, withRecords } from "../agents/providers/selection/roster-view.js";
 import { seatPrice } from "../agents/providers/selection/seat-price.js";
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import type { Config } from "../config/config.js";
@@ -80,7 +80,7 @@ export function startModelSelection(params: ModelSelectionParams): { stop(): voi
   const uninstall = [
     benches,
     installModelVerdicts(verdicts),
-    installRosterView(() => ({ ...scheduler.view(), records: verdicts.records() })),
+    installRosterView(() => withRecords(scheduler.view(), verdicts.records())),
     // A shape fact, not a choice: it holds with selection off too.
     installServedLimits((seat, model) => {
       const entry = listed(seat, model);
@@ -95,6 +95,7 @@ export function startModelSelection(params: ModelSelectionParams): { stop(): voi
     probesPerDay: settings.probesPerDay,
     pins: settings.pins.map((pin) => `${pin.seat}:${pin.model}`),
     exclude: settings.exclude,
+    undoModelPin: "/model reset",
   });
   if (settings.mode === "auto") {
     uninstall.push(installProbedShape(

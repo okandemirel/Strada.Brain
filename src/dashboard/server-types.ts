@@ -166,6 +166,8 @@ export interface DashboardSoulLoader {
 export interface DashboardProviderRouter {
   getRecentDecisions(n: number, identityKey?: string): Array<{
     provider: string;
+    model?: string;
+    identityKey?: string;
     reason: string;
     task: { type: string; complexity: string; criticality: string };
     timestamp: number;

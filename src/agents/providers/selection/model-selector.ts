@@ -59,7 +59,7 @@ export class ModelSelector {
   private readonly runs = new Map<string, Substitution>();
 
   constructor(
-    private readonly chooser: Pick<ModelChooser, "choose" | "trial">,
+    private readonly chooser: Pick<ModelChooser, "choose" | "trial" | "standing">,
     private readonly record: (decision: RoutingDecision) => void,
     private readonly now: () => number,
   ) {
@@ -114,20 +114,18 @@ export class ModelSelector {
   }
 
   private explain(request: SubstitutionRequest, baseline: SeatModel, pick: ModelPick | undefined, held: boolean): void {
+    const runs: SeatModel = pick ?? baseline;
     const line = {
       kind: request.kind,
-      seat: pick?.seat ?? baseline.seat,
-      model: pick?.model ?? baseline.model,
+      seat: runs.seat,
+      model: runs.model,
       baseline: `${baseline.seat}:${baseline.model}`,
       substituted: pick !== undefined,
-      label: pick?.label,
-      n: pick?.n,
-      price: pick?.price,
+      ...this.chooser.standing({ kind: request.kind, role: request.role ?? "worker" }, runs),
       held,
       why: pick?.why ?? "nothing is measured better, so today's choice stands",
     };
-    if (pick || held) getLoggerSafe().info("Model pick", line);
-    else getLoggerSafe().debug("Model pick", line);
+    getLoggerSafe().info("Model pick", line);
     if (pick && request.task) {
       this.record({
         provider: pick.seat,

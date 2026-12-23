@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useModelScores, type ModelWorkloadRankingEntry } from '../hooks/use-api'
+import { useModelScores, type ModelRosterView, type ModelWorkloadRankingEntry } from '../hooks/use-api'
 
 /** The six task workloads models are grouped by (matches the backend). */
 const WORKLOADS = ['planning', 'implementation', 'review', 'analysis', 'coordination', 'debugging'] as const
@@ -54,25 +54,68 @@ function LeaderboardRow({ entry, rank, isLast }: { entry: ModelWorkloadRankingEn
   )
 }
 
+/** Every model model selection knows of, with its record on the chosen kind of work. */
+function ModelRoster({ roster, workload }: { roster: ModelRosterView; workload: Workload }) {
+  const { t } = useTranslation('settings')
+  return (
+    <>
+      <p className="text-xs font-semibold uppercase tracking-[0.04em] text-text-tertiary mb-1">
+        {t('routing.modelRoster')}
+      </p>
+      <p className="text-[11px] text-text-tertiary mb-3">
+        {t('routing.modelRosterDesc', { mode: roster.mode, ceiling: roster.priceCeiling })}
+      </p>
+      <div className="bg-white/3 backdrop-blur border border-white/5 rounded-2xl mb-4 overflow-hidden">
+        {roster.candidates.map((c) => {
+          const record = c.kinds?.[workload]
+          const reason = c.failedCheck ? `${c.failedCheck}: ${c.reason ?? ''}` : c.reason
+          return (
+            <div key={`${c.seat}/${c.model}`} className="px-4 py-2.5 border-b border-white/5 last:border-b-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-text font-medium text-sm truncate">{`${c.seat}/${c.model}`}</span>
+                <span className="text-text-secondary text-xs shrink-0">{c.state}</span>
+              </div>
+              <div className="flex flex-wrap gap-3 mt-1 text-[10px] text-text-tertiary">
+                <span>{c.price === 'unknown' ? t('routing.priceUnknown') : `$${c.price}`}</span>
+                <span>{`${record?.label ?? 'unproven'}, n=${record?.n ?? 0}`}</span>
+                {c.benchedUntil !== undefined && (
+                  <span>{t('routing.benchedUntil', { time: new Date(c.benchedUntil).toLocaleString() })}</span>
+                )}
+                {reason && <span>{reason}</span>}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
 /**
  * Tier 2 dynamic model leaderboards — telemetry-blended per-model scores grouped
- * by task workload. Self-hides when the dynamic store is unavailable.
+ * by task workload — and the model roster. Each self-hides when it has nothing:
+ * the leaderboards without the dynamic store, the roster without model selection.
  */
 export default function ModelScoresPanel() {
   const { t } = useTranslation('settings')
   const { data } = useModelScores()
   const [workload, setWorkload] = useState<Workload>('implementation')
 
-  if (!data?.available) return null
+  const roster = data?.roster
+  if (!data || (!data.available && !roster)) return null
 
   const rankings = data.workloads[workload] ?? []
 
   return (
     <>
-      <p className="text-xs font-semibold uppercase tracking-[0.04em] text-text-tertiary mb-1">
-        {t('routing.modelLeaderboards')}
-      </p>
-      <p className="text-[11px] text-text-tertiary mb-3">{t('routing.modelLeaderboardsDesc')}</p>
+      {data.available && (
+        <>
+          <p className="text-xs font-semibold uppercase tracking-[0.04em] text-text-tertiary mb-1">
+            {t('routing.modelLeaderboards')}
+          </p>
+          <p className="text-[11px] text-text-tertiary mb-3">{t('routing.modelLeaderboardsDesc')}</p>
+        </>
+      )}
 
       {/* Workload selector */}
       <div className="flex flex-wrap gap-1.5 mb-3">
@@ -90,15 +133,19 @@ export default function ModelScoresPanel() {
         })}
       </div>
 
-      <div className="bg-white/3 backdrop-blur border border-white/5 rounded-2xl mb-4 overflow-hidden">
-        {rankings.length === 0 ? (
-          <p className="text-xs text-text-tertiary text-center py-6">{t('routing.learningModels')}</p>
-        ) : (
-          rankings.map((entry, i) => (
-            <LeaderboardRow key={entry.key} entry={entry} rank={i + 1} isLast={i === rankings.length - 1} />
-          ))
-        )}
-      </div>
+      {data.available && (
+        <div className="bg-white/3 backdrop-blur border border-white/5 rounded-2xl mb-4 overflow-hidden">
+          {rankings.length === 0 ? (
+            <p className="text-xs text-text-tertiary text-center py-6">{t('routing.learningModels')}</p>
+          ) : (
+            rankings.map((entry, i) => (
+              <LeaderboardRow key={entry.key} entry={entry} rank={i + 1} isLast={i === rankings.length - 1} />
+            ))
+          )}
+        </div>
+      )}
+
+      {roster && roster.candidates.length > 0 && <ModelRoster roster={roster} workload={workload} />}
     </>
   )
 }

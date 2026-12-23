@@ -243,3 +243,27 @@ describe("the budget gate", () => {
     expect(roster.get("alpha", "paid-new")).toMatchObject({ state: "found", attempts: 1, nextAttemptAt: undefined });
   });
 });
+
+describe("what an operator reads", () => {
+  it("shows the pins, the owner's model a list does not name, and a bench", () => {
+    const { scheduler, roster } = setup({
+      lists: { alpha: models("cheap"), beta: [] },
+      settings: { pins: [{ seat: "alpha", model: "incumbent" }] },
+    });
+    roster.sync("alpha", ["cheap", "incumbent"], 1);
+    roster.sync("alpha", ["cheap"], 2);
+    const until = roster.bench("alpha", "cheap", DAY_MS, "refused", 10 * DAY_MS);
+
+    const view = scheduler.view();
+
+    expect(view.pins).toEqual(["alpha:incumbent"]);
+    // Offered though unlisted, so it is not also reported as gone.
+    expect(view.candidates.filter((c) => c.model === "incumbent")).toEqual([
+      { seat: "alpha", model: "incumbent", state: "configured", price: 4, reason: "not on the seat's list" },
+    ]);
+    expect(view.candidates).toContainEqual(
+      { seat: "beta", model: "other-incumbent", state: "configured", price: 1, reason: "the seat's list was never read" },
+    );
+    expect(view.candidates.find((c) => c.model === "cheap")).toMatchObject({ benchedUntil: until });
+  });
+});

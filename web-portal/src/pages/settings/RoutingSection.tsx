@@ -99,7 +99,7 @@ export default function RoutingSection() {
                 className={`px-4 py-2.5 text-sm ${i < routing.length - 1 ? 'border-b border-white/5' : ''}`}
               >
                 <div className="flex justify-between items-center">
-                  <span className="text-text font-medium">{r.provider}</span>
+                  <span className="text-text font-medium">{`${r.provider}${r.model ? `/${r.model}` : ''}`}</span>
                   <span className="text-text-tertiary text-xs">{timeAgo(r.timestamp)}</span>
                 </div>
                 <p className="text-text-secondary text-xs mt-0.5 truncate">{r.reason}</p>
@@ -153,7 +153,7 @@ export default function RoutingSection() {
                 className={`px-4 py-2.5 text-sm ${i < outcomes.length - 1 ? 'border-b border-white/5' : ''}`}
               >
                 <div className="flex justify-between items-center">
-                  <span className="text-text font-medium">{`${o.provider} — ${o.phase}`}</span>
+                  <span className="text-text font-medium">{`${o.provider}${o.model ? `/${o.model}` : ''} — ${o.phase}`}</span>
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${o.status === 'approved' ? 'bg-green-500/15 text-green-400' : o.status === 'failed' ? 'bg-red-500/15 text-red-400' : 'bg-white/5 text-text-secondary'}`}>
                     {o.status}
                   </span>

@@ -366,6 +366,7 @@ interface AutonomousStatusResponse {
 interface AgentActivityResponse {
   routing: Array<{
     provider: string
+    model?: string
     reason: string
     task: { type: string; complexity: string; criticality: string }
     timestamp: number
@@ -706,7 +707,33 @@ export interface DynamicProfileSnapshotEntry {
   updatedAt: number
 }
 
+export interface ModelRecordSummary {
+  n: number
+  label: string
+}
+
+export interface RosterCandidateEntry {
+  seat: string
+  model: string
+  state: string
+  /** Blended $ per million tokens. */
+  price: number | 'unknown'
+  reason?: string
+  failedCheck?: string
+  benchedUntil?: number
+  kinds?: Record<string, ModelRecordSummary | undefined>
+}
+
+/** What model selection knows: the `roster` block of /api/models/scores. */
+export interface ModelRosterView {
+  mode: 'auto' | 'off'
+  priceCeiling: number
+  ceilingFrom: string
+  candidates: RosterCandidateEntry[]
+}
+
 export interface ModelScoresResponse {
+  roster?: ModelRosterView
   available: boolean
   workloads: Record<string, ModelWorkloadRankingEntry[]>
   profiles: DynamicProfileSnapshotEntry[]

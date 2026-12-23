@@ -18,6 +18,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { projectScopeMatches } from "../learning/project-scope.js";
 import { WORKLOAD_TYPES as WORKLOAD_TYPE_LIST } from "../agents/providers/provider-behavioral-profiles.js";
 import { readRosterView } from "../agents/providers/selection/roster-view.js";
+import { decisionModel } from "../agents/providers/selection/routing-info.js";
 import {
   DASHBOARD_IDENTITY_MAX_LENGTH,
   isDashboardIdentityPartTooLong,
@@ -342,7 +343,10 @@ export function handleProviderRoutes(
       query.get("userId"),
       query.get("conversationId"),
     );
-    const routingDecisions = ctx.providerRouter?.getRecentDecisions(20, identityKey) ?? [];
+    const routingDecisions = (ctx.providerRouter?.getRecentDecisions(20, identityKey) ?? []).map((decision) => ({
+      ...decision,
+      model: decisionModel(decision, ctx.providerManager, identityKey),
+    }));
     const executionTraces = ctx.providerRouter?.getRecentExecutionTraces?.(20, identityKey) ?? [];
     const phaseOutcomes = ctx.providerRouter?.getRecentPhaseOutcomes?.(20, identityKey) ?? [];
     const phaseScores = ctx.providerRouter?.getPhaseScoreboard?.(12, identityKey) ?? [];

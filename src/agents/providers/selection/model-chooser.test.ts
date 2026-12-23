@@ -280,6 +280,29 @@ describe("the choice is held for the conversation", () => {
   });
 });
 
+describe("the line of a choice that changes nothing", () => {
+  it("carries the current model's own record and price, and is written though nothing holds it", () => {
+    log.info.mockClear();
+    const world: World = { records: [record("alpha", "base-1", 3, 6)] };
+    new ModelSelector(chooser(world), () => {}, () => now).substitute(
+      { buildPickedProvider: () => ({}) as never },
+      { kind: "implementation", seat: "alpha", model: "base-1", held: false },
+    );
+
+    expect(log.info.mock.calls).toEqual([["Model pick", {
+      kind: "implementation", seat: "alpha", model: "base-1", baseline: "alpha:base-1", substituted: false,
+      label: "mixed", n: 6, price: chooser(world).standing({ kind: "implementation", role: "worker" }, { seat: "alpha", model: "base-1" }).price,
+      held: false, why: "nothing is measured better, so today's choice stands",
+    }]]);
+  });
+
+  it("says unproven, no verdict and an unknown price of a model nothing is known about", () => {
+    const standing = chooser({}).standing({ kind: "review", role: "unmeasured" }, { seat: "alpha", model: "nobody-priced" });
+
+    expect(standing).toEqual({ label: "unproven", n: 0, price: "unknown" });
+  });
+});
+
 describe("what the asking place may take", () => {
   const world: World = { passed: [["alpha", "new-cheap"], ["alpha", "new-mid"]], records: [proven("new-cheap"), proven("new-mid")] };
 

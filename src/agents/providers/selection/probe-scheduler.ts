@@ -110,31 +110,49 @@ export class ProbeScheduler {
       listed: this.deps.catalog.getProviderModels(entry.seat).length > 0,
     }));
     const rows = this.deps.roster.list();
+    const shown = (seat: string, model: string): RosterCandidate["price"] => {
+      const price = this.deps.price(seat, model);
+      return price ? blended(price) : "unknown";
+    };
+    const benched = (candidate: RosterCandidate): RosterCandidate => {
+      const until = this.deps.roster.benchedUntil(candidate.seat, candidate.model, this.deps.now());
+      return until === undefined ? candidate : { ...candidate, benchedUntil: until };
+    };
     const candidates = seats.flatMap(({ seat }): RosterCandidate[] => {
       const served = this.deps.catalog.getProviderModels(seat);
       const listed = served.map((entry): RosterCandidate => {
-        const price = this.deps.price(seat, entry.id);
-        const shown = price ? blended(price) : "unknown";
         if (configured.get(seat)?.has(feedModelId(seat, entry.id))) {
-          return { seat, model: entry.id, state: "configured", price: shown };
+          return { seat, model: entry.id, state: "configured", price: shown(seat, entry.id) };
         }
         const row = this.deps.roster.get(seat, entry.id);
         return {
           seat,
           model: entry.id,
           state: row?.state ?? "found",
-          price: shown,
-          reason: this.limits.refusal(seat, entry, price, ceiling.value) ?? row?.reason,
+          price: shown(seat, entry.id),
+          reason: this.limits.refusal(seat, entry, this.deps.price(seat, entry.id), ceiling.value) ?? row?.reason,
           failedCheck: row?.failedCheck,
           responseFormat: row?.responseFormat,
           probedAt: row?.probedAt,
           nextAttemptAt: row?.nextAttemptAt,
         };
       });
+      // The owner's own models are offered even when the seat's list does not name them.
+      const named = new Set(served.map((entry) => feedModelId(seat, entry.id)));
+      const own = [...(configured.get(seat) ?? [])]
+        .filter((model) => !named.has(model))
+        .map((model): RosterCandidate => ({
+          seat,
+          model,
+          state: "configured",
+          price: shown(seat, model),
+          reason: served.length > 0 ? "not on the seat's list" : "the seat's list was never read",
+        }));
+      const offered = new Set([...named, ...own.map((entry) => entry.model)]);
       const gone = rows
-        .filter((row) => row.seat === seat && row.goneAt !== undefined)
+        .filter((row) => row.seat === seat && row.goneAt !== undefined && !offered.has(feedModelId(seat, row.model)))
         .map((row): RosterCandidate => ({ seat, model: row.model, state: "gone", price: "unknown" }));
-      return [...listed, ...gone];
+      return [...[...listed, ...own].map(benched), ...gone];
     });
     return {
       mode: this.deps.settings.mode,
@@ -142,6 +160,7 @@ export class ProbeScheduler {
       ceilingFrom: ceiling.from,
       probesPerDay: this.deps.settings.probesPerDay,
       probesLastDay: this.deps.roster.attemptsSince(this.deps.now() - DAY_MS),
+      pins: this.deps.settings.pins.map((pin) => `${pin.seat}:${pin.model}`),
       seats,
       candidates,
     };
