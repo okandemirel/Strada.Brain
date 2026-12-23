@@ -498,13 +498,14 @@ export class BackgroundExecutor {
             getLoggerSafe().info("Keep-alive re-arm skipped — this process already armed it", { taskId: task.id });
             continue;
           }
-          // …and the same after a real restart: a tree-less mission whose retry COMPLETED is
-          // done, whatever the ancestor row still says.
+          // …and after a real restart the lineage is decided by its NEWEST attempt: one that
+          // completed, stopped for a person or was recorded failed leaves this older row history.
           const tip = this.lineageTipOf(task);
-          if (tip?.id && tip.id !== task.id && tip.status === "completed") {
-            getLoggerSafe().info("Keep-alive re-arm skipped — a later attempt in its lineage completed", {
+          if (tip?.id && tip.id !== task.id) {
+            getLoggerSafe().info("Keep-alive re-arm skipped — a later attempt in its lineage decides it", {
               taskId: task.id,
-              completedTaskId: tip.id,
+              laterTaskId: tip.id,
+              laterStatus: tip.status,
             });
             continue;
           }

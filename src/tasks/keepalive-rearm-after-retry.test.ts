@@ -166,3 +166,37 @@ describe("mission keep-alive re-arm after a successful retry", () => {
     await executor.shutdown();
   });
 });
+
+describe("restart re-arm decides a lineage from its newest attempt", () => {
+  beforeEach(() => {
+    ProviderHealthRegistry.resetInstance();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    ProviderHealthRegistry.resetInstance();
+  });
+
+  const older = () => mission("task_original", {
+    status: TaskStatus.blocked,
+    result: "Transient failure — provider unavailable. Auto-retry 1/10 in ~30s.",
+  });
+
+  it.each([
+    ["stopped for a person and still blocked", TaskStatus.blocked, "MISSION STOPPED — needs you. Ten attempts did not get through."],
+    ["waiting on a question", TaskStatus.blocked, "Paused on a question for you. Reply here with your answer."],
+    ["stopped and recorded as failed", TaskStatus.failed, "MISSION STOPPED — needs you. Ten attempts did not get through."],
+  ])("leaves an older attempt alone when the newest one is %s", async (_case, status, result) => {
+    const original = older();
+    const newest = mission("task_newest", { parentId: original.id, status, result, createdAt: 2, updatedAt: 2 });
+    const store = taskStore([original, newest]);
+    const executor = new BackgroundExecutor({ orchestrator: {} as never });
+    executor.setTaskManager(store as never);
+
+    await vi.advanceTimersByTimeAsync(300_000);
+
+    expect(store.block).not.toHaveBeenCalled();
+    expect(store.retryTask).not.toHaveBeenCalled();
+    await executor.shutdown();
+  });
+});
