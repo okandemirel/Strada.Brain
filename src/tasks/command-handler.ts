@@ -20,7 +20,7 @@ import type { ExecutionTrace, PhaseOutcome, PhaseScore, RoutingDecision } from "
 import type { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import type { TaskCheckpointStore, PendingTaskCheckpoint } from "./task-checkpoint-store.js";
 import { parseRecoveryIntent } from "./orchestrator-intent-parser.js";
-import { describeResumeFailure, formatCheckpointStage, runningAttempt, setAsideReplayed, stillRunningNotice, truncate } from "./checkpoint-replay.js";
+import { describeResumeFailure, formatCheckpointStage, replayableCheckpoint, runningAttempt, setAsideReplayed, stillRunningNotice, truncate } from "./checkpoint-replay.js";
 import type { IVault } from "../vault/vault.interface.js";
 import type { VaultRegistry } from "../vault/vault-registry.js";
 import { ShellExecTool } from "../agents/tools/shell-exec.js";
@@ -1686,10 +1686,7 @@ export class CommandHandler {
       // via the OR-legacy path so pre-migration checkpoints remain
       // reachable. Strict matches happen in continueFromCheckpoint via
       // the userId we forward below.
-      cp =
-        typeof userId === "string" && userId.length > 0
-          ? await this.checkpointStore.loadLatest(chatId, userId)
-          : await this.checkpointStore.loadLatest(chatId);
+      cp = await replayableCheckpoint(this.checkpointStore, this.taskManager, chatId, userId);
     } catch (err) {
       await this.channel.sendText(
         chatId,
@@ -1823,10 +1820,7 @@ export class CommandHandler {
       // Prefer per-user scope to keep user B from implicitly resuming
       // user A's pending task in shared channels. The OR-legacy branch
       // inside loadLatest preserves access to pre-migration rows.
-      cp =
-        typeof userId === "string" && userId.length > 0
-          ? await this.checkpointStore.loadLatest(chatId, userId)
-          : await this.checkpointStore.loadLatest(chatId);
+      cp = await replayableCheckpoint(this.checkpointStore, this.taskManager, chatId, userId);
     } catch {
       return false;
     }

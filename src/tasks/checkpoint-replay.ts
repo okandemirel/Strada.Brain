@@ -2,7 +2,8 @@
  * Replaying a checkpoint by hand (`/retry`, `/continue`, a plain "continue"):
  * what the chat is told, and whether the replay may run at all.
  */
-import { ACTIVE_STATUSES, type Task, type TaskId } from "./types.js";
+import { ACTIVE_STATUSES, TaskStatus, type Task, type TaskId } from "./types.js";
+import type { PendingTaskCheckpoint, TaskCheckpointStore } from "./task-checkpoint-store.js";
 
 /** The task reads a replay needs. Optional: a runtime without them replays as before. */
 export interface ReplayTasks {
@@ -19,6 +20,26 @@ export function latestAttempt(tasks: ReplayTasks, runId: string): Task | null {
   const row = tasks.getStatus?.(owner) ?? null;
   if (!row) return null;
   return tasks.findLatestLineageTask?.(tasks.findLineageRootId?.(owner) ?? owner) ?? row;
+}
+
+/**
+ * The newest checkpoint of the chat that still has work behind it. A row whose
+ * task has since completed or been cancelled is deleted on the way: replaying
+ * it would redo delivered work, or bring a stopped run back.
+ */
+export async function replayableCheckpoint(
+  store: Pick<TaskCheckpointStore, "loadLatest" | "clear">,
+  tasks: ReplayTasks,
+  chatId: string,
+  userId: string | undefined,
+): Promise<PendingTaskCheckpoint | null> {
+  for (;;) {
+    const cp = userId ? await store.loadLatest(chatId, userId) : await store.loadLatest(chatId);
+    if (!cp) return null;
+    const status = latestAttempt(tasks, cp.taskId)?.status;
+    if (status !== TaskStatus.completed && status !== TaskStatus.cancelled) return cp;
+    await store.clear(cp.taskId);
+  }
 }
 
 /** The attempt that is running (or parked to run) right now, which a replay would duplicate. */

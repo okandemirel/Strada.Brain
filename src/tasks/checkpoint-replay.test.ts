@@ -139,3 +139,40 @@ describe("a blocked task replayed by hand is set aside", () => {
     expect(storage.load("task_blocked" as never)?.status).toBe(TaskStatus.blocked);
   });
 });
+
+// Rows written by an epoch rollover outlived the work they belonged to.
+describe("the checkpoint of finished or cancelled work is not replayed", () => {
+  it.each([
+    ["completed", TaskStatus.completed],
+    ["cancelled", TaskStatus.cancelled],
+  ])("a %s task's row is dropped, by command and by a plain sentence", async (_case, status) => {
+    task("task_done", status);
+    await checkpoint("task_done");
+    await checkpoint("task_done:node_1");
+
+    await expect(handler.tryHandleImplicitRecovery(CHAT, "devam et")).resolves.toBe(false);
+    await handler.handle(CHAT, "continue", []);
+
+    expect(orchestrator.continueFromCheckpoint).not.toHaveBeenCalled();
+    expect(said.join("\n")).toContain("No pending checkpoint");
+    expect(await checkpoints.loadByTaskId("task_done")).toBeNull();
+    expect(await checkpoints.loadByTaskId("task_done:node_1")).toBeNull();
+  });
+
+  it("does not hide a newer blocked task from /retry", async () => {
+    task("task_done", TaskStatus.completed, { createdAt: 1 });
+    await checkpoint("task_done");
+    task("task_stuck", TaskStatus.blocked);
+    await handler.handle(CHAT, "retry", []);
+    expect(orchestrator.resubmitBlockedTask).toHaveBeenCalledWith("task_stuck", expect.anything());
+  });
+
+  it("falls through to an older checkpoint that is still unfinished", async () => {
+    task("task_stuck", TaskStatus.blocked, { createdAt: 1 });
+    await checkpoint("task_stuck", 1);
+    task("task_done", TaskStatus.completed);
+    await checkpoint("task_done", 2);
+    await handler.handle(CHAT, "continue", []);
+    expect(orchestrator.continueFromCheckpoint).toHaveBeenCalledWith(CHAT, expect.objectContaining({ taskId: "task_stuck" }));
+  });
+});
