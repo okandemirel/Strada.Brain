@@ -164,4 +164,14 @@ for (const [i, pattern] of picoPatterns.entries()) {
     });
   }
 }
+
+// Text that spells the stand-ins an escaped character is read behind: the original puts a random
+// number in its own, so its input cannot hold them.
+const spelled = ["SLASH", "OPEN", "CLOSE", "COMMA", "PERIOD"].flatMap((name) => {
+  const mark = `\0${name}\u0001\0`;
+  return [`${mark}{a,b}`, `{a,b}${mark}`, `{${mark},x\\${","}y}`, `\0${name}\u0001\u0001\0{1..2}`, `a\0${name}\u0001{a,b}\\{`];
+});
+for (const [i, pattern] of spelled.entries()) {
+  record.case(`brace stand-in ${i}`, "brace", [pattern, null], () => braceExpand(pattern));
+}
 record.write();

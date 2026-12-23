@@ -2,6 +2,7 @@
 //! Every caller that hands over a pattern of a user's passes `noext`; the rest pass fixed
 //! literals, none of which holds an extended glob.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 
 use crate::jsre::RegExp;
@@ -833,7 +834,8 @@ impl Minimatch {
 
     fn match_one(&self, file: &mut Vec<String>, pattern: &[Part]) -> bool {
         let (mut file_from, mut pattern_from) = (0, 0);
-        let mut pattern = pattern.to_vec();
+        // Only a drive letter is ever rewritten, so the parts are not copied for every path.
+        let mut pattern = Cow::Borrowed(pattern);
         if self.options.platform == Platform::Win32 {
             let drive_at = |first: Option<&str>, unc: bool| {
                 if first.is_some_and(is_bare_drive) {
@@ -861,7 +863,7 @@ impl Minimatch {
                 && a.to_lowercase() == b.to_lowercase()
             {
                 let drive = a.to_owned();
-                if let Some(slot) = pattern.get_mut(p) {
+                if let Some(slot) = pattern.to_mut().get_mut(p) {
                     *slot = Part::Literal(drive);
                 }
                 pattern_from = p;

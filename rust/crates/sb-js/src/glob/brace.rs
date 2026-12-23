@@ -8,12 +8,21 @@ const EXPANSION_MAX_LENGTH: usize = 4_000_000;
 const MAX_DEPTH: usize = 1_000;
 const MAX_REWRITES: usize = 1_000;
 
-// What an escaped character is stood in for while braces are read.
-const ESC_SLASH: &str = "\0SLASH\u{1}\0";
-const ESC_OPEN: &str = "\0OPEN\u{1}\0";
-const ESC_CLOSE: &str = "\0CLOSE\u{1}\0";
-const ESC_COMMA: &str = "\0COMMA\u{1}\0";
-const ESC_PERIOD: &str = "\0PERIOD\u{1}\0";
+/// What the escaped characters are stood in for while braces are read, each with the escape it
+/// replaces and the character it becomes. The original tells them from the text by a random
+/// number; here by a run of `\u{1}` longer than any in the text.
+fn stand_ins(pattern: &str) -> [(&'static str, String, &'static str); 5] {
+    let longest = pattern.split(|c| c != '\u{1}').map(crate::len16).max();
+    let mark = "\u{1}".repeat(longest.unwrap_or(0) + 1);
+    [
+        ("\\\\", "SLASH", "\\"),
+        ("\\{", "OPEN", "{"),
+        ("\\}", "CLOSE", "}"),
+        ("\\,", "COMMA", ","),
+        ("\\.", "PERIOD", "."),
+    ]
+    .map(|(escape, name, plain)| (escape, format!("\0{name}{mark}\0"), plain))
+}
 
 fn length(s: &str) -> usize {
     crate::len16(s)
@@ -240,7 +249,8 @@ fn has_comma_then_close(s: &str) -> bool {
     })
 }
 
-fn expand_(input: &str, max: usize, depth: usize, is_top: bool) -> Vec<String> {
+/// `close` stands for an escaped `}`.
+fn expand_(input: &str, close: &str, max: usize, depth: usize, is_top: bool) -> Vec<String> {
     if depth > MAX_DEPTH {
         return vec![input.to_owned()];
     }
@@ -272,7 +282,7 @@ fn expand_(input: &str, max: usize, depth: usize, is_top: bool) -> Vec<String> {
         if !sequence && !body.contains(',') {
             if rewrites < MAX_REWRITES && has_comma_then_close(&post) {
                 rewrites += 1;
-                s = format!("{pre}{{{body}{ESC_CLOSE}{post}");
+                s = format!("{pre}{{{body}{close}{post}");
                 is_top = true;
                 continue;
             }
@@ -287,7 +297,7 @@ fn expand_(input: &str, max: usize, depth: usize, is_top: bool) -> Vec<String> {
         } else {
             let mut n = comma_parts(&body);
             if let [only] = n.as_slice() {
-                n = expand_(only, max, depth + 1, false)
+                n = expand_(only, close, max, depth + 1, false)
                     .into_iter()
                     .map(|v| format!("{{{v}}}"))
                     .collect();
@@ -308,7 +318,7 @@ fn expand_(input: &str, max: usize, depth: usize, is_top: bool) -> Vec<String> {
             let mut values = Vec::new();
             let mut total = 0;
             'outer: for part in &n {
-                for v in expand_(part, max, depth + 1, false) {
+                for v in expand_(part, close, max, depth + 1, false) {
                     if drops && v.is_empty() {
                         continue;
                     }
@@ -340,20 +350,17 @@ pub fn expand(pattern: &str, max: usize) -> Vec<String> {
         Some(rest) => format!("\\{{\\}}{rest}"),
         None => pattern.to_owned(),
     };
-    let escaped = pattern
-        .replace("\\\\", ESC_SLASH)
-        .replace("\\{", ESC_OPEN)
-        .replace("\\}", ESC_CLOSE)
-        .replace("\\,", ESC_COMMA)
-        .replace("\\.", ESC_PERIOD);
-    expand_(&escaped, max, 0, true)
+    let marks = stand_ins(&pattern);
+    let escaped = marks.iter().fold(pattern, |text, (escape, mark, _)| {
+        text.replace(escape, mark)
+    });
+    let [_, _, (_, close, _), _, _] = &marks;
+    expand_(&escaped, close, max, 0, true)
         .into_iter()
-        .map(|v| {
-            v.replace(ESC_SLASH, "\\")
-                .replace(ESC_OPEN, "{")
-                .replace(ESC_CLOSE, "}")
-                .replace(ESC_COMMA, ",")
-                .replace(ESC_PERIOD, ".")
+        .map(|value| {
+            marks
+                .iter()
+                .fold(value, |text, (_, mark, plain)| text.replace(mark, plain))
         })
         .collect()
 }
