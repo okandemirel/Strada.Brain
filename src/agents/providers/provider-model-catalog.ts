@@ -1,41 +1,37 @@
 /**
  * Provider Model Catalog
  *
- * Caches live `listModels()` results per provider with a TTL so Strada's
- * model lists reflect each provider's actual catalog instead of a stale
- * hardcoded table.
+ * The served list: what each account's own model list last said, with a TTL,
+ * persisted across restarts. A model is on a seat only when it is here. The
+ * loader (selection/served-list.ts) reads each seat; a seat it leaves out
+ * keeps its previous entry.
  *
- * Phase 1: pure-ish, dependency-injected, fully unit-tested catalog class.
  * It structurally implements the `ProviderModelCatalogLookup` shape declared
- * in `provider-manager.ts` so a later phase can pass it to
- * `ProviderManager.setModelCatalog()`. No disk I/O, ProviderManager wiring,
- * API routes, or startup integration here — those are Phase 2+.
+ * in `provider-manager.ts`.
  */
 
 import type { RefreshResult, ProviderCatalogHealth } from "./provider-types.js";
 import type { ProviderOfficialSnapshot } from "./provider-source-registry.js";
+import type { ServedModel } from "./provider-core.interface.js";
 
-/** A single cached model entry. Matches `getProviderModels`'s `{ id }` return. */
-export interface ModelInfo {
-  readonly id: string;
-}
+/** A single cached model entry: what the account's list said about it. */
+export type ModelInfo = ServedModel;
 
-/**
- * The per-provider model lists fed in by the injected loader. In real use this
- * is `() => providerManager.listAvailableWithModels()`, hence the shape mirrors
- * that method's return type (notably `models: string[]`).
- */
+/** The per-provider model lists fed in by the injected loader. */
 export type LoadedProviders = Array<{
   readonly name: string;
-  readonly models: string[];
-  // listAvailableWithModels() carries more fields; they are accepted but unused
-  // here so the real loader's return type assigns cleanly.
+  readonly models: ReadonlyArray<string | ServedModel>;
   readonly label?: string;
   readonly defaultModel?: string;
 }>;
 
 /** A point-in-time snapshot of the whole catalog, used for persistence. */
 export interface Snapshot {
+  /**
+   * The entries are the accounts' own lists. A file without the mark mixed in
+   * feed names and configured models, and is discarded.
+   */
+  readonly source?: "served";
   readonly providers: Record<string, { readonly models: ModelInfo[]; readonly fetchedAt: number }>;
 }
 
@@ -49,8 +45,8 @@ export interface CatalogPersist {
 }
 
 export interface ProviderModelCatalogOptions {
-  /** Injected async loader returning the per-provider model lists. */
-  readonly load: () => Promise<LoadedProviders>;
+  /** Injected async loader returning the lists of the providers `isDue` accepts. */
+  readonly load: (isDue: (provider: string) => boolean) => Promise<LoadedProviders>;
   /** Injected clock so tests control time. Never call Date.now() in the class. */
   readonly now: () => number;
   /** Staleness window in milliseconds. */
@@ -76,7 +72,8 @@ function normalizeName(value: string): string {
 }
 
 export class ProviderModelCatalog {
-  private readonly load: () => Promise<LoadedProviders>;
+  private readonly load: ProviderModelCatalogOptions["load"];
+  private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private readonly ttlMs: number;
   private readonly persist?: CatalogPersist;
@@ -111,7 +108,7 @@ export class ProviderModelCatalog {
         return;
       }
       this.refreshInFlight = true;
-      void this.refresh().finally(() => {
+      void this.refresh({ onlyDue: true }).finally(() => {
         this.refreshInFlight = false;
       });
     }, intervalMs);
@@ -144,12 +141,13 @@ export class ProviderModelCatalog {
       return;
     }
     const snapshot = await this.persist.load();
-    if (!snapshot) {
+    if (snapshot?.source !== "served") {
       return;
     }
-    for (const [name, entry] of Object.entries(snapshot.providers)) {
+    for (const [name, entry] of Object.entries(snapshot.providers ?? {})) {
+      if (!Array.isArray(entry?.models) || typeof entry.fetchedAt !== "number") continue;
       this.cache.set(normalizeName(name), {
-        models: entry.models.map((model) => ({ id: model.id })),
+        models: entry.models.filter((model) => typeof model?.id === "string").map((model) => ({ ...model })),
         fetchedAt: entry.fetchedAt,
       });
     }
@@ -168,11 +166,11 @@ export class ProviderModelCatalog {
     const providers: Record<string, { models: ModelInfo[]; fetchedAt: number }> = {};
     for (const [name, entry] of this.cache.entries()) {
       providers[name] = {
-        models: entry.models.map((model) => ({ id: model.id })),
+        models: entry.models.map((model) => ({ ...model })),
         fetchedAt: entry.fetchedAt,
       };
     }
-    return { providers };
+    return { source: "served", providers };
   }
 
   /**
@@ -194,15 +192,16 @@ export class ProviderModelCatalog {
   /**
    * Calls the injected loader, refreshes the in-memory map (stamping
    * `fetchedAt = now()`), persists the snapshot, and returns a RefreshResult.
-   * A whole-loader rejection is captured in `errors` and never thrown.
+   * `onlyDue` leaves fresh entries alone. A provider the loader leaves out keeps
+   * its entry. A whole-loader rejection is captured in `errors` and never thrown.
    */
-  async refresh(): Promise<RefreshResult> {
+  async refresh(options: { readonly onlyDue?: boolean } = {}): Promise<RefreshResult> {
     const errors: string[] = [];
     let modelsUpdated = 0;
 
     let loaded: LoadedProviders;
     try {
-      loaded = await this.load();
+      loaded = await this.load((provider) => !options.onlyDue || this.isStale(provider));
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
       return { modelsUpdated: 0, source: "cache", errors };
@@ -210,7 +209,7 @@ export class ProviderModelCatalog {
 
     const fetchedAt = this.now();
     for (const entry of loaded) {
-      const models: ModelInfo[] = entry.models.map((id) => ({ id }));
+      const models: ModelInfo[] = entry.models.map((model) => (typeof model === "string" ? { id: model } : model));
       this.cache.set(normalizeName(entry.name), { models, fetchedAt });
       modelsUpdated += models.length;
     }
@@ -223,7 +222,17 @@ export class ProviderModelCatalog {
       }
     }
 
+    if (loaded.length > 0) {
+      for (const listener of this.listeners) listener();
+    }
+
     return { modelsUpdated, source: "cache", errors };
+  }
+
+  /** Told after a refresh that read at least one list; the returned function stops that. */
+  onRefresh(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
   /**
@@ -250,7 +259,7 @@ export class ProviderModelCatalog {
 // without importing it, keeping Phase 1 decoupled from ProviderManager. If the
 // real interface drifts, update this local copy in lockstep.
 type ProviderModelCatalogLookupShape = {
-  getProviderModels(provider: string): Array<{ id: string }>;
+  getProviderModels(provider: string): ModelInfo[];
   getProviderOfficialSnapshot?(provider: string): ProviderOfficialSnapshot | undefined;
   getCatalogHealth?(provider: string): ProviderCatalogHealth | undefined;
   refresh?(): Promise<RefreshResult>;

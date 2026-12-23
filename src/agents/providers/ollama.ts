@@ -8,7 +8,7 @@ import type {
   ProviderCapabilities,
   ProviderCallOptions,
 } from "./provider.interface.js";
-import type { MessageContent } from "./provider-core.interface.js";
+import type { MessageContent, ServedModel } from "./provider-core.interface.js";
 import { getLogger, getLoggerSafe } from "../../utils/logger.js";
 import { convertToolDefinitions } from "./openai-compat.js";
 import { repairConversationToolPairing } from "./tool-pairing.js";
@@ -114,15 +114,21 @@ export class OllamaProvider implements IAIProvider {
     }
   }
 
+  async listServedModels(): Promise<ServedModel[]> {
+    const response = await fetch(`${this.baseUrl}/api/tags`, {
+      method: "GET",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) throw new Error(`${this.name} API error ${response.status}: model list refused`);
+    const data = (await response.json()) as { models?: Array<{ name: string }> };
+    if (!Array.isArray(data.models)) throw new Error("the model list has no `models` array");
+    return data.models.map((m) => ({ id: m.name }));
+  }
+
+  /** For display: the served list, else the configured model. */
   async listModels(): Promise<string[]> {
     try {
-      const response = await fetch(`${this.baseUrl}/api/tags`, {
-        method: "GET",
-        signal: AbortSignal.timeout(5_000),
-      });
-      if (!response.ok) return [this.model];
-      const data = (await response.json()) as { models?: Array<{ name: string }> };
-      return (data.models || []).map((m) => m.name).sort();
+      return (await this.listServedModels()).map((m) => m.id).sort();
     } catch {
       return [this.model];
     }

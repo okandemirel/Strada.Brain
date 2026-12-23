@@ -6,6 +6,7 @@
  */
 
 import type {
+  ServedModel,
   ToolDefinition,
   ConversationMessage,
   ProviderResponse,
@@ -104,6 +105,13 @@ export interface IAIProvider {
 
   /** Optional method to list available models from the provider's API */
   listModels?(): Promise<string[]>;
+
+  /**
+   * The account's own model list, exactly as it answers. Throws when it cannot
+   * be read: a configured model is never offered in its place, so a caller can
+   * tell a failed list from a model that is gone.
+   */
+  listServedModels?(): Promise<ServedModel[]>;
 }
 
 /**

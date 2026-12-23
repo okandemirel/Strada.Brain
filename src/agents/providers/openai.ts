@@ -11,7 +11,7 @@ import type {
   ResponseSchema,
   ProviderCallHooks,
 } from "./provider.interface.js";
-import type { MessageContent, AssistantMessage } from "./provider-core.interface.js";
+import type { MessageContent, AssistantMessage, ServedModel } from "./provider-core.interface.js";
 import { getLogger, getLoggerSafe } from "../../utils/logger.js";
 import { repairConversationToolPairing } from "./tool-pairing.js";
 import { accumulateToolCallDeltas, convertToolDefinitions, promptCacheUsage } from "./openai-compat.js";
@@ -26,7 +26,8 @@ import {
   codexModelRejectionMessage,
   isRawCodexModelRejection,
 } from "./codex-model-rejection.js";
-import { listCodexCacheModels } from "./chatgpt-subscription-models.js";
+import { readCodexCacheModels } from "./chatgpt-subscription-models.js";
+import { parseModelList } from "./selection/served-list.js";
 import { randomUUID } from "node:crypto";
 import { releaseStreamReader } from "../../common/stream-reader.js";
 import {
@@ -1135,19 +1136,24 @@ export class OpenAIProvider implements IAIProvider, IStreamingProvider {
     }
   }
 
+  async listServedModels(): Promise<ServedModel[]> {
+    if (this.isChatGptSubscriptionMode()) {
+      return readCodexCacheModels(this.getChatGptSubscriptionAuth().authFile).map((id) => ({ id }));
+    }
+    const response = await fetch(`${this.baseUrl}/models`, {
+      method: "GET",
+      headers: await this.buildHeaders(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`${this.name} API error ${response.status}: model list refused`);
+    return parseModelList(await response.json());
+  }
+
+  /** For display: the served list, else the configured model. */
   async listModels(): Promise<string[]> {
     try {
-      if (this.isChatGptSubscriptionMode()) {
-        return listCodexCacheModels(this.getChatGptSubscriptionAuth().authFile, this.model);
-      }
-      const response = await fetch(`${this.baseUrl}/models`, {
-        method: "GET",
-        headers: await this.buildHeaders(),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!response.ok) return [this.model];
-      const data = (await response.json()) as { data?: Array<{ id: string }> };
-      return (data.data || []).map((m) => m.id).sort();
+      const ids = (await this.listServedModels()).map((m) => m.id);
+      return this.isChatGptSubscriptionMode() ? Array.from(new Set([this.model, ...ids])) : ids.sort();
     } catch {
       return [this.model];
     }

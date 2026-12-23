@@ -86,6 +86,7 @@ describe("ProviderModelCatalog", () => {
   it("seeds the cache from persist.load() so reads are warm before any refresh", async () => {
     const load = vi.fn<[], Promise<LoadedProviders>>().mockResolvedValue(makeLoaded());
     const seeded: Snapshot = {
+      source: "served",
       providers: {
         openai: { models: [{ id: "gpt-seed" }], fetchedAt: 2_000 },
       },

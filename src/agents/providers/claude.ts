@@ -13,7 +13,8 @@ import type {
   ProviderCallOptions,
   ResponseSchema,
 } from "./provider.interface.js";
-import type { MessageContent, TokenUsage } from "./provider-core.interface.js";
+import type { MessageContent, ServedModel, TokenUsage } from "./provider-core.interface.js";
+import { claudeServedModel } from "./selection/served-list.js";
 import { getLogger, getLoggerSafe } from "../../utils/logger.js";
 import { repairConversationToolPairing } from "./tool-pairing.js";
 import { CLAUDE_NONSTREAMING_MAX_TOKENS, claudeMaxOutputTokens } from "./claude-model-catalog.js";
@@ -205,10 +206,21 @@ export class ClaudeProvider implements IAIProvider, IStreamingProvider {
     }
   }
 
+  /** Every page: a model missing from the list counts as gone. */
+  async listServedModels(): Promise<ServedModel[]> {
+    let page = await this.client.models.list({ limit: 1000 }, { signal: AbortSignal.timeout(10_000) });
+    const rows: unknown[] = [...page.data];
+    while (page.hasNextPage?.()) {
+      page = await page.getNextPage();
+      rows.push(...page.data);
+    }
+    return rows.map(claudeServedModel);
+  }
+
+  /** For display: the served list, else the offline ids. */
   async listModels(): Promise<string[]> {
     try {
-      const page = await this.client.models.list({ limit: 100 }, { signal: AbortSignal.timeout(10_000) });
-      const models = page.data.map((m) => m.id).sort();
+      const models = (await this.listServedModels()).map((m) => m.id).sort();
       return models.length > 0 ? models : this.fallbackModels();
     } catch {
       return this.fallbackModels();

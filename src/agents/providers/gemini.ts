@@ -7,7 +7,7 @@ import type {
   ProviderCapabilities,
   ProviderCallOptions,
 } from "./provider.interface.js";
-import type { AssistantMessage } from "./provider-core.interface.js";
+import type { AssistantMessage, ServedModel } from "./provider-core.interface.js";
 import { OpenAIProvider, OPENAI_STOP_REASON_MAP, MAX_SSE_BUFFER_BYTES } from "./openai.js";
 import type { OpenAIMessage, OpenAIResponse } from "./openai.js";
 import { getLogger } from "../../utils/logger.js";
@@ -253,6 +253,11 @@ export class GeminiProvider extends OpenAIProvider {
       stopReason: OPENAI_STOP_REASON_MAP[finishReason] ?? "end_turn",
       usage: { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, ...cacheShare },
     };
+  }
+
+  /** The endpoint may spell ids "models/<id>"; requests and config use the bare id. */
+  override async listServedModels(): Promise<ServedModel[]> {
+    return (await super.listServedModels()).map((model) => ({ ...model, id: model.id.replace(/^models\//u, "") }));
   }
 
   override async listModels(): Promise<string[]> {

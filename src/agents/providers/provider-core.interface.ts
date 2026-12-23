@@ -132,6 +132,19 @@ export interface ProviderServedBy {
   readonly model?: string;
 }
 
+/** One model an account serves, as its own list states it. An absent field was not stated. */
+export interface ServedModel {
+  readonly id: string;
+  /** The list's own kind of model (OpenCode marks "image", "video", "speech"). */
+  readonly type?: string;
+  /** When the list says the model was released, in epoch ms. */
+  readonly createdAt?: number;
+  readonly contextWindow?: number;
+  readonly maxOutput?: number;
+  /** The list's lifecycle word ("deprecated", "retired"). */
+  readonly status?: string;
+}
+
 /** Provider response */
 export interface ProviderResponse {
   readonly text: string;
