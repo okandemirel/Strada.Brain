@@ -26,13 +26,25 @@ export interface OwnerLimitsDeps {
 export const blended = (price: ModelRates): number =>
   blendedPrice({ inputPricePerMillion: price.input, outputPricePerMillion: price.output });
 
+/**
+ * Every way one (seat, model) may be written: the seat under its alias too, the
+ * model as listed, without the seat's own namespace and with it ("opencode/x"
+ * is how Brain writes an OpenCode model elsewhere).
+ */
+function spellings(seat: string, model: string): string[] {
+  const bare = feedModelId(seat, model);
+  const ids = [...new Set([model, bare, ...(seat.startsWith("opencode") ? [`opencode/${bare}`] : [])])];
+  const seats = seat === "claude" ? [seat, "anthropic"] : [seat];
+  return [...ids, ...seats.flatMap((name) => ids.map((id) => `${name}:${id}`))];
+}
+
 /** A MODEL_EXCLUDE entry, matched against "model" and against "seat:model". */
 function matcher(pattern: string): (seat: string, model: string) => boolean {
   const expression = new RegExp(
     `^${pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join(".*")}$`,
     "iu",
   );
-  return (seat, model) => expression.test(model) || expression.test(`${seat}:${model}`);
+  return (seat, model) => spellings(seat, model).some((spelling) => expression.test(spelling));
 }
 
 export class OwnerLimits {
