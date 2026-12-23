@@ -1,0 +1,224 @@
+/**
+ * A delegated sub-agent through the real DelegationManager, Orchestrator, turn
+ * provider and chain, against a fake endpoint: what is asserted is the model
+ * each request names.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ROUTING_PRESETS } from "../../../agent-core/routing/routing-presets.js";
+import type { ModelSelectionConfig } from "../../../config/model-selection-settings.js";
+import { DEFAULT_TASK_CONFIG } from "../../../config/config-types.js";
+import type { IEventBus, LearningEventMap } from "../../../core/event-bus.js";
+import { ToolRegistry } from "../../../core/tool-registry.js";
+import { DaemonStorage } from "../../../daemon/daemon-storage.js";
+import { fakeKey } from "../../../tests/helpers/fake-key.js";
+import { AgentBudgetTracker } from "../../multi/agent-budget-tracker.js";
+import type { SharedOrchestratorDeps } from "../../multi/agent-manager.js";
+import type { AgentId } from "../../multi/agent-types.js";
+import { DelegationLog } from "../../multi/delegation/delegation-log.js";
+import { DelegationManager } from "../../multi/delegation/delegation-manager.js";
+import type { DelegationConfig, ModelTier } from "../../multi/delegation/delegation-types.js";
+import { TierRouter } from "../../multi/delegation/tier-router.js";
+import { ProviderHealthRegistry } from "../provider-health.js";
+import { installModelBenches, rosterBenches } from "./chain-model-failure.js";
+import { ModelChooser } from "./model-chooser.js";
+import { ModelRoster } from "./model-roster.js";
+import { installModelSelector, ModelSelector } from "./model-selector.js";
+import { recordOf, type ModelRecord } from "./model-verdicts.js";
+import { OwnerLimits } from "./owner-limits.js";
+
+vi.mock("../../../utils/logger.js", () => {
+  const noop = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  return { getLogger: () => noop, getLoggerSafe: () => noop, getLogRingBuffer: () => [] };
+});
+
+const SEAT = "opencode";
+const TIERS: Record<ModelTier, string> = {
+  local: "ollama:llama3.3",
+  cheap: `${SEAT}:own-model`,
+  standard: `${SEAT}:own-model`,
+  premium: `${SEAT}:own-model`,
+};
+const CONFIG: DelegationConfig = {
+  enabled: true,
+  maxDepth: 2,
+  maxConcurrentPerParent: 3,
+  tiers: TIERS,
+  types: [
+    { name: "file_summary", tier: "cheap", timeoutMs: 60_000, maxIterations: 3 },
+    { name: "code_review", tier: "cheap", timeoutMs: 60_000, maxIterations: 3 },
+  ],
+  verbosity: "quiet",
+};
+
+let dir: string;
+let daemonStorage: DaemonStorage;
+let roster: ModelRoster;
+let records: ModelRecord[];
+let sent: string[];
+let refused: Set<string>;
+const cleanups: Array<() => void> = [];
+
+beforeEach(() => {
+  ProviderHealthRegistry.resetInstance();
+  dir = mkdtempSync(join(tmpdir(), "delegation-choice-"));
+  mkdirSync(join(dir, "project"), { recursive: true });
+  daemonStorage = new DaemonStorage(join(dir, "daemon.db"));
+  daemonStorage.initialize();
+  daemonStorage.migrateBudgetSource();
+  roster = new ModelRoster(":memory:");
+  records = [];
+  sent = [];
+  refused = new Set();
+  vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
+    const { model } = JSON.parse(String(init?.body)) as { model: string };
+    sent.push(model);
+    if (refused.has(model)) {
+      return new Response(JSON.stringify({ error: { message: "usage quota exceeded" } }), { status: 403 });
+    }
+    return new Response(JSON.stringify({
+      choices: [{ index: 0, message: { role: "assistant", content: "The summary is ready." }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  }));
+  cleanups.push(installModelBenches(rosterBenches(roster, Date.now, () => {})));
+});
+
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  roster.close();
+  daemonStorage.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** One configured model and one newcomer that passed the probe, both on one seat. */
+function installSelection(): void {
+  const seats = { list: () => [{ seat: SEAT, configuredModel: "own-model" }] };
+  const settings: ModelSelectionConfig = { mode: "auto", pins: [], exclude: [], probesPerDay: 3 };
+  const price = () => ({ input: 1, output: 1 });
+  const listed = [{ id: "own-model" }, { id: "new-model" }];
+  roster.sync(SEAT, listed.map((entry) => entry.id), Date.now());
+  roster.record(SEAT, "new-model", { state: "passed" }, Date.now());
+  const chooser = new ModelChooser({
+    limits: new OwnerLimits({ settings, seats, configuredSpecs: [], price }),
+    seats,
+    served: () => listed,
+    roster,
+    records: () => records,
+    price,
+    facts: () => undefined,
+    available: () => true,
+    weights: () => ROUTING_PRESETS.balanced,
+    now: Date.now,
+  });
+  cleanups.push(installModelSelector(new ModelSelector(chooser, () => {}, Date.now)));
+}
+
+function proven(): void {
+  const verdicts = recordOf(Array.from({ length: 12 }, () => ({ success: true })));
+  records = [{ seat: SEAT, model: "new-model", kinds: { coordination: verdicts, analysis: verdicts }, pooled: verdicts }];
+}
+
+function manager(tierRouter = new TierRouter(TIERS)): DelegationManager {
+  const budgetTracker = new AgentBudgetTracker(daemonStorage);
+  budgetTracker.initialize();
+  const toolRegistry = new ToolRegistry();
+  const built = new DelegationManager({
+    config: CONFIG,
+    tierRouter,
+    delegationLog: new DelegationLog(daemonStorage.getDatabase()),
+    eventBus: { emit: vi.fn(), on: vi.fn(), off: vi.fn() } as unknown as IEventBus<LearningEventMap>,
+    budgetTracker,
+    channel: { name: "invented", sendText: vi.fn(), sendMarkdown: vi.fn() } as never,
+    projectPath: join(dir, "project"),
+    readOnly: false,
+    streamingEnabled: false,
+    stradaDeps: { coreInstalled: false, warnings: [] } as never,
+    parentTools: [],
+    toolMetadataByName: toolRegistry.getMetadataMap(),
+    sharedOrchestratorDeps: { taskConfig: DEFAULT_TASK_CONFIG } as unknown as SharedOrchestratorDeps,
+    apiKeys: {},
+    providerCredentials: { [SEAT]: { apiKey: fakeKey("sk-", "invented") } },
+    providerModels: { [SEAT]: "own-model" },
+    providerBaseUrls: { [SEAT]: "http://127.0.0.1:1/v1" },
+    preferencesDbPath: dir,
+  });
+  return built;
+}
+
+async function delegate(sub: DelegationManager, type = "file_summary"): Promise<string[]> {
+  const from = sent.length;
+  const result = await sub.delegate({
+    type,
+    task: "Explain how the lantern counter keeps its total.",
+    parentAgentId: "parent-1" as AgentId,
+    depth: 0,
+    mode: "sync",
+    toolContext: { projectPath: join(dir, "project"), workingDirectory: dir, readOnly: false } as never,
+  });
+  expect(result.content).toContain("The summary is ready.");
+  return sent.slice(from);
+}
+
+describe("a delegated sub-agent's model", () => {
+  it("is the tier's while nothing is measured better", async () => {
+    installSelection();
+    expect(new Set(await delegate(manager()))).toEqual(new Set(["own-model"]));
+  });
+
+  it("is a proven newcomer's, on the wire of the sub-agent's own turns", async () => {
+    installSelection();
+    proven();
+    expect(new Set(await delegate(manager()))).toEqual(new Set(["new-model"]));
+  });
+
+  it("falls back to the tier's model in the same call when the pick is refused, the seat unharmed", async () => {
+    installSelection();
+    proven();
+    refused.add("new-model");
+
+    const models = await delegate(manager());
+
+    expect(models.slice(0, 2)).toEqual(["new-model", "own-model"]);
+    expect(roster.benchedUntil(SEAT, "new-model", Date.now())).toBeDefined();
+    expect(ProviderHealthRegistry.getInstance().isAvailable(SEAT)).toBe(true);
+  });
+
+  it("is a trial newcomer's on every fifth cheap delegation", async () => {
+    installSelection();
+    const sub = manager();
+    const runs: string[] = [];
+    for (let i = 0; i < 5; i++) runs.push([...new Set(await delegate(sub))].join(","));
+
+    expect(runs).toEqual(["own-model", "own-model", "own-model", "own-model", "new-model"]);
+  });
+
+  it("is never a trial's for a review", async () => {
+    installSelection();
+    const sub = manager();
+    const runs: string[] = [];
+    for (let i = 0; i < 5; i++) runs.push([...new Set(await delegate(sub, "code_review"))].join(","));
+
+    expect(new Set(runs)).toEqual(new Set(["own-model"]));
+  });
+
+  it("stays the tier's when DELEGATION_TIER_CHEAP sets it", async () => {
+    installSelection();
+    proven();
+    vi.stubEnv("DELEGATION_TIER_CHEAP", `${SEAT}:own-model`);
+    expect(new Set(await delegate(manager()))).toEqual(new Set(["own-model"]));
+  });
+
+  it("stays the tier's when the dashboard overrides the type's tier", async () => {
+    installSelection();
+    proven();
+    const router = new TierRouter(TIERS);
+    router.setOverride("file_summary", "standard");
+    expect(new Set(await delegate(manager(router)))).toEqual(new Set(["own-model"]));
+  });
+});

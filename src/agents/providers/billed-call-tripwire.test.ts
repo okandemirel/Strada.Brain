@@ -56,6 +56,10 @@ const ALLOWED: Readonly<Record<string, { readonly calls: number; readonly why: s
   "agent-core/engine/review.ts": { calls: 2, why: "review and verify calls billed with recordAuxiliaryUsage" },
   "agent-core/routing/consensus-manager.ts": { calls: 2, why: "reviewer spend collected per call (usageEntryOf / error.usage) and billed through consensusUsageSink" },
   "goals/goal-decomposer.ts": { calls: 1, why: "each reply billed through DecomposeOptions.onUsage → Orchestrator.recordProviderUsage (task #67)" },
+  "agents/providers/selection/chosen-provider.ts": {
+    calls: 5,
+    why: "a pass-through: a boot-time holder calls the wrapper and bills the reply it gets back, so billing here would book it twice",
+  },
 };
 
 /** The call sites tasks #71 and #72 moved onto billed-call.ts (each bills a run or a named budget source). */

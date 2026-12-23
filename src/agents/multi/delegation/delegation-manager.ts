@@ -41,6 +41,8 @@ import type { DelegationLog } from "./delegation-log.js";
 import { resolveDelegationBudget } from "./delegation-budget.js";
 import { startDeadline } from "../../../common/asking-a-person.js";
 import { delegationBrief } from "./delegation-brief.js";
+import { CaptureChannel } from "./capture-channel.js";
+import { delegationModelChoice } from "../../providers/selection/delegation-model-choice.js";
 import type { TierRouter } from "./tier-router.js";
 import { createProvider, PROVIDER_PRESETS, type ProviderCredentialMap, type ProviderConfig } from "../../providers/provider-registry.js";
 import { ragPipelineForRun } from "../../tools/code-search-paths.js";
@@ -57,7 +59,6 @@ import {
   type RunnerHostOrchestrator,
 } from "../../../agent-core/runner/index.js";
 import { createBudget, type Budget } from "../../../agent-core/control/budget.js";
-import { CaptureChannel } from "./capture-channel.js";
 
 /** How long an aborted sub-agent run may take to settle before its lease is committed and released. */
 export const DELEGATION_ABORT_GRACE_MS = 90_000;
@@ -183,10 +184,6 @@ interface ResolvedDelegationProviderConfig {
   readonly name: string;
   readonly model: string;
 }
-
-// =============================================================================
-// CAPTURE CHANNEL
-// =============================================================================
 
 // =============================================================================
 // DELEGATION MANAGER
@@ -612,6 +609,11 @@ export class DelegationManager {
     const provider = createProvider(this.buildDelegationProviderConfig(providerConfig.name, providerConfig.model));
 
     const providerManager = this.buildSubAgentProviderManager(provider, providerConfig.name);
+    // Another model may take this run; the tier's stays behind it (delegation-model-choice.ts).
+    const chosen = delegationModelChoice(providerManager, this.opts.tierRouter, {
+      run: subAgentId, tier, type: typeConfig.name, task: request.task, escalatedFrom, baseline: providerConfig,
+    });
+    const runs = chosen ?? providerConfig;
     const subAgentTools = this.buildSubAgentTools(request.depth);
 
     const abortController = new AbortController();
@@ -622,7 +624,7 @@ export class DelegationManager {
       parentAgentId: request.parentAgentId,
       subAgentId,
       type: request.type,
-      model: providerConfig.model,
+      model: runs.model,
       tier,
       depth: request.depth,
     });
@@ -661,7 +663,7 @@ export class DelegationManager {
       subAgentId,
       type: request.type,
       tier,
-      model: providerConfig.model,
+      model: runs.model,
       depth: request.depth,
       mode: request.mode,
       timestamp: startTime,
@@ -712,7 +714,7 @@ export class DelegationManager {
         return measuredCostUsd;
       }
       const estimatedCostUsd = this.estimateDelegationCost(tier, durationMs);
-      const recordEstimate = { model: providerConfig.model, tokensIn: 0, tokensOut: 0 };
+      const recordEstimate = { model: runs.model, tokensIn: 0, tokensOut: 0 };
       if (reservationId) {
         budgetTracker.settle(reservationId, parentAgentId, estimatedCostUsd, recordEstimate);
       } else {
@@ -881,6 +883,7 @@ export class DelegationManager {
               prompt: message.text,
               chatId: message.chatId,
               taskRunId: subAgentId,
+              ...(chosen ? { assignedProvider: chosen.name, assignedModel: chosen.model } : {}),
               channelType: message.channelType,
               userId: message.userId,
               // Only instinct retrieval is for the caller's person; no caller run ⇒ shared learning only.
@@ -1019,7 +1022,7 @@ export class DelegationManager {
         subAgentId,
         type: request.type,
         tier,
-        model: providerConfig.model,
+        model: runs.model,
         success: !blocked,
         durationMs,
         costUsd,
@@ -1035,7 +1038,7 @@ export class DelegationManager {
         content: commitNote ? `${content}\n\n${commitNote}` : content,
         workerResult,
         metadata: {
-          model: providerConfig.model,
+          model: runs.model,
           tier,
           costUsd,
           durationMs,

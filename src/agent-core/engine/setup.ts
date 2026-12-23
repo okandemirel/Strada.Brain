@@ -15,6 +15,7 @@
  */
 
 import type { Session } from "../../agents/orchestrator-session-manager.js";
+import { assignedRunProvider, withAssignment } from "../../agents/providers/selection/chosen-provider.js";
 import { RecallLedger } from "../../agents/recall-ledger.js";
 import type { UserProfile } from "../../memory/unified/user-profile-store.js";
 import { resolveAutonomousModeWithDefault } from "../../memory/unified/user-profile-store.js";
@@ -294,11 +295,15 @@ export async function setupAgentCoreRun(
     // pin" warn below could never fire and a bogus pin silently ran the default chain under the
     // pinned name (trio security catch); (b) a pin must be the bare provider, consistent with
     // buildTaskAwareProvider's hard-pin branch (never a chain that could fall over to a sibling).
-    let fixedProvider = fixedProviderName
+    // A run that was assigned a chosen model keeps what it stood in for behind it.
+    const assigned = fixedProviderName
+      ? assignedRunProvider(deps.providerManager, request.taskRunId, fixedProviderName, fixedModelId)
+      : undefined;
+    let fixedProvider = assigned?.provider ?? (fixedProviderName
       ? (deps.providerManager as {
           getPrimaryProviderByName?: (name: string, model?: string) => IAIProvider | null;
         }).getPrimaryProviderByName?.(fixedProviderName, fixedModelId) ?? null
-      : null;
+      : null);
     // A pin is BARE by design (no chain) — which also means a pin to a
     // provider sitting in a quota/credential cooldown has no fallback at all:
     // the node burns its attempts against a dead endpoint and dies (measured
@@ -330,7 +335,7 @@ export async function setupAgentCoreRun(
     const fallbackProvider = fixedProvider ?? deps.providerManager.getProvider(identityKey);
     const fixedExecutionStrategy =
       fixedProviderName && fixedProvider
-        ? deps.buildFixedSupervisorExecutionStrategy(queryText, identityKey, fixedProviderName, fixedModelId, fixedProvider)
+        ? withAssignment(deps.buildFixedSupervisorExecutionStrategy(queryText, identityKey, fixedProviderName, fixedModelId, fixedProvider), assigned?.substitution)
         : undefined;
     // Step 0 / gap #3 — worker/background/delegated runs get a FRESH session built from userContent
     // (v1 parity: runBackgroundTask :3278-3289), so parallel runs on one chatId never collide on a
