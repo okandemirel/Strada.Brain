@@ -6,6 +6,7 @@ pub mod date;
 mod depth;
 pub mod dir;
 mod error;
+pub mod glob;
 mod inspect;
 mod js_string;
 pub mod json;
