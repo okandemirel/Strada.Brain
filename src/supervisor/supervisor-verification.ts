@@ -307,7 +307,8 @@ export function createSupervisorNodeVerifier(
       // the review is allowed to COMPLETE. Parsing is byte-identical (we parse response.text).
       const response = await billedStreamOrChatText(
         reviewer.provider,
-        { purpose: "supervisor-verification", run: { onUsage: context.onUsage } },
+        // A bare reviewer's reply names no model: what was asked is what is billed.
+        { purpose: "supervisor-verification", run: { onUsage: context.onUsage }, served: { provider: providerRecordKey(reviewer.providerName), model: reviewer.model || undefined } },
         "You are a verification agent. Review another worker's result for obvious issues and reply with strict JSON only.",
         buildVerificationPrompt(node),
         undefined,

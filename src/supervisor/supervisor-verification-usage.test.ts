@@ -71,6 +71,15 @@ describe("the supervisor node verifier bills its review call to the run (task #7
     expect(harness.booked).toEqual([]);
   });
 
+  it("bills the review to the model that was asked, which a bare reviewer's reply does not name", async () => {
+    const reviewer = scriptedProvider("kimi", [{ text: APPROVE, usage: usage(10, 5) }]);
+    const run = harness.runSink();
+
+    await verifierFor(reviewer)(workerNode(), { chatId: "chat-1", onUsage: run.onUsage } as SupervisorContext);
+
+    expect(run.events).toEqual([expect.objectContaining({ provider: "kimi", model: "kimi-for-coding" })]);
+  });
+
   it("a non-streamed review (STREAMING_ENABLED=false) bills the same way", async () => {
     const reviewer = scriptedProvider("kimi", [{ text: APPROVE, usage: usage(1200, 300) }]);
     const run = harness.runSink();
