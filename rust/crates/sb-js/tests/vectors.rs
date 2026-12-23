@@ -5,7 +5,7 @@ use std::path::Path;
 use sb_js::date;
 use sb_js::json::{self, Object, Value};
 use sb_js::{DepthGuard, JsString, Regex, number};
-use sb_replay::{Case, Outcome, assert_replay, to_number};
+use sb_replay::{Case, Outcome, assert_replay, load, replay, to_number};
 
 fn arg(case: &Case, i: usize) -> &Value {
     case.input
@@ -259,10 +259,38 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// `JSON.parse` names the character it stopped at. Where that is half of a surrogate pair, the
+/// original's message holds it and the port's, a `String`, has U+FFFD. The number of such
+/// cases is fixed, so that nothing else passes this way.
+const MESSAGES_THE_PORT_CANNOT_HOLD: usize = 40;
+
+/// The message with U+FFFD for each lone surrogate the loader wrote out as `<lone XXXX>`.
+fn as_a_string_holds_it(message: &str) -> String {
+    let mut parts = message.split("<lone ");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push('\u{FFFD}');
+        out.push_str(part.split_once('>').map_or(part, |(_, rest)| rest));
+    }
+    out
+}
+
 #[test]
 fn matches_node_on_every_recorded_vector() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/vectors.json");
-    let report = assert_replay(&fixture, run);
+    let mut cases = load(&fixture).unwrap();
+    let mut lossy = 0;
+    for case in &mut cases {
+        if let Outcome::Err { message, .. } = &mut case.expect
+            && message.contains("<lone ")
+        {
+            *message = as_a_string_holds_it(message);
+            lossy += 1;
+        }
+    }
+    assert_eq!(lossy, MESSAGES_THE_PORT_CANNOT_HOLD);
+    let report = replay(&cases, run);
+    assert!(report.failed == 0, "{report}");
     println!("{report}");
 }
 
