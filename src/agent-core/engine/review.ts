@@ -21,9 +21,11 @@ import type { TaskUsageEvent } from "../../tasks/types.js";
 import type { ToolExecutionMode } from "./engine-deps.js";
 import { resolveIdentityKey } from "../../agents/orchestrator-text-utils.js";
 import type {
+  SupervisorAssignment,
   SupervisorExecutionStrategy,
 } from "../../agents/orchestrator-supervisor-routing.js";
 import {
+  activeSeatName,
   resolveSupervisorAssignment as resolveSupervisorAssignmentHelper,
   buildStaticSupervisorAssignment as buildStaticSupervisorAssignmentHelper,
   buildSupervisorRolePrompt as buildSupervisorRolePromptHelper,
@@ -223,10 +225,14 @@ export async function reviewShellCommandWithProvider(
   const recentContext = summarizeMessagesForShellReview(options.sessionMessages);
   const workingDirectory = normalizePolicyText(input["working_directory"]) || ".";
   const timeoutMs = Number(input["timeout_ms"] ?? 30000);
-  const reviewAssignment = buildStaticSupervisorAssignmentHelper(
+  // `provider` is usually a fallback chain: the records name the active seat, and
+  // the member that answered once there is a response.
+  const routing = deps.getSupervisorRoutingContext();
+  const seat = activeSeatName(routing, identityKey, provider);
+  let reviewAssignment: SupervisorAssignment = buildStaticSupervisorAssignmentHelper(
     "reviewer",
-    provider.name,
-    resolveProviderModelIdHelper(deps.getSupervisorRoutingContext(), provider.name, identityKey),
+    seat,
+    resolveProviderModelIdHelper(routing, seat, identityKey),
     provider,
     "reviewed whether a write-capable shell command should run autonomously",
   );
@@ -261,6 +267,7 @@ export async function reviewShellCommandWithProvider(
       undefined,
       { streaming: deps.streamingEnabled },
     );
+    reviewAssignment = { ...reviewAssignment, servedBy: response.servedBy };
     recordExecutionTrace(deps, {
       chatId,
       identityKey,
