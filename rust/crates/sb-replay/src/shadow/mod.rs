@@ -5,10 +5,13 @@
 //!
 //! The place is the same path for both, so that no path has to be rewritten: `<root>/project`
 //! is the working directory and `<root>/home` the home. Only the process id is normalised.
-//! The environment is cleared. The original cannot reach any network but the sink
-//! (`node/shadow.mjs`); the port's network is not fenced, it only has nothing to reach with.
+//! The environment is cleared. What a program leaves running is reported and ended. The
+//! original's Node processes cannot reach any network but the sink (`node/shadow.mjs`); a
+//! program of another kind that it starts is not fenced, and neither is the port, which only
+//! has nothing to reach with.
 
 mod crash;
+mod database;
 mod effects;
 
 use std::ffi::OsString;
@@ -28,6 +31,10 @@ pub use effects::{Effects, Entry, Exit, differences};
 
 use crate::TempDir;
 use crate::sink::{Responder, Sink};
+use crate::temp::remove_tree;
+
+/// How long what a program started may take to end after it.
+const LINGER: Duration = Duration::from_secs(2);
 
 /// How one of the two is started.
 #[derive(Clone, Debug)]
@@ -101,7 +108,8 @@ pub struct Input {
     pub args: Vec<String>,
     pub stdin: Vec<u8>,
     pub env: Vec<(String, String)>,
-    /// Paths under the root: `home/...` and `project/...`.
+    /// Paths under the root: `home/...` and `project/...`. A run that resumes, and so the
+    /// recovery of a crash, writes none of them.
     pub files: Vec<(String, Seed)>,
 }
 
@@ -157,6 +165,7 @@ struct Ran {
     stdout: Vec<u8>,
     stderr: Vec<u8>,
     stopped_at: Option<String>,
+    left_running: bool,
 }
 
 fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
@@ -170,13 +179,32 @@ fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
     received
 }
 
-/// The process and whatever it started.
-fn kill_group(pid: u32) -> io::Result<()> {
+/// `signal` to the process and whatever it started; false when none of them is left.
+fn signal_group(signal: &str, pid: u32) -> io::Result<bool> {
     Command::new("/bin/kill")
-        .args(["-KILL", "--", &format!("-{pid}")])
+        .args([signal, "--", &format!("-{pid}")])
         .stderr(Stdio::null())
         .status()
-        .map(drop)
+        .map(|status| status.success())
+}
+
+/// The process and whatever it started.
+fn kill_group(pid: u32) -> io::Result<()> {
+    signal_group("-KILL", pid).map(drop)
+}
+
+/// What a process that ended left running gets a moment to end too, and is ended then: true
+/// if it had to be. It would write into the files of the run that follows.
+fn end_group(pid: u32) -> io::Result<bool> {
+    let started = Instant::now();
+    while signal_group("-0", pid)? {
+        if started.elapsed() > LINGER {
+            kill_group(pid)?;
+            return Ok(true);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Ok(false)
 }
 
 impl Bench {
@@ -231,7 +259,7 @@ impl Bench {
         let root = self.root();
         for folder in [&root, &self.scratch.join("tmp")] {
             if Path::new(folder).exists() {
-                std::fs::remove_dir_all(folder)?;
+                remove_tree(Path::new(folder))?;
             }
         }
         std::fs::create_dir_all(format!("{root}/home"))?;
@@ -320,13 +348,13 @@ impl Bench {
             }
             std::thread::sleep(Duration::from_millis(5));
         };
+        // Before the pipes are read: what is left running may hold them.
+        let left_running = !reached && !hung && end_group(pid)?;
+        // One that left the group (`setsid`) is out of reach, and may hold them still.
         let collect = |pipe: Option<mpsc::Receiver<Vec<u8>>>| match pipe {
-            // Something it started may still hold the pipe.
-            Some(pipe) => pipe.recv_timeout(Duration::from_secs(10)).or_else(|_| {
-                kill_group(pid)?;
-                pipe.recv_timeout(Duration::from_secs(10))
-                    .map_err(|_| io::Error::other("a pipe of the process stayed open"))
-            }),
+            Some(pipe) => pipe
+                .recv_timeout(Duration::from_secs(10))
+                .map_err(|_| io::Error::other("a pipe of the process stayed open")),
             None => Ok(Vec::new()),
         };
         let (stdout, stderr) = (collect(stdout)?, collect(stderr)?);
@@ -347,6 +375,7 @@ impl Bench {
             None => None,
         };
         Ok(Ran {
+            left_running,
             stopped_at,
             pid,
             exit: Exit {

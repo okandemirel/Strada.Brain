@@ -23,7 +23,8 @@ fn line(reader: &mut impl BufRead) -> io::Result<String> {
     if bytes.last() == Some(&b'\r') {
         bytes.pop();
     }
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    // latin1: two bytes that differ stay two characters that differ.
+    Ok(bytes.into_iter().map(char::from).collect())
 }
 
 fn append(reader: &mut impl BufRead, length: u64, to: &mut Vec<u8>) -> io::Result<()> {
@@ -36,24 +37,20 @@ fn append(reader: &mut impl BufRead, length: u64, to: &mut Vec<u8>) -> io::Resul
     Ok(())
 }
 
-/// `None` for a connection closed before it asked anything.
-pub(super) fn read_request(stream: &TcpStream) -> io::Result<Option<Request>> {
+/// Reads a request into `request`, which keeps what was read when the rest cannot be.
+/// `Ok(false)` for a connection that closed, or stayed silent, before it asked anything.
+pub(super) fn read_request(stream: &TcpStream, request: &mut Request) -> io::Result<bool> {
     let mut reader = BufReader::new(stream);
-    if reader.fill_buf()?.is_empty() {
-        return Ok(None);
+    if reader.fill_buf().map_or(true, <[u8]>::is_empty) {
+        return Ok(false);
     }
     let first = line(&mut reader)?;
     let mut words = first.split(' ');
-    let (Some(method), Some(target)) = (words.next(), words.next()) else {
+    request.method = words.next().unwrap_or_default().to_owned();
+    let Some(target) = words.next() else {
         return Err(invalid("not a request line"));
     };
-    let mut request = Request {
-        method: method.to_owned(),
-        target: target.to_owned(),
-        headers: Vec::new(),
-        body: Vec::new(),
-        scripted: false,
-    };
+    request.target = target.to_owned();
     loop {
         let header = line(&mut reader)?;
         if header.is_empty() {
@@ -65,18 +62,21 @@ pub(super) fn read_request(stream: &TcpStream) -> io::Result<Option<Request>> {
         let (name, value) = header
             .split_once(':')
             .ok_or_else(|| invalid("not a header"))?;
-        request
-            .headers
-            .push((name.to_ascii_lowercase(), value.trim().to_owned()));
+        request.headers.push((
+            name.to_ascii_lowercase(),
+            value.trim_matches([' ', '\t']).to_owned(),
+        ));
     }
-    if request.header("expect") == Some("100-continue") {
+    if request
+        .header("expect")
+        .is_some_and(|v| v.eq_ignore_ascii_case("100-continue"))
+    {
         let mut stream = stream;
         stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
     }
-    let mut body = Vec::new();
     if request
         .header("transfer-encoding")
-        .is_some_and(|v| v.contains("chunked"))
+        .is_some_and(|v| v.to_ascii_lowercase().contains("chunked"))
     {
         loop {
             let size = line(&mut reader)?;
@@ -87,15 +87,14 @@ pub(super) fn read_request(stream: &TcpStream) -> io::Result<Option<Request>> {
                 while !line(&mut reader)?.is_empty() {}
                 break;
             }
-            append(&mut reader, size, &mut body)?;
+            append(&mut reader, size, &mut request.body)?;
             line(&mut reader)?;
         }
     } else if let Some(length) = request.header("content-length") {
         let length = length.parse().map_err(|_| invalid("not a length"))?;
-        append(&mut reader, length, &mut body)?;
+        append(&mut reader, length, &mut request.body)?;
     }
-    request.body = body;
-    Ok(Some(request))
+    Ok(true)
 }
 
 /// The words Node shows as `statusText`, for the statuses providers answer with.

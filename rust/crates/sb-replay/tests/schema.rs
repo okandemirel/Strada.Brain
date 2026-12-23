@@ -4,6 +4,8 @@
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use std::path::Path;
 
 use sb_js::json::Value;
@@ -122,4 +124,44 @@ fn each_planted_difference_is_reported_where_it_is() {
             "{change}: {found:?}"
         );
     }
+}
+
+#[test]
+fn a_setting_of_the_file_itself_is_reported() {
+    let dir = TempDir::new().unwrap();
+    let of = |name: &str, pragma: &str| {
+        let connection = sb_sqlite::open_database(&dir.join(name)).unwrap();
+        // Before the first table: the last three are fixed once the file has one.
+        sb_sqlite::exec(&connection, pragma).unwrap();
+        sb_sqlite::exec(&connection, "CREATE TABLE t (a); INSERT INTO t VALUES (1);").unwrap();
+        read(&connection)
+    };
+    let original = of("original.db", "");
+    let planted = [
+        ("PRAGMA application_id = 5", "applicationId"),
+        ("PRAGMA page_size = 8192", "pageSize"),
+        ("PRAGMA auto_vacuum = FULL", "autoVacuum"),
+        ("PRAGMA encoding = 'UTF-16le'", "encoding"),
+    ];
+    for (i, (pragma, place)) in planted.into_iter().enumerate() {
+        let found = differences(&original, &of(&format!("port-{i}.db"), pragma));
+        assert!(
+            found.iter().any(|d| d.path.starts_with(place)),
+            "{pragma}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn both_dumpers_say_the_same_of_a_database() {
+    let dir = TempDir::new().unwrap();
+    let mut made = 0;
+    let report = sb_replay::assert_replay(&common::fixture("schema.json"), |case| {
+        made += 1;
+        let connection = sb_sqlite::open_database(&dir.join(&format!("{made}.db"))).unwrap();
+        let sql = case.input.get("sql").and_then(Value::as_str).unwrap();
+        sb_sqlite::exec(&connection, &sql.to_string_lossy()).unwrap();
+        sb_replay::Outcome::Ok(read(&connection))
+    });
+    assert_eq!(report.total, 9);
 }

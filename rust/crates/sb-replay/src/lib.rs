@@ -138,7 +138,7 @@ pub fn parse_fixture(text: &str) -> Result<Vec<Case>, LoadError> {
 
 fn case((i, value): (usize, &Value)) -> Result<Case, LoadError> {
     let bad = |what: &str| LoadError::Shape(format!("case {i}: {what}"));
-    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(JsString::to_string_lossy);
+    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(written_out);
     let expect = match (value.get("ok"), value.get("err")) {
         (Some(ok), None) => Outcome::Ok(ok.clone()),
         (None, Some(err)) => Outcome::Err {
@@ -153,6 +153,17 @@ fn case((i, value): (usize, &Value)) -> Result<Case, LoadError> {
         input: value.get("in").cloned().unwrap_or(Value::Undefined),
         expect,
     })
+}
+
+/// A lone surrogate written out as `<lone D800>`: a message is a `String` here, and U+FFFD in
+/// its place would equal a port that lost it.
+fn written_out(text: &JsString) -> String {
+    char::decode_utf16(text.units().iter().copied())
+        .map(|c| match c {
+            Ok(c) => c.to_string(),
+            Err(e) => format!("<lone {:04X}>", e.unpaired_surrogate()),
+        })
+        .collect()
 }
 
 #[derive(Debug)]

@@ -7,7 +7,8 @@ const quoted = (name) => `"${String(name).replaceAll('"', '""')}"`;
 export function dump(db) {
   const query = (sql) => db.prepare(sql).all();
   const master = query("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name");
-  const tables = {};
+  // No prototype: a table may be named `__proto__`.
+  const tables = Object.create(null);
   for (const { type, name } of master) {
     if (type !== "table") continue;
     const info = query(`PRAGMA table_info(${quoted(name)})`);
@@ -27,5 +28,9 @@ export function dump(db) {
     tables,
     journalMode: query("PRAGMA journal_mode"),
     userVersion: query("PRAGMA user_version"),
+    applicationId: query("PRAGMA application_id"),
+    pageSize: query("PRAGMA page_size"),
+    autoVacuum: query("PRAGMA auto_vacuum"),
+    encoding: query("PRAGMA encoding"),
   };
 }

@@ -7,7 +7,12 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import { basename } from "node:path";
 
 const at = process.env.SB_CRASH_AT;
-const nth = Number(process.env.SB_CRASH_NTH ?? 1);
+const count = process.env.SB_CRASH_NTH ?? "1";
+// A run stopped somewhere else would still look like a result.
+if (at !== undefined && !(/^[0-9]+$/.test(count) && Number(count) > 0)) {
+  throw new Error(`sb-replay: SB_CRASH_NTH is not a count: ${JSON.stringify(count)}`);
+}
+const nth = Number(count);
 const announce = process.env.SB_CRASH_ANNOUNCE;
 const { writeFileSync, renameSync } = fs;
 let seen = 0;
@@ -32,16 +37,16 @@ function around(target, method, name) {
   };
 }
 
-if (at !== undefined && / fs /.test(at)) {
+// Every point is raised, whatever the prefix asked for reads like: `""` and `"before"` are
+// prefixes of them too.
+if (at !== undefined) {
   // The name of the file that changes: the destination, where there are two.
   const files = { writeFileSync: ["write", 0], renameSync: ["rename", 1], linkSync: ["link", 1], unlinkSync: ["unlink", 0] };
   for (const [method, [verb, which]] of Object.entries(files)) {
     around(fs, method, (...args) => `fs ${verb} ${basename(String(args[which]))}`);
   }
   syncBuiltinESMExports();
-}
 
-if (at !== undefined && / sql /.test(at)) {
   const require = createRequire(new URL("../../../../package.json", import.meta.url));
   const Database = require("better-sqlite3");
   const squash = (sql) => `sql ${String(sql).split(/\s+/).filter(Boolean).join(" ")}`;

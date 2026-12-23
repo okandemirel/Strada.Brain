@@ -1,50 +1,32 @@
 // Preloaded into the original in a shadow or crash run: the only network is the local provider
 // sink (`SB_SINK_ORIGIN`), and the clock and ids can be pinned (`SB_PIN_NOW`, `SB_PIN_SEED`).
 import crypto from "node:crypto";
-import dgram from "node:dgram";
-import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
-import net from "node:net";
+import { fence, inherit } from "./fence.mjs";
 import { random } from "./recorder.mjs";
 
 const sink = process.env.SB_SINK_ORIGIN ? new URL(process.env.SB_SINK_ORIGIN) : undefined;
 const refused = (what) => new Error(`sb-replay: no network in a shadow run (${what})`);
-const refuse = (what) => () => {
-  throw refused(what);
-};
 
-const connect = net.Socket.prototype.connect;
-net.Socket.prototype.connect = function (...args) {
-  // `connect(options)`, `connect(port, host)`, or the list `net.connect` normalises them to.
-  const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-  const to = typeof first === "object" ? first : { port: first, host: args[1] };
-  if (sink && Number(to?.port) === Number(sink.port) && to.host === sink.hostname) {
-    return connect.apply(this, args);
-  }
-  throw refused("connect");
-};
-net.Server.prototype.listen = refuse("listen");
-dgram.Socket.prototype.send = refuse("datagram");
-dns.lookup = refuse("lookup");
-dns.promises.lookup = refuse("lookup");
+fence(refused, (to) => sink && Number(to?.port) === Number(sink.port) && to.host === sink.hostname);
 const fetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = new URL(input?.url ?? input);
   if (sink && url.origin === sink.origin) return fetch(input, init);
   throw refused(`fetch ${url.origin}`);
 };
+inherit(import.meta.url);
 
 if (process.env.SB_PIN_NOW !== undefined) {
   const now = Number(process.env.SB_PIN_NOW);
-  globalThis.Date = class extends Date {
-    constructor(...args) {
-      if (args.length === 0) super(now);
-      else super(...args);
-    }
-    static now() {
-      return now;
-    }
-  };
+  const Real = Date;
+  Real.now = () => now;
+  // A proxy, not a subclass: a date made natively stays a `Date`, and `Date()` still answers.
+  globalThis.Date = new Proxy(Real, {
+    construct: (target, args, as) => Reflect.construct(target, args.length ? args : [now], as),
+    apply: () => new Real(now).toString(),
+  });
+  Real.prototype.constructor = globalThis.Date;
 }
 if (process.env.SB_PIN_SEED !== undefined) {
   const next = random(Number(process.env.SB_PIN_SEED));

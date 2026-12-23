@@ -1,14 +1,9 @@
 // Preloaded into every recording: nothing may leave the machine while a case is recorded.
-import dgram from "node:dgram";
-import dns from "node:dns";
-import net from "node:net";
+import { fence, inherit } from "./fence.mjs";
 
-const refuse = (what) => () => {
-  throw new Error(`sb-replay: no network while recording (${what})`);
+const refused = (what) => new Error(`sb-replay: no network while recording (${what})`);
+fence(refused);
+globalThis.fetch = () => {
+  throw refused("fetch");
 };
-net.Socket.prototype.connect = refuse("connect");
-net.Server.prototype.listen = refuse("listen");
-dgram.Socket.prototype.send = refuse("datagram");
-dns.lookup = refuse("lookup");
-dns.promises.lookup = refuse("lookup");
-globalThis.fetch = refuse("fetch");
+inherit(import.meta.url);

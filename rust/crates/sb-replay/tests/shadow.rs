@@ -62,7 +62,7 @@ fn each_planted_effect_is_reported_and_named() {
     let bench = bench().with_sink(answering).unwrap();
     let original = bench.run(&stand_in("effects.mjs"), &input()).unwrap();
     // The plant and what is reported for it, all of it.
-    let planted: [(&str, &[&str]); 15] = [
+    let planted: [(&str, &[&str]); 16] = [
         ("content", &["file home/out.txt"]),
         ("mode", &["mode of home/out.txt"]),
         ("missing", &["project/here.txt"]),
@@ -78,6 +78,7 @@ fn each_planted_effect_is_reported_and_named() {
         ("stderr", &["stderr"]),
         ("exit", &["exit"]),
         ("signal", &["exit"]),
+        ("hardlink", &["hard links"]),
     ];
     for (plant, places) in planted {
         let port = stand_in("effects.mjs").env("PLANT", plant);
@@ -97,9 +98,10 @@ fn the_original_reaches_the_sink_and_nothing_else() {
     let port = stand_in("effects.mjs").env("PLANT", "network");
     let ran = bench.run(&port, &input()).unwrap();
     let said = String::from_utf8_lossy(&ran.stderr);
+    // Three of its own, one of each resolver, one of the Node process it starts.
     assert_eq!(
         said.matches("no network in a shadow run").count(),
-        3,
+        6,
         "{said}"
     );
     assert_eq!(ran.requests.len(), 1);
@@ -130,6 +132,11 @@ fn the_originals_clock_and_ids_can_be_pinned() {
     assert_eq!(differences(&one, &two), []);
     let said = String::from_utf8_lossy(&one.stdout);
     assert!(said.starts_with("1780000000000 2026-05-28T"), "{said}");
+    // `Date()` answers, a date made natively is a `Date`, and the class has its name.
+    assert!(
+        said.contains("\nstring true true true Date true\n"),
+        "{said}"
+    );
     // A date given its own time keeps it.
     assert!(said.ends_with("\n1577934245000\n"), "{said}");
     let free = stand_in("clock.mjs");
@@ -164,4 +171,91 @@ fn the_originals_provider_reads_the_sinks_answers_and_streams() {
     );
     assert_eq!(original.requests.len(), 2);
     assert!(original.requests.iter().all(|r| r.scripted));
+}
+
+#[test]
+fn a_child_that_outlives_the_program_is_reported_and_ended() {
+    let bench = bench().with_sink(answering).unwrap();
+    let original = bench.run(&stand_in("effects.mjs"), &input()).unwrap();
+    let port = stand_in("effects.mjs").env("PLANT", "outlives");
+    let port = bench.run(&port, &input()).unwrap();
+    let found = differences(&original, &port);
+    let named: Vec<&str> = found.iter().map(|d| d.path.as_str()).collect();
+    assert_eq!(named, ["left running"], "{found:?}");
+    // Past the time it would have written: it writes into no other run's files.
+    std::thread::sleep(Duration::from_secs(5));
+    let late = format!("{}/home/late", bench.root());
+    assert!(!std::path::Path::new(&late).exists());
+}
+
+#[test]
+fn what_nobody_may_read_or_write_is_compared_and_cleared_away() {
+    let bench = bench();
+    let side = stand_in("effects.mjs").env("PLANT", "locked");
+    let mut input = input();
+    input.files.push((
+        "project/sealed".to_owned(),
+        Seed::File {
+            bytes: b"invented".to_vec(),
+            mode: 0,
+        },
+    ));
+    let one = bench.run(&side, &input).unwrap();
+    // The second run has to remove what the first left.
+    let two = bench.run(&side, &input).unwrap();
+    assert_eq!(differences(&one, &two), []);
+    for (name, mode, content) in [
+        ("home/secret", 0, "invented\n"),
+        ("project/sealed", 0, "invented"),
+    ] {
+        assert!(
+            matches!(
+                one.tree.get(name),
+                Some(Entry::File { mode: m, bytes, .. }) if *m == mode && bytes == content.as_bytes()
+            ),
+            "{name}: {:?}",
+            one.tree.get(name)
+        );
+    }
+    assert!(matches!(
+        one.tree.get("home/shut"),
+        Some(Entry::Dir { mode: 0o500 })
+    ));
+    assert!(one.tree.contains_key("home/shut/inside"));
+    let root = bench.root();
+    drop(bench);
+    assert!(!std::path::Path::new(&root).exists(), "{root}");
+}
+
+#[test]
+fn requests_made_at_once_are_logged_alike_on_every_run() {
+    let bench = bench()
+        .with_sink(|| Box::new(|_| Some(Reply::json(200, "{}"))))
+        .unwrap();
+    let side = stand_in("concurrent.mjs");
+    let one = bench.run(&side, &Input::default()).unwrap();
+    assert_eq!(one.requests.len(), 24);
+    for _ in 0..3 {
+        let again = bench.run(&side, &Input::default()).unwrap();
+        assert_eq!(differences(&one, &again), []);
+    }
+}
+
+#[test]
+fn a_database_that_cannot_be_read_says_why() {
+    let bench = sb_replay::shadow::Bench::new()
+        .unwrap()
+        .with_databases(Box::new(|_| Err("no such function: planted".to_owned())))
+        .with_sink(answering)
+        .unwrap();
+    let original = bench.run(&stand_in("effects.mjs"), &input()).unwrap();
+    let port = stand_in("effects.mjs").env("PLANT", "row");
+    let port = bench.run(&port, &input()).unwrap();
+    let found = differences(&original, &port);
+    assert!(
+        found
+            .iter()
+            .any(|d| d.path.contains("no such function: planted")),
+        "{found:?}"
+    );
 }

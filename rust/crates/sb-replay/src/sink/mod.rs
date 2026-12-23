@@ -6,26 +6,32 @@ mod script;
 
 use std::io::{self, Read};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+/// How long a connection may say nothing before it is given up.
 const PATIENCE: Duration = Duration::from_secs(30);
 
 pub use script::{Exchange, cassette, script};
 
 /// A request as it arrived.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Request {
     pub method: String,
     /// Path and query.
     pub target: String,
-    /// Names in lower case, in the order they were sent.
+    /// Names in lower case, in the order they were sent. A byte is a character (latin1), as
+    /// Node reads a header.
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     /// Whether the responder had an answer for it.
     pub scripted: bool,
+    /// Why it was not answered as a request: it could not be read to its end, or the
+    /// responder panicked. What was read of it until then is in the other fields.
+    pub rejected: Option<String>,
 }
 
 impl Request {
@@ -76,9 +82,20 @@ impl Reply {
 /// What answers a request; `None` is a request nobody expected.
 pub type Responder = Box<dyn FnMut(&Request) -> Option<Reply> + Send>;
 
+/// The place of a connection in the log, taken when it was accepted.
+enum Slot {
+    /// Still being read.
+    Waiting,
+    /// Closed, or given up, before it asked anything.
+    Nothing,
+    Asked(Box<Request>),
+}
+
 struct State {
     responder: Responder,
-    log: Vec<Request>,
+    log: Vec<Slot>,
+    /// Which log the slots belong to: it changes when the log is emptied.
+    generation: u64,
 }
 
 /// A connection being served, from its accept to its end.
@@ -100,16 +117,23 @@ pub struct Sink {
     stop: Arc<AtomicBool>,
     serving: Arc<AtomicUsize>,
     accepting: Option<JoinHandle<()>>,
+    patience: Duration,
 }
 
 impl Sink {
     /// Listens on a free loopback port until dropped.
     pub fn start(responder: Responder) -> io::Result<Sink> {
+        Sink::start_patient(responder, PATIENCE)
+    }
+
+    /// As [`Sink::start`], giving up a silent connection after `patience`.
+    pub fn start_patient(responder: Responder, patience: Duration) -> io::Result<Sink> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
         let state = Arc::new(Mutex::new(State {
             responder,
             log: Vec::new(),
+            generation: 0,
         }));
         let stop = Arc::new(AtomicBool::new(false));
         let serving = Arc::new(AtomicUsize::new(0));
@@ -124,12 +148,19 @@ impl Sink {
                     }
                     let Ok(stream) = stream else { continue };
                     let shared = Arc::clone(&shared);
+                    // Here, on the one thread that accepts, so that the log is in the order
+                    // the connections were made, however long each takes to say its request.
+                    let place = {
+                        let mut state = lock(&shared);
+                        state.log.push(Slot::Waiting);
+                        (state.generation, state.log.len() - 1)
+                    };
                     counted.fetch_add(1, Ordering::SeqCst);
                     let one = Serving(Arc::clone(&counted));
                     std::thread::spawn(move || {
                         let _one = one;
-                        // A client that goes away mid-request is its own business.
-                        let _ = serve(stream, &shared);
+                        // A client that goes away without its answer is its own business.
+                        let _ = serve(stream, &shared, place, patience);
                     });
                 }
             })?;
@@ -139,6 +170,7 @@ impl Sink {
             stop,
             serving,
             accepting: Some(accepting),
+            patience,
         })
     }
 
@@ -147,11 +179,24 @@ impl Sink {
         format!("http://{}", self.address)
     }
 
-    /// The requests since the last take, in the order they arrived. One sent by a process that
-    /// did not wait for its answer is among them.
+    /// The requests since the last take, in the order their connections were made. One sent by
+    /// a process that did not wait for its answer is among them, and so is one that could not
+    /// be read (see [`Request::rejected`]).
     pub fn take(&self) -> Vec<Request> {
         self.settle();
-        std::mem::take(&mut lock(&self.state).log)
+        let mut state = lock(&self.state);
+        state.generation += 1;
+        std::mem::take(&mut state.log)
+            .into_iter()
+            .filter_map(|slot| match slot {
+                Slot::Asked(request) => Some(*request),
+                Slot::Nothing => None,
+                Slot::Waiting => Some(Request {
+                    rejected: Some(UNFINISHED.to_owned()),
+                    ..Request::default()
+                }),
+            })
+            .collect()
     }
 
     /// Waits until everything that had connected has been served.
@@ -162,9 +207,11 @@ impl Sink {
             let _ = mine.shutdown(Shutdown::Write);
             let _ = mine.read(&mut [0]);
         }
-        // Past the read timeout of a connection nothing is coming.
+        // Past the read timeout of a connection nothing is coming. The second more is for the
+        // thread that waited that long to write down what it has.
+        let limit = self.patience + Duration::from_secs(1);
         let started = Instant::now();
-        while self.serving.load(Ordering::SeqCst) > 0 && started.elapsed() < PATIENCE {
+        while self.serving.load(Ordering::SeqCst) > 0 && started.elapsed() < limit {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -175,6 +222,7 @@ impl Sink {
         let mut state = lock(&self.state);
         state.responder = responder;
         state.log.clear();
+        state.generation += 1;
     }
 }
 
@@ -190,18 +238,56 @@ impl Drop for Sink {
     }
 }
 
+const UNFINISHED: &str = "not finished";
+
+/// What stopped the reading of a request. A silence is named the same on every system.
+fn why(error: &io::Error) -> String {
+    match error.kind() {
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => UNFINISHED.to_owned(),
+        io::ErrorKind::UnexpectedEof => "cut off".to_owned(),
+        _ => error.to_string(),
+    }
+}
+
 /// One request and its answer: every answer closes its connection.
-fn serve(stream: TcpStream, state: &Mutex<State>) -> io::Result<()> {
-    stream.set_read_timeout(Some(PATIENCE))?;
+fn serve(
+    stream: TcpStream,
+    state: &Mutex<State>,
+    (generation, place): (u64, usize),
+    patience: Duration,
+) -> io::Result<()> {
+    stream.set_read_timeout(Some(patience))?;
     stream.set_nodelay(true)?;
-    let Some(mut request) = http::read_request(&stream)? else {
-        return Ok(());
-    };
+    let mut request = Request::default();
+    let read = http::read_request(&stream, &mut request);
     let reply = {
         let mut state = lock(state);
-        let reply = (state.responder)(&request);
+        // The log this connection had its place in was emptied: it is nobody's now, and must
+        // not use up an answer of the script that came after.
+        let current = state.generation == generation;
+        let asked = match read {
+            Ok(false) => None,
+            Ok(true) => Some(None),
+            Err(error) => Some(Some(why(&error))),
+        };
+        let Some(rejected) = asked else {
+            if current && let Some(slot) = state.log.get_mut(place) {
+                *slot = Slot::Nothing;
+            }
+            return Ok(());
+        };
+        request.rejected = rejected;
+        let mut reply = None;
+        if current && request.rejected.is_none() {
+            match catch_unwind(AssertUnwindSafe(|| (state.responder)(&request))) {
+                Ok(answer) => reply = answer,
+                Err(_) => request.rejected = Some("the responder panicked".to_owned()),
+            }
+        }
         request.scripted = reply.is_some();
-        state.log.push(request);
+        if current && let Some(slot) = state.log.get_mut(place) {
+            *slot = Slot::Asked(Box::new(request));
+        }
         reply
     };
     let reply = reply.unwrap_or_else(|| {

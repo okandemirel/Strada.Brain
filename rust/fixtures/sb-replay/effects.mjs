@@ -1,5 +1,7 @@
 // A stand-in program for the shadow run's own proof: one of every effect the driver compares.
 // `PLANT` names the one a run does differently. Every value is invented.
+import { execFileSync, spawn } from "node:child_process";
+import dns from "node:dns";
 import fs from "node:fs";
 import net from "node:net";
 import Database from "better-sqlite3";
@@ -15,6 +17,8 @@ if (plant === "extra") fs.writeFileSync(`${home}/stray`, "");
 if (plant === "kind") fs.writeFileSync(`${home}/made`, "");
 else fs.mkdirSync(`${home}/made`);
 fs.symlinkSync(plant === "link" ? "elsewhere" : "out.txt", `${home}/link`);
+fs.writeFileSync(`${home}/kept`, "kept\n");
+(plant === "hardlink" ? fs.linkSync : fs.copyFileSync)(`${home}/kept`, `${home}/again`);
 fs.writeFileSync(`${home}/lock`, JSON.stringify({ pid: process.pid, owner: "stand-in" }));
 
 const db = new Database(`${home}/store.db`);
@@ -22,6 +26,13 @@ db.pragma("journal_mode = WAL");
 db.exec("CREATE TABLE t (k TEXT, v INTEGER)");
 db.prepare("INSERT INTO t VALUES (?, ?)").run("a", plant === "row" ? 2 : 1);
 if (plant === "index") db.exec("CREATE INDEX extra ON t (k)");
+// A pid where a column or a text says it is one.
+db.exec("CREATE TABLE held (pid INTEGER, owner_pid INTEGER, note TEXT)");
+db.prepare("INSERT INTO held VALUES (?, ?, ?)").run(
+  process.pid,
+  process.pid,
+  JSON.stringify({ pid: process.pid }),
+);
 db.close();
 
 if (process.env.SB_SINK_ORIGIN) {
@@ -33,7 +44,7 @@ if (process.env.SB_SINK_ORIGIN) {
         authorization: `Bearer ${["sk", "invented"].join("-")}`,
         "x-try": plant === "header" ? "2" : "1",
       },
-      body: JSON.stringify({ question: plant === "body" ? "other" : input }),
+      body: JSON.stringify({ pid: process.pid, question: plant === "body" ? "other" : input }),
     });
   process.stdout.write(`${await (await ask()).text()}\n`);
   if (plant === "again") await ask();
@@ -49,6 +60,38 @@ if (plant === "network") {
   } catch (error) {
     console.error(error.message);
   }
+  // Nor through a resolver of its own, nor from a Node process it starts.
+  for (const { Resolver } of [dns, dns.promises]) {
+    try {
+      const resolver = new Resolver({ timeout: 100, tries: 1 });
+      resolver.setServers(["127.0.0.1:9"]);
+      await (resolver.resolve4.length > 1
+        ? new Promise((done, failed) => {
+            resolver.resolve4("invented.test", (error) => (error ? failed(error) : done()));
+          })
+        : resolver.resolve4("invented.test"));
+    } catch (error) {
+      console.error(error.message);
+    }
+  }
+  const child = `require("node:net").connect(9, "127.0.0.1").on("error", (e) => console.error(e.message));`;
+  try {
+    execFileSync(process.execPath, ["-e", child], { stdio: ["ignore", "ignore", "pipe"] });
+  } catch (error) {
+    process.stderr.write(error.stderr);
+  }
+}
+// A child that would write after the program has ended.
+if (plant === "outlives") {
+  const late = `setTimeout(() => require("node:fs").writeFileSync(${JSON.stringify(`${home}/late`)}, ""), 4000);`;
+  spawn(process.execPath, ["-e", late], { stdio: "ignore" }).unref();
+}
+// A file nobody may read, and a folder nobody may write to.
+if (plant === "locked") {
+  fs.writeFileSync(`${home}/secret`, "invented\n", { mode: 0 });
+  fs.mkdirSync(`${home}/shut`);
+  fs.writeFileSync(`${home}/shut/inside`, "");
+  fs.chmodSync(`${home}/shut`, 0o500);
 }
 
 console.log(plant === "stdout" ? "done." : "done");

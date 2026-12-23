@@ -1,6 +1,6 @@
 //! A scratch folder for a test.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// A folder of its own, links resolved, removed with it.
@@ -32,6 +32,34 @@ impl TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = remove_tree(&self.0);
+    }
+}
+
+/// Removes a tree, also one with a folder a test run closed to its owner.
+pub(crate) fn remove_tree(path: &Path) -> std::io::Result<()> {
+    if std::fs::remove_dir_all(path).is_ok() {
+        return Ok(());
+    }
+    #[cfg(unix)]
+    open_folders(path);
+    std::fs::remove_dir_all(path)
+}
+
+/// Gives the owner every folder under `path` back, links not followed. What cannot be done
+/// here shows when the tree is removed.
+#[cfg(unix)]
+fn open_folders(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(found) = std::fs::symlink_metadata(path) else {
+        return;
+    };
+    if !found.is_dir() {
+        return;
+    }
+    let mode = found.permissions().mode() | 0o700;
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    for entry in std::fs::read_dir(path).into_iter().flatten().flatten() {
+        open_folders(&entry.path());
     }
 }

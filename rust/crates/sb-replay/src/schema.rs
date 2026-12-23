@@ -62,6 +62,10 @@ pub fn dump<E>(mut query: impl FnMut(&str) -> Result<Vec<Value>, E>) -> Result<V
     out.insert("tables", tables);
     out.insert("journalMode", query("PRAGMA journal_mode")?);
     out.insert("userVersion", query("PRAGMA user_version")?);
+    out.insert("applicationId", query("PRAGMA application_id")?);
+    out.insert("pageSize", query("PRAGMA page_size")?);
+    out.insert("autoVacuum", query("PRAGMA auto_vacuum")?);
+    out.insert("encoding", query("PRAGMA encoding")?);
     Ok(Value::Object(out))
 }
 
@@ -84,7 +88,16 @@ pub fn differences(expected: &Value, actual: &Value) -> Vec<Difference> {
             names.push(name);
         }
     }
-    let mut out: Vec<Difference> = ["master", "journalMode", "userVersion"]
+    let whole = [
+        "master",
+        "journalMode",
+        "userVersion",
+        "applicationId",
+        "pageSize",
+        "autoVacuum",
+        "encoding",
+    ];
+    let mut out: Vec<Difference> = whole
         .into_iter()
         .filter_map(|key| part(key.to_owned(), expected.get(key), actual.get(key)))
         .collect();

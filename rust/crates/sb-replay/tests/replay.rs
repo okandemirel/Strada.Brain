@@ -132,3 +132,15 @@ fn a_negative_zero_is_not_zero() {
     assert_eq!(port(0.0).failed, 1);
     assert_eq!(port(-0.0).failed, 2);
 }
+
+#[test]
+fn a_lone_surrogate_in_a_message_is_not_a_replacement_character() {
+    let fixture = r#"{"cases":[{"name":"n","op":"o","ok":null},
+        {"name":"lone","op":"o","err":{"name":"TypeError","message":"\ud800 lone"}}]}"#;
+    let cases = parse_fixture(fixture).unwrap();
+    let report = replay(&cases, |case| match case.name.as_str() {
+        "n" => Outcome::Ok(Value::Null),
+        _ => Outcome::error("TypeError", "\u{FFFD} lone"),
+    });
+    assert_eq!(report.failed, 1, "{report}");
+}
