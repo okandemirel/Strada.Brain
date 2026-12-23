@@ -43,6 +43,7 @@ import {
   type WorkloadType,
   WORKLOAD_DIMENSION_WEIGHTS,
 } from "./provider-behavioral-profiles.js";
+import { isChainName } from "./provider-identity.js";
 
 // ---------------------------------------------------------------------------
 // Tuning constants (named, not magic — mirrors provider-router's prior pattern)
@@ -284,7 +285,8 @@ export class DynamicBehavioralProfileStore {
       const rows = await this.persist.load();
       for (const row of rows) {
         const dim = row.dimension as BehavioralDimension;
-        if (!ALL_DIMENSIONS.includes(dim)) continue;
+        // Rows filed under a chain name before it was refused (ingest) stay out.
+        if (!ALL_DIMENSIONS.includes(dim) || isChainName(row.key)) continue;
         const byDim = this.statsFor(row.key);
         byDim.set(dim, {
           ema: clamp01(row.ema),
@@ -318,7 +320,9 @@ export class DynamicBehavioralProfileStore {
    * Safe to call on the hot path: malformed outcomes are ignored.
    */
   ingest(outcome: PhaseOutcome): void {
-    if (!outcome?.provider) return;
+    // A shell review's status says what it thought of someone's command, not how
+    // well it reviewed: a correct rejection is "blocked".
+    if (!outcome?.provider || isChainName(outcome.provider) || outcome.source === "shell-review") return;
     const observations = outcomeToDimensionObservations(outcome);
     if (observations.length === 0) return;
     const ts = typeof outcome.timestamp === "number" ? outcome.timestamp : 0;

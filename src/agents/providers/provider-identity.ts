@@ -32,6 +32,14 @@ function canonicalProviderNameSet(): Set<string> {
   return canonicalProviderNames;
 }
 
+/**
+ * A fallback chain names itself `chain(a→b)`: that is no seat and no model, so
+ * nothing measured may be kept under it.
+ */
+export function isChainName(name: string | undefined): boolean {
+  return name?.trim().toLowerCase().startsWith("chain(") === true;
+}
+
 function normalizeProviderKey(value: string): string {
   // A preset without a label, or a caller with a blank name, must not crash
   // the lookup: canonicalizeProviderName walks EVERY preset looking for a

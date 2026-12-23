@@ -257,3 +257,27 @@ describe("DynamicBehavioralProfileStore — persistence", () => {
     expect(store.getSnapshot("claude", "claude-opus-4-8")!.observationCount).toBe(0);
   });
 });
+
+describe("what the store refuses to file", () => {
+  it("keeps nothing under a chain name, neither a new outcome nor a persisted row", async () => {
+    const persisted: ProfileAccumulatorRow[] = ["chain(alpha→beta)", "chain(alpha)::large-1"].map((key) => (
+      { key, dimension: BehavioralDimension.toolCallReliability, ema: 0.1, samples: 9, updatedAt: 1 }
+    ));
+    const store = new DynamicBehavioralProfileStore({ load: () => persisted, save: () => {} });
+    await store.initialize();
+
+    store.ingest(outcome({ provider: "chain(alpha)", model: "large-1" }));
+
+    expect(store.toRows()).toEqual([]);
+  });
+
+  it("does not score a seat by what its shell review said of a command", () => {
+    const store = new DynamicBehavioralProfileStore();
+
+    store.ingest(outcome({ source: "shell-review", phase: "shell-review", status: "blocked" }));
+    expect(store.getAllSnapshots()).toEqual([]);
+
+    store.ingest(outcome({ source: "clarification-review", phase: "clarification-review" }));
+    expect(store.getSnapshot("claude")?.observationCount).toBe(1);
+  });
+});
