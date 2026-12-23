@@ -540,4 +540,21 @@ await open("clear run: the table changed", [
   ["sql", "DROP TABLE task_checkpoints"], ["clearRun", "task_1"],
 ]);
 
+// Held out: with `SB_SEED` set, sessions drawn at random around `clearRun` are added.
+if (process.env.SB_SEED !== undefined) {
+  const parts = ["", "a", "A", "b", ":", "%", "_", "'", " ", "\u0000", "n1", "é", "\ud83c\udfae", "\ud800",
+    "x".repeat(254), "x".repeat(255), "x".repeat(256)];
+  const anId = () => Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick(parts)).join(chance(0.5) ? ":" : "");
+  for (let n = 0; n < 200; n++) {
+    const ids = Array.from({ length: 2 + Math.floor(rand() * 6) }, anId);
+    const some = () => (chance(0.75) ? pick(ids) : chance(0.5) ? pick(ids).slice(0, 1 + Math.floor(rand() * 3)) : anId());
+    const steps: Step[] = saved(...ids);
+    for (let k = 1 + Math.floor(rand() * 5); k > 0; k--) {
+      steps.push(["clearRun", some()], chance(0.6) ? ["dump"] : id(some()));
+      if (chance(0.3)) steps.push(save({ taskId: some() }));
+    }
+    await open(`held out clear run ${n}`, [...steps, ["dump"]], chance(0.1) ? { from: "legacy" } : {});
+  }
+}
+
 record.write();
