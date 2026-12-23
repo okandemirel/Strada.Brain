@@ -68,7 +68,6 @@ const SIZE_BASELINE: Readonly<Record<string, number>> = {
   "src/config/strada-deps.ts": 1472,
   "src/rag/hnsw/hnsw-vector-store.ts": 1447,
   "src/campaign/delivery-package.ts": 1433,
-  "src/agents/providers/model-intelligence.ts": 1411,
   "src/campaign/campaign-planner.ts": 1410,
   "src/agents/tools/unity/sprite-generate.ts": 1389,
   "src/agent-core/runner/v2-agent-runner.ts": 1387,
