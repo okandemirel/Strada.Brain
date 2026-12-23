@@ -36,7 +36,7 @@ const SLACK = 100;
 /** Lines per oversized file on 2026-11-04. Lower as files shrink; delete a line at or under LIMIT. */
 const SIZE_BASELINE: Readonly<Record<string, number>> = {
   "src/campaign/campaign-manager.ts": 11532,
-  "src/agents/orchestrator.ts": 6642,
+  "src/agents/orchestrator.ts": 6520,
   "src/learning/storage/learning-storage.ts": 4089,
   "src/channels/web/channel.ts": 3623,
   "src/tasks/background-executor.ts": 3425,
@@ -72,7 +72,7 @@ const SIZE_BASELINE: Readonly<Record<string, number>> = {
   "src/agents/tools/unity/sprite-generate.ts": 1389,
   "src/agent-core/runner/v2-agent-runner.ts": 1387,
   "src/assets-local/local-model-runner.ts": 1345,
-  "src/agents/providers/fallback-chain.ts": 1313,
+  "src/agents/providers/fallback-chain.ts": 1120,
   "src/memory/file-memory-manager.ts": 1286,
   "src/dashboard/server.ts": 1281,
   "src/supervisor/supervisor-brain.ts": 1277,

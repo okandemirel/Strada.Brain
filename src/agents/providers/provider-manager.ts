@@ -28,6 +28,7 @@ import type {
 } from "./provider-types.js";
 import { ProviderCatalog, type ProviderCatalogSnapshot } from "./provider-catalog.js";
 import { canonicalizeProviderName, providerRecordKey, toBareModelId } from "./provider-identity.js";
+import { UnresponsiveModels } from "./selection/model-unresponsive.js";
 
 // Re-export shared types so existing consumers of this module are unaffected
 export type {
@@ -47,10 +48,6 @@ interface ProviderModelCatalogLookup {
 }
 
 const MAX_CACHED_PROVIDERS = 50;
-/** First-response timeouts for one (provider, model) before it is auto-demoted
- *  from the brain-wide global default. Small so a dead model self-heals quickly,
- *  but >1 so a single transient blip doesn't demote a good model. */
-const MODEL_UNRESPONSIVE_DEMOTE_THRESHOLD = 2;
 const EXECUTION_POLICY_NOTE =
   "Strada remains the control plane. This selection biases routing toward the preferred provider/model, but planning, execution, review, and synthesis may still route dynamically unless an explicit hard pin is requested.";
 const HARD_PIN_EXECUTION_POLICY_NOTE =
@@ -154,8 +151,7 @@ export class ProviderManager {
   private readonly catalog: ProviderCatalog;
   private ollamaVerified = false;
   private modelCatalog?: ProviderModelCatalogLookup;
-  /** Consecutive first-response timeout strikes per `provider::model`, for auto-demote. */
-  private readonly modelUnresponsiveCounts = new Map<string, number>();
+  private readonly unresponsive: UnresponsiveModels;
 
   constructor(
     private readonly defaultProvider: IAIProvider,
@@ -182,6 +178,7 @@ export class ProviderManager {
       join(dbPath, "provider-preferences.db"),
     );
     this.preferences.initialize();
+    this.unresponsive = new UnresponsiveModels(this.preferences, ProviderManager.GLOBAL_PREFERENCE_KEY);
     this.seedGlobalDefaultFromMostRecent();
     this.catalog = new ProviderCatalog(this);
   }
@@ -529,49 +526,14 @@ export class ProviderManager {
     this.modelCatalog = modelCatalog;
   }
 
-  /**
-   * Record that a (provider, model) attempt timed out with no first response. After
-   * MODEL_UNRESPONSIVE_DEMOTE_THRESHOLD strikes, if that model is the brain-wide global
-   * default AND was auto-selected (strada-preference-bias, not a deliberate hard pin),
-   * demote it: clear the global default so new chats fall back to the provider's own
-   * default model. A dead model thus self-heals instead of hanging every new chat.
-   */
+  /** A (provider, model) attempt timed out with no first response: see UnresponsiveModels. */
   recordModelUnresponsive(providerName: string, model: string): void {
-    if (!model) return;
-    const canonical = canonicalizeProviderName(providerName) ?? providerName.trim().toLowerCase();
-    const key = `${canonical}::${model}`;
-    const strikes = (this.modelUnresponsiveCounts.get(key) ?? 0) + 1;
-    this.modelUnresponsiveCounts.set(key, strikes);
-    if (strikes < MODEL_UNRESPONSIVE_DEMOTE_THRESHOLD) return;
-
-    const globalPref = this.preferences.get(ProviderManager.GLOBAL_PREFERENCE_KEY);
-    const matchesGlobalDefault = globalPref
-      && globalPref.selectionMode === "strada-preference-bias"
-      && (canonicalizeProviderName(globalPref.providerName) ?? globalPref.providerName) === canonical
-      // Model match, OR a provider-only default (no explicit model): in that
-      // case the chain only ever runs the provider's DEFAULT model, so the model that
-      // just timed out IS that default — demote the provider-only default too.
-      // Compare BARE-vs-BARE: the chain reports bare runtime ids (e.g. OpenCode's
-      // `qwen3.6-plus`) while the preference stores the namespaced form
-      // (`opencode/qwen3.6-plus`); strict equality would silently never fire.
-      && (toBareModelId(globalPref.model) === toBareModelId(model) || !globalPref.model);
-    if (matchesGlobalDefault) {
-      this.preferences.delete(ProviderManager.GLOBAL_PREFERENCE_KEY);
-      this.modelUnresponsiveCounts.delete(key);
-      getLogger().warn("Auto-demoted an unresponsive model from the global default", {
-        providerName: canonical,
-        model,
-        strikes,
-        hint: "New chats fall back to the provider's default model; set a different model to re-pin.",
-      });
-    }
+    this.unresponsive.unresponsive(providerName, model);
   }
 
   /** Clear a model's unresponsive streak after a successful attempt. */
   recordModelResponsive(providerName: string, model: string): void {
-    if (!model) return;
-    const canonical = canonicalizeProviderName(providerName) ?? providerName.trim().toLowerCase();
-    this.modelUnresponsiveCounts.delete(`${canonical}::${model}`);
+    this.unresponsive.responsive(providerName, model);
   }
 
   async refreshModelCatalog(): Promise<RefreshResult | null> {

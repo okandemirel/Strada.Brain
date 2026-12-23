@@ -249,6 +249,7 @@ import {
   type SupervisorExecutionStrategy,
   type SupervisorRole,
 } from "./orchestrator-supervisor-routing.js";
+import { taskAwareProvider } from "./providers/selection/task-aware-provider.js";
 import {
   buildSupervisorActivationNarrative,
 } from "../supervisor/supervisor-feedback.js";
@@ -4964,66 +4965,14 @@ export class Orchestrator {
     this.engine.recordAuxiliaryUsage(provider, usage, sink, modelId);
   }
 
-  /**
-   * Build a resilient provider with fallback order ranked by task fitness.
-   * Uses ProviderRouter scoring when available, falls back to default order.
-   */
+  /** The provider a worker turn is sent to: see taskAwareProvider. */
   private buildTaskAwareProvider(
     primaryName: string,
     task?: import("../agent-core/routing/routing-types.js").TaskClassification,
     phase?: string,
-    options?: { modelId?: string; identityKey?: string; pinned?: boolean },
+    options?: import("./providers/selection/task-aware-provider.js").TaskAwareOptions,
   ): import("./providers/provider.interface.js").IAIProvider | null {
-    const modelId = options?.modelId;
-
-    // Honor a PINNED strategy (user hard pin, supervisor node pin) exactly: materialize the
-    // BARE pinned provider AND model (getPrimaryProviderByName → buildPrimaryProvider, the same
-    // strict materialization ProviderManager.getProvider uses for hard pins). getProviderByName
-    // would build a resilient FALLBACK CHAIN over the pin — which both ignores the pin and,
-    // worse, can silently re-send a PRIVATE/local-pinned conversation to a cloud sibling when
-    // the pinned model stalls (trio-review HIGH). `?? null` (NOT the chain) on a missing
-    // method: the caller's `?? currentProvider` then uses the assignment provider, which for a
-    // hard pin IS the strictly-materialized pin.
-    // Keyed on the pin, not on `usesMultipleProviders === false`: a soft `/model` preference
-    // routes every role to one provider too, and taking this branch for it left the turn on the
-    // bare preferred provider — a 503 blocked the task while a healthy sibling sat idle.
-    if (options?.pinned === true) {
-      return (
-        this.providerManager as {
-          getPrimaryProviderByName?: (name: string, model?: string) => import("./providers/provider.interface.js").IAIProvider | null;
-        }
-      ).getPrimaryProviderByName?.(primaryName, modelId) ?? null;
-    }
-    // No router / no task classification → keep v1's resilient single-name materialization.
-    if (!this.providerRouter || !task) {
-      return this.providerManager.getProviderByName?.(primaryName, modelId) ?? null;
-    }
-
-    try {
-      const rankedOrder = this.providerRouter.resolveRanked(
-        task,
-        phase,
-        options?.identityKey ? { identityKey: options.identityKey } : undefined,
-      );
-      if (rankedOrder.length <= 1) {
-        return this.providerManager.getProviderByName?.(primaryName, modelId) ?? null;
-      }
-
-      // Ensure primary is first, then fill with router-ranked order
-      const order = [primaryName];
-      for (const name of rankedOrder) {
-        if (!order.includes(name)) {
-          order.push(name);
-        }
-      }
-
-      return this.providerManager.buildResilientProviderWithOrder?.(order, modelId)
-        ?? this.providerManager.getProviderByName?.(primaryName, modelId)
-        ?? null;
-    } catch {
-      // Fallback to the selected provider + model on any router error
-      return this.providerManager.getProviderByName?.(primaryName, modelId) ?? null;
-    }
+    return taskAwareProvider(this.providerManager, this.providerRouter, primaryName, task, phase, options);
   }
 
   private buildStructuredProgressSignal(
