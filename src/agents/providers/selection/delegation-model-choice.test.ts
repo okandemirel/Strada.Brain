@@ -267,16 +267,32 @@ describe("a delegated sub-agent's model", () => {
     expect(new Set(runs)).toEqual(new Set(["own-model"]));
   });
 
+  it("is logged, and fallen back to, as what it runs when the tier spec names a model it never sends", async () => {
+    installSelection();
+    proven();
+    refused.add("new-model");
+    const spec = `${SEAT}:retired-model`;
+    const log = new DelegationLog(daemonStorage.getDatabase());
+
+    const models = await delegate(manager(new TierRouter({ ...TIERS, cheap: spec })));
+
+    expect(models.slice(0, 2)).toEqual(["new-model", "own-model"]);
+    expect(models).not.toContain("retired-model");
+    expect(log.getHistory().map((entry) => entry.model)).toEqual(["new-model"]);
+    await delegate(manager(new TierRouter({ ...TIERS, cheap: spec })));
+    expect(log.getHistory().map((entry) => entry.model)).toContain("own-model");
+  });
+
   it("is never a trial's on a retry at a higher tier", () => {
     installSelection();
     const picks = (escalatedFrom?: ModelTier) => Array.from({ length: 5 }, (_, i) => delegationModelChoice(
-      { buildPickedProvider: () => ({}) as never },
+      { buildPickedProvider: () => ({}) as never, getActiveInfo: () => ({ providerName: SEAT, model: "own-model" }) },
       undefined,
       {
         run: `run-${escalatedFrom ?? "first"}-${i}`, tier: "cheap", type: "file_summary", escalatedFrom,
-        task: "Explain how the lantern counter keeps its total.", baseline: { name: SEAT, model: "own-model" },
+        task: "Explain how the lantern counter keeps its total.", chatId: "chat", spec: { name: SEAT, model: "own-model" },
       },
-    )?.model);
+    ).chosen?.model);
 
     expect(picks("local").filter(Boolean)).toEqual([]);
     expect(picks().filter(Boolean)).toEqual(["new-model"]);

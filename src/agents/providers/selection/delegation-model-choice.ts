@@ -1,15 +1,16 @@
 /**
- * The model of one delegated sub-agent (design sections 5 and 7). The tier spec
- * is the baseline. A tier the owner set, in the environment or on the dashboard,
- * stays as set. A cheap-tier delegation that reviews nothing is low-risk work,
- * so it is where a newcomer may be tried.
+ * The model of one delegated sub-agent (design sections 5 and 7). The baseline
+ * is what the sub-agent's own manager runs, which is the seat's configured
+ * model and not necessarily the tier spec's. A tier the owner set, in the
+ * environment or on the dashboard, is left alone. A cheap-tier delegation that
+ * reviews nothing is low-risk work, so it is where a newcomer may be tried.
  */
 
 import { TaskClassifier } from "../../../agent-core/routing/task-classifier.js";
 import type { ModelTier } from "../../multi/delegation/delegation-types.js";
 import type { TierRouter } from "../../multi/delegation/tier-router.js";
 import { providerRecordKey } from "../provider-identity.js";
-import type { PickedProviders } from "./model-selector.js";
+import { selectorInstalled, type PickedProviders } from "./model-selector.js";
 import { chooseForRun } from "./run-choice.js";
 import { TASK_TYPE_TO_WORKLOAD } from "./model-verdicts.js";
 
@@ -33,17 +34,40 @@ export interface DelegationChoiceRequest {
   readonly task: string;
   /** Set on a retry at a higher tier, which is never a trial. */
   readonly escalatedFrom?: ModelTier;
-  /** What the tier resolved to today. */
-  readonly baseline: { readonly name: string; readonly model: string };
+  /** The sub-agent's chat: its manager is asked what it runs there. */
+  readonly chatId: string;
+  /** What the tier resolved to: all that is known with model selection off. */
+  readonly spec: RunModel;
 }
 
-/** What the sub-agent runs instead of its tier's model; undefined when the tier's stands. */
+interface RunModel {
+  readonly name: string;
+  readonly model: string;
+}
+
+/**
+ * What the sub-agent runs (`runs`), and the substitution to hand its run when
+ * that is not what its manager would run by itself (`chosen`).
+ */
 export function delegationModelChoice(
   providers: PickedProviders,
   router: Partial<Pick<TierRouter, "getOverride">> | undefined,
   request: DelegationChoiceRequest,
-): { readonly name: string; readonly model: string } | undefined {
-  const { run, tier, type, escalatedFrom, baseline } = request;
+): { readonly runs: RunModel; readonly chosen?: RunModel } {
+  const active = selectorInstalled() ? providers.getActiveInfo?.(request.chatId) : undefined;
+  if (!active?.providerName || !active.model) return { runs: request.spec };
+  const baseline = { name: active.providerName, model: active.model };
+  const chosen = substituted(providers, router, request, baseline);
+  return { runs: chosen ?? baseline, chosen };
+}
+
+function substituted(
+  providers: PickedProviders,
+  router: Partial<Pick<TierRouter, "getOverride">> | undefined,
+  request: DelegationChoiceRequest,
+  baseline: RunModel,
+): RunModel | undefined {
+  const { run, tier, type, escalatedFrom } = request;
   if (tierPinned(tier, router, type)) return undefined;
   const task = classifier.classify(request.task);
   const review = /review/iu.test(type);

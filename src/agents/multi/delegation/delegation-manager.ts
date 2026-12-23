@@ -609,11 +609,10 @@ export class DelegationManager {
     const provider = createProvider(this.buildDelegationProviderConfig(providerConfig.name, providerConfig.model));
 
     const providerManager = this.buildSubAgentProviderManager(provider, providerConfig.name);
-    // Another model may take this run; the tier's stays behind it (delegation-model-choice.ts).
-    const chosen = delegationModelChoice(providerManager, this.opts.tierRouter, {
-      run: subAgentId, tier, type: typeConfig.name, task: request.task, escalatedFrom, baseline: providerConfig,
+    // Another model may take this run; what this manager runs stays behind it (delegation-model-choice.ts).
+    const { chosen, runs } = delegationModelChoice(providerManager, this.opts.tierRouter, {
+      run: subAgentId, chatId: delegateChatId, spec: providerConfig, tier, type: typeConfig.name, task: request.task, escalatedFrom,
     });
-    const runs = chosen ?? providerConfig;
     const subAgentTools = this.buildSubAgentTools(request.depth);
 
     const abortController = new AbortController();
