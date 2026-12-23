@@ -9,6 +9,7 @@ import {
   type SupervisorExecutionStrategy,
   type SupervisorRoutingContext,
 } from "../../orchestrator-supervisor-routing.js";
+import { substitutedReviewer } from "./reviewer-choice.js";
 
 const REASON = "reviewed whether clarification should stay internal or be surfaced to the user";
 
@@ -19,7 +20,7 @@ export function clarificationReviewAssignment(
 ): SupervisorAssignment {
   if (strategy) {
     const reviewer = strategy.reviewer;
-    return buildStaticSupervisorAssignment(
+    const routed = buildStaticSupervisorAssignment(
       "reviewer",
       reviewer.providerName,
       reviewer.modelId,
@@ -28,12 +29,14 @@ export function clarificationReviewAssignment(
       "clarification-review",
       { assignmentVersion: reviewer.assignmentVersion, catalogVersion: reviewer.catalogVersion },
     );
+    return substitutedReviewer(ctx, routed, strategy.executor, identityKey, "other-model");
   }
 
   const provider = ctx.providerManager.getProvider(identityKey);
   const seat = activeSeatName(ctx, identityKey, provider);
   const model = resolveProviderModelId(ctx, seat, identityKey);
-  return buildStaticSupervisorAssignment(
+  // With no strategy the chat's own model reviews itself, so it is the worker here too.
+  const own = buildStaticSupervisorAssignment(
     "reviewer",
     seat,
     model,
@@ -42,4 +45,5 @@ export function clarificationReviewAssignment(
     "clarification-review",
     buildCatalogAssignmentMetadata(ctx, seat, model, identityKey),
   );
+  return substitutedReviewer(ctx, own, own, identityKey, "other-model");
 }

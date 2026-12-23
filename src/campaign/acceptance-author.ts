@@ -25,6 +25,7 @@
  * worker is never charged for. Calls stay inside the plan's caps.
  */
 
+import { pickedProvider, type PickedProviders } from "../agents/providers/selection/model-selector.js";
 import { stripLeakedReasoning } from "../agents/leaked-reasoning.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
 import { canonicalizeProviderName, providerRecordKey } from "../agents/providers/provider-identity.js";
@@ -73,7 +74,7 @@ const NOTE_CAP = 6_000;
 // =============================================================================
 
 /** What the writer needs from the provider manager (`ProviderManager` satisfies it). */
-export interface WriterProviderSource {
+export interface WriterProviderSource extends PickedProviders {
   listExecutionCandidates(): ReadonlyArray<{ readonly name: string; readonly defaultModel: string }>;
   listAvailable?(): ReadonlyArray<{ readonly name: string; readonly defaultModel: string }>;
   getProviderByName(name: string, model?: string): IAIProvider | null;
@@ -373,7 +374,9 @@ export class AcceptanceAuthor implements AcceptanceAuthorLike {
       for (const c of usable) {
         if (workers.has(modelId(c.model))) continue;
         const provider = this.materialize(c);
-        if (provider) return { provider, writer: { provider: c.name, model: c.model, independence: "different-model" } };
+        if (!provider) continue;
+        return this.substituted(c, workers)
+          ?? { provider, writer: { provider: c.name, model: c.model, independence: "different-model" } };
       }
     }
     for (const c of usable) {
@@ -616,6 +619,28 @@ export class AcceptanceAuthor implements AcceptanceAuthorLike {
       seen.add(key);
       return true;
     });
+  }
+
+  /**
+   * Another model for the writer picked above, which stays behind it: one with a
+   * strong record over all work that did not work on the milestone. A configured
+   * writer stays as set; a configured provider with no model keeps its seat.
+   */
+  private substituted(picked: Candidate, workers: ReadonlySet<string>): PickedWriter | undefined {
+    if (this.configured?.model) return undefined;
+    const seat = this.configured && providerRecordKey(this.configured.provider);
+    const chosen = pickedProvider(this.providers, {
+      kind: "review",
+      role: "unmeasured",
+      seat: providerRecordKey(picked.name),
+      model: picked.model,
+      held: false,
+      allows: (candidate) => !workers.has(modelId(candidate.model)) && (seat === undefined || candidate.seat === seat),
+    }, []);
+    return chosen && {
+      provider: chosen.provider,
+      writer: { provider: chosen.pick.seat, model: chosen.pick.model, independence: "different-model" },
+    };
   }
 
   /** A bare provider when the manager offers one: a chain could fall over to a worker's model and answer under the writer's name. */

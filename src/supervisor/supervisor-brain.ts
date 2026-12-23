@@ -24,6 +24,7 @@ import { canonicalizeProviderName } from "../agents/providers/provider-identity.
 import { resolveConversationScope } from "../agents/orchestrator-text-utils.js";
 import type { CapabilityMatcher } from "./capability-matcher.js";
 import type { ProviderAssigner } from "./provider-assigner.js";
+import { isCriticalNode } from "./node-model-choice.js";
 import { SupervisorDispatcher } from "./supervisor-dispatcher.js";
 import { ResultAggregator } from "./result-aggregator.js";
 import { createChildBudgetPool } from "../agent-core/control/budget.js";
@@ -569,6 +570,7 @@ export class SupervisorBrain {
       const assignedNodes = this.providerAssigner.assignNodes(
         taggedNodes,
         this.config.diversityCap,
+        context,
       );
       const displayTaskLabels = this.buildDisplayTaskLabels(assignedNodes, visibleGoalTree);
       const visibleAssignedNodes = assignedNodes.map((node) => ({
@@ -690,7 +692,7 @@ export class SupervisorBrain {
       const verificationBudget = results.reduce((sum, result) => sum + Math.max(result.cost, 0), 0);
       const criticalNodeIds = new Set(
         assignedNodes
-          .filter((node) => this.shouldVerifyCriticalNode(node))
+          .filter((node) => isCriticalNode(node))
           .map((node) => String(node.id)),
       );
       const aggregator = new ResultAggregator({
@@ -977,16 +979,6 @@ export class SupervisorBrain {
       }
       this.providerAssigner.recordOutcome(result.provider, [...tags], result.status === "ok");
     }
-  }
-
-  private shouldVerifyCriticalNode(node: TaggedGoalNode): boolean {
-    return /\bcritical\b|\bsecurity\b|\bproduction\b|\breview carefully\b/i.test(node.task)
-      || (
-        node.capabilityProfile.preference === "quality" &&
-        node.capabilityProfile.confidence >= 0.7
-      )
-      || node.capabilityProfile.primary.includes("reasoning")
-      || node.capabilityProfile.primary.includes("vision");
   }
 
   /**

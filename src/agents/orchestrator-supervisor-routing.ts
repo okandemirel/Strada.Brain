@@ -21,6 +21,7 @@ import { TaskClassifier } from "../agent-core/routing/task-classifier.js";
 import { stripVisibleProviderArtifacts } from "./orchestrator-text-utils.js";
 import { seatModelKey } from "./providers/selection/conversation-hold.js";
 import { pickedProvider, type Substitution } from "./providers/selection/model-selector.js";
+import { substitutedReviewer } from "./providers/selection/reviewer-choice.js";
 import { TASK_TYPE_TO_WORKLOAD } from "./providers/selection/model-verdicts.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -718,6 +719,16 @@ export function buildSupervisorRolePrompt(
 }
 
 export function resolveConsensusReviewAssignment(
+  ctx: SupervisorRoutingContext,
+  preferredReviewer: SupervisorAssignment,
+  currentAssignment: SupervisorAssignment,
+  identityKey: string,
+): SupervisorAssignment | null {
+  const routed = routedConsensusReviewer(ctx, preferredReviewer, currentAssignment, identityKey);
+  return routed && substitutedReviewer(ctx, routed, currentAssignment, identityKey, "other-seat");
+}
+
+function routedConsensusReviewer(
   ctx: SupervisorRoutingContext,
   preferredReviewer: SupervisorAssignment,
   currentAssignment: SupervisorAssignment,

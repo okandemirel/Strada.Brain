@@ -4,7 +4,8 @@ import { billedStreamOrChatText } from "../agents/providers/billed-call.js";
 import { canonicalizeProviderName, providerRecordKey } from "../agents/providers/provider-identity.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
 import { recordBareProviderOutcome } from "../agents/orchestrator-runtime-utils.js";
-import { noteNodeVerification } from "../agents/providers/selection/model-verdicts.js";
+import { noteNodeVerification, workerOfRun } from "../agents/providers/selection/model-verdicts.js";
+import { assignmentOf, pickedProvider, type PickedProviders } from "../agents/providers/selection/model-selector.js";
 import { supervisorNodeRunId } from "./node-scope.js";
 import { isReportOnlyRejection } from "./result-aggregator.js";
 import type {
@@ -162,11 +163,14 @@ function chooseVerificationProvider(
   },
   originalProviderName: string,
   identityKey?: string,
-): { providerName: string; model: string; provider: IAIProvider } | null {
+  /** A second seat that may have done the work. */
+  alsoWorked?: string,
+): Reviewer | null {
   // Independence is judged by seat: "anthropic" and "claude" are both
   // canonical names of the one Claude seat, so a node on one spelling was
   // "independently" verified by the other.
   const originalSeat = providerRecordKey(originalProviderName);
+  const otherSeat = alsoWorked === undefined ? originalSeat : providerRecordKey(alsoWorked);
   // THE REVIEWER IS WORK TOO. This pool appended everything with a
   // credential, so the ordinary verifier ran on a provider the operator's
   // strict chain excludes (Codex 2026-09-12 P#1).
@@ -178,7 +182,7 @@ function chooseVerificationProvider(
 
   for (const candidate of candidates) {
     const canonicalName = canonicalizeProviderName(candidate.name) ?? candidate.name;
-    if (!canonicalName || providerRecordKey(canonicalName) === originalSeat || seen.has(canonicalName)) {
+    if (!canonicalName || [originalSeat, otherSeat].includes(providerRecordKey(canonicalName)) || seen.has(canonicalName)) {
       continue;
     }
     seen.add(canonicalName);
@@ -209,6 +213,44 @@ function chooseVerificationProvider(
   return null;
 }
 
+interface Reviewer {
+  readonly providerName: string;
+  readonly model: string;
+  readonly provider: IAIProvider;
+  /** A chosen model with today's reviewer behind it: the reply says which answered. */
+  readonly chosen?: boolean;
+}
+
+/**
+ * Another model for the review, today's reviewer behind it: only with a strong
+ * record over all work, and never on the worker's seat.
+ */
+function chosenReviewer(providerManager: PickedProviders, reviewer: Reviewer, workerSeat: string): Reviewer {
+  const picked = pickedProvider(providerManager, {
+    kind: "review",
+    role: "unmeasured",
+    seat: providerRecordKey(reviewer.providerName),
+    model: reviewer.model || undefined,
+    held: false,
+    allows: (candidate) => candidate.seat !== workerSeat,
+  }, []);
+  return picked
+    ? { providerName: picked.pick.seat, model: picked.pick.model, provider: picked.provider, chosen: true }
+    : reviewer;
+}
+
+/**
+ * The seat whose model did the node's work. The result names the assigned pick;
+ * where a chain fell back, the traced worker is the one that served. With the
+ * served model unknown, what an assigned pick stood in for is not independent either.
+ */
+function workerSeats(node: NodeResult, context: SupervisorContext): { readonly worker: string; readonly also?: string } {
+  const run = supervisorNodeRunId(context, node.nodeId);
+  const served = workerOfRun(run);
+  if (served) return { worker: served.seat };
+  return { worker: node.provider, also: assignmentOf(run)?.baseline.seat };
+}
+
 export function createSupervisorNodeVerifier(
   providerManager: {
     listExecutionCandidates?(identityKey?: string): Array<{ name: string; defaultModel: string }>;
@@ -220,13 +262,15 @@ export function createSupervisorNodeVerifier(
   options: { readonly streamingEnabled?: boolean } = {},
 ): (node: NodeResult, context: SupervisorContext) => Promise<VerificationVerdict> {
   return filingVerdicts(async (node: NodeResult, context: SupervisorContext): Promise<VerificationVerdict> => {
-    let reviewer = chooseVerificationProvider(providerManager, node.provider, context.chatId);
+    const { worker, also } = workerSeats(node, context);
+    let reviewer: Reviewer | null = chooseVerificationProvider(providerManager, worker, context.chatId, also);
+    if (reviewer) reviewer = chosenReviewer(providerManager, reviewer, providerRecordKey(worker));
     let independent = true;
     if (!reviewer) {
       // No OTHER healthy provider: review with the worker's own, in a fresh
       // context, and say so. A skip verified nothing; a same-provider read
       // still catches the obvious, and the verdict carries the caveat.
-      const own = canonicalizeProviderName(node.provider) ?? node.provider;
+      const own = canonicalizeProviderName(worker) ?? worker;
       if (own && ProviderHealthRegistry.getInstance().isAvailable(own)) {
         // Bare, as above: a chain built without the seat it could not create
         // answered under this seat's name.
@@ -270,7 +314,8 @@ export function createSupervisorNodeVerifier(
         { streaming: options.streamingEnabled },
       );
       recordBareProviderOutcome(ProviderHealthRegistry.getInstance(), reviewer.provider, { response }, seat);
-      const parsed = parseSupervisorVerificationVerdict(response.text, reviewer.providerName);
+      const answered = reviewer.chosen ? response.servedBy?.provider : undefined;
+      const parsed = parseSupervisorVerificationVerdict(response.text, answered ?? reviewer.providerName);
       return independent ? parsed : { ...parsed, independent: false };
     } catch (error) {
       // The health gate above sees only what is recorded, and nothing records

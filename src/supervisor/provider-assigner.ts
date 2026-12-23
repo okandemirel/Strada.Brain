@@ -16,6 +16,7 @@ import type {
 import { canonicalizeProviderName } from "../agents/providers/provider-identity.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
 import { FreeSeatsFirst } from "../agent-core/routing/free-seats-first.js";
+import type { NodeChoice, NodeRun } from "./node-model-choice.js";
 
 // =============================================================================
 // PROVIDER DESCRIPTOR
@@ -82,6 +83,8 @@ export class ProviderAssigner {
   constructor(
     providers: readonly ProviderDescriptor[],
     isLive: (providerName: string) => boolean = defaultLiveness,
+    /** Model selection's say on each node's pick (node-model-choice.ts). */
+    private readonly choose?: NodeChoice,
   ) {
     this.providers = providers.map((provider) => ({
       ...provider,
@@ -154,7 +157,12 @@ export class ProviderAssigner {
    * Assign providers to all nodes with diversity enforcement.
    * diversityCap limits the fraction of nodes any single provider can receive.
    */
-  assignNodes(nodes: TaggedGoalNode[], diversityCap: number = DEFAULT_DIVERSITY_CAP): TaggedGoalNode[] {
+  assignNodes(
+    nodes: TaggedGoalNode[],
+    diversityCap: number = DEFAULT_DIVERSITY_CAP,
+    /** The run the nodes belong to; without it no other model is chosen for them. */
+    run?: NodeRun,
+  ): TaggedGoalNode[] {
     if (nodes.length === 0) return [];
 
     // Pre-compute ranked providers for each node
@@ -261,7 +269,8 @@ export class ProviderAssigner {
       }
     }
 
-    return results;
+    const choose = this.choose;
+    return run && choose ? results.map((node) => choose(node, run)) : results;
   }
 
   /**
