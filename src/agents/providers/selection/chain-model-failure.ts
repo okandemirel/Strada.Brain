@@ -3,6 +3,7 @@
  * asked, and which cooldown the seat earned. A leaf beside fallback-chain.ts.
  */
 import type { ProviderHealthRegistry } from "../provider-health.js";
+import { providerRecordKey } from "../provider-identity.js";
 import type { ModelRoster } from "./model-roster.js";
 import { QUOTA_LIMIT_RE } from "../../orchestrator-runtime-utils.js";
 import { QuotaExhaustedError, QUOTA_EXHAUSTED_PHRASE, parseResetDurationMs } from "../../../common/fetch-with-retry.js";
@@ -257,6 +258,9 @@ export function recordClassifiedFailure(
     // is keyed by seat, so one chat's model pick would otherwise walk the seat
     // down the ladder for every chat on its default model.
     onModelMismatch();
+    // The account may have stopped serving it: with the list read again, the
+    // next choice leaves it (design section 6).
+    benches?.stale(providerRecordKey(seatName));
   } else {
     health.recordFailure(seatName, errorMsg);
   }
@@ -301,6 +305,8 @@ export interface ModelBenches {
   benched(seat: string, model: string): boolean;
   failed(seat: string, model: string, failure: NewcomerFailure): void;
   answered(seat: string, model: string): void;
+  /** Read the seat's model list again. */
+  stale(seat: string): void;
 }
 
 /** The benches as the roster keeps them; `listIsStale` reads a seat's list again. */
@@ -312,6 +318,7 @@ export function rosterBenches(
   return {
     benched: (seat, model) => roster.benchedUntil(seat, model, now()) !== undefined,
     answered: (seat, model) => roster.clearStrikes(seat, model),
+    stale: listIsStale,
     failed: (seat, model, failure) => {
       const until = failure.kind === "bench"
         ? roster.bench(seat, model, failure.ms, failure.reason, now())

@@ -86,6 +86,14 @@ describe("a substituted newcomer that fails", () => {
     expect(stale).toEqual([SEAT]);
   });
 
+  it("has the list read again when the seat's own model is not served either", async () => {
+    const chain = new FallbackChainProvider([member(fails(new Error("API error 404: model own-model not found")))], {
+      attemptMeta: [{ provider: SEAT, model: "own-model" }],
+    });
+    await expect(chain.chat("sys", [], [])).rejects.toThrow("not found");
+    expect(stale).toEqual([SEAT]);
+  });
+
   it("is benched by the third empty or broken answer in a row, not the first", async () => {
     const incumbent = member(answers("a"));
     const broken = member(fails(new Error("API error 500: upstream")));
