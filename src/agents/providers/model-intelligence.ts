@@ -35,6 +35,8 @@ import {
   safeTextParse,
 } from "./selection/model-feeds.js";
 import { evidencedPrice, ModelFactsStore } from "./selection/model-facts.js";
+import { seatPrice } from "./selection/seat-price.js";
+import { installModelPriceLookup, type ModelRates } from "../../common/cost-model.js";
 
 // Re-export RefreshResult so existing consumers of this module are unaffected
 export type { RefreshResult } from "./provider-types.js";
@@ -416,6 +418,7 @@ export class ModelIntelligenceService {
   private providerSnapshots: Map<string, ProviderOfficialSnapshot> = new Map();
   private refreshTimer: NodeJS.Timeout | null = null;
   private lastRefreshTimestamp = 0;
+  private uninstallLookups: (() => void) | null = null;
 
   private stmtUpsert!: Database.Statement;
   private stmtGetAll!: Database.Statement;
@@ -460,6 +463,9 @@ export class ModelIntelligenceService {
       this.prepareStatements();
       this.facts.attach(this.db);
       this.loadFromDb();
+      // Self-installed, so no construction site can forget it. The lookup reads
+      // the live facts, so a later refresh reaches providers already built.
+      this.uninstallLookups = installModelPriceLookup((provider, model) => this.getSeatPrice(provider, model));
 
       logger.info("ModelIntelligence initialized", {
         cachedModels: this.models.size,
@@ -494,6 +500,9 @@ export class ModelIntelligenceService {
       logger.warn("ModelIntelligence DB init failed, using hardcoded fallback", {
         error: error instanceof Error ? error.message : String(error),
       });
+      this.uninstallLookups?.();
+      this.uninstallLookups = null;
+      this.facts.detach();
       this.db?.close();
       this.db = null;
       this.models = new Map(HARDCODED_MODELS);
@@ -613,6 +622,11 @@ export class ModelIntelligenceService {
     return undefined;
   }
 
+  /** The price of `model` on the seat that serves it; undefined when unknown (selection/seat-price.ts). */
+  getSeatPrice(seat: string, model: string): ModelRates | undefined {
+    return seatPrice(seat, model, this.facts, HARDCODED_MODELS);
+  }
+
   /** Return all models for a given provider name. */
   getProviderModels(provider: string): ModelInfo[] {
     // Rows are stored under Strada's provider key (see feedProviderKey), so a
@@ -676,6 +690,8 @@ export class ModelIntelligenceService {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
     }
+    this.uninstallLookups?.();
+    this.uninstallLookups = null;
     this.facts.detach();
     this.db?.close();
     this.db = null;

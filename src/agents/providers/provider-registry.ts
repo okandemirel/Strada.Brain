@@ -18,6 +18,7 @@ import { OpenRouterProvider } from "./openrouter.js";
 import { createHash } from "node:crypto";
 import { getLogger } from "../../utils/logger.js";
 import { hasAnthropicSubscriptionCredential, hasOpenAISubscriptionCredential } from "./subscription-credential.js";
+import { recordSeatEndpoint } from "./selection/seat-price.js";
 
 /**
  * Maps provider names to their dedicated class constructors.
@@ -236,6 +237,9 @@ export function createProvider(config: ProviderConfig): IAIProvider {
   if (!config.apiKey) {
     throw new Error(`${preset?.label ?? name} provider requires an API key`);
   }
+
+  // Which feed provider prices this seat depends on where it points.
+  recordSeatEndpoint(name, baseUrl);
 
   // Use dedicated class if available, otherwise fall back to generic OpenAIProvider
   const ProviderClass = PROVIDER_CLASS_MAP[name];

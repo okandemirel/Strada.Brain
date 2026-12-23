@@ -31,6 +31,8 @@ export interface ModelCapabilitySnapshot {
 
 export interface ModelIntelligenceLookup {
   getModelInfo(modelId: string): ModelCapabilitySnapshot | undefined;
+  /** The price on the seat that serves it; a gateway's is not the maker's. */
+  getSeatPrice?(seat: string, model: string): { readonly input: number; readonly output: number } | undefined;
 }
 
 export interface ProviderCapabilitySnapshot {
@@ -419,10 +421,10 @@ export function getProviderIntelligenceSnapshot(
       true,
   } as const;
   const featureTags = buildFeatureTags(providerCapabilities, modelInfo, contextWindow);
-  const economics = {
-    inputPricePerMillion: modelInfo?.inputPricePerMillion,
-    outputPricePerMillion: modelInfo?.outputPricePerMillion,
-  };
+  const seatRates = modelId ? modelIntelligence?.getSeatPrice?.(providerName, modelId) : undefined;
+  const economics = modelIntelligence?.getSeatPrice
+    ? { inputPricePerMillion: seatRates?.input, outputPricePerMillion: seatRates?.output }
+    : { inputPricePerMillion: modelInfo?.inputPricePerMillion, outputPricePerMillion: modelInfo?.outputPricePerMillion };
 
   // Enrich strengths with behavioral profile best workloads
   const strengths = buildStrengths(contextWindow, capabilities, featureTags);

@@ -42,12 +42,32 @@ export const PROVIDER_COSTS: Record<string, { input: number; output: number }> =
 export const DEFAULT_COST = { input: 2.0, output: 10.0 };
 
 /** Where a cost figure's rate came from — so a fallback-priced dollar is never mistaken for a measured one. */
-export type CostRateSource = "table" | "free-model" | "fallback";
+export type CostRateSource = "model" | "table" | "free-model" | "fallback";
 
-export interface ResolvedCostRates {
+/** USD per 1M tokens. */
+export interface ModelRates {
   readonly input: number;
   readonly output: number;
+}
+
+export interface ResolvedCostRates extends ModelRates {
   readonly source: CostRateSource;
+}
+
+/**
+ * The price of one model on one provider, undefined when it is unknown. The
+ * model layer installs it: common may not import agents.
+ */
+export type ModelPriceLookup = (provider: string, model: string) => ModelRates | undefined;
+
+let modelPriceLookup: ModelPriceLookup | undefined;
+
+/** Install the lookup; the returned function removes it unless another has replaced it. */
+export function installModelPriceLookup(lookup: ModelPriceLookup): () => void {
+  modelPriceLookup = lookup;
+  return () => {
+    if (modelPriceLookup === lookup) modelPriceLookup = undefined;
+  };
 }
 
 /** Models whose id declares them free (OpenCode Zen "-free" tier, OpenRouter ":free" variants). */
@@ -87,12 +107,19 @@ export function resolveCostRates(provider: string, model?: string): ResolvedCost
   return { ...DEFAULT_COST, source: "fallback" };
 }
 
-/** The rates resolveCostRates would give from evidence (a "-free" id or the table); null when only the fallback would. */
+/**
+ * The rates resolveCostRates would give from evidence (a "-free" id, the
+ * model's own price, or the table); null when only the fallback would.
+ */
 function knownCostRates(provider: string, model?: string): ResolvedCostRates | null {
   if (model && FREE_MODEL_ID.test(model)) {
     return { input: 0, output: 0, source: "free-model" };
   }
   const table = PROVIDER_COSTS[provider];
+  // A zero table rate is a fact about the account (flat-fee, local), so no model price overrides it.
+  if (table && table.input === 0 && table.output === 0) return { ...table, source: "table" };
+  const own = model ? modelPriceLookup?.(provider, model) : undefined;
+  if (own) return { ...own, source: "model" };
   return table ? { ...table, source: "table" } : null;
 }
 
@@ -121,6 +148,13 @@ export function isFreeSeat(provider: string, model?: string): boolean {
  */
 export function markProviderFlatFee(provider: string): void {
   PROVIDER_COSTS[provider] = { input: 0, output: 0 };
+  flatFeeProviders.add(provider);
+}
+
+const flatFeeProviders = new Set<string>();
+
+export function isFlatFeeProvider(provider: string): boolean {
+  return flatFeeProviders.has(provider);
 }
 
 /**
