@@ -63,6 +63,10 @@ let roster: ModelRoster;
 let records: ModelRecord[];
 let sent: string[];
 let refused: Set<string>;
+/** Models that answer with a server error. */
+let broken: Set<string>;
+/** Answers that ask for a tool before the sub-agent can finish, so its run has another turn. */
+let toolTurns: number;
 const cleanups: Array<() => void> = [];
 
 beforeEach(() => {
@@ -76,14 +80,20 @@ beforeEach(() => {
   records = [];
   sent = [];
   refused = new Set();
+  broken = new Set();
+  toolTurns = 0;
   vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
     const { model } = JSON.parse(String(init?.body)) as { model: string };
     sent.push(model);
     if (refused.has(model)) {
       return new Response(JSON.stringify({ error: { message: "usage quota exceeded" } }), { status: 403 });
     }
+    if (broken.has(model)) {
+      return new Response(JSON.stringify({ error: { message: "upstream fell over" } }), { status: 500, headers: { "retry-after": "0" } });
+    }
+    const call = toolTurns > 0 ? [{ id: `call-${toolTurns--}`, type: "function", function: { name: "lantern_lookup", arguments: "{}" } }] : undefined;
     return new Response(JSON.stringify({
-      choices: [{ index: 0, message: { role: "assistant", content: "The summary is ready." }, finish_reason: "stop" }],
+      choices: [{ index: 0, message: { role: "assistant", content: call ? "" : "The summary is ready.", tool_calls: call }, finish_reason: call ? "tool_calls" : "stop" }],
       usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
     }), { status: 200, headers: { "content-type": "application/json" } });
   }));
@@ -127,7 +137,14 @@ function proven(): void {
   records = [{ seat: SEAT, model: "new-model", kinds: { coordination: verdicts, analysis: verdicts }, pooled: verdicts }];
 }
 
-function manager(tierRouter = new TierRouter(TIERS), providerRouter?: ProviderRouter): DelegationManager {
+const LOOKUP = {
+  name: "lantern_lookup",
+  description: "Read one lantern's stored total.",
+  inputSchema: { type: "object" as const, properties: {} },
+  execute: async () => ({ content: "total: 4" }),
+};
+
+function manager(tierRouter = new TierRouter(TIERS), providerRouter?: ProviderRouter, parentTools: unknown[] = []): DelegationManager {
   const budgetTracker = new AgentBudgetTracker(daemonStorage);
   budgetTracker.initialize();
   const toolRegistry = new ToolRegistry();
@@ -143,7 +160,7 @@ function manager(tierRouter = new TierRouter(TIERS), providerRouter?: ProviderRo
     readOnly: false,
     streamingEnabled: false,
     stradaDeps: { coreInstalled: false, warnings: [] } as never,
-    parentTools: [],
+    parentTools: parentTools as never,
     toolMetadataByName: toolRegistry.getMetadataMap(),
     sharedOrchestratorDeps: { taskConfig: DEFAULT_TASK_CONFIG } as unknown as SharedOrchestratorDeps,
     apiKeys: {},
@@ -165,6 +182,7 @@ async function delegate(sub: DelegationManager, type = "file_summary"): Promise<
     mode: "sync",
     toolContext: { projectPath: join(dir, "project"), workingDirectory: dir, readOnly: false } as never,
   });
+  console.log("SENT", sent.join(","), result.content.slice(0,80));
   expect(result.content).toContain("The summary is ready.");
   return sent.slice(from);
 }
@@ -191,6 +209,20 @@ describe("a delegated sub-agent's model", () => {
     expect(models.slice(0, 2)).toEqual(["new-model", "own-model"]);
     expect(roster.benchedUntil(SEAT, "new-model", Date.now())).toBeDefined();
     expect(ProviderHealthRegistry.getInstance().isAvailable(SEAT)).toBe(true);
+  });
+
+  it("does not go back to a model that just failed its run", async () => {
+    installSelection();
+    proven();
+    broken.add("new-model");
+    toolTurns = 1;
+
+    const models = await delegate(manager(undefined, undefined, [LOOKUP]));
+
+    const answered = models.indexOf("own-model");
+    expect(answered).toBeGreaterThan(0);
+    expect(new Set(models.slice(answered))).toEqual(new Set(["own-model"]));
+    expect(models.length - answered).toBeGreaterThan(1);
   });
 
   it("is a trial newcomer's on every fifth cheap delegation", async () => {

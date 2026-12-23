@@ -32,7 +32,7 @@ import {
   noteNewcomerAnswer,
   noteNewcomerFailure,
 } from "./selection/chain-model-failure.js";
-import { noteMemberFailed } from "./selection/model-selector.js";
+import { failedInConversation, noteMemberFailed } from "./selection/model-selector.js";
 
 /**
  * Check whether a provider error is likely caused by the request itself
@@ -571,7 +571,7 @@ export class FallbackChainProvider implements IAIProvider, IStreamingProvider {
 
       const meta = this.attemptMeta[i];
       const newcomer = meta?.newcomer === true;
-      if (meta?.newcomer && isModelBenched(meta.provider, meta.model)) continue;
+      if (meta?.newcomer && (isModelBenched(meta.provider, meta.model) || failedInConversation(meta.provider, meta.model))) continue;
 
       // Skip providers that are currently unhealthy (cooldown not expired)
       if (!health.isAvailable(provider.name)) {

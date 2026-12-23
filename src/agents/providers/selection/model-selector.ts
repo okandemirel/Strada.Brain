@@ -57,6 +57,8 @@ export class ModelSelector {
   private readonly holds: ConversationHolds<ModelPick>;
   private readonly trials = new TrialCounter();
   private readonly runs = new Map<string, Substitution>();
+  /** seatModelKey of the models that failed an assigned run: it is a conversation of its own. */
+  private readonly runFailures = new Map<string, Set<string>>();
 
   constructor(
     private readonly chooser: Pick<ModelChooser, "choose" | "trial" | "standing" | "stands">,
@@ -68,8 +70,12 @@ export class ModelSelector {
 
   assign(run: string, substitution: Substitution): void {
     this.runs.delete(run);
+    this.runFailures.delete(run);
     this.runs.set(run, { ...substitution, assigned: true });
-    if (this.runs.size > ASSIGNED_RUNS) this.runs.delete(this.runs.keys().next().value!);
+    if (this.runs.size <= ASSIGNED_RUNS) return;
+    const oldest = this.runs.keys().next().value!;
+    this.runs.delete(oldest);
+    this.runFailures.delete(oldest);
   }
 
   assignment(run: string): Substitution | undefined {
@@ -106,13 +112,27 @@ export class ModelSelector {
 
   /** A model failed the running conversation. */
   memberFailed(seat: string, model: string): void {
+    const run = this.assignedRun();
+    if (run !== undefined) {
+      // A node's or sub-agent's failure is its run's, not the chat's that started it.
+      const failed = this.runFailures.get(run) ?? new Set<string>();
+      this.runFailures.set(run, failed.add(seatModelKey(seat, model)));
+      return;
+    }
     const key = conversationKey();
     if (key !== undefined) this.holds.failed(key, seat, model);
   }
 
   failedHere(seat: string, model: string): boolean {
+    const run = this.assignedRun();
+    if (run !== undefined) return this.runFailures.get(run)?.has(seatModelKey(seat, model)) ?? false;
     const key = conversationKey();
     return key !== undefined && this.holds.failedHere(key, seat, model);
+  }
+
+  private assignedRun(): string | undefined {
+    const run = selectionRun()?.taskRunId;
+    return run !== undefined && this.runs.has(run) ? run : undefined;
   }
 
   private explain(request: SubstitutionRequest, baseline: SeatModel, pick: ModelPick | undefined, held: boolean): void {

@@ -44,13 +44,11 @@ export function taskAwareProvider(
   const substitution = options?.pinned === true && !options.substitution?.assigned ? undefined : options?.substitution;
   if (substitution && substitution.pick.seat === primaryName && substitution.pick.model === modelId) {
     const { pick, baseline } = substitution;
-    if (!failedInConversation(pick.seat, pick.model)) {
-      const rest = substitution.assigned ? [] : rankedSeats(router, task, phase, options?.identityKey);
-      return seats.buildPickedProvider?.(pick, baseline, rest) ?? null;
-    }
-    // It failed this conversation: the turn goes to what it stood in for.
-    primaryName = baseline.seat;
-    modelId = baseline.model;
+    const rest = substitution.assigned ? [] : rankedSeats(router, task, phase, options?.identityKey);
+    // It failed this conversation: the turn goes to what it stood in for, as a
+    // chain still, so the reply says which model did the work.
+    const runs = failedInConversation(pick.seat, pick.model) ? { ...baseline, newcomer: false, accountListedModel: false, why: "" } : pick;
+    return seats.buildPickedProvider?.(runs, baseline, rest) ?? null;
   }
 
   // Honor a PINNED strategy (user hard pin, supervisor node pin) exactly: materialize the
