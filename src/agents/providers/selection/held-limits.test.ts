@@ -28,16 +28,23 @@ let records: ModelRecord[];
 
 beforeEach(() => {
   roster = new ModelRoster(":memory:");
-  listed = { alpha: ["base-free"], beta: ["harbor-chat"] };
+  listed = {};
+  relist("alpha", ["base-free"]);
+  relist("beta", ["harbor-chat"]);
   prices = { "base-free": 0, "harbor-chat": 1.75, "harbor-next": 1.75 };
   down = new Set();
   records = [];
 });
 afterEach(() => roster.close());
 
+/** What the account answers with now, as the scheduler takes it into the roster. */
+function relist(seat: string, models: string[]): void {
+  listed[seat] = models;
+  roster.sync(seat, models, 1);
+}
+
 function passed(seat: string, model: string): void {
-  listed[seat]!.push(model);
-  roster.sync(seat, listed[seat]!, 1);
+  relist(seat, [...listed[seat]!, model]);
   roster.record(seat, model, { state: "passed" }, 1);
 }
 
@@ -108,7 +115,7 @@ describe("a held choice", () => {
 
   it("ends when the account stops listing it", () => {
     const chosen = held();
-    listed.beta = ["harbor-chat"];
+    relist("beta", ["harbor-chat"]);
     expect(chat(chosen, "beta", "harbor-chat")).toBeUndefined();
   });
 
@@ -117,7 +124,7 @@ describe("a held choice", () => {
     down.add("alpha");
     const chosen = selector();
     expect(chat(chosen, "beta", "harbor-chat")).toBeUndefined();
-    listed.beta = ["harbor-next"];
+    relist("beta", ["harbor-next"]);
     expect(chat(chosen, "beta", "harbor-chat")).toBe("beta:harbor-next");
   });
 });
@@ -130,7 +137,7 @@ describe("a current model the account no longer serves", () => {
     passed("beta", "harbor-next");
     down.add("alpha");
     expect(picked()).toBeUndefined();
-    listed.beta = ["harbor-next"];
+    relist("beta", ["harbor-next"]);
     expect(picked()).toMatchObject({ model: "harbor-next", why: expect.stringContaining("no longer on the seat's list") });
   });
 
@@ -143,7 +150,7 @@ describe("a current model the account no longer serves", () => {
     passed("beta", "harbor-next");
     down.add("alpha");
     down.add("gamma");
-    listed.beta = ["harbor-next"];
+    relist("beta", ["harbor-next"]);
     try {
       expect(picked({ tier: "cheap" })?.model).toBe("harbor-next");
     } finally {
@@ -157,13 +164,25 @@ describe("a current model the account no longer serves", () => {
     prices["harbor-weak"] = 1;
     proven("beta", "harbor-weak", 0, 6);
     down.add("alpha");
-    listed.beta = ["harbor-next", "harbor-weak"];
+    relist("beta", ["harbor-next", "harbor-weak"]);
     expect(picked()?.model).toBe("harbor-next");
+  });
+
+  it("is not one the list never named, as with an alias of a dated id", () => {
+    passed("beta", "harbor-next");
+    relist("beta", ["harbor-chat-0801", "harbor-next"]);
+    down.add("alpha");
+    expect(picked()).toBeDefined();
+    roster.close();
+    roster = new ModelRoster(":memory:");
+    relist("beta", ["harbor-chat-0801"]);
+    passed("beta", "harbor-next");
+    expect(picked()).toBeUndefined();
   });
 
   it("does not count as a live free seat", () => {
     passed("beta", "harbor-next");
-    listed.alpha = ["other-free"];
+    relist("alpha", ["other-free"]);
     expect(picked({ baseline: { seat: "alpha", model: "base-free" } })).toBeDefined();
   });
 });

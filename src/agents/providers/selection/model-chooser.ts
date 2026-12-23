@@ -69,7 +69,7 @@ export interface ChooserDeps {
   readonly seats: Pick<ProbeSeats, "list">;
   /** The seat's own list. */
   readonly served: (seat: string) => ReadonlyArray<{ readonly id: string; readonly type?: string }>;
-  readonly roster: Pick<ModelRoster, "list" | "benchedUntil">;
+  readonly roster: Pick<ModelRoster, "get" | "list" | "benchedUntil">;
   readonly records: () => readonly ModelRecord[];
   readonly price: (seat: string, model: string) => ModelRates | undefined;
   readonly facts: (seat: string, model: string) => Pick<ModelShapeFacts, "contextWindow" | "supportsVision" | "releaseDate"> | undefined;
@@ -242,9 +242,12 @@ export class ModelChooser {
     return this.deps.served(seat).find((entry) => seatModelKey(seat, entry.id) === key);
   }
 
-  /** The seat's list was read and no longer names this model. */
+  /**
+   * The seat's list named this model and no longer does. A configured name the
+   * list never had (an alias of a dated id, "name" for "name:latest") is served.
+   */
   private gone({ seat, model }: SeatModel): boolean {
-    return this.deps.served(seat).length > 0 && this.listed(seat, model) === undefined;
+    return this.deps.roster.get(seat, model)?.goneAt !== undefined && this.listed(seat, model) === undefined;
   }
 
   /** The owner's own models, then the newcomers that passed the probe and stay inside his limits. */
