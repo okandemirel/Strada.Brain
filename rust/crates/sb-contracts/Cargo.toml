@@ -1,0 +1,16 @@
+[package]
+name = "sb-contracts"
+description = "Shared types and trait interfaces (a generated skeleton until wave W1)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait = "0.1"
+sb-js.workspace = true
+sb-rt.workspace = true
+
+[lints]
+workspace = true
