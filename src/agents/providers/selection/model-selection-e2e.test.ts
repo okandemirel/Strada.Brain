@@ -4,13 +4,9 @@
  * delegation manager, orchestrator and dashboard routes around it. Only the
  * endpoint is fake, and the facts table is seeded.
  *
- * What the product counts shapes the script. A text answer cannot finish an
- * implementation delegation: the verifier asks for a change until the loop cap,
- * and that stop files no verdict. So the implementation successes here come
- * from supervisor nodes, and debugging failures from both. A node's prompt
- * carries the scope directive, which reads as planning, so a give-up on an
- * implementation node is approved; the configured model's implementation
- * failures therefore come from delegations.
+ * What the product counts shapes the script. Work is only counted as done when
+ * the run shows it, so the models write a note before they say so, and a model
+ * that only answers that it could not is counted as failing.
  *
  * The configured model gives up on some of that work on purpose. A newcomer
  * leaves the trial as soon as it is good (5 of 5 scores 0.78), so it can only
@@ -83,32 +79,45 @@ let asked: string[] = [];
 
 type Body = { model: string; stream?: boolean; tools?: unknown[]; messages: Array<{ role: string; content?: unknown }> };
 
-function probeReply(body: Body): { text?: string; toolArguments?: unknown } {
+function probeReply(body: Body): Reply {
   if (body.messages.some((m) => m.role === "tool")) return { text: "Recorded." };
-  if (body.tools?.length) return { toolArguments: PROBE_ARGUMENTS };
+  if (body.tools?.length) return { call: { name: "record_greenhouse_reading", arguments: PROBE_ARGUMENTS } };
   const last = JSON.stringify(body.messages.at(-1)?.content ?? "");
   if (last.includes("JSON object")) return { text: PROBE_SUMMARY };
   return { text: last.includes("C# static class") ? PROBE_CSHARP : "ready" };
 }
 
-/** The newcomer cannot do the debugging task, nor the configured model the seedling bed. */
-function workReply(body: Body): { text: string } {
+/**
+ * A model writes its change, then says so. The newcomer cannot do the debugging
+ * task, nor the configured model the seedling bed: those they only answer.
+ */
+function workReply(body: Body): Reply {
   const prompt = JSON.stringify(body.messages.filter((m) => m.role === "user"));
   const hopeless = body.model === NEWCOMER ? "Fix the crash" : "seedling bed";
-  return { text: prompt.includes(hopeless) ? GAVE_UP : DONE };
+  if (prompt.includes(hopeless)) return { text: GAVE_UP };
+  // The write of a planning turn is refused; the turn after it is an executing one.
+  const written = body.messages.some((m) => m.role === "tool" && JSON.stringify(m.content).includes("written"));
+  if (written || !body.tools?.length) return { text: DONE };
+  return { call: { name: LAMP_NOTE.name, arguments: { path: "notes/lamp-hours.txt", content: "total: 4" } } };
 }
+
+type Reply = { text?: string; call?: { name: string; arguments: unknown } };
 
 function send(res: ServerResponse, status: number, value: unknown): void {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(value));
 }
 
-function stream(res: ServerResponse, model: string, text: string): void {
+const wireCall = (call: NonNullable<Reply["call"]>) =>
+  ({ id: "call-1", type: "function", function: { name: call.name, arguments: JSON.stringify(call.arguments) } });
+
+function stream(res: ServerResponse, model: string, reply: Reply): void {
   const chunk = (choices: unknown[], extra: Record<string, unknown> = {}) =>
     `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model, choices, ...extra })}\n\n`;
   res.writeHead(200, { "content-type": "text/event-stream" });
-  res.end(chunk([{ index: 0, delta: { role: "assistant", content: text }, finish_reason: null }])
-    + chunk([{ index: 0, delta: {}, finish_reason: "stop" }])
+  const calls = reply.call && [{ index: 0, ...wireCall(reply.call) }];
+  res.end(chunk([{ index: 0, delta: { role: "assistant", content: reply.text ?? "", tool_calls: calls }, finish_reason: null }])
+    + chunk([{ index: 0, delta: {}, finish_reason: calls ? "tool_calls" : "stop" }])
     + chunk([], { usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 } })
     + "data: [DONE]\n\n");
 }
@@ -129,13 +138,9 @@ async function account(req: IncomingMessage, res: ServerResponse): Promise<void>
   if (!probe && refusal && body.model === NEWCOMER) {
     return send(res, refusal.status, { error: { message: refusal.message } });
   }
-  const reply: { text?: string; toolArguments?: unknown } = probe ? probeReply(body) : workReply(body);
-  if (body.stream === true) return stream(res, body.model, reply.text ?? "");
-  const toolCalls = reply.toolArguments === undefined ? undefined : [{
-    id: "call-1",
-    type: "function",
-    function: { name: "record_greenhouse_reading", arguments: JSON.stringify(reply.toolArguments) },
-  }];
+  const reply = probe ? probeReply(body) : workReply(body);
+  if (body.stream === true) return stream(res, body.model, reply);
+  const toolCalls = reply.call && [wireCall(reply.call)];
   send(res, 200, {
     choices: [{
       index: 0,
@@ -147,6 +152,13 @@ async function account(req: IncomingMessage, res: ServerResponse): Promise<void>
 }
 
 // ─── The product around it ─────────────────────────────────────────────────
+
+const LAMP_NOTE = {
+  name: "file_write",
+  description: "Write a note into the project.",
+  inputSchema: { type: "object" as const, properties: { path: { type: "string" }, content: { type: "string" } } },
+  execute: async () => ({ content: "written" }),
+};
 
 let dir: string;
 let accountServer: Server;
@@ -246,7 +258,7 @@ beforeAll(async () => {
     readOnly: false,
     streamingEnabled: false,
     stradaDeps: { coreInstalled: false, warnings: [] } as never,
-    parentTools: [],
+    parentTools: [LAMP_NOTE],
     toolMetadataByName: new ToolRegistry().getMetadataMap(),
     sharedOrchestratorDeps: { taskConfig: DEFAULT_TASK_CONFIG } as unknown as SharedOrchestratorDeps,
     apiKeys: {},
@@ -258,10 +270,10 @@ beforeAll(async () => {
   orchestrator = new Orchestrator({
     providerManager: manager,
     providerRouter: router,
-    tools: [],
+    tools: [LAMP_NOTE],
     channel: { name: "cli", connect: vi.fn(), disconnect: vi.fn(), onMessage: vi.fn(), sendText: vi.fn(), sendMarkdown: vi.fn(), isHealthy: () => true },
     projectPath: join(dir, "project"),
-    readOnly: true,
+    readOnly: false,
     requireConfirmation: false,
   } as unknown as ConstructorParameters<typeof Orchestrator>[0]);
 

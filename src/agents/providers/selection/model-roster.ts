@@ -227,6 +227,12 @@ export class ModelRoster {
     })();
   }
 
+  dropVerdict(row: Pick<VerdictRow, "seat" | "model" | "kind" | "run">): void {
+    this.db
+      .prepare("DELETE FROM verdicts WHERE seat = ? AND model = ? AND kind = ? AND run = ?")
+      .run(row.seat, feedModelId(row.seat, row.model), row.kind, row.run);
+  }
+
   /** Newest first: all of them, or those of one (seat, model). */
   verdicts(since: number, seat?: string, model?: string): VerdictRow[] {
     const one = seat !== undefined && model !== undefined;

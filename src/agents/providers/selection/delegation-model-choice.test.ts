@@ -67,6 +67,8 @@ let refused: Set<string>;
 let broken: Set<string>;
 /** Answers that ask for a tool before the sub-agent can finish, so its run has another turn. */
 let toolTurns: number;
+/** What a model that answers says. */
+let answer: string;
 const cleanups: Array<() => void> = [];
 
 beforeEach(() => {
@@ -82,6 +84,7 @@ beforeEach(() => {
   refused = new Set();
   broken = new Set();
   toolTurns = 0;
+  answer = "The summary is ready.";
   vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
     const { model } = JSON.parse(String(init?.body)) as { model: string };
     sent.push(model);
@@ -93,7 +96,7 @@ beforeEach(() => {
     }
     const call = toolTurns > 0 ? [{ id: `call-${toolTurns--}`, type: "function", function: { name: "lantern_lookup", arguments: "{}" } }] : undefined;
     return new Response(JSON.stringify({
-      choices: [{ index: 0, message: { role: "assistant", content: call ? "" : "The summary is ready.", tool_calls: call }, finish_reason: call ? "tool_calls" : "stop" }],
+      choices: [{ index: 0, message: { role: "assistant", content: call ? "" : answer, tool_calls: call }, finish_reason: call ? "tool_calls" : "stop" }],
       usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
     }), { status: 200, headers: { "content-type": "application/json" } });
   }));
@@ -183,7 +186,7 @@ async function delegate(sub: DelegationManager, type = "file_summary"): Promise<
     toolContext: { projectPath: join(dir, "project"), workingDirectory: dir, readOnly: false } as never,
   });
   console.log("SENT", sent.join(","), result.content.slice(0,80));
-  expect(result.content).toContain("The summary is ready.");
+  expect(result.content).toContain(answer);
   return sent.slice(from);
 }
 
@@ -319,6 +322,24 @@ describe("a delegated sub-agent's model", () => {
     refused.add("new-model");
     await delegate(sub);
     expect(filed()).toEqual([`${SEAT}:own-model:analysis:true`, `${SEAT}:new-model:analysis:true`]);
+  });
+
+  it("files a failure when the sub-agent's own answer says the work was not done", async () => {
+    installSelection();
+    proven();
+    answer = "I was unable to complete the task. No files were created.";
+    cleanups.push(installModelVerdicts(new ModelVerdicts(roster, () => true, Date.now)));
+    const seat = { name: SEAT, label: SEAT, defaultModel: "own-model" };
+    const router = new ProviderRouter({
+      listAvailable: () => [seat],
+      listExecutionCandidates: () => [seat],
+      isAvailable: () => true,
+      getActiveInfo: () => ({ providerName: SEAT, model: "own-model" }),
+    } as never, "balanced");
+
+    await delegate(manager(new TierRouter(TIERS), router));
+
+    expect(roster.verdicts(0).map((row) => `${row.model}:${row.success}`)).toEqual(["new-model:false"]);
   });
 
   it("gives a review the reviewing rules: a short strong record takes other work and no review", async () => {

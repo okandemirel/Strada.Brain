@@ -19,6 +19,7 @@ import { MAX_EFFECTIVE_SAMPLES, PROFILE_PRIOR_WEIGHT } from "../dynamic-behavior
 import type { WorkloadType } from "../provider-behavioral-profiles.js";
 import { isChainName, providerRecordKey } from "../provider-identity.js";
 import { DAY_MS, type ModelRoster, type VerdictRow } from "./model-roster.js";
+import type { RunEvidence } from "./run-evidence.js";
 
 /** The kind of work a task is. */
 export const TASK_TYPE_TO_WORKLOAD: Record<TaskType, WorkloadType> = {
@@ -92,6 +93,16 @@ export function judgedOutcome(outcome: PhaseOutcome): boolean | undefined {
   return outcome.source !== "synthesis" || (outcome.telemetry?.outputTokens ?? 0) > 0 ? false : undefined;
 }
 
+/** A reported success of `kind`, held against what the run showed; undefined says nothing. */
+export function judgedSuccess(kind: WorkloadType, evidence: RunEvidence | undefined): boolean | undefined {
+  if (!evidence) return true;
+  if (evidence.admits) return false;
+  // Only work that leaves a change behind can be seen not to have happened.
+  if (kind !== "implementation" && kind !== "debugging") return true;
+  if (evidence.changed === "yes") return true;
+  return evidence.changed === "no" && evidence.claims ? false : undefined;
+}
+
 interface Worker {
   readonly seat: string;
   readonly model: string;
@@ -103,6 +114,8 @@ export class ModelVerdicts {
   private readonly workers = new Map<string, Worker>();
   /** run → the kind of work it was assigned as, where a choice was made for it. */
   private readonly kinds = new Map<string, WorkloadType>();
+  /** run → what it showed when it finished. */
+  private readonly results = new Map<string, RunEvidence>();
 
   constructor(
     private readonly roster: ModelRoster,
@@ -137,16 +150,30 @@ export class ModelVerdicts {
     const exact = this.exactModel(outcome);
     if (success === undefined || !exact || !outcome.taskRunId) return;
     const kind = this.kinds.get(outcome.taskRunId) ?? TASK_TYPE_TO_WORKLOAD[outcome.task.type];
-    this.file({ ...exact, kind, run: outcome.taskRunId, success });
+    const judged = success ? judgedSuccess(kind, this.results.get(outcome.taskRunId)) : false;
+    if (judged !== undefined) this.file({ ...exact, kind, run: outcome.taskRunId, success: judged });
   }
 
-  /** A verifier's pass or fail replaces what the run's worker said of itself. */
+  /** The run finished: successes already filed for it are held against what it showed. */
+  noteRunResult(run: string, evidence: RunEvidence): void {
+    this.results.delete(run);
+    this.results.set(run, evidence);
+    if (this.results.size > REMEMBERED_RUNS) this.results.delete(this.results.keys().next().value!);
+    for (const row of this.roster.verdicts(this.since()).filter((filed) => filed.run === run && filed.success)) {
+      const kind = row.kind as WorkloadType;
+      const judged = judgedSuccess(kind, evidence);
+      if (judged === undefined) this.roster.dropVerdict(row);
+      else if (!judged) this.file({ seat: row.seat, model: row.model, kind, run, success: false });
+    }
+  }
+
+  /** A verifier's pass or fail replaces what the run's worker said of itself; a pass the run itself denies is none. */
   noteVerification(run: string, success: boolean): void {
     const worker = this.workers.get(run);
     if (!worker) return;
     const own = this.roster.verdicts(this.since(), worker.seat, worker.model).filter((row) => row.run === run);
     for (const kind of new Set([worker.kind, ...own.map((row) => row.kind as WorkloadType)])) {
-      this.file({ ...worker, kind, run, success });
+      this.file({ ...worker, kind, run, success: success && (judgedSuccess(kind, this.results.get(run)) ?? true) });
     }
   }
 
@@ -216,5 +243,7 @@ export const noteRunKind = (run: string, kind: WorkloadType): void => safely((ve
 export const workerOfRun = (run: string): { readonly seat: string; readonly model: string } | undefined => active?.workerOf(run);
 export const noteModelTrace = (trace: ExecutionTrace): void => safely((verdicts) => verdicts.noteTrace(trace));
 export const noteModelOutcome = (outcome: PhaseOutcome): void => safely((verdicts) => verdicts.noteOutcome(outcome));
+export const noteRunResult = (run: string, evidence: RunEvidence): void =>
+  safely((verdicts) => verdicts.noteRunResult(run, evidence));
 export const noteNodeVerification = (run: string, success: boolean): void =>
   safely((verdicts) => verdicts.noteVerification(run, success));

@@ -14,6 +14,8 @@
  */
 
 import { getLoggerSafe } from "../../utils/logger.js";
+import { noteRunResult } from "../../agents/providers/selection/model-verdicts.js";
+import { runEvidence } from "../../agents/providers/selection/run-evidence.js";
 import type { TaskAwareOptions } from "../../agents/providers/selection/task-aware-provider.js";
 import type { AgentEngine } from "./agent-engine.js";
 import type { ToolTurnDeps } from "./tool-turn.js";
@@ -605,8 +607,12 @@ export function createAgentCorePort(
           }
         }
       },
-      buildResultProjection: (params: ResultProjectionParams): AgentRunResultProjection =>
-        engine.buildResultProjection(params, ctx()),
+      buildResultProjection: (params: ResultProjectionParams): AgentRunResultProjection => {
+        const projection = engine.buildResultProjection(params, ctx());
+        const run = deps.getTaskExecutionContext()?.taskRunId;
+        if (run) noteRunResult(run, runEvidence(params.final.text ?? "", projection.toolTrace, projection.touchedFiles));
+        return projection;
+      },
     };
     const port: OrchestratorPort = Object.freeze(portImpl);
 

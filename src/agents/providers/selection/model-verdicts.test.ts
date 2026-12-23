@@ -6,7 +6,8 @@ import type { ExecutionPhase, ExecutionTraceSource, PhaseOutcomeStatus } from ".
 import { createLogger } from "../../../utils/logger.js";
 import { buildExecutionTraceRecord, buildPhaseOutcomeRecord, buildPhaseOutcomeTelemetry } from "../../orchestrator-phase-telemetry.js";
 import { DAY_MS, ModelRoster } from "./model-roster.js";
-import { ModelVerdicts, recordOf } from "./model-verdicts.js";
+import { judgedSuccess, ModelVerdicts, recordOf } from "./model-verdicts.js";
+import { runEvidence } from "./run-evidence.js";
 
 const dir = mkdtempSync(join(tmpdir(), "model-verdicts-"));
 beforeAll(() => {
@@ -232,5 +233,79 @@ describe("a run that was chosen for", () => {
     const [record] = verdicts.records();
     expect(Object.keys(record!.kinds)).toEqual(["analysis"]);
     expect(record!.kinds.analysis).toMatchObject({ successes: 0, n: 1 });
+  });
+});
+
+describe("a reported success is held against what the run showed", () => {
+  const read = (report: string, tools: string[] = [], files: string[] = []) =>
+    runEvidence(report, tools.map((toolName) => ({ toolName, success: true })), files);
+  const judged = (report: string, tools: string[] = [], files: string[] = []) =>
+    judgedSuccess("implementation", read(report, tools, files));
+
+  it.each([
+    "I was unable to complete the task. No files were created.",
+    "I could not finish this; I am still blocked. Nothing was written.",
+    "Unable to implement the counter.",
+    "Sayacı tamamlayamadım.",
+  ])("an answer that admits it is a failure, whatever kind of work: %s", (report) => {
+    expect(judged(report)).toBe(false);
+    expect(judgedSuccess("planning", read(report))).toBe(false);
+  });
+
+  it("an admission beside a change and other work reported done is not one", () => {
+    expect(judged("Added the counter. I could not complete the optional chart.", [], ["counter.ts"])).toBe(true);
+  });
+
+  it("an explanation that says what cannot be done admits nothing", () => {
+    expect(read("We cannot call this from a worker thread, so the value is cached.").admits).toBe(false);
+  });
+
+  it("work claimed with nothing changed is a failure; code in the answer is not nothing", () => {
+    expect(judged("The lamp counter total is ready.", ["file_read"])).toBe(false);
+    expect(judged("I wrote it:\n```ts\nconst total = 4;\n```")).toBeUndefined();
+    expect(judged("The counter keeps its total in memory, one per lamp.")).toBeUndefined();
+    expect(judgedSuccess("analysis", read("The lamp counter total is ready."))).toBe(true);
+  });
+
+  it("counts a change, and counts nothing when a shell or engine tool may have made one", () => {
+    expect(judged("The lamp counter total is ready.", ["file_write"])).toBe(true);
+    expect(judged("The lamp counter total is ready.", [], ["counter.ts"])).toBe(true);
+    expect(judged("The lamp counter total is ready.", ["shell_exec"])).toBeUndefined();
+    expect(judged("The lamp counter total is ready.", ["unity_create_scene"])).toBeUndefined();
+    expect(runEvidence("Done.", [{ toolName: "file_write", success: false }], []).changed).toBe("no");
+  });
+
+  const nothing = runEvidence("The lamp counter total is ready.", [], []);
+  const silent = runEvidence("The counter keeps its total in memory.", [], []);
+
+  it("takes back a success filed before the run finished, or one filed after it", () => {
+    const { verdicts, trace, outcome, counts } = setup();
+    trace();
+    outcome();
+    verdicts.noteRunResult("run-1", nothing);
+    expect(counts()).toEqual(one(0, 1));
+
+    verdicts.noteRunResult("run-2", nothing);
+    outcome({ run: "run-2" });
+    expect(counts()).toEqual(one(0, 2));
+  });
+
+  it("drops a success that the run can neither show nor deny, and takes a verifier's word for it", () => {
+    const { verdicts, trace, outcome, counts } = setup();
+    trace();
+    outcome();
+    verdicts.noteRunResult("run-1", silent);
+    expect(counts()).toEqual([]);
+
+    verdicts.noteVerification("run-1", true);
+    expect(counts()).toEqual(one(1, 1));
+  });
+
+  it("a verifier's pass does not stand over a run that claims work it never did", () => {
+    const { verdicts, trace, counts } = setup();
+    trace();
+    verdicts.noteRunResult("run-1", nothing);
+    verdicts.noteVerification("run-1", true);
+    expect(counts()).toEqual(one(0, 1));
   });
 });
