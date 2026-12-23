@@ -25,12 +25,13 @@ use super::unicode::{
 };
 
 /// The most frames the backtracking stack may hold, 16 bytes each. V8 throws
-/// "RangeError: Maximum call stack size exceeded" when its backtracking
-/// stack (64 MB) runs out, which a loop with one choice for each pass does at
-/// about 2^23 passes (8,388,591 for the `.env` patterns). Such a loop takes one
-/// frame for each pass here. Loops with captures take more frames here and give
-/// up sooner than V8 does.
-// Changed for sb-js: upstream has `1 << 22`, half of that depth.
+/// "RangeError: Maximum call stack size exceeded" when its backtracking stack
+/// (64 MB of 4-byte entries) runs out. What a pass of a loop costs there
+/// follows V8's own analysis of the pattern (0, 2 or 5 entries for the literals
+/// measured) and not the frames pushed here, so on inputs of millions of units
+/// some patterns give up here earlier than in Node, and others later or never.
+/// `tests/regex_depth.rs` lists what was measured.
+// Changed for sb-js: upstream has `1 << 22`.
 pub(super) const STACK_LIMIT: usize = 1 << 23;
 
 /// The longest input the matcher accepts (positions are 32-bit).
