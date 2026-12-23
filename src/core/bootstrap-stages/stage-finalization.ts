@@ -1,3 +1,4 @@
+import { chosenProvider } from "../../agents/providers/selection/chosen-provider.js";
 import type * as winston from "winston";
 import type { Config } from "../../config/config.js";
 import type { ProviderManager } from "../../agents/providers/provider-manager.js";
@@ -206,7 +207,7 @@ export function registerDashboardPostBootStage(
     orchestratorSessions: params.orchestrator,
     soulLoader: params.soulLoader,
     configSnapshot: () => flatConfig,
-    llmProvider: params.providerManager.getProvider(''),
+    llmProvider: chosenProvider(params.providerManager, "analysis"),
     providerManager: {
       listAvailable: () => params.providerManager.listAvailable().map((provider) => ({
         ...provider,

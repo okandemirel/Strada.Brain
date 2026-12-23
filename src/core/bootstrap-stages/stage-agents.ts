@@ -1,3 +1,5 @@
+import { chosenTierProvider } from "../../agents/providers/selection/chosen-provider.js";
+import { tierPinned } from "../../agents/providers/selection/delegation-model-choice.js";
 import type * as winston from "winston";
 import type { Config } from "../../config/config.js";
 import type { IChannelAdapter } from "../../channels/channel.interface.js";
@@ -359,7 +361,7 @@ export async function initializeMemoryConsolidationStage(
     heartbeatLoop: Pick<HeartbeatLoop, "setConsolidationEngine">;
     daemonContext: import("../../daemon/daemon-cli.js").DaemonContext;
     /** Resolves memory.consolidation.modelTier to a "provider:model" spec. */
-    tierRouter?: Pick<TierRouter, "resolveProviderSpec">;
+    tierRouter?: Pick<TierRouter, "resolveProviderSpec"> & Partial<Pick<TierRouter, "getOverride">>;
     /** Receives a startup notice the operator must act on. */
     onDegraded?: (notice: string) => void;
   },
@@ -413,11 +415,7 @@ export async function initializeMemoryConsolidationStage(
       const spec = (params.tierRouter?.resolveProviderSpec(modelTier)
         ?? params.config.delegation?.tiers?.[modelTier]
         ?? "").trim();
-      const colon = spec.indexOf(":");
-      const name = colon === -1 ? spec : spec.slice(0, colon);
-      const model = colon === -1 ? undefined : spec.slice(colon + 1) || undefined;
-      return (name ? params.providerManager.getProviderByName(name, model) : null)
-        ?? params.providerManager.getProvider("");
+      return chosenTierProvider(params.providerManager, spec, tierPinned(modelTier, params.tierRouter), "analysis");
     };
 
     const summarizeWithLLM = async (texts: string[]): Promise<{ summary: string; cost: number; model: string }> => {

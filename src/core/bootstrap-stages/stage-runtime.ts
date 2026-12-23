@@ -1,3 +1,4 @@
+import { chosenProvider, chosenVisionProvider } from "../../agents/providers/selection/chosen-provider.js";
 import { supportsRichMessaging } from "../../channels/channel-core.interface.js";
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync, readdirSync } from "node:fs";
 import type { Attachment } from "../../channels/channel-messages.interface.js";
@@ -221,12 +222,12 @@ export async function initializeSessionRuntimeStage(
         if (executionStore) {
           taskExecutionStore = executionStore;
           sessionSummarizer = deps.createSessionSummarizer?.(
-            params.providerManager.getProvider(""),
+            chosenProvider(params.providerManager, "analysis"),
             executionStore,
           );
           if (!sessionSummarizer) {
             const { SessionSummarizer } = await import("../../memory/unified/session-summarizer.js");
-            sessionSummarizer = new SessionSummarizer(params.providerManager.getProvider(""), executionStore);
+            sessionSummarizer = new SessionSummarizer(chosenProvider(params.providerManager, "analysis"), executionStore);
           }
           params.logger.info("SessionSummarizer wired for session-end summarization");
         }
@@ -436,15 +437,14 @@ export async function initializeTaskRuntimeStage(
     }
     campaignManager = new CampaignManager({
       storage: campaignStorage,
-      planner: new CampaignPlanner(params.providerManager.getProvider(""), {
+      planner: new CampaignPlanner(chosenProvider(params.providerManager, "planning"), {
         streamingEnabled: params.config.streamingEnabled,
       }),
       // A provider that claims vision on its OWN capabilities. NEVER
       // getProvider(""): that is the fallback chain, whose vision flag is an
       // OR across members and which strips the image when it routes to a
       // text-only one — "yes I can see", answered blind (audited 2026-09-03).
-      visionProvider: (params.providerManager as { getVisionProvider?: () => { provider: unknown; name: string } | null })
-        .getVisionProvider?.() as never ?? null,
+      visionProvider: chosenVisionProvider(params.providerManager),
       taskManager,
       messenger: makeCampaignMessenger(params.channel, () => { void broadcastBuildStatus(); }),
       // The newest gameplay frame travels with the delivery report when the
@@ -501,7 +501,7 @@ export async function initializeTaskRuntimeStage(
       // The final sprint's suite proof is a run the campaign makes itself,
       // under its own ticket — never the record a sprint left (CMP-8).
       runPlaymodeSuite: params.toolRegistry ? makeRunPlaymodeSuite(params.toolRegistry) : undefined,
-      styleAnalysis: new StyleAnalysis(params.providerManager.getProvider(""), {
+      styleAnalysis: new StyleAnalysis(chosenProvider(params.providerManager, "analysis"), {
         streamingEnabled: params.config.streamingEnabled,
       }),
       // The scope gate. Built whatever the mode: construction

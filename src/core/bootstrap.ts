@@ -99,6 +99,7 @@ import { DaemonStorage } from "../daemon/daemon-storage.js";
 import { wireSpendCounters } from "./bootstrap-spend-counters.js";
 import { keepProfilesFlushed } from "./bootstrap-profile-flush.js";
 import { startModelSelection } from "./model-selection-boot.js";
+import { chosenProvider } from "../agents/providers/selection/chosen-provider.js";
 import { createProjectHistoryRecorder } from "../history/project-history-recorder.js";
 import { UnifiedBudgetManager } from "../budget/unified-budget-manager.js";
 import { ProviderHealthRegistry } from "../agents/providers/provider-health.js";
@@ -1400,7 +1401,7 @@ async function bootstrapImpl(
     initializeGoalContextStage({
       config,
       logger,
-      provider: providerManager.getProvider(""),
+      provider: chosenProvider(providerManager, "planning"),
       identityManager,
     });
   if (goalStorage) {

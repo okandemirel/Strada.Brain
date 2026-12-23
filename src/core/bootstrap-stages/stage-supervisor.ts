@@ -6,6 +6,7 @@ import type { CapabilityTag } from "../../supervisor/supervisor-types.js";
 import { CapabilityMatcher } from "../../supervisor/capability-matcher.js";
 import { ProviderAssigner } from "../../supervisor/provider-assigner.js";
 import type { ProviderDescriptor as SupervisorProviderDescriptor } from "../../supervisor/provider-assigner.js";
+import { supervisorNodeChoice } from "../../supervisor/node-model-choice.js";
 import { SupervisorBrain } from "../../supervisor/supervisor-brain.js";
 import { createSupervisorNodeVerifier } from "../../supervisor/supervisor-verification.js";
 import { ProviderHealthRegistry } from "../../agents/providers/provider-health.js";
@@ -244,7 +245,7 @@ export function initializeSupervisorStage(
     // health registry, so a provider that dies an hour into a run stops being
     // given goals without anything rebuilding these descriptors.
     const providerAssigner = deps.createProviderAssigner?.(descriptors)
-      ?? new ProviderAssigner(descriptors);
+      ?? new ProviderAssigner(descriptors, undefined, supervisorNodeChoice(params.providerManager));
     const verifyNode = createSupervisorNodeVerifier(params.providerManager, {
       streamingEnabled: params.config.streamingEnabled,
     });

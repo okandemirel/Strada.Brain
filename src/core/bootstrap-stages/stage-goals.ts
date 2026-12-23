@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { chosenProvider } from "../../agents/providers/selection/chosen-provider.js";
 import type * as winston from "winston";
 import type { Config } from "../../config/config.js";
 import type { IMemoryManager } from "../../memory/memory.interface.js";
@@ -164,7 +165,7 @@ export async function initializeToolChainStage(
       params.learningEventBus,
       chainConfig,
     );
-    chainSynthesizer.setProvider(params.providerManager.getProvider(""));
+    chainSynthesizer.setProvider(chosenProvider(params.providerManager, "analysis"));
 
     let chainManager: ChainManager | undefined;
     const chainValidator = deps.createChainValidator?.({
