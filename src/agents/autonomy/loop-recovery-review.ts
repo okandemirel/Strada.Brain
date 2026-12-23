@@ -11,6 +11,8 @@ export interface LoopRecoveryReviewDecision {
   readonly recommendedNextAction?: string;
   readonly delegationTask?: string;
   readonly summary?: string;
+  /** The reviewer could not be reached: the decision is the fallback, not a judgement. */
+  readonly reviewUnavailable?: boolean;
 }
 
 export interface LoopRecoveryBrief {

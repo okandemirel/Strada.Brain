@@ -803,7 +803,7 @@ export async function handleInteractiveReflectionDone(
     );
     const continuedState = applyReflectionContinuation(agentState, ctx.responseText);
     const recoveryStatus =
-      loopRecovery?.action === "replan"
+      loopRecovery?.action === "replan" && !loopRecovery.reviewUnavailable
         ? "replanned"
         : loopRecovery?.action === "blocked"
           ? "blocked"

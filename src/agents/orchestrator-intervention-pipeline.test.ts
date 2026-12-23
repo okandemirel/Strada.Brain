@@ -1,4 +1,8 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { createLogger } from "../utils/logger.js";
 import { AgentPhase, createInitialState, transitionPhase } from "./agent-state.js";
 import {
   handleBackgroundLoopRecovery,
@@ -339,6 +343,36 @@ describe("handleBackgroundLoopRecovery", () => {
     const result = await handleBackgroundLoopRecovery(params, deps);
     expect(result.action).toBe("replan");
     expect(result.gate).toContain("[LOOP RECOVERY REQUIRED]");
+  });
+});
+
+describe("a loop review that cannot be reached", () => {
+  it("still replans, and says the replan was not reviewed", async () => {
+    const strategy = makeStrategy();
+    strategy.reviewer.provider.chat.mockRejectedValue(new Error("503 service unavailable"));
+    const tracker = new ControlLoopTracker({
+      sameFingerprintThreshold: 1,
+      staleAnalysisThreshold: 100,
+      hardCapReplan: 99,
+      hardCapBlock: 100,
+    });
+    tracker.incrementTextOnlyGate();
+    const dir = mkdtempSync(join(tmpdir(), "loop-review-outage-"));
+    createLogger("error", join(dir, "test.log"));
+
+    const result = await handleBackgroundLoopRecovery(
+      makeBaseParams({
+        strategy,
+        tracker,
+        availableToolNames: [],
+        progressAssessmentEnabled: false,
+        kind: "verifier_continue",
+      }),
+      makeDeps(),
+    );
+
+    expect(result).toMatchObject({ action: "replan", reviewUnavailable: true });
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 

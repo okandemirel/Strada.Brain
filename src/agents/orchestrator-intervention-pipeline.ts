@@ -103,7 +103,7 @@ export interface VerifierIntervention {
   result: VerifierPipelineResult;
 }
 
-export interface LoopRecoveryIntervention {
+export interface LoopRecoveryIntervention extends Pick<LoopRecoveryReviewDecision, "reviewUnavailable"> {
   action: "none" | "continue" | "replan" | "blocked";
   gate?: string;
   message?: string;
@@ -594,7 +594,7 @@ export async function resolveLoopRecoveryReview(
       provider: reviewer.providerName,
       error: error instanceof Error ? error.message : String(error),
     });
-    return { decision: "replan_local", reason: "Loop recovery review failed; falling back to local replanning." };
+    return { decision: "replan_local", reason: "Loop recovery review failed; falling back to local replanning.", reviewUnavailable: true };
   }
 }
 
@@ -1217,7 +1217,7 @@ async function decideBackgroundLoopRecovery(
   }
 
   return {
-    action: "replan",
+    action: "replan", reviewUnavailable: finalDecision.reviewUnavailable,
     gate: buildLoopRecoveryGate({
       brief,
       decision: finalDecision,

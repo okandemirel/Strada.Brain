@@ -719,7 +719,7 @@ export async function handleInteractiveEndTurn(
       verifierIntervention.gate,
     );
     const status =
-      loopRecovery?.action === "replan"
+      loopRecovery?.action === "replan" && !loopRecovery.reviewUnavailable
         ? "replanned"
         : loopRecovery?.action === "blocked"
           ? "blocked"

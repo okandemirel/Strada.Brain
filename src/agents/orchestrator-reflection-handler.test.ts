@@ -5,6 +5,7 @@ import {
   handleBgReflectionContinue,
   handleInteractiveReflectionReplan,
   handleInteractiveReflectionContinue,
+  handleInteractiveReflectionDone,
   type BgReflectionContext,
   type InteractiveReflectionContext,
 } from "./orchestrator-reflection-handler.js";
@@ -520,5 +521,34 @@ describe("handleInteractiveReflectionContinue", () => {
       // skipLastReflection: lastReflection should NOT be overwritten
       expect(result.newState.lastReflection).toBe(state.lastReflection);
     }
+  });
+});
+
+describe("handleInteractiveReflectionDone: a replan nobody reviewed", () => {
+  it.each([
+    [undefined, "replanned"],
+    [true, "continued"],
+  ])("with reviewUnavailable=%s the turn is recorded %s", async (reviewUnavailable, status) => {
+    const ctx = buildMockInteractiveCtx({
+      responseText: "Done.",
+      controlLoopTracker: {} as unknown as InteractiveReflectionContext["controlLoopTracker"],
+    });
+    const pipeline = await import("./orchestrator-intervention-pipeline.js");
+    vi.spyOn(pipeline, "resolveDraftClarificationIntervention").mockResolvedValueOnce({ kind: "none" } as any);
+    vi.spyOn(pipeline, "resolveVerifierIntervention").mockResolvedValueOnce({
+      kind: "continue",
+      gate: "Verify first.",
+      result: { summary: "unverified" },
+    } as any);
+    vi.spyOn(pipeline, "handleBackgroundLoopRecovery").mockResolvedValueOnce({
+      action: "replan",
+      gate: "[LOOP RECOVERY]",
+      reviewUnavailable,
+    });
+
+    await handleInteractiveReflectionDone(makeReflectingState(), ctx);
+
+    expect(ctx.recordPhaseOutcome).toHaveBeenCalledWith(expect.objectContaining({ status }));
+    vi.restoreAllMocks();
   });
 });
