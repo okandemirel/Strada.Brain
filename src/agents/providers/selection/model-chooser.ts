@@ -83,6 +83,11 @@ interface Candidate extends SeatModel {
   readonly newcomer: boolean;
 }
 
+/** The score a newcomer needs to replace a current model with this record. */
+function barOf(own: VerdictRecord | undefined): number {
+  return (own && own.label !== "unproven" ? own.score : UNPROVEN_SCORE) - NEWCOMER_MARGIN;
+}
+
 export class ModelChooser {
   private readonly freeFirst = new FreeSeatsFirst("model selection");
 
@@ -111,7 +116,7 @@ export class ModelChooser {
       ? verdicts?.label === "good" || verdicts?.label === "strong"
       : verdicts?.label === "strong" && verdicts.n >= UNMEASURED_ROLE_VERDICTS;
     const own = judged(baseline);
-    const ownScore = own && own.label !== "unproven" ? own.score : UNPROVEN_SCORE;
+    const bar = barOf(own);
     const score = (candidate: SeatModel): number => judged(candidate)?.score ?? UNPROVEN_SCORE;
     // A current model the account no longer serves cannot be kept: any model inside the limits takes over.
     const lost = this.gone(baseline);
@@ -124,7 +129,7 @@ export class ModelChooser {
       if (!lost) {
         if (!proven(verdicts)) return false;
         // Another of the owner's own models replaces only a baseline measured weak.
-        if (candidate.newcomer ? verdicts.score < ownScore - NEWCOMER_MARGIN : own?.label !== "weak") return false;
+        if (candidate.newcomer ? verdicts.score < bar : own?.label !== "weak") return false;
       }
       return this.fits(candidate, request, lost);
     });
@@ -183,11 +188,12 @@ export class ModelChooser {
     if (this.deps.limits.pinnedModels(baseline.seat).length > 0) return undefined;
     const records = new Map(this.deps.records().map((record) => [seatModelKey(record.seat, record.model), record]));
     const candidates = this.candidates();
+    const bar = barOf(records.get(seatModelKey(baseline.seat, baseline.model))?.kinds[kind]);
     const waiting = candidates.flatMap((candidate) => {
       const key = seatModelKey(candidate.seat, candidate.model);
       const verdicts = records.get(key)?.kinds[kind];
       if (!candidate.newcomer || key === seatModelKey(baseline.seat, baseline.model) || request.failed?.has(key)) return [];
-      if (!stillOnTrial(verdicts) || !this.fits(candidate, request)) return [];
+      if (!stillOnTrial(verdicts, bar) || !this.fits(candidate, request)) return [];
       const releaseDate = this.deps.facts(candidate.seat, candidate.model)?.releaseDate;
       return [{ ...candidate, verdicts, n: verdicts?.n ?? 0, releaseDate }];
     });

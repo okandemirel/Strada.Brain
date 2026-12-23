@@ -1,13 +1,15 @@
 /**
  * The trial (design section 5): a passed newcomer has no record, so it is tried
  * on low-risk work only. Every fifth low-risk pick of a kind goes to one trial
- * model, until it is weak there or has ten verdicts without becoming good.
+ * model, until its record lets it replace the current model, is weak, is still
+ * mixed after ten verdicts, or holds as many verdicts as a record counts.
  *
- * Only a cheap-tier delegation and a supervisor node that is not critical ask
- * for one. A task run made from a chat message never does: every message is a
+ * Only a cheap-tier delegation and a supervisor node whose task names no risk
+ * ask for one. A task run made from a chat message never does: every message is a
  * task run, so the owner's own "thanks" would reach an unproven model.
  */
 
+import { MAX_EFFECTIVE_SAMPLES } from "../dynamic-behavioral-profiles.js";
 import type { WorkloadType } from "../provider-behavioral-profiles.js";
 import type { VerdictRecord } from "./model-verdicts.js";
 
@@ -26,10 +28,15 @@ export class TrialCounter {
   }
 }
 
-/** Unproven or mixed, with room left. A good one is chosen on its record instead. */
-export function stillOnTrial(verdicts: VerdictRecord | undefined): boolean {
-  if (!verdicts) return true;
-  return verdicts.n < TRIAL_MAX_VERDICTS && (verdicts.label === "unproven" || verdicts.label === "mixed");
+/**
+ * `bar` is the score that lets a newcomer replace the current model. A good one
+ * still under it goes on: a few verdicts cannot reach the score of a long good
+ * record, so ending there would keep every better model out.
+ */
+export function stillOnTrial(verdicts: VerdictRecord | undefined, bar: number): boolean {
+  if (!verdicts || verdicts.label === "unproven") return true;
+  if (verdicts.label === "mixed") return verdicts.n < TRIAL_MAX_VERDICTS;
+  return verdicts.label !== "weak" && verdicts.n < MAX_EFFECTIVE_SAMPLES && verdicts.score < bar;
 }
 
 /** The one with the most verdicts first (finish one before starting the next), newest release on a tie. */

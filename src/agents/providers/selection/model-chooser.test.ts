@@ -351,6 +351,30 @@ describe("the trial", () => {
     expect(tried({ passed: only, records: [record("alpha", "new-cheap", 5, 10)] })).toBeUndefined();
   });
 
+  it.each([[30, 30], [28, 30], [27, 30], [25, 25]])(
+    "keeps trying a good newcomer until it can replace a current model with %i of %i, and then it does",
+    (successes, n) => {
+      const only: Array<[string, string]> = [["alpha", "new-cheap"]];
+      const current = record("alpha", "base-1", successes, n);
+      // A flawless newcomer: tried until it qualifies, chosen from then on.
+      let flawless = 5;
+      for (; flawless < 30; flawless++) {
+        const world: World = { passed: only, records: [current, record("alpha", "new-cheap", flawless, flawless)] };
+        if (picked(world)) break;
+        expect(tried(world), `after ${flawless} of ${flawless}`).toBe("alpha:new-cheap");
+      }
+      expect(flawless).toBeLessThan(30);
+      expect(tried({ passed: only, records: [current, record("alpha", "new-cheap", flawless, flawless)] })).toBeUndefined();
+    },
+  );
+
+  it("ends a good newcomer's trial at thirty verdicts, when more cannot change its record", () => {
+    const only: Array<[string, string]> = [["alpha", "new-cheap"]];
+    const current = record("alpha", "base-1", 30, 30);
+    expect(tried({ passed: only, records: [current, record("alpha", "new-cheap", 24, 29)] })).toBe("alpha:new-cheap");
+    expect(tried({ passed: only, records: [current, record("alpha", "new-cheap", 24, 30)] })).toBeUndefined();
+  });
+
   it("never takes one of the owner's own models, a model over the limits, or a paid one while a free seat is live", () => {
     expect(tried({})).toBeUndefined();
     expect(tried({ passed, settings: { exclude: ["new-*"] } })).toBeUndefined();

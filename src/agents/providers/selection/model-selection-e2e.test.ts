@@ -8,9 +8,8 @@
  * the run shows it, so the models write a note before they say so, and a model
  * that only answers that it could not is counted as failing.
  *
- * The configured model gives up on some of that work on purpose. A newcomer
- * leaves the trial as soon as it is good (5 of 5 scores 0.78), so it can only
- * replace a current model that scores no more than 0.05 above that.
+ * The configured model gives up on some of that work on purpose, so five good
+ * trials are enough for the newcomer to replace it.
  */
 
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
