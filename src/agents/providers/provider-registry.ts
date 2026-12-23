@@ -181,12 +181,16 @@ export function createProvider(config: ProviderConfig): IAIProvider {
   // here, so there is nothing known to lay over it.
   if (name === "openai" && hasOpenAISubscriptionCredential(config)) return provider;
   const claude = name === "claude" || name === "anthropic";
-  const model =
-    config.model
-    ?? (claude ? DEFAULT_CLAUDE_MODEL : name === "ollama" ? "llama3.3" : PROVIDER_PRESETS[name]?.defaultModel ?? "gpt-4o");
+  const model = config.model ?? defaultModelFor(name) ?? "gpt-4o";
   // A Claude id the catalogue does not list runs on a guessed cap; there the stated one replaces it.
   overlayModelShape(provider, name, model, claude && !isListedClaudeModel(model));
   return provider;
+}
+
+/** The model a provider runs when none is configured for it. */
+function defaultModelFor(name: string): string | undefined {
+  if (name === "claude" || name === "anthropic") return DEFAULT_CLAUDE_MODEL;
+  return name === "ollama" ? "llama3.3" : PROVIDER_PRESETS[name]?.defaultModel;
 }
 
 function buildProvider(config: ProviderConfig): IAIProvider {
@@ -320,7 +324,7 @@ export function buildProviderChain(
       providers.push(provider);
       attemptMeta.push({
         provider: trimmed,
-        model: overrides?.models?.[trimmed] ?? PROVIDER_PRESETS[trimmed]?.defaultModel ?? "",
+        model: overrides?.models?.[trimmed] ?? defaultModelFor(trimmed) ?? "",
       });
 
       const preset = PROVIDER_PRESETS[trimmed];
