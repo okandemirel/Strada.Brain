@@ -6,6 +6,7 @@
  * provider for each chat based on user preferences or the system default.
  */
 
+import { pinFor } from "./selection/model-pins.js";
 import { join } from "node:path";
 import type { IAIProvider } from "./provider.interface.js";
 import type { ModelPick, SeatModel } from "./selection/model-chooser.js";
@@ -356,13 +357,11 @@ export class ProviderManager {
 
   private getDefaultModelForProvider(name: string): string {
     const canonicalName = canonicalizeProviderName(name) ?? name.trim().toLowerCase();
-    if (canonicalName === "claude" || canonicalName === "anthropic") {
-      return this.modelOverrides?.[canonicalName] ?? DEFAULT_CLAUDE_MODEL;
-    }
-    if (canonicalName === "ollama") {
-      return this.modelOverrides?.[canonicalName] ?? "llama3.3";
-    }
-    return this.modelOverrides?.[canonicalName] ?? PROVIDER_PRESETS[canonicalName]?.defaultModel ?? "default";
+    const set = this.modelOverrides?.[canonicalName];
+    const model = pinFor(canonicalName, set) ?? set;
+    if (canonicalName === "claude" || canonicalName === "anthropic") return model ?? DEFAULT_CLAUDE_MODEL;
+    if (canonicalName === "ollama") return model ?? "llama3.3";
+    return model ?? PROVIDER_PRESETS[canonicalName]?.defaultModel ?? "default";
   }
 
   private buildPrimaryProvider(name: string, model?: string): IAIProvider | null {
@@ -421,7 +420,7 @@ export class ProviderManager {
       // Route through getDefaultModelForProvider (as the no-preference branch
       // does) so providers without a PROVIDER_PRESETS entry — claude/anthropic/
       // ollama — report their real default instead of the literal "default".
-      model: pref.model ?? this.getDefaultModelForProvider(providerName),
+      model: pinFor(providerName, pref.model) ?? pref.model ?? this.getDefaultModelForProvider(providerName),
       isDefault: false,
       selectionMode: pref.selectionMode,
       executionPolicyNote: pref.selectionMode === "strada-hard-pin"

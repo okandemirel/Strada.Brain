@@ -15,6 +15,7 @@ import { ProviderModelCatalog } from "../agents/providers/provider-model-catalog
 import { createProviderModelCatalogStore } from "../agents/providers/provider-model-catalog-store.js";
 import { loadServedLists } from "../agents/providers/selection/served-list.js";
 import { probeSeats } from "../agents/providers/selection/probe-seats.js";
+import { installModelPins } from "../agents/providers/selection/model-pins.js";
 import { validateConfiguredModel } from "../agents/providers/validate-configured-model.js";
 import { CachedEmbeddingProvider } from "../rag/embeddings/embedding-cache.js";
 import {
@@ -97,6 +98,8 @@ export async function initializeAIProvider(
   config: Config,
   logger: winston.Logger,
 ): Promise<ProviderInitResult> {
+  // Before the first provider is built: MODEL_PINS holds with model selection off too.
+  installModelPins(config.modelSelection?.pins ?? []);
   const apiKeys = collectApiKeys(config);
   const providerCredentials = collectProviderCredentials(config);
   const notices: string[] = [];

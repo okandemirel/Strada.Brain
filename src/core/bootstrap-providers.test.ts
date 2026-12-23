@@ -97,6 +97,7 @@ import {
   applyFlatFeeRates,
 } from "./bootstrap-providers.js";
 import { PROVIDER_COSTS, estimateCost } from "../budget/cost-model.js";
+import { installModelPins, pinFor } from "../agents/providers/selection/model-pins.js";
 import { AppError } from "../common/errors.js";
 import {
   isCurrentChainMemberName,
@@ -170,6 +171,22 @@ describe("bootstrap-providers", () => {
   // ========================================================================
 
   describe("initializeAIProvider — explicit chain", () => {
+    it("holds MODEL_PINS before it builds a provider, with model selection off", async () => {
+      let pinned: string | undefined;
+      mockBuildProviderChain.mockImplementation(() => {
+        pinned = pinFor("gemini", "another-model");
+        return { name: "chain-provider", healthCheck: vi.fn().mockResolvedValue(true) };
+      });
+      mockPreflightResponseProviders.mockResolvedValue({ passedProviderIds: ["gemini"], failures: [] });
+      const modelSelection = { mode: "off", pins: [{ seat: "gemini", model: "pinned-model" }], exclude: [], probesPerDay: 0 };
+      try {
+        await initializeAIProvider(makeConfig({ providerChain: "gemini", modelSelection } as Partial<Config>), logger);
+        expect(pinned).toBe("pinned-model");
+      } finally {
+        installModelPins([]);
+      }
+    });
+
     it("builds a provider chain from configured providerChain", async () => {
       const config = makeConfig({ providerChain: "gemini,deepseek" });
       mockNormalizeProviderNames.mockReturnValue(["gemini", "deepseek"]);

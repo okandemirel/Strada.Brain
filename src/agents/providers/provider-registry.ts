@@ -1,4 +1,5 @@
 import type { IAIProvider } from "./provider.interface.js";
+import { pinFor } from "./selection/model-pins.js";
 import { ClaudeProvider, DEFAULT_CLAUDE_MODEL } from "./claude.js";
 import { OpenAIProvider } from "./openai.js";
 import type { AnthropicAuthMode, OpenAIAuthMode } from "../../config/config.js";
@@ -180,12 +181,15 @@ export type ProviderCredentialMap = Record<string, ProviderCredential | undefine
  * Build a provider from configuration, its request shape narrowed by what is
  * known about the model it will ask for.
  */
-export function createProvider(config: ProviderConfig): IAIProvider {
+export function createProvider(requested: ProviderConfig): IAIProvider {
+  // A pinned seat's model is sent as written, also by a ChatGPT subscription.
+  const pin = pinFor(requested.name, requested.model);
+  const config = pin === undefined ? requested : { ...requested, model: pin, accountListedModel: true };
   const provider = buildProvider(config);
   const { name } = config;
   // A ChatGPT subscription sends its own pinned model, not the one configured
   // here, so there is nothing known to lay over it.
-  if (name === "openai" && hasOpenAISubscriptionCredential(config)) return provider;
+  if (name === "openai" && hasOpenAISubscriptionCredential(config) && pin === undefined) return provider;
   const claude = name === "claude" || name === "anthropic";
   const model = config.model ?? defaultModelFor(name) ?? "gpt-4o";
   // A Claude id the catalogue does not list runs on a guessed cap; there the stated one replaces it.
@@ -332,7 +336,8 @@ export function buildProviderChain(
 
   for (const member of overrides?.members ?? providerNames.map((seat): ChainMember => ({ seat }))) {
     const trimmed = member.seat.trim().toLowerCase();
-    const asked = member.model ?? overrides?.models?.[trimmed];
+    const wanted = member.model ?? overrides?.models?.[trimmed];
+    const asked = pinFor(trimmed, wanted) ?? wanted;
     try {
       const credential = credentials[trimmed] ?? {};
       const provider = createProvider({
