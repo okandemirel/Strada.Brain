@@ -145,6 +145,8 @@ export interface PhaseOutcome {
   readonly chatId?: string;
   readonly taskRunId?: string;
   readonly telemetry?: PhaseOutcomeTelemetry;
+  /** The run stopped to wait for the owner: it says nothing about the model's work. */
+  readonly awaitsOwner?: boolean;
 }
 
 export interface PhaseScore {

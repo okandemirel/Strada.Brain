@@ -176,7 +176,6 @@ import type {
   TaskClassification,
   ExecutionPhase,
   ExecutionTraceSource,
-  PhaseOutcomeStatus,
   PhaseOutcomeTelemetry,
   VerifierDecision,
 } from "../agent-core/routing/routing-types.js";
@@ -2183,18 +2182,7 @@ export class Orchestrator {
     this.engine.recordExecutionTrace(params);
   }
 
-  private recordPhaseOutcome(params: {
-    chatId?: string;
-    identityKey: string;
-    assignment: SupervisorAssignment;
-    phase: ExecutionPhase;
-    status: PhaseOutcomeStatus;
-    task: TaskClassification;
-    source?: ExecutionTraceSource;
-    reason?: string;
-    telemetry?: PhaseOutcomeTelemetry;
-    taskRunId?: string;
-  }): void {
+  private recordPhaseOutcome(params: import("../agent-core/engine/accounting.js").RecordPhaseOutcomeParams): void {
     this.engine.recordPhaseOutcome(params);
   }
 

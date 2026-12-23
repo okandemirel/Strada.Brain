@@ -159,6 +159,7 @@ export function buildPhaseOutcomeRecord(params: {
   telemetry?: PhaseOutcomeTelemetry;
   chatId?: string;
   taskRunId?: string;
+  awaitsOwner?: boolean;
 }): PhaseOutcome {
   // audited 2026-09-02: an approved planning turn served by opencode2 was raising
   // openai's deepPlanning profile because only the assigned name was stamped.
@@ -171,6 +172,7 @@ export function buildPhaseOutcomeRecord(params: {
     phase: params.phase,
     source: params.source ?? resolveExecutionTraceSource(params.assignment),
     status: params.status,
+    awaitsOwner: params.awaitsOwner,
     reason: params.reason ?? params.assignment.reason,
     task: params.task,
     timestamp: params.timestampMs,

@@ -371,6 +371,13 @@ export interface RecordPhaseOutcomeParams {
   task: TaskClassification;
   reason?: string;
   telemetry?: PhaseOutcomeTelemetry;
+  /** The run stopped to wait for the owner. */
+  awaitsOwner?: boolean;
+}
+
+/** A boundary that stops for the owner: a plan to approve, a question, a blocker. */
+export function waitsOnOwner(kind: string): boolean {
+  return kind === "plan_review" || kind === "blocked" || kind === "ask_user";
 }
 
 export interface BuildPhaseOutcomeTelemetryParams {

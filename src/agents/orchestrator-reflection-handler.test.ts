@@ -552,3 +552,42 @@ describe("handleInteractiveReflectionDone: a replan nobody reviewed", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("a reflection that stops to wait for the owner", () => {
+  async function mocks(kind: string) {
+    const pipeline = await import("./orchestrator-intervention-pipeline.js");
+    vi.spyOn(pipeline, "resolveDraftClarificationIntervention").mockResolvedValueOnce({ kind: "none" } as any);
+    vi.spyOn(pipeline, "resolveVerifierIntervention").mockResolvedValueOnce({ kind: "approve", result: { summary: "ok" } } as any);
+    vi.spyOn(pipeline, "resolveVisibleDraftDecision").mockResolvedValueOnce({ kind, visibleText: "Which one?", reason: "asked" } as any);
+  }
+
+  it.each([["ask_user", "blocked", true], ["terminal_failure", "failed", false]])(
+    "records a finished reflection (%s) with whether it waits on the owner",
+    async (kind, status, awaitsOwner) => {
+      const ctx = buildMockInteractiveCtx({ responseText: "Done." });
+      await mocks(kind);
+
+      await handleInteractiveReflectionDone(makeReflectingState(), ctx);
+
+      expect(ctx.recordPhaseOutcome).toHaveBeenCalledWith(expect.objectContaining({ status, awaitsOwner }));
+      vi.restoreAllMocks();
+    },
+  );
+
+  it.each([["ask_user", "blocked", true], ["terminal_failure", "failed", false]])(
+    "records a failure report turned %s with whether it waits on the owner",
+    async (kind, status, awaitsOwner) => {
+      const ctx = buildMockInteractiveCtx({ responseText: "I could not complete the task: the file is missing." });
+      const pipeline = await import("./orchestrator-intervention-pipeline.js");
+      vi.spyOn(pipeline, "resolveVisibleDraftDecision").mockResolvedValueOnce({ kind, visibleText: "Which one?", reason: "asked" } as any);
+      await handleInteractiveReflectionContinue(
+        makeReflectingState(),
+        ctx,
+        buildMockProviderResponse({ toolCalls: [], stopReason: "end_turn", text: ctx.responseText }),
+      );
+
+      expect(ctx.recordPhaseOutcome).toHaveBeenCalledWith(expect.objectContaining({ status, awaitsOwner }));
+      vi.restoreAllMocks();
+    },
+  );
+});

@@ -553,6 +553,7 @@ export async function handleBgEndTurn(
       assignment: ctx.currentAssignment,
       phase: toExecutionPhaseModel(agentState.phase),
       status,
+      awaitsOwner: status === "blocked",
       task: ctx.executionStrategy.task,
       reason: finalBoundary.reason,
       telemetry: ctx.buildPhaseOutcomeTelemetry({
@@ -839,6 +840,7 @@ export async function handleInteractiveEndTurn(
         assignment: ctx.currentAssignment,
         phase: toExecutionPhaseModel(agentState.phase),
         status,
+        awaitsOwner: status === "blocked",
         task: ctx.executionStrategy.task,
         reason: visibilityDecision.reason,
         telemetry: ctx.buildPhaseOutcomeTelemetry({

@@ -81,7 +81,7 @@ function isWork(record: { source: ExecutionTraceSource; role: ExecutionRole; pha
 
 /** Success, failure, or nothing to count. */
 export function judgedOutcome(outcome: PhaseOutcome): boolean | undefined {
-  if (!isWork(outcome)) return undefined;
+  if (!isWork(outcome) || outcome.awaitsOwner) return undefined;
   if (outcome.status === "approved") return true;
   if (outcome.status === "replanned" || outcome.status === "blocked") return false;
   // A synthesis fails either on what the model said or on the call itself (an

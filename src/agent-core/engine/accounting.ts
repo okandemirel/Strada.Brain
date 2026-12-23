@@ -89,6 +89,7 @@ export interface RecordPhaseOutcomeParams {
   reason?: string;
   telemetry?: PhaseOutcomeTelemetry;
   taskRunId?: string;
+  awaitsOwner?: boolean;
 }
 
 export interface RecordMetricEndResult {
@@ -241,6 +242,7 @@ export function recordPhaseOutcome(deps: AccountingDeps, params: RecordPhaseOutc
       assignment: params.assignment,
       phase: params.phase,
       status: params.status,
+      awaitsOwner: params.awaitsOwner,
       task: params.task,
       timestampMs: Date.now(),
       source: params.source,

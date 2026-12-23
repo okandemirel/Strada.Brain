@@ -322,10 +322,20 @@ describe("handleBgEndTurn: a plan held for approval waits on a person", () => {
     vi.spyOn(pipeline, "resolveVerifierIntervention").mockResolvedValueOnce({ kind: "approve", result: { summary: "ok" } } as any);
     const boundary = vi.spyOn(clarification, "decideUserVisibleBoundary");
     for (const kind of kinds) boundary.mockReturnValueOnce({ kind, visibleText: "Plan: three steps." } as any);
-    const result = await handleBgEndTurn(createInitialState(), context());
+    const ctx = context();
+    const result = await handleBgEndTurn(createInitialState(), ctx);
+    recorded = vi.mocked(ctx.recordPhaseOutcome).mock.calls.map(([params]) => params);
     vi.restoreAllMocks();
     return result;
   }
+  let recorded: Array<{ status: string; awaitsOwner?: boolean }> = [];
+
+  it("is recorded as waiting on the owner, which a failure report is not", async () => {
+    await endTurn("final_answer", "plan_review");
+    expect(recorded).toEqual([expect.objectContaining({ status: "blocked", awaitsOwner: true })]);
+    await endTurn("final_answer", "terminal_failure");
+    expect(recorded).toEqual([expect.objectContaining({ status: "failed", awaitsOwner: false })]);
+  });
 
   it.each([["the first boundary", ["plan_review"]], ["the boundary after synthesis", ["final_answer", "plan_review"]]])(
     "at %s",
@@ -342,6 +352,40 @@ describe("handleBgEndTurn: a plan held for approval waits on a person", () => {
 // ─── Interactive End Turn Tests ────────────────────────────────────────────────
 
 describe("handleInteractiveEndTurn", () => {
+  it.each([["ask_user", "blocked", true], ["terminal_failure", "failed", false]])(
+    "records a %s surfaced to the user with whether it waits on the owner",
+    async (kind, status, awaitsOwner) => {
+      const ctx = {
+        chatId: "test-chat",
+        identityKey: "test-user",
+        prompt: "test prompt",
+        responseText: "draft text",
+        executionStrategy: makeMinimalStrategy(),
+        executionJournal: { recordVerifierResult: vi.fn() },
+        selfVerification: makeMinimalSelfVerification(),
+        stradaConformance: {},
+        taskStartedAtMs: Date.now(),
+        currentToolNames: [],
+        currentAssignment: makeMinimalAssignment(),
+        interventionDeps: makeMinimalInterventionDeps(),
+        session: makeMinimalSession(),
+        recordPhaseOutcome: vi.fn(),
+        buildPhaseOutcomeTelemetry: vi.fn(),
+        systemPrompt: "test",
+        defaultLanguage: "en",
+      } as unknown as InteractiveEndTurnContext;
+      const pipeline = await import("./orchestrator-intervention-pipeline.js");
+      vi.spyOn(pipeline, "resolveDraftClarificationIntervention").mockResolvedValueOnce({ kind: "none" } as any);
+      vi.spyOn(pipeline, "resolveVerifierIntervention").mockResolvedValueOnce({ kind: "approve", result: { summary: "ok" } } as any);
+      vi.spyOn(pipeline, "resolveVisibleDraftDecision").mockResolvedValueOnce({ kind, visibleText: "Which one?", reason: "asked" } as any);
+
+      await handleInteractiveEndTurn(createInitialState(), ctx);
+
+      expect(ctx.recordPhaseOutcome).toHaveBeenCalledWith(expect.objectContaining({ status, awaitsOwner }));
+      vi.restoreAllMocks();
+    },
+  );
+
   it("returns done with empty response fallback when responseText is undefined", async () => {
     const agentState = createInitialState();
     const ctx: InteractiveEndTurnContext = {

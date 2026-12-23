@@ -78,6 +78,23 @@ describe("verdicts from the engine to the roster", () => {
     ]);
   });
 
+  it("a stop that waits for the owner reaches no verdict, through the engine", () => {
+    const real = router().real;
+    const deps = { providerRouter: real, resolveTaskRunId: () => "run-owner" } as unknown as AccountingDeps;
+
+    recordPhaseOutcome(deps, {
+      identityKey: "owner",
+      assignment: { providerName: "claude", modelId: "asker-1", role: "executor", reason: "r", provider: { name: "claude" } },
+      phase: "executing",
+      status: "blocked",
+      awaitsOwner: true,
+      task: { type: "debugging", complexity: "moderate", criticality: "medium" },
+    } as unknown as RecordPhaseOutcomeParams);
+
+    expect(real.getRecentPhaseOutcomes(1)[0]).toMatchObject({ status: "blocked", awaitsOwner: true });
+    expect(countsOf("asker-1")).toBe(0);
+  });
+
   it("a node's traced worker and its verification reach the roster together", async () => {
     const context = { chatId: "chat-1", taskRunId: "task-1" } as unknown as SupervisorContext;
     const run = supervisorNodeRunId(context, "node-1");

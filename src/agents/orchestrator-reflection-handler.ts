@@ -52,6 +52,7 @@ import {
 import { shouldSurfaceTerminalFailureFromReflection } from "./orchestrator-runtime-utils.js";
 import {
   pushContinuationMessages,
+  waitsOnOwner,
   type RecordPhaseOutcomeParams,
   type BuildPhaseOutcomeTelemetryParams,
 } from "./orchestrator-loop-shared.js";
@@ -937,6 +938,7 @@ export async function handleInteractiveReflectionDone(
       assignment: ctx.currentAssignment,
       phase: "reflecting",
       status,
+      awaitsOwner: status === "blocked",
       task: ctx.executionStrategy.task,
       reason: visibilityDecision.reason,
       telemetry: ctx.buildPhaseOutcomeTelemetry({
@@ -1056,18 +1058,14 @@ export async function handleInteractiveReflectionContinue(
       // ORC-17: mirror end-turn 4b. The model reported a terminal failure, so
       // the run settles failed (blocked for a gate that waits on the user), not
       // completed; and an empty boundary text still answers the turn.
-      const status =
-        visibilityDecision.kind === "plan_review" ||
-        visibilityDecision.kind === "blocked" ||
-        visibilityDecision.kind === "ask_user"
-          ? "blocked"
-          : "failed";
+      const status = waitsOnOwner(visibilityDecision.kind) ? "blocked" : "failed";
       ctx.recordPhaseOutcome({
         chatId: ctx.chatId,
         identityKey: ctx.identityKey,
         assignment: ctx.currentAssignment,
         phase: "reflecting",
         status,
+        awaitsOwner: status === "blocked",
         task: ctx.executionStrategy.task,
         reason: visibilityDecision.reason,
         telemetry: ctx.buildPhaseOutcomeTelemetry({
