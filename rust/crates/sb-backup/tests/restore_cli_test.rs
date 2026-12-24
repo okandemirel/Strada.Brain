@@ -442,3 +442,33 @@ fn classifies_each_copy_as_verified_mismatch_no_sidecar() {
     let verified = rows.iter().filter(|r| r.state == ChecksumState::Verified);
     assert_eq!(verified.count(), rows.len() - 2);
 }
+
+/// Runs itself again, because the environment is the process's.
+#[test]
+fn unpacks_where_node_keeps_temporary_files() {
+    const NAME: &str = "unpacks_where_node_keeps_temporary_files";
+    if std::env::var_os("SB_BACKUP_CHILD").is_some() {
+        let t = Install::new();
+        let archive = join(&[&t.dest, "any.tar.gz"]);
+        make_dirs(&t.dest);
+        fs::write(&archive, "").unwrap();
+        let (code, output) = restore(&t, &["--archive", &archive]);
+        println!("{code} {output}");
+        return;
+    }
+    // As the original's message has it: the name before the random part is drawn.
+    for name in ["TMP", "TEMP"] {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME, "--nocapture"])
+            .env("SB_BACKUP_CHILD", "1")
+            .env_remove("TMPDIR")
+            .env_remove("TMP")
+            .env(name, "/proc/no-such")
+            .output()
+            .unwrap();
+        let output = String::from_utf8(child.stdout).unwrap();
+        let failure =
+            "ENOENT: no such file or directory, mkdtemp '/proc/no-such/strada-restore-XXXXXX'";
+        assert!(output.contains(failure), "{output}");
+    }
+}

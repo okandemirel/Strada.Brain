@@ -196,16 +196,14 @@ impl WorkDir {
     /// `mkdtempSync(path.join(tmpdir(), "strada-restore-"))`.
     fn make() -> Result<WorkDir, Error> {
         use std::os::unix::fs::DirBuilderExt;
-        let tmp = std::env::var("TMPDIR").ok().filter(|t| !t.is_empty());
-        let tmp = tmp.unwrap_or_else(|| "/tmp".to_owned());
-        let dir = path::join(&[
-            &tmp,
-            &format!("strada-restore-{}", fs_safety::random_hex(3)),
-        ]);
+        let given = |name: &&str| std::env::var(name).ok().filter(|t| !t.is_empty());
+        let tmp = ["TMPDIR", "TMP", "TEMP"].iter().find_map(given);
+        let prefix = path::join(&[tmp.as_deref().unwrap_or("/tmp"), "strada-restore-"]);
+        let dir = format!("{prefix}{}", fs_safety::random_hex(3));
         std::fs::DirBuilder::new()
             .mode(0o700)
             .create(&dir)
-            .map_err(|e| Error::system(&e, &format!("mkdtemp '{dir}'")))?;
+            .map_err(|e| Error::system(&e, &format!("mkdtemp '{prefix}XXXXXX'")))?;
         Ok(WorkDir(dir))
     }
 }
@@ -358,7 +356,7 @@ fn print_plan(
     emit: &mut Emit<'_>,
 ) -> Result<(), Error> {
     let place = |root: &str, relative: &str| -> Result<String, Error> {
-        let dir = root_dir(roots, manifest, root, "path")?;
+        let dir = root_dir(Some(roots), manifest, root, "path")?;
         Ok(match dir.filter(|d| !d.is_empty()) {
             Some(dir) => path::join(&[&dir, relative]),
             None => format!("? (no directory for root \"{root}\")"),

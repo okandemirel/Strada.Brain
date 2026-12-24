@@ -35,6 +35,13 @@ pub struct RestoreOptions<'a> {
     pub allow_attached_users: bool,
 }
 
+impl RestoreOptions<'_> {
+    /// `opts.roots`, which the command line leaves out when it is empty.
+    pub(crate) fn overrides(&self) -> Option<&[(String, String)]> {
+        (!self.roots.is_empty()).then_some(&self.roots)
+    }
+}
+
 /// One file put back.
 #[derive(Clone, Debug)]
 pub struct Restored {
@@ -89,22 +96,21 @@ fn inherited(name: &str) -> &'static str {
 }
 
 /// `opts.roots?.[root] ?? manifest.roots[root]`. `argument` names the parameter of `path` that
-/// an inherited member would be handed to.
+/// an inherited member would be handed to; one in `overrides` hides the manifest's own root.
 pub(crate) fn root_dir(
-    overrides: &[(String, String)],
+    overrides: Option<&[(String, String)]>,
     manifest: &Manifest,
     name: &str,
     argument: &str,
 ) -> Result<Option<String>, Error> {
-    let found = overrides.iter().find(|(n, _)| n == name);
-    let found = found
-        .map(|(_, dir)| dir.as_str())
-        .or_else(|| manifest.root(name));
-    if let Some(dir) = found {
-        return Ok(Some(dir.to_owned()));
+    let mut given = overrides.unwrap_or_default().iter();
+    if let Some((_, dir)) = given.find(|(n, _)| n == name) {
+        return Ok(Some(dir.clone()));
     }
-    if !PROTOTYPE_MEMBERS.contains(&name) {
-        return Ok(None);
+    let recorded = manifest.root(name);
+    let hidden = overrides.is_some() || recorded.is_none();
+    if !hidden || !PROTOTYPE_MEMBERS.contains(&name) {
+        return Ok(recorded.map(str::to_owned));
     }
     let what = match inherited(name) {
         "function" => format!("function {name}"),
@@ -133,7 +139,7 @@ pub fn restore_runtime_data(
     let mut maintenance_dir = options.maintenance_dir.clone();
     for name in [STRADA_HOME_ROOT_NAME, USER_HOME_ROOT_NAME, MEMORY_ROOT_NAME] {
         if maintenance_dir.is_none() {
-            maintenance_dir = root_dir(&options.roots, &manifest, name, "path")?;
+            maintenance_dir = root_dir(options.overrides(), &manifest, name, "path")?;
         }
     }
     let Some(maintenance_dir) =

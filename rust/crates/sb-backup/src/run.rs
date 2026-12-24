@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sb_js::json::Value;
 use sb_js::number::number_to_string;
 use sb_js::path;
-use sb_sqlite::{Db, all, get, open_existing_database, pragma};
+use sb_sqlite::{Db, all, buffer_bytes, get, open_existing_database, pragma};
 use sb_values::spool::PENDING_ATTACHMENT_DIR;
 
 use crate::fs_safety::{self, file_sha256, resolve, stat};
@@ -186,8 +186,8 @@ pub fn backup_runtime_data(db: &Db, options: &BackupOptions) -> Result<BackupRun
 
 /// Bytes a row of a copied database names, which have to travel with it.
 struct RequiredBlob {
-    /// The path the row names; `None` when the column does not hold text.
-    source: Option<String>,
+    /// The path the row names.
+    source: Value,
     token: Value,
     bytes: Value,
     sha256: Value,
@@ -241,10 +241,7 @@ fn required_retained_attachments(db: &Db, file: &str) -> Result<Vec<RequiredBlob
         Ok(all(&connection, &sql, &[])?
             .iter()
             .map(|row| RequiredBlob {
-                source: row
-                    .get("path")
-                    .and_then(Value::as_str)
-                    .map(|s| s.to_string_lossy()),
+                source: field(row, "path"),
                 token: field(row, "token"),
                 bytes: field(row, "byte_size"),
                 sha256: field(row, "checksum"),
@@ -259,16 +256,20 @@ fn shown(value: &Value) -> String {
         Value::Null => "null".to_owned(),
         Value::Number(n) => number_to_string(*n),
         Value::String(s) => s.to_string_lossy(),
-        _ => "[object Object]".to_owned(),
+        buffer => String::from_utf8_lossy(&buffer_bytes(buffer).unwrap_or_default()).into_owned(),
     }
 }
 
-/// The path a row names, which `path.resolve` refuses when it is not text.
-fn row_path(required: &RequiredBlob) -> Result<&str, Error> {
-    required
-        .source
-        .as_deref()
-        .ok_or_else(|| Error::Type("The \"paths[0]\" argument must be of type string".to_owned()))
+/// The path a row names, which `path` refuses as its `argument` when it is not text.
+pub(crate) fn row_path(path: Option<&Value>, argument: &str) -> Result<String, Error> {
+    let received = match path {
+        Some(Value::String(text)) => return Ok(text.to_string_lossy()),
+        Some(Value::Number(n)) => format!("type number ({})", number_to_string(*n)),
+        _ => "an instance of Buffer".to_owned(),
+    };
+    Err(Error::Type(format!(
+        "The \"{argument}\" argument must be of type string. Received {received}"
+    )))
 }
 
 /// The file holding a required blob's bytes: at the name the row gives, or still in the
@@ -316,7 +317,8 @@ fn capture_required_blobs(
             continue;
         }
         for required in required_retained_attachments(db, destination)? {
-            let source = row_path(&required)?;
+            let source = row_path(Some(&required.source), "paths[0]")?;
+            let source = source.as_str();
             if captured.contains(&resolve(source)) {
                 continue;
             }

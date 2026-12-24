@@ -12,7 +12,7 @@ use super::plan::{Item, Plan};
 use super::{PROTOTYPE_MEMBERS, RestoreOptions};
 use crate::Error;
 use crate::fs_safety::{self, random_hex, stat};
-use crate::run::{attachment_columns, copy_runtime_blob};
+use crate::run::{attachment_columns, copy_runtime_blob, row_path};
 use crate::sqlite_copy::{backup_sqlite_database, on_db, remove_sidecars};
 
 pub(super) struct Staged {
@@ -78,12 +78,8 @@ fn rebase_retained_attachment_paths(
             let update = "UPDATE web_attachments SET path = ? WHERE token = ?";
             sb_sqlite::check(&connection, update)?;
             for row in rows {
-                let Some(found) = row.get("path").and_then(Value::as_str) else {
-                    return Err(Error::Type(
-                        "The \"to\" argument must be of type string".to_owned(),
-                    ));
-                };
-                let inside = fs_safety::relative(&from, &found.to_string_lossy());
+                let found = row_path(row.get("path"), "to")?;
+                let inside = fs_safety::relative(&from, &found);
                 // A reference to the caller's own file is not ours to move.
                 if inside.is_empty() || fs_safety::leaves(&inside) {
                     continue;
@@ -105,8 +101,11 @@ fn inherited_rebaser(name: &str) -> Result<(), Error> {
         return Ok(());
     }
     match name {
-        "constructor" | "toString" => Ok(()),
+        "constructor" | "isPrototypeOf" | "toString" => Ok(()),
         "__proto__" => Err(Error::Type("rebase is not a function".to_owned())),
+        "toLocaleString" => Err(Error::Type(
+            "Object.prototype.toLocaleString called on null or undefined".to_owned(),
+        )),
         _ => Err(Error::Type(
             "Cannot convert undefined or null to object".to_owned(),
         )),

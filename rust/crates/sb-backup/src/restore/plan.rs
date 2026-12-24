@@ -161,7 +161,7 @@ fn destination_keys(target: &str) -> Result<Vec<String>, Error> {
 
 impl Planner<'_, '_> {
     fn root_path(&self, name: &str) -> Result<Option<String>, Error> {
-        root_dir(&self.options.roots, self.manifest, name, "paths[0]")
+        root_dir(self.options.overrides(), self.manifest, name, "paths[0]")
     }
 
     fn no_directory(root: &str) -> String {

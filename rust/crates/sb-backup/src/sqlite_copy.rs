@@ -38,6 +38,8 @@ fn transfer(source: &Connection, destination: &str) -> Result<(), Error> {
     }
     let is_new = !exists(destination);
     let mut target = open_backup_destination(destination)?;
+    // The file SQLite opened: the end of a link, or the name up to a NUL.
+    let opened = target.path().unwrap_or_default().to_owned();
     let mut done = false;
     let outcome = Backup::new(source, &mut target)
         .map_err(Error::from)
@@ -61,7 +63,7 @@ fn transfer(source: &Connection, destination: &str) -> Result<(), Error> {
         });
     drop(target);
     if is_new && !done {
-        let _ = std::fs::remove_file(destination);
+        let _ = std::fs::remove_file(opened);
     }
     outcome
 }

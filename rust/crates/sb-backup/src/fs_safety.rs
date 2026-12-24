@@ -3,10 +3,10 @@
 
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
-use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
+use std::fs::{self, File, Metadata, OpenOptions, Permissions};
 use std::hash::BuildHasher;
-use std::io::{self, Read};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::io::{self, Read, Write};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -16,10 +16,17 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 
 fn on_path(error: &io::Error, syscall: &str, file: &str) -> Error {
+    if file.contains('\0') {
+        return Error::null_byte_path("path", file);
+    }
     Error::system(error, &format!("{syscall} '{file}'"))
 }
 
 fn on_two(error: &io::Error, syscall: &str, from: &str, to: &str) -> Error {
+    // Only a copy is reached with a NUL, and only in its destination.
+    if to.contains('\0') {
+        return Error::null_byte_path("dest", to);
+    }
     Error::system(error, &format!("{syscall} '{from}' -> '{to}'"))
 }
 
@@ -98,12 +105,8 @@ pub(crate) fn realpath(p: &str) -> Result<String, Error> {
 
 /// `mkdirSync(dir, { recursive: true, mode })`: the mode is of every directory it makes.
 pub(crate) fn make_dirs_with_mode(dir: &str, mode: u32) -> Result<(), Error> {
-    let made = DirBuilder::new().recursive(true).mode(mode).create(dir);
-    match made {
-        Ok(()) => Ok(()),
-        // The default-mode call fails the same way, and words it as Node does.
-        Err(_) => sb_sqlite::make_dirs(dir),
-    }
+    sb_log::node_fs::make_dirs_with_mode(Path::new(dir), mode)
+        .map_err(|e| on_path(&e, "mkdir", dir))
 }
 
 pub(crate) fn chmod(p: &str, mode: u32) -> Result<(), Error> {
@@ -151,6 +154,12 @@ pub(crate) fn remove(p: &str) -> Result<(), Error> {
     match fs::symlink_metadata(p) {
         Err(e) if gone(&e) => return Ok(()),
         Err(e) => return Err(on_path(&e, "lstat", p)),
+        Ok(found) if found.is_dir() => {
+            return Err(Error::System {
+                code: "ERR_FS_EISDIR".to_owned(),
+                message: format!("Path is a directory: rm returned EISDIR (is a directory) {p}"),
+            });
+        }
         Ok(_) => {}
     }
     match fs::remove_file(p) {
@@ -160,7 +169,9 @@ pub(crate) fn remove(p: &str) -> Result<(), Error> {
 }
 
 pub(crate) fn write(p: &str, content: &str) -> Result<(), Error> {
-    fs::write(p, content).map_err(|e| on_path(&e, "open", p))
+    let mut file = File::create(p).map_err(|e| on_path(&e, "open", p))?;
+    file.write_all(content.as_bytes())
+        .map_err(|e| Error::system(&e, "write"))
 }
 
 /// `readFileSync(p)`.

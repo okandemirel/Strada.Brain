@@ -23,6 +23,16 @@ const attachments = (rows: string[]): Step => [
     ...rows.map((values) => `INSERT INTO web_attachments VALUES (${values})`),
   ],
 ];
+/** The table as SQLite lets anyone make it: no column has a type. */
+const untyped = (...rows: string[]): Step => [
+  "db",
+  "memory/web-attachments.db",
+  [
+    "DROP TABLE IF EXISTS web_attachments",
+    "CREATE TABLE web_attachments (token, path, retained)",
+    ...rows.map((values) => `INSERT INTO web_attachments VALUES (${values})`),
+  ],
+];
 const SPOOL = "memory/web-attachment-blobs/web-attachments";
 // sha256 of "staged bytes"
 const STAGED = "a9228f1bda65e64e61f866520f7439e2e7a549dd27b47abf29e1b76dbb93b404";
@@ -335,5 +345,44 @@ export const scenarios: [string, Step[]][] = [
   [
     "under a narrow umask",
     [["umask", 0o077], db("memory/a.db"), ["file", `${SPOOL}/x`, "x"], BACKUP, restore(...INTO), ["tree", "out"], ["tree", "new"]],
+  ],
+  ["a copy's place taken by a directory", [db("memory/a.db"), ["dir", "out/memory/a.db/x"], BACKUP, ["tree", "out"]]],
+  ["a sidecar's place taken by a directory", [db("memory/a.db", 1, "delete"), ["dir", "out/memory/a.db-shm"], BACKUP, ["tree", "out"]]],
+  [
+    "a copy that fails through a link",
+    [["file", "memory/bad.db", "not a database at all"], ["dir", "aside"], ["link", "out/memory/bad.db", "aside/x.db"], BACKUP, ["tree", "out"], ["tree", "aside"]],
+  ],
+  ["a full disk under the manifest", [...small, ["link", "out/databases.manifest.json", "/dev/full"], BACKUP]],
+  ...["x'0102'", "5", "5.5"].map((path): [string, Step[]] => [
+    `a row whose path is ${path}`,
+    [
+      untyped(`'t', ${path}, 1`), BACKUP, untyped("'t', '/x', 1"), BACKUP,
+      ["db", "out/memory/web-attachments.db", [`UPDATE web_attachments SET path = ${path}`]], restore(...INTO), ["tree", "new"],
+    ],
+  ]),
+  [
+    "rows whose token is not text",
+    [
+      ["file", `${SPOOL}/a`, "x"], untyped(`x'6869', '$T/${SPOOL}/a', 1`, `7, '$T/${SPOOL}/a', 1`), BACKUP, restore(...INTO), ["tree", "new"],
+      ["rm", `${SPOOL}/a`], backup("--allow-missing-blobs"), BACKUP, ["tree", "out"],
+    ],
+  ],
+  edited("name with a NUL", ["databases", 0, "relative"], "ta\0sks.db"),
+  edited("directory with a NUL", ["databases", 0, "relative"], "me\0mory/tasks.db"),
+  edited("root with a NUL", ["roots", "memory"], "$T/me\0mory"),
+  edited("home with a NUL", ["roots", "strada-home"], "$T/ho\0me"),
+  edited("link with a NUL", ["databases", 0, "links"], [{ root: "memory", relative: "l\0k", source: "/s" }]),
+  [
+    "a blob with a NUL",
+    [["file", `${SPOOL}/a`, "x"], BACKUP, ["edit", "out", ["blobs", 0, "relative"], "q\0b"], restore(), ["tree", "memory"]],
+  ],
+  ...["isPrototypeOf", "toLocaleString"].map((name) => edited(`file named ${name}`, ["databases", 0, "relative"], name)),
+  [
+    "a listed root named like a member",
+    [
+      ...small, ["file", `${SPOOL}/a`, "x"], BACKUP, ["edit", "out", ["roots", "toString"], "$T/listed"],
+      ["edit", "out", ["blobs", 0, "root"], "toString"], restore(), restore("--memory-root", "$T/new"), ["tree", "listed"],
+      ["edit", "out", ["databases", 0, "root"], "toString"], restore(),
+    ],
   ],
 ];
