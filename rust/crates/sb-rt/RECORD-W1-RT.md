@@ -12,14 +12,14 @@ Base: `origin/feat/rust-port` at 2c8447e. Rust paths are under `rust/crates/sb-r
 | `agents/multi/project-mutation-queue.ts` (45) | `agents/multi/project_mutation_queue.rs` (62) |
 | `channels/single-flight-cache.ts` (39) | `channels/single_flight_cache.rs` (92) |
 | `common/asking-a-person.ts` (63) | `common/asking_a_person.rs` (134) |
-| `common/atomic-file.ts` (152) | `common/atomic_file.rs` (194), `common/rename.rs` (86, the rename the tests stand in) |
+| `common/atomic-file.ts` (152) | `common/atomic_file.rs` (201), `common/rename.rs` (86, the rename the tests stand in) |
 | `common/lru-cache.ts` (66) | `common/lru_cache.rs` (52) |
 | `common/path-containment.ts` (46) | `common/path_containment.rs` (68) |
 | `common/project-write-lock.ts` (396) | `common/project_write_lock.rs` (444) |
 | `common/strada-home-entry.ts` (63) | `common/strada_home_entry.rs` (71) |
 | `common/stream-reader.ts` (17) | none, see below |
 | `core/process-start-time.ts` (92) | `core/process_start_time.rs` (159) |
-| `learning/run-provenance.ts` (77) | `learning/run_provenance.rs` (90) |
+| `learning/run-provenance.ts` (77) | `learning/run_provenance.rs` (71) |
 | `memory/unified/hnsw-write-mutex.ts` (40) | `memory/unified/hnsw_write_mutex.rs` (50) |
 | `vault/async-lock.ts` (51) | `vault/async_lock.rs` (74) |
 
@@ -35,7 +35,8 @@ Base: `origin/feat/rust-port` at 2c8447e. Rust paths are under `rust/crates/sb-r
 
 - `sb-js`: `path::relative`, and a new `path::win32` module (`is_absolute`, `resolve`, `relative`),
   following Node 26.
-- `sb-log`: `node_fs` names `ENOTEMPTY` and `EXDEV`.
+- `sb-log`: `node_fs` names `ENOTEMPTY` and `EXDEV`, and has the text for a path with a NUL in it
+  (`null_byte_path`), which `sb-sqlite` had and now takes from there.
 - Workspace dependency `thiserror`. `sb-rt` now depends on `getrandom`, `hashlink`, `sb-log`,
   `thiserror`.
 
@@ -44,7 +45,10 @@ Base: `origin/feat/rust-port` at 2c8447e. Rust paths are under `rust/crates/sb-r
 - `all`, `try_all`: `Promise.all` over `Task`; the other tasks keep running after a failure.
 - `ambient_scope`: the synchronous form of `AsyncLocalStorage.run`.
 - `set_interval` and `TimerHandle` (`clear`, `unref`): a self-re-arming timer in the kernel's timer
-  list. An unref'd timer does not keep a run alive.
+  list. `idle` does not wait for an unref'd timer; a run ends when its main task does, whatever
+  timers are left.
+- A timer that is cleared leaves the timer lists as Node 26 does: its empty list goes with it,
+  also when its own callback clears it, unless the timer was unref'd.
 - `use_virtual_time`, `date_now`, `process_uptime`.
 
 ## Await points
@@ -71,17 +75,26 @@ Every async function, with the original's awaits and the port's in the same orde
   can in Node. `writeFileAtomic` and `moveAsideCorruptFile` await `renameWithRetry` directly, not
   through `start`.
 - A failing `close` is not reported.
+- On Windows `node_fs::reason` knows no code names, so there no rename counts as transient and is
+  tried again, and a lock that vanished during a release counts as contended. To solve before a
+  Windows build.
+- A relative project root when the current folder cannot be read is taken from `/`
+  (`safe_current_working_directory`), where `resolve` in the original can throw.
 - `SingleFlightCache::run` takes a `produce` that returns a `Result`, which stands for a synchronous
   throw.
 
 ## Proof
 
-- Recorder `rust/fixtures/sb-rt/record-w1.ts`, run with Node 26.15.0. `w1.json` (1472 cases) and
-  `w1.linux.json` (232) were recorded before and while porting; `w1-heldout.json` (1472) and
-  `w1-heldout.linux.json` (232) with `SB_SEED=5150` after the port. Replayed by
+- Recorder `rust/fixtures/sb-rt/record-w1.ts`, run with Node 26.15.0. `w1.json` (1476 cases) and
+  `w1.linux.json` (232) were recorded before and while porting; `w1-heldout.json` (1476) and
+  `w1-heldout.linux.json` (232) with `SB_SEED=5150` after the port. The check of the port added
+  four cases to the first and the third, and the error code to the `atomic` ones. Replayed by
   `tests/w1_replay.rs`.
 - The tests of the unit's test files are listed by name in `rust/fixtures/sb-rt/ported-tests.txt`.
   Left there with reasons: `stream-reader.test.ts` and `dist-readers.test.ts`.
+
+- The check also replayed three more seeds (11, 222, 3333), and compared `path::win32` and the
+  POSIX `relative` and `resolve` with Node on 428,895 pairs of paths; none differed.
 
 ## To re-run on a Mac later
 
