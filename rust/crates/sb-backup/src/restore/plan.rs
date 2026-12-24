@@ -76,17 +76,11 @@ fn size_differs(found: u64, recorded: f64) -> Option<String> {
 /// Why this backup file is not usable as a database, if it is not. An empty file opens as a
 /// valid empty database, so it is refused by size.
 fn unusable_database(db: &Db, file: &str, recorded: f64) -> Result<Option<String>, Error> {
-    if !exists(file) {
-        return Ok(Some("is missing from the backup".to_owned()));
-    }
-    let found = stat(file)?;
-    if !found.is_file() {
-        return Ok(Some("is not a file".to_owned()));
-    }
-    if let Some(why) = size_differs(found.len(), recorded) {
+    if let Some(why) = wrong_file(file, recorded)? {
         return Ok(Some(why));
     }
-    if found.len() == 0 {
+    // The size on disk is the recorded one by now.
+    if recorded == 0.0 {
         return Ok(Some("is empty".to_owned()));
     }
     let file = file.to_owned();
@@ -103,8 +97,8 @@ fn unusable_database(db: &Db, file: &str, recorded: f64) -> Result<Option<String
     })
 }
 
-/// Why this backup blob is not the bytes the manifest recorded, if it is not.
-fn unusable_blob(file: &str, recorded: f64, sha256: &str) -> Result<Option<String>, Error> {
+/// What rules a backup file out before its content is read.
+fn wrong_file(file: &str, recorded: f64) -> Result<Option<String>, Error> {
     if !exists(file) {
         return Ok(Some("is missing from the backup".to_owned()));
     }
@@ -112,7 +106,12 @@ fn unusable_blob(file: &str, recorded: f64, sha256: &str) -> Result<Option<Strin
     if !found.is_file() {
         return Ok(Some("is not a file".to_owned()));
     }
-    if let Some(why) = size_differs(found.len(), recorded) {
+    Ok(size_differs(found.len(), recorded))
+}
+
+/// Why this backup blob is not the bytes the manifest recorded, if it is not.
+fn unusable_blob(file: &str, recorded: f64, sha256: &str) -> Result<Option<String>, Error> {
+    if let Some(why) = wrong_file(file, recorded)? {
         return Ok(Some(why));
     }
     let digest = file_sha256(file)?;
