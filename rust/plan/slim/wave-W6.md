@@ -6,11 +6,13 @@
 - Coverage: the finder read about a dozen of the 116 files closely and screened the rest by machine, so classes C and D are lower bounds.
 - History: checked with the full clone, except for W6-13, W6-14 and W6-18 (plain repeated code and re-exports), where only the current code was read.
 
+The table includes the entries added after review (end of file); the counts in the lines above it do not.
+
 | Class (confirmed) | Entries | Product lines | Test lines |
 |---|---|---|---|
 | A | 7 | 747 | 779 |
 | A-owner | 4 | 264 | 109 |
-| B | 5 | 159 | 0 |
+| B | 6 | 167 | 0 |
 | C | 6 | 106 | 15 |
 | D | 7 | 4104 | 4919 |
 
