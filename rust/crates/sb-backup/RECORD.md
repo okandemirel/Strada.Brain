@@ -1,7 +1,7 @@
 # sb-backup port record
 
 Start: Thu Dec 24 20:38:46 UTC 2026
-End: Thu Dec 24 22:08:01 UTC 2026
+End: Thu Dec 24 22:41:35 UTC 2026
 
 ## Files and line counts
 
@@ -16,24 +16,24 @@ End: Thu Dec 24 22:08:01 UTC 2026
 | lib.rs | 28 |
 | fs_safety.rs | 305 |
 | inventory.rs | 353 |
-| sqlite_copy.rs | 111 |
-| manifest.rs | 287 |
-| run.rs | 434 |
+| sqlite_copy.rs | 131 |
+| manifest.rs | 285 |
+| run.rs | 443 |
 | restore/mod.rs | 170 |
-| restore/plan.rs | 372 |
-| restore/stage.rs | 177 |
+| restore/plan.rs | 371 |
+| restore/stage.rs | 186 |
 | restore/swap.rs | 240 |
 | restore/cli.rs | 510 |
-| total (2594 without blank and comment lines) | 2987 |
+| total (2616 without blank and comment lines) | 3022 |
 
 Before the independent review the port had 2969 lines. The port is longer than the original in
-code lines: the calls of node:fs, path.relative and the manifest's JSON are spelled out.
+code lines: the calls of node:fs, path.relative and the manifest's JSON are spelled out. The last cleaning pass folded the repeated file checks and the repeated text of a
+refused value; the total still grew, by a unit test and the blob binding moved into this crate.
 
 Tests and recorders: 4015 lines of Rust and TypeScript, plus the two fixtures.
 
 Changed outside the crate: sb-values/spool.rs (the two spool names); sb-sqlite (the read-only,
-must-exist and backup-destination opens, the failed-open text, binding a blob read from a row,
-two error constructors); sb-log/node_fs.rs (mkdir with a mode); the workspace manifest (the
+must-exist and backup-destination opens, the failed-open text, two error constructors); sb-log/node_fs.rs (mkdir with a mode); the workspace manifest (the
 backup feature of rusqlite, sha2 as a workspace dependency). src/ and scripts/ are unchanged.
 The crate is not wired into the binary.
 
@@ -69,6 +69,18 @@ exclusion alone) in sb-sqlite, 28 have none, each with its reason:
 - tests that run or read scripts/backup.sh wait for the step that ports it;
 - the TypeScript source-load test: the port loads no module;
 - the LearningStorage and AgentDB cases test how other units open their stores.
+
+How counterparts differ from their originals:
+
+- the command-line tests call run_restore_cli and run_backup_cli in process;
+- the two tests of the contract with the other stores (attachments, learning) fill hand-made
+  tables with invented rows, since those stores are not ported. They no longer show that the
+  real stores still fit this contract: count them as exceptions until those units exist;
+- the write-in-flight test starts its writer on another thread and makes the same assertions,
+  but does not force a commit during the copy.
+
+No recorded case runs with the default home folders: backup.sh passes no --user-home, and every
+scenario names its roots.
 
 The two case-alias tests return early on a case-sensitive file system, as the originals do, so
 they assert nothing on the machine used here. Where the original makes a folder unwritable and
@@ -114,15 +126,17 @@ BackupRun, the source, root and relative of a restored file.
 | --- | ---: |
 | cargo fmt --all --check | 0 |
 | cargo clippy -p sb-backup -p sb-sqlite -p sb-values -p sb-log -p sb-grammars --all-targets -- -D warnings | 0 |
-| cargo test -p sb-backup -p sb-sqlite -p sb-values -p sb-log (265 passed) | 0 |
+| cargo test -p sb-backup -p sb-sqlite -p sb-values -p sb-log (266 passed) | 0 |
 | cargo clippy --workspace --all-targets -- -D warnings | 101 |
-| cargo test -p sb-grammars --test trees_replay | 101 |
+| cargo test --workspace --no-fail-fast (539 passed, 6 failed) | 101 |
 
-The last two fail the same way on the base commit 67cd927: a useless conversion in
-sb-app/tests/front_door.rs, and 4609 of 4692 grammar cases equal. The whole workspace's tests
-were not run.
+The last two fail the same way on the base commit 67cd927. Clippy: a useless conversion in
+sb-app/tests/front_door.rs. Tests: the same six test names in sb-app preset_replay, sb-config
+replay, sb-grammars trees_replay, sb-js walk and sb-records interop (two), none in a crate or
+file this port adds.
 
 ## Not done
 
 - Wiring into the binary; scripts/backup.sh and its tests; backup-roots.ts.
 - Windows.
+- A committed fault and crash harness; so the second-mkdir repair has no failing test.

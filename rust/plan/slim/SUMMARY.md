@@ -79,10 +79,19 @@ These totals cover the entries in those files.
 - A test file is counted in the wave whose path prefix it has. The top-level `tests/` directory (55 files, 8,330 lines) is in no wave total, although some entries count test lines there; W11's test share is therefore not given.
 - 3,603 product lines in `src/` and `scripts/` match no crate (gates, build, deploy and release scripts) and were not reviewed.
 - Noted but not counted, because the files belong to other waves: `reuseOrMintGuid` in `src/agents/tools/unity/meta-file-utils.ts` (W3, 17 lines, no caller); about 60 lines of `src/dashboard/workspace-events.ts` (W1) that fall with W10 entries.
-- Entries marked as added after review (ids with X) were found by a second clone run over files above 1,000 lines and judged once, not searched and then refuted. The same run's pairs for W7 to W10 were judged by those waves' refuters and are not marked X.
+- 18 class B entries (690 lines) were found and judged by one agent, not searched and then refuted: they came from a second clone run over files above 1,000 lines. They are W7-23 to W7-28, W8-20, W8-21, W10-33, W10-34 and the ids with X.
+
+## Seen at the end and not counted
+
+Checked by hand by the lead from earlier audit hints no entry covered; no second agent tried to refute them.
+
+- Class C, about 28 lines: in `src/agents/tools/unity/unity-link-runner.ts` the editor-binary fallback (`resolveUnityBin`, `unityBin`) can never launch, because without the Unity CLI the run returns an error; one message still tells the user to set `STRADA_UNITY_BIN`.
+- Class C, about 20 lines: `calculateInitialConfidence` and the per-source boosts in `learning-pipeline.ts` always come out at 0.5, the cap (`MAX_INITIAL`).
+- Class A-owner, about 20 lines: `FeedbackHandler.handleTeaching` has no production caller.
+- Class A, about 10 lines: `shouldRefetchIdentityScopedSettings` in `web-portal/src/pages/settings-identity.ts` is used only by its test.
 
 ## Method
 
 1. A TypeScript program listed declarations that no product code references, with knip and jscpd as cross-checks.
-2. Per wave, one Sonnet agent searched; one Opus agent that did not write the list tried to refute each entry. When unsure, the code stayed.
+2. Per wave, one Sonnet agent searched; one Opus agent that did not write the list tried to refute each entry (exceptions above). When unsure, the code stayed. Most proofs are code and history searches; no product build was run in a browser or end to end.
 3. 240 entries are confirmed and 10 refuted.
