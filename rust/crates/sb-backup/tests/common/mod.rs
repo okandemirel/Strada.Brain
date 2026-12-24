@@ -155,7 +155,8 @@ impl World {
             }
             let full = format!("{dir}/{name}");
             let found = fs::symlink_metadata(&full).unwrap();
-            let shown = Value::from(self.clean(&full[self.root.len() + 1..]));
+            let below = full.strip_prefix(&format!("{}/", self.root)).unwrap();
+            let shown = Value::from(self.clean(below));
             let mode = Value::from(format!("{:o}", found.permissions().mode() & 0o777));
             if found.is_symlink() {
                 let to = fs::read_link(&full).unwrap();
