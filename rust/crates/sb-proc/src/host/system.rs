@@ -408,6 +408,9 @@ mod unix {
     /// Reads of one pipe before the rest of the loop has its turn (`uv__read`).
     const READS: usize = 32;
 
+    /// What a stream nobody reads takes in advance (`highWaterMark`).
+    const AHEAD: usize = 64 * 1024;
+
     /// An output, while it is open.
     type Output = RefCell<Option<tokio::net::UnixStream>>;
 
@@ -418,6 +421,8 @@ mod unix {
         child: RefCell<Option<tokio::process::Child>>,
         stdin: RefCell<Option<UnixStream>>,
         outputs: [Output; 2],
+        /// Set when nobody takes the outputs: how much of each was read all the same.
+        ahead: Cell<Option<[usize; 2]>>,
         exit: RefCell<Option<ExitStatus>>,
         has_output: bool,
         /// Who waits for the pipes and the exit.
@@ -464,6 +469,10 @@ mod unix {
                 waker.wake();
             }
         }
+
+        fn leave_output(&self) {
+            self.ahead.set(Some([0; 2]));
+        }
     }
 
     impl SystemChild {
@@ -474,7 +483,13 @@ mod unix {
             let mut more = false;
             for (output, is_stderr) in self.outputs.iter().zip([false, true]) {
                 let mut reads = 0;
-                while let Poll::Ready(chunk) = read(output, cx, buffer) {
+                while self.takes(is_stderr)
+                    && let Poll::Ready(chunk) = read(output, cx, buffer)
+                {
+                    if let Some(mut ahead) = self.ahead.get() {
+                        ahead[usize::from(is_stderr)] += chunk.len();
+                        self.ahead.set(Some(ahead));
+                    }
                     let ended = chunk.is_empty();
                     (self.listener)(match (is_stderr, ended) {
                         (false, false) => ChildEvent::Stdout(chunk),
@@ -491,6 +506,8 @@ mod unix {
             }
             if let Poll::Ready(status) = self.reap(cx) {
                 *self.exit.borrow_mut() = Some(status.clone());
+                // Node lets the outputs flow then.
+                more |= self.ahead.take().is_some();
                 (self.listener)(ChildEvent::Exit(status));
             }
             let open = self.outputs.iter().any(|output| output.borrow().is_some());
@@ -501,6 +518,12 @@ mod unix {
             } else {
                 Poll::Pending
             }
+        }
+
+        fn takes(&self, is_stderr: bool) -> bool {
+            self.ahead
+                .get()
+                .is_none_or(|ahead| ahead[usize::from(is_stderr)] < AHEAD)
         }
 
         fn reap(&self, cx: &mut Context<'_>) -> Poll<ExitStatus> {
@@ -565,6 +588,7 @@ mod unix {
             child: RefCell::new(Some(started.child)),
             stdin: RefCell::new(started.stdin),
             outputs: started.outputs,
+            ahead: Cell::default(),
             exit: RefCell::default(),
             has_output: spec.stdio != Stdio::Ignore,
             waiting: Cell::default(),
@@ -614,6 +638,7 @@ mod unix {
             child: RefCell::default(),
             stdin: RefCell::default(),
             outputs: Default::default(),
+            ahead: Cell::default(),
             exit: RefCell::default(),
             has_output: spec.stdio != Stdio::Ignore
                 && ![libc::EMFILE, libc::ENFILE].contains(&errno),

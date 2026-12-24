@@ -125,6 +125,8 @@ struct Run {
     timed_out: bool,
     exited: Option<ExitStatus>,
     settled: bool,
+    /// Nothing listens to the child: its `error` is an uncaught exception.
+    unheard: bool,
     kill_tree_on_exit: bool,
     timers: Vec<TimerHandle>,
     task: Task<Outcome>,
@@ -186,6 +188,12 @@ fn after(run: &Shared, ms: f64, then: impl FnOnce(&Shared) + 'static) {
 }
 
 fn on_event(run: &Shared, event: ChildEvent) {
+    if run.borrow().unheard {
+        if let ChildEvent::Error(error) = event {
+            sb_rt::uncaught(Thrown(error.to_string()));
+        }
+        return;
+    }
     match event {
         ChildEvent::Stdout(chunk) => {
             let run = &mut *run.borrow_mut();
@@ -238,6 +246,7 @@ pub fn run_bounded_process_with(
         timed_out: false,
         exited: None,
         settled: false,
+        unheard: false,
         kill_tree_on_exit: options.kill_tree_on_exit,
         timers: Vec::new(),
         task: task.clone(),
@@ -286,7 +295,8 @@ pub fn run_bounded_process_with(
         && let Err(thrown) = on_spawn(&child)
     {
         // The throw ends the executor: nothing listens and no timer is armed.
-        run.borrow_mut().settled = true;
+        run.borrow_mut().unheard = true;
+        child.leave_output();
         task.settle(Err(ProcError::Thrown(thrown.0)));
         return task;
     }

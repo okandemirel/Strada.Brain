@@ -91,6 +91,8 @@ pub trait Child {
     /// `child.stdout.destroy()` and `child.stderr.destroy()`: nothing more is delivered from
     /// them, and a writer gets a broken pipe.
     fn destroy_output(&self) {}
+    /// Nothing takes the output: only what a stream holds in advance is read before the exit.
+    fn leave_output(&self) {}
 }
 
 /// Which of the standard streams are pipes; the others are `/dev/null`.

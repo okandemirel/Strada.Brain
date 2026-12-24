@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use sb_proc::daemon::deployment::bounded_process::{BoundedProcessOptions, run_bounded_process};
 use sb_proc::utils::execFileNoThrow::exec_file_no_throw;
 use sb_proc::utils::process_runner::{RunOptions, run_process};
-use sb_rt::{AbortController, AbortReason, Hooks};
+use sb_rt::{AbortController, AbortReason, Hooks, Thrown};
 
 fn command(command: &str, args: &[&str], timeout_ms: f64) -> RunOptions {
     RunOptions {
@@ -189,6 +189,42 @@ fn a_run_without_descriptors_rejects_and_its_error_is_not_heard() {
     })
     .unwrap();
     assert_eq!(*uncaught.borrow(), ["spawn /bin/echo EMFILE"]);
+}
+
+#[test]
+fn nothing_hears_the_child_of_an_on_spawn_that_throws() {
+    let uncaught = Rc::new(RefCell::new(Vec::new()));
+    let heard = uncaught.clone();
+    let hooks = Hooks {
+        uncaught: Box::new(move |thrown| heard.borrow_mut().push(thrown.0.clone())),
+        ..Hooks::default()
+    };
+    sb_rt::run_with(hooks, async {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let throwing = |program: &str, args: &[&str]| {
+            run_bounded_process(BoundedProcessOptions {
+                cwd: dir.path(),
+                on_spawn: Some(Box::new(|_| Err(Thrown("refused".to_owned())))),
+                ..bounded(command(program, args, 20_000.0))
+            })
+        };
+        // Little is taken in advance, and a command that writes more waits.
+        let script = |bytes: usize, name: &str| format!("head -c {bytes} /dev/zero; echo > {name}");
+        let little = throwing("/bin/sh", &["-c", &script(50_000, "little")]);
+        let much = throwing("/bin/sh", &["-c", &script(1_000_000, "much")]);
+        let missing = throwing("strada-no-such-binary-xyz", &[]);
+        for run in [little, much, missing] {
+            assert_eq!(run.await.unwrap_err().to_string(), "refused");
+        }
+        sb_rt::sleep(700.0).await;
+        assert!(std::path::Path::new(&dir.join("little")).exists());
+        assert!(!std::path::Path::new(&dir.join("much")).exists());
+    })
+    .unwrap();
+    assert_eq!(
+        *uncaught.borrow(),
+        ["spawn strada-no-such-binary-xyz ENOENT"]
+    );
 }
 
 /// The process of another user. Only root can make one here, and only Linux has the user of a
