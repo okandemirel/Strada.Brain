@@ -17,7 +17,7 @@ cc = "1"
 [dev-dependencies]
 sb-js.workspace = true
 sb-replay.workspace = true
-sha2 = "0.11"
+sha2.workspace = true
 
 [lints]
 workspace = true
