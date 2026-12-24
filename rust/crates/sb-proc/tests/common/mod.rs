@@ -327,7 +327,7 @@ impl Scripted {
                 }
                 let bytes = || {
                     let hex = text(&step[1]);
-                    (0..hex.len() / 2)
+                    (0..sb_js::len16(&hex) / 2)
                         .map(|i| {
                             u8::from_str_radix(hex.get(2 * i..2 * i + 2).unwrap(), 16).unwrap()
                         })
