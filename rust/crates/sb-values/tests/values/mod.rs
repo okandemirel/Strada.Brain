@@ -7,13 +7,9 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_replay::{Case, Outcome, to_number};
 
-use sb_values::agents::autonomy::terminal_key::{
-    self as key, TERMINAL_KEYS, TerminalKey,
-};
+use sb_values::agents::autonomy::terminal_key::{self as key, TERMINAL_KEYS, TerminalKey};
 use sb_values::agents::autonomy::terminal_outcome as outcome;
-use sb_values::agents::resilience_messages::{
-    MessageKey, get_resilience_message, renderings_of,
-};
+use sb_values::agents::resilience_messages::{MessageKey, get_resilience_message, renderings_of};
 use sb_values::agents::{
     context, leaked_reasoning, multi, orchestrator_runtime_utils as runtime,
     orchestrator_supervisor_routing as routing, orchestrator_text_utils as text_utils,
@@ -239,7 +235,10 @@ fn constants_value() -> Value {
         ("TERMINAL_KEYS", keys(&TERMINAL_KEYS)),
         ("RED_TERMINALS", keys(&key::RED_TERMINALS)),
         ("OUTAGE_TERMINALS", keys(&key::OUTAGE_TERMINALS)),
-        ("FAILED_TERMINAL_KEYS", words(&outcome::FAILED_TERMINAL_KEYS)),
+        (
+            "FAILED_TERMINAL_KEYS",
+            words(&outcome::FAILED_TERMINAL_KEYS),
+        ),
         (
             "LEASE_SIDECAR_FILES",
             words(multi::workspace_lease_sidecar_files::LEASE_SIDECAR_FILES),
@@ -253,7 +252,10 @@ fn constants_value() -> Value {
             context::strada_work_division::STRADA_WORK_DIVISION.into(),
         ),
         ("SETUP_QUERY_PARAM", setup::SETUP_QUERY_PARAM.into()),
-        ("SETUP_BOOTSTRAP_STATES", words(&setup::SETUP_BOOTSTRAP_STATES)),
+        (
+            "SETUP_BOOTSTRAP_STATES",
+            words(&setup::SETUP_BOOTSTRAP_STATES),
+        ),
         (
             "POST_SETUP_BOOTSTRAP_LANGUAGES",
             words(&setup::POST_SETUP_BOOTSTRAP_LANGUAGES),
@@ -266,7 +268,10 @@ fn constants_value() -> Value {
             "SHUTDOWN_ABORT_REASON",
             interruption::SHUTDOWN_ABORT_REASON.into(),
         ),
-        ("SUPERSEDED_BY_RETRY", interruption::SUPERSEDED_BY_RETRY.into()),
+        (
+            "SUPERSEDED_BY_RETRY",
+            interruption::SUPERSEDED_BY_RETRY.into(),
+        ),
         (
             "OTHER_TREE_NOTE_PREFIX",
             sb_values::agents::autonomy::constants::OTHER_TREE_NOTE_PREFIX.into(),
@@ -277,7 +282,10 @@ fn constants_value() -> Value {
         ),
         ("ACCEPTANCE_DIR", scope_types::ACCEPTANCE_DIR.into()),
         ("GDD_AUDIT_FULL_CHARS", planner::GDD_AUDIT_FULL_CHARS.into()),
-        ("GDD_BRIEF_CHUNK_CHARS", planner::GDD_BRIEF_CHUNK_CHARS.into()),
+        (
+            "GDD_BRIEF_CHUNK_CHARS",
+            planner::GDD_BRIEF_CHUNK_CHARS.into(),
+        ),
         ("GDD_BRIEF_MAX_CHUNKS", planner::GDD_BRIEF_MAX_CHUNKS.into()),
     ])
 }
@@ -633,9 +641,9 @@ pub fn run(case: &Case, state: &mut State) -> Outcome {
         "artifacts" => Outcome::ok(Value::String(text_utils::strip_visible_provider_artifacts(
             &js(input),
         ))),
-        "extractJson" => Outcome::ok(
-            planner::extract_json_object(&js(input)).map_or(Value::Null, Value::String),
-        ),
+        "extractJson" => {
+            Outcome::ok(planner::extract_json_object(&js(input)).map_or(Value::Null, Value::String))
+        }
         "balanced" => Outcome::ok(list(
             planner::balanced_json_objects(&js(input))
                 .into_iter()
@@ -749,7 +757,10 @@ pub fn run(case: &Case, state: &mut State) -> Outcome {
             let app_data = opt_utf8(&arg(input, 1));
             let home = utf8(&arg(input, 2));
             Outcome::ok(list([
-                Value::from(launcher::get_windows_install_bin_dir(app_data.as_deref(), &home)),
+                Value::from(launcher::get_windows_install_bin_dir(
+                    app_data.as_deref(),
+                    &home,
+                )),
                 list(launcher::get_platform_install_command_guidance(
                     &utf8(&arg(input, 0)),
                     app_data.as_deref(),

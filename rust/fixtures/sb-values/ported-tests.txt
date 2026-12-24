@@ -28,3 +28,69 @@ formats channel mentions as <#id>	text_formatting_test::formats_channel_mentions
 # no counterpart in the original: text_formatting_test::a_cut_inside_a_pair_keeps_both_halves
 # no counterpart in the original: text_formatting_test::a_boundary_ratio_is_of_the_reserved_budget
 # no counterpart in the original: text_formatting_test::a_split_at_zero_goes_on_while_the_trim_shortens_the_text
+# src/agents/autonomy/terminal-key.test.ts
+every key is in exactly one class	terminal_key_test::every_key_is_in_exactly_one_class
+a stuck, cut-short or crashed run is red; a provider that failed it is an outage	terminal_key_test::a_stuck_cut_short_or_crashed_run_is_red_a_provider_that_failed_it_is_an_outage
+recognizes only the keys it defines	terminal_key_test::recognizes_only_the_keys_it_defines
+red outranks an outage, whichever came first	terminal_key_test::red_outranks_an_outage_whichever_came_first
+an outage outranks an interruption, and an interruption outranks done	terminal_key_test::an_outage_outranks_an_interruption_and_an_interruption_outranks_done
+is deterministic inside a class: the key listed first in TERMINAL_KEYS wins	terminal_key_test::is_deterministic_inside_a_class_the_key_listed_first_in_terminal_keys_wins
+orders every pair of classes, not just the ones above	terminal_key_test::orders_every_pair_of_classes_not_just_the_ones_above
+no key observed is not a clean finish	terminal_key_test::no_key_observed_is_not_a_clean_finish
+# src/agents/autonomy/terminal-outcome.test.ts
+counts a provider outage as one	terminal_outcome_test::counts_a_provider_outage_as_one
+counts a stuck run and an exhausted budget as failures	terminal_outcome_test::counts_a_stuck_run_and_an_exhausted_budget_as_failures
+leaves a clean terminal alone	terminal_outcome_test::leaves_a_clean_terminal_alone
+does not treat a question to the user as a failure	terminal_outcome_test::does_not_treat_a_question_to_the_user_as_a_failure
+terminalKeyOf(%j, %j) is the key that says how the run ended	terminal_outcome_test::terminal_key_of_is_the_key_that_says_how_the_run_ended
+asks the provider registry only when the reason does not already say why	terminal_outcome_test::asks_the_provider_registry_only_when_the_reason_does_not_already_say_why
+matches the mapping that predates the terminal key for every reason, status and quota state	terminal_outcome_test::matches_the_mapping_that_predates_the_terminal_key_for_every_reason_status_and_quota_state
+knows every locale	terminal_outcome_test::knows_every_locale
+finds task_stuck in all eight locales	terminal_outcome_test::finds_task_stuck_in_all_eight_locales
+finds each stamped key in every locale, parameters filled in	terminal_outcome_test::finds_each_stamped_key_in_every_locale_parameters_filled_in
+finds a stamp whose start the 500-character excerpt cut off (an excerpt that begins mid-word)	terminal_outcome_test::finds_a_stamp_whose_start_the_500_character_excerpt_cut_off
+finds the quota notice with its provider and reply filled in	terminal_outcome_test::finds_the_quota_notice_with_its_provider_and_reply_filled_in
+finds a stamp that a line wrap broke	terminal_outcome_test::finds_a_stamp_that_a_line_wrap_broke
+names every stamp in a result, worst first	terminal_outcome_test::names_every_stamp_in_a_result_worst_first
+reads a worker's own words as nothing	terminal_outcome_test::reads_a_workers_own_words_as_nothing
+is not read off the stamp by default — carrying the key changes no decision	left: it tests the text patterns of isTerminalFailureReport (agents/autonomy/verifier-pipeline.ts, a later wave)
+is a failure report in every locale when the caller asks for the stamps	terminal_outcome_test::is_a_failure_report_in_every_locale_when_the_caller_asks_for_the_stamps	(the systemStamps branch of isTerminalFailureReport stands in)
+still reads a worker's description of the game as no failure	terminal_outcome_test::still_reads_a_workers_description_of_the_game_as_no_failure	(the systemStamps branch of isTerminalFailureReport stands in)
+# src/agents/resilience-messages.test.ts
+returns English message by default	resilience_messages_test::returns_english_message_by_default
+returns Turkish message for TR language	resilience_messages_test::returns_turkish_message_for_tr_language
+interpolates parameters (seconds, attempt, max)	resilience_messages_test::interpolates_parameters_seconds_attempt_max
+falls back to English for unknown language	resilience_messages_test::falls_back_to_english_for_unknown_language
+supports all 5 message keys in all 8 languages	resilience_messages_test::supports_all_5_message_keys_in_all_8_languages
+interpolates parameters correctly in all languages	resilience_messages_test::interpolates_parameters_correctly_in_all_languages
+handles case-insensitive language codes	resilience_messages_test::handles_case_insensitive_language_codes
+# src/channels/channel-spec.test.ts
+parses one type or several, in order, deduplicated, case-insensitive	channel_spec_test::parses_one_type_or_several_in_order_deduplicated_case_insensitive
+rejects the whole spec when any member is unknown, and empty specs	channel_spec_test::rejects_the_whole_spec_when_any_member_is_unknown_and_empty_specs
+describes a spec with the members' labels	channel_spec_test::describes_a_spec_with_the_members_labels
+# src/common/cost-model.test.ts
+calls a model whose id ends in -free or :free free, on any provider	cost_model_test::calls_a_model_whose_id_ends_in_free_free_on_any_provider
+calls a priced model on a priced provider paid	cost_model_test::calls_a_priced_model_on_a_priced_provider_paid
+calls a provider whose table rate is 0 free, as the ledger prices it	cost_model_test::calls_a_provider_whose_table_rate_is_0_free_as_the_ledger_prices_it
+follows a provider marked flat-fee at bootstrap	cost_model_test::follows_a_provider_marked_flat_fee_at_bootstrap
+never calls an unpriced provider free, and asking neither warns nor reports it as spent	cost_model_test::never_calls_an_unpriced_provider_free_and_asking_neither_warns_nor_reports_it_as_spent
+# src/common/errors.test.ts
+redacts secrets from what it prints, and still hands the error on	errors_test::redacts_secrets_from_what_it_prints_and_still_hands_the_error_on
+returns a function that removes the handler	errors_test::returns_a_function_that_removes_the_handler
+# src/common/retry-budget-exhausted.test.ts
+logs before it gives up	left: it reads the source text of common/fetch-with-retry.ts, which is not a file of this unit
+says how many attempts were spent, and on what	left: it reads the source text of common/fetch-with-retry.ts, which is not a file of this unit
+still throws, so the caller's own handling is unchanged	left: it reads the source text of common/fetch-with-retry.ts, which is not a file of this unit
+# src/utils/error-messages.test.ts
+keeps an ENOENT on a Networking/ path as the real error	error_messages_test::keeps_an_enoent_on_a_networking_path_as_the_real_error
+reads a context overflow whose token count contains 401 as a context overflow	error_messages_test::reads_a_context_overflow_whose_token_count_contains_401_as_a_context_overflow
+keeps a compile error naming AuthenticationManager.cs as the real error	error_messages_test::keeps_a_compile_error_naming_authentication_manager_cs_as_the_real_error
+keeps a TypeError reading 'budget' as the real error	error_messages_test::keeps_a_type_error_reading_budget_as_the_real_error
+keeps a path segment named Authentication or Network as the real error	error_messages_test::keeps_a_path_segment_named_authentication_or_network_as_the_real_error
+still names the provider failures it is for	error_messages_test::still_names_the_provider_failures_it_is_for
+does not turn a compile error under Networking/ into 'the AI provider is unreachable'	error_messages_test::does_not_turn_a_compile_error_under_networking_into_the_ai_provider_is_unreachable
+does not turn a missing NetworkManager prefab into a network outage	error_messages_test::does_not_turn_a_missing_network_manager_prefab_into_a_network_outage
+does not turn a storage migration error mentioning Budget into a budget stop	error_messages_test::does_not_turn_a_storage_migration_error_mentioning_budget_into_a_budget_stop
+returns a restart interruption verbatim	error_messages_test::returns_a_restart_interruption_verbatim
+gives the model the real message, sanitized	error_messages_test::gives_the_model_the_real_message_sanitized
+says something when the thrown value carries no message	error_messages_test::says_something_when_the_thrown_value_carries_no_message
