@@ -7,11 +7,13 @@
 - "Trial deletion": the lines were blanked in a scratch copy of `src` and `npx tsc --noEmit` was run; every remaining error was read to see whether it is a live caller. This was done for all A and A-owner entries and for most of C. It does not see calls by string or cast; those were searched with grep.
 - Gaps in the numbers are intentional. Coverage: classes C and D are lower bounds.
 
+The table includes the entries added after review (end of file); the counts in the lines above it do not.
+
 | Class (confirmed) | Entries | Product lines | Test lines |
 |---|---|---|---|
 | A | 11 | 2523 | 1832 |
 | A-owner | 7 | 334 | 323 |
-| B | 3 | 236 | 0 |
+| B | 9 | 503 | 0 |
 | C | 6 | 385 | 208 |
 | D | 4 | 1560 | 1564 |
 

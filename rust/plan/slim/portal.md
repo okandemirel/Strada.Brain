@@ -1,21 +1,23 @@
 # Wave portal final: web-portal/
 
-- Wave size: 220 files, 37,586 lines (`out/files-portal.txt`: TypeScript, `globals.css` (1,021) and 3 config files); 17,467 test lines in 109 test files. The wave's Rust crates are not named in the inputs I was given.
+- Wave size: 220 files, 37,586 lines (TypeScript, `globals.css` (1,021) and 3 config files under `web-portal/`); 17,467 test lines in 109 test files.
 - Size rule: lines re-counted from exact ranges; doc comments of the code included. A/A-owner/C: what need not be ported. B: only the copy that goes. D: size of the feature, which is ported. No line is in two entries (checked by script). Test lines count only cases that exercise that code alone.
 - Not code, so reported in their own units and counted as 0 lines: translations 12,090 JSON lines in 8 languages, of which 1,024 entries are unread (P-20); unused assets 12 files, 236,552 bytes (P-21).
 - Result: 25 confirmed, 2 refuted. P-02, P-09 and P-26 were split (P-27, P-28, P-29).
 - Coverage: the finder screened the largest files (`useSetupWizard`, `GraphCanvas`, `useWebSocket`, `use-api`, `canvas-persistence`, `ProvidersStep`) by search, not by full reading, so class C is a lower bound. Nothing was run in a browser.
 - Paths are under `web-portal/src/` unless they start with `src/`, `web-portal/`, `public/` or `docs/`.
 
+The table includes the entries added after review (end of file); the counts in the lines above it do not.
+
 | Class (confirmed) | Entries | Product lines | Test lines |
 |---|---|---|---|
 | A | 8 | 1036 | 187 |
 | A-owner | 7 | 435 | 294 |
-| B | 3 | 210 | 24 |
+| B | 4 | 250 | 24 |
 | C | 3 | 775 | 51 |
 | D | 4 | 6026 | 2911 |
 
-Not ported (A, A-owner, B, C): 2456 lines, 6.5% of the wave. A-owner lines are ported after all if the owner chooses to wire them.
+Not ported (A, A-owner, B, C): 2496 lines, 6.6% of the wave. A-owner lines are ported after all if the owner chooses to wire them.
 
 ### P-01 · C · second graph layout engine in a web worker whose positions nobody reads
 - What: `pages/vaults/graph/useForceSimulation.ts` (344), `force-simulation.worker.ts` (326), `force-simulation-types.ts:34-58`, `GraphCanvas.tsx:26,378-390,736,1116,1127,1138,1211`. `SimConfig`/`DEFAULT_SIM_CONFIG` stay (GraphCanvas uses them).
