@@ -154,8 +154,14 @@ pub(crate) fn symlink(target: &str, link: &str) -> Result<(), Error> {
 
 /// `rmSync(p, { force: true })`.
 pub(crate) fn remove(p: &str) -> Result<(), Error> {
+    let gone = |e: &io::Error| e.kind() == io::ErrorKind::NotFound;
+    match fs::symlink_metadata(p) {
+        Err(e) if gone(&e) => return Ok(()),
+        Err(e) => return Err(on_path(&e, "lstat", p)),
+        Ok(_) => {}
+    }
     match fs::remove_file(p) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(on_path(&e, "unlink", p)),
+        Err(e) if !gone(&e) => Err(on_path(&e, "unlink", p)),
         _ => Ok(()),
     }
 }
@@ -265,14 +271,14 @@ pub fn resolve_inside_root(
 }
 
 /// Measured with a probe file, once per directory. A directory that cannot be probed answers
-/// yes.
-pub(crate) fn directory_is_case_insensitive(dir: &str) -> bool {
+/// yes; removing the probe can still fail, and that fails the restore.
+pub(crate) fn directory_is_case_insensitive(dir: &str) -> Result<bool, Error> {
     static KNOWN: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
     let existing = real_path_as_far_as_it_exists(dir);
     let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     let known = known.get_or_insert_default();
     if let Some(answer) = known.get(&existing) {
-        return *answer;
+        return Ok(*answer);
     }
     let token = format!("strada-case-probe-{}", random_hex(6));
     let probe = path::join(&[&existing, &format!(".{token}")]);
@@ -289,7 +295,7 @@ pub(crate) fn directory_is_case_insensitive(dir: &str) -> bool {
         ])),
         Err(_) => true,
     };
-    let _ = fs::remove_file(&probe);
+    remove(&probe)?;
     known.insert(existing, answer);
-    answer
+    Ok(answer)
 }

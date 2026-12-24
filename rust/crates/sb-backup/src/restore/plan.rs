@@ -123,11 +123,11 @@ fn unusable_blob(file: &str, recorded: f64, sha256: &str) -> Result<Option<Strin
 
 /// Does the symbolic link lead to the path `canonical` names? Followed hop by hop as paths:
 /// the file it must reach may be the one about to be put back.
-fn link_leads_to(link: &str, canonical: &str) -> bool {
+fn link_leads_to(link: &str, canonical: &str) -> Result<bool, Error> {
     let mut at = link.to_owned();
     for _ in 0..32 {
         let Ok(text) = fs::read_link(&at) else {
-            return false;
+            return Ok(false);
         };
         let dir = real_path_as_far_as_it_exists(&path::dirname(&at));
         let next = path::resolve(&[&dir, &text.to_string_lossy()], fs_safety::cwd);
@@ -136,27 +136,27 @@ fn link_leads_to(link: &str, canonical: &str) -> bool {
             path::basename(&next),
         ]);
         if key == canonical
-            || (directory_is_case_insensitive(&path::dirname(&key))
+            || (directory_is_case_insensitive(&path::dirname(&key))?
                 && key.to_lowercase() == canonical.to_lowercase())
         {
-            return true;
+            return Ok(true);
         }
         at = next;
     }
-    false
+    Ok(false)
 }
 
 /// Every key a destination must be unique under: its path, the inode of a file already there,
 /// and the folded path where the filesystem folds case.
-fn destination_keys(target: &str) -> Vec<String> {
+fn destination_keys(target: &str) -> Result<Vec<String>, Error> {
     let mut keys = vec![target.to_owned()];
     if let Ok(found) = fs::metadata(target) {
         keys.push(format!("inode:{}:{}", found.dev(), found.ino()));
     }
-    if directory_is_case_insensitive(&path::dirname(target)) {
+    if directory_is_case_insensitive(&path::dirname(target))? {
         keys.push(format!("folded:{}", target.to_lowercase()));
     }
-    keys
+    Ok(keys)
 }
 
 impl Planner<'_, '_> {
@@ -235,7 +235,7 @@ impl Planner<'_, '_> {
         let at = place.target();
         let present = match fs_safety::lstat(at)? {
             None => false,
-            Some(leaf) if leaf.is_symlink() && link_leads_to(at, canonical) => true,
+            Some(leaf) if leaf.is_symlink() && link_leads_to(at, canonical)? => true,
             Some(leaf) => {
                 let now = if leaf.is_symlink() {
                     "a link to somewhere else"
@@ -311,10 +311,10 @@ impl Planner<'_, '_> {
 
     /// One destination, one source: two entries for one file would share a staging name and
     /// an aside name.
-    fn refuse_duplicates(&mut self) {
+    fn refuse_duplicates(&mut self) -> Result<(), Error> {
         let mut taken: HashMap<String, usize> = HashMap::new();
         for (index, item) in self.plan.items.iter().enumerate() {
-            let keys = destination_keys(item.place.canonical());
+            let keys = destination_keys(item.place.canonical())?;
             let first = keys.iter().find_map(|key| taken.get(key));
             if let Some(first) = first.and_then(|&i| self.plan.items.get(i)) {
                 self.problems.push(format!(
@@ -332,6 +332,7 @@ impl Planner<'_, '_> {
                 taken.insert(key, index);
             }
         }
+        Ok(())
     }
 }
 
@@ -356,7 +357,7 @@ impl Plan {
         for entry in manifest.databases.iter().chain(blobs) {
             planner.entry(entry)?;
         }
-        planner.refuse_duplicates();
+        planner.refuse_duplicates()?;
         if !planner.problems.is_empty() {
             return Err(Error::Error(format!(
                 "Restore from {} refused: {} unusable source(s) — {}. Nothing was replaced; \
