@@ -1,0 +1,137 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. The fixture of the counterparts is tests/common/install.rs.
+
+# src/core/database-backup.test.ts
+covers every database the runtime keeps, not just learning.db	backup_test::covers_every_database_the_runtime_keeps_not_just_learning_db
+includes a database the table has not caught up with yet	backup_test::includes_a_database_the_table_has_not_caught_up_with_yet
+never lists -wal/-shm sidecars or a missing file	backup_test::never_lists_wal_shm_sidecars_or_a_missing_file
+returns nothing for a memory root that does not exist yet	backup_test::returns_nothing_for_a_memory_root_that_does_not_exist_yet
+restores cleanly from a backup taken while a write was in flight	backup_test::restores_cleanly_from_a_backup_taken_while_a_write_was_in_flight
+cp of a live WAL database loses committed rows — the reason .backup() exists	backup_test::cp_of_a_live_wal_database_loses_committed_rows_the_reason_backup_exists
+refuses a source that is not there	backup_test::refuses_a_source_that_is_not_there
+backs up every database with the timestamp in the name, filed under its root	backup_test::backs_up_every_database_with_the_timestamp_in_the_name_filed_under_its_root
+backs up the Strada-home databases, not only the memory root	backup_test::backs_up_the_strada_home_databases_not_only_the_memory_root
+no longer claims hub-owners.db lives under the memory root	backup_test::no_longer_claims_hub_owners_db_lives_under_the_memory_root
+keeps each database's root, so two roots cannot collide or overwrite	backup_test::keeps_each_databases_root_so_two_roots_cannot_collide_or_overwrite
+lists one root once when the memory root IS the Strada home	backup_test::lists_one_root_once_when_the_memory_root_is_the_strada_home
+discovers a Strada-home database the table has not caught up with yet	backup_test::discovers_a_strada_home_database_the_table_has_not_caught_up_with_yet
+survives a Strada home that does not exist yet	backup_test::survives_a_strada_home_that_does_not_exist_yet
+backs up the AgentDB store and every agent's memory, not only top-level files	backup_test::backs_up_the_agentdb_store_and_every_agents_memory_not_only_top_level_files
+restores both to where AgentDB opens them	backup_test::restores_both_to_where_agentdb_opens_them
+restores an AgentDB store moved to another volume through its link, with the rest of the archive	restore_test::restores_an_agentdb_store_moved_to_another_volume_through_its_link_with_the_rest_of_the_archive
+restores an attachment spool moved to another volume through its link	restore_test::restores_an_attachment_spool_moved_to_another_volume_through_its_link
+backs up a database two linked trees reach once, so the restore does not refuse it as named twice	restore_test::backs_up_a_database_two_linked_trees_reach_once_so_the_restore_does_not_refuse_it_as_named_twice
+backs up a root reached under two spellings once	restore_test::backs_up_a_root_reached_under_two_spellings_once
+ends a link cycle inside a memory tree, listing each database once	restore_test::ends_a_link_cycle_inside_a_memory_tree_listing_each_database_once
+carries a database file linked into another root once, under its real name, and restores it through the link	restore_test::carries_a_database_file_linked_into_another_root_once_under_its_real_name_and_restores_it_through_the_link
+carries the file once whichever root lists it first, the link's or the target's	restore_test::carries_the_file_once_whichever_root_lists_it_first_the_links_or_the_targets
+restores an AgentDB file linked to another tree's even after the real file is gone, leaving the link a link	restore_test::restores_an_agentdb_file_linked_to_another_trees_even_after_the_real_file_is_gone_leaving_the_link_a_link
+puts the link back when both roots are wiped	restore_test::puts_the_link_back_when_both_roots_are_wiped
+puts the link back when only the link is removed	restore_test::puts_the_link_back_when_only_the_link_is_removed
+puts the link inside the roots the restore is redirected to	restore_test::puts_the_link_inside_the_roots_the_restore_is_redirected_to
+puts an AgentDB link back after the memory root is wiped	restore_test::puts_an_agentdb_link_back_after_the_memory_root_is_wiped
+refuses, replacing nothing, when a file of its own now sits where the link was	restore_test::refuses_replacing_nothing_when_a_file_of_its_own_now_sits_where_the_link_was
+rolls back the files and the links it made when a link cannot be put back	restore_test::rolls_back_the_files_and_the_links_it_made_when_a_link_cannot_be_put_back
+restores hub bindings and skill approvals to where the runtime reads them	restore_test::restores_hub_bindings_and_skill_approvals_to_where_the_runtime_reads_them
+restores to the recorded locations when no override is given	restore_test::restores_to_the_recorded_locations_when_no_override_is_given
+parses its arguments in both forms	backup_test::parses_its_arguments_in_both_forms
+exits 0 and names the files it wrote, the manifest included	backup_test::exits_0_and_names_the_files_it_wrote_the_manifest_included
+exits non-zero when the arguments are wrong	backup_test::exits_non_zero_when_the_arguments_are_wrong
+prints the manifest as its receipt even when it found nothing	backup_test::prints_the_manifest_as_its_receipt_even_when_it_found_nothing
+asks the runtime's own resolver for the memory root instead of hardcoding it	reads scripts/backup.sh; waits for the step that ports the script
+never copies a database with cp	reads scripts/backup.sh; waits for the step that ports the script
+delegates database backup to the SQLite backup CLI	reads scripts/backup.sh; waits for the step that ports the script
+never reports success for a run whose memory root is absent (#22)	reads scripts/backup.sh; waits for the step that ports the script
+keeps the live database and its rows when the backup file is missing	restore_test::keeps_the_live_database_and_its_rows_when_the_backup_file_is_missing
+names the destination it refused to replace and why	restore_test::names_the_destination_it_refused_to_replace_and_why
+keeps the live database and its rows when the backup is corrupt	restore_test::keeps_the_live_database_and_its_rows_when_the_backup_is_corrupt
+keeps the live database when the backup has been truncated	restore_test::keeps_the_live_database_when_the_backup_has_been_truncated
+replaces nothing when a later destination cannot be written	restore_test::replaces_nothing_when_a_later_destination_cannot_be_written
+puts back a database it had already replaced when a later swap fails	restore_test::puts_back_a_database_it_had_already_replaced_when_a_later_swap_fails
+leaves no staging or pre-restore residue behind a restore that worked	restore_test::leaves_no_staging_or_pre_restore_residue_behind_a_restore_that_worked
+inventories <projectRoot>/.strada, and only when a project root is given	backup_test::inventories_projectroot_strada_and_only_when_a_project_root_is_given
+keeps the project's known names when its .strada IS the Strada home	backup_test::keeps_the_projects_known_names_when_its_strada_is_the_strada_home
+backs the project's databases up under their own root	backup_test::backs_the_projects_databases_up_under_their_own_root
+records every retained blob in the manifest with its digest	backup_test::records_every_retained_blob_in_the_manifest_with_its_digest
+recovers a delivery-package revision and an attachment's bytes on a fresh root	backup_test::recovers_a_delivery_package_revision_and_an_attachments_bytes_on_a_fresh_root
+restores the spool as 0700 directories of 0600 files	backup_test::restores_the_spool_as_0700_directories_of_0600_files
+leaves the staging directory out: nothing names those bytes yet	backup_test::leaves_the_staging_directory_out_nothing_names_those_bytes_yet
+refuses a restore whose blob bytes are not the ones recorded, keeping the live spool	backup_test::refuses_a_restore_whose_blob_bytes_are_not_the_ones_recorded_keeping_the_live_spool
+backs up the path CampaignManager opens, not a path retyped here	backup_test::backs_up_the_path_campaignmanager_opens_not_a_path_retyped_here
+backs up the directory the store calls the one to back up	backup_test::backs_up_the_directory_the_store_calls_the_one_to_back_up
+parses --project-root	backup_test::parses_project_root
+prints the blob files it wrote so the caller checksums them too	backup_test::prints_the_blob_files_it_wrote_so_the_caller_checksums_them_too
+gives the CLI the project root the runtime itself reads	reads scripts/backup.sh; waits for the step that ports the script
+says the delivery packages are absent instead of reporting a complete backup	reads scripts/backup.sh; waits for the step that ports the script
+refuses a relative path that climbs out of its root, keeping the victim's bytes	restore_test::refuses_a_relative_path_that_climbs_out_of_its_root_keeping_the_victims_bytes
+refuses a member path that climbs out of the backup directory	restore_test::refuses_a_member_path_that_climbs_out_of_the_backup_directory
+refuses a manifest entry that is not the shape an entry has	restore_test::refuses_a_manifest_entry_that_is_not_the_shape_an_entry_has
+refuses an entry whose links are not a list	restore_test::refuses_an_entry_whose_links_are_not_a_list
+refuses an entry whose links are a bare path	restore_test::refuses_an_entry_whose_links_are_a_bare_path
+refuses an entry whose links are a link without a root	restore_test::refuses_an_entry_whose_links_are_a_link_without_a_root
+refuses an entry whose links are a link that climbs out of its root	restore_test::refuses_an_entry_whose_links_are_a_link_that_climbs_out_of_its_root
+refuses a link reached through a symlink out of its root, writing nothing there	restore_test::refuses_a_link_reached_through_a_symlink_out_of_its_root_writing_nothing_there
+refuses a destination whose directory is a symlink out of the root	restore_test::refuses_a_destination_whose_directory_is_a_symlink_out_of_the_root
+refuses a duplicated blob entry instead of deleting the live blob	restore_test::refuses_a_duplicated_blob_entry_instead_of_deleting_the_live_blob
+refuses a duplicated database entry instead of deleting the live database	restore_test::refuses_a_duplicated_database_entry_instead_of_deleting_the_live_database
+captures the bytes a committed row promises, staged or not	backup_test::captures_the_bytes_a_committed_row_promises_staged_or_not
+fails instead of reporting a backup whose row has no bytes anywhere	backup_test::fails_instead_of_reporting_a_backup_whose_row_has_no_bytes_anywhere
+records the gap in the manifest when the operator backs up anyway	backup_test::records_the_gap_in_the_manifest_when_the_operator_backs_up_anyway
+refuses while a connection is attached, and the live rows stay put	restore_test::refuses_while_a_connection_is_attached_and_the_live_rows_stay_put
+holds an installation-wide exclusion, so a second restore cannot interleave	restore_test::holds_an_installation_wide_exclusion_so_a_second_restore_cannot_interleave
+refuses an exclusion whose holder is no longer running, rather than racing to reclaim it	restore_test::refuses_an_exclusion_whose_holder_is_no_longer_running_rather_than_racing_to_reclaim_it
+refuses, and the rows that connection wrote are still there	restore_test::refuses_and_the_rows_that_connection_wrote_are_still_there
+lets a store open the database again once the exclusion is gone	maintenance_test::lets_a_store_open_the_database_again_once_the_exclusion_is_gone
+refuses instead of reclaiming, and names the file a human must remove	restore_test::refuses_instead_of_reclaiming_and_names_the_file_a_human_must_remove
+never removes a lock it did not write	maintenance_test::never_removes_a_lock_it_did_not_write
+does not read an empty lock as corrupt, and never writes a partial one	maintenance_test::does_not_read_an_empty_lock_as_corrupt_and_never_writes_a_partial_one
+refuses, and neither the live database nor the external one is touched	restore_test::refuses_and_neither_the_live_database_nor_the_external_one_is_touched
+refuses a case-aliased pair instead of destroying both copies	restore_test::refuses_a_case_aliased_pair_instead_of_destroying_both_copies
+refuses a case-aliased pair whose destination does not exist yet	restore_test::refuses_a_case_aliased_pair_whose_destination_does_not_exist_yet
+stages each destination under its own name	restore_test::stages_each_destination_under_its_own_name
+refuses to configure a database while a LIVE maintenance holder is swapping	maintenance_test::refuses_to_configure_a_database_while_a_live_maintenance_holder_is_swapping
+a refused open deletes nothing, because it cannot vouch for the pathname	maintenance_test::a_refused_open_deletes_nothing_because_it_cannot_vouch_for_the_pathname
+a store that wants no file created asks BEFORE it opens	drives LearningStorage; belongs to the learning unit
+a refused open never removes a database that has content (guard)	maintenance_test::a_refused_open_never_removes_a_database_that_has_content
+a lock left by a DEAD holder never keeps the daemon out of its own store (guard)	maintenance_test::a_lock_left_by_a_dead_holder_never_keeps_the_daemon_out_of_its_own_store
+# src/tests/unit/restore-script.test.ts
+restores deleted rows and a deleted database file, and verifies the checksums	restore_cli_test::restores_deleted_rows_and_a_deleted_database_file_and_verifies_the_checksums
+refuses a tampered copy instead of overwriting a live database	restore_cli_test::refuses_a_tampered_copy_instead_of_overwriting_a_live_database
+reports a copy with no sidecar as NOT VERIFIED rather than verified	restore_cli_test::reports_a_copy_with_no_sidecar_as_not_verified_rather_than_verified
+restores into redirected roots when asked, leaving the recorded paths alone	restore_cli_test::restores_into_redirected_roots_when_asked_leaving_the_recorded_paths_alone
+puts back the link a database is read through after both roots are wiped, and says so	restore_cli_test::puts_back_the_link_a_database_is_read_through_after_both_roots_are_wiped_and_says_so
+--dry-run prints the plan and writes nothing	restore_cli_test::dry_run_prints_the_plan_and_writes_nothing
+restores from the tar.gz archive backup.sh produces, manifest one level down	restore_cli_test::restores_from_the_tar_gz_archive_backup_sh_produces_manifest_one_level_down
+exits 2 on arguments that name nothing to restore from	restore_cli_test::exits_2_on_arguments_that_name_nothing_to_restore_from
+parses flags, refuses both sources at once, and finds the manifest either way	restore_cli_test::parses_flags_refuses_both_sources_at_once_and_finds_the_manifest_either_way
+refuses a manifest whose own sidecar disagrees, before touching a database	restore_cli_test::refuses_a_manifest_whose_own_sidecar_disagrees_before_touching_a_database
+refuses an archive whose own sidecar disagrees, before unpacking it	restore_cli_test::refuses_an_archive_whose_own_sidecar_disagrees_before_unpacking_it
+reports an archive with no sidecar as NOT VERIFIED rather than verified	restore_cli_test::reports_an_archive_with_no_sidecar_as_not_verified_rather_than_verified
+refuses while a database still has a user attached, and says how to proceed	restore_cli_test::refuses_while_a_database_still_has_a_user_attached_and_says_how_to_proceed
+redirects the project root, so a project database lands on THIS machine	restore_cli_test::redirects_the_project_root_so_a_project_database_lands_on_this_machine
+classifies each copy as verified / mismatch / no-sidecar	restore_cli_test::classifies_each_copy_as_verified_mismatch_no_sidecar
+backs up into a BACKUP_DIR that does not exist yet	runs scripts/backup.sh; waits for the step that ports the script
+# src/tests/unit/restore-script-source-load.test.ts
+loads the TypeScript source by its file URL	loads a TypeScript module at run time; the Rust restore is compiled in and loads none
+# src/tests/unit/backup-script.test.ts
+deletes every expired archive and still reaches remote sync	runs scripts/backup.sh; waits for the step that ports the script
+keeps only the newest KEEP_COUNT archives and exits 0	runs scripts/backup.sh; waits for the step that ports the script
+only copies to the remotes from a new, empty backup directory	runs scripts/backup.sh; waits for the step that ports the script
+fails when the database helper exits 0 without its receipt	runs scripts/backup.sh; waits for the step that ports the script
+fails when the helper's receipt lists no database at all	runs scripts/backup.sh; waits for the step that ports the script
+reports success once the databases are copied	runs scripts/backup.sh; waits for the step that ports the script
+recognises the receipt however BACKUP_DIR is spelled	runs scripts/backup.sh; waits for the step that ports the script
+tells the webhook when a run fails	runs scripts/backup.sh; waits for the step that ports the script
+tells the webhook even when the backup directory itself cannot be written	runs scripts/backup.sh; waits for the step that ports the script
+fails instead of reporting success when a configured off-site copy was skipped	runs scripts/backup.sh; waits for the step that ports the script
+fails when the memory root does not exist	runs scripts/backup.sh; waits for the step that ports the script
+fails when the memory root holds no database	runs scripts/backup.sh; waits for the step that ports the script
+reads MEMORY_DB_PATH from the config root's .env, whatever directory it runs from	runs scripts/backup.sh; waits for the step that ports the script
+resolves a relative MEMORY_DB_PATH against the config root, not the caller's directory	runs scripts/backup.sh; waits for the step that ports the script
+takes STRADA_HOME from a source checkout's .env for both roots	runs scripts/backup.sh; waits for the step that ports the script
+# src/learning/storage/maintenance-exclusion.test.ts
+refuses to open, names the holder, and opens again once it is released	out of scope: tests how another unit's store opens under the exclusion
+opens through a lock whose holder is gone, rather than wedging the daemon	out of scope: tests how another unit's store opens under the exclusion
+# src/memory/unified/agentdb-maintenance-exclusion.test.ts
+does not open (or create) memory.db while a restore holds the exclusion	out of scope: tests how another unit's store opens under the exclusion
+closes the file handle before falling back to an in-memory database	out of scope: tests how another unit's store opens under the exclusion
