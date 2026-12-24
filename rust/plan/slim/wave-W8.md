@@ -4,7 +4,7 @@
 - Size rule: product lines include the doc comments of the code. A/A-owner/C: what need not be ported. B: only the copy that goes. D: size of the feature, which is ported. Entries do not overlap. Lines that are only edited are not counted. Test lines count only cases that exercise that code alone.
 - Result: 21 confirmed, 0 refuted (810 product lines, 472 test lines). One part, W8-10 (b), is refuted. Shrunk: W8-03, 07, 08, 09, 10, 12, 15, 16. Raised after a recount: W8-04, W8-19.
 - Wave check: every counted line sits in a W8 file and no entry was dropped as foreign. Lines named in other waves' files are not counted (delegation-types.ts, orchestrator-contract.ts, command-detector.ts, tool-core.interface.ts, runner-factory.ts, config-types.ts).
-- Rerun clone report (clones-new-W8.txt, 5 pairs): W8-20 and W8-21 are new. Not added: isVerificationProgressTool (orchestrator.ts:5035, the live copy; the unused one is counted in W7-13), the ask-user draft (orchestrator.ts:3201, counted in W7-27), and the vault status/sync commands (command-handler.ts:785, :801), which share only a 7-line opening and do different work.
+- Rerun clone report (5 pairs): W8-20 and W8-21 are new. Not added: isVerificationProgressTool (orchestrator.ts:5035, the live copy; the unused one is counted in W7-13), the ask-user draft (orchestrator.ts:3201, counted in W7-27), and the vault status/sync commands (command-handler.ts:785, :801), which share only a 7-line opening and do different work.
 - Coverage: the finder screened the two largest files and several others by caller scan, not by reading them through. C and D are lower bounds, and the refuter did not search further.
 
 | Class (confirmed) | Entries | Product lines | Test lines |
