@@ -52,14 +52,15 @@ impl DbError {
 
 impl DbError {
     /// What Node's `fs` throws for a path with a NUL in it, before it asks the system.
-    pub(crate) fn null_byte_path(path: &str) -> Self {
+    /// `argument` is what Node calls the parameter.
+    pub fn null_byte_path(argument: &str, path: &str) -> Self {
         const SHOWN: i64 = 128;
         let mut given = sb_js::inspect_str(path);
         if sb_js::len16(&given) > SHOWN as usize {
             given = format!("{}...", sb_js::slice16(&given, 0, Some(SHOWN)));
         }
         DbError::InvalidArgValue(format!(
-            "The argument 'path' must be a string, Uint8Array, or URL without null bytes. \
+            "The argument '{argument}' must be a string, Uint8Array, or URL without null bytes. \
              Received {given}"
         ))
     }

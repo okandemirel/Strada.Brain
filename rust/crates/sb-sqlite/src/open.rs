@@ -35,9 +35,23 @@ pub fn open_backup_destination(filename: &str) -> Result<Connection, DbError> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(filename, flags)?;
+    let connection = open_plain(filename, flags)?;
     connection.busy_timeout(std::time::Duration::ZERO)?;
     Ok(connection)
+}
+
+/// rusqlite adds the path to the message of a failed open; better-sqlite3 does not.
+fn open_plain(filename: &str, flags: OpenFlags) -> Result<Connection, DbError> {
+    Connection::open_with_flags(filename, flags).map_err(|e| match DbError::from(e) {
+        DbError::Sqlite { code, message } => DbError::Sqlite {
+            code,
+            message: match message.strip_suffix(&format!(": {filename}")) {
+                Some(plain) => plain.to_owned(),
+                None => message,
+            },
+        },
+        other => other,
+    })
 }
 
 fn open_with(filename_given: &str, access: OpenFlags) -> Result<Connection, DbError> {
@@ -55,19 +69,7 @@ fn open_with(filename_given: &str, access: OpenFlags) -> Result<Connection, DbEr
     let filename = filename.split('\0').next().unwrap_or_default();
     // rusqlite adds EXRESCODE, and its own busy timeout is the 5 s of better-sqlite3.
     let flags = access | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(filename, flags).map_err(|e| {
-        // rusqlite adds the path to the message of a failed open; better-sqlite3 does not.
-        match DbError::from(e) {
-            DbError::Sqlite { code, message } => DbError::Sqlite {
-                code,
-                message: match message.strip_suffix(&format!(": {filename}")) {
-                    Some(plain) => plain.to_owned(),
-                    None => message,
-                },
-            },
-            other => other,
-        }
-    })?;
+    let connection = open_plain(filename, flags)?;
     connection.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
     connection.set_prepared_statement_cache_capacity(STATEMENT_CACHE);
     Ok(connection)
