@@ -271,3 +271,17 @@
 - Proof: `grep -rn "supervisor-feedback" src` -> supervisor-brain.ts, supervisor-dispatcher.ts, orchestrator.ts and others.
 - Note: bilingual progress prose and portal canvas shapes; `detectSupervisorFeedbackLanguage` has other users and stays.
 - Verdict: refuted — measured: 526 lines, 553 test lines, that is 576 less what other files need (language check, markdown cleaner, fallback notice and their helpers, 50 lines). It is the progress a person sees during a multi-agent run, and parts of it fix silent failures (aee0f9e9 one-step fallback said out loud, c161ae06 verification named truthfully). No evidence of little value.
+
+## Added after review: duplicates in large files (judged once, by one agent)
+
+These entries are not in the totals at the top of this file.
+Of three reported pairs, one is added. The two pairs inside `browser-automation.ts` (1268-1276 as 1127-1135, 1285-1295 as 1142-1152) are real repeats of the set-up of the policy fetch, about 20 lines, with equal behaviour. They are not added, because every line of that file is already counted in W6-29 (and W6-21). If the browser tool is kept, port that set-up once and keep the per-hop credential rule.
+
+
+### W6-X1 · B · Named-statement helper of the goal store
+- What: `src/goals/goal-storage.ts:208-210, 213-217` (kept: `src/learning/storage/learning-storage.ts:1249-1251, 1254-1258`)
+- Product lines: 8
+- Test lines: 0
+- Proof: `grep -rn -A4 "private getStatement(name" src --include=*.ts` -> the two copies.
+- Note: Equal, word for word. The three-line loop is also in task-storage.ts:727 and task-checkpoint-store.ts:393 (other waves, not counted). The next method, ensureConnection, differs in its message.
+- Verdict: confirmed — same code; no overlap with the statements and saveTree lines counted above.

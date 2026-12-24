@@ -262,3 +262,57 @@
 - Proof: `grep -rn "createControlPlane(" src --include=*.ts | grep -v test` -> runner-factory.ts:70, without `learning`.
 - Note: the orchestrator already sends tool results to learning (emitToolResult), so wiring this as it is would count each result twice. Dropping it is the safe choice.
 - Verdict: confirmed — confirmed. Claimed 54.
+
+## Added after review: duplicates in large files (judged once, by one agent)
+
+These entries are not in the totals at the top of this file.
+Of nine reported pairs, six are added here, two (agentdb-adapter.ts:351-364 and :394-407) are already counted in W5-03, and one (the statement helper shared with goal-storage.ts) is counted in W6-X1.
+
+
+### W5-X1 · B · Three rebuilds of the learned-rules table for old databases
+- What: `src/learning/storage/learning-storage.ts` migrateStatusConstraint 779-863 and migrateTypeConstraint 865-943 (kept: migrateTypeConstraintV2 945-1039)
+- Product lines: 164
+- Test lines: 0
+- Proof: `grep -n "instincts RENAME TO" src/learning/storage/learning-storage.ts` -> three times rename, create, copy, index, drop. All three run at every start (:553, :556, :707), each only when its probe row is refused.
+- Note: Not equal in text: each allows a longer list of types and statuses, and the last one allows all of them. The two older ones only prepare a table that the last one builds again. The pair reported was the second and the third; the first is the same case.
+- Verdict: confirmed — tested in a scratch script with node's SQLite on four invented old databases: with the two older methods switched off, all tables, columns, rows and rule links came out the same. The one difference: two indexes are missing until the next start, because the last method creates them while the old table still holds their names. The port must create the indexes after dropping the old table.
+
+### W5-X2 · B · Stored memory row turned into an entry, twice
+- What: `src/memory/unified/agentdb-sqlite.ts:503-530, 532-535` in loadEntriesWithoutHnsw (kept: `agentdb-memory.ts:1556-1589` in loadEntries)
+- Product lines: 32
+- Test lines: 0
+- Proof: compare the two ranges; callers: agentdb-memory.ts:407 (normal start) and agentdb-vector.ts:394 (index rebuild).
+- Note: Equal but for one field: the normal start works out a missing `embeddingProvenance` from the vector, the rebuild leaves it empty (:531, not counted) so that the entry is embedded again. A shared reader must leave that field to its caller.
+- Verdict: confirmed — same fields and defaults, line by line.
+
+### W5-X3 · B · Creating a learned rule: the second half written twice
+- What: `src/learning/pipeline/learning-pipeline.ts` considerInstinctCreation 1559, 1567-1570, 1574-1577, 1580-1593 (kept: createInstinct 1635-1665)
+- Product lines: 23
+- Test lines: 0
+- Proof: `sed -n 1558,1593p` and `sed -n 1635,1665p` of the file -> same id, empty statistics, tags, origin, then the same save, scope, promotion, embedding, limit and note steps.
+- Note: Equal. After its duplicate and confidence checks, considerInstinctCreation can call createInstinct.
+- Verdict: confirmed — createInstinct already takes every value that differs (name, type, status, confidence, conditions).
+
+### W5-X4 · B · The value list of a learned rule for insert and for update
+- What: `src/learning/storage/learning-storage.ts` updateInstinct 1420-1427, 1429-1439, 1445-1446 (kept: createInstinct 1359-1387)
+- Product lines: 21
+- Test lines: 0
+- Proof: `sed -n 1357,1388p` and `sed -n 1419,1448p` of the file.
+- Note: The shared values and defaults are equal. Differences: insert also writes id, embedding and created_at; update sets updated_at to now. The five factor lines (1440-1444) are counted in W5-25.
+- Verdict: confirmed — one function for the shared values serves both.
+
+### W5-X5 · B · The memory store hands the same fields to its helpers in three objects
+- What: `src/memory/unified/agentdb-memory.ts` getVectorCtx 248-254 and getTieringCtx 275-284 (kept: getSqliteCtx 225-241 and the rest of getVectorCtx)
+- Product lines: 17
+- Test lines: 0
+- Proof: `sed -n 224,293p src/memory/unified/agentdb-memory.ts`.
+- Note: Equal getters. Differences: only getSqliteCtx has the two health flags, and getTieringCtx gives read-only access to the index. The flags are optional on purpose for the other two, and only initSqlite sets them.
+- Verdict: confirmed — one object with all fields can serve the database, vector and tiering helpers.
+
+### W5-X6 · B · Finding or starting a run's record, twice
+- What: `src/learning/pipeline/learning-pipeline.ts:591-600` in noteGuidanceApplied (kept: 497-506)
+- Product lines: 10
+- Test lines: 0
+- Proof: `grep -n -B4 -A6 MAX_SHOWN_RUNS src/learning/pipeline/learning-pipeline.ts`.
+- Note: Equal but for the variable name. Lines 424-433 do the same for another map and could share the helper (not counted).
+- Verdict: confirmed — same map, same limit of 200 runs, same removal of the oldest.

@@ -232,3 +232,17 @@ Not ported (A, A-owner, B, C): 2456 lines, 6.5% of the wave. A-owner lines are p
 - Proof: `GraphCanvas.tsx:674-680,758-768` -> both are used, and Escape, Ctrl+K and "/" go only through this hook
 - Note: Split from P-26.
 - Verdict: refuted — the graph is a drawn picture, so this is its only accessible form.
+
+## Added after review: duplicates in large files (judged once, by one agent)
+
+These entries are not in the totals at the top of this file.
+The three reported pairs are one case.
+
+
+### P-X1 · B · Colours and hover handling pasted into five graph buttons
+- What: `pages/vaults/graph/GraphCanvas.tsx:823-831` (save as PNG), `:842-854` (settings), `:1253-1261` (zoom in), `:1271-1279` (fit); kept: `:1235-1243` (zoom out)
+- Product lines: 40
+- Test lines: 0
+- Proof: `grep -n "currentTarget.style" web-portal/src/pages/vaults/graph/GraphCanvas.tsx` -> the same two handlers five times.
+- Note: Equal values in all five; the settings button only breaks the lines differently. Size classes, labels and actions differ and are not counted. One small button component is enough.
+- Verdict: confirmed — three blocks compared by diff, the fourth by reading. The settings button was not in the report but is the same block.
