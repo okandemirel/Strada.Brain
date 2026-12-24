@@ -6,7 +6,7 @@
 
 | Original | lines | Port, rust/crates/sb-values/src | lines |
 | --- | ---: | --- | ---: |
-| src/agents/autonomy/terminal-key.ts | 108 | agents/autonomy/terminal_key.rs | 146 |
+| src/agents/autonomy/terminal-key.ts | 108 | agents/autonomy/terminal_key.rs | 155 |
 | src/agents/autonomy/terminal-outcome.ts | 216 | agents/autonomy/terminal_outcome.rs | 263 |
 | src/agents/context/strada-api-reference.ts | 292 | agents/context/strada_api_reference.rs | 18 |
 | src/agents/context/strada-work-division.ts | 15 | agents/context/strada_work_division.rs | 3 |
@@ -39,7 +39,10 @@ Also: agents/context/strada_api.json (`JSON.stringify(STRADA_API, null, 2)`), js
 `mod.rs` files. `common/text-formatting.ts` was ported before (`sb_values::text_formatting`).
 
 Changed outside the unit's own files: `sb-values/Cargo.toml` (sb-log), `lib.rs`, `Cargo.lock`.
-No lower crate changed.
+Lower crate changed, additive: sb-js has `to_lower_case` (`text.rs`, over `is_unassigned` in
+`jsre/mod.rs`). Rust 1.100 knows Unicode 18 and Node 26.15 knows 17, so `str::to_lowercase` maps
+letters that Node leaves alone. `requirementTokens` uses it; the other `toLowerCase` calls of the
+unit look a name up in a table of ASCII words, where the two cannot give different answers.
 
 ## Left out, with the proof
 
@@ -84,8 +87,11 @@ asyncHandler, which is left out.
   argument.
 - `path.join` of launcher guidance is sb-js's POSIX one. The original on a Windows host joins
   with backslashes; the port does not.
-- A regular expression that runs out of V8's backtracking stack throws in the original; here
-  the text passes through unchanged (no pattern of the unit is known to reach it).
+- A regular expression that runs out of V8's backtracking stack throws a RangeError in the
+  original; here a test is false and a replacement leaves the text unchanged. Measured with 20
+  million units: `negationBefore` and `requirementTokens` (one run of characters outside the BMP),
+  `describeToolError` and `classifyTaskErrorMessage` (one key-like run) throw. With 3 million
+  units none does.
 - A logger call that throws is ignored (cost model, windowGdd): its meta holds only numbers,
   booleans, strings and null.
 - `splitGddSections` with a chunk size under 2 can loop until the array is full; the port throws
@@ -98,6 +104,21 @@ not exported, so the recorder runs its source text. The clock of the error class
 the frames of a stack are cut. Cases run in order; the cost model's state carries over, and the
 warnings of each call are compared.
 
-- values.json: 15114 cases, all equal.
-- values-heldout.json: 15117 cases from another seed (918273), made after the port, all equal.
+- values.json: 15118 cases, all equal.
+- values-heldout.json: 15121 cases from another seed (918273), made after the port, all equal.
 - ported-tests.txt lists every test of the eight test files.
+
+## Independent check
+
+Other inputs than the recorder's, not kept: about 490 000 cases of three seeds, drawn from the word
+lists and patterns of the original's own source with case folds and characters of 24 Unicode
+blocks; documents of up to several hundred thousand characters at the default sizes; texts of
+100 000 to 3 million units through each pattern; about 18 000 steps on the cost model with several
+price lookups and on the rejection handlers with several installed at once; `toLowerCase` of
+129 538 code points in context.
+
+Found and repaired:
+
+- `requirementTokens` lower-cased letters that only Unicode 18 has (above). Recorded: the last four
+  cases of values.json and the `lower` cases of sb-js text.json.
+- `RunIntegritySource` had no spelling (`spine`, `legacy-stamp`) for the stored verification.
