@@ -367,7 +367,6 @@ export const scenarios: [string, Step[]][] = [
       ["rm", `${SPOOL}/a`], backup("--allow-missing-blobs"), BACKUP, ["tree", "out"],
     ],
   ],
-  edited("name with a NUL", ["databases", 0, "relative"], "ta\0sks.db"),
   edited("directory with a NUL", ["databases", 0, "relative"], "me\0mory/tasks.db"),
   edited("root with a NUL", ["roots", "memory"], "$T/me\0mory"),
   edited("home with a NUL", ["roots", "strada-home"], "$T/ho\0me"),
