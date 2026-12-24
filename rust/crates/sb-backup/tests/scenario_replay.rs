@@ -14,6 +14,8 @@ use sb_replay::{Case, Outcome, assert_replay};
 fn run(case: &Case) -> Outcome {
     // The umask is the process's: one scenario at a time, and each leaves it as usual.
     let mut world = World::new();
+    // The original's restore runs in the scenario's folder: a relative root starts there.
+    std::env::set_current_dir(&world.root).unwrap();
     let mut seen = Vec::new();
     for step in case.input.as_array().unwrap() {
         seen.extend(world.step(step.as_array().unwrap()));
