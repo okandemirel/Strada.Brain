@@ -17,8 +17,8 @@ pub use maintenance::{
     assert_no_maintenance_exclusion, current_strada_home, make_dirs,
 };
 pub use observe::on_statement;
-pub use open::open_database;
+pub use open::{open_backup_destination, open_database, open_existing_database};
 pub use pragmas::{SqliteProfile, configure_sqlite_pragmas, validate_and_repair_sqlite};
-pub use query::{all, check, exec, get, pragma, run};
+pub use query::{all, buffer_bytes, check, exec, get, pragma, run};
 pub use rusqlite::Connection;
 pub use thread::{Conns, Db, Handle};

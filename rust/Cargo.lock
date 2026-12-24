@@ -1085,6 +1085,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-backup"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "rusqlite",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-sqlite",
+ "sb-values",
+ "sha2",
+]
+
+[[package]]
 name = "sb-config"
 version = "0.1.0"
 dependencies = [

@@ -42,18 +42,26 @@ pub fn reason(e: &io::Error) -> String {
     format!("UNKNOWN: {e}")
 }
 
-/// `mkdirSync(dir, { recursive: true })`, step for step as Node's `MKDirpSync` goes, because the
-/// error it gives is often that of a later `stat` and not of the `mkdir` that failed.
+/// `mkdirSync(dir, { recursive: true })`.
 #[cfg(unix)]
 pub fn make_dirs(dir: &Path) -> io::Result<()> {
+    make_dirs_with_mode(dir, 0o777)
+}
+
+/// `mkdirSync(dir, { recursive: true, mode })`, the mode for every directory it makes: step for
+/// step as Node's `MKDirpSync` goes, because the error it gives is often that of a later `stat`
+/// and not of the `mkdir` that failed.
+#[cfg(unix)]
+pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::DirBuilderExt;
 
     let errno = io::Error::from_raw_os_error;
     let mut pending = vec![dir.as_os_str().as_encoded_bytes().to_vec()];
     while let Some(next) = pending.pop() {
         let next_path = Path::new(OsStr::from_bytes(&next));
-        let Err(mut error) = std::fs::create_dir(next_path) else {
+        let Err(mut error) = std::fs::DirBuilder::new().mode(mode).create(next_path) else {
             continue;
         };
         match error.raw_os_error() {

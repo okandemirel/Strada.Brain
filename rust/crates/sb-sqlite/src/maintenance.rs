@@ -190,7 +190,7 @@ fn remove(file: &str) -> Result<(), DbError> {
 /// `mkdirSync(dir, { recursive: true })`.
 pub fn make_dirs(dir: &str) -> Result<(), DbError> {
     if dir.contains('\0') {
-        return Err(DbError::null_byte_path(dir));
+        return Err(DbError::null_byte_path("path", dir));
     }
     sb_log::node_fs::make_dirs(Path::new(dir)).map_err(|e| fs_error(&e, "mkdir", dir))
 }
