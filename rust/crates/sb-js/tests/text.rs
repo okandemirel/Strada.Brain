@@ -2,12 +2,12 @@
 
 use std::path::Path;
 
-use sb_js::JsString;
 use sb_js::json::Value;
 use sb_js::unicode::{Form, normalize_js};
 use sb_js::uri::{
     SearchParams, can_parse_url, decode_uri_component, encode_uri_component, file_url_to_path,
 };
+use sb_js::{JsString, to_lower_case};
 use sb_replay::{Case, Outcome, assert_replay};
 
 fn text(value: Option<&Value>) -> JsString {
@@ -58,6 +58,7 @@ fn run(case: &Case) -> Outcome {
             let path = file_url_to_path(&plain(args.first()), windows);
             Outcome::Ok(optional(path.as_deref()))
         }
+        "lower" => Outcome::Ok(to_lower_case(&plain(args.first())).into()),
         "canparse" => Outcome::Ok(can_parse_url(&plain(args.first())).into()),
         "normalize" => {
             let input = text(args.first());

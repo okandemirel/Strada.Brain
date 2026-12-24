@@ -626,6 +626,15 @@ impl RegExp {
     }
 }
 
+/// `\p{Cn}`: a code point V8's Unicode version has not assigned.
+pub(crate) fn is_unassigned(c: char) -> bool {
+    let c = u32::from(c);
+    let ranges = unicode::property("Cn", None).unwrap_or_default();
+    ranges
+        .get(ranges.partition_point(|&(_, hi)| hi < c))
+        .is_some_and(|&(lo, _)| lo <= c)
+}
+
 /// V8's `EscapeRegExpSource`.
 fn escape_source(src: &[u16]) -> Vec<u16> {
     if src.is_empty() {
