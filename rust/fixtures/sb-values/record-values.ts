@@ -550,4 +550,9 @@ for (let i = 0; i < 1500; i++) {
     else add("cost.delete", provider, () => void delete cost.PROVIDER_COSTS[provider]);
   }
 }
+
+// Letters Unicode 18 assigned: Node 26.15 knows 17, where they are no letters and have no case.
+for (const text of ["save\ua7ddslot", "SAVE\uab6c slots", "ΟΔΟΣ\ua7dd ΟΔΟΣ\u1ade", "Jump\u{1df40}Pad"]) {
+  add("tokens", text, () => planner.requirementTokens(text));
+}
 record.write();

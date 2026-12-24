@@ -15112,5 +15112,9 @@
 {"name":"cost.isFlat 15110","op":"cost.isFlat","in":"kimi","ok":true},
 {"name":"cost.isFlat 15111","op":"cost.isFlat","in":"nobody-2","ok":true},
 {"name":"cost.estimate 15112","op":"cost.estimate","in":[{"inputTokens":0,"outputTokens":20,"cacheCreationInputTokens":1,"cacheReadInputTokens":{"$js":"undefined"},"model":"m"},"toString"],"ok":{"value":{"$js":"NaN"},"warned":[]}},
-{"name":"cost.estimate 15113","op":"cost.estimate","in":[{"inputTokens":10,"outputTokens":1000000000000,"cacheCreationInputTokens":0,"cacheReadInputTokens":1000000000000,"model":"priced"},"toString"],"ok":{"value":{"$js":"NaN"},"warned":[]}}
+{"name":"cost.estimate 15113","op":"cost.estimate","in":[{"inputTokens":10,"outputTokens":1000000000000,"cacheCreationInputTokens":0,"cacheReadInputTokens":1000000000000,"model":"priced"},"toString"],"ok":{"value":{"$js":"NaN"},"warned":[]}},
+{"name":"tokens 15114","op":"tokens","in":"save꟝slot","ok":["sav","slot"]},
+{"name":"tokens 15115","op":"tokens","in":"SAVE꭬ slots","ok":["sav","slot"]},
+{"name":"tokens 15116","op":"tokens","in":"ΟΔΟΣ꟝ ΟΔΟΣ᫞","ok":["οδος"]},
+{"name":"tokens 15117","op":"tokens","in":"Jump𝽀Pad","ok":["jump","pad"]}
 ]}

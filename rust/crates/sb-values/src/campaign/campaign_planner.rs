@@ -491,7 +491,7 @@ fn stem_word(word: &str) -> Option<String> {
 
 fn stems_of(text: &str) -> Vec<String> {
     let split_camel = replace(&CAMEL_RE, &units(text), "$1 $2");
-    let lower = String::from_utf16_lossy(&split_camel).to_lowercase();
+    let lower = sb_js::to_lower_case(&String::from_utf16_lossy(&split_camel));
     split(&NOT_WORD_RE, &units(&lower))
         .iter()
         .filter(|word| word.len() >= 3)
