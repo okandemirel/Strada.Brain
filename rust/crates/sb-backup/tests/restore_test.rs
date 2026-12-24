@@ -831,7 +831,9 @@ fn refuses_a_case_aliased_pair_instead_of_destroying_both_copies() {
         return; // nothing to alias
     }
     let member = backup_then_diverge(&t);
-    fs::copy(&member, t.dst("memory/Memory_ts.db")).unwrap();
+    // As copyFileSync leaves a file copied onto itself; fs::copy empties it on macOS.
+    let bytes = fs::read(&member).unwrap();
+    fs::write(t.dst("memory/Memory_ts.db"), bytes).unwrap();
     t.tamper(|m| {
         let changes = BTreeMap::from([
             ("relative", "\"Memory.db\"".to_owned()),

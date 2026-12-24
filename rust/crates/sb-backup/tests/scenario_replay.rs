@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use common::World;
 use sb_js::json::Value;
-use sb_replay::{Case, Outcome, assert_replay};
+use sb_replay::{Case, Outcome, load, replay};
 
 fn run(case: &Case) -> Outcome {
     // The umask is the process's: one scenario at a time, and each leaves it as usual.
@@ -42,6 +42,17 @@ fn every_recorded_scenario_plays_the_same() {
         },
         |other| vec![other],
     ) {
-        assert_replay(&fixture, run);
+        let mut cases = load(&fixture).unwrap();
+        assert!(!cases.is_empty());
+        // tar's words and the full device are the system's: the original recorded on macOS.
+        if cfg!(target_os = "macos") {
+            for own in load(&recorded.join("scenarios.macos.json")).unwrap() {
+                if let Some(case) = cases.iter_mut().find(|case| case.name == own.name) {
+                    *case = own;
+                }
+            }
+        }
+        let report = replay(&cases, run);
+        assert!(report.failed == 0, "{}: {report}", fixture.display());
     }
 }

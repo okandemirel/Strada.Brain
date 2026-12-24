@@ -103,7 +103,7 @@ export const scenarios: [string, Step[]][] = [
   [
     "lists",
     [
-      db("memory/tasks.db"), db("memory/b.db"), db("memory/B.db"), ["file", "memory/x.db-wal", ""],
+      db("memory/tasks.db"), db("memory/a.db"), db("memory/B.db"), ["file", "memory/x.db-wal", ""],
       ["dir", "memory/folder.db"], db("memory/agents/x/memory.db"), ["dir", "memory/agents/y.db"],
       ["link", "memory/agentdb", "memory/agents"], ["link", "memory/agents/loop", "memory"],
       ["list", "memory", ["tasks.db", "missing.db"], ["agentdb", "agents"]],

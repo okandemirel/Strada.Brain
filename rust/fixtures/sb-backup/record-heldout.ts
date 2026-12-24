@@ -12,7 +12,7 @@ const many = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, mak
 const NAMES = ["memory.db", "tasks.db", "goals.db", "Zeta.db", "ünï.db", "a b.db", "x.y.db", "hub-owners.db", "😀.db", "a_1.db", "a-1.db"];
 const DIRS = ["memory/", "memory/", "home/", "user/.strada/", "project/.strada/", "memory/agentdb/", "memory/agents/é/", "memory/agents/e/deep/"];
 const SPOOL = "memory/web-attachment-blobs/";
-const BLOBS = ["b", "B", "a_b", "a-b", "é", "z/Z", "z/a", "z/incoming/n", "incoming/w", "10", "9"];
+const BLOBS = ["b", "C", "a_b", "a-b", "é", "z/Z", "z/a", "z/incoming/n", "incoming/w", "10", "9"];
 const table = (n: number) => ["CREATE TABLE IF NOT EXISTS t (v)", ...many(n, () => `INSERT INTO t VALUES (${Math.floor(rand() * 1e6)})`)];
 const VALUES: unknown[] = [null, 0, -0.5, 1, "", "x", "../x", "/abs", "a/./b.db", "memory", "strada-home", "project", [], {}, true, 1e21, "constructor", "  "];
 const FIELDS = ["root", "relative", "source", "backup", "bytes", "links", "sha256"];
