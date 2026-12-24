@@ -10,7 +10,7 @@ use sb_js::path;
 use sb_sqlite::{Db, all, get, open_existing_database, pragma};
 use sb_values::spool::PENDING_ATTACHMENT_DIR;
 
-use crate::fs_safety::{self, exists, file_sha256, resolve, stat};
+use crate::fs_safety::{self, file_sha256, resolve, stat};
 use crate::inventory::{
     RuntimeDatabaseOptions, RuntimeFile, inventory_runtime_blobs, inventory_runtime_databases,
     runtime_database_roots,
@@ -429,9 +429,4 @@ pub fn run_backup_cli(db: &Db, argv: &[String], emit: &mut Emit<'_>) -> i32 {
             1
         }
     }
-}
-
-/// Whether a backup directory's path is there at all.
-pub(crate) fn has_manifest(dir: &str) -> bool {
-    exists(&backup_manifest_path(dir))
 }

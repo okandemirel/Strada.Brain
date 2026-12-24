@@ -13,8 +13,7 @@ use crate::inventory::{
     MEMORY_ROOT_NAME, PROJECT_DATA_DIR, PROJECT_ROOT_NAME, STRADA_HOME_ROOT_NAME,
     USER_HOME_ROOT_NAME,
 };
-use crate::manifest::{BACKUP_MANIFEST_FILE, Manifest, read_backup_manifest};
-use crate::run::has_manifest;
+use crate::manifest::{BACKUP_MANIFEST_FILE, Manifest, backup_manifest_path, read_backup_manifest};
 use crate::{Emit, Error, Stream};
 
 const USAGE: &str = "usage: restore.mjs (--archive <tar.gz> | --backup-dir <dir>) \
@@ -92,6 +91,7 @@ pub fn parse_restore_args(argv: &[String]) -> Result<RestoreArgs, Error> {
 /// The directory holding the manifest: `root` itself or one directory below it, where an
 /// extracted archive has it.
 pub fn find_manifest_dir(root: &str) -> Result<Option<String>, Error> {
+    let has_manifest = |dir: &str| exists(&backup_manifest_path(dir));
     if has_manifest(root) {
         return Ok(Some(root.to_owned()));
     }
