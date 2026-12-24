@@ -392,7 +392,10 @@ fn on_terminal(
     unsafe {
         command.pre_exec(|| {
             // A session of its own, whose controlling terminal is the one on standard input.
-            if libc::setsid() == -1 || libc::ioctl(0, libc::TIOCSCTTY.into(), 0) == -1 {
+            // The constant has the request's own type on Linux, a narrower one on macOS.
+            #[allow(clippy::useless_conversion)]
+            let take_terminal = libc::TIOCSCTTY.into();
+            if libc::setsid() == -1 || libc::ioctl(0, take_terminal, 0) == -1 {
                 return Err(std::io::Error::last_os_error());
             }
             Ok(())
