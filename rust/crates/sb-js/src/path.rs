@@ -1,5 +1,6 @@
-//! Node's `path` module: the functions here as they behave on POSIX, [`win32`] as on Windows. Node's own is not the system's: `join` and
-//! `resolve` fold `..` as text, without looking at links.
+//! Node's `path` module: the functions here as they behave on POSIX, [`win32`] as on Windows.
+//! Node's own is not the system's: `join` and `resolve` fold `..` as text, without looking at
+//! links.
 
 /// `path.isAbsolute(p)`.
 pub fn is_absolute(p: &str) -> bool {

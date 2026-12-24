@@ -10,7 +10,7 @@ pub struct LruCache<K, V> {
     max_size: f64,
 }
 
-impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
+impl<K: Eq + Hash, V> LruCache<K, V> {
     pub fn new(max_size: f64) -> Self {
         LruCache {
             cache: LinkedHashMap::new(),

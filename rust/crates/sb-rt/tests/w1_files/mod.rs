@@ -9,7 +9,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use sb_js::json::{self, Value};
+use sb_js::json::{self, Object, Value};
 use sb_js::{Regex, date};
 use sb_log::node_process::host_name;
 use sb_replay::{Outcome, TempDir};
@@ -149,7 +149,19 @@ fn provenance_of(value: &Value) -> Option<RunProvenance> {
 }
 
 fn shown(provenance: Option<&RunProvenance>) -> String {
-    json_of(provenance.map_or(Value::Null, RunProvenance::to_value))
+    json_of(provenance.map_or(Value::Null, |provenance| {
+        let mut out = Object::new();
+        if let Some(run_id) = &provenance.run_id {
+            out.insert("runId", run_id.as_str());
+        }
+        if let Some(campaign_id) = &provenance.campaign_id {
+            out.insert("campaignId", campaign_id.as_str());
+        }
+        if let Some(unattended) = provenance.unattended {
+            out.insert("unattended", unattended);
+        }
+        Value::Object(out)
+    }))
 }
 
 fn provenance_steps(out: &mut Vec<String>, steps: &Value) {

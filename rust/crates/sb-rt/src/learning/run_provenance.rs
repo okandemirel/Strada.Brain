@@ -1,8 +1,6 @@
 //! `learning/run-provenance.ts`: which run is learning, so that what it learns can be told from
 //! what an earlier run learned. It follows the chain of calls, not the arguments.
 
-use sb_js::json::{Object, Value};
-
 use crate::{ambient_of, ambient_scope};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -13,23 +11,6 @@ pub struct RunProvenance {
     pub campaign_id: Option<String>,
     /// No person sends the next message: a campaign, daemon or agent run.
     pub unattended: Option<bool>,
-}
-
-impl RunProvenance {
-    /// The object as the original builds it, in its key order.
-    pub fn to_value(&self) -> Value {
-        let mut out = Object::new();
-        if let Some(run_id) = &self.run_id {
-            out.insert("runId", run_id.as_str());
-        }
-        if let Some(campaign_id) = &self.campaign_id {
-            out.insert("campaignId", campaign_id.as_str());
-        }
-        if let Some(unattended) = self.unattended {
-            out.insert("unattended", unattended);
-        }
-        Value::Object(out)
-    }
 }
 
 /// The fields of a task that say whose run it is.
