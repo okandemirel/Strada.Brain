@@ -347,14 +347,26 @@ for (const [lang, prefix, suffix] of [
 }
 
 // The parse table: for every state, where each symbol leads and which may come next.
+// The parse table has a column for each symbol and none for an alias, so an alias of the last
+// large state reads whatever lies after the table: those cells are not recorded.
+function pastTheTable(lang: TreeSitterLang): [number, number] {
+  const [name, src] = lang === "csharp" ? ["tree-sitter-c-sharp", "src"] : ["tree-sitter-typescript", "typescript/src"];
+  const source = readFileSync(join(dirname(require.resolve(`${name}/package.json`)), src, "parser.c"), "utf8");
+  const count = (name: string): number => Number(new RegExp(`^#define ${name} (\\d+)$`, "m").exec(source)![1]);
+  return [count("LARGE_STATE_COUNT") - 1, count("SYMBOL_COUNT")];
+}
+
 for (const lang of LANGS) {
   const parser = await loadLanguageParser(lang);
   const language = parser.language!;
+  const [lastLarge, columns] = pastTheTable(lang);
   record.case(`transitions ${lang}`, "transitions", [lang], () => {
     const hash = createHash("sha256");
     for (let state = 0; state < language.stateCount; state++) {
       let line = `${state}:`;
-      for (let symbol = 0; symbol < language.nodeTypeCount; symbol++) line += ` ${language.nextState(state, symbol)}`;
+      for (let symbol = 0; symbol < language.nodeTypeCount; symbol++) {
+        line += state === lastLarge && symbol >= columns ? " -" : ` ${language.nextState(state, symbol)}`;
+      }
       line += " |";
       const next = language.lookaheadIterator(state)!;
       // The iterator yields names; the id beside each is what is compared.

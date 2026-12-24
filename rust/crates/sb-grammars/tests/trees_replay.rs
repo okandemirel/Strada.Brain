@@ -155,17 +155,44 @@ fn grammar(name: &str) -> Value {
     ])
 }
 
+/// The first state and symbol whose cell lies past the end of the parse table, by the counts in
+/// the package's `parser.c`. The table has a column for each symbol and none for an alias, so an
+/// alias of the last large state reads whatever the linker put after it.
+fn past_the_table(name: &str) -> (u16, u16) {
+    let path = match name {
+        "csharp" => "node_modules/tree-sitter-c-sharp/src/parser.c",
+        _ => "node_modules/tree-sitter-typescript/typescript/src/parser.c",
+    };
+    let parser =
+        std::fs::read_to_string(repository().join(path)).expect("the package is installed");
+    let count = |name: &str| {
+        let define = format!("#define {name} ");
+        parser
+            .lines()
+            .find_map(|line| line.strip_prefix(&define))
+            .and_then(|value| value.parse::<u16>().ok())
+            .expect("a count of the grammar")
+    };
+    (count("LARGE_STATE_COUNT") - 1, count("SYMBOL_COUNT"))
+}
+
 /// The parse table: for every state, where each symbol leads and which may come next.
 fn transitions(name: &str) -> Value {
     let language = Language::from(loaded(name));
     let symbols = language.node_kind_count() as u16;
+    let (last_large, columns) = past_the_table(name);
     let mut hash = Sha256::new();
     let mut line = String::new();
     for state in 0..language.parse_state_count() as u16 {
         line.clear();
         write!(line, "{state}:").expect("writing to a string");
         for symbol in 0..symbols {
-            write!(line, " {}", language.next_state(state, symbol)).expect("writing to a string");
+            if state == last_large && symbol >= columns {
+                line.push_str(" -");
+            } else {
+                write!(line, " {}", language.next_state(state, symbol))
+                    .expect("writing to a string");
+            }
         }
         line.push_str(" |");
         let next = language
