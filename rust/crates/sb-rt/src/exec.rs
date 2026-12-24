@@ -131,6 +131,12 @@ impl Exec {
         u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 
+    /// Under virtual time: work that takes `ms`.
+    #[cfg(test)]
+    pub(crate) fn pass(&self, ms: u64) {
+        self.frozen.set(self.frozen.get().map(|now| now + ms));
+    }
+
     /// A timer that counts from `now`, which may have passed.
     pub(crate) fn arm_at(&self, after: u64, now: u64, key: u64, wait: Wait) {
         self.timers.borrow_mut().insert(after, now, key, wait);
@@ -333,9 +339,11 @@ impl Exec {
         let now = self.now_ms();
         loop {
             let due = self.timers.borrow_mut().due(now);
-            let Some((after, wait)) = due else { break };
+            let Some((after, list, wait)) = due else {
+                break;
+            };
             self.reach(&wait);
-            self.timers.borrow_mut().sweep(after);
+            self.timers.borrow_mut().fired(after, list);
             self.checkpoint(true);
             if root.is_settled() {
                 return root.peek();

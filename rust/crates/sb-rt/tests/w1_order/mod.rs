@@ -82,6 +82,7 @@ fn timer_step(world: &Rc<Timers>, who: &str, step: &Value) {
             world.handles.borrow_mut().insert(name, handle);
         }
         "clear" => world.clear(&text(&a)),
+        "unref" => world.handles.borrow()[&text(&a)].unref(),
         "micro" => {
             let out = world.out.clone();
             start(async move {

@@ -44,14 +44,18 @@ impl Timers {
         list.items.insert(key, (now, wait));
     }
 
+    /// `clearTimeout`. The list that an `unref`ed timer leaves empty stays, as Node leaves it: a
+    /// later timer of this delay stands in it, at its place in the order.
     fn remove(&mut self, after: u64, key: u64) -> Option<Wait> {
-        let removed = self.lists.get_mut(&after)?.items.remove(&key);
-        self.sweep(after);
-        removed.map(|(_, wait)| wait)
+        let (_, wait) = self.lists.get_mut(&after)?.items.remove(&key)?;
+        if !wait.is_unref() {
+            self.sweep(after);
+        }
+        Some(wait)
     }
 
     /// Drops the list of this delay if it is empty.
-    pub(crate) fn sweep(&mut self, after: u64) {
+    fn sweep(&mut self, after: u64) {
         if let Some(list) = self.lists.get(&after)
             && list.items.is_empty()
         {
@@ -60,9 +64,17 @@ impl Timers {
         }
     }
 
-    /// The next timer to fire at `now`, taken out. Its list stays until [`Timers::sweep`], so
-    /// that its callback can append to it.
-    pub(crate) fn due(&mut self, now: u64) -> Option<(u64, Wait)> {
+    /// [`Timers::sweep`] after a timer of the list `id` fired, if that is still the list: its
+    /// callback may have dropped it and started another.
+    pub(crate) fn fired(&mut self, after: u64, id: u64) {
+        if self.lists.get(&after).is_some_and(|list| list.id == id) {
+            self.sweep(after);
+        }
+    }
+
+    /// The next timer to fire at `now`, taken out, with its delay and its list. The list stays
+    /// until [`Timers::fired`], so that its callback can append to it.
+    pub(crate) fn due(&mut self, now: u64) -> Option<(u64, u64, Wait)> {
         loop {
             let &(expiry, id, after) = self.order.first()?;
             if expiry > now {
@@ -83,7 +95,8 @@ impl Timers {
                 self.order.insert((list.expiry, list.id, after));
                 continue;
             }
-            return list.items.pop_first().map(|(_, (_, wait))| (after, wait));
+            let first = list.items.pop_first();
+            return first.map(|(_, (_, wait))| (after, id, wait));
         }
     }
 
@@ -161,10 +174,13 @@ pub struct TimerHandle {
 
 /// What a handle and its task share.
 struct Timer {
+    after: u64,
     /// The wait of the timer that is armed now.
     wait: RefCell<Wait>,
     unref: Cell<bool>,
     cleared: Cell<bool>,
+    /// Its callback is running.
+    firing: Cell<bool>,
 }
 
 impl Timer {
@@ -173,7 +189,15 @@ impl Timer {
             wait: RefCell::new(sleep.waiting.0.clone()),
             unref: Cell::new(false),
             cleared: Cell::new(false),
+            firing: Cell::new(false),
+            after: sleep.after,
         })
+    }
+
+    fn fire(&self, callback: impl FnOnce()) {
+        self.firing.set(true);
+        callback();
+        self.firing.set(false);
     }
 
     fn rearmed(&self, sleep: &Sleep) {
@@ -186,9 +210,16 @@ impl Timer {
 
 impl TimerHandle {
     pub fn clear(&self) {
-        self.timer.cleared.set(true);
+        if self.timer.cleared.replace(true) {
+            return;
+        }
         if let Some(exec) = current() {
             exec.remove_task(self.task);
+            // Cleared by its own callback, it takes its empty list with it: what the callback
+            // arms after this starts a new one.
+            if self.timer.firing.get() && !self.timer.unref.get() {
+                exec.timers.borrow_mut().sweep(self.timer.after);
+            }
         }
     }
 
@@ -202,9 +233,10 @@ impl TimerHandle {
 pub fn set_timeout(ms: f64, callback: impl FnOnce() + 'static) -> TimerHandle {
     let sleep = sleep(ms);
     let timer = Timer::of(&sleep);
+    let shared = timer.clone();
     let task = exec().spawn(Box::pin(async move {
         sleep.await;
-        callback();
+        shared.fire(callback);
     }));
     TimerHandle { task, timer }
 }
@@ -222,7 +254,7 @@ pub fn set_interval(ms: f64, mut callback: impl FnMut() + 'static) -> TimerHandl
             let Some(started) = current().map(|exec| exec.now_ms()) else {
                 return;
             };
-            callback();
+            shared.fire(&mut callback);
             if shared.cleared.get() {
                 return;
             }
@@ -231,4 +263,48 @@ pub fn set_interval(ms: f64, mut callback: impl FnMut() + 'static) -> TimerHandl
         }
     }));
     TimerHandle { task, timer }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// What fires, in order, when a timer of 40 ms arms another of 40 ms and, ten milliseconds
+    /// of work later, one of 30 ms: two lists that expire together.
+    fn armed_by_a_callback(clears_itself: bool, unref: bool) -> Vec<&'static str> {
+        let fired: Rc<RefCell<Vec<&'static str>>> = Rc::default();
+        let seen = fired.clone();
+        crate::run(async move {
+            crate::use_virtual_time();
+            let own: Rc<RefCell<Option<TimerHandle>>> = Rc::default();
+            let handle = own.clone();
+            let timer = set_timeout(40.0, move || {
+                if clears_itself {
+                    handle.borrow().as_ref().unwrap().clear();
+                }
+                let log = seen.clone();
+                set_timeout(40.0, move || log.borrow_mut().push("40"));
+                exec().pass(10);
+                let log = seen.clone();
+                set_timeout(30.0, move || log.borrow_mut().push("30"));
+            });
+            if unref {
+                timer.unref();
+            }
+            own.replace(Some(timer));
+            sleep(200.0).await;
+        })
+        .unwrap();
+        fired.take()
+    }
+
+    /// Node 26 gives these four orders.
+    #[test]
+    fn a_timer_cleared_by_its_own_callback_takes_its_list_with_it() {
+        assert_eq!(armed_by_a_callback(false, false), ["30", "40"]);
+        assert_eq!(armed_by_a_callback(true, false), ["40", "30"]);
+        assert_eq!(armed_by_a_callback(false, true), ["30", "40"]);
+        assert_eq!(armed_by_a_callback(true, true), ["30", "40"]);
+    }
 }

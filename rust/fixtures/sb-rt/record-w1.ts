@@ -110,6 +110,7 @@ async function runInterval(spec: any): Promise<string[]> {
         for (const inner of c ?? []) step(a, inner);
       }, b));
     } else if (op === "clear") clearInterval(handles.get(a));
+    else if (op === "unref") handles.get(a).unref();
     else if (op === "micro") void (async () => {
       await null;
       say(`${who} micro`);
@@ -159,6 +160,29 @@ const intervals: Record<string, any> = {
   },
   "the next fire counts from before the callback": {
     steps: [["interval", "a", 40, { "1": [["busy", 30]], "2": stop("a") }], ["timeout", "t", 95, []]], wait: 130,
+  },
+  "a cleared timer takes its empty list with it": {
+    steps: [
+      ["timeout", "t", 40, []], ["clear", "t"], ["busy", 10],
+      ["timeout", "c", 35, []], ["timeout", "a", 40, []], ["busy", 60],
+    ],
+    wait: 60,
+  },
+  "a callback clears its own timer and leaves a new empty list": {
+    steps: [
+      ["timeout", "t", 40, [
+        ["clear", "t"], ["timeout", "u", 40, []], ["unref", "u"], ["clear", "u"],
+      ]],
+      ["timeout", "z", 60, [["timeout", "c", 35, []], ["timeout", "a", 40, []], ["busy", 60]]],
+    ],
+    wait: 180,
+  },
+  "a cleared timer that was unref'd leaves its empty list in its place": {
+    steps: [
+      ["timeout", "t", 40, []], ["unref", "t"], ["clear", "t"], ["busy", 10],
+      ["timeout", "c", 35, []], ["timeout", "a", 40, []], ["busy", 60],
+    ],
+    wait: 60,
   },
 };
 for (const [name, spec] of Object.entries(intervals)) {
