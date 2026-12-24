@@ -2,12 +2,14 @@
 //! delay stand in one list, and a list whose head is due fires everything due in it before the
 //! next list is looked at.
 
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::pin::Pin;
+use std::rc::Rc;
 use std::task::{Context, Poll};
 
-use crate::exec::{current, exec};
+use crate::exec::{Exec, current, exec};
 use crate::wait::{Wait, Waiting};
 
 struct List {
@@ -85,6 +87,13 @@ impl Timers {
         }
     }
 
+    /// A timer that was not `unref`ed is pending.
+    pub(crate) fn has_ref(&self) -> bool {
+        self.lists
+            .values()
+            .any(|list| list.items.values().any(|(_, wait)| !wait.is_unref()))
+    }
+
     pub(crate) fn next_expiry(&self) -> Option<u64> {
         self.order.first().map(|&(expiry, ..)| expiry)
     }
@@ -92,11 +101,18 @@ impl Timers {
 
 /// `new Promise(resolve => setTimeout(resolve, ms))`, armed by this call.
 pub fn sleep(ms: f64) -> Sleep {
-    // Node's clamp, and then it cuts the fraction off.
-    let after = sb_js::timer_delay(ms) as u64;
     let exec = exec();
+    armed(&exec, delay(ms), exec.now_ms())
+}
+
+/// Node's clamp, and then it cuts the fraction off.
+fn delay(ms: f64) -> u64 {
+    sb_js::timer_delay(ms) as u64
+}
+
+fn armed(exec: &Exec, after: u64, now: u64) -> Sleep {
     let (key, waiting) = (exec.id(), Waiting::default());
-    exec.arm(after, key, waiting.0.clone());
+    exec.arm_at(after, now, key, waiting.0.clone());
     Sleep {
         waiting,
         after,
@@ -136,22 +152,83 @@ impl Drop for Sleep {
     }
 }
 
-/// `clearTimeout` is [`TimerHandle::clear`].
+/// `clearTimeout` and `clearInterval` are [`TimerHandle::clear`].
 #[derive(Clone)]
-pub struct TimerHandle(u64);
+pub struct TimerHandle {
+    task: u64,
+    timer: Rc<Timer>,
+}
+
+/// What a handle and its task share.
+struct Timer {
+    /// The wait of the timer that is armed now.
+    wait: RefCell<Wait>,
+    unref: Cell<bool>,
+    cleared: Cell<bool>,
+}
+
+impl Timer {
+    fn of(sleep: &Sleep) -> Rc<Timer> {
+        Rc::new(Timer {
+            wait: RefCell::new(sleep.waiting.0.clone()),
+            unref: Cell::new(false),
+            cleared: Cell::new(false),
+        })
+    }
+
+    fn rearmed(&self, sleep: &Sleep) {
+        if self.unref.get() {
+            sleep.waiting.0.unref();
+        }
+        self.wait.replace(sleep.waiting.0.clone());
+    }
+}
 
 impl TimerHandle {
     pub fn clear(&self) {
+        self.timer.cleared.set(true);
         if let Some(exec) = current() {
-            exec.remove_task(self.0);
+            exec.remove_task(self.task);
         }
+    }
+
+    /// `unref()`: [`crate::idle`] does not wait for this timer.
+    pub fn unref(&self) {
+        self.timer.unref.set(true);
+        self.timer.wait.borrow().unref();
     }
 }
 
 pub fn set_timeout(ms: f64, callback: impl FnOnce() + 'static) -> TimerHandle {
-    let timer = sleep(ms);
-    TimerHandle(exec().spawn(Box::pin(async move {
-        timer.await;
+    let sleep = sleep(ms);
+    let timer = Timer::of(&sleep);
+    let task = exec().spawn(Box::pin(async move {
+        sleep.await;
         callback();
-    })))
+    }));
+    TimerHandle { task, timer }
+}
+
+/// `setInterval`: after each callback the timer is armed again, counting from just before that
+/// callback, behind what the callback armed.
+pub fn set_interval(ms: f64, mut callback: impl FnMut() + 'static) -> TimerHandle {
+    let after = delay(ms);
+    let mut next = sleep(ms);
+    let timer = Timer::of(&next);
+    let shared = timer.clone();
+    let task = exec().spawn(Box::pin(async move {
+        loop {
+            next.await;
+            let Some(started) = current().map(|exec| exec.now_ms()) else {
+                return;
+            };
+            callback();
+            if shared.cleared.get() {
+                return;
+            }
+            next = armed(&exec(), after, started);
+            shared.rearmed(&next);
+        }
+    }));
+    TimerHandle { task, timer }
 }

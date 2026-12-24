@@ -25,11 +25,13 @@ pub fn reason(e: &io::Error) -> String {
         (libc::ENOENT, "ENOENT: no such file or directory"),
         (libc::ENOMEM, "ENOMEM: not enough memory"),
         (libc::ENOSPC, "ENOSPC: no space left on device"),
+        (libc::ENOTEMPTY, "ENOTEMPTY: directory not empty"),
         (libc::ENOTDIR, "ENOTDIR: not a directory"),
         (libc::ENXIO, "ENXIO: no such device or address"),
         (libc::EPERM, "EPERM: operation not permitted"),
         (libc::EPIPE, "EPIPE: broken pipe"),
         (libc::EROFS, "EROFS: read-only file system"),
+        (libc::EXDEV, "EXDEV: cross-device link not permitted"),
     ];
     NAMES
         .iter()
