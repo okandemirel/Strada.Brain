@@ -1,0 +1,5 @@
+{"unit":"sb-proc/linux","cases":[
+{"name":"run: stderr opened by name","op":"real","in":{"fn":"run","options":{"command":"/bin/sh","args":["-c","echo x > /dev/fd/2; printf $?"],"cwd":"$T","timeoutMs":20000}},"ok":[["result",{"stdout":"2","stderr":"/bin/sh: 1: cannot create /dev/fd/2: No such device or address\n","stdoutDropped":0,"stderrDropped":0,"exitCode":0,"timedOut":false}],["seconds","short"]]},
+{"name":"run: stdout opened by name","op":"real","in":{"fn":"run","options":{"command":"/bin/sh","args":["-c","echo x > /dev/stdout; printf $?"],"cwd":"$T","timeoutMs":20000}},"ok":[["result",{"stdout":"2","stderr":"/bin/sh: 1: cannot create /dev/stdout: No such device or address\n","stdoutDropped":0,"stderrDropped":0,"exitCode":0,"timedOut":false}],["seconds","short"]]},
+{"name":"exec: stdin opened by name","op":"real","in":{"fn":"exec","options":{"command":"/bin/sh","args":["-c","cat < /dev/stdin; printf $?"],"timeoutMs":500}},"ok":[["result",{"exitCode":0,"stdout":"2","stderr":"/bin/sh: 1: cannot open /dev/stdin: No such device or address\n","timedOut":false}],["seconds","short"]]}
+]}
