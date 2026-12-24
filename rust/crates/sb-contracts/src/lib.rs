@@ -16,6 +16,7 @@ pub mod agents_providers_provider_core_interface;
 pub mod agents_providers_provider_health;
 pub mod agents_providers_provider_preferences;
 pub mod agents_providers_provider_source_registry;
+pub mod agents_providers_selection_run_evidence;
 pub mod agents_supervisor_supervisor_types;
 pub mod agents_tools_tool_core_interface;
 pub mod agents_tools_tool_interface;
