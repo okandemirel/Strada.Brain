@@ -37,6 +37,7 @@ an outage outranks an interruption, and an interruption outranks done	terminal_k
 is deterministic inside a class: the key listed first in TERMINAL_KEYS wins	terminal_key_test::is_deterministic_inside_a_class_the_key_listed_first_in_terminal_keys_wins
 orders every pair of classes, not just the ones above	terminal_key_test::orders_every_pair_of_classes_not_just_the_ones_above
 no key observed is not a clean finish	terminal_key_test::no_key_observed_is_not_a_clean_finish
+# no counterpart in the original: terminal_key_test::a_source_is_spelled_as_the_original_stores_it
 # src/agents/autonomy/terminal-outcome.test.ts
 counts a provider outage as one	terminal_outcome_test::counts_a_provider_outage_as_one
 counts a stuck run and an exhausted budget as failures	terminal_outcome_test::counts_a_stuck_run_and_an_exhausted_budget_as_failures

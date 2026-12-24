@@ -4,8 +4,8 @@
 
 use sb_js::json::Value;
 use sb_values::agents::autonomy::terminal_key::{
-    OUTAGE_TERMINALS, RED_TERMINALS, TERMINAL_KEYS, TerminalClass, TerminalKey as K,
-    is_terminal_key, terminal_class, worst_terminal,
+    OUTAGE_TERMINALS, RED_TERMINALS, RunIntegritySource, TERMINAL_KEYS, TerminalClass,
+    TerminalKey as K, is_terminal_key, terminal_class, worst_terminal,
 };
 
 #[test]
@@ -115,4 +115,10 @@ fn orders_every_pair_of_classes_not_just_the_ones_above() {
 #[test]
 fn no_key_observed_is_not_a_clean_finish() {
     assert_eq!(worst_terminal([]), None);
+}
+
+#[test]
+fn a_source_is_spelled_as_the_original_stores_it() {
+    assert_eq!(RunIntegritySource::Spine.as_str(), "spine");
+    assert_eq!(RunIntegritySource::LegacyStamp.as_str(), "legacy-stamp");
 }

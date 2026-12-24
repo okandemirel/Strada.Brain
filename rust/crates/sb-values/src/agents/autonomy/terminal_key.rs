@@ -134,6 +134,15 @@ pub enum RunIntegritySource {
     LegacyStamp,
 }
 
+impl RunIntegritySource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RunIntegritySource::Spine => "spine",
+            RunIntegritySource::LegacyStamp => "legacy-stamp",
+        }
+    }
+}
+
 /// What a settled run says about its own integrity (`Task.verification.runIntegrity`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunIntegrity {
