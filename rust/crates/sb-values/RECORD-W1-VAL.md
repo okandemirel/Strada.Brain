@@ -122,3 +122,21 @@ Found and repaired:
 - `requirementTokens` lower-cased letters that only Unicode 18 has (above). Recorded: the last four
   cases of values.json and the `lower` cases of sb-js text.json.
 - `RunIntegritySource` had no spelling (`spine`, `legacy-stamp`) for the stored verification.
+
+## Gates on the finished branch
+
+Linux, Node 26.15.0 first on PATH, after merging `origin/feat/rust-port` (dbe8096).
+
+- `cargo fmt --all --check`: passes.
+- `cargo clippy --workspace --all-targets --keep-going -- -D warnings`: one error, `sb-app/tests/front_door.rs:395`
+  (useless conversion), known on the base branch.
+- `cargo test --workspace --no-fail-fast`: not all green. 94 test results are ok; four targets outside this unit fail:
+  - `sb-grammars` `trees_replay`, 4756 of 4758 (known on the base branch);
+  - `sb-app` `preset_replay`, 259 of 276;
+  - `sb-config` `replay`, 4605 of 4607;
+  - `sb-js` `walk`, 2192 of 2291.
+
+The last three were also run on the base branch without this unit (before the six commits of the last merge)
+and gave the same counts.
+
+- End: Thu Dec 24 23:35:00 UTC 2026
