@@ -1165,6 +1165,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-proc"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sb-js",
+ "sb-replay",
+ "sb-rt",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-records"
 version = "0.1.0"
 dependencies = [
