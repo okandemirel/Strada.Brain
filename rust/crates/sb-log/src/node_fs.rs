@@ -44,6 +44,20 @@ pub fn reason(e: &io::Error) -> String {
     format!("UNKNOWN: {e}")
 }
 
+/// What Node's `fs` says of a path with a NUL in it, before it asks the system. `argument` is
+/// what Node calls the parameter.
+pub fn null_byte_path(argument: &str, path: &str) -> String {
+    const SHOWN: i64 = 128;
+    let mut given = sb_js::inspect_str(path);
+    if sb_js::len16(&given) > SHOWN as usize {
+        given = format!("{}...", sb_js::slice16(&given, 0, Some(SHOWN)));
+    }
+    format!(
+        "The argument '{argument}' must be a string, Uint8Array, or URL without null bytes. \
+         Received {given}"
+    )
+}
+
 /// `mkdirSync(dir, { recursive: true })`.
 #[cfg(unix)]
 pub fn make_dirs(dir: &Path) -> io::Result<()> {

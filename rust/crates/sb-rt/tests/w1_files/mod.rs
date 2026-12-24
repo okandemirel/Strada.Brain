@@ -359,7 +359,9 @@ pub fn atomic(spec: &Value) -> Vec<String> {
                         match done {
                             Ok(line) => line,
                             Err(error) => {
-                                format!("error {}", untemp(&error.to_string().replace(&root, "$T")))
+                                let code = error.code().unwrap_or("undefined");
+                                let message = error.to_string().replace(&root, "$T");
+                                format!("error {code} {}", untemp(&message))
                             }
                         },
                     );

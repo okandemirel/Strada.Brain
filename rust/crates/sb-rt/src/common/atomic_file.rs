@@ -12,6 +12,7 @@ use std::io::{self, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use sb_js::date;
+use sb_log::node_fs;
 
 use super::rename::{self, FsError};
 use crate::sleep;
@@ -97,6 +98,12 @@ pub struct AtomicWriteOptions {
 
 /// `open(path, "wx", mode)`.
 fn open_exclusive(path: &str, mode: u32) -> Result<File, FsError> {
+    if path.contains('\0') {
+        return Err(FsError {
+            code: "ERR_INVALID_ARG_VALUE".to_owned(),
+            message: node_fs::null_byte_path("path", path),
+        });
+    }
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

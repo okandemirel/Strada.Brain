@@ -808,7 +808,10 @@ async function runAtomic(spec: any): Promise<string[]> {
   trace = [];
   const root = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), "sb-atomic-")));
   renameRoot = root;
-  const shownError = (e: unknown) => shownPath((e as Error).message);
+  const shownError = (e: unknown) => {
+    const { code, message } = e as NodeJS.ErrnoException;
+    return `${code} ${shownPath(message)}`;
+  };
   try {
     for (const [op, a, b, c] of spec.steps as Step[]) {
       renames.length = 0;
@@ -870,6 +873,7 @@ const atomicSpecs: any[] = [
       ["list"],
     ],
   })),
+  { steps: [["write", "nul\0", "x"], ["writeSync", "nul\0", "x"], ["move", "nul\0"], ["moveSync", "nul\0"], ["list"]] },
 ];
 for (const [i, spec] of atomicSpecs.entries()) {
   await record.caseAsync(`atomic ${i}`, "atomic", spec, () => runAtomic(spec));
