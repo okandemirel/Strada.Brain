@@ -95,6 +95,12 @@ pub async fn yield_now() {
     queued(Exec::microtask).await;
 }
 
+/// `process.nextTick`: before the microtasks for code the loop called, after them for code that
+/// runs as one.
+pub async fn next_tick() {
+    queued(Exec::next_tick).await;
+}
+
 /// `setImmediate`: after the timers that are due and what already waits from outside.
 pub async fn set_immediate() {
     queued(Exec::immediate).await;

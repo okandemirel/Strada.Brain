@@ -8,7 +8,8 @@
 //! - `await` of a promise is `.await` of a [`Task`]: one tick, settled or not.
 //! - `void f()` and an unawaited call are [`start`] or [`detach`].
 //! - `Promise.race` is [`race`], which is a [`Task`] from the call on.
-//! - `setImmediate` is [`set_immediate`]; `await Promise.resolve()` is [`yield_now`].
+//! - `setImmediate` is [`set_immediate`]; `process.nextTick` is [`next_tick`];
+//!   `await Promise.resolve()` is [`yield_now`].
 
 mod abort;
 mod ambient;
@@ -28,12 +29,12 @@ pub use cancel::{
     CancelReason, CancelToken, Registration, ScopeLevel, TokenResource, VerdictCause,
 };
 pub use emitter::{Bus, BusListener, Emit, Event, Handled, ListenerError, NodeEmitter};
-pub use exec::{Hooks, detach, idle, run, run_with, start};
+pub use exec::{Hooks, detach, idle, run, run_with, start, uncaught};
 pub use owned::Owned;
 pub use race::{Won, race};
 pub use task::Task;
 pub use timers::{Sleep, TimerHandle, set_timeout, sleep};
-pub use wait::{set_immediate, yield_now};
+pub use wait::{next_tick, set_immediate, yield_now};
 
 /// What a callback threw.
 #[derive(Clone, Debug, PartialEq, Eq)]
