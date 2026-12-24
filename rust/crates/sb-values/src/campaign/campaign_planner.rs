@@ -105,8 +105,7 @@ fn cut_paragraph(paragraph: &[u16], chunk_chars: f64) -> Result<Vec<Vec<u16>>, J
         let whole = js(rest);
         pieces.push(whole.slice(0, Some(integer(cut))).into_units());
         let next = trim_start_units(whole.slice(integer(cut), None).units());
-        // The cut depends on the remainder alone: unchanged once is unchanged for ever, and
-        // the original adds pieces until its array is full.
+        // The original's RangeError for a cut that takes nothing off.
         if next.len() == whole.len() {
             return Err(JsError {
                 kind: ErrorKind::RangeError,

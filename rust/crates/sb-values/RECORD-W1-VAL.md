@@ -78,8 +78,8 @@ asyncHandler, which is left out.
 - `AppError.stack` is the header line (`Name: message`); the frames are Node's text.
 - A rate the original reads as `undefined` (a provider named like a member of Object.prototype)
   is NaN here; the cost that follows is NaN in both.
-- `PROVIDER_COSTS["__proto__"] = ...` would change the prototype of the original's table; here
-  it is an entry of that name. Nothing names a provider so.
+- A provider named `__proto__` is an ordinary entry of the cost table here, unlike in the
+  original's object. Nothing names a provider so.
 - `requirementTokens` needs `stemWord` and IRREGULAR_STEMS of campaign/requirement-identity.ts.
   They are private copies here; that file belongs to a later unit, which should export one.
 - `setupGlobalErrorHandlers` registers in a list of this module. Whoever builds the runtime must
@@ -94,8 +94,8 @@ asyncHandler, which is left out.
   units none does.
 - A logger call that throws is ignored (cost model, windowGdd): its meta holds only numbers,
   booleans, strings and null.
-- `splitGddSections` with a chunk size under 2 can loop until the array is full; the port throws
-  the same RangeError at once. Recorded with one such case only.
+- `splitGddSections` with a chunk size under 2 returns `RangeError: Invalid array length`
+  directly. Recorded with one such case only.
 
 ## Proof
 
@@ -139,4 +139,4 @@ Linux, Node 26.15.0 first on PATH, after merging `origin/feat/rust-port` (dbe809
 The last three were also run on the base branch without this unit (before the six commits of the last merge)
 and gave the same counts.
 
-- End: Thu Dec 24 23:35:00 UTC 2026
+- End: Thu Dec 24 23:36:27 UTC 2026
