@@ -90,7 +90,7 @@ pub fn resolve(parts: &[&str], cwd: impl Fn() -> String) -> String {
     // The parts from the last to the first, then the current folder.
     for part in parts.iter().rev().map(Some).chain([None]) {
         let path: Vec<u16> = match part {
-            Some(part) if part.is_empty() => continue,
+            Some(&"") => continue,
             Some(part) => part.encode_utf16().collect(),
             None if device.is_empty() => {
                 let here = cwd();

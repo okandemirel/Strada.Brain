@@ -134,13 +134,14 @@ pub async fn write_file_atomic(
             stored = ready(called(handle.sync_all(), "fsync")).await;
         }
         drop(handle);
-        ready(()).await;
+        ready(()).await; // close
         stored?;
         rename_with_retry(&tmp, target).await
     }
     .await;
     if let Err(error) = written {
-        ready(remove_quietly(&tmp)).await;
+        remove_quietly(&tmp);
+        ready(()).await;
         return Err(error.into());
     }
     Ok(())

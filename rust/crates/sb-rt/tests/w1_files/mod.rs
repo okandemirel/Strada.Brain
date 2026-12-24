@@ -440,9 +440,9 @@ impl Lock {
         if let Some(at) = line.find("\"at\":\"2")
             && !line.contains("\"at\":\"2026-01-01")
         {
-            let rest = &line[at + 6..];
-            let stamp = &rest[..rest.find('"').unwrap()];
-            let since = sb_js::number::number_to_string(date::parse(stamp) - self.from);
+            let rest = line.split_at(at + 6).1;
+            let stamp = rest.split('"').next().unwrap().to_owned();
+            let since = sb_js::number::number_to_string(date::parse(&stamp) - self.from);
             line = line.replace(
                 &format!("\"at\":\"{stamp}\""),
                 &format!("\"at\":\"+{since}\""),
@@ -549,12 +549,16 @@ pub fn project_lock(spec: &Value) -> Vec<String> {
                     if *a != Value::Null {
                         fs::write(&owner, real(&text(a))).unwrap();
                     }
-                    if *b != Value::Undefined {
-                        if *a != Value::Null {
-                            age(&owner, number(b));
-                        }
-                        age(&dir, number(b));
+                    // Always an age: a file just written is as old as the clock's grain.
+                    let old = if *b == Value::Undefined {
+                        10.0
+                    } else {
+                        number(b)
+                    };
+                    if *a != Value::Null {
+                        age(&owner, old);
                     }
+                    age(&dir, old);
                 }
                 "marker" => {
                     fs::create_dir_all(&marker).unwrap();

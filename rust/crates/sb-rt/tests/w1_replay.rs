@@ -63,7 +63,20 @@ fn every_case_recorded_from_the_original_plays_the_same() {
         let mut cases = load(fixture).unwrap();
         assert!(!cases.is_empty());
         cases.retain(|case| only.as_ref().is_none_or(|op| *op == case.op));
-        let report = replay(&cases, run);
+        // A thread of its own, as each recording was a process of its own: a queue that a
+        // case left stuck stays stuck for the cases after it, on both sides.
+        let cases = cases
+            .iter()
+            .map(|case| case.name.clone())
+            .collect::<Vec<_>>();
+        let file = fixture.clone();
+        let report = std::thread::spawn(move || {
+            let mut all = load(&file).unwrap();
+            all.retain(|case| cases.contains(&case.name));
+            replay(&all, run)
+        })
+        .join()
+        .unwrap();
         if report.failed > 0 {
             failures.push(format!("{}\n{report}", fixture.display()));
         }

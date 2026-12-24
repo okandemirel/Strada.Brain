@@ -986,10 +986,9 @@ async function runLock(spec: any): Promise<string[]> {
         if (op === "lockdir") {
           fs.mkdirSync(dir, { recursive: true });
           if (a !== null) fs.writeFileSync(join(dir, "owner"), real(a));
-          if (b !== undefined) {
-            if (a !== null) age(join(dir, "owner"), b);
-            age(dir, b);
-          }
+          // Always an age: a file just written is as old as the clock's grain.
+          if (a !== null) age(join(dir, "owner"), b ?? 10);
+          age(dir, b ?? 10);
         } else if (op === "marker") {
           fs.mkdirSync(`${dir}.reclaiming`, { recursive: true });
           if (a !== undefined) age(`${dir}.reclaiming`, a);
