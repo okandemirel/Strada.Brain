@@ -7,7 +7,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use sb_proc::host::{Child, Host, Listener, ProcError, SpawnOptions, SpawnSpec, Stdio, spawn};
+use sb_proc::host::{
+    Child, ChildEnv, Host, Listener, ProcError, SpawnOptions, SpawnSpec, Stdio, spawn,
+};
 
 struct Seen {
     platform: &'static str,
@@ -57,7 +59,7 @@ fn env_seen(
     };
     let options = SpawnOptions {
         cwd: None,
-        env: Some(owned(env).into_iter().map(|(k, v)| (k, Some(v))).collect()),
+        env: ChildEnv::Object(owned(env).into_iter().map(|(k, v)| (k, Some(v))).collect()),
         detached: false,
         windows_hide: false,
         stdio: Stdio::Output,

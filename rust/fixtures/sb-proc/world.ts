@@ -138,7 +138,8 @@ export async function runScripted(scenario: Scenario): Promise<unknown> {
     kill: (signal: string) => {
       log.push(["child.kill", signal, seconds(started)]);
       void play(scenario.on?.[`child.kill:${signal}`]);
-      return true;
+      if (scenario.killRefused) child.emit("error", Object.assign(new Error("kill EPERM"), { code: "EPERM" }));
+      return !scenario.killRefused;
     },
   });
   async function play(steps: any[] | undefined) {

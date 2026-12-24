@@ -1173,6 +1173,7 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]

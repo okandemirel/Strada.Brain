@@ -22,6 +22,9 @@ pub enum ProcError {
     /// `ERR_OUT_OF_RANGE`, a `RangeError`.
     #[error("{0}")]
     OutOfRange(String),
+    /// A `TypeError` of the language, which has no code.
+    #[error("{0}")]
+    Type(String),
     /// A system error: `spawn git ENOENT`.
     #[error("{message}")]
     System { message: String, code: String },
@@ -34,7 +37,7 @@ impl ProcError {
     /// `error.name`.
     pub fn name(&self) -> &'static str {
         match self {
-            ProcError::InvalidArgValue(_) => "TypeError",
+            ProcError::InvalidArgValue(_) | ProcError::Type(_) => "TypeError",
             ProcError::OutOfRange(_) => "RangeError",
             _ => "Error",
         }
@@ -46,7 +49,7 @@ impl ProcError {
             ProcError::InvalidArgValue(_) => Some("ERR_INVALID_ARG_VALUE"),
             ProcError::OutOfRange(_) => Some("ERR_OUT_OF_RANGE"),
             ProcError::System { code, .. } => Some(code),
-            ProcError::Thrown(_) => None,
+            ProcError::Type(_) | ProcError::Thrown(_) => None,
         }
     }
 }
@@ -71,14 +74,20 @@ pub enum ChildEvent {
     Error(ProcError),
 }
 
-/// Who hears a child. Never called inside [`Host::spawn`].
+/// Who hears a child. Never called inside [`Host::spawn`], but inside [`Child::kill`].
 pub type Listener = Rc<dyn Fn(ChildEvent)>;
 
 pub trait Child {
     /// `None` when the spawn failed.
     fn pid(&self) -> Option<i32>;
-    /// `child.kill(signal)`: false once the child has been reaped.
+    /// `child.kill(signal)`: false once the child has been reaped. A signal the system refuses
+    /// is a [`ChildEvent::Error`] before this returns.
     fn kill(&self, signal: &str) -> bool;
+    /// False when `child.stdout` and `child.stderr` are `undefined`: the process had no room
+    /// for their descriptors.
+    fn has_output(&self) -> bool {
+        true
+    }
     /// `child.stdout.destroy()` and `child.stderr.destroy()`: nothing more is delivered from
     /// them, and a writer gets a broken pipe.
     fn destroy_output(&self) {}
@@ -164,23 +173,37 @@ fn no_nul(name: &str, value: &str) -> Result<(), ProcError> {
     Ok(())
 }
 
+/// `options.env`.
+#[derive(Clone, Debug)]
+pub enum ChildEnv {
+    /// `undefined`: the parent's.
+    Inherit,
+    /// `process.env`: the parent's names in the order they stand there, a doubled one once.
+    ProcessEnv,
+    /// An object; a `None` value is `undefined`.
+    Object(Vec<(String, Option<String>)>),
+}
+
 /// The options of one `spawn` call.
 #[derive(Clone, Debug)]
 pub struct SpawnOptions {
     pub cwd: Option<String>,
-    /// `None` inherits; a `None` value is `undefined`.
-    pub env: Option<Vec<(String, Option<String>)>>,
+    pub env: ChildEnv,
     pub detached: bool,
     pub windows_hide: bool,
     pub stdio: Stdio,
 }
 
 /// The `KEY=value` pairs Node makes of `options.env`.
-fn env_pairs(
-    host: &dyn Host,
-    env: &[(String, Option<String>)],
-) -> Result<Vec<(String, String)>, ProcError> {
-    let mut env = env.to_vec();
+fn env_pairs(host: &dyn Host, env: &ChildEnv) -> Result<Option<Vec<(String, String)>>, ProcError> {
+    let mut env = match env {
+        ChildEnv::Inherit => return Ok(None),
+        ChildEnv::ProcessEnv => host.env().into_iter().map(|(k, v)| (k, Some(v))).collect(),
+        ChildEnv::Object(env) => object_order(env)
+            .into_iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect::<Vec<_>>(),
+    };
     // Coverage always propagates.
     if let Some((key, value)) = host
         .env()
@@ -190,23 +213,22 @@ fn env_pairs(
     {
         env.push((key, Some(value)));
     }
-    let mut ordered = object_order(&env);
     if host.platform() == "win32" {
         // Names are case-insensitive there: the first in sorted order stays.
-        ordered.sort_by(|a, b| sb_js::cmp16(a.0, b.0));
+        env.sort_by(|a, b| sb_js::cmp16(&a.0, &b.0));
         let mut seen = std::collections::HashSet::new();
-        ordered.retain(|(key, _)| seen.insert(key.to_uppercase()));
+        env.retain(|(key, _)| seen.insert(key.to_uppercase()));
     }
     let mut pairs = Vec::new();
-    for (key, value) in ordered {
+    for (key, value) in env {
         if let Some(value) = value {
             let name = format!("options.env['{key}']");
-            no_nul(&name, key)?;
-            no_nul(&name, value)?;
-            pairs.push((key.clone(), value.clone()));
+            no_nul(&name, &key)?;
+            no_nul(&name, &value)?;
+            pairs.push((key, value));
         }
     }
-    Ok(pairs)
+    Ok(Some(pairs))
 }
 
 /// Node's `spawn`: its argument checks, then the system call.
@@ -233,10 +255,7 @@ pub fn spawn(
             cwd,
         ));
     }
-    let env = match &options.env {
-        Some(env) => Some(env_pairs(host, env)?),
-        None => None,
-    };
+    let env = env_pairs(host, &options.env)?;
     host.spawn(
         SpawnSpec {
             file: command.to_owned(),

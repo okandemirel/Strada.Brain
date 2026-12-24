@@ -9,8 +9,8 @@ use sb_js::JsString;
 use sb_rt::{Task, Thrown, TimerHandle};
 
 use crate::host::{
-    Child, ChildEvent, ExitStatus, Host, ProcError, SpawnOptions, Stdio, SystemHost, win32_dirname,
-    win32_join,
+    Child, ChildEnv, ChildEvent, ExitStatus, Host, ProcError, SpawnOptions, Stdio, SystemHost,
+    win32_dirname, win32_join,
 };
 
 /// How long output is still collected after the process exits.
@@ -66,7 +66,7 @@ pub fn kill_process_tree(host: &dyn Host, child: &Rc<dyn Child>, signal: &str) {
             ],
             SpawnOptions {
                 cwd: None,
-                env: None,
+                env: ChildEnv::Inherit,
                 detached: false,
                 windows_hide: true,
                 stdio: Stdio::Ignore,
@@ -258,7 +258,7 @@ pub fn run_bounded_process_with(
         &args,
         SpawnOptions {
             cwd: Some(options.cwd),
-            env: options.env,
+            env: options.env.map_or(ChildEnv::Inherit, ChildEnv::Object),
             // Own process group on POSIX so the tree can be signalled as one.
             detached: platform != "win32",
             windows_hide: true,

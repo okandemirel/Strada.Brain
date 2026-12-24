@@ -13,6 +13,7 @@ sb-rt.workspace = true
 
 libc.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "process", "rt"] }
 
 [dev-dependencies]
 libc.workspace = true

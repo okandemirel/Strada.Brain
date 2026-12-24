@@ -7,7 +7,9 @@ use std::rc::Rc;
 use sb_js::JsString;
 use sb_rt::TimerHandle;
 
-use super::{Child, ChildEvent, ExitStatus, Host, ProcError, SpawnOptions, Stdio, Utf8Decoder};
+use super::{
+    Child, ChildEnv, ChildEvent, ExitStatus, Host, ProcError, SpawnOptions, Stdio, Utf8Decoder,
+};
 
 /// `maxBuffer`, in bytes of the decoded text written as UTF-8 again.
 const MAX_BUFFER: usize = 1024 * 1024;
@@ -56,8 +58,6 @@ struct State {
     destroyed: bool,
     /// `killed`: `kill()` ran.
     killed: bool,
-    /// `child.killed`: a signal was sent.
-    signalled: bool,
     /// `ex`.
     error: Option<ExecError>,
     callback: Option<Callback>,
@@ -74,9 +74,7 @@ fn kill(state: &Rc<RefCell<State>>) {
     };
     if let Some(child) = child {
         child.destroy_output();
-        if child.kill("SIGTERM") {
-            state.borrow_mut().signalled = true;
-        }
+        child.kill("SIGTERM");
     }
 }
 
@@ -103,7 +101,7 @@ fn exit_handler(state: &Rc<RefCell<State>>, status: ExitStatus) {
                     stderr.to_string_lossy()
                 ),
                 code: status.code.map_or(ErrorCode::Null, ErrorCode::Exit),
-                killed: state.signalled || state.killed,
+                killed: state.killed,
             })
         });
         (callback, error, stdout, stderr)
@@ -165,7 +163,7 @@ pub fn exec_file(
     args: &[String],
     options: ExecFileOptions,
     callback: impl FnOnce(Option<ExecError>, JsString, JsString) + 'static,
-) -> Result<Rc<dyn Child>, ProcError> {
+) -> Result<(), ProcError> {
     validate_timeout(options.timeout)?;
     let mut command = file.to_owned();
     if !args.is_empty() {
@@ -184,7 +182,7 @@ pub fn exec_file(
         args,
         SpawnOptions {
             cwd: options.cwd,
-            env: options.env,
+            env: options.env.map_or(ChildEnv::Inherit, ChildEnv::Object),
             detached: false,
             windows_hide: options.windows_hide,
             stdio: Stdio::All,
@@ -214,7 +212,7 @@ pub fn exec_file(
             }
         }),
     )?;
-    state.borrow_mut().child = Some(child.clone());
+    state.borrow_mut().child = Some(child);
     if options.timeout > 0.0 {
         let timed = state.clone();
         let timer = sb_rt::set_timeout(options.timeout, move || {
@@ -223,7 +221,7 @@ pub fn exec_file(
         });
         state.borrow_mut().timer = Some(timer);
     }
-    Ok(child)
+    Ok(())
 }
 
 /// `validateInteger(timeout, "timeout", 0)`.

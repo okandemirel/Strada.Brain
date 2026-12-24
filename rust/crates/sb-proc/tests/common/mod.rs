@@ -388,7 +388,15 @@ impl Child for ScriptedChild {
         ]));
         let steps = self.0.on(&format!("child.kill:{signal}"));
         self.0.play(steps.as_ref());
-        true
+        if self.0.scenario.get("killRefused").is_none() {
+            return true;
+        }
+        let listener = self.0.listener.borrow().clone().unwrap();
+        listener(ChildEvent::Error(ProcError::System {
+            code: "EPERM".to_owned(),
+            message: "kill EPERM".to_owned(),
+        }));
+        false
     }
 }
 

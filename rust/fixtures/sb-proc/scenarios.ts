@@ -32,7 +32,6 @@ for (const [kind, make] of [["run", run], ["exec", exec], ["bounded", bounded]] 
   add(`${kind}: working directory is a file`, { ...make2("exit 0", { cwd: "$T/file" }), files: [["file", "x", 0o644]] });
   add(`${kind}: not executable`, { ...make2("", { command: "$T/plain", args: [], cwd: "$T" }), files: [["plain", "x", 0o644]] });
   add(`${kind}: a directory as command`, make2("", { command: "$T", args: [], cwd: "$T" }));
-  add(`${kind}: script without a shebang`, { ...make2("", { command: "$T/script", args: ["one"], cwd: "$T" }), files: [["script", "printf 'ran %s' \"$1\"\n", 0o755]] });
   add(`${kind}: relative command`, { ...make2("", { command: "./script", args: [], cwd: "$T" }), files: [["script", "#!/bin/sh\nprintf here\n", 0o755]] });
   add(`${kind}: empty command`, make2("", { command: "", args: [] }));
   add(`${kind}: NUL in the command`, make2("", { command: "a\u0000b", args: [] }));
@@ -100,7 +99,7 @@ const big = (n: number, fd = "") => `head -c ${n} /dev/zero | tr '\\0' a ${fd}`;
 add("exec: stdout just within maxBuffer", exec(big(1048576)));
 add("exec: stdout over maxBuffer", exec(`${big(1048577)}; sleep 5`));
 add("exec: stderr over maxBuffer", exec(`printf out; ${big(1200000, ">&2")}; sleep 5`));
-add("exec: astral character cut at maxBuffer", exec(`printf abc; awk 'BEGIN { for (i = 0; i < 300000; i++) printf "\\360\\237\\230\\200" }'; sleep 5`, { timeoutMs: 20_000 }));
+add("exec: astral character cut at maxBuffer", exec(`${big(1048573)}; sleep 0.5; printf '${emoji}${emoji}${emoji}'; sleep 5`, { timeoutMs: 20_000 }));
 
 // runBoundedProcess
 add("bounded: environment in its order", bounded("", { command: "/usr/bin/env", args: [], env: [["B", "2"], ["A", "1"], ["3", "c"], ["U", null]] }));
@@ -143,12 +142,20 @@ const sBounded = (more: Record<string, unknown> = {}, rest: Record<string, unkno
 const close = (code: number | null = null, signal: string | null = null) => ["close", code, signal];
 const ends = [["end", "out"], ["end", "err"]];
 
-/** What Linux itself decides: a socket cannot be opened again by name. */
+/** What Linux itself decides: a socket cannot be opened again by name, a shell runs a script without a shebang, it doubles
+ * the size of a buffer, and it has signals of its own. */
 export const linux: [string, Scenario][] = [
   ["run: stderr opened by name", run("echo x > /dev/fd/2; printf $?")],
   ["run: stdout opened by name", run("echo x > /dev/stdout; printf $?")],
   ["exec: stdin opened by name", exec("cat < /dev/stdin; printf $?", { timeoutMs: 500 })],
 ];
+const sizes = "for (*STDIN, *STDOUT, *STDERR) { for my $of (SO_SNDBUF, SO_RCVBUF) { my $size = getsockopt($_, SOL_SOCKET, $of); print defined $size ? unpack('i', $size) : '-', ' ' } }";
+for (const [kind, make] of [["run", run], ["exec", exec], ["bounded", bounded]] as const) {
+  const make2 = make as typeof run;
+  linux.push([`${kind}: script without a shebang`, { ...make2("", { command: "$T/script", args: ["one"], cwd: "$T" }), files: [["script", "printf 'ran %s' \"$1\"\n", 0o755]] }]);
+  linux.push([`${kind}: the size of the buffers`, make2(`LC_ALL=C exec perl -MSocket -e "${sizes.replaceAll("$", "\\$")}"`)]);
+  for (const signal of [16, 30, 34, 64]) linux.push([`${kind}: killed by signal ${signal}`, make2(`printf out; kill -${signal} $$; sleep 1`)]);
+}
 
 export const scripted: [string, Scenario][] = [];
 const script = (name: string, scenario: Scenario) => scripted.push([name, scenario]);
@@ -171,6 +178,7 @@ for (const root of ["SYSTEMROOT", "windir"]) {
 }
 script("run: kill that throws", sRun({}, { killThrows: true, on: { "kill:SIGTERM": [["sleep", 10], close(0)] } }));
 script("bounded: kill that throws", sBounded({}, { killThrows: true, on: { "kill:SIGTERM": [["exit", null, "SIGTERM"]] } }));
+script("bounded: a signal that is refused", sBounded({}, { killThrows: true, killRefused: true, steps: [["out", hex("a")]], afterMs: 6200 }));
 script("run: spawn throws", sRun({}, { spawnThrows: ["EPERM", "spawn EPERM"] }));
 script("bounded: spawn throws", sBounded({}, { spawnThrows: ["EPERM", "spawn EPERM"] }));
 script("run: error event, directory present", sRun({ cwd: "/w" }, { present: ["/w"], steps: [["error", "ENOENT", "spawn x ENOENT"], close(-2)] }));

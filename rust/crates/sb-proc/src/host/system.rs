@@ -1,6 +1,6 @@
-//! The machine: `spawn` as libuv does it (`deps/uv/src/unix/process.c`). Each pipe is a socket
-//! pair read by a thread of its own, another thread waits for the exit, and the child is reaped
-//! on the spine, so that no signal goes to a pid that was given to somebody else.
+//! The machine: `spawn` as libuv does it (`deps/uv/src/unix/process.c`). The pipes are socket
+//! pairs read on the spine, so a command that writes faster than it is heard waits, and the child
+//! is reaped there too, so that no signal goes to a pid that was given to somebody else.
 
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -34,13 +34,10 @@ impl Host for SystemHost {
     }
 
     fn env(&self) -> Vec<(String, String)> {
-        std::env::vars_os()
-            .map(|(key, value)| {
-                (
-                    key.to_string_lossy().into_owned(),
-                    value.to_string_lossy().into_owned(),
-                )
-            })
+        // A name that stands there twice has its first value.
+        let mut seen = std::collections::HashSet::new();
+        env_block()
+            .filter(|(key, _)| seen.insert(key.clone()))
             .collect()
     }
 
@@ -71,6 +68,16 @@ impl Host for SystemHost {
     }
 }
 
+/// The environment block, as text: bytes that are not UTF-8 become U+FFFD.
+fn env_block() -> impl Iterator<Item = (String, String)> {
+    std::env::vars_os().map(|(key, value)| {
+        (
+            key.to_string_lossy().into_owned(),
+            value.to_string_lossy().into_owned(),
+        )
+    })
+}
+
 /// No Windows build yet: nothing is spawned. To solve before one.
 #[cfg(not(unix))]
 mod unix {
@@ -92,61 +99,20 @@ mod unix {
 #[allow(unsafe_code)]
 mod unix {
     use std::cell::{Cell, RefCell};
-    use std::collections::VecDeque;
     use std::ffi::CString;
     use std::future::poll_fn;
-    use std::io::{self, Read};
-    use std::net::Shutdown;
-    use std::os::fd::OwnedFd;
+    use std::io;
+    use std::os::fd::{AsRawFd, OwnedFd};
     use std::os::unix::net::UnixStream;
     use std::os::unix::process::{CommandExt, ExitStatusExt};
+    use std::pin::{Pin, pin};
     use std::process::{Command, Stdio as ProcessStdio};
-    use std::sync::{Arc, Mutex, PoisonError};
-    use std::task::{Poll, Waker};
+    use std::task::{Context, Poll, Waker};
+
+    use tokio::io::{AsyncRead, ReadBuf};
 
     use super::*;
     use crate::host::{ChildEvent, Stdio};
-
-    /// What a thread saw.
-    enum Seen {
-        Data(bool, Vec<u8>),
-        End(bool),
-        Exited,
-    }
-
-    #[derive(Default)]
-    struct Queue {
-        seen: VecDeque<Seen>,
-        waker: Option<Waker>,
-    }
-
-    type Inbox = Arc<Mutex<Queue>>;
-
-    fn send(inbox: &Inbox, seen: Seen) {
-        let waker = {
-            let mut queue = inbox.lock().unwrap_or_else(PoisonError::into_inner);
-            queue.seen.push_back(seen);
-            queue.waker.take()
-        };
-        if let Some(waker) = waker {
-            waker.wake();
-        }
-    }
-
-    /// The next one, and whether more wait behind it.
-    async fn receive(inbox: &Inbox) -> (Seen, bool) {
-        poll_fn(|cx| {
-            let mut queue = inbox.lock().unwrap_or_else(PoisonError::into_inner);
-            match queue.seen.pop_front() {
-                Some(seen) => Poll::Ready((seen, !queue.seen.is_empty())),
-                None => {
-                    queue.waker = Some(cx.waker().clone());
-                    Poll::Pending
-                }
-            }
-        })
-        .await
-    }
 
     fn signal_number(name: &str) -> Option<libc::c_int> {
         SIGNALS
@@ -155,11 +121,12 @@ mod unix {
             .map(|(_, number)| *number)
     }
 
-    fn signal_name(number: libc::c_int) -> String {
+    /// `None` for a number Node has no name for.
+    fn signal_name(number: libc::c_int) -> Option<String> {
         SIGNALS
             .iter()
             .find(|(_, known)| *known == number)
-            .map_or_else(|| format!("SIG{number}"), |(name, _)| (*name).to_owned())
+            .map(|(name, _)| (*name).to_owned())
     }
 
     const SIGNALS: &[(&str, libc::c_int)] = &[
@@ -192,6 +159,12 @@ mod unix {
         ("SIGWINCH", libc::SIGWINCH),
         ("SIGIO", libc::SIGIO),
         ("SIGSYS", libc::SIGSYS),
+        #[cfg(target_os = "linux")]
+        ("SIGSTKFLT", libc::SIGSTKFLT),
+        #[cfg(target_os = "linux")]
+        ("SIGPWR", libc::SIGPWR),
+        #[cfg(target_vendor = "apple")]
+        ("SIGINFO", libc::SIGINFO),
     ];
 
     /// The name of an errno, and how libuv words it.
@@ -212,11 +185,13 @@ mod unix {
             libc::ENFILE => "ENFILE",
             libc::ENODEV => "ENODEV",
             libc::ENOENT => "ENOENT",
+            libc::ENOEXEC => "ENOEXEC",
             libc::ENOMEM => "ENOMEM",
             libc::ENOSPC => "ENOSPC",
             libc::ENOSYS => "ENOSYS",
             libc::ENOTDIR => "ENOTDIR",
             libc::ENXIO => "ENXIO",
+            libc::EOVERFLOW => "EOVERFLOW",
             libc::EPERM => "EPERM",
             libc::EROFS => "EROFS",
             libc::ETXTBSY => "ETXTBSY",
@@ -265,12 +240,110 @@ mod unix {
         }
     }
 
+    /// `execvp` looks along the `PATH` of the child's environment, as libuv does on Linux.
+    #[cfg(not(target_vendor = "apple"))]
+    struct Program(Block);
+
+    #[cfg(not(target_vendor = "apple"))]
+    impl Program {
+        fn new(file: &str, _env: &[(String, String)]) -> io::Result<Program> {
+            Block::new(std::iter::once(file.to_owned())).map(Program)
+        }
+
+        /// # Safety
+        /// In the child between fork and exec, with its environment set.
+        unsafe fn exec(&self, argv: &Block) -> io::Error {
+            // SAFETY: both hold null-terminated strings and arrays.
+            unsafe { libc::execvp(self.0.as_ptr().read(), argv.as_ptr()) };
+            io::Error::last_os_error()
+        }
+    }
+
+    /// libuv looks along `PATH` itself on macOS (`uv__spawn_resolve_and_spawn`), and there no
+    /// shell takes a file that is not a program.
+    #[cfg(target_vendor = "apple")]
+    struct Program(Vec<CString>);
+
+    #[cfg(target_vendor = "apple")]
+    impl Program {
+        fn new(file: &str, env: &[(String, String)]) -> io::Result<Program> {
+            let places = if file.contains('/') {
+                vec![file.to_owned()]
+            } else {
+                // `NAME_MAX`, which counts bytes.
+                #[allow(clippy::disallowed_methods)]
+                let length = file.len();
+                if length > 255 {
+                    return Err(io::Error::from_raw_os_error(libc::ENAMETOOLONG));
+                }
+                env.iter()
+                    .find(|(key, _)| key == "PATH")
+                    .map_or("/usr/bin:/bin", |(_, path)| path)
+                    .split(':')
+                    .map(|folder| match folder {
+                        "" => file.to_owned(),
+                        folder => format!("{folder}/{file}"),
+                    })
+                    .collect()
+            };
+            let places = places
+                .into_iter()
+                .map(|place| CString::new(place).map_err(io::Error::other));
+            places.collect::<io::Result<_>>().map(Program)
+        }
+
+        /// # Safety
+        /// In the child between fork and exec, with its environment set.
+        unsafe fn exec(&self, argv: &Block) -> io::Error {
+            let mut denied = false;
+            let mut errno = libc::ENOENT;
+            for place in &self.0 {
+                // SAFETY: both hold null-terminated strings and arrays.
+                unsafe { libc::execv(place.as_ptr(), argv.as_ptr()) };
+                errno = io::Error::last_os_error().raw_os_error().unwrap_or(errno);
+                match errno {
+                    libc::EACCES => denied = true,
+                    libc::ENOENT | libc::ENOTDIR => {}
+                    _ => return io::Error::from_raw_os_error(errno),
+                }
+            }
+            io::Error::from_raw_os_error(if denied { libc::EACCES } else { errno })
+        }
+    }
+
     /// The command, and the parent's ends of its pipes.
     struct Started {
-        child: std::process::Child,
+        child: tokio::process::Child,
         stdin: Option<UnixStream>,
-        stdout: Option<UnixStream>,
-        stderr: Option<UnixStream>,
+        outputs: [Output; 2],
+    }
+
+    /// The 64 KiB libuv gives each end of a pipe, which decide how far a command gets ahead.
+    fn small_buffers(end: &UnixStream) {
+        let size: libc::c_int = 64 * 1024;
+        for option in [libc::SO_RCVBUF, libc::SO_SNDBUF] {
+            // SAFETY: the call reads one `c_int` during the call. A refusal changes nothing.
+            unsafe {
+                libc::setsockopt(
+                    end.as_raw_fd(),
+                    libc::SOL_SOCKET,
+                    option,
+                    (&raw const size).cast(),
+                    size_of::<libc::c_int>() as libc::socklen_t,
+                );
+            }
+        }
+    }
+
+    /// The parent's end of an output, readable on the spine.
+    fn listened(stream: Option<UnixStream>) -> io::Result<Output> {
+        let Some(stream) = stream else {
+            return Ok(Output::default());
+        };
+        stream.set_nonblocking(true)?;
+        Ok(RefCell::new(Some(tokio::net::UnixStream::from_std(
+            stream,
+        )?)))
     }
 
     fn start(spec: &SpawnSpec) -> io::Result<Started> {
@@ -283,6 +356,9 @@ mod unix {
                 return Ok((None, ProcessStdio::null()));
             }
             let (ours, theirs) = UnixStream::pair()?;
+            for end in [&ours, &theirs] {
+                small_buffers(end);
+            }
             Ok((Some(ours), ProcessStdio::from(OwnedFd::from(theirs))))
         };
         let (stdin, child_stdin) = pipe(spec.stdio == Stdio::All)?;
@@ -293,14 +369,13 @@ mod unix {
             .stdout(child_stdout)
             .stderr(child_stderr);
 
-        let file = Block::new(std::iter::once(spec.file.clone()))?;
         let argv = Block::new(std::iter::once(spec.file.clone()).chain(spec.args.iter().cloned()))?;
-        let envp = match &spec.env {
-            Some(env) => Some(Block::new(
-                env.iter().map(|(key, value)| format!("{key}={value}")),
-            )?),
-            None => None,
+        let env = match &spec.env {
+            Some(env) => env.clone(),
+            None => env_block().collect(),
         };
+        let program = Program::new(&spec.file, &env)?;
+        let envp = Block::new(env.iter().map(|(key, value)| format!("{key}={value}")))?;
         let detached = spec.detached;
         let exec = move || {
             // SAFETY: only async-signal-safe calls, on memory made before the fork.
@@ -313,75 +388,40 @@ mod unix {
                 if detached {
                     libc::setsid();
                 }
-                if let Some(envp) = &envp {
-                    set_environ(envp.as_ptr());
-                }
-                // `execvp` looks along the `PATH` of the child's environment, as libuv's does.
-                libc::execvp(file.as_ptr().read(), argv.as_ptr());
+                set_environ(envp.as_ptr());
+                Err(program.exec(&argv))
             }
-            Err(io::Error::last_os_error())
         };
         // SAFETY: the closure keeps to what a forked child may do.
         unsafe {
             command.pre_exec(exec);
         }
-        let child = command.spawn()?;
+        let outputs = [listened(stdout)?, listened(stderr)?];
+        let child = tokio::process::Command::from(command).spawn()?;
         Ok(Started {
             child,
             stdin,
-            stdout,
-            stderr,
+            outputs,
         })
     }
 
-    fn read(mut stream: UnixStream, is_stderr: bool, inbox: Inbox) {
-        std::thread::spawn(move || {
-            let mut buffer = vec![0_u8; 65_536];
-            loop {
-                match stream.read(&mut buffer) {
-                    Ok(0) => break,
-                    Ok(n) => send(
-                        &inbox,
-                        Seen::Data(is_stderr, buffer.get(..n).unwrap_or_default().to_vec()),
-                    ),
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                    Err(_) => break,
-                }
-            }
-            send(&inbox, Seen::End(is_stderr));
-        });
-    }
+    /// Reads of one pipe before the rest of the loop has its turn (`uv__read`).
+    const READS: usize = 32;
 
-    /// Waits for the exit and leaves the child unreaped.
-    fn watch(pid: u32, inbox: Inbox) {
-        std::thread::spawn(move || {
-            loop {
-                // SAFETY: `info` is written by the call; all zeroes is a valid value of it.
-                let failed = unsafe {
-                    let mut info: libc::siginfo_t = std::mem::zeroed();
-                    libc::waitid(
-                        libc::P_PID,
-                        pid as libc::id_t,
-                        &raw mut info,
-                        libc::WEXITED | libc::WNOWAIT,
-                    ) != 0
-                };
-                if !failed || io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
-                    break;
-                }
-            }
-            send(&inbox, Seen::Exited);
-        });
-    }
+    /// An output, while it is open.
+    type Output = RefCell<Option<tokio::net::UnixStream>>;
 
-    #[derive(Default)]
     struct SystemChild {
         pid: Option<i32>,
+        listener: Listener,
         /// Taken when it is reaped.
-        child: RefCell<Option<std::process::Child>>,
+        child: RefCell<Option<tokio::process::Child>>,
         stdin: RefCell<Option<UnixStream>>,
-        outputs: Vec<UnixStream>,
-        destroyed: Cell<bool>,
+        outputs: [Output; 2],
+        exit: RefCell<Option<ExitStatus>>,
+        has_output: bool,
+        /// Who waits for the pipes and the exit.
+        waiting: Cell<Option<Waker>>,
     }
 
     impl Child for SystemChild {
@@ -391,32 +431,127 @@ mod unix {
 
         fn kill(&self, signal: &str) -> bool {
             let number = signal_number(&signal.to_ascii_uppercase());
-            match (self.child.borrow().is_some(), self.pid, number) {
-                // SAFETY: the pid is our unreaped child's.
-                (true, Some(pid), Some(number)) => unsafe { libc::kill(pid, number) == 0 },
-                _ => false,
+            let (true, Some(pid), Some(number)) = (self.child.borrow().is_some(), self.pid, number)
+            else {
+                return false;
+            };
+            // SAFETY: the pid is our unreaped child's.
+            if unsafe { libc::kill(pid, number) } == 0 {
+                return true;
             }
+            let errno = io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or_default();
+            if errno != libc::ESRCH {
+                let code = errno_name(errno);
+                (self.listener)(ChildEvent::Error(ProcError::System {
+                    message: format!("kill {code}"),
+                    code,
+                }));
+            }
+            false
+        }
+
+        fn has_output(&self) -> bool {
+            self.has_output
         }
 
         fn destroy_output(&self) {
-            self.destroyed.set(true);
-            for stream in &self.outputs {
-                // Fails only for a stream that is closed already.
-                let _ = stream.shutdown(Shutdown::Both);
+            for output in &self.outputs {
+                drop(output.take());
+            }
+            if let Some(waker) = self.waiting.take() {
+                waker.wake();
             }
         }
     }
 
     impl SystemChild {
-        fn reap(&self) -> ExitStatus {
+        /// Hears what has come, as one pass of libuv over its handles does: the pipes, then the
+        /// exit. Ready once both are over, with false when a pipe may hold more.
+        fn hear(&self, cx: &mut Context<'_>, buffer: &mut [u8]) -> Poll<bool> {
+            self.waiting.set(Some(cx.waker().clone()));
+            let mut more = false;
+            for (output, is_stderr) in self.outputs.iter().zip([false, true]) {
+                let mut reads = 0;
+                while let Poll::Ready(chunk) = read(output, cx, buffer) {
+                    let ended = chunk.is_empty();
+                    (self.listener)(match (is_stderr, ended) {
+                        (false, false) => ChildEvent::Stdout(chunk),
+                        (true, false) => ChildEvent::Stderr(chunk),
+                        (false, true) => ChildEvent::StdoutEnd,
+                        (true, true) => ChildEvent::StderrEnd,
+                    });
+                    reads += 1;
+                    if reads == READS {
+                        more = true;
+                        break;
+                    }
+                }
+            }
+            if let Poll::Ready(status) = self.reap(cx) {
+                *self.exit.borrow_mut() = Some(status.clone());
+                (self.listener)(ChildEvent::Exit(status));
+            }
+            let open = self.outputs.iter().any(|output| output.borrow().is_some());
+            if self.exit.borrow().is_some() && !open {
+                Poll::Ready(true)
+            } else if more {
+                Poll::Ready(false)
+            } else {
+                Poll::Pending
+            }
+        }
+
+        fn reap(&self, cx: &mut Context<'_>) -> Poll<ExitStatus> {
+            let mut child = self.child.borrow_mut();
+            let Some(running) = &mut *child else {
+                return Poll::Pending;
+            };
+            let Poll::Ready(status) = pin!(running.wait()).poll(cx) else {
+                return Poll::Pending;
+            };
+            drop(child.take());
             // Node destroys the child's stdin when it exits.
             drop(self.stdin.take());
-            let status = self.child.take().and_then(|mut child| child.wait().ok());
-            status.map_or_else(ExitStatus::default, |status| ExitStatus {
-                code: status.code(),
-                signal: status.signal().map(signal_name),
-            })
+            Poll::Ready(status.map_or_else(
+                |_| ExitStatus::default(),
+                |status| match status.signal() {
+                    Some(number) => match signal_name(number) {
+                        Some(name) => ExitStatus {
+                            code: None,
+                            signal: Some(name),
+                        },
+                        // What libuv gives beside a signal, which stands for want of a name.
+                        None => ExitStatus {
+                            code: Some(0),
+                            signal: None,
+                        },
+                    },
+                    None => ExitStatus {
+                        code: status.code(),
+                        signal: None,
+                    },
+                },
+            ))
         }
+    }
+
+    /// The next chunk of an open pipe. An empty one is its end, which closes it.
+    fn read(output: &Output, cx: &mut Context<'_>, buffer: &mut [u8]) -> Poll<Vec<u8>> {
+        let mut output = output.borrow_mut();
+        let Some(stream) = &mut *output else {
+            return Poll::Pending;
+        };
+        let mut chunk = ReadBuf::new(buffer);
+        // A failed read ends the stream as well.
+        if Pin::new(stream).poll_read(cx, &mut chunk).is_pending() {
+            return Poll::Pending;
+        }
+        if chunk.filled().is_empty() {
+            drop(output.take());
+        }
+        Poll::Ready(chunk.filled().to_vec())
     }
 
     pub(super) fn spawn(spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
@@ -424,59 +559,26 @@ mod unix {
             Ok(started) => started,
             Err(error) => return failed(&spec, &error, listener),
         };
-        let pid = started.child.id();
-        let inbox = Inbox::default();
-        let mut outputs = Vec::new();
-        let mut open = 0;
-        for (stream, is_stderr) in [(started.stdout, false), (started.stderr, true)] {
-            let Some(stream) = stream else { continue };
-            if let Ok(kept) = stream.try_clone() {
-                outputs.push(kept);
-            }
-            open += 1;
-            read(stream, is_stderr, inbox.clone());
-        }
-        watch(pid, inbox.clone());
         let child = Rc::new(SystemChild {
-            pid: i32::try_from(pid).ok(),
+            pid: started.child.id().and_then(|pid| i32::try_from(pid).ok()),
+            listener: listener.clone(),
             child: RefCell::new(Some(started.child)),
             stdin: RefCell::new(started.stdin),
-            outputs,
-            destroyed: Cell::new(false),
+            outputs: started.outputs,
+            exit: RefCell::default(),
+            has_output: spec.stdio != Stdio::Ignore,
+            waiting: Cell::default(),
         });
         let held = child.clone();
         sb_rt::detach("child", async move {
             // Nothing is delivered inside the call that spawned.
             sb_rt::yield_now().await;
-            let mut exit = None;
-            while open > 0 || exit.is_none() {
-                let (seen, more) = receive(&inbox).await;
-                match seen {
-                    Seen::Data(_, _) if held.destroyed.get() => {}
-                    Seen::Data(false, chunk) => listener(ChildEvent::Stdout(chunk)),
-                    Seen::Data(true, chunk) => listener(ChildEvent::Stderr(chunk)),
-                    Seen::End(is_stderr) => {
-                        open -= 1;
-                        if !held.destroyed.get() {
-                            listener(if is_stderr {
-                                ChildEvent::StderrEnd
-                            } else {
-                                ChildEvent::StdoutEnd
-                            });
-                        }
-                    }
-                    Seen::Exited => {
-                        let status = held.reap();
-                        exit = Some(status.clone());
-                        listener(ChildEvent::Exit(status));
-                    }
-                }
-                // Each is a turn of its own, as a callback of the loop is.
-                if more {
-                    sb_rt::set_immediate().await;
-                }
+            let mut buffer = vec![0_u8; 65_536];
+            while !poll_fn(|cx| held.hear(cx, &mut buffer)).await {
+                sb_rt::set_immediate().await;
             }
-            listener(ChildEvent::Close(exit.unwrap_or_default()));
+            let status = held.exit.borrow().clone();
+            listener(ChildEvent::Close(status.unwrap_or_default()));
             Ok(())
         });
         Ok(child)
@@ -506,8 +608,19 @@ mod unix {
             });
         }
         let message = format!("spawn {} {code}", spec.file);
+        let child = SystemChild {
+            pid: None,
+            listener: listener.clone(),
+            child: RefCell::default(),
+            stdin: RefCell::default(),
+            outputs: Default::default(),
+            exit: RefCell::default(),
+            has_output: spec.stdio != Stdio::Ignore
+                && ![libc::EMFILE, libc::ENFILE].contains(&errno),
+            waiting: Cell::default(),
+        };
         sb_rt::detach("child", async move {
-            sb_rt::yield_now().await;
+            sb_rt::next_tick().await;
             listener(ChildEvent::Error(ProcError::System { message, code }));
             listener(ChildEvent::Close(ExitStatus {
                 code: Some(-errno),
@@ -515,7 +628,7 @@ mod unix {
             }));
             Ok(())
         });
-        Ok(Rc::new(SystemChild::default()))
+        Ok(Rc::new(child))
     }
 
     pub(super) fn kill(pid: f64, signal: &str) -> bool {

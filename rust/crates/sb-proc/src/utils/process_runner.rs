@@ -5,10 +5,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_js::number::number_to_string;
-use sb_rt::{AbortSignal, Task, TimerHandle};
+use sb_rt::{AbortSignal, Task, Thrown, TimerHandle};
 
 use crate::host::{
-    Child, ChildEvent, ErrorCode, ExecFileOptions, Host, ProcError, SpawnOptions, Stdio,
+    Child, ChildEnv, ChildEvent, ErrorCode, ExecFileOptions, Host, ProcError, SpawnOptions, Stdio,
     SystemHost, Utf8Decoder, exec_file, win32_join,
 };
 
@@ -206,7 +206,6 @@ impl Stream {
 struct Run {
     host: Rc<dyn Host>,
     platform: String,
-    command: String,
     cwd: String,
     start: f64,
     signal: Option<AbortSignal>,
@@ -220,6 +219,8 @@ struct Run {
     timed_out: bool,
     cancelled: bool,
     settled: bool,
+    /// Nothing listens to the child: its `error` is an uncaught exception.
+    unheard: bool,
     task: Task<Outcome>,
 }
 
@@ -331,6 +332,12 @@ fn stop(run: &Shared) {
 }
 
 fn on_event(run: &Shared, event: ChildEvent) {
+    if run.borrow().unheard {
+        if let ChildEvent::Error(error) = event {
+            sb_rt::uncaught(Thrown(error.to_string()));
+        }
+        return;
+    }
     match event {
         ChildEvent::Stdout(chunk) => run.borrow_mut().stdout.data(Some(&chunk)),
         ChildEvent::Stderr(chunk) => run.borrow_mut().stderr.data(Some(&chunk)),
@@ -418,8 +425,7 @@ pub fn run_process_with(host: Rc<dyn Host>, options: RunOptions) -> Task<Outcome
     let run = Rc::new(RefCell::new(Run {
         host: host.clone(),
         platform: platform.clone(),
-        command: options.command,
-        cwd: options.cwd,
+        cwd: options.cwd.clone(),
         start,
         signal: options.signal.clone(),
         stdout: stream(),
@@ -432,24 +438,18 @@ pub fn run_process_with(host: Rc<dyn Host>, options: RunOptions) -> Task<Outcome
         timed_out: false,
         cancelled: false,
         settled: false,
+        unheard: false,
         task: task.clone(),
     }));
-    let env = options
-        .env
-        .unwrap_or_else(|| host.env().into_iter().map(|(k, v)| (k, Some(v))).collect());
-    let (command, cwd) = {
-        let run = run.borrow();
-        (run.command.clone(), run.cwd.clone())
-    };
     let heard = run.clone();
     let spawned = crate::host::spawn(
         &*host,
-        &command,
+        &options.command,
         &options.args,
         SpawnOptions {
-            cwd: Some(cwd),
+            cwd: Some(options.cwd),
             stdio: Stdio::Output,
-            env: Some(env),
+            env: options.env.map_or(ChildEnv::ProcessEnv, ChildEnv::Object),
             // POSIX: its own process group, so a timeout reaches what the command started.
             detached: platform != "win32",
             windows_hide: true,
@@ -457,6 +457,14 @@ pub fn run_process_with(host: Rc<dyn Host>, options: RunOptions) -> Task<Outcome
         Rc::new(move |event| on_event(&heard, event)),
     );
     match spawned {
+        // `child.stdout.setEncoding` throws before anything listens.
+        Ok(child) if !child.has_output() => {
+            run.borrow_mut().unheard = true;
+            task.settle(Err(ProcError::Type(
+                "Cannot read properties of undefined (reading 'setEncoding')".to_owned(),
+            )));
+            return task;
+        }
         Ok(child) => run.borrow_mut().child = Some(child),
         Err(error) => {
             task.settle(Err(error));
