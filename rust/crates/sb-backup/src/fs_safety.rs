@@ -66,18 +66,11 @@ pub(crate) fn is_file(p: &str) -> bool {
     fs::metadata(p).is_ok_and(|m| m.is_file())
 }
 
-/// `lstatSync(p, { throwIfNoEntry: false })`.
+/// `lstatSync(p, { throwIfNoEntry: false })`: only a missing entry is no error.
 pub(crate) fn lstat(p: &str) -> Result<Option<Metadata>, Error> {
     match fs::symlink_metadata(p) {
         Ok(found) => Ok(Some(found)),
-        Err(e)
-            if matches!(
-                e.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            ) =>
-        {
-            Ok(None)
-        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(on_path(&e, "lstat", p)),
     }
 }

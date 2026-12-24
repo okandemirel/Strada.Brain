@@ -75,6 +75,11 @@ impl World {
                 "$1$$STAMP",
             ),
             (r"\S*strada-restore-[A-Za-z0-9]{6}", "$$WORK"),
+            (r"strada-case-probe-[0-9a-f]{12}", "strada-case-probe-$$HEX"),
+            (
+                r"its \.sha256 says [0-9a-f]{64}",
+                "its .sha256 says $$DIGEST",
+            ),
             (r"restore: using \S+", "restore: using $$SOURCE"),
             (
                 r"(\.json|\.tar\.gz) hashes [0-9a-f]{64}",

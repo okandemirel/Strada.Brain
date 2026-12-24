@@ -32,7 +32,12 @@ fn every_recorded_scenario_plays_the_same() {
     let other = std::env::var_os("SB_BACKUP_FIXTURE").map(PathBuf::from);
     let recorded = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-backup");
     for fixture in other.map_or_else(
-        || vec![recorded.join("scenarios.json")],
+        || {
+            vec![
+                recorded.join("scenarios.json"),
+                recorded.join("heldout.json"),
+            ]
+        },
         |other| vec![other],
     ) {
         assert_replay(&fixture, run);

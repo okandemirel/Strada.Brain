@@ -32,6 +32,8 @@ export function world() {
       .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "$ISO")
       .replace(/(\.pre-restore-|\.restore-)[0-9a-z]+-[0-9a-f]{8}/g, "$1$$STAMP")
       .replace(/\S*strada-restore-[A-Za-z0-9]{6}/g, "$$WORK")
+      .replace(/strada-case-probe-[0-9a-f]{12}/g, "strada-case-probe-$$HEX")
+      .replace(/its \.sha256 says [0-9a-f]{64}/g, "its .sha256 says $$DIGEST")
       .replace(/restore: using \S+/g, "restore: using $$SOURCE")
       // These files hold the scenario's own paths and times.
       .replace(/(\.json|\.tar\.gz) hashes [0-9a-f]{64}/g, "$1 hashes $$DIGEST");
