@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sb_js::json::Value;
 use sb_js::number::number_to_string;
 use sb_js::path;
-use sb_sqlite::{Db, all, buffer_bytes, get, open_existing_database, pragma};
+use sb_sqlite::{Db, all, get, open_existing_database, pragma};
 use sb_values::spool::PENDING_ATTACHMENT_DIR;
 
 use crate::fs_safety::{self, file_sha256, resolve, stat};
@@ -248,6 +248,15 @@ fn required_retained_attachments(db: &Db, file: &str) -> Result<Vec<RequiredBlob
             })
             .collect())
     })
+}
+
+/// The bytes of a blob, which a row hands over as Node writes a `Buffer` in JSON.
+pub(crate) fn buffer_bytes(value: &Value) -> Option<Vec<u8>> {
+    let Value::Object(buffer) = value else {
+        return None;
+    };
+    let data = buffer.get("data")?.as_array()?.iter();
+    data.map(|b| b.as_number().map(|b| b as u8)).collect()
 }
 
 /// A column in a template literal.

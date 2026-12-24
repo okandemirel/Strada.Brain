@@ -132,7 +132,7 @@
 - What: `src/dashboard/monitor-bridge.ts` 58, 272, 280-283, 287-289, 298; `src/channels/web/channel.ts` 491, 508
 - Product lines: 12
 - Test lines: 0
-- Proof: `grep -rnE "(monitor:review_result|canvas:(shapes_update|shapes_remove|viewport|arrange)|code:(terminal_clear|annotation_add|annotation_clear)|supervisor:escalation)" src --include=*.ts | grep -v test` -> types, forward lists and readers; no emit.
+- Proof: `grep -rnE "(canvas:(shapes_update|shapes_remove|viewport|arrange)|code:(terminal_clear|annotation_add|annotation_clear)|supervisor:escalation)" src --include=*.ts | grep -v test` -> types, forward lists and readers; no emit.
 - Note: The event types (about 40 lines of workspace-events.ts) belong to W1 and are not counted; canvas:user_feedback has only a type there. The portal handler of supervisor:escalation is P-28.
 - Verdict: confirmed — shrunk from 60: W1 lines removed, monitor:clear moved to W10-30. No test exercises only these.
 

@@ -1,7 +1,10 @@
-//! `trim` and the one locale case rule the app uses. `toLowerCase` and `toUpperCase` are Rust's
-//! `to_lowercase` and `to_uppercase`.
+//! `trim` and the case rules the app uses. `toLowerCase` and `toUpperCase` are Rust's
+//! `to_lowercase` and `to_uppercase` but for the characters Unicode 18 added: see
+//! [`to_lower_case`].
 
 use icu_normalizer::properties::CanonicalCombiningClassMapBorrowed;
+
+use crate::jsre::is_unassigned;
 
 const CLASSES: CanonicalCombiningClassMapBorrowed<'static> =
     CanonicalCombiningClassMapBorrowed::new();
@@ -44,6 +47,22 @@ pub fn trim_units(units: &[u16]) -> &[u16] {
     let from = units.iter().position(kept).unwrap_or(units.len());
     let to = units.iter().rposition(kept).map_or(from, |last| last + 1);
     units.get(from..to).unwrap_or_default()
+}
+
+/// `s.toLowerCase()` where any character can come in. `str::to_lowercase` knows a later Unicode
+/// version than Node 26.15 does: a character Node has not assigned stays as it is, and is neither
+/// a letter nor a mark to the final-sigma rule.
+pub fn to_lower_case(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(c) = rest.chars().find(|&c| !c.is_ascii() && is_unassigned(c)) {
+        let (known, from) = rest.split_once(c).unwrap_or((rest, ""));
+        out.push_str(&known.to_lowercase());
+        out.push(c);
+        rest = from;
+    }
+    out.push_str(&rest.to_lowercase());
+    out
 }
 
 /// `s.toLocaleLowerCase("tr")`.

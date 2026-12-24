@@ -114,30 +114,28 @@ pub(crate) fn write_manifest(backup_dir: &str, manifest: &Manifest) -> Result<()
 fn string(value: Option<&Value>, field: &str, at: &str) -> Result<String, Error> {
     match value {
         Some(Value::String(s)) if !s.is_empty() => Ok(s.to_string_lossy()),
-        other => {
-            let shown = match other {
-                None => "undefined".to_owned(),
-                Some(value) => json::stringify(value).map_err(|e| Error::Range(e.message))?,
-            };
-            Err(Error::Error(format!(
-                "{at}: {field} is not a string ({shown})"
-            )))
-        }
+        other => Err(Error::Error(format!(
+            "{at}: {field} is not a string ({})",
+            shown(other)?
+        ))),
+    }
+}
+
+/// The refused value as `JSON.stringify` writes it in a template literal.
+fn shown(value: Option<&Value>) -> Result<String, Error> {
+    match value {
+        None => Ok("undefined".to_owned()),
+        Some(value) => json::stringify(value).map_err(|e| Error::Range(e.message)),
     }
 }
 
 fn byte_count(value: Option<&Value>, at: &str) -> Result<f64, Error> {
     match value {
         Some(Value::Number(n)) if n.is_finite() && n.fract() == 0.0 && *n >= 0.0 => Ok(*n),
-        other => {
-            let shown = match other {
-                None => "undefined".to_owned(),
-                Some(value) => json::stringify(value).map_err(|e| Error::Range(e.message))?,
-            };
-            Err(Error::Error(format!(
-                "{at}: bytes is not a byte count ({shown})"
-            )))
-        }
+        other => Err(Error::Error(format!(
+            "{at}: bytes is not a byte count ({})",
+            shown(other)?
+        ))),
     }
 }
 

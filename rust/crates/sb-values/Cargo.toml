@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 sb-js.workspace = true
+sb-log.workspace = true
 
 [dev-dependencies]
 sb-replay.workspace = true

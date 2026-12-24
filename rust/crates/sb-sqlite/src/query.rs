@@ -15,7 +15,7 @@ const TOO_MANY: &str = "Too many parameter values were provided";
 const TOO_FEW: &str = "Too few parameter values were provided";
 
 fn bind_one(statement: &mut Statement<'_>, index: usize, value: &Value) -> Result<(), DbError> {
-    let (text, blob);
+    let text;
     let bound = match value {
         Value::Undefined | Value::Null => ValueRef::Null,
         Value::Number(n) => ValueRef::Real(*n),
@@ -23,13 +23,9 @@ fn bind_one(statement: &mut Statement<'_>, index: usize, value: &Value) -> Resul
             text = s.to_string_lossy();
             ValueRef::Text(text.as_bytes())
         }
-        Value::Bool(_) | Value::Array(_) | Value::Object(_) => match buffer_bytes(value) {
-            Some(bytes) => {
-                blob = bytes;
-                ValueRef::Blob(&blob)
-            }
-            None => return Err(DbError::Type(UNBINDABLE.to_owned())),
-        },
+        Value::Bool(_) | Value::Array(_) | Value::Object(_) => {
+            return Err(DbError::Type(UNBINDABLE.to_owned()));
+        }
     };
     if index > statement.parameter_count() {
         return Err(DbError::Range(TOO_MANY.to_owned()));
@@ -48,10 +44,6 @@ fn bind(statement: &mut Statement<'_>, params: &[Value]) -> Result<(), DbError> 
                     count += 1;
                     bind_one(statement, count, item)?;
                 }
-            }
-            buffer if buffer_bytes(buffer).is_some() => {
-                count += 1;
-                bind_one(statement, count, buffer)?;
             }
             // The statement has no named parameter for it to fill.
             Value::Object(_) if !named => named = true,
@@ -91,18 +83,6 @@ fn column(value: ValueRef<'_>) -> Value {
             Value::Object(buffer)
         }
     }
-}
-
-/// The bytes of a blob that a row handed over.
-pub fn buffer_bytes(value: &Value) -> Option<Vec<u8>> {
-    let Value::Object(buffer) = value else {
-        return None;
-    };
-    if buffer.get("type")?.as_str()?.to_string_lossy() != "Buffer" {
-        return None;
-    }
-    let data = buffer.get("data")?.as_array()?.iter();
-    data.map(|b| b.as_number().map(|b| b as u8)).collect()
 }
 
 /// Up to `limit` rows. The column names are read after a step and not before: the first step is

@@ -26,6 +26,14 @@ fn step_failure(code: c_int) -> Error {
     ))
 }
 
+/// An extended "busy" is a busy step too: the original looks at the primary code only.
+fn failed_step(code: c_int) -> Result<(), Error> {
+    if code & 0xff == rusqlite::ffi::SQLITE_BUSY {
+        return Ok(());
+    }
+    Err(step_failure(code))
+}
+
 /// The loop of `lib/methods/backup.js`: a first step of no pages, then a hundred at a time,
 /// until nothing remains. A busy step counts as a step. A destination that did not exist is
 /// removed again unless SQLite said it was done.
@@ -50,9 +58,7 @@ fn transfer(source: &Connection, destination: &str) -> Result<(), Error> {
                     Ok(StepResult::Done) => done = true,
                     Ok(StepResult::More | StepResult::Busy) => {}
                     Ok(_) => return Err(step_failure(rusqlite::ffi::SQLITE_LOCKED)),
-                    Err(rusqlite::Error::SqliteFailure(e, _)) => {
-                        return Err(step_failure(e.extended_code));
-                    }
+                    Err(rusqlite::Error::SqliteFailure(e, _)) => failed_step(e.extended_code)?,
                     Err(e) => return Err(e.into()),
                 }
                 if backup.progress().remaining == 0 {
@@ -108,4 +114,18 @@ pub fn backup_sqlite_database(db: &Db, source: &str, destination: &str) -> Resul
         remove_sidecars(&destination)?;
         Ok(stat(&destination)?.len())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::ffi::{SQLITE_BUSY_RECOVERY, SQLITE_BUSY_SNAPSHOT, SQLITE_LOCKED_SHAREDCACHE};
+
+    use super::failed_step;
+
+    #[test]
+    fn only_the_primary_code_says_whether_a_step_was_busy() {
+        assert!(failed_step(SQLITE_BUSY_RECOVERY).is_ok());
+        assert!(failed_step(SQLITE_BUSY_SNAPSHOT).is_ok());
+        assert!(failed_step(SQLITE_LOCKED_SHAREDCACHE).is_err());
+    }
 }

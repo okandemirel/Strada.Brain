@@ -12,7 +12,7 @@ use super::plan::{Item, Plan};
 use super::{PROTOTYPE_MEMBERS, RestoreOptions};
 use crate::Error;
 use crate::fs_safety::{self, random_hex, stat};
-use crate::run::{attachment_columns, copy_runtime_blob, row_path};
+use crate::run::{attachment_columns, buffer_bytes, copy_runtime_blob, row_path};
 use crate::sqlite_copy::{backup_sqlite_database, on_db, remove_sidecars};
 
 pub(super) struct Staged {
@@ -86,7 +86,16 @@ fn rebase_retained_attachment_paths(
                 }
                 let token = row.get("token").cloned().unwrap_or(Value::Null);
                 let moved = Value::from(path::join(&[&to, &inside]));
-                run(&connection, update, &[moved, token])?;
+                match buffer_bytes(&token) {
+                    // `run` binds no blob: only this row can have one for a token.
+                    Some(blob) => {
+                        let moved = path::join(&[&to, &inside]);
+                        connection.execute(update, rusqlite::params![moved, blob])?;
+                    }
+                    None => {
+                        run(&connection, update, &[moved, token])?;
+                    }
+                }
             }
             pragma(&connection, "wal_checkpoint(TRUNCATE)")?;
         }

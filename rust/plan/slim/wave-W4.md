@@ -116,7 +116,7 @@
 - What: parse loops in `clarification-review.ts:169-194`, `loop-recovery-review.ts:81-102`, `visibility-review.ts:106-144`, `progress-assessment.ts:223-245`; formatList in clarification-review.ts:279-281, loop-recovery-review.ts:125-130, visibility-review.ts:180-185
 - Product lines: 57
 - Test lines: 0
-- Proof: jscpd pairs in cand/clones-W4.txt; `grep -n "function formatList" -A6 src/agents/autonomy/*review.ts`.
+- Proof: `npx jscpd@4 src --min-tokens 70 --min-lines 8 --max-lines 200000 --max-size 20mb` (lists the pairs); `grep -n "function formatList" -A6 src/agents/autonomy/*review.ts`.
 - Note: the candidate extraction (raw, fence-stripped, brace slice) is the same; what each does with the object differs (zod in visibility, casts elsewhere) and stays. A fifth copy of the loop is in orchestrator-interaction-policy.ts (other wave).
 - Verdict: confirmed — bodies read side by side: the candidate list is the same text in all four; formatList is equal in effect in all three. Only the extraction is shared; each file keeps its own check of the object, including trying the next candidate when the shape is wrong.
 
@@ -244,7 +244,7 @@
 - What: `src/tasks/task-checkpoint-store.ts:326-336`; `src/tasks/task-storage.ts:596-610`
 - Product lines: 11
 - Test lines: 0
-- Proof: jscpd pair in cand/clones-W4.txt.
+- Proof: `npx jscpd@4 src --min-tokens 70 --min-lines 8 --max-lines 200000 --max-size 20mb` (lists the pair).
 - Note: equal except the class name in the error text.
 - Verdict: confirmed — bodies equal apart from the class name in the message.
 
