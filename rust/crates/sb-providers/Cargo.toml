@@ -29,6 +29,8 @@ hashlink.workspace = true
 sha2.workspace = true
 getrandom.workspace = true
 url.workspace = true
+# `Math.log10` of the original is fdlibm over fdlibm's `log`.
+libm = "0.2"
 
 [dev-dependencies]
 sb-replay.workspace = true
