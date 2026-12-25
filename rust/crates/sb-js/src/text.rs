@@ -65,6 +65,20 @@ pub fn to_lower_case(s: &str) -> String {
     out
 }
 
+/// `s.toUpperCase()`, with the same care as [`to_lower_case`] for what Node has not assigned.
+pub fn to_upper_case(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(c) = rest.chars().find(|&c| !c.is_ascii() && is_unassigned(c)) {
+        let (known, from) = rest.split_once(c).unwrap_or((rest, ""));
+        out.push_str(&known.to_uppercase());
+        out.push(c);
+        rest = from;
+    }
+    out.push_str(&rest.to_uppercase());
+    out
+}
+
 /// `s.toLocaleLowerCase("tr")`.
 pub fn to_locale_lower_case_tr(s: &str) -> String {
     let mut mapped = String::new();
