@@ -118,4 +118,6 @@ left-out methods. The `listFiles` candidates are kept: `listFiles` of a vault is
 - SelfVault starts and stops one watcher per root in the order the system gives their events; the
   world replay sorts consecutive watch and close events by path.
 - Cases that lock a file with `chmod` return early where permissions do not bind (root).
+  The cloud session is root, so its unity, obsidian and self test binaries were also run once as
+  an unprivileged user, where permissions bind: all passed.
 - No Obsidian application was used; the API is scripted.
