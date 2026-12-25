@@ -145,6 +145,10 @@ add("idShapes", null, () => ({
 
 // ── tool-input ─────────────────────────────────────────────────────────────
 const NAMES = ["a", "count", "toString", "constructor", "__proto__", "hasOwnProperty", "name", "0"];
+for (const digits of ["9007199254740993", "-9007199254740993", " 123456789012345678901234 "]) {
+  const inp = { count: digits };
+  add("integerArg", { input: inp, name: "count" }, () => input.integerArg(inp, "count"));
+}
 times(500, () => {
   const name = pick(NAMES);
   const inp: Record<string, unknown> = object();

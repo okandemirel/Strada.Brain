@@ -61,10 +61,28 @@ follows). No lower crate changed. `src/` and `scripts/` are unchanged.
 - `namespace_runtime_tool` returns a wrapper holding name, description, input schema and
   metadata. Its `get_metadata` is `None`, and other own properties the original's spread would
   copy are not carried.
-- `step_input_signature` recurses under `sb_js::DepthGuard` with a limit of 3126, the depth Node
-  26 reached for nested arrays. Node stopped earlier for nested objects (2343); that second
-  threshold is not reproduced, so an input nested between the two is signed here and throws there.
+- `step_input_signature` recurses under `sb_js::DepthGuard` with a limit of 3126. Where Node 26
+  stops is not one number (see the review below), so an input nested near the limit can be signed
+  on one side and throw on the other. The recorded cases nest far under or far over it.
 - `integer_arg` and `require_string` describe a member of Object.prototype as the original does.
+
+## Exported names
+
+The 21 files export 329 names (their `export ... from` lines, folded under C2a, not counted). A
+script over the TypeScript syntax tree looked for each in the crate by kind (function in
+snake_case, constant, type). 126 have no home of the same name:
+
+- Left out by the unit brief (A1: the names of types/index in its spans; A8 to A14 and A17: 31
+  names of the other files), with the proof below.
+- types/index: `Brand`, `Result`, `Option`, as said above.
+- provider-core.interface: `TextStreamChunk`, `ToolUseStartChunk`, `ToolInputChunk`,
+  `StopStreamChunk`, `ErrorStreamChunk` are variants of the stream chunk enum.
+- agent-event: `RunStartedEvent`, `RunEndingEvent`, `RunEndedEvent`, `StepStartedEvent`,
+  `StepCompletedEvent`, `PhaseChangedEvent`, `EpochRolledEvent`, `BackoffEvent`,
+  `IntentAckEvent`, `ModelCallStartedEvent`, `ModelDeltaEvent`, `ModelToolCallEvent`,
+  `ModelCallFinishedEvent`, `ToolStartedEvent`, `ToolFinishedEvent`, `NarrativeEvent`,
+  `HeartbeatEvent`, `AskUserEvent`, `ShowPlanEvent`, `ErrorEvent`, `CapabilityEvent` are variants
+  of the event enum; `assertNever` is the exhaustive match.
 
 ## Left out, with the proof
 
@@ -94,12 +112,13 @@ names here are trait methods and function types without a body.
 
 ## Tests and fixtures
 
-- `rust/fixtures/sb-contracts/W1-CT1/`: record.ts, cases.json and heldout.json (2550 cases each,
+- `rust/fixtures/sb-contracts/W1-CT1/`: record.ts, cases.json and heldout.json (2553 cases each,
   recorded with Node 26.15.0; heldout with `SB_SEED=4177`, made after the port was written),
   ported-tests.txt. Ids in the inputs are well-formed text. No case depends on the system.
 - Test files of the unit: agent_state_test, agent_types_test, delegation_types_test,
   provider_interface_test, tool_input_test, channel_messages_interface_test,
-  confirmation_payload_test.
+  confirmation_payload_test. The review added channel_type_test, free_text_test and
+  types_index_test.
 - Left, each with its reason in ported-tests.txt: the DelegationStatus case, nine cases of the
   config schema, one Slack blocks case, and the 26 cases of the seven learning files, which test
   storage and pipeline code of a later unit.
@@ -138,6 +157,8 @@ Not repaired:
 - The depth at which `stepInputSignature` stops is not one number: Node 26 gave from 2501 to 3438
   for arrays and from 2500 to 8327 for objects, by what ran before. The port's 3126 stays.
 - Own properties of a tool that `namespaceRuntimeTool` would copy, as stated above.
+- `chatStreamStructured` cannot be reached from `IAIProvider`, while chosen-provider.ts tests for
+  it. The unit that ports that file adds the way (an additive trait method).
 
 ## Gates, after merging feat/rust-port (which brought W1-RT)
 
