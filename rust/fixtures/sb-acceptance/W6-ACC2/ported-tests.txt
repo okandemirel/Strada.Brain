@@ -1,0 +1,174 @@
+Every test of the unit's eight test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. Text after a `;` in the second column says which assertions are left.
+An `it.each` title is one Rust test that holds all of its rows, and so is the title written by a `for` loop.
+
+# src/campaign/requirement-rows.test.ts
+reads labelled rules from a pipe table, verbatim, with their section	requirement_rows::reads_labelled_rules_from_a_pipe_table_verbatim_with_their_section
+reads normative sentences, quantities and label/value constants, with bounds parsed by code	requirement_rows::reads_normative_sentences_quantities_and_label_value_constants
+turns a session-length range into ONE claim row and a frame-rate figure into a claim	requirement_rows::turns_a_session_length_range_into_one_claim_row_and_a_frame_rate_figure_into_a_claim
+reads screens from their headings, and keeps a rule under a screen heading as its own row	requirement_rows::reads_screens_from_their_headings_and_keeps_a_rule_under_a_screen_heading_as_its_own_row
+classifies aspiration (excluded and disclosed) and judgement (never blocks)	requirement_rows::classifies_aspiration_and_judgement
+drops document apparatus: nothing is read from the introduction	requirement_rows::drops_document_apparatus_nothing_is_read_from_the_introduction
+reports a numbering gap and never invents the missing rows	requirement_rows::reports_a_numbering_gap_and_never_invents_the_missing_rows
+gives every row an identity that rides in its encoded string, bound to the approved GDD	requirement_rows::gives_every_row_an_identity_that_rides_in_its_encoded_string
+is deterministic: the same text gives the same rows	requirement_rows::is_deterministic_the_same_text_gives_the_same_rows
+a cosmetic rewording keeps the row's lineage; the new wording gets a new id	requirement_rows::a_cosmetic_rewording_keeps_the_rows_lineage
+reads inline labels, the -mAlI obligation, asla and en fazla, with bounds parsed by code	requirement_rows::reads_inline_labels_the_obligation_suffix_asla_and_en_fazla
+reads a numbered heading that opens with a non-ASCII capital	requirement_rows::reads_a_numbered_heading_that_opens_with_a_non_ascii_capital
+reads Turkish screens and keeps the plural group heading out	requirement_rows::reads_turkish_screens_and_keeps_the_plural_group_heading_out
+classifies a KPI row as aspiration	requirement_rows::classifies_a_kpi_row_as_aspiration
+does not read a descriptive sentence as a rule	requirement_rows::does_not_read_a_descriptive_sentence_as_a_rule
+${language}: labels, obligation words, bounds parsed by code, screens	requirement_rows::labels_obligation_words_bounds_parsed_by_code_screens_per_language
+reads every labelled row of a run with the cells after its label, verbatim, under its own heading	requirement_rows::reads_every_labelled_row_of_a_run_with_the_cells_after_its_label
+finds the label's column from a header wider than the row: the cell before the label is the row's	requirement_rows::finds_the_labels_column_from_a_header_wider_than_the_row
+a lone label in another table refers to a rule; it defines none	requirement_rows::a_lone_label_in_another_table_refers_to_a_rule_it_defines_none
+reports the span the document states and the table stops short of, and invents none of it	requirement_rows::reports_the_span_the_document_states_and_the_table_stops_short_of
+keeps a game rule a row under a heading that shares a word with a business section	requirement_rows::keeps_a_game_rule_a_row_under_a_heading_that_shares_a_word_with_a_business_section
+still excludes the business sections themselves, and a metric or production heading excludes what sits under it	requirement_rows::still_excludes_the_business_sections_themselves
+reads a screen the game names after a map or an inventory, and the children of a screen group	requirement_rows::reads_a_screen_the_game_names_after_a_map_or_an_inventory
+leaves a heading whose HEAD is the container: a map OF the screens is not a screen	requirement_rows::leaves_a_heading_whose_head_is_the_container
+keeps the rule under a screen heading as its own row	requirement_rows::keeps_the_rule_under_a_screen_heading_as_its_own_row
+reads the qualified label as a claim and drops the clause that states a rate	requirement_rows::reads_the_qualified_label_as_a_claim_and_drops_the_clause_that_states_a_rate
+counts the rows past the per-section cap and names their section	requirement_rows::counts_the_rows_past_the_per_section_cap_and_names_their_section
+gives the cap's last places to aspiration and judgement rows, wherever the document puts them	requirement_rows::gives_the_caps_last_places_to_aspiration_and_judgement_rows
+reads campaign.gddText even when the document on disk says something else	requirement_rows::reads_campaign_gdd_text_even_when_the_document_on_disk_says_something_else; no disk copy is written, as the argument holds no path
+uses the stored hash and revision when the campaign has them, and has no ledger without text	requirement_rows::uses_the_stored_hash_and_revision_and_has_no_ledger_without_text
+accepts a verbatim quote (whitespace aside) and rejects a paraphrase	requirement_rows::accepts_a_verbatim_quote_and_rejects_a_paraphrase
+rejects a quote that is too short, a duplicate of a row, and a requirement that is not about its quote	requirement_rows::rejects_a_short_quote_a_duplicate_and_a_requirement_that_is_not_about_its_quote
+takes at most ten rows from one chunk, and a failed call removes nothing	requirement_rows::takes_at_most_ten_rows_from_one_chunk_and_a_failed_call_removes_nothing
+gives a row to the milestone that claims its heading or an ancestor; claims go to the final milestone	requirement_rows::gives_a_row_to_the_milestone_that_claims_its_heading_or_an_ancestor; that the input is not mutated is in requirement_rows::assign_owners_leaves_its_input_alone
+falls back to the § references of a milestone planned without coveredSections, most specific first	requirement_rows::falls_back_to_the_section_references_of_a_milestone_planned_without_covered_sections
+reads a § RANGE as every section between its ends; a single reference is more specific than a range	requirement_rows::reads_a_section_range_as_every_section_between_its_ends
+gives claims to the last PLANNED milestone: a stored ladder ends with coverage sprints and a final proof, which own nothing by plan	requirement_rows::gives_claims_to_the_last_planned_milestone
+keeps a claim under an excluded heading owned: delivery measures it whatever the plan excluded	requirement_rows::keeps_a_claim_under_an_excluded_heading_owned
+marks rows under a heading the planner excluded as excluded, with the planner's reason	requirement_rows::marks_rows_under_a_heading_the_planner_excluded_as_excluded
+an exclusion that only MENTIONS a heading excludes nothing under it: the rows stay owned (fail closed)	requirement_rows::an_exclusion_that_only_mentions_a_heading_excludes_nothing_under_it
+rowsToGaps hands back the encoded strings of rows still to do	requirement_rows::rows_to_gaps_hands_back_the_encoded_strings_of_rows_still_to_do; the comparison with rowsToGaps is left to the coverage queue [W6-05]
+rowsToGaps leaves out a row that already passes	rowsToGaps is the coverage queue’s [W6-05]: the case asks nothing else of this module
+%s	requirement_rows::a_denied_comparison_bounds_the_other_way
+asserts no bound when the direction cannot be told	requirement_rows::asserts_no_bound_when_the_direction_cannot_be_told
+
+# src/campaign/scope-types.test.ts
+has three modes, and is off unless a person turns it on	scope_types::has_three_modes_and_is_off_unless_turned_on
+reads exactly off, shadow and on (any case, surrounding space ignored)	scope_types::reads_exactly_off_shadow_and_on
+unset or empty is the default, without a warning	scope_types::unset_or_empty_is_the_default_without_a_warning
+an unreadable value is off, with a warning that names the variable and the value	scope_types::an_unreadable_value_is_off_with_a_warning
+a long unreadable value is quoted only in part	scope_types::a_long_unreadable_value_is_quoted_only_in_part
+live under one namespace and one category	scope_types::acceptance_tests_live_under_one_namespace_and_one_category
+a full NUnit name inside the namespace is one of them; anything else is not	scope_types::a_full_nunit_name_inside_the_namespace_is_one_of_them
+are the closed sets the plan names	scope_types::row_kinds_and_statuses_are_closed_sets
+
+# src/campaign/scope-verdict.test.ts
+positive control: every owned row passing in an admitted run on the committed revision, run ended done, is green and proven	scope_verdict::positive_control_every_owned_row_passing
+one case per reason: each blocks green with its class and code	scope_verdict::one_case_per_reason
+every refusal of the run is unmeasurable, never charged, and never a pass	scope_verdict::every_refusal_of_the_run_is_unmeasurable
+unmeasured never reads as a pass: every outcome but pass, a missing result and a stale pass all block green	scope_verdict::unmeasured_never_reads_as_a_pass
+a real red stays red: a failing row is red whatever else is unmeasured, faulted or outaged	scope_verdict::a_real_red_stays_red
+a failure from a run that was not admitted is still a failure (its passes are refused, not its fails)	scope_verdict::a_failure_from_a_run_that_was_not_admitted_is_still_a_failure
+a regression row that fails is red and names the row	scope_verdict::a_regression_row_that_fails_is_red_and_names_the_row
+a row both owned and regressed is judged once, as owned	scope_verdict::a_row_both_owned_and_regressed_is_judged_once
+reasons come worst first, and the state is the worst class present	scope_verdict::reasons_come_worst_first
+terminalReasonClass: red keys are red, except `error`; outages, `error` and interruptions are never charged	scope_verdict::terminal_reason_class_of_every_key
+table: every key × checks written by the worker's model or another, rows all passing	scope_verdict::table_every_key_by_writer
+an `error` the settle counted as the worker's own is red; one counted as the machinery's, or not counted at all, is not (W01)	scope_verdict::an_error_the_settle_counted_as_the_workers_own_is_red
+a test the row retired (superseded, weak) still in its file is not the row's check: no stand-in, no proof of scope (W13)	scope_verdict::a_test_the_row_retired_is_not_the_rows_check
+table: every key with a failing owned row is red — the key never softens a failing row	scope_verdict::table_every_key_with_a_failing_row_is_red
+scopeProven overrides task_stuck; the same model's checks do not	scope_verdict::scope_proven_overrides_task_stuck
+scope is not proven when any one owned test is not independent	scope_verdict::scope_is_not_proven_when_any_one_owned_test_is_not_independent
+the judge folds every key the run carried: a worst field that disagrees with its keys cannot hide a red key	scope_verdict::the_judge_folds_every_key_the_run_carried
+a run whose ending was not recorded is not a clean finish	scope_verdict::a_run_whose_ending_was_not_recorded_is_not_a_clean_finish
+every outage key × every red reason is red	scope_verdict::every_outage_key_by_every_red_reason_is_red
+an outage key with nothing red is unmeasurable, with no red reason to charge	scope_verdict::an_outage_key_with_nothing_red_is_unmeasurable
+`error` (the runtime threw) is judged like missing infrastructure: unmeasurable, never charged, outranked by any red, and no bar to a proven scope	scope_verdict::error_is_judged_like_missing_infrastructure
+is green only on done, a clean compile, every gate passed or not armed, and no prose failure — basis vacuous, disclosed	scope_verdict::vacuous_is_green_only_on_done_compile_and_gates
+a spent visual bounce is not green; neither is any other failed gate	scope_verdict::a_spent_visual_bounce_is_not_green
+a gate with no recorded outcome did not pass	scope_verdict::a_gate_with_no_recorded_outcome_did_not_pass
+the worker's prose reading as a terminal failure is red here, and only here	scope_verdict::prose_reading_as_a_terminal_failure_is_red_only_when_vacuous
+needs the typed key done: scopeProven never applies to a milestone that proves no scope	scope_verdict::vacuous_needs_the_typed_key_done
+needs an admitted run as soon as it has regression rows	scope_verdict::vacuous_needs_an_admitted_run_for_regression_rows
+rows that never block (look and feel, aspirations, waived, excluded) leave a milestone vacuous, and are disclosed	scope_verdict::rows_that_never_block_are_disclosed
+gates do not decide a milestone whose rows do; a failed one is disclosed	scope_verdict::gates_do_not_decide_a_milestone_whose_rows_do
+reads a frozen input without writing to it, and the same input gives the same verdict	scope_verdict::reads_an_input_without_writing_to_it
+imports nothing but the terminal-key and scope-type contracts, and reads no clock, file, process or randomness	scope_verdict::imports_only_contracts_and_reads_no_clock_file_process_or_randomness
+an admitted run with no failures passes every expected test	scope_verdict::an_admitted_run_with_no_failures_passes_every_expected_test
+a named failure fails with its message; flaky beats fail (it passed on the one re-run)	scope_verdict::a_named_failure_fails_with_its_message_and_flaky_beats_fail
+failures nobody named: no unnamed test is read as a pass, while the named ones still fail	scope_verdict::failures_nobody_named_leave_no_unnamed_pass
+a test whose file no longer compiles is a fail when it compiled before, a check fault when it never did	scope_verdict::a_file_that_no_longer_compiles_is_a_fail_when_it_compiled_before
+table: a refused record never passes anything; only a short or skipped record of this run keeps its failures	scope_verdict::table_a_refused_record_never_passes_anything
+feeds the judge: a check that compiled before and no longer compiles makes the milestone red	scope_verdict::feeds_the_judge_a_check_that_no_longer_compiles_is_red
+closes on a pass at this revision	scope_verdict::closes_on_a_pass_at_this_revision
+does not close on anything else	scope_verdict::does_not_close_on_anything_else
+a weak check that was regenerated closes once the new test passes	scope_verdict::a_weak_check_that_was_regenerated_closes
+no stamp is done, from a legacy stamp, with no worker models known	scope_verdict::no_stamp_is_done
+reads the whole tip, not an excerpt: a stamp past the first 500 characters is found	scope_verdict::reads_the_whole_tip
+red outranks the quota stamp beside it (measured: a tip of repeated stuck stamps ending in a quota stop)	scope_verdict::red_outranks_the_quota_stamp_beside_it
+drops anything the decoder returns that is not a terminal key	scope_verdict::drops_anything_the_decoder_returns_that_is_not_a_terminal_key
+feeds the judge: a legacy stuck run with no acceptance run is red; a legacy clean one is unmeasurable, never green	scope_verdict::feeds_the_judge_a_legacy_run
+
+# src/campaign/delivery-identity-wiring.test.ts
+refuses a handheld delivery whose project has no identity	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
+lets an identified project past, and says what it measured	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
+adds no line at all when the project has no settings file to read	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
+records the choice the document never made, with what measured it	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
+
+# src/campaign/find-for-status.test.ts
+prefers the active campaign on the asking chat, then any active one on the project	left: calls CampaignManager.findForStatus / describeStatus (campaign-manager.ts, W9); only the Campaign type is of this unit
+falls back to the newest terminal campaign of this project, ignoring other projects	left: calls CampaignManager.findForStatus / describeStatus (campaign-manager.ts, W9); only the Campaign type is of this unit
+describeStatus carries the manager's own limits and resolves the milestone task	left: calls CampaignManager.findForStatus / describeStatus (campaign-manager.ts, W9); only the Campaign type is of this unit
+
+
+# src/campaign/visual-conformance.test.ts
+a Markdown '## Art Direction' section is prose, not a contents listing (Codex 2026-09-11 B#23)	visual_conformance::a_markdown_art_direction_section_is_prose_not_a_contents_listing_codex_2026_09_11_b23
+takes the art-direction PROSE, never the table of contents	visual_conformance::takes_the_art_direction_prose_never_the_table_of_contents
+says what is missing rather than guessing	visual_conformance::says_what_is_missing_rather_than_guessing
+takes the newest frame from this sprint's own run, under Recordings only	visual_conformance::takes_the_newest_frame_from_this_sprints_own_run_under_recordings_only
+a frame whose mtime reads one kernel tick before the sprint start is this sprint's (X-7)	visual_conformance::a_frame_whose_mtime_reads_one_kernel_tick_before_the_sprint_start_is_this_sprints_x_7
+never picks a device screenshot: after a crash it shows the home screen	visual_conformance::never_picks_a_device_screenshot_after_a_crash_it_shows_the_home_screen
+says so when this sprint captured nothing	visual_conformance::says_so_when_this_sprint_captured_nothing
+asks the provider and reports its one-line answer	visual_conformance::asks_the_provider_and_reports_its_one_line_answer; left: the renderVisualConformance line names the provider (not ported: nothing live calls it); the result's provider is asserted instead
+declares a JPEG frame as image/jpeg, by its bytes (CMP-18)	visual_conformance::declares_a_jpeg_frame_as_image_jpeg_by_its_bytes_cmp_18
+a frame over the provider's image limit is not sent, and says so by its size (CMP-18)	visual_conformance::a_frame_over_the_providers_image_limit_is_not_sent_and_says_so_by_its_size_cmp_18
+reads the MATCH line as the verdict and renders it; no line, no verdict (2026-09-10)	visual_conformance::reads_the_match_line_as_the_verdict_and_renders_it_no_line_no_verdict_2026_09_10; re-pointed: the rendered text is render_visual_acceptance of the same result
+NEVER passes silently when there is no vision provider	visual_conformance::never_passes_silently_when_there_is_no_vision_provider; re-pointed: the rendered text is render_visual_acceptance of the same result
+reports a provider failure as not-checked, not as a pass	visual_conformance::reports_a_provider_failure_as_not_checked_not_as_a_pass
+extracts a SHORT explicit brief instead of falling back to the whole document	visual_conformance::extracts_a_short_explicit_brief_instead_of_falling_back_to_the_whole_document
+stops at the next heading, keeps a one-word brief, and ignores generic verbs (Codex 2026-09-11 I#10)	visual_conformance::stops_at_the_next_heading_keeps_a_one_word_brief_and_ignores_generic_verbs_codex_2026_09_11_i10
+a numbered heading, a subheading-only body and an inline brief (Codex 2026-09-11 K#11)	visual_conformance::a_numbered_heading_a_subheading_only_body_and_an_inline_brief_codex_2026_09_11_k11
+never hands GAMEPLAY vocabulary to the style check (Codex 2026-09-11 H#13)	visual_conformance::never_hands_gameplay_vocabulary_to_the_style_check_codex_2026_09_11_h13
+a MIXED-CASE numbered heading ends the section too	visual_conformance::a_mixed_case_numbered_heading_ends_the_section_too
+a numbered heading that opens with a non-ASCII capital ends the section too	visual_conformance::a_numbered_heading_that_opens_with_a_non_ascii_capital_ends_the_section_too
+a horizontal rule is not substantive prose	visual_conformance::a_horizontal_rule_is_not_substantive_prose
+an ALL-CAPS instruction is an instruction, not a heading	visual_conformance::an_all_caps_instruction_is_an_instruction_not_a_heading
+a brief written into the heading is kept BESIDE the body	visual_conformance::a_brief_written_into_the_heading_is_kept_beside_the_body
+
+# src/campaign/visual-conformance-usage.test.ts
+one vision call books its tokens once: counters and one cost row, source chat, trigger visual-conformance	visual_conformance_usage::one_vision_call_books_its_tokens_once_counters_and_one_cost_row_source_chat_trigger_visual_conformance; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
+a check made for a campaign books its row to that campaign (task #73)	visual_conformance_usage::a_check_made_for_a_campaign_books_its_row_to_that_campaign_task_73; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model
+two checks bill two rows, one per provider call, each at its own reply's cost	visual_conformance_usage::two_checks_bill_two_rows_one_per_provider_call_each_at_its_own_replys_cost; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
+a check that never reaches the provider (no frame) bills nothing	visual_conformance_usage::a_check_that_never_reaches_the_provider_no_frame_bills_nothing; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
+a reply with no usage books nothing, counts nothing, and says it was not measured	visual_conformance_usage::a_reply_with_no_usage_books_nothing_counts_nothing_and_says_it_was_not_measured; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
+
+# src/campaign/device-run.test.ts
+an iOS export is a proven player and the iOS artifact of a handheld design	device_run::an_ios_export_is_a_proven_player_and_the_ios_artifact_of_a_handheld_design; left: looksLikePlayer(out) is true (core/bootstrap-stages/stage-runtime.ts, W10)
+nothing for a desktop design, a failed build or a desktop artifact	device_run::nothing_for_a_desktop_design_a_failed_build_or_a_desktop_artifact
+takes each build that was proven, whatever the first platform's build did	device_run::takes_each_build_that_was_proven_whatever_the_first_platforms_build_did
+says the stage did not run when there is no record of it, not that nothing was built	device_run::says_the_stage_did_not_run_when_there_is_no_record_of_it_not_that_nothing_was_built
+admits a physical device only when one was named, and lets an Xcode export change while it is built	device_run::admits_a_physical_device_only_when_one_was_named_and_lets_an_xcode_export_change_while_it_is_built
+a crash is a defect even when the receipt was refused for the tree	device_run::a_crash_is_a_defect_even_when_the_receipt_was_refused_for_the_tree
+a record about other bytes is neither a pass nor a crash	device_run::a_record_about_other_bytes_is_neither_a_pass_nor_a_crash
+a pass needs an admitted receipt and an app still running	device_run::a_pass_needs_an_admitted_receipt_and_an_app_still_running
+a pass is what the admitted record says, not the text beside it	device_run::a_pass_is_what_the_admitted_record_says_not_the_text_beside_it
+a refusal before anything was measured is not tried, in the producer's words	device_run::a_refusal_before_anything_was_measured_is_not_tried_in_the_producers_words
+says why a Device-SDK export was not tried on a simulator and how to try it	device_run::says_why_a_device_sdk_export_was_not_tried_on_a_simulator_and_how_to_try_it
+carries the installer's note into the delivery line	device_run::carries_the_installers_note_into_the_delivery_line
+a desktop or web design that only mentions a phone is untouched	device_run::a_desktop_or_web_design_that_only_mentions_a_phone_is_untouched
+a design that asks for a phone or tablet build still hears that it was not tried	device_run::a_design_that_asks_for_a_phone_or_tablet_build_still_hears_that_it_was_not_tried
+caps the device's log lines and takes a screenshot only from inside the project	device_run::caps_the_devices_log_lines_and_takes_a_screenshot_only_from_inside_the_project
+a handheld design with nothing to install says so; a desktop one says nothing	device_run::a_handheld_design_with_nothing_to_install_says_so_a_desktop_one_says_nothing
+is tried as a simulator export under its own build ticket, and the line says which ran	device_run::is_tried_as_a_simulator_export_under_its_own_build_ticket_and_the_line_says_which_ran
+a crash in it goes back into work, saying how that build is made	device_run::a_crash_in_it_goes_back_into_work_saying_how_that_build_is_made
+a Strada.Core too old to export for it leaves the delivered run, with the producer's words	device_run::a_strada_core_too_old_to_export_for_it_leaves_the_delivered_run_with_the_producers_words
+an export whose build receipt is missing or refused is not installed	device_run::an_export_whose_build_receipt_is_missing_or_refused_is_not_installed
+builds nothing more when the delivered build already states the Simulator SDK	device_run::builds_nothing_more_when_the_delivered_build_already_states_the_simulator_sdk; left: parsePlayerBuildOutput reads iosSdk out of the tool's answer (core/bootstrap-stages/stage-runtime.ts, W10), so the build is given iosSdk directly
+a server whose builder has no such option is named in the line	device_run::a_server_whose_builder_has_no_such_option_is_named_in_the_line
+no export is asked for when the refusal came from a phone, or from no target at all	device_run::no_export_is_asked_for_when_the_refusal_came_from_a_phone_or_from_no_target_at_all
