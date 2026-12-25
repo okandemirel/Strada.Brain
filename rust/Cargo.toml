@@ -16,6 +16,7 @@ sb-rt = { path = "crates/sb-rt" }
 sb-sqlite = { path = "crates/sb-sqlite" }
 sb-replay = { path = "crates/sb-replay" }
 sb-values = { path = "crates/sb-values" }
+sb-contracts = { path = "crates/sb-contracts" }
 sb-config = { path = "crates/sb-config" }
 sb-door = { path = "crates/sb-door" }
 
