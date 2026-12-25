@@ -164,3 +164,12 @@ Not ported as the original has it:
 - A console line with more than six capabilities is laid out by UTF-16 units, not by the width of wide
   characters.
 - Error texts hold U+FFFD where the original's string holds a lone surrogate.
+
+## Gates
+
+On commit 743dda7 (`feat/rust-port` at 97e1df2 merged), Linux, Node 26.15.0 after `npm ci`:
+`cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean,
+`cargo test --workspace` 4862 passed, 0 failed, 4 ignored; `src/tests/provider-key-literals.test.ts`
+3 passed.
+
+- End: Fri Dec 25 13:55:00 UTC 2026
