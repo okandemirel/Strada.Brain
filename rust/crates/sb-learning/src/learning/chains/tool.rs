@@ -113,6 +113,10 @@ impl ChainToolShape for CompositeTool {
     fn contains_tool(&self, name: &JsString) -> bool {
         CompositeTool::contains_tool(self, name)
     }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
 }
 
 #[async_trait::async_trait(?Send)]

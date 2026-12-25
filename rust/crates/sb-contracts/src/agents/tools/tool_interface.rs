@@ -15,6 +15,8 @@ use crate::AppError;
 pub trait ChainToolShape {
     fn tool_sequence(&self) -> Vec<JsString>;
     fn contains_tool(&self, name: &JsString) -> bool;
+    /// The tool itself, for a caller that needs more of it than these two.
+    fn as_any(&self) -> &dyn std::any::Any;
 }
 
 /// A tool, with optional metadata.
