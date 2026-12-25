@@ -1,5 +1,8 @@
 //! What was recorded from the TypeScript original, replayed.
 
+// Unix: the tests use its modes, signals and `sleep`.
+#![cfg(unix)]
+
 #[path = "common/calls.rs"]
 mod calls;
 mod common;
@@ -12,7 +15,7 @@ use sb_instance::core::runtime_lifecycle::{
     is_tcp_port_busy, stop_runtime_processes, wait_for_port_free,
 };
 use sb_js::json::Value;
-use sb_replay::{Case, Outcome, assert_replay, to_number};
+use sb_replay::{Case, Outcome, assert_replay, load_here, object, to_number};
 use sb_rt::start;
 
 fn run(case: &Case) -> Outcome {
@@ -28,7 +31,20 @@ fn replay(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-instance")
         .join(name);
-    assert_replay(&path, run);
+    if cfg!(target_os = "linux") {
+        assert_replay(&path, run);
+        return;
+    }
+    // The fixtures were recorded on Linux; a `<name>.macos.json` beside one still replaces
+    // its cases.
+    let mut cases = load_here(&path).expect("the fixture");
+    for case in &mut cases {
+        if let Outcome::Ok(value) = &mut case.expect {
+            *value = common::without_linux_identity(value);
+        }
+    }
+    let report = sb_replay::replay(&cases, run);
+    assert!(report.failed == 0, "{name}: {report}");
 }
 
 #[test]
@@ -99,4 +115,23 @@ fn the_recorded_port_and_signal_cases_replay_equal() {
 #[test]
 fn inputs_drawn_after_the_port_match_too() {
     replay("heldout.json");
+}
+
+#[test]
+fn an_answer_recorded_on_linux_can_be_read_where_no_namespace_is() {
+    let recorded = object([
+        (
+            "body",
+            r#"{"pid":1,"pidNamespace":"$NS","processBootStart":"$BOOT","token":"t"}"#.into(),
+        ),
+        (
+            "holder",
+            object([("pid", 1.0.into()), ("pidNamespace", "$NS".into())]),
+        ),
+    ]);
+    let read = object([
+        ("body", r#"{"pid":1,"token":"t"}"#.into()),
+        ("holder", object([("pid", 1.0.into())])),
+    ]);
+    assert_eq!(common::without_linux_identity(&recorded), read);
 }

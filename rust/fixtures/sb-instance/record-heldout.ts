@@ -21,7 +21,8 @@ const lockBody = (): string => {
   add("host", ['"$HOST"', '"other"', '""', "5", "null"], 0.6);
   add("pidNamespace", ['"$NS"', '"other"', '""', "1"], 0.5);
   add("processStartedAtMs", ["0", "1", "1e13", '"x"', "-1"], 0.3);
-  add("processBootStart", ['"a:1"', '""', "7"], 0.2);
+  // Not a text: only Linux compares a text here, and these fixtures replay on macOS too.
+  add("processBootStart", ["7", "null"], 0.2);
   add("token", ['"t"', '""', "3"], 0.5);
   add("pid", ["$LIVE", "$DEAD"], 0.05);
   return json(parts);

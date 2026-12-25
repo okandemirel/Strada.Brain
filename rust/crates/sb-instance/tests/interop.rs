@@ -1,6 +1,8 @@
 //! The lock files and the operator credential between the original under Node and this port,
 //! in both orders, on the same files.
 
+// Unix: the tests use its modes, signals and `sleep`.
+#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 

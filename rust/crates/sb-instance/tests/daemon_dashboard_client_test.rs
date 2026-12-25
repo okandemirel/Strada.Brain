@@ -1,6 +1,8 @@
 //! `core/daemon-dashboard-client.test.ts`. The original listens on loopback; here the transport
 //! is passed in, so a stand-in keeps what the server would have received and answers for it.
 
+// Unix: the tests use its modes, signals and `sleep`.
+#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 

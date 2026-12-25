@@ -1,5 +1,7 @@
 //! `core/runtime-lock.test.ts`: one install gets exactly one live runtime.
 
+// Unix: the tests use its modes, signals and `sleep`.
+#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 

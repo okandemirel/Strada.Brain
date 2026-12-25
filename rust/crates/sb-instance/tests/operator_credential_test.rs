@@ -1,6 +1,8 @@
 //! `core/operator-credential.test.ts`: where the credential file lives, who can read it, and
 //! that a run removes only its own.
 
+// Unix: the tests use its modes, signals and `sleep`.
+#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 

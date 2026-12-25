@@ -1,5 +1,7 @@
 //! `core/runtime-lifecycle.test.ts`.
 
+// Unix: the tests use its modes, signals and `sleep`.
+#![cfg(unix)]
 // Helpers of a test file are test code, which may unwrap.
 #![allow(clippy::unwrap_used)]
 

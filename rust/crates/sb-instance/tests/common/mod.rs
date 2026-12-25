@@ -48,6 +48,27 @@ impl Drop for Sleeper {
     }
 }
 
+/// `text` without the JSON property `key` holding the string `value`, quotes escaped or not.
+pub fn without_field(text: &str, key: &str, value: &str) -> String {
+    let mut out = text.to_owned();
+    for quote in ["\"", "\\\""] {
+        let field = format!("{quote}{key}{quote}:{quote}{value}{quote}");
+        out = out.replace(&format!(",{field}"), "");
+        out = out.replace(&format!("{field},"), "");
+    }
+    out
+}
+
+/// What only Linux records of a lock's writer, taken out of an answer it recorded: for the
+/// replay on a system that has neither.
+pub fn without_linux_identity(value: &Value) -> Value {
+    let mut written = json::stringify(value).unwrap();
+    for (key, held) in [("pidNamespace", "$NS"), ("processBootStart", "$BOOT")] {
+        written = without_field(&written, key, held);
+    }
+    json::parse(&written).unwrap()
+}
+
 pub fn text(value: &Value) -> String {
     value
         .as_str()
@@ -135,6 +156,11 @@ impl World {
     }
 
     fn fill(&self, template: &str) -> String {
+        // Where a lock records no pid namespace, neither does a template of one.
+        let template = match self.namespace.get() {
+            Some(_) => template.to_owned(),
+            None => without_field(template, "pidNamespace", "$NS"),
+        };
         template
             .replace("$PID", &std::process::id().to_string())
             .replace("$LIVE", &self.live_pid())
