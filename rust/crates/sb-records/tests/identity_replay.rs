@@ -49,6 +49,8 @@ fn identity_state_sessions() {
         let input = decode(&case.input);
         set_now(Some(START));
         let dir = TempDir::new();
+        // The recording's world holds this folder, so a path may name it.
+        std::fs::create_dir(dir.join("home")).unwrap();
         let file = dir.join(&opt_str(input.get("path")).unwrap());
         let db = db();
         let make = |name: Option<String>| {

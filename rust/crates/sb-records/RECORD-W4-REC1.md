@@ -95,7 +95,29 @@ Where a counterpart differs in form:
 
 A checker that did not write the port compared the originals with it and recorded inputs of its own.
 It repaired one difference: a NULL value in `identity_state` now reads as the default of its key.
-It removed two types nothing used, re-pointed the five cases above and tightened others.
+It re-pointed the five cases above and tightened others.
+
+It removed `ToolCallMetric` and `SessionMetric`, which are not in the [W4-17] list. Proof:
+`grep -rn "ToolCallMetric\|SessionMetric" src scripts web-portal/src` finds only their two
+declarations (`src/dashboard/metrics.ts:15` and `:22`).
+
+Its held-out inputs, beyond six more seeds of the four recorders:
+
+| Set | result |
+| --- | --- |
+| daemon, 26 sessions with 3 seeds; history, 6 with 4; metrics and crash recovery, 317 cases | all equal |
+| identity, 25 cases | 22 equal at first: one was the NULL value above; two name `home/` as the database, and the recording's world holds that folder while the replay did not. With the replay holding it, all 25 are equal |
+| 17 databases (new, old, damaged) through Node and the port | 11 open, with the same contents but for `digest_state`; 6 are refused with the same text |
+| 66 odd paths, a locked database | the same outcomes |
+
+## Not done
+
+- macOS was not run.
+- A database path whose folder cannot be made although its parent exists (`/proc/nope/x.db`) makes
+  `initialize` of either store loop for ever, where Node throws: `make_dirs_with_mode` of
+  `sb-log/src/node_fs.rs`, reached through `sb_sqlite::make_dirs`, retries on "not found". The crate
+  belongs to another unit and the repair is not an addition, so it is not made here.
+- The three cases listed as left above.
 
 ## Gates
 
@@ -111,3 +133,7 @@ On Linux with Node 26.15.0 and the toolchain of `rust-toolchain.toml`, from `rus
   and this unit does not touch that crate.
 
 Not run on macOS.
+
+After that run only tests of `sb-records` and this record changed (the identity replay's `home`
+folder, the approval case that checks the stored decision). Rerun since: fmt, workspace clippy, and
+`cargo test -p sb-records`: 181 passed, 0 failed.

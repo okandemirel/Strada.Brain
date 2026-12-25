@@ -17,6 +17,7 @@ use std::rc::Rc;
 
 use history::*;
 use sb_contracts::AppError;
+use sb_contracts::daemon::daemon_types::{ApprovalEntry, ApprovalStatus, AuditEntry};
 use sb_js::JsString;
 use sb_records::history::project_history::ProjectHistoryStore;
 use sb_records::history::project_history_recorder::{
@@ -228,11 +229,45 @@ fn records_a_timeout_expiry_as_an_unattributed_decision() {
     assert!(list(&store(&t), None).is_empty());
 }
 
+/// The queue writes the decision and the audit line before it records the history.
 #[test]
 fn still_approves_when_the_history_recorder_throws() {
+    let t = fresh();
+    t.storage
+        .insert_approval(&ApprovalEntry {
+            id: "appr-1".into(),
+            tool_name: "deploy".into(),
+            params: Default::default(),
+            trigger_name: None,
+            status: ApprovalStatus::Pending,
+            created_at: 1.0,
+            decided_at: None,
+            decided_by: None,
+            expires_at: 2.0,
+        })
+        .unwrap();
+    t.storage
+        .update_approval_decision("appr-1", ApprovalStatus::Approved, Some("alice"))
+        .unwrap();
+    t.storage
+        .insert_audit_entry(&AuditEntry {
+            id: 0.0,
+            tool_name: "deploy".into(),
+            params_summary: None,
+            decision: "approved".into(),
+            decided_by: Some("alice".into()),
+            trigger_name: None,
+            timestamp: 3.0,
+        })
+        .unwrap();
     let input = decided("deploy", "approved", "alice", None);
     let result = safe_record_project_history(Some(&thrower()), &input);
     assert_eq!(result.unwrap(), None);
+    let entry = t.storage.get_approval_by_id("appr-1").unwrap().unwrap();
+    assert_eq!(entry.status, ApprovalStatus::Approved);
+    let audit = t.storage.get_recent_audit(Some(10.0)).unwrap();
+    let decisions: Vec<_> = audit.iter().map(|a| a.decision.as_str()).collect();
+    assert_eq!(decisions, ["approved"]);
 }
 
 #[test]
