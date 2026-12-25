@@ -73,8 +73,8 @@ passed. `messageRef` left out is `None`; there is no `null`.
   `heldout-db/`, replayed by the same test.
 - `edges.json` (54, from `record-edges.ts`), replayed by the same test: where the database is
   opened, the maintenance lock, tables that lack a column (which statements stay usable), other
-  pairs of old CHECKs, probe rows that were left, odd stored values, limits, ties, batches that fail, and random sequences
-  of calls. `SB_SEED` draws other sequences.
+  pairs of old CHECKs, probe rows that were left, odd stored values, limits, ties, batches that fail,
+  and random sequences of calls. `SB_SEED` draws other sequences.
 - `tests/flush_timer_test.rs`: the 5000 ms writer under virtual time, and its failed write.
   `tests/old_tables_test.rs`: a left-out table keeps its rows.
 - The test files' cases by name: `rust/fixtures/sb-learning/W5-LRN1/ported-tests.txt`.
@@ -83,3 +83,10 @@ passed. `messageRef` left out is `None`; there is no `null`.
 - `does_not_leak_the_replaced_connection_when_initialize_is_called_twice` counts descriptors
   through `/proc/self/fd`, as the original's helper does; without it both count 0.
 
+## Checked
+
+On the tree with `origin/feat/rust-port` merged (Linux, Node 26.15.0): `cargo fmt --all --check`
+and `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace`
+2991 passed, 0 failed, 4 ignored. Further seeds of `record.ts` (5150, 80808) and of
+`record-edges.ts` (4242, 777001) replay equal. Not run on macOS. The constructor's default paths
+(`new`, with `STRADA_HOME`) were compared by reading only.
