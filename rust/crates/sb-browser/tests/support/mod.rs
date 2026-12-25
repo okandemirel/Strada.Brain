@@ -161,6 +161,8 @@ pub struct Answer {
     status: f64,
     headers: Vec<(String, String)>,
     content: Content,
+    /// The body is `{ cancel }` alone: reading it throws.
+    unreadable: bool,
     /// How often the body was cancelled.
     pub cancels: Rc<Cell<u32>>,
 }
@@ -171,6 +173,7 @@ impl Answer {
             status,
             headers,
             content,
+            unreadable: false,
             cancels: Rc::default(),
         }
     }
@@ -215,6 +218,12 @@ impl Answer {
         self
     }
 
+    /// `body: { cancel }`: a body that can only be cancelled.
+    pub fn cancel_only(mut self) -> Self {
+        self.unreadable = true;
+        self
+    }
+
     pub fn status(mut self, status: u16) -> Self {
         self.status = f64::from(status);
         self
@@ -222,6 +231,7 @@ impl Answer {
 }
 
 struct Stream {
+    unreadable: bool,
     chunk: RefCell<VecDeque<Vec<u8>>>,
     left: Cell<u64>,
     cancels: Rc<Cell<u32>>,
@@ -231,6 +241,13 @@ struct SharedStream(Rc<Stream>);
 
 impl BodyStream for SharedStream {
     fn read(&self) -> Task<Result<Option<Vec<u8>>, Thrown>> {
+        if self.0.unreadable {
+            let task = Task::pending();
+            task.settle(Err(Thrown::from(AppError::new(
+                "body.getReader is not a function",
+            ))));
+            return task;
+        }
         let next = self.0.chunk.borrow_mut().pop_front().or_else(|| {
             let left = self.0.left.get();
             let size = left.min(4 * 1024 * 1024);
@@ -414,6 +431,7 @@ impl PinnedTransport for Transport {
             Content::Streamed(total) => (VecDeque::new(), total),
         };
         let stream = Rc::new(Stream {
+            unreadable: answer.unreadable,
             chunk: RefCell::new(chunk),
             left: Cell::new(left),
             cancels: answer.cancels,
