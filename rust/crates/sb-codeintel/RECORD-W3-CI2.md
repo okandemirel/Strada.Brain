@@ -56,6 +56,12 @@ fingerprints, prompt, schema provider), `upgrade.json` (older databases), `pipel
 `analyzer.json`, `sync.json`. git is a fake on PATH. These files have no symbol ids; the goldens
 are the reports and the content fingerprints.
 
+Held-out inputs, generated after the port was written (`SB_SEED` 9001, 31337, 555, 4242 for
+`drift`, `world` and `analyzer`), replay equal.
+
+The asmdef, prefab and scene scans run side by side. Which of their "Failed to parse" lines comes
+first depends on the disk in the original, so the replay compares those lines in one order.
+
 The tests that make symbolic links or run the fake git use a Unix shell and Unix links.
 
 Not run: anything against a real Strada.Core, Strada.Modules or Strada.MCP checkout.
