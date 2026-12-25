@@ -19,7 +19,8 @@
 `undefined` members included.
 
 Outside the unit's own files: `src/lib.rs` gained `pub mod config;`, `Cargo.toml` gained
-`sb-contracts` and `thiserror`. No lower crate changed.
+`sb-contracts` and `thiserror`. In the lower crates, `sb_js::date::host_zone` gives the zone of a `TZ` that
+the `.env` set, and `DelegationTypeConfig::system_prompt` (`sb-contracts`) is a `JsString`.
 
 ## Left out or folded
 
@@ -33,6 +34,9 @@ Each proof was checked with a search of `src` and `scripts`.
 - A8: `narrativeEnabled`, `narrativeThrottleMs`. Named only in `config-types.ts`.
 - C6: `rag.docRag`. Read once (`core/bootstrap.ts:812`, `?.enabled !== false`) and set nowhere,
   so the reader takes the default.
+- Not ported: the `.env.vault` file that `dotenv` 16 decrypts (AES-256-GCM) and reads in place of
+  the `.env` when `DOTENV_KEY` is set. The workspace has no crate for the cipher. The `.env` is read
+  there. With `DOTENV_KEY` and no such file, both say so on stdout and read the `.env`.
 
 The seven settings on the owner list are parsed, validated and dumped as before.
 
@@ -52,16 +56,17 @@ The cache is one per thread (`ConfigCache`, behind `load_config` and its neighbo
 
 ## Where the types differ from the original
 
-- `DelegationTypeConfig` (`sb-contracts`) holds `String`: a lone surrogate written as an escape
-  in `DELEGATION_TYPES` becomes U+FFFD.
+- `STRADA_CONFIDENCE_WEIGHTS` holding an object whose `length` cannot become a number: the
+  original's `TypeError` is here an invalid configuration. Both refuse to load.
 - Where the runtime knows no time zone, the zone is `""` and the dump writes `undefined`.
 
 ## Proof
 
-- `rust/fixtures/sb-config/W2-CFG1/record.ts` records 841 cases from the original with Node
+- `rust/fixtures/sb-config/W2-CFG1/record.ts` records 901 cases from the original with Node
   26.15.0 into `cases.json`; `tests/config_replay.rs` replays them. They hold full dumps, hand
   cases for loading, every variable against each of a list of values, 250 random environments,
-  `validateConfig` on records of its own, and the small functions. This is the boot matrix.
+  `validateConfig` on records of its own, and the small functions; then paths through links, odd text in JSON and in one setting of each
+  kind, and the `.env` as a process of its own reads it. This is the boot matrix.
 - Held out: the same script with `SB_SEED=7` and `SB_SEED=991234`, both recorded after the
   port was written. All cases equal (`SB_CASES=<file> cargo test -p sb-config --test config_replay`).
 - `rust/fixtures/sb-config/W2-CFG1/ported-tests.txt` lists every test by name. Left there: the
