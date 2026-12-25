@@ -1,0 +1,46 @@
+Every test of scope-settle.test.ts and playmode-run.test.ts and its Rust counterpart (`it` title, then test binary::function).
+Text after a `;` in the second column says which assertions are left or what stands in.
+
+# src/campaign/scope-settle.test.ts
+is true only for a complete list of acceptance names under the cap	scope_settle::is_true_only_for_a_complete_list_of_acceptance_names_under_the_cap
+the whole-suite line names nothing: the attempt's record of the same run decides	scope_settle::the_whole_suite_line_names_nothing_the_attempts_record_of_the_same_run_decides; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
+a red line with no counts is tied to no record, so no record of an acceptance-only run waives it	scope_settle::a_red_line_with_no_counts_is_tied_to_no_record_so_no_record_waives_it; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
+a line that names its tests decides by them; a name of any other test fails the sprint whatever the record says	scope_settle::a_line_that_names_its_tests_decides_by_them; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
+a line that names only acceptance tests and leaves some out: the record names the rest	scope_settle::a_line_that_names_only_acceptance_tests_and_leaves_some_out_the_record_names_the_rest; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
+recordFailsOnlyOnAcceptance: every failure named, each an acceptance test, and nothing else red	scope_settle::record_fails_only_on_acceptance_every_failure_named_and_nothing_else_red
+an error the node bridge threw is the machinery's; one of the worker's own, or a red key beside it, is not	scope_settle::an_error_the_node_bridge_threw_is_the_machinerys_one_of_the_workers_own_is_not
+a lost publication counts as the machinery's (the executor's own stamp)	scope_settle::a_lost_publication_counts_as_the_machinerys
+an outage is the worst key only when no red key is there	scope_settle::an_outage_is_the_worst_key_only_when_no_red_key_is_there
+workerIntegrity applies W01's rule: the machinery's errors give way to what sits beside them, and the count is made explicit	scope_settle::worker_integrity_gives_the_machinerys_errors_way_and_makes_the_count_explicit
+an outage of the writer is unmeasurable; every other cause is a check fault; neither is red	scope_settle::an_outage_of_the_writer_is_unmeasurable_every_other_cause_is_a_check_fault
+reads disputes from the end of the report, one per target	scope_settle::reads_disputes_from_the_end_of_the_report_one_per_target
+ignores a dispute buried before the last fifty lines	scope_settle::ignores_a_dispute_buried_before_the_last_fifty_lines
+keeps ⌈n/2⌉ of the rows that do not pass, in GDD order; passing rows stay out of it	scope_settle::keeps_half_of_the_rows_that_do_not_pass_in_gdd_order
+red: a free bounce, a charged one, then park	scope_settle::red_a_free_bounce_a_charged_one_then_park
+a check fault that survived its repair parks; an outage takes the outage path	scope_settle::a_check_fault_that_survived_its_repair_parks_an_outage_takes_the_outage_path
+unmeasurable: an unbound row's round is free and does not spend the resubmit; a machine reason resubmits once, then parks	scope_settle::unmeasurable_an_unbound_round_is_free_a_machine_reason_resubmits_once
+green advances	scope_settle::green_advances
+names each failing row, its test and what the check said, and how to dispute; one block per prompt	scope_settle::names_each_failing_row_its_test_and_what_the_check_said_and_how_to_dispute
+names the failing rows, the check faults and a refused run, in words the delivery budget can classify	scope_settle::names_the_failing_rows_the_check_faults_and_a_refused_run; UNMEASURABLE_PROOF_RE (campaign-manager, not ported) stands as a copy in the test
+a green final milestone holds nothing back but the check faults left elsewhere	scope_settle::a_green_final_milestone_holds_nothing_back_but_the_check_faults_left_elsewhere
+a restored system file and a worker's file outside the folder are two findings with two instructions	scope_settle::a_restored_system_file_and_a_workers_file_outside_are_two_findings_with_two_instructions
+only a worker's file: no sentence claims anything was restored	scope_settle::only_a_workers_file_no_sentence_claims_anything_was_restored
+
+# src/campaign/playmode-run.test.ts
+all-skipped is not green, a filter beside `unfiltered` wins, and counts that do not add up are not a run	playmode_run::all_skipped_is_not_green_a_filter_wins_and_counts_that_do_not_add_up_are_not_a_run
+is true only when the failures alone make the record red	playmode_run::red_only_by_failures_is_true_only_when_the_failures_alone_make_the_record_red
+reads the producer's own red record — Unity's tests-failed exit, a 'Failed(Child)' result — as red only by its failures	playmode_run::reads_the_producers_own_red_record_as_red_only_by_its_failures
+every other way the producer's record can end stays red on its own account	playmode_run::every_other_way_the_producers_record_can_end_stays_red_on_its_own_account
+absent and stale are not evidence	playmode_run::absent_and_stale_are_not_evidence
+a record whose mtime reads one kernel tick before the attempt is fresh; one older than the allowance is stale (X-7)	playmode_run::a_record_one_kernel_tick_before_the_attempt_is_fresh_and_one_past_the_allowance_is_stale
+green, unfiltered — the sentence the gate prints comes from the counts and the arguments	playmode_run::green_unfiltered_the_sentence_comes_from_the_counts_and_the_arguments
+red with names, and a filtered run says which filter	playmode_run::red_with_names_and_a_filtered_run_says_which_filter
+never throws on a malformed record, and says malformed rather than silent	playmode_run::never_throws_on_a_malformed_record_and_says_malformed_rather_than_silent
+a touched file does not refresh yesterday's run: the record's own stamp decides	playmode_run::a_touched_file_does_not_refresh_yesterdays_run_the_records_own_stamp_decides
+rejects a stamp from the future and reads counts and stamp from ONE read	playmode_run::rejects_a_stamp_from_the_future
+the file clock is exact and the record's own stamp carries the skew allowance	playmode_run::the_file_clock_is_exact_and_the_records_own_stamp_carries_the_skew_allowance
+refuses a record stamped with ANOTHER attempt's run id, and accepts one with none	playmode_run::refuses_a_record_stamped_with_another_attempts_run_id_and_accepts_one_with_none
+a run the runner itself calls Failed or Inconclusive is not green	playmode_run::a_run_the_runner_itself_calls_failed_or_inconclusive_is_not_green
+a run that threw is not green	playmode_run::a_run_that_threw_is_not_green
+a suite most of which never ran is not a whole-suite pass	playmode_run::a_suite_most_of_which_never_ran_is_not_a_whole_suite_pass
+is not green when the runner exited non-zero	playmode_run::is_not_green_when_the_runner_exited_non_zero

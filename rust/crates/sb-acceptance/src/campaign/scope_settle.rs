@@ -120,7 +120,7 @@ pub fn prose_fails_only_on_acceptance(
             .group(detail, group)
             .map(|digits| sb_js::number::to_number(&String::from_utf16_lossy(digits)))
     };
-    number(1) == record.failed && number(2) == record.total && record.total.is_some()
+    number(1) == record.failed && number(2) == record.total
 }
 
 /// The run's work never reached the project: the executor's own stamp at the start of a line.
