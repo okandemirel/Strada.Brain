@@ -8,12 +8,11 @@ Crate `sb-memory`. Node 26.15.0 for every recording.
 
 | TypeScript (lines) | Rust, under `src/memory/` (lines) |
 |---|---|
-| `unified/agentdb-adapter.ts` (1240) | `unified/agentdb_adapter/` (mod 280, query 361, entry_codec 344, seam 111, health 37) |
-| `unified/migration.ts` (680) | `unified/migration/` (runner 472, entry_mapper 286, migration_ledger 208, mod 71, backup 52, legacy_format 19) |
+| `unified/agentdb-adapter.ts` (1240) | `unified/agentdb_adapter/` (mod 280, query 369, entry_codec 344, seam 111, health 37) |
+| `unified/migration.ts` (680) | `unified/migration/` (runner 477, entry_mapper 286, migration_ledger 208, mod 72, backup 52, legacy_format 19) |
 | `file-memory-manager.ts` (1286) | `file_memory_manager/` (entry 288, mod 250, store 196, flush 181, retrieval 140, analysis_cache 115, stats 99, eviction 83) |
 
-Also `js_math.rs` (`Math.log` as the engine computes it), `js_values.rs` (the JavaScript reads and `TypeError`s the files share), `js_math.rs` (the
-engine's logarithm) and `node_files.rs` (`fs` calls with Node's error texts). `README.md`: what still holds is in the module docs
+Also `js_math.rs` (`Math.log` as the engine computes it), `js_values.rs` (the JavaScript reads and `TypeError`s the files share) and `node_files.rs` (`fs` calls with Node's error texts). `README.md`: what still holds is in the module docs
 (AgentDB is the backend, the file store its fallback, the two JSON files).
 
 Proposed modules that differ: the adapter has no `mutate` or `transfer` module (all of it is left
@@ -24,7 +23,7 @@ adapter. The file manager has no `format` or `transfer` module.
 
 | File | Change |
 |---|---|
-| `text_index.rs` | additive: `idf_version`, an IDF cache, `compute_tfidf_by_length` (the file backend's `OptimizedTextIndex` vectors) |
+| `text_index.rs` | `idf_version`, an IDF cache and `compute_tfidf_by_length` added (the file backend's `OptimizedTextIndex` vectors); the IDF's logarithm is `js_math`'s |
 | `retrieval_filters.rs` | `has_tag` is `pub(crate)`; a kept `null` or absent `tags` throws as JavaScript does |
 | `unified/agentdb_memory/analysis_json.rs` | visible to the crate; `analysis_from_value` added |
 | `unified/agentdb_retrieval.rs` | `slice_to` is `pub(crate)` |
@@ -88,7 +87,6 @@ Each needs a file or a caller the program does not make.
 - `analysis.json` with members of `analysis` missing: the original hands out the object as read,
   the port's typed analysis has them empty.
 - A `chatId` that is no text does not reach a vector chunk's metadata as it was.
-
 - `getStatus()` of a migration under way: the original's copy shares its list of errors with the
   migrator and grows with it, the port's is as it was at the call. Nothing calls it.
 - File calls are ready at once: a step that starts while the original waits for the disk finds the
@@ -158,6 +156,9 @@ steps of "at" are set so that they do not fall together with a timer of another 
 
 `MigrationConfig`'s `tier_assignment` and `max_entries`: the program runs the defaults, and
 W5-17b does not list them.
+
+The adapter's `get_unified_stats` is what the original's `getStats()` returns beyond the trait's
+`MemoryStats`.
 
 ## Checks
 
