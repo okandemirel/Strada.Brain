@@ -1,6 +1,7 @@
 // Records the original's skills, trust store and plugin rules.
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-extensions/W7-EXT1/record.ts \
-//     rust/fixtures/sb-extensions/W7-EXT1/cases.json        (SB_SEED=n draws other inputs)
+//     rust/fixtures/sb-extensions/W7-EXT1/cases.json        (SB_SEED=n draws other inputs: cases
+// held out until after the port was written are in heldout.json, seed 7919)
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -93,6 +94,8 @@ for (const text of I.configTexts) {
   rmSync(home, { recursive: true, force: true });
 }
 
+// Held-out inputs are the seeded ones: the written worlds are the same under every seed.
+if (I.seed === 1) {
 await record.caseAsync("bundled", "bundled", null, async () => {
   const found = (await discoverSkills(undefined, [])).filter((skill) => skill.tier === "bundled");
   const tools: Record<string, string[]> = {};
@@ -106,5 +109,6 @@ await record.caseAsync("bundled", "bundled", null, async () => {
 
 for (const [name, scenario] of scenarios(I)) {
   await record.caseAsync(name, "scenario", scenario, () => run(scenario));
+}
 }
 record.write();
