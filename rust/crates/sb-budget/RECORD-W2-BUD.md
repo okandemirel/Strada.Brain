@@ -24,6 +24,7 @@
   statement called `chargeReservation`; it is not this method.)
 - `BudgetTracker.isExceeded`, `isWarning`: nothing calls them.
 - `insertBudgetEntryWithAgent` of the storage adapter is not in the trait: the manager never calls it.
+  `getBudgetConfig` is not either: the config store reads `getAllBudgetConfig`.
 
 `budget/cost-model.ts` is folded into a re-export of `sb_values::common::cost_model`.
 `verificationPct` (on the owner list) is ported as it is.
@@ -32,7 +33,9 @@
 
 - `sb-contracts`: `AppError` gained `spend: Option<Box<CarriedUsage>>`, the `usage`/`usageBy` a chain
   hangs on a thrown error; `CarriedUsage` and `LostUsagePart` are new. `AppError::new` sets `None`.
-  A unit that writes `AppError { .. }` out in full must add the field.
+  `AppError` also gained `code: Option<String>`, the `code` of a `SqliteError` or a system error: the
+  log line of a refused admission carries it, so `DaemonStorage` has to fill it from `DbError::code`.
+  A unit that writes `AppError { .. }` out in full must add both fields.
 - Root `Cargo.toml`: `sb-contracts` entered `[workspace.dependencies]`.
 
 ## Shapes a later unit meets
@@ -46,6 +49,9 @@
 
 ## Differences
 
+- The error in the log line of a refused admission has no `stack`.
+- `BudgetEstimates.kind`, always `"estimate"`, is not a field; whoever writes the snapshot out adds it.
+- The installed usage ledger is the thread's (`thread_local`), not the process's.
 - `ProviderResponse.usage` in `sb-contracts` is not optional, so a reply with no usage field cannot
   reach `billed_chat`; it arrives as 0 in and 0 out and the log gives that reason.
   `report_served_usage` takes `ServedReply`, which can say "no usage field".

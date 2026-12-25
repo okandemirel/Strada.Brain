@@ -207,7 +207,13 @@ impl UnifiedBudgetManager {
                 let mut meta = Meta::new();
                 meta.insert(
                     "error",
-                    error_value(thrown.name, thrown.message, None, None, None),
+                    error_value(
+                        thrown.name,
+                        thrown.message,
+                        None,
+                        thrown.code.map(MetaValue::from),
+                        None,
+                    ),
                 );
                 let _ =
                     get_logger_safe().warn("Budget admission could not be persisted", Some(meta));

@@ -73,6 +73,7 @@ const PRUNE_OWNERS: &str = "DELETE FROM budget_owners WHERE heartbeat_at < ?
 fn app(error: DbError) -> AppError {
     let mut thrown = AppError::new(error.message().to_owned());
     thrown.name = error.name().to_owned();
+    thrown.code = error.code().map(str::to_owned);
     thrown
 }
 
@@ -118,6 +119,8 @@ pub struct DaemonStorage {
     pub fail_upsert: RefCell<Option<String>>,
     /// The next transaction fails with this after its work, and rolls back.
     pub fail_commit: RefCell<Option<String>>,
+    /// The next rollback is made and then fails with this.
+    pub fail_rollback: RefCell<Option<String>>,
     /// The next claim is made and then fails with this.
     pub fail_reconcile: RefCell<Option<String>>,
     /// Runs once, after the next listing has been read.
@@ -144,6 +147,7 @@ impl DaemonStorage {
             capabilities: Cell::new(StorageCapabilities::ALL),
             fail_upsert: RefCell::new(None),
             fail_commit: RefCell::new(None),
+            fail_rollback: RefCell::new(None),
             fail_reconcile: RefCell::new(None),
             after_list: RefCell::new(None),
             before_upsert: RefCell::new(None),
@@ -251,6 +255,9 @@ impl BudgetStorage for DaemonStorage {
         let done = done.and_then(|()| self.exec("COMMIT"));
         if done.is_err() {
             self.exec("ROLLBACK")?;
+            if let Some(message) = self.fail_rollback.take() {
+                return Err(AppError::new(message));
+            }
         }
         done
     }

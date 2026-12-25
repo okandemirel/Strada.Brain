@@ -145,10 +145,16 @@ impl UnifiedBudgetManager {
                 }
             }
         });
+        if let Err(thrown) = committed {
+            // The storage's own error, as of a failed rollback, stands in for the work's.
+            return Err(match failure {
+                Some(error) if error.thrown() == thrown => error,
+                _ => thrown.into(),
+            });
+        }
         if let Some(error) = failure {
             return Err(error);
         }
-        committed?;
         // A storage that reports success has run the work.
         value.ok_or_else(|| AppError::new("The budget transaction did not run").into())
     }

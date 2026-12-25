@@ -80,13 +80,12 @@ function makeStorage(config: Record<string, string>) {
   const storage: any = {
     budgetTransaction<T>(work: () => T): T {
       enter("budgetTransaction");
-      const saved = JSON.stringify([entries, reservations]);
+      const [e, r] = structuredClone([entries, reservations]);
       try {
         const done = work();
         enter("commit");
         return done;
       } catch (error) {
-        const [e, r] = JSON.parse(saved);
         entries.splice(0, entries.length, ...e);
         reservations.splice(0, reservations.length, ...r);
         call("rollback");

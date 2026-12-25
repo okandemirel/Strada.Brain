@@ -12,6 +12,8 @@ pub type LocalFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 pub struct AppError {
     pub name: String,
     pub message: String,
+    /// The `code` of the error, as `SqliteError` and Node's system errors have one.
+    pub code: Option<String>,
     /// The `usage` and `usageBy` a fallback chain hangs on the error it throws.
     pub spend: Option<Box<CarriedUsage>>,
 }
@@ -38,6 +40,7 @@ impl AppError {
         Self {
             name: "Error".to_owned(),
             message: message.into(),
+            code: None,
             spend: None,
         }
     }
