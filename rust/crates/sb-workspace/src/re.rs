@@ -1,0 +1,29 @@
+//! The fixed expressions of this crate, run on Rust text.
+
+use sb_js::JsError;
+use sb_js::jsre::RegExp;
+
+pub(crate) fn compile(source: &str, flags: &str) -> RegExp {
+    match RegExp::from_str(source, flags) {
+        Ok(re) => re,
+        Err(e) => panic!(
+            "a fixed expression does not compile: {source}: {}",
+            e.message
+        ),
+    }
+}
+
+/// `re.test(text)`, from the start of the text.
+pub(crate) fn test(re: &RegExp, text: &str) -> Result<bool, JsError> {
+    re.clone()
+        .try_test(&text.encode_utf16().collect::<Vec<u16>>())
+}
+
+/// A `static` expression, compiled on first use.
+macro_rules! fixed {
+    ($name:ident, $source:expr, $flags:expr) => {
+        static $name: std::sync::LazyLock<sb_js::jsre::RegExp> =
+            std::sync::LazyLock::new(|| $crate::re::compile($source, $flags));
+    };
+}
+pub(crate) use fixed;
