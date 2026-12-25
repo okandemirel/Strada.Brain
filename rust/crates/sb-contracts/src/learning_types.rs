@@ -29,12 +29,12 @@ pub struct Trajectory {
 pub struct TrajectoryStep {
     pub step_number: f64,
     pub tool_name: String,
-    pub input: crate::types_index::JsonObject,
+    pub input: crate::types::index::JsonObject,
     pub result: crate::learning_types::TrajectoryStepResult,
     pub timestamp: f64,
     pub duration_ms: f64,
     pub applied_instinct_id: Option<String>,
-    pub context: Option<crate::types_index::JsonObject>,
+    pub context: Option<crate::types::index::JsonObject>,
 }
 
 #[derive(Clone)]
@@ -74,7 +74,7 @@ pub enum TrajectoryStepResult {
 pub struct TrajectoryStepResultSuccess {
     pub kind: String,
     pub output: String,
-    pub data: Option<crate::types_index::JsonObject>,
+    pub data: Option<crate::types::index::JsonObject>,
 }
 
 #[derive(Clone)]
@@ -181,14 +181,14 @@ pub struct ErrorDetails {
 
 #[derive(Clone)]
 pub struct TrajectoryPhaseReplay {
-    pub phase: crate::agent_core_routing_routing_types::ExecutionPhase,
-    pub role: crate::agent_core_routing_routing_types::ExecutionRole,
+    pub phase: crate::agent_core::routing::routing_types::ExecutionPhase,
+    pub role: crate::agent_core::routing::routing_types::ExecutionRole,
     pub provider: String,
     pub model: Option<String>,
-    pub source: crate::agent_core_routing_routing_types::ExecutionTraceSource,
-    pub status: Option<crate::agent_core_routing_routing_types::PhaseOutcomeStatus>,
-    pub verifier_decision: Option<crate::agent_core_routing_routing_types::VerifierDecision>,
-    pub phase_verdict: Option<crate::agent_core_routing_routing_types::PhaseVerdict>,
+    pub source: crate::agent_core::routing::routing_types::ExecutionTraceSource,
+    pub status: Option<crate::agent_core::routing::routing_types::PhaseOutcomeStatus>,
+    pub verifier_decision: Option<crate::agent_core::routing::routing_types::VerifierDecision>,
+    pub phase_verdict: Option<crate::agent_core::routing::routing_types::PhaseVerdict>,
     pub phase_verdict_score: Option<f64>,
     pub retry_count: Option<f64>,
     pub rollback_depth: Option<f64>,
