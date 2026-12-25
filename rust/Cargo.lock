@@ -1075,10 +1075,12 @@ name = "sb-acceptance"
 version = "0.1.0"
 dependencies = [
  "sb-js",
+ "sb-log",
  "sb-replay",
  "sb-values",
  "sb-verify",
  "sha2",
+ "thiserror",
 ]
 
 [[package]]
