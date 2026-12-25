@@ -1,5 +1,8 @@
 //! `agents/tools/tool-input.ts`.
 
+// The source hands back the whole tool result.
+#![allow(clippy::result_large_err)]
+
 use sb_js::JsString;
 use sb_js::json::{Object, Value, stringify};
 

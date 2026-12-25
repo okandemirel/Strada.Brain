@@ -9,7 +9,7 @@ use crate::ContractError;
 use crate::str_union::str_union;
 
 /// How deep a value may nest before JavaScript's stack gives out.
-const MAX_DEPTH: usize = 3000;
+const MAX_DEPTH: usize = 3126;
 
 str_union!(AgentPhase {
     Planning = "planning",

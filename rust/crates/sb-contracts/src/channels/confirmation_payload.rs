@@ -25,7 +25,7 @@ pub struct ConfirmationChoice {
 /// `<id>:<non-negative integer>`, or `None` for anything else.
 pub fn decode_confirmation_choice(data: &str) -> Option<ConfirmationChoice> {
     let (confirm_id, raw) = data.rsplit_once(':')?;
-    if confirm_id.is_empty() || !(1..=3).contains(&raw.len()) {
+    if confirm_id.is_empty() || !(1..=3).contains(&sb_js::len16(raw)) {
         return None;
     }
     if !raw.bytes().all(|b| b.is_ascii_digit()) {

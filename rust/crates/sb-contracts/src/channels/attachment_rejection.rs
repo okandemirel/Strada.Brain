@@ -6,7 +6,7 @@ use sb_js::JsString;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RejectedAttachment {
     pub name: JsString,
-    pub reason: String,
+    pub reason: JsString,
 }
 
 pub const ATTACHMENT_DOWNLOAD_FAILED: &str = "it could not be downloaded";
@@ -26,7 +26,7 @@ pub fn rejected_attachments_reply(rejected: &[RejectedAttachment]) -> JsString {
         reply.push_str("\"");
         reply.push(&file.name);
         reply.push_str("\" (");
-        reply.push_str(&file.reason);
+        reply.push(&file.reason);
         reply.push_str(")");
     }
     reply.push_str(
