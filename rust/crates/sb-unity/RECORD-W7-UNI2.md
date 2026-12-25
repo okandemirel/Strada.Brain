@@ -1,6 +1,6 @@
 # Port record: W7-UNI2 (local models and sprite generation)
 
-- Start: Fri Dec 25 ~17:07 UTC 2026
+- Start: Fri Dec 25 17:06:59 UTC 2026
 
 ## Files
 
@@ -64,14 +64,23 @@ caller of the last one resumes (`runner_inference::the_next_inference_starts_bef
 
 ## Behaviour that rests on the machine
 
-- Several tool calls at once: a dynamic import takes Node several microtasks and the port one,
-  and `validatePath` then waits on the disk, so the order between the calls is not reproduced.
-  Each call alone is.
-
+- Several tool calls at once: where the original's own order varies between recordings (48 of 200
+  held-out cases, five recordings each), it is the disk's.
 - `tests/sprite_folder_case.rs` (Linux only): `assets/lower` against a project that holds `Assets/`.
   On a file system that folds case the original answers otherwise.
+- `tests/runner_process.rs` runs a real `sh` and asks `ps` for a state letter.
+- Two tests in `src/fsx.rs` run on Linux only (`/proc`, `/dev/full`).
 - The default console's `question` reads standard input on the loop thread (nothing else runs
   during `assets-local-setup`). A closed input leaves the question unanswered, as `readline` does.
+
+## Open: the order between tool calls that overlap
+
+In 28 of the other 152 cases the port draws in another order than the original, which is stable
+there. Each call alone matches. The cause is `sb_security`'s `validate_path`: its disk calls are
+ready at once, where Node comes back from each in a later turn of the loop. The microtasks an
+`await import` takes do not matter: 1, 6 (plain Node) and 7 (under `tsx`) all leave 28. With two
+turns of the loop before `validate_path`, and a third for a target that is missing, none is left.
+That belongs in `validate_path` itself, so it is not imitated here.
 
 ## Proof
 
@@ -81,3 +90,17 @@ caller of the last one resumes (`runner_inference::the_next_inference_starts_bef
   call itself drew is masked.
 - Real generation is not proved: no Apple Silicon GPU, weights or Unity editor here. Every
   subprocess is stood in.
+
+## Not done
+
+- macOS: nothing was run there.
+- Real generation (below) and the order of overlapping calls (above).
+
+## Gates
+
+On the final code, Linux: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --
+-D warnings`; `cargo test --workspace` (6592 passed, 4 ignored);
+`npx vitest run src/tests/provider-key-literals.test.ts`. `origin/feat/rust-port` held nothing
+this branch lacked.
+
+- End: Fri Dec 25 18:55:18 UTC 2026
