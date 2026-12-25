@@ -90,6 +90,14 @@ export function fixedScenarios(): [string, Step[]][] {
   add("deleted-kept", saved(), ["rewriteMetadata", [["deletedIndices", [1, 2]]]], reopen(), ["count"], ["shutdown"], ["files"]);
   add("too-many-for-capacity", saved({}, 6), ["rewriteMetadata", [["config", { dimensions: 4, maxElements: 2 }]]], reopen({ maxElements: 1 }), ["shutdown"], ["files"]);
 
+  add("deleted-null", saved(), ["rewriteMetadata", [["deletedIndices", [null, 2]]]], reopen(), ["ids_of", "/p/f0.cs"], ["shutdown"], ["files"]);
+  add("deleted-undefined", open({ quantization: "scalar" }), ["upsert", entries(20)],
+    ["par", [["upsert", entries(2)], ["remove", ["c1"]]]], ["idle"], ["shutdown"], ["files"], reopen({ quantization: "scalar" }));
+  // Not-a-numbers with other bits than the usual one, which `ip` stores as they are.
+  add("sidecar-nan-bits", saved({ metric: "ip" }, 1), ["write", "vectors.f64", "hex",
+    "3146565304000000010000000000000000000000" + "0000f8ff" + "123456789abcf87f" + "010000000000f07f" + "0000000000000080"],
+    reopen({ metric: "ip" }), ["shutdown"], ["files"]);
+
   // The older format.
   const legacy = (chunks: string, vectors: string): Step[] => [["write", "chunks.json", "text", chunks], ["write", "vectors.bin", "hex", vectors]];
   const rows = [vec(1), vec(2), vec(3)];
@@ -103,6 +111,14 @@ export function fixedScenarios(): [string, Step[]][] {
   }
   add("legacy-public", open(), ["upsert", entries(2, 4, 20)], ["migrate", "old"], legacy(list, f32(rows)), ["migrate"], ["count"], ["search", vec(2), 9],
     ["ids_of", "h.cs"], ["files"], ["rebuild"], ["count"]);
+
+  const nameless = { ...chunkOf("x", "f.cs"), id: undefined };
+  const named = Array.from({ length: 8 }, (_, i) => chunkOf(`n${i}`, "n.cs"));
+  add("legacy-no-id", legacy(JSON.stringify([chunkOf("a", "f.cs"), nameless, chunkOf("a", "g.cs"), nameless, ...named]), f32(Array.from({ length: 12 }, (_, i) => vec(i + 1)))),
+    reopen(), ["ids_of", "f.cs"], ["rebuild"], ["count"], ["shutdown"], ["files"], reopen(), ["removeByFile", "f.cs"], ["idle"], ["shutdown"], ["files"]);
+  // Two copies are kept or one, as the clock has it: they are not compared.
+  add("legacy-twice-at-once", open(), legacy(list, f32(rows)), ["par", [["migrate"], ["migrate"]]], ["count"],
+    ["delete", "legacy-backup"]);
 
   // The flat store.
   const flat = (dims = 4): Step[] => [["newFlat", dims], ["initialize"]];

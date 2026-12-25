@@ -120,6 +120,14 @@ export async function world(steps: Step[]): Promise<unknown> {
         );
         return { order, results };
       }
+      case "seq": {
+        const out: unknown[] = [];
+        for (const s of args[0] as Step[]) out.push(await run(s, false));
+        return out;
+      }
+      case "tick":
+        for (let i = 0; i < args[0]; i++) await null;
+        return null;
       case "initialize": return (await store.initialize(), null);
       case "shutdown": return (await store.shutdown(), null);
       case "upsert": return (await store.upsert(args[0]), null);

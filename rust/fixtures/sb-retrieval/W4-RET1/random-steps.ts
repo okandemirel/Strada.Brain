@@ -20,6 +20,46 @@ export function entry(id: string, vector: number[], file = "f.cs", extra: Record
   return { id, vector, chunk: chunkOf(id, file, extra), addedAt: 1, accessCount: 0 };
 }
 
+/** Lists of calls that run at once, some of them a few turns after the others. */
+export function overlapSteps(rnd: () => number): Step[] {
+  const int = (n: number) => Math.floor(rnd() * n);
+  const pick = <T>(items: readonly T[]): T => items[int(items.length)]!;
+  const vector = () => Array.from({ length: 3 }, () => Math.round((rnd() - 0.5) * 100) / 32);
+  const id = () => `c${int(150)}`;
+  const file = () => `/p/f${int(3)}.cs`;
+  const many = (n: number) => Array.from({ length: n }, () => ({ ...entry(id(), vector()), chunk: { id: id(), filePath: file(), content: "x" } }));
+  const size = () => pick([0, 1, 2, 5, 127, 128, 129]);
+  const one = (): Step =>
+    pick<() => Step>([
+      () => ["upsert", many(size())],
+      () => ["upsertBatch", many(size())],
+      () => ["replaceAll", many(size())],
+      () => ["remove", Array.from({ length: pick([0, 1, 5, 90]) }, id)],
+      () => ["removeByFile", file()],
+      () => ["rebuild"],
+      () => ["save"],
+      () => ["stats"],
+      () => ["search", vector(), 3],
+      () => ["tick", int(12)],
+      () => ["load"],
+      () => ["clear"],
+      () => ["shutdown"],
+      () => ["initialize"],
+      () => ["resetDimensions", 3],
+    ])();
+  const config: Record<string, unknown> = { dimensions: 3, maxElements: pick([400, 2000]), metric: pick(["cosine", "l2", "ip"]) };
+  if (rnd() < 0.7) config.quantization = pick(["scalar", "binary", "product"]);
+  const steps: Step[] = [["new", config], ["initialize"]];
+  if (rnd() < 0.4) steps.push(["serializer"]);
+  steps.push(["upsert", many(size())]);
+  for (let i = 0; i < 2; i++) {
+    const lists = Array.from({ length: 2 + int(4) }, (): Step => ["seq", Array.from({ length: 1 + int(5) }, one)]);
+    steps.push(["par", lists], ["idle", 100], ["stats"]);
+  }
+  steps.push(["shutdown"], ["files"], ["new", config], ["initialize"], ["stats"], ["search", vector(), 5]);
+  return steps;
+}
+
 export function randomSteps(rnd: () => number, kind: "flat" | "hnsw"): Step[] {
   const int = (n: number) => Math.floor(rnd() * n);
   const pick = <T>(items: readonly T[]): T => items[int(items.length)]!;

@@ -55,8 +55,6 @@ fn write_vector_sidecar(
         }
         buffer.extend(uint32(label.number())?.to_le_bytes());
         for &value in vector {
-            // An array of the original holds one NaN, whatever produced it.
-            let value = if value.is_nan() { f64::NAN } else { value };
             buffer.extend(value.to_le_bytes());
         }
     }
@@ -121,11 +119,20 @@ fn read_vector_sidecar(
             .as_chunks::<8>()
             .0
             .iter()
-            .map(|b| f64::from_le_bytes(*b))
+            .map(|b| quiet(f64::from_le_bytes(*b)))
             .collect();
         vectors.set(Label::of(f64::from(index)), vector);
     }
     Ok(Some(vectors))
+}
+
+/// What an array of the original holds of a NaN: a signalling one is made quiet.
+fn quiet(value: f64) -> f64 {
+    if value.is_nan() {
+        f64::from_bits(value.to_bits() | 0x0008_0000_0000_0000)
+    } else {
+        value
+    }
 }
 
 /// `metadata.<key>`.
@@ -189,22 +196,39 @@ fn pairs(value: Option<&Value>) -> Result<Vec<(Value, Value)>, StoreError> {
 }
 
 fn label(value: &Value) -> Label {
-    Label::of(config::js_number(Some(value)))
+    match value {
+        Value::Null => Label::NULL,
+        value => Label::of(config::js_number(Some(value))),
+    }
 }
 
 pub(super) fn id_text(value: Option<&Value>) -> String {
     match value {
         Some(Value::String(s)) => s.to_string_lossy(),
         Some(Value::Number(n)) => number_to_string(*n),
+        Some(Value::Null) => NULL_ID.to_owned(),
         _ => NO_ID.to_owned(),
     }
 }
 
+/// The id `null`, as the files hold [`NO_ID`].
+const NULL_ID: &str = "\u{0}null";
+
 /// The id of a chunk that named none: written as `null`, and searched as its label.
 pub(in crate::rag::hnsw::hnsw_vector_store) const NO_ID: &str = "\u{0}none";
 
+/// `id ?? other` takes the other.
+pub(in crate::rag::hnsw::hnsw_vector_store) fn nullish(id: &str) -> bool {
+    id == NO_ID || id == NULL_ID
+}
+
+/// An id that is truthy.
+pub(in crate::rag::hnsw::hnsw_vector_store) fn names(id: &str) -> bool {
+    !id.is_empty() && !nullish(id)
+}
+
 fn id_value(id: &str) -> Value {
-    if id == NO_ID {
+    if nullish(id) {
         Value::Null
     } else {
         Value::String(id.into())

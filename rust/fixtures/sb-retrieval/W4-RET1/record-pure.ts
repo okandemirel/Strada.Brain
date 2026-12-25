@@ -135,4 +135,6 @@ for (let i = 0; i < 700; i++) {
     return [...paths, paths[0]!].map((p) => match(p));
   });
 }
+// What glob's parser makes no RegExp of is thrown, not answered.
+patternCases("no-regexp", "a,[[:alpha:]]");
 rec.write();

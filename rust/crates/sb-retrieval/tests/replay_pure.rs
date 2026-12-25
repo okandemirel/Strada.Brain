@@ -11,8 +11,8 @@ use sb_replay::{Case, Outcome, number, object, to_number};
 use sb_retrieval::rag::chunk_json::{chunk_from_value, chunk_to_value};
 use sb_retrieval::rag::chunker::{chunk_csharp_file, compute_content_hash, find_brace_range};
 use sb_retrieval::rag::file_pattern::{
-    FilterOptions, create_file_pattern_filter, escapes_glob_root, file_pattern_problem,
-    glob_pattern_problem,
+    FilePatternError, FilterOptions, create_file_pattern_filter, escapes_glob_root,
+    file_pattern_problem, glob_pattern_problem,
 };
 use sb_retrieval::rag::reranker::{Candidate, RerankerConfig, rerank_results};
 use sb_retrieval::rag::vector_math::dense_cosine_similarity;
@@ -137,6 +137,7 @@ fn run(case: &Case) -> Outcome {
         ))),
         "glob" => match glob_pattern_problem(units(member(input, "pattern")), Some("pattern")) {
             Ok(problem) => Outcome::Ok(optional_text(problem)),
+            Err(FilePatternError::Js(error)) => error.into(),
             Err(error) => Outcome::error("Error", error.to_string()),
         },
         "escapes" => Outcome::ok(Value::Bool(escapes_glob_root(&text(member(

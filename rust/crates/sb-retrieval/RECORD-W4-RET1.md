@@ -79,14 +79,24 @@ under tsx; a recorded case that reads the statistics during a background rebuild
 - `glob_pattern_problem` answers in text, so a lone surrogate quoted in a refusal is replaced.
 - The chunk key order written for a producer other than the chunker is that of `read_from`; such a
   producer sets it.
+- Stored members of another JSON type than the original writes (an index as text, an id as an
+  object, a chunk of the flat store without an id) are read as a number or as text, where the
+  original keeps the odd value as it is.
 - `getMemoryUsage` and `getHNSWStats` return a `Result`: on a stored chunk without text the
   original throws there.
 
 ## Recording
 
-Node 26.15.0, `npm ci` run under it. `record-pure.ts` (3240 cases) and `record-stores.ts` (157
+Node 26.15.0, `npm ci` run under it. `record-pure.ts` (3243 cases) and `record-stores.ts` (186
 scenarios) through `sb-replay/node/record.mjs`. Held out, drawn after the port with `SB_SEED` 9001
 and 5551: 150 scenarios and 3240 cases per seed, all equal on the first run.
+
+Checked afterwards with inputs of another hand: 16,600 cases of the pure functions, 480 scenarios of
+calls that run at once and 1,400 of stored files that do not fit. Repaired, each with a recorded case
+or a test: `null` among the `deletedIndices` of a file, the bits of a NaN in the vector file, chunks
+without an id, and the error texts of `rmSync` and of a read or write that fails after the open.
+Not repaired: the stored members of another JSON type named above. The recorded `overlap-*`
+scenarios keep the await order checked.
 
 Store files both ways: `tests/interop.rs` with `fixtures/sb-retrieval/W4-RET1/driver.ts` (original
 with hnswlib, original with its exact index, flat store with its manifest).

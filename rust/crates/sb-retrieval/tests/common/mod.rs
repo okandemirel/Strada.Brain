@@ -3,7 +3,7 @@
 
 #![allow(clippy::unwrap_used, dead_code)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::future::Future;
 use std::path::Path;
@@ -20,7 +20,7 @@ use sb_retrieval::rag::chunk_json::{chunk_from_value, chunk_to_value};
 use sb_retrieval::rag::hnsw::hnsw_vector_store::HnswVectorStore;
 use sb_retrieval::rag::vector_store::FileVectorStore;
 use sb_rt::memory::unified::hnsw_write_mutex::HnswWriteMutex;
-use sb_rt::{Task, sleep, start};
+use sb_rt::{Task, sleep, start, yield_now};
 
 pub fn member<'a>(v: &'a Value, key: &str) -> &'a Value {
     v.as_object().unwrap().get(key).unwrap()
@@ -296,6 +296,19 @@ impl World {
                 fs::write(&path, stringify(&Value::Object(data)).unwrap()).unwrap();
                 Value::Null
             }
+            "seq" => {
+                let mut out = Vec::new();
+                for step in list(&args[0]) {
+                    out.push(start(self.clone().run(step.clone(), false)).await);
+                }
+                Value::Array(out)
+            }
+            "tick" => {
+                for _ in 0..to_number(&args[0]) as usize {
+                    yield_now().await;
+                }
+                Value::Null
+            }
             "files" => files(&self.dir),
             "idle" => {
                 sleep(args.first().map_or(30.0, to_number)).await;
@@ -303,22 +316,32 @@ impl World {
             }
             "par" => {
                 let order: Rc<RefCell<Vec<Value>>> = Rc::default();
-                let running: Vec<Task<Value>> = list(&args[0])
-                    .iter()
-                    .enumerate()
-                    .map(|(i, step)| {
+                let steps = list(&args[0]);
+                // `Promise.all`: settled a turn after the last of them.
+                let all: Task<()> = Task::pending();
+                let results = Rc::new(RefCell::new(vec![Value::Null; steps.len()]));
+                let left = Rc::new(Cell::new(steps.len()));
+                for (i, step) in steps.iter().enumerate() {
+                    let one = start({
                         let (world, step, order) = (self.clone(), step.clone(), order.clone());
-                        start(async move {
+                        async move {
                             let value = start(world.run(step, false)).await;
                             order.borrow_mut().push(Value::Number(i as f64));
                             value
-                        })
-                    })
-                    .collect();
-                let mut results = Vec::new();
-                for task in running {
-                    results.push(task.await);
+                        }
+                    });
+                    let (all, results, left) = (all.clone(), results.clone(), left.clone());
+                    start(async move {
+                        let value = one.await;
+                        results.borrow_mut()[i] = value;
+                        left.set(left.get() - 1);
+                        if left.get() == 0 {
+                            all.settle(());
+                        }
+                    });
                 }
+                all.await;
+                let results = results.borrow().clone();
                 let order = order.borrow().clone();
                 object([
                     ("order", Value::Array(order)),
@@ -389,7 +412,12 @@ impl World {
                 };
                 Value::Null
             }
-            "search" => hits(store.search(&numbers(&args[0]), to_number(&args[1]))?),
+            // An async function that awaits nothing: its caller goes on a turn later.
+            "search" => {
+                let found = store.search(&numbers(&args[0]), to_number(&args[1]));
+                yield_now().await;
+                hits(found?)
+            }
             "count" => Value::Number(store.count()),
             "dimensions" => Value::Number(store.dimensions()),
             "resetDimensions" => {
@@ -472,6 +500,9 @@ impl World {
                 ),
             };
             if let Some(mark) = mark {
+                if parallel {
+                    yield_now().await;
+                }
                 out.insert("logs", self.since(&mark));
             }
             Value::Object(out)

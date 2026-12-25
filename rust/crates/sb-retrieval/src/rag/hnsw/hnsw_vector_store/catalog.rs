@@ -8,6 +8,7 @@ use sb_rt::{set_immediate, start, yield_now};
 
 use super::exact_index::ExactVectorIndex;
 use super::js_map::{JsMap, Label};
+use super::persist::sidecar::names;
 use super::{HnswVectorStore, config, logged};
 use crate::rag::error::{StoreError, meta};
 use crate::rag::hnsw::quantization::{QuantizationType, copy_length};
@@ -383,7 +384,7 @@ impl HnswVectorStore {
             .iter()
             .filter(|(_, chunk)| chunk.base.file_path == file_path)
             .filter_map(|(label, _)| state.index_to_id.get(label))
-            .filter(|id| !id.is_empty())
+            .filter(|id| names(id))
             .cloned()
             .collect()
     }

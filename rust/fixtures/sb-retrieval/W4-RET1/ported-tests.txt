@@ -72,6 +72,30 @@ reads patterns with the minimatch glob compiles them with	left: it walks the ori
 bounds the length of the alternatives glob compiles, not file-pattern's	file_pattern_test::bounds_the_length_of_the_alternatives_glob_compiles_not_file_pattern_s
 keeps filePatternProblem's limits and names the argument it was given	file_pattern_test::keeps_file_pattern_problem_s_limits_and_names_the_argument_it_was_given
 
+# src/rag/hnsw/hnsw-exact-fallback.test.ts
+still refuses to open without the opt-in, and names no deprecated installer	left: the exact index is the only one here; there is no library to miss and no refusal
+answers searches exactly with the opt-in	hnsw_exact_fallback_test::answers_searches_exactly_with_the_opt_in
+reopens from its own saved files	hnsw_exact_fallback_test::reopens_from_its_own_saved_files
+an index saved by the fallback reopens under hnswlib	interop::a_store_the_port_wrote_opens_in_the_original_with_hnswlib
+AgentDB memory initializes and indexes vectors without hnswlib-node	left: a test of AgentDBMemory (another unit)
+
+# src/rag/hnsw/hnsw-integration.test.ts
+# It drives RAGPipeline (another unit) over this store; the cases go with the pipeline.
+should index and search code chunks	left: a test of RAGPipeline (another unit)
+should handle multiple files	left: a test of RAGPipeline (another unit)
+should support filtering by kind	left: a test of RAGPipeline (another unit)
+should support file pattern filtering	left: a test of RAGPipeline (another unit)
+should respect minimum score threshold	left: a test of RAGPipeline (another unit)
+leaves nothing of the file behind once it is removed, however often it was edited	left: a test of RAGPipeline (another unit)
+should format search results as context	left: a test of RAGPipeline (another unit)
+should respect context budget	left: a test of RAGPipeline (another unit)
+should support drop_lowest truncation strategy	left: a test of RAGPipeline (another unit)
+should not re-index unchanged files	left: a test of RAGPipeline (another unit)
+should re-index changed files	left: a test of RAGPipeline (another unit)
+should remove files from index	left: a test of RAGPipeline (another unit)
+should provide indexing stats	left: a test of RAGPipeline (another unit)
+should handle large number of chunks efficiently	left: a test of RAGPipeline (another unit)
+
 # src/rag/hnsw/hnsw-performance.test.ts
 # The index is the exact one. The three benchmarks are #[ignore]d, as the original runs them on request;
 # their bound on visited graph nodes has no counterpart.

@@ -5,6 +5,7 @@ use sb_log::{MetaValue, get_logger_safe};
 use sb_rt::{Task, set_immediate, start};
 
 use super::js_map::Label;
+use super::persist::sidecar::{NO_ID, names};
 use super::{HnswVectorStore, config, logged};
 use crate::rag::error::{StoreError, meta};
 
@@ -25,7 +26,9 @@ impl HnswVectorStore {
         state.quantized.delete(&label);
         let id = state.index_to_id.get(&label).cloned();
         state.index_to_id.delete(&label);
+        // An id that is undefined keeps its place in the map.
         if let Some(id) = id
+            && id != NO_ID
             && state.id_to_index.get(&id) == Some(&index)
         {
             state.id_to_index.delete(&id);
@@ -122,7 +125,7 @@ impl HnswVectorStore {
         {
             let state = self.0.state.borrow();
             for (label, chunk) in state.chunks.iter() {
-                let Some(id) = state.index_to_id.get(label).filter(|id| !id.is_empty()) else {
+                let Some(id) = state.index_to_id.get(label).filter(|id| names(id)) else {
                     continue;
                 };
                 let Some(vector) = state.vectors_by_index.get(label) else {

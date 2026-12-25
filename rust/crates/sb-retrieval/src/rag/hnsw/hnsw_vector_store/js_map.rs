@@ -8,6 +8,9 @@ use std::hash::Hash;
 pub(super) struct Label(u64);
 
 impl Label {
+    /// The key `null` of a stored file, which no number is.
+    pub const NULL: Label = Label(0x7ff8_0000_0000_0001);
+
     pub fn of(n: f64) -> Self {
         if n == 0.0 {
             Label(0)

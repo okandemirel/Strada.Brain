@@ -1,18 +1,12 @@
 //! The `node:fs` and `node:path` calls of the stores.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read, Write};
 
 use sb_js::path;
 use sb_log::node_fs;
 
 use super::error::StoreError;
-
-fn cwd() -> String {
-    std::env::current_dir()
-        .map(|dir| dir.to_string_lossy().into_owned())
-        .unwrap_or_default()
-}
 
 pub(crate) fn join(parts: &[&str]) -> String {
     #[cfg(not(windows))]
@@ -28,14 +22,12 @@ pub(crate) fn exists(file: &str) -> bool {
 
 /// `readFileSync`.
 pub(crate) fn read(file: &str) -> Result<Vec<u8>, StoreError> {
-    fs::read(file).map_err(|error| {
-        let call = if error.kind() == io::ErrorKind::IsADirectory {
-            "read".to_owned()
-        } else {
-            format!("open '{file}'")
-        };
-        StoreError::fs(&error, &call)
-    })
+    let mut data = Vec::new();
+    fs::File::open(file)
+        .map_err(|error| StoreError::fs(&error, &format!("open '{file}'")))?
+        .read_to_end(&mut data)
+        .map_err(|error| StoreError::fs(&error, "read"))?;
+    Ok(data)
 }
 
 /// `readFileSync(file, "utf-8")`: what is no UTF-8 is replaced.
@@ -45,7 +37,10 @@ pub(crate) fn read_text(file: &str) -> Result<String, StoreError> {
 
 /// `writeFileSync`.
 pub(crate) fn write(file: &str, data: &[u8]) -> Result<(), StoreError> {
-    fs::write(file, data).map_err(|error| StoreError::fs(&error, &format!("open '{file}'")))
+    fs::File::create(file)
+        .map_err(|error| StoreError::fs(&error, &format!("open '{file}'")))?
+        .write_all(data)
+        .map_err(|error| StoreError::fs(&error, "write"))
 }
 
 /// `mkdirSync(dir, { recursive: true })`.
@@ -54,15 +49,84 @@ pub(crate) fn make_dirs(dir: &str) -> Result<(), StoreError> {
         .map_err(|error| StoreError::fs(&error, &format!("mkdir '{dir}'")))
 }
 
-/// `rmSync(file)`.
+/// `rmSync(file)`, which words what it is refused in its own way.
 pub(crate) fn remove(file: &str) -> Result<(), StoreError> {
-    fs::remove_file(file)
-        .map_err(|error| StoreError::fs(&error, &format!("unlink '{}'", resolve(file))))
+    fs::symlink_metadata(file)
+        .map_err(|error| StoreError::fs(&error, &format!("lstat '{file}'")))?;
+    fs::remove_file(file).map_err(|error| not_removed(&error, file))
 }
 
-fn resolve(file: &str) -> String {
-    #[cfg(not(windows))]
-    return path::resolve(&[file], cwd);
-    #[cfg(windows)]
-    return path::win32::resolve(&[file], cwd);
+fn not_removed(error: &io::Error, file: &str) -> StoreError {
+    let reason = node_fs::reason(error);
+    let (code, why) = match reason.split(':').next().unwrap_or_default() {
+        "EPERM" => ("EPERM", "Operation not permitted:".to_owned()),
+        "EACCES" => ("EACCES", "Permission denied:".to_owned()),
+        _ => {
+            let text = error.to_string();
+            let text = text.split(" (os error").next().unwrap_or_default();
+            ("", format!("Unknown error: {text}"))
+        }
+    };
+    StoreError::Fs {
+        code: code.to_owned(),
+        message: format!("{code}, {why} '{file}'"),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_that_is_gone_is_missed_by_lstat() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let file = join(&[&dir.path(), "chunks.json"]);
+        let error = remove(&file).unwrap_err();
+        assert_eq!(error.code(), Some("ENOENT"));
+        assert_eq!(
+            error.to_string(),
+            format!("ENOENT: no such file or directory, lstat '{file}'")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_removal_is_worded_by_rm() {
+        let said = |errno| {
+            let error = not_removed(&io::Error::from_raw_os_error(errno), "/a/f");
+            (error.code().unwrap().to_owned(), error.to_string())
+        };
+        let pair = |code: &str, text: &str| (code.to_owned(), text.to_owned());
+        assert_eq!(
+            said(1),
+            pair("EPERM", "EPERM, Operation not permitted: '/a/f'")
+        );
+        assert_eq!(
+            said(13),
+            pair("EACCES", "EACCES, Permission denied: '/a/f'")
+        );
+        assert_eq!(
+            said(30),
+            pair("", ", Unknown error: Read-only file system '/a/f'")
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_read_that_fails_after_the_open_says_read() {
+        assert_eq!(
+            read("/proc/self/mem").unwrap_err().to_string(),
+            "EIO: i/o error, read"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_full_disk_fails_the_write_and_not_the_open() {
+        assert_eq!(
+            write("/dev/full", b"x").unwrap_err().to_string(),
+            "ENOSPC: no space left on device, write"
+        );
+    }
 }

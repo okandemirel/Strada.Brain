@@ -63,10 +63,7 @@ impl ExactVectorIndex {
             .collect();
         sb_js::sort_by(&mut scored, |a, b| a.1 - b.1);
         // `slice(0, Math.max(0, k))`: a fraction is cut off and NaN is 0.
-        scored.truncate(k.max(0.0) as usize);
-        if k.is_nan() {
-            scored.clear();
-        }
+        scored.truncate(k as usize);
         scored
     }
 

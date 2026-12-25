@@ -3238,5 +3238,8 @@
 {"name":"filter-696","op":"filter","in":{"pattern":".{😀","roots":["/p","/p"],"nocase":false,"paths":["ab/😀/b/😀/.{😀","/p","/p","/other/src/..","/p","😀"]},"ok":[false,false,false,false,false,false,false]},
 {"name":"filter-697","op":"filter","in":{"pattern":"[^a-z]","roots":["/p","/q/"],"nocase":false,"paths":["[^a-z]","../İ/..","/q/i̇/src/-/b","/p/[^a-z]","/p/sub/../😀/src","[^a-z]"]},"ok":[false,false,false,false,false,false,false]},
 {"name":"filter-698","op":"filter","in":{"pattern":"-]","roots":[],"nocase":true,"paths":["/p/-]","/p","{a}/-]","/p/-]","/p/-]",".a"]},"ok":[false,false,false,false,false,false,false]},
-{"name":"filter-699","op":"filter","in":{"pattern":"*a*a*a*a*a*a*a*a*b","roots":["/p"],"nocase":true,"paths":["/p/*a*a*a*a*a*a*a*a*b","/p/ab/-","/p","/q/😀/]/A/.a","/p/sub/A/ΣΑΣ/A/src","*a*a*a*a*a*a*a*a*b"]},"ok":[true,false,false,false,false,true,true]}
+{"name":"filter-699","op":"filter","in":{"pattern":"*a*a*a*a*a*a*a*a*b","roots":["/p"],"nocase":true,"paths":["/p/*a*a*a*a*a*a*a*a*b","/p/ab/-","/p","/q/😀/]/A/.a","/p/sub/A/ΣΑΣ/A/src","*a*a*a*a*a*a*a*a*b"]},"ok":[true,false,false,false,false,true,true]},
+{"name":"problem-no-regexp","op":"problem","in":{"pattern":"a,[[:alpha:]]"},"ok":null},
+{"name":"glob-no-regexp","op":"glob","in":{"pattern":"a,[[:alpha:]]"},"err":{"name":"SyntaxError","message":"Invalid regular expression: /^a\\,[\\p{L}\\p{Nl}]$/u: Invalid escape"}},
+{"name":"escapes-no-regexp","op":"escapes","in":{"pattern":"a,[[:alpha:]]"},"ok":false}
 ]}
