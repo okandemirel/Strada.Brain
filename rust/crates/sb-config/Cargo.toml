@@ -1,6 +1,6 @@
 [package]
 name = "sb-config"
-description = "Configuration: the preset tables and command, and the .env file they are saved in"
+description = "Configuration: the config loader, the presets, the .env file, the setup state and the Strada dependencies"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,9 +12,14 @@ getrandom.workspace = true
 sb-contracts = { path = "../sb-contracts" }
 sb-js.workspace = true
 sb-log.workspace = true
+sb-proc = { path = "../sb-proc" }
+sb-rt.workspace = true
 sb-values.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
 
 [dev-dependencies]
 sb-replay.workspace = true

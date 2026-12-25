@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use sb_config::dotenv::{EncryptedVault, check_vault};
 use sb_js::trim;
 use sb_log::runtime_paths::{self, Env, RuntimePathOptions, RuntimePaths, RuntimePathsError};
 
@@ -60,12 +61,14 @@ fn options(env: &Env) -> RuntimePathOptions {
 
 /// `dotenv.config({ path })` of `config.ts`: the `.env` fills in what the environment does not
 /// define. A file that cannot be read says nothing.
-fn overlay_dotenv(env: &mut Env) {
-    let Ok(bytes) = std::fs::read(runtime_paths::resolve_dotenv_path(&options(env))) else {
-        return;
+fn overlay_dotenv(env: &mut Env) -> Result<(), EncryptedVault> {
+    let path = runtime_paths::resolve_dotenv_path(&options(env));
+    check_vault(&path, env.get("DOTENV_KEY").map(String::as_str))?;
+    let Ok(bytes) = std::fs::read(path) else {
+        return Ok(());
     };
     let Ok(parsed) = sb_config::dotenv::parse(&String::from_utf8_lossy(&bytes)) else {
-        return;
+        return Ok(());
     };
     let mut added = HashMap::new();
     for (key, value) in parsed.iter() {
@@ -81,6 +84,16 @@ fn overlay_dotenv(env: &mut Env) {
     for (key, value) in added {
         env.entry(key).or_insert(value);
     }
+    Ok(())
+}
+
+/// What stops a command before it runs.
+#[derive(Debug, thiserror::Error)]
+pub enum PrepareError {
+    #[error(transparent)]
+    Paths(#[from] RuntimePathsError),
+    #[error(transparent)]
+    EncryptedVault(#[from] EncryptedVault),
 }
 
 /// Everything before the command: the launcher's variables, the `.env`, and the move to the
@@ -89,9 +102,11 @@ pub fn prepare(
     mut env: Env,
     install_root: &str,
     args: &[String],
-) -> Result<RuntimePaths, RuntimePathsError> {
+) -> Result<RuntimePaths, PrepareError> {
     let cwd = runtime_paths::safe_current_working_directory(install_root);
     launcher_env(&mut env, install_root, args, &cwd);
-    overlay_dotenv(&mut env);
-    runtime_paths::initialize_runtime_environment(&options(&env))
+    overlay_dotenv(&mut env)?;
+    Ok(runtime_paths::initialize_runtime_environment(&options(
+        &env,
+    ))?)
 }

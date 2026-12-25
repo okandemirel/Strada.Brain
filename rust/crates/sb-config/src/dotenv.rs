@@ -1,5 +1,7 @@
 //! `dotenv.parse` of dotenv 16.6.1, which is what the runtime loads `.env` with.
 
+use std::io::Write;
+
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, Regex};
 
@@ -30,4 +32,35 @@ pub fn parse(source: &str) -> Result<Object, JsError> {
         }
     }
     Ok(out)
+}
+
+/// `dotenv.config` with `DOTENV_KEY` set reads an encrypted `.env.vault` in place of the `.env`.
+/// That file is not decrypted here, so the run stops rather than read the `.env` instead.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "DOTENV_KEY is set and {0} exists: the encrypted .env.vault is not supported. Unset \
+     DOTENV_KEY or remove that file."
+)]
+pub struct EncryptedVault(pub String);
+
+/// What `dotenv.config({ path })` asks before it reads `path`, with the process' `DOTENV_KEY`.
+/// A key without a vault is said on stdout and the `.env` is read.
+pub fn check_vault(path: &str, dotenv_key: Option<&str>) -> Result<(), EncryptedVault> {
+    if dotenv_key.is_none_or(str::is_empty) {
+        return Ok(());
+    }
+    let vault = match path {
+        "" => ".env.vault".to_owned(),
+        p if p.ends_with(".vault") => p.to_owned(),
+        p => format!("{p}.vault"),
+    };
+    if std::fs::metadata(&vault).is_ok() {
+        return Err(EncryptedVault(vault));
+    }
+    let _ = writeln!(
+        std::io::stdout(),
+        "[dotenv@16.6.1][WARN] You set DOTENV_KEY but you are missing a .env.vault file at \
+         null. Did you forget to build it?"
+    );
+    Ok(())
 }
