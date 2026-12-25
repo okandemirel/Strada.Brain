@@ -2,7 +2,7 @@
 
 # W1-RT port record: run-time helpers in `sb-rt`
 
-Base: `origin/feat/rust-port` at 2c8447e. Rust paths are under `rust/crates/sb-rt/src/`.
+Base: `origin/feat/rust-port` at 2c8447e, merged again at dbe8096 before the end. Rust paths are under `rust/crates/sb-rt/src/`.
 
 ## Files
 
@@ -36,7 +36,7 @@ Base: `origin/feat/rust-port` at 2c8447e. Rust paths are under `rust/crates/sb-r
 - `sb-js`: `path::relative`, and a new `path::win32` module (`is_absolute`, `resolve`, `relative`),
   following Node 26.
 - `sb-log`: `node_fs` names `ENOTEMPTY` and `EXDEV`, and has the text for a path with a NUL in it
-  (`null_byte_path`), which `sb-sqlite` had and now takes from there.
+  (`null_byte_path`), a copy of what `sb-sqlite` has; `sb-sqlite` is left as it was.
 - Workspace dependency `thiserror`. `sb-rt` now depends on `getrandom`, `hashlink`, `sb-log`,
   `thiserror`.
 
@@ -72,8 +72,7 @@ Every async function, with the original's awaits and the port's in the same orde
 
 - The `fs/promises` calls in `atomic_file` are ready futures, as in `sb-config`: they keep their
   place among the awaits but do not yield to other work, so writers do not interleave there as they
-  can in Node. `writeFileAtomic` and `moveAsideCorruptFile` await `renameWithRetry` directly, not
-  through `start`.
+  can in Node.
 - A failing `close` is not reported.
 - On Windows `node_fs::reason` knows no code names, so there no rename counts as transient and is
   tried again, and a lock that vanished during a release counts as contended. To solve before a

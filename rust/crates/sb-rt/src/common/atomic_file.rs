@@ -15,7 +15,7 @@ use sb_js::date;
 use sb_log::node_fs;
 
 use super::rename::{self, FsError};
-use crate::sleep;
+use crate::{sleep, start};
 
 const TRANSIENT_RENAME_CODES: [&str; 3] = ["EPERM", "EACCES", "EBUSY"];
 /// Attempts in total; the waits between them grow 20, 40, 80, 160, 320 ms.
@@ -62,10 +62,11 @@ fn retry_delay_ms(attempt: i32) -> f64 {
     RENAME_BASE_DELAY_MS * 2_f64.powi(attempt - 1)
 }
 
-async fn rename_with_retry(from: &str, to: &str) -> Result<(), FsError> {
+/// The paths are owned so that it can be [`start`]ed, as each call of it is.
+async fn rename_with_retry(from: String, to: String) -> Result<(), FsError> {
     let mut attempt = 1;
     loop {
-        let Err(error) = ready(rename::rename(from, to)).await else {
+        let Err(error) = ready(rename::rename(&from, &to)).await else {
             return Ok(());
         };
         if attempt >= RENAME_ATTEMPTS || !is_transient(&error) {
@@ -143,7 +144,7 @@ pub async fn write_file_atomic(
         drop(handle);
         ready(()).await; // close
         stored?;
-        rename_with_retry(&tmp, target).await
+        start(rename_with_retry(tmp.clone(), target.to_owned())).await
     }
     .await;
     if let Err(error) = written {
@@ -191,7 +192,8 @@ pub struct InvalidTime;
 /// overwrite the only copy of the data. Returns where it went, or nothing when the move failed.
 pub async fn move_aside_corrupt_file(path: &str) -> Result<Option<String>, InvalidTime> {
     let aside = corrupt_file_path(path, crate::date_now())?;
-    Ok(rename_with_retry(path, &aside).await.ok().map(|()| aside))
+    let moved = start(rename_with_retry(path.to_owned(), aside.clone())).await;
+    Ok(moved.ok().map(|()| aside))
 }
 
 /// Synchronous [`move_aside_corrupt_file`].
