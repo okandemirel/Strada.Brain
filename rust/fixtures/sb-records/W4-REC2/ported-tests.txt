@@ -11,6 +11,7 @@ disagreements array is a copy (not a reference)	learning_metrics_test::disagreem
 calculates successRate correctly	learning_metrics_test::calculates_success_rate_correctly
 returns 0 success rate when no outcomes tracked	learning_metrics_test::returns_0_success_rate_when_no_outcomes_tracked
 # src/metrics/metrics-recorder.test.ts
+# TaskEnd has no iterationBudgetReached, continuedAfterBudget or epochCount: the recorder never reads them.
 should return a unique metric ID	metrics_recorder_test::should_return_a_unique_metric_id
 should accept optional instinctIds	metrics_recorder_test::should_accept_optional_instinct_ids
 should accept optional parentTaskId	metrics_recorder_test::should_accept_optional_parent_task_id

@@ -51,7 +51,8 @@ Fixtures are in `rust/fixtures/sb-records/W4-REC2/`, recorded with Node 26.15.0.
 | (live) | `driver.ts` | Node reads and writes what the port wrote | `tests/rec2_interop.rs` |
 
 Held out: the three recorders were run again after the port was written with `SB_SEED` 1, 777 and 424242
-into folders outside the repository and replayed with `SB_REC2_FIXTURES`. All matched.
+into folders outside the repository and replayed with `SB_REC2_FIXTURES`; this was repeated after the fix
+round, against the final code. All matched.
 
 ## Tests of the original
 
@@ -73,6 +74,8 @@ Listed by name in `rust/fixtures/sb-records/W4-REC2/ported-tests.txt`.
 - A `closed` value stored as a blob is present and equals no state, as in the original; it reads as the
   empty string, not as its bytes (`tests/chat_closed_blob_test.rs`).
 - `instinct_ids` of a metric is a JSON value, as stored.
+- `TaskEnd` holds the fields `endTask` reads; `iterationBudgetReached`, `continuedAfterBudget` and
+  `epochCount`, which its parameter type declares and nothing reads, are not there.
 - `ChatWorkStore` is given the database handle. The recorder writes through the `MetricsWriter` trait.
 - `test_verdict` has two helpers that build the values in the property order `JSON.stringify` gives.
 - `initialize` of a store creates folders with `sb_sqlite::make_dirs`; what `RECORD-W4-REC1.md` says
@@ -141,3 +144,5 @@ Run on Linux with Node 26.15.0, after the last merge of `origin/feat/rust-port`:
 | `cargo clippy --workspace --all-targets -- -D warnings` | clean |
 | `cargo test --workspace` | 3677 passed, 0 failed, 4 ignored (none of them in this crate) |
 | `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+- End: Fri Dec 25 12:00:47 UTC 2026
