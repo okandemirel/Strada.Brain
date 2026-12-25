@@ -285,7 +285,7 @@ mod tests {
                 }
                 let log = seen.clone();
                 set_timeout(40.0, move || log.borrow_mut().push("40"));
-                exec().pass(10);
+                crate::pass_virtual_time(10);
                 let log = seen.clone();
                 set_timeout(30.0, move || log.borrow_mut().push("30"));
             });

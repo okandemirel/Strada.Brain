@@ -1,0 +1,154 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+
+# src/agents/context/module-decomposition.test.ts
+states that a project is many modules, not one	ported::small::module_decomposition_guidance::states_that_a_project_is_many_modules_not_one
+gives a usable test for where a boundary falls	ported::small::module_decomposition_guidance::gives_a_usable_test_for_where_a_boundary_falls
+names concrete concerns rather than abstractions	ported::small::module_decomposition_guidance::names_concrete_concerns_rather_than_abstractions
+says what a module must carry to exist	ported::small::module_decomposition_guidance::says_what_a_module_must_carry_to_exist
+rules out the layer-folder substitute explicitly	ported::small::module_decomposition_guidance::rules_out_the_layer_folder_substitute_explicitly
+keeps the multi-module file tree it is describing	ported::small::module_decomposition_guidance::keeps_the_multi_module_file_tree_it_is_describing
+allows a submodule that genuinely belongs to its parent	ported::small::module_decomposition_guidance::allows_a_submodule_that_genuinely_belongs_to_its_parent
+gives the test for when a submodule should be top-level instead	ported::small::module_decomposition_guidance::gives_the_test_for_when_a_submodule_should_be_top_level_instead
+rejects a wrapper named after the game	ported::small::module_decomposition_guidance::rejects_a_wrapper_named_after_the_game
+# src/agents/context/project-context-workspace.test.ts
+still states the active path	ported::small::project_context_under_a_workspace::still_states_the_active_path
+says this path wins over any path in the task text	ported::small::project_context_under_a_workspace::says_this_path_wins_over_any_path_in_the_task_text
+says the agent's work exists only under this path	ported::small::project_context_under_a_workspace::says_the_agents_work_exists_only_under_this_path
+extends the rule to shell commands and compiles	ported::small::project_context_under_a_workspace::extends_the_rule_to_shell_commands_and_compiles
+# src/agents/prompt-creation-directive.test.ts
+fires for a creation request that names no files	ported::small::creation_directive::fires_for_a_creation_request_that_names_no_files
+tells the agent not to validate architecture that does not exist yet	ported::small::creation_directive::tells_the_agent_not_to_validate_architecture_that_does_not_exist_yet
+defers to the explicit-target directive when the user named a path	ported::small::creation_directive::defers_to_the_explicit_target_directive_when_the_user_named_a_path
+stays silent when nothing is being created	ported::small::creation_directive::stays_silent_when_nothing_is_being_created
+recognises creation verbs in both languages the assistant is driven in	ported::small::creation_directive::recognises_creation_verbs_in_both_languages_the_assistant_is_driven_in
+carries the creation directive for a greenfield task	ported::small::creation_directive::carries_the_creation_directive_for_a_greenfield_task
+carries the target directive, and only that one, when a path is named	ported::small::creation_directive::carries_the_target_directive_and_only_that_one_when_a_path_is_named
+# src/agents/rag-context-budget.test.ts
+injects up to the configured cap when the context window has room	ported::small::rag_context_budget::injects_up_to_the_configured_cap_when_the_context_window_has_room
+still keeps retrieved context inside 5% of a small context window	ported::small::rag_context_budget::still_keeps_retrieved_context_inside_5_of_a_small_context_window
+# src/agents/runtime-artifact-prompt-ownership.test.ts
+PROOF: Alice's promoted private rule is written into her prompt and nobody else's	ported::small::a_private_rules_artifact_guidance_does_not_reach_another_persons_prompt::proof_alices_promoted_private_rule_is_written_into_her_prompt_and_nobody_elses
+GUARD: shared project guidance still reaches every prompt, identified or not	ported::small::a_private_rules_artifact_guidance_does_not_reach_another_persons_prompt::guard_shared_project_guidance_still_reaches_every_prompt_identified_or_not
+# src/agents/tool-schema-budget.test.ts
+sizes each definition as the provider sees it and ranks the largest first	ported::small::tool_schema_budget_cases::sizes_each_definition_as_the_provider_sees_it_and_ranks_the_largest_first
+an empty list is zero, not NaN	ported::small::tool_schema_budget_cases::an_empty_list_is_zero_not_nan
+# src/agents/unknown-tool-hint.test.ts
+names shell_exec for 'bash' — measured 2026-09-08, two turns lost to that guess	ported::small::unknown_tool_hint_cases::names_shell_exec_for_bash
+matches by shared tokens when no alias applies	ported::small::unknown_tool_hint_cases::matches_by_shared_tokens_when_no_alias_applies
+suggests nothing for a name that resembles nothing, and never a tool that is not registered	ported::small::unknown_tool_hint_cases::suggests_nothing_for_a_name_that_resembles_nothing_and_never_an_unregistered_tool
+# src/agents/context/strada-knowledge.test.ts
+returns a non-empty string	ported::knowledge::build_capability_manifest::returns_a_non_empty_string
+contains Goal Decomposition section	ported::knowledge::build_capability_manifest::contains_goal_decomposition_section
+contains Learning Pipeline section	ported::knowledge::build_capability_manifest::contains_learning_pipeline_section
+contains Tool Chain Synthesis section	ported::knowledge::build_capability_manifest::contains_tool_chain_synthesis_section
+contains Memory section	ported::knowledge::build_capability_manifest::contains_memory_section
+contains Introspection section	ported::knowledge::build_capability_manifest::contains_introspection_section
+contains a completion contract	ported::knowledge::build_capability_manifest::contains_a_completion_contract
+does NOT contain hardcoded tool names that change at runtime	ported::knowledge::build_capability_manifest::does_not_contain_hardcoded_tool_names_that_change_at_runtime
+has a length between 500 and 3000 characters	ported::knowledge::build_capability_manifest::has_a_length_between_500_and_3000_characters
+returns expected format with all fields	ported::knowledge::build_identity_section::returns_expected_format_with_all_fields
+omits Project line when projectContext is empty string	ported::knowledge::build_identity_section::omits_project_line_when_project_context_is_empty_string
+formats 0ms uptime as 'less than a minute'	ported::knowledge::build_identity_section::formats_0ms_uptime_as_less_than_a_minute
+formats 3600000ms uptime as '1 hour 0 minutes'	ported::knowledge::build_identity_section::formats_3600000ms_uptime_as_1_hour_0_minutes
+formats 5580000ms uptime as '1 hour 33 minutes'	ported::knowledge::build_identity_section::formats_5580000ms_uptime_as_1_hour_33_minutes
+produces section with Crash Recovery Notice heading, downtime, last activity, interrupted task count	ported::knowledge::build_crash_notification_section::produces_section_with_heading_downtime_last_activity_and_interrupted_task_count
+with 0 goal trees names what was counted instead of claiming no work was lost	ported::knowledge::build_crash_notification_section::with_0_goal_trees_names_what_was_counted_instead_of_claiming_no_work_was_lost
+when goal-tree detection did not run, reports the count as unknown, not zero	ported::knowledge::build_crash_notification_section::when_goal_tree_detection_did_not_run_reports_the_count_as_unknown_not_zero
+with 1 tree includes single-tree guidance	ported::knowledge::build_crash_notification_section::with_1_tree_includes_single_tree_guidance
+with 3 trees includes multi-tree guidance	ported::knowledge::build_crash_notification_section::with_3_trees_includes_multi_tree_guidance
+anchors exact file facts to the active project root	ported::knowledge::build_project_context::anchors_exact_file_facts_to_the_active_project_root
+combines project root and cached analysis into a single world-memory section	ported::knowledge::build_project_world_memory_section::combines_project_root_and_cached_analysis_into_a_single_world_memory_section
+names the purchased library, not only the local cache, before any art is generated	ported::knowledge::build_deps_context::names_the_purchased_library_not_only_the_local_cache_before_any_art_is_generated
+treats Strada.MCP as an authoritative source with truthful runtime availability	ported::knowledge::build_deps_context::treats_strada_mcp_as_an_authoritative_source_with_truthful_runtime_availability
+lists the project's own copy when the loaded one is outside the project	ported::knowledge::build_deps_context::where_the_strada_mcp_source_can_be_read::lists_the_projects_own_copy_when_the_loaded_one_is_outside_the_project
+points at the vault, never at the outside folders, when the project has no copy	ported::knowledge::build_deps_context::where_the_strada_mcp_source_can_be_read::points_at_the_vault_never_at_the_outside_folders_when_the_project_has_no_copy
+still lists the paths of a copy inside the project (guard)	ported::knowledge::build_deps_context::where_the_strada_mcp_source_can_be_read::still_lists_the_paths_of_a_copy_inside_the_project_guard
+does not mention Strada.MCP authority when it is not installed	ported::knowledge::build_deps_context::does_not_mention_strada_mcp_authority_when_it_is_not_installed
+says it is available and where — not that it does not exist	ported::knowledge::build_deps_context::strada_modules_that_is_not_installed_in_the_project::says_it_is_available_and_where_not_that_it_does_not_exist
+says the system installs it when the operator allows it, and gives no recipe to follow by hand	ported::knowledge::build_deps_context::strada_modules_that_is_not_installed_in_the_project::says_the_system_installs_it_when_the_operator_allows_it_and_gives_no_recipe
+sends a worker to the vault for the checkout's source, not to a path file_read refuses	ported::knowledge::build_deps_context::strada_modules_that_is_not_installed_in_the_project::sends_a_worker_to_the_vault_for_the_checkouts_source
+says nothing of the kind when it is installed (guard)	ported::knowledge::build_deps_context::strada_modules_that_is_not_installed_in_the_project::says_nothing_of_the_kind_when_it_is_installed_guard
+two chunks of one file and the same path in two vaults are all rendered, each named by its vault	ported::knowledge::render_vault_context_keeps_vault_and_span_identity::two_chunks_of_one_file_and_the_same_path_in_two_vaults_are_all_rendered
+files the message names reach the vault as focusFiles	ported::knowledge::build_vault_project_context_seeds_the_graph_re_rank::files_the_message_names_reach_the_vault_as_focus_files
+focusFilesFromMessage ignores prose and caps the list	ported::knowledge::build_vault_project_context_seeds_the_graph_re_rank::focus_files_from_message_ignores_prose_and_caps_the_list
+# src/agents/orchestrator-text-utils.test.ts
+honors exact response literal contracts	ported::text_utils::honors_exact_response_literal_contracts
+strips provider reasoning artifacts from visible output	ported::text_utils::strips_provider_reasoning_artifacts_from_visible_output
+extracts natural language profile and autonomy updates	ported::text_utils::extracts_natural_language_profile_and_autonomy_updates
+covers at least 15 phrasings per language and direction	ported::text_utils::natural_language_autonomy_directive::covers_at_least_15_phrasings_per_language_and_direction
+leaves autonomy off for the %s non-directive %j	ported::text_utils::natural_language_autonomy_directive::leaves_autonomy_off_for_the_non_directive
+enables autonomy for the %s directive %j	ported::text_utils::natural_language_autonomy_directive::enables_autonomy_for_the_directive
+switches nothing for %j	ported::text_utils::natural_language_persona_switch::switches_nothing_for
+switches %j to %s	ported::text_utils::natural_language_persona_switch::switches_to
+keeps the profile language for the English prompt %j	ported::text_utils::detect_language_from_text::keeps_the_profile_language_for_the_english_prompt
+detects %j as %s	ported::text_utils::detect_language_from_text::detects_as
+builds prompt profile parts and resolves scope keys	ported::text_utils::builds_prompt_profile_parts_and_resolves_scope_keys
+detects assistant persona, personality, and explicit persona switches	ported::text_utils::detects_assistant_persona_personality_and_explicit_persona_switches
+# src/agents/paor-prompts.test.ts
+includes task description and PLAN keyword	ported::paor::build_planning_prompt::includes_task_description_and_plan_keyword
+includes learned insights when provided and non-empty	ported::paor::build_planning_prompt::includes_learned_insights_when_provided_and_non_empty
+excludes insights section when array is empty	ported::paor::build_planning_prompt::excludes_insights_section_when_array_is_empty
+excludes insights section when undefined	ported::paor::build_planning_prompt::excludes_insights_section_when_undefined
+adds an exact-target execution priority section when the prompt names files or project-relative paths	ported::paor::build_planning_prompt::adds_an_exact_target_execution_priority_section_when_the_prompt_names_paths
+includes step results with OK/FAIL status	ported::paor::build_reflection_prompt::includes_step_results_with_ok_fail_status
+shows only last 5 step results when more exist	ported::paor::build_reflection_prompt::shows_only_last_5_step_results_when_more_exist
+shows success/failure counts	ported::paor::build_reflection_prompt::shows_success_failure_counts
+adds WARNING when consecutiveErrors >= 3	ported::paor::build_reflection_prompt::adds_warning_when_consecutive_errors_is_3_or_more
+does not add WARNING when consecutiveErrors < 3	ported::paor::build_reflection_prompt::does_not_add_warning_when_consecutive_errors_is_below_3
+includes PROVIDER HEALTH section when providerHealthContext is provided	ported::paor::build_reflection_prompt::includes_provider_health_section_when_context_is_provided
+omits PROVIDER HEALTH section when providerHealthContext is undefined	ported::paor::build_reflection_prompt::omits_provider_health_section_when_context_is_undefined
+lists failed approaches as do NOT repeat	ported::paor::build_reflection_prompt::lists_failed_approaches_as_do_not_repeat
+asks LLM to respond with CONTINUE, REPLAN, or DONE	ported::paor::build_reflection_prompt::asks_llm_to_respond_with_continue_replan_or_done
+shows original plan if it exists	ported::paor::build_replanning_prompt::shows_original_plan_if_it_exists
+lists failed approaches	ported::paor::build_replanning_prompt::lists_failed_approaches
+shows last reflection	ported::paor::build_replanning_prompt::shows_last_reflection
+asks for fundamentally different approach	ported::paor::build_replanning_prompt::asks_for_fundamentally_different_approach
+returns empty string when plan is null	ported::paor::build_execution_context::returns_empty_string_when_plan_is_null
+includes plan text and iteration number when plan exists	ported::paor::build_execution_context::includes_plan_text_and_iteration_number_when_plan_exists
+includes Goal Classification section when enableGoalDetection is true	ported::paor::build_planning_prompt_goal_classification::includes_goal_classification_section_when_enabled
+does NOT include goal classification when enableGoalDetection is false	ported::paor::build_planning_prompt_goal_classification::does_not_include_goal_classification_when_disabled
+does NOT include goal classification when options is undefined	ported::paor::build_planning_prompt_goal_classification::does_not_include_goal_classification_when_options_is_undefined
+includes both learned insights AND goal classification when both provided	ported::paor::build_planning_prompt_goal_classification::includes_both_learned_insights_and_goal_classification
+# src/agents/unified-agent-loop.test.ts
+background tasks should start in PLANNING phase	ported::paor::background_task_paor_integration::background_tasks_should_start_in_planning_phase
+should transition through full PAOR lifecycle	ported::paor::background_task_paor_integration::should_transition_through_full_paor_lifecycle
+should support REPLANNING cycle	ported::paor::background_task_paor_integration::should_support_replanning_cycle
+should accumulate step results correctly	ported::paor::background_task_paor_integration::should_accumulate_step_results_correctly
+should track failed approaches across replanning cycles	ported::paor::background_task_paor_integration::should_track_failed_approaches_across_replanning_cycles
+should build planning prompt with learned insights	ported::paor::background_task_paor_integration::should_build_planning_prompt_with_learned_insights
+should build reflection prompt with step results	ported::paor::background_task_paor_integration::should_build_reflection_prompt_with_step_results
+should build replanning prompt with failed approaches	ported::paor::background_task_paor_integration::should_build_replanning_prompt_with_failed_approaches
+should build execution context with plan	ported::paor::background_task_paor_integration::should_build_execution_context_with_plan
+should return empty string for execution context without plan	ported::paor::background_task_paor_integration::should_return_empty_string_for_execution_context_without_plan
+should trigger reflection after REFLECT_INTERVAL steps	ported::paor::background_task_paor_integration::should_trigger_reflection_after_reflect_interval_steps
+should trigger reflection on error	ported::paor::background_task_paor_integration::should_trigger_reflection_on_error
+should warn about consecutive errors in reflection prompt	ported::paor::background_task_paor_integration::should_warn_about_consecutive_errors_in_reflection_prompt
+# src/agents/soul/soul-loader.test.ts
+loads default soul.md	ported::soul::loads_default_soul_md
+returns empty string when soul.md missing	ported::soul::returns_empty_string_when_soul_md_missing
+returns channel override when available	ported::soul::returns_channel_override_when_available
+falls back to default when channel override missing	ported::soul::falls_back_to_default_when_channel_override_missing
+supports custom soul file name	ported::soul::supports_custom_soul_file_name
+shutdown clears cache and watchers	ported::soul::shutdown_clears_cache_and_watchers
+keeps reloading soul.md after the first atomic save	ported::soul::hot_reload::keeps_reloading_soul_md_after_the_first_atomic_save
+keeps reloading a channel override after the first atomic save	ported::soul::hot_reload::keeps_reloading_a_channel_override_after_the_first_atomic_save
+stops reloading after shutdown	ported::soul::hot_reload::stops_reloading_after_shutdown
+rejects absolute path	ported::soul::path_traversal_protection::rejects_absolute_path
+rejects .. traversal	ported::soul::path_traversal_protection::rejects_dot_dot_traversal
+rejects .. in channel override	ported::soul::path_traversal_protection::rejects_dot_dot_in_channel_override
+switches to a profile from profiles/ directory without mutating default	ported::soul::switch_profile::switches_to_a_profile_from_profiles_directory_without_mutating_default	switchProfile not ported; the live methods it asserts are checked
+switches back to default profile	ported::soul::switch_profile::switches_back_to_default_profile	switchProfile not ported; the live methods it asserts are checked
+returns false for non-existent profile	ported::soul::switch_profile::returns_false_for_non_existent_profile	switchProfile not ported; the live methods it asserts are checked
+returns profile content without mutating default cache	ported::soul::get_profile_content::returns_profile_content_without_mutating_default_cache
+returns null for nonexistent profile	ported::soul::get_profile_content::returns_null_for_nonexistent_profile
+rejects invalid profile names (path traversal)	ported::soul::get_profile_content::rejects_invalid_profile_names_path_traversal
+returns default cache content for 'default' profile name	ported::soul::get_profile_content::returns_default_cache_content_for_default_profile_name
+returns null when default profile requested but cache is empty	ported::soul::get_profile_content::returns_null_when_default_profile_requested_but_cache_is_empty
+rejects profile files exceeding size limit	ported::soul::get_profile_content::rejects_profile_files_exceeding_size_limit
+rejects files exceeding 10KB	ported::soul::file_size_limit::rejects_files_exceeding_10kb
+accepts files at exactly 10KB	ported::soul::file_size_limit::accepts_files_at_exactly_10kb
+# src/agents/skill-knowledge-selection.test.ts (the case W5-LRN2 left)
+keys on the clamped text when the entry was cut, on the entry when it was shown whole	ported::small::skill_knowledge_selection::keys_on_the_clamped_text_when_the_entry_was_cut_on_the_entry_when_it_was_shown_whole
+# src/agents/context/strada-core-api-fidelity.test.ts (cases W7-UNI1 left over this unit's text)
+the static framework block and the code conventions	left: needs a real Strada.Core checkout (the original skips without one); the two texts are recorded and compared byte for byte (case "static")
+when the framework block says an EntityCommandBuffer plays back	left: needs a real Strada.Core checkout (the original skips without one); the text is compared byte for byte (case "static")
