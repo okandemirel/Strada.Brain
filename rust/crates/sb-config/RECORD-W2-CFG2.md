@@ -98,3 +98,5 @@ The other files of the unit have no async function and no await.
 - The warning of a `DOTENV_KEY` without a vault is compared with the original's by sb-app's
   `shadow_preset::a_dotenv_key_without_a_vault_is_said_as_the_original_says_it`.
 - Not exercised: a real remote clone, a real Unity editor, macOS and Windows.
+
+- End: Fri Dec 25 06:36:50 UTC 2026
