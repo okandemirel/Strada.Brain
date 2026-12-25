@@ -151,7 +151,7 @@ impl Folder {
     }
 }
 
-fn member<'a>(value: &'a json::Value, path: &[&str]) -> Option<String> {
+fn member(value: &json::Value, path: &[&str]) -> Option<String> {
     let found = path.iter().try_fold(value, |v, key| v.get(key))?;
     found.as_str().map(sb_js::JsString::to_string_lossy)
 }

@@ -1,7 +1,7 @@
 //! `src/agents/providers/chat-scope.test.ts`. The provider that sends the header (opencode.ts)
 //! and the orchestrator's task scope are later units': a stand-in reads the chat when it is
 //! asked, as that provider does, and the task scope is `with_chat_scope`.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 use std::cell::Cell;
 

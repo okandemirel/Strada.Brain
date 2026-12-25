@@ -1609,4 +1609,5 @@ fn the_recorded_cases_replay() {
     let home = sb_replay::TempDir::new().unwrap();
     sb_log::create_logger("debug", &home.join("replay.log")).unwrap();
     replay_file("cases.json");
+    replay_file("heldout.json");
 }

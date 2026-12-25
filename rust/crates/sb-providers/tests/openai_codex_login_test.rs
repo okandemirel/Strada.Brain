@@ -1,5 +1,5 @@
 //! `src/common/openai-codex-login.test.ts`
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;
 
