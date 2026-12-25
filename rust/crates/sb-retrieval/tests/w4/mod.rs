@@ -107,9 +107,7 @@ impl Fetch for ScriptedFetch {
         let status = num_of(&answer, "status").unwrap_or(200.0);
         let stream: Option<Rc<dyn BodyStream>> = (status != 204.0).then(|| {
             let bytes = str_of(&answer, "body").unwrap_or_default().into_bytes();
-            Rc::new(Bytes(RefCell::new(
-                (!bytes.is_empty()).then_some(bytes),
-            ))) as Rc<dyn BodyStream>
+            Rc::new(Bytes(RefCell::new((!bytes.is_empty()).then_some(bytes)))) as Rc<dyn BodyStream>
         });
         let mut response = Response::new(status, Headers::new(), None);
         response.body = stream.map(Body::new);

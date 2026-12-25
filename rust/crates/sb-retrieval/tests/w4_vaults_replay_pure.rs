@@ -1,5 +1,7 @@
 //! W4-RET4: the pure parts and the Obsidian client against what the original recorded.
 
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 mod w4;
 
 use std::rc::Rc;
@@ -241,8 +243,15 @@ fn a_note_without_a_date_takes_the_clock() {
         };
         let now = sb_js::date::to_iso_string(sb_rt::date_now()).unwrap();
         let note = compose_completion_note(&input).unwrap();
-        assert!(note.content.to_string_lossy().contains(&format!("\ndate: {now}\n")));
-        assert!(note.rel_path.starts_with(&format!("knowledge/{}/", &now[..10])));
+        assert!(
+            note.content
+                .to_string_lossy()
+                .contains(&format!("\ndate: {now}\n"))
+        );
+        assert!(
+            note.rel_path
+                .starts_with(&format!("knowledge/{}/", now.split('T').next().unwrap()))
+        );
     })
     .unwrap();
 }
