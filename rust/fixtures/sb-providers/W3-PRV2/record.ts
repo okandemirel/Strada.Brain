@@ -34,7 +34,7 @@ const chance = (p: number): boolean => rand() < p;
 const many = <T>(max: number, make: (i: number) => T, min = 0): T[] => Array.from({ length: min + int(max - min + 1) }, (_, i) => make(i));
 
 // ── The server ─────────────────────────────────────────────────────────────
-type Reply = { status?: number; headers?: Record<string, string>; chunks: string[]; broken?: boolean };
+type Reply = { status?: number; headers?: Record<string, string>; chunks: string[]; broken?: boolean; delayMs?: number };
 let replies: Reply[] = [];
 let served = 0;
 let seen: Array<{ method: string; target: string; headers: Array<[string, string]>; body: string }> = [];
@@ -47,6 +47,8 @@ const server = http.createServer((request, response) => {
     for (let i = 0; i < request.rawHeaders.length; i += 2) headers.push([request.rawHeaders[i]!.toLowerCase(), request.rawHeaders[i + 1]!]);
     seen.push({ method: request.method!, target: request.url!, headers, body: Buffer.concat(body).toString("utf8") });
     const reply = replies[Math.min(served++, replies.length - 1)]!;
+    if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
+    if (response.destroyed) return;
     response.writeHead(reply.status ?? 200, reply.headers ?? { "content-type": "application/json" });
     response.flushHeaders();
     for (const chunk of reply.chunks) {
@@ -327,7 +329,6 @@ for (const vendor of vendors) {
     let method = pick(methods);
     const probe = new classes[vendor](...(vendor === "ollama" ? [] : ["k"]));
     if (typeof probe[method] !== "function") method = "chat";
-    const base = `/base${bases[vendor] ?? "/v1"}`;
     const auth: any =
       vendor === "claude" ? (chance(0.3) ? { mode: "claude-subscription", authToken: "tok-oat" } : { mode: "api-key", apiKey: "key-1" })
       : subscription ? { mode: "chatgpt-subscription", accessToken: "tok-chatgpt", accountId: "acct-1", authFile: join(work, "auth.json") }
@@ -348,6 +349,45 @@ for (const vendor of vendors) {
       random: int(1e9),
     };
 
+    await runCase(`${vendor} ${n} ${method}${subscription ? " subscription" : ""}`, input);
+  }
+}
+
+// ── A timeout, an abort, a cut stream and a 429, for every vendor ──────────
+for (const vendor of vendors) {
+  const streams = Boolean(classes[vendor].prototype.chatStream);
+  const good = (method: string): Reply => {
+    if (vendor === "claude") return method === "chat" ? json(claudeMessage()) : events(claudeEvents());
+    if (vendor === "ollama") return json(ollamaReply());
+    return method === "chat" ? json(completion()) : events(chunks());
+  };
+  const faults: Array<[string, string, Reply[], object]> = [
+    ["already aborted", "chat", [good("chat")], { preAborted: true }],
+    ["timed out", "chat", [{ ...good("chat"), delayMs: 600 }], { timeoutMs: 150 }],
+    ["429 with Retry-After", "chat", [json({ error: { message: "slow down" } }, 429, { "retry-after": "0.05" }), good("chat")], {}],
+  ];
+  if (streams) {
+    const whole = (): Reply => ({ ...good("chatStream"), chunks: [good("chatStream").chunks.join("")] });
+    faults.push(
+      ["aborted while streaming", "chatStream", [whole()], { abortOnText: true }],
+      ["stream cut", "chatStream", [{ ...whole(), chunks: [whole().chunks[0]!.slice(0, 90)], broken: true }], {}],
+      ["stream timed out", "chatStream", [{ ...good("chatStream"), delayMs: 600 }], { timeoutMs: 150 }],
+    );
+  }
+  for (const [what, method, answersGiven, options] of faults) {
+    const auth: any = vendor === "claude" ? { mode: "api-key", apiKey: "key-1" } : "key-1";
+    await runCase(`${vendor} ${what}`, {
+      vendor, method, model: models[vendor]![0], auth: vendor === "ollama" ? null : auth,
+      system: text(), messages: [{ role: "user", content: text() }], tools: [], options,
+      replies: answersGiven, random: int(1e9),
+    });
+  }
+}
+
+async function runCase(name: string, input: any): Promise<void> {
+  const { vendor, method, model, auth } = input;
+  const base = `/base${bases[vendor] ?? "/v1"}`;
+  const talk = method === "chat" || method === "chatStream";
     replies = input.replies;
     served = 0;
     seen = [];
@@ -359,12 +399,19 @@ for (const vendor of vendors) {
     const provider = new classes[vendor](...args_);
     const chunksSeen: string[] = [];
     const backoffs: unknown[] = [];
-    const options = talk ? { ...input.options, onBackoff: (info: any) => backoffs.push({ status: info.status, delayMs: Math.round(info.delayMs) }) } : undefined;
+    const controller = new AbortController();
+    if (input.options?.preAborted) controller.abort();
+    const signal = input.options?.timeoutMs ? AbortSignal.timeout(input.options.timeoutMs) : controller.signal;
+    const onText = (c: string): void => {
+      chunksSeen.push(c);
+      if (input.options?.abortOnText && c !== "") controller.abort();
+    };
+    const options = talk ? { ...input.options, signal, onBackoff: (info: any) => backoffs.push({ status: info.status, delayMs: Math.round(info.delayMs) }) } : undefined;
     const outcome: any = {};
     try {
       const value =
         method === "chat" ? await provider.chat(input.system, input.messages, input.tools, options)
-        : method === "chatStream" ? await provider.chatStream(input.system, input.messages, input.tools, (c: string) => chunksSeen.push(c), options)
+        : method === "chatStream" ? await provider.chatStream(input.system, input.messages, input.tools, onText, options)
         : await provider[method]();
       outcome.ok = value === undefined ? null : JSON.parse(JSON.stringify(value));
     } catch (error: any) {
@@ -376,7 +423,7 @@ for (const vendor of vendors) {
     const mask = (s: string): string =>
       s.replaceAll(work, "{WORK}").replaceAll(origin, "{ORIGIN}").replaceAll(`127.0.0.1:${port}`, "{HOST}").replace(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gu, "{UUID}");
     const line = JSON.stringify({
-      name: `${vendor} ${n} ${method}${subscription ? " subscription" : ""}`,
+      name,
       in: input,
       requests: seen,
       ...outcome,
@@ -387,7 +434,6 @@ for (const vendor of vendors) {
       providerName: provider.name,
     });
     cases.push(mask(line));
-  }
 }
 server.close();
 server.closeAllConnections();

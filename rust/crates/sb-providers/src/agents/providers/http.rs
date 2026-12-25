@@ -95,6 +95,20 @@ pub(crate) async fn cancel_body(response: &Response) -> Result<(), AppError> {
     }
 }
 
+/// `await reader.read()` of a body fetched with `signal`. Node's `fetch` fails a read made after
+/// an abort even when the whole body has arrived; sb-net's body follows the signal only until
+/// then.
+pub(crate) async fn read(
+    body: &Body,
+    signal: Option<&AbortSignal>,
+) -> Result<Option<Vec<u8>>, Thrown> {
+    let read = body.read().await;
+    match signal.and_then(AbortSignal::reason) {
+        Some(reason) => Err(Thrown::from_reason(&reason)),
+        None => read,
+    }
+}
+
 /// `releaseStreamReader`: the body is let go, whatever cancelling it says.
 pub(crate) fn release(body: &Body) {
     drop(body.cancel());

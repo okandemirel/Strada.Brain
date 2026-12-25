@@ -9,6 +9,7 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_net::net::Response;
 
+use super::super::http;
 use super::super::jsv::{self, json_parse, prop, type_error};
 use super::sdk::{Linked, aborted_error, stream_error};
 
@@ -456,7 +457,8 @@ async fn consume(
     let mut events = Events::default();
     let mut accumulator = Accumulator::default();
     loop {
-        let (chunk, ended) = match body.read().await {
+        let signal = link.controller.signal();
+        let (chunk, ended) = match http::read(body, Some(signal)).await {
             Ok(Some(chunk)) => (chunk, false),
             Ok(None) => (Vec::new(), true),
             Err(thrown) => {

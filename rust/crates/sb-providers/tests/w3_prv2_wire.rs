@@ -30,7 +30,7 @@ use sb_providers::agents::providers::{
 };
 use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use sb_replay::sink::{Body, Reply, Sink};
-use sb_rt::{Task, run};
+use sb_rt::{AbortController, AbortReason, AbortSignal, Task, run};
 
 // ─── the fixture ─────────────────────────────────────────────────────────────
 
@@ -284,6 +284,9 @@ fn script(replies: Vec<Value>) -> sb_replay::sink::Responder {
     Box::new(move |_| {
         let reply = &replies[served.min(replies.len() - 1)];
         served += 1;
+        if let Some(ms) = reply.get("delayMs").and_then(Value::as_number) {
+            std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+        }
         let pieces: Vec<Vec<u8>> = list(reply, "chunks")
             .iter()
             .map(|c| c.as_str().unwrap().to_string_lossy().into_bytes())
@@ -430,6 +433,15 @@ async fn call(
             let messages = list(input, "messages").iter().map(message).collect();
             let tools = list(input, "tools").iter().map(tool).collect();
             let given = input.get("options").unwrap();
+            let controller = Rc::new(AbortController::new());
+            if given.get("preAborted").is_some() {
+                controller.abort(AbortReason::Aborted);
+            }
+            let signal = match given.get("timeoutMs").and_then(Value::as_number) {
+                Some(ms) => AbortSignal::timeout(ms).unwrap(),
+                None => controller.signal().clone(),
+            };
+            let abort_on_text = given.get("abortOnText").is_some();
             let options = ProviderCallOptions {
                 hooks: ProviderCallHooks {
                     on_backoff: Some(Rc::new(move |info| {
@@ -444,6 +456,7 @@ async fn call(
                     name: text(s, "name").unwrap(),
                     schema: record(s, "schema"),
                 }),
+                signal: Some(signal.clone()),
                 ..ProviderCallOptions::default()
             };
             let reply = if method == "chat" {
@@ -452,6 +465,9 @@ async fn call(
                     .await?
             } else {
                 let on_chunk: StreamCallback = Rc::new(move |c: JsString| {
+                    if abort_on_text && !c.is_empty() {
+                        controller.abort(AbortReason::Aborted);
+                    }
                     chunks.borrow_mut().push(Value::String(c));
                 });
                 built

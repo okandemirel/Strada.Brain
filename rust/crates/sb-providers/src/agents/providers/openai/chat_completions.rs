@@ -279,6 +279,7 @@ impl Inner {
             options.max_tokens,
             true,
         );
+        let signal = options.signal.clone();
         let init = SendInit {
             signal: options.signal,
             on_backoff: options.hooks.on_backoff,
@@ -294,7 +295,7 @@ impl Inner {
         };
         let mut stream = StreamReading::default();
         let result = self
-            .read_events(&body, gemini, &mut stream, &on_chunk)
+            .read_events(&body, signal.as_ref(), gemini, &mut stream, &on_chunk)
             .await;
         http::release(&body);
         result?;
@@ -304,6 +305,7 @@ impl Inner {
     async fn read_events(
         &self,
         body: &Body,
+        signal: Option<&AbortSignal>,
         gemini: bool,
         stream: &mut StreamReading,
         on_chunk: &StreamCallback,
@@ -311,7 +313,8 @@ impl Inner {
         let mut decoder = Utf8Stream::default();
         let mut buffer = String::new();
         loop {
-            let Some(value) = body.read().await.map_err(http::net_error)? else {
+            let read = http::read(body, signal).await;
+            let Some(value) = read.map_err(http::net_error)? else {
                 return Ok(());
             };
             decoder.decode(&value, &mut buffer);
