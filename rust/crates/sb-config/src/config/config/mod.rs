@@ -8,6 +8,7 @@ mod loader;
 mod mcp_file;
 mod overlay;
 mod paths;
+pub(crate) use paths::realpath_sync;
 
 pub use assemble::{validate_config, validate_config_with};
 pub use credentials::{get_available_provider_names, get_provider_credential_map};

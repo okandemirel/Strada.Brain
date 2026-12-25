@@ -16,6 +16,7 @@ use super::overlay;
 use super::paths::{resolve_memory_db_path, validate_project_path};
 use crate::config::config_types::Config;
 use crate::config::retired_settings::find_retired_settings;
+use crate::dotenv::{EncryptedVault, check_vault};
 use crate::presets::get_preset;
 
 /// What `config.ts` takes from its process.
@@ -57,6 +58,8 @@ pub enum ConfigError {
     DelegationTypesInvalid(String),
     #[error("Invalid BIND_HOST {shown}: {reason}")]
     BindHost { shown: String, reason: String },
+    #[error(transparent)]
+    EncryptedVault(#[from] EncryptedVault),
 }
 
 impl ConfigError {
@@ -77,26 +80,21 @@ impl ConfigError {
 
 /// `dotenv.config({ path: resolveDotenvPath() })`: the `.env` fills in what `env` does not
 /// define. A file that cannot be read says nothing.
-pub fn load_dotenv_overlay(env: &mut Env, module_dir: Option<String>) {
+pub fn load_dotenv_overlay(
+    env: &mut Env,
+    module_dir: Option<String>,
+) -> Result<(), EncryptedVault> {
     let path = runtime_paths::resolve_dotenv_path(&RuntimePathOptions {
         env: Some(env.clone()),
         module_dir,
         ..RuntimePathOptions::default()
     });
-    if env.get("DOTENV_KEY").is_some_and(|key| !key.is_empty())
-        && std::fs::metadata(format!("{path}.vault")).is_err()
-    {
-        let _ = writeln!(
-            std::io::stdout(),
-            "[dotenv@16.6.1][WARN] You set DOTENV_KEY but you are missing a .env.vault file at \
-             null. Did you forget to build it?"
-        );
-    }
+    check_vault(&path, env.get("DOTENV_KEY").map(String::as_str))?;
     let Ok(bytes) = std::fs::read(path) else {
-        return;
+        return Ok(());
     };
     let Ok(parsed) = crate::dotenv::parse(&String::from_utf8_lossy(&bytes)) else {
-        return;
+        return Ok(());
     };
     for (key, value) in parsed.iter() {
         let Some(value) = value.as_str() else {
@@ -109,18 +107,35 @@ pub fn load_dotenv_overlay(env: &mut Env, module_dir: Option<String>) {
         }
         env.entry(key.to_string_lossy()).or_insert(value);
     }
+    Ok(())
 }
 
-/// This process's own host. The `.env` is read the first time, as the module's import does.
-pub fn process_host() -> Host {
-    static DOTENV: OnceLock<Env> = OnceLock::new();
-    let file = DOTENV.get_or_init(|| {
+/// What the `.env` adds to this process, read the first time, as the module's import does.
+fn dotenv_file() -> &'static Result<Env, EncryptedVault> {
+    static DOTENV: OnceLock<Result<Env, EncryptedVault>> = OnceLock::new();
+    DOTENV.get_or_init(|| {
         let before = runtime_paths::process_env();
         let mut after = before.clone();
-        load_dotenv_overlay(&mut after, None);
+        load_dotenv_overlay(&mut after, None)?;
         after.retain(|key, _| !before.contains_key(key));
-        after
-    });
+        Ok(after)
+    })
+}
+
+/// The refusal the original's import would end the process with, asked before a configuration
+/// is read.
+pub(super) fn dotenv_check() -> Result<(), ConfigError> {
+    dotenv_file()
+        .as_ref()
+        .map_or_else(|e| Err(e.clone().into()), |_| Ok(()))
+}
+
+/// This process's own host, the `.env` laid under it. Nothing of an encrypted one is there.
+pub fn process_host() -> Host {
+    static NONE: OnceLock<Env> = OnceLock::new();
+    let file = dotenv_file()
+        .as_ref()
+        .unwrap_or_else(|_| NONE.get_or_init(Env::new));
     let mut env = runtime_paths::process_env();
     for (key, value) in file {
         env.entry(key.clone()).or_insert_with(|| value.clone());
@@ -247,6 +262,7 @@ thread_local! {
 
 /// `loadConfig(envOverride)`.
 pub fn load_config(env_override: Option<&Env>) -> Result<Rc<Config>, ConfigError> {
+    dotenv_check()?;
     CACHE.with(|cache| cache.load(env_override, process_host))
 }
 

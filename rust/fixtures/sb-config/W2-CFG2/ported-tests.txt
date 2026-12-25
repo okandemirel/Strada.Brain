@@ -1,0 +1,119 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/common/setup-state.test.ts
+preserves provider warnings across bootstrap transitions	setup_state_test::preserves_provider_warnings_across_bootstrap_transitions
+derives bootstrap views for ready and failed states	setup_state_test::derives_bootstrap_views_for_ready_and_failed_states
+falls back to canonical detail text when a state omits detail	setup_state_test::falls_back_to_canonical_detail_text_when_a_state_omits_detail
+preserves ready urls for booting and failed states	setup_state_test::preserves_ready_urls_for_booting_and_failed_states
+builds a shared retry href	setup_state_test::builds_a_shared_retry_href
+rejects malformed provider warning entries from setup status payloads	setup_state_test::rejects_malformed_provider_warning_entries_from_setup_status_payloads
+formats a localized post-setup welcome message	setup_state_test::formats_a_localized_post_setup_welcome_message
+# src/common/web-static-dir.test.ts
+returns false for a placeholder dir (index.html only, no assets dir)	web_static_dir_test::returns_false_for_a_placeholder_dir_index_html_only_no_assets_dir
+returns false when assets dir exists but holds no js/css	web_static_dir_test::returns_false_when_assets_dir_exists_but_holds_no_js_css
+returns false when index.html is missing even if assets exist	web_static_dir_test::returns_false_when_index_html_is_missing_even_if_assets_exist
+returns false for a non-existent directory	web_static_dir_test::returns_false_for_a_non_existent_directory
+returns true for a dir with index.html and a built js asset	web_static_dir_test::returns_true_for_a_dir_with_index_html_and_a_built_js_asset
+returns true for a dir with index.html and a built css asset	web_static_dir_test::returns_true_for_a_dir_with_index_html_and_a_built_css_asset
+falls back to a built dir when the packaged dir only has a placeholder index.html (source checkout)	web_static_dir_test::falls_back_to_a_built_dir_when_the_packaged_dir_only_has_a_placeholder_index_html
+prefers the packaged dir when it has built assets so a stale portal build cannot shadow it	web_static_dir_test::prefers_the_packaged_dir_when_it_has_built_assets
+returns the first candidate when nothing is built yet (preserves placeholder/404 behavior)	web_static_dir_test::returns_the_first_candidate_when_nothing_is_built_yet
+# src/config/config-catalog.test.ts
+returns category Core and tier core for exact key unityProjectPath	config_catalog_test::returns_category_core_and_tier_core_for_exact_key_unityprojectpath
+returns category Security and tier core for exact key security.readOnlyMode	config_catalog_test::returns_category_security_and_tier_core_for_exact_key_security_readonlymode
+returns category Security and tier core for exact key security.requireEditConfirmation	config_catalog_test::returns_category_security_and_tier_core_for_exact_key_security_requireeditconfirmation
+returns category Operations and tier advanced for exact key logLevel	config_catalog_test::returns_category_operations_and_tier_advanced_for_exact_key_loglevel
+returns category Operations and tier advanced for exact key logFile	config_catalog_test::returns_category_operations_and_tier_advanced_for_exact_key_logfile
+returns category Channels and tier experimental for prefix key telegram.botToken	config_catalog_test::returns_category_channels_and_tier_experimental_for_prefix_key_telegram_bottoken
+returns category Knowledge and tier advanced for prefix key memory.dbPath	config_catalog_test::returns_category_knowledge_and_tier_advanced_for_prefix_key_memory_dbpath
+returns category Multi-Agent and tier experimental for prefix key agent.maxConcurrent	config_catalog_test::returns_category_multi_agent_and_tier_experimental_for_prefix_key_agent_maxconcurrent
+returns category Multi-Agent and tier experimental for prefix key delegation.maxDepth	config_catalog_test::returns_category_multi_agent_and_tier_experimental_for_prefix_key_delegation_maxdepth
+returns category System and tier advanced for unknown key someUnknownKey	config_catalog_test::returns_category_system_and_tier_advanced_for_unknown_key_someunknownkey
+returns category System and tier advanced for unknown key xyz.randomField	config_catalog_test::returns_category_system_and_tier_advanced_for_unknown_key_xyz_randomfield
+dashboard.enabled exact rule wins over dashboard. prefix rule — tier is core not advanced	config_catalog_test::dashboard_enabled_exact_rule_wins_over_dashboard_prefix_rule_tier_is_core_not_advanced
+dashboard.port falls through to prefix rule — tier is advanced and category Operations	config_catalog_test::dashboard_port_falls_through_to_prefix_rule_tier_is_advanced_and_category_operations
+returns tier core for exact key providerChain	config_catalog_test::returns_tier_core_for_exact_key_providerchain
+returns tier core for exact key language	config_catalog_test::returns_tier_core_for_exact_key_language
+returns tier core for exact key streamingEnabled	config_catalog_test::returns_tier_core_for_exact_key_streamingenabled
+returns tier core for exact key shellEnabled	config_catalog_test::returns_tier_core_for_exact_key_shellenabled
+returns category Core and tier core for exact key web.port	config_catalog_test::returns_category_core_and_tier_core_for_exact_key_web_port
+returns category Channels and tier experimental for discord.guildId	config_catalog_test::returns_category_channels_and_tier_experimental_for_discord_guildid
+returns category Multi-Agent and tier experimental for deployment.target	config_catalog_test::returns_category_multi_agent_and_tier_experimental_for_deployment_target
+returns category Knowledge and tier advanced for rag.chunkSize	config_catalog_test::returns_category_knowledge_and_tier_advanced_for_rag_chunksize
+returns empty array for empty config	config_catalog_test::returns_empty_array_for_empty_config
+returns entries with correct tier and category for known keys	config_catalog_test::returns_entries_with_correct_tier_and_category_for_known_keys
+returns tier advanced and category System for unknown key	config_catalog_test::returns_tier_advanced_and_category_system_for_unknown_key
+preserves the value as-is for string	config_catalog_test::preserves_the_value_as_is_for_string
+preserves the value as-is for boolean	config_catalog_test::preserves_the_value_as_is_for_boolean
+preserves the value as-is for object	config_catalog_test::preserves_the_value_as_is_for_object
+preserves the value as-is for null	config_catalog_test::preserves_the_value_as_is_for_null
+preserves the value as-is for number	config_catalog_test::preserves_the_value_as_is_for_number
+sorts entries alphabetically by key	config_catalog_test::sorts_entries_alphabetically_by_key
+sorts entries correctly when keys have dotted paths mixed with plain keys	config_catalog_test::sorts_entries_correctly_when_keys_have_dotted_paths_mixed_with_plain_keys
+each entry includes key, value, category, tier, and description fields	config_catalog_test::each_entry_includes_key_value_category_tier_and_description_fields
+prefix rule experimental applies correctly inside buildConfigCatalogEntries	config_catalog_test::prefix_rule_experimental_applies_correctly_inside_build_config_catalog_entries
+exact rule takes priority over prefix inside buildConfigCatalogEntries — dashboard.enabled is core	config_catalog_test::exact_rule_takes_priority_over_prefix_inside_build_config_catalog_entries
+returns all-zero summary for empty array	config_catalog_test::returns_all_zero_summary_for_empty_array
+counts a single core entry correctly	config_catalog_test::counts_a_single_core_entry_correctly
+counts a single advanced entry correctly	config_catalog_test::counts_a_single_advanced_entry_correctly
+counts a single experimental entry correctly	config_catalog_test::counts_a_single_experimental_entry_correctly
+counts mixed entries correctly	config_catalog_test::counts_mixed_entries_correctly
+summary counts sum to total number of config keys (round-trip)	config_catalog_test::summary_counts_sum_to_total_number_of_config_keys_round_trip
+summary counts sum to total for a larger config	config_catalog_test::summary_counts_sum_to_total_for_a_larger_config
+all-core config yields zero advanced and experimental	config_catalog_test::all_core_config_yields_zero_advanced_and_experimental
+# src/config/strada-deps.test.ts
+is the launcher's STRADA_INSTALL_ROOT when it is set	strada_deps_test::is_the_launchers_strada_install_root_when_it_is_set
+returns coreInstalled: false when Packages/ does not exist	strada_deps_test::returns_core_installed_false_when_packages_does_not_exist
+returns coreInstalled: false when Packages/ exists but no strada packages	strada_deps_test::returns_core_installed_false_when_packages_exists_but_no_strada_packages
+detects strada.core directory	strada_deps_test::detects_strada_core_directory
+detects com.strada.core directory	strada_deps_test::detects_com_strada_core_directory
+detects Strada.Core directory (PascalCase)	strada_deps_test::detects_strada_core_directory_pascal_case
+detects strada.modules directory	strada_deps_test::detects_strada_modules_directory
+detects core via manifest.json fallback	strada_deps_test::detects_core_via_manifest_json_fallback
+produces no core warning when core is installed	strada_deps_test::produces_no_core_warning_when_core_is_installed
+produces modules warning when modules is not installed	strada_deps_test::produces_modules_warning_when_modules_is_not_installed
+does not count an uninitialised submodule directory as installed	strada_deps_test::does_not_count_an_uninitialised_submodule_directory_as_installed
+counts a manifest file: reference whose target is a package	strada_deps_test::counts_a_manifest_file_reference_whose_target_is_a_package
+does not count a package name that appears in manifest.json outside its dependencies	strada_deps_test::does_not_count_a_package_name_that_appears_in_manifest_json_outside_its_dependencies
+detects Strada.MCP from configured path	strada_deps_test::detects_strada_mcp_from_configured_path
+detects a project-local Strada.MCP install inside Packages/Submodules	strada_deps_test::detects_a_project_local_strada_mcp_install_inside_packages_submodules
+warns when configured STRADA_MCP_PATH is invalid	strada_deps_test::warns_when_configured_strada_mcp_path_is_invalid
+finds Strada.Core and Strada.Modules checkouts next to the install and names their commit	strada_deps_test::finds_strada_core_and_strada_modules_checkouts_next_to_the_install_and_names_their_commit
+prefers STRADA_CORE_PATH / STRADA_MODULES_PATH over a sibling	strada_deps_test::prefers_strada_core_path_strada_modules_path_over_a_sibling
+does not take a sibling folder of the same name for the package it is not	strada_deps_test::does_not_take_a_sibling_folder_of_the_same_name_for_the_package_it_is_not
+does not count a package folder under Packages/Submodules that the manifest does not reference	strada_deps_test::does_not_count_a_package_folder_under_packages_submodules_that_the_manifest_does_not_reference
+still counts an embedded package directly under Packages/ — Unity loads those without a manifest line	strada_deps_test::still_counts_an_embedded_package_directly_under_packages
+says available-not-installed in the matrix row instead of a bare 'not found'	strada_deps_test::says_available_not_installed_in_the_matrix_row_instead_of_a_bare_not_found
+returns err when project is not a git repo	strada_deps_test::returns_err_when_project_is_not_a_git_repo
+names the submodule command for a target an unfinished clone left empty	strada_deps_test::names_the_submodule_command_for_a_target_an_unfinished_clone_left_empty
+returns err when installing Strada.MCP into a project that is not a git repo	strada_deps_test::returns_err_when_installing_strada_mcp_into_a_project_that_is_not_a_git_repo
+runs npm.cmd through a shell on Windows, and bounds both commands	strada_deps_test::runs_npm_cmd_through_a_shell_on_windows_and_bounds_both_commands
+calls a Unity 2022 project unsupported and names the version and the range	strada_deps_test::calls_a_unity_2022_project_unsupported_and_names_the_version_and_the_range
+accepts a Unity 6 project and says when the version is in range but untested	strada_deps_test::accepts_a_unity_6_project_and_says_when_the_version_is_in_range_but_untested
+accepts the tested version without the untested caveat	strada_deps_test::accepts_the_tested_version_without_the_untested_caveat
+reports an unreadable ProjectVersion.txt as unknown, never ok	strada_deps_test::reports_an_unreadable_project_version_txt_as_unknown_never_ok
+names exactly which layout paths are absent	strada_deps_test::names_exactly_which_layout_paths_are_absent
+fails the required git row for a copied (non-repository) project	strada_deps_test::fails_the_required_git_row_for_a_copied_non_repository_project
+is supported when every required row is ok, even with no Strada packages	strada_deps_test::is_supported_when_every_required_row_is_ok_even_with_no_strada_packages
+reports a present-but-inert Strada.MCP (no node_modules) as missing, not ok	strada_deps_test::reports_a_present_but_inert_strada_mcp_no_node_modules_as_missing_not_ok
+calls the Strada.MCP dependency row not-measured when Strada.MCP itself is absent	strada_deps_test::calls_the_strada_mcp_dependency_row_not_measured_when_strada_mcp_itself_is_absent
+marks an installed Strada.MCP with node_modules and src as ok	strada_deps_test::marks_an_installed_strada_mcp_with_node_modules_and_src_as_ok
+reports an unconfigured Unity editor as unknown and a wrong path as missing	strada_deps_test::reports_an_unconfigured_unity_editor_as_unknown_and_a_wrong_path_as_missing
+always reports the second machine as not measured — the measure of this item	strada_deps_test::always_reports_the_second_machine_as_not_measured
+reports a project-local Strada.MCP as untrusted until the operator opts in	strada_deps_test::reports_a_project_local_strada_mcp_as_untrusted_until_the_operator_opts_in
+summarizes with the counts and every non-ok row	strada_deps_test::summarizes_with_the_counts_and_every_non_ok_row
+refuses every copy inside the project tree, however it was found	strada_deps_test::refuses_every_copy_inside_the_project_tree_however_it_was_found
+loads a project-local copy once the operator opts in	strada_deps_test::loads_a_project_local_copy_once_the_operator_opts_in
+trusts a copy outside the project, including one whose name merely starts like it	strada_deps_test::trusts_a_copy_outside_the_project_including_one_whose_name_merely_starts_like_it
+detects the project-local copy the loader would pick and refuses it by default	strada_deps_test::detects_the_project_local_copy_the_loader_would_pick_and_refuses_it_by_default
+falls back to the sibling checkout and names the copy it refused	strada_deps_test::falls_back_to_the_sibling_checkout_and_names_the_copy_it_refused
+falls back past a STRADA_MCP_PATH that points into the project	strada_deps_test::falls_back_past_a_strada_mcp_path_that_points_into_the_project
+keeps the project's copy, and refuses nothing, once the operator trusts it	strada_deps_test::keeps_the_projects_copy_and_refuses_nothing_once_the_operator_trusts_it
+orders 6000.2.15 above 6000.2.8 (a lexicographic sort did not)	strada_deps_test::orders_6000_2_15_above_6000_2_8
+returns null for a string that is not a Unity version	strada_deps_test::returns_null_for_a_string_that_is_not_a_unity_version
+reads m_EditorVersion out of ProjectVersion.txt and says why when it cannot	strada_deps_test::reads_m_editor_version_out_of_project_version_txt_and_says_why_when_it_cannot
+says no project is configured instead of throwing the doctor's report away	strada_deps_test::says_no_project_is_configured_instead_of_throwing_the_doctors_report_away
+# src/core/setup-env-reload.test.ts
+flips shouldEnableDaemonMode back on when the new .env omits the key (default-on)	setup_env_reload_test::flips_should_enable_daemon_mode_back_on_when_the_new_env_omits_the_key
+drops the keys the save removed from the file (COR-14)	setup_env_reload_test::drops_the_keys_the_save_removed_from_the_file
+applies an explicit true written by the wizard over a stale false	setup_env_reload_test::applies_an_explicit_true_written_by_the_wizard_over_a_stale_false
+keeps an explicit opt-out written by the wizard (guard)	setup_env_reload_test::keeps_an_explicit_opt_out_written_by_the_wizard

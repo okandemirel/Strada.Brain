@@ -64,6 +64,23 @@ fn the_binary_does_what_the_original_does() {
     }
 }
 
+/// dotenv says it on stdout, once, and reads the `.env`.
+#[test]
+fn a_dotenv_key_without_a_vault_is_said_as_the_original_says_it() {
+    let install = Install::new();
+    let bench = Bench::new().unwrap();
+    let mut input = input(&bench, &["preset", "list"]);
+    input
+        .env
+        .push(("DOTENV_KEY".to_owned(), "invented".to_owned()));
+    let theirs = bench.run(&Side::original("src/index.ts"), &input).unwrap();
+    let ours = bench.run(&Side::new(install.program()), &input).unwrap();
+    let found = differences(&theirs, &ours);
+    assert!(found.is_empty(), "{found:?}");
+    let said = String::from_utf8_lossy(&ours.stdout).into_owned();
+    assert_eq!(said.matches("You set DOTENV_KEY but").count(), 1, "{said}");
+}
+
 #[test]
 fn a_binary_that_writes_elsewhere_is_reported() {
     let install = Install::new();
