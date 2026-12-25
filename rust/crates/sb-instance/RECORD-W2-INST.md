@@ -118,6 +118,8 @@ round trip turned Infinity into null). The independent check's repairs are below
 Gates on the finished branch: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets
 -- -D warnings` and `cargo test --workspace` pass, as does
 `npx vitest run src/tests/provider-key-literals.test.ts`.
+Last run after merging `feat/rust-port`: 7245 tests passed, none failed. The merge needed no
+repair. The test run was built without debug symbols, to fit the session's disk.
 
 ## To run again on macOS and Windows
 
@@ -163,3 +165,5 @@ Found and repaired:
 
 Left: file permissions, which root ignores (`runtime_lock::hooks` stands in for them); a real
 file system without hard links; macOS and Windows, neither of which this check ran on.
+
+- End: Fri Dec 25 21:17:49 UTC 2026
