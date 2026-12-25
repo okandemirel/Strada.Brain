@@ -54,7 +54,7 @@ are ported.
 Fixtures in `rust/fixtures/sb-tools/W6-TOOL2/shell-dotnet/`, recorded from the original with Node
 26.15.0. `dotnet` and `git` are a stand-in script first on PATH; no real external tool starts.
 
-- `scenarios.json` (407 cases) and `scenarios.linux.json` (11, words of this system's shell and
+- `scenarios.json` (406 cases) and `scenarios.linux.json` (11, words of this system's shell and
   tools): tool metadata, the exit-code predicate, the path scan, the two parsers, and sequences of
   tool calls with their answers, the processes started and the files left.
   `tests/w6t2_shell_replay.rs`.
