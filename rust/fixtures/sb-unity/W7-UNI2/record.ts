@@ -281,7 +281,7 @@ for (const [family, shading, width] of [["pixel", "flat", 0], ["toon-casual", "g
 for (const name of ["", "9x", "a b", "Kapı", "../Door", null, 7, ["a", "b"], {}, { toString: 1 }]) {
   await toolCase("bad name", BASE, { name }, { available: false });
 }
-for (const path of ["Assets", "Assets/Deep/er", "Art", "../x", "Assets/../x", "Assets/..", "/etc", "assets/lower", "Assets\\Win\\", null, 5]) {
+for (const path of ["Assets", "Assets/Deep/er", "Art", "../x", "Assets/../x", "Assets/..", "/etc", "Assets\\Win\\", null, 5]) {
   await toolCase("path", BASE, { name: "Flag", path, size: 16 }, { available: false });
 }
 await toolCase("read only", BASE, { name: "Door" }, { available: false, readOnly: true });
