@@ -34,6 +34,7 @@ pub use wire_types::{
     OPENAI_CHATGPT_RESPONSES_BASE_URL, OpenAiProviderAuth, StreamParseState, openai_stop_reason,
 };
 
+pub(crate) use health_catalog::timeout;
 pub(crate) use dialect::{
     choice_of, parse_openai_response, reply_usage, tool_call_list, truthy_text,
 };
@@ -331,18 +332,7 @@ impl IStreamingProvider for OpenAiProvider {
         }
         inner
             .clone()
-            .stream_chat_completions(
-                system_prompt.clone(),
-                messages,
-                tools,
-                on_chunk,
-                SendInit {
-                    signal: options.signal,
-                    on_backoff: options.hooks.on_backoff,
-                },
-                options.response_schema,
-                options.max_tokens,
-            )
+            .stream_chat_completions(system_prompt.clone(), messages, tools, on_chunk, options)
             .await
     }
 }

@@ -6,7 +6,7 @@ use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{
     ProviderResponse, ReasoningEffort, StreamCallback, TokenUsage, ToolCall,
 };
-use sb_contracts::agents::providers::provider_interface::ResponseSchema;
+use sb_contracts::agents::providers::provider_interface::{ProviderCallOptions, ResponseSchema};
 use sb_contracts::common::fetch_with_retry::BackoffInfo;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -263,9 +263,7 @@ impl Inner {
         messages: Vec<sb_contracts::agents::providers::provider_core_interface::ConversationMessage>,
         tools: Vec<sb_contracts::agents::providers::provider_core_interface::ToolDefinition>,
         on_chunk: StreamCallback,
-        options: SendInit,
-        schema: Option<ResponseSchema>,
-        max_tokens: Option<f64>,
+        options: ProviderCallOptions,
     ) -> Result<ProviderResponse, AppError> {
         let wire = self.build_messages(&system_prompt, &messages);
         let wire_tools = convert_tool_definitions(&tools);
@@ -275,8 +273,18 @@ impl Inner {
         meta.insert("messageCount", count as f64);
         debug(format!("{} streaming API call", self.name), meta)?;
 
-        let build = self.body_builder(wire, wire_tools, schema, max_tokens, true);
-        let response = start(self.clone().post_chat_completion(build, options)).await?;
+        let build = self.body_builder(
+            wire,
+            wire_tools,
+            options.response_schema,
+            options.max_tokens,
+            true,
+        );
+        let init = SendInit {
+            signal: options.signal,
+            on_backoff: options.hooks.on_backoff,
+        };
+        let response = start(self.clone().post_chat_completion(build, init)).await?;
 
         let gemini = self.dialect.stream_style() == StreamStyle::Gemini;
         let Some(body) = response.body.clone() else {
@@ -357,7 +365,7 @@ impl Inner {
                     return Err(AppError::new(message.to_string_lossy()));
                 }
                 // Whatever throws while the chunk is read is ignored.
-                let _ = stream.chunk(&self, &chunk, on_chunk);
+                let _ = stream.chunk(self, &chunk, on_chunk);
             }
             buffer = rest;
         }

@@ -16,6 +16,7 @@ pub mod together;
 pub mod http;
 mod jsv;
 pub mod openai;
+pub mod ollama;
 pub mod openai_compat;
 mod uuid;
 pub mod claude_model_catalog;

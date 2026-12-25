@@ -124,7 +124,7 @@ pub(crate) fn choice_of<'a>(
 }
 
 /// `(message.tool_calls ?? [])`, as something `.map` can be called on.
-pub(crate) fn tool_call_list<'a>(message: Option<&'a Value>) -> Result<&'a [Value], AppError> {
+pub(crate) fn tool_call_list(message: Option<&Value>) -> Result<&[Value], AppError> {
     let calls = prop(message, "tool_calls")?;
     match jsv::present(calls) {
         None => Ok(&[]),

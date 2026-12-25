@@ -11,7 +11,7 @@ const BASE62: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop
 
 /// A Mistral-legal tool-call id: kept when already legal, else nine characters of its hash.
 pub fn to_mistral_tool_id(id: &str) -> String {
-    if id.len() == 9 && id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+    if sb_js::len16(id) == 9 && id.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return id.to_owned();
     }
     Sha256::digest(id.as_bytes())
