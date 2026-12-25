@@ -172,4 +172,5 @@ On commit 743dda7 (`feat/rust-port` at 97e1df2 merged), Linux, Node 26.15.0 afte
 `cargo test --workspace` 4862 passed, 0 failed, 4 ignored; `src/tests/provider-key-literals.test.ts`
 3 passed.
 
+- Run on macOS afterwards: one case holds the system's own order of a folder's names there (`cases.macos.json`, recorded with the original); all others are the same.
 - End: Fri Dec 25 13:55:00 UTC 2026
