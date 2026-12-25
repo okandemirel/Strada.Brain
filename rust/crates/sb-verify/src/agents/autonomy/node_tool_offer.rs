@@ -82,9 +82,12 @@ pub fn select_node_tools<T: Clone>(
             continue;
         };
         let before = node_text.as_bytes().get(..at).and_then(<[u8]>::last);
-        let after = node_text.as_bytes().get(at + name.bytes().len());
+        let after = node_text
+            .get(at..)
+            .and_then(|tail| tail.strip_prefix(name))
+            .and_then(|rest| rest.bytes().next());
         // A whole identifier, not a piece of a longer one.
-        if is_identifier_byte(before.copied()) || is_identifier_byte(after.copied()) {
+        if is_identifier_byte(before.copied()) || is_identifier_byte(after) {
             continue;
         }
         named.push((at, name.to_owned()));
