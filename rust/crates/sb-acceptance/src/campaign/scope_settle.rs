@@ -1,0 +1,1 @@
+//! `campaign/scope-settle.ts`.

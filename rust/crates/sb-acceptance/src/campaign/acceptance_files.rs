@@ -1,0 +1,1 @@
+//! `campaign/acceptance-files.ts`.

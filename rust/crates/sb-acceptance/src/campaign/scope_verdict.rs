@@ -144,7 +144,7 @@ pub fn row_decides(row: &RequirementRow) -> bool {
         && row.kind != RequirementKind::Judgement
 }
 
-fn clip(value: &JsString, max: usize) -> JsString {
+pub(crate) fn clip(value: &JsString, max: usize) -> JsString {
     let flat = re!(r"\s+", "g")
         .replace_u(value.units(), " ")
         .unwrap_or_else(|_| value.units().to_vec());
