@@ -24,6 +24,18 @@ use super::js::{self, fail, join, schema, truthy};
 
 pub struct FileEditTool;
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static BEFORE_EDIT: RefCell<Option<Box<dyn FnOnce()>>> = RefCell::default();
+}
+
+/// Runs `then` once, after the next edit of this thread has passed its path checks and before it
+/// reads the file, for tests: where a path can be swapped for a link after it was validated.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_before_edit(then: Box<dyn FnOnce()>) {
+    BEFORE_EDIT.set(Some(then));
+}
+
 /// `content.indexOf(needle, from)`, for a needle that is not empty.
 fn find(content: &[u16], needle: &[u16], from: usize) -> Option<usize> {
     content
@@ -274,6 +286,10 @@ impl IToolBase for FileEditTool {
         let full = check.full_path.as_str();
         if git_internals(project, full).await {
             return Ok(fail(GIT_INTERNALS_ERROR));
+        }
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(then) = BEFORE_EDIT.take() {
+            then();
         }
 
         let release = start(lock_path_for_edit(full.to_owned())).await;

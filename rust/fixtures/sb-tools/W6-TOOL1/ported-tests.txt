@@ -1,0 +1,418 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. The helpers of the counterparts are tests/support/mod.rs.
+An `it.each` has one row per case.
+
+# src/agents/tools/file-delete-directory-limit.test.ts
+names the system's own output directories	file_delete_directory_limit_test::names_the_system_s_own_output_directories
+claims only roots something here actually writes	file_delete_directory_limit_test::claims_only_roots_something_here_actually_writes
+does not take a person's folder for output because of its name	file_delete_directory_limit_test::does_not_take_a_person_s_folder_for_output_because_of_its_name
+refuses 51 files in a nested folder named like an output folder	file_delete_directory_limit_test::refuses_51_files_in_a_nested_folder_named_like_an_output_folder
+removes 51 captured frames, and still refuses 51 of a person's files	file_delete_directory_limit_test::removes_51_captured_frames_and_still_refuses_51_of_a_person_s_files
+applies the ordinary limit to a path that only names an output folder on the way	file_delete_directory_limit_test::applies_the_ordinary_limit_to_a_path_that_only_names_an_output_folder_on_the_way
+classifies a symlink by where it resolves, not by its name	file_delete_directory_limit_test::classifies_a_symlink_by_where_it_resolves_not_by_its_name
+reports the real count of an output folder above fifty files	file_delete_directory_limit_test::reports_the_real_count_of_an_output_folder_above_fifty_files
+enforces the output-folder limit itself	file_delete_directory_limit_test::enforces_the_output_folder_limit_itself
+refuses an input that resolves to a symlinked project root	file_delete_directory_limit_test::refuses_an_input_that_resolves_to_a_symlinked_project_root
+refuses an input that resolves to a project root given with a trailing separator	file_delete_directory_limit_test::refuses_an_input_that_resolves_to_a_project_root_given_with_a_trailing_separator
+does not mistake a directory whose name starts with '..' for the root	file_delete_directory_limit_test::does_not_mistake_a_directory_whose_name_starts_with_dot_dot_for_the_root
+
+# src/agents/tools/file-edit-contained.test.ts
+does not write through a symlink swapped in after validation	file_edit_contained_test::does_not_write_through_a_symlink_swapped_in_after_validation
+parallel edits of one file all land	file_edit_contained_test::parallel_edits_of_one_file_all_land
+
+# src/agents/tools/file-edit.test.ts
+performs a single replacement correctly	file_edit_test::performs_a_single_replacement_correctly
+replaces all occurrences when replace_all is true	file_edit_test::replaces_all_occurrences_when_replace_all_is_true
+returns error when old_string is not found	file_edit_test::returns_error_when_old_string_is_not_found
+returns error when old_string appears multiple times without replace_all	file_edit_test::returns_error_when_old_string_appears_multiple_times_without_replace_all
+returns error when old_string equals new_string	file_edit_test::returns_error_when_old_string_equals_new_string
+returns error in read-only mode	file_edit_test::returns_error_in_read_only_mode
+returns error when file is not found	file_edit_test::returns_error_when_file_is_not_found
+returns error when path is empty	file_edit_test::returns_error_when_path_is_empty
+returns error when old_string is empty	file_edit_test::returns_error_when_old_string_is_empty
+writes `$` replacement patterns in new_string verbatim	file_edit_test::writes_dollar_replacement_patterns_in_new_string_verbatim
+matches a \n old_string against the file's \r\n and writes new_string with \r\n	file_edit_test::matches_a_lf_old_string_against_the_file_s_crlf_and_writes_new_string_with_crlf
+does the same under replace_all	file_edit_test::does_the_same_under_replace_all
+still reports a real miss, and leaves an LF file's own matches alone	file_edit_test::still_reports_a_real_miss_and_leaves_an_lf_file_s_own_matches_alone
+
+# src/agents/tools/file-manage-safety-unverified.test.ts
+refuses the delete and names the failed check instead of unlinking	file_manage_safety_unverified_test::refuses_the_delete_and_names_the_failed_check_instead_of_unlinking
+
+# src/agents/tools/file-manage.test.ts
+deletes a file	file_manage_test::file_delete_tool_deletes_a_file
+blocks in read-only mode	file_manage_test::file_delete_tool_blocks_in_read_only_mode
+errors on missing file	file_manage_test::file_delete_tool_errors_on_missing_file
+errors on directory	file_manage_test::file_delete_tool_errors_on_directory
+requires path	file_manage_test::file_delete_tool_requires_path
+blocks path traversal	file_manage_test::file_delete_tool_blocks_path_traversal
+blocks a referenced prefab named by relative path (control)	file_manage_test::blocks_a_referenced_prefab_named_by_relative_path_control
+blocks the same referenced prefab named by absolute path	file_manage_test::blocks_the_same_referenced_prefab_named_by_absolute_path
+blocks the same referenced prefab named with a ./ prefix	file_manage_test::blocks_the_same_referenced_prefab_named_with_a_dot_slash_prefix
+renames a file	file_manage_test::file_rename_tool_renames_a_file
+blocks in read-only mode	file_manage_test::file_rename_tool_blocks_in_read_only_mode
+errors when source doesn't exist	file_manage_test::file_rename_tool_errors_when_source_doesn_t_exist
+replaces an existing destination only with overwrite: true (TLS-16)	file_manage_test::replaces_an_existing_destination_only_with_overwrite_true_tls_16
+creates a missing destination directory instead of blaming the source (TLS-16)	file_manage_test::creates_a_missing_destination_directory_instead_of_blaming_the_source_tls_16
+refuses to move a directory, and a destination that is a directory (TLS-16)	file_manage_test::refuses_to_move_a_directory_and_a_destination_that_is_a_directory_tls_16
+moves the .meta only while the file stays under Assets (TLS-16)	file_manage_test::moves_the_meta_only_while_the_file_stays_under_assets_tls_16
+requires both paths	file_manage_test::file_rename_tool_requires_both_paths
+deletes a directory with files	file_manage_test::deletes_a_directory_with_files
+blocks deleting project root	file_manage_test::blocks_deleting_project_root
+blocks in read-only mode	file_manage_test::file_delete_directory_tool_blocks_in_read_only_mode
+errors on files (not directories)	file_manage_test::errors_on_files_not_directories
+blocks directories with too many files	file_manage_test::blocks_directories_with_too_many_files
+without force, an unverified verdict still refuses the delete	file_manage_test::without_force_an_unverified_verdict_still_refuses_the_delete
+with force, the delete proceeds and the result says the check was skipped on request	file_manage_test::with_force_the_delete_proceeds_and_the_result_says_the_check_was_skipped_on_request
+force is off unless the caller passes exactly true	file_manage_test::force_is_off_unless_the_caller_passes_exactly_true
+a delete with no force still reports the check it actually ran	file_manage_test::a_delete_with_no_force_still_reports_the_check_it_actually_ran
+
+# src/agents/tools/file-read-authorized.test.ts
+is read even though it sits outside the project	file_read_authorized_test::is_read_even_though_it_sits_outside_the_project
+is refused when the user named nothing	file_read_authorized_test::is_refused_when_the_user_named_nothing
+does not authorize its neighbours	file_read_authorized_test::does_not_authorize_its_neighbours
+does not authorize a traversal out of the named file	file_read_authorized_test::does_not_authorize_a_traversal_out_of_the_named_file
+leaves ordinary in-project reads exactly as they were	file_read_authorized_test::leaves_ordinary_in_project_reads_exactly_as_they_were
+stays refused inside the project even when its path was pasted	file_read_authorized_test::stays_refused_inside_the_project_even_when_its_path_was_pasted
+stays refused outside the project even when its path was pasted	file_read_authorized_test::stays_refused_outside_the_project_even_when_its_path_was_pasted
+is read when the model passes the path as the user wrote it	file_read_authorized_test::is_read_when_the_model_passes_the_path_as_the_user_wrote_it
+
+# src/agents/tools/file-read-miss-elsewhere.test.ts
+names where that filename actually is	file_read_miss_elsewhere_test::names_where_that_filename_actually_is
+does not offer build output as the file the caller meant	file_read_miss_elsewhere_test::does_not_offer_build_output_as_the_file_the_caller_meant
+falls back to the neighbouring names when the name is nowhere	file_read_miss_elsewhere_test::falls_back_to_the_neighbouring_names_when_the_name_is_nowhere
+helps the same way when the missing file's parent does not exist either	file_read_miss_elsewhere_test::helps_the_same_way_when_the_missing_file_s_parent_does_not_exist_either
+
+# src/agents/tools/file-read.test.ts
+reads a normal file and returns content with line numbers	file_read_test::reads_a_normal_file_and_returns_content_with_line_numbers
+returns isError when file is not found	file_read_test::returns_is_error_when_file_is_not_found
+returns error when target is a directory	file_read_test::returns_error_when_target_is_a_directory
+respects offset and limit parameters	file_read_test::respects_offset_and_limit_parameters
+returns error when path is empty	file_read_test::returns_error_when_path_is_empty
+returns error for files larger than 512KB	file_read_test::returns_error_for_files_larger_than_512kb
+uses default offset of 1 and default limit of 2000	file_read_test::uses_default_offset_of_1_and_default_limit_of_2000
+right-pads line numbers to 5 characters	file_read_test::right_pads_line_numbers_to_5_characters
+reports a missing file as a missing file	file_read_test::reports_a_missing_file_as_a_missing_file
+leaves the confinement refusal saying what it means	file_read_test::leaves_the_confinement_refusal_saying_what_it_means
+names what the directory actually holds	file_read_test::names_what_the_directory_actually_holds
+prefers the names that start like the one asked for	file_read_test::prefers_the_names_that_start_like_the_one_asked_for
+refuses a non-integer offset or limit instead of reading nothing under a NaN header (TLS-17)	file_read_test::refuses_a_non_integer_offset_or_limit_instead_of_reading_nothing_under_a_nan_header_tls_17
+says nothing extra when the directory is not there either	file_read_test::says_nothing_extra_when_the_directory_is_not_there_either
+still serves the read from the vault, whichever side uses the alias	file_read_test::still_serves_the_read_from_the_vault_whichever_side_uses_the_alias
+
+# src/agents/tools/file-rename-ino-precision.test.ts
+does not take a different existing file for the source	file_rename_ino_precision_test::does_not_take_a_different_existing_file_for_the_source
+
+# src/agents/tools/file-write-twin-note.test.ts
+says where the other one is	file_write_twin_note_test::says_where_the_other_one_is
+says nothing extra for a name the project does not already use	file_write_twin_note_test::says_nothing_extra_for_a_name_the_project_does_not_already_use
+does not warn when overwriting the file itself	file_write_twin_note_test::does_not_warn_when_overwriting_the_file_itself
+
+# src/agents/tools/file-write.test.ts
+writes a file and returns a success message	file_write_test::writes_a_file_and_returns_a_success_message
+returns error in read-only mode	file_write_test::returns_error_in_read_only_mode
+returns error when content exceeds 256KB	file_write_test::returns_error_when_content_exceeds_256kb
+creates parent directories for nested paths	file_write_test::creates_parent_directories_for_nested_paths
+returns error when path is empty	file_write_test::returns_error_when_path_is_empty
+reports the correct byte count in the success message	file_write_test::reports_the_correct_byte_count_in_the_success_message
+refuses to write through a symlink at the target path (ELOOP), leaving the target untouched	file_write_test::refuses_to_write_through_a_symlink_at_the_target_path_eloop_leaving_the_target_untouched
+refuses when the parent directory is swapped to a real directory outside the root	file_write_test::refuses_when_the_parent_directory_is_swapped_to_a_real_directory_outside_the_root
+refuses no content and leaves the file as it was	file_write_test::refuses_no_content_and_leaves_the_file_as_it_was
+refuses content under another name and leaves the file as it was	file_write_test::refuses_content_under_another_name_and_leaves_the_file_as_it_was
+refuses null content and leaves the file as it was	file_write_test::refuses_null_content_and_leaves_the_file_as_it_was
+refuses an object as content and leaves the file as it was	file_write_test::refuses_an_object_as_content_and_leaves_the_file_as_it_was
+refuses a list as content and leaves the file as it was	file_write_test::refuses_a_list_as_content_and_leaves_the_file_as_it_was
+refuses no path and leaves the file as it was	file_write_test::refuses_no_path_and_leaves_the_file_as_it_was
+still empties a file when an empty string is passed	file_write_test::still_empties_a_file_when_an_empty_string_is_passed
+
+# src/agents/tools/git-internals-guard.test.ts
+file_write into .git/hooks is refused and nothing is created	git_internals_guard_test::file_write_into_git_hooks_is_refused_and_nothing_is_created
+file_write through a symlinked directory into .git is refused	git_internals_guard_test::file_write_through_a_symlinked_directory_into_git_is_refused
+file_write of a nested repository's .git entry is refused	git_internals_guard_test::file_write_of_a_nested_repository_s_git_entry_is_refused
+file_edit of .git/HEAD is refused and the file is unchanged	git_internals_guard_test::file_edit_of_git_head_is_refused_and_the_file_is_unchanged
+file_delete of .git/index is refused	git_internals_guard_test::file_delete_of_git_index_is_refused
+file_rename into or out of .git is refused	git_internals_guard_test::file_rename_into_or_out_of_git_is_refused
+file_delete_directory of .git is refused	git_internals_guard_test::file_delete_directory_of_git_is_refused
+names that only start with .git are still ordinary files	git_internals_guard_test::names_that_only_start_with_git_are_still_ordinary_files
+
+# src/security/framework-manifest-lines.test.ts
+file_write that adds a Strada package line is refused, naming the installer	framework_manifest_lines_test::file_write_that_adds_a_strada_package_line_is_refused_naming_the_installer
+file_edit that adds, repoints or removes one is refused	framework_manifest_lines_test::file_edit_that_adds_repoints_or_removes_one_is_refused
+file_delete of the manifest, and a rename onto it, are refused	framework_manifest_lines_test::file_delete_of_the_manifest_and_a_rename_onto_it_are_refused
+an edit that leaves the Strada lines alone still lands (guard)	framework_manifest_lines_test::an_edit_that_leaves_the_strada_lines_alone_still_lands_guard
+the package is quarantined and so is the manifest line that would point at it	left: needs WorkspaceLeaseManager's lease and commit (agents/multi/workspace-lease-manager.ts), of which the port has only the command types. No ported code copies a lease back or decides written/refused/quarantined; the test-hooks of the lease redirect only watch how the owner file is read
+a manifest change that leaves the Strada lines alone is published (guard)	left: needs WorkspaceLeaseManager's lease and commit (agents/multi/workspace-lease-manager.ts), of which the port has only the command types. No ported code copies a lease back or decides written/refused/quarantined; the test-hooks of the lease redirect only watch how the owner file is read
+a lease never deletes a manifest that carries Strada lines, even one a lease wrote	framework_manifest_lines_test::a_lease_never_deletes_a_manifest_that_carries_strada_lines_even_one_a_lease_wrote
+
+Every test of these test files and its Rust counterpart (`it` title as vitest lists it, then test
+binary::function). A row without `::` names why there is none. The helpers of the counterparts are
+tests/misc_support/mod.rs.
+An `it.each` has one row per case.
+
+rag-pipeline.ts, AgentDBAdapter, AgentDBMemory and WorkspaceLeaseManager are not ported. Their cases run
+against stand-ins: memory-search.isolation over the ported matches_retrieval_filters and vector store
+(storage and the adapter are not exercised); the code-search file_pattern cases and rag-index-lease over
+StandInRag (ported chunker, vector store, file pattern filter, reranker); the lease is a copied folder
+with its owner file.
+
+# src/agents/tools/ask-user.test.ts
+has correct name and schema	ask_user_test::has_correct_name_and_schema
+returns user response from confirmation	ask_user_test::returns_user_response_from_confirmation
+handles timeout	ask_user_test::handles_timeout
+handles open-ended question (no options)	ask_user_test::handles_open_ended_question_no_options
+returns error when question is empty	ask_user_test::returns_error_when_question_is_empty
+returns error when question is whitespace-only	ask_user_test::returns_error_when_question_is_whitespace_only
+includes recommended option in message	ask_user_test::includes_recommended_option_in_message
+includes context in the question message	ask_user_test::includes_context_in_the_question_message
+does not include 'Other' option — user selects from provided options	ask_user_test::does_not_include_other_option_user_selects_from_provided_options
+falls back gracefully when channel has no interactivity	ask_user_test::falls_back_gracefully_when_channel_has_no_interactivity
+falls back when channel exists but lacks requestConfirmation	ask_user_test::falls_back_when_channel_exists_but_lacks_request_confirmation
+uses Continue/Cancel default options for open-ended questions	ask_user_test::uses_continue_cancel_default_options_for_open_ended_questions
+
+# src/agents/tools/show-plan.test.ts
+has correct name and schema	show_plan_test::has_correct_name_and_schema
+returns an internal review result instead of waiting for approval	show_plan_test::returns_an_internal_review_result_instead_of_waiting_for_approval
+shows reasoning in plan	show_plan_test::shows_reasoning_in_plan
+shows numbered steps in plan	show_plan_test::shows_numbered_steps_in_plan
+returns error when summary is empty	show_plan_test::returns_error_when_summary_is_empty
+returns error when steps are empty	show_plan_test::returns_error_when_steps_are_empty
+returns error when steps are missing	show_plan_test::returns_error_when_steps_are_missing
+reports plural step count in the internal review message	show_plan_test::reports_plural_step_count_in_the_internal_review_message
+uses singular 'step' for a single-step plan	show_plan_test::uses_singular_step_for_a_single_step_plan
+
+# src/agents/tools/code-quality.test.ts
+has correct tool metadata	code_quality_test::has_correct_tool_metadata
+analyzes a single clean file	code_quality_test::analyzes_a_single_clean_file
+detects issues in a problematic file	code_quality_test::detects_issues_in_a_problematic_file
+analyzes entire project	code_quality_test::analyzes_entire_project
+reports an oversized file as not analyzed instead of a perfect score (audited 2026-09-02)	code_quality_test::reports_an_oversized_file_as_not_analyzed_instead_of_a_perfect_score_audited_2026_09_02
+returns error for missing file	code_quality_test::returns_error_for_missing_file
+returns error for invalid mode	code_quality_test::returns_error_for_invalid_mode
+requires path for file mode	code_quality_test::requires_path_for_file_mode
+
+# src/agents/tools/code-search.test.ts
+returns formatted results with code blocks	code_search_test::returns_formatted_results_with_code_blocks
+returns 'no results' message when empty	code_search_test::returns_no_results_message_when_empty
+returns error when query is empty	code_search_test::returns_error_when_query_is_empty
+respects limit parameter clamped to 1–15	code_search_test::respects_limit_parameter_clamped_to_1_15
+passes kind filter to search	code_search_test::passes_kind_filter_to_search
+handles search error gracefully	code_search_test::handles_search_error_gracefully
+restricts a real search to the files the glob names, relative to the project	code_search_test::restricts_a_real_search_to_the_files_the_glob_names_relative_to_the_project
+passes the project root the glob is relative to	code_search_test::passes_the_project_root_the_glob_is_relative_to
+a miss names the pattern and says files outside it were not searched	code_search_test::a_miss_names_the_pattern_and_says_files_outside_it_were_not_searched
+finds the in-scope chunk through the FileVectorStore fallback past 100 chunks	code_search_test::finds_the_in_scope_chunk_through_the_file_vector_store_fallback_past_100_chunks
+matches a file_pattern with grep_search's case rule on this platform	code_search_test::matches_a_file_pattern_with_grep_searchs_case_rule_on_this_platform
+refuses the file_pattern grep_search refuses, and one too costly to match, saying why	code_search_test::refuses_the_file_pattern_grep_search_refuses_and_one_too_costly_to_match_saying_why
+
+# src/agents/tools/document-text.test.ts
+returns the shown text	document_text_test::returns_the_shown_text
+reads an uncompressed stream too	document_text_test::reads_an_uncompressed_stream_too
+ignores a stream that shows no text	document_text_test::ignores_a_stream_that_shows_no_text
+says nothing rather than guessing for a scanned page	document_text_test::says_nothing_rather_than_guessing_for_a_scanned_page
+unescapes the literals PDF uses	document_text_test::unescapes_the_literals_pdf_uses
+returns the body without the control words	document_text_test::returns_the_body_without_the_control_words
+drops the font table, which is not body text	document_text_test::drops_the_font_table_which_is_not_body_text
+does not half-eat a longer control word that starts the same way	document_text_test::does_not_half_eat_a_longer_control_word_that_starts_the_same_way
+keeps an escaped brace as a brace	document_text_test::keeps_an_escaped_brace_as_a_brace
+leaves plain text exactly as it is	document_text_test::leaves_plain_text_exactly_as_it_is
+refuses a document whose bytes are not the container its name claims	document_text_test::refuses_a_document_whose_bytes_are_not_the_container_its_name_claims
+is case-insensitive about the extension	document_text_test::is_case_insensitive_about_the_extension
+reads every slide of a deck with a gap in the part numbers	document_text_test::reads_every_slide_of_a_deck_with_a_gap_in_the_part_numbers
+orders slides the way the presentation lists them	document_text_test::orders_slides_the_way_the_presentation_lists_them
+does not emit a part the presentation no longer lists	document_text_test::does_not_emit_a_part_the_presentation_no_longer_lists
+keeps the numbers and the row they belong to	document_text_test::keeps_the_numbers_and_the_row_they_belong_to
+reads a workbook that has no string cells at all	document_text_test::reads_a_workbook_that_has_no_string_cells_at_all
+reads inline strings, which streaming writers emit instead of the shared table	document_text_test::reads_inline_strings_which_streaming_writers_emit_instead_of_the_shared_table
+
+# src/agents/tools/docx-text.test.ts
+knows a zip when it sees one	docx_text_test::knows_a_zip_when_it_sees_one
+does not mistake plain text for one	docx_text_test::does_not_mistake_plain_text_for_one
+returns the words a person wrote	docx_text_test::returns_the_words_a_person_wrote
+keeps paragraphs on separate lines	docx_text_test::keeps_paragraphs_on_separate_lines
+turns a tab into a tab, not into nothing	docx_text_test::turns_a_tab_into_a_tab_not_into_nothing
+decodes entities without letting an ampersand re-form one	docx_text_test::decodes_entities_without_letting_an_ampersand_re_form_one
+reports nothing for an archive with no document body	docx_text_test::reports_nothing_for_an_archive_with_no_document_body
+reports nothing rather than throwing on bytes that are not a zip	docx_text_test::reports_nothing_rather_than_throwing_on_bytes_that_are_not_a_zip
+finds the entry it was asked for	docx_text_test::finds_the_entry_it_was_asked_for
+returns nothing for an entry that is not there	docx_text_test::returns_nothing_for_an_entry_that_is_not_there
+
+# src/agents/tools/list-directory-miss.test.ts
+repeats the path back and names what the parent holds	list_directory_miss_test::repeats_the_path_back_and_names_what_the_parent_holds
+still lists a directory that exists	list_directory_miss_test::still_lists_a_directory_that_exists
+
+# src/agents/tools/memory-search.isolation.test.ts
+memory_search isolates users on a real AgentDB (text index) > does not return Alice's conversation or note to Bob, with or without a type filter	memory_search_isolation_test::does_not_return_alices_conversation_or_note_to_bob_with_or_without_a_type_filter_on_a_text_index
+memory_search isolates users on a real AgentDB (text index) > does not return Bob's conversation or note to Alice	memory_search_isolation_test::does_not_return_bobs_conversation_or_note_to_alice_on_a_text_index
+memory_search isolates users on a real AgentDB (text index) > still returns each user's own entries, and the type filter keeps only that type	memory_search_isolation_test::still_returns_each_users_own_entries_and_the_type_filter_keeps_only_that_type_on_a_text_index
+memory_search isolates users on a real AgentDB (text index) > returns a person's conversation from their earlier connection to them, and to no one else	memory_search_isolation_test::returns_a_persons_conversation_from_their_earlier_connection_to_them_and_to_no_one_else_on_a_text_index
+memory_search isolates users on a real AgentDB (vector index) > does not return Alice's conversation or note to Bob, with or without a type filter	memory_search_isolation_test::does_not_return_alices_conversation_or_note_to_bob_with_or_without_a_type_filter_on_a_vector_index
+memory_search isolates users on a real AgentDB (vector index) > does not return Bob's conversation or note to Alice	memory_search_isolation_test::does_not_return_bobs_conversation_or_note_to_alice_on_a_vector_index
+memory_search isolates users on a real AgentDB (vector index) > still returns each user's own entries, and the type filter keeps only that type	memory_search_isolation_test::still_returns_each_users_own_entries_and_the_type_filter_keeps_only_that_type_on_a_vector_index
+memory_search isolates users on a real AgentDB (vector index) > returns a person's conversation from their earlier connection to them, and to no one else	memory_search_isolation_test::returns_a_persons_conversation_from_their_earlier_connection_to_them_and_to_no_one_else_on_a_vector_index
+
+# src/agents/tools/memory-search.test.ts
+returns error when query is empty	memory_search_test::returns_error_when_query_is_empty
+returns no-results message when nothing found	memory_search_test::returns_no_results_message_when_nothing_found
+returns formatted results when memories found	memory_search_test::returns_formatted_results_when_memories_found
+passes type filter to memory manager	memory_search_test::passes_type_filter_to_memory_manager
+scopes the search to the caller's chat and user	memory_search_test::scopes_the_search_to_the_callers_chat_and_user
+narrows a caller with no chat to entries no chat owns, never everyone's	memory_search_test::narrows_a_caller_with_no_chat_to_entries_no_chat_owns_never_everyones
+clamps limit to max 10	memory_search_test::clamps_limit_to_max_10
+clamps limit to min 1	memory_search_test::clamps_limit_to_min_1
+handles memory search failure gracefully	memory_search_test::handles_memory_search_failure_gracefully
+
+# src/agents/tools/rag-index-lease.test.ts
+a full rag_index in a lease indexes the checkout it was copied from, and code_search maps those paths into the lease	rag_index_lease_test::a_full_rag_index_in_a_lease_indexes_the_checkout_it_was_copied_from_and_code_search_maps_those_paths_into_the_lease
+a single-file rag_index in a lease indexes the checkout's copy under the checkout's path, in any spelling of the path	rag_index_lease_test::a_single_file_rag_index_in_a_lease_indexes_the_checkouts_copy_under_the_checkouts_path_in_any_spelling_of_the_path
+a file only the lease has is not indexed, and the tool says why	rag_index_lease_test::a_file_only_the_lease_has_is_not_indexed_and_the_tool_says_why
+a run rooted in the checkout (no lease) indexes it and reports as before	rag_index_lease_test::a_run_rooted_in_the_checkout_no_lease_indexes_it_and_reports_as_before
+
+# src/agents/tools/rag-index.test.ts
+full project indexing returns stats	rag_index_test::full_project_indexing_returns_stats
+single file indexing returns chunk count	rag_index_test::single_file_indexing_returns_chunk_count
+single file unchanged returns 'skipped' message	rag_index_test::single_file_unchanged_returns_skipped_message
+names the real cause when a file has no indexable extension (audited 2026-09-02)	rag_index_test::names_the_real_cause_when_a_file_has_no_indexable_extension_audited_2026_09_02
+says so when a project scan finds no indexable sources at all (audited 2026-09-02)	rag_index_test::says_so_when_a_project_scan_finds_no_indexable_sources_at_all_audited_2026_09_02
+returns error on missing file	rag_index_test::returns_error_on_missing_file
+propagates indexFile errors	rag_index_test::propagates_index_file_errors
+propagates indexProject errors	rag_index_test::propagates_index_project_errors
+
+# src/agents/tools/regex-line-matcher.test.ts
+tests every line from its start, in order, up to the limit	regex_line_matcher_test::tests_every_line_from_its_start_in_order_up_to_the_limit
+rejects an overrunning match with RegexTimeoutError, and a later match gets a fresh worker	regex_line_matcher_test::rejects_an_overrunning_match_with_regex_timeout_error_and_a_later_match_gets_a_fresh_worker
+
+# src/agents/tools/search-glob-containment.test.ts
+glob_search refuses "{.,x}{.,y}/*" and returns nothing outside the root	search_glob_containment_test::glob_search_refuses_dot_x_dot_y_star_and_returns_nothing_outside_the_root
+glob_search refuses "{.,x}{.,y}/*.cs" and returns nothing outside the root	search_glob_containment_test::glob_search_refuses_dot_x_dot_y_star_cs_and_returns_nothing_outside_the_root
+glob_search refuses "{<base>,x}/*" and returns nothing outside the root	search_glob_containment_test::glob_search_refuses_base_x_star_and_returns_nothing_outside_the_root
+an absolute brace alternative lists no system files	search_glob_containment_test::an_absolute_brace_alternative_lists_no_system_files
+grep_search file_pattern "{.,x}{.,y}/*" neither searches nor counts files outside the root	search_glob_containment_test::grep_search_file_pattern_dot_x_dot_y_star_neither_searches_nor_counts_files_outside_the_root
+grep_search file_pattern "{.,x}{.,y}/*.cs" neither searches nor counts files outside the root	search_glob_containment_test::grep_search_file_pattern_dot_x_dot_y_star_cs_neither_searches_nor_counts_files_outside_the_root
+grep_search file_pattern "{<base>,x}/*" neither searches nor counts files outside the root	search_glob_containment_test::grep_search_file_pattern_base_x_star_neither_searches_nor_counts_files_outside_the_root
+glob itself keeps "{.,x}{.,y}/*" inside the root	search_glob_containment_test::glob_itself_keeps_dot_x_dot_y_star_inside_the_root
+glob itself keeps "{.,x}{.,y}/*.cs" inside the root	search_glob_containment_test::glob_itself_keeps_dot_x_dot_y_star_cs_inside_the_root
+glob itself keeps "{<base>,x}/*" inside the root	search_glob_containment_test::glob_itself_keeps_base_x_star_inside_the_root
+glob itself keeps "{/etc,x}/host*" inside the root	search_glob_containment_test::glob_itself_keeps_etc_x_host_star_inside_the_root
+glob itself keeps ".\\./*" inside the root	search_glob_containment_test::glob_itself_keeps_escaped_dot_star_inside_the_root
+glob reads "Assets/.\\./Assets/*.cs" as a '..', and the tools refuse it	search_glob_containment_test::glob_reads_escaped_dot_dot_segment_as_a_parent_and_the_tools_refuse_it
+glob reads "Assets/[.]./Assets/*.cs" as a '..', and the tools refuse it	search_glob_containment_test::glob_reads_class_dot_dot_segment_as_a_parent_and_the_tools_refuse_it
+glob reads "Assets/[\\.]./Assets/*.cs" as a '..', and the tools refuse it	search_glob_containment_test::glob_reads_escaped_class_dot_dot_segment_as_a_parent_and_the_tools_refuse_it
+glob reads "Assets/[.][.]/Assets/*.cs" as a '..', and the tools refuse it	search_glob_containment_test::glob_reads_two_dot_classes_as_a_parent_and_the_tools_refuse_it
+glob reads "Assets/[.-.]./Assets/*.cs" as a '..', and the tools refuse it	search_glob_containment_test::glob_reads_a_dot_range_and_dot_as_a_parent_and_the_tools_refuse_it
+refuses every spelling of '..' that glob walks to the parent	search_glob_containment_test::refuses_every_spelling_of_dot_dot_that_glob_walks_to_the_parent
+glob reads an extglob literally	search_glob_containment_test::glob_reads_an_extglob_literally
+braces that stay inside the project still work	search_glob_containment_test::braces_that_stay_inside_the_project_still_work
+
+# src/agents/tools/search-glob-cost.test.ts
+glob_search refuses "**/*?*?*?*?*?*?*?*?#" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_eight_stars_in_one_segment_without_walking_the_tree_saying_why
+glob_search refuses "**/+(?|??)#" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_an_extglob_without_walking_the_tree_saying_why
+glob_search refuses "**/*?*?*?#{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_too_many_brace_alternatives_without_walking_the_tree_saying_why
+glob_search refuses "**/{+,@}(?|??|???)#" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_an_extglob_assembled_from_braces_without_walking_the_tree_saying_why
+glob_search refuses "**/+{,}(?|??)#" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_an_extglob_around_an_empty_brace_without_walking_the_tree_saying_why
+glob_search refuses "**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/*.{cs,x}" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_repeated_escaped_parents_without_walking_the_tree_saying_why
+glob_search refuses "**/[\\.]./**/[\\.]./**/[\\.]./**/[\\.]./**/*.cs" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_repeated_escaped_class_parents_without_walking_the_tree_saying_why
+glob_search refuses "**/[.][.]/**/[.][.]/**/[.][.]/**/[.][.]/**/*.cs" without walking the tree, saying why	search_glob_cost_test::glob_search_refuses_repeated_two_class_parents_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/*?*?*?*?*?*?*?*?#" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_eight_stars_in_one_segment_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/+(?|??)#" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_an_extglob_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/*?*?*?#{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}{a},b}" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_too_many_brace_alternatives_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/{+,@}(?|??|???)#" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_an_extglob_assembled_from_braces_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/+{,}(?|??)#" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_an_extglob_around_an_empty_brace_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/**/.\\./a/b/*.{cs,x}" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_repeated_escaped_parents_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/[\\.]./**/[\\.]./**/[\\.]./**/[\\.]./**/*.cs" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_repeated_escaped_class_parents_without_walking_the_tree_saying_why
+grep_search refuses file_pattern "**/[.][.]/**/[.][.]/**/[.][.]/**/[.][.]/**/*.cs" without walking the tree, saying why	search_glob_cost_test::grep_search_refuses_file_pattern_repeated_two_class_parents_without_walking_the_tree_saying_why
+refuses "**/*?*?*?*?#", just past the limits, in both tools	search_glob_cost_test::refuses_four_stars_just_past_the_limits_in_both_tools
+refuses "Assets/**/*?*?*?#/*?*?#", just past the limits, in both tools	search_glob_cost_test::refuses_multi_star_segments_just_past_the_limits_in_both_tools
+refuses "**/{*?*?#0,*?*?#1,*?*?#2,*?*?#3,*?*?#4,*?*?#5,*?*?#6,*?*?#7,*?*?#8}", just past the limits, in both tools	search_glob_cost_test::refuses_nine_two_star_alternatives_just_past_the_limits_in_both_tools
+refuses "**/*?*?*?#{a},b}", just past the limits, in both tools	search_glob_cost_test::refuses_a_brace_doubled_three_star_segment_just_past_the_limits_in_both_tools
+runs the costliest accepted glob "**/*?*?*?#" within a bound	search_glob_cost_test::runs_the_costliest_accepted_glob_of_one_three_star_segment_within_a_bound
+runs the costliest accepted glob "**/{*?*?#0,*?*?#1,*?*?#2,*?*?#3,*?*?#4,*?*?#5,*?*?#6,*?*?#7}" within a bound	search_glob_cost_test::runs_the_costliest_accepted_glob_of_eight_two_star_alternatives_within_a_bound
+still answers ordinary multi-wildcard patterns	search_glob_cost_test::still_answers_ordinary_multi_wildcard_patterns
+
+# src/agents/tools/search-regex-timeout.test.ts
+is stopped with a clear error, and the event loop keeps running meanwhile	search_regex_timeout_test::is_stopped_with_a_clear_error_and_the_event_loop_keeps_running_meanwhile
+is stopped under the default limit of the tool as registered	search_regex_timeout_test::is_stopped_under_the_default_limit_of_the_tool_as_registered
+reports every matching line with its file, line number and trimmed text	search_regex_timeout_test::reports_every_matching_line_with_its_file_line_number_and_trimmed_text
+honours case_sensitive: false	search_regex_timeout_test::honours_case_sensitive_false
+
+# src/agents/tools/search.test.ts
+returns matching files	search_test::returns_matching_files
+returns error when pattern is empty	search_test::glob_search_returns_error_when_pattern_is_empty
+reports when no files found	search_test::reports_when_no_files_found
+truncates results over 50	search_test::truncates_results_over_50
+returns error when pattern is empty	search_test::grep_search_returns_error_when_pattern_is_empty
+returns error for pattern exceeding 500 chars	search_test::returns_error_for_pattern_exceeding_500_chars
+returns error for invalid regex	search_test::returns_error_for_invalid_regex
+finds matches in files	search_test::finds_matches_in_files
+reports no matches	search_test::reports_no_matches
+does not open files larger than 1MB, and says so instead of claiming no matches	search_test::does_not_open_files_larger_than_1mb_and_says_so_instead_of_claiming_no_matches
+names a skipped oversized scene next to a miss in the files it did search	search_test::names_a_skipped_oversized_scene_next_to_a_miss_in_the_files_it_did_search
+names files that failed to read or that the path guard refused, next to found matches too	search_test::names_files_that_failed_to_read_or_that_the_path_guard_refused_next_to_found_matches_too
+says the scan stopped when the match cap is reached	search_test::says_the_scan_stopped_when_the_match_cap_is_reached
+says when every globbed file was skipped by the extension filter	search_test::says_when_every_globbed_file_was_skipped_by_the_extension_filter
+names the skipped files next to a genuine miss	search_test::names_the_skipped_files_next_to_a_genuine_miss
+reports an exact count as exact when the cap is not reached	search_test::reports_an_exact_count_as_exact_when_the_cap_is_not_reached
+lists directory contents sorted dirs first	search_test::lists_directory_contents_sorted_dirs_first
+reports empty directory	search_test::reports_empty_directory
+returns error when path validation fails	search_test::returns_error_when_path_validation_fails
+returns error for non-existent directory	search_test::returns_error_for_non_existent_directory
+uses forward slashes for a Windows match	search_test::uses_forward_slashes_for_a_windows_match
+leaves a POSIX match alone, backslash in a file name included	search_test::leaves_a_posix_match_alone_backslash_in_a_file_name_included
+
+# Not in the original
+the same matcher works before and after a timeout	search_regex_timeout_test::a_worker_line_matcher_works_before_and_after_a_timeout
+the same grep_search tool works on a later call after a timeout	search_regex_timeout_test::a_grep_search_tool_works_on_a_later_call_after_a_timeout
+
+# src/utils/diff-formatter.test.ts
+should format file diff with markdown	left: [W6-01], exercises only left-out code
+should mark new files	left: [W6-01], exercises only left-out code
+should mark deleted files	left: [W6-01], exercises only left-out code
+should mark renamed files	left: [W6-01], exercises only left-out code
+should escape markdown special characters	left: [W6-01], exercises only left-out code
+escapes MarkdownV2 specials without double-escaping or missing dots (L14)	left: [W6-01], exercises only left-out code
+should truncate long diffs	left: [W6-01], exercises only left-out code
+should format batch with summary header	left: [W6-01], exercises only left-out code
+should truncate when exceeding max length	left: [W6-01], exercises only left-out code
+should include ANSI colors	left: [W6-01], exercises only left-out code
+should color additions in green	left: [W6-01], exercises only left-out code
+should color deletions in red	left: [W6-01], exercises only left-out code
+should mark new files with 'A'	left: [W6-01], exercises only left-out code
+should mark deleted files with 'D'	left: [W6-01], exercises only left-out code
+should mark renamed files with 'R'	left: [W6-01], exercises only left-out code
+should include header with separator	left: [W6-01], exercises only left-out code
+should format all files	left: [W6-01], exercises only left-out code
+should format for telegram	left: [W6-01], exercises only left-out code
+should format for cli	left: [W6-01], exercises only left-out code
+should use singular for single file	left: [W6-01], exercises only left-out code
+should route to telegram formatter	left: [W6-01], exercises only left-out code
+should route to cli formatter	left: [W6-01], exercises only left-out code
+should route to appropriate formatter	left: [W6-01], exercises only left-out code
+
+# src/utils/diff-generator.test.ts
+should generate unified diff for file edit	left: [W6-01], exercises only left-out code
+should mark new files correctly	left: [W6-01], exercises only left-out code
+should mark deleted files correctly	left: [W6-01], exercises only left-out code
+should detect rename without content changes	left: [W6-01], exercises only left-out code
+should respect context lines option	left: [W6-01], exercises only left-out code
+should count additions and deletions correctly	left: [W6-01], exercises only left-out code
+should handle multiple hunks	left: [W6-01], exercises only left-out code
+should handle empty diff	left: [W6-01], exercises only left-out code
+should generate diff for multiple files	left: [W6-01], exercises only left-out code
+should include new files in summary	left: [W6-01], exercises only left-out code
+should include deleted files in summary	left: [W6-01], exercises only left-out code
+should calculate totals correctly	left: [W6-01], exercises only left-out code
+should not truncate short diffs	left: [W6-01], exercises only left-out code
+should truncate long diffs	left: [W6-01], exercises only left-out code
+should use default maxLines of 100	left: [W6-01], exercises only left-out code
+should format simple stats	left: [W6-01], exercises only left-out code
+should handle zero deletions	left: [W6-01], exercises only left-out code
+should handle zero additions	left: [W6-01], exercises only left-out code
+should pluralize hunks correctly	left: [W6-01], exercises only left-out code
+should show 'no changes' when empty	left: [W6-01], exercises only left-out code
+should return true for content changes	left: [W6-01], exercises only left-out code
+should return true for new files	left: [W6-01], exercises only left-out code
+should return true for deleted files	left: [W6-01], exercises only left-out code
+should return true for renames	left: [W6-01], exercises only left-out code
+should return false for unchanged files	left: [W6-01], exercises only left-out code
+should identify added and removed text	left: [W6-01], exercises only left-out code
+should handle completely different strings	left: [W6-01], exercises only left-out code
+should handle identical strings	left: [W6-01], exercises only left-out code
+should preserve whitespace	left: [W6-01], exercises only left-out code

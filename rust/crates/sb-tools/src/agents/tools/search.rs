@@ -16,6 +16,7 @@ use sb_js::jsre::RegExp;
 use sb_js::number::{number_to_string, round};
 use sb_js::{JsError, JsString, locale_compare, path, to_lower_case};
 use sb_retrieval::rag::file_pattern::{escapes_glob_root, glob_pattern_problem};
+use sb_rt::start;
 use sb_security::security::path_guard::ValidatePathOptions;
 
 use super::fsx;
@@ -132,7 +133,15 @@ impl IToolBase for GlobSearchTool {
             return Ok(fail(format!("Error: {problem}").as_str()));
         }
 
-        let Ok(matches) = glob_inside_project(&pattern, &context.project_path).await else {
+        let found = {
+            let (pattern, project) = (pattern.clone(), context.project_path.clone());
+            start(async move {
+                glob_inside_project(&pattern, &project)
+                    .await
+                    .map_err(|_| ())
+            })
+        };
+        let Ok(matches) = found.await else {
             return Ok(fail("Error: search failed"));
         };
 
@@ -190,9 +199,17 @@ struct Asked {
 struct Failed;
 
 async fn scan(asked: &Asked, matcher: &WorkerLineMatcher) -> Result<ToolExecutionResult, Failed> {
-    let files = glob_inside_project(&asked.file_pattern.to_string_lossy(), &asked.project_path)
-        .await
-        .map_err(|_| Failed)?;
+    let (pattern, project) = (
+        asked.file_pattern.to_string_lossy(),
+        asked.project_path.clone(),
+    );
+    let files = start(async move {
+        glob_inside_project(&pattern, &project)
+            .await
+            .map_err(|_| ())
+    })
+    .await
+    .map_err(|()| Failed)?;
 
     let mut results: Vec<String> = Vec::new();
     // Where the scan stopped and how far it got is said in the result.
@@ -458,7 +475,8 @@ impl IToolBase for ListDirectoryTool {
             Err(error) if error.code == "ENOENT" => {
                 // file_read answers a miss with the names beside it; listing a
                 // directory is the same question.
-                let near = nearby_names(&check.full_path).await;
+                let missing = check.full_path.clone();
+                let near = start(async move { nearby_names(&missing).await }).await;
                 return Ok(fail(join(&[
                     &JsString::from("Error: directory not found: "),
                     &shown,
