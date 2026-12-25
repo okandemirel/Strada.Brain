@@ -24,15 +24,13 @@ pub struct SystemZone {
 /// The process's zone, read once: the app never changes `TZ`.
 pub fn system_zone() -> (Option<&'static str>, &'static Zone) {
     static SYSTEM: OnceLock<SystemZone> = OnceLock::new();
-    let system = SYSTEM.get_or_init(|| {
-        let tz = std::env::var("TZ").ok();
-        detect_zone(
-            tz.as_deref(),
-            Path::new("/etc/localtime"),
-            Path::new(ZONEINFO),
-        )
-    });
+    let system = SYSTEM.get_or_init(|| host_zone(std::env::var("TZ").ok().as_deref()));
     (system.id.as_deref(), &system.zone)
+}
+
+/// The zone this machine gives a process whose `TZ` is `tz`.
+pub fn host_zone(tz: Option<&str>) -> SystemZone {
+    detect_zone(tz, Path::new("/etc/localtime"), Path::new(ZONEINFO))
 }
 
 /// The zone of a process whose `TZ` is `tz`, with the link and the zone folder of its machine.
