@@ -32,6 +32,8 @@ impl Target {
 struct State {
     done: Cell<bool>,
     target: RefCell<Option<Target>>,
+    /// The timer of this wait does not count as pending work.
+    unref: Cell<bool>,
 }
 
 #[derive(Clone, Default)]
@@ -50,6 +52,14 @@ impl Wait {
         let old = self.0.target.replace(Some(target));
         drop(old);
         Poll::Pending
+    }
+
+    pub(crate) fn unref(&self) {
+        self.0.unref.set(true);
+    }
+
+    pub(crate) fn is_unref(&self) -> bool {
+        self.0.unref.get()
     }
 
     /// Ends the wait, and says who goes on.
