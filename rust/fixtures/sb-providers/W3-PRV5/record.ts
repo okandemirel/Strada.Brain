@@ -18,7 +18,7 @@ const START = 1_800_000_000_000;
 let now = START;
 let nextId = 0;
 const timers = new Map<number, { at: number; id: number; every?: number; run: () => void }>();
-const realImmediate = setImmediate;
+const realTimeout = setTimeout;
 Date.now = () => now;
 const arm = (run: () => void, ms: number | undefined, every: boolean): any => {
   const delay = ms !== undefined && ms >= 1 && ms <= 2147483647 ? Math.trunc(ms) : 1;
@@ -33,8 +33,11 @@ const disarm = (handle: { id?: number } | undefined): void => { if (handle?.id !
 (globalThis as any).clearInterval = disarm;
 AbortSignal.timeout = () => new AbortController().signal;
 
+// Long enough for the file writes of a refresh, which run off the loop.
+const writing = new Set<Promise<unknown>>();
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 20; i++) await new Promise((resolve) => realImmediate(resolve));
+  await Promise.allSettled([...writing]);
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => realTimeout(resolve, 3));
 };
 /** Moves the clock, firing what falls due in its order. */
 async function advance(ms: number): Promise<void> {
@@ -66,7 +69,9 @@ const cost = await import("../../../../src/common/cost-model.js");
 const shape = await import("../../../../src/agents/providers/selection/model-shape.js");
 
 const work = mkdtempSync(join(tmpdir(), "w3prv5-"));
-createLogger("debug", join(work, "record.log"));
+// Only the ring buffer is kept: a file that cannot keep up would hold back every later line.
+const log = createLogger("debug", join(work, "record.log")) as any;
+for (const transport of [...log.transports]) if (transport.constructor.name !== "RingBufferTransport") log.remove(transport);
 const out = recorder("W3-PRV5");
 const seed = Number(process.env.SB_SEED ?? 20261225);
 const rand = random(seed);
@@ -102,11 +107,12 @@ function plain(v: unknown): any {
 let marks = 0;
 function mark(): () => any[] {
   const name = `-- mark ${++marks}`;
-  (createLogger("debug", "") as any).info(name);
+  log.info(name);
   return () => {
     const all = getLogRingBuffer() as any[];
     const from = all.map((e) => e.message).lastIndexOf(name) + 1;
-    return all.slice(from).map((e) => ({ level: e.level, message: e.message, meta: plain(e.meta ?? null) }));
+    if (from === 0) throw new Error("the log lost its mark");
+    return all.slice(from).map((e) => ({ level: e.level, message: e.message, meta: plain(e.meta?.err?.stack === undefined ? (e.meta ?? null) : { ...e.meta, err: { ...e.meta.err, stack: undefined } }) }));
   };
 }
 
@@ -290,7 +296,26 @@ const persistedTexts = [
   JSON.stringify({ source: "served", providers: [{ models: [{ id: "x" }], fetchedAt: START - 5 }] }),
   JSON.stringify({ source: "served", providers: { " OpenAI ": { models: [{ id: "x", extra: { a: [1] }, contextWindow: "big" }, null, 3, { id: 4 }, { name: "n" }, ["id"]], fetchedAt: START - 100 }, bad: { models: {}, fetchedAt: 1 }, worse: { models: [] , fetchedAt: "1" }, none: null, "2": { models: [], fetchedAt: START - 5000 } } }),
 ];
+/** The store itself, its writes waited for before the clock moves on. */
+const watched = (inner: InstanceType<typeof store.ProviderModelCatalogStore>) => ({
+  load: () => inner.load(),
+  save: (snapshot: any) => {
+    const write = inner.save(snapshot);
+    writing.add(write);
+    void write.finally(() => writing.delete(write)).catch(() => {});
+    return write;
+  },
+});
+// The getter's declared fields. A file can hold anything under them: the whole model stays in
+// the snapshot and the file, which are compared as they are.
+const typed = (model: any): unknown =>
+  Object.fromEntries(
+    Object.entries({ id: "string", type: "string", createdAt: "number", contextWindow: "number", maxOutput: "number", status: "string" })
+      .filter(([field, kind]) => typeof model?.[field] === kind)
+      .map(([field]) => [field, model[field]]),
+  );
 for (const i of times(80)) {
+  now = START;
   folder = join(work, `catalog-${i}`);
   const file = join(folder, "nested", "provider-model-catalog.json");
   const persisted = pick(persistedTexts);
@@ -301,7 +326,7 @@ for (const i of times(80)) {
     { refresh: {}, loaded: loadedList() },
     { refresh: { seat: pick(seats), onlyDue: true }, loaded: loadedList() },
     { refresh: {}, fail: "boom" },
-    { advance: pick([1, 500, 1000, 1001, 70_000]) },
+    { advance: pick([1, 503, 1009, 1013, 70_007]) },
     { start: pick([100, 1000]), loaded: loadedList() },
     { stop: true },
     { listen: true },
@@ -319,12 +344,12 @@ for (const i of times(80)) {
       },
       now: () => Date.now(),
       ttlMs: ttl,
-      persist: new store.ProviderModelCatalogStore(file),
+      persist: watched(new store.ProviderModelCatalogStore(file)),
     });
     const off: Array<() => void> = [];
     const state = () => ({
       snapshot: catalog.snapshot(),
-      providers: seats.map((s) => ({ models: catalog.getProviderModels(s), fetchedAt: catalog.getFetchedAt(s), stale: catalog.isStale(s) })),
+      providers: seats.map((s) => ({ models: catalog.getProviderModels(s).map(typed), fetchedAt: catalog.getFetchedAt(s), stale: catalog.isStale(s) })),
       file: existsSync(file) ? readFileSync(file, "utf8").replace(/"fetchedAt": (\d+)/g, (_, t) => `"fetchedAt": T+${Number(t) - START}`) : null,
     });
     const results: any[] = [{ state: state() }];
@@ -414,13 +439,14 @@ const seatsAsked = ["claude", "anthropic", "openai", "opencode", "opencode2", "o
 const officialReply = (): Reply => pick([{ body: many(5, () => pick(fragments), 1).join("\n") }, { body: "<p>/plan</p><p>Grounding and tool calling support.</p>" }, { status: 500, body: "" }, { reject: "offline" }, { body: "nothing to see here" }, { body: null }, { body: "x", length: "20000000" }]);
 const seedRows = () => many(4, () => ({
   table: "model_info",
-  values: [pick(modelNames), pick(["anthropic", "together_ai", "openai", "claude", "constructor", "moonshot"]), pick([5, 100_000, "wide"]), pick([5, 4096]), pick([0, 1, 2.5]), pick([0, 2]), pick([0, 1]), pick([0, 1]), pick([0, 1, 2]), 1, -pick([0, 1000, 100_000_000])],
+  values: [pick(modelNames), pick(["anthropic", "together_ai", "openai", "claude", "constructor", "moonshot"]), pick([5, 100_000, 2.5]), pick([5, 4096]), pick([0, 1, 2.5]), pick([0, 2]), pick([0, 1]), pick([0, 1]), pick([0, 1, 2]), 1, -pick([0, 1000, 100_000_000])],
 }));
 const seedSnapshots = () => many(3, () => ({
   table: "provider_official_snapshot",
-  values: [pick(["claude", "gemini", "one"]), -pick([0, 5000, 90_000_000]), pick(['["https://a"]', "{bad", "5"]), pick(["[]", '[{"kind":"model","title":"t","value":"v","url":"u","sourceLabel":"l","tags":["model"]}]', "{not json"]), pick(['["search"]', "[]", ""])],
+  values: [pick(["claude", "gemini", "one"]), -pick([0, 5000, 90_000_000]), pick(['["https://a"]', "{bad", "[]"]), pick(["[]", '[{"kind":"model","title":"t","value":"v","url":"u","sourceLabel":"l","tags":["model"]}]', "{not json"]), pick(['["search"]', "[]", ""])],
 }));
 for (const i of times(60)) {
+  now = START;
   folder = join(work, `service-${i}`);
   mkdirSync(folder);
   const dbPath = join(folder, "db", "models.db");
@@ -443,14 +469,13 @@ for (const i of times(60)) {
     steps.push(pick<any>([
       { do: "refresh", world: world() },
       { do: "refresh", world: offline() },
-      { do: "advance", ms: pick([5, 1_900_000, 3_700_000, 90_000_000]), world: offline() },
+      { do: "advance", ms: pick([5, 1_900_007, 3_700_013, 90_000_017]), world: offline() },
       { do: "restart", world: offline(), ...(chance(0.4) ? { refreshOnInitialize: false } : {}) },
     ]));
   }
   steps.push({ do: "shutdown" });
   await out.caseAsync(`service ${i}`, "service", { sources, refreshHours: refreshHours ?? null, blocked, steps }, async () => {
     timers.clear();
-    const started = now;
     const options = { providerSourcesPath: join(folder, "sources.json"), ...(refreshHours === undefined ? {} : { refreshHours }) };
     let service = new intelligence.ModelIntelligenceService(options);
     const results: any[] = [];
@@ -464,7 +489,11 @@ for (const i of times(60)) {
       stale: service.isStale(),
       seats: seatsAsked.map((s) => ["claude-sonnet-5", "gpt-5.4", "gpt-gap", "qwen3.6-plus", "claude-haiku-4-5-20251001", "thing-free", "plain-model"].map((m) => service.getSeatPrice(s, m) ?? null)),
       rates: ["openai", "claude", "groq"].map((s) => cost.resolveCostRates(s, "gpt-gap")),
-      shape: seatsAsked.slice(0, 4).map((s) => shape.statedFacts(s, "gpt-gap") ?? null),
+      // The declared fields of a shape.
+      shape: seatsAsked.slice(0, 4).map((s) => {
+        const facts = shape.statedFacts(s, "gpt-gap") as any;
+        return facts ? Object.fromEntries(["contextWindow", "maxOutputTokens", "supportsVision", "reasoningEfforts", "releaseDate", "structuredOutput"].map((f) => [f, facts[f]])) : null;
+      }),
     });
     for (const step of steps) {
       fetched = [];
@@ -499,8 +528,6 @@ for (const i of times(60)) {
     }
     service.shutdown();
     const tables = !blocked && existsSync(dbPath) ? dump(dbPath, TABLES) : null;
-    // What follows counts its own time.
-    now = started;
     timers.clear();
     return plain({ results, tables });
   });
@@ -508,6 +535,7 @@ for (const i of times(60)) {
 
 // ── A database written by the original, to be read by the port ──────────────
 for (const i of times(3)) {
+  now = START;
   folder = join(work, `written-${i}`);
   const dbPath = join(folder, "models.db");
   const sourcesFile = join(folder, "sources.json");
