@@ -153,7 +153,9 @@ add("keys of a session", {
     { dispose: true },
   ],
 });
+// On the clock of `clock.ts`: the answer holds the seconds left, which a slow run would lower.
 add("the rate limit", {
+  timed: true,
   net: { [A]: ok() },
   steps: [...Array.from({ length: 62 }, () => act({ action: "get_content" })), act({ action: "get_content" }, "c2")],
 });
