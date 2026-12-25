@@ -94,8 +94,8 @@ const ACTIONS: readonly string[] = [
   "x".repeat(299) + "🧪 and more",
   "y".repeat(285) + "   " + "z".repeat(40),
 ];
-// Its `slice` is not there: formatting throws, and the retrieval with it.
-const THROWS: readonly string[] = [
+// Action payloads whose `output` is not text.
+const NOT_TEXT: readonly string[] = [
   JSON.stringify({ output: 5 }),
   JSON.stringify({ output: true }),
   JSON.stringify({ output: { stdout: "s" } }),
@@ -251,7 +251,7 @@ const TASKS = ["analysis", "code-generation", "refactoring", "debugging", "code-
 pinClock();
 
 // Every action payload, made into an artifact and rendered as an insight.
-for (const [n, action] of [...ACTIONS, ...THROWS].entries()) {
+for (const [n, action] of [...ACTIONS, ...NOT_TEXT].entries()) {
   const it = instinct("a1", { action, triggerPattern: "build fails loader", status: "active", confidence: 0.8, contextConditions: n % 2 ? [condition()] : [] });
   await runCase(`payload ${n}`, [
     ["create", it], ["materializeRaw", it, pick(PATHS)], ["sql", SELECT.artifacts],

@@ -41,6 +41,8 @@ aside.
 | W5-31 (C) | the options of `EmbeddingQueue` | `grep -rn "new EmbeddingQueue" src scripts`: one call, without options. The entry's own grep (`allowedProviderNames\|getSignalForProvider\|maxProviders\|MAX_INITIAL`) hits other modules only, none in `embedding-queue.ts` |
 
 The `randomUUID` the original draws for the left-out proposal is not drawn.
+With the factor columns left out (W5-25), the winner carried by an `instinct:merged` event has no
+`factor*` fields; the original's has the five. No listener of the event was found.
 Without the proposal row, an artifact can be made from an instinct that has no row: the original
 writes the artifact and then throws `FOREIGN KEY constraint failed`. Its one caller outside tests,
 `runEvolution` (learning-pipeline.ts 2022), passes rows it has just read
@@ -76,6 +78,11 @@ original is a plain `fn` that does its work at the call.
 | `seedAllFrameworkConventions` | core; modules and mcp if installed | one tick; three ticks each (they return another async function's promise) |
 | `seedStradaConventions`, `seedInstincts`, the modules and MCP seeds | none | `fn` |
 | `InterventionEngine.logIntervention` | none | `fn` |
+| `InstinctRetriever.recordOutcome` | none | `fn` |
+| `EmbeddingQueue` timer | `void this.flush()` | `detach` of `flush()`; its `.await` is inside the detached task |
+
+`await f()` of an async function is `call(f())` (host.rs: `start(f()).await`); the `.await` in
+`call` is that one await and not another.
 
 ## Proof
 
@@ -115,8 +122,16 @@ code of another unit (`LearningPipeline`, the orchestrator, the context builder)
 
 ## Not done here
 
-- What needs the unported `LearningPipeline`, orchestrator or context builder: two ported cases
-  check less than their originals (noted in `ported-tests.txt`).
+- What needs the unported `LearningPipeline`, orchestrator or context builder. Ported cases that
+  check less than their originals:
+  - "a reaction on an older message...": attribution only, not the alpha and trust credit;
+  - "keys on the clamped text...": the clamp only, `memoryDedupKey` belongs to the context builder;
+  - the per-turn context build goes through a stand-in in the test, without prompt sanitizing;
+  - the route-level owner case writes to storage the row the planner and pipeline would;
+  - the factor cases of the feedback handler and the `onOutcome` order case check the hook only,
+    as the factor writes are left out (W5-25);
+  - the archive root is asked with an environment passed in; the no-argument call has no
+    counterpart.
 - Queue timing was recorded on real timers and replayed on virtual time.
 - macOS was not run.
 
