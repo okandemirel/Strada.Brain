@@ -3,7 +3,7 @@
 //! the same however the system groups or repeats its notices.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::future::poll_fn;
 use std::path::Path;
 use std::rc::{Rc, Weak};
@@ -11,13 +11,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Poll, Waker};
 
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use sb_rt::{Task, set_immediate, set_interval, set_timeout, start};
+use sb_rt::{Task, set_immediate, set_interval, start};
 
 use super::super::node;
+use super::gate::Gate;
 use super::{EventSink, Ignored, WatchBackend, WatchEvent, WatchHandle, WatchOptions};
 
-/// `atomic`: how long an `unlink` is held back when native events are used.
-const ATOMIC_MS: f64 = 100.0;
 /// `fs.watchFile`'s interval when none is given.
 const DEFAULT_POLL_MS: f64 = 5007.0;
 /// macOS delivers a whole tree from one watch; elsewhere each directory has its own.
@@ -86,10 +85,25 @@ fn is_scratch_path(path: &str) -> bool {
     swap || path.ends_with('~') || sublime
 }
 
+/// What a file looked like when it was last read. All zero when it is not there.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Stamp {
+    mtime: f64,
+    size: u64,
+    inode: u64,
+}
+
+/// A name keeps its kind for as long as every reading finds it, whatever takes its place.
 #[derive(Clone, PartialEq)]
 enum Entry {
-    File { mtime: f64, size: u64, inode: u64 },
-    Link { target: String },
+    /// `link` is the target the name last had as a link.
+    File {
+        stamp: Stamp,
+        link: Option<String>,
+    },
+    Link {
+        target: String,
+    },
     Dir,
 }
 
@@ -113,18 +127,34 @@ fn readable(_: &std::fs::Metadata) -> bool {
     true
 }
 
-/// `chokidar`'s test for an event on a file it already has.
-fn counts_as_change(metadata: &std::fs::Metadata) -> bool {
-    let accessed = metadata
+#[cfg(unix)]
+fn atime_ms(metadata: &std::fs::Metadata) -> f64 {
+    use std::os::unix::fs::MetadataExt;
+    metadata.atime() as f64 * 1e3 + metadata.atime_nsec() as f64 / 1e6
+}
+
+#[cfg(not(unix))]
+fn atime_ms(metadata: &std::fs::Metadata) -> f64 {
+    metadata
         .accessed()
         .ok()
         .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0.0, |at| at.as_secs_f64() * 1000.0);
-    accessed == 0.0 || accessed <= node::mtime_ms(metadata)
+        .map_or(0.0, |at| at.as_secs_f64() * 1e3)
 }
 
-fn file_entry(metadata: &std::fs::Metadata) -> Entry {
-    Entry::File {
+/// `chokidar`'s test that not only the time of access changed.
+fn counts_as_change(before: Stamp, metadata: &std::fs::Metadata) -> bool {
+    let (accessed, modified) = (atime_ms(metadata), node::mtime_ms(metadata));
+    accessed == 0.0 || accessed <= modified || modified != before.mtime
+}
+
+/// `setFsWatchFileListener`'s test when polling.
+fn poll_reports(before: Stamp, now: Stamp) -> bool {
+    before != now && (now.size != before.size || now.mtime > before.mtime || now.mtime == 0.0)
+}
+
+fn stamp(metadata: &std::fs::Metadata) -> Stamp {
+    Stamp {
         mtime: node::mtime_ms(metadata),
         size: metadata.len(),
         inode: inode(metadata),
@@ -158,46 +188,46 @@ fn deliver(inbox: &SharedInbox, notice: Option<notify::Result<Event>>) {
 struct Source {
     root: String,
     ignored: Ignored,
-    sink: EventSink,
-    scratch_ignored: bool,
+    gate: Rc<Gate>,
+    polling: bool,
     refusal: Option<(String, String)>,
     watcher: RefCell<Option<RecommendedWatcher>>,
     inbox: SharedInbox,
     /// Directory to entries.
     dirs: RefCell<BTreeMap<String, BTreeMap<String, Entry>>>,
     /// The root when it is not a directory.
-    single: RefCell<Option<Entry>>,
+    single: RefCell<Option<Stamp>>,
+    /// The directories whose watch was refused: a change of theirs is not theirs to notice.
+    refused: RefCell<HashSet<String>>,
+    /// Polling: what each tracked directory looked like.
+    polled: RefCell<HashMap<String, Stamp>>,
+    /// Polling: the root is no longer looked at.
+    lost: Cell<bool>,
+    /// The root was there from the start, so its return is not waited for.
+    began: Cell<bool>,
     live: Cell<bool>,
-    closed: Cell<bool>,
     ticker: RefCell<Option<sb_rt::TimerHandle>>,
 }
 
 impl Source {
     fn emit(&self, event: WatchEvent) {
-        if !self.closed.get() {
-            (self.sink)(event);
-        }
+        self.gate.emit(event);
     }
 
     /// An `add`, `change` or `unlink`: none during the initial scan.
-    fn changed(self: &Rc<Self>, event: WatchEvent) {
-        if !self.live.get() {
-            return;
-        }
-        if self.scratch_ignored && matches!(event, WatchEvent::Unlink(_)) {
-            let source = self.clone();
-            set_timeout(ATOMIC_MS, move || source.emit(event));
-        } else {
-            self.emit(event);
+    fn changed(&self, event: WatchEvent) {
+        if self.live.get() {
+            self.gate.pass(event);
         }
     }
 
     fn skipped(&self, path: &str, is_file: Option<bool>) -> bool {
-        (self.scratch_ignored && is_scratch_path(path)) || (self.ignored)(path, is_file)
+        is_scratch_path(path) || (self.ignored)(path, is_file)
     }
 
     fn watch(&self, path: &str, mode: RecursiveMode) {
         if let Some((code, message)) = self.refusal.clone() {
+            self.refused.borrow_mut().insert(path.to_owned());
             self.emit(WatchEvent::Error {
                 code: Some(code),
                 message,
@@ -210,6 +240,7 @@ impl Source {
             .as_mut()
             .and_then(|watcher| watcher.watch(Path::new(path), mode).err());
         if let Some(error) = failed {
+            self.refused.borrow_mut().insert(path.to_owned());
             self.failed(&error, path);
         }
     }
@@ -242,10 +273,12 @@ impl Source {
     }
 
     /// Drops a directory and everything tracked in it, with an `unlink` for each file.
-    fn forget(self: &Rc<Self>, dir: &str) {
+    fn forget(&self, dir: &str) {
         let Some(entries) = self.dirs.borrow_mut().remove(dir) else {
             return;
         };
+        self.polled.borrow_mut().remove(dir);
+        self.refused.borrow_mut().remove(dir);
         if !RECURSIVE && let Some(watcher) = self.watcher.borrow_mut().as_mut() {
             // The system drops the watch of a removed directory by itself.
             let _ = watcher.unwatch(Path::new(dir));
@@ -254,27 +287,43 @@ impl Source {
             let path = node::join(&[dir, &name]);
             match entry {
                 Entry::Dir => self.forget(&path),
-                _ => self.changed(WatchEvent::Unlink(path)),
+                _ if self.gate.takes_removal(&path) => self.changed(WatchEvent::Unlink(path)),
+                _ => {}
             }
         }
     }
 
-    /// Reads one tracked directory again and reports the difference. Directories that are new
-    /// are added to `found`. `touched` is the path the system named.
-    fn scan(self: &Rc<Self>, dir: &str, touched: Option<&str>, found: &mut Vec<String>) {
-        if !self.dirs.borrow().contains_key(dir) {
-            return;
+    /// Drops a directory that cannot be read, so that its parent finds it again as a new one.
+    fn detach(&self, dir: &str) {
+        self.forget(dir);
+        if let Some(entries) = self.dirs.borrow_mut().get_mut(&node::dirname(dir)) {
+            entries.remove(node::basename(dir));
         }
+    }
+
+    /// A tracked file as it is now: `None` when it is gone. Says whether that is a `change`.
+    fn look(&self, path: &str, before: Stamp, touched: bool) -> Option<(Stamp, bool)> {
+        let metadata = std::fs::metadata(path).ok()?;
+        let now = stamp(&metadata);
+        let differs = if self.polling {
+            poll_reports(before, now)
+        } else {
+            touched || before != now
+        };
+        Some((now, differs && counts_as_change(before, &metadata)))
+    }
+
+    /// Reads one tracked directory again and reports the difference. Directories that are new
+    /// are added to `found`. `touched` are the paths the system named.
+    fn scan(&self, dir: &str, touched: &[String], found: &mut Vec<String>) {
+        let Some(previous) = self.dirs.borrow().get(dir).cloned() else {
+            return;
+        };
         let listing = match std::fs::read_dir(dir) {
             Ok(listing) => listing,
             Err(error) => {
-                if error.kind() == std::io::ErrorKind::PermissionDenied {
-                    self.emit(WatchEvent::Error {
-                        code: Some("EACCES".to_owned()),
-                        message: format!("EACCES: permission denied, scandir '{dir}'"),
-                    });
-                } else {
-                    self.forget(dir);
+                if error.kind() != std::io::ErrorKind::PermissionDenied || !previous.is_empty() {
+                    self.detach(dir);
                 }
                 return;
             }
@@ -287,7 +336,6 @@ impl Source {
 
         let mut current = BTreeMap::new();
         let mut events = Vec::new();
-        let previous = self.dirs.borrow().get(dir).cloned().unwrap_or_default();
         for name in names {
             let path = node::join(&[dir, &name]);
             let Ok(metadata) = std::fs::symlink_metadata(&path) else {
@@ -297,47 +345,91 @@ impl Source {
             if self.skipped(&path, Some(metadata.is_file())) {
                 continue;
             }
-            let entry = if kind.is_symlink() {
-                match node::realpath(&path) {
-                    Ok(target) => Entry::Link { target },
-                    Err(_) => continue,
-                }
-            } else if kind.is_dir() {
-                Entry::Dir
-            } else if readable(&metadata) {
-                file_entry(&metadata)
+            let target = if kind.is_symlink() {
+                node::realpath(&path).ok()
             } else {
-                continue;
+                None
             };
-            match previous.get(&name) {
-                None if entry == Entry::Dir => found.push(path.clone()),
-                None => events.push(WatchEvent::Add(path.clone())),
-                Some(before) if *before != entry => match (before, &entry) {
-                    (Entry::Dir, Entry::Dir) => {}
-                    (Entry::Dir, _) => events.push(WatchEvent::Add(path.clone())),
-                    (_, Entry::Dir) => {
-                        events.push(WatchEvent::Unlink(path.clone()));
-                        found.push(path.clone());
-                    }
-                    _ => events.push(WatchEvent::Change(path.clone())),
-                },
-                Some(Entry::File { .. })
-                    if touched == Some(path.as_str()) && counts_as_change(&metadata) =>
-                {
-                    events.push(WatchEvent::Change(path.clone()));
+            let entry = match previous.get(&name).cloned() {
+                None if kind.is_symlink() => {
+                    let Some(target) = target else { continue };
+                    // Links are reported during the initial scan too.
+                    self.gate.pass(WatchEvent::Add(path.clone()));
+                    Entry::Link { target }
                 }
-                Some(_) => {}
-            }
+                None if kind.is_dir() => {
+                    found.push(path.clone());
+                    Entry::Dir
+                }
+                None if readable(&metadata) => {
+                    events.push(WatchEvent::Add(path.clone()));
+                    Entry::File {
+                        stamp: stamp(&metadata),
+                        link: None,
+                    }
+                }
+                None => continue,
+                Some(Entry::Dir) if kind.is_dir() || self.polling => Entry::Dir,
+                Some(Entry::Dir) => {
+                    let entry = match target {
+                        Some(target) => Entry::Link { target },
+                        None if readable(&metadata) && !kind.is_symlink() => Entry::File {
+                            stamp: stamp(&metadata),
+                            link: None,
+                        },
+                        None => continue,
+                    };
+                    events.push(WatchEvent::Add(path.clone()));
+                    entry
+                }
+                Some(Entry::Link { target: before }) => {
+                    if kind.is_file() && !readable(&metadata) {
+                        continue;
+                    }
+                    let now = target.unwrap_or_else(|| before.clone());
+                    if now != before {
+                        events.push(WatchEvent::Change(path.clone()));
+                    }
+                    Entry::Link { target: now }
+                }
+                Some(Entry::File {
+                    stamp: mut last,
+                    mut link,
+                }) => {
+                    if target.is_some() && target != link {
+                        link = target;
+                        events.push(WatchEvent::Change(path.clone()));
+                    }
+                    if !self.polling {
+                        let Some((now, change)) = self.look(&path, last, touched.contains(&path))
+                        else {
+                            continue;
+                        };
+                        last = now;
+                        if change {
+                            events.push(WatchEvent::Change(path.clone()));
+                        }
+                    }
+                    if kind.is_file() && !readable(&metadata) {
+                        continue;
+                    }
+                    Entry::File { stamp: last, link }
+                }
+            };
             current.insert(name, entry);
         }
         let mut gone_dirs = Vec::new();
-        for (name, before) in &previous {
-            let path = node::join(&[dir, name]);
-            let after = current.get(name);
-            if *before == Entry::Dir && after != Some(&Entry::Dir) {
+        for (name, before) in previous {
+            let path = node::join(&[dir, &name]);
+            let after = current.get(&name);
+            if before == Entry::Dir && after != Some(&Entry::Dir) {
                 gone_dirs.push(path);
             } else if after.is_none() {
-                events.push(WatchEvent::Unlink(path));
+                if self.gate.takes_removal(&path) {
+                    events.push(WatchEvent::Unlink(path));
+                } else {
+                    current.insert(name, before);
+                }
             }
         }
         self.dirs.borrow_mut().insert(dir.to_owned(), current);
@@ -351,24 +443,27 @@ impl Source {
 
     /// Starts tracking a directory: the watch is set before the reading, so nothing falls
     /// between the two.
-    fn adopt(self: &Rc<Self>, dir: &str, found: &mut Vec<String>) {
+    fn adopt(&self, dir: &str, found: &mut Vec<String>) {
         self.dirs
             .borrow_mut()
             .insert(dir.to_owned(), BTreeMap::new());
-        if !RECURSIVE {
+        if self.polling {
+            let now = std::fs::metadata(dir).map_or(Stamp::default(), |m| stamp(&m));
+            self.polled.borrow_mut().insert(dir.to_owned(), now);
+        } else if !RECURSIVE {
             self.watch(dir, RecursiveMode::NonRecursive);
         }
-        self.scan(dir, None, found);
+        self.scan(dir, &[], found);
     }
 
-    fn adopt_all(self: &Rc<Self>, mut found: Vec<String>) {
+    fn adopt_all(&self, mut found: Vec<String>) {
         while let Some(dir) = found.pop() {
             self.adopt(&dir, &mut found);
         }
     }
 
     /// Looks at the root itself, which may appear, go or change its kind.
-    fn refresh_root(self: &Rc<Self>, touched: bool) {
+    fn refresh_root(&self, touched: bool) {
         let metadata = std::fs::symlink_metadata(&self.root).ok();
         let is_dir = metadata.as_ref().is_some_and(|m| m.is_dir());
         if is_dir {
@@ -383,68 +478,165 @@ impl Source {
                     self.adopt(&dir, &mut found);
                 }
             }
-        } else {
+        } else if !self.polling {
             self.forget(&self.root);
         }
         let now = metadata
             .as_ref()
             .filter(|m| !m.is_dir() && !self.skipped(&self.root, Some(m.is_file())))
-            .map(file_entry);
-        let before = self.single.replace(now.clone());
+            .map(stamp);
+        let before = self.single.replace(now);
         let root = self.root.clone();
         match (before, now) {
             (None, Some(_)) => self.changed(WatchEvent::Add(root)),
-            (Some(_), None) => self.changed(WatchEvent::Unlink(root)),
-            (Some(before), Some(now))
-                if before != now
-                    || (touched && metadata.as_ref().is_some_and(counts_as_change)) =>
-            {
-                self.changed(WatchEvent::Change(root));
+            (Some(before), None) => {
+                if self.gate.takes_removal(&root) {
+                    self.changed(WatchEvent::Unlink(root));
+                } else {
+                    self.single.replace(Some(before));
+                }
             }
-            _ => {}
+            (Some(before), Some(now)) => {
+                let differs = if self.polling {
+                    poll_reports(before, now)
+                } else {
+                    touched || before != now
+                };
+                if differs && metadata.is_some_and(|m| counts_as_change(before, &m)) {
+                    self.changed(WatchEvent::Change(root));
+                }
+            }
+            (None, None) => {}
         }
     }
 
-    /// The system named `path`.
-    fn notice(self: &Rc<Self>, path: &str) {
-        if path == self.root {
+    /// The system named these paths.
+    fn notice(&self, paths: &[String]) {
+        if paths.contains(&self.root) {
             self.refresh_root(true);
         }
         if !self.dirs.borrow().contains_key(&self.root) {
             return;
         }
-        let mut found = Vec::new();
-        let mut dir = node::dirname(path);
-        while !self.dirs.borrow().contains_key(&dir) && Path::new(&dir).starts_with(&self.root) {
-            dir = node::dirname(&dir);
+        // Each directory once, in the order of its last notice.
+        let mut jobs: Vec<(String, Vec<String>)> = Vec::new();
+        let mut again = |dir: String, touched: Option<&String>| {
+            let at = jobs.iter().position(|(known, _)| *known == dir);
+            let mut job = at.map_or_else(|| (dir, Vec::new()), |at| jobs.remove(at));
+            job.1.extend(touched.cloned());
+            jobs.push(job);
+        };
+        for path in paths {
+            let mut dir = node::dirname(path);
+            while !self.dirs.borrow().contains_key(&dir) && Path::new(&dir).starts_with(&self.root)
+            {
+                dir = node::dirname(&dir);
+            }
+            again(dir, Some(path));
+            if self.dirs.borrow().contains_key(path) && !self.refused.borrow().contains(path) {
+                again(path.clone(), None);
+            }
         }
-        self.scan(&dir, Some(path), &mut found);
-        self.scan(path, None, &mut found);
+        let mut found = Vec::new();
+        for (dir, touched) in jobs {
+            self.scan(&dir, &touched, &mut found);
+        }
         self.adopt_all(found);
     }
 
     /// Reads everything tracked again.
-    fn sweep(self: &Rc<Self>) {
+    fn sweep(&self) {
         self.refresh_root(false);
         let tracked: Vec<String> = self.dirs.borrow().keys().cloned().collect();
         let mut found = Vec::new();
         for dir in tracked {
-            self.scan(&dir, None, &mut found);
+            self.scan(&dir, &[], &mut found);
         }
         self.adopt_all(found);
+    }
+
+    /// One round of polling. A directory is read again only when it changed itself, and each
+    /// file that was tracked before that reading is looked at on its own.
+    fn poll(&self) {
+        if self.lost.get() {
+            return;
+        }
+        self.refresh_root(false);
+        let tracked: Vec<String> = self.dirs.borrow().keys().cloned().collect();
+        let mut found = Vec::new();
+        for dir in tracked {
+            let Some(entries) = self.dirs.borrow().get(&dir).cloned() else {
+                continue;
+            };
+            let now = std::fs::metadata(&dir).map_or(Stamp::default(), |m| stamp(&m));
+            let before = self
+                .polled
+                .borrow_mut()
+                .insert(dir.clone(), now)
+                .unwrap_or_default();
+            if poll_reports(before, now) && now.mtime != 0.0 {
+                self.scan(&dir, &[], &mut found);
+            }
+            for (name, entry) in entries {
+                if let Entry::File { stamp, .. } = entry {
+                    self.poll_file(&dir, &name, stamp);
+                }
+            }
+        }
+        self.adopt_all(found);
+    }
+
+    fn poll_file(&self, dir: &str, name: &str, before: Stamp) {
+        let path = node::join(&[dir, name]);
+        let looked = self.look(&path, before, false);
+        {
+            let mut dirs = self.dirs.borrow_mut();
+            let Some(Entry::File { stamp, .. }) =
+                dirs.get_mut(dir).and_then(|entries| entries.get_mut(name))
+            else {
+                return;
+            };
+            *stamp = looked.map_or(Stamp::default(), |(now, _)| now);
+        }
+        match looked {
+            Some((_, true)) => self.changed(WatchEvent::Change(path)),
+            None if before != Stamp::default() && self.gate.takes_removal(&path) => {
+                if let Some(entries) = self.dirs.borrow_mut().get_mut(dir) {
+                    entries.remove(name);
+                }
+                self.changed(WatchEvent::Unlink(path));
+                self.emptied(dir);
+            }
+            _ => {}
+        }
+    }
+
+    /// A directory whose last entry went is dropped when it cannot be read, and so on upwards.
+    fn emptied(&self, dir: &str) {
+        let mut dir = dir.to_owned();
+        while self.dirs.borrow().get(&dir).is_some_and(BTreeMap::is_empty)
+            && std::fs::read_dir(&dir).is_err()
+        {
+            self.detach(&dir);
+            if dir == self.root {
+                self.lost.set(self.began.get());
+                return;
+            }
+            dir = node::dirname(&dir);
+        }
     }
 
     /// The initial scan, one directory to a turn so that a large tree does not hold the thread.
     async fn initial_scan(self: Rc<Self>, mut found: Vec<String>) {
         while let Some(dir) = found.pop() {
             set_immediate().await;
-            if self.closed.get() {
+            if self.gate.is_closed() {
                 return;
             }
             self.adopt(&dir, &mut found);
         }
         set_immediate().await;
-        if self.closed.get() {
+        if self.gate.is_closed() {
             return;
         }
         self.live.set(true);
@@ -471,22 +663,22 @@ async fn listen(source: Weak<Source>, inbox: SharedInbox) {
         let (Some(notices), Some(source)) = (notices, source.upgrade()) else {
             return;
         };
+        let mut paths = Vec::new();
         for notice in notices {
             match notice {
                 Ok(event) => {
                     if event.need_rescan() {
                         source.sweep();
                     }
-                    if matches!(event.kind, EventKind::Access(_)) {
-                        continue;
-                    }
-                    for path in event.paths {
-                        source.notice(&path.to_string_lossy());
+                    if !matches!(event.kind, EventKind::Access(_)) {
+                        let named = event.paths.iter();
+                        paths.extend(named.map(|path| path.to_string_lossy().into_owned()));
                     }
                 }
                 Err(error) => source.failed(&error, &source.root),
             }
         }
+        source.notice(&paths);
     }
 }
 
@@ -495,7 +687,7 @@ struct Handle(Rc<Source>);
 impl WatchHandle for Handle {
     fn close(&self) -> Task<()> {
         let source = &self.0;
-        source.closed.set(true);
+        source.gate.close();
         if let Some(ticker) = source.ticker.borrow_mut().take() {
             ticker.clear();
         }
@@ -533,24 +725,28 @@ impl WatchBackend for NativeBackend {
         let source = Rc::new(Source {
             root: root.clone(),
             ignored: options.ignored,
-            sink,
-            scratch_ignored: !polling,
+            gate: Gate::new(sink),
+            polling,
             refusal: self.refusal(),
             watcher: RefCell::new(None),
             inbox: inbox.clone(),
             dirs: RefCell::default(),
             single: RefCell::new(None),
+            refused: RefCell::default(),
+            polled: RefCell::default(),
+            lost: Cell::new(false),
+            began: Cell::new(false),
             live: Cell::new(false),
-            closed: Cell::new(false),
             ticker: RefCell::new(None),
         });
         let begin = source.clone();
         drop(start(async move {
             set_immediate().await;
-            if begin.closed.get() {
+            if begin.gate.is_closed() {
                 return;
             }
             let is_dir = std::fs::symlink_metadata(&begin.root).is_ok_and(|m| m.is_dir());
+            begin.began.set(is_dir);
             if !polling {
                 let inbox = begin.inbox.clone();
                 let renamed = resolved_name(&begin.root);
@@ -588,9 +784,13 @@ impl WatchBackend for NativeBackend {
                     if let Some(source) = weak.upgrade()
                         && source.live.get()
                     {
-                        source.sweep();
+                        source.poll();
                     }
                 }));
+                // A root whose folder is missing as well is not waited for.
+                if !is_dir && std::fs::metadata(node::dirname(&begin.root)).is_err() {
+                    begin.lost.set(true);
+                }
             }
             let mut found = Vec::new();
             if is_dir && !begin.skipped(&begin.root, Some(false)) {

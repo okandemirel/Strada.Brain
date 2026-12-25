@@ -504,6 +504,7 @@ fn guess_file_from_unresolved<'a>(
     unresolved_id: &str,
     by_basename: &HashMap<String, &'a str>,
 ) -> Option<&'a str> {
-    let name = unresolved_id.rsplit("::").next().unwrap_or(unresolved_id);
+    // Cut from the left: the tail of `a:::b` is `:b`.
+    let name = unresolved_id.split("::").last().unwrap_or(unresolved_id);
     by_basename.get(&to_lower_case(name)).copied()
 }

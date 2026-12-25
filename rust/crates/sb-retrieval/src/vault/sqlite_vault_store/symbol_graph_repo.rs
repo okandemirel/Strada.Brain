@@ -193,7 +193,9 @@ fn map_edge(row: &Object) -> VaultEdge {
 impl SqliteVaultStore {
     pub fn list_symbols_for_path(&self, path: &str) -> Result<Vec<VaultSymbol>, VaultError> {
         let path = Value::from(path);
-        let rows = self.with(move |s| s.all(Stmt::ListSymbolsByPath, &[path]))?;
+        let rows = self
+            .require(Stmt::ListSymbolsByPath, "all")?
+            .with(move |s| s.all(Stmt::ListSymbolsByPath, &[path]))?;
         Ok(rows.iter().map(map_symbol).collect())
     }
 
@@ -204,19 +206,25 @@ impl SqliteVaultStore {
         limit: Option<f64>,
     ) -> Result<Vec<VaultSymbol>, VaultError> {
         let params = [Value::from(name), Value::Number(limit.unwrap_or(20.0))];
-        let rows = self.with(move |s| s.all(Stmt::FindSymbolsByName, &params))?;
+        let rows = self
+            .require(Stmt::FindSymbolsByName, "all")?
+            .with(move |s| s.all(Stmt::FindSymbolsByName, &params))?;
         Ok(rows.iter().map(map_symbol).collect())
     }
 
     /// Callers through the derived link, or through a target that is the symbol id itself.
     pub fn find_callers_of(&self, symbol_id: &str) -> Result<Vec<VaultEdge>, VaultError> {
         let id = Value::from(symbol_id);
-        let rows = self.with(move |s| s.all(Stmt::FindCallers, &[id.clone(), id]))?;
+        let rows = self
+            .require(Stmt::FindCallers, "all")?
+            .with(move |s| s.all(Stmt::FindCallers, &[id.clone(), id]))?;
         Ok(rows.iter().map(map_edge).collect())
     }
 
     pub fn list_edges(&self) -> Result<Vec<VaultEdge>, VaultError> {
-        let rows = self.with(|s| s.all(Stmt::ListEdgesAll, &[]))?;
+        let rows = self
+            .require(Stmt::ListEdgesAll, "all")?
+            .with(|s| s.all(Stmt::ListEdgesAll, &[]))?;
         Ok(rows.iter().map(map_edge).collect())
     }
 }

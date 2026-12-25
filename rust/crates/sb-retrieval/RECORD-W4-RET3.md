@@ -15,7 +15,7 @@
 | ppr.ts, query-pipeline.ts | 72, 66 | ppr.rs, query_pipeline.rs |
 | embedding-adapter.ts | 186 | embedding_adapter.rs |
 | canvas-generator.ts | 374 | canvas_generator.rs |
-| watcher.ts | 261 | watcher/{mod, native}.rs |
+| watcher.ts | 261 | watcher/{mod, native, gate}.rs |
 | write-hook.ts, symbol-summarizer.ts | 32, 46 | write_hook.rs, symbol_summarizer.rs |
 | vault-registry.ts | 281 | vault_registry.rs (`VaultDirectory`); `VaultInitState` is in sb-contracts |
 
@@ -56,7 +56,7 @@ of an async function. `void f()` is `start` without `.await`.
 | isVaultRootAllowed | resolve root, resolve each allowed | the same |
 | realRelPathInside / assertRealpathInside | Promise.all of two realpaths / one | one ready of both / one |
 | discoverUnityRoots | access per required path | the same |
-| scanIndexableFiles (walk) | readdir per directory, stat per file | the same, as one iterative walk |
+| scanIndexableFiles (walk) | walk and readdir per directory, stat per file | the same, as one iterative walk with a tick where each walk ends |
 | afterWrite | race; void catch | race; started catch |
 | upsertBatch | embed per sub-batch | the same |
 | search (adapter) | embed | the same |
@@ -82,10 +82,18 @@ of a lower crate changed. New dependency of this crate: `notify`.
 
 - The file watcher: `chokidar` is replaced by `watcher/native.rs`, which takes the system's
   notices and reads what happened off a tracked tree. It keeps what the watcher can see of
-  `chokidar`: the `ignored` rule, unfollowed links, unreadable files left out, editors' scratch
-  files and the delayed `unlink` with native events, polling, `CHOKIDAR_USEPOLLING` and
-  `CHOKIDAR_INTERVAL`, errors of a refused watch. The 50 ms throttle of repeated `change` events is
-  not reproduced (the watcher collects paths in a set).
+  `chokidar`: the `ignored` rule, unfollowed links (reported during the initial scan too),
+  unreadable files left out, editors' scratch files, polling and what a poll reports,
+  `CHOKIDAR_USEPOLLING` and `CHOKIDAR_INTERVAL`, errors of a refused watch. `watcher/gate.rs` keeps
+  the delayed `unlink`, the `add` that turns into a `change`, and the limits on repeated `change`
+  events and removals, all with native events and with polling.
+- With native events `chokidar` also has a watch on each file, which follows the inode; here only
+  directories are watched. So these give no event under the watched name: a new hard link to a
+  file, a write through a hard link outside the tree, a write to the target of a link that took a
+  file's place. The original's reading of a directory also takes longer, so names that exist for a
+  few milliseconds only can be reported by one and not by the other.
+- A store row whose number column holds text (written by another program) reads as `NaN`; the
+  original hands the text on.
 - `VaultInitState.error` is a `String` in sb-contracts: where the 200-unit cut splits a surrogate
   pair, the original keeps the half and here it becomes U+FFFD.
 - `Math.max(1, ...counts)` in the canvas throws a `RangeError` past about 120 thousand arguments;
@@ -106,6 +114,12 @@ Held-out inputs, generated after the port with other seeds (`SB_SEED`), all equa
 store 5, 41, 1234; world 3, 77, 500. The test reads another fixture through `SB_W4_RET3_PURE`,
 `_STORE`, `_WORLD`.
 
+An independent check afterwards ran the original `VaultWatcher` with the real `chokidar` and the
+port on the same file operations (116 scenarios; native and polling 100 ms; debounce 20 and
+210 ms) and compared the batches. What it changed has tests in `vault_watcher_test.rs` (last
+section), `watcher/gate.rs`, and the last test of `vault_canvas_test.rs`, `vault_store_test.rs` and
+`vault_discovery_test.rs`.
+
 ## To run again on macOS
 
 The fixtures were recorded on Linux. `tests/vault_watcher_test.rs` (real file system events),
@@ -116,7 +130,8 @@ ones whose behaviour can differ there (FSEvents, letter case, links in temporary
 
 `rust/fixtures/sb-retrieval/W4-RET3/ported-tests.txt` names one Rust test for each of the 203 cases
 of the listed files. Left: the two cases of `vault-registry.test.ts` that only exercise `query()`
-(another unit). The `vault-registry` case that also calls `hasFactory` keeps its rejection
+(another unit). Not in the list: `vault-id-resolution.test.ts` (its first seven cases call
+`VaultRegistry.resolve`) and `watch-inside-dot-dir.test.ts` (reads the text of `watcher.ts`). The `vault-registry` case that also calls `hasFactory` keeps its rejection
 assertion, and `discovery.test.ts` calls `scan_indexable_files(..).files`.
 
 Test-only hooks (feature `test-hooks`): a fixed home folder for redaction, a fixed `realpath`

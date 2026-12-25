@@ -1040,3 +1040,25 @@ fn close_is_idempotent() {
     store.close().unwrap();
     store.close().unwrap();
 }
+
+#[test]
+fn a_store_closed_before_migrate_complains_of_the_statement() {
+    let scratch = Scratch::new();
+    let store = scratch.open();
+    store.close().unwrap();
+    let said = |method: &str| format!("Cannot read properties of null (reading '{method}')");
+    let error = store.upsert_file(&make_file(FOO)).unwrap_err();
+    assert_eq!(error.to_string(), said("run"));
+    let error = store.get_file(FOO).unwrap_err();
+    assert_eq!(error.to_string(), said("get"));
+    let error = store.list_files(None).unwrap_err();
+    assert_eq!(error.to_string(), said("all"));
+    let error = store.list_hnsw_ids_for_path(FOO).unwrap_err();
+    assert_eq!(error.to_string(), said("all"));
+
+    // Once migrated, the connection is what is missing.
+    let (store, _scratch) = migrated();
+    store.close().unwrap();
+    let error = store.get_file(FOO).unwrap_err();
+    assert_eq!(error.to_string(), "The database connection is not open");
+}

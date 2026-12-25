@@ -54,13 +54,17 @@ pub(super) fn write_tag(session: &Session<'_>, path: &str, tag: &str) -> Result<
 
 impl SqliteVaultStore {
     pub fn list_wikilinks(&self) -> Result<Vec<VaultWikilink>, VaultError> {
-        let rows = self.with(|s| s.all(Stmt::ListWikilinksAll, &[]))?;
+        let rows = self
+            .require(Stmt::ListWikilinksAll, "all")?
+            .with(|s| s.all(Stmt::ListWikilinksAll, &[]))?;
         Ok(rows.iter().map(map_wikilink).collect())
     }
 
     pub fn list_wikilinks_to(&self, target: &str) -> Result<Vec<VaultWikilink>, VaultError> {
         let target = Value::from(target);
-        let rows = self.with(move |s| s.all(Stmt::ListWikilinksTo, &[target]))?;
+        let rows = self
+            .require(Stmt::ListWikilinksTo, "all")?
+            .with(move |s| s.all(Stmt::ListWikilinksTo, &[target]))?;
         Ok(rows.iter().map(map_wikilink).collect())
     }
 
@@ -89,18 +93,22 @@ impl SqliteVaultStore {
 
     pub fn upsert_frontmatter(&self, path: &str, key: &str, value: &str) -> Result<(), VaultError> {
         let (path, key, value) = (path.to_owned(), Value::from(key), Value::from(value));
-        self.with(move |s| write_frontmatter(s, &path, key, value))
+        self.require(Stmt::UpsertFrontmatter, "run")?
+            .with(move |s| write_frontmatter(s, &path, key, value))
     }
 
     pub fn delete_frontmatter_by_path(&self, path: &str) -> Result<(), VaultError> {
         let path = Value::from(path);
-        self.with(move |s| s.run(Stmt::DeleteFrontmatterByPath, &[path]).map(|_| ()))
+        self.require(Stmt::DeleteFrontmatterByPath, "run")?
+            .with(move |s| s.run(Stmt::DeleteFrontmatterByPath, &[path]).map(|_| ()))
     }
 
     /// An object, with its keys in the order JavaScript gives them.
     pub fn list_frontmatter_by_path(&self, path: &str) -> Result<Object, VaultError> {
         let path = Value::from(path);
-        let rows = self.with(move |s| s.all(Stmt::ListFrontmatterByPath, &[path]))?;
+        let rows = self
+            .require(Stmt::ListFrontmatterByPath, "all")?
+            .with(move |s| s.all(Stmt::ListFrontmatterByPath, &[path]))?;
         let mut out = Object::new();
         for row in &rows {
             let key = text(row, "key");
@@ -114,23 +122,29 @@ impl SqliteVaultStore {
 
     pub fn upsert_tag(&self, path: &str, tag: &str) -> Result<(), VaultError> {
         let (path, tag) = (path.to_owned(), tag.to_owned());
-        self.with(move |s| write_tag(s, &path, &tag))
+        self.require(Stmt::UpsertTag, "run")?
+            .with(move |s| write_tag(s, &path, &tag))
     }
 
     pub fn delete_tags_by_path(&self, path: &str) -> Result<(), VaultError> {
         let path = Value::from(path);
-        self.with(move |s| s.run(Stmt::DeleteTagsByPath, &[path]).map(|_| ()))
+        self.require(Stmt::DeleteTagsByPath, "run")?
+            .with(move |s| s.run(Stmt::DeleteTagsByPath, &[path]).map(|_| ()))
     }
 
     pub fn list_tags_by_path(&self, path: &str) -> Result<Vec<String>, VaultError> {
         let path = Value::from(path);
-        let rows = self.with(move |s| s.all(Stmt::ListTagsByPath, &[path]))?;
+        let rows = self
+            .require(Stmt::ListTagsByPath, "all")?
+            .with(move |s| s.all(Stmt::ListTagsByPath, &[path]))?;
         Ok(rows.iter().map(|r| text(r, "tag")).collect())
     }
 
     pub fn find_paths_by_tag(&self, tag: &str) -> Result<Vec<String>, VaultError> {
         let tag = Value::from(tag);
-        let rows = self.with(move |s| s.all(Stmt::FindPathsByTag, &[tag]))?;
+        let rows = self
+            .require(Stmt::FindPathsByTag, "all")?
+            .with(move |s| s.all(Stmt::FindPathsByTag, &[tag]))?;
         Ok(rows.iter().map(|r| text(r, "path")).collect())
     }
 }

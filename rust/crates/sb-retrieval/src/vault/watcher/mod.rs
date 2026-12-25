@@ -1,6 +1,7 @@
 //! `watcher.ts`: debounced, batched change notices for one vault root. What `chokidar` does for
 //! the original sits behind [`WatchBackend`]; [`NativeBackend`] is the product's.
 
+mod gate;
 mod native;
 
 use std::cell::{Cell, RefCell};

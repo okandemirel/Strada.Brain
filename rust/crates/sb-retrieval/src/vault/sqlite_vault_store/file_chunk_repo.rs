@@ -65,12 +65,15 @@ pub(super) fn write_chunk(session: &Session<'_>, c: &VaultChunk) -> Result<(), D
 impl SqliteVaultStore {
     pub fn upsert_file(&self, f: &VaultFile) -> Result<(), VaultError> {
         let f = f.clone();
-        self.with(move |s| upsert_file(s, &f))
+        self.require(Stmt::UpsertFile, "run")?
+            .with(move |s| upsert_file(s, &f))
     }
 
     pub fn get_file(&self, path: &str) -> Result<Option<VaultFile>, VaultError> {
         let path = Value::from(path);
-        let row = self.with(move |s| s.get(Stmt::GetFile, &[path]))?;
+        let row = self
+            .require(Stmt::GetFile, "get")?
+            .with(move |s| s.get(Stmt::GetFile, &[path]))?;
         Ok(row.map(|r| map_file(&r)))
     }
 
@@ -84,6 +87,9 @@ impl SqliteVaultStore {
             .iter()
             .map(|l| Value::from(l.as_str()))
             .collect();
+        if langs.is_empty() {
+            self.require(Stmt::ListFilesAll, "all")?;
+        }
         let rows = self.with(move |s| {
             if langs.is_empty() {
                 return s.all(Stmt::ListFilesAll, &[]);
@@ -102,7 +108,9 @@ impl SqliteVaultStore {
 
     pub fn get_chunk(&self, chunk_id: &str) -> Result<Option<VaultChunk>, VaultError> {
         let id = Value::from(chunk_id);
-        let row = self.with(move |s| s.get(Stmt::GetChunk, &[id]))?;
+        let row = self
+            .require(Stmt::GetChunk, "get")?
+            .with(move |s| s.get(Stmt::GetChunk, &[id]))?;
         Ok(row.map(|row| VaultChunk {
             chunk_id: text(&row, "chunk_id"),
             path: text(&row, "path"),
@@ -117,7 +125,9 @@ impl SqliteVaultStore {
     }
 
     pub fn chunk_count(&self) -> Result<f64, VaultError> {
-        let row = self.with(|s| s.get(Stmt::ChunkCount, &[]))?;
+        let row = self
+            .require(Stmt::ChunkCount, "get")?
+            .with(|s| s.get(Stmt::ChunkCount, &[]))?;
         Ok(row.map_or(0.0, |r| number(&r, "n")))
     }
 

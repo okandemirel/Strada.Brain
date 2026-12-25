@@ -74,16 +74,24 @@ struct Session<'a> {
     prepared: &'a AtomicUsize,
 }
 
+/// `this._stmtX!.<method>`: the text of a statement that is prepared.
+fn prepared_sql(
+    prepared: &AtomicUsize,
+    which: Stmt,
+    method: &str,
+) -> Result<&'static str, DbError> {
+    if (which as usize) < prepared.load(Ordering::Relaxed) {
+        Ok(schema_migrations::sql(which))
+    } else {
+        Err(DbError::Type(format!(
+            "Cannot read properties of null (reading '{method}')"
+        )))
+    }
+}
+
 impl Session<'_> {
-    /// `this._stmtX!.<method>`: the text of a statement that is prepared.
     fn stmt(&self, which: Stmt, method: &str) -> Result<&'static str, DbError> {
-        if (which as usize) < self.prepared.load(Ordering::Relaxed) {
-            Ok(schema_migrations::sql(which))
-        } else {
-            Err(DbError::Type(format!(
-                "Cannot read properties of null (reading '{method}')"
-            )))
-        }
+        prepared_sql(self.prepared, which, method)
     }
 
     fn run(&self, which: Stmt, params: &[Value]) -> Result<usize, DbError> {
@@ -170,6 +178,13 @@ impl SqliteVaultStore {
             prepared: Arc::new(AtomicUsize::new(0)),
             closed: Cell::new(false),
         })
+    }
+
+    /// `this._stmtX!.<method>` outside a transaction: the statement is looked up before the
+    /// connection is, so a store that was closed before `migrate` complains of the statement.
+    fn require(&self, which: Stmt, method: &str) -> Result<&Self, VaultError> {
+        prepared_sql(&self.prepared, which, method)?;
+        Ok(self)
     }
 
     /// Runs `job` with the connection on the database thread.

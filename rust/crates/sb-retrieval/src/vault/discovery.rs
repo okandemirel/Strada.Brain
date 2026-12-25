@@ -5,6 +5,8 @@ use std::future::ready;
 
 use sb_contracts::vault::vault_interface::{VaultFile, VaultFileKind, VaultFileLang};
 
+use sb_rt::yield_now;
+
 use super::error::VaultError;
 use super::node;
 use super::path_policy::{
@@ -77,7 +79,8 @@ fn rel_of(root: &str, full: &str) -> String {
 
 pub async fn scan_indexable_files(root: &str) -> IndexableFileScan {
     let mut out = IndexableFileScan::default();
-    // The recursion of `walk` as a list: the entries still to visit of each open directory.
+    // The recursion of `walk` as a list: the entries still to visit of each open directory. The
+    // `await` of each `walk` resumes a tick after it ends.
     let mut open = Vec::new();
     let mut enter = Some(root.to_owned());
     loop {
@@ -91,6 +94,7 @@ pub async fn scan_indexable_files(root: &str) -> IndexableFileScan {
                         out.unreadable
                             .push(if rel.is_empty() { ".".to_owned() } else { rel });
                     }
+                    yield_now().await;
                 }
             }
         }
@@ -99,6 +103,7 @@ pub async fn scan_indexable_files(root: &str) -> IndexableFileScan {
         };
         let Some((name, kind)) = entries.next() else {
             open.pop();
+            yield_now().await;
             continue;
         };
         // Symbolic links are left out, so the walk stays in the tree.

@@ -54,12 +54,15 @@ impl SqliteVaultStore {
             ("dim", Value::Number(dim)),
             ("model", Value::from(model)),
         ]);
-        self.with(move |s| s.run_named(Stmt::UpsertEmbedding, &params).map(|_| ()))
+        self.require(Stmt::UpsertEmbedding, "run")?
+            .with(move |s| s.run_named(Stmt::UpsertEmbedding, &params).map(|_| ()))
     }
 
     pub fn list_hnsw_ids_for_path(&self, path: &str) -> Result<Vec<f64>, VaultError> {
         let path = Value::from(path);
-        let rows = self.with(move |s| s.all(Stmt::ListHnswIdsForPath, &[path]))?;
+        let rows = self
+            .require(Stmt::ListHnswIdsForPath, "all")?
+            .with(move |s| s.all(Stmt::ListHnswIdsForPath, &[path]))?;
         Ok(rows.iter().map(|r| number(r, "hnsw_id")).collect())
     }
 }

@@ -275,3 +275,206 @@ fn watches_indexable_files_only() {
         watcher.stop().await;
     });
 }
+
+// -- the event source, compared with the original on a real file system --------------------------
+
+type Events = Rc<RefCell<Vec<String>>>;
+
+struct Watched {
+    root: TempDir,
+    events: Events,
+    handle: Rc<dyn WatchHandle>,
+}
+
+impl Watched {
+    /// Watches a tree that `build` made, until the source is ready.
+    async fn new(poll: Option<f64>, build: impl FnOnce(&TempDir)) -> Self {
+        let root = TempDir::new().unwrap();
+        build(&root);
+        let events = Events::default();
+        let (log, prefix) = (events.clone(), format!("{}/", root.path()));
+        let sink: EventSink = Rc::new(move |event| {
+            let (kind, path) = match event {
+                WatchEvent::Add(path) => ("add", path),
+                WatchEvent::Change(path) => ("change", path),
+                WatchEvent::Unlink(path) => ("unlink", path),
+                WatchEvent::Ready => ("ready", String::new()),
+                WatchEvent::Error { message, .. } => ("error", message),
+            };
+            let line = format!("{kind} {}", path.replace(&prefix, ""));
+            log.borrow_mut().push(line.trim_end().to_owned());
+        });
+        let options = WatchOptions {
+            use_polling: poll.is_some(),
+            interval: poll,
+            ignored: Rc::new(|_, _| false),
+        };
+        let handle = NativeBackend::new().watch(&root.path(), options, sink);
+        while !events.borrow().iter().any(|e| e == "ready") {
+            sleep(5.0).await;
+        }
+        Watched {
+            root,
+            events,
+            handle,
+        }
+    }
+
+    /// The events since the last call, once they have settled.
+    async fn settled(&self) -> Vec<String> {
+        sleep(300.0).await;
+        let mut events = self.events.take();
+        events.sort();
+        events.dedup();
+        events
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        fs::write(self.root.join(name), text).unwrap();
+    }
+}
+
+impl Drop for Watched {
+    fn drop(&mut self) {
+        drop(self.handle.close());
+    }
+}
+
+const POLL_MS: f64 = 30.0;
+
+/// Sets a file's time of change, in seconds.
+fn set_mtime(path: &str, seconds: u64) {
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
+    let file = fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(at).unwrap();
+}
+
+fn mode(path: &str, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+#[test]
+fn links_are_reported_before_ready_and_a_lost_target_is_no_unlink() {
+    run(async {
+        for poll in [None, Some(POLL_MS)] {
+            let watched = Watched::new(poll, |root| {
+                fs::write(root.join("a.md"), "a").unwrap();
+                fs::write(root.join("t.txt"), "t").unwrap();
+                std::os::unix::fs::symlink("t.txt", root.join("l.md")).unwrap();
+                std::os::unix::fs::symlink("none", root.join("dangling.md")).unwrap();
+            })
+            .await;
+            assert_eq!(*watched.events.borrow(), ["add l.md", "ready"]);
+            watched.settled().await;
+            fs::remove_file(watched.root.join("t.txt")).unwrap();
+            assert_eq!(watched.settled().await, ["unlink t.txt"]);
+        }
+    });
+}
+
+#[test]
+fn a_name_keeps_its_kind_while_every_reading_finds_it() {
+    run(async {
+        let watched = Watched::new(Some(POLL_MS), |root| {
+            fs::write(root.join("a.md"), "a").unwrap();
+            fs::write(root.join("t.md"), "t").unwrap();
+            std::os::unix::fs::symlink("t.md", root.join("l.md")).unwrap();
+        })
+        .await;
+        watched.settled().await;
+        // Both within one turn, so no reading sees the name missing.
+        fs::remove_file(watched.root.join("l.md")).unwrap();
+        watched.write("l.md", "a file now");
+        assert!(watched.settled().await.is_empty());
+        fs::remove_file(watched.root.join("a.md")).unwrap();
+        fs::create_dir(watched.root.join("a.md")).unwrap();
+        watched.write("a.md/i.md", "i");
+        assert_eq!(watched.settled().await, ["change a.md"]);
+        fs::remove_dir_all(watched.root.join("a.md")).unwrap();
+        assert_eq!(watched.settled().await, ["unlink a.md"]);
+    });
+}
+
+#[test]
+fn a_touched_file_that_became_unreadable_changes_and_goes() {
+    run(async {
+        let watched = Watched::new(None, |root| fs::write(root.join("a.md"), "a").unwrap()).await;
+        mode(&watched.root.join("a.md"), 0o000);
+        assert_eq!(
+            watched.settled().await,
+            ["change a.md", "ready", "unlink a.md"]
+        );
+        mode(&watched.root.join("a.md"), 0o644);
+        assert_eq!(watched.settled().await, ["add a.md"]);
+    });
+}
+
+#[test]
+fn polling_leaves_out_scratch_files() {
+    run(async {
+        let watched = Watched::new(Some(POLL_MS), |_| {}).await;
+        watched.settled().await;
+        for name in ["b.md~", ".x.swp", "c.subl.tmp.md", "ok.md"] {
+            watched.write(name, "x");
+        }
+        assert_eq!(watched.settled().await, ["add ok.md"]);
+    });
+}
+
+#[test]
+fn polling_holds_an_unlink_back() {
+    run(async {
+        let watched = Watched::new(Some(POLL_MS), |root| {
+            fs::write(root.join("a.md"), "a").unwrap();
+        })
+        .await;
+        watched.settled().await;
+        fs::rename(watched.root.join("a.md"), watched.root.join("b.md")).unwrap();
+        while watched.events.borrow().is_empty() {
+            sleep(5.0).await;
+        }
+        assert_eq!(*watched.events.borrow(), ["add b.md"]);
+        assert_eq!(watched.settled().await, ["add b.md", "unlink a.md"]);
+    });
+}
+
+#[test]
+fn polling_reports_a_new_size_or_a_later_time_only() {
+    run(async {
+        let watched = Watched::new(Some(POLL_MS), |root| {
+            fs::write(root.join("a.md"), "a").unwrap();
+            set_mtime(&root.join("a.md"), 2_000_000_000);
+        })
+        .await;
+        watched.settled().await;
+        let path = watched.root.join("a.md");
+        set_mtime(&path, 1_900_000_000);
+        assert!(watched.settled().await.is_empty());
+        mode(&path, 0o000);
+        assert!(watched.settled().await.is_empty());
+        mode(&path, 0o644);
+        set_mtime(&path, 1_950_000_000);
+        assert_eq!(watched.settled().await, ["change a.md"]);
+        watched.write("a.md", "longer");
+        set_mtime(&path, 1_000_000_000);
+        assert_eq!(watched.settled().await, ["change a.md"]);
+    });
+}
+
+#[test]
+fn polling_does_not_wait_for_a_root_that_went_with_its_files() {
+    run(async {
+        let watched = Watched::new(Some(POLL_MS), |root| {
+            fs::create_dir(root.join("src")).unwrap();
+            fs::write(root.join("src/a.md"), "a").unwrap();
+        })
+        .await;
+        watched.settled().await;
+        fs::remove_dir_all(watched.root.path()).unwrap();
+        assert_eq!(watched.settled().await, ["unlink src/a.md"]);
+        fs::create_dir(watched.root.path()).unwrap();
+        watched.write("b.md", "b");
+        assert!(watched.settled().await.is_empty());
+    });
+}

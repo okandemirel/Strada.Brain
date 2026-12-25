@@ -250,3 +250,24 @@ fn symbol_graph_group_is_the_full_parent_dir() {
     let canvas = build_canvas(&symbols, &[], &files, &[]);
     assert!(canvas.nodes.iter().all(|n| n.group == "a/b/c"));
 }
+
+// -- found by comparing with the original --------------------------------------------------------
+
+#[test]
+fn an_unresolved_id_is_cut_from_the_left() {
+    let mut symbols: Vec<VaultSymbol> = (0..501).map(|i| symbol(i, "src/a.cs")).collect();
+    symbols.push(symbol(501, "src/b.cs"));
+    let edges = [
+        edge("s0", "csharp::unresolved:::Foo", EdgeKind::Calls),
+        edge("s501", "csharp::unresolved::Foo", EdgeKind::Calls),
+    ];
+    let files = [file("src/a.cs"), file("src/b.cs"), file("lib/Foo.cs")];
+    let canvas = build_canvas(&symbols, &edges, &files, &[]);
+    // The tail of the first id is `:Foo`, which no file is named after.
+    let ends: Vec<_> = canvas
+        .edges
+        .iter()
+        .map(|e| (e.from_node.as_str(), e.to_node.as_str()))
+        .collect();
+    assert_eq!(ends, [("lib/Foo.cs", "src/b.cs")]);
+}
