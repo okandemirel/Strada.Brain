@@ -59,6 +59,11 @@ impl From<DaemonStorageError> for AppError {
         AppError {
             name: error.name().to_owned(),
             message: error.to_string(),
+            code: match &error {
+                DaemonStorageError::Db(e) => e.code().map(str::to_owned),
+                DaemonStorageError::Js(_) => None,
+            },
+            spend: None,
         }
     }
 }
