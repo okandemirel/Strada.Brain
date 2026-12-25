@@ -15,8 +15,8 @@ respects limit	file_memory_manager_test::respects_limit
 returns empty for unrelated query	file_memory_manager_test::returns_empty_for_an_unrelated_query
 returns empty for empty query	file_memory_manager_test::returns_empty_for_an_empty_query
 invalidates cached entry vectors when the corpus grows	file_memory_manager_test::invalidates_cached_entry_vectors_when_the_corpus_grows
-invalidates cached entry vectors when an entry is deleted	file_memory_manager_test::invalidates_cached_entry_vectors_when_an_entry_is_removed
-returns identical results on repeated queries without corpus change	file_memory_manager_test::returns_identical_results_on_repeated_queries_without_corpus_change	(re-pointed: deleteEntry is left out, eviction removes the document)
+invalidates cached entry vectors when an entry is deleted	file_memory_manager_test::invalidates_cached_entry_vectors_when_an_entry_is_removed	(re-pointed: deleteEntry is left out, eviction removes the document)
+returns identical results on repeated queries without corpus change	file_memory_manager_test::returns_identical_results_on_repeated_queries_without_corpus_change
 caches and retrieves analysis	file_memory_manager_test::caches_and_retrieves_analysis
 returns none for different project path	file_memory_manager_test::returns_none_for_a_different_project_path
 returns none when cache is expired	file_memory_manager_test::returns_none_when_the_cache_is_expired

@@ -87,10 +87,7 @@ Each needs a file or a caller the program does not make.
   reads a member of it, the port fails with the same `TypeError`.
 - `analysis.json` with members of `analysis` missing: the original hands out the object as read,
   the port's typed analysis has them empty.
-- `entries` of `memory.json` an object with a huge `length`: the migration's error says
-  "is not a function" where the original says "not iterable".
 - A `chatId` that is no text does not reach a vector chunk's metadata as it was.
-- The log "Starting migration" has no `dryRun` member.
 
 ## On the owner list
 
@@ -98,7 +95,7 @@ Each needs a file or a caller the program does not make.
 
 ## Recording
 
-`rust/fixtures/sb-memory/W5-MEM3/record.ts`: 143 scripted worlds (file backend, adapter over the
+`rust/fixtures/sb-memory/W5-MEM3/record.ts`: 247 scripted worlds (file backend, adapter over the
 real memory, migration), in `cases.json`; the same count from `SB_SEED=7321` in `heldout.json`,
 recorded after the port. Each trace holds results, error texts, the unit's log lines, the
 migration's `storeEntry` calls, stored rows and file contents.
@@ -122,3 +119,29 @@ candidates: `migration.test.ts` "should respect dry run mode", whose option noth
 - An `analysis.json` without `analysis` stored an empty entry; the original's store fails on it,
   with or without an embedding provider.
 - Chat retrieval over a stored entry of no known type succeeded where the original fails.
+
+## Repaired after the check
+
+- `Math.log` in the IDF of `text_index.rs`: the library's logarithm rounds otherwise for 1098 of
+  45150 quotients up to 300, so a score could differ in its last digit. `js_math.rs` computes it
+  as the engine does; none of 482213 inputs differ from Node's.
+- The log "Starting migration" has its `dryRun: false`.
+- `entries` of `memory.json` that is no array but has a large `length`, a number or a text: the
+  warning and the error are the original's ("entriesToMigrate is not iterable").
+- Two ported tests lacked an assertion of the original: the entries saved after a quarantine, and
+  the second entry's `userMessage` in a chat's history.
+
+The recorded worlds are more, and compare more:
+
+- Steps in flight at once (stores, retrievals, saves, shutdowns, migrations of one directory),
+  each started after a number of ticks; for the adapter and the migration the order they come
+  back in is compared, and for the adapter the number of ticks of each call.
+- Steps started by a timer, among the two timers of the file store.
+- Every member of a retrieved entry, also of entries read back from a database whose rows were
+  edited, and all four sort orders.
+- Files with odd times, ids and indexes, and directories where a file is expected.
+
+Two inputs of the recorder were not what callers give: `importance` is now a list, and
+`cases.json` is the recording of the default seed. Not comparable: which save is done first, and
+how many entries the log line of a save counts while a step is in flight, because the port's file
+calls are ready at once.

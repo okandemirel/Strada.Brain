@@ -516,6 +516,140 @@ fn kind_of(entry: &MemoryEntry) -> Value {
     }
 }
 
+/// The members record.ts lists as `whole`: a kept one counts and not its field.
+fn whole(entry: &MemoryEntry) -> Value {
+    let base = &entry.base;
+    let state = base.unified.as_deref();
+    let mut fields = vec![
+        ("type", entry.body.entry_type().map(|t| s(t.as_str()))),
+        ("chatId", base.chat_id.as_deref().map(s)),
+        ("userId", base.user_id.as_deref().map(s)),
+        ("projectId", base.project_id.as_deref().map(s)),
+        ("shared", base.shared.map(Value::Bool)),
+        ("tags", Some(arr(base.tags.iter().map(js).collect()))),
+        ("importance", Some(s(base.importance.as_str()))),
+        ("archived", Some(Value::Bool(base.archived))),
+        ("metadata", Some(Value::Object(base.metadata.clone()))),
+        (
+            "domain",
+            state.and_then(|state| state.domain.as_deref()).map(s),
+        ),
+        ("tier", state.map(|state| s(state.tier.as_str()))),
+    ];
+    let mut version = state.and_then(|state| state.version).map(n);
+    let own = match &entry.body {
+        MemoryEntryBody::Conversation(f) => vec![
+            ("userMessage", Some(js(&f.user_message))),
+            ("assistantMessage", f.assistant_message.as_ref().map(js)),
+            ("turnNumber", f.turn_number.map(n)),
+        ],
+        MemoryEntryBody::Analysis(f) => {
+            version = f.version.as_deref().map(s).or(version);
+            vec![
+                ("projectPath", Some(s(&f.project_path))),
+                ("category", Some(s(f.category.as_str()))),
+                ("analysisVersion", f.analysis_version.as_deref().map(s)),
+            ]
+        }
+        MemoryEntryBody::Note(f) => vec![
+            ("title", f.title.as_ref().map(js)),
+            ("source", Some(js(&f.source))),
+        ],
+        MemoryEntryBody::Error(f) => vec![
+            ("errorCategory", Some(js(&f.error_category))),
+            ("errorCode", f.error_code.as_deref().map(s)),
+            ("location", f.location.as_ref().map(js)),
+            ("resolved", Some(Value::Bool(f.resolved))),
+            ("resolution", f.resolution.as_ref().map(js)),
+        ],
+        MemoryEntryBody::Command(f) => vec![
+            ("command", Some(js(&f.command))),
+            ("workingDirectory", Some(s(&f.working_directory))),
+            ("exitCode", Some(n(f.exit_code))),
+            ("success", Some(Value::Bool(f.success))),
+        ],
+        MemoryEntryBody::Task(f) => vec![
+            ("task", Some(js(&f.task))),
+            ("status", Some(s(f.status.as_str()))),
+            ("parentTaskId", f.parent_task_id.as_deref().map(s)),
+            ("dueDate", f.due_date.map(n)),
+        ],
+        MemoryEntryBody::Project(f) => vec![("source", f.source.as_ref().map(js))],
+        MemoryEntryBody::Other(_) => Vec::new(),
+    };
+    fields.push(("version", version));
+    fields.extend(own);
+    let mut out = Object::new();
+    for (name, field) in fields {
+        let value = base.read_from.get(name).cloned().or(field);
+        if let Some(value) = value.filter(|value| *value != Value::Undefined) {
+            out.insert(name, value);
+        }
+    }
+    Value::Object(out)
+}
+
+type Step = LocalFuture<'static, Result<Value, AppError>>;
+
+/// `together` of record.ts: every step started at once, each after its number of ticks.
+async fn together(
+    steps: &Value,
+    order: Rc<std::cell::RefCell<Vec<Value>>>,
+    run: impl Fn(Value) -> Step + Clone + 'static,
+) -> Value {
+    let started: Vec<_> = items(steps)
+        .iter()
+        .enumerate()
+        .map(|(i, step)| {
+            let (ticks, step) = (num(&items(step)[0]), items(step)[1].clone());
+            let (order, run) = (order.clone(), run.clone());
+            sb_rt::start(async move {
+                for _ in 0..ticks as usize {
+                    sb_rt::yield_now().await;
+                }
+                let op = text(&items(&step)[0]);
+                let result = sb_rt::start(run(step)).await;
+                order.borrow_mut().push(n(i as f64));
+                outcome(&op, result)
+            })
+        })
+        .collect();
+    let mut outcomes = Vec::new();
+    for step in started {
+        outcomes.push(step.await);
+    }
+    arr(outcomes)
+}
+
+/// `await f()` of an `async` function whose arguments are borrowed: its promise takes a tick.
+async fn awaited<T>(call: impl Future<Output = T>) -> T {
+    let value = call.await;
+    sb_rt::yield_now().await;
+    value
+}
+
+/// `ticksOf` of record.ts.
+async fn ticks_of(step: Step) -> Value {
+    let done = Rc::new(std::cell::Cell::new(false));
+    let running = sb_rt::start(step);
+    let (watched, set) = (running.clone(), done.clone());
+    sb_rt::start(async move {
+        let _ = watched.await;
+        set.set(true);
+    });
+    let mut ticks = 0;
+    while !done.get() && ticks < 1000 {
+        sb_rt::yield_now().await;
+        ticks += 1;
+    }
+    let _ = running.await;
+    if ticks < 1000 {
+        n(f64::from(ticks))
+    } else {
+        s("waits")
+    }
+}
+
 // --- inputs -----------------------------------------------------------------------------------
 
 fn conversation_options(v: &Value) -> Option<StoreConversationOptions> {
@@ -540,7 +674,18 @@ fn base_options(v: &Value) -> BaseRetrievalOptions {
                 .map(|t| MemoryEntryType::from(text(t).as_str()))
                 .collect()
         }),
-        importance: get(v, "importance").map(|i| vec![MemoryImportance::from(text(i).as_str())]),
+        importance: get(v, "importance").map(|i| {
+            items(i)
+                .iter()
+                .map(|i| MemoryImportance::from(text(i).as_str()))
+                .collect()
+        }),
+        sort_by: get(v, "sortBy").map(|by| match text(by).as_str() {
+            "newest" => SortOrder::Newest,
+            "oldest" => SortOrder::Oldest,
+            "most_accessed" => SortOrder::MostAccessed,
+            _ => SortOrder::Relevance,
+        }),
         include_archived: opt_flag(v, "includeArchived"),
         scope: get(v, "scope").map(|scope| MemoryScope {
             user_id: opt_text(scope, "userId"),
@@ -639,20 +784,31 @@ fn manager(world: &Value, dir: &str) -> FileMemoryManager {
     FileMemoryManager::new(dir, opt_num(world, "max"))
 }
 
-async fn file_step(
-    memory: &mut FileMemoryManager,
-    world: &Value,
-    dir: &str,
-    op: &str,
-    args: &[Value],
-) -> Result<Value, AppError> {
+#[derive(Clone)]
+struct FileWorld {
+    world: Value,
+    dir: String,
+    memory: Rc<std::cell::RefCell<FileMemoryManager>>,
+    /// What the steps a timer started came to.
+    late: Rc<std::cell::RefCell<Vec<Value>>>,
+}
+
+fn file_step(at: FileWorld, step: Value) -> Step {
+    Box::pin(run_file_step(at, step))
+}
+
+async fn run_file_step(at: FileWorld, step: Value) -> Result<Value, AppError> {
+    let (op, args) = items(&step).split_first().unwrap();
+    let dir = at.dir.as_str();
+    let memory = at.memory.borrow().clone();
     let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Null);
     let mut value = Value::Null;
-    match op {
+    match text(op).as_str() {
         "init" => memory.initialize().await??,
         "shutdown" => memory.shutdown().await??,
         "reopen" => {
-            *memory = manager(world, dir);
+            let memory = manager(&at.world, dir);
+            *at.memory.borrow_mut() = memory.clone();
             memory.initialize().await??;
         }
         "store" => {
@@ -674,6 +830,7 @@ async fn file_step(
                         kind_of(&r.entry),
                         js(&r.entry.base.content),
                         n(r.score),
+                        whole(&r.entry),
                     ])
                 })
                 .collect());
@@ -701,6 +858,21 @@ async fn file_step(
         "sleep" => sb_rt::sleep(num(&arg(0))).await,
         "files" => value = arr(files(Path::new(dir), "")),
         "plant" => plant(dir, &arg(0)),
+        "together" => {
+            let of = at.clone();
+            value = together(&arg(0), Rc::default(), move |s| file_step(of.clone(), s)).await;
+        }
+        "at" => {
+            let (of, steps) = (at.clone(), arg(1));
+            sb_rt::set_timeout(num(&arg(0)), move || {
+                sb_rt::start(async move {
+                    let late = of.late.clone();
+                    let found =
+                        together(&steps, Rc::default(), move |s| file_step(of.clone(), s)).await;
+                    late.borrow_mut().push(arr(vec![s("late"), found]));
+                });
+            });
+        }
         other => panic!("no op {other}"),
     }
     Ok(value)
@@ -712,17 +884,31 @@ async fn file_world(world: Value, clock: f64) -> Value {
     std::fs::create_dir_all(&dir).unwrap();
     let mut trace = Vec::new();
     plant(&dir, world.get("files").unwrap());
-    let mut memory = manager(&world, &dir);
+    let at = FileWorld {
+        memory: Rc::new(std::cell::RefCell::new(manager(&world, &dir))),
+        world: world.clone(),
+        dir: dir.clone(),
+        late: Rc::default(),
+    };
     for step in items(world.get("steps").unwrap()) {
-        let (op, args) = items(step).split_first().unwrap();
-        let op = text(op);
-        let at = mark();
-        let result = file_step(&mut memory, &world, &dir, &op, args).await;
+        let op = text(&items(step)[0]);
+        let from = mark();
+        let result = file_step(at.clone(), step.clone()).await;
         settle().await;
-        trace.extend(own_lines(&at));
+        trace.extend(own_lines(&from).into_iter().map(|line| {
+            // A save counts the entries once the disk is done: see record.ts.
+            let save = text(&items(&line)[2]) == "Memory flushed to disk";
+            if save && opt_flag(&world, "inFlight") == Some(true) {
+                arr(items(&line)[..3].to_vec())
+            } else {
+                line
+            }
+        }));
         trace.push(outcome(&op, result));
+        trace.append(&mut at.late.borrow_mut());
     }
-    let _ = memory.shutdown().await;
+    let last = at.memory.borrow().clone();
+    let _ = last.shutdown().await;
     masked(clock, &[&dir], trace)
 }
 
@@ -773,9 +959,9 @@ fn brief<T>(found: &[RetrievalResult<T>], entry: impl Fn(&T) -> Vec<Value>) -> V
             let mut out = entry(&r.entry);
             // The original hands out `undefined` here, the port the entry as stored.
             if out.is_empty() {
-                out.push(s("<unknown>"));
+                return arr(vec![s("<unknown>"), n(r.score)]);
             }
-            out.push(n(r.score));
+            out.insert(out.len() - 1, n(r.score));
             arr(out)
         })
         .collect())
@@ -799,9 +985,15 @@ fn brief_entry(e: &MemoryEntry) -> Vec<Value> {
         s(&e.base.id),
         kind_of(e),
         js(&e.base.content),
-        e.base.chat_id.as_deref().map_or(Value::Null, s),
+        e.base
+            .read_from
+            .get("chatId")
+            .cloned()
+            .or_else(|| e.base.chat_id.as_deref().map(s))
+            .unwrap_or(Value::Null),
         s(e.base.importance.as_str()),
         n(e.base.created_at),
+        whole(e),
     ]
 }
 
@@ -813,36 +1005,103 @@ fn brief_conversation(e: &ConversationMemoryEntry) -> Vec<Value> {
         e.base.chat_id.as_deref().map_or(Value::Null, s),
         s(e.base.importance.as_str()),
         n(e.base.created_at),
+        whole(&e.clone().widen()),
     ]
 }
 
-async fn adapter_step(
-    adapter: &AgentDbAdapter,
-    op: &str,
-    args: &[Value],
-) -> Result<Value, AppError> {
+#[derive(Clone)]
+struct AdapterWorld {
+    world: Value,
+    dir: String,
+    db: Db,
+    adapter: Rc<std::cell::RefCell<AgentDbAdapter>>,
+}
+
+impl AdapterWorld {
+    fn open(world: &Value, dir: &str, db: &Db) -> AgentDbAdapter {
+        AgentDbAdapter::new(AgentDbMemory::new(config_of(world, dir), db.clone()))
+    }
+}
+
+/// Lays members over stored rows: `[row, members of the value, members of the metadata]`.
+fn edit(db: &Db, dir: &str, edits: &Value) {
+    let laid = |under: &Value, over: &Value| {
+        let mut members = sb_js::json::parse(&text(under))
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .clone();
+        for (name, value) in over.as_object().unwrap().iter() {
+            members.insert(name.clone(), value.clone());
+        }
+        s(&sb_js::json::stringify(&Value::Object(members)).unwrap())
+    };
+    let handle = db.open(&format!("{dir}/memory.db")).unwrap();
+    let rows = db
+        .with(&handle, |c| {
+            sb_sqlite::all(
+                c,
+                "SELECT id, value, metadata FROM memories ORDER BY rowid",
+                &[],
+            )
+        })
+        .unwrap();
+    for change in items(edits) {
+        let [at, value, metadata] = items(change) else {
+            panic!("no edit");
+        };
+        let Some(row) = rows.get(num(at) as usize) else {
+            continue;
+        };
+        let given = vec![
+            laid(row.get("value").unwrap(), value),
+            laid(row.get("metadata").unwrap(), metadata),
+            row.get("id").unwrap().clone(),
+        ];
+        db.with(&handle, move |c| {
+            sb_sqlite::run(
+                c,
+                "UPDATE memories SET value = ?, metadata = ? WHERE id = ?",
+                &given,
+            )
+        })
+        .unwrap();
+    }
+    db.close(&handle).unwrap();
+}
+
+fn adapter_step(at: AdapterWorld, step: Value) -> Step {
+    Box::pin(run_adapter_step(at, step))
+}
+
+async fn run_adapter_step(at: AdapterWorld, step: Value) -> Result<Value, AppError> {
+    let (op, args) = items(&step).split_first().unwrap();
+    let adapter = at.adapter.borrow().clone();
     let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Null);
     let mut value = Value::Null;
-    match op {
-        "init" => adapter.initialize().await??,
-        "shutdown" => adapter.shutdown().await??,
+    match text(op).as_str() {
+        "init" => awaited(adapter.initialize()).await??,
+        "shutdown" => awaited(adapter.shutdown()).await??,
+        "reopen" => {
+            awaited(adapter.shutdown()).await??;
+            edit(&at.db, &at.dir, &arg(0));
+            let adapter = AdapterWorld::open(&at.world, &at.dir, &at.db);
+            *at.adapter.borrow_mut() = adapter.clone();
+            awaited(adapter.initialize()).await??;
+        }
         "store" => {
-            adapter
-                .store_conversation(
-                    &text(&arg(0)),
-                    &js_of(&arg(1)),
-                    conversation_options(&arg(2)),
-                )
-                .await??;
+            awaited(adapter.store_conversation(
+                &text(&arg(0)),
+                &js_of(&arg(1)),
+                conversation_options(&arg(2)),
+            ))
+            .await??;
         }
         "seed" => {
-            adapter
-                .get_agentdb_memory()
-                .store_entry(new_entry(&arg(0)))
-                .await?;
+            awaited(adapter.get_agentdb_memory().store_entry(new_entry(&arg(0)))).await?;
         }
         "retrieve" => {
-            let found = adapter.retrieve(retrieval_options(&arg(0))).await??;
+            let found = awaited(adapter.retrieve(retrieval_options(&arg(0)))).await??;
             value = brief(&found, brief_entry);
         }
         "from_chat" => {
@@ -851,23 +1110,17 @@ async fn adapter_step(
                 base: base_options(&options),
                 query: get(&options, "query").map(js_of),
             });
-            let found = adapter
-                .retrieve_from_chat(&text(&arg(0)), options)
-                .await??;
+            let found = awaited(adapter.retrieve_from_chat(&text(&arg(0)), options)).await??;
             value = brief(&found, brief_conversation);
         }
         "cache" => {
             let mut analysis = analysis_from_json(&arg(1));
             analysis.analyzed_at = num(&arg(2));
-            adapter
-                .cache_analysis(analysis, &text(&arg(0)), None)
-                .await??;
+            awaited(adapter.cache_analysis(analysis, &text(&arg(0)), None)).await??;
         }
         "cached" => {
             let max_age = args.get(1).filter(|x| **x != Value::Null).map(num);
-            let found = adapter
-                .get_cached_analysis(&text(&arg(0)), max_age)
-                .await??;
+            let found = awaited(adapter.get_cached_analysis(&text(&arg(0)), max_age)).await??;
             value = found.map_or(Value::Null, |a| n(a.analyzed_at));
         }
         "stats" => {
@@ -877,6 +1130,13 @@ async fn adapter_step(
         }
         "health" => value = health_value(&adapter.get_health()?),
         "advance" => sb_rt::sleep(num(&arg(0))).await,
+        "ticks" => value = ticks_of(adapter_step(at.clone(), arg(0))).await,
+        "together" => {
+            let (of, order) = (at.clone(), Rc::<std::cell::RefCell<Vec<Value>>>::default());
+            let found =
+                together(&arg(0), order.clone(), move |s| adapter_step(of.clone(), s)).await;
+            value = arr(vec![found, arr(order.take())]);
+        }
         other => panic!("no op {other}"),
     }
     Ok(value)
@@ -886,16 +1146,23 @@ async fn adapter_world(world: Value, clock: f64) -> Value {
     let temp = sb_replay::TempDir::new().unwrap();
     let dir = temp.join("world");
     let db = Db::spawn().unwrap();
-    let adapter = AgentDbAdapter::new(AgentDbMemory::new(config_of(&world, &dir), db.clone()));
+    let at = AdapterWorld {
+        adapter: Rc::new(std::cell::RefCell::new(AdapterWorld::open(
+            &world, &dir, &db,
+        ))),
+        world: world.clone(),
+        dir: dir.clone(),
+        db,
+    };
     let mut trace = Vec::new();
     for step in items(world.get("steps").unwrap()) {
-        let (op, args) = items(step).split_first().unwrap();
-        let op = text(op);
-        let result = adapter_step(&adapter, &op, args).await;
+        let op = text(&items(step)[0]);
+        let result = adapter_step(at.clone(), step.clone()).await;
         settle().await;
         trace.push(outcome(&op, result));
     }
-    let _ = adapter.shutdown().await;
+    let last = at.adapter.borrow().clone();
+    let _ = last.shutdown().await;
     masked(clock, &[&dir], trace)
 }
 
@@ -980,6 +1247,66 @@ fn migrator(world: &Value, source: &str, target: &Rc<Target>) -> MemoryMigrator 
     })
 }
 
+#[derive(Clone)]
+struct MigrationWorld {
+    world: Value,
+    source: String,
+    store: String,
+    db: Db,
+    target: Rc<Target>,
+    migrator: Rc<std::cell::RefCell<MemoryMigrator>>,
+}
+
+fn migration_step(at: MigrationWorld, step: Value) -> Step {
+    Box::pin(run_migration_step(at, step))
+}
+
+async fn run_migration_step(at: MigrationWorld, step: Value) -> Result<Value, AppError> {
+    let (op, args) = items(&step).split_first().unwrap();
+    let source = at.source.as_str();
+    let current = at.migrator.borrow().clone();
+    Ok(match text(op).as_str() {
+        "needed" => Value::Bool(MemoryMigrator::is_migration_needed(source)?),
+        "preview" => {
+            let preview = MemoryMigrator::get_migration_preview(source);
+            obj(vec![
+                ("canMigrate", Value::Bool(preview.can_migrate)),
+                ("entryCount", preview.entry_count),
+                ("hasAnalysisCache", Value::Bool(preview.has_analysis_cache)),
+                ("estimatedSizeBytes", n(preview.estimated_size_bytes)),
+            ])
+        }
+        "new" => {
+            *at.migrator.borrow_mut() = migrator(&at.world, source, &at.target);
+            Value::Null
+        }
+        "migrate" => status_value(&awaited(current.migrate()).await),
+        "status" => status_value(&current.get_status()),
+        "auto" => awaited(run_automatic_migration(source, at.target.clone()))
+            .await?
+            .map_or(Value::Null, |status| status_value(&status)),
+        "files" => arr(files(Path::new(source), "")),
+        "rows" => rows(&at.db, &at.store),
+        "plant" => {
+            plant(source, &args[0]);
+            Value::Null
+        }
+        "advance" => {
+            sb_rt::sleep(num(&args[0])).await;
+            Value::Null
+        }
+        "together" => {
+            let (of, order) = (at.clone(), Rc::<std::cell::RefCell<Vec<Value>>>::default());
+            let found = together(&args[0], order.clone(), move |s| {
+                migration_step(of.clone(), s)
+            })
+            .await;
+            arr(vec![found, arr(order.take())])
+        }
+        other => panic!("no op {other}"),
+    })
+}
+
 async fn migration_world(world: Value, clock: f64) -> Value {
     let temp = sb_replay::TempDir::new().unwrap();
     let source = temp.join("source");
@@ -994,51 +1321,23 @@ async fn migration_world(world: Value, clock: f64) -> Value {
         memory: memory.clone(),
         calls: calls.clone(),
     });
-    let mut current = migrator(&world, &source, &target);
+    let at = MigrationWorld {
+        migrator: Rc::new(std::cell::RefCell::new(migrator(&world, &source, &target))),
+        world: world.clone(),
+        source: source.clone(),
+        store: store.clone(),
+        db,
+        target,
+    };
     let mut trace = Vec::new();
     for step in items(world.get("steps").unwrap()) {
-        let (op, args) = items(step).split_first().unwrap();
-        let op = text(op);
-        let at = mark();
+        let op = text(&items(step)[0]);
+        let from = mark();
         calls.borrow_mut().clear();
-        let result: Result<Value, AppError> = async {
-            Ok(match op.as_str() {
-                "needed" => Value::Bool(MemoryMigrator::is_migration_needed(&source)?),
-                "preview" => {
-                    let preview = MemoryMigrator::get_migration_preview(&source);
-                    obj(vec![
-                        ("canMigrate", Value::Bool(preview.can_migrate)),
-                        ("entryCount", preview.entry_count),
-                        ("hasAnalysisCache", Value::Bool(preview.has_analysis_cache)),
-                        ("estimatedSizeBytes", n(preview.estimated_size_bytes)),
-                    ])
-                }
-                "new" => {
-                    current = migrator(&world, &source, &target);
-                    Value::Null
-                }
-                "migrate" => status_value(&current.migrate().await),
-                "status" => status_value(&current.get_status()),
-                "auto" => run_automatic_migration(&source, target.clone())
-                    .await?
-                    .map_or(Value::Null, |status| status_value(&status)),
-                "files" => arr(files(Path::new(&source), "")),
-                "rows" => rows(&db, &store),
-                "plant" => {
-                    plant(&source, &args[0]);
-                    Value::Null
-                }
-                "advance" => {
-                    sb_rt::sleep(num(&args[0])).await;
-                    Value::Null
-                }
-                other => panic!("no op {other}"),
-            })
-        }
-        .await;
+        let result = migration_step(at.clone(), step.clone()).await;
         settle().await;
         trace.extend(calls.borrow().iter().cloned());
-        trace.extend(own_lines(&at));
+        trace.extend(own_lines(&from));
         trace.push(outcome(&op, result));
     }
     let _ = memory.shutdown().await;

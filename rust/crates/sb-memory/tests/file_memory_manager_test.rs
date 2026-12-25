@@ -796,6 +796,9 @@ fn moves_an_unparseable_memory_json_aside() {
         assert_eq!(names.len(), 1);
         let kept = std::fs::read(format!("{dir}/{}", names[0])).unwrap();
         assert_eq!(kept, truncated);
+        let saved = std::fs::read_to_string(format!("{dir}/memory.json")).unwrap();
+        let saved = json::parse(&saved).unwrap();
+        assert_eq!(saved.get("entries").unwrap().as_array().unwrap().len(), 1);
     });
 }
 

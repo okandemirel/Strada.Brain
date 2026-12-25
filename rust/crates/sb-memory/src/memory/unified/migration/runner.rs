@@ -12,6 +12,7 @@ use sb_log::{MetaValue, log};
 use sb_rt::{start, yield_now};
 
 use super::super::agentdb_retrieval::slice_to;
+use super::super::agentdb_sqlite::numeric;
 use super::entry_mapper::{analysis_entry, legacy_entry, text_index};
 use super::legacy_format::{MIGRATION_MARKER, MIGRATION_PROGRESS, read_json};
 use super::migration_ledger::{
@@ -86,7 +87,8 @@ impl MemoryMigrator {
         log!(
             Info,
             "[MemoryMigrator] Starting migration",
-            "sourcePath" => self.source_path()
+            "sourcePath" => self.source_path(),
+            "dryRun" => false
         );
 
         // The source count, for the count validation.
@@ -212,7 +214,7 @@ impl MemoryMigrator {
         );
 
         let max = self.max_entries();
-        let over = length.as_number().is_some_and(|n| n > max);
+        let over = numeric(&length) > max;
         let chosen = if over {
             log!(
                 Warn,
@@ -392,8 +394,11 @@ fn id_text(id: &Value) -> Result<JsString, AppError> {
 
 /// The places of the `max` entries created last, newest first.
 fn newest(entries: &Value, max: f64) -> Result<Vec<usize>, AppError> {
-    let Value::Array(entries) = entries else {
-        return Err(type_error("legacyData.entries.map is not a function"));
+    let entries = match entries {
+        Value::Array(entries) => entries,
+        // Its letters have no time; what fails is what is read of it next.
+        Value::String(_) => return Ok(Vec::new()),
+        _ => return Err(type_error("entriesToMigrate is not iterable")),
     };
     let mut times = Vec::with_capacity(entries.len());
     for (place, entry) in entries.iter().enumerate() {

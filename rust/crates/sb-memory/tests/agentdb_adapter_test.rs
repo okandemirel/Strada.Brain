@@ -690,6 +690,8 @@ fn collects_conversation_entries_across_the_tiers() {
         assert_eq!(conversation_ids(&found), ["mem_101", "mem_100"]);
         let fields = &found[0].entry.body;
         assert_eq!(fields.user_message, JsString::from("Follow-up question"));
+        let fields = &found[1].entry.body;
+        assert_eq!(fields.user_message, JsString::from("How do I deploy?"));
         assert_eq!(mock.calls().len(), 3);
     });
 }
