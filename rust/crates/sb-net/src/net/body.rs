@@ -1,6 +1,7 @@
 //! `Response` and its body stream.
 
 use std::cell::Cell;
+use std::future::Future;
 use std::rc::Rc;
 
 use sb_rt::{Task, start};
@@ -85,26 +86,30 @@ impl Response {
 
     /// `response.arrayBuffer()`.
     pub fn array_buffer(&self) -> Task<Result<Vec<u8>, Thrown>> {
-        let body = self.body.clone();
-        start(async move {
-            let mut all = Vec::new();
-            if let Some(body) = body {
-                let stream = body.consume()?;
-                while let Some(chunk) = stream.read().await? {
-                    all.extend_from_slice(&chunk);
-                }
-            }
-            Ok(all)
-        })
+        start(read_all(self.body.clone()))
     }
 
     /// `response.text()`: UTF-8 with the byte order mark cut.
     pub fn text(&self) -> Task<Result<String, Thrown>> {
-        let bytes = self.array_buffer();
+        let bytes = read_all(self.body.clone());
         start(async move {
             let bytes = bytes.await?;
             let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
             Ok(String::from_utf8_lossy(bytes).into_owned())
         })
+    }
+}
+
+/// The whole body; the body counts as used from the call.
+fn read_all(body: Option<Body>) -> impl Future<Output = Result<Vec<u8>, Thrown>> {
+    let stream = body.map(|body| body.consume());
+    async move {
+        let mut all = Vec::new();
+        if let Some(stream) = stream.transpose()? {
+            while let Some(chunk) = stream.read().await? {
+                all.extend_from_slice(&chunk);
+            }
+        }
+        Ok(all)
     }
 }

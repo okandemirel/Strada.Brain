@@ -50,10 +50,9 @@ fn describe(thrown: &Thrown, depth: u8) -> JsString {
             for key in ["code", "errno", "syscall", "hostname"] {
                 parts.extend(object.get(key).and_then(|v| field(key, v)));
             }
-            cause = match object.get("cause") {
-                None | Some(Value::Null | Value::Undefined) => None,
-                Some(value) => Some(Thrown::Value(value.clone())),
-            };
+            cause = object
+                .get("cause")
+                .map(|value| Thrown::Value(value.clone()));
         }
         Thrown::Value(_) | Thrown::Undefined => {}
     }
@@ -75,7 +74,13 @@ fn describe(thrown: &Thrown, depth: u8) -> JsString {
         });
     }
 
-    if let Some(cause) = cause.filter(|_| depth < 2) {
+    let nothing = |c: &Thrown| {
+        matches!(
+            c,
+            Thrown::Undefined | Thrown::Value(Value::Null | Value::Undefined)
+        )
+    };
+    if let Some(cause) = cause.filter(|c| depth < 2 && !nothing(c)) {
         let mut said: JsString = "caused by ".into();
         said.push(&describe(&cause, depth + 1));
         parts.push(said);

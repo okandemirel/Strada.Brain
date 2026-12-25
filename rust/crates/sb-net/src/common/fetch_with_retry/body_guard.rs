@@ -79,13 +79,21 @@ impl BodyStream for Monitored {
             self.permit.clone(),
             self.state.clone(),
         );
-        start(async move {
-            let chunk = next.await;
+        let read_ahead = move |chunk: &Chunk| {
             let ahead = state.queued.borrow().is_none() && !state.cancelled.get();
             if ahead && matches!(chunk, Ok(Some(_))) {
                 let following = pull(&upstream, &permit, &state);
                 *state.queued.borrow_mut() = Some(following);
             }
+        };
+        // A chunk already read ahead is the reader's at once.
+        if let Some(chunk) = next.peek() {
+            read_ahead(&chunk);
+            return next;
+        }
+        start(async move {
+            let chunk = next.await;
+            read_ahead(&chunk);
             chunk
         })
     }
