@@ -262,7 +262,7 @@ fn no_such_family(error: &std::io::Error) -> bool {
 /// `dns.lookup`: the first address.
 fn lookup(host: &str, port: u16) -> Result<SocketAddr, ListenError> {
     // libuv refuses a name that does not fit its buffer before it asks anybody.
-    let code = if host.len() >= 256 {
+    let code = if sb_js::len16(host) >= 256 {
         "EINVAL"
     } else {
         let found = (host, port).to_socket_addrs().ok();
