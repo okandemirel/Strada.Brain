@@ -83,7 +83,7 @@ was merged in:
 | --- | --- |
 | `cargo fmt --all --check` | clean |
 | `cargo clippy --workspace --all-targets -- -D warnings` | clean |
-| `cargo test --workspace --no-fail-fast` | 1507 passed, 0 failed, 0 ignored |
+| `cargo test --workspace --no-fail-fast` | 1577 passed, 0 failed, 0 ignored |
 
 - Recorded cases: `fixtures/sb-budget/record.ts` runs the original; `cases.json` and `heldout.json`
   (generated after the port, `SB_SEED=553311`) hold 1100 cases each, all equal in `tests/replay.rs`.
@@ -102,3 +102,5 @@ was merged in:
 
 Not checked: macOS; a rollback that fails inside SQLite itself (injected instead).
 
+
+- End: Fri Dec 25 04:00:08 UTC 2026
