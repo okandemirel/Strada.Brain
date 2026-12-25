@@ -131,3 +131,4 @@ cargo test --workspace: 2166 passed, 0 failed. After that run only two tests of 
 On an earlier run, at the first merge, one case of sb-proc's scenario_replay ("scripted run:
 cancel twice as long, no close", a count of 4 for 5) differed; it passed alone and in the next
 full run. sb-proc is as on the base.
+- End: Fri Dec 25 05:52:07 UTC 2026
