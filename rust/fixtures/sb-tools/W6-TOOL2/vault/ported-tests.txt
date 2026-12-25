@@ -1,0 +1,118 @@
+Every test of these test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. The helpers of the counterparts are
+tests/w6t2_vault_support/mod.rs. An `it.each` has one row per case.
+
+# src/agents/tools/vault-graph-explore-tool.test.ts
+returns subgraph when hits match canvas nodes	w6t2_vault_tools_named_test::returns_subgraph_when_hits_match_canvas_nodes
+returns no graph context when canvas is empty	w6t2_vault_tools_named_test::returns_no_graph_context_when_canvas_is_empty
+returns error when no vaults registered	w6t2_vault_write_note_named_test::returns_error_when_no_vaults_registered
+scopes to explicit vaultId	w6t2_vault_tools_named_test::scopes_to_explicit_vault_id
+
+# src/agents/tools/vault-init-tool.test.ts
+reports indexing while the walk runs, and ready once it finishes	w6t2_vault_tools_named_test::reports_indexing_while_the_walk_runs_and_ready_once_it_finishes
+
+# src/agents/tools/vault-search-tool.test.ts
+targets BOTH the project code vault and a registered knowledge vault by default	w6t2_vault_search_named_test::targets_both_the_project_code_vault_and_a_registered_knowledge_vault_by_default
+targets ONLY the project vault when no knowledge vault is registered (regression guard)	w6t2_vault_search_named_test::targets_only_the_project_vault_when_no_knowledge_vault_is_registered_regression_guard
+does not search the project vault twice when it is itself a knowledge vault (dedupe)	w6t2_vault_search_named_test::does_not_search_the_project_vault_twice_when_it_is_itself_a_knowledge_vault_dedupe
+excludes a knowledge vault rooted OUTSIDE the project (sec-H2 scoping)	w6t2_vault_search_named_test::excludes_a_knowledge_vault_rooted_outside_the_project_sec_h2_scoping
+still honours an explicit vaultId (broadening only affects the default)	w6t2_vault_search_named_test::still_honours_an_explicit_vault_id_broadening_only_affects_the_default
+keeps the project knowledge vault when the project path is spelled through a symlink	w6t2_vault_search_named_test::keeps_the_project_knowledge_vault_when_the_project_path_is_spelled_through_a_symlink
+does not list a vault that threw as searched, and names the failure	w6t2_vault_search_named_test::does_not_list_a_vault_that_threw_as_searched_and_names_the_failure
+is an error, not "no hits", when every target vault rejected the query	w6t2_vault_search_named_test::is_an_error_not_no_hits_when_every_target_vault_rejected_the_query
+reports the failed vault next to the surviving hits	w6t2_vault_search_named_test::reports_the_failed_vault_next_to_the_surviving_hits
+says the semantic channel is unavailable instead of reporting an empty index	w6t2_vault_search_named_test::says_the_semantic_channel_is_unavailable_instead_of_reporting_an_empty_index
+still returns semantic hits when a vault does score them	w6t2_vault_search_named_test::still_returns_semantic_hits_when_a_vault_does_score_them
+queries exactly the project vault	w6t2_vault_search_named_test::queries_exactly_the_project_vault
+keeps the merged hits within one budget, best-scored first	w6t2_vault_search_named_test::keeps_the_merged_hits_within_one_budget_best_scored_first
+packs by the chunks' own token counts, so one vault within budget keeps every hit it returned	w6t2_vault_search_named_test::packs_by_the_chunks_own_token_counts_so_one_vault_within_budget_keeps_every_hit_it_returned
+leaves the merged list alone without a budget	w6t2_vault_search_named_test::leaves_the_merged_list_alone_without_a_budget
+says results may be partial while the queried vault is indexing, and stops once it is ready	w6t2_vault_search_named_test::says_results_may_be_partial_while_the_queried_vault_is_indexing_and_stops_once_it_is_ready
+carries the note next to the hits it did find	w6t2_vault_search_named_test::carries_the_note_next_to_the_hits_it_did_find
+
+# src/agents/tools/vault-search-lease.test.ts
+resolves the project vault from the real root, not the lease path	w6t2_vault_search_named_test::resolves_the_project_vault_from_the_real_root_not_the_lease_path
+behaves the same without a lease	w6t2_vault_search_named_test::behaves_the_same_without_a_lease
+still falls back, and says so, when no vault owns the project	w6t2_vault_search_named_test::still_falls_back_and_says_so_when_no_vault_owns_the_project
+puts sourceProjectPath in the tool context even under a lease	left: of the orchestrator, which builds the tool context; no tool of this unit is under test
+
+# src/agents/tools/vault-sync-tool.test.ts
+has name 'vault_sync'	w6t2_vault_tools_named_test::has_name_vault_sync
+has a non-empty description	w6t2_vault_tools_named_test::has_a_non_empty_description
+inputSchema type is 'object'	w6t2_vault_tools_named_test::input_schema_type_is_object
+inputSchema.properties includes 'vaultId'	w6t2_vault_tools_named_test::input_schema_properties_includes_vault_id
+inputSchema requires 'vaultId'	w6t2_vault_tools_named_test::input_schema_requires_vault_id
+returns isError:true when vaultId is missing from input	w6t2_vault_tools_named_test::returns_is_error_true_when_vault_id_is_missing_from_input
+returns isError:true when the vault is not found in the registry	w6t2_vault_tools_named_test::returns_is_error_true_when_the_vault_is_not_found_in_the_registry
+calls vault.sync() and returns a success message with changed count and duration	w6t2_vault_tools_named_test::calls_vault_sync_and_returns_a_success_message_with_changed_count_and_duration
+names the paths whose reindex failed and returns isError	w6t2_vault_tools_named_test::names_the_paths_whose_reindex_failed_and_returns_is_error
+passes the vaultId to the registry resolver	w6t2_vault_tools_named_test::passes_the_vault_id_to_the_registry_resolver
+returns isError:true when vaultId is undefined (coerced from input)	w6t2_vault_tools_named_test::returns_is_error_true_when_vault_id_is_undefined_coerced_from_input
+
+# src/agents/tools/vault-write-note-tool.test.ts
+writes content to a vault	w6t2_vault_write_note_named_test::writes_content_to_a_vault
+refreshes index and canvas after writing when the vault supports it	w6t2_vault_write_note_named_test::refreshes_index_and_canvas_after_writing_when_the_vault_supports_it
+reports a note whose reindex failed as written, with the reindex failure named	w6t2_vault_write_note_named_test::reports_a_note_whose_reindex_failed_as_written_with_the_reindex_failure_named
+returns error when no vaults registered	w6t2_vault_write_note_named_test::returns_error_when_no_vaults_registered
+returns error when path is missing	w6t2_vault_write_note_named_test::returns_error_when_path_is_missing
+scopes to explicit vaultId	w6t2_vault_write_note_named_test::scopes_to_explicit_vault_id
+refuses to write in read-only mode	w6t2_obsidian_named_test::refuses_to_write_in_read_only_mode
+reports vaults that do not support writeFile	w6t2_vault_write_note_named_test::reports_vaults_that_do_not_support_write_file
+
+# src/agents/tools/vault-write-note-framework.test.ts
+never writes into a framework vault, vendored or checked out, nor a vault outside the project	w6t2_vault_write_note_named_test::never_writes_into_a_framework_vault_vendored_or_checked_out_nor_a_vault_outside_the_project
+names why: the framework is read, not written; a vault outside the project is not the project's	w6t2_vault_write_note_named_test::names_why_the_framework_is_read_not_written_a_vault_outside_the_project_is_not_the_project_s
+does not reach a framework package or the manifest's Strada lines through the project's own vault	w6t2_vault_write_note_named_test::does_not_reach_a_framework_package_or_the_manifest_s_strada_lines_through_the_project_s_own_vault
+does not offer a framework vault when no vault owns the project	w6t2_vault_write_note_named_test::does_not_offer_a_framework_vault_when_no_vault_owns_the_project
+still writes a note into the project's vault and its knowledge vault (guard)	w6t2_vault_write_note_named_test::still_writes_a_note_into_the_project_s_vault_and_its_knowledge_vault_guard
+
+# src/agents/tools/vault-write-note-lease.test.ts
+writes into the project vault only, resolved from the real root	w6t2_vault_write_note_named_test::writes_into_the_project_vault_only_resolved_from_the_real_root
+refuses, naming the vaults, when no vault owns the project	w6t2_vault_write_note_named_test::refuses_naming_the_vaults_when_no_vault_owns_the_project
+does not broadcast when only the lease path is known	w6t2_vault_write_note_named_test::does_not_broadcast_when_only_the_lease_path_is_known
+does not take a Strada.Brain vault above the project for the project's	w6t2_vault_write_note_named_test::does_not_take_a_strada_brain_vault_above_the_project_for_the_project_s
+still writes to a vault named explicitly	w6t2_vault_write_note_named_test::still_writes_to_a_vault_named_explicitly
+queries the project vault, not every vault	w6t2_vault_write_note_named_test::queries_the_project_vault_not_every_vault
+
+# src/agents/tools/obsidian-append-tool.test.ts
+appends under a heading when writes are allowed	w6t2_obsidian_named_test::appends_under_a_heading_when_writes_are_allowed
+refuses to write in read-only mode	w6t2_obsidian_named_test::refuses_to_write_in_read_only_mode
+keeps the note's existing content and adds the new line after it	w6t2_obsidian_named_test::keeps_the_note_s_existing_content_and_adds_the_new_line_after_it
+creates the note when it does not exist yet	w6t2_obsidian_named_test::creates_the_note_when_it_does_not_exist_yet
+appends under the heading the input names, not at the end of the note	w6t2_obsidian_named_test::appends_under_the_heading_the_input_names_not_at_the_end_of_the_note
+appends under the heading of a note below the vault root	w6t2_obsidian_named_test::appends_under_the_heading_of_a_note_below_the_vault_root
+reports a heading the note does not have as an error and leaves the note as it was	w6t2_obsidian_named_test::reports_a_heading_the_note_does_not_have_as_an_error_and_leaves_the_note_as_it_was
+reports an append at the end of the note that landed but was not reindexed as appended, not failed	w6t2_obsidian_named_test::reports_an_append_at_the_end_of_the_note_that_landed_but_was_not_reindexed_as_appended_not_failed
+reports an append under a heading that landed but was not reindexed as appended, not failed	w6t2_obsidian_named_test::reports_an_append_under_a_heading_that_landed_but_was_not_reindexed_as_appended_not_failed
+
+# src/agents/tools/obsidian-search-tool.test.ts
+falls back to the local vault index when the Obsidian API is unavailable	w6t2_obsidian_named_test::falls_back_to_the_local_vault_index_when_the_obsidian_api_is_unavailable
+reports fallback failures without throwing the tool call	w6t2_obsidian_named_test::reports_fallback_failures_without_throwing_the_tool_call
+
+# src/vault/vault-id-resolution.test.ts
+accepts the kind when it names exactly one vault	w6t2_vault_tools_named_test::accepts_the_kind_when_it_names_exactly_one_vault
+accepts the kind even when the id is prefixed differently	w6t2_vault_tools_named_test::accepts_the_kind_even_when_the_id_is_prefixed_differently
+accepts an id prefix	w6t2_vault_tools_named_test::accepts_an_id_prefix
+keeps the exact id ahead of a kind that would also match	w6t2_vault_tools_named_test::keeps_the_exact_id_ahead_of_a_kind_that_would_also_match
+refuses to guess between two vaults of the same kind	w6t2_vault_tools_named_test::refuses_to_guess_between_two_vaults_of_the_same_kind
+accepts the name a vault was registered under, when only one vault has it	w6t2_vault_tools_named_test::accepts_the_name_a_vault_was_registered_under_when_only_one_vault_has_it
+still misses when nothing resembles the request	w6t2_vault_tools_named_test::still_misses_when_nothing_resembles_the_request
+names the ids that would have worked	w6t2_vault_tools_named_test::names_the_ids_that_would_have_worked
+says so plainly when there is nothing to offer	w6t2_vault_tools_named_test::says_so_plainly_when_there_is_nothing_to_offer
+resolves the id rather than demanding an exact match	w6t2_vault_tools_named_test::resolves_the_id_rather_than_demanding_an_exact_match
+names the ids that would have worked	w6t2_vault_tools_named_test::every_vault_tool_names_the_ids_that_would_have_worked
+
+# src/agents/multi/workspace-lease-switched.test.ts
+switched to an older branch, over uncommitted work	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+switched to a branch ahead, with a clean project	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+switched to the commit before the one it started from	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+keeps the commits made before the switch on a salvage branch	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+refuses work committed on a branch made from an older one	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+still publishes after a branch of its own	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+still publishes after an amended commit	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+still publishes after a reset and a stash that keep it where it was	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+still publishes after a look at another branch and back	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+git_branch refuses the checkout in a lease, before any file moves	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+git_branch still checks out in the project itself	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+publishes nothing	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+still publishes a commit made on top of the recorded one	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
