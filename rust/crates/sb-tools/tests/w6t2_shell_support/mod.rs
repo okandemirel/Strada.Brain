@@ -239,7 +239,7 @@ pub fn object(properties: Vec<(&str, Value)>) -> Value {
 }
 
 /// Every string of `value` through `change`, which leaves text with lone surrogates whole.
-fn walk(value: &Value, change: &dyn Fn(&str) -> String) -> Value {
+pub fn walk(value: &Value, change: &dyn Fn(&str) -> String) -> Value {
     match value {
         Value::String(s) => Value::String(match s.to_utf8() {
             Some(s) => JsString::from(change(&s).as_str()),
