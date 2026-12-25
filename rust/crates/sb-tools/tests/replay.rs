@@ -35,3 +35,10 @@ fn replay(file: &str) {
 fn recorded_cases_replay() {
     replay("scenarios.json");
 }
+
+/// The answers are the file system's own, one that tells `a` from `A`.
+#[cfg(target_os = "linux")]
+#[test]
+fn recorded_cases_of_a_case_telling_disk_replay() {
+    replay("scenarios.linux.json");
+}

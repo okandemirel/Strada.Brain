@@ -20,6 +20,7 @@ import {
 } from "../../../../src/agents/tools/file-manage.js";
 import { RAGIndexTool } from "../../../../src/agents/tools/rag-index.js";
 import { MemorySearchTool } from "../../../../src/agents/tools/memory-search.js";
+import { registerCheckoutCodeIndex } from "../../../../src/agents/multi/lease-code-index.js";
 
 /** The time every file of a world carries, in milliseconds. */
 export const MTIME = 1_700_000_000_000;
@@ -28,6 +29,8 @@ export const MTIME = 1_700_000_000_000;
 export type Entry = { path: string; text?: string; hex?: string; dir?: true; link?: string; repeat?: number };
 
 export interface Mocks {
+  /** A code index registered for the project, as a checkout has one. */
+  codeIndex?: boolean;
   channel?: { answer: string };
   rag?: { results?: unknown[]; indexed?: number; stats?: unknown; fail?: string };
   memory?: { results?: unknown[]; err?: string; fail?: string; stats?: unknown };
@@ -193,8 +196,15 @@ export async function run(scenario: Scenario): Promise<unknown> {
   mkdirSync(root);
   const log: unknown[] = [];
   const mocks = scenario.mocks ?? {};
+  let unregister: (() => void) | undefined;
   try {
     build(root, scenario.files ?? []);
+    if (mocks.codeIndex) {
+      unregister = registerCheckoutCodeIndex(root, {
+        indexFile: async (path: string, content: string) => (log.push(["indexFile", path, content]), 1),
+        removeFile: async (path: string) => void log.push(["removeFile", path]),
+      });
+    }
     const channel = mocks.channel && {
       requestConfirmation: async (request: any) => {
         // A channel prints `details`, and an array given as `context` arrives as itself; the
@@ -224,6 +234,7 @@ export async function run(scenario: Scenario): Promise<unknown> {
     await new Promise((resolve) => setImmediate(resolve));
     return mask({ ...outcome, calls: JSON.parse(JSON.stringify(log)), tree: tree(root) }, root);
   } finally {
+    unregister?.();
     // A case may leave a folder that refuses reads.
     try { chmodSync(root, 0o755); } catch { /* gone */ }
     rmSync(base, { recursive: true, force: true });

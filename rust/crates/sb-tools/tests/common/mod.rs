@@ -28,6 +28,9 @@ use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
 use sb_js::{JsString, path};
 use sb_tools::agents::tools::*;
+use sb_workspace::agents::multi::lease_code_index::{
+    PublishedCodeIndex, register_checkout_code_index,
+};
 
 /// The time every file of a world carries, in seconds.
 const MTIME: u64 = 1_700_000_000;
@@ -605,6 +608,30 @@ impl IMemoryManager for Memory {
     }
 }
 
+struct Index(Log);
+
+#[async_trait::async_trait(?Send)]
+impl PublishedCodeIndex for Index {
+    async fn index_file(&self, file_path: &str, content: &str) -> Result<(), AppError> {
+        let call = vec![text("indexFile"), text(file_path), text(content)];
+        self.0.borrow_mut().push(array(call));
+        Ok(())
+    }
+    async fn remove_file(&self, file_path: &str) -> Result<(), AppError> {
+        let call = vec![text("removeFile"), text(file_path)];
+        self.0.borrow_mut().push(array(call));
+        Ok(())
+    }
+}
+
+struct Registered(Box<dyn Fn()>);
+
+impl Drop for Registered {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+
 struct Vault {
     given: Value,
     root: String,
@@ -800,6 +827,10 @@ pub async fn run(scenario: Value) -> Value {
 
     let log = Log::default();
     let mocks = get(&scenario, "mocks").cloned().unwrap_or(Value::Null);
+    let _registered = get_bool(&mocks, "codeIndex").then(|| {
+        let index = Rc::new(Index(Rc::clone(&log)));
+        Registered(register_checkout_code_index(&places.root, index))
+    });
     let given = places.unmask(get(&scenario, "context").unwrap_or(&Value::Null));
     let channel = get(&mocks, "channel").map(|c| {
         Rc::new(Chat {

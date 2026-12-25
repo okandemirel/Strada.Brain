@@ -80,7 +80,6 @@ for (const [name, input] of [
   ["miss", { path: "Assets/Data/note.txt" }],
   ["miss elsewhere", { path: "Docs/Player.cs" }],
   ["miss no folder", { path: "Nope/notes.txt" }],
-  ["miss case", { path: "assets/data/NOTES.txt" }],
   ["a folder", { path: "Assets/Data" }],
   ["escape", { path: "../x.txt" }],
   ["sensitive", { path: ".env" }],
@@ -359,6 +358,34 @@ mem("none", { query: "q", limit: "3" }, { results: [], stats: { totalEntries: 4,
 mem("err", { query: "q" }, { err: "bad" }, { chatId: "", recallUserId: "r", userId: "u" });
 mem("throws", { query: "q" }, { fail: "x" });
 mem("no query", {}, {});
+
+// ── what the code index is told ──
+const indexed = (name: string, tool: string, input: Record<string, unknown>) => add(`indexed ${name}`, tool, input, { files: [...project, { path: "Assets/Code/A.cs", text: "class A {}\n" }, { path: "Assets/Code/B.cs", text: "class B {}\n" }], mocks: { codeIndex: true } });
+indexed("write", "file_write", { path: "Assets/Code/New.cs", content: "class New {}\n" });
+indexed("write of a note", "file_write", { path: "n.txt", content: "x" });
+indexed("edit", "file_edit", { path: "Assets/Code/A.cs", old_string: "A", new_string: "Z" });
+indexed("failed edit", "file_edit", { path: "Assets/Code/A.cs", old_string: "Q", new_string: "Z" });
+indexed("delete", "file_delete", { path: "Assets/Code/A.cs" });
+indexed("rename", "file_rename", { old_path: "Assets/Code/A.cs", new_path: "Assets/Code/C.cs" });
+indexed("rename to itself", "file_rename", { old_path: "Assets/Code/A.cs", new_path: "Assets/Code/A.cs" });
+indexed("directory", "file_delete_directory", { path: "Assets/Code" });
+
+// ── what zlib says of a damaged document the user named ──
+const named = (name: string, file: string, hexBody: string) => add(`authorized ${name}`, "file_read", { path: `$B/${file}` }, { files: [{ path: `../${file}`, hex: hexBody }], context: { userAuthorizedPaths: [`$B/${file}`] } });
+const body = "<w:p><w:r><w:t>Some text that deflates, text text text.</w:t></w:r></w:p>";
+const good = zip([["word/document.xml", body]]);
+// The member's data starts after the 30-byte header and its 17-character name.
+const at = (30 + 17) * 2;
+named("docx of a bad block", "a.docx", good.slice(0, at) + "ffffffff" + good.slice(at + 8));
+named("docx of a bad code", "b.docx", good.slice(0, at + 8) + "00000000ffff" + good.slice(at + 20));
+named("docx cut short", "c.docx", good.slice(0, 80));
+named("odt of a bad block", "d.odt", zip([["content.xml", "<text:p>zzzzzzzzzzzzzzzz</text:p>"]]).replace(/^(.{82}).{8}/, "$1ffffffff"));
+named("docx that is none", "e.docx", hex("plain"));
+
+/** What only a disk that tells `a` from `A` answers. */
+export const linuxCases: [string, Scenario][] = [
+  ["file_read: miss case", { tool: "file_read", files: project, input: { path: "assets/data/NOTES.txt" } }],
+];
 
 export const tools = [
   "ask_user", "show_plan", "code_quality", "code_search", "glob_search", "grep_search", "list_directory", "file_read",
