@@ -1,0 +1,1 @@
+//! `campaign/gdd-scope.ts`.

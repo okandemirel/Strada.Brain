@@ -1,0 +1,1 @@
+//! `campaign/comparison-reader.ts`.

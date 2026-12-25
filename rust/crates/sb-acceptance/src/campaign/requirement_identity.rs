@@ -1,0 +1,1 @@
+//! `campaign/requirement-identity.ts`.

@@ -1,0 +1,21 @@
+[package]
+name = "sb-acceptance"
+description = "Design-document claims and requirements"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+sb-values = { path = "../sb-values" }
+sb-verify = { path = "../sb-verify" }
+
+sha2.workspace = true
+
+[dev-dependencies]
+sb-replay.workspace = true
+
+[lints]
+workspace = true

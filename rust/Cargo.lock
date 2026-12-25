@@ -1071,6 +1071,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
 
 [[package]]
+name = "sb-acceptance"
+version = "0.1.0"
+dependencies = [
+ "sb-js",
+ "sb-replay",
+ "sb-values",
+ "sb-verify",
+ "sha2",
+]
+
+[[package]]
 name = "sb-app"
 version = "0.1.0"
 dependencies = [

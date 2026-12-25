@@ -1,0 +1,1 @@
+//! `campaign/gdd-platform.ts`.

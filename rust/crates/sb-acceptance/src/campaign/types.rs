@@ -1,0 +1,1 @@
+//! `campaign/types.ts`.
