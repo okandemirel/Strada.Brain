@@ -317,11 +317,7 @@ pub fn collect_env_reads(root: &str) -> Result<HashSet<String>, AuditError> {
 
 /// `source.split(/\r?\n/)`: a `\r` that no `\n` follows stays.
 fn lines(source: &str) -> impl Iterator<Item = &str> {
-    source.split_inclusive('\n').map(|line| {
-        line.strip_suffix("\r\n")
-            .or_else(|| line.strip_suffix('\n'))
-            .unwrap_or(line)
-    })
+    source.split("\r\n").flat_map(|part| part.split('\n'))
 }
 
 /// `collectDocumentedVars`: `KEY=` or `# KEY=`, in the order they appear.

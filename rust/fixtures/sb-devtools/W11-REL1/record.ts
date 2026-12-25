@@ -245,12 +245,17 @@ console.log(["l", "m", "dangling", "abs", "dot", "via", "past"].map((n) => n + "
 console.log(["", "f"].map((n) => (lstatSync(at(n)).mode & 0o7777).toString(8)).join(" "));
 process.exit(1);
 `;
-/** What a world without its own daemon says of the file the new release laid over a link. */
-const OVER = { "dist/f": "new", "dist/index.js": `import { existsSync, readFileSync } from "node:fs";
-const old = process.env.HOME + "/../../../old/dist/";
-console.log(JSON.stringify(["c", "f"].map((n) => existsSync(old + n) && readFileSync(old + n, "utf8"))));
+/** The new release tells what the file it laid over a link holds, by the link's own target. */
+const OVER = { shared: "old", "dist/f": "new", "dist/index.js": `import { readFileSync } from "node:fs";
+console.log(readFileSync(process.env.HOME + "/../../../shared", "utf8"));
 process.exit(1);
 ` };
+/** `sh` shapes the new release at its top, over an older one that `before` shaped. */
+const topped = (before: string, sh: string): Recipe => {
+  const recipe = shaped(before, DAEMON, { "dist/index.js": 'import { readlinkSync } from "node:fs";\nconsole.log(readlinkSync(new URL("../note", import.meta.url)));\nprocess.exit(1);\n' });
+  recipe.files!["bin/npm"] = recipe.files!["bin/npm"].replace('    tar -czf "$dest/strada-brain-new.tgz"', `    (cd "$stage/package"; ${sh})\n    tar -czf "$dest/strada-brain-new.tgz"`);
+  return recipe;
+};
 const DAEMON = readFileSync(path.join(worlds, "daemon.mjs"), "utf8");
 const FACES = "i=0; while [ $i -lt 500 ]; do printf '\\360\\237\\230\\200'; i=$((i+1)); done; echo b";
 const manifest = (text: string): Recipe => ({ files: { "scripts/backup.sh": readFileSync(path.join(worlds, "backup.sh"), "utf8").replace('{"databases":[{"backup":"1.db"}]}', text) } });
@@ -299,10 +304,18 @@ const ACCEPTANCES: Acceptance[] = [
   { name: "version-never-ends", recipe: { files: { "dist/index.js": 'const { writeSync } = await import("node:fs");\nfor (;;) writeSync(1, "f".repeat(65536));\n' } }, args: ["--only", "clean-install"] },
   { name: "previous-holds-the-run", recipe: { files: { "tmp/package.json": OLD["old/package.json"] } }, args: ["--only", "upgrade", "--previous-release", "tmp"] },
   { name: "previous-links-and-modes", recipe: shaped("cd old/a; ln -s f l; ln -s l m; ln -s ../none dangling; ln -s /abs/x/../y abs; ln -s . dot; ln -s dot/f via; ln -s gone/../g past; chmod 750 f; chmod 1710 .; cd ../..", LINKS), args: OLDER },
-  { name: "previous-is-a-link", recipe: shaped("ln -s old linked", DAEMON, OVER), args: ["--only", "upgrade", "--previous-release", "linked"] },
   { name: "previous-with-a-pipe", recipe: shaped("mkfifo old/a/p", 'console.log("booted");\nprocess.exit(1);\n'), args: OLDER },
-  { name: "new-file-on-a-link", recipe: shaped("rm old/dist/f; ln -s c old/dist/f", DAEMON, OVER), args: OLDER },
+  { name: "new-file-on-a-link", recipe: shaped("rm old/dist/f; ln -s ../../shared old/dist/f", DAEMON, OVER), args: OLDER },
   { name: "new-file-on-a-folder", recipe: shaped("rm old/dist/f; ln -s q old/dist/f", DAEMON, OVER), args: OLDER },
+  ...([
+    ["folder-on-file", ": > old/note", "mkdir note; : > note/x"],
+    ["file-on-folder", "mkdir old/note", ": > note"],
+    ["link-on-link", "ln -s package.json old/note", "ln -s dist/index.js note"],
+    ["link-on-file", ": > old/note", "ln -s dist/index.js note"],
+    ["link-on-lost-link", "ln -s gone old/note", "ln -s dist/index.js note"],
+    ["link-on-nothing", ":", "ln -s ../gone note"],
+    ["pipe", ":", "mkfifo note"],
+  ] as const).map(([name, before, sh]) => ({ name: `new-top-${name}`, recipe: topped(before, sh), args: OLDER })),
   { name: "new-folder-on-a-file", recipe: shaped(":", DAEMON, { "dist/f/x": "new" }), args: OLDER },
 ];
 

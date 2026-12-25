@@ -185,6 +185,7 @@ impl<R: Read> Pipe<R> {
             Some(Ok(n)) if n > 0 => self
                 .bytes
                 .extend_from_slice(chunk.get(..n).unwrap_or_default()),
+            Some(Err(e)) if e.kind() == std::io::ErrorKind::WouldBlock => {}
             _ => self.from = None,
         }
     }
@@ -213,10 +214,41 @@ where
     both.map(|pipe| ready > 0 && pipe.revents != 0)
 }
 
-/// Without `poll` the pipes are read in turn, each read waiting for its text.
+/// Without `poll` a thread of its own waits for the text of each pipe.
 #[cfg(not(unix))]
-fn readable<A, B>(out: &Pipe<A>, err: &Pipe<B>) -> [bool; 2] {
-    std::thread::sleep(Duration::from_millis(5));
+struct Threaded(std::sync::mpsc::Receiver<Vec<u8>>);
+
+#[cfg(not(unix))]
+impl Threaded {
+    fn new(mut from: impl Read + Send + 'static) -> Self {
+        let (tell, told) = std::sync::mpsc::sync_channel(0);
+        std::thread::spawn(move || {
+            let mut chunk = [0_u8; 65536];
+            while let Ok(n @ 1..) = from.read(&mut chunk) {
+                if tell.send(chunk.iter().take(n).copied().collect()).is_err() {
+                    return;
+                }
+            }
+        });
+        Self(told)
+    }
+}
+
+#[cfg(not(unix))]
+impl Read for Threaded {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        use std::sync::mpsc::TryRecvError;
+        match self.0.try_recv() {
+            Ok(bytes) => bytes.as_slice().read(into),
+            Err(TryRecvError::Empty) => Err(std::io::ErrorKind::WouldBlock.into()),
+            Err(TryRecvError::Disconnected) => Ok(0),
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn readable(out: &Pipe<Threaded>, err: &Pipe<Threaded>) -> [bool; 2] {
+    std::thread::sleep(Duration::from_millis(1));
     [out.from.is_some(), err.from.is_some()]
 }
 
@@ -240,8 +272,10 @@ pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<
             output: String::new(),
         });
     };
-    let mut out = Pipe::new(child.stdout.take());
-    let mut err = Pipe::new(child.stderr.take());
+    let (out, err) = (child.stdout.take(), child.stderr.take());
+    #[cfg(not(unix))]
+    let (out, err) = (out.map(Threaded::new), err.map(Threaded::new));
+    let (mut out, mut err) = (Pipe::new(out), Pipe::new(err));
     let started = Instant::now();
     let limit =
         (options.timeout_ms > 0.0).then(|| Duration::from_millis(options.timeout_ms as u64));

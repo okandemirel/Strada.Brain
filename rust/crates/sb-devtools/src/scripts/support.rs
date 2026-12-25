@@ -247,7 +247,10 @@ fn same_file(_: &fs::Metadata, _: &fs::Metadata) -> bool {
 
 /// `cpSync(from, to, { recursive: true, force: true })`.
 pub(crate) fn copy_tree(from: &str, to: &str) -> Result<(), String> {
-    let kind = fs::symlink_metadata(from).map_err(|e| fs_error(&e, "lstat", from))?;
+    // A link that leads nowhere is refused as if it were not there.
+    let kind = fs::metadata(from)
+        .and_then(|_| fs::symlink_metadata(from))
+        .map_err(|e| fs_error(&e, "lstat", from))?;
     let there = fs::symlink_metadata(to).ok();
     if let Some(there) = &there {
         if kind.is_dir() && !there.is_dir() {
@@ -284,7 +287,12 @@ pub(crate) fn copy_tree(from: &str, to: &str) -> Result<(), String> {
         return symlink(&target, to);
     }
     if !kind.is_file() {
-        return Err(format!("Cannot copy a special file: {to}"));
+        #[cfg(unix)]
+        let pipe = std::os::unix::fs::FileTypeExt::is_fifo(&kind.file_type());
+        #[cfg(not(unix))]
+        let pipe = false;
+        let what = if pipe { "FIFO pipe" } else { "socket file" };
+        return Err(format!("Cannot copy a {what}: {to}"));
     }
     if there.is_some() {
         fs::remove_file(to).map_err(|e| fs_error(&e, "unlink", to))?;
@@ -297,13 +305,11 @@ pub(crate) fn copy_tree(from: &str, to: &str) -> Result<(), String> {
 /// What is in one directory into another. Unlike the top of the copy, a link in the way is
 /// written through, and a link that is copied names the end of its chain.
 fn copy_dir(from: &str, to: &str, kind: &fs::Metadata) -> Result<(), String> {
-    match fs::create_dir(to) {
-        Ok(()) => {
-            fs::set_permissions(to, kind.permissions()).map_err(|e| copy_error(&e, to))?;
-        }
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists && Path::new(to).is_dir() => {}
+    let made = match fs::create_dir(to) {
+        Ok(()) => true,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists && Path::new(to).is_dir() => false,
         Err(e) => return Err(copy_error(&e, to)),
-    }
+    };
     for name in names_in(from)? {
         let source = sb_js::path::join(&[from, &name]);
         let target = sb_js::path::join(&[to, &name]);
@@ -333,6 +339,10 @@ fn copy_dir(from: &str, to: &str, kind: &fs::Metadata) -> Result<(), String> {
             }
             fs::copy(&source, &target).map_err(|e| copy_error(&e, to))?;
         }
+    }
+    // Last: a folder that may not be written has to be filled first.
+    if made {
+        fs::set_permissions(to, kind.permissions()).map_err(|e| copy_error(&e, to))?;
     }
     Ok(())
 }
@@ -421,4 +431,31 @@ pub(crate) fn stage_install(repo_root: &str, binary: &str, into: &str) -> Result
     }
     fs::copy(binary, &program).map_err(|e| fs_error(&e, "copyfile", binary))?;
     Ok(program)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+
+    /// Tells the order only to a user the modes hold for, which root is not.
+    #[test]
+    fn a_folder_that_may_not_be_written_is_copied_with_what_it_holds() {
+        let root = super::make_temp(&super::Env::default(), "strada-copy-").unwrap();
+        let (from, to) = (format!("{root}/from"), format!("{root}/to"));
+        fs::create_dir_all(format!("{from}/shut")).unwrap();
+        fs::write(format!("{from}/shut/f"), "text").unwrap();
+        fs::set_permissions(format!("{from}/shut"), Permissions::from_mode(0o555)).unwrap();
+        let copied = super::copy_tree(&from, &to);
+        let mode = fs::metadata(format!("{to}/shut")).map(|m| m.permissions().mode() & 0o777);
+        let text = fs::read_to_string(format!("{to}/shut/f"));
+        for dir in [&from, &to] {
+            let _ = fs::set_permissions(format!("{dir}/shut"), Permissions::from_mode(0o755));
+        }
+        fs::remove_dir_all(&root).unwrap();
+        copied.unwrap();
+        assert_eq!((mode.unwrap(), text.unwrap().as_str()), (0o555, "text"));
+    }
 }

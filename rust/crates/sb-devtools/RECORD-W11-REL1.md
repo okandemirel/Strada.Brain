@@ -8,13 +8,13 @@
 
 | Original | lines | Port (src/scripts/) | lines |
 | --- | ---: | --- | ---: |
-| scripts/ci/release-acceptance.mjs | 984 | ci/release_acceptance.rs, release_acceptance/{report,machinery,previous,scenarios}.rs | 2030 |
+| scripts/ci/release-acceptance.mjs | 984 | ci/release_acceptance.rs, release_acceptance/{report,machinery,previous,scenarios}.rs | 2064 |
 | scripts/release/cli-release-smoke.mjs | 874 | release/cli_release_smoke.rs, cli_release_smoke/{session,scenarios}.rs | 1214 |
 | scripts/release/mock-kimi-hook.mjs | 684 | release/mock_kimi_hook.rs, release/mock_fetch_shim.mjs | 1030 |
 | scripts/ci/boot-smoke.mjs | 180 | ci/boot_smoke.rs | 363 |
-| scripts/audit-env-coverage.mjs | 226 | audit_env_coverage.rs | 575 |
+| scripts/audit-env-coverage.mjs | 226 | audit_env_coverage.rs | 571 |
 
-Shared: support.rs (424), main.rs (87), module files. Tests: 1521 lines, record.ts 453, the fake
+Shared: support.rs (461), main.rs (87), module files. Tests: 1521 lines, record.ts 466, the fake
 world pieces 341.
 
 Changed outside the crate: rust/Cargo.lock only. No lower crate changed. src/ and scripts/ are
@@ -63,22 +63,18 @@ Only the boot smoke waits on a runtime (sb-rt); the other four tools are synchro
   .env.example are listed in RUST_ONLY_NOT_FOR_ENV_FILE. "Read by src/" now counts more names
   (394 where the original counts 379 on this tree); the verdict is the same.
 
-The file-set copy (`cpSync`) follows Node 26.15.0 as probed: modes, links, what is written through a
-link, and the error texts.
+The file-set copy (`cpSync`) follows Node 26.15.0 as probed: modes, links and the error texts.
 
-Known differences:
-
-- The text of an uncaught error holds no Node source line and no stack, only `Error: <message>`.
-- A pipe or socket given as the previous release itself, not one inside it, has a message of its own.
-- `spawnSync` is read with `poll` on Unix. Elsewhere the two pipes are read in turn, so a child that
-  fills one while the other is silent would wait.
+Known difference: the text of an uncaught error holds no Node source line and no stack, only
+`Error: <message>`.
 
 ## Proof
 
 - fixtures/sb-devtools/W11-REL1/record.ts builds an invented world per case (fake daemon, npm,
   backup and restore scripts, agent CLI, the real node_modules), runs the original script in it and
-  records exit code, output, report and what is left. Cases: 13 audit, 24 boot smoke, 58 acceptance,
+  records exit code, output, report and what is left. Cases: 13 audit, 24 boot smoke, 64 acceptance,
   19 release smoke, the pure functions, and the mock provider's answers and log lines.
+- A unit test in support.rs: the copy of a folder that may not be written (tells nothing to root).
 - session_test: to which wait of the release smoke a child's exit is told.
 - recorded_tools_test and recorded_functions_test replay all of them through the port; all equal.
   `SB_DEVTOOLS_FIXTURE` names another recording.
