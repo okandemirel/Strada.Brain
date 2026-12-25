@@ -46,6 +46,11 @@ impl Pattern {
         self.0.with_borrow(|r| r.match_all(input))
     }
 
+    pub(crate) fn split(self, input: &str) -> Result<Vec<String>, JsError> {
+        let parts = self.0.with_borrow(|r| r.split(input))?;
+        Ok(parts.into_iter().flatten().collect())
+    }
+
     pub(crate) fn replace(self, input: &str, replacement: &str) -> Result<String, JsError> {
         self.0.with_borrow_mut(|r| {
             r.set_last_index(0);

@@ -1412,14 +1412,19 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "sb-codeintel",
+ "sb-config",
+ "sb-contracts",
  "sb-js",
  "sb-log",
  "sb-proc",
  "sb-replay",
  "sb-rt",
  "sb-security",
+ "sb-values",
+ "sb-verify",
  "sha1",
  "sha2",
+ "thiserror",
 ]
 
 [[package]]

@@ -39,9 +39,38 @@ pub(crate) fn basename_without<'a>(p: &'a str, ext: &str) -> &'a str {
     }
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    /// The synchronous reads of this thread, while a test is recording them.
+    static READS: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Forget the reads recorded so far and record from here on.
+#[cfg(any(test, feature = "test-hooks"))]
+pub(crate) fn record_reads() {
+    READS.set(Some(Vec::new()));
+}
+
+/// The files read since [`record_reads`], in order.
+#[cfg(any(test, feature = "test-hooks"))]
+pub(crate) fn recorded_reads() -> Vec<String> {
+    READS.with_borrow(|reads| reads.clone().unwrap_or_default())
+}
+
+/// `readFileSync(path)`.
+pub(crate) fn read_bytes(path: &str) -> std::io::Result<Vec<u8>> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    READS.with_borrow_mut(|reads| {
+        if let Some(reads) = reads {
+            reads.push(path.to_owned());
+        }
+    });
+    std::fs::read(path)
+}
+
 /// `readFileSync(path, "utf-8")`.
 pub(crate) fn read_utf8(path: &str) -> std::io::Result<String> {
-    Ok(String::from_utf8_lossy(&std::fs::read(path)?).into_owned())
+    Ok(String::from_utf8_lossy(&read_bytes(path)?).into_owned())
 }
 
 /// `existsSync(path)`.
