@@ -94,3 +94,6 @@ of the original that is not listed awaits nothing and is a plain `fn` here.
   as `fs.watchFile` throws for it, and one longer than a timer can wait no longer polls at once
   (`tests/checker.rs`). An unused slot of the watched `stat` is gone.
 - The recordings need the pinned Node 26: an older one sorts short lists with NaN timestamps otherwise.
+- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
+  `npx vitest run src/tests/provider-key-literals.test.ts` pass; `origin/feat/rust-port` had nothing new to merge.
+- End: Fri Dec 25 21:59:20 UTC 2026
