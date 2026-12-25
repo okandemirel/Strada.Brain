@@ -114,7 +114,7 @@ fn create(
         // The configured model defaults to an OpenAI name, which Ollama would refuse.
         let model = options.model_override.filter(|model| {
             let looks_like_openai = model
-                .get(.."text-embedding-".len())
+                .get(..b"text-embedding-".len())
                 .is_some_and(|head| head.eq_ignore_ascii_case("text-embedding-"));
             !looks_like_openai
         });

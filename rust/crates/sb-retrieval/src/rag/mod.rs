@@ -6,6 +6,7 @@ mod error;
 pub mod file_pattern;
 mod fsx;
 pub mod hnsw;
+pub mod rag_pipeline;
 pub mod reranker;
 pub mod vector_math;
 pub mod vector_store;

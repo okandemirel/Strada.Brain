@@ -52,6 +52,13 @@ fn push_u32(out: &mut Vec<u8>, value: usize) -> Result<(), CodecError> {
     Ok(())
 }
 
+/// The length in bytes, then the bytes.
+fn push_bytes(out: &mut Vec<u8>, bytes: &[u8]) -> Result<(), CodecError> {
+    push_u32(out, bytes.len())?;
+    out.extend(bytes);
+    Ok(())
+}
+
 pub fn encode_embedding_cache(payload: &EmbeddingCachePayload) -> Result<Vec<u8>, CodecError> {
     let EmbeddingCachePayload {
         provider_name,
@@ -63,8 +70,7 @@ pub fn encode_embedding_cache(payload: &EmbeddingCachePayload) -> Result<Vec<u8>
     out.extend(VERSION.to_le_bytes());
     out.extend(u32_of(*dimensions)?.to_le_bytes());
     push_u32(&mut out, entries.len())?;
-    push_u32(&mut out, provider_name.len())?;
-    out.extend(provider_name.as_bytes());
+    push_bytes(&mut out, provider_name.as_bytes())?;
 
     for EmbeddingCacheEntry { key, embedding } in entries {
         if embedding.len() as f64 != *dimensions {
@@ -75,8 +81,7 @@ pub fn encode_embedding_cache(payload: &EmbeddingCachePayload) -> Result<Vec<u8>
                 expected: number_to_string(*dimensions),
             });
         }
-        push_u32(&mut out, key.len())?;
-        out.extend(key.as_bytes());
+        push_bytes(&mut out, key.as_bytes())?;
         for value in embedding {
             out.extend(value.to_le_bytes());
         }
@@ -117,8 +122,10 @@ pub fn decode_embedding_cache(buffer: &[u8]) -> Option<EmbeddingCachePayload> {
         offset = key_end + usize::try_from(row).ok()?;
         let embedding = buffer
             .get(key_end..offset)?
-            .chunks_exact(8)
-            .filter_map(|bytes| bytes.try_into().ok().map(f64::from_le_bytes))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|bytes| f64::from_le_bytes(*bytes))
             .collect();
         entries.push(EmbeddingCacheEntry { key, embedding });
     }

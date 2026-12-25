@@ -204,7 +204,8 @@ pub fn chunk_markdown(
         lines.clear();
         let group = |i: usize| found.groups.get(i).cloned().flatten().unwrap_or_default();
         section.title = sb_js::trim(&group(2)).to_owned();
-        section.hierarchy.truncate(group(1).len().saturating_sub(1));
+        let level = group(1).chars().count();
+        section.hierarchy.truncate(level.saturating_sub(1));
         section.hierarchy.push(section.title.clone());
     }
     section.flush(&lines, max_chars);

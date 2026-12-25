@@ -142,7 +142,7 @@ impl OpenAIEmbeddingProvider {
             let to = from + size;
             let bounds = (from as usize, (to as usize).min(texts.len()));
             batches.push(texts.get(bounds.0..bounds.1).unwrap_or_default().to_vec());
-            if !(to > from) {
+            if to.partial_cmp(&from) != Some(std::cmp::Ordering::Greater) {
                 break;
             }
             from = to;
