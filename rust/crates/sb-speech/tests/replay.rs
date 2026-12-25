@@ -1,6 +1,13 @@
 //! The cases recorded from the original (`rust/fixtures/sb-speech/W7-SPCH/record.ts`), replayed:
 //! results, error text and the order of collaborator calls, log lines among them.
 #![cfg(unix)]
+// Byte offsets into recorded JSON, at ASCII marks.
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::string_slice,
+    clippy::disallowed_methods
+)]
 
 mod support;
 

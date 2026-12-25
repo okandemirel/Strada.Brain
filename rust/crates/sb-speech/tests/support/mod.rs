@@ -1,5 +1,6 @@
 //! The recorded world: fake packages, a fake `fetch`, a fake pinned transport, and a host that
 //! puts a fake `which` and `ffmpeg` on the PATH.
+#![allow(dead_code, unreachable_pub)]
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -357,10 +358,11 @@ fn mask_boundary(text: &str) -> String {
     let mut parts = text.split("formdata-undici-0");
     let mut out = parts.next().unwrap_or_default().to_owned();
     for part in parts {
-        let digits = part.len() - part.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
+        let digits = part.chars().take_while(char::is_ascii_digit).count();
         assert_eq!(digits, 11, "a boundary has eleven digits");
         out.push_str("formdata-undici-0<n>");
-        out.push_str(&part[digits..]);
+        out.push_str(rest);
     }
     out
 }
@@ -525,3 +527,5 @@ impl Host for FakeHost {
         SystemHost::default().kill(pid, signal)
     }
 }
+
+pub mod run;
