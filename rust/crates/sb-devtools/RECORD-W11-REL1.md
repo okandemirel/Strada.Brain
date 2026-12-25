@@ -8,14 +8,14 @@
 
 | Original | lines | Port (src/scripts/) | lines |
 | --- | ---: | --- | ---: |
-| scripts/ci/release-acceptance.mjs | 984 | ci/release_acceptance.rs, release_acceptance/{report,machinery,previous,scenarios}.rs | 2018 |
-| scripts/release/cli-release-smoke.mjs | 874 | release/cli_release_smoke.rs, cli_release_smoke/{session,scenarios}.rs | 1211 |
-| scripts/release/mock-kimi-hook.mjs | 684 | release/mock_kimi_hook.rs, release/mock_fetch_shim.mjs | 1039 |
+| scripts/ci/release-acceptance.mjs | 984 | ci/release_acceptance.rs, release_acceptance/{report,machinery,previous,scenarios}.rs | 2030 |
+| scripts/release/cli-release-smoke.mjs | 874 | release/cli_release_smoke.rs, cli_release_smoke/{session,scenarios}.rs | 1214 |
+| scripts/release/mock-kimi-hook.mjs | 684 | release/mock_kimi_hook.rs, release/mock_fetch_shim.mjs | 1030 |
 | scripts/ci/boot-smoke.mjs | 180 | ci/boot_smoke.rs | 363 |
-| scripts/audit-env-coverage.mjs | 226 | audit_env_coverage.rs | 564 |
+| scripts/audit-env-coverage.mjs | 226 | audit_env_coverage.rs | 575 |
 
-Shared: support.rs (262), main.rs (87), module files. Tests: 1461 lines, record.ts 409, the fake
-world pieces 339.
+Shared: support.rs (424), main.rs (87), module files. Tests: 1521 lines, record.ts 453, the fake
+world pieces 341.
 
 Changed outside the crate: rust/Cargo.lock only. No lower crate changed. src/ and scripts/ are
 unchanged.
@@ -63,14 +63,23 @@ Only the boot smoke waits on a runtime (sb-rt); the other four tools are synchro
   .env.example are listed in RUST_ONLY_NOT_FOR_ENV_FILE. "Read by src/" now counts more names
   (394 where the original counts 379 on this tree); the verdict is the same.
 
-Known difference: the error texts of a failed file-set copy (Node's `cpSync`) are approximated.
+The file-set copy (`cpSync`) follows Node 26.15.0 as probed: modes, links, what is written through a
+link, and the error texts.
+
+Known differences:
+
+- The text of an uncaught error holds no Node source line and no stack, only `Error: <message>`.
+- A pipe or socket given as the previous release itself, not one inside it, has a message of its own.
+- `spawnSync` is read with `poll` on Unix. Elsewhere the two pipes are read in turn, so a child that
+  fills one while the other is silent would wait.
 
 ## Proof
 
 - fixtures/sb-devtools/W11-REL1/record.ts builds an invented world per case (fake daemon, npm,
   backup and restore scripts, agent CLI, the real node_modules), runs the original script in it and
-  records exit code, output, report and what is left. Cases: 10 audit, 20 boot smoke, 40 acceptance,
-  15 release smoke, the pure functions, and the mock provider's answers and log lines.
+  records exit code, output, report and what is left. Cases: 13 audit, 24 boot smoke, 58 acceptance,
+  19 release smoke, the pure functions, and the mock provider's answers and log lines.
+- session_test: to which wait of the release smoke a child's exit is told.
 - recorded_tools_test and recorded_functions_test replay all of them through the port; all equal.
   `SB_DEVTOOLS_FIXTURE` names another recording.
 - On the built checkout (Node 26.15.0) original and port gave the same verdicts: boot smoke 0, CLI
