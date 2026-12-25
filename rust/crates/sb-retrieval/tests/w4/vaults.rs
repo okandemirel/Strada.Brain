@@ -15,7 +15,9 @@ use sb_retrieval::vault::embedding_adapter::{EmbeddingProvider, VectorHit, Vecto
 use sb_retrieval::vault::obsidian_client::{NetTransport, ObsidianApiConfig};
 use sb_retrieval::vault::obsidian_vault::{ObsidianVault, ObsidianVaultDeps};
 use sb_retrieval::vault::unity_project_vault::{UnityProjectVault, UnityVaultDeps};
-use sb_retrieval::vault::watcher::{EventSink, WatchBackend, WatchEvent, WatchHandle, WatchOptions};
+use sb_retrieval::vault::watcher::{
+    EventSink, WatchBackend, WatchEvent, WatchHandle, WatchOptions,
+};
 use sb_rt::{Task, sleep};
 
 /// `createFakeEmbedding`, with the switches the tests override it with.
@@ -221,7 +223,9 @@ impl Folder {
     /// Makes every later write of a chunk fail, as a full disk would.
     pub fn fail_sql_writes(&self) {
         let db = sb_sqlite::Db::spawn().expect("a database thread");
-        let handle = db.open(&self.path(".strada/vault/index.db")).expect("the index");
+        let handle = db
+            .open(&self.path(".strada/vault/index.db"))
+            .expect("the index");
         db.with(&handle, |connection| {
             sb_sqlite::exec(
                 connection,
@@ -260,8 +264,13 @@ pub fn unity_deps(
 }
 
 pub fn unity(folder: &Folder) -> UnityProjectVault {
-    UnityProjectVault::new(unity_deps(folder, "test-unity", &Embedding::new(), &Vectors::new(true)))
-        .expect("a vault")
+    UnityProjectVault::new(unity_deps(
+        folder,
+        "test-unity",
+        &Embedding::new(),
+        &Vectors::new(true),
+    ))
+    .expect("a vault")
 }
 
 /// What an Obsidian API nobody listens for, or one that takes writes, answers.
@@ -280,9 +289,13 @@ impl Fetch for Api {
             Api::Refusing if method == "GET" => Ok(204.0),
             Api::Refusing => Ok(400.0),
             Api::Landing(root) => {
-                if let (Some(rel), Some(sb_security::security::browser_security::FetchBody::Text(body))) =
-                    (url.split("/vault/").nth(1).filter(|r| !r.is_empty()), &init.body)
-                {
+                if let (
+                    Some(rel),
+                    Some(sb_security::security::browser_security::FetchBody::Text(body)),
+                ) = (
+                    url.split("/vault/").nth(1).filter(|r| !r.is_empty()),
+                    &init.body,
+                ) {
                     let at = format!("{root}/{rel}");
                     let before = if method == "PUT" {
                         String::new()
@@ -306,7 +319,12 @@ impl Fetch for Api {
     }
 }
 
-pub fn obsidian(folder: &Folder, id: &str, embedding: &Rc<Embedding>, api: Api) -> ObsidianVault {
+pub fn obsidian(
+    folder: &Folder,
+    id: &str,
+    embedding: &Rc<Embedding>,
+    api: Rc<dyn Fetch>,
+) -> ObsidianVault {
     ObsidianVault::new(ObsidianVaultDeps {
         id: VaultId::from(id.to_owned()),
         root_path: folder.root.clone(),
@@ -319,7 +337,7 @@ pub fn obsidian(folder: &Folder, id: &str, embedding: &Rc<Embedding>, api: Api) 
             request_timeout_ms: None,
         },
         db: sb_sqlite::Db::spawn().expect("a database thread"),
-        transport: Rc::new(NetTransport(Rc::new(api))),
+        transport: Rc::new(NetTransport(api)),
     })
     .expect("a vault")
 }

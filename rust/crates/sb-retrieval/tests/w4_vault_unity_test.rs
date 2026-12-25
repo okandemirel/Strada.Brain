@@ -32,7 +32,11 @@ fn has(result: &VaultQueryResult, path: &str) -> bool {
 
 fn blob_hash(vault: &UnityProjectVault, path: &str) -> String {
     let files = vault.list_files().unwrap();
-    files.into_iter().find(|f| f.path == path).unwrap().blob_hash
+    files
+        .into_iter()
+        .find(|f| f.path == path)
+        .unwrap()
+        .blob_hash
 }
 
 async fn reindex(vault: &UnityProjectVault, rel: &str) -> bool {
@@ -238,7 +242,10 @@ fn a_transient_embed_failure_drops_the_old_vectors_and_the_retry_leaves_exactly_
 
 fn alpha_folder() -> Folder {
     let folder = Folder::new();
-    folder.write("alpha.md", "# Alpha\nthe quick brown fox jumps over the lazy dog\n");
+    folder.write(
+        "alpha.md",
+        "# Alpha\nthe quick brown fox jumps over the lazy dog\n",
+    );
     folder
 }
 
@@ -343,7 +350,9 @@ fn inventory_folder() -> Folder {
             "inventory damping inventory damping inventory damping\n",
         );
     }
-    let filler: Vec<String> = (0..200).map(|n| format!("  void Unrelated{n}() {{}}")).collect();
+    let filler: Vec<String> = (0..200)
+        .map(|n| format!("  void Unrelated{n}() {{}}"))
+        .collect();
     folder.write(
         "Player.cs",
         &format!(
@@ -412,7 +421,10 @@ fn still_honors_top_k_after_filtering() {
 #[test]
 fn a_many_star_path_glob_filters_in_bounded_time() {
     let folder = Folder::new();
-    folder.write(&format!("{}.md", "a".repeat(60)), "inventory damping notes\n");
+    folder.write(
+        &format!("{}.md", "a".repeat(60)),
+        "inventory damping notes\n",
+    );
     run(async move {
         let vault = unity(&folder);
         vault.init().await.unwrap();
@@ -465,7 +477,10 @@ fn does_not_throw_or_mis_match_on_a_query_with_fts_operators_and_quotes() {
 fn tree(files: usize) -> Folder {
     let folder = Folder::new();
     for i in 0..files {
-        folder.write(&format!("Assets/S{i}.cs"), &format!("public class S{i} {{}}\n"));
+        folder.write(
+            &format!("Assets/S{i}.cs"),
+            &format!("public class S{i} {{}}\n"),
+        );
     }
     folder
 }
@@ -714,11 +729,20 @@ fn concurrent_regenerations_each_publish_a_whole_canvas_and_leave_no_temp_file()
     for i in 0..60 {
         folder.write(
             &format!("notes/n{i}.md"),
-            &format!("# Note {i}\n\nSee [[n{}]] and [[n{}]].\n", (i + 1) % 60, (i + 7) % 60),
+            &format!(
+                "# Note {i}\n\nSee [[n{}]] and [[n{}]].\n",
+                (i + 1) % 60,
+                (i + 7) % 60
+            ),
         );
     }
     run(async move {
-        let vault = make(&folder, "canvas-race", &Embedding::new(), &Vectors::new(true));
+        let vault = make(
+            &folder,
+            "canvas-race",
+            &Embedding::new(),
+            &Vectors::new(true),
+        );
         vault.init().await.unwrap();
         let three = (0..3)
             .map(|_| {
@@ -763,7 +787,12 @@ fn deleted_caller(remove: impl AsyncFnOnce(UnityProjectVault) + 'static) {
     run(async move {
         let symbol = format!("typescript::{CALLEE}::helper");
         let from = format!("typescript::{CALLER}::");
-        let vault = make(&folder, "edge-cache", &Embedding::new(), &Vectors::new(false));
+        let vault = make(
+            &folder,
+            "edge-cache",
+            &Embedding::new(),
+            &Vectors::new(false),
+        );
         vault.init().await.unwrap();
         let q = VaultQuery {
             focus_files: Some(vec![CALLER.to_owned()]),
@@ -801,19 +830,28 @@ fn reindex_file_on_a_vanished_path_invalidates_too() {
 const A: &str = "src/a_caller.ts";
 const B: &str = "src/b_callee.ts";
 const C: &str = "src/c_distractor.ts";
-const A_SRC: &str = "import { helper } from './b_callee.js';\nexport function runIt() { return helper(); }\n";
+const A_SRC: &str =
+    "import { helper } from './b_callee.js';\nexport function runIt() { return helper(); }\n";
 const B_SRC: &str = "export function helper() { return 'zebraNeedle'; }\n";
 const C_SRC: &str = "export function other() { return 'zebraNeedle zebraNeedle'; }\n";
 const B_SYM: &str = "typescript::src/b_callee.ts::helper";
 
-fn linked(files: &[(&str, &str)], check: impl AsyncFnOnce(Rc<Folder>, UnityProjectVault) + 'static) {
+fn linked(
+    files: &[(&str, &str)],
+    check: impl AsyncFnOnce(Rc<Folder>, UnityProjectVault) + 'static,
+) {
     let folder = Folder::new();
     for (rel, body) in files {
         folder.write(rel, body);
     }
     let folder = Rc::new(folder);
     run(async move {
-        let vault = make(&folder, "graph-link", &Embedding::new(), &Vectors::new(false));
+        let vault = make(
+            &folder,
+            "graph-link",
+            &Embedding::new(),
+            &Vectors::new(false),
+        );
         vault.init().await.unwrap();
         check(folder, vault.clone()).await;
         vault.dispose().await.unwrap();
@@ -867,11 +905,20 @@ fn focus_files_lift_the_callee_above_a_lexically_stronger_unrelated_file() {
 #[test]
 fn deleting_the_callee_reverts_the_callers_edge_to_unresolved() {
     linked(&[(A, A_SRC), (B, B_SRC)], async |folder, vault| {
-        assert!(callers(&vault, B_SYM).await.iter().any(|e| e.to_symbol == B_SYM));
+        assert!(
+            callers(&vault, B_SYM)
+                .await
+                .iter()
+                .any(|e| e.to_symbol == B_SYM)
+        );
         folder.remove(B);
         vault.sync().await.unwrap();
         let after = callers(&vault, B_SYM).await;
-        assert!(after.iter().all(|e| e.to_symbol == "typescript::unresolved::helper"));
+        assert!(
+            after
+                .iter()
+                .all(|e| e.to_symbol == "typescript::unresolved::helper")
+        );
     });
 }
 
@@ -910,7 +957,11 @@ fn answers_an_id_asked_for_without_a_signature_and_one_with_it() {
         assert!(from_controller(&by_name));
         let signed = callers(&vault, &format!("{MOVE}(float)")).await;
         assert!(signed.len() + by_name.len() > 0);
-        let nobody = callers(&vault, "csharp::Assets/Scripts/Player.cs::Game.Player.Teleport").await;
+        let nobody = callers(
+            &vault,
+            "csharp::Assets/Scripts/Player.cs::Game.Player.Teleport",
+        )
+        .await;
         assert!(nobody.is_empty());
     });
 }
