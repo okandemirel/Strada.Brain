@@ -22,10 +22,10 @@ pub(crate) async fn write_file(
     rel_path: String,
     content: JsString,
 ) -> Result<(), AppError> {
-    let text = content.to_string_lossy();
+    let data = content.to_string_lossy().into_bytes();
     let root = core.root_path.clone();
-    let bytes = text.as_bytes().len() as f64;
+    let bytes = data.len() as f64;
     let abs =
         start(async move { prepare_safe_vault_write_path(&root, &rel_path, bytes).await }).await?;
-    Ok(ready(node::write_file(&abs, text.as_bytes())).await?)
+    Ok(ready(node::write_file(&abs, &data)).await?)
 }
