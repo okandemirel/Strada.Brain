@@ -11,6 +11,7 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
 use sb_js::JsString;
+use sb_log::logger::create_logger;
 use sb_net::net::{Fetch, RequestInit, Response, Thrown};
 use sb_replay::TempDir;
 use sb_rt::{Task, detach, start, yield_now};
@@ -425,5 +426,28 @@ fn a_failed_refresh_reaches_every_caller_on_the_same_tick() {
             seen.take()
         });
         assert_eq!(seen, vec![7; calls]);
+    }
+}
+
+/// A token reply that is no object: its keys are what `Object.keys` gives.
+#[test]
+fn the_keys_of_a_token_reply_without_a_token_are_named() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.join("strada.log");
+    create_logger("info", &file).unwrap();
+    for (body, keys) in [
+        ("\"hé😀\"", "0,1,2,3"),
+        ("[7,8]", "0,1"),
+        ("{\"b\":1,\"2\":1}", "2,b"),
+        ("5", ""),
+    ] {
+        let net = Net::new(move |_| ok(body));
+        assert_eq!(
+            purchases(&net).unwrap_err().1,
+            "token refresh returned no access_token"
+        );
+        let text = std::fs::read_to_string(&file).unwrap();
+        let last = text.lines().last().unwrap();
+        assert!(last.contains(&format!("\"keys\":\"{keys}\"")), "{last}");
     }
 }

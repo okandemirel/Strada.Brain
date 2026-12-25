@@ -678,8 +678,12 @@ impl UnityAssetStoreClient {
         let token =
             string(property(Some(&data), "access_token")?).filter(|t| !t.units().is_empty());
         let Some(token) = token else {
+            // `Object.keys(data)`: a string and an array have their indices.
+            let indices = |length: usize| (0..length).map(|i| js(&i.to_string())).collect();
             let keys: Vec<JsString> = match &data {
                 Value::Object(o) => o.keys().cloned().collect(),
+                Value::String(text) => indices(text.units().len()),
+                Value::Array(items) => indices(items.len()),
                 _ => Vec::new(),
             };
             let keys: Vec<&[u16]> = keys.iter().map(JsString::units).collect();
