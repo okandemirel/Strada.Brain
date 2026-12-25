@@ -12,9 +12,9 @@ use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use sb_contracts::agents::tools::tool_core_interface::{IToolBase, ToolContext};
+use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_js::jsre::RegExp;
-use sb_js::JsString;
 use sb_replay::{Case, Outcome, TempDir, object};
 use sb_rt::{Task, start};
 use sb_unity::agents::tools::unity::generated_asset_guard::{
@@ -22,13 +22,13 @@ use sb_unity::agents::tools::unity::generated_asset_guard::{
 };
 use sb_unity::agents::tools::unity::procedural_overwrite::{kept_art_refusal, stamp_procedural};
 use sb_unity::agents::tools::unity::sprite_generate::{
-    GeneratorOptions, LocalRunnerLike, SpecFor, SpriteGenerateTool, default_negative,
-    is_png_named, reads_as_report, split_sprite_target, style_notes_for_prompt,
+    GeneratorOptions, LocalRunnerLike, SpecFor, SpriteGenerateTool, default_negative, is_png_named,
+    reads_as_report, split_sprite_target, style_notes_for_prompt,
 };
 use sb_unity::assets_local::local_model_runner::{
     BatchJob, BatchOutcome, ImageOptions, LocalModelRunner, Outcome as Drew, RunnerError,
-    SpawnImpl, SpawnOutput, adopt_downloaded_weights, mesh_bytes_are_usable,
-    model_subprocess_env, model_weights_present, served_weights_revision,
+    SpawnImpl, SpawnOutput, adopt_downloaded_weights, mesh_bytes_are_usable, model_subprocess_env,
+    model_weights_present, served_weights_revision,
 };
 use sb_unity::assets_local::model_catalog::{
     DeviceCapability, LOCAL_MODEL_CATALOG, LocalModelKind, LocalModelSpec, catalog_for_device,
@@ -110,8 +110,9 @@ fn str_of(v: &Value) -> String {
     }
 }
 fn unhex(v: &str) -> Vec<u8> {
-    (0..v.len() / 2)
-        .map(|i| u8::from_str_radix(&v[2 * i..2 * i + 2], 16).unwrap())
+    v.as_bytes()
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
         .collect()
 }
 fn hexed(v: &[u8]) -> String {
@@ -255,10 +256,14 @@ fn tree(root: &str, rel: &str, mask: &dyn Fn(&str) -> String, out: &mut Vec<Valu
         out.push(if name.ends_with(".png") || bytes.contains(&0) {
             a([s(&at), s("hex"), s(&hexed(&bytes))])
         } else if name.ends_with(".py") {
-            let len = String::from_utf8_lossy(&bytes).len();
+            let len = bytes.len();
             a([s(&at), s("py"), n(len as f64)])
         } else {
-            a([s(&at), s("text"), s(&mask(&String::from_utf8_lossy(&bytes)))])
+            a([
+                s(&at),
+                s("text"),
+                s(&mask(&String::from_utf8_lossy(&bytes))),
+            ])
         });
     }
 }
@@ -482,17 +487,13 @@ fn tool_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
 // ---- the runner over a fake spawn ------------------------------------------------------------------
 fn runner_mask(root: &str, value: &str) -> String {
     let value = value.replace(root, "$T");
-    let value = replaced(
-        &value,
-        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z",
-        |at| {
-            if at.starts_with("2026-01-02") {
-                at.to_owned()
-            } else {
-                "<now>".to_owned()
-            }
-        },
-    );
+    let value = replaced(&value, r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", |at| {
+        if at.starts_with("2026-01-02") {
+            at.to_owned()
+        } else {
+            "<now>".to_owned()
+        }
+    });
     replaced(&value, r#"[^"\s]*strada-txt2img-[^"\s]*\.json"#, |_| {
         "$TMP/jobs.json".to_owned()
     })
@@ -623,18 +624,20 @@ fn runner_case(input: &Value) -> Value {
             let out = match arg(0).as_str() {
                 "installed" => b(runner.is_model_installed(&arg(1))),
                 "present" => b(model_weights_present(&spec(1))),
-                "adopt" => a(adopt_downloaded_weights(&LOCAL_MODEL_CATALOG).iter().map(|w| {
-                    let mut o = Object::new();
-                    o.insert("modelId", s(&w.model_id));
-                    o.insert("outcome", s(w.outcome.as_str()));
-                    if let Some(revision) = &w.revision {
-                        o.insert("revision", s(revision));
-                    }
-                    if let Some(detail) = &w.detail {
-                        o.insert("detail", s(&runner_mask(&root, detail)));
-                    }
-                    Value::Object(o)
-                })),
+                "adopt" => a(adopt_downloaded_weights(&LOCAL_MODEL_CATALOG)
+                    .iter()
+                    .map(|w| {
+                        let mut o = Object::new();
+                        o.insert("modelId", s(&w.model_id));
+                        o.insert("outcome", s(w.outcome.as_str()));
+                        if let Some(revision) = &w.revision {
+                            o.insert("revision", s(revision));
+                        }
+                        if let Some(detail) = &w.detail {
+                            o.insert("detail", s(&runner_mask(&root, detail)));
+                        }
+                        Value::Object(o)
+                    })),
                 "install" => {
                     let out = runner.install(spec(1), progress).await;
                     drew(&root, &out)
@@ -678,10 +681,9 @@ fn runner_case(input: &Value) -> Value {
                 }
                 _ => match runner.ensure_background_removal(None, progress).await {
                     Ok(Ok(())) => object([("ok", b(true))]),
-                    Ok(Err(detail)) => object([
-                        ("ok", b(false)),
-                        ("detail", runner_string(&root, &detail)),
-                    ]),
+                    Ok(Err(detail)) => {
+                        object([("ok", b(false)), ("detail", runner_string(&root, &detail))])
+                    }
                     Err(e) => thrown(e),
                 },
             };
@@ -902,10 +904,12 @@ fn run(case: &Case, blobs: &Rc<HashMap<String, Vec<u8>>>) -> Outcome {
         "named" => b(is_png_named(&text(input, "file"), &text(input, "name"))),
         "report" => b(reads_as_report(&text(input, "sentence"))),
         "notes" => js(&style_notes_for_prompt(&units(input, "notes"))),
-        "mesh" => match mesh_bytes_are_usable(&text(input, "path"), &unhex(&text(input, "bytes"))) {
-            Ok(()) => object([("ok", b(true))]),
-            Err(why) => object([("ok", b(false)), ("why", s(&why))]),
-        },
+        "mesh" => {
+            match mesh_bytes_are_usable(&text(input, "path"), &unhex(&text(input, "bytes"))) {
+                Ok(()) => object([("ok", b(true))]),
+                Err(why) => object([("ok", b(false)), ("why", s(&why))]),
+            }
+        }
         "served" => match served_weights_revision(&text(input, "stdout")) {
             Ok(revision) => object([
                 ("ok", b(true)),
