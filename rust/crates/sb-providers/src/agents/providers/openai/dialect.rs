@@ -117,6 +117,8 @@ pub(crate) fn choice_of<'a>(
 ) -> Result<(&'a Value, Option<&'a Value>), AppError> {
     let choices = prop(Some(data), "choices")?;
     let choice = prop(choices, "0")?.or_else(|| jsv::first(choices));
+    // A string has a first character, which has no `message`.
+    let choice = choice.or_else(|| choices.filter(|c| matches!(c, Value::String(_))));
     let Some(choice) = choice.filter(|c| jsv::truthy(Some(c))) else {
         return Err(AppError::new(format!("{name} returned empty choices")));
     };
@@ -144,8 +146,7 @@ pub(crate) fn reply_usage(data: &Value, prefer_total: bool) -> TokenUsage {
     let total = prefer_total
         .then(|| jsv::present(opt(usage, "total_tokens")))
         .flatten()
-        .and_then(Value::as_number)
-        .unwrap_or(input + output);
+        .map_or(input + output, |total| jsv::count(Some(total)));
     let mut out = TokenUsage {
         input_tokens: input,
         output_tokens: output,

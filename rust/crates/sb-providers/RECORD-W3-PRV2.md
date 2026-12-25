@@ -12,11 +12,11 @@ Port, under rust/crates/sb-providers/src/agents/providers:
 
 | Original | Port (lines) |
 | --- | --- |
-| claude.ts | claude/mod.rs 610 |
-| @anthropic-ai/sdk 0.104.1, the parts claude.ts reached | claude/sdk.rs 482, claude/stream.rs 672 |
-| openai.ts | openai/{mod 445, wire_types 56, history 299, dialect 178, chat_completions 589, responses 564, subscription_auth 174, health_catalog 346}.rs |
+| claude.ts | claude/mod.rs 616 |
+| @anthropic-ai/sdk 0.104.1, the parts claude.ts reached | claude/sdk.rs 556, claude/stream.rs 709 |
+| openai.ts | openai/{mod 445, wire_types 56, history 299, dialect 179, chat_completions 589, responses 572, subscription_auth 174, health_catalog 346}.rs |
 | openai-compat.ts | openai_compat.rs 162 |
-| the vendor files | gemini.rs 135, deepseek.rs 121, kimi.rs 186, minimax.rs 193, ollama.rs 334, groq.rs 65, mistral.rs 101, together.rs 62, fireworks.rs 41, openrouter.rs 58, opencode.rs 143, qwen.rs 51 |
+| the vendor files | gemini.rs 135, deepseek.rs 121, kimi.rs 186, minimax.rs 193, ollama.rs 334, groq.rs 65, mistral.rs 101, together.rs 62, fireworks.rs 41, openrouter.rs 58, opencode.rs 144, qwen.rs 51 |
 | (shared) | http.rs 206, jsv.rs 107, uuid.rs 20 |
 
 The OpenAI family's vendor subclasses are `dialect.rs` hooks on one `OpenAiProvider`.
@@ -96,12 +96,21 @@ after an abort, as Node's `fetch` does; the providers' read loops check the sign
 and keeps, for every vendor, the request bytes (method, target, headers in order, body), the result
 or error, the chunks, log lines, backoffs and capabilities: `cases.json`, and `heldout.json` with
 another seed, drawn after the port. Each has, per vendor, a timeout, an abort, a cut stream and a
-429 with Retry-After. `tests/w3_prv2_wire.rs` replays both.
+429 with Retry-After.
+
+`checks.json` (`SB_SET=checks`) holds the hand-written cases of `checks.ts`, made in a second
+reading of the port: odd shapes of answers, framing and split characters, refused parameters over
+two calls on one provider, the environment, the ChatGPT auth file before and after a renewal,
+lists and health checks, and aborts and timeouts while streaming, in a body and in a backoff.
+Values outside the contracts above are left out of it. `tests/w3_prv2_wire.rs` replays all three;
+`tests/w3_prv2_checks.rs` holds what a recording cannot show.
 
 Not proved: a live call with a real account.
 
 ## Changed outside this unit's files
 
 sb-providers/Cargo.toml (async-trait moved from dev-dependencies; sb-net, sb-security, getrandom,
-sha2), `agents/providers/mod.rs` (module lines), rust/Cargo.lock. No lower crate is changed.
+sha2), `agents/providers/mod.rs` (module lines), rust/Cargo.lock. Only additions
+to lower crates: sb-net exports `byte_string`; sb-replay's sink answers with a paced body
+(`Body::Paced`) or closes without an answer (`Body::Nothing`).
 src/ and scripts/ are unchanged. The crate is not wired into the binary.

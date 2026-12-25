@@ -9,13 +9,15 @@
 //     node --import tsx rust/fixtures/sb-providers/W3-PRV2/record.ts \
 //     rust/fixtures/sb-providers/W3-PRV2/cases.json
 //
+// SB_SET=checks runs the hand-written cases of `checks.ts` in their place (`checks.json`).
 // SB_SEED draws other scenarios; `heldout.json` was made with one after the port.
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { random } from "../../../crates/sb-replay/node/recorder.mjs";
 import { fence } from "../../../crates/sb-replay/node/fence.mjs";
+import { checks, type Piece, type Reply } from "./checks.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -34,10 +36,14 @@ const chance = (p: number): boolean => rand() < p;
 const many = <T>(max: number, make: (i: number) => T, min = 0): T[] => Array.from({ length: min + int(max - min + 1) }, (_, i) => make(i));
 
 // ── The server ─────────────────────────────────────────────────────────────
-type Reply = { status?: number; headers?: Record<string, string>; chunks: string[]; broken?: boolean; delayMs?: number };
 let replies: Reply[] = [];
 let served = 0;
 let seen: Array<{ method: string; target: string; headers: Array<[string, string]>; body: string }> = [];
+
+const bytesOf = (piece: Exclude<Piece, { waitMs: number }>): Buffer =>
+  typeof piece === "string" ? Buffer.from(piece, "utf8")
+  : "hex" in piece ? Buffer.from(piece.hex, "hex")
+  : Buffer.from(piece.fill.repeat(piece.times), "utf8");
 
 const server = http.createServer((request, response) => {
   const body: Buffer[] = [];
@@ -49,10 +55,15 @@ const server = http.createServer((request, response) => {
     const reply = replies[Math.min(served++, replies.length - 1)]!;
     if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
     if (response.destroyed) return;
+    if (reply.nothing) return void request.socket.destroy();
     response.writeHead(reply.status ?? 200, reply.headers ?? { "content-type": "application/json" });
     response.flushHeaders();
     for (const chunk of reply.chunks) {
-      response.write(Buffer.from(chunk, "utf8"));
+      if (typeof chunk === "object" && "waitMs" in chunk) {
+        await new Promise((resolve) => setTimeout(resolve, chunk.waitMs));
+        continue;
+      }
+      response.write(bytesOf(chunk));
       await new Promise((resolve) => setTimeout(resolve, 3));
     }
     if (reply.broken) response.socket!.destroy();
@@ -80,6 +91,7 @@ for (const level of ["error", "warn", "info", "debug"] as const) {
     logs.push([level, message, meta === undefined ? null : JSON.parse(JSON.stringify(meta))]);
   };
 }
+const { withChatScope } = await import(`${providers}/chat-scope.js`);
 const load = async (file: string, name: string): Promise<any> => (await import(`${providers}/${file}.js`))[name];
 const classes: Record<string, any> = {
   claude: await load("claude", "ClaudeProvider"),
@@ -321,6 +333,10 @@ function answers(vendor: string, method: string, subscription: boolean): Reply[]
 const vendors = Object.keys(classes);
 const perVendor = Number(process.env.SB_PER_VENDOR ?? 22);
 const cases: string[] = [];
+if (process.env.SB_SET === "checks") {
+  for (const { name, ...input } of checks) await runCase(name, input);
+  writeAll();
+}
 for (const vendor of vendors) {
   for (let n = 0; n < (vendor === "openai" || vendor === "claude" ? perVendor * 2 : perVendor); n++) {
     const subscription = vendor === "openai" && n % 3 === 2;
@@ -393,10 +409,16 @@ async function runCase(name: string, input: any): Promise<void> {
     seen = [];
     logs = [];
     Math.random = random(input.random);
-    const args_ = vendor === "ollama" ? [model, `${origin}${base}`]
+    const here = (s: string): string => s.replaceAll("{ORIGIN}", origin).replaceAll("{WORK}", work);
+    for (const [key, value] of Object.entries<string>(input.env ?? {})) process.env[key] = here(value);
+    for (const [file, content] of Object.entries<string>(input.files ?? {})) writeFileSync(join(work, file), here(content));
+    const authHere = auth?.authFile ? { ...auth, authFile: here(auth.authFile) } : auth;
+    const baseHere = input.base === undefined ? `${origin}${base}` : here(input.base);
+    const args_ = vendor === "ollama" ? [model, baseHere]
       : vendor === "claude" ? [auth, model]
-      : [auth, model, `${origin}${base}`];
+      : [authHere, model, baseHere];
     const provider = new classes[vendor](...args_);
+    if (input.disableThinking) provider.disableThinking = true;
     const chunksSeen: string[] = [];
     const backoffs: unknown[] = [];
     const controller = new AbortController();
@@ -407,6 +429,8 @@ async function runCase(name: string, input: any): Promise<void> {
       if (input.options?.abortOnText && c !== "") controller.abort();
     };
     const options = talk ? { ...input.options, signal, onBackoff: (info: any) => backoffs.push({ status: info.status, delayMs: Math.round(info.delayMs) }) } : undefined;
+    if (input.options?.abortAfterMs) setTimeout(() => controller.abort(), input.options.abortAfterMs);
+    const once = async (): Promise<any> => {
     const outcome: any = {};
     try {
       const value =
@@ -416,6 +440,25 @@ async function runCase(name: string, input: any): Promise<void> {
       outcome.ok = value === undefined ? null : JSON.parse(JSON.stringify(value));
     } catch (error: any) {
       outcome.err = { name: String(error?.name), message: String(error?.message) };
+    }
+    return outcome;
+    };
+    const scoped = (): Promise<any> => (input.chatId === undefined ? once() : withChatScope(input.chatId, once));
+    let outcome = await scoped();
+    // The same provider is asked again: what the first call taught it holds.
+    if (input.again) outcome = { ok: [outcome, await scoped()] };
+    if (input.files) {
+      outcome.files = {};
+      for (const file of Object.keys(input.files)) {
+        const at = join(work, file);
+        if (existsSync(at)) outcome.files[file] = readFileSync(at, "utf8").replace(/"last_refresh": "[^"]*"/u, '"last_refresh": "{NOW}"');
+        rmSync(at, { force: true });
+      }
+    }
+    if (input.env) {
+      for (const key of Object.keys(input.env)) delete process.env[key];
+      process.env.ANTHROPIC_BASE_URL = origin;
+      process.env.CODEX_HOME = work;
     }
     // A request cut short is still on its way to the server.
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -435,8 +478,12 @@ async function runCase(name: string, input: any): Promise<void> {
     });
     cases.push(mask(line));
 }
-server.close();
-server.closeAllConnections();
-writeFileSync(process.argv[2]!, `{"unit":"sb-providers/W3-PRV2","cases":[\n${cases.join(",\n")}\n]}\n`);
-console.log(`${cases.length} cases -> ${process.argv[2]}`);
-process.exit(0);
+writeAll();
+
+function writeAll(): never {
+  server.close();
+  server.closeAllConnections();
+  writeFileSync(process.argv[2]!, `{"unit":"sb-providers/W3-PRV2","cases":[\n${cases.join(",\n")}\n]}\n`);
+  console.log(`${cases.length} cases -> ${process.argv[2]}`);
+  process.exit(0);
+}

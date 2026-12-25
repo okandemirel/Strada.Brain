@@ -111,7 +111,8 @@ pub fn new(
         .get("OPENCODE_REASONING_EFFORT")
         .map_or("low", |v| v);
     let parsed = ReasoningEffort::parse(effort);
-    let raw_effort = (parsed.is_none() && !effort.is_empty()).then(|| effort.to_owned());
+    // An empty value is an effort too: it is not sent, and a refusal still corrects it.
+    let raw_effort = parsed.is_none().then(|| effort.to_owned());
     let capabilities = ProviderCapabilities {
         max_tokens: loaded.max_tokens,
         streaming: true,

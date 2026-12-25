@@ -12,6 +12,7 @@ use sb_contracts::agents::providers::provider_interface::ResponseSchema;
 use sb_contracts::common::fetch_with_retry::BackoffInfo;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_js::number::number_to_string;
 use sb_log::{Meta, get_logger};
 use sb_net::net::{Body, Response};
 use sb_rt::{AbortSignal, start, yield_now};
@@ -382,7 +383,7 @@ impl ResponsesStream {
         if self.text.is_empty() {
             self.text = response_text(output)?;
         }
-        for item in iterate(output, "data.response.output")? {
+        for item in iterate(output, None)? {
             let kind = prop(Some(item), "type")?;
             if kind
                 .and_then(Value::as_str)
@@ -435,20 +436,30 @@ impl ResponsesStream {
 }
 
 /// `for (const item of value ?? [])`: an array, or a string's characters.
-fn iterate<'a>(value: Option<&'a Value>, what: &str) -> Result<&'a [Value], AppError> {
+/// `what` names a plain variable; an expression is described by its value.
+fn iterate<'a>(value: Option<&'a Value>, what: Option<&str>) -> Result<&'a [Value], AppError> {
     match value {
         None => Ok(&[]),
         Some(Value::Array(items)) => Ok(items),
         // A string's characters have no `type`, so none of them is an item.
         Some(Value::String(_)) => Ok(&[]),
-        Some(_) => Err(jsv::type_error(format!("{what} is not iterable"))),
+        Some(value) => Err(jsv::type_error(match (what, value) {
+            (Some(what), _) => format!("{what} is not iterable"),
+            (None, Value::Number(n)) => unlisted(&format!("number {}", number_to_string(*n))),
+            (None, Value::Bool(b)) => unlisted(&format!("boolean {b}")),
+            (None, _) => unlisted("object"),
+        })),
     }
+}
+
+fn unlisted(value: &str) -> String {
+    format!("{value} is not iterable (cannot read property Symbol(Symbol.iterator))")
 }
 
 /// `extractChatGptResponseText`.
 fn response_text(output: Option<&Value>) -> Result<JsString, AppError> {
     let mut text = JsString::new();
-    for item in iterate(output, "output")? {
+    for item in iterate(output.filter(|o| jsv::truthy(Some(o))), Some("output"))? {
         let kind = prop(Some(item), "type")?;
         if kind
             .and_then(Value::as_str)
@@ -458,10 +469,7 @@ fn response_text(output: Option<&Value>) -> Result<JsString, AppError> {
         {
             continue;
         }
-        for part in iterate(
-            jsv::present(opt(Some(item), "content")),
-            "(item.content ?? [])",
-        )? {
+        for part in iterate(jsv::present(opt(Some(item), "content")), None)? {
             let kind = prop(Some(part), "type")?;
             if kind
                 .and_then(Value::as_str)

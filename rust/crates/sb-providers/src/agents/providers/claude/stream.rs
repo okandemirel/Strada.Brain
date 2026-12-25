@@ -61,9 +61,23 @@ const PARSED_EVENTS: &[&str] = &[
     "session.thread_status_terminated",
 ];
 
+/// Where the first double line end (`\n\n`, `\r\r`, `\r\n\r\n`) ends.
+fn double_newline(bytes: &[u8]) -> Option<usize> {
+    (0..bytes.len()).find_map(|at| {
+        let rest = &bytes[at..];
+        if rest.starts_with(b"\n\n") || rest.starts_with(b"\r\r") {
+            Some(at + 2)
+        } else {
+            rest.starts_with(b"\r\n\r\n").then_some(at + 4)
+        }
+    })
+}
+
 /// The lines of a byte stream and the events they make up.
 #[derive(Default)]
 struct Events {
+    /// Bytes with no double line end yet: none of their lines is read before it comes.
+    held: Vec<u8>,
     buffer: Vec<u8>,
     event: Option<String>,
     data: Vec<String>,
@@ -98,9 +112,23 @@ impl Events {
 
     /// The events the bytes so far complete. `ended`: no more bytes will come.
     fn take(&mut self, chunk: &[u8], ended: bool) -> Vec<Event> {
-        self.buffer.extend_from_slice(chunk);
-        let buffer = std::mem::take(&mut self.buffer);
+        self.held.extend_from_slice(chunk);
         let mut events = Vec::new();
+        while let Some(end) = double_newline(&self.held) {
+            let piece: Vec<u8> = self.held.drain(..end).collect();
+            self.lines(&piece, false, &mut events);
+        }
+        if ended {
+            let rest = std::mem::take(&mut self.held);
+            self.lines(&rest, true, &mut events);
+        }
+        events
+    }
+
+    /// The lines `piece` completes.
+    fn lines(&mut self, piece: &[u8], ended: bool, events: &mut Vec<Event>) {
+        self.buffer.extend_from_slice(piece);
+        let buffer = std::mem::take(&mut self.buffer);
         let mut from = 0;
         while let Some(found) = buffer[from..]
             .iter()
@@ -116,15 +144,14 @@ impl Events {
                     _ => {}
                 }
             }
-            self.line(&buffer[from..at], &mut events);
+            self.line(&buffer[from..at], events);
             from = next;
         }
         self.buffer = buffer[from..].to_vec();
         if ended && !self.buffer.is_empty() {
             let rest = std::mem::take(&mut self.buffer);
-            self.line(&rest, &mut events);
+            self.line(&rest, events);
         }
-        events
     }
 }
 
@@ -190,6 +217,19 @@ fn position(content: &[Value], index: Option<&Value>) -> Option<usize> {
         relative
     };
     (at >= 0.0 && at < content.len() as f64).then_some(at as usize)
+}
+
+/// `maybeParseMessage`, for what it throws on content it cannot walk.
+fn parsed_message(message: &Value) -> Result<(), AppError> {
+    let content = member(message, "content")?;
+    let Some(Value::Array(blocks)) = content else {
+        prop(content, "map")?;
+        return Err(type_error("message.content.map is not a function"));
+    };
+    for block in blocks {
+        member(block, "type")?;
+    }
+    Ok(())
 }
 
 impl Accumulator {
@@ -290,6 +330,9 @@ impl Accumulator {
                 // position stated as it is.
                 let written = match (&index, found) {
                     (Some(Value::Number(n)), Some(at)) if *n == at as f64 => Some(at),
+                    (Some(Value::String(s)), Some(at)) if s.to_string_lossy() == at.to_string() => {
+                        Some(at)
+                    }
                     _ => None,
                 };
                 let Some(at) = found else {
@@ -386,26 +429,19 @@ impl Accumulator {
                     }
                 }
             }
+            Some("content_block_stop") => {
+                if let Some(snapshot) = self.current.as_ref() {
+                    // `messageSnapshot.content.at(-1)`, which a string has too.
+                    let content = member(&snapshot.message, "content")?;
+                    if !matches!(content, Some(Value::String(_) | Value::Array(_))) {
+                        prop(content, "at")?;
+                        return Err(type_error("messageSnapshot.content.at is not a function"));
+                    }
+                }
+            }
             Some("message_stop") => {
                 if let Some(snapshot) = self.current.as_ref() {
-                    match member(&snapshot.message, "content")? {
-                        Some(Value::Array(_)) => {}
-                        None | Some(Value::Undefined) => {
-                            return Err(type_error(
-                                "Cannot read properties of undefined (reading 'map')".to_owned(),
-                            ));
-                        }
-                        Some(Value::Null) => {
-                            return Err(type_error(
-                                "Cannot read properties of null (reading 'map')".to_owned(),
-                            ));
-                        }
-                        Some(_) => {
-                            return Err(type_error(
-                                "message.content.map is not a function".to_owned(),
-                            ));
-                        }
-                    }
+                    parsed_message(&snapshot.message)?;
                     self.stopped = snapshot.message.as_object().cloned();
                 }
             }
@@ -430,6 +466,7 @@ impl Accumulator {
                 "request ended without sending any chunks".to_owned(),
             ));
         };
+        parsed_message(&snapshot.message)?;
         let Some(mut message) = self.stopped else {
             return Err(AppError::new(
                 "stream ended without producing a Message with role=assistant".to_owned(),

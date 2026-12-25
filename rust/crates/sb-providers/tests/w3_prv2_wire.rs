@@ -19,6 +19,7 @@ use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_log::runtime_paths::Env;
 use sb_net::net::{Client, Fetch, RequestInit, Response, Thrown};
+use sb_providers::agents::providers::chat_scope::with_chat_scope;
 use sb_providers::agents::providers::claude::{ClaudeAuth, ClaudeProvider};
 use sb_providers::agents::providers::http::Http;
 use sb_providers::agents::providers::ollama::OllamaProvider;
@@ -279,6 +280,22 @@ impl SpawnSync for Codex {
     }
 }
 
+/// A piece of a body: text, bytes, or a long run of one text.
+fn bytes_of(chunk: &Value) -> Vec<u8> {
+    if let Some(hex) = text(chunk, "hex") {
+        return hex
+            .as_bytes()
+            .chunks(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+    }
+    if let Some(fill) = text(chunk, "fill") {
+        let times = chunk.get("times").and_then(Value::as_number).unwrap();
+        return fill.repeat(times as usize).into_bytes();
+    }
+    chunk.as_str().unwrap().to_string_lossy().into_bytes()
+}
+
 fn script(replies: Vec<Value>) -> sb_replay::sink::Responder {
     let mut served = 0;
     Box::new(move |_| {
@@ -287,11 +304,16 @@ fn script(replies: Vec<Value>) -> sb_replay::sink::Responder {
         if let Some(ms) = reply.get("delayMs").and_then(Value::as_number) {
             std::thread::sleep(std::time::Duration::from_millis(ms as u64));
         }
-        let pieces: Vec<Vec<u8>> = list(reply, "chunks")
-            .iter()
-            .map(|c| c.as_str().unwrap().to_string_lossy().into_bytes())
-            .collect();
-        let broken = reply.get("broken") == Some(&Value::Bool(true));
+        let is = |key: &str| reply.get(key) == Some(&Value::Bool(true));
+        let mut pieces: Vec<(u64, Vec<u8>)> = Vec::new();
+        let mut silence = 0;
+        for chunk in list(reply, "chunks") {
+            match chunk.get("waitMs").and_then(Value::as_number) {
+                Some(ms) => silence = ms as u64,
+                None => pieces.push((std::mem::take(&mut silence), bytes_of(chunk))),
+            }
+        }
+        let paced = pieces.iter().any(|(silence, _)| *silence > 0);
         let mut headers: Vec<(String, String)> = reply
             .get("headers")
             .and_then(Value::as_object)
@@ -302,16 +324,27 @@ fn script(replies: Vec<Value>) -> sb_replay::sink::Responder {
             })
             .unwrap_or_else(|| vec![("content-type".to_owned(), "application/json".to_owned())]);
         headers.push(("connection".to_owned(), "close".to_owned()));
+        let status = reply
+            .get("status")
+            .and_then(Value::as_number)
+            .unwrap_or(200.0) as u16;
+        // An answer with a length of its own, or one that has no body at all.
+        let whole = status == 204 || headers.iter().any(|(name, _)| name == "content-length");
+        headers.retain(|(name, _)| name != "content-length");
+        let whole_pieces = || pieces.iter().map(|(_, piece)| piece.clone()).collect();
         Some(Reply {
-            status: reply
-                .get("status")
-                .and_then(Value::as_number)
-                .unwrap_or(200.0) as u16,
+            status,
             headers,
-            body: if broken {
-                Body::Broken(pieces)
+            body: if is("nothing") {
+                Body::Nothing
+            } else if is("broken") {
+                Body::Broken(whole_pieces())
+            } else if whole {
+                Body::Whole(whole_pieces().concat())
+            } else if paced {
+                Body::Paced(pieces)
             } else {
-                Body::Stream(pieces)
+                Body::Stream(whole_pieces())
             },
         })
     })
@@ -353,7 +386,10 @@ fn build(
         "ollama" | "claude" => "/base",
         _ => "/base/v1",
     };
-    let base = format!("{origin}{base}");
+    let base = match text(input, "base") {
+        Some(base) => base.replace("{ORIGIN}", origin),
+        None => format!("{origin}{base}"),
+    };
     let deps = ProviderDeps {
         http: http.clone(),
         env: env.clone(),
@@ -379,7 +415,9 @@ fn build(
                     access_token: text(&auth, "accessToken"),
                     account_id: text(&auth, "accountId"),
                     auth_file: text(&auth, "authFile").map(|file| file.replace("{WORK}", work)),
-                    ..ChatGptSubscriptionAuth::default()
+                    account_listed_model: auth
+                        .get("accountListedModel")
+                        .map(|v| *v == Value::Bool(true)),
                 }),
                 None => OpenAiProviderAuth::from(key.as_str()),
             };
@@ -389,7 +427,11 @@ fn build(
         "gemini" => Built::OpenAi(gemini::new(&key, &model, &base, deps)?),
         "deepseek" => Built::OpenAi(deepseek::new(&key, &model, &base, deps)?),
         "kimi" => Built::OpenAi(kimi::new(&key, &model, &base, deps)?),
-        "minimax" => Built::OpenAi(minimax::new(&key, &model, &base, deps)?),
+        "minimax" => {
+            let provider = minimax::new(&key, &model, &base, deps)?;
+            provider.set_disable_thinking(input.get("disableThinking").is_some());
+            Built::OpenAi(provider)
+        }
         "groq" => Built::OpenAi(groq::new(&key, &model, &base, deps)?),
         "mistral" => Built::OpenAi(mistral::new(&key, &model, &base, deps)?),
         "together" => Built::OpenAi(together::new(&key, &model, &base, deps)?),
@@ -408,11 +450,12 @@ fn build(
 }
 
 async fn call(
-    built: &Built,
-    input: &Value,
+    built: Rc<Built>,
+    input: Value,
     chunks: Rc<RefCell<Vec<Value>>>,
     backoffs: Rc<RefCell<Vec<Value>>>,
 ) -> Result<Value, AppError> {
+    let input = &input;
     let provider = built.provider();
     let method = text(input, "method").unwrap();
     match method.as_str() {
@@ -436,6 +479,13 @@ async fn call(
             let controller = Rc::new(AbortController::new());
             if given.get("preAborted").is_some() {
                 controller.abort(AbortReason::Aborted);
+            }
+            if let Some(ms) = given.get("abortAfterMs").and_then(Value::as_number) {
+                let controller = controller.clone();
+                drop(sb_rt::start(async move {
+                    sb_rt::sleep(ms).await;
+                    controller.abort(AbortReason::Aborted);
+                }));
             }
             let signal = match given.get("timeoutMs").and_then(Value::as_number) {
                 Some(ms) => AbortSignal::timeout(ms).unwrap(),
@@ -485,6 +535,17 @@ async fn call(
 /// value arrive as `_rawArguments`.
 fn contract_inputs(value: Value) -> Value {
     let mut value = value;
+    // The two outcomes of a provider that is asked twice.
+    if let Value::Array(outcomes) = &mut value {
+        for outcome in outcomes {
+            if let Value::Object(o) = outcome
+                && let Some(ok) = o.remove("ok")
+            {
+                o.insert("ok", contract_inputs(ok));
+            }
+        }
+        return value;
+    }
     if let Value::Object(o) = &mut value
         && let Some(Value::Array(calls)) = o.get_mut("toolCalls")
     {
@@ -499,6 +560,37 @@ fn contract_inputs(value: Value) -> Value {
         }
     }
     value
+}
+
+/// An error's text holds whole characters in the port: half of one is U+FFFD.
+fn whole_characters(value: &Value) -> Value {
+    match value {
+        Value::String(s) => s.to_string_lossy().as_str().into(),
+        Value::Array(items) => Value::Array(items.iter().map(whole_characters).collect()),
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, v)| (k.clone(), whole_characters(v)))
+            .collect::<Object>()
+            .into(),
+        _ => value.clone(),
+    }
+}
+
+/// NaN and -0 as `JSON.stringify` prints them.
+fn as_json(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(as_json).collect()),
+        Value::Object(o) if o.get("$js").is_some() => match text(value, "$js").as_deref() {
+            Some("-0") => Value::Number(0.0),
+            _ => Value::Null,
+        },
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, v)| (k.clone(), as_json(v)))
+            .collect::<Object>()
+            .into(),
+        _ => value.clone(),
+    }
 }
 
 // ─── replay ──────────────────────────────────────────────────────────────────
@@ -526,6 +618,34 @@ fn mask_uuids(text: &str) -> String {
         }
     }
     out
+}
+
+/// `last_refresh` of an auth file that was written again.
+fn mask_refresh(content: &str) -> String {
+    let field = "\"last_refresh\": \"";
+    match content.split_once(field) {
+        Some((before, rest)) => {
+            let (time, after) = rest.split_once('"').unwrap();
+            assert!(time.starts_with("20") && time.ends_with('Z'), "{time}");
+            format!("{before}{field}{{NOW}}\"{after}")
+        }
+        None => content.to_owned(),
+    }
+}
+
+/// What a call came to: `ok`, with `undefined` as null, or `err`.
+fn parted(outcome: Result<Value, AppError>) -> (Value, Value) {
+    match outcome {
+        Ok(Value::Undefined) => (Value::Null, Value::Undefined),
+        Ok(value) => (value, Value::Undefined),
+        Err(error) => (
+            Value::Undefined,
+            obj(vec![
+                ("name", error.name.as_str().into()),
+                ("message", error.message.as_str().into()),
+            ]),
+        ),
+    }
 }
 
 fn logged(mark: &str) -> Vec<Value> {
@@ -561,7 +681,7 @@ fn recorded_cases_replay_equal() {
     let home = temp.path();
     sb_log::create_logger("debug", &temp.join("replay.log")).unwrap();
     let mut failures = Vec::new();
-    for file in ["cases.json", "heldout.json"] {
+    for file in ["cases.json", "heldout.json", "checks.json"] {
         let Ok(content) = fs::read_to_string(dir.join(file)) else {
             continue;
         };
@@ -585,7 +705,7 @@ fn recorded_cases_replay_equal() {
     }
     let shown = failures
         .iter()
-        .take(8)
+        .take(std::env::var("SHOW").map_or(8, |n| n.parse().unwrap()))
         .cloned()
         .collect::<Vec<_>>()
         .join("\n\n");
@@ -607,7 +727,7 @@ async fn replay(
     let name = text(case, "name").unwrap();
     let input = case.get("in").unwrap();
     let work = home.to_owned();
-    let env: Env = [
+    let mut env: Env = [
         ("HOME", work.clone()),
         ("CODEX_HOME", work.clone()),
         ("ANTHROPIC_BASE_URL", format!("{origin}/")),
@@ -615,6 +735,23 @@ async fn replay(
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.trim_end_matches('/').to_owned()))
     .collect();
+    let here = |v: &Value| {
+        let text = v.as_str().unwrap().to_string_lossy();
+        text.replace("{WORK}", &work).replace("{ORIGIN}", origin)
+    };
+    env.extend(
+        record(input, "env")
+            .iter()
+            .map(|(k, v)| (k.to_string_lossy(), here(v))),
+    );
+    let files: Vec<(String, PathBuf)> = record(input, "files")
+        .iter()
+        .map(|(name, content)| {
+            let at = PathBuf::from(&work).join(name.to_string_lossy());
+            fs::write(&at, here(content)).unwrap();
+            (name.to_string_lossy(), at)
+        })
+        .collect();
     sink.reset(script(list(input, "replies").to_vec()));
     let seed = input.get("random").and_then(Value::as_number).unwrap() as u32;
     let http: Http = Rc::new(Local {
@@ -630,7 +767,28 @@ async fn replay(
     let backoffs = Rc::new(RefCell::new(Vec::new()));
     let (outcome, shown, provider_name) = match build(input, &work, origin, http, &env) {
         Ok(built) => {
-            let outcome = call(&built, input, chunks.clone(), backoffs.clone()).await;
+            let built = Rc::new(built);
+            let once = || async {
+                let made = call(
+                    built.clone(),
+                    input.clone(),
+                    chunks.clone(),
+                    backoffs.clone(),
+                );
+                match text(input, "chatId") {
+                    Some(id) => with_chat_scope(&id, || sb_rt::start(made)).await,
+                    None => made.await,
+                }
+            };
+            let mut outcome = once().await;
+            if input.get("again").is_some() {
+                let (ok, err) = parted(outcome);
+                let (ok_again, err_again) = parted(once().await);
+                outcome = Ok(Value::Array(vec![
+                    obj(vec![("ok", ok), ("err", err)]),
+                    obj(vec![("ok", ok_again), ("err", err_again)]),
+                ]));
+            }
             let provider = built.provider();
             (
                 outcome,
@@ -666,25 +824,25 @@ async fn replay(
             ])
         })
         .collect();
-    let (ok, err) = match outcome {
-        Ok(value) => (value, Value::Undefined),
-        Err(error) => (
-            Value::Undefined,
-            obj(vec![
-                ("name", error.name.as_str().into()),
-                ("message", error.message.as_str().into()),
-            ]),
-        ),
-    };
-    let ok = if ok == Value::Undefined && err == Value::Undefined {
-        Value::Null
+    let (ok, err) = parted(outcome);
+    let left: Vec<(&str, Value)> = files
+        .iter()
+        .filter_map(|(name, at)| {
+            let content = fs::read_to_string(at).ok()?;
+            fs::remove_file(at).unwrap();
+            Some((name.as_str(), mask_refresh(&content).as_str().into()))
+        })
+        .collect();
+    let left = if input.get("files").is_some() {
+        obj(left)
     } else {
-        ok
+        Value::Undefined
     };
     let actual = obj(vec![
         ("requests", Value::Array(requests)),
         ("ok", ok),
         ("err", err),
+        ("files", left),
         ("chunks", Value::Array(chunks.take())),
         ("logs", Value::Array(logged(&mark))),
         ("backoffs", Value::Array(backoffs.take())),
@@ -707,6 +865,7 @@ async fn replay(
         "requests",
         "ok",
         "err",
+        "files",
         "chunks",
         "logs",
         "backoffs",
@@ -714,11 +873,26 @@ async fn replay(
         "providerName",
     ] {
         let mut want = case.get(key).cloned();
-        if key == "ok" {
-            want = want.map(contract_inputs);
+        match key {
+            "ok" => want = want.map(contract_inputs),
+            "err" | "logs" => want = want.as_ref().map(whole_characters),
+            "capabilities" => {
+                if let Some(Value::Object(shown)) = &mut want
+                    && let Some(Value::String(effort)) = shown.get("reasoningEffort")
+                    && ReasoningEffort::parse(&effort.to_string_lossy()).is_none()
+                {
+                    // A word that is no effort of the port's type is sent and not shown.
+                    shown.remove("reasoningEffort");
+                }
+            }
+            _ => {}
         }
         let want = want.as_ref().map(normal);
-        let got = actual.get(key).cloned();
+        let got = actual.get(key).map(as_json);
+        let got = match key {
+            "err" | "logs" => got.as_ref().map(whole_characters),
+            _ => got,
+        };
         if want != got {
             let show = |v: &Option<Value>| {
                 v.as_ref()

@@ -363,7 +363,7 @@ impl Inner {
     }
 
     async fn health_check(self: Rc<Self>) -> Result<bool, AppError> {
-        match self.sdk.get("/v1/models?limit=1", None).await {
+        match self.sdk.models_page(&[("limit", "1")], None).await {
             Ok(_) => Ok(true),
             Err(error) => {
                 let mut meta = Meta::new();
@@ -377,33 +377,39 @@ impl Inner {
     async fn list_served_models(self: Rc<Self>) -> Result<Vec<ServedModel>, AppError> {
         let signal = AbortSignal::timeout(10_000.0).map_err(jsv::js_error)?;
         let mut rows = Vec::new();
-        let mut path = "/v1/models?limit=1000".to_owned();
+        let mut after: Option<String> = None;
         loop {
-            let page = self.sdk.get(&path, Some(&signal)).await?;
+            let mut query = vec![("limit", "1000")];
+            query.extend(after.as_deref().map(|id| ("after_id", id)));
+            let page = self.sdk.models_page(&query, Some(&signal)).await?;
             let member =
                 |key: &str| prop(Some(&page), key).map(|v| v.filter(|v| jsv::truthy(Some(v))));
             let data = match member("data")? {
-                None => &[][..],
-                Some(Value::Array(items)) => items.as_slice(),
+                None => Vec::new(),
+                Some(Value::Array(items)) => items.clone(),
+                // A string is spread into its characters.
+                Some(Value::String(text)) => char::decode_utf16(text.units().iter().copied())
+                    .map(|_| Value::from(""))
+                    .collect(),
+                // The first page is spread into an array, the others into a call.
                 Some(_) => {
-                    return Err(jsv::type_error(
+                    return Err(jsv::type_error(if after.is_none() {
+                        "page.data is not iterable"
+                    } else {
                         "Spread syntax requires ...iterable[Symbol.iterator] to be a function"
-                            .to_owned(),
-                    ));
+                    }));
                 }
             };
-            rows.extend_from_slice(data);
+            let any = !data.is_empty();
+            rows.extend(data);
             // `hasNextPage()`.
-            let more = page.get("has_more") != Some(&Value::Bool(false));
+            let more = member("has_more")?.is_some();
             let cursor = member("last_id")?;
-            let Some(cursor) = cursor.filter(|_| more && !data.is_empty()) else {
+            let Some(cursor) = cursor.filter(|_| more && any) else {
                 break;
             };
-            let cursor =
-                template_string(cursor, &mut DepthGuard::new(10_000)).map_err(jsv::js_error)?;
-            let cursor = sb_js::uri::encode_uri_component(&cursor.as_str().into())
-                .map_err(|e| AppError::new(e.to_string()))?;
-            path = format!("/v1/models?limit=1000&after_id={cursor}");
+            after =
+                Some(template_string(cursor, &mut DepthGuard::new(10_000)).map_err(jsv::js_error)?);
         }
         rows.iter().map(claude_served_model).collect()
     }

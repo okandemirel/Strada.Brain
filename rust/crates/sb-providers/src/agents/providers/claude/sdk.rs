@@ -6,13 +6,14 @@ use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_js::JsString;
-use sb_js::json::Value;
+use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, parse_float};
+use sb_js::whatwg_url::parse_url;
 use sb_log::runtime_paths::Env;
 use sb_net::common::fetch_with_retry::{
     BackoffInfo, FetchWithRetryOptions, QuotaExhaustedError, retry_http_attempts,
 };
-use sb_net::net::{Fetch, RequestInit, Response, Thrown};
+use sb_net::net::{Fetch, Headers, RequestInit, Response, Thrown, byte_string};
 use sb_rt::{AbortController, AbortReason, AbortSignal, Task, start};
 use sb_security::security::browser_security::FetchBody;
 
@@ -44,7 +45,8 @@ pub(crate) struct Sdk {
     pub(crate) http: Http,
     credential: Credential,
     base_url: String,
-    custom_headers: Vec<(String, String)>,
+    /// An object: a name given again keeps its first place.
+    custom_headers: Object,
 }
 
 /// `readEnv(name)`.
@@ -53,11 +55,38 @@ fn read_env(env: &Env, name: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
-/// `Headers` delete-then-append: a name given again moves to the end.
-fn set(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
+/// `Headers` delete-then-append: a name given again moves to the end, and what no header can
+/// hold throws here, before a request is made.
+fn set(headers: &mut Vec<(String, String)>, name: &str, value: &str) -> Result<(), AppError> {
+    let valid = |value: &str| {
+        byte_string(name)?;
+        byte_string(value)?;
+        Headers::from_init(&[(name.to_owned(), value.to_owned())])
+    };
+    valid("").map_err(|thrown| {
+        let mut error = AppError::from(thrown);
+        error.message = error
+            .message
+            .replacen("Headers.append", "Headers.delete", 1);
+        error
+    })?;
+    valid(value).map_err(AppError::from)?;
     headers.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
     let value = value.trim_matches(['\t', '\n', '\r', ' ']);
     headers.push((name.to_owned(), value.to_owned()));
+    Ok(())
+}
+
+/// `stringifyQuery` for one name or value: all but the unreserved characters is escaped.
+fn query_text(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'-' | b'.' | b'_' | b'~' | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 fn platform_os() -> &'static str {
@@ -132,7 +161,11 @@ fn api_message(status: Option<f64>, body: Option<&Value>, message: Option<&str>)
 
 /// The error of an `error` event of a stream: `data` is its text.
 pub(crate) fn stream_error(data: &str) -> AppError {
-    let body = json_parse(data).unwrap_or_else(|_| Value::String(data.into()));
+    // `safeJSON(data) ?? data`.
+    let body = json_parse(data)
+        .ok()
+        .filter(|body| *body != Value::Null)
+        .unwrap_or_else(|| Value::String(data.into()));
     AppError::new(api_message(None, Some(&body), None))
 }
 
@@ -265,7 +298,8 @@ impl Sdk {
                 text.split('\n')
                     .filter_map(|line| line.split_once(':'))
                     .map(|(name, value)| {
-                        (sb_js::trim(name).to_owned(), sb_js::trim(value).to_owned())
+                        let value = Value::from(sb_js::trim(value));
+                        (JsString::from(sb_js::trim(name)), value)
                     })
                     .collect()
             })
@@ -279,12 +313,37 @@ impl Sdk {
         }
     }
 
-    fn url(&self, path: &str) -> String {
+    /// `buildURL`: a query in the base URL is written again with the request's own after it.
+    fn url(&self, path: &str, query: &[(&str, &str)]) -> Result<String, AppError> {
         let path = match path.strip_prefix('/') {
             Some(rest) if self.base_url.ends_with('/') => rest,
             _ => path,
         };
-        format!("{}{path}", self.base_url)
+        let href = parse_url(&format!("{}{path}", self.base_url), None)
+            .ok_or_else(|| jsv::type_error("Invalid URL"))?
+            .href;
+        // `fetch` leaves the fragment out.
+        let href = href.split_once('#').map_or(href.as_str(), |(url, _)| url);
+        let (address, stated) = href.split_once('?').unwrap_or((href, ""));
+        let mut merged = Object::new();
+        for (name, value) in url::form_urlencoded::parse(stated.as_bytes()) {
+            merged.insert(&*name, &*value);
+        }
+        for (name, value) in query {
+            merged.insert(*name, *value);
+        }
+        if merged.is_empty() {
+            return Ok(href.to_owned());
+        }
+        let pairs: Vec<String> = merged
+            .iter()
+            .map(|(name, value)| {
+                let value = jsv::text_of(value).to_string_lossy();
+                let name = name.to_string_lossy();
+                format!("{}={}", query_text(&name), query_text(&value))
+            })
+            .collect();
+        Ok(format!("{address}?{}", pairs.join("&")))
     }
 
     fn headers(
@@ -308,32 +367,34 @@ impl Sdk {
             ("X-Stainless-Runtime-Version", RUNTIME_VERSION),
             ("anthropic-version", "2023-06-01"),
         ] {
-            set(&mut headers, name, value);
+            set(&mut headers, name, value)?;
             // `messages.create` states a timeout; the model listing states none.
             if name == "X-Stainless-Retry-Count" && json_body {
                 set(
                     &mut headers,
                     "X-Stainless-Timeout",
                     &number_to_string(TIMEOUT_MS / 1000.0),
-                );
+                )?;
             }
         }
         let mut defaults = self.custom_headers.clone();
         match &self.credential {
-            Credential::ApiKey(key) => set(&mut headers, "X-Api-Key", key),
+            // The names the SDK passes through a `Headers` of its own come out in lower case.
+            Credential::ApiKey(key) => set(&mut headers, "x-api-key", key)?,
             Credential::Subscription(token) => {
-                set(&mut headers, "Authorization", &format!("Bearer {token}"));
-                set(&mut defaults, "anthropic-beta", "oauth-2025-04-20");
+                set(&mut headers, "authorization", &format!("Bearer {token}"))?;
+                defaults.insert("anthropic-beta", "oauth-2025-04-20");
             }
         }
-        for (name, value) in &defaults {
-            set(&mut headers, name, value);
+        for (name, value) in defaults.iter() {
+            let value = jsv::text_of(value).to_string_lossy();
+            set(&mut headers, &name.to_string_lossy(), &value)?;
         }
         if json_body {
-            set(&mut headers, "content-type", "application/json");
+            set(&mut headers, "content-type", "application/json")?;
         }
         if stream_helper {
-            set(&mut headers, "X-Stainless-Helper-Method", "stream");
+            set(&mut headers, "x-stainless-helper-method", "stream")?;
         }
         let has = |wanted: &str, truthy: &dyn Fn(&str) -> bool| {
             headers
@@ -360,9 +421,10 @@ impl Sdk {
         streaming: bool,
         on_backoff: Option<Rc<dyn Fn(BackoffInfo)>>,
     ) -> Result<Response, AppError> {
+        let url = self.url("/v1/messages", &[])?;
+        let headers = self.headers(0, true, streaming)?;
         // The draw of the request's log id.
         self.http.random();
-        let headers = self.headers(0, true, streaming)?;
         if signal.is_some_and(AbortSignal::aborted) {
             return Err(aborted_error());
         }
@@ -388,7 +450,7 @@ impl Sdk {
             on_backoff,
             ..FetchWithRetryOptions::default()
         };
-        let sent = retry_http_attempts(self.url("/v1/messages"), init, send, options).await;
+        let sent = retry_http_attempts(url, init, send, options).await;
         match sent {
             Ok(response) if response.ok() => Ok(response),
             Ok(response) => Err(status_error(&response).await),
@@ -403,17 +465,29 @@ impl Sdk {
         }
     }
 
-    /// A `GET` with the client's own retries; the parsed body.
-    pub(crate) async fn get(
+    /// `models.list(query)`: the body a page is made of, which must be one `data` can be read of.
+    pub(crate) async fn models_page(
         &self,
-        path: &str,
+        query: &[(&str, &str)],
         signal: Option<&AbortSignal>,
     ) -> Result<Value, AppError> {
-        let url = self.url(path);
+        let body = self.get("/v1/models", query, signal).await?;
+        jsv::prop(Some(&body), "data")?;
+        Ok(body)
+    }
+
+    /// A `GET` with the client's own retries; the parsed body.
+    async fn get(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        signal: Option<&AbortSignal>,
+    ) -> Result<Value, AppError> {
+        let url = self.url(path, query)?;
         let remaining = Cell::new(CLIENT_MAX_RETRIES);
         loop {
-            self.http.random();
             let headers = self.headers(CLIENT_MAX_RETRIES - remaining.get(), false, false)?;
+            self.http.random();
             if signal.is_some_and(AbortSignal::aborted) {
                 return Err(aborted_error());
             }
