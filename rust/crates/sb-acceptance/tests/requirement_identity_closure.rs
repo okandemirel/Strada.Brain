@@ -1,6 +1,6 @@
 //! `campaign/requirement-identity-closure.test.ts`: the cases about the identity itself. What
 //! they assert of `requirementKey`, the planner and the manager is left to those units
-//! (`ported-b.txt`).
+//! (`ported-tests.txt`).
 
 #![allow(clippy::unwrap_used)]
 

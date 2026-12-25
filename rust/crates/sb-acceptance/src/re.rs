@@ -1,6 +1,4 @@
 //! JavaScript patterns kept as statics, and the calls the port makes on them.
-// Each writer of the unit uses part of this; unused calls are removed once all are in.
-#![allow(dead_code, unused_macros)]
 
 use std::cell::RefCell;
 use std::thread::LocalKey;
