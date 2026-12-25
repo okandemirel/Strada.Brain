@@ -2,9 +2,11 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::mpsc;
+use std::thread;
 
 use sb_js::Regex;
 use sb_log::node_fs;
@@ -177,6 +179,74 @@ enum Tracked {
     GitError(String),
 }
 
+/// What `execFileSync` collects. Once the two streams together pass `maxBuffer` it sends the
+/// child `SIGTERM` and closes both, so a child that never stops ends there.
+fn bounded_output(mut command: Command) -> io::Result<Output> {
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn()?;
+    let (send, received) = mpsc::sync_channel::<(bool, Vec<u8>)>(1);
+    let pipes: [(bool, Option<Box<dyn Read + Send>>); 2] = [
+        (false, child.stdout.take().map(|p| Box::new(p) as _)),
+        (true, child.stderr.take().map(|p| Box::new(p) as _)),
+    ];
+    for (is_stderr, pipe) in pipes {
+        let send = send.clone();
+        // Left to itself when the limit is passed: its next send fails and closes its pipe.
+        thread::spawn(move || {
+            let Some(mut pipe) = pipe else { return };
+            let mut chunk = vec![0; 0x10000];
+            loop {
+                match pipe.read(&mut chunk) {
+                    Ok(0) => return,
+                    Ok(n) => {
+                        let part = chunk.iter().take(n).copied().collect();
+                        if send.send((is_stderr, part)).is_err() {
+                            return;
+                        }
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                    Err(_) => return,
+                }
+            }
+        });
+    }
+    drop(send);
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    while let Ok((is_stderr, part)) = received.recv() {
+        if is_stderr {
+            stderr.extend(part);
+        } else {
+            stdout.extend(part);
+        }
+        if stdout.len() + stderr.len() > MAX_BUFFER {
+            terminate(&mut child);
+            break;
+        }
+    }
+    drop(received);
+    Ok(Output {
+        status: child.wait()?,
+        stdout,
+        stderr,
+    })
+}
+
+#[cfg(unix)]
+fn terminate(child: &mut Child) {
+    if let Ok(pid) = libc::pid_t::try_from(child.id()) {
+        // SAFETY: the child has not been waited for, so the number is still its own.
+        #[allow(unsafe_code)]
+        unsafe {
+            libc::kill(pid, libc::SIGTERM);
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn terminate(child: &mut Child) {
+    let _ = child.kill();
+}
+
 /// `gitTracksPath`.
 fn git_tracks_path(launcher: &Launcher, repo_root: &str, target: &str) -> Tracked {
     let relative = path::relative(repo_root, target).replace(path::SEP, "/");
@@ -196,7 +266,7 @@ fn git_tracks_path(launcher: &Launcher, repo_root: &str, target: &str) -> Tracke
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
-    let output = match command.output() {
+    let output = match bounded_output(command) {
         Ok(output) => output,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             return Tracked::GitError("git is not installed or not on PATH".to_owned());
@@ -207,7 +277,7 @@ fn git_tracks_path(launcher: &Launcher, repo_root: &str, target: &str) -> Tracke
             return Tracked::GitError(format!("spawnSync git {code}"));
         }
     };
-    let overflowed = output.stdout.len() > MAX_BUFFER || output.stderr.len() > MAX_BUFFER;
+    let overflowed = output.stdout.len() + output.stderr.len() > MAX_BUFFER;
     if !overflowed && output.status.success() {
         return Tracked::Yes(!output.stdout.is_empty());
     }

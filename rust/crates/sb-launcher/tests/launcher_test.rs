@@ -227,6 +227,7 @@ fn installs_user_local_wrappers_and_updates_the_detected_zsh_profile_idempotentl
     mkdir(&root);
     let script = format!("{root}/strada");
     symlink(env!("CARGO_BIN_EXE_sb-launcher"), &script).unwrap();
+    write(&format!("{root}/scripts/source-launcher.mjs"), "");
     let run = |program: &str, arguments: &[&str], path: Option<String>| {
         let mut vars = unix_env(&home, &[]);
         if let Some(path) = path {
@@ -264,6 +265,7 @@ fn installs_user_local_wrappers_and_updates_the_detected_zsh_profile_idempotentl
     // The written wrapper starts `source-launcher.mjs` with Node; it is the repository's here,
     // so `--help` is asked of the real app.
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    fs::remove_dir_all(format!("{root}/scripts")).unwrap();
     symlink(repository.join("scripts"), format!("{root}/scripts")).unwrap();
     let path = format!("{bin}:{}", std::env::var("PATH").unwrap());
     let help = run(&format!("{bin}/strada"), &["--help"], Some(path));
@@ -968,6 +970,7 @@ fn exits_non_zero_and_keeps_gits_error_off_the_terminal_when_git_cannot_answer()
     mkdir(&home);
     mkdir(&root);
     symlink(env!("CARGO_BIN_EXE_sb-launcher"), format!("{root}/strada")).unwrap();
+    write(&format!("{root}/scripts/source-launcher.mjs"), "");
     // `STRADA_SOURCE_CHECKOUT=true` forced over a tree with no `.git`.
     write(&format!("{root}/.env"), "KIMI_API_KEY=k\n");
     write(&format!("{root}/strada-brain-sync.log"), "sync\n");
@@ -1140,6 +1143,7 @@ mod processes {
         )
         .unwrap();
         symlink(env!("CARGO_BIN_EXE_sb-launcher"), format!("{root}/strada")).unwrap();
+        write(&format!("{root}/scripts/source-launcher.mjs"), "");
         root
     }
 

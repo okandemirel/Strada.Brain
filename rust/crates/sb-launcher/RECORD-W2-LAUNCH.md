@@ -49,7 +49,8 @@ The crate is not wired into the main binary. Its own `sb-launcher` program stand
   `sb_log::runtime_paths` (B2). `record-fold.ts` records them through the launcher's exports,
   every spelling of the source-checkout flag against every launch folder: 840 cases in
   `fold.json`, all equal. These are this unit's own cases, not the 360,432 of the plan's proof.
-  The fallback for a removed current folder is not among them.
+  A removed current folder is recorded as a command, run from `strada` and `strada.js`, in
+  `cli-linux.json`.
 - `resolveStradaHome` and `parseDotenvFile` differ from the runtime-paths ones and are ported
   as they are.
 - `isDirectExecution`: no counterpart. It only tells an import of the module from a run of it,
@@ -75,10 +76,6 @@ The original has no `async` function, no `await` and no `.then` in any of the fi
   broken `node` stops every command, and here only those that start the app.
 - When `node` on the path is a `#!` script, the port asks it for `process.execPath`, which is
   one process the original does not start.
-- `strada` linked from another folder: the original fails, as it cannot find its module; the
-  port carries on, so `install-command` there would write wrappers that name no file (only
-  `cli` was run). Matching it would tie the port to the `.mjs` file it replaces.
-- A `git` that prints without end: Node stops at 1 MB, the port reads all of it.
 - With `PATH` unset bash still finds `node` in its default folders; the port does not copy
   that, nor bash's own error lines, `SHLVL` and `_`.
 - `sb_log::node_fs::make_dirs` (not this crate) never returns under `/proc`, for example with
@@ -94,8 +91,8 @@ Fixtures in `rust/fixtures/sb-launcher/`, recorded with Node 26.15.0:
 | --- | --- | ---: |
 | functions.json | record.ts | 2072 |
 | functions-git.json | record-system.ts | 18 |
-| cli.json | record-cli.ts | 89 |
-| cli-linux.json | record-system-cli.ts | 4 |
+| cli.json | record-cli.ts | 93 |
+| cli-linux.json | record-system-cli.ts | 12 |
 | fold.json | record-fold.ts | 840 |
 | heldout-functions.json | record.ts, `SB_SEED=7340981` | 2073 |
 | heldout-cli.json | record-cli.ts, `SB_SEED=7340981` | 51 |
@@ -110,6 +107,17 @@ all cases are equal.
 
 `ported-tests.txt` lists every `it` of `source-launcher.test.ts` with its counterpart or the
 reason it is left, and the cases of `entry-guard-symlink.test.ts`.
+
+## Corrections after the first delivery
+
+- A `strada` with no `scripts/source-launcher.mjs` beside it, as one linked from another
+  folder, now hands Node that missing file as the original does: Node's text and exit status.
+  `strada.cmd` and `strada.ps1` do the same (only the status is tested).
+- `git`'s output is bounded as `execFileSync` bounds it: past 1 MB on both streams together it
+  gets `SIGTERM` and the answer is `spawnSync git ENOBUFS`, or git's first line if it said one.
+- The removed current folder is a recorded case. Bash's two lines about it are taken out of
+  the recording.
+- Stand-in installs in the tests now hold `scripts/source-launcher.mjs`, as a real one does.
 
 ## Waiting
 
@@ -140,5 +148,3 @@ Linux, after merging `origin/feat/rust-port`, Node 26.15.0:
 - `cargo fmt --all --check`: passes.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passes.
 - `cargo test --workspace --no-fail-fast`: 994 passed, 0 failed, 0 ignored.
-
-- End: Fri Dec 25 02:39:28 UTC 2026

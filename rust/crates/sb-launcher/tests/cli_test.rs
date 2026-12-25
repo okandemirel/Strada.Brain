@@ -167,6 +167,10 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
         };
         parents(&at(&file));
         fs::write(at(&file), content).unwrap();
+        // A file in `bin/` stands in for a program of the system.
+        if file.starts_with("bin/") {
+            executable(&at(&file));
+        }
     }
     for (link, target) in pairs(spec.get("links")) {
         parents(&at(&link));
@@ -235,9 +239,21 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
             let folder = run.get("at").map_or_else(|| "root".to_owned(), text);
             let name = if js { "strada.js" } else { "strada" };
             let program = at(&format!("{folder}/{name}"));
-            let done = Command::new(program)
+            let gone = run.get("gone").and_then(Value::as_bool) == Some(true);
+            let mut command = if gone {
+                fs::create_dir(at("gone")).unwrap();
+                let mut shell = Command::new("/bin/sh");
+                shell.args(["-c", "/bin/rmdir \"$PWD\" && exec \"$@\"", "sh"]);
+                shell.arg(&program);
+                shell.current_dir(at("gone"));
+                shell
+            } else {
+                let mut command = Command::new(&program);
+                command.current_dir(at("launch"));
+                command
+            };
+            let done = command
                 .args(list(run.get("args")).iter().map(|a| fill(&text(a))))
-                .current_dir(at("launch"))
                 .env_clear()
                 .envs(env.iter().map(|(k, v)| (k, v)))
                 .output()

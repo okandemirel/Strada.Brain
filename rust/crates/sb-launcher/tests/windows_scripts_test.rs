@@ -660,6 +660,8 @@ fn the_app_is_told_the_node_that_runs_and_the_real_checkout() {
     fs::create_dir_all(format!("{root}/dist")).unwrap();
     fs::create_dir_all(format!("{root}/node_modules")).unwrap();
     fs::write(format!("{root}/package.json"), "{}").unwrap();
+    fs::create_dir_all(format!("{root}/scripts")).unwrap();
+    fs::write(format!("{root}/scripts/source-launcher.mjs"), "").unwrap();
     fs::write(
         format!("{root}/dist/index.js"),
         "require('fs').writeFileSync('told', [process.env.STRADA_NODE_PATH === process.execPath, process.env.STRADA_INSTALL_ROOT].join(' '));",
@@ -672,6 +674,16 @@ fn the_app_is_told_the_node_that_runs_and_the_real_checkout() {
     assert_eq!(code, 0);
     let told = fs::read_to_string(format!("{root}/told")).unwrap();
     assert_eq!(told, format!("true {root}"));
+}
+
+/// A `strada.cmd` linked from another folder looks for the launcher beside the link, and
+/// Node's answer to a file that is not there is exit status 1.
+#[cfg(unix)]
+#[test]
+fn with_no_launcher_beside_it_the_windows_script_leaves_with_nodes_status() {
+    let temp = TempDir::new().unwrap();
+    let code = SystemShell::default().launch(&temp.path(), "node", &["other".to_owned()]);
+    assert_eq!(code, 1);
 }
 
 #[test]

@@ -48,7 +48,8 @@ type Spec = {
   without?: string[];
   env?: Record<string, string>;
   // `at` is the folder the script is named in, when it is not the install itself.
-  runs: { via?: "strada" | "js"; at?: string; args: string[] }[];
+  // `gone`: the run stands in a folder that was deleted just before it started.
+  runs: { via?: "strada" | "js"; at?: string; gone?: boolean; args: string[] }[];
 };
 
 function tree(t: string) {
@@ -92,6 +93,8 @@ function world(name: string, spec: Spec) {
     for (const [file, content] of Object.entries(spec.files ?? {})) {
       fs.mkdirSync(path.dirname(at(file)), { recursive: true });
       fs.writeFileSync(at(file), content === "APP:source" ? app.replace("ENTRY", "source") : content === "APP:built" ? app.replace("ENTRY", "built") : fill(content));
+      // A file in `bin/` stands in for a program of the system.
+      if (file.startsWith("bin/")) fs.chmodSync(at(file), 0o755);
     }
     for (const [link, target] of Object.entries(spec.links ?? {})) {
       fs.mkdirSync(path.dirname(at(link)), { recursive: true });
@@ -108,18 +111,23 @@ function world(name: string, spec: Spec) {
       GIT_CEILING_DIRECTORIES: path.dirname(t),
       ...Object.fromEntries(Object.entries(spec.env ?? {}).map(([k, v]) => [k, fill(v)])),
     };
-    const runs = spec.runs.map(({ via, at: folder = "root", args }) => {
+    const runs = spec.runs.map(({ via, at: folder = "root", gone, args }) => {
       const [file, full] = via === "js" ? [at("sys/node"), [at(`${folder}/strada.js`), ...args.map(fill)]] : [at(`${folder}/strada`), args.map(fill)];
-      const done = spawnSync(file, full, { cwd: at("launch"), env, encoding: "utf8", timeout: 60_000 });
+      if (gone) fs.mkdirSync(at("gone"));
+      const [command, argv] = gone ? ["/bin/sh", ["-c", '/bin/rmdir "$PWD" && exec "$@"', "sh", file, ...full]] : [file, full];
+      const done = spawnSync(command, argv, { cwd: at(gone ? "gone" : "launch"), env, encoding: "utf8", timeout: 60_000 });
       const tokens = (s: string) => s.split(t).join("$T").split(node).join("$NODE").split(repository).join("$REPO").replace(/\(node:\d+\)/g, "(node:$$PID)");
       let stderr = tokens(done.stderr);
-      // An error nobody caught: Node adds the source line and the stack.
-      if (stderr.includes("\n    at ")) stderr = stderr.split("\n").filter((l) => /^\w*Error: /.test(l)).join("\n") + "\n";
+      // Bash's own two lines about a deleted folder, which the port has no shell to print.
+      if (gone) stderr = stderr.replace(/^(shell-init|chdir): error retrieving current directory: .*\n/gm, "");
+      // An error nobody caught: Node adds the source line and the stack. A launcher that is not
+      // there is Node's own answer, which the port gives whole.
+      if (stderr.includes("\n    at ") && !stderr.includes("Cannot find module")) stderr = stderr.split("\n").filter((l) => /^\w*Error: /.test(l)).join("\n") + "\n";
       return [done.status, done.signal, tokens(done.stdout), stderr];
     });
     const log = fs.existsSync(at("log")) ? fs.readFileSync(at("log"), "utf8").split(t).join("$T") : "";
     const out = { runs, log, tree: tree(t) };
-    const system = JSON.stringify(out).includes("git said:") || /sig:(12|3\d)/.test(spec.env?.["APP"] ?? "");
+    const system = spec.runs.some((r) => r.gone) || JSON.stringify(out).includes("git said:") || /sig:(12|3\d)/.test(spec.env?.["APP"] ?? "");
     if (system === SYSTEM) record.case(name, "cli", JSON.parse(JSON.stringify(spec)), () => out);
   } finally {
     fs.rmSync(t, { recursive: true, force: true });
@@ -196,6 +204,26 @@ if (seed === undefined) {
       runs: [{ at: "link", args: command }, { via: "js", at: "link", args: command }, { via: "js", at: "home", args: command }],
     });
   }
+  // `strada` linked from another folder: the launcher is looked for beside the link.
+  for (const command of [["cli"], ["install-command"], ["uninstall", "--purge-config", "--force"]]) {
+    add({ files: { ...base, "root/.env": "A=1\n" }, links: { ...modules, "elsewhere/strada": "$T/root/strada" }, git: true, runs: [{ at: "elsewhere", args: command }] });
+  }
+  // A git that does not stop: more than Node's 1 MB on either stream, or on both together.
+  for (const git of [
+    "while :; do printf '%04096d' 0; done",
+    "while :; do echo 'fatal: loop' >&2; done",
+    "printf '%0600000d' 0; printf '%0600000d' 0 >&2",
+    "printf '%01048576d' 0",
+    "printf '%01048577d' 0",
+  ]) {
+    add({ files: { ...base, "root/.env": "A=1\n", "bin/git": `#!/bin/sh\n${git}\n` }, git: true, runs: [run("uninstall", "--purge-config", "--force")] });
+  }
+  // A current folder that is gone: the launch folder is the home folder.
+  const gone = (via: "strada" | "js", ...args: string[]) => ({ via, gone: true, args });
+  for (const command of [["install-command"], ["uninstall"], ["uninstall", "--purge-config"]]) {
+    add({ files: { ...base, "home/state/.env": "A=1\n" }, env: { STRADA_HOME: "state", STRADA_SOURCE_CHECKOUT: "false" }, runs: [gone("js", ...command), gone("strada", ...command)] });
+  }
+  add({ files: base, links: modules, runs: [gone("js", "cli"), gone("strada", "cli")] });
 } else {
   const words = ["install-command", "uninstall", "uninstall-command", "refresh-command-bindings", "--purge-config", "--force", "cli", "doctor", "start", "--channel", "web", "setup", "--terminal", "--web", "x y", "", "--wrapper-kind", "cmd", "--wrapper-path", "é😀"];
   for (let i = 0; i < 60; i++) {

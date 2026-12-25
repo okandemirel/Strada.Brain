@@ -30,19 +30,46 @@ pub fn strada(script: &str, args: &[String]) -> i32 {
     }
     let here = shell_folder(env.get("PWD").map(String::as_str));
     let root = path::resolve(&[&here, &path::dirname(script)]);
+    let argv = launcher_argv("posix", &format!("{root}/strada"), args);
+    let beside = launcher_of(&root);
+    if !Path::new(&beside).is_file() {
+        let mut command = Command::new(&node);
+        command.arg(&beside).args(&argv);
+        if !here.is_empty() {
+            command.env("PWD", here);
+        }
+        return leave_to_node(command);
+    }
     let mut launcher = Launcher::from_process(real_root(&root), exec_path(&node, search.as_ref()));
     // The shell names its folder to what it starts, unless that folder is gone.
     if !here.is_empty() {
         launcher.env.insert("PWD".to_owned(), here);
     }
-    let mut argv = vec![
-        "--wrapper-kind".to_owned(),
-        "posix".to_owned(),
-        "--wrapper-path".to_owned(),
-        format!("{root}/strada"),
-    ];
-    argv.extend_from_slice(args);
     launcher::main(&launcher, &argv)
+}
+
+/// The launcher a script of `root` starts.
+fn launcher_of(root: &str) -> String {
+    path::join(&[root, "scripts", "source-launcher.mjs"])
+}
+
+/// With no launcher beside the script, as with a script linked from another folder, the
+/// original hands Node a file that is not there: the text and the exit status are Node's own.
+fn leave_to_node(mut node: Command) -> i32 {
+    // `exec`: Node takes this process's place.
+    #[cfg(unix)]
+    let failed = std::os::unix::process::CommandExt::exec(&mut node);
+    #[cfg(not(unix))]
+    let failed = match node.status() {
+        Ok(status) => return status.code().unwrap_or(1),
+        Err(e) => e,
+    };
+    let _ = io::Write::write_all(&mut io::stderr(), format!("{failed}\n").as_bytes());
+    if failed.kind() == io::ErrorKind::NotFound {
+        127
+    } else {
+        126
+    }
 }
 
 /// `strada.js`: `main()` of the launcher beside it, run by the Node at `exec_path`.
@@ -542,6 +569,14 @@ impl WindowsShell for SystemShell {
         } else {
             node.to_owned()
         };
+        let beside = launcher_of(root);
+        if !Path::new(&beside).is_file() {
+            let mut command = self.command(&named);
+            command.arg(&beside).args(argv);
+            return command
+                .status()
+                .map_or(1, |status| status.code().unwrap_or(1));
+        }
         let exec = own_exec_path(self.command(&named)).unwrap_or(named);
         let mut launcher = Launcher::from_process(windows_root(root), exec);
         launcher.env.clone_from(&self.env);
