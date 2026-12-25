@@ -26,7 +26,7 @@
 
 Shared by the port: `js.rs` (the JavaScript coercions and the text results), `fsx.rs`
 (`node:fs` calls with Node's error texts), `zlib.rs` (`node:zlib`'s two decompressions and their
-error texts), `error.rs`.
+error texts), `error.rs`. In all 4779 lines under `src/` and 7502 under `tests/`.
 
 ## Left out
 
@@ -47,6 +47,14 @@ error texts), `error.rs`.
   worker.
 - `sb-contracts` `IVault::reindex_file`: the optional `reindexFile`, `None` by default. A vault
   unit has to override it, or a stale file is never reindexed.
+- Dependencies of the new crate: `libz-rs-sys` (`node:zlib`; `zlib.rs` calls it through
+  `unsafe`), `stacker` (the recursive file count), `libc` on Unix; `Cargo.lock` follows.
+
+## Test seams, not in the product build (`test-hooks`)
+
+`set_safety_check_failure` (the asset-reference check throws), `set_file_id` (`stat` answers
+chosen device and file numbers), `set_before_edit` (a step between `file_edit`'s path checks and
+its read).
 
 ## Where the port differs, by the lower crates' types
 
@@ -57,6 +65,9 @@ error texts), `error.rs`.
   original passes the value itself. Both only look for it among names, so neither finds any.
 - `grep_search`'s two-second deadline bounds another regex engine. A pattern that runs past it in
   Node can finish inside it here, and the answer is then the match result, not the timeout text.
+- `rag_index` of a whole project always says "(n changed)": `IndexingStats.changed_files` is a
+  number. The original leaves it out for a pipeline that returns none, which its own type does
+  not allow. The recorded pipeline returns one.
 
 ## Proof
 
@@ -69,6 +80,11 @@ error texts), `error.rs`.
 - `ported-tests.txt`: every case of the unit's test files by name.
 - The independent check replayed about 22,000 further calls of its own, not committed, and its
   four repairs have cases or tests.
+- The recordings are equal on ext4 and tmpfs.
+- Limits: the held-out and case-telling-disk replays are Linux only; code of units not ported
+  yet (RAG pipeline, AgentDB, project vault, lease manager) is stood in; two
+  `framework-manifest-lines` cases are left for the lease manager; cases that lock a folder with
+  chmod return early under root, as the original's do (run once as an unprivileged user).
 - Not run: Windows paths and macOS case-insensitive names.
 
 ## Await points
