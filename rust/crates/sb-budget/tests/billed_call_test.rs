@@ -12,8 +12,8 @@ use std::rc::Rc;
 use common::ledger::*;
 use common::logs;
 use sb_budget::agents::providers::billed_call::{
-    AskedModel, ProviderCallBilling, ProviderUsageLedger, ServedReply, ServedUsage, billed_chat,
-    billed_stream_or_chat_text, install_provider_usage_ledger, report_served_usage,
+    AskedModel, ProviderCallBilling, ProviderUsageLedger, ServedUsage, billed_chat,
+    billed_stream_or_chat_text, install_provider_usage_ledger,
 };
 use sb_budget::budget::budget_types::{BudgetSource, CostMetadata};
 use sb_budget::budget::cost_model::{CacheableTokenUsage, estimate_cost_with_cache};
@@ -361,21 +361,27 @@ fn a_call_that_threw_with_nothing_recorded_is_logged_as_not_measured_bills_nothi
 
 // ── an unmeasured reply writes no zero (task #71) ──
 
-/// `ProviderResponse.usage` is not optional in Rust, so a reply without the field cannot come
-/// out of a provider: it goes through `report_served_usage`, which `billed_chat` uses, and the
-/// line `billed_chat` would log takes its `reason` from the value returned here.
 #[test]
 fn a_reply_with_no_usage_field_is_logged_as_not_measured_and_bills_nothing() {
-    let billed: Rc<RefCell<Vec<ServedUsage>>> = Rc::default();
-    let into = billed.clone();
-    let sink: Rc<dyn Fn(ServedUsage)> = Rc::new(move |s| into.borrow_mut().push(s));
-    let unmeasured =
-        report_served_usage(Some(&sink), ServedReply::default(), "deepseek", None).unwrap();
+    run(async {
+        let harness = Harness::install();
+        let mut bare = reply("ok", 0.0, 0.0).unwrap();
+        bare.usage = None;
+        let provider = Scripted::new("deepseek", vec![Ok(bare)]);
+        let purpose = "test-background-call-bare";
+        chat(provider, ownerless(purpose, None)).await.unwrap();
 
-    assert!(billed.borrow().is_empty());
-    assert_eq!(unmeasured.provider, "deepseek");
-    assert_eq!(unmeasured.model, None);
-    assert_eq!(unmeasured.reason, "the provider returned no usage field");
+        assert!(harness.booked.borrow().is_empty());
+        assert_eq!(harness.counted().daily_tokens, 0);
+        assert_eq!(
+            logs::metas_where(NOT_BILLED_UNMEASURED, "purpose", purpose),
+            [logs::object(&[
+                ("purpose", purpose),
+                ("provider", "deepseek"),
+                ("reason", "the provider returned no usage field"),
+            ])]
+        );
+    });
 }
 
 #[test]

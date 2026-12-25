@@ -29,12 +29,12 @@ fn response() -> ProviderResponse {
         text: "answer".into(),
         tool_calls: Vec::new(),
         stop_reason: StopReason::EndTurn,
-        usage: TokenUsage {
+        usage: Some(TokenUsage {
             input_tokens: 1.0,
             output_tokens: 1.0,
             total_tokens: 2.0,
             ..Default::default()
-        },
+        }),
         served_by: None,
         meta: None,
         auxiliary_usage: None,
