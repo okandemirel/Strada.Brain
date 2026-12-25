@@ -8,10 +8,11 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::*;
 use sb_contracts::agents::providers::provider_interface::*;
+use sb_js::JsString;
 use sb_rt::{AbortController, start};
 
 type ChatArgs = (
-    String,
+    JsString,
     Vec<ConversationMessage>,
     Vec<ToolDefinition>,
     Option<ProviderCallOptions>,
@@ -55,14 +56,14 @@ impl IAIProvider for Stub {
     }
     async fn chat(
         &self,
-        system_prompt: &str,
+        system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
         options: Option<ProviderCallOptions>,
     ) -> Result<ProviderResponse, AppError> {
         self.chats
             .borrow_mut()
-            .push((system_prompt.to_owned(), messages, tools, options));
+            .push((system_prompt.clone(), messages, tools, options));
         Ok(response())
     }
     fn as_streaming(self: Rc<Self>) -> Option<Rc<dyn IStreamingProvider>> {
@@ -74,7 +75,7 @@ impl IAIProvider for Stub {
 impl IStreamingProvider for Stub {
     async fn chat_stream(
         &self,
-        _: &str,
+        _: &JsString,
         _: Vec<ConversationMessage>,
         _: Vec<ToolDefinition>,
         _: StreamCallback,
@@ -96,8 +97,7 @@ fn streams_when_the_provider_can_and_nothing_turned_streaming_off() {
                 streaming: Some(true),
             }),
         ] {
-            let call =
-                stream_or_chat_text(provider.clone(), "sys".to_owned(), "hi".into(), None, mode);
+            let call = stream_or_chat_text(provider.clone(), "sys".into(), "hi".into(), None, mode);
             start(call).await.unwrap();
         }
     })
@@ -122,7 +122,7 @@ fn calls_chat_never_chat_stream_when_streaming_is_off_with_the_callers_options()
         };
         start(stream_or_chat_text(
             provider,
-            "sys".to_owned(),
+            "sys".into(),
             "hi".into(),
             Some(options),
             Some(mode),
@@ -136,7 +136,7 @@ fn calls_chat_never_chat_stream_when_streaming_is_off_with_the_callers_options()
     let chats = stub.chats.borrow();
     let (system, messages, tools, options) = chats.first().unwrap();
     assert_eq!(chats.len(), 1);
-    assert_eq!(system, "sys");
+    assert_eq!(*system, "sys");
     assert_eq!(
         messages,
         &[ConversationMessage::User(UserMessage {
@@ -147,4 +147,28 @@ fn calls_chat_never_chat_stream_when_streaming_is_off_with_the_callers_options()
     let options = options.as_ref().unwrap();
     assert_eq!(options.max_tokens, Some(123.0));
     assert!(options.signal.is_some());
+}
+
+#[test]
+fn hands_the_provider_a_system_prompt_cut_inside_a_surrogate_pair() {
+    let stub = Rc::new(Stub::default());
+    let provider: Rc<dyn IAIProvider> = stub.clone();
+    let prompt = JsString::from("sys😀").slice(0, Some(4));
+    let given = prompt.clone();
+    sb_rt::run(async move {
+        let mode = StreamOrChatMode {
+            streaming: Some(false),
+        };
+        start(stream_or_chat_text(
+            provider,
+            given,
+            "hi".into(),
+            None,
+            Some(mode),
+        ))
+        .await
+        .unwrap();
+    })
+    .unwrap();
+    assert_eq!(stub.chats.borrow().first().unwrap().0, prompt);
 }

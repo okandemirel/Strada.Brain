@@ -417,7 +417,7 @@ impl Provider {
     fn called(
         &self,
         which: &str,
-        system: &str,
+        system: &JsString,
         messages: &[ConversationMessage],
         tools: usize,
         options: Option<ProviderCallOptions>,
@@ -434,7 +434,7 @@ impl Provider {
         });
         self.log.borrow_mut().push(Value::Array(vec![
             str_value(which),
-            str_value(system),
+            Value::String(system.clone()),
             messages,
             number(tools as f64),
             options
@@ -489,7 +489,7 @@ impl IAIProvider for Provider {
     }
     async fn chat(
         &self,
-        system_prompt: &str,
+        system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
         options: Option<ProviderCallOptions>,
@@ -506,7 +506,7 @@ impl IAIProvider for Provider {
 impl IStreamingProvider for Provider {
     async fn chat_stream(
         &self,
-        system_prompt: &str,
+        system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
         on_chunk: StreamCallback,
@@ -540,7 +540,7 @@ fn stream_case(input: &Value) -> Value {
         };
         let call = start(stream_or_chat_text(
             provider,
-            "sys".to_owned(),
+            "sys".into(),
             "hi".into(),
             Some(options),
             mode,

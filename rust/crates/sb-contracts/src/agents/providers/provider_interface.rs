@@ -52,7 +52,7 @@ pub trait IAIProvider {
 
     async fn chat(
         &self,
-        system_prompt: &str,
+        system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
         options: Option<ProviderCallOptions>,
@@ -84,7 +84,7 @@ pub trait IAIProvider {
 pub trait IStreamingProvider: IAIProvider {
     async fn chat_stream(
         &self,
-        system_prompt: &str,
+        system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
         on_chunk: StreamCallback,
@@ -97,7 +97,7 @@ pub trait IStreamingProvider: IAIProvider {
 pub trait IStructuredStreamingProvider: IAIProvider {
     async fn chat_stream_structured(
         &self,
-        system_prompt: &str,
+        system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
         on_chunk: StructuredStreamCallback,
@@ -122,7 +122,7 @@ pub struct StreamOrChatMode {
 /// A single-user-message, tool-less call, streamed when the provider can.
 pub async fn stream_or_chat_text(
     provider: Rc<dyn IAIProvider>,
-    system_prompt: String,
+    system_prompt: JsString,
     user_message: JsString,
     options: Option<ProviderCallOptions>,
     mode: Option<StreamOrChatMode>,
