@@ -95,7 +95,7 @@ pub(super) fn read_strada_mcp_install(
 }
 
 fn read_global_install(host: &DepsHost) -> Option<StradaMcpInstall> {
-    let out = exec_file_sync(host, "which", &["strada-mcp"], "", Stdio::inherit())?;
+    let out = exec_file_sync(host, "which", &["strada-mcp"], None, Stdio::inherit())?;
     let which = trim(&out).replace(['\r', '\n'], "");
     if which.is_empty() {
         return None;

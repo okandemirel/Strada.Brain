@@ -25,8 +25,5 @@ libc.workspace = true
 sb-replay.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
-[target.'cfg(target_os = "linux")'.dev-dependencies]
-libc.workspace = true
-
 [lints]
 workspace = true

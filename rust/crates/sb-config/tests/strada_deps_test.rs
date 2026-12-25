@@ -572,6 +572,40 @@ fn returns_err_when_installing_strada_mcp_into_a_project_that_is_not_a_git_repo(
     assert!(error.to_string_lossy().contains("not a git repository"));
 }
 
+/// `execFileSync` cannot start in the folder `""`, so the working directory is never asked, even
+/// when it is a repository.
+#[test]
+fn an_empty_project_path_is_no_git_repo() {
+    let bed = bed();
+    git(&bed.dir.path(), &["init", "-q"]);
+    bed.write("Packages/manifest.json", "{}");
+    // Nothing to clone, should an install get that far.
+    let nowhere = Some(bed.path("no-such-repository"));
+    let config = StradaDependencyOverrides {
+        core_repo_url: nowhere.clone(),
+        mcp_repo_url: nowhere,
+        ..StradaDependencyOverrides::default()
+    };
+    let host = Rc::clone(&bed.host);
+    let package = install_strada_dep(
+        host,
+        String::new(),
+        FrameworkKind::Core,
+        Some(config.clone()),
+    );
+    assert_eq!(
+        sb_rt::run(package).unwrap().unwrap_err(),
+        JsString::from("Project is not a git repository. Cannot add submodule.")
+    );
+    let host = Rc::clone(&bed.host);
+    let target = McpInstallTarget::Assets;
+    let mcp = install_strada_mcp_submodule(host, String::new(), target, Some(config));
+    assert_eq!(
+        sb_rt::run(mcp).unwrap().unwrap_err(),
+        JsString::from("Project is not a git repository. Cannot add Strada.MCP as a submodule.")
+    );
+}
+
 #[test]
 fn runs_npm_cmd_through_a_shell_on_windows_and_bounds_both_commands() {
     let env = Env::new();

@@ -36,23 +36,19 @@ const MODULES_NAMES: [&str; 4] = [
 const MAX_BUFFER: usize = 1024 * 1024;
 
 /// `execFileSync(program, args, { cwd, timeout: 3000 })`: its output, or `None` where it throws.
-/// `which` leaves the standard error stream to this process, `git` drops it.
+/// `which` leaves the standard error stream to this process, `git` drops it. An empty `cwd`
+/// that is given is no folder, and the spawn fails on it.
 pub(super) fn exec_file_sync(
     host: &DepsHost,
     program: &str,
     args: &[&str],
-    cwd: &str,
+    cwd: Option<&str>,
     stderr: Stdio,
 ) -> Option<String> {
-    let cwd = if cwd.is_empty() {
-        host.cwd.as_str()
-    } else {
-        cwd
-    };
     let deadline = Instant::now() + Duration::from_secs(3);
     let mut child = Command::new(program)
         .args(args)
-        .current_dir(host.fs(cwd))
+        .current_dir(host.fs(cwd.unwrap_or(&host.cwd)))
         .env_clear()
         .envs(&host.env)
         .stdin(Stdio::null())
@@ -151,7 +147,7 @@ fn read_checkout_commit(host: &DepsHost, dir: &str) -> Option<String> {
         host,
         "git",
         &["-C", dir, "rev-parse", "--short=7", "HEAD"],
-        "",
+        None,
         Stdio::null(),
     )?;
     let sha = trim(&out);

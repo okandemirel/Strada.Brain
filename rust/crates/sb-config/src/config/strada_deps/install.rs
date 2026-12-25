@@ -72,7 +72,6 @@ fn run_exec_file(
     let task = Task::pending();
     let invocation = installer_invocation(command, host.platform, &host.env);
     let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
-    let cwd = if cwd.is_empty() { &host.cwd } else { cwd };
     let settle = task.clone();
     let started = exec_file(
         &SystemHost::default(),
@@ -111,7 +110,7 @@ fn is_git_repo(host: &DepsHost, dir: &str) -> bool {
         host,
         "git",
         &["rev-parse", "--show-toplevel"],
-        dir,
+        Some(dir),
         std::process::Stdio::null(),
     )
     .is_some()
