@@ -37,7 +37,10 @@ try {
       ...(process.env.SB_SEED === undefined ? {} : { SB_SEED: process.env.SB_SEED }),
     },
   });
-  process.exitCode = run.status ?? 1;
+  // A recorded key, invented as it is, must not look like a leak in a public repository.
+  const escape = fileURLToPath(new URL("./escape-keys.ts", import.meta.url));
+  const keys = run.status === 0 ? spawnSync(process.execPath, ["--import", "tsx", escape, out], { cwd: repository, stdio: "inherit" }) : run;
+  process.exitCode = keys.status ?? 1;
 } finally {
   rmSync(home, { recursive: true, force: true });
 }

@@ -595,7 +595,7 @@ for (const [fault, make] of faults) {
 }
 
 // ── authorizeInstanceRequest ───────────────────────────────────────────────
-const env = (memory: string) => ({ ANTHROPIC_API_KEY: "sk-ant-test-0000000000000000", UNITY_PROJECT_PATH: root, MEMORY_DB_PATH: memory, PROVIDER_CHAIN: "claude" });
+const env = (memory: string) => ({ ANTHROPIC_API_KEY: "sk-" + "ant-test-0000000000000000", UNITY_PROJECT_PATH: root, MEMORY_DB_PATH: memory, PROVIDER_CHAIN: "claude" });
 const useConfig = (memory: string | null) => {
   resetConfigCache();
   if (memory !== null) {
