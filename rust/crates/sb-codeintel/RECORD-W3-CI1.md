@@ -100,3 +100,5 @@ near a limit (up to a fifth of it) the two can differ. The recorded cases keep a
 - The recorded case `linux-analyze-extension-case` depends on a case-sensitive glob and is skipped
   elsewhere. The unreadable-directory test returns early when run as root, as the original does.
   The tests make Unix symlinks.
+
+- End: Fri Dec 25 05:08:33 UTC 2026
