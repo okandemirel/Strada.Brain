@@ -386,7 +386,12 @@ fn judge_row(
             push(
                 ReasonClass::Unmeasurable,
                 GreenReasonCode::RowNotRun,
-                text!(row_name(row), " was not measured on ", input.revision, stale),
+                text!(
+                    row_name(row),
+                    " was not measured on ",
+                    input.revision,
+                    stale
+                ),
             );
         }
         return false;
@@ -583,8 +588,7 @@ pub fn judge_milestone(input: &GreenInput) -> Judgement {
                 "how the run ended was not recorded, so it is not a clean finish".into(),
             )),
             Some(key) => {
-                let worker_error =
-                    key == TerminalKey::Error && errors_of_the_work(integrity) > 0.0;
+                let worker_error = key == TerminalKey::Error && errors_of_the_work(integrity) > 0.0;
                 let why = if worker_error {
                     "a node of the worker's own run failed with no reason recorded, and the machinery did not throw it"
                 } else if key == TerminalKey::Error {
@@ -750,7 +754,13 @@ fn normal_path(path: &JsString) -> Vec<u16> {
     let slashed: Vec<u16> = path
         .units()
         .iter()
-        .map(|&u| if u == u16::from(b'\\') { u16::from(b'/') } else { u })
+        .map(|&u| {
+            if u == u16::from(b'\\') {
+                u16::from(b'/')
+            } else {
+                u
+            }
+        })
         .collect();
     let mut single: Vec<u16> = Vec::with_capacity(slashed.len());
     for unit in slashed {
@@ -829,13 +839,7 @@ pub fn attribute_run(
                 format!("({})", sb_js::number::number_to_string(l))
             });
             let code = truthy(broken.code.as_ref()).map_or_else(JsString::new, |c| text!(c, " "));
-            let error = text!(
-                broken.path,
-                line,
-                ": ",
-                code,
-                clip(&broken.message, 300)
-            );
+            let error = text!(broken.path, line, ": ", code, clip(&broken.message, 300));
             let before = compiled_before.contains(&name);
             let (outcome, lead) = if before {
                 (
