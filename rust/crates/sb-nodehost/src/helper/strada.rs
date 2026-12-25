@@ -580,6 +580,7 @@ fn tool_of(helper: &Helper, handle: u64, index: usize, value: Value) -> Rc<dyn M
                 .get("timeoutMs")
                 .cloned()
                 .unwrap_or(Value::Undefined),
+            absent: string_of(&metadata, "absent"),
         },
     })
 }

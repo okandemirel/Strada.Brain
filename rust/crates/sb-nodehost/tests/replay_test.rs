@@ -197,7 +197,7 @@ async fn adapter(input: Value) -> Value {
         ..FakeRegistry::default()
     };
     let tools: Vec<Rc<dyn McpRawTool>> = vec![fake.clone()];
-    let result = register_strada_mcp_tools(&registry, &tools, None);
+    let result = register_strada_mcp_tools(&registry, &tools, None).unwrap();
     let result = object([
         ("registered", Value::from(result.registered as f64)),
         ("skipped", Value::from(result.skipped as f64)),

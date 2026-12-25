@@ -108,6 +108,7 @@ function metadataOf(metadata) {
     dangerous: maybeBoolean(metadata?.dangerous),
     readOnly: maybeBoolean(metadata?.readOnly),
     timeoutMs: metadata?.timeoutMs,
+    absent: metadata === undefined || metadata === null ? String(metadata) : undefined,
   };
 }
 

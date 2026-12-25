@@ -8,7 +8,7 @@ use sb_js::JsString;
 
 use super::adapter::StradaMcpToolAdapter;
 use super::bridge::StradaMcpRuntime;
-use super::types::McpRawTool;
+use super::types::{McpRawTool, McpThrown};
 
 const STRADA_MCP_PACKAGE_NAME: &str = "strada-mcp";
 
@@ -56,7 +56,7 @@ pub fn register_strada_mcp_tools(
     registry: &dyn ToolRegistryLike,
     tools: &[Rc<dyn McpRawTool>],
     runtime: Option<&Rc<StradaMcpRuntime>>,
-) -> StradaMcpRegistrationResult {
+) -> Result<StradaMcpRegistrationResult, McpThrown> {
     let mut result = StradaMcpRegistrationResult::default();
     for tool in tools {
         let name = tool.name();
@@ -66,12 +66,16 @@ pub fn register_strada_mcp_tools(
         }
         // A tool that declares how long it may run gets that budget.
         let metadata = tool.metadata();
+        metadata.reading("timeoutMs")?;
         let adapter = Rc::new(StradaMcpToolAdapter::new(
             tool.clone(),
             runtime.cloned(),
             metadata.timeout_ms.clone(),
         ));
-        let availability = runtime.map(|r| r.get_tool_availability(&metadata));
+        let availability = match runtime {
+            Some(runtime) => Some(runtime.get_tool_availability(&metadata)?),
+            None => None,
+        };
         registry.register(
             adapter,
             RegisteredMetadata {
@@ -94,5 +98,5 @@ pub fn register_strada_mcp_tools(
         result.registered += 1;
     }
     result.skipped = result.shadowed.len();
-    result
+    Ok(result)
 }

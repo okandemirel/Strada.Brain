@@ -42,6 +42,7 @@ export class Manager extends EventEmitter {
   }
   destroy() {
     trace("manager destroy");
+    if (world.destroyThrows) throw new Error(world.destroyThrows);
     this.say("disconnected");
   }
 }
@@ -81,6 +82,7 @@ export class Router {
   }
   destroy() {
     trace("router destroy");
+    if (world.destroyThrows) throw new Error(world.destroyThrows);
   }
 }
 

@@ -38,6 +38,7 @@ export const tools = [
     return { content: "quiet" };
   }),
   tool("thrower", async () => { throw new Error("it broke"); }),
+  tool("odd_thrower", async () => { throw Object.create(null); }),
 ];
 "#;
 
@@ -273,11 +274,11 @@ fn a_new_helper_connects_the_bridge_again_and_its_tools_get_the_client() {
     run(async |temp, helper| {
         let runtime = bridged(&temp, &helper, UP).await;
         let plugins = load(&temp, helper).await;
-        assert!(runtime.get_status().bridge_connected);
+        assert!(runtime.get_status().unwrap().bridge_connected);
         script_connects(&temp, UP);
         call(find(&plugins, "die"), context()).await.unwrap_err();
         sleep(1_200.0).await;
-        let status = runtime.get_status();
+        let status = runtime.get_status().unwrap();
         assert_eq!(status.bridge_state, "connected");
         let trace = trace(&temp);
         assert_eq!(trace.matches(r#"["connect"]"#).count(), 1);
@@ -304,7 +305,7 @@ fn a_bridge_that_a_new_helper_cannot_connect_is_told_and_costs_nothing_else() {
             // The plugin was loaded after the bridge was connected.
             let count = call(find(&plugins, "count"), context()).await;
             assert_eq!(count, Ok("1".to_owned()));
-            let status = runtime.get_status();
+            let status = runtime.get_status().unwrap();
             assert_eq!(status.bridge_state, state);
             if state == "error" {
                 assert_eq!(status.last_error, Some("Unity went away".into()));
@@ -325,5 +326,16 @@ fn a_bridge_that_was_shut_down_is_not_connected_by_a_new_helper() {
         let count = call(find(&plugins, "count"), context()).await;
         assert_eq!(count, Ok("1".to_owned()));
         assert!(!trace(&temp).contains(r#"["connect"]"#));
+    });
+}
+
+#[test]
+fn a_thrown_value_without_a_text_ends_the_call_too() {
+    run(async |temp, helper| {
+        let tools = load(&temp, helper).await;
+        let thrown = start(call(find(&tools, "odd_thrower"), context()));
+        sleep(300.0).await;
+        let message = "Cannot convert object to primitive value".to_owned();
+        assert_eq!(thrown.peek(), Some(Err(message)));
     });
 }

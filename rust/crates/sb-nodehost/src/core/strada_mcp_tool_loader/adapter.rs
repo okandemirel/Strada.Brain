@@ -411,9 +411,11 @@ impl StradaMcpToolAdapter {
         }
 
         // Registration-time availability can go stale; checked again here.
-        if let Some(runtime) = &self.runtime {
-            let metadata = self.tool.metadata();
-            let availability = runtime.get_tool_availability(&metadata);
+        let metadata = self.tool.metadata();
+        if metadata.absent.is_none()
+            && let Some(runtime) = &self.runtime
+        {
+            let availability = runtime.get_tool_availability(&metadata)?;
             if availability.available == Some(false) {
                 let required: Vec<String> = metadata
                     .required_bridge_methods
@@ -459,7 +461,6 @@ impl StradaMcpToolAdapter {
             }
             None => {}
         }
-        let metadata = self.tool.metadata();
         let editor_project = match &self.runtime {
             Some(runtime) => Some(runtime.editor_project_path()?),
             None => None,

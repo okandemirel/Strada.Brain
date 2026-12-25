@@ -12,7 +12,7 @@ const reply = (id, answer) => {
   else if (answer.error) send({ id, error: answer.error });
   else send({ id, result: answer.result });
 };
-const said = (id) => (script.textIds ? String(id) : id);
+const said = (id) => (script.textIds ? (script.textIds[id] ?? String(id)) : id);
 
 let buffered = "";
 process.stdin.setEncoding("utf8");

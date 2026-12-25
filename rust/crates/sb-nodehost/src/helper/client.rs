@@ -424,11 +424,10 @@ impl Helper {
         self.request(op, args)
     }
 
-    /// A call that also has to be made to every helper started later. A keyed one says how things
-    /// are to be, so the next helper is given it even where this one was lost.
+    /// A call that also has to be made to every helper started later.
     pub(super) fn call_setup(&self, key: Option<&str>, op: &str, args: Value) -> Reply {
         let reply = self.call(op, args.clone());
-        if reply.is_ok() || (key.is_some() && reply == Err(lost())) {
+        if reply.is_ok() {
             self.remember(key, op, args);
         }
         reply

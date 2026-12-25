@@ -45,11 +45,21 @@ pub struct McpToolMetadata {
     pub read_only: Option<bool>,
     /// Whatever the tool put there; `Undefined` takes the default.
     pub timeout_ms: Value,
+    /// `undefined` or `null`, where that is the whole of the tool's metadata.
+    pub absent: Option<String>,
 }
 
 impl McpToolMetadata {
     pub fn needs_bridge(&self) -> bool {
         self.requires_bridge == Some(true)
+    }
+
+    /// What reading this member throws where there is no metadata.
+    pub(super) fn reading(&self, member: &str) -> Result<(), McpThrown> {
+        self.absent.as_ref().map_or(Ok(()), |nothing| {
+            let message = format!("Cannot read properties of {nothing} (reading '{member}')");
+            Err(McpThrown::new(message.as_str()))
+        })
     }
 }
 

@@ -31,7 +31,10 @@ export function bootstrap(options) {
     prompts: [{}],
     bridgeAwareTools: [...tools, null, { setBridgeClient: 1 }],
     bridgeAwareResources: [{}, aware("resource")],
-    editorRouterAwareTools: [{ setEditorRouter: (router) => trace("router of tool", router) }, {}],
+    editorRouterAwareTools: [{ setEditorRouter: (router) => {
+      trace("router of tool", router);
+      if (world.routerAwareThrows) throw new Error(world.routerAwareThrows);
+    } }, {}],
     toolContext: scenario.toolContext,
   };
 }

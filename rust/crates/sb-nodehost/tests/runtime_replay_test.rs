@@ -202,7 +202,10 @@ impl ToolRegistryLike for Registry {
 }
 
 fn status_of(runtime: &StradaMcpRuntime) -> Value {
-    let status = runtime.get_status();
+    let status = match runtime.get_status() {
+        Ok(status) => status,
+        Err(error) => return threw(&error.to_string()),
+    };
     let text = |value: Option<String>| or_null(value.as_deref());
     present([
         ("installed", Some(status.installed.into())),
@@ -438,15 +441,20 @@ async fn install(scenario: Value, temp: Rc<TempDir>, number: usize) -> Value {
     };
 
     let result = register_strada_mcp_tools(registry.as_ref(), runtime.tools(), Some(&runtime));
-    let result = object([
-        ("registered", Value::from(result.registered as f64)),
-        ("skipped", Value::from(result.skipped as f64)),
-        ("shadowed", strings(result.shadowed)),
-    ]);
-    let out = object([
-        ("result", result),
-        ("metadata", registry.shown.borrow().clone().into()),
-    ]);
+    let out = match result {
+        Ok(result) => object([
+            (
+                "result",
+                object([
+                    ("registered", Value::from(result.registered as f64)),
+                    ("skipped", Value::from(result.skipped as f64)),
+                    ("shadowed", strings(result.shadowed)),
+                ]),
+            ),
+            ("metadata", registry.shown.borrow().clone().into()),
+        ]),
+        Err(error) => threw(&error.to_string()),
+    };
     seen.step("register", out, Some(&runtime)).await;
     runtime.bind_tool_metadata_map(registry.metadata.clone());
     seen.step("bind", Value::Null, Some(&runtime)).await;
@@ -588,7 +596,7 @@ async fn clock(scenario: Value) -> Value {
         for (level, message, meta) in logged(&mark) {
             manager.note(vec![level.as_str().into(), message, meta]);
         }
-        let state = runtime.get_status().bridge_state;
+        let state = runtime.get_status().unwrap().bridge_state;
         if last.replace(state.clone()) != state {
             manager.note(vec!["is".into(), state.as_str().into()]);
         }

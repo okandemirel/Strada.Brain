@@ -147,7 +147,7 @@ fn register(tools: &[Rc<FakeTool>], runtime: Option<&Rc<StradaMcpRuntime>>) -> F
         .iter()
         .map(|t| t.clone() as Rc<dyn McpRawTool>)
         .collect();
-    register_strada_mcp_tools(&registry, &tools, runtime);
+    register_strada_mcp_tools(&registry, &tools, runtime).unwrap();
     registry
 }
 

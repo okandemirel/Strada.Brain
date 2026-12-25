@@ -323,7 +323,7 @@ impl Wire {
                 });
             } else {
                 // Read as the SDK reads it, from the raw value.
-                shared.results.insert(id, result.take());
+                shared.results.entry(id).or_insert_with(|| result.take());
                 *result = serde_json::json!({});
             }
         }

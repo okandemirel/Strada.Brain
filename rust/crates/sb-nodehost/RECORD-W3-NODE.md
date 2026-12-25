@@ -24,29 +24,29 @@
 | src/core/strada_mcp_lease_bridge.rs | 80 |
 | src/core/strada_mcp_project_boundary.rs | 139 |
 | src/core/strada_mcp_router_watch.rs | 218 |
-| src/core/strada_mcp_tool_loader/adapter.rs | 680 |
-| src/core/strada_mcp_tool_loader/availability.rs | 246 |
+| src/core/strada_mcp_tool_loader/adapter.rs | 681 |
+| src/core/strada_mcp_tool_loader/availability.rs | 250 |
 | src/core/strada_mcp_tool_loader/bridge.rs | 706 |
 | src/core/strada_mcp_tool_loader/loader.rs | 236 |
 | src/core/strada_mcp_tool_loader/mod.rs | 29 |
 | src/core/strada_mcp_tool_loader/path_guard.rs | 29 |
-| src/core/strada_mcp_tool_loader/registration.rs | 98 |
-| src/core/strada_mcp_tool_loader/types.rs | 154 |
+| src/core/strada_mcp_tool_loader/registration.rs | 102 |
+| src/core/strada_mcp_tool_loader/types.rs | 164 |
 | src/core/strada_mcp_version_guard.rs | 64 |
-| src/helper/client.rs | 596 |
+| src/helper/client.rs | 595 |
 | src/helper/frame.rs | 65 |
 | src/helper/mod.rs | 11 |
 | src/helper/plugins.rs | 242 |
 | src/helper/schemas.rs | 34 |
-| src/helper/strada.rs | 702 |
+| src/helper/strada.rs | 703 |
 | src/lib.rs | 7 |
 | src/mcp/mcp_client/mod.rs | 617 |
 | src/mcp/mcp_client/names.rs | 52 |
 | src/mcp/mcp_client/process.rs | 395 |
 | src/mcp/mcp_client/result_schemas.rs | 307 |
 | src/mcp/mod.rs | 1 |
-| nodehost/host.mjs | 456 |
-| total | 6618 |
+| nodehost/host.mjs | 457 |
+| total | 6638 |
 
 Beside these: tests, recorders and three fixtures.
 
@@ -116,9 +116,9 @@ no async functions.
   wire and results, plugins).
 - heldout.json: 513 cases drawn from seed 4187 after the port was written, all equal
   (heldout.mjs).
-- runtime.json: 86 cases of the independent check (record-runtime.ts, runtime-scenarios.mjs, the
-  scripted package strada-mcp/), all equal: 48 installs loaded, registered, used and shut down
-  through the real helper, 13 reconnect schedules, 6 plugin reloads, 19 MCP servers that misbehave.
+- runtime.json: 95 cases of the independent check (record-runtime.ts, runtime-scenarios.mjs, the
+  scripted package strada-mcp/), all equal: 54 installs loaded, registered, used and shut down
+  through the real helper, 13 reconnect schedules, 6 plugin reloads, 22 MCP servers that misbehave.
 
 ## Repaired by the independent check
 
@@ -134,9 +134,12 @@ Each has a recorded case or a test in helper_test.rs that fails without it.
   shutdown.
 - A tool whose `execute` returns no promise fails as it does in the original.
 - `listEditors()` entries without a path end the attempt with Node's message.
+- A tool without `metadata` makes registration and `getStatus` throw what the original throws.
+- A thrown value that has no text ends its call; no answer came before.
 - MCP: the answer to `initialize` is judged by the SDK's schema, with its text; the server's own
-  requests are answered in the SDK's words; a line over 10 MB closes the connection; a close does
-  not wait for one already under way.
+  requests are answered in the SDK's words; lines of another shape are passed over; of two answers
+  to one request the first counts; a line over 10 MB closes the connection; a close does not wait
+  for one already under way.
 
 ## Differences and limits
 
@@ -152,6 +155,7 @@ Each has a recorded case or a test in helper_test.rs that fails without it.
   that it cannot is told as an error of the bridge.
 - What a tool throws from `setBridgeClient` in a bridge event does not reach the manager that sent
   the event. An abort crosses without its reason.
+- A router whose `getBridgeClient()` throws is read as one without a client.
 - getLoggerSafe's console fallback before the logger is created is not reproduced.
 - The helper's pipe is Unix only.
 

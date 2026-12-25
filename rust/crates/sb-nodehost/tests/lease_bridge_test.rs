@@ -170,7 +170,7 @@ fn editor_with(world: &World, editor_project: &str) -> Editor {
         .iter()
         .map(|t| t.clone() as Rc<dyn McpRawTool>)
         .collect();
-    register_strada_mcp_tools(&registry, &raw, Some(&runtime));
+    register_strada_mcp_tools(&registry, &raw, Some(&runtime)).unwrap();
     Editor {
         tools,
         registry,

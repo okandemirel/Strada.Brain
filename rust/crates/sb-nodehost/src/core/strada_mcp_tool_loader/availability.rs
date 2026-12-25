@@ -9,7 +9,7 @@ use sb_js::{JsString, cmp16};
 use sb_log::{Meta, MetaValue, get_logger_safe};
 
 use super::bridge::StradaMcpRuntime;
-use super::types::McpToolMetadata;
+use super::types::{McpThrown, McpToolMetadata};
 
 /// `{ available, availabilityReason }`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -98,25 +98,29 @@ impl StradaMcpRuntime {
         self.sync_all_tool_metadata();
     }
 
-    pub fn get_tool_availability(&self, metadata: &McpToolMetadata) -> Availability {
+    pub fn get_tool_availability(
+        &self,
+        metadata: &McpToolMetadata,
+    ) -> Result<Availability, McpThrown> {
+        metadata.reading("requiresBridge")?;
         if !metadata.needs_bridge() {
-            return Availability::yes();
+            return Ok(Availability::yes());
         }
-        self.availability_of(
+        Ok(self.availability_of(
             metadata.required_bridge_methods.as_deref(),
             metadata.required_bridge_capabilities.as_deref(),
-        )
+        ))
     }
 
-    pub fn get_status(&self) -> StradaMcpRuntimeStatus {
-        let unavailable = self
-            .parts
-            .tools
-            .iter()
-            .filter(|t| self.get_tool_availability(&t.metadata()).available == Some(false))
-            .count();
+    pub fn get_status(&self) -> Result<StradaMcpRuntimeStatus, McpThrown> {
+        let mut unavailable = 0;
+        for tool in &self.parts.tools {
+            if self.get_tool_availability(&tool.metadata())?.available == Some(false) {
+                unavailable += 1;
+            }
+        }
         let state = self.state.borrow();
-        StradaMcpRuntimeStatus {
+        Ok(StradaMcpRuntimeStatus {
             installed: true,
             source_path: self.source.path.clone(),
             version: self.source.version.clone(),
@@ -150,7 +154,7 @@ impl StradaMcpRuntime {
                 .refused
                 .as_ref()
                 .map(|r| (r.path.clone(), r.reason.clone())),
-        }
+        })
     }
 
     pub(super) fn sync_all_tool_metadata(&self) {

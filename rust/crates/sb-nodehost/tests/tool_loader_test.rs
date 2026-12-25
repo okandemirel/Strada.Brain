@@ -50,7 +50,7 @@ fn declared(name: &str, category: &str, requires_bridge: bool) -> Rc<FakeTool> {
 fn registers_unique_strada_mcp_tools_into_the_main_toolchain() {
     let registry = FakeRegistry::default();
     let tools = [declared("unity_scene_info", "unity-scene", false)];
-    let result = register_strada_mcp_tools(&registry, &raw(&tools), None);
+    let result = register_strada_mcp_tools(&registry, &raw(&tools), None).unwrap();
     assert_eq!(
         result,
         StradaMcpRegistrationResult {
@@ -73,7 +73,7 @@ fn registers_unique_strada_mcp_tools_into_the_main_toolchain() {
 fn propagates_bridge_requirements_into_brain_tool_metadata() {
     let registry = FakeRegistry::default();
     let tools = [declared("unity_live_scene", "unity-scene", true)];
-    register_strada_mcp_tools(&registry, &raw(&tools), None);
+    register_strada_mcp_tools(&registry, &raw(&tools), None).unwrap();
     let registered = registry.registered.borrow();
     assert_eq!(registered.len(), 1);
     assert_eq!(registered[0].1.requires_bridge, Some(true));
@@ -86,7 +86,7 @@ fn skips_tool_names_that_already_exist_in_the_registry() {
         ..FakeRegistry::default()
     };
     let tools = [declared("file_read", "file", false)];
-    let result = register_strada_mcp_tools(&registry, &raw(&tools), None);
+    let result = register_strada_mcp_tools(&registry, &raw(&tools), None).unwrap();
     assert_eq!(result.registered, 0);
     assert_eq!(result.skipped, 1);
     assert_eq!(result.shadowed, ["file_read"]);
@@ -100,7 +100,7 @@ fn names_every_tool_that_lost_to_a_built_in_in_order() {
         ..FakeRegistry::default()
     };
     let tools = ["file_read", "unity_my_assets", "file_write"].map(|n| declared(n, "file", false));
-    let result = register_strada_mcp_tools(&registry, &raw(&tools), None);
+    let result = register_strada_mcp_tools(&registry, &raw(&tools), None).unwrap();
     assert_eq!(result.shadowed, ["file_read", "file_write"]);
     assert_eq!(result.registered, 1);
 }
@@ -112,7 +112,7 @@ fn keeps_the_count_and_the_names_agreeing() {
         ..FakeRegistry::default()
     };
     let tools = ["a", "b", "c"].map(|n| declared(n, "file", false));
-    let result = register_strada_mcp_tools(&registry, &raw(&tools), None);
+    let result = register_strada_mcp_tools(&registry, &raw(&tools), None).unwrap();
     assert_eq!(result.skipped, result.shadowed.len());
     assert_eq!(result.skipped, 3);
 }
@@ -332,7 +332,7 @@ fn loads_the_trusted_sibling_checkout_instead_and_names_the_copy_it_refused() {
         assert_eq!(runtime.source().path.as_deref(), Some(sibling.as_str()));
         assert!(!ran(&project_probe), "the project copy was imported");
         assert!(ran(&sibling_probe));
-        let status = runtime.get_status();
+        let status = runtime.get_status().unwrap();
         assert_eq!(status.install_source, Some("sibling-checkout"));
         let (path, reason) = status.refused_copy.unwrap();
         assert_eq!(path, project_copy);
@@ -359,7 +359,7 @@ fn leased() -> ToolContext {
 fn verify_tool() -> (Rc<FakeTool>, Rc<dyn ITool>) {
     let tool = declared("unity_playmode_verify", "unity", false);
     let registry = FakeRegistry::default();
-    register_strada_mcp_tools(&registry, &raw(std::slice::from_ref(&tool)), None);
+    register_strada_mcp_tools(&registry, &raw(std::slice::from_ref(&tool)), None).unwrap();
     let registered = registry.get("unity_playmode_verify");
     (tool, registered)
 }
