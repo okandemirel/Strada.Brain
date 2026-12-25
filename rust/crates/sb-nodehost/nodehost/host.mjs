@@ -1,0 +1,412 @@
+// The Node helper of sb-nodehost: the one process that runs the JavaScript of Strada.MCP and of
+// plugins. It speaks frames (a 4-byte big-endian length, then JSON) on descriptor 3, never on
+// stdout: modules print there. Every decision is the Rust side's; this file only does what needs a
+// live JavaScript value.
+
+import { existsSync } from "node:fs";
+import { Socket } from "node:net";
+import { basename } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const pipe = new Socket({ fd: 3, readable: true, writable: true });
+/** Objects by the handle the Rust side chose. */
+const held = new Map();
+/** The abort controllers of the calls in flight, by request id. */
+const aborts = new Map();
+
+function send(message) {
+  const body = Buffer.from(JSON.stringify(message), "utf8");
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(body.length);
+  pipe.write(Buffer.concat([head, body]));
+}
+
+const thrown = (error) => {
+  const out = { message: error instanceof Error ? error.message : String(error) };
+  try {
+    if (Array.isArray(error?.issues)) out.issues = JSON.parse(JSON.stringify(error.issues));
+  } catch {
+    // Issues that are not data are dropped with their error's message kept.
+  }
+  return out;
+};
+
+const emit = (event, handle, members) => send({ event, handle, ...members });
+
+function sendLog(level, message, meta) {
+  let plain;
+  try {
+    plain = meta === undefined ? undefined : JSON.parse(JSON.stringify(meta));
+  } catch {
+    plain = undefined;
+  }
+  send({ event: "log", level, message: String(message), meta: plain });
+}
+
+process.on("unhandledRejection", (error) => sendLog("error", "Unhandled rejection in the Node helper", thrown(error)));
+
+/** One module file by its file: URL — for tsx as much as for Node. */
+async function importModuleFile(candidate) {
+  const url = pathToFileURL(candidate).href;
+  if (candidate.endsWith(".ts")) {
+    const { tsImport } = await import("tsx/esm/api");
+    return await tsImport(url, import.meta.url);
+  }
+  return await import(url);
+}
+
+async function importFirstAvailable(paths) {
+  let lastError;
+  for (const candidate of paths) {
+    if (!existsSync(candidate)) continue;
+    try {
+      return await importModuleFile(candidate);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (lastError) throw lastError;
+  throw new Error(`No loadable module found for: ${paths.map((p) => basename(p)).join(", ")}`);
+}
+
+async function importOptionalFirstAvailable(paths) {
+  for (const candidate of paths) {
+    if (!existsSync(candidate)) continue;
+    try {
+      return await importModuleFile(candidate);
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+const isBridgeAware = (value) =>
+  typeof value === "object" && value !== null && "setBridgeClient" in value && typeof value.setBridgeClient === "function";
+const isEditorRouterAware = (value) =>
+  typeof value === "object" && value !== null && "setEditorRouter" in value && typeof value.setEditorRouter === "function";
+
+const maybeBoolean = (value) => (value === undefined ? undefined : Boolean(value));
+
+function metadataOf(metadata) {
+  return {
+    category: metadata?.category,
+    requiresBridge: maybeBoolean(metadata?.requiresBridge),
+    requiredBridgeMethods: metadata?.requiredBridgeMethods,
+    requiredBridgeCapabilities: metadata?.requiredBridgeCapabilities,
+    dangerous: maybeBoolean(metadata?.dangerous),
+    readOnly: maybeBoolean(metadata?.readOnly),
+    timeoutMs: metadata?.timeoutMs,
+  };
+}
+
+function bootstrap({ handle, config }) {
+  const entry = held.get(handle);
+  const [{ bootstrap: run }, { ToolRegistry }] = entry.modules;
+  const noOp = () => {};
+  const result = run({
+    config,
+    server: { registerTool: noOp, resource: noOp, prompt: noOp },
+    toolRegistry: new ToolRegistry(),
+    resourceRegistry: { register: noOp },
+    promptRegistry: { register: noOp },
+  });
+  entry.tools = [...(result.tools ?? [])];
+  entry.resources = [...(result.resources ?? [])];
+  const prompts = [...(result.prompts ?? [])];
+  entry.bridgeAwareTools = (result.bridgeAwareTools ?? []).filter(isBridgeAware);
+  entry.bridgeAwareResources = (result.bridgeAwareResources ?? []).filter(isBridgeAware);
+  entry.editorRouterAwareTools = (result.editorRouterAwareTools ?? []).filter(isEditorRouterAware);
+  const context = result.toolContext;
+  return {
+    tools: entry.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      metadata: metadataOf(tool.metadata),
+    })),
+    resources: entry.resources.length,
+    prompts: prompts.length,
+    bridgeAwareTools: entry.bridgeAwareTools.length,
+    bridgeAwareResources: entry.bridgeAwareResources.length,
+    editorRouterAwareTools: entry.editorRouterAwareTools.length,
+    toolContext: {
+      projectPath: context?.projectPath,
+      workingDirectory: context?.workingDirectory,
+      readOnly: context?.readOnly,
+      unityBridgeConnected: context?.unityBridgeConnected,
+      allowedPaths: context?.allowedPaths,
+    },
+  };
+}
+
+function build({ handle, routerOptions, managerConfig }) {
+  const entry = held.get(handle);
+  const [, , bridgeModule, routerModule] = entry.modules;
+  // The object the router and the runtime share: the runtime writes unityBridgeConnected to it.
+  entry.toolContext = routerOptions.toolContext;
+  if (routerModule?.UnityEditorRouter) {
+    const logger = {
+      debug: (message, meta) => sendLog("debug", message, meta),
+      info: (message, meta) => sendLog("info", message, meta),
+      warn: (message, meta) => sendLog("warn", message, meta),
+      error: (message, meta) => sendLog("error", message, meta),
+      child() {
+        return this;
+      },
+    };
+    entry.router = new routerModule.UnityEditorRouter({
+      ...routerOptions,
+      preferredInstanceId: undefined,
+      logger,
+      toolContext: entry.toolContext,
+      bridgeAwareTools: entry.bridgeAwareTools,
+      bridgeAwareResources: entry.bridgeAwareResources,
+      editorRouterAwareTools: entry.editorRouterAwareTools,
+    });
+  }
+  entry.manager = entry.router ? null : (bridgeModule?.BridgeManager?.fromConfig(managerConfig) ?? null);
+  return {
+    router: Boolean(entry.router),
+    manager: Boolean(entry.manager),
+    retarget: Boolean(entry.router?.retarget),
+    listEditors: Boolean(entry.router?.listEditors),
+  };
+}
+
+function follow({ handle }) {
+  const entry = held.get(handle);
+  const router = entry.router;
+  const retarget = router.retarget?.bind(router);
+  entry.retarget = retarget;
+  const disconnect = router.disconnect?.bind(router);
+  if (disconnect) {
+    router.disconnect = () => {
+      emit("router.disconnect", handle);
+      return disconnect();
+    };
+  }
+  if (retarget) {
+    router.retarget = (request) => {
+      emit("router.retarget", handle);
+      return retarget(request);
+    };
+  }
+}
+
+const clientOf = (entry) => entry.manager?.client;
+const hasRequest = (client) => Boolean(client && typeof client.request === "function");
+
+async function capabilities({ handle, source }) {
+  const entry = held.get(handle);
+  const client = source === "router" ? entry.router?.getBridgeClient?.() : clientOf(entry);
+  const answer =
+    typeof client.getCapabilities === "function"
+      ? await client.getCapabilities()
+      : typeof client.ensureCapabilities === "function"
+        ? await client.ensureCapabilities()
+        : await client.request("bridge.getCapabilities", {});
+  return answer ?? null;
+}
+
+function contextFor(id, { context, hasSignal, aborted }) {
+  if (hasSignal) {
+    const controller = new AbortController();
+    if (aborted) controller.abort();
+    aborts.set(id, controller);
+    context.signal = controller.signal;
+  }
+  return context;
+}
+
+let validators;
+
+const operations = {
+  async schemaCompile({ handle, schema }) {
+    validators ??= new (await import("@modelcontextprotocol/sdk/validation/ajv")).AjvJsonSchemaValidator();
+    held.set(handle, { validate: validators.getValidator(schema) });
+  },
+  schemaValidate({ handle, content }) {
+    const result = held.get(handle).validate(content);
+    return result.valid ? null : String(result.errorMessage);
+  },
+  async import({ handle, bootstrap: boot, registry, bridge, router }) {
+    const modules = await Promise.all([
+      importFirstAvailable(boot),
+      importFirstAvailable(registry),
+      importOptionalFirstAvailable(bridge),
+      importOptionalFirstAvailable(router),
+    ]);
+    held.set(handle, { modules });
+  },
+  bootstrap,
+  build,
+  follow,
+  capabilities,
+  context({ handle, connected }) {
+    const context = held.get(handle).toolContext;
+    if (context) context.unityBridgeConnected = connected;
+  },
+  bridgeClient({ handle, list, index, connected }) {
+    const entry = held.get(handle);
+    const aware = list === "tools" ? entry.bridgeAwareTools : entry.bridgeAwareResources;
+    aware[index].setBridgeClient(connected ? (clientOf(entry) ?? null) : null);
+  },
+  clearRouter({ handle, index }) {
+    held.get(handle).editorRouterAwareTools[index].setEditorRouter(null);
+  },
+  async execute(args, id) {
+    const tool = held.get(args.handle).tools[args.index];
+    const result = await tool.execute(args.input, contextFor(id, args));
+    return {
+      content: result.content,
+      isError: maybeBoolean(result.isError),
+      executionTimeMs: result.metadata?.executionTimeMs,
+      filesAffected: result.metadata?.filesAffected,
+    };
+  },
+  managerListen({ handle }) {
+    const { manager } = held.get(handle);
+    manager.on("stateChange", (state) => emit("bridge.state", handle, { state }));
+    manager.on("error", (error) => emit("bridge.error", handle, { error: thrown(error) }));
+  },
+  async managerConnect({ handle }) {
+    await held.get(handle).manager.connect();
+  },
+  managerDestroy({ handle }) {
+    held.get(handle).manager?.destroy();
+  },
+  managerState({ handle }) {
+    const entry = held.get(handle);
+    const client = clientOf(entry);
+    return { client: client !== null && client !== undefined, request: hasRequest(client), isConnected: entry.manager?.isConnected === true };
+  },
+  async routerInitialize({ handle }) {
+    await held.get(handle).router.initialize();
+  },
+  async routerRetarget({ handle, request }) {
+    const entry = held.get(handle);
+    await (entry.retarget ?? entry.router.retarget.bind(entry.router))(request);
+  },
+  routerStatus({ handle }) {
+    const status = held.get(handle).router.getStatus({ includeDiscovered: false });
+    return {
+      connected: status.connected === true,
+      connectionState: status.connectionState,
+      activePort: status.activePort,
+      instanceId: status.activeInstance?.instanceId,
+      projectName: status.activeInstance?.projectName,
+      projectPath: status.activeInstance?.projectPath,
+      selectionSource: status.selectionSource,
+      warning: status.warnings?.[0],
+      discoveredCount: status.discoveredCount,
+    };
+  },
+  routerClient({ handle }) {
+    return hasRequest(held.get(handle).router.getBridgeClient?.());
+  },
+  routerEditors({ handle }) {
+    return held
+      .get(handle)
+      .router.listEditors()
+      .map((editor) => ({ instanceId: editor.instanceId, projectPath: editor.projectPath }));
+  },
+  routerDisconnect({ handle }) {
+    held.get(handle).router.disconnect?.();
+  },
+  routerDestroy({ handle }) {
+    held.get(handle).router.destroy();
+  },
+
+  async pluginImport({ handle, entryPath, nonce }) {
+    const url = pathToFileURL(entryPath);
+    url.searchParams.set("strada_plugin_nonce", String(nonce));
+    const module = await import(url.href);
+    const tools = Array.isArray(module["default"]) ? module["default"] : Array.isArray(module["tools"]) ? module["tools"] : null;
+    held.set(handle, { tools, copies: [] });
+    if (tools === null) return { tools: null };
+    const checked = [];
+    for (const tool of tools) {
+      try {
+        const complete = !(!tool.name || !tool.description || !tool.inputSchema || typeof tool.execute !== "function");
+        checked.push({ complete, name: complete ? String(tool.name) : "" });
+      } catch (error) {
+        checked.push({ error: thrown(error) });
+        break;
+      }
+    }
+    return { tools: checked };
+  },
+  pluginNamespace({ handle, index, name }) {
+    const entry = held.get(handle);
+    const tool = entry.tools[index];
+    let metadata;
+    let failed;
+    try {
+      metadata = tool.metadata ? tool.metadata : typeof tool.getMetadata === "function" ? tool.getMetadata() : undefined;
+    } catch (error) {
+      failed = thrown(error);
+    }
+    const copy = {
+      ...tool,
+      name,
+      execute: tool.execute.bind(tool),
+      isPlugin: true,
+      ...(metadata ? { metadata } : {}),
+    };
+    entry.copies[index] = copy;
+    return { description: copy.description, inputSchema: copy.inputSchema, metadata: copy.metadata, failed };
+  },
+  async pluginExecute(args, id) {
+    const copy = held.get(args.handle).copies[args.index];
+    return await copy.execute(args.input, contextFor(id, args));
+  },
+};
+
+function answer(id, value) {
+  try {
+    send({ reply: id, ok: value });
+  } catch (error) {
+    send({ reply: id, error: thrown(error) });
+  }
+}
+
+function handle(message) {
+  const { id, op, args } = message;
+  if (id === undefined) {
+    if (op === "abort") aborts.get(args.call)?.abort();
+    return;
+  }
+  const failed = (error) => {
+    aborts.delete(id);
+    send({ reply: id, error: thrown(error) });
+  };
+  try {
+    const value = operations[op](args, id);
+    if (value instanceof Promise) {
+      value.then((settled) => {
+        aborts.delete(id);
+        answer(id, settled);
+      }, failed);
+    } else {
+      answer(id, value);
+    }
+  } catch (error) {
+    failed(error);
+  }
+}
+
+let received = Buffer.alloc(0);
+pipe.on("data", (chunk) => {
+  received = Buffer.concat([received, chunk]);
+  while (received.length >= 4) {
+    const length = received.readUInt32BE(0);
+    if (received.length < 4 + length) break;
+    const message = JSON.parse(received.toString("utf8", 4, 4 + length));
+    received = received.subarray(4 + length);
+    handle(message);
+  }
+});
+// The parent is gone: nothing here has a reason to live on.
+pipe.on("end", () => process.exit(0));
+pipe.on("error", () => process.exit(1));
