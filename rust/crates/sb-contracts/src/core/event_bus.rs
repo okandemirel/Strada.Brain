@@ -73,6 +73,8 @@ pub struct ChainDetectedEvent {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChainStepOutcome {
+    /// Carried by the original's records; its declared event type does not name it.
+    pub step_id: JsString,
     pub tool: String,
     pub success: bool,
     pub duration_ms: f64,

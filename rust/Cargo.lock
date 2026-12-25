@@ -1885,6 +1885,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "getrandom 0.3.4",
+ "sb-budget",
  "sb-config",
  "sb-contracts",
  "sb-js",
@@ -1896,6 +1897,7 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-sqlite",
+ "sb-verify",
  "thiserror",
 ]
 
