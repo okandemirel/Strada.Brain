@@ -11,6 +11,7 @@ use sb_sqlite::Db;
 use crate::env::{EnvHost, ProcessEnv};
 use crate::error::SkillError;
 
+pub mod bundled;
 pub mod frontmatter_parser;
 pub mod manager;
 pub mod manifest;
