@@ -173,7 +173,10 @@ fn fs_message(error: &io::Error, rest: &str) -> String {
 }
 
 /// `readFileSync(path, "utf8")`.
-pub(crate) fn read_file_utf8(path: &str) -> Result<String, AppError> {
+fn read_file_utf8(path: &str) -> Result<String, AppError> {
+    if path.contains('\0') {
+        return Err(type_error(node_fs::null_byte_path("path", path)));
+    }
     let mut file = fs::File::open(path)
         .map_err(|e| AppError::new(fs_message(&e, &format!("open '{path}'"))))?;
     let mut bytes = Vec::new();
@@ -234,8 +237,10 @@ pub fn inspect_open_ai_subscription_auth(
                 format!("ChatGPT/Codex subscription auth file was not found at {auth_file}."),
             );
         }
+        // What the caller gave, even empty, is not looked up: two of them ask nothing of the file.
+        let asked = access_token.is_none() || account_id.is_none();
         let parsed = read_json(&auth_file).and_then(|parsed| match parsed {
-            Value::Null => Err(type_error(
+            Value::Null if asked => Err(type_error(
                 "Cannot read properties of null (reading 'tokens')",
             )),
             parsed => Ok(parsed),
@@ -395,7 +400,11 @@ pub fn refresh_open_ai_subscription_token(options: RefreshOptions) -> Refresh {
     }
     let performed = start(perform_refresh(auth_file.clone(), options));
     let run: Refresh = Task::pending();
-    IN_FLIGHT_REFRESH.with_borrow_mut(|held| held.push((auth_file.clone(), run.clone())));
+    IN_FLIGHT_REFRESH.with_borrow_mut(|held| {
+        // `Map.set`: a refresh that `fetch` itself started for this file is replaced.
+        held.retain(|(file, _)| *file != auth_file);
+        held.push((auth_file.clone(), run.clone()));
+    });
     let settle = run.clone();
     start(async move {
         let result = performed.await;

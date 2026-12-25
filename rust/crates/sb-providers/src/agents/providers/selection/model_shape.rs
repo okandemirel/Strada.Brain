@@ -181,7 +181,9 @@ impl CapabilityCell {
     /// Reads the property. An `Err` is what the getter throws.
     pub fn read(&self) -> Result<ProviderCapabilities, AppError> {
         let base = self.base.borrow().clone();
-        match self.live.borrow().clone() {
+        // Not borrowed while the getter runs: what it asks may change this very property.
+        let live = self.live.borrow().clone();
+        match live {
             Some(live) => live(&base),
             None => Ok(base),
         }

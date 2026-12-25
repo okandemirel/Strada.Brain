@@ -3,6 +3,7 @@
 
 use hashlink::LinkedHashMap;
 use sb_js::json::{self, Object, Value};
+use sb_js::number::to_number;
 use sb_js::{DepthGuard, template_string};
 use sb_log::{Meta, get_logger_safe};
 use sb_sqlite::{Connection, Db, DbError, Handle};
@@ -99,8 +100,17 @@ fn fill_gaps(first: &ModelFacts, second: &ModelFacts) -> ModelFacts {
     }
 }
 
+/// The bytes of a column that holds a blob, which reads as a `Buffer`.
+fn blob(value: &Value) -> Option<Vec<u8>> {
+    let bytes = value.get("data")?.as_array()?.iter();
+    bytes.map(|b| b.as_number().map(|b| b as u8)).collect()
+}
+
 /// `${value}` of a column.
 fn text_of(value: Option<&Value>) -> String {
+    if let Some(bytes) = value.and_then(blob) {
+        return String::from_utf8_lossy(&bytes).into_owned();
+    }
     value.map_or_else(
         || "undefined".to_owned(),
         |value| template_string(value, &mut DepthGuard::new(64)).unwrap_or_default(),
@@ -110,9 +120,14 @@ fn text_of(value: Option<&Value>) -> String {
 /// A stored row as facts. An `Err` is `String(error)` of what `JSON.parse` threw.
 fn facts_of(row: &Object) -> Result<ModelFacts, String> {
     let column = |name: &str| row.get(name).filter(|v| !matches!(v, Value::Null));
-    // A numeric column that holds other text is not checked by the original: it reads as NaN
-    // wherever it is compared.
-    let number = |name: &str| column(name).map(|v| v.as_number().unwrap_or(f64::NAN));
+    // A numeric column can hold text or a blob, which the original does not check: it counts as
+    // what `Number` makes of it wherever it is compared.
+    let number = |name: &str| {
+        column(name).map(|v| match v {
+            Value::Number(n) => *n,
+            other => to_number(&text_of(Some(other))),
+        })
+    };
     let flag = |name: &str| column(name).map(|v| v.as_number() == Some(1.0));
     let text = |name: &str| {
         column(name).map(|v| match v {
@@ -216,7 +231,18 @@ fn parameters(source: FeedSource, slot: &str, f: &ModelFacts) -> Result<Vec<Valu
 /// `insert = db.prepare(...)`, then the delete and the inserts in one `db.transaction`.
 fn write(connection: &Connection, source: FeedSource, rows: &Rows) -> Result<(), DbError> {
     sb_sqlite::check(connection, INSERT)?;
-    sb_sqlite::exec(connection, "BEGIN")?;
+    // Inside a transaction of the caller's, a savepoint of its own.
+    let nested = !connection.is_autocommit();
+    let (before, after, undo) = if nested {
+        (
+            "SAVEPOINT `\t_bs3.\t`",
+            "RELEASE `\t_bs3.\t`",
+            "ROLLBACK TO `\t_bs3.\t`",
+        )
+    } else {
+        ("BEGIN", "COMMIT", "ROLLBACK")
+    };
+    sb_sqlite::exec(connection, before)?;
     let done = (|| {
         sb_sqlite::run(
             connection,
@@ -226,10 +252,13 @@ fn write(connection: &Connection, source: FeedSource, rows: &Rows) -> Result<(),
         for (slot, facts) in rows {
             sb_sqlite::run(connection, INSERT, &parameters(source, slot, facts)?)?;
         }
-        sb_sqlite::exec(connection, "COMMIT")
+        sb_sqlite::exec(connection, after)
     })();
     if done.is_err() && !connection.is_autocommit() {
-        sb_sqlite::exec(connection, "ROLLBACK")?;
+        sb_sqlite::exec(connection, undo)?;
+        if nested {
+            sb_sqlite::exec(connection, after)?;
+        }
     }
     done
 }
@@ -262,8 +291,12 @@ impl ModelFactsStore {
                         &text_of(row.get("feed_provider")),
                         &text_of(row.get("model")),
                     );
-                    self.rows_of(&text_of(row.get("source")))
-                        .replace(slot, facts);
+                    // A blob is an object to the original's `Map`, which no source finds again.
+                    let source = match row.get("source") {
+                        Some(source) if blob(source).is_some() => "\u{0}Buffer".to_owned(),
+                        source => text_of(source),
+                    };
+                    self.rows_of(&source).replace(slot, facts);
                 }
                 Err(error) => {
                     let mut meta = Meta::new();

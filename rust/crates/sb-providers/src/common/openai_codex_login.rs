@@ -81,7 +81,7 @@ fn read_codex_package_version(spawn_sync: &dyn SpawnSync) -> Option<String> {
     }
     // Follow any symlink, then walk up to the package.json that owns the file.
     let real = std::fs::canonicalize(bin_path).ok()?;
-    let mut dir = dirname(real.to_str()?);
+    let mut dir = dirname(&real.to_string_lossy());
     for _ in 0..6 {
         let package = join(&[&dir, "package.json"]);
         if Path::new(&package).exists() {
@@ -143,6 +143,25 @@ fn is_loopback_host(hostname: &str) -> bool {
     host == "localhost" || host == "::1" || host == "0.0.0.0" || host.starts_with("127.")
 }
 
+/// `new URL(text)`. Node takes an ASCII host as it stands, without decoding its `xn--` labels;
+/// `url` refuses one that does not decode, so such a host is read with those labels neutral.
+fn parse_url(text: &str) -> Option<url::Url> {
+    if let Ok(parsed) = url::Url::parse(text) {
+        return Some(parsed);
+    }
+    let after_scheme = text.split_once(':')?.1.trim_start_matches(['/', '\\']);
+    let authority = after_scheme.split(['/', '\\', '?', '#']).next()?;
+    let host = authority.rsplit('@').next()?;
+    if !host.is_ascii() || !host.to_ascii_lowercase().contains("xn--") {
+        return None;
+    }
+    let neutral = host.to_ascii_lowercase().replace("xn--", "xnzz");
+    let parsed = url::Url::parse(&format!("http://{neutral}/")).ok()?;
+    // A percent-encoded character that is not ASCII is decoded after all.
+    let decoded = parsed.host_str().is_some_and(|host| host.contains("xn--"));
+    (!decoded).then_some(parsed)
+}
+
 /// The sign-in page in what `codex login` has printed so far: the first ended URL whose host is
 /// not a loopback one (codex prints its own callback server first).
 fn find_sign_in_url(output: &JsString) -> Option<JsString> {
@@ -156,8 +175,7 @@ fn find_sign_in_url(output: &JsString) -> Option<JsString> {
         {
             candidate = rest;
         }
-        let parsed = url::Url::parse(&String::from_utf16_lossy(candidate)).ok();
-        if let Some(parsed) = parsed
+        if let Some(parsed) = parse_url(&String::from_utf16_lossy(candidate))
             && !is_loopback_host(parsed.host_str().unwrap_or_default())
         {
             return Some(JsString::from_units(candidate.to_vec()));
