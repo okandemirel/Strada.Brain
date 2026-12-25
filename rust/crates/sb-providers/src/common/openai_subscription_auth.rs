@@ -185,7 +185,10 @@ pub(crate) fn read_file_utf8(path: &str) -> Result<String, AppError> {
 /// `JSON.parse(readFileSync(path, "utf8"))`.
 pub(crate) fn read_json(path: &str) -> Result<Value, AppError> {
     let text = read_file_utf8(path)?;
-    json::parse(&text).map_err(|e| AppError::new(e.message))
+    json::parse(&text).map_err(|e| AppError {
+        name: "SyntaxError".to_owned(),
+        ..AppError::new(e.message)
+    })
 }
 
 /// `value?.name` where `value` itself may be `null`.
@@ -587,5 +590,8 @@ pub async fn ensure_open_ai_subscription_auth(
 
 /// `${value}`.
 pub(crate) fn template(value: &Value) -> Result<String, AppError> {
-    template_string(value, &mut DepthGuard::new(10_000)).map_err(|e| AppError::new(e.message))
+    template_string(value, &mut DepthGuard::new(10_000)).map_err(|e| AppError {
+        name: format!("{:?}", e.kind),
+        ..AppError::new(e.message)
+    })
 }

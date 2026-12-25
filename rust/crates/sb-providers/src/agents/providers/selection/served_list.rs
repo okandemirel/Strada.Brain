@@ -9,7 +9,7 @@ use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_js::date;
 use sb_js::json::{Object, Value};
 use sb_log::{Meta, get_logger_safe};
-use sb_rt::{Task, all, start};
+use sb_rt::{all, start};
 
 use crate::agents::providers::provider_model_catalog::{
     LoadedModel, LoadedProvider, LoadedProviders,
@@ -100,24 +100,23 @@ fn warn(message: &str, seat: &str, error: Option<&str>) {
 }
 
 async fn load_seat(seat: String, provider_for: ProviderFor) -> LoadedProviders {
-    // One call, and one await of what it returned; a seat that cannot list awaits nothing.
-    let listing = match provider_for(&seat) {
-        Ok(Some(provider)) => start(async move {
-            match provider.list_served_models() {
-                Some(list) => list.await.map(Some),
-                None => Ok(None),
+    let listed = match provider_for(&seat) {
+        Ok(Some(provider)) => {
+            // The call is made here; a list it already holds is still awaited.
+            let listing = start(async move {
+                match provider.list_served_models() {
+                    Some(list) => list.await.map(Some),
+                    None => Ok(None),
+                }
+            });
+            match listing.peek() {
+                // A seat that cannot list awaits nothing.
+                Some(Ok(None)) => Ok(None),
+                _ => listing.await,
             }
-        }),
-        Ok(None) => return Vec::new(),
-        Err(error) => {
-            let task = Task::pending();
-            task.settle(Err(error));
-            task
         }
-    };
-    let listed = match listing.peek() {
-        Some(at_once) => at_once,
-        None => listing.await,
+        Ok(None) => return Vec::new(),
+        Err(error) => Err(error),
     };
     match listed {
         Ok(None) => Vec::new(),
