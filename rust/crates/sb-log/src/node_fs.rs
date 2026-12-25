@@ -67,6 +67,9 @@ pub fn make_dirs(dir: &Path) -> io::Result<()> {
 /// `mkdirSync(dir, { recursive: true, mode })`, the mode for every directory it makes: step for
 /// step as Node's `MKDirpSync` goes, because the error it gives is often that of a later `stat`
 /// and not of the `mkdir` that failed.
+///
+/// A directory that still says `ENOENT` after its parent was seen to is reported so: under
+/// `/proc` the parent is there and the child cannot be made.
 #[cfg(unix)]
 pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
     use std::ffi::OsStr;
@@ -75,6 +78,8 @@ pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
 
     let errno = io::Error::from_raw_os_error;
     let mut pending = vec![dir.as_os_str().as_encoded_bytes().to_vec()];
+    // Those whose parent has been asked for: each only once, so the loop ends.
+    let mut asked: Vec<Vec<u8>> = Vec::new();
     while let Some(next) = pending.pop() {
         let next_path = Path::new(OsStr::from_bytes(&next));
         let Err(mut error) = std::fs::DirBuilder::new().mode(mode).create(next_path) else {
@@ -87,6 +92,10 @@ pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
                 let parent = parent.and_then(|at| next.get(..at)).map(<[u8]>::to_vec);
                 match parent {
                     Some(parent) => {
+                        if asked.contains(&next) {
+                            return Err(error);
+                        }
+                        asked.push(next.clone());
                         pending.push(next);
                         pending.push(parent);
                         continue;

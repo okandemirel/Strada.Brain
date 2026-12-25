@@ -22,6 +22,7 @@ mod timer;
 pub mod unicode;
 pub mod uri;
 mod utf16;
+pub mod whatwg_url;
 pub mod zod;
 
 pub use collate::locale_compare;

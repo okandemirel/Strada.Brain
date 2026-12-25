@@ -142,6 +142,38 @@ pub fn run(connection: &Connection, sql: &str, params: &[Value]) -> Result<usize
     })
 }
 
+/// One parameter of [`run_bound`]: a value, or the bytes of a `Buffer`.
+#[derive(Clone, Copy, Debug)]
+pub enum Param<'a> {
+    Value(&'a Value),
+    Blob(&'a [u8]),
+}
+
+/// `statement.run(...params)` where a parameter is a `Buffer`, which no [`Value`] holds.
+pub fn run_bound(
+    connection: &Connection,
+    sql: &str,
+    params: &[Param<'_>],
+) -> Result<usize, DbError> {
+    let mut statement = connection.prepare_cached(sql)?;
+    around(sql, || {
+        statement.clear_bindings();
+        match params.len().cmp(&statement.parameter_count()) {
+            std::cmp::Ordering::Less => return Err(DbError::Range(TOO_FEW.to_owned())),
+            std::cmp::Ordering::Greater => return Err(DbError::Range(TOO_MANY.to_owned())),
+            std::cmp::Ordering::Equal => {}
+        }
+        for (index, param) in (1..).zip(params) {
+            match param {
+                Param::Value(value) => bind_one(&mut statement, index, value)?,
+                Param::Blob(bytes) => statement
+                    .raw_bind_parameter(index, ToSqlOutput::Borrowed(ValueRef::Blob(bytes)))?,
+            }
+        }
+        Ok(statement.raw_execute()?)
+    })
+}
+
 /// `database.exec(sql)`.
 pub fn exec(connection: &Connection, sql: &str) -> Result<(), DbError> {
     around(sql, || Ok(connection.execute_batch(sql)?))
