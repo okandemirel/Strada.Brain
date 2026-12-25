@@ -189,6 +189,59 @@
    "error": null
   },
   {
+   "kind": "audit",
+   "name": "deploy-sets-what-only-rust-reads",
+   "world": {
+    "files": {
+     "t/src/a.ts": "env.READ",
+     "t/.env.example": "READ=\n",
+     "t/Dockerfile": "ENV TZ=UTC PWD=/x\n"
+    }
+   },
+   "args": [
+    "--root",
+    "t"
+   ],
+   "code": 1,
+   "out": "=== Strada.Brain — Env-Var Coverage Audit ===\n\nRead by src/: 1   Documented in .env.example: 1\n\n✓  Read by the code but not documented in .env.example: none\n✓  Documented in .env.example but never read: none\n✗  Set by a Dockerfile/compose file but never read (2):\n   - PWD (Dockerfile)\n   - TZ (Dockerfile)\n\nDocument the variable in .env.example, delete the stale entry, or — for a\nvariable an operator never sets — add it to NOT_FOR_ENV_FILE with a reason.\n",
+   "error": null
+  },
+  {
+   "kind": "audit",
+   "name": "carriage-return-at-the-end",
+   "world": {
+    "files": {
+     "t/src/a.ts": "env.READ",
+     "t/.env.example": "READ=\r",
+     "t/Dockerfile": "ENV KEPT=1\r\nENV LAST=1 # NOTE=2\r"
+    }
+   },
+   "args": [
+    "--root",
+    "t"
+   ],
+   "code": 1,
+   "out": "=== Strada.Brain — Env-Var Coverage Audit ===\n\nRead by src/: 1   Documented in .env.example: 1\n\n✓  Read by the code but not documented in .env.example: none\n✓  Documented in .env.example but never read: none\n✗  Set by a Dockerfile/compose file but never read (1):\n   - KEPT (Dockerfile)\n\nDocument the variable in .env.example, delete the stale entry, or — for a\nvariable an operator never sets — add it to NOT_FOR_ENV_FILE with a reason.\n",
+   "error": null
+  },
+  {
+   "kind": "audit",
+   "name": "example-is-a-directory",
+   "world": {
+    "files": {
+     "t/src/a.ts": "env.READ",
+     "t/.env.example/x": ""
+    }
+   },
+   "args": [
+    "--root",
+    "t"
+   ],
+   "code": 1,
+   "out": "",
+   "error": "EISDIR: illegal operation on a directory, read"
+  },
+  {
    "kind": "args",
    "name": "[]",
    "argv": [],
@@ -5125,6 +5178,88 @@
    ]
   },
   {
+   "kind": "boot",
+   "name": "entry-is-a-directory",
+   "world": {},
+   "env": {
+    "BOOT_SMOKE_PORT": "39810",
+    "BOOT_SMOKE_TIMEOUT_S": "20",
+    "BOOT_SMOKE_ENTRY": "<ROOT>/dist"
+   },
+   "port": 39810,
+   "busy": false,
+   "code": 0,
+   "out": "boot-smoke: /health ok after N s (uptime N s, clients 0)\nboot-smoke: clean shutdown (code 0, signal null) in N s total\n",
+   "err": "",
+   "left": [],
+   "kept": []
+  },
+  {
+   "kind": "boot",
+   "name": "entry-without-extension",
+   "world": {
+    "files": {
+     "plain": "process.exit(process.argv.length);\n"
+    }
+   },
+   "env": {
+    "BOOT_SMOKE_PORT": "39820",
+    "BOOT_SMOKE_TIMEOUT_S": "20",
+    "BOOT_SMOKE_ENTRY": "<ROOT>/plain"
+   },
+   "port": 39820,
+   "busy": false,
+   "code": 1,
+   "out": "",
+   "err": "boot-smoke FAILED: daemon exited before health (code 5, signal null)\n--- daemon output (tail) ---\n\n",
+   "left": [],
+   "kept": []
+  },
+  {
+   "kind": "boot",
+   "name": "cpu-limit-signal",
+   "world": {
+    "files": {
+     "dist/index.js": "process.kill(process.pid, \"SIGXCPU\"); setInterval(() => {}, 1000);\n"
+    }
+   },
+   "env": {
+    "BOOT_SMOKE_PORT": "39830",
+    "BOOT_SMOKE_TIMEOUT_S": "20",
+    "BOOT_SMOKE_ENTRY": "<ROOT>/dist/index.js"
+   },
+   "port": 39830,
+   "busy": false,
+   "code": 1,
+   "out": "",
+   "err": "boot-smoke FAILED: daemon exited before health (code null, signal SIGXCPU)\n--- daemon output (tail) ---\n\n",
+   "left": [],
+   "kept": []
+  },
+  {
+   "kind": "boot",
+   "name": "what-the-child-is-given",
+   "world": {
+    "files": {
+     "dist/index.js": "const { statSync } = await import(\"node:fs\");\nconsole.log(Object.keys(process.env).filter((k) => !k.startsWith(\"__CF\")).sort().join(\" \"), (statSync(\"..\").mode & 0o777).toString(8));\nprocess.exit(2);\n"
+    }
+   },
+   "env": {
+    "BOOT_SMOKE_PORT": "39840",
+    "BOOT_SMOKE_TIMEOUT_S": "20",
+    "STRADA_NODE_PATH": "/tmp/claude-0/s/671777747904/scratchpad/node-v26.15.0-linux-x64/bin/node",
+    "EXTRA": "1",
+    "BOOT_SMOKE_ENTRY": "<ROOT>/dist/index.js"
+   },
+   "port": 39840,
+   "busy": false,
+   "code": 1,
+   "out": "",
+   "err": "boot-smoke FAILED: daemon exited before health (code 2, signal null)\n--- daemon output (tail) ---\nAUTO_UPDATE_ENABLED CI DASHBOARD_PORT HOME LOG_LEVEL MEMORY_DB_PATH NODE_ENV OLLAMA_BASE_URL PATH PROVIDER_CHAIN STRADA_AUTO_UPDATE STRADA_HOME STRADA_INSTALL_ROOT STRADA_SOURCE_CHECKOUT UNITY_PROJECT_PATH USERPROFILE WEB_CHANNEL_PORT 700\n\n",
+   "left": [],
+   "kept": []
+  },
+  {
    "kind": "acceptance",
    "name": "bad-flag",
    "world": {},
@@ -6071,6 +6206,505 @@
    "left": []
   },
   {
+   "kind": "acceptance",
+   "name": "temporary-folder-by-TMP",
+   "world": {},
+   "env": {
+    "TMPDIR": "",
+    "TMP": "<ROOT>/home"
+   },
+   "args": [
+    "--only=",
+    "--keep",
+    "--port",
+    "40410",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 3,
+   "out": "\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: NOT PROVEN: clean-install, upgrade, restore did not run.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\nrelease-acceptance: temp root kept at <ROOT>/home/strada-acceptance-XXXXXX\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [],\n    \"notRun\": [\n      \"clean-install\",\n      \"upgrade\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"NOT PROVEN: clean-install, upgrade, restore did not run\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "no-temporary-folder",
+   "world": {},
+   "env": {
+    "TMPDIR": "<ROOT>/none/x"
+   },
+   "args": [
+    "--only=",
+    "--port",
+    "40420",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "Error: ENOENT: no such file or directory, mkdtemp '<ROOT>/none/x/strada-acceptance-XXXXXX'\n",
+   "report": null,
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "no-tar",
+   "world": {
+    "files": {
+     "bin/npm": "#!/bin/sh\n: > \"$4/x.tgz\"\n"
+    }
+   },
+   "env": {
+    "PATH": "<ROOT>/bin"
+   },
+   "args": [
+    "--only",
+    "clean-install",
+    "--port",
+    "40430",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed x.tgz\nrelease-acceptance: running clean-install…\nrelease-acceptance: clean-install → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     FAILED   Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: extract the packed file set into an empty root: spawnSync tar ENOENT\n                    [FAILED] extract the packed file set into an empty root — spawnSync tar ENOENT\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: clean-install.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"clean-install\"\n    ],\n    \"notRun\": [\n      \"upgrade\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: clean-install\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"extract the packed file set into an empty root: spawnSync tar ENOENT\",\n      \"steps\": [\n        {\n          \"name\": \"extract the packed file set into an empty root\",\n          \"state\": \"failed\",\n          \"detail\": \"spawnSync tar ENOENT\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "boot-timeout-1e13",
+   "world": {},
+   "env": {},
+   "args": [
+    "--only",
+    "clean-install",
+    "--boot-timeout-s",
+    "1e13",
+    "--port",
+    "40440",
+    "--json",
+    "tmp/out/report.json"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running clean-install…\nrelease-acceptance: clean-install → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     FAILED   Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: it boots against a fresh home and shuts down cleanly: The value of \"timeout\" is out of range. It must be >= 0 && <= 9007199254740991. Received 10_000_000_000_090_000\n                    [ok] extract the packed file set into an empty root — <ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\n                    [ok] published file set carries the CLI and the web dashboard — v1.2.3, bin strada -> ./dist/index.js\n                    [ok] the installed CLI reports its version — strada 1.2.3\n                    [FAILED] it boots against a fresh home and shuts down cleanly — The value of \"timeout\" is out of range. It must be >= 0 && <= 9007199254740991. Received 10_000_000_000_090_000\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: clean-install.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"clean-install\"\n    ],\n    \"notRun\": [\n      \"upgrade\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: clean-install\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"it boots against a fresh home and shuts down cleanly: The value of \\\"timeout\\\" is out of range. It must be >= 0 && <= 9007199254740991. Received 10_000_000_000_090_000\",\n      \"steps\": [\n        {\n          \"name\": \"extract the packed file set into an empty root\",\n          \"state\": \"ok\",\n          \"detail\": \"<ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\"\n        },\n        {\n          \"name\": \"published file set carries the CLI and the web dashboard\",\n          \"state\": \"ok\",\n          \"detail\": \"v1.2.3, bin strada -> ./dist/index.js\"\n        },\n        {\n          \"name\": \"the installed CLI reports its version\",\n          \"state\": \"ok\",\n          \"detail\": \"strada 1.2.3\"\n        },\n        {\n          \"name\": \"it boots against a fresh home and shuts down cleanly\",\n          \"state\": \"failed\",\n          \"detail\": \"The value of \\\"timeout\\\" is out of range. It must be >= 0 && <= 9007199254740991. Received 10_000_000_000_090_000\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "boot-timeout--1e30",
+   "world": {},
+   "env": {},
+   "args": [
+    "--only",
+    "clean-install",
+    "--boot-timeout-s",
+    "-1e30",
+    "--port",
+    "40450",
+    "--json",
+    "tmp/out/report.json"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running clean-install…\nrelease-acceptance: clean-install → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     FAILED   Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: it boots against a fresh home and shuts down cleanly: The value of \"timeout\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1_.00_000_000_000_000_01e_+33\n                    [ok] extract the packed file set into an empty root — <ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\n                    [ok] published file set carries the CLI and the web dashboard — v1.2.3, bin strada -> ./dist/index.js\n                    [ok] the installed CLI reports its version — strada 1.2.3\n                    [FAILED] it boots against a fresh home and shuts down cleanly — The value of \"timeout\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1_.00_000_000_000_000_01e_+33\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: clean-install.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"clean-install\"\n    ],\n    \"notRun\": [\n      \"upgrade\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: clean-install\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"it boots against a fresh home and shuts down cleanly: The value of \\\"timeout\\\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1_.00_000_000_000_000_01e_+33\",\n      \"steps\": [\n        {\n          \"name\": \"extract the packed file set into an empty root\",\n          \"state\": \"ok\",\n          \"detail\": \"<ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\"\n        },\n        {\n          \"name\": \"published file set carries the CLI and the web dashboard\",\n          \"state\": \"ok\",\n          \"detail\": \"v1.2.3, bin strada -> ./dist/index.js\"\n        },\n        {\n          \"name\": \"the installed CLI reports its version\",\n          \"state\": \"ok\",\n          \"detail\": \"strada 1.2.3\"\n        },\n        {\n          \"name\": \"it boots against a fresh home and shuts down cleanly\",\n          \"state\": \"failed\",\n          \"detail\": \"The value of \\\"timeout\\\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1_.00_000_000_000_000_01e_+33\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "boot-timeout--91",
+   "world": {},
+   "env": {},
+   "args": [
+    "--only",
+    "clean-install",
+    "--boot-timeout-s",
+    "-91",
+    "--port",
+    "40460",
+    "--json",
+    "tmp/out/report.json"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running clean-install…\nrelease-acceptance: clean-install → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     FAILED   Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: it boots against a fresh home and shuts down cleanly: The value of \"timeout\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1000\n                    [ok] extract the packed file set into an empty root — <ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\n                    [ok] published file set carries the CLI and the web dashboard — v1.2.3, bin strada -> ./dist/index.js\n                    [ok] the installed CLI reports its version — strada 1.2.3\n                    [FAILED] it boots against a fresh home and shuts down cleanly — The value of \"timeout\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1000\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: clean-install.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"clean-install\"\n    ],\n    \"notRun\": [\n      \"upgrade\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: clean-install\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"it boots against a fresh home and shuts down cleanly: The value of \\\"timeout\\\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1000\",\n      \"steps\": [\n        {\n          \"name\": \"extract the packed file set into an empty root\",\n          \"state\": \"ok\",\n          \"detail\": \"<ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\"\n        },\n        {\n          \"name\": \"published file set carries the CLI and the web dashboard\",\n          \"state\": \"ok\",\n          \"detail\": \"v1.2.3, bin strada -> ./dist/index.js\"\n        },\n        {\n          \"name\": \"the installed CLI reports its version\",\n          \"state\": \"ok\",\n          \"detail\": \"strada 1.2.3\"\n        },\n        {\n          \"name\": \"it boots against a fresh home and shuts down cleanly\",\n          \"state\": \"failed\",\n          \"detail\": \"The value of \\\"timeout\\\" is out of range. It must be >= 0 && <= 9007199254740991. Received -1000\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "manifest {\"databases\":[{\"backup\":5}]}",
+   "world": {
+    "files": {
+     "scripts/backup.sh": "#!/bin/sh\n# A stand-in for scripts/backup.sh: copies of the databases, their digests and an archive.\nset -e\n[ \"$FAKE_BACKUP\" = \"fails\" ] && { echo \"backup: broken\" >&2; exit 1; }\nmkdir -p \"$BACKUP_DIR\"\nwork=$(mktemp -d)\nset_dir=$work/backup_1\nmkdir -p \"$set_dir\"\nn=0\nfor f in \"$MEMORY_DB_PATH/memory.db\" \"$MEMORY_DB_PATH/campaigns.db\" \"$STRADA_HOME/hub-owners.db\"; do\n  n=$((n + 1))\n  cp \"$f\" \"$set_dir/$n.db\"\n  printf '%s\\t%s\\n' \"$n.db\" \"$f\" >> \"$set_dir/files.tsv\"\n  cksum < \"$f\" >> \"$set_dir/sums\"\n  echo \"Database backed up: $f\"\ndone\n[ \"$FAKE_BACKUP\" = \"no-manifest\" ] || echo '{\"databases\":[{\"backup\":5}]}' > \"$set_dir/databases.manifest.json\"\ntar -czf \"$BACKUP_DIR/backup_1.tar.gz\" -C \"$work\" backup_1\n[ \"$FAKE_BACKUP\" = \"two\" ] && cp \"$BACKUP_DIR/backup_1.tar.gz\" \"$BACKUP_DIR/backup_2.tar.gz\"\nrm -rf \"$work\"\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "restore",
+    "--port",
+    "40470",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: running restore…\nrelease-acceptance: restore → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           FAILED   Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: the checksum gate refuses a tampered copy instead of overwriting: The \"path\" argument must be of type string. Received type number (5)\n                    [ok] seed a temporary installation with real SQLite databases — <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada/memory (memory.db, campaigns.db), <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada (hub-owners.db)\n                    [ok] scripts/backup.sh produces a verified archive — backup_1.tar.gz (3 databases copied)\n                    [ok] lose data: rows deleted and a whole database file removed — memory.db emptied, campaigns.db deleted\n                    [FAILED] the checksum gate refuses a tampered copy instead of overwriting — The \"path\" argument must be of type string. Received type number (5)\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: restore.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"restore\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"upgrade\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: restore\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the checksum gate refuses a tampered copy instead of overwriting: The \\\"path\\\" argument must be of type string. Received type number (5)\",\n      \"steps\": [\n        {\n          \"name\": \"seed a temporary installation with real SQLite databases\",\n          \"state\": \"ok\",\n          \"detail\": \"<ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada/memory (memory.db, campaigns.db), <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada (hub-owners.db)\"\n        },\n        {\n          \"name\": \"scripts/backup.sh produces a verified archive\",\n          \"state\": \"ok\",\n          \"detail\": \"backup_1.tar.gz (3 databases copied)\"\n        },\n        {\n          \"name\": \"lose data: rows deleted and a whole database file removed\",\n          \"state\": \"ok\",\n          \"detail\": \"memory.db emptied, campaigns.db deleted\"\n        },\n        {\n          \"name\": \"the checksum gate refuses a tampered copy instead of overwriting\",\n          \"state\": \"failed\",\n          \"detail\": \"The \\\"path\\\" argument must be of type string. Received type number (5)\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "manifest {\"databases\":[{\"backup\":{}}]}",
+   "world": {
+    "files": {
+     "scripts/backup.sh": "#!/bin/sh\n# A stand-in for scripts/backup.sh: copies of the databases, their digests and an archive.\nset -e\n[ \"$FAKE_BACKUP\" = \"fails\" ] && { echo \"backup: broken\" >&2; exit 1; }\nmkdir -p \"$BACKUP_DIR\"\nwork=$(mktemp -d)\nset_dir=$work/backup_1\nmkdir -p \"$set_dir\"\nn=0\nfor f in \"$MEMORY_DB_PATH/memory.db\" \"$MEMORY_DB_PATH/campaigns.db\" \"$STRADA_HOME/hub-owners.db\"; do\n  n=$((n + 1))\n  cp \"$f\" \"$set_dir/$n.db\"\n  printf '%s\\t%s\\n' \"$n.db\" \"$f\" >> \"$set_dir/files.tsv\"\n  cksum < \"$f\" >> \"$set_dir/sums\"\n  echo \"Database backed up: $f\"\ndone\n[ \"$FAKE_BACKUP\" = \"no-manifest\" ] || echo '{\"databases\":[{\"backup\":{}}]}' > \"$set_dir/databases.manifest.json\"\ntar -czf \"$BACKUP_DIR/backup_1.tar.gz\" -C \"$work\" backup_1\n[ \"$FAKE_BACKUP\" = \"two\" ] && cp \"$BACKUP_DIR/backup_1.tar.gz\" \"$BACKUP_DIR/backup_2.tar.gz\"\nrm -rf \"$work\"\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "restore",
+    "--port",
+    "40480",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: running restore…\nrelease-acceptance: restore → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           FAILED   Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: the checksum gate refuses a tampered copy instead of overwriting: The \"path\" argument must be of type string. Received an instance of Object\n                    [ok] seed a temporary installation with real SQLite databases — <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada/memory (memory.db, campaigns.db), <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada (hub-owners.db)\n                    [ok] scripts/backup.sh produces a verified archive — backup_1.tar.gz (3 databases copied)\n                    [ok] lose data: rows deleted and a whole database file removed — memory.db emptied, campaigns.db deleted\n                    [FAILED] the checksum gate refuses a tampered copy instead of overwriting — The \"path\" argument must be of type string. Received an instance of Object\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: restore.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"restore\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"upgrade\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: restore\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the checksum gate refuses a tampered copy instead of overwriting: The \\\"path\\\" argument must be of type string. Received an instance of Object\",\n      \"steps\": [\n        {\n          \"name\": \"seed a temporary installation with real SQLite databases\",\n          \"state\": \"ok\",\n          \"detail\": \"<ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada/memory (memory.db, campaigns.db), <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada (hub-owners.db)\"\n        },\n        {\n          \"name\": \"scripts/backup.sh produces a verified archive\",\n          \"state\": \"ok\",\n          \"detail\": \"backup_1.tar.gz (3 databases copied)\"\n        },\n        {\n          \"name\": \"lose data: rows deleted and a whole database file removed\",\n          \"state\": \"ok\",\n          \"detail\": \"memory.db emptied, campaigns.db deleted\"\n        },\n        {\n          \"name\": \"the checksum gate refuses a tampered copy instead of overwriting\",\n          \"state\": \"failed\",\n          \"detail\": \"The \\\"path\\\" argument must be of type string. Received an instance of Object\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "manifest {\"databases\":\"ab\"}",
+   "world": {
+    "files": {
+     "scripts/backup.sh": "#!/bin/sh\n# A stand-in for scripts/backup.sh: copies of the databases, their digests and an archive.\nset -e\n[ \"$FAKE_BACKUP\" = \"fails\" ] && { echo \"backup: broken\" >&2; exit 1; }\nmkdir -p \"$BACKUP_DIR\"\nwork=$(mktemp -d)\nset_dir=$work/backup_1\nmkdir -p \"$set_dir\"\nn=0\nfor f in \"$MEMORY_DB_PATH/memory.db\" \"$MEMORY_DB_PATH/campaigns.db\" \"$STRADA_HOME/hub-owners.db\"; do\n  n=$((n + 1))\n  cp \"$f\" \"$set_dir/$n.db\"\n  printf '%s\\t%s\\n' \"$n.db\" \"$f\" >> \"$set_dir/files.tsv\"\n  cksum < \"$f\" >> \"$set_dir/sums\"\n  echo \"Database backed up: $f\"\ndone\n[ \"$FAKE_BACKUP\" = \"no-manifest\" ] || echo '{\"databases\":\"ab\"}' > \"$set_dir/databases.manifest.json\"\ntar -czf \"$BACKUP_DIR/backup_1.tar.gz\" -C \"$work\" backup_1\n[ \"$FAKE_BACKUP\" = \"two\" ] && cp \"$BACKUP_DIR/backup_1.tar.gz\" \"$BACKUP_DIR/backup_2.tar.gz\"\nrm -rf \"$work\"\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "restore",
+    "--port",
+    "40490",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: running restore…\nrelease-acceptance: restore → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           FAILED   Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: the checksum gate refuses a tampered copy instead of overwriting: The \"path\" argument must be of type string. Received undefined\n                    [ok] seed a temporary installation with real SQLite databases — <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada/memory (memory.db, campaigns.db), <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada (hub-owners.db)\n                    [ok] scripts/backup.sh produces a verified archive — backup_1.tar.gz (3 databases copied)\n                    [ok] lose data: rows deleted and a whole database file removed — memory.db emptied, campaigns.db deleted\n                    [FAILED] the checksum gate refuses a tampered copy instead of overwriting — The \"path\" argument must be of type string. Received undefined\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: restore.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"restore\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"upgrade\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: restore\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the checksum gate refuses a tampered copy instead of overwriting: The \\\"path\\\" argument must be of type string. Received undefined\",\n      \"steps\": [\n        {\n          \"name\": \"seed a temporary installation with real SQLite databases\",\n          \"state\": \"ok\",\n          \"detail\": \"<ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada/memory (memory.db, campaigns.db), <ROOT>/tmp/strada-acceptance-XXXXXX/restore-home/.strada (hub-owners.db)\"\n        },\n        {\n          \"name\": \"scripts/backup.sh produces a verified archive\",\n          \"state\": \"ok\",\n          \"detail\": \"backup_1.tar.gz (3 databases copied)\"\n        },\n        {\n          \"name\": \"lose data: rows deleted and a whole database file removed\",\n          \"state\": \"ok\",\n          \"detail\": \"memory.db emptied, campaigns.db deleted\"\n        },\n        {\n          \"name\": \"the checksum gate refuses a tampered copy instead of overwriting\",\n          \"state\": \"failed\",\n          \"detail\": \"The \\\"path\\\" argument must be of type string. Received undefined\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "pack-failure-cut-in-a-pair",
+   "world": {
+    "files": {
+     "bin/npm": "#!/bin/sh\ni=0; while [ $i -lt 500 ]; do printf '\\360\\237\\230\\200'; i=$((i+1)); done; echo b\nexit 1\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "clean-install",
+    "--port",
+    "40500",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 3,
+   "out": "release-acceptance: running clean-install…\nrelease-acceptance: clean-install → NOT RUN\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: npm pack failed: �😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀b\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: NOT PROVEN: clean-install, upgrade, restore did not run.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "release-acceptance: npm pack failed — npm pack failed: �😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀b\n",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [],\n    \"notRun\": [\n      \"clean-install\",\n      \"upgrade\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"NOT PROVEN: clean-install, upgrade, restore did not run\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"npm pack failed: \\ude00😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀b\",\n      \"steps\": [],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "version-never-ends",
+   "world": {
+    "files": {
+     "dist/index.js": "const { writeSync } = await import(\"node:fs\");\nfor (;;) writeSync(1, \"f\".repeat(65536));\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "clean-install",
+    "--port",
+    "40510",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running clean-install…\nrelease-acceptance: clean-install → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     FAILED   Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: the installed CLI reports its version: --version exited null: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n                    [ok] extract the packed file set into an empty root — <ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\n                    [ok] published file set carries the CLI and the web dashboard — v1.2.3, bin strada -> ./dist/index.js\n                    [FAILED] the installed CLI reports its version — --version exited null: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n\nupgrade           NOT RUN  Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: not selected by --only\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: clean-install.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"clean-install\"\n    ],\n    \"notRun\": [\n      \"upgrade\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: clean-install\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the installed CLI reports its version: --version exited null: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n      \"steps\": [\n        {\n          \"name\": \"extract the packed file set into an empty root\",\n          \"state\": \"ok\",\n          \"detail\": \"<ROOT>/tmp/strada-acceptance-XXXXXX/clean/package\"\n        },\n        {\n          \"name\": \"published file set carries the CLI and the web dashboard\",\n          \"state\": \"ok\",\n          \"detail\": \"v1.2.3, bin strada -> ./dist/index.js\"\n        },\n        {\n          \"name\": \"the installed CLI reports its version\",\n          \"state\": \"failed\",\n          \"detail\": \"--version exited null: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "previous-holds-the-run",
+   "world": {
+    "files": {
+     "tmp/package.json": "{\n  \"name\": \"strada-brain\",\n  \"version\": \"1.2.0\",\n  \"type\": \"module\",\n  \"bin\": {\n    \"strada\": \"./dist/index.js\"\n  }\n}\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "upgrade",
+    "--previous-release",
+    "tmp",
+    "--port",
+    "40520",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running upgrade…\nrelease-acceptance: upgrade → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           FAILED   Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: install the previous release 1.2.0 (real older code): Cannot copy <ROOT>/tmp/ to a subdirectory of self <ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package\n                    [FAILED] install the previous release 1.2.0 (real older code) — Cannot copy <ROOT>/tmp/ to a subdirectory of self <ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: upgrade.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"upgrade\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: upgrade\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"install the previous release 1.2.0 (real older code): Cannot copy <ROOT>/tmp/ to a subdirectory of self <ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package\",\n      \"steps\": [\n        {\n          \"name\": \"install the previous release 1.2.0 (real older code)\",\n          \"state\": \"failed\",\n          \"detail\": \"Cannot copy <ROOT>/tmp/ to a subdirectory of self <ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "previous-links-and-modes",
+   "world": {
+    "files": {
+     "old/package.json": "{\n  \"name\": \"strada-brain\",\n  \"version\": \"1.2.0\",\n  \"type\": \"module\",\n  \"bin\": {\n    \"strada\": \"./dist/index.js\"\n  }\n}\n",
+     "old/dist/index.js": "import { lstatSync, readFileSync, readlinkSync } from \"node:fs\";\nconst at = (p) => new URL(\"../a/\" + p, import.meta.url);\nconsole.log([\"l\", \"m\", \"dangling\", \"abs\", \"dot\", \"via\", \"past\"].map((n) => n + \" -> \" + readlinkSync(at(n))).join(\", \"));\nconsole.log([\"\", \"f\"].map((n) => (lstatSync(at(n)).mode & 0o7777).toString(8)).join(\" \"));\nprocess.exit(1);\n",
+     "old/a/f": "F",
+     "old/a/g": "G",
+     "old/dist/c": "C",
+     "old/dist/f": "old",
+     "old/dist/q/z": "Z",
+     "bin/npm": "#!/bin/sh\ncd old/a; ln -s f l; ln -s l m; ln -s ../none dangling; ln -s /abs/x/../y abs; ln -s . dot; ln -s dot/f via; ln -s gone/../g past; chmod 750 f; chmod 1710 .; cd ../..\n# A stand-in for `npm pack`: the published file set of the folder it runs in.\ndest=\nprevious=\nfor arg; do\n  [ \"$previous\" = \"--pack-destination\" ] && dest=$arg\n  previous=$arg\ndone\nspec=$2\ncase \"$spec\" in\n  --*)\n    case \"$FAKE_NPM\" in\n      pack-fails) echo \"npm error: pack is broken\" >&2; exit 1 ;;\n      pack-nothing) exit 0 ;;\n    esac\n    stage=$(mktemp -d)\n    mkdir -p \"$stage/package\"\n    cp -r package.json dist \"$stage/package/\"\n    top=package\n    [ \"$FAKE_NPM\" = \"no-package-dir\" ] && { mv \"$stage/package\" \"$stage/other\"; top=other; }\n    tar -czf \"$dest/strada-brain-new.tgz\" -C \"$stage\" \"$top\"\n    rm -rf \"$stage\"\n    ;;\n  *)\n    case \"$FAKE_NPM\" in\n      registry-older) stage=$(mktemp -d); mkdir -p \"$stage/package/dist/channels/web/static\"\n        sed 's/1\\.2\\.3/1.2.2/' package.json > \"$stage/package/package.json\"\n        cp dist/index.js \"$stage/package/dist/\"; : > \"$stage/package/dist/channels/web/static/index.html\"\n        tar -czf \"$dest/strada-brain-1.2.2.tgz\" -C \"$stage\" package; rm -rf \"$stage\" ;;\n      registry-silent) ;;\n      *) echo \"npm error 404 $spec is not in this registry\" >&2; exit 1 ;;\n    esac\n    ;;\nesac\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "upgrade",
+    "--previous-release",
+    "old",
+    "--port",
+    "40530",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running upgrade…\nrelease-acceptance: upgrade → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           FAILED   Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: the older install (1.2.0) boots and writes its home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\nl -> <ROOT>/old/a/f, m -> <ROOT>/old/a/f, dangling -> <ROOT>/old/none, abs -> /abs/y, dot -> <ROOT>/old/a, via -> <ROOT>/old/a/f, past -> <ROOT>/old/a/g\n1710 750\n                    [ok] install the previous release 1.2.0 (real older code) — 1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\n                    [FAILED] the older install (1.2.0) boots and writes its home — boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\nl -> <ROOT>/old/a/f, m -> <ROOT>/old/a/f, dangling -> <ROOT>/old/none, abs -> /abs/y, dot -> <ROOT>/old/a, via -> <ROOT>/old/a/f, past -> <ROOT>/old/a/g\n1710 750\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: upgrade.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"upgrade\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: upgrade\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the older install (1.2.0) boots and writes its home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\nl -> <ROOT>/old/a/f, m -> <ROOT>/old/a/f, dangling -> <ROOT>/old/none, abs -> /abs/y, dot -> <ROOT>/old/a, via -> <ROOT>/old/a/f, past -> <ROOT>/old/a/g\\n1710 750\",\n      \"steps\": [\n        {\n          \"name\": \"install the previous release 1.2.0 (real older code)\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\"\n        },\n        {\n          \"name\": \"the older install (1.2.0) boots and writes its home\",\n          \"state\": \"failed\",\n          \"detail\": \"boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\nl -> <ROOT>/old/a/f, m -> <ROOT>/old/a/f, dangling -> <ROOT>/old/none, abs -> /abs/y, dot -> <ROOT>/old/a, via -> <ROOT>/old/a/f, past -> <ROOT>/old/a/g\\n1710 750\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "previous-is-a-link",
+   "world": {
+    "files": {
+     "old/package.json": "{\n  \"name\": \"strada-brain\",\n  \"version\": \"1.2.0\",\n  \"type\": \"module\",\n  \"bin\": {\n    \"strada\": \"./dist/index.js\"\n  }\n}\n",
+     "old/dist/index.js": "// A stand-in for the built program: `--version`, and `start` as a daemon with a /health answer.\n// MODE is replaced by the world that installs it.\nimport { createServer } from \"node:http\";\nimport { mkdirSync, readFileSync } from \"node:fs\";\nimport path from \"node:path\";\nimport { fileURLToPath } from \"node:url\";\n\nconst MODE = \"__MODE__\";\nconst here = path.dirname(fileURLToPath(import.meta.url));\nconst pkg = JSON.parse(readFileSync(path.join(here, \"..\", \"package.json\"), \"utf8\"));\n\nif (process.argv.includes(\"--version\")) {\n  console.log(MODE === \"wrong-version\" ? \"0.0.1\" : `strada ${pkg.version}`);\n  process.exit(MODE === \"version-fails\" ? 4 : 0);\n}\n\nconsole.log(`daemon: ${process.argv.slice(2).join(\" \")} [${MODE}]`);\n// Two pipes keep no order between them: what one says is read before the other speaks.\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nconsole.error(`daemon: chain=${process.env.PROVIDER_CHAIN} level=${process.env.LOG_LEVEL} env=${process.env.NODE_ENV} ci=${process.env.CI}`);\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nif (MODE === \"exit-early\") process.exit(3);\nif (MODE === \"kill-early\") process.kill(process.pid, \"SIGKILL\");\nif (MODE === \"long-output\") for (let i = 0; i < 400; i += 1) console.log(`line ${i} ${\"é\".repeat(20)}`);\n// Leaves only when the pipe has taken it all.\nif (MODE === \"long-output\") process.stdout.write(\"\", () => process.exit(5));\n\nconst memory = process.env.MEMORY_DB_PATH;\nif (memory && MODE !== \"no-databases\") {\n  const { default: Database } = await import(\"better-sqlite3\");\n  mkdirSync(memory, { recursive: true });\n  const names = pkg.version === \"1.2.3\" && MODE === \"drops-a-database\" ? [] : [\"memory.db\", \"tasks.db\"];\n  for (const name of names) new Database(path.join(memory, name)).close();\n  if (pkg.version === \"1.2.3\" && MODE === \"drops-a-database\") {\n    const { rmSync } = await import(\"node:fs\");\n    rmSync(path.join(memory, \"tasks.db\"), { force: true });\n  }\n  if (pkg.version === \"1.2.3\" && MODE === \"eats-the-sentinel\") {\n    const db = new Database(path.join(memory, \"memory.db\"));\n    db.exec(\"DROP TABLE IF EXISTS strada_acceptance_sentinel; CREATE TABLE strada_acceptance_sentinel (id INTEGER PRIMARY KEY, note TEXT)\");\n    db.close();\n  }\n}\n\nif (MODE !== \"dies-of-signal\") {\n  process.on(\"SIGTERM\", () => {\n    if (MODE === \"ignores-sigterm\") return;\n    process.exit(MODE === \"bad-exit\" ? 1 : 0);\n  });\n}\nconst server = createServer((req, res) => {\n  if (req.url !== \"/health\") { res.writeHead(404); res.end(); return; }\n  const body = MODE === \"not-ok\" ? { status: \"starting\" }\n    : MODE === \"bare-health\" ? { status: \"ok\" }\n    : MODE === \"odd-health\" ? { status: \"ok\", uptime: \"7\", clients: [1, 2] }\n    : { status: \"ok\", uptime: 1.25, clients: 0 };\n  res.writeHead(MODE === \"health-500\" ? 500 : 200, { \"content-type\": \"application/json\" });\n  res.end(MODE === \"not-json\" ? \"nope\" : JSON.stringify(body));\n});\nserver.listen(Number(process.env.WEB_CHANNEL_PORT), \"127.0.0.1\");\n",
+     "old/a/f": "F",
+     "old/a/g": "G",
+     "old/dist/c": "C",
+     "old/dist/f": "old",
+     "old/dist/q/z": "Z",
+     "bin/npm": "#!/bin/sh\nln -s old linked\n# A stand-in for `npm pack`: the published file set of the folder it runs in.\ndest=\nprevious=\nfor arg; do\n  [ \"$previous\" = \"--pack-destination\" ] && dest=$arg\n  previous=$arg\ndone\nspec=$2\ncase \"$spec\" in\n  --*)\n    case \"$FAKE_NPM\" in\n      pack-fails) echo \"npm error: pack is broken\" >&2; exit 1 ;;\n      pack-nothing) exit 0 ;;\n    esac\n    stage=$(mktemp -d)\n    mkdir -p \"$stage/package\"\n    cp -r package.json dist \"$stage/package/\"\n    top=package\n    [ \"$FAKE_NPM\" = \"no-package-dir\" ] && { mv \"$stage/package\" \"$stage/other\"; top=other; }\n    tar -czf \"$dest/strada-brain-new.tgz\" -C \"$stage\" \"$top\"\n    rm -rf \"$stage\"\n    ;;\n  *)\n    case \"$FAKE_NPM\" in\n      registry-older) stage=$(mktemp -d); mkdir -p \"$stage/package/dist/channels/web/static\"\n        sed 's/1\\.2\\.3/1.2.2/' package.json > \"$stage/package/package.json\"\n        cp dist/index.js \"$stage/package/dist/\"; : > \"$stage/package/dist/channels/web/static/index.html\"\n        tar -czf \"$dest/strada-brain-1.2.2.tgz\" -C \"$stage\" package; rm -rf \"$stage\" ;;\n      registry-silent) ;;\n      *) echo \"npm error 404 $spec is not in this registry\" >&2; exit 1 ;;\n    esac\n    ;;\nesac\n",
+     "dist/f": "new",
+     "dist/index.js": "import { existsSync, readFileSync } from \"node:fs\";\nconst old = process.env.HOME + \"/../../../old/dist/\";\nconsole.log(JSON.stringify([\"c\", \"f\"].map((n) => existsSync(old + n) && readFileSync(old + n, \"utf8\"))));\nprocess.exit(1);\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "upgrade",
+    "--previous-release",
+    "linked",
+    "--port",
+    "40540",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running upgrade…\nrelease-acceptance: upgrade → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           FAILED   Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: the upgraded install boots against the SAME home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\n[\"C\",\"new\"]\n                    [ok] install the previous release 1.2.0 (real older code) — 1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/linked (the release under test is 1.2.3)\n                    [ok] the older install (1.2.0) boots and writes its home — boot-smoke: clean shutdown (code 0, signal null) in N s total\n                    [ok] plant a sentinel row in the older install's database — memory.db (2 database(s) present: memory.db, tasks.db)\n                    [ok] lay the new file set over the installed one — 1.2.0 -> 1.2.3\n                    [FAILED] the upgraded install boots against the SAME home — boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\n[\"C\",\"new\"]\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: upgrade.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"upgrade\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: upgrade\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the upgraded install boots against the SAME home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\n[\\\"C\\\",\\\"new\\\"]\",\n      \"steps\": [\n        {\n          \"name\": \"install the previous release 1.2.0 (real older code)\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/linked (the release under test is 1.2.3)\"\n        },\n        {\n          \"name\": \"the older install (1.2.0) boots and writes its home\",\n          \"state\": \"ok\",\n          \"detail\": \"boot-smoke: clean shutdown (code 0, signal null) in N s total\"\n        },\n        {\n          \"name\": \"plant a sentinel row in the older install's database\",\n          \"state\": \"ok\",\n          \"detail\": \"memory.db (2 database(s) present: memory.db, tasks.db)\"\n        },\n        {\n          \"name\": \"lay the new file set over the installed one\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 -> 1.2.3\"\n        },\n        {\n          \"name\": \"the upgraded install boots against the SAME home\",\n          \"state\": \"failed\",\n          \"detail\": \"boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\n[\\\"C\\\",\\\"new\\\"]\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "previous-with-a-pipe",
+   "world": {
+    "files": {
+     "old/package.json": "{\n  \"name\": \"strada-brain\",\n  \"version\": \"1.2.0\",\n  \"type\": \"module\",\n  \"bin\": {\n    \"strada\": \"./dist/index.js\"\n  }\n}\n",
+     "old/dist/index.js": "console.log(\"booted\");\nprocess.exit(1);\n",
+     "old/a/f": "F",
+     "old/a/g": "G",
+     "old/dist/c": "C",
+     "old/dist/f": "old",
+     "old/dist/q/z": "Z",
+     "bin/npm": "#!/bin/sh\nmkfifo old/a/p\n# A stand-in for `npm pack`: the published file set of the folder it runs in.\ndest=\nprevious=\nfor arg; do\n  [ \"$previous\" = \"--pack-destination\" ] && dest=$arg\n  previous=$arg\ndone\nspec=$2\ncase \"$spec\" in\n  --*)\n    case \"$FAKE_NPM\" in\n      pack-fails) echo \"npm error: pack is broken\" >&2; exit 1 ;;\n      pack-nothing) exit 0 ;;\n    esac\n    stage=$(mktemp -d)\n    mkdir -p \"$stage/package\"\n    cp -r package.json dist \"$stage/package/\"\n    top=package\n    [ \"$FAKE_NPM\" = \"no-package-dir\" ] && { mv \"$stage/package\" \"$stage/other\"; top=other; }\n    tar -czf \"$dest/strada-brain-new.tgz\" -C \"$stage\" \"$top\"\n    rm -rf \"$stage\"\n    ;;\n  *)\n    case \"$FAKE_NPM\" in\n      registry-older) stage=$(mktemp -d); mkdir -p \"$stage/package/dist/channels/web/static\"\n        sed 's/1\\.2\\.3/1.2.2/' package.json > \"$stage/package/package.json\"\n        cp dist/index.js \"$stage/package/dist/\"; : > \"$stage/package/dist/channels/web/static/index.html\"\n        tar -czf \"$dest/strada-brain-1.2.2.tgz\" -C \"$stage\" package; rm -rf \"$stage\" ;;\n      registry-silent) ;;\n      *) echo \"npm error 404 $spec is not in this registry\" >&2; exit 1 ;;\n    esac\n    ;;\nesac\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "upgrade",
+    "--previous-release",
+    "old",
+    "--port",
+    "40550",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running upgrade…\nrelease-acceptance: upgrade → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           FAILED   Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: the older install (1.2.0) boots and writes its home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\nbooted\n                    [ok] install the previous release 1.2.0 (real older code) — 1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\n                    [FAILED] the older install (1.2.0) boots and writes its home — boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\nbooted\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: upgrade.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"upgrade\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: upgrade\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the older install (1.2.0) boots and writes its home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\nbooted\",\n      \"steps\": [\n        {\n          \"name\": \"install the previous release 1.2.0 (real older code)\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\"\n        },\n        {\n          \"name\": \"the older install (1.2.0) boots and writes its home\",\n          \"state\": \"failed\",\n          \"detail\": \"boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\nbooted\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "new-file-on-a-link",
+   "world": {
+    "files": {
+     "old/package.json": "{\n  \"name\": \"strada-brain\",\n  \"version\": \"1.2.0\",\n  \"type\": \"module\",\n  \"bin\": {\n    \"strada\": \"./dist/index.js\"\n  }\n}\n",
+     "old/dist/index.js": "// A stand-in for the built program: `--version`, and `start` as a daemon with a /health answer.\n// MODE is replaced by the world that installs it.\nimport { createServer } from \"node:http\";\nimport { mkdirSync, readFileSync } from \"node:fs\";\nimport path from \"node:path\";\nimport { fileURLToPath } from \"node:url\";\n\nconst MODE = \"__MODE__\";\nconst here = path.dirname(fileURLToPath(import.meta.url));\nconst pkg = JSON.parse(readFileSync(path.join(here, \"..\", \"package.json\"), \"utf8\"));\n\nif (process.argv.includes(\"--version\")) {\n  console.log(MODE === \"wrong-version\" ? \"0.0.1\" : `strada ${pkg.version}`);\n  process.exit(MODE === \"version-fails\" ? 4 : 0);\n}\n\nconsole.log(`daemon: ${process.argv.slice(2).join(\" \")} [${MODE}]`);\n// Two pipes keep no order between them: what one says is read before the other speaks.\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nconsole.error(`daemon: chain=${process.env.PROVIDER_CHAIN} level=${process.env.LOG_LEVEL} env=${process.env.NODE_ENV} ci=${process.env.CI}`);\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nif (MODE === \"exit-early\") process.exit(3);\nif (MODE === \"kill-early\") process.kill(process.pid, \"SIGKILL\");\nif (MODE === \"long-output\") for (let i = 0; i < 400; i += 1) console.log(`line ${i} ${\"é\".repeat(20)}`);\n// Leaves only when the pipe has taken it all.\nif (MODE === \"long-output\") process.stdout.write(\"\", () => process.exit(5));\n\nconst memory = process.env.MEMORY_DB_PATH;\nif (memory && MODE !== \"no-databases\") {\n  const { default: Database } = await import(\"better-sqlite3\");\n  mkdirSync(memory, { recursive: true });\n  const names = pkg.version === \"1.2.3\" && MODE === \"drops-a-database\" ? [] : [\"memory.db\", \"tasks.db\"];\n  for (const name of names) new Database(path.join(memory, name)).close();\n  if (pkg.version === \"1.2.3\" && MODE === \"drops-a-database\") {\n    const { rmSync } = await import(\"node:fs\");\n    rmSync(path.join(memory, \"tasks.db\"), { force: true });\n  }\n  if (pkg.version === \"1.2.3\" && MODE === \"eats-the-sentinel\") {\n    const db = new Database(path.join(memory, \"memory.db\"));\n    db.exec(\"DROP TABLE IF EXISTS strada_acceptance_sentinel; CREATE TABLE strada_acceptance_sentinel (id INTEGER PRIMARY KEY, note TEXT)\");\n    db.close();\n  }\n}\n\nif (MODE !== \"dies-of-signal\") {\n  process.on(\"SIGTERM\", () => {\n    if (MODE === \"ignores-sigterm\") return;\n    process.exit(MODE === \"bad-exit\" ? 1 : 0);\n  });\n}\nconst server = createServer((req, res) => {\n  if (req.url !== \"/health\") { res.writeHead(404); res.end(); return; }\n  const body = MODE === \"not-ok\" ? { status: \"starting\" }\n    : MODE === \"bare-health\" ? { status: \"ok\" }\n    : MODE === \"odd-health\" ? { status: \"ok\", uptime: \"7\", clients: [1, 2] }\n    : { status: \"ok\", uptime: 1.25, clients: 0 };\n  res.writeHead(MODE === \"health-500\" ? 500 : 200, { \"content-type\": \"application/json\" });\n  res.end(MODE === \"not-json\" ? \"nope\" : JSON.stringify(body));\n});\nserver.listen(Number(process.env.WEB_CHANNEL_PORT), \"127.0.0.1\");\n",
+     "old/a/f": "F",
+     "old/a/g": "G",
+     "old/dist/c": "C",
+     "old/dist/f": "old",
+     "old/dist/q/z": "Z",
+     "bin/npm": "#!/bin/sh\nrm old/dist/f; ln -s c old/dist/f\n# A stand-in for `npm pack`: the published file set of the folder it runs in.\ndest=\nprevious=\nfor arg; do\n  [ \"$previous\" = \"--pack-destination\" ] && dest=$arg\n  previous=$arg\ndone\nspec=$2\ncase \"$spec\" in\n  --*)\n    case \"$FAKE_NPM\" in\n      pack-fails) echo \"npm error: pack is broken\" >&2; exit 1 ;;\n      pack-nothing) exit 0 ;;\n    esac\n    stage=$(mktemp -d)\n    mkdir -p \"$stage/package\"\n    cp -r package.json dist \"$stage/package/\"\n    top=package\n    [ \"$FAKE_NPM\" = \"no-package-dir\" ] && { mv \"$stage/package\" \"$stage/other\"; top=other; }\n    tar -czf \"$dest/strada-brain-new.tgz\" -C \"$stage\" \"$top\"\n    rm -rf \"$stage\"\n    ;;\n  *)\n    case \"$FAKE_NPM\" in\n      registry-older) stage=$(mktemp -d); mkdir -p \"$stage/package/dist/channels/web/static\"\n        sed 's/1\\.2\\.3/1.2.2/' package.json > \"$stage/package/package.json\"\n        cp dist/index.js \"$stage/package/dist/\"; : > \"$stage/package/dist/channels/web/static/index.html\"\n        tar -czf \"$dest/strada-brain-1.2.2.tgz\" -C \"$stage\" package; rm -rf \"$stage\" ;;\n      registry-silent) ;;\n      *) echo \"npm error 404 $spec is not in this registry\" >&2; exit 1 ;;\n    esac\n    ;;\nesac\n",
+     "dist/f": "new",
+     "dist/index.js": "import { existsSync, readFileSync } from \"node:fs\";\nconst old = process.env.HOME + \"/../../../old/dist/\";\nconsole.log(JSON.stringify([\"c\", \"f\"].map((n) => existsSync(old + n) && readFileSync(old + n, \"utf8\"))));\nprocess.exit(1);\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "upgrade",
+    "--previous-release",
+    "old",
+    "--port",
+    "40560",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running upgrade…\nrelease-acceptance: upgrade → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           FAILED   Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: the upgraded install boots against the SAME home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\n[\"new\",\"new\"]\n                    [ok] install the previous release 1.2.0 (real older code) — 1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\n                    [ok] the older install (1.2.0) boots and writes its home — boot-smoke: clean shutdown (code 0, signal null) in N s total\n                    [ok] plant a sentinel row in the older install's database — memory.db (2 database(s) present: memory.db, tasks.db)\n                    [ok] lay the new file set over the installed one — 1.2.0 -> 1.2.3\n                    [FAILED] the upgraded install boots against the SAME home — boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\n--- daemon output (tail) ---\n[\"new\",\"new\"]\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: upgrade.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"upgrade\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: upgrade\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"the upgraded install boots against the SAME home: boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\n[\\\"new\\\",\\\"new\\\"]\",\n      \"steps\": [\n        {\n          \"name\": \"install the previous release 1.2.0 (real older code)\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\"\n        },\n        {\n          \"name\": \"the older install (1.2.0) boots and writes its home\",\n          \"state\": \"ok\",\n          \"detail\": \"boot-smoke: clean shutdown (code 0, signal null) in N s total\"\n        },\n        {\n          \"name\": \"plant a sentinel row in the older install's database\",\n          \"state\": \"ok\",\n          \"detail\": \"memory.db (2 database(s) present: memory.db, tasks.db)\"\n        },\n        {\n          \"name\": \"lay the new file set over the installed one\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 -> 1.2.3\"\n        },\n        {\n          \"name\": \"the upgraded install boots against the SAME home\",\n          \"state\": \"failed\",\n          \"detail\": \"boot smoke exited 1: boot-smoke FAILED: daemon exited before health (code 1, signal null)\\n--- daemon output (tail) ---\\n[\\\"new\\\",\\\"new\\\"]\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "new-file-on-a-folder",
+   "world": {
+    "files": {
+     "old/package.json": "{\n  \"name\": \"strada-brain\",\n  \"version\": \"1.2.0\",\n  \"type\": \"module\",\n  \"bin\": {\n    \"strada\": \"./dist/index.js\"\n  }\n}\n",
+     "old/dist/index.js": "// A stand-in for the built program: `--version`, and `start` as a daemon with a /health answer.\n// MODE is replaced by the world that installs it.\nimport { createServer } from \"node:http\";\nimport { mkdirSync, readFileSync } from \"node:fs\";\nimport path from \"node:path\";\nimport { fileURLToPath } from \"node:url\";\n\nconst MODE = \"__MODE__\";\nconst here = path.dirname(fileURLToPath(import.meta.url));\nconst pkg = JSON.parse(readFileSync(path.join(here, \"..\", \"package.json\"), \"utf8\"));\n\nif (process.argv.includes(\"--version\")) {\n  console.log(MODE === \"wrong-version\" ? \"0.0.1\" : `strada ${pkg.version}`);\n  process.exit(MODE === \"version-fails\" ? 4 : 0);\n}\n\nconsole.log(`daemon: ${process.argv.slice(2).join(\" \")} [${MODE}]`);\n// Two pipes keep no order between them: what one says is read before the other speaks.\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nconsole.error(`daemon: chain=${process.env.PROVIDER_CHAIN} level=${process.env.LOG_LEVEL} env=${process.env.NODE_ENV} ci=${process.env.CI}`);\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nif (MODE === \"exit-early\") process.exit(3);\nif (MODE === \"kill-early\") process.kill(process.pid, \"SIGKILL\");\nif (MODE === \"long-output\") for (let i = 0; i < 400; i += 1) console.log(`line ${i} ${\"é\".repeat(20)}`);\n// Leaves only when the pipe has taken it all.\nif (MODE === \"long-output\") process.stdout.write(\"\", () => process.exit(5));\n\nconst memory = process.env.MEMORY_DB_PATH;\nif (memory && MODE !== \"no-databases\") {\n  const { default: Database } = await import(\"better-sqlite3\");\n  mkdirSync(memory, { recursive: true });\n  const names = pkg.version === \"1.2.3\" && MODE === \"drops-a-database\" ? [] : [\"memory.db\", \"tasks.db\"];\n  for (const name of names) new Database(path.join(memory, name)).close();\n  if (pkg.version === \"1.2.3\" && MODE === \"drops-a-database\") {\n    const { rmSync } = await import(\"node:fs\");\n    rmSync(path.join(memory, \"tasks.db\"), { force: true });\n  }\n  if (pkg.version === \"1.2.3\" && MODE === \"eats-the-sentinel\") {\n    const db = new Database(path.join(memory, \"memory.db\"));\n    db.exec(\"DROP TABLE IF EXISTS strada_acceptance_sentinel; CREATE TABLE strada_acceptance_sentinel (id INTEGER PRIMARY KEY, note TEXT)\");\n    db.close();\n  }\n}\n\nif (MODE !== \"dies-of-signal\") {\n  process.on(\"SIGTERM\", () => {\n    if (MODE === \"ignores-sigterm\") return;\n    process.exit(MODE === \"bad-exit\" ? 1 : 0);\n  });\n}\nconst server = createServer((req, res) => {\n  if (req.url !== \"/health\") { res.writeHead(404); res.end(); return; }\n  const body = MODE === \"not-ok\" ? { status: \"starting\" }\n    : MODE === \"bare-health\" ? { status: \"ok\" }\n    : MODE === \"odd-health\" ? { status: \"ok\", uptime: \"7\", clients: [1, 2] }\n    : { status: \"ok\", uptime: 1.25, clients: 0 };\n  res.writeHead(MODE === \"health-500\" ? 500 : 200, { \"content-type\": \"application/json\" });\n  res.end(MODE === \"not-json\" ? \"nope\" : JSON.stringify(body));\n});\nserver.listen(Number(process.env.WEB_CHANNEL_PORT), \"127.0.0.1\");\n",
+     "old/a/f": "F",
+     "old/a/g": "G",
+     "old/dist/c": "C",
+     "old/dist/f": "old",
+     "old/dist/q/z": "Z",
+     "bin/npm": "#!/bin/sh\nrm old/dist/f; ln -s q old/dist/f\n# A stand-in for `npm pack`: the published file set of the folder it runs in.\ndest=\nprevious=\nfor arg; do\n  [ \"$previous\" = \"--pack-destination\" ] && dest=$arg\n  previous=$arg\ndone\nspec=$2\ncase \"$spec\" in\n  --*)\n    case \"$FAKE_NPM\" in\n      pack-fails) echo \"npm error: pack is broken\" >&2; exit 1 ;;\n      pack-nothing) exit 0 ;;\n    esac\n    stage=$(mktemp -d)\n    mkdir -p \"$stage/package\"\n    cp -r package.json dist \"$stage/package/\"\n    top=package\n    [ \"$FAKE_NPM\" = \"no-package-dir\" ] && { mv \"$stage/package\" \"$stage/other\"; top=other; }\n    tar -czf \"$dest/strada-brain-new.tgz\" -C \"$stage\" \"$top\"\n    rm -rf \"$stage\"\n    ;;\n  *)\n    case \"$FAKE_NPM\" in\n      registry-older) stage=$(mktemp -d); mkdir -p \"$stage/package/dist/channels/web/static\"\n        sed 's/1\\.2\\.3/1.2.2/' package.json > \"$stage/package/package.json\"\n        cp dist/index.js \"$stage/package/dist/\"; : > \"$stage/package/dist/channels/web/static/index.html\"\n        tar -czf \"$dest/strada-brain-1.2.2.tgz\" -C \"$stage\" package; rm -rf \"$stage\" ;;\n      registry-silent) ;;\n      *) echo \"npm error 404 $spec is not in this registry\" >&2; exit 1 ;;\n    esac\n    ;;\nesac\n",
+     "dist/f": "new",
+     "dist/index.js": "import { existsSync, readFileSync } from \"node:fs\";\nconst old = process.env.HOME + \"/../../../old/dist/\";\nconsole.log(JSON.stringify([\"c\", \"f\"].map((n) => existsSync(old + n) && readFileSync(old + n, \"utf8\"))));\nprocess.exit(1);\n"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "upgrade",
+    "--previous-release",
+    "old",
+    "--port",
+    "40570",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running upgrade…\nrelease-acceptance: upgrade → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           FAILED   Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: lay the new file set over the installed one: EINVAL, Invalid argument '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist'\n                    [ok] install the previous release 1.2.0 (real older code) — 1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\n                    [ok] the older install (1.2.0) boots and writes its home — boot-smoke: clean shutdown (code 0, signal null) in N s total\n                    [ok] plant a sentinel row in the older install's database — memory.db (2 database(s) present: memory.db, tasks.db)\n                    [FAILED] lay the new file set over the installed one — EINVAL, Invalid argument '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist'\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: upgrade.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"upgrade\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: upgrade\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"lay the new file set over the installed one: EINVAL, Invalid argument '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist'\",\n      \"steps\": [\n        {\n          \"name\": \"install the previous release 1.2.0 (real older code)\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\"\n        },\n        {\n          \"name\": \"the older install (1.2.0) boots and writes its home\",\n          \"state\": \"ok\",\n          \"detail\": \"boot-smoke: clean shutdown (code 0, signal null) in N s total\"\n        },\n        {\n          \"name\": \"plant a sentinel row in the older install's database\",\n          \"state\": \"ok\",\n          \"detail\": \"memory.db (2 database(s) present: memory.db, tasks.db)\"\n        },\n        {\n          \"name\": \"lay the new file set over the installed one\",\n          \"state\": \"failed\",\n          \"detail\": \"EINVAL, Invalid argument '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist'\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
+   "kind": "acceptance",
+   "name": "new-folder-on-a-file",
+   "world": {
+    "files": {
+     "old/package.json": "{\n  \"name\": \"strada-brain\",\n  \"version\": \"1.2.0\",\n  \"type\": \"module\",\n  \"bin\": {\n    \"strada\": \"./dist/index.js\"\n  }\n}\n",
+     "old/dist/index.js": "// A stand-in for the built program: `--version`, and `start` as a daemon with a /health answer.\n// MODE is replaced by the world that installs it.\nimport { createServer } from \"node:http\";\nimport { mkdirSync, readFileSync } from \"node:fs\";\nimport path from \"node:path\";\nimport { fileURLToPath } from \"node:url\";\n\nconst MODE = \"__MODE__\";\nconst here = path.dirname(fileURLToPath(import.meta.url));\nconst pkg = JSON.parse(readFileSync(path.join(here, \"..\", \"package.json\"), \"utf8\"));\n\nif (process.argv.includes(\"--version\")) {\n  console.log(MODE === \"wrong-version\" ? \"0.0.1\" : `strada ${pkg.version}`);\n  process.exit(MODE === \"version-fails\" ? 4 : 0);\n}\n\nconsole.log(`daemon: ${process.argv.slice(2).join(\" \")} [${MODE}]`);\n// Two pipes keep no order between them: what one says is read before the other speaks.\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nconsole.error(`daemon: chain=${process.env.PROVIDER_CHAIN} level=${process.env.LOG_LEVEL} env=${process.env.NODE_ENV} ci=${process.env.CI}`);\nAtomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);\nif (MODE === \"exit-early\") process.exit(3);\nif (MODE === \"kill-early\") process.kill(process.pid, \"SIGKILL\");\nif (MODE === \"long-output\") for (let i = 0; i < 400; i += 1) console.log(`line ${i} ${\"é\".repeat(20)}`);\n// Leaves only when the pipe has taken it all.\nif (MODE === \"long-output\") process.stdout.write(\"\", () => process.exit(5));\n\nconst memory = process.env.MEMORY_DB_PATH;\nif (memory && MODE !== \"no-databases\") {\n  const { default: Database } = await import(\"better-sqlite3\");\n  mkdirSync(memory, { recursive: true });\n  const names = pkg.version === \"1.2.3\" && MODE === \"drops-a-database\" ? [] : [\"memory.db\", \"tasks.db\"];\n  for (const name of names) new Database(path.join(memory, name)).close();\n  if (pkg.version === \"1.2.3\" && MODE === \"drops-a-database\") {\n    const { rmSync } = await import(\"node:fs\");\n    rmSync(path.join(memory, \"tasks.db\"), { force: true });\n  }\n  if (pkg.version === \"1.2.3\" && MODE === \"eats-the-sentinel\") {\n    const db = new Database(path.join(memory, \"memory.db\"));\n    db.exec(\"DROP TABLE IF EXISTS strada_acceptance_sentinel; CREATE TABLE strada_acceptance_sentinel (id INTEGER PRIMARY KEY, note TEXT)\");\n    db.close();\n  }\n}\n\nif (MODE !== \"dies-of-signal\") {\n  process.on(\"SIGTERM\", () => {\n    if (MODE === \"ignores-sigterm\") return;\n    process.exit(MODE === \"bad-exit\" ? 1 : 0);\n  });\n}\nconst server = createServer((req, res) => {\n  if (req.url !== \"/health\") { res.writeHead(404); res.end(); return; }\n  const body = MODE === \"not-ok\" ? { status: \"starting\" }\n    : MODE === \"bare-health\" ? { status: \"ok\" }\n    : MODE === \"odd-health\" ? { status: \"ok\", uptime: \"7\", clients: [1, 2] }\n    : { status: \"ok\", uptime: 1.25, clients: 0 };\n  res.writeHead(MODE === \"health-500\" ? 500 : 200, { \"content-type\": \"application/json\" });\n  res.end(MODE === \"not-json\" ? \"nope\" : JSON.stringify(body));\n});\nserver.listen(Number(process.env.WEB_CHANNEL_PORT), \"127.0.0.1\");\n",
+     "old/a/f": "F",
+     "old/a/g": "G",
+     "old/dist/c": "C",
+     "old/dist/f": "old",
+     "old/dist/q/z": "Z",
+     "bin/npm": "#!/bin/sh\n:\n# A stand-in for `npm pack`: the published file set of the folder it runs in.\ndest=\nprevious=\nfor arg; do\n  [ \"$previous\" = \"--pack-destination\" ] && dest=$arg\n  previous=$arg\ndone\nspec=$2\ncase \"$spec\" in\n  --*)\n    case \"$FAKE_NPM\" in\n      pack-fails) echo \"npm error: pack is broken\" >&2; exit 1 ;;\n      pack-nothing) exit 0 ;;\n    esac\n    stage=$(mktemp -d)\n    mkdir -p \"$stage/package\"\n    cp -r package.json dist \"$stage/package/\"\n    top=package\n    [ \"$FAKE_NPM\" = \"no-package-dir\" ] && { mv \"$stage/package\" \"$stage/other\"; top=other; }\n    tar -czf \"$dest/strada-brain-new.tgz\" -C \"$stage\" \"$top\"\n    rm -rf \"$stage\"\n    ;;\n  *)\n    case \"$FAKE_NPM\" in\n      registry-older) stage=$(mktemp -d); mkdir -p \"$stage/package/dist/channels/web/static\"\n        sed 's/1\\.2\\.3/1.2.2/' package.json > \"$stage/package/package.json\"\n        cp dist/index.js \"$stage/package/dist/\"; : > \"$stage/package/dist/channels/web/static/index.html\"\n        tar -czf \"$dest/strada-brain-1.2.2.tgz\" -C \"$stage\" package; rm -rf \"$stage\" ;;\n      registry-silent) ;;\n      *) echo \"npm error 404 $spec is not in this registry\" >&2; exit 1 ;;\n    esac\n    ;;\nesac\n",
+     "dist/f/x": "new"
+    }
+   },
+   "env": {},
+   "args": [
+    "--only",
+    "upgrade",
+    "--previous-release",
+    "old",
+    "--port",
+    "40580",
+    "--json",
+    "tmp/out/report.json",
+    "--boot-timeout-s",
+    "8"
+   ],
+   "code": 1,
+   "out": "release-acceptance: packed strada-brain-new.tgz\nrelease-acceptance: running upgrade…\nrelease-acceptance: upgrade → FAILED\n\nRelease acceptance matrix\n=========================\n\nclean-install     NOT RUN  Clean install\n                  scope: the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\n                  reason: not selected by --only\n\nupgrade           FAILED   Upgrade from an older installed version\n                  scope: a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\n                  reason: lay the new file set over the installed one: EEXIST, File exists '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist/f'\n                    [ok] install the previous release 1.2.0 (real older code) — 1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\n                    [ok] the older install (1.2.0) boots and writes its home — boot-smoke: clean shutdown (code 0, signal null) in N s total\n                    [ok] plant a sentinel row in the older install's database — memory.db (2 database(s) present: memory.db, tasks.db)\n                    [FAILED] lay the new file set over the installed one — EEXIST, File exists '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist/f'\n\nrestore           NOT RUN  Backup, mutate, restore, verify\n                  scope: real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\n                  reason: not selected by --only\n\nregistry-install  NOT RUN  Install from the npm registry\n                  scope: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n                  reason: requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\n\ndocker-image      NOT RUN  Docker image boot\n                  scope: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n                  reason: Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\n\nVerdict: FAILED: upgrade.\nNot provable on this host (reported NOT RUN, never as a pass): registry-install, docker-image.\nrelease-acceptance: report written to <ROOT>/tmp/out/report.json\n",
+   "err": "",
+   "report": "{\n  \"generatedAtIso\": \"<ISO>\",\n  \"host\": \"<HOST>\",\n  \"summary\": {\n    \"proven\": [],\n    \"failed\": [\n      \"upgrade\"\n    ],\n    \"notRun\": [\n      \"clean-install\",\n      \"restore\"\n    ],\n    \"notProvableHere\": [\n      \"registry-install\",\n      \"docker-image\"\n    ],\n    \"verdict\": \"FAILED: upgrade\"\n  },\n  \"scenarios\": [\n    {\n      \"id\": \"clean-install\",\n      \"title\": \"Clean install\",\n      \"runnableHere\": true,\n      \"scope\": \"the packed published file set (npm pack) extracted into an empty root and booted against a fresh home; dependencies supplied from this checkout's node_modules, so npm registry resolution is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"upgrade\",\n      \"title\": \"Upgrade from an older installed version\",\n      \"runnableHere\": true,\n      \"scope\": \"a REAL previous release (explicit --previous-release, a fixture tarball, or the npm registry/cache) is installed and booted, it writes state, this release's file set is laid over it in place, and the upgraded install boots against the SAME home with its databases intact; when no genuinely older release is reachable the scenario reports NOT RUN rather than stamping this release with an older version number; the auto-updater's own download/restart path is NOT exercised\",\n      \"state\": \"failed\",\n      \"reason\": \"lay the new file set over the installed one: EEXIST, File exists '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist/f'\",\n      \"steps\": [\n        {\n          \"name\": \"install the previous release 1.2.0 (real older code)\",\n          \"state\": \"ok\",\n          \"detail\": \"1.2.0 from explicit --previous-release/STRADA_PREVIOUS_RELEASE <ROOT>/old (the release under test is 1.2.3)\"\n        },\n        {\n          \"name\": \"the older install (1.2.0) boots and writes its home\",\n          \"state\": \"ok\",\n          \"detail\": \"boot-smoke: clean shutdown (code 0, signal null) in N s total\"\n        },\n        {\n          \"name\": \"plant a sentinel row in the older install's database\",\n          \"state\": \"ok\",\n          \"detail\": \"memory.db (2 database(s) present: memory.db, tasks.db)\"\n        },\n        {\n          \"name\": \"lay the new file set over the installed one\",\n          \"state\": \"failed\",\n          \"detail\": \"EEXIST, File exists '<ROOT>/tmp/strada-acceptance-XXXXXX/upgrade/package/dist/f'\"\n        }\n      ],\n      \"durationMs\": 0\n    },\n    {\n      \"id\": \"restore\",\n      \"title\": \"Backup, mutate, restore, verify\",\n      \"runnableHere\": true,\n      \"scope\": \"real SQLite databases in a temporary installation: scripts/backup.sh produces an archive, rows are deleted and a whole database file removed, scripts/restore.mjs restores from the archive and every row is compared back; remote sync (rclone/S3) is NOT exercised\",\n      \"state\": \"not-run\",\n      \"reason\": \"not selected by --only\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"registry-install\",\n      \"title\": \"Install from the npm registry\",\n      \"runnableHere\": false,\n      \"whyNot\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"state\": \"not-run\",\n      \"reason\": \"requires the published strada-brain package and network access to the registry; not attempted here, so `npm i -g strada-brain` remains unproven by this runner\",\n      \"steps\": []\n    },\n    {\n      \"id\": \"docker-image\",\n      \"title\": \"Docker image boot\",\n      \"runnableHere\": false,\n      \"whyNot\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"state\": \"not-run\",\n      \"reason\": \"Docker is not available on this host, so the Dockerfile/docker-compose deployment is asserted only by the contract tests over those files, never executed\",\n      \"steps\": []\n    }\n  ]\n}",
+   "left": []
+  },
+  {
    "kind": "smoke",
    "name": "passes",
    "world": {
@@ -6306,6 +6940,70 @@
    "code": 1,
    "out": "1. Interactive memory smoke\n2. Natural-language preference persistence smoke\n3. Exact-output discipline smoke\n4. Provider routing and fallback smoke\n5. Daemon autonomy, delegation, multi-agent and metrics smoke\n",
    "error": "Timed out waiting for analysis continuation ok.",
+   "left": []
+  },
+  {
+   "kind": "smoke",
+   "name": "listed-format",
+   "world": {
+    "files": {
+     "src/index.ts": "@agent.mjs"
+    }
+   },
+   "env": {
+    "FAKE_AGENT": "listed-format"
+   },
+   "code": 0,
+   "out": "1. Interactive memory smoke\n2. Natural-language preference persistence smoke\n3. Exact-output discipline smoke\n4. Provider routing and fallback smoke\n5. Daemon autonomy, delegation, multi-agent and metrics smoke\n6. Release smoke passed\n",
+   "error": null,
+   "left": []
+  },
+  {
+   "kind": "smoke",
+   "name": "null-preferences",
+   "world": {
+    "files": {
+     "src/index.ts": "@agent.mjs"
+    }
+   },
+   "env": {
+    "FAKE_AGENT": "null-preferences"
+   },
+   "code": 1,
+   "out": "1. Interactive memory smoke\n2. Natural-language preference persistence smoke\n",
+   "error": "Cannot read properties of null (reading 'assistantName')",
+   "left": []
+  },
+  {
+   "kind": "smoke",
+   "name": "numbered-agent",
+   "world": {
+    "files": {
+     "src/index.ts": "@agent.mjs"
+    }
+   },
+   "env": {
+    "FAKE_AGENT": "numbered-agent"
+   },
+   "code": 1,
+   "out": "1. Interactive memory smoke\n2. Natural-language preference persistence smoke\n3. Exact-output discipline smoke\n4. Provider routing and fallback smoke\n5. Daemon autonomy, delegation, multi-agent and metrics smoke\n",
+   "error": "The \"path\" argument must be of type string. Received type number (17)",
+   "left": []
+  },
+  {
+   "kind": "smoke",
+   "name": "gone-after-delegation",
+   "world": {
+    "files": {
+     "src/index.ts": "@agent.mjs"
+    }
+   },
+   "env": {
+    "FAKE_AGENT": "gone-after-delegation"
+   },
+   "code": 1,
+   "out": "1. Interactive memory smoke\n2. Natural-language preference persistence smoke\n3. Exact-output discipline smoke\n4. Provider routing and fallback smoke\n5. Daemon autonomy, delegation, multi-agent and metrics smoke\n",
+   "error": "Timed out waiting for PAOR recovery completed after replanning..",
    "left": []
   },
   {
@@ -16469,6 +17167,20 @@
    "kind": "mock",
    "name": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings 723",
    "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings",
+   "body": "{\"model\":[\"text-embedding-3-small\"],\"input\":\"a\"}",
+   "response": {
+    "status": 200,
+    "type": "application/json",
+    "cache": null,
+    "body": "{\"object\":\"list\",\"data\":[{\"object\":\"embedding\",\"index\":0,\"embedding\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],\"model\":[\"text-embedding-3-small\"],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}"
+   },
+   "error": null,
+   "log": "{\"type\":\"embeddings\",\"url\":\"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings\",\"model\":[\"text-embedding-3-small\"],\"inputs\":1}\n"
+  },
+  {
+   "kind": "mock",
+   "name": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings 724",
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings",
    "body": "{\"input\":\"default width\"}",
    "response": {
     "status": 200,
@@ -16481,7 +17193,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings 724",
+   "name": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings 725",
    "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings",
    "body": "null",
    "response": null,
@@ -16493,7 +17205,7 @@
   },
   {
    "kind": "mock",
-   "name": "http://localhost:11434/api/tags 725",
+   "name": "http://localhost:11434/api/tags 726",
    "url": "http://localhost:11434/api/tags",
    "body": null,
    "response": {
@@ -16507,7 +17219,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://x/api/tags?a 726",
+   "name": "https://x/api/tags?a 727",
    "url": "https://x/api/tags?a",
    "body": null,
    "response": {
@@ -16521,7 +17233,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://api.kimi.com/coding/v1/models 727",
+   "name": "https://api.kimi.com/coding/v1/models 728",
    "url": "https://api.kimi.com/coding/v1/models",
    "body": null,
    "response": {
@@ -16535,7 +17247,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://example.com/models/x 728",
+   "name": "https://example.com/models/x 729",
    "url": "https://example.com/models/x",
    "body": null,
    "response": {
@@ -16549,7 +17261,7 @@
   },
   {
    "kind": "mock",
-   "name": "http://localhost:1/x 729",
+   "name": "http://localhost:1/x 730",
    "url": "http://localhost:1/x",
    "body": null,
    "response": null,
@@ -16560,7 +17272,7 @@
   },
   {
    "kind": "mock",
-   "name": "http://127.0.0.1/y 730",
+   "name": "http://127.0.0.1/y 731",
    "url": "http://127.0.0.1/y",
    "body": null,
    "response": null,
@@ -16571,7 +17283,7 @@
   },
   {
    "kind": "mock",
-   "name": "http://[::1]:9/ 731",
+   "name": "http://[::1]:9/ 732",
    "url": "http://[::1]:9/",
    "body": null,
    "response": null,
@@ -16582,7 +17294,7 @@
   },
   {
    "kind": "mock",
-   "name": "http://LOCALHOST/ 732",
+   "name": "http://LOCALHOST/ 733",
    "url": "http://LOCALHOST/",
    "body": null,
    "response": null,
@@ -16593,7 +17305,7 @@
   },
   {
    "kind": "mock",
-   "name": "http://127.1/ 733",
+   "name": "http://127.1/ 734",
    "url": "http://127.1/",
    "body": null,
    "response": null,
@@ -16604,7 +17316,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://example.com/ 734",
+   "name": "https://example.com/ 735",
    "url": "https://example.com/",
    "body": null,
    "response": null,
@@ -16616,7 +17328,7 @@
   },
   {
    "kind": "mock",
-   "name": "not a url 735",
+   "name": "not a url 736",
    "url": "not a url",
    "body": null,
    "response": null,
@@ -16628,7 +17340,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://docs.anthropic.com/en 736",
+   "name": "https://docs.anthropic.com/en 737",
    "url": "https://docs.anthropic.com/en",
    "body": null,
    "response": null,
@@ -16640,7 +17352,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://api.kimi.com/coding/v1/chat/completions 737",
+   "name": "https://api.kimi.com/coding/v1/chat/completions 738",
    "url": "https://api.kimi.com/coding/v1/chat/completions",
    "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"system\"},{\"role\":\"user\",\"content\":\"My name is CodexTester\"}],\"stream\":true}",
    "response": {
@@ -16654,7 +17366,7 @@
   },
   {
    "kind": "mock",
-   "name": "https://api.kimi.com/coding/v1/chat/completions 738",
+   "name": "https://api.kimi.com/coding/v1/chat/completions 739",
    "url": "https://api.kimi.com/coding/v1/chat/completions",
    "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"system\"},{\"role\":\"user\",\"content\":\"Use file_write to create Assets/autonomy-proof.txt with exact content 'autonomy ok'.\"}],\"stream\":true}",
    "response": {

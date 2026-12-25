@@ -116,6 +116,7 @@ async function tool(name, input) {
     const d = db("daemon.db");
     d.exec("CREATE TABLE IF NOT EXISTS delegation_log (status TEXT)");
     d.prepare("INSERT INTO delegation_log VALUES ('completed')").run();
+    if (mode === "gone-after-delegation") process.exit(0);
     d.close();
     return answer;
   }
@@ -124,10 +125,10 @@ async function tool(name, input) {
 
 function register() {
   const d = db("daemon.db");
-  d.exec("CREATE TABLE IF NOT EXISTS agents (id TEXT, key TEXT, status TEXT, memory_entry_count INTEGER)");
+  d.exec(`CREATE TABLE IF NOT EXISTS agents (id ${mode === "numbered-agent" ? "INTEGER" : "TEXT"}, key TEXT, status TEXT, memory_entry_count INTEGER)`);
   d.exec("CREATE TABLE IF NOT EXISTS delegation_log (status TEXT)");
   if (mode !== "no-agent") {
-    d.prepare("INSERT INTO agents VALUES ('agent-1', 'cli:cli-local', ?, 0)").run(mode === "idle-agent" ? "stopped" : "active");
+    d.prepare("INSERT INTO agents VALUES (?, 'cli:cli-local', ?, 0)").run(mode === "numbered-agent" ? 17 : "agent-1", mode === "idle-agent" ? "stopped" : "active");
     db("agents", "agent-1", "memory.db").close();
   }
   d.close();
@@ -143,13 +144,14 @@ async function handle(line) {
   const d = profile();
   const row = d.prepare("SELECT display_name, preferences FROM user_profiles WHERE chat_id = 'cli-user'").get();
   if (row.display_name) system.push(`Name: ${row.display_name}`);
-  const preferences = JSON.parse(row.preferences ?? "{}");
+  const preferences = JSON.parse(row.preferences ?? "{}") ?? {};
   if (preferences.assistantName) system.push(`Assistant Identity: When referring to yourself, use the name "${preferences.assistantName}".`);
   if (preferences.responseFormatInstruction) system.push(`Response Format Instruction: ${preferences.responseFormatInstruction}`);
   if (line.startsWith("My name is ") && mode !== "forgets-name") d.prepare("UPDATE user_profiles SET display_name = ? WHERE chat_id = 'cli-user'").run(line.slice(11));
   if (line.startsWith("Adın Atlas")) {
-    d.prepare("UPDATE user_profiles SET preferences = ? WHERE chat_id = 'cli-user'").run(JSON.stringify({
-      assistantName: "Atlas", ultrathinkMode: mode !== "no-ultrathink", responseFormatInstruction: "önce kısa başlık, sonra 3 madde",
+    d.prepare("UPDATE user_profiles SET preferences = ? WHERE chat_id = 'cli-user'").run(mode === "null-preferences" ? "null" : JSON.stringify({
+      assistantName: "Atlas", ultrathinkMode: mode !== "no-ultrathink",
+      responseFormatInstruction: mode === "listed-format" ? ["önce kısa başlık, sonra 3 madde"] : "önce kısa başlık, sonra 3 madde",
     }));
   }
   d.close();

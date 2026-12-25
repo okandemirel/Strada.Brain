@@ -1,7 +1,7 @@
 // Records the original release tools: node rust/crates/sb-replay/node/record.mjs
 //   rust/fixtures/sb-devtools/W11-REL1/record.ts rust/fixtures/sb-devtools/W11-REL1/cases.json
 import { spawn } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync, appendFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,6 +94,9 @@ const AUDIT: Array<{ name: string; files: Record<string, string>; args?: string[
   { name: "no-example", files: { "t/src/a.ts": "env.A" } },
   { name: "no-sources", files: { "t/.env.example": "A=\n" } },
   { name: "root-without-a-value", files: { "src/a.ts": "env.HERE", ".env.example": "" }, args: ["--root"] },
+  { name: "deploy-sets-what-only-rust-reads", files: { "t/src/a.ts": "env.READ", "t/.env.example": "READ=\n", "t/Dockerfile": "ENV TZ=UTC PWD=/x\n" } },
+  { name: "carriage-return-at-the-end", files: { "t/src/a.ts": "env.READ", "t/.env.example": "READ=\r", "t/Dockerfile": "ENV KEPT=1\r\nENV LAST=1 # NOTE=2\r" } },
+  { name: "example-is-a-directory", files: { "t/src/a.ts": "env.READ", "t/.env.example/x": "" } },
 ];
 
 async function audits() {
@@ -189,6 +192,14 @@ const BOOTS: Boot[] = [
   { name: "ignores-sigterm", recipe: { mode: "ignores-sigterm" } },
   { name: "port-busy", busy: true },
   { name: "home-kept", env: { BOOT_SMOKE_HOME: "<ROOT>/kept-home", BOOT_SMOKE_INSTALL_ROOT: "<ROOT>/kept-install" } },
+  { name: "entry-is-a-directory", entry: "<ROOT>/dist" },
+  { name: "entry-without-extension", entry: "<ROOT>/plain", recipe: { files: { plain: "process.exit(process.argv.length);\n" } } },
+  { name: "cpu-limit-signal", recipe: { files: { "dist/index.js": 'process.kill(process.pid, "SIGXCPU"); setInterval(() => {}, 1000);\n' } } },
+  {
+    name: "what-the-child-is-given",
+    env: { STRADA_NODE_PATH: process.execPath, EXTRA: "1" },
+    recipe: { files: { "dist/index.js": 'const { statSync } = await import("node:fs");\nconsole.log(Object.keys(process.env).filter((k) => !k.startsWith("__CF")).sort().join(" "), (statSync("..").mode & 0o777).toString(8));\nprocess.exit(2);\n' } },
+  },
 ];
 
 async function holdPort(port: number) {
@@ -224,6 +235,27 @@ interface Acceptance { name: string; recipe?: Recipe; env?: Record<string, strin
 
 const OLD = { "old/package.json": PACKAGE.replace("1.2.3", "1.2.0"), "old/dist/index.js": "@daemon.mjs" };
 
+/** The fake npm runs in the checkout before the older release is copied: `sh` shapes that release. */
+const shaped = (sh: string, older: string, newer: Record<string, string> = {}): Recipe => ({
+  files: { ...OLD, "old/dist/index.js": older, "old/a/f": "F", "old/a/g": "G", "old/dist/c": "C", "old/dist/f": "old", "old/dist/q/z": "Z", "bin/npm": readFileSync(path.join(worlds, "npm"), "utf8").replace("\n", `\n${sh}\n`), ...newer },
+});
+const LINKS = `import { lstatSync, readFileSync, readlinkSync } from "node:fs";
+const at = (p) => new URL("../a/" + p, import.meta.url);
+console.log(["l", "m", "dangling", "abs", "dot", "via", "past"].map((n) => n + " -> " + readlinkSync(at(n))).join(", "));
+console.log(["", "f"].map((n) => (lstatSync(at(n)).mode & 0o7777).toString(8)).join(" "));
+process.exit(1);
+`;
+/** What a world without its own daemon says of the file the new release laid over a link. */
+const OVER = { "dist/f": "new", "dist/index.js": `import { existsSync, readFileSync } from "node:fs";
+const old = process.env.HOME + "/../../../old/dist/";
+console.log(JSON.stringify(["c", "f"].map((n) => existsSync(old + n) && readFileSync(old + n, "utf8"))));
+process.exit(1);
+` };
+const DAEMON = readFileSync(path.join(worlds, "daemon.mjs"), "utf8");
+const FACES = "i=0; while [ $i -lt 500 ]; do printf '\\360\\237\\230\\200'; i=$((i+1)); done; echo b";
+const manifest = (text: string): Recipe => ({ files: { "scripts/backup.sh": readFileSync(path.join(worlds, "backup.sh"), "utf8").replace('{"databases":[{"backup":"1.db"}]}', text) } });
+const OLDER = ["--only", "upgrade", "--previous-release", "old"];
+
 const ACCEPTANCES: Acceptance[] = [
   { name: "bad-flag", args: ["--nope"] },
   { name: "no-dist", recipe: { remove: ["dist"] } },
@@ -258,6 +290,20 @@ const ACCEPTANCES: Acceptance[] = [
   { name: "two-archives", env: { FAKE_BACKUP: "two" }, args: ["--only", "restore"] },
   { name: "no-manifest", env: { FAKE_BACKUP: "no-manifest" }, args: ["--only", "restore"] },
   ...["accepts-tampered", "mute-refusal", "writes-anyway", "fails", "unverified", "restores-nothing", "skips-campaigns", "leaves-wal"].map((mode) => ({ name: `restore-${mode}`, env: { FAKE_RESTORE: mode }, args: ["--only", "restore"] })),
+  { name: "temporary-folder-by-TMP", args: ["--only=", "--keep"], env: { TMPDIR: "", TMP: "<ROOT>/home" } },
+  { name: "no-temporary-folder", args: ["--only="], env: { TMPDIR: "<ROOT>/none/x" } },
+  { name: "no-tar", recipe: { files: { "bin/npm": '#!/bin/sh\n: > "$4/x.tgz"\n' } }, args: ["--only", "clean-install"], env: { PATH: "<ROOT>/bin" } },
+  ...["1e13", "-1e30", "-91"].map((s) => ({ name: `boot-timeout-${s}`, args: ["--only", "clean-install", "--boot-timeout-s", s] })),
+  ...['{"databases":[{"backup":5}]}', '{"databases":[{"backup":{}}]}', '{"databases":"ab"}'].map((text) => ({ name: `manifest ${text}`, recipe: manifest(text), args: ["--only", "restore"] })),
+  { name: "pack-failure-cut-in-a-pair", recipe: { files: { "bin/npm": `#!/bin/sh\n${FACES}\nexit 1\n` } }, args: ["--only", "clean-install"] },
+  { name: "version-never-ends", recipe: { files: { "dist/index.js": 'const { writeSync } = await import("node:fs");\nfor (;;) writeSync(1, "f".repeat(65536));\n' } }, args: ["--only", "clean-install"] },
+  { name: "previous-holds-the-run", recipe: { files: { "tmp/package.json": OLD["old/package.json"] } }, args: ["--only", "upgrade", "--previous-release", "tmp"] },
+  { name: "previous-links-and-modes", recipe: shaped("cd old/a; ln -s f l; ln -s l m; ln -s ../none dangling; ln -s /abs/x/../y abs; ln -s . dot; ln -s dot/f via; ln -s gone/../g past; chmod 750 f; chmod 1710 .; cd ../..", LINKS), args: OLDER },
+  { name: "previous-is-a-link", recipe: shaped("ln -s old linked", DAEMON, OVER), args: ["--only", "upgrade", "--previous-release", "linked"] },
+  { name: "previous-with-a-pipe", recipe: shaped("mkfifo old/a/p", 'console.log("booted");\nprocess.exit(1);\n'), args: OLDER },
+  { name: "new-file-on-a-link", recipe: shaped("rm old/dist/f; ln -s c old/dist/f", DAEMON, OVER), args: OLDER },
+  { name: "new-file-on-a-folder", recipe: shaped("rm old/dist/f; ln -s q old/dist/f", DAEMON, OVER), args: OLDER },
+  { name: "new-folder-on-a-file", recipe: shaped(":", DAEMON, { "dist/f/x": "new" }), args: OLDER },
 ];
 
 function report(file: string, root: string) {
@@ -279,7 +325,7 @@ async function acceptances() {
     if (!args.includes("--boot-timeout-s") && c.name !== "bad-flag") args.push("--boot-timeout-s", "8");
     const env = Object.fromEntries(Object.entries(c.env ?? {}).map(([k, v]) => [k, v.replace("<ROOT>", root)]));
     const result = await run(root, [path.join(root, "scripts/ci/release-acceptance.mjs"), ...args], env);
-    cases.push({ kind: "acceptance", name: c.name, world: c.recipe ?? {}, env: c.env ?? {}, args, code: result.code, out: mask(result.out, root), err: mask(result.err, root), report: report(path.join(root, "tmp/out/report.json"), root), left: left(root) });
+    cases.push({ kind: "acceptance", name: c.name, world: c.recipe ?? {}, env: c.env ?? {}, args, code: result.code, out: mask(result.out, root), err: /^Node\.js v/m.test(result.err) ? `Error: ${errorLine(result.err, root)}\n` : mask(result.err, root), report: report(path.join(root, "tmp/out/report.json"), root), left: left(root) });
     rmSync(root, { recursive: true, force: true });
   }
   return cases;
@@ -287,7 +333,7 @@ async function acceptances() {
 
 /* --- the release smoke ------------------------------------------------------- */
 
-const SMOKES = ["", "exits-at-start", "forgets-name", "no-ultrathink", "leaks-extra", "splits-burst", "no-autonomy-file", "wrong-proof", "no-agent", "idle-agent", "no-observation", "failed-metric", "one-iteration", "unchecked-proof", "hands-back"];
+const SMOKES = ["", "exits-at-start", "forgets-name", "no-ultrathink", "leaks-extra", "splits-burst", "no-autonomy-file", "wrong-proof", "no-agent", "idle-agent", "no-observation", "failed-metric", "one-iteration", "unchecked-proof", "hands-back", "listed-format", "null-preferences", "numbered-agent", "gone-after-delegation"];
 
 async function smokes() {
   const cases = [];
@@ -368,7 +414,7 @@ async function mocks() {
   }
   for (const body of [undefined, "", "not json", "null", "[1]", "5", "{}", '{"messages":null}', '{"messages":"abc"}', '{"messages":5}', '{"messages":{}}', '{"messages":[],"stream":true}']) calls.push([chat, body]);
   const embed = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings";
-  for (const body of [{ input: "a", dimensions: 4 }, { input: ["ab", "ab", "", "😀é"], dimensions: 3 }, { input: "x", model: "text-embedding-3-small", dimensions: 2.5 }, { dimensions: 5 }, { input: null, dimensions: 2 }, { input: [1, null, true, { a: 1 }, [1, [2]]], dimensions: 8 }, { input: "abc", dimensions: 0 }, { input: "abc", dimensions: -1 }, { input: "q", model: "constructor" }, { input: "q", model: "__proto__" }, { input: 7, dimensions: "4", model: 9 }]) {
+  for (const body of [{ input: "a", dimensions: 4 }, { input: ["ab", "ab", "", "😀é"], dimensions: 3 }, { input: "x", model: "text-embedding-3-small", dimensions: 2.5 }, { dimensions: 5 }, { input: null, dimensions: 2 }, { input: [1, null, true, { a: 1 }, [1, [2]]], dimensions: 8 }, { input: "abc", dimensions: 0 }, { input: "abc", dimensions: -1 }, { input: "q", model: "constructor" }, { input: "q", model: "__proto__" }, { input: 7, dimensions: "4", model: 9 }, { input: "a", model: ["text-embedding-3-small"] }]) {
     calls.push([embed, JSON.stringify({ model: "m", ...body })]);
   }
   calls.push([embed, JSON.stringify({ input: "default width" })], [embed, "null"]);
@@ -397,11 +443,9 @@ async function mocks() {
   return cases;
 }
 
-const only = process.env.SB_ONLY?.split(",");
 const groups: Record<string, () => Promise<unknown[]>> = { audits, pure, boots, acceptances, smokes, mocks };
 const cases: unknown[] = [];
 for (const [name, group] of Object.entries(groups)) {
-  if (only && !only.includes(name)) continue;
   console.error(`recording ${name}`);
   cases.push(...(await group()));
 }
