@@ -1,5 +1,5 @@
-//! `memory/unified/agentdb-vector.test.ts`. `generateEmbedding` is left out: its hash vector
-//! is what `histogram_embedding` gives.
+//! `memory/unified/agentdb-vector.test.ts`. The cases of `generateEmbedding`, which is left out,
+//! run on `embed_with_provenance`.
 
 #![allow(clippy::unwrap_used)]
 
@@ -174,6 +174,13 @@ impl AgentDbVectorContext for Ctx {
     }
     fn start_auto_tiering(&self, _params: TieringParams) {}
     fn stop_auto_tiering(&self) {}
+    fn create_store(
+        &self,
+        _path: String,
+        _config: Object,
+    ) -> StoreFuture<Rc<dyn MemoryVectorStore>> {
+        ready(Ok(Rc::new(FakeStore::default())))
+    }
 }
 
 /// A context on an in-memory database; its entries map is filled by the caller.
@@ -660,4 +667,27 @@ fn a_failing_or_short_batch_falls_back_to_one_call_per_row_for_that_chunk() {
     assert_eq!(sizes.borrow().len(), 1);
     assert_eq!(asked.borrow().len(), 3);
     assert_eq!(result.migrated, 3.0);
+}
+
+/// `await createHNSWVectorStore(...)` and `await loadEntriesWithoutHnsw(ctx)` take a microtask
+/// each, and the caller of the rebuild one more.
+#[test]
+fn a_rebuild_without_a_store_to_reset_waits_for_the_new_store_and_the_load() {
+    let (ctx, _) = context(config(4.0), true);
+    let microtasks = run(async move {
+        let done = Rc::new(Cell::new(false));
+        let settled = done.clone();
+        let rebuilt = start(rebuild_hnsw_index(ctx));
+        drop(start(async move {
+            rebuilt.await.unwrap();
+            settled.set(true);
+        }));
+        let mut n = 0;
+        while !done.get() {
+            sb_rt::yield_now().await;
+            n += 1;
+        }
+        n
+    });
+    assert_eq!(microtasks, 3);
 }

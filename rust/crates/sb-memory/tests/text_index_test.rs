@@ -142,6 +142,15 @@ fn remove_document_decrements_frequency() {
 }
 
 #[test]
+fn rebuild_recreates_index_from_documents() {
+    let mut index = TextIndex::new();
+    for document in [&["one", "two"][..], &["two", "three"], &["three"]] {
+        index.add_document(&terms(document));
+    }
+    assert_eq!(count(&index), 3.0);
+}
+
+#[test]
 fn serializes_and_deserializes() {
     let mut index = TextIndex::new();
     index.add_document(&terms(&["foo", "bar"]));

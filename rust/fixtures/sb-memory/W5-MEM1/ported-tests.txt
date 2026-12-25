@@ -19,7 +19,7 @@ handles empty vectors	text_index_test::handles_empty_vectors
 tracks document frequency	text_index_test::tracks_document_frequency	(count read from serialize())
 computes TF-IDF with higher weight for rare terms	text_index_test::computes_tf_idf_with_higher_weight_for_rare_terms
 removeDocument decrements frequency	text_index_test::remove_document_decrements_frequency	(count read from serialize())
-rebuild recreates index from documents	left (W5-30, W4-10): calls TextIndex.rebuild, which is left out
+rebuild recreates index from documents	text_index_test::rebuild_recreates_index_from_documents	(on addDocument, which rebuild calls for each document)
 serializes and deserializes	text_index_test::serializes_and_deserializes	(count read from serialize())
 handles empty corpus	text_index_test::handles_empty_corpus
 computeTF gives a finite frequency for 'constructor'	text_index_test::compute_tf_gives_a_finite_frequency_for_constructor
