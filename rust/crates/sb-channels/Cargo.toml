@@ -8,7 +8,24 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+sb-config.workspace = true
+sb-contracts.workspace = true
 sb-js.workspace = true
+sb-log.workspace = true
+sb-net.workspace = true
+sb-rt.workspace = true
+sb-security.workspace = true
+sb-sqlite.workspace = true
+sb-values.workspace = true
+
+async-trait = "0.1"
+getrandom.workspace = true
+hashlink.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+sb-replay.workspace = true
 
 [lints]
 workspace = true

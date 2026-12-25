@@ -1543,7 +1543,21 @@ dependencies = [
 name = "sb-channels"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
+ "sb-config",
+ "sb-contracts",
  "sb-js",
+ "sb-log",
+ "sb-net",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-values",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
