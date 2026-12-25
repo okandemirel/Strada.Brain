@@ -74,8 +74,7 @@ fn valid_name(name: &JsString) -> bool {
     !units.is_empty()
         && units.len() <= MAX_NAME
         && units.iter().all(|unit| {
-            u8::try_from(*unit)
-                .is_ok_and(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-'))
+            u8::try_from(*unit).is_ok_and(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-'))
         })
 }
 
@@ -237,7 +236,13 @@ impl IToolBase for CreatePersonalityTool {
             meta.insert("name", name.as_str());
             meta.insert(
                 "err",
-                error_value(error.name.as_str(), error.message.as_str(), None, None, None),
+                error_value(
+                    error.name.as_str(),
+                    error.message.as_str(),
+                    None,
+                    None,
+                    None,
+                ),
             );
             logger
                 .warn("Failed to persist persona for custom profile", Some(meta))
@@ -245,7 +250,10 @@ impl IToolBase for CreatePersonalityTool {
         }
 
         logger
-            .info("Custom personality created and activated", Some(identified()))
+            .info(
+                "Custom personality created and activated",
+                Some(identified()),
+            )
             .map_err(js::js_error)?;
 
         Ok(ok(around(

@@ -84,7 +84,13 @@ impl IToolBase for SwitchPersonalityTool {
             meta.insert("profile", profile.clone());
             meta.insert(
                 "err",
-                error_value(error.name.as_str(), error.message.as_str(), None, None, None),
+                error_value(
+                    error.name.as_str(),
+                    error.message.as_str(),
+                    None,
+                    None,
+                    None,
+                ),
             );
             logger
                 .warn("Failed to persist persona switch", Some(meta))

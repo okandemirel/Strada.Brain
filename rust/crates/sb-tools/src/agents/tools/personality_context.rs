@@ -17,7 +17,10 @@ pub fn has_soul_loader(context: &ToolContext) -> Option<Rc<dyn SoulLoaderLike>> 
 pub fn has_soul_loader_with_persistence(
     context: &ToolContext,
 ) -> Option<Rc<dyn SoulLoaderWithPersistence>> {
-    context.soul_loader.clone().and_then(|loader| loader.persistence())
+    context
+        .soul_loader
+        .clone()
+        .and_then(|loader| loader.persistence())
 }
 
 /// The store that has `setActivePersona`.
