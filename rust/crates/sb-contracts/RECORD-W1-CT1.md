@@ -138,3 +138,15 @@ Not repaired:
 - The depth at which `stepInputSignature` stops is not one number: Node 26 gave from 2501 to 3438
   for arrays and from 2500 to 8327 for objects, by what ran before. The port's 3126 stays.
 - Own properties of a tool that `namespaceRuntimeTool` would copy, as stated above.
+
+## Gates, after merging feat/rust-port (which brought W1-RT)
+
+Linux, rustc from rust-toolchain.toml, Node 26.15.0.
+
+- `cargo fmt --all --check`: passes.
+- `cargo clippy --workspace --all-targets -- -D warnings`: one error, in
+  sb-app/tests/front_door.rs, as on the base branch (run with `--keep-going` for the rest).
+- `cargo test --workspace --no-fail-fast`: 758 pass, 4 fail, each failing on the base branch
+  already: sb-app preset_replay, sb-config replay, sb-grammars trees_replay, sb-js walk.
+- The whole workspace is checked against the hand-written types: the generated modules of this
+  unit's files no longer exist.
