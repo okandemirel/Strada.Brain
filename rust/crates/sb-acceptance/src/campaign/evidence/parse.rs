@@ -10,7 +10,8 @@ use super::types::{
 
 /// A sha256 is 64 hexadecimal characters; an empty string is not a measurement.
 pub fn is_sha256(v: &str) -> bool {
-    v.len() == 64 && v.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+    let digit = |c: &u8| matches!(c, b'0'..=b'9' | b'a'..=b'f');
+    <[u8; 64]>::try_from(v.as_bytes()).is_ok_and(|b| b.iter().all(digit))
 }
 
 fn integer(n: f64) -> bool {
@@ -72,7 +73,10 @@ pub fn parse_producer_evidence(bytes: Option<&str>) -> Result<ProducerEvidence, 
     let bytes = bytes
         .filter(|b| !trim(b).is_empty())
         .ok_or(EvidenceMissing)?;
-    if bytes.len() > MAX_EVIDENCE_BYTES {
+    // `Buffer.byteLength`: this limit is in UTF-8 bytes.
+    #[allow(clippy::disallowed_methods)]
+    let size = bytes.len();
+    if size > MAX_EVIDENCE_BYTES {
         return Err(EvidenceTooLarge);
     }
     let parsed = json::parse(bytes).map_err(|_| Invalid)?;

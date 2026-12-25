@@ -33,7 +33,7 @@ pub fn next_session_batch(
     if !integer(catalogue) || catalogue < 1.0 || batch_size.is_nan() {
         return None;
     }
-    let size = batch_size.floor().min(MAX_SESSIONS_PER_RUN).max(1.0);
+    let size = batch_size.floor().clamp(1.0, MAX_SESSIONS_PER_RUN);
     let mut next: Vec<f64> = Vec::new();
     let mut index = 1.0;
     while index <= catalogue && (next.len() as f64) < size {

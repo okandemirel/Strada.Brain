@@ -1,0 +1,68 @@
+Every test of writer C's test files and its Rust counterpart (`it` title, then test binary::function).
+
+# src/campaign/how-to-run.test.ts
+takes the labelled field's value, not a heading and not a look-alike line	how_to_run::takes_the_labelled_fields_value_not_a_heading_and_not_a_look_alike_line
+reads the inline `Core loop: ...` form too	how_to_run::reads_the_inline_core_loop_form_too
+returns nothing when the GDD names no core-mechanic field — it never guesses	how_to_run::returns_nothing_when_the_gdd_names_no_core_mechanic_field_it_never_guesses
+does not take a heading as the value of a bare label	how_to_run::does_not_take_a_heading_as_the_value_of_a_bare_label
+reads the editor version off ProjectVersion.txt	how_to_run::reads_the_editor_version_off_project_version_txt
+says why it is unknown rather than inventing one	how_to_run::says_why_it_is_unknown_rather_than_inventing_one
+names the file as Unity writes it on Windows too, not with backslashes	how_to_run::names_the_file_as_unity_writes_it_on_windows_too_not_with_backslashes
+writes only measured facts, each attributed to what measured it	how_to_run::writes_only_measured_facts_each_attributed_to_what_measured_it
+says Unknown, with the reason, for every field nothing measured	how_to_run::says_unknown_with_the_reason_for_every_field_nothing_measured
+states no Build Settings fact when no entry scene was named (audit campaign#6)	how_to_run::states_no_build_settings_fact_when_no_entry_scene_was_named_audit_campaign_6
+does not claim the suite is the whole suite when the green was filtered	how_to_run::does_not_claim_the_suite_is_the_whole_suite_when_the_green_was_filtered
+does not invent a test platform the verdict never named	how_to_run::does_not_invent_a_test_platform_the_verdict_never_named
+owns ONE suite command, and reads the platform off the verdict rather than guessing	how_to_run::owns_one_suite_command_and_reads_the_platform_off_the_verdict_rather_than_guessing
+
+# src/campaign/producer-evidence.test.ts
+refuses nothing, too much, malformed and the wrong version	producer_evidence::refuses_nothing_too_much_malformed_and_the_wrong_version
+refuses a record with no run, an unknown kind or no execution account	producer_evidence::refuses_a_record_with_no_run_an_unknown_kind_or_no_execution_account
+refuses a session whose identity is a STRING, a null or a fraction	producer_evidence::refuses_a_session_whose_identity_is_a_string_a_null_or_a_fraction
+issues a run id nothing can guess, and hashes the bytes it received	producer_evidence::issues_a_run_id_nothing_can_guess_and_hashes_the_bytes_it_received
+admits the record the ticket asked for	producer_evidence::admits_the_record_the_ticket_asked_for
+refuses a record for another run, another kind, another medium or another target	producer_evidence::refuses_a_record_for_another_run_another_kind_another_medium_or_another_target
+refuses a measurement of another tree, of a tree that was moving, or of a tree nobody observed	producer_evidence::refuses_a_measurement_of_another_tree_of_a_tree_that_was_moving_or_of_a_tree_nobody_observed
+holds a player run to the artifact the build produced, as someone else measured it	producer_evidence::holds_a_player_run_to_the_artifact_the_build_produced_as_someone_else_measured_it
+refuses a run that did not finish, whichever side says so — or says nothing	producer_evidence::refuses_a_run_that_did_not_finish_whichever_side_says_so_or_says_nothing
+requires every session it asked for, identified and self-consistent	producer_evidence::requires_every_session_it_asked_for_identified_and_self_consistent
+parses, validates and hashes THE SAME bytes	producer_evidence::parses_validates_and_hashes_the_same_bytes
+refuses an empty string as an artifact digest, on each side separately	producer_evidence::refuses_an_empty_string_as_an_artifact_digest_on_each_side_separately
+validates EVERY session in the record, not only the ones it asked for	producer_evidence::validates_every_session_in_the_record_not_only_the_ones_it_asked_for
+settles a request for EVERY session against the catalogue the record reports	producer_evidence::settles_a_request_for_every_session_against_the_catalogue_the_record_reports
+carries where a session's identity came from, and refuses a value it does not know	producer_evidence::carries_where_a_sessions_identity_came_from_and_refuses_a_value_it_does_not_know
+refuses an extra session that played something else (Codex 2026-09-13 AF#1)	producer_evidence::refuses_an_extra_session_that_played_something_else_codex_2026_09_13_af1
+says when a catalogue is larger than one record can carry (Codex 2026-09-13 AF#1)	producer_evidence::says_when_a_catalogue_is_larger_than_one_record_can_carry_codex_2026_09_13_af1
+judges a run with NO process of its own on completion alone	producer_evidence::judges_a_run_with_no_process_of_its_own_on_completion_alone
+reads "all", ranges, lists and single indices the way the runner does	producer_evidence::reads_all_ranges_lists_and_single_indices_the_way_the_runner_does
+asks for the session the run will actually play when the spec says nothing usable	producer_evidence::asks_for_the_session_the_run_will_actually_play_when_the_spec_says_nothing_usable
+never asks for more sessions than one run can play	producer_evidence::never_asks_for_more_sessions_than_one_run_can_play
+the requirement it produces is the one the receiver enforces	producer_evidence::the_requirement_it_produces_is_the_one_the_receiver_enforces
+names the producer's cap, not the record's, and tells the caller to batch	producer_evidence::names_the_producers_cap_not_the_records_and_tells_the_caller_to_batch
+…and a catalogue one run CAN answer is admitted when it answers for all of it	producer_evidence::and_a_catalogue_one_run_can_answer_is_admitted_when_it_answers_for_all_of_it
+a producer that owns a process and reports no exit code is UNMEASURED, not admitted	producer_evidence::a_producer_that_owns_a_process_and_reports_no_exit_code_is_unmeasured_not_admitted
+a live-bridge operation owns no process, and is admitted on completion alone	producer_evidence::a_live_bridge_operation_owns_no_process_and_is_admitted_on_completion_alone
+a code the TRANSPORT read is judged on its own, whoever owns the process	producer_evidence::a_code_the_transport_read_is_judged_on_its_own_whoever_owns_the_process
+admits a run both sides agree has no repository	producer_evidence::admits_a_run_both_sides_agree_has_no_repository
+…but not one whose producer says nothing about the tree	producer_evidence::but_not_one_whose_producer_says_nothing_about_the_tree
+and a repository state the caller could not READ binds nothing at all	producer_evidence::and_a_repository_state_the_caller_could_not_read_binds_nothing_at_all
+admits either producer and refuses a third by name	producer_evidence::admits_either_producer_and_refuses_a_third_by_name
+…and the PLAYER's artifact rule survives a list, because the RECORD names the medium	producer_evidence::and_the_players_artifact_rule_survives_a_list_because_the_record_names_the_medium
+demands the exit code of the producer that owns a process, and not of the one that does not	producer_evidence::demands_the_exit_code_of_the_producer_that_owns_a_process_and_not_of_the_one_that_does_not
+falls back to the single-medium flag when the ticket names no media	producer_evidence::falls_back_to_the_single_medium_flag_when_the_ticket_names_no_media
+refuses the same session twice, even when it was not the one asked for	producer_evidence::refuses_the_same_session_twice_even_when_it_was_not_the_one_asked_for
+refuses a session the game's own catalogue does not hold	producer_evidence::refuses_a_session_the_games_own_catalogue_does_not_hold
+refuses an observation SOURCE with no observation behind it	producer_evidence::refuses_an_observation_source_with_no_observation_behind_it
+walks the catalogue instead of replaying its first batch	producer_evidence::walks_the_catalogue_instead_of_replaying_its_first_batch
+asks for what is left as a list when the remainder is scattered	producer_evidence::asks_for_what_is_left_as_a_list_when_the_remainder_is_scattered
+says nothing when the catalogue is already covered, or is not a catalogue	producer_evidence::says_nothing_when_the_catalogue_is_already_covered_or_is_not_a_catalogue
+never asks for more than one run can play	producer_evidence::never_asks_for_more_than_one_run_can_play
+is admitted from an emulator or a simulator	producer_evidence::is_admitted_from_an_emulator_or_a_simulator
+from a physical device is admitted only when the ticket asked for one	producer_evidence::from_a_physical_device_is_admitted_only_when_the_ticket_asked_for_one
+an app that was never installed did not complete	producer_evidence::an_app_that_was_never_installed_did_not_complete
+is about the artifact the ticket measured	producer_evidence::is_about_the_artifact_the_ticket_measured
+
+# src/campaign/producer-failure.test.ts
+returns the receipt a failure carried, and the failure is still a failure	producer_failure::returns_the_receipt_a_failure_carried_and_the_failure_is_still_a_failure
+reads a failure that crossed a boundary which lost its prototype	producer_failure::reads_a_failure_that_crossed_a_boundary_which_lost_its_prototype
+invents nothing: no receipt, a blank one, or a receipt that is not text	producer_failure::invents_nothing_no_receipt_a_blank_one_or_a_receipt_that_is_not_text

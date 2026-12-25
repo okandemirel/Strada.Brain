@@ -96,7 +96,7 @@ fn admit_evidence(
         ));
     };
     let b = &ticket.binding;
-    if record.run_id != JsString::from(b.run_id.as_str()) {
+    if record.run_id.to_utf8().as_deref() != Some(b.run_id.as_str()) {
         return Err((
             R::RunUnknown,
             join(&[
@@ -134,14 +134,14 @@ fn admit_evidence(
         );
     }
     // A binding the record does not answer is not a binding it met.
-    if let Some(target) = &b.target {
-        if record.target.as_ref() != Some(&JsString::from(target.as_str())) {
-            let got = record.target.clone().unwrap_or_else(|| "no target".into());
-            return Err((
-                R::TargetMismatch,
-                join(&[&units(&format!("asked for {target}, got ")), got.units()]),
-            ));
-        }
+    if let Some(target) = &b.target
+        && record.target.as_ref() != Some(&JsString::from(target.as_str()))
+    {
+        let got = record.target.clone().unwrap_or_else(|| "no target".into());
+        return Err((
+            R::TargetMismatch,
+            join(&[&units(&format!("asked for {target}, got ")), got.units()]),
+        ));
     }
     if b.dirty || opts.dirty_now == Some(true) {
         return refuse(R::SourceDirty, "the project had uncommitted build inputs");
@@ -202,7 +202,7 @@ fn admit_evidence(
         let Some(measured) = opts.artifact_sha256.as_deref().filter(|v| is_sha256(v)) else {
             return refuse(R::ArtifactMissing, "nobody measured the artifact that ran");
         };
-        if record.artifact_sha256 != Some(built.into()) || measured != built {
+        if record.artifact_sha256.as_ref() != Some(&built.into()) || measured != built {
             return refuse(
                 R::ArtifactMismatch,
                 "the artifact that ran is not the artifact built",
@@ -266,17 +266,16 @@ fn admit_sessions(ticket: &EvidenceTicket, record: &ProducerEvidence) -> Result<
         if let Some(count) = record
             .session_count
             .filter(|&n| is_safe_count(n) && n > 0.0)
+            && (s.index < 1.0 || s.index > count)
         {
-            if s.index < 1.0 || s.index > count {
-                return refuse(
-                    R::SessionMismatch,
-                    format!(
-                        "the record carries session {index} of a game it says holds {}",
-                        number_to_string(count)
-                    )
-                    .as_str(),
-                );
-            }
+            return refuse(
+                R::SessionMismatch,
+                format!(
+                    "the record carries session {index} of a game it says holds {}",
+                    number_to_string(count)
+                )
+                .as_str(),
+            );
         }
     }
     for s in sessions {
