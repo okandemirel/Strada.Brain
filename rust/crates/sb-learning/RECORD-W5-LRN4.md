@@ -86,3 +86,14 @@ The other methods are synchronous in both.
   such as `""` and `__proto__`, lone surrogates, zero, negative, fractional and NaN settings,
   malformed replies and stored actions, chains that run chains, repeated `start`) replay equal,
   except for the lone surrogates replaced as listed under Shapes.
+
+## Gates
+
+On Linux with Node 26.15.0 and `npm ci` run under it, after merging `origin/feat/rust-port`:
+
+- `cargo fmt --all --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo test --workspace`: 7292 passed, 0 failed, 11 ignored.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+Not done: the tests were not run on macOS. No case of this unit depends on the file system.
