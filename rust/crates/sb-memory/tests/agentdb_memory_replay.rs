@@ -321,7 +321,12 @@ impl AgentStore for Noted {
         self.store.dimensions()
     }
     fn hnsw_stats(&self) -> Result<Option<HnswStats>, AppError> {
-        self.store.hnsw_stats()
+        // The measured time is the machine's: above 10 ms the memory calls the index unhealthy.
+        let stats = self.store.hnsw_stats()?;
+        Ok(stats.map(|stats| HnswStats {
+            avg_search_time_ms: 0.0,
+            ..stats
+        }))
     }
 }
 
