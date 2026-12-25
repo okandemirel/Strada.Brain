@@ -3,7 +3,7 @@
 // Test code may unwrap.
 #![allow(clippy::unwrap_used)]
 
-use std::time::Instant;
+use std::time::Duration;
 
 use sb_extensions::skills::skill_import_scan::{
     HashedSkillTree, find_outside_imports, find_outside_package_targets, is_skill_code_file,
@@ -11,6 +11,26 @@ use sb_extensions::skills::skill_import_scan::{
 };
 
 const ROOT: &str = "/proj/skills/deploy";
+
+/// What this thread has computed so far: a loaded machine makes it wait, which the scan is not to blame for.
+#[cfg(unix)]
+fn computed() -> Duration {
+    let mut t = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    #[allow(unsafe_code)]
+    // SAFETY: `t` is a valid place for the answer.
+    let done = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &raw mut t) };
+    assert_eq!(done, 0);
+    Duration::new(t.tv_sec.try_into().unwrap(), t.tv_nsec.try_into().unwrap())
+}
+
+/// The time of day where the thread's own is not at hand.
+#[cfg(not(unix))]
+fn computed() -> Duration {
+    std::time::UNIX_EPOCH.elapsed().unwrap()
+}
 
 fn join(rel: &str) -> String {
     format!("{ROOT}/{rel}")
@@ -295,7 +315,7 @@ fn reads_comments_between_keyword_and_specifier() {
 
 #[test]
 fn stays_linear_on_nested_looking_comments() {
-    let started = Instant::now();
+    let started = computed();
     expect(
         scan(&format!("{}\n", "require <!--".repeat(100_000))),
         &[AS_VALUE],
@@ -309,7 +329,7 @@ fn stays_linear_on_nested_looking_comments() {
         &[],
     );
     expect(scan(&format!("{}\n", "import //".repeat(100_000))), &[]);
-    let took = started.elapsed();
+    let took = computed().saturating_sub(started);
     assert!(took.as_millis() < 5_000, "{took:?}");
 }
 

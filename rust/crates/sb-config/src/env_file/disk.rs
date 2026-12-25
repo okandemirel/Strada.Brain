@@ -94,7 +94,12 @@ pub(super) fn write_file(file: &str, content: &str) -> Ready<Result<(), WriteErr
 }
 
 pub(super) fn rename(from: &str, to: &str) -> Ready<io::Result<()>> {
-    ready(fs::rename(from, to))
+    let renamed = fs::rename(from, to);
+    #[cfg(feature = "test-hooks")]
+    if renamed.is_ok() {
+        super::hooks::renamed(from);
+    }
+    ready(renamed)
 }
 
 pub(super) fn link(from: &str, to: &str) -> Ready<io::Result<()>> {

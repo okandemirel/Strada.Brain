@@ -1,0 +1,216 @@
+//! The process's own terminal: `console`, `process.stdout` and a `readline.Interface` over
+//! standard input. The terminal keeps its line discipline, so editing is what it offers.
+
+use std::cell::{Cell, RefCell};
+use std::io::{Read, Write};
+use std::rc::Rc;
+
+use sb_rt::{date_now, set_immediate, start};
+use tokio::sync::mpsc;
+
+use super::repl::{Readline, ReadlineEvents, Terminal};
+
+fn print(out: &mut impl Write, text: &str) {
+    // A closed pipe takes nothing; `console` ignores that too.
+    let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
+}
+
+/// The terminal of this process.
+pub struct StdTerminal;
+
+struct Interface {
+    prompt: RefCell<String>,
+    closed: Cell<bool>,
+    events: ReadlineEvents,
+}
+
+impl Interface {
+    fn shut(&self) {
+        if !self.closed.replace(true) {
+            (self.events.close)();
+        }
+    }
+}
+
+struct Handle(Rc<Interface>);
+
+impl Readline for Handle {
+    fn close(&self) {
+        self.0.shut();
+    }
+
+    fn prompt(&self) {
+        if !self.0.closed.get() {
+            print(&mut std::io::stdout(), &self.0.prompt.borrow());
+        }
+    }
+
+    fn set_prompt(&self, prompt: &str) {
+        prompt.clone_into(&mut self.0.prompt.borrow_mut());
+    }
+}
+
+/// `crlfDelay`: how long after a `\r` a `\n` still belongs to it, in milliseconds.
+const CRLF_DELAY: f64 = 100.0;
+
+/// What ends a line, besides `\r\n`.
+const ENDS: [char; 4] = ['\n', '\r', '\u{2028}', '\u{2029}'];
+
+/// The lines of a stream of bytes, ended where `readline` ends them.
+#[derive(Default)]
+struct Lines {
+    /// A character that was cut at the end of a chunk.
+    cut: Vec<u8>,
+    /// The line that has not ended yet.
+    line: String,
+    /// When a chunk last ended with a `\r`.
+    returned_at: Option<f64>,
+}
+
+impl Lines {
+    /// The lines that `chunk`, read at `now`, ends.
+    fn take(&mut self, chunk: &[u8], now: f64) -> Vec<String> {
+        self.cut.extend_from_slice(chunk);
+        let mut text = String::new();
+        let mut rest = Vec::new();
+        for part in self.cut.utf8_chunks() {
+            text.push_str(part.valid());
+            let bad = part.invalid();
+            if std::str::from_utf8(bad).is_err_and(|e| e.error_len().is_none()) {
+                rest = bad.to_vec();
+            } else if !bad.is_empty() {
+                text.push(char::REPLACEMENT_CHARACTER);
+            }
+        }
+        self.cut = rest;
+
+        let mut text = text.as_str();
+        if self.returned_at.is_some_and(|at| now - at <= CRLF_DELAY) {
+            text = text.strip_prefix('\n').unwrap_or(text);
+            self.returned_at = None;
+        }
+        if text.ends_with('\r') {
+            self.returned_at = Some(now);
+        }
+        let mut lines = Vec::new();
+        let mut after_return = false;
+        for part in text.split_inclusive(ENDS) {
+            // The `\n` of a `\r\n`.
+            if !(after_return && part == "\n") {
+                self.line.push_str(part.trim_end_matches(ENDS));
+                if part.ends_with(ENDS) {
+                    lines.push(std::mem::take(&mut self.line));
+                }
+            }
+            after_return = part.ends_with('\r');
+        }
+        lines
+    }
+}
+
+/// Reads standard input on a thread of its own; an empty chunk says it ended.
+fn read_stdin() -> mpsc::UnboundedReceiver<Vec<u8>> {
+    let (send, receive) = mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        let mut chunk = [0_u8; 65536];
+        loop {
+            let read = match std::io::stdin().read(&mut chunk) {
+                Ok(read) => read,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => 0,
+            };
+            let bytes = chunk.get(..read).unwrap_or_default().to_vec();
+            if send.send(bytes).is_err() || read == 0 {
+                break;
+            }
+        }
+    });
+    receive
+}
+
+impl Terminal for StdTerminal {
+    fn log(&self, text: &str) {
+        print(&mut std::io::stdout(), &format!("{text}\n"));
+    }
+
+    fn error(&self, text: &str) {
+        print(&mut std::io::stderr(), &format!("{text}\n"));
+    }
+
+    fn write(&self, text: &str) {
+        print(&mut std::io::stdout(), text);
+    }
+
+    fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
+        let interface = Rc::new(Interface {
+            prompt: RefCell::new("> ".to_owned()),
+            closed: Cell::new(false),
+            events,
+        });
+        let reading = interface.clone();
+        let _ = start(async move {
+            let mut input = read_stdin();
+            let mut lines = Lines::default();
+            loop {
+                let chunk = input.recv().await.unwrap_or_default();
+                if reading.closed.get() {
+                    return;
+                }
+                if chunk.is_empty() {
+                    if !lines.line.is_empty() {
+                        (reading.events.line)(std::mem::take(&mut lines.line));
+                    }
+                    reading.shut();
+                    return;
+                }
+                // A line that closes the interface does not hold back the rest of its chunk.
+                for line in lines.take(&chunk, date_now()) {
+                    (reading.events.line)(line);
+                }
+                // The next chunk, or the end, is another turn of the loop.
+                set_immediate().await;
+            }
+        });
+        Rc::new(Handle(interface))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lines of chunks read at the times given, then what is left without an end.
+    fn read(chunks: &[(f64, &[u8])]) -> (Vec<String>, String) {
+        let mut lines = Lines::default();
+        let ended = chunks
+            .iter()
+            .flat_map(|(now, chunk)| lines.take(chunk, *now))
+            .collect();
+        (ended, lines.line)
+    }
+
+    // What Node's `readline` emits for the same chunks over a pipe.
+    #[test]
+    fn a_return_ends_a_line_at_once_and_takes_a_newline_that_follows_soon() {
+        let mut lines = Lines::default();
+        assert_eq!(lines.take(b"a\r", 0.0), ["a"]);
+        assert_eq!(lines.take(b"\nb\r\nc\r", 100.0), ["b", "c"]);
+        assert_eq!(lines.take(b"\nd\n", 201.0), ["", "d"]);
+        assert_eq!(lines.take(b"e\r", 300.0), ["e"]);
+        assert_eq!(lines.take(b"\r\nk\n", 350.0), ["", "k"]);
+    }
+
+    #[test]
+    fn every_line_end_of_readline_ends_a_line() {
+        let (ended, left) = read(&[(0.0, "e\rf\u{2028}g\u{2029}\n\r\rz".as_bytes())]);
+        assert_eq!(ended, ["e", "f", "g", "", "", ""]);
+        assert_eq!(left, "z");
+    }
+
+    #[test]
+    fn a_character_cut_between_chunks_is_whole_and_one_cut_by_the_end_is_dropped() {
+        let (ended, left) = read(&[(0.0, b"q\xff\xe2\x82"), (200.0, b"\xacw\nz\xe2\x82")]);
+        assert_eq!(ended, ["q\u{fffd}\u{20ac}w"]);
+        assert_eq!(left, "z");
+    }
+}

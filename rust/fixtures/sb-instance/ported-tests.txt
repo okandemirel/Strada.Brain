@@ -1,0 +1,72 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/core/daemon-dashboard-client.test.ts
+connects to loopback when the dashboard binds a wildcard address	daemon_dashboard_client_test::connects_to_loopback_when_the_dashboard_binds_a_wildcard_address
+uses a concrete bind address as is, bracketing IPv6	daemon_dashboard_client_test::uses_a_concrete_bind_address_as_is_bracketing_ipv6
+refuses when the dashboard is disabled, rather than guessing a daemon state	daemon_dashboard_client_test::refuses_when_the_dashboard_is_disabled_rather_than_guessing_a_daemon_state
+sends the configured dashboard token as a bearer, and none when unset	daemon_dashboard_client_test::sends_the_configured_dashboard_token_as_a_bearer_and_none_when_unset
+posts JSON to the URL the credential names, with the token in its header only, and the dashboard bearer when set	daemon_dashboard_client_test::posts_json_to_the_url_the_credential_names_with_the_token_in_its_header_only
+keeps a refusal's JSON body, so a 409 or 404 can say more than its error line	daemon_dashboard_client_test::keeps_a_refusals_json_body_so_a_409_or_404_can_say_more_than_its_error_line
+reads a job from the same runtime through the read gates: the bearer, never the operator token	daemon_dashboard_client_test::reads_a_job_from_the_same_runtime_through_the_read_gates
+never sends its tokens through the environment's proxy, whatever host the credential names	left: the direct agent is the default transport, which this crate takes as an argument (no allowed crate has a direct client); belongs to the unit that wires it
+names the file and what its absence can mean	daemon_dashboard_client_test::names_the_file_and_what_its_absence_can_mean
+refuses a credential it cannot read or use	daemon_dashboard_client_test::refuses_a_credential_it_cannot_read_or_use
+
+# src/core/operator-credential.test.ts
+sits beside the install's runtime lock under the config root, keyed the same way	operator_credential_test::sits_beside_the_installs_runtime_lock_under_the_config_root_keyed_the_same_way
+writes a credential only this OS user can read, and reads it back	operator_credential_test::writes_a_credential_only_this_os_user_can_read_and_reads_it_back
+tells a missing file from an unreadable or a malformed one	operator_credential_test::tells_a_missing_file_from_an_unreadable_or_a_malformed_one
+removes the file this run wrote, and leaves one another run has replaced	operator_credential_test::removes_the_file_this_run_wrote_and_leaves_one_another_run_has_replaced
+makes a new random token every run	operator_credential_test::makes_a_new_random_token_every_run
+
+# src/core/runtime-lifecycle.test.ts
+filters matching runtime processes by install root and excludes the current pid	runtime_lifecycle_test::filters_matching_runtime_processes_by_install_root_and_excludes_the_current_pid
+is found through the runtime lock	runtime_lifecycle_test::is_found_through_the_runtime_lock
+is listed once when the scan found it too	runtime_lifecycle_test::is_listed_once_when_the_scan_found_it_too
+is not offered for signalling when it runs on another host or in another container, or is this process	runtime_lifecycle_test::is_not_offered_for_signalling_when_it_runs_on_another_host_or_in_another_container_or_is_this_process
+is not offered for signalling when the process at its pid is not the one that wrote the lock	runtime_lifecycle_test::is_not_offered_for_signalling_when_the_process_at_its_pid_is_not_the_one_that_wrote_the_lock
+a live runtime that chdir'd to its config root is found and stopped, whatever language its user speaks	runtime_lifecycle_test::a_live_runtime_that_chdird_to_its_config_root_is_found_and_stopped_whatever_language_its_user_speaks
+a lock whose pid now belongs to an unrelated process is never offered for signalling	runtime_lifecycle_test::a_lock_whose_pid_now_belongs_to_an_unrelated_process_is_never_offered_for_signalling
+says nothing when there is no holder, or one kill and restart will stop	runtime_lifecycle_test::says_nothing_when_there_is_no_holder_or_one_kill_and_restart_will_stop
+names the pid, why it is left alone, and the lock file to remove	runtime_lifecycle_test::names_the_pid_why_it_is_left_alone_and_the_lock_file_to_remove
+sends the operator to where a holder in another container or host runs	runtime_lifecycle_test::sends_the_operator_to_where_a_holder_in_another_container_or_host_runs
+infers channel from runtime command	runtime_lifecycle_test::infers_channel_from_runtime_command
+falls back to default channel for invalid --channel values	runtime_lifecycle_test::falls_back_to_default_channel_for_invalid_channel_values
+detects when a TCP port is busy	runtime_lifecycle_test::detects_when_a_tcp_port_is_busy
+waits for the web ports on restart for every spec that includes web (COR-25)	runtime_lifecycle_test::waits_for_the_web_ports_on_restart_for_every_spec_that_includes_web
+gracefully stops running runtime processes	runtime_lifecycle_test::gracefully_stops_running_runtime_processes
+gives a runtime its whole graceful-shutdown budget before SIGKILL (COR-5)	runtime_lifecycle_test::gives_a_runtime_its_whole_graceful_shutdown_budget_before_sigkill
+
+# src/core/runtime-lock.test.ts
+acquires cleanly on an empty install	runtime_lock_test::acquires_cleanly_on_an_empty_install
+refuses when a LIVE foreign process holds the lock	runtime_lock_test::refuses_when_a_live_foreign_process_holds_the_lock
+takes over a STALE lock whose pid is gone (SIGKILLed predecessor)	runtime_lock_test::takes_over_a_stale_lock_whose_pid_is_gone
+treats a corrupt lock file as stale instead of wedging startup	runtime_lock_test::treats_a_corrupt_lock_file_as_stale_instead_of_wedging_startup
+a delayed stale-lock removal cannot delete a fresh claim (COR-6)	runtime_lock_test::a_delayed_stale_lock_removal_cannot_delete_a_fresh_claim
+a claim is published whole, never as an empty file another starter could call stale (COR-6)	runtime_lock_test::a_claim_is_published_whole_never_as_an_empty_file_another_starter_could_call_stale
+release is idempotent and never clobbers a successor's claim	runtime_lock_test::release_is_idempotent_and_never_clobbers_a_successors_claim
+starts from a read-only install root (EROFS): the lock lives under the config root	runtime_lock_test::starts_from_a_read_only_install_root_erofs_the_lock_lives_under_the_config_root
+starts from a root-owned install root (EACCES)	runtime_lock_test::starts_from_a_root_owned_install_root_eacces
+mirrors the claim at the legacy path when the install root is writable, and releases both	runtime_lock_test::mirrors_the_claim_at_the_legacy_path_when_the_install_root_is_writable_and_releases_both
+a live legacy lock still blocks a second instance, and nothing is claimed	runtime_lock_test::a_live_legacy_lock_still_blocks_a_second_instance_and_nothing_is_claimed
+a live legacy lock blocks even when the install root is read-only	runtime_lock_test::a_live_legacy_lock_blocks_even_when_the_install_root_is_read_only
+two new-style starters exclude each other through the config-root lock	runtime_lock_test::two_new_style_starters_exclude_each_other_through_the_config_root_lock
+refuses a live lock that another container wrote with this process's own pid	runtime_lock_test::refuses_a_live_lock_that_another_container_wrote_with_this_processs_own_pid
+refuses that container's lock at the legacy path too	runtime_lock_test::refuses_that_containers_lock_at_the_legacy_path_too
+refuses a live lock from another host, whatever its pid looks like here	runtime_lock_test::refuses_a_live_lock_from_another_host_whatever_its_pid_looks_like_here
+takes over a foreign lock once its owner stopped refreshing it (a crashed container restarting)	runtime_lock_test::takes_over_a_foreign_lock_once_its_owner_stopped_refreshing_it
+takes over its own pid's lock in its own namespace when this process did not write it	runtime_lock_test::takes_over_its_own_pids_lock_in_its_own_namespace_when_this_process_did_not_write_it
+the holder keeps its locks fresh, so a starter elsewhere can tell it from a crashed one	runtime_lock_test::the_holder_keeps_its_locks_fresh_so_a_starter_elsewhere_can_tell_it_from_a_crashed_one
+is known on Linux by its start counted from boot, which a clock step does not move	runtime_lock_test::is_known_on_linux_by_its_start_counted_from_boot_which_a_clock_step_does_not_move
+three starters on one stale lock yield one runtime, even while a removal leaves the path vacant	runtime_lock_test::three_starters_on_one_stale_lock_yield_one_runtime_even_while_a_removal_leaves_the_path_vacant
+a takeover that a crashed starter left unfinished is refused, never broken	runtime_lock_test::a_takeover_that_a_crashed_starter_left_unfinished_is_refused_never_broken
+
+# src/core/shutdown-exit-code.test.ts
+a fatal error exits non-zero even when cleanup succeeded, so Restart=on-failure restarts the unit	exit_and_mode_test::a_fatal_error_exits_non_zero_even_when_cleanup_succeeded
+an ordinary signal shutdown still exits clean; a failed cleanup is 1 either way (guard)	exit_and_mode_test::an_ordinary_signal_shutdown_still_exits_clean_a_failed_cleanup_is_1_either_way
+
+# src/tests/unit/daemon-mode.test.ts
+daemon autonomy is DEFAULT-ON, cli included (it is the product, not a mode)	exit_and_mode_test::daemon_autonomy_is_default_on_cli_included
+STRADA_DAEMON_ENABLED=false is the explicit opt-out	exit_and_mode_test::strada_daemon_enabled_false_is_the_explicit_opt_out
+explicit --daemon flag overrides even the opt-out	exit_and_mode_test::explicit_daemon_flag_overrides_even_the_opt_out

@@ -25,6 +25,7 @@ pub fn reason(e: &io::Error) -> String {
         (libc::ENOENT, "ENOENT: no such file or directory"),
         (libc::ENOMEM, "ENOMEM: not enough memory"),
         (libc::ENOSPC, "ENOSPC: no space left on device"),
+        (libc::ENOSYS, "ENOSYS: function not implemented"),
         (libc::ENOTEMPTY, "ENOTEMPTY: directory not empty"),
         (libc::ENOTDIR, "ENOTDIR: not a directory"),
         (libc::ENOTSUP, "ENOTSUP: operation not supported on socket"),
@@ -73,6 +74,25 @@ pub fn make_dirs(dir: &Path) -> io::Result<()> {
 /// `/proc` the parent is there and the child cannot be made.
 #[cfg(unix)]
 pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
+    walk(dir, mode, false).map_err(|(error, _)| error)
+}
+
+/// `mkdir(dir, { recursive: true, mode })` of `fs/promises`, Node's `MKDirpAsync`. Its error
+/// names the directory it stopped at, and a parent that is a link to nothing is `ENOTDIR`.
+#[cfg(unix)]
+pub fn make_dirs_promised(dir: &str, mode: u32) -> Result<(), (io::Error, String)> {
+    walk(Path::new(dir), mode, true)
+        .map_err(|(error, at)| (error, String::from_utf8_lossy(&at).into_owned()))
+}
+
+#[cfg(not(unix))]
+pub fn make_dirs_promised(dir: &str, _mode: u32) -> Result<(), (io::Error, String)> {
+    make_dirs(Path::new(dir)).map_err(|error| (error, dir.to_owned()))
+}
+
+/// The error comes with the directory it is about.
+#[cfg(unix)]
+fn walk(dir: &Path, mode: u32, promised: bool) -> Result<(), (io::Error, Vec<u8>)> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::DirBuilderExt;
@@ -87,14 +107,16 @@ pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
             continue;
         };
         match error.raw_os_error() {
-            Some(libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM) => return Err(error),
+            Some(libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM) => {
+                return Err((error, next));
+            }
             Some(libc::ENOENT) => {
                 let parent = next.iter().rposition(|b| *b == b'/');
                 let parent = parent.and_then(|at| next.get(..at)).map(<[u8]>::to_vec);
                 match parent {
                     Some(parent) => {
                         if asked.contains(&next) {
-                            return Err(error);
+                            return Err((error, next));
                         }
                         asked.push(next.clone());
                         pending.push(next);
@@ -107,18 +129,15 @@ pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
             }
             _ => {}
         }
-        match std::fs::metadata(next_path) {
-            Ok(found) if !found.is_dir() => {
-                let in_a_parent = error.raw_os_error() == Some(libc::EEXIST) && !pending.is_empty();
-                return Err(errno(if in_a_parent {
-                    libc::ENOTDIR
-                } else {
-                    libc::EEXIST
-                }));
-            }
-            Ok(_) => {}
-            Err(stat) => return Err(stat),
-        }
+        let in_a_parent = error.raw_os_error() == Some(libc::EEXIST) && !pending.is_empty();
+        let refused = match std::fs::metadata(next_path) {
+            Ok(found) if found.is_dir() => continue,
+            Ok(_) if in_a_parent => errno(libc::ENOTDIR),
+            Ok(_) => errno(libc::EEXIST),
+            Err(_) if in_a_parent && promised => errno(libc::ENOTDIR),
+            Err(stat) => stat,
+        };
+        return Err((refused, next));
     }
     Ok(())
 }
@@ -126,6 +145,46 @@ pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
 #[cfg(not(unix))]
 pub fn make_dirs(dir: &Path) -> io::Result<()> {
     std::fs::create_dir_all(dir)
+}
+
+/// `fsp.mkdir(dir, { recursive: true })`, or its failure and the folder it stopped at, which the
+/// synchronous call does not name; a link to nothing on the way is not a folder.
+#[cfg(unix)]
+pub fn make_dirs_async(dir: &str) -> Result<(), (io::Error, &str)> {
+    let mut pending = vec![dir];
+    // Those whose parent has been asked for: under `/proc` it is there and the child is not made.
+    let mut asked: Vec<&str> = Vec::new();
+    while let Some(next) = pending.pop() {
+        let Err(e) = std::fs::create_dir(next) else {
+            continue;
+        };
+        let stopped = |code: i32| Err((io::Error::from_raw_os_error(code), next));
+        let code = e.raw_os_error().unwrap_or_default();
+        match code {
+            libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM => return stopped(code),
+            libc::ENOENT if asked.contains(&next) => return stopped(code),
+            libc::ENOENT => {
+                asked.push(next);
+                if let Some((up, _)) = next.rsplit_once('/') {
+                    pending.extend([next, up]);
+                }
+                continue;
+            }
+            _ => {}
+        }
+        match std::fs::metadata(next) {
+            Ok(found) if found.is_dir() => {}
+            _ if code == libc::EEXIST && !pending.is_empty() => return stopped(libc::ENOTDIR),
+            Ok(_) => return stopped(libc::EEXIST),
+            Err(e) => return stopped(e.raw_os_error().unwrap_or_default()),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub fn make_dirs_async(dir: &str) -> Result<(), (io::Error, &str)> {
+    std::fs::create_dir_all(dir).map_err(|e| (e, dir))
 }
 
 #[cfg(all(test, unix))]
@@ -139,5 +198,6 @@ mod tests {
         let reason = |code| super::reason(&io::Error::from_raw_os_error(code));
         assert_eq!(reason(libc::EPERM), "EPERM: operation not permitted");
         assert_eq!(reason(libc::EACCES), "EACCES: permission denied");
+        assert_eq!(reason(libc::ENOSYS), "ENOSYS: function not implemented");
     }
 }

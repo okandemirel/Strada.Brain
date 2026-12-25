@@ -1,3 +1,4 @@
+pub mod agentdb_adapter;
 pub mod agentdb_memory;
 pub mod agentdb_retrieval;
 pub mod agentdb_sqlite;
@@ -6,8 +7,9 @@ pub mod agentdb_time;
 pub mod agentdb_vector;
 pub mod consolidation_engine;
 pub mod consolidation_types;
-mod ids;
+pub(crate) mod ids;
 pub mod memory_store;
+pub mod migration;
 pub mod session_summarizer;
 mod store_error;
 pub mod task_execution_store;

@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use sb_log::node_fs::{make_dirs_with_mode, reason};
+use sb_log::node_fs::{make_dirs_async, make_dirs_with_mode, reason};
 
 fn code(path: &str) -> String {
     match make_dirs_with_mode(Path::new(path), 0o700) {
@@ -45,4 +45,45 @@ fn a_parent_that_exists_and_takes_no_folder_ends_with_enoent() {
     assert_eq!(code("/proc/nope/x"), "ENOENT");
     assert_eq!(code("/proc/nope/x/y"), "ENOENT");
     assert_eq!(code("/proc/self/nope/x"), "ENOENT");
+}
+
+/// `mkdir(path, { recursive: true })` of `fs/promises`, which names the folder it stopped at.
+#[test]
+fn the_asynchronous_call_names_where_it_stopped() {
+    let dir = std::env::temp_dir().join(format!("sb-log-mkdirp-async-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).expect("a folder");
+    let at = |name: &str| format!("{}/{name}", dir.display());
+    fs::write(at("f"), "").expect("a file");
+    symlink("nowhere", at("dangle")).expect("a link");
+    symlink("loop", at("loop")).expect("a link");
+
+    for (path, refused) in [
+        ("f", Some(("EEXIST", "f"))),
+        ("f/a/b", Some(("ENOTDIR", "f/a/b"))),
+        ("dangle", Some(("ENOENT", "dangle"))),
+        ("dangle/a/b", Some(("ENOTDIR", "dangle"))),
+        ("loop", Some(("ELOOP", "loop"))),
+        ("loop/a", Some(("ELOOP", "loop/a"))),
+        ("x/y/z", None),
+    ] {
+        let path = at(path);
+        let stopped = make_dirs_async(&path).err().map(|(e, stopped)| {
+            let code = reason(&e).split(':').next().unwrap_or_default().to_owned();
+            (code, stopped.to_owned())
+        });
+        let refused = refused.map(|(code, stopped)| (code.to_owned(), at(stopped)));
+        assert_eq!(stopped, refused);
+    }
+    fs::remove_dir_all(&dir).expect("removed");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_asynchronous_call_ends_under_proc() {
+    for path in ["/proc/nope", "/proc/nope/x/y"] {
+        let (e, stopped) = make_dirs_async(path).expect_err("refused");
+        assert_eq!(reason(&e), "ENOENT: no such file or directory");
+        assert_eq!(stopped, "/proc/nope");
+    }
 }

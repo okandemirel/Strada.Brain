@@ -73,6 +73,14 @@ pub trait IAIProvider {
         None
     }
 
+    /// `provider.disableThinking = on`, on a provider that declares the property.
+    fn set_disable_thinking(&self, _on: bool) {}
+
+    /// `providerCount`, which only a fallback chain has.
+    fn provider_count(&self) -> Option<usize> {
+        None
+    }
+
     /// The provider as a streaming one, when it has `chatStream`.
     fn as_streaming(self: Rc<Self>) -> Option<Rc<dyn IStreamingProvider>> {
         None

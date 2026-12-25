@@ -1,0 +1,3 @@
+{"unit":"sb-instance/ports","cases":[
+{"name":"probe 2","op":"probe","in":{"port":-1000,"host":""},"ok":false}
+]}
