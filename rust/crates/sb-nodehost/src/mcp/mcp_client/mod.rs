@@ -3,6 +3,7 @@
 
 mod names;
 mod process;
+mod result_schemas;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -180,36 +181,25 @@ fn object_of(value: &serde_json::Value) -> Object {
     }
 }
 
-/// The `ZodError` of a tool whose `inputSchema.type` is not `"object"`.
-fn input_type_error(index: usize) -> String {
-    format!(
-        "[\n  {{\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"object\"\n    ],\n    \"path\": [\n      \"tools\",\n      {index},\n      \"inputSchema\",\n      \"type\"\n    ],\n    \"message\": \"Invalid input: expected \\\"object\\\"\"\n  }}\n]"
-    )
-}
-
 /// `ListToolsResultSchema`, and `cacheToolMetadata`.
 fn listed_tools(
     result: &serde_json::Value,
     schemas: Option<&Rc<dyn OutputSchemas>>,
 ) -> Result<Vec<Listed>, String> {
-    let invalid = || mcp_error(-32602, "Invalid tools/list result");
+    result_schemas::check_list_result(result)?;
     let tools = result
         .get("tools")
         .and_then(serde_json::Value::as_array)
-        .ok_or_else(invalid)?;
+        .map(Vec::as_slice)
+        .unwrap_or_default();
     let mut out = Vec::new();
-    for (index, tool) in tools.iter().enumerate() {
+    for tool in tools {
+        let member = |key: &str| tool.get(key).filter(|s| s.is_object());
         let name = tool
             .get("name")
             .and_then(serde_json::Value::as_str)
-            .ok_or_else(invalid)?;
-        let schema = tool
-            .get("inputSchema")
-            .filter(|s| s.is_object())
-            .ok_or_else(invalid)?;
-        if schema.get("type").and_then(serde_json::Value::as_str) != Some("object") {
-            return Err(input_type_error(index));
-        }
+            .unwrap_or_default();
+        let schema = member("inputSchema");
         let output = tool.get("outputSchema").filter(|s| s.is_object());
         out.push(Listed {
             name: name.to_owned(),
@@ -217,7 +207,7 @@ fn listed_tools(
                 .get("description")
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned),
-            input_schema: object_of(schema),
+            input_schema: schema.map(object_of).unwrap_or_default(),
             validator: None,
             output_schema: output.map(object_of),
             task_required: tool
@@ -261,26 +251,13 @@ fn render_content(content: &[serde_json::Value]) -> String {
 
 /// The content and `isError` of a `CallToolResult`, as its schema reads them.
 fn call_result(result: &serde_json::Value) -> Result<(Vec<serde_json::Value>, bool), String> {
-    let invalid = || mcp_error(-32602, "Invalid tools/call result");
-    let content = match result.get("content") {
-        None => Vec::new(),
-        Some(serde_json::Value::Array(content)) => content.clone(),
-        Some(_) => return Err(invalid()),
-    };
-    let known = ["text", "image", "audio", "resource_link", "resource"];
-    if content.iter().any(|block| {
-        !block
-            .get("type")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|t| known.contains(&t))
-    }) {
-        return Err(invalid());
-    }
-    let is_error = match result.get("isError") {
-        None => false,
-        Some(serde_json::Value::Bool(b)) => *b,
-        Some(_) => return Err(invalid()),
-    };
+    result_schemas::check_call_result(result)?;
+    let content = result
+        .get("content")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let is_error = result.get("isError") == Some(&serde_json::Value::Bool(true));
     Ok((content, is_error))
 }
 

@@ -214,8 +214,18 @@ fn outgoing(item: &TxJsonRpcMessage<RoleClient>) -> Option<Vec<u8>> {
     {
         // A progress token nobody asked for.
         params.remove("_meta");
+        if let Some(arguments) = params.shift_remove("arguments") {
+            params.insert("arguments".to_owned(), arguments);
+        }
         if params.is_empty() && method.as_deref() != Some("initialize") {
             message.as_object_mut()?.remove("params");
+        }
+    }
+    // The SDK writes `{ ...request, jsonrpc, id }`: the same bytes go to the server.
+    let members = message.as_object_mut()?;
+    for key in ["jsonrpc", "id"] {
+        if let Some(value) = members.shift_remove(key) {
+            members.insert(key.to_owned(), value);
         }
     }
     let mut line = serde_json::to_vec(&message).ok()?;
@@ -231,7 +241,9 @@ impl Wire {
             serde_json::Value::String(s) => s.clone(),
             other => other.to_string(),
         });
-        if let (Some(id), Some(result)) = (id, message.get_mut("result")) {
+        // A result that is no object is no message to the SDK either.
+        if let (Some(id), Some(result)) = (id, message.get_mut("result").filter(|r| r.is_object()))
+        {
             let mut shared = lock(&self.shared);
             match result
                 .get("protocolVersion")
