@@ -38,6 +38,7 @@ pub mod vault_graph_explore_tool;
 pub mod vault_init_tool;
 pub mod vault_not_found;
 pub mod vault_search_tool;
+mod vault_shared;
 pub mod vault_status_tool;
 pub mod vault_sync_tool;
 pub mod vault_write_note_tool;
