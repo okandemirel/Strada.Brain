@@ -87,3 +87,4 @@ The file calls are done at the call, and each answers a turn of the event loop l
 - The order around `await import("node:...")` is compared, not its microtask count.
 - `sb_net`'s `Response::text()` cuts one byte order mark where undici cuts two. `transcribe`
   cuts the second itself; the error text of a refused request keeps it.
+- End: Fri Dec 25 17:03:23 UTC 2026
