@@ -72,8 +72,7 @@ fn run(case: &Case) -> Value {
             ])
         }
         "nodes" => {
-            let nodes: Vec<SettledNode> =
-                args[0].as_array().unwrap().iter().map(node).collect();
+            let nodes: Vec<SettledNode> = args[0].as_array().unwrap().iter().map(node).collect();
             integrity(run_integrity_of_nodes(&nodes, opt_num(args.get(1))))
         }
         "run" => {
@@ -126,11 +125,9 @@ fn learning(steps: &[Value]) -> Value {
         match str_of(a(0)).as_str() {
             "done" => m.record_reflection_done(),
             "override" => m.record_reflection_override(),
-            "consensus" => m.record_consensus_result(
-                a(1).as_bool().unwrap(),
-                js_of(a(2)),
-                js_of(a(3)),
-            ),
+            "consensus" => {
+                m.record_consensus_result(a(1).as_bool().unwrap(), js_of(a(2)), js_of(a(3)))
+            }
             "outcome" => m.record_outcome(a(1).as_bool().unwrap(), num(a(2))),
             _ => set_now(Some(num(a(1)))),
         }
@@ -172,17 +169,19 @@ fn learning(steps: &[Value]) -> Value {
 
 fn matched(input: &Object) -> Value {
     set_now(Some(START));
-    let context = input.get("context").and_then(Value::as_object).map(|c| {
-        TrajectoryReplayContext {
-            project_world_fingerprint: opt_str(c.get("projectWorldFingerprint")),
-            project_world_summary: None,
-            branch_summary: None,
-            verifier_summary: c.get("verifierSummary").and_then(Value::as_str).cloned(),
-            learned_insights: None,
-            phase_telemetry: None,
-            read_from: Object::new(),
-        }
-    });
+    let context =
+        input
+            .get("context")
+            .and_then(Value::as_object)
+            .map(|c| TrajectoryReplayContext {
+                project_world_fingerprint: opt_str(c.get("projectWorldFingerprint")),
+                project_world_summary: None,
+                branch_summary: None,
+                verifier_summary: c.get("verifierSummary").and_then(Value::as_str).cloned(),
+                learned_insights: None,
+                phase_telemetry: None,
+                read_from: Object::new(),
+            });
     let outcome = TrajectoryOutcome {
         success: true,
         final_output: None,

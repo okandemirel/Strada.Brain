@@ -115,10 +115,9 @@ fn maybe(value: Option<impl Into<Value>>) -> Value {
 
 fn block_value(block: &MessageContent) -> Value {
     match block {
-        MessageContent::Text { text } => object(vec![
-            ("type", "text".into()),
-            ("text", text.clone().into()),
-        ]),
+        MessageContent::Text { text } => {
+            object(vec![("type", "text".into()), ("text", text.clone().into())])
+        }
         MessageContent::Image { source } => {
             let source = match source {
                 ImageSource::Base64 { media_type, data } => object(vec![
@@ -126,10 +125,9 @@ fn block_value(block: &MessageContent) -> Value {
                     ("media_type", media_type.as_str().into()),
                     ("data", data.as_str().into()),
                 ]),
-                ImageSource::Url { url } => object(vec![
-                    ("type", "url".into()),
-                    ("url", url.as_str().into()),
-                ]),
+                ImageSource::Url { url } => {
+                    object(vec![("type", "url".into()), ("url", url.as_str().into())])
+                }
             };
             object(vec![("type", "image".into()), ("source", source)])
         }
@@ -159,9 +157,11 @@ fn attachment_value(a: &Attachment) -> Value {
         ("url", maybe(a.url.as_deref())),
         (
             "data",
-            maybe(a.data.as_ref().map(|d| {
-                Value::Array(d.iter().map(|b| Value::Number(f64::from(*b))).collect())
-            })),
+            maybe(
+                a.data.as_ref().map(|d| {
+                    Value::Array(d.iter().map(|b| Value::Number(f64::from(*b))).collect())
+                }),
+            ),
         ),
         ("mimeType", maybe(a.mime_type.as_deref())),
         ("size", maybe(a.size)),
@@ -224,6 +224,9 @@ pub fn task_value(t: &Task) -> Value {
             maybe(t.workspace_policy.map(|p| p.as_str())),
         ),
         ("cancelReason", maybe(t.cancel_reason.map(|r| r.as_str()))),
-        ("supervisorMode", maybe(t.supervisor_mode.map(|m| m.as_str()))),
+        (
+            "supervisorMode",
+            maybe(t.supervisor_mode.map(|m| m.as_str())),
+        ),
     ])
 }

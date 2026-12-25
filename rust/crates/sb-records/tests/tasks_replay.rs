@@ -13,7 +13,9 @@ use rec2_common::*;
 use sb_js::json::{Object, Value};
 use sb_records::host::test_hooks::set_now;
 use sb_records::store_error::StoreError;
-use sb_records::tasks::chat_work_store::{ClosedState, Lineage, Outcome as ChatOutcome, chat_work_store};
+use sb_records::tasks::chat_work_store::{
+    ClosedState, Lineage, Outcome as ChatOutcome, chat_work_store,
+};
 use sb_records::tasks::task_storage::{PruneHistory, TaskStorage};
 use sb_replay::{Outcome, assert_replay};
 use sb_verify::agents::write_judge::{Ledger, TrustKind};
@@ -74,7 +76,11 @@ fn change(ledger: &mut Ledger, c: &Value) {
         union(&mut ledger.created, v);
     }
     ledger.windows += opt_num(c.get("windows")).unwrap_or(0.0) as usize;
-    for pair in c.get("trusted").and_then(Value::as_array).unwrap_or_default() {
+    for pair in c
+        .get("trusted")
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+    {
         let pair = pair.as_array().unwrap();
         let kind = TrustKind::parse(&str_of(&pair[0])).unwrap();
         let count = num(&pair[1]) as usize;
@@ -151,12 +157,9 @@ impl Session {
             "touch" => st.touch(&s(0)).map(done)?,
             "executing" => tasks(st.list_executing()?),
             "byChat" => tasks(st.list_by_chat_id(&s(0), opt_num(Some(a(1))))?),
-            "open" => one(st.find_open_question(
-                &s(0),
-                &s(1),
-                &s(2),
-                [&js_of(a(3)), &js_of(a(4))],
-            )?),
+            "open" => {
+                one(st.find_open_question(&s(0), &s(1), &s(2), [&js_of(a(3)), &js_of(a(4))])?)
+            }
             "active" => tasks(st.list_active_by_chat_id(&s(0))?),
             "recoverable" => tasks(st.list_recoverable(opt_num(Some(a(0))))?),
             "incomplete" => tasks(st.load_incomplete(a(0).as_bool())?),
