@@ -1296,6 +1296,8 @@ name = "sb-retrieval"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "hashlink 0.12.3",
+ "sb-budget",
  "sb-codeintel",
  "sb-contracts",
  "sb-js",
@@ -1303,6 +1305,8 @@ dependencies = [
  "sb-replay",
  "sb-retrieval",
  "sb-rt",
+ "sb-security",
+ "sb-sqlite",
  "sha2",
  "thiserror",
 ]
