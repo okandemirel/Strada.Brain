@@ -187,6 +187,12 @@ fn run(case: &Case) -> Outcome {
 fn every_recorded_scenario_replays_equal() {
     let logs = TempDir::new().expect("a temporary folder");
     create_logger("debug", &logs.join("test.log")).expect("a logger");
-    let file = std::env::var("SB_BROWSER_FIXTURE").unwrap_or_else(|_| "scenarios.json".to_owned());
-    assert_replay(&fixture(&file), run);
+    // `heldout.json` was drawn from another seed after the port was written.
+    for file in ["scenarios.json", "heldout.json"] {
+        assert_replay(&fixture(file), run);
+    }
+    // Other recordings, named by the caller (`SB_SEED=… record.mjs record.ts <file>`).
+    if let Ok(file) = std::env::var("SB_BROWSER_FIXTURE") {
+        assert_replay(&fixture(&file), run);
+    }
 }
