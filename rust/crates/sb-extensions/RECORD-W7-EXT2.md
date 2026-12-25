@@ -32,9 +32,9 @@ Nothing: every function, tool, constant and branch of the listed files has a cou
   original. Test: crates/sb-js/tests/json_worded.rs.
 - sb-extensions: `async-trait` moved from dev-dependencies to dependencies; `pub mod agents;` in
   lib.rs; `pub mod bundled;` in skills/mod.rs.
-
-- After the independent check: sb-js `inspect_js`; sb-proc `host::refused_argument`; sb-log
-  `node_fs::make_dirs_async`, moved there from sb-workspace, which calls it.
+- After the independent check, additive too: sb-js `inspect_js`; sb-proc `host::refused_argument`;
+  sb-log `node_fs::make_dirs_async`. The last has a twin in sb-workspace's fsx.rs, left as it is
+  because it is another unit's file.
 
 ## Collaborators passed in
 
@@ -84,7 +84,6 @@ undici, fetch and DNS; no network), inputs.ts (seeded inputs), record.ts. Node 2
 - cases.json: 1883 cases, all equal.
 - heldout.json: 1620 cases of another seed (SB_SEED=20261225), recorded after the port was written,
   all equal.
-
 - checker.json: 2075 cases of the independent check (checker.ts), written against the original.
 
 Compared: content, isError or what was thrown, the trace of network calls, the arguments of each
@@ -95,7 +94,7 @@ Cases with a time limit run on virtual time.
 Found by replay and repaired: gh and df inherited the operating system's environment instead of
 process.env; the text of a JSON error lost a lone surrogate.
 
-Found by the independent check and repaired, each with a test that fails without it:
+Found by the independent check and repaired, with tests except for the macOS line at the end:
 
 - a refused regular expression and a refused gh argument quoted U+FFFD for a lone surrogate;
 - system_network listed interfaces whose names are numbers in the system's order;
