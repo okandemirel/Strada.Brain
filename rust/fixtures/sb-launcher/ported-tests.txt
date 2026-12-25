@@ -1,0 +1,67 @@
+Tests of the launcher and their counterparts (`it` title, then test binary::function).
+# src/tests/integration/source-launcher.test.ts
+is stale when portal source is newer than the served bundle	launcher_test::is_stale_when_portal_source_is_newer_than_the_served_bundle
+is fresh when the served bundle is newer than all portal source	launcher_test::is_fresh_when_the_served_bundle_is_newer_than_all_portal_source
+treats a missing served bundle as stale	launcher_test::treats_a_missing_served_bundle_as_stale
+is never stale for a packaged install with no portal source dir	launcher_test::is_never_stale_for_a_packaged_install_with_no_portal_source_dir
+respects the STRADA_SKIP_STALE_REBUILD opt-out even when stale	launcher_test::respects_the_strada_skip_stale_rebuild_opt_out_even_when_stale
+installs user-local wrappers and updates the detected zsh profile idempotently	launcher_test::installs_user_local_wrappers_and_updates_the_detected_zsh_profile_idempotently
+left	runs the generated Windows wrappers with a Node path containing a space	waits for Windows (runIf win32): it runs cmd.exe and PowerShell on the written wrappers
+refreshes existing POSIX user-local wrappers without reinstalling shell profile state	launcher_test::refreshes_existing_posix_user_local_wrappers_without_reinstalling_shell_profile_state
+skips wrapper refresh when the current launcher is repo-local	launcher_test::skips_wrapper_refresh_when_the_current_launcher_is_repo_local
+refreshes existing Windows user-local wrappers without rerunning PATH setup	launcher_test::refreshes_existing_windows_user_local_wrappers_without_rerunning_path_setup
+runs repo CLI commands from source and only prepares web launches	launcher_test::runs_repo_cli_commands_from_source_and_only_prepares_web_launches
+uninstalls POSIX wrappers, removes managed profile files, and resets a source checkout with --purge-config	launcher_test::uninstalls_posix_wrappers_removes_managed_profile_files_and_resets_a_source_checkout_with_purge_config
+purges packaged runtime state from STRADA_HOME instead of assuming the install root	launcher_test::purges_packaged_runtime_state_from_strada_home_instead_of_assuming_the_install_root
+resolves relative STRADA_HOME against the original launch cwd during uninstall	launcher_test::resolves_relative_strada_home_against_the_original_launch_cwd_during_uninstall
+uninstalls Windows wrappers and removes the install dir from the user PATH	launcher_test::uninstalls_windows_wrappers_and_removes_the_install_dir_from_the_user_path
+schedules deletion of the active Windows launcher when uninstall runs through the bare command	launcher_test::schedules_deletion_of_the_active_windows_launcher_when_uninstall_runs_through_the_bare_command
+names what it would delete, asks, and deletes nothing on a no	launcher_test::names_what_it_would_delete_asks_and_deletes_nothing_on_a_no
+with --force deletes Strada's state and the .env but never a tracked path or a folder the .env names	launcher_test::with_force_deletes_stradas_state_and_the_env_but_never_a_tracked_path_or_a_folder_the_env_names
+after a no it names the checkout's own posix launcher to rerun with --force	launcher_test::after_a_no_it_names_the_checkouts_own_posix_launcher_to_rerun_with_force
+after a no it names the checkout's own powershell launcher to rerun with --force	launcher_test::after_a_no_it_names_the_checkouts_own_powershell_launcher_to_rerun_with_force
+after a no it names the checkout's own cmd launcher to rerun with --force	launcher_test::after_a_no_it_names_the_checkouts_own_cmd_launcher_to_rerun_with_force
+says nothing was purged, and git's reason, when git cannot say what it tracks	launcher_test::says_nothing_was_purged_and_gits_reason_when_git_cannot_say_what_it_tracks
+keeps tracked files and git metadata that a differently-cased .env value names	launcher_test::keeps_tracked_files_and_git_metadata_that_a_differently_cased_env_value_names
+finds the heartbeat file under the app's STRADA_DAEMON_HEARTBEAT_FILE, and under the old name too	launcher_test::finds_the_heartbeat_file_under_the_apps_strada_daemon_heartbeat_file_and_under_the_old_name_too
+exits non-zero and keeps git's error off the terminal when git cannot answer	launcher_test::exits_non_zero_and_keeps_gits_error_off_the_terminal_when_git_cannot_answer
+false moves the config root to the app home even inside a checkout	launcher_test::false_moves_the_config_root_to_the_app_home_even_inside_a_checkout
+purge-config with an explicit false leaves the checkout alone and clears the app home (darwin)	launcher_test::purge_config_with_an_explicit_false_leaves_the_checkout_alone_and_clears_the_app_home_darwin
+purge-config with an explicit false leaves the checkout alone and clears the app home (win32)	launcher_test::purge_config_with_an_explicit_false_leaves_the_checkout_alone_and_clears_the_app_home_win32
+keeps an explicit false instead of forcing true	launcher_test::keeps_an_explicit_false_instead_of_forcing_true
+forwards SIGTERM to the app and exits with the app's code	launcher_test::processes::forwards_sigterm_to_the_app_and_exits_with_the_apps_code
+does not forward SIGINT (the terminal already sent it to the app) and waits for the app to exit	launcher_test::processes::does_not_forward_sigint_the_terminal_already_sent_it_to_the_app_and_waits_for_the_app_to_exit
+does not forward SIGHUP (the terminal already sent it to the app) and waits for the app to exit	launcher_test::processes::does_not_forward_sighup_the_terminal_already_sent_it_to_the_app_and_waits_for_the_app_to_exit
+dies of the same signal as the app	launcher_test::processes::dies_of_the_same_signal_as_the_app
+runs the app when node is handed the launcher by a symlinked path	launcher_test::processes::runs_the_app_when_node_is_handed_the_launcher_by_a_symlinked_path
+runs the app when ./strada is started inside a symlinked checkout	launcher_test::processes::runs_the_app_when_strada_is_started_inside_a_symlinked_checkout
+do not enable delayed expansion (it strips every ! from arguments and paths)	windows_scripts_test::do_not_enable_delayed_expansion_it_strips_every_from_arguments_and_paths
+never put the launch directory on PATH for a bare `node` found on PATH	windows_scripts_test::never_put_the_launch_directory_on_path_for_a_bare_node_found_on_path
+the .cmd launchers hand PowerShell a %TEMP% with a quote through its environment	windows_scripts_test::the_cmd_launchers_hand_powershell_a_temp_with_a_quote_through_its_environment
+every launcher extracts the portable Node only after checking it against the release's SHASUMS256.txt	windows_scripts_test::every_launcher_extracts_the_portable_node_only_after_checking_it_against_the_releases_shasums256_txt
+left	the .cmd download verifies the zip and refuses a mismatch (Windows)	waits for Windows (runIf win32): it runs the PowerShell download
+left	strada.ps1 and the generated wrapper parse (Windows)	waits for Windows (runIf win32): PowerShell parses the files
+runs npm-cli.js with this Node binary and no shell when it sits next to node.exe	launcher_test::runs_npm_cli_js_with_this_node_binary_and_no_shell_when_it_sits_next_to_node_exe
+quotes the npm.cmd path for cmd.exe when only the .cmd stub is present	launcher_test::quotes_the_npm_cmd_path_for_cmd_exe_when_only_the_cmd_stub_is_present
+falls back to the bare npm.cmd name (PATH lookup, nothing to split)	launcher_test::falls_back_to_the_bare_npm_cmd_name_path_lookup_nothing_to_split
+never looks for npm next to a bare `node` (that would be the launch directory)	launcher_test::never_looks_for_npm_next_to_a_bare_node_that_would_be_the_launch_directory
+leaves POSIX npm alone (no shell)	launcher_test::leaves_posix_npm_alone_no_shell
+executes a .cmd stub in a directory with a space through the real shell	launcher_test::executes_a_cmd_stub_in_a_directory_with_a_space_through_the_real_shell
+generates Windows launchers in %LOCALAPPDATA%\\Strada\\bin and keeps PATH updates idempotent	launcher_test::generates_windows_launchers_in_localappdata_strada_bin_and_keeps_path_updates_idempotent
+
+# src/tests/integration/entry-guard-symlink.test.ts
+# The launcher's own symlink cases are the last two of source-launcher.test.ts above.
+left	scripts/restore.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	src/core/database-backup.ts runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	src/core/backup-roots.ts runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/audit-env-coverage.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/ci/live-verify-weights.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/ci/live-verify-providers.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/ci/release-acceptance.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/eval/learning-eval.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/eval/requirement-evidence-eval.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/eval/compaction-replay.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/repo-map-doctor.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/ci/check-publish-lock.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/build-package.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	no entry guard compares process.argv[1] by its spelling	a scan of the TypeScript sources; the Rust program has no import-or-run guard

@@ -33,7 +33,10 @@ fn list(value: Option<&Value>) -> &[Value] {
 
 fn repository() -> String {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    fs::canonicalize(repo).unwrap().to_string_lossy().into_owned()
+    fs::canonicalize(repo)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn on_path(tool: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
@@ -44,7 +47,10 @@ fn on_path(tool: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
 fn node() -> String {
     let dirs: Vec<PathBuf> = std::env::split_paths(&std::env::var_os("PATH").unwrap()).collect();
     let found = on_path("node", &dirs).expect("node on PATH");
-    fs::canonicalize(found).unwrap().to_string_lossy().into_owned()
+    fs::canonicalize(found)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
 }
 
 const APP: &str = r#"import { execSync } from "node:child_process";
@@ -140,7 +146,9 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
     executable(&at("bin/npm"));
     symlink(node, at("sys/node")).unwrap();
     let without: Vec<String> = list(spec.get("without")).iter().map(text).collect();
-    for tool in ["bash", "sh", "env", "dirname", "git", "ln", "cp", "mkdir", "kill"] {
+    for tool in [
+        "bash", "sh", "env", "dirname", "git", "ln", "cp", "mkdir", "kill",
+    ] {
         if without.iter().any(|w| w == tool) {
             continue;
         }
@@ -186,7 +194,11 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
             .unwrap();
     }
 
-    let ceiling = Path::new(&t).parent().unwrap().to_string_lossy().into_owned();
+    let ceiling = Path::new(&t)
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
     let mut env = vec![
         ("PATH".to_owned(), format!("{}:{}", at("bin"), at("sys"))),
         ("HOME".to_owned(), at("home")),
@@ -228,28 +240,30 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
                 .envs(env.iter().map(|(k, v)| (k, v)))
                 .output()
                 .unwrap();
-            let signal = done.status.signal().map(|s| {
-                match s {
-                    libc::SIGHUP => "SIGHUP",
-                    libc::SIGINT => "SIGINT",
-                    libc::SIGABRT => "SIGABRT",
-                    libc::SIGKILL => "SIGKILL",
-                    libc::SIGUSR2 => "SIGUSR2",
-                    libc::SIGALRM => "SIGALRM",
-                    libc::SIGTERM => "SIGTERM",
-                    libc::SIGUSR1 => "SIGUSR1",
-                    _ => "other",
-                }
+            let signal = done.status.signal().map(|s| match s {
+                libc::SIGHUP => "SIGHUP",
+                libc::SIGINT => "SIGINT",
+                libc::SIGABRT => "SIGABRT",
+                libc::SIGKILL => "SIGKILL",
+                libc::SIGUSR2 => "SIGUSR2",
+                libc::SIGALRM => "SIGALRM",
+                libc::SIGTERM => "SIGTERM",
+                libc::SIGUSR1 => "SIGUSR1",
+                _ => "other",
             });
             Value::Array(vec![
-                done.status.code().map_or(Value::Null, |c| f64::from(c).into()),
+                done.status
+                    .code()
+                    .map_or(Value::Null, |c| f64::from(c).into()),
                 signal.map_or(Value::Null, Into::into),
                 tokens(&done.stdout).as_str().into(),
                 tokens(&done.stderr).as_str().into(),
             ])
         })
         .collect();
-    let log = fs::read_to_string(at("log")).unwrap_or_default().replace(&t, "$T");
+    let log = fs::read_to_string(at("log"))
+        .unwrap_or_default()
+        .replace(&t, "$T");
     object([
         ("runs", Value::Array(runs)),
         ("log", log.as_str().into()),

@@ -34,7 +34,10 @@ fn text(value: &Value) -> String {
 }
 
 fn opt(value: &Value, name: &str) -> Option<String> {
-    value.get(name).and_then(Value::as_str).map(|s| s.to_string_lossy())
+    value
+        .get(name)
+        .and_then(Value::as_str)
+        .map(|s| s.to_string_lossy())
 }
 
 fn flag(value: &Value, name: &str) -> Option<bool> {
@@ -74,7 +77,10 @@ fn strings(items: &[String]) -> Value {
 }
 
 fn update(u: &PathUpdate) -> Value {
-    object([("updated", u.updated.into()), ("path", u.path.as_str().into())])
+    object([
+        ("updated", u.updated.into()),
+        ("path", u.path.as_str().into()),
+    ])
 }
 
 fn pure(case: &Case) -> Option<Value> {
@@ -117,7 +123,13 @@ fn pure(case: &Case) -> Option<Value> {
                 roots.source_checkout.into(),
                 roots
                     .config_root
-                    .replace(&std::env::current_dir().unwrap().to_string_lossy().into_owned(), "$CWD")
+                    .replace(
+                        &std::env::current_dir()
+                            .unwrap()
+                            .to_string_lossy()
+                            .into_owned(),
+                        "$CWD",
+                    )
                     .as_str()
                     .into(),
                 source_checkout_flag_for_child(&env).into(),
@@ -125,11 +137,18 @@ fn pure(case: &Case) -> Option<Value> {
         }
         "npm" => {
             let env = environment(&args[1]);
-            let answers: Vec<bool> = args[3].as_array()?.iter().map(|b| b.as_bool().unwrap()).collect();
+            let answers: Vec<bool> = args[3]
+                .as_array()?
+                .iter()
+                .map(|b| b.as_bool().unwrap())
+                .collect();
             let asked = RefCell::new(Vec::new());
             let exists = |file: &str| {
                 asked.borrow_mut().push(file.to_owned());
-                answers.get(asked.borrow().len() - 1).copied().unwrap_or(false)
+                answers
+                    .get(asked.borrow().len() - 1)
+                    .copied()
+                    .unwrap_or(false)
             };
             let extra = texts(&args[4]);
             let extra: Vec<&str> = extra.iter().map(String::as_str).collect();
@@ -165,11 +184,9 @@ fn expand(value: &Value, t: &str) -> Value {
     match value {
         Value::String(s) => s.to_string_lossy().replace("$T", t).as_str().into(),
         Value::Array(items) => Value::Array(items.iter().map(|v| expand(v, t)).collect()),
-        Value::Object(o) => Value::Object(
-            o.iter()
-                .map(|(k, v)| (k.clone(), expand(v, t)))
-                .collect(),
-        ),
+        Value::Object(o) => {
+            Value::Object(o.iter().map(|(k, v)| (k.clone(), expand(v, t))).collect())
+        }
         other => other.clone(),
     }
 }
@@ -219,7 +236,8 @@ fn build(spec: &Value, t: &str) {
         }
     }
     for (file, seconds) in section("times") {
-        let at_time = UNIX_EPOCH + Duration::from_secs_f64(node_seconds(seconds.as_number().unwrap()));
+        let at_time =
+            UNIX_EPOCH + Duration::from_secs_f64(node_seconds(seconds.as_number().unwrap()));
         fs::File::options()
             .write(true)
             .open(at(&file))
@@ -336,7 +354,10 @@ fn call(launcher: &Launcher, call: &Value, events: &Events) -> Result<Value, Lau
         let answer = answer.clone();
         let events = events.clone();
         move |targets: &[String], dir: &str| {
-            event(&events, vec!["deferred".into(), strings(targets), dir.into()]);
+            event(
+                &events,
+                vec!["deferred".into(), strings(targets), dir.into()],
+            );
             if answer.as_str().is_some() {
                 return Err(LauncherError::Uncaught("hook failed".to_owned()));
             }
@@ -440,7 +461,11 @@ fn world(spec: &Value) -> Value {
             );
         }
         let mut launcher = launcher(&format!("{t}/root"), &said);
-        let ceiling = Path::new(&t).parent().unwrap().to_string_lossy().into_owned();
+        let ceiling = Path::new(&t)
+            .parent()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
         launcher
             .env
             .insert("GIT_CEILING_DIRECTORIES".to_owned(), ceiling);
@@ -450,7 +475,10 @@ fn world(spec: &Value) -> Value {
         });
         match call(&launcher, &one, &events) {
             Ok(result) => event(&events, vec!["result".into(), result]),
-            Err(error) => event(&events, vec!["threw".into(), error.to_string().as_str().into()]),
+            Err(error) => event(
+                &events,
+                vec!["threw".into(), error.to_string().as_str().into()],
+            ),
         }
     }
     let events = json::stringify(&Value::Array(events.take())).unwrap();

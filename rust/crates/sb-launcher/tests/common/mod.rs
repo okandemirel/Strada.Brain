@@ -58,8 +58,9 @@ impl Console for Said {
             None => Ok(0),
             Some(None) => Err(io::Error::from(io::ErrorKind::WouldBlock)),
             Some(Some(text)) => {
-                buffer[..text.len()].copy_from_slice(text.as_bytes());
-                Ok(text.len())
+                let bytes = text.as_bytes();
+                buffer[..bytes.len()].copy_from_slice(bytes);
+                Ok(bytes.len())
             }
         }
     }
