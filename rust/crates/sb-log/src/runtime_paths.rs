@@ -162,7 +162,7 @@ pub fn resolve_strada_home(env: &Env, home_dir: &str, cwd: &str, platform: Platf
 }
 
 /// What `STRADA_SOURCE_CHECKOUT` says, or nothing when it says nothing.
-fn explicit_source_checkout(env: &Env) -> Option<bool> {
+pub fn explicit_source_checkout(env: &Env) -> Option<bool> {
     let raw = trimmed(env, "STRADA_SOURCE_CHECKOUT")?.to_lowercase();
     match raw.as_str() {
         "true" | "1" | "yes" => Some(true),
