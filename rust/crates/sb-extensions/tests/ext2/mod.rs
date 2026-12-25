@@ -648,16 +648,15 @@ impl IToolBase for Named {
     }
 }
 
-/// `context.onSkillCreated` answering from a case, noting what it was given.
-pub fn hot_load(
-    answer: Value,
-    calls: Rc<RefCell<Vec<String>>>,
-) -> Rc<
+pub type HotLoad = Rc<
     dyn Fn(
         String,
     )
         -> sb_contracts::LocalFuture<'static, Result<Option<SkillHotLoadVerdict>, AppError>>,
-> {
+>;
+
+/// `context.onSkillCreated` answering from a case, noting what it was given.
+pub fn hot_load(answer: Value, calls: Rc<RefCell<Vec<String>>>) -> HotLoad {
     Rc::new(move |path| {
         calls.borrow_mut().push(path);
         let answer = answer.clone();
