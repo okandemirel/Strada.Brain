@@ -12,6 +12,11 @@ const POINT: [&str; 3] = [
     "index_published_files",
     "index_run_file_changes",
 ];
+/// Bulk writers that do not update the code index, each with the original's reason.
+const UNROUTED: [(&str, &str); 1] = [(
+    "sb-unity/src/agents/tools/unity/asset_store_cloud.rs#refresh_access_token",
+    "locks the folder of the Unity account link file, which is outside every project",
+)];
 
 #[derive(Debug, PartialEq)]
 struct Writer {
@@ -111,8 +116,19 @@ fn each_function_that_writes_the_project_in_bulk_calls_the_point() {
             .ends_with("workspace_change_review/undo.rs#apply_undo")
     });
     assert!(undo.is_some(), "the scan went blind: {writers:?}");
-    let skipping: Vec<_> = writers.iter().filter(|w| !w.calls_the_point).collect();
+    let listed = |w: &Writer| UNROUTED.iter().any(|(key, _)| *key == w.key);
+    let skipping: Vec<_> = writers
+        .iter()
+        .filter(|w| !w.calls_the_point && !listed(w))
+        .collect();
     assert!(skipping.is_empty(), "{skipping:?}");
+    // An entry that no longer writes, or now calls the point, is taken off.
+    for (key, _) in UNROUTED {
+        assert!(
+            writers.iter().any(|w| w.key == key && !w.calls_the_point),
+            "stale: {key}"
+        );
+    }
 }
 
 #[test]

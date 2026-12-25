@@ -1,0 +1,37 @@
+fileFormatVersion: 2
+guid: {{0}}
+ModelImporter:
+  serializedVersion: 22200
+  internalIDToNameTable: []
+  externalObjects: {}
+  materials:
+    materialImport: 1
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 4
+    removeConstantCurves: 0
+    motionNodeName:
+    animationImportErrors:
+    animationImportWarnings:
+    animationRetargetingWarnings:
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+  importTangents: 0
+  importWeights: 0
+  globalScale: 1
+  useFileScale: 0
+  useFileUnits: 0
+  meshCompression: 0
+  isReadable: 0
+  optimizeMeshPolygons: 1
+  optimizeMeshVertices: 1
+  weldVertices: 1
+  indexFormat: 0
+  addCollider: 0
+  swapUVChannels: 0
+  generateSecondaryUV: 0
