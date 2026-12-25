@@ -32,7 +32,7 @@ Left out: nothing.
 
 Async functions: none in these files.
 
-Lower-crate additions: none. In this crate, `re.rs` gained the UTF-16 forms of its calls
+Lower-crate additions by this writer: none. In this crate, `re.rs` gained the UTF-16 forms of its calls
 (`test_u`, `exec_u`, `all_u`, `replace_u`, `split_u`).
 
 Recorded cases: `record-a.ts` writes `cases-a.json` (seed 6101) and `heldout-a.json`
@@ -48,15 +48,15 @@ Where the shape differs, with the same behaviour:
 - An absent field of a record is `None`. A field of the wrong type in a producer's record
   (the `identityVerified: "false"` and `null` rows of `gdd-claims.test.ts`) has no other form
   in `PlaythroughSession`, so the Rust test states those rows as `None`.
-- `game_level_count` returns `Option`: empty only for an empty list, where the original's
-  `reduce` would throw. Its one caller passes at least two counts.
+- `game_level_count` returns `Option`: empty only for an empty list. Its one caller passes at
+  least two counts.
 
 ## Writer B: campaign/requirement-identity.ts
 
 ### Files and lines
 - `src/campaign/requirement-identity.ts` (724 lines) -> `campaign/requirement_identity.rs` (re-exports) and
   `campaign/requirement/{normalize,fingerprint,codec,reconcile}.rs` (731 lines).
-- Tests: `tests/requirement_identity.rs` (22), `tests/requirement_identity_closure.rs` (8), `tests/replay_b.rs`.
+- Tests: `tests/requirement_identity.rs` (24), `tests/requirement_identity_closure.rs` (11), `tests/replay_b.rs`.
 - Fixtures: `record-b.ts`, `cases-b.json` (2159), `heldout-b.json` (2140), `ported-tests.txt`. Node 26.15.0.
 
 ### Left out
@@ -99,7 +99,7 @@ Left out: nothing. `MAX_SESSIONS_PER_RUN` comes from `sb-values`.
 
 Async functions: none in these six files, so no await points on either side.
 
-Lower-crate additions: none. New dependencies of this crate: `sb-log` (Node's file error
+Lower-crate additions by this writer: none. New dependencies of this crate: `sb-log` (Node's file error
 text), `thiserror` (`ProducerFailure`).
 
 Where the shape differs, with the same behaviour:
