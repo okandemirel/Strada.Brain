@@ -117,8 +117,12 @@ fn is_pipe_or_socket(_found: &fs::Metadata) -> bool {
 
 /// `realpathSync(p)`: each part of the path is asked in turn, so a failure names the part and
 /// the call that failed. `..` is taken from the real path walked so far.
-fn realpath_sync(p: &str, host: &Host) -> Result<String, String> {
-    let mut full = absolute(p, host);
+pub(crate) fn realpath_sync(p: &str, cwd: &str) -> Result<String, String> {
+    let mut full = if path::is_absolute(p) {
+        p.to_owned()
+    } else {
+        format!("{cwd}/{p}")
+    };
     let mut known = HashSet::new();
     let mut reached_pipe_or_socket = false;
     'resolve: loop {
@@ -164,7 +168,7 @@ fn realpath_sync(p: &str, host: &Host) -> Result<String, String> {
             current = format!("{base}/");
             known.insert(base);
         }
-        return Ok(path::resolve(&[&full], || host.cwd.clone()));
+        return Ok(path::resolve(&[&full], || cwd.to_owned()));
     }
 }
 
@@ -172,7 +176,7 @@ fn realpath_sync(p: &str, host: &Host) -> Result<String, String> {
 pub fn validate_project_path(project_path: &str, host: &Host) -> Result<String, String> {
     let missing =
         |message: &str| format!("UNITY_PROJECT_PATH does not exist: {project_path} ({message})");
-    let real = realpath_sync(project_path, host).map_err(|m| missing(&m))?;
+    let real = realpath_sync(project_path, &host.cwd).map_err(|m| missing(&m))?;
     let stats = fs::metadata(&real).map_err(|e| missing(&failed(&e, "stat", &real)))?;
     if !stats.is_dir() {
         return Err(format!(
