@@ -13,6 +13,7 @@ test-hooks = []
 
 [dependencies]
 getrandom.workspace = true
+hashlink.workspace = true
 sb-config.workspace = true
 sb-contracts.workspace = true
 sb-records = { path = "../sb-records" }
