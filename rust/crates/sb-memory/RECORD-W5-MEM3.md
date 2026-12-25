@@ -162,11 +162,12 @@ The adapter's `get_unified_stats` is what the original's `getStats()` returns be
 
 ## Checks
 
-Linux, Node 26.15.0, after `npm ci`; `origin/feat/rust-port` had nothing to merge.
+Linux, Node 26.15.0, after `npm ci`; run on the tree with `origin/feat/rust-port` merged. The disk allowance did not
+hold a full debug build, so the gates ran with `CARGO_INCREMENTAL=0` and debug info off.
 
 | Command | Result |
 |---|---|
 | `cargo fmt --all --check` | clean |
 | `cargo clippy --workspace --all-targets -- -D warnings` | clean |
-| `cargo test --workspace` | 6545 passed, 0 failed, 4 ignored |
+| `cargo test --workspace` | 7262 passed, 0 failed, 11 ignored |
 | `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
