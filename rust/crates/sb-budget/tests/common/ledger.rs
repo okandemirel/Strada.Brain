@@ -194,7 +194,7 @@ pub fn response(
         text: JsString::from(text),
         tool_calls: Vec::new(),
         stop_reason: StopReason::EndTurn,
-        usage,
+        usage: Some(usage),
         served_by: served.map(|(provider, model)| ProviderServedBy {
             provider: provider.to_owned(),
             model: model.map(str::to_owned),
@@ -396,7 +396,11 @@ impl IAIProvider for Chain {
                     });
                     return Ok(lost.on_response(r));
                 }
-                Ok(r) => lost.add(i, &r.usage),
+                Ok(r) => {
+                    if let Some(usage) = &r.usage {
+                        lost.add(i, usage);
+                    }
+                }
                 Err(error) => last = error,
             }
         }

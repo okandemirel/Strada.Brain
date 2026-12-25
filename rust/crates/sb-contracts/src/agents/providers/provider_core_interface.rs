@@ -136,7 +136,8 @@ pub struct ProviderResponse {
     pub text: JsString,
     pub tool_calls: Vec<ToolCall>,
     pub stop_reason: StopReason,
-    pub usage: TokenUsage,
+    /// Required in the original's type; a reply can still be met without it.
+    pub usage: Option<TokenUsage>,
     /// The chain member that served this response.
     pub served_by: Option<ProviderServedBy>,
     pub meta: Option<ResponseMeta>,

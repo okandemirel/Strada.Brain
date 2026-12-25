@@ -74,7 +74,8 @@ fn seconds(since: Instant) -> Value {
     if ms < 4000 {
         Value::from("short")
     } else {
-        number((ms / 1000) as f64)
+        // A timer of exactly 5 s, seen from a clock started a moment after it.
+        number(((ms + 100) / 1000) as f64)
     }
 }
 

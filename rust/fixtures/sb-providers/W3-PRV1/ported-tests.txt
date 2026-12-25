@@ -1,0 +1,119 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none; a third column says what a counterpart does not cover. Shared helpers are in tests/common/.
+(`it.each` is one row for all its values.)
+
+# src/agents/providers/chat-scope.test.ts
+one chat sends the same session id on every call, and two chats send different ones	chat_scope_test::one_chat_sends_the_same_session_id_on_every_call_and_two_chats_send_different_ones	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's
+the chat keeps its session on another account and after a restart, and the raw chat id is not sent	chat_scope_test::the_chat_keeps_its_session_on_another_account_and_the_raw_chat_id_is_not_sent	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's
+a call outside any chat keeps the provider's own id: stable per instance, different across instances	chat_scope_test::a_call_outside_any_chat_keeps_the_providers_own_id	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's; the id is the stand-in's
+the orchestrator's task scope names its chat to the provider, and a nested scope's chat wins inside it	chat_scope_test::the_task_scope_names_its_chat_and_a_nested_scopes_chat_wins_inside_it	partial: a task context in ChatScopedStorage stands for Orchestrator.withTaskExecutionContext (agents/orchestrator.ts)
+
+# src/agents/providers/claude-subscription-auth.test.ts
+carry the OAuth beta header and only the bearer credential	left: claude.ts, a later unit
+api-key requests send only the key, without the OAuth beta	left: claude.ts, a later unit
+
+# src/agents/providers/codex-refresh-on-401.test.ts
+refreshes after a 401 and answers with the renewed token	left: openai.ts, a later unit
+surfaces the 401 when the refresh fails, without retrying	left: openai.ts, a later unit
+retries at most once when the renewed token is rejected too	left: openai.ts, a later unit
+
+# src/agents/providers/reasoning-effort-rejection.test.ts
+recognises the live ox-alpha-free 400	reasoning_effort_rejection_test::recognises_the_live_ox_alpha_free_400
+recognises a 400 that names the parameter outright	reasoning_effort_rejection_test::recognises_a_400_that_names_the_parameter_outright
+leaves other 400s alone — retrying them buries the real error	reasoning_effort_rejection_test::leaves_other_400s_alone
+does not fire on a 429 that names the parameter	reasoning_effort_rejection_test::does_not_fire_on_a_429_that_names_the_parameter
+does not fire on a 500 carrying the same refusal text	reasoning_effort_rejection_test::does_not_fire_on_a_500_carrying_the_same_refusal_text
+takes the cheapest value the endpoint named	reasoning_effort_rejection_test::takes_the_cheapest_value_the_endpoint_named
+never re-sends the value that was just rejected	reasoning_effort_rejection_test::never_re_sends_the_value_that_was_just_rejected
+reads a supported-values list as readily as a please-use list	reasoning_effort_rejection_test::reads_a_supported_values_list_as_readily_as_a_please_use_list
+omits the field when the endpoint named nothing to use instead	reasoning_effort_rejection_test::omits_the_field_when_the_endpoint_named_nothing_to_use_instead
+omits the field when the only value named is one we cannot express	reasoning_effort_rejection_test::omits_the_field_when_the_only_value_named_is_one_we_cannot_express
+
+# src/agents/providers/selection/load-order.test.ts
+%s can be the first module loaded	left: loads ES modules of later units to catch an import cycle; a Rust crate has no load order
+
+# src/agents/providers/selection/model-shape.test.ts
+narrows what an OpenCode seat sends, and never adds a field from a feed row	model_shape_test::narrows_what_a_seat_sends_and_never_adds_a_field_from_a_feed_row	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
+raises none of an OpenCode seat's measured limits, and leaves an unlisted model alone	model_shape_test::raises_none_of_a_seats_measured_limits_and_leaves_an_unlisted_model_alone	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
+gives a Claude model the catalogue does not list its stated output cap	model_shape_test::gives_a_model_with_a_guessed_cap_its_stated_output_cap	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
+keeps the effort a seat sends when the listing names no effort values	model_shape_test::keeps_the_effort_a_seat_sends_when_the_listing_names_no_effort_values	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
+only lowers the cap of a Claude model the catalogue lists	model_shape_test::only_lowers_a_catalogued_cap	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
+a chain built before the feeds reports its members' narrowed limits	model_shape_test::a_chain_built_before_the_feeds_reports_its_members_narrowed_limits	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read; chain_capabilities stands for buildProviderChain
+a fact can switch structured output off and cannot switch it on	model_shape_test::a_fact_can_switch_structured_output_off_and_cannot_switch_it_on
+
+# src/agents/providers/selection/served-list.test.ts
+changes nothing for a seat whose list fails or is empty, and drops a model a good list no longer names	served_list_test::leaves_out_a_seat_whose_list_fails_or_is_empty_and_answers_a_good_list_as_it_is	partial: what the loader answers; keeping the previous entry is the catalog (later unit)
+reloads on the tick only the entries older than 6 h, and every one when asked	served_list_test::loads_only_the_seats_that_are_due	partial: the loader asks only due seats; the 6 h clock is the catalog (later unit)
+discards an unmarked snapshot, which mixed in names no account listed	left: the catalog store, a later unit
+keeps what a list said about a model across a restart	left: the catalog store, a later unit
+answers with exactly what the account lists	left: openai.ts listServedModels, a later unit (parse_model_list is held by the recorded cases)
+%s is a failure, never the configured model	served_list_test::a_body_with_no_list_or_entries_with_no_id_is_a_failure	partial: the two body cases; the refused request and listModels are openai.ts
+reads a bare array too	served_list_test::reads_a_bare_array_too
+a subscription models cache that is %s throws	served_list_test::a_subscription_models_cache_that_is_missing_broken_or_names_no_model_throws	partial: read_codex_cache_models, not through OpenAIProvider
+a good subscription cache is the account's list, without the configured model	served_list_test::a_good_subscription_cache_is_the_accounts_list	partial: read_codex_cache_models, not through OpenAIProvider
+reads every page of the Claude list, and treats zeros and the epoch as not stated	served_list_test::reads_a_claude_row_and_treats_zeros_and_the_epoch_as_not_stated	partial: the rows; paging is claude.ts
+gives Gemini ids without the models/ prefix	left: gemini.ts, a later unit
+
+# src/agents/providers/subscription-credential.test.ts
+a ChatGPT/Codex re-login (new token in the auth file) is a new seat identity	subscription_credential_test::a_chatgpt_re_login_is_a_new_seat_identity	partial: compares the secret; the seat identity made of it (ProviderHealthRegistry.seatIdentity) is a later unit
+an unchanged token keeps the identity, so a real bench survives a restart	subscription_credential_test::an_unchanged_token_keeps_the_identity	partial: compares the secret; the seat identity made of it (ProviderHealthRegistry.seatIdentity) is a later unit
+a Claude subscription is fingerprinted by its bearer token	subscription_credential_test::a_claude_subscription_is_fingerprinted_by_its_bearer_token	partial: compares the secret; the seat identity made of it (ProviderHealthRegistry.seatIdentity) is a later unit
+an API-key seat is still fingerprinted by its key	subscription_credential_test::an_api_key_seat_is_still_fingerprinted_by_its_key
+a subscription with no readable token falls back to no fingerprint	subscription_credential_test::a_subscription_with_no_readable_token_falls_back_to_no_fingerprint
+
+# src/agents/providers/tool-pairing.test.ts
+answers a call whose result never arrived with an error result	tool_pairing_test::answers_a_call_whose_result_never_arrived_with_an_error_result
+adds the answer turn when the call was the last thing in the history	tool_pairing_test::adds_the_answer_turn_when_the_call_was_the_last_thing_in_the_history
+folds a result whose call is gone into text, keeping what it said	tool_pairing_test::folds_a_result_whose_call_is_gone_into_text_keeping_what_it_said
+puts results first, in call order, ahead of the user's text in the same turn	tool_pairing_test::puts_results_first_in_call_order_ahead_of_the_users_text_in_the_same_turn
+leaves a history with no tool calls untouched	tool_pairing_test::leaves_a_history_with_no_tool_calls_untouched
+Claude: a dangling tool_use gets a synthetic is_error tool_result	left: claude.ts, a later unit
+Codex /responses: every function_call has a function_call_output	left: openai.ts, a later unit
+
+# src/common/claude-cli-login.test.ts
+returns true when `claude --version` exits 0	claude_cli_login_test::returns_true_when_claude_version_exits_0
+uses claude.cmd on Windows	claude_cli_login_test::uses_claude_cmd_on_windows
+returns false when claude exits non-zero	claude_cli_login_test::returns_false_when_claude_exits_non_zero
+returns false when spawn throws (claude not installed)	claude_cli_login_test::returns_false_when_spawn_throws
+suggests brew on macOS	claude_cli_login_test::suggests_brew_on_macos
+always mentions the npm package	claude_cli_login_test::always_mentions_the_npm_package
+returns an install hint when claude is unavailable	claude_cli_login_test::returns_an_install_hint_when_claude_is_unavailable
+spawns the fixed `claude auth login --claudeai` argv and captures the auth URL	claude_cli_login_test::spawns_the_fixed_argv_and_captures_the_auth_url
+resolves after the grace window even when no URL is printed	claude_cli_login_test::resolves_after_the_grace_window_even_when_no_url_is_printed
+does not spawn a second login while one is still in flight	claude_cli_login_test::does_not_spawn_a_second_login_while_one_is_still_in_flight
+
+# src/common/claude-subscription-auth.test.ts
+accepts an explicit Claude auth token without probing the CLI	claude_subscription_auth_test::accepts_an_explicit_claude_auth_token_without_probing_the_cli
+uses the Windows Claude CLI command with shell execution	claude_subscription_auth_test::uses_the_windows_claude_cli_command_with_shell_execution
+bounds `claude auth status` and reports a timeout as CLI-unavailable	claude_subscription_auth_test::bounds_claude_auth_status_and_reports_a_timeout_as_cli_unavailable
+
+# src/common/openai-codex-login.test.ts
+returns true when `codex --version` exits 0	openai_codex_login_test::returns_true_when_codex_version_exits_0
+probes codex.cmd through a shell on Windows	openai_codex_login_test::probes_codex_cmd_through_a_shell_on_windows
+returns false when codex exits non-zero	openai_codex_login_test::returns_false_when_codex_exits_non_zero
+returns false when spawn throws (codex not installed)	openai_codex_login_test::returns_false_when_spawn_throws
+suggests brew on macOS	openai_codex_login_test::suggests_brew_on_macos
+always mentions the npm package	openai_codex_login_test::always_mentions_the_npm_package
+returns an install hint when codex is unavailable	openai_codex_login_test::returns_an_install_hint_when_codex_is_unavailable
+spawns `codex login` detached and captures the auth URL from stdout	openai_codex_login_test::spawns_codex_login_detached_and_captures_the_auth_url_from_stdout
+spawns codex.cmd through a shell on Windows	openai_codex_login_test::spawns_codex_cmd_through_a_shell_on_windows
+resolves after the grace window even when no URL is printed	openai_codex_login_test::resolves_after_the_grace_window_even_when_no_url_is_printed
+does not spawn a second login while one is still in flight	openai_codex_login_test::does_not_spawn_a_second_login_while_one_is_still_in_flight
+links the OpenAI sign-in page, not the local callback server, when it arrives in one write	openai_codex_login_test::links_the_openai_sign_in_page_not_the_local_callback_server_in_one_write
+links the whole sign-in page when the output arrives piece by piece and the URL is split	openai_codex_login_test::links_the_whole_sign_in_page_when_the_output_arrives_piece_by_piece
+reports a codex login that exits with an error before any sign-in page as not started	openai_codex_login_test::reports_a_login_that_exits_with_an_error_before_any_sign_in_page_as_not_started
+
+# src/common/openai-subscription-auth.test.ts
+uses the Windows user profile when HOME is unset	openai_subscription_auth_test::uses_the_windows_user_profile_when_home_is_unset
+falls back to the OS home instead of the filesystem root	openai_subscription_auth_test::falls_back_to_the_os_home_instead_of_the_filesystem_root
+accepts a backslash after the tilde	openai_subscription_auth_test::accepts_a_backslash_after_the_tilde
+follows CODEX_HOME for the default auth file only	openai_subscription_auth_test::follows_codex_home_for_the_default_auth_file_only
+decodes JWT expiry timestamps	openai_subscription_auth_test::decodes_jwt_expiry_timestamps
+marks expired subscription tokens as invalid	openai_subscription_auth_test::marks_expired_subscription_tokens_as_invalid
+refreshes an expired token using the stored refresh_token and writes it back	openai_subscription_auth_test::refreshes_an_expired_token_using_the_stored_refresh_token_and_writes_it_back
+sends the refresh token only to a known OpenAI issuer	openai_subscription_auth_test::sends_the_refresh_token_only_to_a_known_openai_issuer
+fails to refresh when no refresh_token is present	openai_subscription_auth_test::fails_to_refresh_when_no_refresh_token_is_present
+fails to refresh on an HTTP error and leaves the auth file untouched	openai_subscription_auth_test::fails_to_refresh_on_an_http_error_and_leaves_the_auth_file_untouched
+ensureOpenAiSubscriptionAuth auto-refreshes an expired session and returns ok	openai_subscription_auth_test::ensure_auto_refreshes_an_expired_session_and_returns_ok
+ensureOpenAiSubscriptionAuth does not refresh a still-valid session	openai_subscription_auth_test::ensure_does_not_refresh_a_still_valid_session
+ensureOpenAiSubscriptionAuth surfaces a failure when refresh is rejected	openai_subscription_auth_test::ensure_surfaces_a_failure_when_refresh_is_rejected

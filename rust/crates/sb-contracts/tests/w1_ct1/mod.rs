@@ -468,7 +468,7 @@ impl Provider {
             text: reply.as_str().into(),
             tool_calls: Vec::new(),
             stop_reason: StopReason::EndTurn,
-            usage: TokenUsage::default(),
+            usage: Some(TokenUsage::default()),
             served_by: None,
             meta: None,
             auxiliary_usage: None,
