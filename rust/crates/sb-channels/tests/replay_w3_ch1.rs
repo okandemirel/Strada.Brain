@@ -43,13 +43,18 @@ async fn drain() {
     }
 }
 
+/// A time since the start, without the error of a difference of two large numbers.
+fn millis(ms: f64) -> f64 {
+    (ms * 100.0).round() / 100.0
+}
+
 /// The recording's clock: what a scenario's time is counted from.
 #[derive(Clone, Copy)]
 struct Clock(f64);
 
 impl Clock {
     fn since(self) -> f64 {
-        (date_now() - self.0).round()
+        millis(date_now() - self.0)
     }
 }
 
@@ -257,7 +262,7 @@ async fn queue(input: Value, clock: Clock) {
             array([
                 text(&e.item),
                 Value::Number(e.retries.get()),
-                after.map_or(Value::Null, |at| Value::Number((at - clock.0).round())),
+                after.map_or(Value::Null, |at| Value::Number(millis(at - clock.0))),
             ])
         });
         log(format!(
@@ -1009,17 +1014,20 @@ fn telegram_handler(channel: TelegramChannel, gates: Gates) -> MessageHandler {
                 return Err(error(why.unwrap_or("handler failed")));
             }
             if full.starts_with("ask") {
-                let chosen = channel
-                    .interactive()
-                    .unwrap()
-                    .request_confirmation(ConfirmationRequest {
-                        chat_id: msg.chat_id.clone(),
-                        user_id: Some(msg.user_id.clone()),
-                        question: msg.text.clone(),
-                        options: vec![JsString::from("Yes"), JsString::from("No")],
-                        details: None,
-                    })
-                    .await?;
+                let request = ConfirmationRequest {
+                    chat_id: msg.chat_id.clone(),
+                    user_id: Some(msg.user_id.clone()),
+                    question: msg.text.clone(),
+                    options: vec![JsString::from("Yes"), JsString::from("No")],
+                    details: None,
+                };
+                let asking = channel.clone();
+                // `await channel.requestConfirmation(...)`.
+                let chosen = start(async move {
+                    let interactive = asking.interactive().unwrap();
+                    interactive.request_confirmation(request).await
+                })
+                .await?;
                 prompts.set(prompts.get() + 1);
                 log(format!(
                     "answer {} {}",
@@ -1204,4 +1212,6 @@ fn replays_the_recorded_channels() {
     init_logger();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-channels/W3-CH1");
     assert_replay(&folder.join("scenarios.json"), run);
+    // Inputs drawn after the port was written (`SB_SEED=918273`).
+    assert_replay(&folder.join("heldout.json"), run);
 }

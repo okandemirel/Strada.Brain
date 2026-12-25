@@ -509,10 +509,8 @@ impl IChannelInteractive for CliChannel {
         // Without an interface nobody can answer: never approve.
         match self.ask(req) {
             Some(answer) => {
-                let value = answer.await;
-                // The promise an `async` function returns is adopted one tick later.
-                yield_now().await;
-                Ok(value)
+                // The promise made here is the one the `async` function returns.
+                Ok(answer.await)
             }
             None => Ok(JsString::from(TIMEOUT)),
         }

@@ -5,8 +5,11 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
+use std::future::{Future, poll_fn};
+use std::pin::pin;
 use std::rc::Rc;
 use std::sync::OnceLock;
+use std::task::Poll;
 
 use sb_channels::channels::cli::repl::{ProcessSignals, Readline, ReadlineEvents, Terminal};
 use sb_channels::channels::telegram::client::{ApiError, BotApi, read_answer, request_body};
@@ -16,7 +19,7 @@ use sb_contracts::learning::feedback::response_attribution::{
 };
 use sb_js::json::{self, Object, Value};
 use sb_log::logger::{create_logger, get_log_ring_buffer};
-use sb_rt::{AbortSignal, Task, abortable, set_immediate};
+use sb_rt::{AbortSignal, Task, abortable, set_immediate, sleep};
 
 // ─── values ──────────────────────────────────────────────────────────────────
 
@@ -473,7 +476,20 @@ impl BotApi for FakeApi {
         log(format!("api {method} {}", request_body(payload.clone())?));
         // An answer from the network is never ready before the next turn of the loop.
         set_immediate().await;
-        self.answer(method, &payload, signal).await
+        // The client's own deadline of 500 seconds, which `HttpBotApi` keeps.
+        let mut answered = pin!(self.answer(method, &payload, signal));
+        let mut late = pin!(sleep(500_000.0));
+        poll_fn(|cx| {
+            if let Poll::Ready(answer) = answered.as_mut().poll(cx) {
+                return Poll::Ready(answer);
+            }
+            late.as_mut().poll(cx).map(|()| {
+                Err(ApiError::Timeout {
+                    method: method.to_owned(),
+                })
+            })
+        })
+        .await
     }
 }
 

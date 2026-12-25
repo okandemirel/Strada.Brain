@@ -11,7 +11,7 @@ use sb_contracts::channels::confirmation_payload::{
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::Level;
-use sb_rt::{Task, TimerHandle, set_timeout, yield_now};
+use sb_rt::{Task, TimerHandle, set_timeout};
 
 use super::channel::{TelegramChannel, log};
 use super::inbound::Ctx;
@@ -114,10 +114,8 @@ impl TelegramChannel {
                 }
             }
         }
-        let value = answer.await;
-        // The promise an `async` function returns is adopted one tick later.
-        yield_now().await;
-        Ok(value)
+        // The promise made here is the one the `async` function returns.
+        Ok(answer.await)
     }
 
     /// `callback_query:data`. What it throws is logged here.

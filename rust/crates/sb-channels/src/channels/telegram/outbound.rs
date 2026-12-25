@@ -145,8 +145,6 @@ impl TelegramChannel {
             Ok(())
         })
         .await;
-        // The promise an `async` function returns is adopted one tick later.
-        yield_now().await;
         sent
     }
 
@@ -182,7 +180,6 @@ impl TelegramChannel {
             Ok(())
         })
         .await;
-        yield_now().await;
         sent
     }
 
