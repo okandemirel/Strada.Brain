@@ -267,6 +267,9 @@ struct Script {
     trace: RefCell<Vec<Value>>,
     responses: RefCell<std::collections::VecDeque<Value>>,
     dns: RefCell<Value2>,
+    lookups: RefCell<Vec<PinnedLookup>>,
+    /// When set, `Agent.close()` waits until a body is cancelled, as it does for a body in flight.
+    release: RefCell<Option<Task<Result<(), AppError>>>>,
 }
 
 /// A `Value` with a default.
@@ -317,7 +320,10 @@ struct Agent(Rc<Script>);
 impl DispatchAgent for Agent {
     fn close(&self) -> Task<Result<(), AppError>> {
         self.0.note(vec!["close".into()]);
-        settled(Ok(()))
+        match self.0.release.borrow().as_ref() {
+            Some(release) => release.clone(),
+            None => settled(Ok(())),
+        }
     }
     fn destroy(&self) -> Task<Result<(), AppError>> {
         self.0.note(vec!["destroy".into()]);
@@ -348,6 +354,9 @@ struct Body(Rc<Script>);
 impl ResponseBody for Body {
     fn cancel(&self) -> Task<Result<(), AppError>> {
         self.0.note(vec!["cancel-body".into()]);
+        if let Some(release) = self.0.release.borrow().as_ref() {
+            release.settle(Ok(()));
+        }
         settled(Ok(()))
     }
 }
@@ -382,7 +391,8 @@ impl BodyReader for Reader {
 struct Net(Rc<Script>);
 
 impl PinnedTransport for Net {
-    fn agent(&self, _lookup: PinnedLookup) -> Rc<dyn DispatchAgent> {
+    fn agent(&self, lookup: PinnedLookup) -> Rc<dyn DispatchAgent> {
+        self.0.lookups.borrow_mut().push(lookup);
         self.0.note(vec!["agent".into()]);
         Rc::new(Agent(self.0.clone()))
     }
@@ -549,6 +559,19 @@ impl Web {
             tools: web_search::tools(&world),
             script,
         }
+    }
+
+    /// The `connect.lookup` of each Agent made.
+    pub fn lookups(&self) -> Vec<PinnedLookup> {
+        self.script.lookups.borrow().clone()
+    }
+
+    pub fn set_dns(&self, dns: Value) {
+        self.script.dns.borrow_mut().0 = dns;
+    }
+
+    pub fn hold_close_until_cancel(&self) {
+        *self.script.release.borrow_mut() = Some(Task::pending());
     }
 
     pub fn trace(&self) -> Vec<Value> {
