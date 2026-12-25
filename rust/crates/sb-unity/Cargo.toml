@@ -20,6 +20,7 @@ sb-security.workspace = true
 sb-values.workspace = true
 sb-workspace = { path = "../sb-workspace" }
 
+stacker.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
