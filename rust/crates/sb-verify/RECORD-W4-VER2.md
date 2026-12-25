@@ -4,10 +4,10 @@
 
 | Original | lines | Port, rust/crates/sb-verify/src | lines |
 | --- | ---: | --- | ---: |
-| src/agents/autonomy/strada-conformance.ts | 2206 | agents/autonomy/strada_conformance/mod.rs | 605 |
+| src/agents/autonomy/strada-conformance.ts | 2206 | agents/autonomy/strada_conformance/mod.rs | 617 |
 | | | ../project_fs.rs, ../run_facts.rs | 593, 287 |
-| | | ../rules/mod.rs, module_shape.rs, assets.rs, delivery.rs | 5, 422, 492, 131 |
-| src/agents/autonomy/self-verification.ts | 1063 | agents/autonomy/self_verification/mod.rs, shell_classifier.rs, verdict.rs | 17, 221, 325 |
+| | | ../rules/mod.rs, module_shape.rs, assets.rs, delivery.rs | 5, 422, 492, 139 |
+| src/agents/autonomy/self-verification.ts | 1063 | agents/autonomy/self_verification/mod.rs, shell_classifier.rs, verdict.rs | 17, 230, 325 |
 | | | ../mutation_detector.rs, debt_state.rs, gate_prompt.rs, build_board.rs | 141, 424, 166, 84 |
 | src/agents/autonomy/constants.ts | 218 | agents/autonomy/constants.rs | 260 |
 | src/agents/autonomy/executed-tools.ts | 143 | agents/autonomy/executed_tools.rs | 150 |
@@ -15,7 +15,9 @@
 | src/agents/autonomy/node-tool-offer.ts | 88 | agents/autonomy/node_tool_offer.rs | 126 |
 | src/agents/not-delivered-report.ts | 39 | agents/not_delivered_report.rs | 30 |
 
-Changed outside this unit's files: sb-verify/src/re.rs (`Pattern::split`, additive), the module
+Changed outside this unit's files: sb-verify/src/re.rs (`Pattern::split`, additive),
+sb-verify/src/text.rs (`read_bytes`, with `read_utf8` going through it, and the test-only record of
+reads), the module
 lines in agents/mod.rs and agents/autonomy/mod.rs, sb-verify/Cargo.toml (sb-config, sb-contracts,
 sb-values, thiserror; a `test-hooks` feature that only the crate's tests turn on) and Cargo.lock. No lower crate changed. `OTHER_TREE_NOTE_PREFIX` comes from
 sb-values. src/ and scripts/ are unchanged.
@@ -32,6 +34,12 @@ sb-values. src/ and scripts/ are unchanged.
   three definitions, tests, and an unrelated local variable of the same name in
   scripts/release/mock-kimi-hook.mjs. The only `reset()` caller of a SelfVerification is
   self-verification-reset.test.ts. The proof holds.
+
+Test cases that used left-out code, each confirmed by the independent check:
+
+- console-errors-read, line 13 (getUnityConsoleErrors): reads `get_state().unity_console_errors`.
+- self-verification-reset, line 9 (reset): the live half only; the failing run arms the gate.
+- self-verification, line 151 (hasTouchedFiles): reads `get_state().touched_files`.
 
 ## Differences of form
 
@@ -88,7 +96,17 @@ Confirmed: the four left-out methods, the folded walker, the seven rows without 
 - Other test files of the original also use this unit and are not on its list (for example
   global-build-state, generator-tools-count, unmeasured-verdicts, mutation-classifier). They have
   no Rust counterparts here.
-- Nothing was run on macOS.
+- Nothing was run on macOS, and a case-insensitive filesystem could not be mounted here. W4-VER1
+  found 9 recorded worlds that differ there; this unit's recordings may have such worlds too.
+  The crate's tests do pass with TMPDIR a long path behind a symlink on tmpfs.
+
+## Gates
+
+On the branch with origin/feat/rust-port merged, Linux, Node 26.15.0 for `npm ci` and the recorder:
+
+- `cargo fmt --all --check`: passes.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passes.
+- `cargo test --workspace`: 3276 passed, 0 failed, 4 ignored (none in sb-verify).
 
 
 - Start: Fri Dec 25 08:25:13 UTC 2026
