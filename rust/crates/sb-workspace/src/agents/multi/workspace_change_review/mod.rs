@@ -29,4 +29,6 @@ pub use store::{
     keep_changes, keep_changes_exclusive, list_change_reviews, prune_change_reviews,
     read_change_review, read_decision_outcome, write_change_review, write_decision_outcome,
 };
+#[cfg(any(test, feature = "test-hooks"))]
+pub use undo::refuse_renames_to;
 pub use undo::{OnBlocked, UndoResult, UndoStatus, apply_undo};

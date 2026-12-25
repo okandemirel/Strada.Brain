@@ -306,7 +306,7 @@ async fn put_back(
         return Err("The \"src\" argument must be of type string or an instance of Buffer or URL. Received undefined".to_owned());
     };
     copy_file(previous, staged.clone()).await?;
-    fsx::io(fs::rename(&staged, &target))
+    fsx::io(rename(&staged, &target))
         .await
         .map_err(|e| fsx::error2(&e, "rename", &staged, &target).message)?;
     let path = change.path.clone();
@@ -819,4 +819,23 @@ async fn apply_undo_exclusive(
         reason,
         left_over,
     })
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static RENAME_REFUSED: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The tests' stand-in for a rename that fails: a target ending in this is refused.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn refuse_renames_to(suffix: Option<&str>) {
+    RENAME_REFUSED.set(suffix.map(str::to_owned));
+}
+
+fn rename(from: &str, to: &str) -> std::io::Result<()> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if RENAME_REFUSED.with_borrow(|r| r.as_ref().is_some_and(|r| to.ends_with(r.as_str()))) {
+        return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+    }
+    fs::rename(from, to)
 }
