@@ -1224,6 +1224,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-memory"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-memory",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-sqlite",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-proc"
 version = "0.1.0"
 dependencies = [
