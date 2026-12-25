@@ -36,8 +36,10 @@ AbortSignal.timeout = () => new AbortController().signal;
 // Long enough for the file writes of a refresh, which run off the loop.
 const writing = new Set<Promise<unknown>>();
 const settle = async (): Promise<void> => {
-  await Promise.allSettled([...writing]);
-  for (let i = 0; i < 5; i++) await new Promise((resolve) => realTimeout(resolve, 3));
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => realTimeout(resolve, 3));
+    await Promise.allSettled([...writing]);
+  }
 };
 /** Moves the clock, firing what falls due in its order. */
 async function advance(ms: number): Promise<void> {
@@ -463,7 +465,7 @@ for (const i of times(60)) {
   if (blocked) writeFileSync(join(folder, "db"), "");
   const steps: any[] = [];
   if (chance(0.25)) steps.push({ do: "refresh", world: offline() });
-  if (chance(0.3)) steps.push({ do: "seed", rows: [...seedRows(), ...seedSnapshots(), ...(chance(0.5) ? [{ table: "model_meta", values: ["last_refresh", pick(["-1000", "-200000000", "soon", "0"])] }] : [])] });
+  if (chance(0.3) && !blocked) steps.push({ do: "seed", rows: [...seedRows(), ...seedSnapshots(), ...(chance(0.5) ? [{ table: "model_meta", values: ["last_refresh", pick(["-1000", "-200000000", "soon", "0"])] }] : [])] });
   steps.push({ do: "init", world: chance(0.6) ? world() : offline(), ...(chance(0.35) ? { refreshOnInitialize: false } : {}) });
   for (const _ of many(5, () => 0, 1)) {
     steps.push(pick<any>([
