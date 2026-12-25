@@ -1115,8 +1115,14 @@ name = "sb-contracts"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "getrandom 0.3.4",
  "sb-js",
+ "sb-log",
+ "sb-replay",
  "sb-rt",
+ "sb-values",
+ "sha1",
+ "thiserror",
 ]
 
 [[package]]

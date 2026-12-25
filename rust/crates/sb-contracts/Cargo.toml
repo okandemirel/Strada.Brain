@@ -1,6 +1,6 @@
 [package]
 name = "sb-contracts"
-description = "Shared types and trait interfaces (a generated skeleton until wave W1)"
+description = "Shared types and trait interfaces"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,8 +9,16 @@ publish.workspace = true
 
 [dependencies]
 async-trait = "0.1"
+getrandom.workspace = true
 sb-js.workspace = true
+sb-log.workspace = true
 sb-rt.workspace = true
+sb-values.workspace = true
+sha1.workspace = true
+thiserror = "2"
+
+[dev-dependencies]
+sb-replay.workspace = true
 
 [lints]
 workspace = true
