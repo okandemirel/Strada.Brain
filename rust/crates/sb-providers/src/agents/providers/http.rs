@@ -7,7 +7,7 @@ use sb_contracts::AppError;
 use sb_js::json::Value;
 use sb_net::common::fetch_with_retry::{FetchWithRetryOptions, fetch_with_retry};
 use sb_net::net::{Body, Client, Fetch, RequestInit, Response, Thrown};
-use sb_rt::{AbortSignal, Task, start};
+use sb_rt::{AbortSignal, Task, start, yield_now};
 use sb_security::security::browser_security::FetchBody;
 
 use super::jsv::json_parse;
@@ -91,7 +91,11 @@ pub(crate) async fn json(response: &Response) -> Result<Value, AppError> {
 pub(crate) async fn cancel_body(response: &Response) -> Result<(), AppError> {
     match &response.body {
         Some(body) => body.cancel().await.map_err(net_error),
-        None => Ok(()),
+        // `await undefined` is a tick too.
+        None => {
+            yield_now().await;
+            Ok(())
+        }
     }
 }
 

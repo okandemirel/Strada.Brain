@@ -13,11 +13,11 @@ Port, under rust/crates/sb-providers/src/agents/providers:
 | Original | Port (lines) |
 | --- | --- |
 | claude.ts | claude/mod.rs 616 |
-| @anthropic-ai/sdk 0.104.1, the parts claude.ts reached | claude/sdk.rs 556, claude/stream.rs 709 |
-| openai.ts | openai/{mod 445, wire_types 56, history 299, dialect 179, chat_completions 589, responses 572, subscription_auth 174, health_catalog 346}.rs |
+| @anthropic-ai/sdk 0.104.1, the parts claude.ts reached | claude/sdk.rs 560, claude/stream.rs 709 |
+| openai.ts | openai/{mod 445, wire_types 56, history 299, dialect 179, chat_completions 589, responses 572, subscription_auth 174, health_catalog 349}.rs |
 | openai-compat.ts | openai_compat.rs 162 |
 | the vendor files | gemini.rs 135, deepseek.rs 121, kimi.rs 186, minimax.rs 193, ollama.rs 334, groq.rs 65, mistral.rs 101, together.rs 62, fireworks.rs 41, openrouter.rs 58, opencode.rs 144, qwen.rs 51 |
-| (shared) | http.rs 206, jsv.rs 107, uuid.rs 20 |
+| (shared) | http.rs 210, jsv.rs 107, uuid.rs 20 |
 
 The OpenAI family's vendor subclasses are `dialect.rs` hooks on one `OpenAiProvider`.
 The default HTTP client that unit W3-PRV1 left to the caller is `http::default_http()`: sb-net's
@@ -50,10 +50,10 @@ Each async function, its await points in the original and in the port. "Adopt" i
 | chatViaChatGptResponses | send (buildHeaders, fetchWithRetry), tryRefresh, send again, describe failure, reader.read | same |
 | resolveChatGptAuth | ensureOpenAiSubscriptionAuth | same |
 | tryRefreshChatGptToken | refreshOpenAiSubscriptionToken | same |
-| healthCheck (subscription) | ensure, fetch, buildHeaders, tryRefresh, cancel, fetch, buildHeaders, describe, cancel | same |
-| healthCheck (models) | fetch, buildHeaders, 2 s waits | same |
-| healthCheck (MiniMax) | fetch, buildHeaders, cancel | same |
-| listServedModels / listModels | fetch, buildHeaders, response.json / listServedModels | same |
+| healthCheck (subscription) | ensure, buildHeaders, fetch, tryRefresh, cancel, buildHeaders, fetch, describe, cancel | same |
+| healthCheck (models) | buildHeaders, fetch, 2 s waits | same |
+| healthCheck (MiniMax) | buildHeaders, fetch, cancel | same |
+| listServedModels / listModels | buildHeaders, fetch, response.json / listServedModels | same |
 | describeChatGptHealthFailure | response.text | same |
 | Gemini chatStream, listModels | postChatCompletion, reader.read / super.listModels | same |
 | Ollama chat | fetch, response.text or response.json | same |
@@ -62,13 +62,16 @@ Each async function, its await points in the original and in the port. "Adopt" i
 | Claude chatStream | stream.finalMessage | stream |
 | Claude healthCheck, listServedModels, listModels | models.list, getNextPage, listServedModels | same |
 
-The awaits inside the SDK are not counted one by one: `messages.create` and the stream are each
+The rows are read from the code; no test counts ticks for this unit, and the replay compares what
+came back. The awaits inside the SDK are not mirrored one by one: `messages.create` and the stream are each
 one await of the provider, and their retries, requests and reads are in the same order.
 
 ## Differences forced by the port's contracts
 
 - `ToolCall.input` is an object. Arguments that are another JSON value (`[1]`, `5`, `null`) become
   `{_rawArguments}`; the original passes them on. The replay test states this where it applies.
+- The content of an assistant message and of a tool result is text: a `null` or an object, which
+  the original can be handed, has no form here.
 - A usage count or text that is not of its type is coerced (`String()`, or NaN for a count); a tool
   call with no id has the id "".
 - An `OPENCODE_REASONING_EFFORT` outside the four known values is sent, but does not show in
@@ -106,6 +109,11 @@ Values outside the contracts above are left out of it. `tests/w3_prv2_wire.rs` r
 `tests/w3_prv2_checks.rs` holds what a recording cannot show.
 
 Not proved: a live call with a real account.
+
+## Ported tests
+
+`rust/fixtures/sb-providers/W3-PRV2/ported-tests.txt`: 292 tests, 235 in full, 29 partial, 28 left
+with the reason (26 of them claude-seat-review.test.ts, which drives no provider client).
 
 ## Changed outside this unit's files
 

@@ -89,26 +89,29 @@ fn query_text(text: &str) -> String {
         .collect()
 }
 
-fn platform_os() -> &'static str {
+fn platform_os() -> String {
     match std::env::consts::OS {
-        "macos" => "MacOS",
-        "linux" => "Linux",
-        "windows" => "Windows",
-        "freebsd" => "FreeBSD",
-        "openbsd" => "OpenBSD",
-        "ios" => "iOS",
-        "android" => "Android",
-        _ => "Unknown",
+        "macos" => "MacOS".to_owned(),
+        "linux" => "Linux".to_owned(),
+        "windows" => "Windows".to_owned(),
+        "freebsd" => "FreeBSD".to_owned(),
+        "openbsd" => "OpenBSD".to_owned(),
+        "ios" => "iOS".to_owned(),
+        "android" => "Android".to_owned(),
+        "solaris" | "illumos" => "Other:sunos".to_owned(),
+        other => format!("Other:{other}"),
     }
 }
 
-fn platform_arch() -> &'static str {
+/// By the name Node gives the processor.
+fn platform_arch() -> String {
     match std::env::consts::ARCH {
-        "x86" => "x32",
-        "x86_64" => "x64",
-        "arm" => "arm",
-        "aarch64" => "arm64",
-        _ => "unknown",
+        "x86_64" => "x64".to_owned(),
+        "arm" => "arm".to_owned(),
+        "aarch64" => "arm64".to_owned(),
+        "x86" => "other:ia32".to_owned(),
+        "powerpc64" => "other:ppc64".to_owned(),
+        other => format!("other:{other}"),
     }
 }
 
@@ -355,14 +358,15 @@ impl Sdk {
         let mut headers = Vec::new();
         let agent = format!("Anthropic/JS {VERSION}");
         let retries = retry_count.to_string();
+        let (os, arch) = (platform_os(), platform_arch());
         for (name, value) in [
             ("Accept", "application/json"),
             ("User-Agent", agent.as_str()),
             ("X-Stainless-Retry-Count", retries.as_str()),
             ("X-Stainless-Lang", "js"),
             ("X-Stainless-Package-Version", VERSION),
-            ("X-Stainless-OS", platform_os()),
-            ("X-Stainless-Arch", platform_arch()),
+            ("X-Stainless-OS", os.as_str()),
+            ("X-Stainless-Arch", arch.as_str()),
             ("X-Stainless-Runtime", "node"),
             ("X-Stainless-Runtime-Version", RUNTIME_VERSION),
             ("anthropic-version", "2023-06-01"),

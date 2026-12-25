@@ -90,7 +90,10 @@ impl Inner {
             && start(self.clone().try_refresh_chat_gpt_token()).await?
         {
             let _ = http::cancel_body(&response).await;
-            yield_now().await;
+            // `.catch` adds a tick, and is skipped with the body it would follow.
+            if response.body.is_some() {
+                yield_now().await;
+            }
             response = self.clone().health_probe().await?;
         }
         if !response.ok() {
