@@ -678,9 +678,3 @@ impl IToolBase for StradaMcpToolAdapter {
 }
 
 impl ITool for StradaMcpToolAdapter {}
-
-/// `timeoutMs` of the adapter, for the tests that read it.
-#[cfg(test)]
-fn timeout_of(adapter: &StradaMcpToolAdapter) -> Value {
-    adapter.timeout_ms.clone()
-}
