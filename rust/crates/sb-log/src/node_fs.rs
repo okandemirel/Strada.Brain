@@ -25,11 +25,13 @@ pub fn reason(e: &io::Error) -> String {
         (libc::ENOENT, "ENOENT: no such file or directory"),
         (libc::ENOMEM, "ENOMEM: not enough memory"),
         (libc::ENOSPC, "ENOSPC: no space left on device"),
+        (libc::ENOTEMPTY, "ENOTEMPTY: directory not empty"),
         (libc::ENOTDIR, "ENOTDIR: not a directory"),
         (libc::ENXIO, "ENXIO: no such device or address"),
         (libc::EPERM, "EPERM: operation not permitted"),
         (libc::EPIPE, "EPIPE: broken pipe"),
         (libc::EROFS, "EROFS: read-only file system"),
+        (libc::EXDEV, "EXDEV: cross-device link not permitted"),
     ];
     NAMES
         .iter()
@@ -40,6 +42,20 @@ pub fn reason(e: &io::Error) -> String {
 #[cfg(not(unix))]
 pub fn reason(e: &io::Error) -> String {
     format!("UNKNOWN: {e}")
+}
+
+/// What Node's `fs` says of a path with a NUL in it, before it asks the system. `argument` is
+/// what Node calls the parameter.
+pub fn null_byte_path(argument: &str, path: &str) -> String {
+    const SHOWN: i64 = 128;
+    let mut given = sb_js::inspect_str(path);
+    if sb_js::len16(&given) > SHOWN as usize {
+        given = format!("{}...", sb_js::slice16(&given, 0, Some(SHOWN)));
+    }
+    format!(
+        "The argument '{argument}' must be a string, Uint8Array, or URL without null bytes. \
+         Received {given}"
+    )
 }
 
 /// `mkdirSync(dir, { recursive: true })`.

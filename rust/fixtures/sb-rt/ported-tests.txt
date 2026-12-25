@@ -22,3 +22,92 @@ events with no listeners do not throw	event_bus_test::events_with_no_listeners_d
 # src/core/event-bus-listener-errors.test.ts
 reports a failing listener at warn, then rate-limits it to debug	event_bus_test::reports_a_failing_listener_at_warn_then_rate_limits_it_to_debug
 subscribing the same listener twice is one subscription that off() removes	event_bus_test::subscribing_the_same_listener_twice_is_one_subscription_that_off_removes
+
+# Unit W1-RT
+# src/channels/single-flight-cache.test.ts
+shares one in-flight run, reuses it within the TTL, and runs again after it	single_flight_cache_test::shares_one_in_flight_run_reuses_it_within_the_ttl_and_runs_again_after_it
+does not cache a failure	single_flight_cache_test::does_not_cache_a_failure
+# src/common/asking-a-person.test.ts
+counts only the time nobody was being asked, of questions that overlap too	asking_a_person_test::counts_only_the_time_nobody_was_being_asked_of_questions_that_overlap_too
+holds every deadline around the question, and a cleared one stays quiet	asking_a_person_test::holds_every_deadline_around_the_question_and_a_cleared_one_stays_quiet
+# src/common/atomic-file.test.ts
+replaces the target and leaves no temp file	atomic_file_test::replaces_the_target_and_leaves_no_temp_file
+gives concurrent writers their own temp files, so the result is one whole payload	atomic_file_test::gives_concurrent_writers_their_own_temp_files_so_the_result_is_one_whole_payload
+retries a rename that fails transiently (Windows EPERM/EBUSY)	atomic_file_test::retries_a_rename_that_fails_transiently_windows_eperm_ebusy
+gives up on a persistent failure, keeps the old file and removes its temp file	atomic_file_test::gives_up_on_a_persistent_failure_keeps_the_old_file_and_removes_its_temp_file
+writes binary data, retrying a transient rename failure	atomic_file_test::writes_binary_data_retrying_a_transient_rename_failure
+renames the file to <path>.corrupt-<timestamp> with no ':' in the name	atomic_file_test::renames_the_file_to_path_corrupt_timestamp_with_no_colon_in_the_name
+returns null when the file cannot be moved (sync variant too)	atomic_file_test::returns_null_when_the_file_cannot_be_moved_sync_variant_too
+formats the timestamp predictably	atomic_file_test::formats_the_timestamp_predictably
+# src/common/path-containment.test.ts
+counts the root itself as at-or-inside, and not as strictly inside	path_containment_test::counts_the_root_itself_as_at_or_inside_and_not_as_strictly_inside
+accepts a path below the root	path_containment_test::accepts_a_path_below_the_root
+refuses a sibling that merely shares the root's prefix	path_containment_test::refuses_a_sibling_that_merely_shares_the_roots_prefix
+refuses a climb, including one hidden in a non-normalised path	path_containment_test::refuses_a_climb_including_one_hidden_in_a_non_normalised_path
+accepts a child whose name merely begins with two dots	path_containment_test::accepts_a_child_whose_name_merely_begins_with_two_dots
+works with the filesystem root as the root	path_containment_test::works_with_the_filesystem_root_as_the_root
+judges Windows paths by Windows rules: case, both separators, another drive	path_containment_test::judges_windows_paths_by_windows_rules_case_both_separators_another_drive
+# src/common/project-write-lock.test.ts
+takes and releases the lock	project_write_lock_test::takes_and_releases_the_lock
+breaks a lock whose holder is GONE at once, without waiting out the stale window	project_write_lock_test::breaks_a_lock_whose_holder_is_gone_at_once_without_waiting_out_the_stale_window
+a writer that breaks a dead holder's lock as its time runs out takes it, not writes unlocked	project_write_lock_test::a_writer_that_breaks_a_dead_holders_lock_as_its_time_runs_out_takes_it_not_writes_unlocked
+leaves a LIVE holder's lock alone however long it has been held	project_write_lock_test::leaves_a_live_holders_lock_alone_however_long_it_has_been_held
+a holder that was taken over does not delete the new holder's lock	project_write_lock_test::a_holder_that_was_taken_over_does_not_delete_the_new_holders_lock
+a lock with no owner file falls back to age	project_write_lock_test::a_lock_with_no_owner_file_falls_back_to_age
+holderIsAlive says 'unknown' for another machine	project_write_lock_test::holder_is_alive_says_unknown_for_another_machine
+breaks a lock left by an earlier process with this same pid	project_write_lock_test::breaks_a_lock_left_by_an_earlier_process_with_this_same_pid
+a dead lock is still broken, one poll later, when the first break loses to a busy rename (a Windows scanner)	project_write_lock_test::a_dead_lock_is_still_broken_one_poll_later_when_the_first_break_loses_to_a_busy_rename
+still sees its own held lock as alive	project_write_lock_test::still_sees_its_own_held_lock_as_alive
+a running pid that is a DIFFERENT process than the holder is not the holder	project_write_lock_test::a_running_pid_that_is_a_different_process_than_the_holder_is_not_the_holder
+reclaiming is one step, so a lock that changed hands is left alone (Codex 2026-09-11 O#16)	project_write_lock_test::reclaiming_is_one_step_so_a_lock_that_changed_hands_is_left_alone
+a stale observation never vacates the path, so a live holder's lock cannot be deleted (Codex 2026-09-12 P#20)	project_write_lock_test::a_stale_observation_never_vacates_the_path_so_a_live_holders_lock_cannot_be_deleted
+a release the marker blocked is retried, not reported done (Codex 2026-09-12 Q#3)	project_write_lock_test::a_release_the_marker_blocked_is_retried_not_reported_done
+a release whose rename fails with EPERM is retried, not reported done	project_write_lock_test::a_release_whose_rename_fails_with_eperm_is_retried_not_reported_done
+one reclaim decision at a time: a lock is not broken under a reclaimer that is mid-flight (Codex 2026-09-12 P#20)	project_write_lock_test::one_reclaim_decision_at_a_time_a_lock_is_not_broken_under_a_reclaimer_that_is_mid_flight
+# src/common/strada-home-entry.test.ts
+puts an entry under the app home (STRADA_HOME), not homedir()/.strada	strada_home_entry_test::puts_an_entry_under_the_app_home_strada_home_not_homedir_strada
+keeps using an entry only ~/.strada holds, and names both paths once	strada_home_entry_test::keeps_using_an_entry_only_strada_holds_and_names_both_paths_once
+takes the app home's entry once there is one	strada_home_entry_test::takes_the_app_homes_entry_once_there_is_one
+says nothing when the app home is ~/.strada itself	strada_home_entry_test::says_nothing_when_the_app_home_is_strada_itself
+hands back a ~/.strada entry it cannot inspect, so the caller's own read fails closed	strada_home_entry_test::hands_back_a_strada_entry_it_cannot_inspect_so_the_callers_own_read_fails_closed
+# src/common/stream-reader.test.ts
+cancels a body the consumer stopped reading early	left: common/stream-reader.ts falls away by language (dropping the body cancels it); there is no Rust function to test
+is harmless on a body read to the end, and when called twice	left: common/stream-reader.ts falls away by language (dropping the body cancels it); there is no Rust function to test
+# src/core/process-start-time.test.ts
+reads a start time whatever language the shell speaks	process_start_time_test::reads_a_start_time_whatever_language_the_shell_speaks
+is the boot id and the clock ticks since boot at which the pid started (Linux)	process_start_time_test::is_the_boot_id_and_the_clock_ticks_since_boot_at_which_the_pid_started_linux
+is null where there is no /proc to count from	process_start_time_test::is_null_where_there_is_no_proc_to_count_from
+# src/learning/run-provenance.test.ts
+is nothing outside a run	run_provenance_test::is_nothing_outside_a_run
+holds for the work a run starts, including after an await	run_provenance_test::holds_for_the_work_a_run_starts_including_after_an_await
+does not let a nested run inherit the identity of the task that started it	run_provenance_test::does_not_let_a_nested_run_inherit_the_identity_of_the_task_that_started_it
+tags the campaign, once, and never the run id	run_provenance_test::tags_the_campaign_once_and_never_the_run_id
+adds no tag for a run that serves no campaign	run_provenance_test::adds_no_tag_for_a_run_that_serves_no_campaign
+# src/memory/unified/hnsw-write-mutex.test.ts
+serializes two concurrent withLock() calls (second waits for first)	hnsw_write_mutex_test::serializes_two_concurrent_with_lock_calls_second_waits_for_first
+executes three queued operations in FIFO order	hnsw_write_mutex_test::executes_three_queued_operations_in_fifo_order
+propagates errors from the locked operation and continues the queue	hnsw_write_mutex_test::propagates_errors_from_the_locked_operation_and_continues_the_queue
+returns the value from the callback	hnsw_write_mutex_test::returns_the_value_from_the_callback
+serializes remove() queued during an active upsert() (no interleaving)	hnsw_write_mutex_test::serializes_remove_queued_during_an_active_upsert_no_interleaving
+does not block operations outside withLock while a write lock is held	hnsw_write_mutex_test::does_not_block_operations_outside_with_lock_while_a_write_lock_is_held
+# src/tests/dist-readers.test.ts
+every test file that builds a path into dist/ fails asking for npm run build, so the build gate picks it	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+finds today's readers by the paths they build, and not the tests that set up a dist/ of their own	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+turns red on a new test that reads dist/ without the message, and not on one with it or one with its own dist/	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+turns red on a test that reads dist/ through a path its helper exports, though the test never spells the word	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+turns red on a test that uses a helper's dist/ path as it is, though the test never spells the word	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+%s (it.each at line 640: a name imported from another module of the repository)	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+%s (it.each at line 698: not a path into dist/ through an import)	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+%s (it.each at line 734: what counts as a path into dist/)	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+not %s (it.each at line 826)	left: tests a TypeScript source scanner written inside the test file over the tests of the whole repository (index.ts, a later wave); it uses isAtOrInside only as a helper, which path_containment_test covers
+# src/vault/async-lock.test.ts
+QUEUES a second concurrent caller instead of rejecting it	async_lock_test::queues_a_second_concurrent_caller_instead_of_rejecting_it
+serializes many concurrent callers without interleaving	async_lock_test::serializes_many_concurrent_callers_without_interleaving
+accepts a caller that arrives mid-hold, repeatedly	async_lock_test::accepts_a_caller_that_arrives_mid_hold_repeatedly
+preserves FIFO order across concurrent callers	async_lock_test::preserves_fifo_order_across_concurrent_callers
+still throws when the SAME call chain re-acquires	async_lock_test::still_throws_when_the_same_call_chain_re_acquires
+throws on re-entrancy even after an await inside the holder	async_lock_test::throws_on_re_entrancy_even_after_an_await_inside_the_holder
+releases the lock after a re-entrancy rejection so later callers still work	async_lock_test::releases_the_lock_after_a_re_entrancy_rejection_so_later_callers_still_work
+releases the lock when the callback throws	async_lock_test::releases_the_lock_when_the_callback_throws
+a throwing holder does not block a queued caller	async_lock_test::a_throwing_holder_does_not_block_a_queued_caller
+returns the callback's value	async_lock_test::returns_the_callbacks_value
