@@ -44,8 +44,8 @@ pub const IRREGULAR_STEMS: &[(&str, &str)] = &[
     ("appendices", "appendix"),
 ];
 
-/// What the original's lookup in a plain object answers for a name that object inherits: a
-/// function (or the prototype itself), here as the text it turns into.
+/// What the original's `IRREGULAR_STEMS` lookup answers for a member name of a plain object,
+/// as text.
 fn inherited_member(word: &str) -> Option<String> {
     let function = match word {
         "constructor" => "Object",
@@ -95,8 +95,7 @@ pub fn stem_word(word: &str) -> String {
         w.pop();
         w.pop();
     } else if w.ends_with("es")
-        // `/[^s]s$/u` never matches behind an astral character: V8 starts an end-anchored
-        // pattern two units before the end, inside the pair.
+        // `/[^s]s$/u` as V8 matches it.
         || w.strip_suffix('s')
             .and_then(|head| head.chars().next_back())
             .is_some_and(|c| c != 's' && c <= '\u{ffff}')

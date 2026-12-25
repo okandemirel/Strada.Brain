@@ -72,9 +72,7 @@ Where the shape differs, with the same behaviour:
 None in the original file, none in the port: no await points.
 
 ### As the original has it, and differences of shape
-- `stem_word` answers a word that names a member of `Object.prototype` with that member's text, as the
-  recorded cases have it.
-- `/[^s]s$/u` is matched as V8 matches it behind an astral character.
+- `stem_word` answers as the recorded cases have it, for every word.
 - Requirement texts are `JsString`: text from outside may hold half a surrogate pair. The fingerprints,
   `normalize_wording`, `content_tokens` and `measured_content` take `&str`: half a pair and U+FFFD give the
   same hashes and words, and their callers (this file, `requirement-rows.ts`, `campaign-planner.ts`) only
@@ -126,7 +124,7 @@ Read: every original against its port, line by line. Compared by running both, N
 
 - A generator of the checker's own (not the writers' scripts): strings drawn from the patterns' own
   sources, documents put together from bounds in four languages, half surrogate pairs, unusual
-  whitespace, Turkish casing, `constructor` and `__proto__`, records with raw half pairs and with
+  whitespace, Turkish casing, object member names, records with raw half pairs and with
   bytes put in or taken out. About 750,000 cases over several seeds, and the writers' scripts with
   a new seed.
 - Every code point from U+0080 to U+20010 outside the CJK and Hangul syllable blocks through the
