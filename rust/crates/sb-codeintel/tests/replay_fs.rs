@@ -211,7 +211,10 @@ fn step(world: &mut World, step: &[Value]) {
         "sparse" => {
             let path = under(world, 1);
             make_parent(&path);
-            let file = std::fs::File::create(path).unwrap();
+            let mut file = std::fs::File::create(path).unwrap();
+            if let Some(start) = step.get(3).and_then(Value::as_str) {
+                std::io::Write::write_all(&mut file, start.to_string_lossy().as_bytes()).unwrap();
+            }
             file.set_len(to_number(&step[2]) as u64).unwrap();
         }
         "cwd" => std::env::set_current_dir(world.at(&arg(1))).unwrap(),

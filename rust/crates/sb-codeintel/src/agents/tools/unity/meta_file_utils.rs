@@ -9,7 +9,7 @@ use sb_js::number::{number_to_string, to_number};
 use sb_js::{JsError, path, to_lower_case};
 use sb_log::node_fs;
 
-use crate::read::{MAX_STRING_LENGTH, read_utf8};
+use crate::read::MAX_STRING_LENGTH;
 
 #[derive(Debug, thiserror::Error)]
 pub enum MetaError {
@@ -78,12 +78,15 @@ struct Rect {
     height: f64,
 }
 
-/// `readFileSync(file, "utf8")`, nothing where it throws. Its limit is a unit shorter than the
-/// promise's.
+/// `readFileSync(file, "utf8")`, nothing where it throws. It refuses a file by its bytes, where
+/// the promise's `readFile` counts the text.
 fn read_text(file: &str) -> Option<Vec<u16>> {
-    let text = read_utf8(file).ok()?;
-    let units: Vec<u16> = text.encode_utf16().collect();
-    (units.len() < MAX_STRING_LENGTH).then_some(units)
+    let limit = MAX_STRING_LENGTH as u64;
+    if fs::metadata(file).ok()?.len() >= limit {
+        return None;
+    }
+    let bytes = fs::read(file).ok()?;
+    Some(String::from_utf8_lossy(&bytes).encode_utf16().collect())
 }
 
 /// `writeFileSync(file, text, "utf8")`.

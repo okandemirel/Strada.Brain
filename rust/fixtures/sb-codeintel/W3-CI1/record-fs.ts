@@ -61,7 +61,7 @@ async function world(steps: Step[]): Promise<unknown[]> {
       switch (op) {
         case "file": mkdirSync(dirname(join(root, s[0]!)), { recursive: true }); writeFileSync(join(root, s[0]!), a[1] as string); break;
         case "bytes": mkdirSync(dirname(join(root, s[0]!)), { recursive: true }); writeFileSync(join(root, s[0]!), Buffer.from(a[1] as number[])); break;
-        case "sparse": writeFileSync(join(root, s[0]!), ""); truncateSync(join(root, s[0]!), a[1] as number); break;
+        case "sparse": writeFileSync(join(root, s[0]!), s[2] ?? ""); truncateSync(join(root, s[0]!), a[1] as number); break;
         case "cwd": process.chdir(at(s[0]!)); break;
         case "dir": mkdirSync(join(root, s[0]!), { recursive: true }); break;
         case "link": mkdirSync(dirname(join(root, s[1]!)), { recursive: true }); symlinkSync(at(s[0]!), join(root, s[1]!)); break;
@@ -190,6 +190,10 @@ scenarios.push(["sizes", [
   ["dir", "q"], ["sparse", "q/Limit.cs", 2 ** 31], ["sparse", "q/Over.cs", 3e9], ["analyze", "$T/q"],
   ["sparse", "big.meta", 3e9], ["writeMeta", "$T/big.meta", "ModelImporter", null],
 ]]);
+// What reads the .meta counts bytes: the second one is under the limit in units.
+scenarios.push(["meta-sizes", ["", "\u00e9".repeat(100)].flatMap((more): Step[] => [
+  ["sparse", "big.meta", 0x1fffffe8, `${meta(G)}ModelImporter:\n${more}`], ["writeMeta", "$T/big.meta", "ModelImporter", null],
+])]);
 scenarios.push(["nul", [
   ["dir", "p/Assets"], ["scan", "$T/p\0", G, 25, 100], ["analyze", "$T/p\0"], ["analyze", "$T/q/../p\0x'/"],
   ["meta", "$T/p/Assets/\0/a", "$T/p"], ["dotnet", "$T/p\0"], ["guid", "$T/p\0"], ["writeMeta", "$T/p\0", "ModelImporter", null],
