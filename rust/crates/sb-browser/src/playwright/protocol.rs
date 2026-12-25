@@ -288,7 +288,7 @@ fn dim(text: &str, colors: bool) -> String {
     let mut rest = text.as_str();
     while let Some((line, after)) = rest.split_once('\n') {
         let bare = line.trim_end_matches('\r');
-        let returns = &line[bare.len()..];
+        let returns = line.strip_prefix(bare).unwrap_or_default();
         out.push_str(&format!("{bare}{CLOSE}{returns}\n{OPEN}"));
         rest = after;
     }

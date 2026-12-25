@@ -66,10 +66,7 @@ impl PinnedTransport for Local {
         request
             .headers
             .insert("x-host", Value::String(parsed.host.as_str().into()));
-        let at = url
-            .find(&parsed.host)
-            .map_or(url.len(), |at| at + parsed.host.len());
-        let rest = url.get(at..).unwrap_or("/");
+        let rest = url.split_once(&parsed.host).map_or("/", |(_, rest)| rest);
         self.inner
             .fetch(&format!("http://127.0.0.1:{}{rest}", self.port), request)
     }
@@ -185,7 +182,7 @@ fn known(name: &str, text: &str) -> String {
             for part in parts {
                 let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
                 out.push(':');
-                out.push_str(if rest.len() == part.len() { part } else { rest });
+                out.push_str(if rest == part { part } else { rest });
             }
             out
         }
