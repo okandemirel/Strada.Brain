@@ -1,0 +1,101 @@
+//! `src/skills/`: skills described by a `SKILL.md`, from discovery to install.
+
+use std::path::Path;
+use std::rc::Rc;
+
+use sb_log::runtime_paths;
+use sb_proc::host::Host;
+use sb_rt::common::strada_home_entry::resolve_strada_home_entry_in;
+use sb_sqlite::Db;
+
+use crate::env::{EnvHost, ProcessEnv};
+use crate::error::SkillError;
+
+pub mod frontmatter_parser;
+pub mod manager;
+pub mod manifest;
+pub mod project_files;
+pub mod skill_config;
+pub mod skill_entry_point;
+pub mod skill_env_injector;
+pub mod skill_gating;
+pub mod skill_import_scan;
+pub mod skill_installer;
+pub mod skill_loader;
+pub mod skill_manager;
+pub mod skill_pin;
+pub mod skill_registry_client;
+pub mod skill_trust;
+pub mod trust;
+
+/// What the modules reach the process and the machine through.
+#[derive(Clone)]
+pub struct World {
+    /// `process.env`.
+    pub env: Rc<ProcessEnv>,
+    /// Runs `which` and `git`; its environment is `env`.
+    pub host: Rc<dyn Host>,
+    /// The database thread of the trust store.
+    pub db: Db,
+}
+
+impl World {
+    pub fn system(env: Rc<ProcessEnv>, db: Db) -> Self {
+        let host = EnvHost::system(env.clone());
+        World { env, host, db }
+    }
+
+    /// `resolveStradaHomeEntry(name)` as `process.env` stands.
+    pub fn strada_home_entry(&self, name: &str) -> String {
+        let env: runtime_paths::Env = self.env.entries().into_iter().collect();
+        let home = self
+            .env
+            .get("HOME")
+            .filter(|_| cfg!(unix))
+            .unwrap_or_else(runtime_paths::home_dir);
+        resolve_strada_home_entry_in(&env, &home, &[name])
+    }
+}
+
+/// `readFile(path, "utf-8")`, failing as Node words it.
+pub(crate) fn read_text(path: &str) -> Result<String, SkillError> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| SkillError::fs(&e, "open", Some(path)))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)
+        .map_err(|e| SkillError::fs(&e, "read", None))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// `mkdir(dir, { recursive: true })`.
+pub(crate) fn make_dirs(dir: &str) -> Result<(), SkillError> {
+    sb_log::node_fs::make_dirs(Path::new(dir)).map_err(|e| SkillError::fs(&e, "mkdir", Some(dir)))
+}
+
+/// `writeFile(path, data)`.
+pub(crate) fn write_text(path: &str, data: &str) -> Result<(), SkillError> {
+    use std::io::Write;
+    let mut file =
+        std::fs::File::create(path).map_err(|e| SkillError::fs(&e, "open", Some(path)))?;
+    file.write_all(data.as_bytes())
+        .map_err(|e| SkillError::fs(&e, "write", None))
+}
+
+/// `rm(path, { recursive: true, force: true })`.
+pub(crate) fn remove_all(path: &str) -> Result<(), SkillError> {
+    let removed = match std::fs::symlink_metadata(path) {
+        Ok(found) if found.is_dir() => std::fs::remove_dir_all(path),
+        Ok(_) => std::fs::remove_file(path),
+        Err(e) => Err(e),
+    };
+    match removed {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(SkillError::fs(&e, "rm", Some(path)))
+        }
+        _ => Ok(()),
+    }
+}
+
+pub(crate) fn to_iso_now() -> String {
+    sb_js::date::to_iso_string(sb_rt::date_now()).unwrap_or_default()
+}
