@@ -16,7 +16,7 @@
 | intelligence/unity-guid-resolver.ts | 424 | intelligence/unity_guid_resolver.rs (478) |
 | vault/symbol-extractor/{csharp-extractor, index, markdown-extractor, typescript-extractor}.ts | 538 | vault/symbol_extractor/{csharp_extractor, index, loader, markdown_extractor, typescript_extractor, mod} (835) |
 
-Totals: 4262 lines (3206 without blank and comment lines) became 5271 (4581). Also src/depth.rs
+Totals: 4262 lines (3206 without blank and comment lines) became 5271 (4580). Also src/depth.rs
 (the stack limit), src/read.rs (`readFile` with Node's size limits), intelligence/text.rs (string calls shared by two parsers) and the module files.
 
 Lower crate, additive: `sb_js::to_upper_case` (rust/crates/sb-js/src/text.rs, exported in lib.rs)
@@ -37,6 +37,7 @@ Searched with `grep -rnw <name> src scripts`, test files excluded.
   `fields` members of `CSharpFileInfo` and the two calls that filled them.
   - The unit's line spans govern: they do not cover `ParsedAttribute` or `extractAttributes`, so
     attributes are ported.
+  - `strip_generic_args` stays public: the original exports it, and two ported cases ask it.
   - The constructor dependency loop (lines 409-419) is ported, with the errors it raises.
 
 ## Async functions and their await points
@@ -93,9 +94,9 @@ near a limit (up to a fifth of it) the two can differ. The recorded cases keep a
 
 - Symbol and edge ids are `String`, as sb-contracts declares them: half a surrogate pair in a name
   becomes U+FFFD there.
-- `glob` returns files in the order its directory reads finish, so in the original the order of
-  equal scores can differ between runs. The port gives the order of reads that finish as asked,
-  and record-fs.ts records with one libuv thread.
+- `glob` returns files in the order its directory reads finish, and equal scores keep that order.
+  The port gives the order of reads that finish as asked, which record-fs.ts gets with one libuv
+  thread.
 - The recorded case `linux-analyze-extension-case` depends on a case-sensitive glob and is skipped
   elsewhere. The unreadable-directory test returns early when run as root, as the original does.
   The tests make Unix symlinks.

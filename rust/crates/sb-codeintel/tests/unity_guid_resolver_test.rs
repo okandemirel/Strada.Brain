@@ -35,7 +35,12 @@ fn put(root: &TempDir, relative: &str, body: &str) {
 
 /// An asset and the `.meta` that names its guid.
 fn asset(root: &TempDir, relative: &str, guid: &str) {
-    put(root, relative, "x");
+    let head = if relative.ends_with(".unity") {
+        "%YAML 1.1\n"
+    } else {
+        "x"
+    };
+    put(root, relative, head);
     put(
         root,
         &format!("{relative}.meta"),
@@ -128,7 +133,11 @@ fn finds_a_guid_referenced_only_from_a_prefab_under_packages() {
     let root = project(&["Assets", "Packages/com.x.y"]);
     let guid = "d".repeat(32);
     asset(&root, "Assets/Rock.mat", &guid);
-    put(&root, "Packages/com.x.y/Thing.prefab", &prefab(&guid));
+    put(
+        &root,
+        "Packages/com.x.y/Thing.prefab",
+        &format!("m_Materials:\n  - {{fileID: 2100000, guid: {guid}, type: 2}}\n"),
+    );
     let result = check(&root, "Assets/Rock.mat");
     assert!(!result.safe);
     assert!(referrers(&result).contains(&"Packages/com.x.y/Thing.prefab"));
@@ -137,12 +146,24 @@ fn finds_a_guid_referenced_only_from_a_prefab_under_packages() {
 #[test]
 fn finds_a_guid_referenced_only_from_an_override_controller_or_a_render_texture() {
     let root = project(&["Assets"]);
-    for (name, referrer, guid) in [
-        ("Run.anim", "Boss.overrideController", "f".repeat(32)),
-        ("Cam.asset", "Mirror.renderTexture", "a1".repeat(16)),
+    let anim = "f".repeat(32);
+    let target = "a1".repeat(16);
+    for (name, referrer, guid, body) in [
+        (
+            "Run.anim",
+            "Boss.overrideController",
+            &anim,
+            format!("m_Clips:\n  - m_OverrideClip: {{fileID: 7400000, guid: {anim}, type: 2}}\n"),
+        ),
+        (
+            "Cam.asset",
+            "Mirror.renderTexture",
+            &target,
+            format!("m_Source: {{fileID: 8400000, guid: {target}, type: 2}}\n"),
+        ),
     ] {
-        asset(&root, &format!("Assets/{name}"), &guid);
-        put(&root, &format!("Assets/{referrer}"), &prefab(&guid));
+        asset(&root, &format!("Assets/{name}"), guid);
+        put(&root, &format!("Assets/{referrer}"), &body);
         let result = check(&root, &format!("Assets/{name}"));
         assert!(!result.safe);
         assert!(referrers(&result).contains(&format!("Assets/{referrer}").as_str()));
