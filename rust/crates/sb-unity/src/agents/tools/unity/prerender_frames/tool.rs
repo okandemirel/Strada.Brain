@@ -396,12 +396,16 @@ impl IToolBase for PrerenderFramesTool {
         // A directory per prefab, or a second one succeeds at once on the first one's frames.
         let prefab_path = prefab_rel.to_string_lossy();
         let base = path::basename(&prefab_path);
-        let base = match matches(r"\.prefab$", "i", &base)? {
-            Some(found) => {
-                let cut = base.len() - found.first().map_or(0, String::len);
-                base.get(..cut).unwrap_or_default().to_owned()
-            }
-            None => base.to_owned(),
+        // `replace(/\.prefab$/i, "")`: the seven units of the extension.
+        let units: Vec<u16> = base.encode_utf16().collect();
+        let base = if matches(r"\.prefab$", "i", base)?.is_some() {
+            String::from_utf16_lossy(
+                units
+                    .get(..units.len().saturating_sub(7))
+                    .unwrap_or_default(),
+            )
+        } else {
+            base.to_owned()
         };
         let fallback = format!("Assets/Art/Prerendered/{base}");
         let out_rel = text_or(&input, "outDir", &fallback)?;
