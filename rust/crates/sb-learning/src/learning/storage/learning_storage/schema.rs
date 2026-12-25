@@ -175,7 +175,7 @@ impl LearningStorage {
             self.run("ALTER TABLE instincts RENAME TO instincts_old", Vec::new())?;
             self.run(table, Vec::new())?;
             self.run(copy, Vec::new())?;
-            // The replaced table still holds these names, so nothing is created here; the
+            // Where the replaced table still holds these names nothing is created here; the
             // next start creates them.
             for index in INSTINCT_INDEXES {
                 self.run(index, Vec::new())?;

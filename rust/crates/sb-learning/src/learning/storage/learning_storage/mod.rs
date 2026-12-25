@@ -189,19 +189,28 @@ impl LearningStorage {
         Ok(())
     }
 
-    /// Prepares the statements the original keeps; the first that fails ends it.
+    /// Prepares the statements the original keeps, in its order: the first that fails ends it,
+    /// and those before it stay usable.
     fn prepare_statements(&self) -> Result<()> {
-        let mut statements: Vec<(&'static str, String)> = Vec::new();
-        statements.extend(repo::instinct::statements());
-        for (name, sql) in batch_writer::statements()
-            .into_iter()
-            .chain(repo::experience::statements())
-            .chain(repo::error_knowledge::statements())
-            .chain(repo::ledger::statements())
-        {
-            statements.push((name, sql.to_owned()));
-        }
-        for (name, sql) in statements {
+        use repo::{error_knowledge, experience, instinct, ledger};
+        let get_instinct = instinct::get_instinct_sql();
+        for (name, sql) in [
+            ("insertInstinct", instinct::INSERT_INSTINCT),
+            ("updateInstinct", instinct::UPDATE_INSTINCT),
+            ("getInstinct", get_instinct.as_str()),
+            ("listInstincts", instinct::LIST_INSTINCTS),
+            ("insertTrajectory", batch_writer::INSERT_TRAJECTORY),
+            ("insertJunction", batch_writer::INSERT_JUNCTION),
+            ("getUnprocessedTrajectories", experience::GET_UNPROCESSED),
+            ("upsertErrorPattern", error_knowledge::UPSERT_ERROR_PATTERN),
+            ("insertObservation", batch_writer::INSERT_OBSERVATION),
+            (
+                "getUnprocessedObservations",
+                error_knowledge::GET_UNPROCESSED,
+            ),
+            ("insertVerdict", ledger::INSERT_VERDICT),
+        ] {
+            let sql = sql.to_owned();
             self.with(move |c| sb_sqlite::check(c, &sql))?;
             self.inner.statements.borrow_mut().insert(name);
         }

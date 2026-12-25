@@ -9,28 +9,20 @@ use crate::learning::storage::json_records as records;
 
 const BATCH_SIZE: usize = 100;
 
-const INSERT_OBSERVATION: &str = "
+pub(super) const INSERT_OBSERVATION: &str = "
         INSERT INTO observations 
         (id, type, session_id, tool_name, input, output, success, error_details, correction, timestamp, processed)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ";
 
-const INSERT_TRAJECTORY: &str = "
+pub(super) const INSERT_TRAJECTORY: &str = "
         INSERT INTO trajectories 
         (id, session_id, chat_id, task_run_id, user_id, project_id, task_description, steps, outcome, applied_instinct_ids, created_at, processed)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ";
 
-const INSERT_JUNCTION: &str =
+pub(super) const INSERT_JUNCTION: &str =
     "INSERT OR IGNORE INTO trajectory_instincts (trajectory_id, instinct_id) VALUES (?, ?)";
-
-pub(super) fn statements() -> [(&'static str, &'static str); 3] {
-    [
-        ("insertObservation", INSERT_OBSERVATION),
-        ("insertTrajectory", INSERT_TRAJECTORY),
-        ("insertJunction", INSERT_JUNCTION),
-    ]
-}
 
 fn redacted(value: &Value) -> Result<Value> {
     Ok(rows::optional(stringify_redacted(value)?))

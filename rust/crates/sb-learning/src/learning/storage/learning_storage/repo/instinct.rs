@@ -13,13 +13,13 @@ use super::super::ownership::{NOT_BOOKKEEPING_S, narrowest_scope_subqueries, own
 use super::super::{LearningStorage, LearningStorageError, Result, rows};
 use crate::learning::storage::json_records as records;
 
-const INSERT_INSTINCT: &str = "
+pub(in super::super) const INSERT_INSTINCT: &str = "
         INSERT INTO instincts
         (id, name, type, status, confidence, trigger_pattern, action, context_conditions, stats, embedding, created_at, updated_at, evolved_to, source_trajectory_ids, tags, bayesian_alpha, bayesian_beta, cooling_started_at, cooling_failures, origin_session_id, origin_boot_count, cross_session_hit_count, migrated_at, trust_level, seed)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ";
 
-const UPDATE_INSTINCT: &str = "
+pub(in super::super) const UPDATE_INSTINCT: &str = "
         UPDATE instincts SET
           name = ?, type = ?, status = ?, confidence = ?, trigger_pattern = ?,
           action = ?, context_conditions = ?, stats = ?, updated_at = ?, evolved_to = ?,
@@ -29,29 +29,21 @@ const UPDATE_INSTINCT: &str = "
         WHERE id = ?
       ";
 
-const LIST_INSTINCTS: &str = "SELECT * FROM instincts WHERE status = ? ORDER BY confidence DESC";
+pub(in super::super) const LIST_INSTINCTS: &str =
+    "SELECT * FROM instincts WHERE status = ? ORDER BY confidence DESC";
 
 /// The age of a rule is that of its last use or evidence; seeds and permanent rules are exempt.
 const AGE_EXEMPT_OR_RECENT: &str =
     "(MAX(i.created_at, i.updated_at) >= ? OR i.status = 'permanent' OR COALESCE(i.seed, 0) = 1)";
 
-pub(in super::super) fn statements() -> [(&'static str, String); 4] {
-    [
-        ("insertInstinct", INSERT_INSTINCT.to_owned()),
-        ("updateInstinct", UPDATE_INSTINCT.to_owned()),
-        ("getInstinct", get_instinct_sql()),
-        ("listInstincts", LIST_INSTINCTS.to_owned()),
-    ]
-}
-
-fn get_instinct_sql() -> String {
+pub(in super::super) fn get_instinct_sql() -> String {
     format!(
         "SELECT i.*, {} FROM instincts i WHERE i.id = ?",
         narrowest_scope_subqueries()
     )
 }
 
-fn stringified(value: Value) -> Result<Value> {
+pub(super) fn stringified(value: Value) -> Result<Value> {
     Ok(json::stringify(&value)?.into())
 }
 
@@ -226,12 +218,8 @@ fn scope_condition(filter: ScopeFilterMode, project_path: &str) -> (&'static str
     }
 }
 
-fn placeholders(count: usize) -> String {
+pub(super) fn placeholders(count: usize) -> String {
     vec!["?"; count].join(",")
-}
-
-pub(in super::super) fn id_placeholders(count: usize) -> String {
-    placeholders(count)
 }
 
 impl LearningStorage {
@@ -517,7 +505,10 @@ impl LearningStorage {
     pub fn instinct_evidence_counts(&self, instinct_ids: &[String]) -> Result<Object> {
         let mut counts = Object::new();
         for id in instinct_ids {
-            if let Some(instinct) = self.get_instinct(id)? {
+            if let Some(instinct) = self.get_instinct(id)?
+                && id != "__proto__"
+            {
+                // `counts["__proto__"] = n` sets nothing.
                 counts.insert(
                     id.as_str(),
                     Value::Number(instinct.stats.times_applied + instinct.stats.times_failed),

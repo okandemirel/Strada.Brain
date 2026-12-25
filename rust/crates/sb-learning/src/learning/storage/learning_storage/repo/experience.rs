@@ -10,18 +10,14 @@ use sb_js::json::{Object, Value};
 use sb_log::Meta;
 
 use super::super::{LearningStorage, Result, rows};
-use super::instinct::id_placeholders;
+use super::instinct::placeholders;
 use crate::learning::storage::json_records as records;
 
 pub type TrajectoryScore = TrajectoryStoreGetLatestTrajectoryVerdictScoresResultItem1;
 pub type TrajectoryQuery = TrajectoryStoreGetTrajectoriesOptions;
 
-const GET_UNPROCESSED: &str =
+pub(in super::super) const GET_UNPROCESSED: &str =
     "SELECT * FROM trajectories WHERE processed = 0 ORDER BY created_at ASC LIMIT ?";
-
-pub(in super::super) fn statements() -> [(&'static str, &'static str); 1] {
-    [("getUnprocessedTrajectories", GET_UNPROCESSED)]
-}
 
 /// The options of `getReplayTrajectoriesForOwner`.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,7 +129,7 @@ impl LearningStorage {
         created_at DESC,
         rowid DESC
     ",
-                id_placeholders(trajectory_ids.len())
+                placeholders(trajectory_ids.len())
             ),
             trajectory_ids.iter().map(|id| id.as_str().into()).collect(),
         )?;
@@ -248,7 +244,7 @@ impl LearningStorage {
         self.run(
             format!(
                 "UPDATE {table} SET processed = 1 WHERE id IN ({})",
-                id_placeholders(ids.len())
+                placeholders(ids.len())
             ),
             ids,
         )?;

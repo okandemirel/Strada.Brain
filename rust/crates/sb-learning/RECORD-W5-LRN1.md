@@ -48,6 +48,12 @@ after every start. Without `migrateTypeConstraint` they are not, so it is ported
 runs before alpha and beta are derived from the stats and creates the `idx_instincts_*` indexes,
 and the V2 rebuild does neither in the same start.
 
+This holds for every generation the original can have written. A table whose types include
+`tool_chain` while its statuses lack `permanent` would get its `idx_instincts_*` indexes one
+start later than in the original, and its rows without alpha or beta would not have them derived
+from the stats. No version wrote such a table: the rebuild that brought `tool_chain` lists
+`permanent` too, and the rebuild for `permanent` runs before it.
+
 ## Where the types hold less than the original
 
 The contracts type the JSON columns. A column that only another writer could have made this way
@@ -66,6 +72,10 @@ passed. `messageRef` left out is `None`; there is no `null`.
   old generations, an empty file, and one written by the original. Recorded with Node 26.15.0.
 - Held out, after the port was written: `heldout.json` (362, `SB_SEED=991122`) with
   `heldout-db/`, replayed by the same test.
+- `edges.json` (42, from `record-edges.ts`), replayed by the same test: where the database is
+  opened, the maintenance lock, tables that lack a column (which statements stay usable), other
+  pairs of old CHECKs, odd stored values, limits, ties, batches that fail, and random sequences
+  of calls. `SB_SEED` draws other sequences.
 - `tests/flush_timer_test.rs`: the 5000 ms writer under virtual time, and its failed write.
   `tests/old_tables_test.rs`: a left-out table keeps its rows.
 - The test files' cases by name: `rust/fixtures/sb-learning/W5-LRN1/ported-tests.txt`.

@@ -11,15 +11,11 @@ use super::super::ownership::parse_id_list_or_empty;
 use super::super::{LearningStorage, Result, rows};
 use crate::learning::storage::json_records as records;
 
-const INSERT_VERDICT: &str = "
+pub(in super::super) const INSERT_VERDICT: &str = "
         INSERT INTO verdicts 
         (id, trajectory_id, judge_type, score, dimensions, feedback, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       ";
-
-pub(in super::super) fn statements() -> [(&'static str, &'static str); 1] {
-    [("insertVerdict", INSERT_VERDICT)]
-}
 
 /// A row of the lifecycle log.
 #[derive(Clone, Debug, PartialEq)]

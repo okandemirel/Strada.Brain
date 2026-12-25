@@ -7,7 +7,7 @@ use sb_js::json::{self, Object, Value};
 
 use super::super::ownership::{Ownership, parse_id_list_or_empty};
 use super::super::{LearningStorage, Result, rows};
-use super::instinct::id_placeholders;
+use super::instinct::{placeholders, stringified};
 use crate::learning::storage::json_records as records;
 
 const UPSERT: &str = "
@@ -65,7 +65,10 @@ fn parse_evidence_counts(raw: Option<&Value>) -> Option<Object> {
     let parsed = json::parse_js(raw).ok()?;
     let mut counts = Object::new();
     for (id, value) in parsed.as_object()?.iter() {
-        if let Some(n) = value.as_number().filter(|n| n.is_finite()) {
+        // `counts["__proto__"] = n` sets nothing.
+        if let Some(n) = value.as_number().filter(|n| n.is_finite())
+            && *id != "__proto__"
+        {
             counts.insert(id.clone(), Value::Number(n));
         }
     }
@@ -113,10 +116,6 @@ fn row_to_runtime_artifact(row: &Object) -> Result<RuntimeArtifact> {
 
 fn row_artifacts(found: &[Object]) -> Result<Vec<RuntimeArtifact>> {
     found.iter().map(row_to_runtime_artifact).collect()
-}
-
-fn stringified(value: Value) -> Result<Value> {
-    Ok(json::stringify(&value)?.into())
 }
 
 impl LearningStorage {
@@ -195,10 +194,7 @@ impl LearningStorage {
             params.push(kind.as_str().into());
         }
         if let Some(states) = states.filter(|s| !s.is_empty()) {
-            sql.push_str(&format!(
-                " AND state IN ({})",
-                id_placeholders(states.len())
-            ));
+            sql.push_str(&format!(" AND state IN ({})", placeholders(states.len())));
             params.extend(states.iter().map(|s| Value::from(s.as_str())));
         }
         sql.push_str(" ORDER BY updated_at DESC LIMIT 1");
@@ -223,14 +219,11 @@ impl LearningStorage {
             }
         }
         if let Some(states) = options.states.as_ref().filter(|s| !s.is_empty()) {
-            sql.push_str(&format!(
-                " AND state IN ({})",
-                id_placeholders(states.len())
-            ));
+            sql.push_str(&format!(" AND state IN ({})", placeholders(states.len())));
             params.extend(states.iter().map(|s| Value::from(s.as_str())));
         }
         if let Some(kinds) = options.kinds.as_ref().filter(|k| !k.is_empty()) {
-            sql.push_str(&format!(" AND kind IN ({})", id_placeholders(kinds.len())));
+            sql.push_str(&format!(" AND kind IN ({})", placeholders(kinds.len())));
             params.extend(kinds.iter().map(|k| Value::from(k.as_str())));
         }
         sql.push_str(" ORDER BY updated_at DESC");

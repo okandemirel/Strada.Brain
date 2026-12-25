@@ -7,7 +7,7 @@ use super::super::{LearningStorage, Result, rows};
 use super::experience::parse_rows;
 use crate::learning::storage::json_records as records;
 
-const UPSERT_ERROR_PATTERN: &str = "
+pub(in super::super) const UPSERT_ERROR_PATTERN: &str = "
         INSERT INTO error_patterns 
         (id, name, category, code_pattern, message_pattern, file_patterns, occurrence_count, solution_instinct_id, first_seen, last_seen)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -16,15 +16,8 @@ const UPSERT_ERROR_PATTERN: &str = "
           last_seen = excluded.last_seen
       ";
 
-const GET_UNPROCESSED: &str =
+pub(in super::super) const GET_UNPROCESSED: &str =
     "SELECT * FROM observations WHERE processed = 0 ORDER BY timestamp ASC LIMIT ?";
-
-pub(in super::super) fn statements() -> [(&'static str, &'static str); 2] {
-    [
-        ("upsertErrorPattern", UPSERT_ERROR_PATTERN),
-        ("getUnprocessedObservations", GET_UNPROCESSED),
-    ]
-}
 
 fn row_to_observation(row: &Object) -> Result<Observation> {
     let input = rows::parse_filled(row, "input")?.and_then(|v| v.as_object().cloned());

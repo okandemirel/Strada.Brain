@@ -1,10 +1,15 @@
 //! Makes the recorded calls on the port.
 
+mod edges;
+mod left_out;
 mod records;
 
 use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 
+pub use left_out::expected;
+use left_out::without_left_out;
 use records::{Shape, boolean, get, list, number, string, text};
 use sb_contracts::core::event_bus::LearningEvent;
 use sb_contracts::traits::TrajectoryStore;
@@ -16,7 +21,7 @@ use sb_learning::learning::project_scope::{
 use sb_learning::learning::storage::learning_storage::*;
 use sb_learning::learning::storage::migrations::MigrationRunner;
 use sb_learning::learning::storage::migrations::cross_session_provenance_001::migration_001_cross_session_provenance;
-use sb_replay::{Case, Outcome, TempDir};
+use sb_replay::{Outcome, TempDir};
 use sb_sqlite::Db;
 
 /// What the clock reads when a case starts, as the recorder sets it.
@@ -37,116 +42,6 @@ pub fn matches(input: &Value) -> Outcome {
         args[0].as_str(),
         args[1].as_str(),
     )))
-}
-
-// ─── What differs by design ──────────────────────────────────────────────────
-
-/// The tables of the original that nothing reads and the port does not make.
-fn left_out(name: &str) -> bool {
-    [
-        "solutions",
-        "evolution_proposals",
-        "error_patterns_fts",
-        "idx_solutions_pattern",
-    ]
-    .iter()
-    .any(|prefix| name.starts_with(prefix))
-}
-
-/// A dump without the left-out objects, and the factor columns' values aside.
-fn without_left_out(dump: &Value) -> Value {
-    let mut out = dump.as_object().cloned().unwrap_or_default();
-    let master: Vec<Value> = dump
-        .get("master")
-        .and_then(Value::as_array)
-        .unwrap_or_default()
-        .iter()
-        .filter(|entry| {
-            let is = |key| {
-                entry
-                    .get(key)
-                    .and_then(Value::as_str)
-                    .map(JsString::to_string_lossy)
-                    .unwrap_or_default()
-            };
-            !left_out(&is("name"))
-                && !left_out(&is("tbl_name"))
-                && !is("sql").contains("error_patterns_fts")
-        })
-        .cloned()
-        .collect();
-    out.insert("master", Value::Array(master));
-    if let Some(tables) = dump.get("tables").and_then(Value::as_object) {
-        let kept: Object = tables
-            .iter()
-            .filter(|(name, _)| !left_out(&name.to_string_lossy()))
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        out.insert("tables", Value::Object(kept));
-    }
-    Value::Object(out)
-}
-
-/// The factor members, which are not ported.
-fn without_factors(value: &Value) -> Value {
-    match value {
-        Value::Object(o) => Value::Object(
-            o.iter()
-                .filter(|(k, _)| {
-                    let k = k.to_string_lossy();
-                    !(k.starts_with("factor") && k.chars().nth(6).is_some_and(char::is_uppercase))
-                })
-                .map(|(k, v)| (k.clone(), without_factors(v)))
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.iter().map(without_factors).collect()),
-        other => other.clone(),
-    }
-}
-
-/// The database that the original itself wrote has every table, and the port changes none.
-fn keeps_all(case: &Case) -> bool {
-    case.input
-        .get("db")
-        .and_then(Value::as_str)
-        .is_some_and(|db| db.to_string_lossy().ends_with("written.db"))
-}
-
-/// Takes what is not ported out of an expectation.
-pub fn expected(case: &mut Case) {
-    if case.op != "steps" {
-        return;
-    }
-    let keep = keeps_all(case);
-    let steps = case
-        .input
-        .get("steps")
-        .and_then(Value::as_array)
-        .unwrap_or_default()
-        .to_vec();
-    let Outcome::Ok(Value::Array(results)) = &case.expect else {
-        return;
-    };
-    let results = results
-        .iter()
-        .zip(steps)
-        .map(|(result, step)| {
-            let op = step.as_array().and_then(|s| s[0].as_str()).cloned();
-            match op.map(|op| op.to_string_lossy()).as_deref() {
-                Some("dump") if !keep => match (result.as_object(), result.get("ok")) {
-                    (Some(o), Some(dump)) => {
-                        let mut o = o.clone();
-                        o.insert("ok", without_left_out(dump));
-                        Value::Object(o)
-                    }
-                    _ => result.clone(),
-                },
-                Some("dump") => result.clone(),
-                _ => without_factors(result),
-            }
-        })
-        .collect();
-    case.expect = Outcome::Ok(Value::Array(results));
 }
 
 // ─── The calls ───────────────────────────────────────────────────────────────
@@ -173,7 +68,11 @@ impl sb_rt::Emit<LearningEvent> for Events {
 struct World {
     db: Db,
     root: TempDir,
+    /// Where the storage's database is.
+    path: String,
     storage: LearningStorage,
+    /// What the flush timer threw.
+    uncaught: Rc<RefCell<Vec<String>>>,
     /// The dumps leave out the objects that are not ported.
     keep_all: bool,
 }
@@ -208,8 +107,8 @@ fn maybe<T>(item: Option<T>, value: impl Fn(&T) -> Value) -> Value {
 }
 
 impl World {
-    fn storage_at(db: &Db, root: &TempDir) -> LearningStorage {
-        LearningStorage::with_strada_home(db.clone(), root.join("learning.db"), root.join("home"))
+    fn storage_at(db: &Db, root: &TempDir, path: &str) -> LearningStorage {
+        LearningStorage::with_strada_home(db.clone(), path, root.join("home"))
     }
 
     fn handle(&self) -> (Db, sb_sqlite::Handle) {
@@ -281,20 +180,24 @@ impl World {
                     sb_rt::sleep(part).await;
                     left -= part;
                 }
-                Ok(Value::Null)
+                // The timer fails again every five seconds.
+                Ok(match self.uncaught.take().first() {
+                    Some(m) => Shape::new().put("uncaught", m.as_str()).done(),
+                    None => Value::Null,
+                })
             }
             "initialize" => ok(nothing(s.initialize())),
             "close" => ok(nothing(s.close())),
             "reopen" => {
                 s.close().map_err(failed)?;
-                self.storage = World::storage_at(&self.db, &self.root);
+                self.storage = World::storage_at(&self.db, &self.root, &self.path);
                 ok(nothing(self.storage.initialize()))
             }
             "dump" => Ok(self.dump()),
             "sql" => self.sql(word(0), arg(1).as_array().unwrap_or_default().to_vec()),
             "migrate" => {
                 let (db, handle) = self.handle();
-                MigrationRunner::new(db, handle, self.root.join("learning.db"))
+                MigrationRunner::new(db, handle, self.path.as_str())
                     .run(vec![migration_001_cross_session_provenance()])
                     .map(|r| {
                         Shape::new()
@@ -480,8 +383,9 @@ impl World {
                     .map(|v| many(v, candidate_value)))
             }
             "recordVerdict" => ok(nothing(s.record_verdict(&verdict(&arg(0))))),
-            "getLatestTrajectoryVerdictScores" => {
-                TrajectoryStore::get_latest_trajectory_verdict_scores(s, words(0))
+            "getLatestTrajectoryVerdictScores" | "scoresOfMany" => {
+                let ids = edges::and_none(words(0), num(1).unwrap_or_default());
+                TrajectoryStore::get_latest_trajectory_verdict_scores(s, ids)
                     .map(|v| {
                         many(v, |(id, score)| {
                             Value::Array(vec![
@@ -982,18 +886,29 @@ pub fn run_case(folder: &Path, input: &Value) -> Vec<Value> {
     }
     let steps = given(input.get("steps").unwrap());
     let steps = steps.as_array().unwrap().to_vec();
-    sb_rt::run(async move {
+    let uncaught: Rc<RefCell<Vec<String>>> = Rc::default();
+    let hooks = sb_rt::Hooks {
+        uncaught: Box::new({
+            let uncaught = uncaught.clone();
+            move |thrown| uncaught.borrow_mut().push(thrown.0.clone())
+        }),
+        ..Default::default()
+    };
+    sb_rt::run_with(hooks, async move {
         sb_rt::use_virtual_time();
         // Timers take at most 2^31 ms at a time.
         while sb_rt::date_now() < T0 {
             sb_rt::sleep((T0 - sb_rt::date_now()).min(1e9)).await;
         }
         let db = Db::spawn().unwrap();
-        let storage = World::storage_at(&db, &root);
+        let path = root.join("learning.db");
+        let storage = World::storage_at(&db, &root, &path);
         let mut world = World {
             db,
             root,
+            path,
             storage,
+            uncaught,
             keep_all,
         };
         let mut results = Vec::new();
@@ -1004,12 +919,17 @@ pub fn run_case(folder: &Path, input: &Value) -> Vec<Value> {
             sb_log::get_logger_safe()
                 .debug(mark.as_str(), None)
                 .unwrap();
-            let answer = world.step(&op, &step[1..]).await;
+            let answer = match world.edge_step(&op, &step[1..]) {
+                Some(answer) => answer,
+                None => world.step(&op, &step[1..]).await,
+            };
             let mut result = Object::new();
             match answer {
                 Ok(value) => result.insert("ok", plain(&value)),
                 Err((name, message)) => {
-                    let message = message.replace(&world.root.path(), "$T");
+                    let message = message
+                        .replace(&world.root.path(), "$T")
+                        .replace(&format!("pid {} ", std::process::id()), "pid $PID ");
                     let error = Shape::new()
                         .put("name", name.as_str())
                         .put("message", message.as_str())
