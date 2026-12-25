@@ -3,8 +3,8 @@ Every test of the unit's test files and its Rust counterpart (`it` title, then t
 creates all 5 tables	daemon_storage_test::creates_all_5_tables
 insertBudgetEntry + sumBudgetSince returns correct rolling 24h total	daemon_storage_test::insert_budget_entry_and_sum_budget_since_returns_correct_rolling_total
 sumBudgetSince correctly excludes entries older than window	daemon_storage_test::sum_budget_since_excludes_entries_older_than_the_window
-clearBudgetEntries removes all entries	left: exercises only left-out code ([W4-17]): clearBudgetEntries
-getRecentBudgetEntries returns entries ordered by timestamp desc	left: exercises only left-out code ([W4-17]): getRecentBudgetEntries
+clearBudgetEntries removes all entries	daemon_storage_left_out_test::an_emptied_budget_ledger_sums_to_0
+getRecentBudgetEntries returns entries ordered by timestamp desc	daemon_storage_left_out_test::budget_entries_are_ordered_by_the_timestamp_they_were_given
 stores optional fields (model, tokensIn, tokensOut, triggerName)	daemon_storage_test::stores_optional_fields_model_tokens_and_trigger_name
 insertApproval + getPending returns only pending entries	daemon_storage_test::insert_approval_and_get_pending_returns_only_pending_entries
 updateApprovalDecision changes status and sets decidedAt/decidedBy	daemon_storage_test::update_approval_decision_changes_status_and_sets_decided_at_and_by
@@ -16,9 +16,9 @@ stores optional fields (paramsSummary, decidedBy, triggerName)	daemon_storage_te
 getRecentAudit respects limit	daemon_storage_test::get_recent_audit_respects_limit
 upsertCircuitState + getCircuitState round-trips correctly	daemon_storage_test::upsert_circuit_state_and_get_circuit_state_round_trips
 upsert overwrites existing state	daemon_storage_test::upsert_overwrites_existing_state
-getCircuitState returns undefined for unknown trigger	left: exercises only left-out code ([W4-17]): getCircuitState
+getCircuitState returns undefined for unknown trigger	daemon_storage_left_out_test::a_removed_or_unknown_trigger_has_no_circuit_state
 getAllCircuitStates returns all states	daemon_storage_test::get_all_circuit_states_returns_all_states
-deleteCircuitState removes a specific trigger's state	left: exercises only left-out code ([W4-17]): deleteCircuitState
+deleteCircuitState removes a specific trigger's state	daemon_storage_left_out_test::a_removed_or_unknown_trigger_has_no_circuit_state
 setDaemonState + getDaemonState round-trips for key-value pairs	daemon_storage_test::set_and_get_daemon_state_round_trips
 setDaemonState overwrites existing key	daemon_storage_test::set_daemon_state_overwrites_an_existing_key
 getDaemonState returns undefined for non-existent key	daemon_storage_test::get_daemon_state_returns_nothing_for_a_missing_key
@@ -29,7 +29,7 @@ notification buffer respects max size -- oldest low-urgency dropped when full, h
 insertNotificationHistory persists, getNotificationHistory returns sorted by created_at DESC	daemon_storage_test::notification_history_is_returned_newest_first
 getNotificationHistory respects level filter	daemon_storage_test::get_notification_history_respects_the_level_filter
 insertTriggerFireHistory persists, getTriggerFireHistory returns per-trigger sorted by timestamp DESC with limit	daemon_storage_test::trigger_fire_history_is_per_trigger_newest_first_with_a_limit
-trigger fire history auto-prunes entries beyond configured depth per trigger	left: exercises only left-out code ([W4-17]): pruneTriggerFireHistory
+trigger fire history auto-prunes entries beyond configured depth per trigger	daemon_storage_left_out_test::trigger_fire_history_reads_the_most_recent_rows
 deletes entries with timestamp older than retentionMs	daemon_storage_test::prune_by_age_deletes_entries_older_than_the_retention
 keeps entries newer than cutoff	daemon_storage_test::prune_by_age_keeps_entries_newer_than_the_cutoff
 returns count of deleted entries	daemon_storage_test::prune_by_age_returns_the_count_of_deleted_entries

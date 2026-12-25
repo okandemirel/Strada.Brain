@@ -143,8 +143,7 @@ fn payload_has(event: &ProjectHistoryEvent, expected: &str) {
 }
 
 fn owned_by_the_campaigns_user(event: &ProjectHistoryEvent) {
-    assert_eq!(event.owner.scope, JsString::from("user"));
-    assert_eq!(event.owner.user_id, Some(OWNER.into()));
+    assert_eq!(event.owner, owner("user", Some(OWNER)));
 }
 
 #[test]

@@ -74,8 +74,7 @@ fn never_widens_reach_no_identity_means_unknown_not_shared() {
     let orphan = record(&fact("decision", "somebody decided something", None))
         .unwrap()
         .unwrap();
-    assert_eq!(orphan.owner.scope, JsString::from("unknown"));
-    assert_eq!(orphan.owner.user_id, None);
+    assert_eq!(orphan.owner, owner("unknown", None));
     let store = store(&t);
     assert!(store.get(&orphan.id, Some("alice")).unwrap().is_none());
     assert!(list(&store, None).is_empty());
@@ -186,8 +185,7 @@ fn records_an_approval_against_the_person_who_approved_it() {
     assert_eq!(mine.len(), 1);
     assert_eq!(mine[0].kind, JsString::from("decision"));
     assert_eq!(summaries(&mine), ["Approved deploy"]);
-    assert_eq!(mine[0].owner.scope, JsString::from("user"));
-    assert_eq!(mine[0].owner.user_id, Some("alice".into()));
+    assert_eq!(mine[0].owner, owner("user", Some("alice")));
     let expected = input(
         r#"{"approvalId":"appr-1","toolName":"deploy","decision":"approved","decidedBy":"alice","triggerName":"nightly"}"#,
     );

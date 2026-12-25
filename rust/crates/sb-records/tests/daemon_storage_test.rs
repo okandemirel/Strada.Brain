@@ -569,10 +569,12 @@ fn fired(storage: &DaemonStorage, trigger: &str) -> Vec<f64> {
         .collect()
 }
 
-fn insert_fires(storage: &DaemonStorage, fires: &[(&str, f64)]) {
-    for (trigger, at) in fires {
+use TriggerFireResult::{Failure, Success};
+
+fn insert_fires(storage: &DaemonStorage, fires: &[(&str, TriggerFireResult, f64)]) {
+    for (trigger, result, at) in fires {
         storage
-            .insert_trigger_fire_history(&fire(trigger, TriggerFireResult::Success, *at))
+            .insert_trigger_fire_history(&fire(trigger, *result, *at))
             .unwrap();
     }
 }
@@ -584,9 +586,9 @@ fn prune_by_age_deletes_entries_older_than_the_retention() {
     insert_fires(
         &t.storage,
         &[
-            ("old-trigger", now - 2.0 * DAY),
-            ("old-trigger", now - 3.0 * DAY),
-            ("old-trigger", now - 1000.0),
+            ("old-trigger", Success, now - 2.0 * DAY),
+            ("old-trigger", Failure, now - 3.0 * DAY),
+            ("old-trigger", Success, now - 1000.0),
         ],
     );
     assert_eq!(
@@ -602,7 +604,10 @@ fn prune_by_age_keeps_entries_newer_than_the_cutoff() {
     let now = date_now();
     insert_fires(
         &t.storage,
-        &[("fresh", now - 1000.0), ("fresh", now - 2000.0)],
+        &[
+            ("fresh", Success, now - 1000.0),
+            ("fresh", Success, now - 2000.0),
+        ],
     );
     assert_eq!(
         t.storage.prune_trigger_fire_history_by_age(DAY).unwrap(),
@@ -615,7 +620,7 @@ fn prune_by_age_keeps_entries_newer_than_the_cutoff() {
 fn prune_by_age_returns_the_count_of_deleted_entries() {
     let t = fresh();
     let hour = 3_600_000.0;
-    let old = ("count-test", date_now() - 2.0 * hour);
+    let old = ("count-test", Success, date_now() - 2.0 * hour);
     insert_fires(&t.storage, &[old; 5]);
     assert_eq!(
         t.storage.prune_trigger_fire_history_by_age(hour).unwrap(),
@@ -639,10 +644,10 @@ fn prune_by_age_deletes_across_all_triggers_in_one_call() {
     insert_fires(
         &t.storage,
         &[
-            ("trigger-a", now - 2.0 * DAY),
-            ("trigger-b", now - 3.0 * DAY),
-            ("trigger-c", now - 5.0 * DAY),
-            ("trigger-a", now - 1000.0),
+            ("trigger-a", Success, now - 2.0 * DAY),
+            ("trigger-b", Failure, now - 3.0 * DAY),
+            ("trigger-c", Success, now - 5.0 * DAY),
+            ("trigger-a", Success, now - 1000.0),
         ],
     );
     assert_eq!(

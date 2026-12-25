@@ -2,7 +2,7 @@
 
 use sb_js::json::{self, Value};
 use sb_records::history::project_history::{
-    ProjectHistoryEvent, ProjectHistoryStore, ReadProjectHistoryQuery,
+    ProjectHistoryEvent, ProjectHistoryOwner, ProjectHistoryStore, ReadProjectHistoryQuery,
 };
 
 pub fn input(text: &str) -> Value {
@@ -19,6 +19,15 @@ pub fn ask(viewer: Option<&str>, limit: Option<f64>) -> ReadProjectHistoryQuery 
 
 pub fn list(store: &ProjectHistoryStore, viewer: Option<&str>) -> Vec<ProjectHistoryEvent> {
     store.list(&ask(viewer, None)).unwrap()
+}
+
+/// An owner of this scope and user, with nothing else set.
+pub fn owner(scope: &str, user_id: Option<&str>) -> ProjectHistoryOwner {
+    ProjectHistoryOwner {
+        scope: scope.into(),
+        user_id: user_id.map(Into::into),
+        ..Default::default()
+    }
 }
 
 pub fn ids(events: &[ProjectHistoryEvent]) -> Vec<String> {
