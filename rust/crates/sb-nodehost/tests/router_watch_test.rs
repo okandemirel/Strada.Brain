@@ -110,6 +110,7 @@ fn listed(instance_id: &str, project_path: &str) -> ListedEditor {
     ListedEditor {
         instance_id: Some(instance_id.to_owned()),
         project_path: project_path.to_owned(),
+        no_path: None,
     }
 }
 
@@ -125,7 +126,7 @@ fn is_made_when_the_editor_opens_after_the_start_and_noticed_when_it_closes() {
         editor.open.set(false);
         sleep(60_000.0).await;
         assert_eq!(t.offered(), Some(false));
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }
 
@@ -137,7 +138,7 @@ fn is_made_at_once_when_a_reconnect_is_asked_for() {
         editor.open.set(true);
         assert!(t.reconnect(false).await);
         assert_eq!(t.offered(), Some(true));
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }
 
@@ -152,7 +153,7 @@ fn stays_down_after_a_requested_disconnect_until_a_connection_is_asked_for() {
         assert_eq!(t.offered(), Some(false));
         assert!(t.reconnect(true).await);
         assert_eq!(t.offered(), Some(true));
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }
 
@@ -168,7 +169,7 @@ fn is_kept_again_once_the_router_is_asked_to_connect_as_unity_editor_route_does(
         editor.open.set(true);
         sleep(60_000.0).await;
         assert_eq!(t.offered(), Some(true));
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }
 
@@ -185,7 +186,7 @@ fn stays_down_when_the_disconnect_arrives_while_an_attempt_is_under_way() {
         gate.settle(());
         sleep(60_000.0).await;
         assert_eq!(t.offered(), Some(false));
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }
 
@@ -193,12 +194,12 @@ fn stays_down_when_the_disconnect_arrives_while_an_attempt_is_under_way() {
 fn is_left_alone_after_shutdown_and_never_made_on_its_own_with_auto_connect_off() {
     run(async {
         let stopped = start_runtime(FakeRouter::new(editor(false)), true, "/tmp/harbor").await;
-        stopped.runtime.shutdown();
+        stopped.runtime.shutdown().unwrap();
         let manual = start_runtime(FakeRouter::new(editor(false)), false, "/tmp/harbor").await;
         let before = (stopped.attempts(), manual.attempts());
         sleep(180_000.0).await;
         assert_eq!((stopped.attempts(), manual.attempts()), before);
-        manual.runtime.shutdown();
+        manual.runtime.shutdown().unwrap();
     });
 }
 
@@ -230,7 +231,7 @@ fn is_never_one_that_has_another_project_open() {
             })
         );
         assert_eq!(t.offered(), Some(true));
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }
 
@@ -250,7 +251,7 @@ fn is_still_the_router_s_own_choice_when_a_person_asks_to_reconnect() {
                 instance_id: None,
             })
         );
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }
 
@@ -268,6 +269,6 @@ fn is_the_one_with_this_project_under_another_spelling_of_its_path() {
         let t = start_runtime(router, true, &link).await;
         sleep(60_000.0).await;
         assert_eq!(t.offered(), Some(true));
-        t.runtime.shutdown();
+        t.runtime.shutdown().unwrap();
     });
 }

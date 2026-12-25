@@ -229,7 +229,8 @@ pub async fn load_installed_strada_mcp_runtime(
         &router_options(&config, &tool_context),
         &manager_config(&config),
     )?;
-    let runtime = StradaMcpRuntime::new(config, install, parts, built.router, built.bridge_manager);
+    let runtime =
+        StradaMcpRuntime::new(config, install, parts, built.router, built.bridge_manager)?;
     start(runtime.clone().start()).await?;
     Ok(Some(runtime))
 }

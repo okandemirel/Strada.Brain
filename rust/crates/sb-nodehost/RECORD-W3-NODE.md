@@ -23,32 +23,32 @@
 | src/core/mod.rs | 5 |
 | src/core/strada_mcp_lease_bridge.rs | 80 |
 | src/core/strada_mcp_project_boundary.rs | 139 |
-| src/core/strada_mcp_router_watch.rs | 212 |
+| src/core/strada_mcp_router_watch.rs | 218 |
 | src/core/strada_mcp_tool_loader/adapter.rs | 680 |
 | src/core/strada_mcp_tool_loader/availability.rs | 246 |
-| src/core/strada_mcp_tool_loader/bridge.rs | 687 |
-| src/core/strada_mcp_tool_loader/loader.rs | 235 |
+| src/core/strada_mcp_tool_loader/bridge.rs | 706 |
+| src/core/strada_mcp_tool_loader/loader.rs | 236 |
 | src/core/strada_mcp_tool_loader/mod.rs | 29 |
 | src/core/strada_mcp_tool_loader/path_guard.rs | 29 |
 | src/core/strada_mcp_tool_loader/registration.rs | 98 |
-| src/core/strada_mcp_tool_loader/types.rs | 149 |
+| src/core/strada_mcp_tool_loader/types.rs | 154 |
 | src/core/strada_mcp_version_guard.rs | 64 |
-| src/helper/client.rs | 480 |
+| src/helper/client.rs | 596 |
 | src/helper/frame.rs | 65 |
 | src/helper/mod.rs | 11 |
 | src/helper/plugins.rs | 242 |
 | src/helper/schemas.rs | 34 |
-| src/helper/strada.rs | 668 |
+| src/helper/strada.rs | 702 |
 | src/lib.rs | 7 |
-| src/mcp/mcp_client/mod.rs | 618 |
+| src/mcp/mcp_client/mod.rs | 617 |
 | src/mcp/mcp_client/names.rs | 52 |
-| src/mcp/mcp_client/process.rs | 329 |
-| src/mcp/mcp_client/result_schemas.rs | 221 |
+| src/mcp/mcp_client/process.rs | 395 |
+| src/mcp/mcp_client/result_schemas.rs | 307 |
 | src/mcp/mod.rs | 1 |
-| nodehost/host.mjs | 412 |
-| total | 6242 |
+| nodehost/host.mjs | 456 |
+| total | 6618 |
 
-Tests and recorders: 3567 lines of Rust, TypeScript and JavaScript, plus the two fixtures.
+Beside these: tests, recorders and three fixtures.
 
 The port is longer than the original: the helper protocol, its Node side and the Rust side of each
 in-process value are new, and SDK behaviour the original got from `@modelcontextprotocol/sdk`
@@ -116,6 +116,27 @@ no async functions.
   wire and results, plugins).
 - heldout.json: 513 cases drawn from seed 4187 after the port was written, all equal
   (heldout.mjs).
+- runtime.json: 86 cases of the independent check (record-runtime.ts, runtime-scenarios.mjs, the
+  scripted package strada-mcp/), all equal: 48 installs loaded, registered, used and shut down
+  through the real helper, 13 reconnect schedules, 6 plugin reloads, 19 MCP servers that misbehave.
+
+## Repaired by the independent check
+
+Each has a recorded case or a test in helper_test.rs that fails without it.
+
+- What a module says outside a blocking call gets a turn of its own; it was handled inside
+  whichever blocking call was waiting. A bridge state carries the manager as it was then.
+- A new helper is given the setup without blocking the Rust side, past a step that fails, and the
+  bridge connections last; until then calls could not run. A helper that does not start is tried
+  again. A manager that was destroyed is not connected again.
+- Stopping the helper settles the calls in flight as "could not run".
+- What `setBridgeClient`, `setEditorRouter` and `destroy` throw reaches the caller of load and
+  shutdown.
+- A tool whose `execute` returns no promise fails as it does in the original.
+- `listEditors()` entries without a path end the attempt with Node's message.
+- MCP: the answer to `initialize` is judged by the SDK's schema, with its text; the server's own
+  requests are answered in the SDK's words; a line over 10 MB closes the connection; a close does
+  not wait for one already under way.
 
 ## Differences and limits
 
@@ -127,7 +148,10 @@ no async functions.
 - A tool `inputSchema` that is no object becomes empty (the SDK refuses such a list first).
 - A server with an `outputSchema` starts the Node helper for Ajv; a connection made with no
   `OutputSchemas` skips that validation.
-- A restarted helper replays the setup requests, the manager's connect among them.
+- A restarted helper replays the setup requests, then connects the managers that were connected;
+  that it cannot is told as an error of the bridge.
+- What a tool throws from `setBridgeClient` in a bridge event does not reach the manager that sent
+  the event. An abort crosses without its reason.
 - getLoggerSafe's console fallback before the logger is created is not reproduced.
 - The helper's pipe is Unix only.
 

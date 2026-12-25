@@ -257,7 +257,7 @@ export function bootstrap(options: any) {
         for specifier in specifiers.lines() {
             assert!(specifier.starts_with("file://"), "{specifier}");
         }
-        runtime.shutdown();
+        runtime.shutdown().unwrap();
         drop(temp);
     })
     .unwrap();
@@ -307,7 +307,7 @@ fn is_not_imported_until_the_operator_opts_in() {
             .unwrap();
         assert_eq!(runtime.source().path.as_deref(), Some(package.as_str()));
         assert!(ran(&probe));
-        runtime.shutdown();
+        runtime.shutdown().unwrap();
         drop(temp);
     })
     .unwrap();
@@ -337,7 +337,7 @@ fn loads_the_trusted_sibling_checkout_instead_and_names_the_copy_it_refused() {
         let (path, reason) = status.refused_copy.unwrap();
         assert_eq!(path, project_copy);
         assert!(reason.contains("STRADA_MCP_ALLOW_PROJECT_LOCAL=true"));
-        runtime.shutdown();
+        runtime.shutdown().unwrap();
         drop(temp);
     })
     .unwrap();

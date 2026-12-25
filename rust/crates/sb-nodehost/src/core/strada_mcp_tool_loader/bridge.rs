@@ -117,6 +117,11 @@ fn debug(message: &str, meta: Meta) {
     let _ = get_logger_safe().debug(message, Some(meta));
 }
 
+/// What a timer's `async` callback rejected with.
+fn uncaught(thrown: McpThrown) -> Thrown {
+    Thrown(thrown.message.to_string_lossy())
+}
+
 fn one(key: &str, value: impl Into<Value>) -> Meta {
     [(key, MetaValue::Data(value.into()))].into_iter().collect()
 }
@@ -128,7 +133,7 @@ impl StradaMcpRuntime {
         parts: BootstrapParts,
         router: Option<Rc<dyn EditorRouter>>,
         bridge_manager: Option<Rc<dyn BridgeManager>>,
-    ) -> Rc<Self> {
+    ) -> Result<Rc<Self>, McpThrown> {
         let bridge_configured = config.strada.unity_bridge_auto_connect;
         let runtime = Rc::new(StradaMcpRuntime {
             config,
@@ -164,9 +169,9 @@ impl StradaMcpRuntime {
                 "disabled"
             },
             Some(initial.into()),
-        );
+        )?;
         warn_if_strada_mcp_outdated(&runtime.source.version, runtime.source.path.as_deref());
-        runtime
+        Ok(runtime)
     }
 
     pub fn source(&self) -> &StradaMcpInstall {
@@ -197,7 +202,7 @@ impl StradaMcpRuntime {
         if let Some(router) = self.router() {
             if let Err(error) = router.initialize().await {
                 self.set_last_error(&error.message);
-                self.sync_bridge_state(false, "error", Some(error.message.clone()));
+                self.sync_bridge_state(false, "error", Some(error.message.clone()))?;
                 warn(
                     "Failed to initialize Strada.MCP Unity editor router",
                     error_meta(&error.message, &self.source),
@@ -245,7 +250,8 @@ impl StradaMcpRuntime {
                 runtime.clear_reconnect_timer();
             }
             let reason = (!connected).then(|| runtime.reason_for_state(&normalized));
-            runtime.sync_bridge_state(connected, &normalized, reason);
+            // What a tool throws here reached the manager that called; this side of the pipe cannot.
+            let _ = runtime.sync_bridge_state(connected, &normalized, reason);
         }));
         let weak = Rc::downgrade(&self);
         manager.on_error(Rc::new(move |error| {
@@ -253,7 +259,12 @@ impl StradaMcpRuntime {
                 return;
             };
             runtime.set_last_error(&error.message);
-            runtime.sync_bridge_state(false, "error", Some(error.message.clone()));
+            if runtime
+                .sync_bridge_state(false, "error", Some(error.message.clone()))
+                .is_err()
+            {
+                return;
+            }
             warn(
                 "Strada.MCP Unity bridge error",
                 error_meta(&error.message, &runtime.source),
@@ -268,7 +279,7 @@ impl StradaMcpRuntime {
             false,
             "connecting",
             Some("Connecting to the Unity bridge.".into()),
-        );
+        )?;
         match manager.connect().await {
             Ok(()) => {
                 start(self.clone().refresh_bridge_capabilities()).await;
@@ -277,20 +288,20 @@ impl StradaMcpRuntime {
             }
             Err(error) => {
                 self.set_last_error(&error.message);
-                self.sync_bridge_state(false, "error", Some(error.message.clone()));
+                self.sync_bridge_state(false, "error", Some(error.message.clone()))?;
                 warn(
                     "Failed to connect Strada.MCP Unity bridge",
                     error_meta(&error.message, &self.source),
                 );
-                self.schedule_reconnect(Some(&error.message));
+                self.schedule_reconnect(Some(&error.message))?;
             }
         }
         Ok(())
     }
 
-    fn schedule_reconnect(self: &Rc<Self>, last_error: Option<&JsString>) {
+    fn schedule_reconnect(self: &Rc<Self>, last_error: Option<&JsString>) -> Result<(), McpThrown> {
         if !self.bridge_configured || self.manager().is_none() || self.connected() {
-            return;
+            return Ok(());
         }
         // Unity Editor not running: a slow probe instead of aggressive retry.
         if last_error.is_some_and(|e| !e.is_empty() && connection_refused(&e.to_string_lossy())) {
@@ -301,9 +312,9 @@ impl StradaMcpRuntime {
                     self.source.path.as_deref().map_or(Value::Null, Value::from),
                 )),
             );
-            self.sync_bridge_state(false, "dormant", Some(DORMANT_REASON.into()));
+            self.sync_bridge_state(false, "dormant", Some(DORMANT_REASON.into()))?;
             self.schedule_dormant_probe();
-            return;
+            return Ok(());
         }
         self.clear_reconnect_timer();
         const BASE_DELAY_MS: f64 = 15_000.0;
@@ -314,17 +325,17 @@ impl StradaMcpRuntime {
         let runtime = self.clone();
         let timer = set_timeout(delay, move || {
             detach("strada-mcp-reconnect", async move {
-                runtime.reconnect(attempt).await;
-                Ok::<(), Thrown>(())
+                runtime.reconnect(attempt).await.map_err(uncaught)
             });
         });
         *self.reconnect_timer.borrow_mut() = Some(timer);
+        Ok(())
     }
 
-    async fn reconnect(self: Rc<Self>, attempt: f64) {
+    async fn reconnect(self: Rc<Self>, attempt: f64) -> Result<(), McpThrown> {
         self.reconnect_timer.borrow_mut().take();
         let Some(manager) = self.manager().filter(|_| !self.connected()) else {
-            return;
+            return Ok(());
         };
         info(
             "Attempting Unity bridge reconnect",
@@ -334,7 +345,7 @@ impl StradaMcpRuntime {
             false,
             "connecting",
             Some("Reconnecting to the Unity bridge.".into()),
-        );
+        )?;
         match manager.connect().await {
             Ok(()) => {
                 start(self.clone().refresh_bridge_capabilities()).await;
@@ -343,13 +354,14 @@ impl StradaMcpRuntime {
             }
             Err(error) => {
                 self.set_last_error(&error.message);
-                self.sync_bridge_state(false, "error", Some(error.message.clone()));
+                self.sync_bridge_state(false, "error", Some(error.message.clone()))?;
                 let mut meta = one("error", Value::String(error.message.clone()));
                 meta.insert("attempt", MetaValue::Data(attempt.into()));
                 debug("Unity bridge reconnect failed", meta);
-                self.schedule_reconnect(Some(&error.message));
+                self.schedule_reconnect(Some(&error.message))?;
             }
         }
+        Ok(())
     }
 
     /// Slow periodic probe while dormant: connects when Unity becomes available.
@@ -358,17 +370,16 @@ impl StradaMcpRuntime {
         let runtime = self.clone();
         let timer = set_timeout(DORMANT_PROBE_INTERVAL_MS, move || {
             detach("strada-mcp-dormant-probe", async move {
-                runtime.dormant_probe().await;
-                Ok::<(), Thrown>(())
+                runtime.dormant_probe().await.map_err(uncaught)
             });
         });
         *self.reconnect_timer.borrow_mut() = Some(timer);
     }
 
-    async fn dormant_probe(self: Rc<Self>) {
+    async fn dormant_probe(self: Rc<Self>) -> Result<(), McpThrown> {
         self.reconnect_timer.borrow_mut().take();
         let Some(manager) = self.manager().filter(|_| !self.connected()) else {
-            return;
+            return Ok(());
         };
         match manager.connect().await {
             Ok(()) => {
@@ -381,10 +392,11 @@ impl StradaMcpRuntime {
                     "Unity bridge dormant probe — still waiting",
                     one("error", Value::String(error.message)),
                 );
-                self.sync_bridge_state(false, "dormant", Some(DORMANT_REASON.into()));
+                self.sync_bridge_state(false, "dormant", Some(DORMANT_REASON.into()))?;
                 self.schedule_dormant_probe();
             }
         }
+        Ok(())
     }
 
     /// On-demand reconnect attempt for bridge-dependent tool calls.
@@ -406,31 +418,36 @@ impl StradaMcpRuntime {
         };
         self.lazy_reconnect_in_progress.set(true);
         info("Attempting on-demand bridge reconnect", None);
-        self.sync_bridge_state(
-            false,
-            "connecting",
-            Some("Reconnecting on demand...".into()),
-        );
-        let connected = match manager.connect().await {
+        let tried = async {
+            self.sync_bridge_state(
+                false,
+                "connecting",
+                Some("Reconnecting on demand...".into()),
+            )?;
+            manager.connect().await
+        }
+        .await;
+        let connected = match tried {
             Ok(()) => {
                 start(self.clone().refresh_bridge_capabilities()).await;
                 self.reconnect_attempt.set(0.0);
                 self.clear_reconnect_timer();
                 info("On-demand bridge reconnect succeeded", None);
-                true
+                Ok(true)
             }
-            Err(error) => {
-                self.sync_bridge_state(false, "dormant", Some(DORMANT_REASON.into()));
-                debug(
-                    "On-demand bridge reconnect failed",
-                    one("error", Value::String(error.message)),
-                );
-                self.schedule_dormant_probe();
-                false
-            }
+            Err(error) => self
+                .sync_bridge_state(false, "dormant", Some(DORMANT_REASON.into()))
+                .map(|()| {
+                    debug(
+                        "On-demand bridge reconnect failed",
+                        one("error", Value::String(error.message)),
+                    );
+                    self.schedule_dormant_probe();
+                    false
+                }),
         };
         self.lazy_reconnect_in_progress.set(false);
-        Ok(connected)
+        connected
     }
 
     pub fn is_dormant(&self) -> bool {
@@ -443,32 +460,33 @@ impl StradaMcpRuntime {
         }
     }
 
-    pub fn shutdown(&self) {
+    pub fn shutdown(&self) -> Result<(), McpThrown> {
         self.reconnect_attempt.set(0.0);
         self.clear_reconnect_timer();
         if let Some(watch) = self.router_watch.borrow().clone() {
             watch.stop();
         }
         for tool in &self.parts.bridge_aware_tools {
-            tool.set_bridge_client(None);
+            tool.set_bridge_client(None)?;
         }
         for resource in &self.parts.bridge_aware_resources {
-            resource.set_bridge_client(None);
+            resource.set_bridge_client(None)?;
         }
         for tool in &self.parts.editor_router_aware_tools {
-            tool.clear_editor_router();
+            tool.clear_editor_router()?;
         }
         if let Some(connected) = &self.parts.context_connected {
             connected(false);
         }
         if let Some(router) = self.router() {
-            let _ = router.destroy();
+            router.destroy()?;
         }
         self.state.borrow_mut().router = None;
         if let Some(manager) = self.manager() {
-            manager.destroy();
+            manager.destroy()?;
         }
         self.state.borrow_mut().bridge_manager = None;
+        Ok(())
     }
 
     pub fn refresh_integration_state(self: &Rc<Self>) -> Result<(), McpThrown> {
@@ -500,7 +518,7 @@ impl StradaMcpRuntime {
                 .unwrap_or(DEFAULT_BRIDGE_UNAVAILABLE_REASON)
                 .into()
         });
-        self.sync_bridge_state(connected, &connection_state, reason);
+        self.sync_bridge_state(connected, &connection_state, reason)?;
         if connected {
             drop(start(self.clone().refresh_bridge_capabilities()));
         }
@@ -568,7 +586,7 @@ impl StradaMcpRuntime {
         connected: bool,
         state_name: &str,
         reason: Option<JsString>,
-    ) {
+    ) -> Result<(), McpThrown> {
         {
             let mut state = self.state.borrow_mut();
             state.bridge_connected = connected;
@@ -591,13 +609,14 @@ impl StradaMcpRuntime {
                 .filter(|_| connected)
                 .and_then(|m| m.client());
             for tool in &self.parts.bridge_aware_tools {
-                tool.set_bridge_client(client.clone());
+                tool.set_bridge_client(client.clone())?;
             }
             for resource in &self.parts.bridge_aware_resources {
-                resource.set_bridge_client(client.clone());
+                resource.set_bridge_client(client.clone())?;
             }
         }
         self.sync_all_tool_metadata();
+        Ok(())
     }
 
     fn active_bridge_client(&self) -> Option<Rc<dyn BridgeClient>> {

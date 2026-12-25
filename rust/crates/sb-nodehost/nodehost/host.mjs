@@ -5,7 +5,7 @@
 
 import { existsSync } from "node:fs";
 import { Socket } from "node:net";
-import { basename } from "node:path";
+import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const pipe = new Socket({ fd: 3, readable: true, writable: true });
@@ -21,8 +21,16 @@ function send(message) {
   pipe.write(Buffer.concat([head, body]));
 }
 
+const messageOf = (error) => {
+  try {
+    return error instanceof Error ? String(error.message) : String(error);
+  } catch (unprintable) {
+    return unprintable.message;
+  }
+};
+
 const thrown = (error) => {
-  const out = { message: error instanceof Error ? error.message : String(error) };
+  const out = { message: messageOf(error) };
   try {
     if (Array.isArray(error?.issues)) out.issues = JSON.parse(JSON.stringify(error.issues));
   } catch {
@@ -31,7 +39,10 @@ const thrown = (error) => {
   return out;
 };
 
-const emit = (event, handle, members) => send({ event, handle, ...members });
+/** The request whose synchronous part runs now: the Rust side may be blocked on it. */
+let during;
+
+const emit = (event, handle, members) => send({ event, handle, during, ...members });
 
 function sendLog(level, message, meta) {
   let plain;
@@ -40,7 +51,7 @@ function sendLog(level, message, meta) {
   } catch {
     plain = undefined;
   }
-  send({ event: "log", level, message: String(message), meta: plain });
+  send({ event: "log", during, level, message: String(message), meta: plain });
 }
 
 process.on("unhandledRejection", (error) => sendLog("error", "Unhandled rejection in the Node helper", thrown(error)));
@@ -194,12 +205,40 @@ function follow({ handle }) {
   }
 }
 
+/** What Node says where a path is no text. */
+function noPath(path) {
+  if (typeof path === "string") return undefined;
+  try {
+    resolve(path);
+  } catch (error) {
+    return error.message;
+  }
+}
+
 const clientOf = (entry) => entry.manager?.client;
 const hasRequest = (client) => Boolean(client && typeof client.request === "function");
 
-async function capabilities({ handle, source }) {
+/** The number the Rust side names a manager's client by; an earlier one stays known for a while. */
+function numbered(entry, client) {
+  entry.clients ??= new Map();
+  for (const [number, known] of entry.clients) if (known === client) return number;
+  const number = (entry.lastClient = (entry.lastClient ?? 0) + 1);
+  entry.clients.set(number, client);
+  if (entry.clients.size > 16) entry.clients.delete(entry.clients.keys().next().value);
+  return number;
+}
+
+/** What the Rust side reads of a manager, as it is now. */
+function managerState({ handle }) {
   const entry = held.get(handle);
-  const client = source === "router" ? entry.router?.getBridgeClient?.() : clientOf(entry);
+  const client = clientOf(entry);
+  const present = client !== null && client !== undefined;
+  return { client: present ? numbered(entry, client) : null, request: hasRequest(client), isConnected: entry.manager?.isConnected === true };
+}
+
+async function capabilities({ handle, source, client: number }) {
+  const entry = held.get(handle);
+  const client = source === "router" ? entry.router?.getBridgeClient?.() : (entry.clients?.get(number) ?? clientOf(entry));
   const answer =
     typeof client.getCapabilities === "function"
       ? await client.getCapabilities()
@@ -247,17 +286,20 @@ const operations = {
     const context = held.get(handle).toolContext;
     if (context) context.unityBridgeConnected = connected;
   },
-  bridgeClient({ handle, list, index, connected }) {
+  bridgeClient({ handle, list, index, client }) {
     const entry = held.get(handle);
     const aware = list === "tools" ? entry.bridgeAwareTools : entry.bridgeAwareResources;
-    aware[index].setBridgeClient(connected ? (clientOf(entry) ?? null) : null);
+    aware[index].setBridgeClient(client === null ? null : (entry.clients?.get(client) ?? clientOf(entry) ?? null));
   },
   clearRouter({ handle, index }) {
     held.get(handle).editorRouterAwareTools[index].setEditorRouter(null);
   },
   async execute(args, id) {
     const tool = held.get(args.handle).tools[args.index];
-    const result = await tool.execute(args.input, contextFor(id, args));
+    const exec = tool.execute(args.input, contextFor(id, args));
+    // The original chains on what it gets, and fails where that is no promise.
+    exec.finally(() => {}).catch(() => {});
+    const result = await exec;
     return {
       content: result.content,
       isError: maybeBoolean(result.isError),
@@ -267,7 +309,7 @@ const operations = {
   },
   managerListen({ handle }) {
     const { manager } = held.get(handle);
-    manager.on("stateChange", (state) => emit("bridge.state", handle, { state }));
+    manager.on("stateChange", (state) => emit("bridge.state", handle, { state, manager: managerState({ handle }) }));
     manager.on("error", (error) => emit("bridge.error", handle, { error: thrown(error) }));
   },
   async managerConnect({ handle }) {
@@ -276,11 +318,7 @@ const operations = {
   managerDestroy({ handle }) {
     held.get(handle).manager?.destroy();
   },
-  managerState({ handle }) {
-    const entry = held.get(handle);
-    const client = clientOf(entry);
-    return { client: client !== null && client !== undefined, request: hasRequest(client), isConnected: entry.manager?.isConnected === true };
-  },
+  managerState,
   async routerInitialize({ handle }) {
     await held.get(handle).router.initialize();
   },
@@ -309,7 +347,7 @@ const operations = {
     return held
       .get(handle)
       .router.listEditors()
-      .map((editor) => ({ instanceId: editor.instanceId, projectPath: editor.projectPath }));
+      .map((editor) => ({ instanceId: editor.instanceId, projectPath: editor.projectPath, noPath: noPath(editor.projectPath) }));
   },
   routerDisconnect({ handle }) {
     held.get(handle).router.disconnect?.();
@@ -382,7 +420,13 @@ function handle(message) {
     send({ reply: id, error: thrown(error) });
   };
   try {
-    const value = operations[op](args, id);
+    let value;
+    during = id;
+    try {
+      value = operations[op](args, id);
+    } finally {
+      during = undefined;
+    }
     if (value instanceof Promise) {
       value.then((settled) => {
         aborts.delete(id);

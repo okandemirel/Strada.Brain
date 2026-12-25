@@ -219,7 +219,9 @@ impl BridgeManager for FakeManager {
         resolved(Ok(()))
     }
 
-    fn destroy(&self) {}
+    fn destroy(&self) -> Result<(), McpThrown> {
+        Ok(())
+    }
 
     fn client(&self) -> Option<Rc<dyn BridgeClient>> {
         let client: Rc<dyn BridgeClient> = self.client.clone();
@@ -244,4 +246,5 @@ pub fn runtime_over(
         router,
         manager,
     )
+    .unwrap()
 }

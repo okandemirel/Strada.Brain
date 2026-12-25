@@ -17,7 +17,7 @@ use std::rc::{Rc, Weak};
 
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_rt::{Task, Thrown, TimerHandle, date_now, detach, set_timeout};
+use sb_rt::{Task, Thrown, TimerHandle, date_now, detach, set_timeout, start};
 use tokio::io::Interest;
 
 use super::frame::{Decoder, encode};
@@ -44,6 +44,8 @@ pub struct HelperSpec {
 
 type Reply = Result<Value, McpThrown>;
 type Listener = Rc<dyn Fn(&Object)>;
+/// A call a new helper is given: its key, the operation and the arguments.
+type Setup = (Option<String>, String, Value);
 
 struct Connection {
     stream: Rc<UnixStream>,
@@ -64,9 +66,13 @@ struct Inner {
     listeners: RefCell<HashMap<(String, u64), Listener>>,
     /// The calls that rebuild what a new helper must hold, in order. A keyed one replaces the
     /// earlier one of its key, where it stands.
-    setup: RefCell<Vec<(Option<String>, String, Value)>>,
+    setup: RefCell<Vec<Setup>>,
+    /// The bridge managers that were connected, connected again after the setup.
+    connected: RefCell<Vec<u64>>,
     delay: Cell<f64>,
     restart: RefCell<Option<TimerHandle>>,
+    /// A new helper is being given the setup, and takes no other call yet.
+    replaying: Cell<bool>,
     stopped: Cell<bool>,
 }
 
@@ -132,8 +138,10 @@ impl Helper {
             waiting: RefCell::default(),
             listeners: RefCell::default(),
             setup: RefCell::default(),
+            connected: RefCell::default(),
             delay: Cell::new(FIRST_DELAY_MS),
             restart: RefCell::default(),
+            replaying: Cell::new(false),
             stopped: Cell::new(false),
         }))
     }
@@ -150,6 +158,20 @@ impl Helper {
             timer.clear();
         }
         self.disconnect();
+        self.fail_in_flight();
+    }
+
+    /// Everything in flight could not run.
+    fn fail_in_flight(&self) {
+        for reply in self.0.waiting.borrow_mut().values_mut() {
+            reply.get_or_insert_with(|| Err(lost()));
+        }
+        let pending = std::mem::take(&mut *self.0.pending.borrow_mut());
+        let mut pending: Vec<_> = pending.into_iter().collect();
+        pending.sort_by_key(|(id, _)| *id);
+        for (_, task) in pending {
+            task.settle(Err(lost()));
+        }
     }
 
     fn disconnect(&self) -> Option<f64> {
@@ -163,11 +185,11 @@ impl Helper {
 
     /// Starts the helper if none runs and none is waiting for its delay.
     fn ensure(&self) -> Result<(), McpThrown> {
+        if self.0.stopped.get() || self.0.replaying.get() || self.0.restart.borrow().is_some() {
+            return Err(lost());
+        }
         if self.0.connection.borrow().is_some() {
             return Ok(());
-        }
-        if self.0.stopped.get() || self.0.restart.borrow().is_some() {
-            return Err(lost());
         }
         self.connect().map_err(|e| {
             McpThrown::new(format!("could not run: the Node helper did not start: {e}").as_str())
@@ -209,21 +231,18 @@ impl Helper {
             return;
         }
         let started_at = self.disconnect().unwrap_or_default();
-        for reply in self.0.waiting.borrow_mut().values_mut() {
-            reply.get_or_insert_with(|| Err(lost()));
-        }
-        let pending = std::mem::take(&mut *self.0.pending.borrow_mut());
-        let mut pending: Vec<_> = pending.into_iter().collect();
-        pending.sort_by_key(|(id, _)| *id);
-        for (_, task) in pending {
-            task.settle(Err(lost()));
-        }
+        self.0.replaying.set(false);
+        self.fail_in_flight();
         if self.0.stopped.get() {
             return;
         }
         if date_now() - started_at >= STABLE_MS {
             self.0.delay.set(FIRST_DELAY_MS);
         }
+        self.restart_later();
+    }
+
+    fn restart_later(&self) {
         let delay = self.0.delay.get();
         self.0.delay.set((delay * 2.0).min(MAX_DELAY_MS));
         let weak = Rc::downgrade(&self.0);
@@ -238,14 +257,83 @@ impl Helper {
 
     fn restart(&self) {
         self.0.restart.borrow_mut().take();
-        if self.0.stopped.get() || self.connect().is_err() {
+        if self.0.stopped.get() {
             return;
         }
-        let setup = self.0.setup.borrow().clone();
-        for (_, op, args) in setup {
-            if self.request(&op, args).is_err() {
+        if self.connect().is_err() {
+            self.restart_later();
+            return;
+        }
+        self.0.replaying.set(true);
+        drop(start(self.clone().replay(self.0.generation.get())));
+    }
+
+    /// Gives a new helper what the one before it held. Nothing blocks on it, since a module may
+    /// take long to load. A step that fails leaves only what needs it failing.
+    async fn replay(self, generation: u64) {
+        let mut given: Vec<Setup> = Vec::new();
+        loop {
+            // What changed meanwhile is given again.
+            let next = {
+                let setup = self.0.setup.borrow();
+                let changed = (0..setup.len()).find(|at| given.get(*at) != setup.get(*at));
+                changed.and_then(|at| Some((at, setup.get(at)?.clone())))
+            };
+            let Some((at, step)) = next else { break };
+            let _ = self.send(&step.1, step.2.clone()).await;
+            if !self.is_current(generation) {
                 return;
             }
+            match given.get_mut(at) {
+                Some(slot) => *slot = step,
+                None => given.push(step),
+            }
+        }
+        self.0.replaying.set(false);
+        let connected = self.0.connected.borrow().clone();
+        for handle in connected {
+            self.connect_again(handle);
+        }
+    }
+
+    fn is_current(&self, generation: u64) -> bool {
+        self.0
+            .connection
+            .borrow()
+            .as_ref()
+            .is_some_and(|c| c.generation == generation)
+    }
+
+    /// Connects a bridge manager of the new helper. That it cannot is told as an error of the
+    /// bridge: nobody waits for this call.
+    fn connect_again(&self, handle: u64) {
+        let mut members = Object::new();
+        members.insert("handle", handle as f64);
+        let helper = Rc::downgrade(&self.0);
+        self.send("managerConnect", members.into())
+            .react(move |reply| {
+                let (Some(inner), Err(error)) = (helper.upgrade(), reply) else {
+                    return;
+                };
+                if *error == lost() {
+                    return;
+                }
+                let mut thrown = Object::new();
+                thrown.insert("message", Value::String(error.message.clone()));
+                let mut frame = Object::new();
+                frame.insert("event", "bridge.error");
+                frame.insert("handle", handle as f64);
+                frame.insert("error", thrown);
+                Helper(inner).event(&frame);
+            });
+    }
+
+    /// Whether a helper started later connects this bridge manager.
+    pub(super) fn keep_connected(&self, handle: u64, keep: bool) {
+        let mut connected = self.0.connected.borrow_mut();
+        connected.retain(|h| *h != handle);
+        if keep {
+            connected.push(handle);
         }
     }
 
@@ -336,10 +424,11 @@ impl Helper {
         self.request(op, args)
     }
 
-    /// A call that also has to be made to every helper started later.
+    /// A call that also has to be made to every helper started later. A keyed one says how things
+    /// are to be, so the next helper is given it even where this one was lost.
     pub(super) fn call_setup(&self, key: Option<&str>, op: &str, args: Value) -> Reply {
         let reply = self.call(op, args.clone());
-        if reply.is_ok() {
+        if reply.is_ok() || (key.is_some() && reply == Err(lost())) {
             self.remember(key, op, args);
         }
         reply
@@ -359,11 +448,16 @@ impl Helper {
 
     /// Sends now, as a call to an `async` function starts at the call.
     pub(super) fn call_async(&self, op: &str, args: Value) -> Task<Reply> {
-        let task: Task<Reply> = Task::pending();
         if let Err(error) = self.ensure() {
+            let task: Task<Reply> = Task::pending();
             task.settle(Err(error));
             return task;
         }
+        self.send(op, args)
+    }
+
+    fn send(&self, op: &str, args: Value) -> Task<Reply> {
+        let task: Task<Reply> = Task::pending();
         let (id, frame) = self.frame(op, args);
         self.0.pending.borrow_mut().insert(id, task.clone());
         if let Err(error) = self.write(&frame) {
@@ -419,22 +513,44 @@ impl Helper {
             if let Some(task) = task {
                 task.settle(reply);
             }
-        } else if let Some(event) = frame.get("event").and_then(Value::as_str) {
-            let event = event.to_string_lossy();
-            if event == "log" {
-                super::strada::log(&frame);
-                return true;
-            }
-            let handle = frame
-                .get("handle")
-                .and_then(Value::as_number)
-                .unwrap_or_default() as u64;
-            let listener = self.0.listeners.borrow().get(&(event, handle)).cloned();
-            if let Some(listener) = listener {
-                listener(&frame);
-            }
+        } else {
+            self.deliver(frame);
         }
         true
+    }
+
+    /// What a module said. During the blocking call it was said in, it is handled before that
+    /// call returns, as in one process. Otherwise it gets a turn of its own: the code that blocks
+    /// on some other call is not at an `await`.
+    fn deliver(&self, frame: Object) {
+        let during = frame.get("during").and_then(Value::as_number);
+        if during.is_some_and(|id| self.0.waiting.borrow().contains_key(&(id as u64))) {
+            self.event(&frame);
+            return;
+        }
+        let turn: Task<()> = Task::pending();
+        turn.settle(());
+        let helper = self.clone();
+        turn.react(move |()| helper.event(&frame));
+    }
+
+    fn event(&self, frame: &Object) {
+        let Some(event) = frame.get("event").and_then(Value::as_str) else {
+            return;
+        };
+        let event = event.to_string_lossy();
+        if event == "log" {
+            super::strada::log(frame);
+            return;
+        }
+        let handle = frame
+            .get("handle")
+            .and_then(Value::as_number)
+            .unwrap_or_default() as u64;
+        let listener = self.0.listeners.borrow().get(&(event, handle)).cloned();
+        if let Some(listener) = listener {
+            listener(frame);
+        }
     }
 }
 

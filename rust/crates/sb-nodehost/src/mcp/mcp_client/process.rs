@@ -1,6 +1,7 @@
 //! The server's process and the line transport over its pipes, as the SDK's
 //! `StdioClientTransport` has them.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::rc::Rc;
@@ -10,11 +11,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 use rmcp::RoleClient;
 use rmcp::service::{ClientInitializeError, RxJsonRpcMessage, TxJsonRpcMessage};
 use rmcp::transport::Transport;
+use sb_js::number::to_number;
 use sb_rt::{Task, race, start};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{ChildStdin, ChildStdout, Command};
+use tokio::sync::mpsc;
 
 use super::{CONNECTION_CLOSED, SUPPORTED_PROTOCOL_VERSIONS, mcp_error, result_schemas};
+
+/// `STDIO_DEFAULT_MAX_BUFFER_SIZE` of the SDK.
+const MAX_LINE: usize = 10 * 1024 * 1024;
+/// The id of `initialize`, the first request of a connection.
+const INITIALIZE_ID: &str = "0";
 
 #[cfg(not(windows))]
 const DEFAULT_INHERITED_ENV_VARS: [&str; 6] = ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
@@ -50,7 +58,8 @@ pub(super) fn default_environment(source: &[(String, Option<String>)]) -> Vec<(S
 struct Shared {
     /// The raw `result` of each answer, by request id.
     results: HashMap<String, serde_json::Value>,
-    server_version: Option<String>,
+    /// Why the answer to `initialize` is refused, when it is.
+    refused: Option<String>,
 }
 
 fn lock(shared: &Mutex<Shared>) -> std::sync::MutexGuard<'_, Shared> {
@@ -66,6 +75,8 @@ pub(super) struct Server {
     pid: Option<u32>,
     /// Settles when the process has exited; the value says whether it has an exit code.
     exited: Task<bool>,
+    /// A second `close` finds no process, and does not wait for the first.
+    closing: Cell<bool>,
 }
 
 /// The transport rmcp speaks through.
@@ -73,6 +84,8 @@ pub(super) struct Wire {
     stdin: Stdin,
     stdout: BufReader<ChildStdout>,
     line: Vec<u8>,
+    /// The answers to the server's own requests, written by a task of [`Server`].
+    answers: mpsc::UnboundedSender<Vec<u8>>,
     shared: Arc<Mutex<Shared>>,
     ended: Arc<AtomicBool>,
 }
@@ -128,7 +141,18 @@ impl Server {
         let stdin: Stdin = Arc::new(tokio::sync::Mutex::new(Some(stdin)));
         let shared: Arc<Mutex<Shared>> = Arc::default();
         let ended: Arc<AtomicBool> = Arc::default();
+        let (answers, mut queued) = mpsc::unbounded_channel::<Vec<u8>>();
+        let input = stdin.clone();
+        drop(start(async move {
+            while let Some(line) = queued.recv().await {
+                if let Some(input) = input.lock().await.as_mut() {
+                    let _ = input.write_all(&line).await;
+                    let _ = input.flush().await;
+                }
+            }
+        }));
         let wire = Wire {
+            answers,
             stdin: stdin.clone(),
             stdout: BufReader::new(stdout),
             line: Vec::new(),
@@ -141,6 +165,7 @@ impl Server {
             ended,
             pid,
             exited,
+            closing: Cell::new(false),
         });
         Ok((server, wire))
     }
@@ -159,8 +184,9 @@ impl Server {
         lock(&self.shared).results.remove(id)
     }
 
-    pub(super) fn server_version(&self) -> Option<String> {
-        lock(&self.shared).server_version.clone()
+    /// Why the answer to `initialize` is refused, when it is.
+    pub(super) fn refused(&self) -> Option<String> {
+        lock(&self.shared).refused.clone()
     }
 
     pub(super) fn initialize_error(&self, error: &ClientInitializeError) -> String {
@@ -168,15 +194,15 @@ impl Server {
             ClientInitializeError::JsonRpcError(e) => mcp_error(i64::from(e.code.0), &e.message),
             ClientInitializeError::ConnectionClosed(_)
             | ClientInitializeError::TransportError { .. } => CONNECTION_CLOSED.to_owned(),
-            other => match self.server_version() {
-                Some(version) => format!("Server's protocol version is not supported: {version}"),
-                None => other.to_string(),
-            },
+            other => self.refused().unwrap_or_else(|| other.to_string()),
         }
     }
 
     /// End of input, then `SIGTERM` after two seconds, then `SIGKILL` after two more.
     pub(super) async fn close(self: Rc<Self>) {
+        if self.closing.replace(true) {
+            return;
+        }
         let stdin = self.stdin.clone();
         let taken = stdin.lock().await.take();
         drop(taken);
@@ -235,43 +261,95 @@ fn outgoing(item: &TxJsonRpcMessage<RoleClient>) -> Option<Vec<u8>> {
     Some(line)
 }
 
+/// Why the SDK refuses this answer to `initialize`, if it does.
+fn refusal(result: &serde_json::Value) -> Option<String> {
+    if let Err(error) = result_schemas::check_initialize_result(result) {
+        return Some(error);
+    }
+    let version = result.get("protocolVersion")?.as_str()?;
+    (!SUPPORTED_PROTOCOL_VERSIONS.contains(&version))
+        .then(|| format!("Server's protocol version is not supported: {version}"))
+}
+
+/// The SDK's answer to a request of the server: `ping` is the only one it takes.
+fn answer(message: &serde_json::Value) -> Vec<u8> {
+    let id = message.get("id").cloned().unwrap_or_default();
+    let answer = if message.get("method") == Some(&"ping".into()) {
+        serde_json::json!({ "result": {}, "jsonrpc": "2.0", "id": id })
+    } else {
+        let error = serde_json::json!({ "code": -32601, "message": "Method not found" });
+        serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": error })
+    };
+    let mut line = answer.to_string().into_bytes();
+    line.push(b'\n');
+    line
+}
+
 impl Wire {
-    /// One line, as rmcp is to read it.
+    /// One line, as rmcp is to read it. Only answers go there: a request of the server is
+    /// answered here as the SDK answers it, and nothing listens for a notification.
     fn incoming(&self, line: &[u8]) -> Option<RxJsonRpcMessage<RoleClient>> {
         let mut message: serde_json::Value = serde_json::from_slice(line).ok()?;
-        let id = message.get("id").map(|id| match id {
-            serde_json::Value::String(s) => s.clone(),
-            other => other.to_string(),
-        });
-        // A result that is no object, or has a `_meta` it cannot have, is no message to the SDK.
-        if message
-            .get("result")
-            .is_some_and(|r| !r.is_object() || !result_schemas::is_response(r))
-        {
+        // A line that is no message is passed over.
+        if !result_schemas::is_message(&message) {
             return None;
         }
-        if let (Some(id), Some(result)) = (id, message.get_mut("result").filter(|r| r.is_object()))
-        {
+        if message.get("method").is_some() {
+            if message.get("id").is_some() {
+                let _ = self.answers.send(answer(&message));
+            }
+            return None;
+        }
+        // `Number(response.id)`.
+        if let Some(text) = message.get("id")?.as_str() {
+            let id = to_number(text);
+            if id.fract() != 0.0 || !(0.0..=9_007_199_254_740_991.0).contains(&id) {
+                return None;
+            }
+            message
+                .as_object_mut()?
+                .insert("id".to_owned(), (id as u64).into());
+        }
+        let id = message.get("id")?.to_string();
+        if let Some(result) = message.get_mut("result") {
             let mut shared = lock(&self.shared);
-            match result
-                .get("protocolVersion")
-                .and_then(serde_json::Value::as_str)
-            {
-                // The answer to `initialize`: the version is judged here, not by rmcp.
-                Some(version) => {
-                    shared.server_version = Some(version.to_owned());
-                    if let Some(object) = result.as_object_mut() {
-                        object.insert("protocolVersion".to_owned(), "2025-11-25".into());
-                    }
-                }
+            if id == INITIALIZE_ID {
+                // Judged here, as the SDK judges it, and not by rmcp.
+                shared.refused = refusal(result);
+                *result = serde_json::json!({
+                    "protocolVersion": "2025-11-25",
+                    "capabilities": {},
+                    "serverInfo": { "name": "", "version": "" },
+                });
+            } else {
                 // Read as the SDK reads it, from the raw value.
-                None => {
-                    shared.results.insert(id, result.take());
-                    *result = serde_json::json!({});
-                }
+                shared.results.insert(id, result.take());
+                *result = serde_json::json!({});
             }
         }
         serde_json::from_value(message).ok()
+    }
+
+    /// The next line without its end; `None` at the end of the output, or where a line is longer
+    /// than the SDK takes. What was read is kept between polls: a dropped `receive` loses nothing.
+    async fn next_line(&mut self) -> Option<Vec<u8>> {
+        loop {
+            let buffer = self.stdout.fill_buf().await.ok()?;
+            if buffer.is_empty() {
+                return None;
+            }
+            let end = buffer.iter().position(|b| *b == b'\n');
+            let part = buffer.get(..end.unwrap_or(buffer.len()))?;
+            if self.line.len() + part.len() > MAX_LINE {
+                return None;
+            }
+            self.line.extend_from_slice(part);
+            let read = part.len() + usize::from(end.is_some());
+            self.stdout.consume(read);
+            if end.is_some() {
+                return Some(std::mem::take(&mut self.line));
+            }
+        }
     }
 }
 
@@ -284,11 +362,8 @@ impl Transport<RoleClient> for Wire {
     ) -> impl Future<Output = Result<(), Self::Error>> + Send + 'static {
         let stdin = self.stdin.clone();
         let line = outgoing(&item);
-        // The SDK refuses a protocol version it does not know before it says it is initialized.
-        let refused = lock(&self.shared)
-            .server_version
-            .as_ref()
-            .is_some_and(|v| !SUPPORTED_PROTOCOL_VERSIONS.contains(&v.as_str()));
+        // The SDK refuses an answer to `initialize` before it says it is initialized.
+        let refused = lock(&self.shared).refused.is_some();
         async move {
             if refused {
                 return Ok(());
@@ -303,22 +378,13 @@ impl Transport<RoleClient> for Wire {
     }
 
     async fn receive(&mut self) -> Option<RxJsonRpcMessage<RoleClient>> {
-        loop {
-            // The line is kept between polls: a dropped `receive` loses nothing.
-            match self.stdout.read_until(b'\n', &mut self.line).await {
-                Ok(0) | Err(_) => {
-                    self.ended.store(true, Ordering::Release);
-                    return None;
-                }
-                Ok(_) if self.line.last() != Some(&b'\n') => continue,
-                Ok(_) => {}
-            }
-            let line = std::mem::take(&mut self.line);
-            // A line that is no message is passed over.
+        while let Some(line) = self.next_line().await {
             if let Some(message) = self.incoming(&line) {
                 return Some(message);
             }
         }
+        self.ended.store(true, Ordering::Release);
+        None
     }
 
     async fn close(&mut self) -> Result<(), Self::Error> {

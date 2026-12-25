@@ -98,6 +98,11 @@ pub trait BridgeClient {
         true
     }
 
+    /// What names it where it lives, when it does not live here.
+    fn number(&self) -> Option<f64> {
+        None
+    }
+
     /// `getCapabilities()`, else `ensureCapabilities()`, else a `bridge.getCapabilities`
     /// request; `None` for a nullish answer.
     fn capabilities(&self) -> Task<Result<Option<BridgeCapabilities>, McpThrown>>;
@@ -105,12 +110,12 @@ pub trait BridgeClient {
 
 /// A tool or resource with `setBridgeClient`.
 pub trait BridgeAware {
-    fn set_bridge_client(&self, client: Option<Rc<dyn BridgeClient>>);
+    fn set_bridge_client(&self, client: Option<Rc<dyn BridgeClient>>) -> Result<(), McpThrown>;
 }
 
 /// A tool with `setEditorRouter`; only ever given `null` from here.
 pub trait EditorRouterAware {
-    fn clear_editor_router(&self);
+    fn clear_editor_router(&self) -> Result<(), McpThrown>;
 }
 
 /// Strada.MCP's `BridgeManager`.
@@ -118,7 +123,7 @@ pub trait BridgeManager {
     fn on_state_change(&self, listener: Rc<dyn Fn(Value)>);
     fn on_error(&self, listener: Rc<dyn Fn(McpThrown)>);
     fn connect(&self) -> Task<Result<(), McpThrown>>;
-    fn destroy(&self);
+    fn destroy(&self) -> Result<(), McpThrown>;
     /// `client`, when it has one.
     fn client(&self) -> Option<Rc<dyn BridgeClient>>;
     /// `isConnected === true`.

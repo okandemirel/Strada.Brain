@@ -8,9 +8,11 @@ const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0
 const reply = (id, answer) => {
   if (answer === "exit") process.exit(3);
   if (answer === "silent") return;
-  if (answer.error) send({ id, error: answer.error });
+  if (answer.big) send({ id, result: { content: [{ type: "text", text: "x".repeat(answer.big) }] } });
+  else if (answer.error) send({ id, error: answer.error });
   else send({ id, result: answer.result });
 };
+const said = (id) => (script.textIds ? String(id) : id);
 
 let buffered = "";
 process.stdin.setEncoding("utf8");
@@ -21,9 +23,9 @@ process.stdin.on("data", (chunk) => {
     buffered = buffered.slice(at + 1);
     appendFileSync(log, `${line}\n`);
     const { id, method, params } = JSON.parse(line);
-    if (id === undefined) continue;
+    if (id === undefined || method === undefined) continue;
     if (method === "initialize") {
-      reply(id, script.init ?? {
+      reply(said(id), script.init ?? {
         result: {
           protocolVersion: script.protocolVersion ?? "2025-11-25",
           capabilities: { tools: {} },
@@ -31,7 +33,9 @@ process.stdin.on("data", (chunk) => {
         },
       });
     } else if (method === "tools/list") {
-      reply(id, script.list ?? { result: { tools: [] } });
+      for (const message of script.before ?? []) send(message);
+      for (const text of script.noise ?? []) process.stdout.write(`${text}\n`);
+      reply(said(id), script.list ?? { result: { tools: [] } });
     } else if (method === "tools/call") {
       reply(id, script.calls?.[params.name] ?? { error: { code: -32602, message: `unknown tool ${params.name}` } });
     } else {
@@ -39,5 +43,11 @@ process.stdin.on("data", (chunk) => {
     }
   }
 });
-process.stdin.on("end", () => process.exit(0));
+process.stdin.on("end", () => {
+  if (!script.stays) process.exit(0);
+});
+if (script.stays) {
+  setTimeout(() => process.exit(0), 15_000);
+  process.on("SIGTERM", () => {});
+}
 if (script.exitAtStart) process.exit(1);

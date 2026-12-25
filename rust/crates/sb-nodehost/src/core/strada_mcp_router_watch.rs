@@ -25,6 +25,8 @@ pub struct RetargetRequest {
 pub struct ListedEditor {
     pub instance_id: Option<String>,
     pub project_path: String,
+    /// What comparing the path throws, where it is no text.
+    pub no_path: Option<String>,
 }
 
 /// What the watch asks of a router.
@@ -152,11 +154,15 @@ fn own_editor(inner: &Inner) -> Result<Option<Option<ListedEditor>>, McpThrown> 
         return Ok(None);
     };
     let own = path_key(&inner.project_path);
-    Ok(Some(
-        listed?
-            .into_iter()
-            .find(|editor| path_key(&editor.project_path) == own),
-    ))
+    for editor in listed? {
+        if let Some(message) = &editor.no_path {
+            return Err(McpThrown::new(message.as_str()));
+        }
+        if path_key(&editor.project_path) == own {
+            return Ok(Some(Some(editor)));
+        }
+    }
+    Ok(Some(None))
 }
 
 async fn attempt(inner: Rc<Inner>, asked: bool) -> Result<(), McpThrown> {

@@ -1,5 +1,6 @@
 //! Strada.MCP's objects as the helper holds them.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_contracts::agents::tools::tool_core_interface::ToolContext;
@@ -8,7 +9,7 @@ use sb_js::json::{Object, Value};
 use sb_log::{Meta, MetaValue, get_logger_safe};
 use sb_rt::{Task, start};
 
-use super::client::Helper;
+use super::client::{Helper, LOST_MESSAGE};
 use crate::core::strada_mcp_router_watch::{ListedEditor, RetargetRequest, WatchedEditorRouter};
 use crate::core::strada_mcp_tool_loader::{
     BootstrapParts, Bootstrapped, BridgeAware, BridgeCapabilities, BridgeClient, BridgeManager,
@@ -51,6 +52,15 @@ pub(super) fn args<const N: usize>(members: [(&str, Value); N]) -> Value {
         out.insert(key, value);
     }
     Value::from(out)
+}
+
+/// An order to an object of a lost helper: there is no such object any more, and the next helper
+/// is given the state it was to have.
+fn done(reply: Reply<Value>) -> Reply<()> {
+    match reply {
+        Err(error) if error.message.to_string_lossy() != LOST_MESSAGE => Err(error),
+        _ => Ok(()),
+    }
 }
 
 fn string_of(object: &Object, key: &str) -> Option<String> {
@@ -246,15 +256,18 @@ struct Aware {
 }
 
 impl BridgeAware for Aware {
-    fn set_bridge_client(&self, client: Option<Rc<dyn BridgeClient>>) {
+    fn set_bridge_client(&self, client: Option<Rc<dyn BridgeClient>>) -> Reply<()> {
         let members = args([
             ("handle", (self.handle as f64).into()),
             ("list", self.list.into()),
             ("index", (self.index as f64).into()),
-            ("connected", client.is_some().into()),
+            (
+                "client",
+                client.map_or(Value::Null, |c| c.number().unwrap_or_default().into()),
+            ),
         ]);
         let key = format!("client:{}:{}:{}", self.handle, self.list, self.index);
-        let _ = self.helper.call_setup(Some(&key), "bridgeClient", members);
+        done(self.helper.call_setup(Some(&key), "bridgeClient", members))
     }
 }
 
@@ -265,12 +278,12 @@ struct RouterAware {
 }
 
 impl EditorRouterAware for RouterAware {
-    fn clear_editor_router(&self) {
+    fn clear_editor_router(&self) -> Reply<()> {
         let members = args([
             ("handle", (self.handle as f64).into()),
             ("index", (self.index as f64).into()),
         ]);
-        let _ = self.helper.call_setup(None, "clearRouter", members);
+        done(self.helper.call_setup(None, "clearRouter", members))
     }
 }
 
@@ -278,6 +291,8 @@ struct Client {
     helper: Helper,
     handle: u64,
     source: &'static str,
+    /// What the helper knows a manager's client by.
+    number: f64,
     request: bool,
 }
 
@@ -286,10 +301,15 @@ impl BridgeClient for Client {
         self.request
     }
 
+    fn number(&self) -> Option<f64> {
+        Some(self.number)
+    }
+
     fn capabilities(&self) -> Task<Reply<Option<BridgeCapabilities>>> {
         let members = args([
             ("handle", (self.handle as f64).into()),
             ("source", self.source.into()),
+            ("client", self.number.into()),
         ]);
         mapped(self.helper.call_async("capabilities", members), |value| {
             let Value::Object(value) = &value else {
@@ -307,6 +327,9 @@ impl BridgeClient for Client {
 struct Manager {
     helper: Helper,
     handle: u64,
+    /// The manager as it was when it said what its listener is handling.
+    seen: Rc<RefCell<Option<Object>>>,
+    destroyed: Rc<Cell<bool>>,
 }
 
 impl Manager {
@@ -315,6 +338,9 @@ impl Manager {
     }
 
     fn state(&self) -> Object {
+        if let Some(seen) = self.seen.borrow().clone() {
+            return seen;
+        }
         self.helper
             .call("managerState", self.handle_args())
             .map(object_of)
@@ -332,10 +358,17 @@ impl Manager {
 
 impl BridgeManager for Manager {
     fn on_state_change(&self, listener: Rc<dyn Fn(Value)>) {
+        let seen = self.seen.clone();
         self.helper.listen(
             "bridge.state",
             self.handle,
-            Rc::new(move |frame| listener(frame.get("state").cloned().unwrap_or(Value::Undefined))),
+            Rc::new(move |frame| {
+                let state = frame.get("state").cloned().unwrap_or(Value::Undefined);
+                let manager = frame.get("manager").and_then(Value::as_object).cloned();
+                let outer = seen.replace(manager);
+                listener(state);
+                seen.replace(outer);
+            }),
         );
         self.listen();
     }
@@ -359,30 +392,29 @@ impl BridgeManager for Manager {
     }
 
     fn connect(&self) -> Task<Reply<()>> {
-        self.helper.remember(
-            Some(&format!("connect:{}", self.handle)),
-            "managerConnect",
-            self.handle_args(),
-        );
-        mapped(
-            self.helper.call_async("managerConnect", self.handle_args()),
-            |_| (),
-        )
+        let (helper, handle) = (self.helper.clone(), self.handle);
+        let destroyed = self.destroyed.clone();
+        let reply = self.helper.call_async("managerConnect", self.handle_args());
+        reply.react(move |reply| {
+            helper.keep_connected(handle, reply.is_ok() && !destroyed.get());
+        });
+        mapped(reply, |_| ())
     }
 
-    fn destroy(&self) {
-        let _ = self.helper.call("managerDestroy", self.handle_args());
+    fn destroy(&self) -> Reply<()> {
+        self.destroyed.set(true);
+        self.helper.keep_connected(self.handle, false);
+        done(self.helper.call("managerDestroy", self.handle_args()))
     }
 
     fn client(&self) -> Option<Rc<dyn BridgeClient>> {
         let state = self.state();
-        if state.get("client").and_then(Value::as_bool) != Some(true) {
-            return None;
-        }
+        let number = state.get("client").and_then(Value::as_number)?;
         Some(Rc::new(Client {
             helper: self.helper.clone(),
             handle: self.handle,
             source: "manager",
+            number,
             request: state.get("request").and_then(Value::as_bool) == Some(true),
         }))
     }
@@ -447,6 +479,7 @@ impl WatchedEditorRouter for Router {
                             ListedEditor {
                                 instance_id: string_of(&item, "instanceId"),
                                 project_path: string_of(&item, "projectPath").unwrap_or_default(),
+                                no_path: string_of(&item, "noPath"),
                             }
                         })
                         .collect()
@@ -461,9 +494,7 @@ impl WatchedEditorRouter for Router {
     }
 
     fn destroy(&self) -> Reply<()> {
-        self.helper
-            .call("routerDestroy", self.handle_args())
-            .map(|_| ())
+        done(self.helper.call("routerDestroy", self.handle_args()))
     }
 
     fn follow_requests(&self, on_disconnect: Rc<dyn Fn()>, on_retarget: Rc<dyn Fn()>) {
@@ -516,6 +547,7 @@ impl EditorRouter for Router {
             helper: self.helper.clone(),
             handle: self.handle,
             source: "router",
+            number: 0.0,
             request: true,
         }))
     }
@@ -637,6 +669,8 @@ impl ImportedStradaMcp for Imported {
                 Rc::new(Manager {
                     helper: self.helper.clone(),
                     handle: self.handle,
+                    seen: Rc::default(),
+                    destroyed: Rc::default(),
                 }) as Rc<dyn BridgeManager>
             }),
         })

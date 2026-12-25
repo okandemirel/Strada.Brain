@@ -429,7 +429,16 @@ fn deadline<T: Clone + 'static>(name: &str, timeout_ms: f64) -> (TimerHandle, Ta
     (timer, promise)
 }
 
-/// `client.connect(transport)`.
+/// `client.connect(transport)`. It disconnects by itself where initialization fails, and does not
+/// wait for that.
+async fn connect(client: Rc<Client>, wire: Wire) -> Stage<()> {
+    let outcome = handshake(client.clone(), wire).await;
+    if outcome.is_err() {
+        drop(start(client.close()));
+    }
+    outcome
+}
+
 async fn handshake(client: Rc<Client>, wire: Wire) -> Stage<()> {
     let server = client.server.clone();
     let initialize = start(async move {
@@ -449,18 +458,8 @@ async fn handshake(client: Rc<Client>, wire: Wire) -> Stage<()> {
     timer.clear();
     let running = answered?;
     let running = running.borrow_mut().take();
-    if let Some(version) = client.server.server_version()
-        && !SUPPORTED_PROTOCOL_VERSIONS.contains(&version.as_str())
-    {
-        if let Some(running) = running {
-            *client.running.borrow_mut() = Some(running);
-        }
-        return Err(format!(
-            "Server's protocol version is not supported: {version}"
-        ));
-    }
     *client.running.borrow_mut() = running;
-    Ok(())
+    client.server.refused().map_or(Ok(()), Err)
 }
 
 /// Starts one MCP server and returns its tools.
@@ -528,8 +527,8 @@ pub async fn connect_mcp_server(
     });
 
     let discovered: Result<Vec<Listed>, String> = async {
-        let connect = start(handshake(client.clone(), wire));
-        race(vec![connect, connect_deadline]).await.value?;
+        let connecting = start(connect(client.clone(), wire));
+        race(vec![connecting, connect_deadline]).await.value?;
         let request = ClientRequest::ListToolsRequest(ListToolsRequest::default());
         let listing = start(client.clone().request(request));
         let listed = race(vec![listing, list_deadline]).await.value?;

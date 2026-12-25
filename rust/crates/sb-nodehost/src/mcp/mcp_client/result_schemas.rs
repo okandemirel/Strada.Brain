@@ -215,7 +215,93 @@ pub(super) fn check_list_result(result: &serde_json::Value) -> Result<(), String
     check(&list_tools_result(), result)
 }
 
-/// Whether the SDK takes the message at all: a result whose `_meta` is wrong is no response.
-pub(super) fn is_response(result: &serde_json::Value) -> bool {
-    check(&loose_object([("_meta", result_meta())]), result).is_ok()
+fn listing(members: &[&'static str]) -> Schema {
+    object(
+        members
+            .iter()
+            .map(|m| (*m, optional(boolean())))
+            .collect::<Vec<_>>(),
+    )
+    .optional()
+}
+
+fn server_capabilities() -> Schema {
+    let any = || optional(assert_object());
+    let tasks = loose_object([
+        ("list", any()),
+        ("cancel", any()),
+        (
+            "requests",
+            optional(loose_object([(
+                "tools",
+                optional(loose_object([("call", any())])),
+            )])),
+        ),
+    ]);
+    object([
+        ("experimental", optional(record(string(), assert_object()))),
+        ("logging", any()),
+        ("completions", any()),
+        ("prompts", listing(&["listChanged"])),
+        ("resources", listing(&["subscribe", "listChanged"])),
+        ("tools", listing(&["listChanged"])),
+        ("tasks", optional(tasks)),
+        ("extensions", optional(record(string(), assert_object()))),
+    ])
+}
+
+fn initialize_result() -> Schema {
+    loose_object([
+        ("_meta", result_meta()),
+        ("protocolVersion", string()),
+        ("capabilities", server_capabilities()),
+        (
+            "serverInfo",
+            object([
+                ("name", string()),
+                ("title", optional(string())),
+                ("icons", icons()),
+                ("version", string()),
+                ("websiteUrl", optional(string())),
+                ("description", optional(string())),
+            ]),
+        ),
+        ("instructions", optional(string())),
+    ])
+}
+
+pub(super) fn check_initialize_result(result: &serde_json::Value) -> Result<(), String> {
+    check(&initialize_result(), result)
+}
+
+/// `JSONRPCMessageSchema`: whether the SDK takes the line at all.
+pub(super) fn is_message(message: &serde_json::Value) -> bool {
+    let Some(members) = message.as_object() else {
+        return false;
+    };
+    let only = |names: &[&str]| members.keys().all(|k| names.contains(&k.as_str()));
+    let id = members
+        .get("id")
+        .map(|id| check(&union([string(), number().int()]), id).is_ok());
+    let with_meta = || loose_object([("_meta", result_meta())]);
+    if members.get("jsonrpc") != Some(&"2.0".into()) || id == Some(false) {
+        return false;
+    }
+    if let Some(method) = members.get("method") {
+        return method.is_string()
+            && only(&["jsonrpc", "id", "method", "params"])
+            && members
+                .get("params")
+                .is_none_or(|p| check(&with_meta(), p).is_ok());
+    }
+    if let Some(result) = members.get("result") {
+        return id.is_some()
+            && only(&["jsonrpc", "id", "result"])
+            && check(&with_meta(), result).is_ok();
+    }
+    let error = object([("code", number().int()), ("message", string())]);
+    only(&["jsonrpc", "id", "error"])
+        && members
+            .get("error")
+            .is_some_and(|e| check(&error, e).is_ok())
 }
