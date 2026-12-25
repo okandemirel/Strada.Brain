@@ -95,8 +95,11 @@ pub fn stem_word(word: &str) -> String {
         w.pop();
         w.pop();
     } else if w.ends_with("es")
+        // `/[^s]s$/u` never matches behind an astral character: V8 starts an end-anchored
+        // pattern two units before the end, inside the pair.
         || w.strip_suffix('s')
-            .is_some_and(|head| head.chars().next_back().is_some_and(|c| c != 's'))
+            .and_then(|head| head.chars().next_back())
+            .is_some_and(|c| c != 's' && c <= '\u{ffff}')
     {
         w.pop();
     }
