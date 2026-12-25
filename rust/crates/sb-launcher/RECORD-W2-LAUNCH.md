@@ -38,7 +38,7 @@
 process) and `path` (the host's `node:path`). `windows_text` holds the two generated wrapper
 texts; it was produced from the output of the original's builder functions, not typed by hand.
 
-Tests in the crate: 3140 lines.
+Tests in the crate: 3158 lines.
 
 The crate is not wired into the main binary. Its own `sb-launcher` program stands for
 `strada` and `strada.js`, told apart by the name it is run under.
@@ -46,10 +46,10 @@ The crate is not wired into the main binary. Its own `sb-launcher` program stand
 ## Left out or folded
 
 - `getSafeCurrentWorkingDirectory`, `resolveLaunchCwd`, `explicitSourceCheckout`: taken from
-  `sb_log::runtime_paths` (B2). Checked: the bodies were compared with
-  `src/common/runtime-paths.ts`, and the recorded cases of this crate reach all three through
-  the root resolution, the child's source-checkout flag and the commands. The unit's 360,432
-  side-by-side cases were not re-run or stored here.
+  `sb_log::runtime_paths` (B2). `record-fold.ts` records them through the launcher's exports,
+  every spelling of the source-checkout flag against every launch folder: 840 cases in
+  `fold.json`, all equal. These are this unit's own cases, not the 360,432 of the plan's proof.
+  The fallback for a removed current folder is not among them.
 - `resolveStradaHome` and `parseDotenvFile` differ from the runtime-paths ones and are ported
   as they are.
 - `isDirectExecution`: no counterpart. It only tells an import of the module from a run of it,
@@ -96,15 +96,17 @@ Fixtures in `rust/fixtures/sb-launcher/`, recorded with Node 26.15.0:
 | functions-git.json | record-system.ts | 18 |
 | cli.json | record-cli.ts | 89 |
 | cli-linux.json | record-system-cli.ts | 4 |
+| fold.json | record-fold.ts | 840 |
+| heldout-functions.json | record.ts, `SB_SEED=7340981` | 2073 |
+| heldout-cli.json | record-cli.ts, `SB_SEED=7340981` | 51 |
 
 `functions-git.json` and `cli-linux.json` hold the cases whose answer is the system's own
 (git's words, Linux signal numbers). `cli-linux.json` is replayed on Linux only.
 `SIGUSR1` is not among the drawn signals: the Node child answers it by opening its debugger,
 whose text carries a random id.
 
-Held-out inputs, drawn after the port was written (`SB_SEED` 918273 and 5550123): all
-function cases equal. Of the command cases all equal but the `SIGUSR1` ones, which differed in
-Node's debugger id; with the id masked they were equal too.
+The held-out files were drawn after the port and its review and are replayed with the rest;
+all cases are equal.
 
 `ported-tests.txt` lists every `it` of `source-launcher.test.ts` with its counterpart or the
 reason it is left, and the cases of `entry-guard-symlink.test.ts`.

@@ -508,3 +508,15 @@ fn recorded_functions() {
 fn recorded_functions_with_gits_words() {
     replay_file("functions-git.json");
 }
+
+/// The three functions taken from the runtime paths (`record-fold.ts`).
+#[test]
+fn recorded_folded_functions() {
+    replay_file("fold.json");
+}
+
+/// Inputs drawn after the port and its review (`SB_SEED=7340981`).
+#[test]
+fn held_out_functions() {
+    replay_file("heldout-functions.json");
+}

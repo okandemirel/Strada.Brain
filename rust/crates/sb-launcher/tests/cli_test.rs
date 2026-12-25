@@ -287,6 +287,12 @@ fn recorded_commands() {
     replay_file("cli.json");
 }
 
+/// Inputs drawn after the port and its review (`SB_SEED=7340981`).
+#[test]
+fn held_out_commands() {
+    replay_file("heldout-cli.json");
+}
+
 /// Signal numbers that are Linux's own, and git's words.
 #[cfg(target_os = "linux")]
 #[test]
