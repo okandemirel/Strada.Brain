@@ -1,7 +1,5 @@
 //! Tiers and the unified entry.
 
-use sb_js::json::Object;
-
 use super::EmbeddingProvenance;
 use crate::memory::entry::{
     AnalysisFields, CommandFields, ConversationFields, ErrorFields, MemoryEntry, MemoryEntryBase,
@@ -37,10 +35,9 @@ pub struct TierStats {
     pub average_importance: f64,
 }
 
-/// What a unified entry has beyond [`MemoryEntryBase`].
+/// What a unified entry has beyond [`MemoryEntryBase`], which holds its vector.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnifiedState {
-    pub embedding: Vec<f64>,
     /// Absent only on legacy rows.
     pub embedding_provenance: Option<EmbeddingProvenance>,
     pub domain: Option<String>,
@@ -55,7 +52,8 @@ pub struct UnifiedState {
     pub version: Option<f64>,
 }
 
-/// A unified entry. Its base has a `chat_id` and a `last_accessed_at`, and no `unified`.
+/// A unified entry. Its base has a `chat_id` and a `last_accessed_at`, and no `unified`. The
+/// `embedding` is `None` for a stored row without a vector that could not be embedded again.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnifiedEntry<B> {
     pub base: MemoryEntryBase,
@@ -85,7 +83,8 @@ impl<B: Into<MemoryEntryBody>> UnifiedEntry<B> {
 }
 
 /// An entry to store: all of a unified one but `id`, `accessCount`, `lastAccessedAt` and
-/// `version`; `created_at` is for imports that carry the original time.
+/// `version`; `created_at` is for imports that carry the original time. Without an `embedding`
+/// the store makes one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewUnifiedEntry {
     /// Its `last_accessed_at` is not read.
@@ -102,5 +101,4 @@ pub struct PartialTierConfig {
     pub default_ttl: Option<f64>,
     pub use_hnsw: Option<bool>,
     pub compression_level: Option<f64>,
-    pub read_from: Object,
 }

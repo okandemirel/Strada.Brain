@@ -1,7 +1,6 @@
 //! Verdicts on trajectories.
 
 use sb_js::JsString;
-use sb_js::json::Object;
 
 use super::{TrajectoryId, VerdictId};
 use crate::open_union::open_union;
@@ -22,7 +21,6 @@ pub struct VerdictDimensions {
     pub best_practices: f64,
     pub innovation: Option<f64>,
     pub maintainability: Option<f64>,
-    pub read_from: Object,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,7 +28,6 @@ pub struct VerdictOverrides {
     pub manual_override: Option<bool>,
     pub previous_verdict_id: Option<VerdictId>,
     pub reason: Option<JsString>,
-    pub read_from: Object,
 }
 
 #[derive(Clone, Debug, PartialEq)]
