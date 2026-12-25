@@ -1279,6 +1279,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-retrieval"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-codeintel",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-rt"
 version = "0.1.0"
 dependencies = [
