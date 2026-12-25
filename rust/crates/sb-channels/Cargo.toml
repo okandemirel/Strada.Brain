@@ -1,0 +1,14 @@
+[package]
+name = "sb-channels"
+description = "The messaging channels: shared channel code, hub, CLI, Telegram"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+
+[lints]
+workspace = true

@@ -1540,6 +1540,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-channels"
+version = "0.1.0"
+dependencies = [
+ "sb-js",
+]
+
+[[package]]
 name = "sb-codeintel"
 version = "0.1.0"
 dependencies = [
