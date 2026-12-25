@@ -1,0 +1,27 @@
+[package]
+name = "sb-verify"
+description = "Project readers, delivery checks and the write judge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+
+[dependencies]
+sb-codeintel = { path = "../sb-codeintel" }
+sb-js.workspace = true
+sb-log.workspace = true
+sb-proc = { path = "../sb-proc" }
+sb-rt.workspace = true
+sb-security = { path = "../sb-security" }
+
+flate2.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+sb-replay.workspace = true
+
+[lints]
+workspace = true

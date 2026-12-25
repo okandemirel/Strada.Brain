@@ -11,7 +11,7 @@ use std::rc::Rc;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 use sb_log::runtime_paths::home_dir;
-use sb_replay::{Case, Outcome, TempDir, load, object, to_number};
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object, to_number};
 use sb_security::Error;
 use sb_security::agents::tools::{file_write, shell_exec};
 use sb_security::security::access_policy::{
@@ -1034,19 +1034,8 @@ fn remember() -> Value {
 }
 
 fn replay(path: &Path) {
-    let mut cases = load(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert!(!cases.is_empty(), "{}: no cases", path.display());
-    // Letter case and `link/file/..` are the file system's: the original recorded on macOS.
-    let own = path.with_extension("macos.json");
-    if cfg!(target_os = "macos") && own.exists() {
-        for own in load(&own).expect("the cases of macOS") {
-            let case = cases.iter_mut().find(|case| case.name == own.name);
-            *case.expect("a case of that name") = own;
-        }
-    }
     let mut replay = Replay::default();
-    let report = sb_replay::replay(&cases, |case| replay.run(case));
-    assert!(report.failed == 0, "{}: {report}", path.display());
+    assert_replay(path, |case| replay.run(case));
 }
 
 #[test]

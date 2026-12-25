@@ -1,0 +1,262 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. A row of `it.each` is listed by its number.
+
+# src/rag/chunker.test.ts
+chunks a simple file with one class containing methods → file_header + class chunk	chunker_test::chunks_a_simple_file_with_one_class_containing_methods_file_header_class_chunk
+chunks a large class (>1500 chars) → file_header + method/constructor chunks, no single class chunk	chunker_test::chunks_a_large_class_1500_chars_file_header_method_constructor_chunks_no_single_class_chunk
+chunks a struct implementing IComponent → struct chunk with correct kind	chunker_test::chunks_a_struct_implementing_icomponent_struct_chunk_with_correct_kind
+handles an empty file → returns empty array	chunker_test::handles_an_empty_file_returns_empty_array
+handles a whitespace-only file → returns empty array	chunker_test::handles_a_whitespace_only_file_returns_empty_array
+handles a file with only using statements → produces a file_header chunk	chunker_test::handles_a_file_with_only_using_statements_produces_a_file_header_chunk
+chunk IDs are deterministic	chunker_test::chunk_ids_are_deterministic
+chunk IDs differ when file path differs	chunker_test::chunk_ids_differ_when_file_path_differs
+content hashes are deterministic	chunker_test::content_hashes_are_deterministic
+nested braces in strings and comments don't break brace matching	chunker_test::nested_braces_in_strings_and_comments_dont_break_brace_matching
+returns empty array for file exceeding MAX_FILE_SIZE	chunker_test::returns_empty_array_for_file_exceeding_max_file_size
+each chunk has an id of exactly 16 hex characters	chunker_test::each_chunk_has_an_id_of_exactly_16_hex_characters
+each chunk has a contentHash of exactly 16 hex characters	chunker_test::each_chunk_has_a_contenthash_of_exactly_16_hex_characters
+all chunks have a valid indexedAt timestamp (number in ms)	chunker_test::all_chunks_have_a_valid_indexedat_timestamp_number_in_ms
+startLine and endLine are 1-based and endLine >= startLine for all chunks	chunker_test::startline_and_endline_are_1_based_and_endline_startline_for_all_chunks
+returns start and end line for a simple block	chunker_test::returns_start_and_end_line_for_a_simple_block
+returns null for a semicolon-terminated declaration	chunker_test::returns_null_for_a_semicolon_terminated_declaration
+correctly handles nested braces	chunker_test::correctly_handles_nested_braces
+ignores braces inside double-quoted string literals	chunker_test::ignores_braces_inside_double_quoted_string_literals
+ignores braces inside single-line comments	chunker_test::ignores_braces_inside_single_line_comments
+ignores braces inside block comments	chunker_test::ignores_braces_inside_block_comments
+ignores braces inside verbatim string literals	chunker_test::ignores_braces_inside_verbatim_string_literals
+returns a 16-character hex string	chunker_test::returns_a_16_character_hex_string
+is deterministic	chunker_test::is_deterministic
+differs for different content	chunker_test::differs_for_different_content
+handles empty string	chunker_test::handles_empty_string
+
+# src/rag/file-pattern.test.ts
+# darwin, win32 and linux are the three cases of the original's platform loop.
+decides an adversarial glob on an adversarial path in bounded time	file_pattern_test::decides_an_adversarial_glob_on_an_adversarial_path_in_bounded_time
+keeps a whole-store scan of adversarial paths bounded	file_pattern_test::keeps_a_whole_store_scan_of_adversarial_paths_bounded
+refuses patterns past its size limits instead of matching them	file_pattern_test::refuses_patterns_past_its_size_limits_instead_of_matching_them
+selects the files grep_search's glob selects for the pattern and the files under it	file_pattern_test::selects_the_files_grep_search_s_glob_selects_for_the_pattern_and_the_files_under_it
+takes an escaped wildcard literally and matches case as told	file_pattern_test::takes_an_escaped_wildcard_literally_and_matches_case_as_told
+darwin	file_pattern_test::darwin
+win32	file_pattern_test::win32
+linux	file_pattern_test::linux
+counts the '*' runs of each path segment of each {a,b} alternative	file_pattern_test::counts_the_star_runs_of_each_path_segment_of_each_a_b_alternative
+counts the alternatives glob's own brace expansion makes	file_pattern_test::counts_the_alternatives_glob_s_own_brace_expansion_makes
+reads a pattern without braces the way glob does	file_pattern_test::reads_a_pattern_without_braces_the_way_glob_does
+refuses %j, an extglob once braces are expanded (row 1)	file_pattern_test::refuses_extglob_plus_at_three_marks
+refuses %j, an extglob once braces are expanded (row 2)	file_pattern_test::refuses_extglob_plus_star
+refuses %j, an extglob once braces are expanded (row 3)	file_pattern_test::refuses_extglob_plus_at_two_marks
+refuses %j, an extglob once braces are expanded (row 4)	file_pattern_test::refuses_extglob_plus_before_an_empty_brace
+refuses %j, an extglob once braces are expanded (row 5)	file_pattern_test::refuses_extglob_star_before_an_empty_brace
+refuses %j, an extglob once braces are expanded (row 6)	file_pattern_test::refuses_extglob_bang_x
+refuses %j, an extglob once braces are expanded (row 7)	file_pattern_test::refuses_extglob_under_assets
+refuses %j, an extglob once braces are expanded (row 8)	file_pattern_test::refuses_extglob_unescaped_by_the_expansion
+refuses %j, an extglob once braces are expanded (row 9)	file_pattern_test::refuses_extglob_split_over_a_brace
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 1)	file_pattern_test::refuses_outside_twelve_escaped_dot_pairs
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 2)	file_pattern_test::refuses_outside_dot_brace_at_the_start
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 3)	file_pattern_test::refuses_outside_dot_brace_after_a_name
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 4)	file_pattern_test::refuses_outside_slash_tmp
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 5)	file_pattern_test::refuses_outside_drive_in_a_brace
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 6)	file_pattern_test::refuses_outside_escaped_dot
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 7)	file_pattern_test::refuses_outside_class_dot_then_dot
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 8)	file_pattern_test::refuses_outside_class_escaped_dot_then_dot
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 9)	file_pattern_test::refuses_outside_dot_then_class_escaped_dot
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 10)	file_pattern_test::refuses_outside_class_escaped_dot_then_escaped_dot
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 11)	file_pattern_test::refuses_outside_escaped_dot_then_class_escaped_dot
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 12)	file_pattern_test::refuses_outside_two_classes
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 13)	file_pattern_test::refuses_outside_range_then_dot
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 14)	file_pattern_test::refuses_outside_dot_then_range
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 15)	file_pattern_test::refuses_outside_after_an_empty_brace
+refuses %j, which reaches '..' or an absolute path as glob compiles it (row 16)	file_pattern_test::refuses_outside_drive_in_a_class
+still takes dots, escapes and sequences that stay inside the project	file_pattern_test::still_takes_dots_escapes_and_sequences_that_stay_inside_the_project
+reads patterns with the minimatch glob compiles them with	left: it walks the original's lockfile: both sides here compile with sb_js::glob, there is no second copy to resolve
+bounds the length of the alternatives glob compiles, not file-pattern's	file_pattern_test::bounds_the_length_of_the_alternatives_glob_compiles_not_file_pattern_s
+keeps filePatternProblem's limits and names the argument it was given	file_pattern_test::keeps_file_pattern_problem_s_limits_and_names_the_argument_it_was_given
+
+# src/rag/hnsw/hnsw-exact-fallback.test.ts
+still refuses to open without the opt-in, and names no deprecated installer	left: the exact index is the only one here; there is no library to miss and no refusal
+answers searches exactly with the opt-in	hnsw_exact_fallback_test::answers_searches_exactly_with_the_opt_in
+reopens from its own saved files	hnsw_exact_fallback_test::reopens_from_its_own_saved_files
+an index saved by the fallback reopens under hnswlib	interop::a_store_the_port_wrote_opens_in_the_original_with_hnswlib
+AgentDB memory initializes and indexes vectors without hnswlib-node	left: a test of AgentDBMemory (another unit)
+
+# src/rag/hnsw/hnsw-integration.test.ts
+# It drives RAGPipeline (another unit) over this store; the cases go with the pipeline.
+should index and search code chunks	left: a test of RAGPipeline (another unit)
+should handle multiple files	left: a test of RAGPipeline (another unit)
+should support filtering by kind	left: a test of RAGPipeline (another unit)
+should support file pattern filtering	left: a test of RAGPipeline (another unit)
+should respect minimum score threshold	left: a test of RAGPipeline (another unit)
+leaves nothing of the file behind once it is removed, however often it was edited	left: a test of RAGPipeline (another unit)
+should format search results as context	left: a test of RAGPipeline (another unit)
+should respect context budget	left: a test of RAGPipeline (another unit)
+should support drop_lowest truncation strategy	left: a test of RAGPipeline (another unit)
+should not re-index unchanged files	left: a test of RAGPipeline (another unit)
+should re-index changed files	left: a test of RAGPipeline (another unit)
+should remove files from index	left: a test of RAGPipeline (another unit)
+should provide indexing stats	left: a test of RAGPipeline (another unit)
+should handle large number of chunks efficiently	left: a test of RAGPipeline (another unit)
+
+# src/rag/hnsw/hnsw-performance.test.ts
+# The index is the exact one. The three benchmarks are #[ignore]d, as the original runs them on request;
+# their bound on visited graph nodes has no counterpart.
+should handle 10K vectors efficiently	hnsw_performance_test::should_handle_10k_vectors_efficiently
+should handle 100K vectors efficiently	hnsw_performance_test::should_handle_100k_vectors_efficiently
+should handle 1M vectors	hnsw_performance_test::should_handle_1m_vectors
+visits a small fraction of the store, and little more when the store doubles	left: counts the nodes hnswlib's graph search visits; the Rust index is the exact scan, and the original skips this case where hnswlib is missing
+is a scan when efSearch is as large as the store (what the test above guards against)	hnsw_performance_test::is_a_scan_when_efsearch_is_as_large_as_the_store_what_the_test_above_guards_against
+should have high recall compared to brute force	hnsw_performance_test::should_have_high_recall_compared_to_brute_force
+
+# src/rag/hnsw/hnsw-persistence.test.ts
+# Stored vectors are read from the saved files. The quantizedVectors assert is dropped (W4-05).
+keeps vector data out of metadata.json	hnsw_persistence_test::keeps_vector_data_out_of_metadata_json
+round-trips vectors exactly, at full double precision	hnsw_persistence_test::round_trips_vectors_exactly_at_full_double_precision
+still loads a store written in the old inline-JSON format	hnsw_persistence_test::still_loads_a_store_written_in_the_old_inline_json_format
+stays responsive to the event loop while building the index	hnsw_persistence_test::stays_responsive_to_the_event_loop_while_building_the_index
+refuses to open a truncated sidecar instead of silently loading nothing	hnsw_persistence_test::refuses_to_open_a_truncated_sidecar_instead_of_silently_loading_nothing
+refuses a sidecar written for a different embedding width	hnsw_persistence_test::refuses_a_sidecar_written_for_a_different_embedding_width
+refuses an inline-format index written for a different width (no sidecar to catch it)	hnsw_persistence_test::refuses_an_inline_format_index_written_for_a_different_width_no_sidecar_to_catch_it
+does not destroy the index when a compaction finds vectors missing	hnsw_persistence_test::does_not_destroy_the_index_when_a_compaction_finds_vectors_missing
+keeps quantized data out of metadata.json and rebuilds it on load, with finite stats	hnsw_persistence_test::keeps_quantized_data_out_of_metadata_json_and_rebuilds_it_on_load_with_finite_stats
+
+# src/rag/hnsw/hnsw-vector-store.test.ts
+should initialize and shutdown	hnsw_vector_store_test::should_initialize_and_shutdown
+should insert single entry	hnsw_vector_store_test::should_insert_single_entry
+should insert multiple entries	hnsw_vector_store_test::should_insert_multiple_entries
+should update existing entry	hnsw_vector_store_test::should_update_existing_entry
+should remove entries by id	hnsw_vector_store_test::should_remove_entries_by_id
+should remove entries by file path	hnsw_vector_store_test::should_remove_entries_by_file_path
+keeps live non-quantized vectors after background compaction	hnsw_vector_store_test::keeps_live_non_quantized_vectors_after_background_compaction
+runs the deleted-ratio rebuild through the injected write serializer	hnsw_vector_store_test::runs_the_deleted_ratio_rebuild_through_the_injected_write_serializer
+coalesces concurrent rebuild requests behind the rebuildScheduled guard	hnsw_vector_store_test::coalesces_concurrent_rebuild_requests_behind_the_rebuildscheduled_guard
+a file removed while the rebuild is re-adding the index stays removed	hnsw_vector_store_test::a_file_removed_while_the_rebuild_is_re_adding_the_index_stays_removed
+an entry written while the rebuild runs is the one the id keeps	hnsw_vector_store_test::an_entry_written_while_the_rebuild_runs_is_the_one_the_id_keeps
+a shutdown while the rebuild is re-adding the index saves all of it (hnsw-shutdown)	hnsw_vector_store_test::a_shutdown_while_the_rebuild_is_re_adding_the_index_saves_all_of_it_hnsw_shutdown
+a compaction that comes due while a save is writing waits for the save (hnsw-shutdown)	hnsw_vector_store_test::a_compaction_that_comes_due_while_a_save_is_writing_waits_for_the_save_hnsw_shutdown
+a shutdown while an upsert is parked between slices saves all of it	hnsw_vector_store_test::a_shutdown_while_an_upsert_is_parked_between_slices_saves_all_of_it
+an upsert that arrives while a save is writing waits for the save	hnsw_vector_store_test::an_upsert_that_arrives_while_a_save_is_writing_waits_for_the_save
+a removeByFile that arrives while a save is writing waits for the save	hnsw_vector_store_test::a_removebyfile_that_arrives_while_a_save_is_writing_waits_for_the_save
+a remove that arrives while a save is writing waits for the save	hnsw_vector_store_test::a_remove_that_arrives_while_a_save_is_writing_waits_for_the_save
+a replaceAll that arrives while a save is writing waits for the save	hnsw_vector_store_test::a_replaceall_that_arrives_while_a_save_is_writing_waits_for_the_save
+a shutdown during a scalar-quantized update-upsert saves all of it	hnsw_vector_store_test::a_shutdown_during_a_scalar_quantized_update_upsert_saves_all_of_it
+a shutdown and an upsert both waiting out a rebuild do not overlap, the shutdown first	hnsw_vector_store_test::a_shutdown_and_an_upsert_both_waiting_out_a_rebuild_do_not_overlap_the_shutdown_first
+a shutdown and an upsert both waiting out a rebuild do not overlap, the upsert first	hnsw_vector_store_test::a_shutdown_and_an_upsert_both_waiting_out_a_rebuild_do_not_overlap_the_upsert_first
+keeps one point per id when a batch repeats an id	hnsw_vector_store_test::keeps_one_point_per_id_when_a_batch_repeats_an_id
+removeByFile drops the orphans an index saved by an older build still holds	hnsw_vector_store_test::removebyfile_drops_the_orphans_an_index_saved_by_an_older_build_still_holds
+should search for nearest neighbors	hnsw_vector_store_test::should_search_for_nearest_neighbors
+should return topK results	hnsw_vector_store_test::should_return_topk_results
+should return empty results when store is empty	hnsw_vector_store_test::should_return_empty_results_when_store_is_empty
+should support filtered search	left out (W4-25): it asserts only what searchFiltered returns
+should handle batch insert efficiently	hnsw_vector_store_test::should_handle_batch_insert_efficiently
+should save and load index	hnsw_vector_store_test::should_save_and_load_index
+resizes loaded indexes before accepting new inserts	hnsw_vector_store_test::resizes_loaded_indexes_before_accepting_new_inserts
+should return HNSW statistics	hnsw_vector_store_test::should_return_hnsw_statistics
+should track search times	hnsw_vector_store_test::should_track_search_times
+should report memory usage	hnsw_vector_store_test::should_report_memory_usage
+a query of another size returns no hits and is logged once, not as a failed search per call	hnsw_vector_store_test::a_query_of_another_size_returns_no_hits_and_is_logged_once_not_as_a_failed_search_per_call
+resetDimensions empties the index at the new size, which then stores, searches and persists	hnsw_vector_store_test::resetdimensions_empties_the_index_at_the_new_size_which_then_stores_searches_and_persists
+resetDimensions refuses a size that is not a positive integer	hnsw_vector_store_test::resetdimensions_refuses_a_size_that_is_not_a_positive_integer
+should track chunks per file	hnsw_vector_store_test::should_track_chunks_per_file
+should migrate from legacy format	hnsw_vector_store_test::should_migrate_from_legacy_format
+migrates a legacy id that appears twice as one point (memory-rag#1)	hnsw_vector_store_test::migrates_a_legacy_id_that_appears_twice_as_one_point_memory_rag_1
+
+# src/rag/hnsw/quantization.test.ts
+# Re-pointed to what is live: the type and byte count of the copies, read from a store's statistics.
+should quantize and reconstruct vector (binary)	quantization_test::should_quantize_and_reconstruct_vector_binary
+should achieve 32x compression	quantization_test::should_achieve_32x_compression
+should preserve similarity approximately	left out (W4-05): it checks only the values of a quantized copy (quantization.ts lines 1-150), which no longer exists
+should quantize and reconstruct vector (scalar)	quantization_test::should_quantize_and_reconstruct_vector_scalar
+should achieve 4x compression	quantization_test::should_achieve_4x_compression
+should use custom min/max values	left out (W4-05): it checks only the values of a quantized copy (quantization.ts lines 1-150), which no longer exists
+should preserve similarity better than binary	left out (W4-05): it checks only the values of a quantized copy (quantization.ts lines 1-150), which no longer exists
+should train and quantize vectors	left out (W4-06)
+should reconstruct vector with reasonable accuracy	left out (W4-06)
+should compute asymmetric distance efficiently	left out (W4-06)
+should quantize batch of vectors	quantization_test::should_quantize_batch_of_vectors
+should dequantize batch of vectors	left out (W4-05): it checks only the values of a quantized copy (quantization.ts lines 1-150), which no longer exists
+should handle binary batch quantization	quantization_test::should_handle_binary_batch_quantization
+should compute quantization statistics	left out (W4-06)
+should compute binary statistics correctly	left out (W4-06)
+should recommend binary for large datasets	left out (W4-06)
+should recommend product for medium datasets	left out (W4-06)
+should recommend scalar for small-medium datasets	left out (W4-06)
+should recommend none for small datasets	left out (W4-06)
+
+# src/rag/reranker.test.ts
+higher vectorScore ranks higher when keywords and structure are equal	reranker_test::higher_vectorscore_ranks_higher_when_keywords_and_structure_are_equal
+keyword match boosts score above a candidate with higher vectorScore	reranker_test::keyword_match_boosts_score_above_a_candidate_with_higher_vectorscore
+structural boost applies for class kind	reranker_test::structural_boost_applies_for_class_kind
+structural boost applies when symbol name matches a query term	reranker_test::structural_boost_applies_when_symbol_name_matches_a_query_term
+System suffix gives a structural boost	reranker_test::system_suffix_gives_a_structural_boost
+IComponent content gives a structural boost	reranker_test::icomponent_content_gives_a_structural_boost
+empty query returns results sorted by vectorScore only	reranker_test::empty_query_returns_results_sorted_by_vectorscore_only
+empty candidates returns empty array	reranker_test::empty_candidates_returns_empty_array
+finalScore is returned on each result	reranker_test::finalscore_is_returned_on_each_result
+custom config weights are applied	reranker_test::custom_config_weights_are_applied
+
+# src/rag/vector-math.test.ts
+returns 1.0 for identical vectors	vector_math_test::returns_1_0_for_identical_vectors
+returns 1.0 for identical non-unit vectors	vector_math_test::returns_1_0_for_identical_non_unit_vectors
+returns 0.0 for orthogonal vectors	vector_math_test::returns_0_0_for_orthogonal_vectors
+returns 0.0 for another pair of orthogonal vectors	vector_math_test::returns_0_0_for_another_pair_of_orthogonal_vectors
+returns -1.0 for opposite vectors	vector_math_test::returns_minus_1_0_for_opposite_vectors
+returns 0 when the first vector is the zero vector	vector_math_test::returns_0_when_the_first_vector_is_the_zero_vector
+returns 0 when the second vector is the zero vector	vector_math_test::returns_0_when_the_second_vector_is_the_zero_vector
+returns 0 when both vectors are zero vectors	vector_math_test::returns_0_when_both_vectors_are_zero_vectors
+returns a value in [-1, 1] for arbitrary vectors	vector_math_test::returns_a_value_in_minus_1_1_for_arbitrary_vectors
+returns 5 for [3, 4]	left out (W4-23)
+returns 0 for the zero vector	left out (W4-23)
+returns 1 for a unit vector	left out (W4-23)
+computes norm of a 3D vector correctly	left out (W4-23)
+handles negative components	left out (W4-23)
+produces a unit vector	left out (W4-23)
+returns the original norm	left out (W4-23)
+normalizes a 3D vector to unit length	left out (W4-23)
+preserves direction after normalization	left out (W4-23)
+leaves the zero vector unchanged and returns 0	left out (W4-23)
+modifies the vector in-place	left out (W4-23)
+computes the dot product of two vectors	left out (W4-23)
+returns 0 for orthogonal vectors	left out (W4-23)
+returns 0 when one vector is the zero vector	left out (W4-23)
+handles negative values correctly	left out (W4-23)
+returns the squared norm for a vector with itself	left out (W4-23)
+is commutative	left out (W4-23)
+
+# src/rag/vector-store.test.ts
+# The graph of the store is left out (W4-01): the cases that searched or counted through it keep
+# their asserts on counts and answers, over the exact scan; the counts of Math.random draws (graph
+# insertions) have no counterpart.
+creates the store directory if it does not exist	vector_store_test::creates_the_store_directory_if_it_does_not_exist
+starts with an empty store when the directory is freshly created	vector_store_test::starts_with_an_empty_store_when_the_directory_is_freshly_created
+adds entries and increases count	vector_store_test::adds_entries_and_increases_count
+does nothing for an empty upsert array	vector_store_test::does_nothing_for_an_empty_upsert_array
+returns the correct top-K results sorted by cosine similarity descending	vector_store_test::returns_the_correct_top_k_results_sorted_by_cosine_similarity_descending
+returns score ~1.0 when querying with the identical stored vector	vector_store_test::returns_score_1_0_when_querying_with_the_identical_stored_vector
+returns score ~0.0 for orthogonal vectors	vector_store_test::returns_score_0_0_for_orthogonal_vectors
+returns an empty array when the store is empty	vector_store_test::returns_an_empty_array_when_the_store_is_empty
+clamps results to the available count when topK exceeds count	vector_store_test::clamps_results_to_the_available_count_when_topk_exceeds_count
+updates the chunk and vector without adding a duplicate entry	vector_store_test::updates_the_chunk_and_vector_without_adding_a_duplicate_entry
+deletes entries by ID	vector_store_test::deletes_entries_by_id
+does nothing when passed an empty array	vector_store_test::does_nothing_when_passed_an_empty_array
+removes all chunks belonging to the given file	vector_store_test::removes_all_chunks_belonging_to_the_given_file
+does nothing for an unknown file path	vector_store_test::does_nothing_for_an_unknown_file_path
+persists data across shutdown and re-initialization	vector_store_test::persists_data_across_shutdown_and_re_initialization
+refuses a chunks.json and vectors.bin from different saves instead of mispairing them (MEM-13)	vector_store_test::refuses_a_chunks_json_and_vectors_bin_from_different_saves_instead_of_mispairing_them_mem_13
+refuses a vectors.bin whose size does not match the chunk count, and keeps the files	vector_store_test::refuses_a_vectors_bin_whose_size_does_not_match_the_chunk_count_and_keeps_the_files
+reports each indexed file with the file hash its chunks carry, across a restart (D46)	vector_store_test::reports_each_indexed_file_with_the_file_hash_its_chunks_carry_across_a_restart_d46
+has() returns true for inserted IDs and false for unknown ones	vector_store_test::has_returns_true_for_inserted_ids_and_false_for_unknown_ones
+getFileChunkIds() returns all IDs for a given file	vector_store_test::getfilechunkids_returns_all_ids_for_a_given_file
+does not crash when searching after the entry point / neighbors are removed	vector_store_test::does_not_crash_when_searching_after_the_entry_point_neighbors_are_removed
+finds the exact top 8 among 400 chunks at 8 dims	vector_store_test::finds_the_exact_top_8_among_400_chunks_at_8_dims
+finds the exact top 8 among 2000 chunks at 8 dims	vector_store_test::finds_the_exact_top_8_among_2000_chunks_at_8_dims
+finds the exact top 8 among 2000 chunks at 64 dims	vector_store_test::finds_the_exact_top_8_among_2000_chunks_at_64_dims
+finds the exact top 8 among 4000 chunks of 40 files indexed file by file	vector_store_test::finds_the_exact_top_8_among_4000_chunks_of_40_files_indexed_file_by_file
+keeps its recall as files are removed and chunks re-vectored	vector_store_test::keeps_its_recall_as_files_are_removed_and_chunks_re_vectored
+never rebuilds the graph inside a write, and still answers after the writes	vector_store_test::never_rebuilds_the_graph_inside_a_write_and_still_answers_after_the_writes
+keeps the graph until removed nodes outnumber live ones, then builds it once, from the live chunks	vector_store_test::keeps_the_graph_until_removed_nodes_outnumber_live_ones_then_builds_it_once_from_the_live_chunks
+answers a store under the scan budget exactly	vector_store_test::answers_a_store_under_the_scan_budget_exactly
+returns all 40 chunks, best first	vector_store_test::returns_all_40_chunks_best_first
+returns all 400 chunks, best first	vector_store_test::returns_all_400_chunks_best_first
+
+# src/vault/watch-inside-dot-dir.test.ts
+judges a path by where it sits in the vault, not by the vault's own address	left: it reads the source text of src/vault/watcher.ts (another unit); no Rust watcher is on this base
+still ignores the directories it is meant to ignore	left: it reads the source text of src/vault/watcher.ts (another unit); no Rust watcher is on this base

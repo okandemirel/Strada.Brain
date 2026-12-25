@@ -256,10 +256,35 @@ pub fn replay(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) -> Report {
     report
 }
 
+/// The cases of a fixture file as this platform's original has them: on macOS those of
+/// `<name>.macos.json` beside it take the place of the cases of the same names. That file holds
+/// what the system decides (letter case of names, its own tools' words), recorded there.
+///
+/// # Errors
+/// As [`load`], and for a case of macOS that the fixture does not have.
+pub fn load_here(path: &Path) -> Result<Vec<Case>, LoadError> {
+    let mut cases = load(path)?;
+    let own = path.with_extension("macos.json");
+    if cfg!(target_os = "macos") && own.exists() {
+        for own in load(&own)? {
+            match cases.iter_mut().find(|case| case.name == own.name) {
+                Some(case) => *case = own,
+                None => {
+                    return Err(LoadError::Shape(format!(
+                        "no case {:?} to replace",
+                        own.name
+                    )));
+                }
+            }
+        }
+    }
+    Ok(cases)
+}
+
 /// For tests: replays a fixture file and panics with the first difference. An empty fixture
 /// fails too.
 pub fn assert_replay(path: &Path, run: impl FnMut(&Case) -> Outcome) -> Report {
-    let cases = match load(path) {
+    let cases = match load_here(path) {
         Ok(cases) => cases,
         Err(e) => panic!("{}: {e}", path.display()),
     };
