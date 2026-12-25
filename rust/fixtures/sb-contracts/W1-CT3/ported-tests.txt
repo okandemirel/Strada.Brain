@@ -1,0 +1,105 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/goals/goal-validator.test.ts
+validates a valid linear DAG (A->B->C) with correct topological order	goal_validator_test::validates_a_valid_linear_dag_with_correct_topological_order
+validates a valid parallel DAG (A,B independent, C depends on A+B)	goal_validator_test::validates_a_valid_parallel_dag
+detects a 2-node cycle (A->B->A)	goal_validator_test::detects_a_2_node_cycle
+detects a 3-node cycle (A->B->C->A)	goal_validator_test::detects_a_3_node_cycle
+rejects dangling dependsOn reference (non-existent ID)	goal_validator_test::rejects_dangling_depends_on_reference
+validates a single node with no dependencies	goal_validator_test::validates_a_single_node_with_no_dependencies
+depth > maxDepth is detectable from GoalNode.depth field	goal_validator_test::depth_greater_than_max_depth_is_detectable_from_goal_node_depth_field
+generateGoalNodeId produces a string starting with 'goal_'	goal_validator_test::generate_goal_node_id_produces_a_string_starting_with_goal
+branded type prevents accidental assignment at type level	goal_validator_test::branded_type_prevents_accidental_assignment_at_type_level
+parses valid JSON	goal_validator_test::parses_valid_json
+parses markdown-fenced JSON (```json ... ```)	goal_validator_test::parses_markdown_fenced_json
+parses markdown-fenced JSON without language tag (``` ... ```)	goal_validator_test::parses_markdown_fenced_json_without_language_tag
+returns null for invalid JSON	goal_validator_test::returns_null_for_invalid_json
+returns null for missing required fields	goal_validator_test::returns_null_for_missing_required_fields
+returns null for empty nodes array	goal_validator_test::returns_null_for_empty_nodes_array
+strips extra fields and still validates	goal_validator_test::strips_extra_fields_and_still_validates
+parses past an UNCLOSED <reasoning> block when the JSON still follows (nemotron-3.5, 2026-09-07)	goal_validator_test::parses_past_an_unclosed_reasoning_block_when_the_json_still_follows
+handles needsFurtherDecomposition optional boolean	goal_validator_test::handles_needs_further_decomposition_optional_boolean
+validates a structurally correct LLM output	goal_validator_test::validates_a_structurally_correct_llm_output
+rejects empty nodes array	goal_validator_test::rejects_empty_nodes_array
+rejects node with empty id	goal_validator_test::rejects_node_with_empty_id
+rejects node with empty task	goal_validator_test::rejects_node_with_empty_task
+defaults dependsOn to empty array when missing	goal_validator_test::defaults_depends_on_to_empty_array_when_missing
+rejects more than 20 nodes	goal_validator_test::rejects_more_than_20_nodes
+rejects the seven-node exploration plan measured 2026-09-08 (30 minutes, 55 reads, nothing produced)	goal_validator_test::rejects_the_seven_node_exploration_plan_measured_2026_09_08
+accepts a plan with at least one node that changes the project, and never judges a single-node tree	goal_validator_test::accepts_a_plan_with_at_least_one_node_that_changes_the_project
+does not reject real work phrased with extract/map/document/locate/find (review 2026-09-08 false positives)	goal_validator_test::does_not_reject_real_work_phrased_with_extract_map_document_locate_find
+names the requests whose plan is legitimately reading	goal_validator_test::names_the_requests_whose_plan_is_legitimately_reading
+a documentation deliverable is work, not exploration	goal_validator_test::a_documentation_deliverable_is_work_not_exploration
+recognises a bare measuring call with only reporting around it, and nothing else	goal_validator_test::recognises_a_bare_measuring_call_with_only_reporting_around_it
+folds the opening measurement into every dependent, rewires edges, and folds a trailing one into its predecessor	goal_validator_test::folds_the_opening_measurement_into_every_dependent_and_a_trailing_one_into_its_predecessor
+leaves a plan without measurement nodes untouched, and keeps an isolated measurement	goal_validator_test::leaves_a_plan_without_measurement_nodes_untouched_and_keeps_an_isolated_measurement
+keeps the verification when the node it folds into is itself folded	goal_validator_test::keeps_the_verification_when_the_node_it_folds_into_is_itself_folded
+a folded verifier keeps every barrier it waited on	goal_validator_test::a_folded_verifier_keeps_every_barrier_it_waited_on
+never closes a loop: the host is the last step in DEPENDENCY order (Codex 2026-09-12 P#7)	goal_validator_test::never_closes_a_loop_the_host_is_the_last_step_in_dependency_order
+
+# src/goals/tree-shape.test.ts
+counts a lone node as one goal	tree_shape_test::counts_a_lone_node_as_one_goal
+counts the leaves, not the scaffolding	tree_shape_test::counts_the_leaves_not_the_scaffolding
+counts leaves at any depth	tree_shape_test::counts_leaves_at_any_depth
+is not, with no tree at all	tree_shape_test::is_not_with_no_tree_at_all
+is not, for a tree the decomposer declined to split	tree_shape_test::is_not_for_a_tree_the_decomposer_declined_to_split
+is not, for a root with a single child	tree_shape_test::is_not_for_a_root_with_a_single_child
+is, as soon as there are two pieces of work to coordinate	tree_shape_test::is_as_soon_as_there_are_two_pieces_of_work_to_coordinate
+
+# src/goals/types.test.ts
+defaults to 0 when not set	goal_types_test::defaults_to_0_when_not_set
+can be set to a positive value	goal_types_test::can_be_set_to_a_positive_value
+stores LLM plan text	goal_types_test::stores_llm_plan_text
+is optional and defaults to undefined	goal_types_test::is_optional_and_defaults_to_undefined
+extracts goal JSON from triple-backtick goal fenced blocks	goal_types_test::extracts_goal_json_from_triple_backtick_goal_fenced_blocks
+returns null for a goal block whose nodes do not form a DAG	goal_types_test::returns_null_for_a_goal_block_whose_nodes_do_not_form_a_dag
+returns null for responses without goal block	goal_types_test::returns_null_for_responses_without_goal_block
+returns null for regular code blocks	goal_types_test::returns_null_for_regular_code_blocks
+validates isGoal, estimatedMinutes, and nodes array with Zod	goal_types_test::validates_is_goal_estimated_minutes_and_nodes_array_with_zod
+validates node structure within the goal block	goal_types_test::validates_node_structure_within_the_goal_block
+parses plain JSON	goal_types_test::parses_plain_json
+finds the plan among prose that carries braces of its own (measured 2026-09-09 17:33: reasoning closed, JSON present, parse failed)	goal_types_test::finds_the_plan_among_prose_that_carries_braces_of_its_own
+accepts a numbered list when the model wrote no JSON (measured 2026-09-09 18:55: 13.8k chars of closed reasoning, no brace)	goal_types_test::accepts_a_numbered_list_when_the_model_wrote_no_json
+balancedObjects is string-aware and returns each top-level object	goal_types_test::balanced_objects_is_string_aware_and_returns_each_top_level_object
+parses JSON wrapped in markdown code fences	goal_types_test::parses_json_wrapped_in_markdown_code_fences
+strips <reasoning> blocks before parsing (Kimi K2.5)	goal_types_test::strips_reasoning_blocks_before_parsing
+extracts JSON from text with surrounding prose	goal_types_test::extracts_json_from_text_with_surrounding_prose
+extracts code block from text with surrounding prose (non-anchored)	goal_types_test::extracts_code_block_from_text_with_surrounding_prose
+returns null for invalid JSON	goal_types_test::returns_null_for_text_without_json
+returns null for JSON that fails schema validation	goal_types_test::returns_null_for_json_that_fails_schema_validation
+plan_summary column exists after migration	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
+upsertTree stores and retrieves planSummary	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
+upsertTree stores null planSummary for trees without it	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
+exports no review-gate helper that nothing enforces	goal_types_test::exports_no_review_gate_helper_that_nothing_enforces
+
+# src/learning/chains/chain-dag.test.ts
+should validate a linear chain A->B->C	chain_dag_test::should_validate_a_linear_chain
+should validate a diamond DAG (A->B, A->C, B->D, C->D)	chain_dag_test::should_validate_a_diamond_dag
+should validate fully parallel steps (no deps)	chain_dag_test::should_validate_fully_parallel_steps
+should detect cycle A->B->C->A	chain_dag_test::should_detect_cycle
+should detect dangling ref (B depends on non-existent X)	chain_dag_test::should_detect_dangling_ref
+should validate 2-step linear chain	chain_dag_test::should_validate_2_step_linear_chain
+should handle complex DAG with mixed sequential and parallel	chain_dag_test::should_handle_complex_dag_with_mixed_sequential_and_parallel
+should detect self-cycle (A depends on itself)	chain_dag_test::should_detect_self_cycle
+should produce 3 waves for linear chain A->B->C	chain_dag_test::should_produce_3_waves_for_linear_chain
+should produce 3 waves for diamond DAG: [A], [B,C], [D]	chain_dag_test::should_produce_3_waves_for_diamond_dag
+should produce 1 wave for fully parallel steps	chain_dag_test::should_produce_1_wave_for_fully_parallel_steps
+should produce 2 waves for 2-step linear chain	chain_dag_test::should_produce_2_waves_for_2_step_linear_chain
+should throw on invalid DAG (cycle)	chain_dag_test::should_throw_on_invalid_dag
+should handle complex mixed DAG with 4 waves	chain_dag_test::should_handle_complex_mixed_dag_with_4_waves
+
+# src/learning/pipeline/error-pattern-count.test.ts
+one failed tool event is one occurrence	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
+a hostile message and an absolute path never reach the pattern or the instinct	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
+an unknown category and a malformed code are not trusted	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
+observeToolUse is held to the same schema	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
+a failure without a diagnostic code is counted but is not a recurring error	left: tests learning/pipeline and learning/storage (a later unit); no trait of theirs is here to stand a mock behind
+
+# src/tests/unit/workspace-events.test.ts
+monitor:task_update accepts optional phase, progress, elapsed	workspace_events_test::monitor_task_update_accepts_optional_phase_progress_elapsed
+monitor:task_update works without new fields (backward compat)	workspace_events_test::monitor_task_update_works_without_new_fields
+monitor:substep has required fields	workspace_events_test::monitor_substep_has_required_fields
+progress:narrative has required fields	workspace_events_test::progress_narrative_has_required_fields
+canvas:agent_draw has required fields	workspace_events_test::canvas_agent_draw_has_required_fields
+canvas:user_feedback has required fields	workspace_events_test::canvas_user_feedback_has_required_fields
