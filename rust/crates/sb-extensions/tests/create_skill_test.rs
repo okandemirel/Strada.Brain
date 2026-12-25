@@ -108,9 +108,7 @@ impl Home {
 }
 
 fn named<'a>(entries: &'a [SkillEntry], name: &str) -> Option<&'a SkillEntry> {
-    entries
-        .iter()
-        .find(|e| e.manifest.name == name)
+    entries.iter().find(|e| e.manifest.name == name)
 }
 
 /// `{name, version, description, content}` and the members of `more`.
@@ -203,7 +201,11 @@ fn does_not_approve_code_already_sitting_in_the_skill_directory() {
         let home = Home::new();
         let skill_dir = format!("{}/skills/planted", home.dir);
         std::fs::create_dir_all(&skill_dir).unwrap();
-        std::fs::write(format!("{skill_dir}/index.js"), "export const tools = [];\n").unwrap();
+        std::fs::write(
+            format!("{skill_dir}/index.js"),
+            "export const tools = [];\n",
+        )
+        .unwrap();
         let text = spec("planted", "d", "body", r#","inject":"always""#);
         let (content, _) = home.create(&text, home.context()).await;
         assert!(content.contains("inject: always is NOT active"));
@@ -354,10 +356,7 @@ fn survives_the_next_boots_discovery_when_the_version_looks_numeric() {
         )
         .await;
         for (name, version) in versions {
-            let skill = found
-                .iter()
-                .find(|s| s.manifest.name == name)
-                .unwrap();
+            let skill = found.iter().find(|s| s.manifest.name == name).unwrap();
             assert_eq!(skill.manifest.version, version);
         }
     });
@@ -389,7 +388,11 @@ fn does_not_claim_availability_when_a_skill_of_that_name_is_already_loaded_from_
         )
         .unwrap();
         let manager = SkillManager::new(home.loader());
-        let preexisting = manager.load_single(elsewhere.clone()).await.unwrap().unwrap();
+        let preexisting = manager
+            .load_single(elsewhere.clone())
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(preexisting.entry.status.as_str(), "active");
 
         let text = spec("collide", "new", "NEW BODY", "");
@@ -420,9 +423,8 @@ fn names_the_tools_the_hot_load_handed_this_run_and_only_those() {
     on_runtime(async {
         let home = Home::new();
         let path = format!("{}/skills/tinter", home.dir);
-        let answer = format!(
-            r#"{{"entry":{{"status":"active","path":"{path}","tools":["tint_sprite"]}}}}"#
-        );
+        let answer =
+            format!(r#"{{"entry":{{"status":"active","path":"{path}","tools":["tint_sprite"]}}}}"#);
         let calls = Rc::new(RefCell::new(Vec::new()));
         let context = ToolContext {
             on_skill_created: Some(hot_load(json::parse(&answer).unwrap(), calls)),
@@ -432,9 +434,11 @@ fn names_the_tools_the_hot_load_handed_this_run_and_only_those() {
             .create(&spec("tinter", "tints", "# Tint", ""), context)
             .await;
         assert!(content.contains("hot-loaded and is available"));
-        assert!(content.contains(
-            "Its tools can be called now, directly or in batch_execute: tint_sprite."
-        ));
+        assert!(
+            content.contains(
+                "Its tools can be called now, directly or in batch_execute: tint_sprite."
+            )
+        );
     });
 }
 

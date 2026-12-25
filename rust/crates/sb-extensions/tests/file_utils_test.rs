@@ -238,7 +238,10 @@ fn finds_matching_lines_in_files() {
 fn supports_regex_patterns() {
     on_runtime(async {
         let world = Project::default();
-        world.put("code.ts", "const x = 42;\nfunction hello() {}\nconst y = 99;\n");
+        world.put(
+            "code.ts",
+            "const x = 42;\nfunction hello() {}\nconst y = 99;\n",
+        );
         let (content, _) = search(&world, ".", "^const\\s+\\w+\\s*=").await;
         assert!(content.contains("Found 2 match(es)"));
         assert!(content.contains("code.ts:1:") && content.contains("code.ts:3:"));
@@ -284,15 +287,19 @@ fn names_the_files_it_could_not_read_or_that_were_over_the_size_limit() {
         if !can_deny_read(&locked) {
             return;
         }
-        world.put("Assets/big.unity", format!("TODO\n{}", "x".repeat(1024 * 1024)));
+        world.put(
+            "Assets/big.unity",
+            format!("TODO\n{}", "x".repeat(1024 * 1024)),
+        );
         let (content, _) = search(&world, ".", "TODO").await;
         allow_read(&locked);
         assert!(
             content.starts_with("No matches found for pattern \"TODO\" in the 1 file(s) searched")
         );
-        assert!(content.contains(
-            "1 file(s) could not be read and were NOT searched: Assets/locked.txt"
-        ));
+        assert!(
+            content
+                .contains("1 file(s) could not be read and were NOT searched: Assets/locked.txt")
+        );
         assert!(content.contains("1 file(s) over 1.0 MB were NOT searched: Assets/big.unity"));
     });
 }
@@ -363,7 +370,10 @@ fn searching_dot_sees_only_the_project_never_sensitive_files_or_anything_outside
         let linked = format!("{}/linked-dir", world.dir);
         for directory in ["..", &world.outside, &linked, "/"] {
             let (content, _) = search(&world, directory, "TOKEN").await;
-            assert!(content.contains("outside the project directory"), "{directory}");
+            assert!(
+                content.contains("outside the project directory"),
+                "{directory}"
+            );
         }
         let (content, _) = search(&world, "sub/.ssh", "TOKEN").await;
         assert!(content.contains("sensitive files is not permitted"));

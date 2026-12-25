@@ -18,7 +18,11 @@ async fn format(text: &str) -> (String, bool) {
 }
 
 async fn query(text: &str, path: &str) -> (String, bool) {
-    run("json_query", strings_input(&[("json", text), ("path", path)])).await
+    run(
+        "json_query",
+        strings_input(&[("json", text), ("path", path)]),
+    )
+    .await
 }
 
 async fn diff(a: &str, b: &str) -> (String, bool) {
@@ -63,7 +67,10 @@ fn minifies_json_when_minify_is_true() {
 #[test]
 fn format_returns_error_for_missing_json_parameter() {
     on_runtime(async {
-        assert!(has_error(&run("json_format", Object::new()).await, "required"));
+        assert!(has_error(
+            &run("json_format", Object::new()).await,
+            "required"
+        ));
     });
 }
 
@@ -123,7 +130,10 @@ fn extracts_nested_array_element_property() {
 fn returns_stringified_object_when_result_is_an_object() {
     on_runtime(async {
         let (content, _) = query(r#"{"data":{"nested":{"value":42}}}"#, "data.nested").await;
-        assert_eq!(json::parse(&content).unwrap(), json::parse(r#"{"value":42}"#).unwrap());
+        assert_eq!(
+            json::parse(&content).unwrap(),
+            json::parse(r#"{"value":42}"#).unwrap()
+        );
     });
 }
 
@@ -131,7 +141,10 @@ fn returns_stringified_object_when_result_is_an_object() {
 fn returns_stringified_array_when_result_is_an_array() {
     on_runtime(async {
         let (content, _) = query(r#"{"items":[1,2,3]}"#, "items").await;
-        assert_eq!(json::parse(&content).unwrap(), json::parse("[1,2,3]").unwrap());
+        assert_eq!(
+            json::parse(&content).unwrap(),
+            json::parse("[1,2,3]").unwrap()
+        );
     });
 }
 
@@ -161,14 +174,20 @@ fn query_returns_error_for_invalid_json() {
 #[test]
 fn returns_error_for_out_of_bounds_array_index() {
     on_runtime(async {
-        assert!(has_error(&query(r#"{"items":[1,2]}"#, "items[5]").await, "out of bounds"));
+        assert!(has_error(
+            &query(r#"{"items":[1,2]}"#, "items[5]").await,
+            "out of bounds"
+        ));
     });
 }
 
 #[test]
 fn returns_error_for_accessing_property_on_non_object() {
     on_runtime(async {
-        assert!(has_error(&query(r#"{"value":42}"#, "value.nested").await, "non-object"));
+        assert!(has_error(
+            &query(r#"{"value":42}"#, "value.nested").await,
+            "non-object"
+        ));
     });
 }
 
@@ -189,7 +208,10 @@ fn handles_boolean_values() {
 #[test]
 fn handles_null_values_in_path() {
     on_runtime(async {
-        assert!(has_error(&query(r#"{"data":null}"#, "data.child").await, "null/undefined"));
+        assert!(has_error(
+            &query(r#"{"data":null}"#, "data.child").await,
+            "null/undefined"
+        ));
     });
 }
 

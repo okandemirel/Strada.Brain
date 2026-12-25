@@ -176,7 +176,11 @@ fn returns_is_error_when_the_os_call_throws() {
         for (name, call_that_throws, message) in [
             ("system_uptime", "uptime", "uptime unavailable"),
             ("system_resources", "cpus", "cpus unavailable"),
-            ("system_network", "networkInterfaces", "uv_interface_addresses failed"),
+            (
+                "system_network",
+                "networkInterfaces",
+                "uv_interface_addresses failed",
+            ),
         ] {
             let os = format!(r#"{{"throws":["{call_that_throws}","{message}"]}}"#);
             let (content, error) = read(name, &os).await;

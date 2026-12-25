@@ -308,7 +308,10 @@ fn follows_a_public_redirect_chain_and_returns_the_final_body() {
             redirect(307, "https://cdn.example/final"),
             ok("final body")
         ));
-        assert_eq!(fetch(&web, "https://example.com/start").await.0, "final body");
+        assert_eq!(
+            fetch(&web, "https://example.com/start").await.0,
+            "final body"
+        );
         assert_eq!(
             firsts(&web, "fetch"),
             [

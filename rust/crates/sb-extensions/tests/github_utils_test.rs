@@ -121,7 +121,10 @@ fn returns_issue_list_on_success() {
 fn returns_fallback_text_when_no_issues_exist() {
     on_runtime(async {
         let mock = Mock::answering(0, "", "");
-        assert_eq!(mock.run("gh_issue_list", None, "").await.0, "No open issues.");
+        assert_eq!(
+            mock.run("gh_issue_list", None, "").await.0,
+            "No open issues."
+        );
     });
 }
 
@@ -211,17 +214,41 @@ fn refuses_args_without_running_gh() {
 fn passes_allowed_args() {
     on_runtime(async {
         for (name, args, expected) in [
-            ("gh_issue_list", "-L 5 --state closed", &["--limit=5", "--state=closed"][..]),
-            ("gh_issue_list", "--search \"is:open label:bug\"", &["--search=is:open label:bug"]),
+            (
+                "gh_issue_list",
+                "-L 5 --state closed",
+                &["--limit=5", "--state=closed"][..],
+            ),
+            (
+                "gh_issue_list",
+                "--search \"is:open label:bug\"",
+                &["--search=is:open label:bug"],
+            ),
             ("gh_issue_list", "--label=-R", &["--label=-R"]),
-            ("gh_issue_list", "--label='needs review'", &["--label=needs review"]),
-            ("gh_pr_status", "-c --json state", &["--conflict-status", "--json=state"]),
-            ("gh_repo_view", "-b main --jq .name", &["--branch=main", "--jq=.name"]),
+            (
+                "gh_issue_list",
+                "--label='needs review'",
+                &["--label=needs review"],
+            ),
+            (
+                "gh_pr_status",
+                "-c --json state",
+                &["--conflict-status", "--json=state"],
+            ),
+            (
+                "gh_repo_view",
+                "-b main --jq .name",
+                &["--branch=main", "--jq=.name"],
+            ),
         ] {
             let mock = Mock::answering(0, "ok", "");
             mock.run(name, Some(args), "/work/game").await;
             let argv = mock.argv();
-            assert_eq!(argv[argv.len() - expected.len()..], *expected, "{name} {args}");
+            assert_eq!(
+                argv[argv.len() - expected.len()..],
+                *expected,
+                "{name} {args}"
+            );
         }
     });
 }

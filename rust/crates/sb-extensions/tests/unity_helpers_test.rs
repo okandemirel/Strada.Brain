@@ -105,7 +105,11 @@ fn finds_unity_scene_files_recursively() {
         );
         let (content, _) = scenes(&world, ".").await;
         assert!(content.contains("Found 3 scene(s)"));
-        for scene in ["Scenes/Main.unity", "Scenes/Levels/Level1.unity", "Scenes/Levels/Level2.unity"] {
+        for scene in [
+            "Scenes/Main.unity",
+            "Scenes/Levels/Level1.unity",
+            "Scenes/Levels/Level2.unity",
+        ] {
             assert!(content.contains(scene), "{content}");
         }
     });
@@ -140,7 +144,10 @@ fn refuses_directories_outside_the_project_including_through_a_symlink() {
         world.link(&world.outside, "linked");
         for directory in [world.outside.as_str(), "..", "linked", "/etc"] {
             let (content, error) = scripts(&world, directory).await;
-            assert!(content.contains("outside the project directory"), "{directory}");
+            assert!(
+                content.contains("outside the project directory"),
+                "{directory}"
+            );
             assert!(error, "{directory}");
         }
     });
@@ -150,7 +157,10 @@ fn refuses_directories_outside_the_project_including_through_a_symlink() {
 fn never_lists_files_reached_through_a_symlink_or_under_a_sensitive_directory() {
     on_runtime(async {
         let world = Project::default();
-        touch(&world, &["Game.cs", ".ssh/Key.cs", "node_modules/pkg/Dep.cs"]);
+        touch(
+            &world,
+            &["Game.cs", ".ssh/Key.cs", "node_modules/pkg/Dep.cs"],
+        );
         let secret = world.put_at(&world.outside, "Secret.cs", "");
         world.put_at(&world.outside, "Hidden.unity", "");
         world.link(&world.outside, "linked");
