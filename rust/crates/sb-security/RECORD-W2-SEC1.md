@@ -134,3 +134,5 @@ the last with Node 26.15.0 first on `PATH` (under Node 22 some `sb-replay` and
 ## Waiting
 
 - Path rules on a case-insensitive file system have to be re-run on a Mac.
+
+- End: Fri Dec 25 02:36:28 UTC 2026
