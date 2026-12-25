@@ -171,3 +171,5 @@ Linux, rustc from rust-toolchain.toml, Node 26.15.0.
   already: sb-app preset_replay, sb-config replay, sb-grammars trees_replay, sb-js walk.
 - The whole workspace is checked against the hand-written types: the generated modules of this
   unit's files no longer exist.
+
+- End: Fri Dec 25 00:36:25 UTC 2026
