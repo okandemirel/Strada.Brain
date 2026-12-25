@@ -4,10 +4,17 @@ use std::sync::OnceLock;
 
 use sb_log::runtime_paths::home_dir;
 
+static HOME: OnceLock<String> = OnceLock::new();
+
 /// `os.homedir()`, read once.
 fn redact_home() -> &'static str {
-    static HOME: OnceLock<String> = OnceLock::new();
     HOME.get_or_init(home_dir)
+}
+
+/// Fixes the home folder for a test, before the first redaction.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_redact_home(home: &str) {
+    let _ = HOME.set(home.to_owned());
 }
 
 /// The root (and its real path, when given and different) becomes `<vault>`, the home

@@ -8,4 +8,6 @@ mod safe_fs;
 
 pub use policy::*;
 pub use redact::redact_paths_in_message;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use redact::set_redact_home;
 pub use safe_fs::*;
