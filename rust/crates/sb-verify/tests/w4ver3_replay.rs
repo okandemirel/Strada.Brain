@@ -1,5 +1,6 @@
 //! Cases recorded from the original (`fixtures/sb-verify/W4-VER3/record.ts`): `cases.json`, and
-//! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
+//! `heldout.json` of another seed, recorded after the port matched. `check.json` (`check.ts`) is
+//! the independent check's. `SB_HELD_OUT` names one more.
 //!
 //! The text the phrase functions return is only ever matched, so it is compared with a lone
 //! surrogate read as U+FFFD.
@@ -58,7 +59,7 @@ fn members<const N: usize>(members: [(&str, Option<Value>); N]) -> Value {
     )
 }
 fn undefined(v: &Value) -> bool {
-    v.get("$js").is_some()
+    v.get("$js").is_some_and(|kind| text(kind) == "undefined")
 }
 /// `null`, and the recorder's `undefined`, are nothing.
 fn given(v: &Value) -> Option<&Value> {
@@ -325,15 +326,28 @@ fn world() -> (TempDir, String) {
     let temp = TempDir::new().unwrap();
     let real = std::fs::canonicalize(temp.path()).unwrap();
     let real = real.to_string_lossy().into_owned();
+    // A second spelling of the project's folder.
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("p", format!("{real}/link")).unwrap();
     (temp, real)
+}
+
+/// `text.split(from).join(to)`.
+fn replaced(text: &JsString, from: &str, to: &str) -> Value {
+    let mut out = JsString::new();
+    let mut at = 0;
+    while let Some(found) = text.index_of(&from.into(), at) {
+        out.push(&text.slice(at as i64, Some(found as i64)));
+        out.push_str(to);
+        at = found + sb_js::len16(from);
+    }
+    out.push(&text.slice(at as i64, None));
+    Value::String(out)
 }
 
 fn masked(value: &Value, dir: &str) -> Value {
     match value {
-        Value::String(text) => match text.to_utf8() {
-            Some(t) => s(t.replace(dir, "$T")),
-            None => value.clone(),
-        },
+        Value::String(text) => replaced(text, dir, "$T"),
         Value::Array(items) => arr(items, |i| masked(i, dir)),
         Value::Object(o) => {
             Value::Object(o.iter().map(|(k, v)| (k.clone(), masked(v, dir))).collect())
@@ -395,7 +409,16 @@ fn pipeline(input: &[Value]) -> Result<Value, JsError> {
         let prompt = jstr(field(c, "prompt"));
         let draft = jstr(field(c, "draft"));
         let task = review_task(&text(field(c, "type")));
-        let agent = state(field(c, "taskDescription"), field(c, "steps"));
+        let placed = |text: JsString| replaced(&text, "$T", &dir);
+        let mut agent = state(
+            &placed(jstr(field(c, "taskDescription"))),
+            field(c, "steps"),
+        );
+        for step in &mut agent.step_results {
+            if let Some(target) = &mut step.target_path {
+                *target = jstr(&placed(target.clone()));
+            }
+        }
         let verified = verification(field(c, "verification"));
         let build_gate = opt_js(field(c, "buildGate"));
         let conformance_gate = opt_js(field(c, "conformanceGate"));
@@ -766,6 +789,24 @@ fn call(op: &str, input: &[Value]) -> Result<Value, JsError> {
         }
         "pipeline" => pipeline(input)?,
         "crowded" => crowded()?,
+        "notices" => {
+            reset_unverifiable_state();
+            let mut out = Vec::new();
+            for step in list(a(0)) {
+                let step = list(step);
+                let run = text(&step[1]);
+                match text(&step[0]).as_str() {
+                    "take" => out.push(take_unverified_notice(&run, 1.0)),
+                    _ => record_unverified_notice(
+                        &unverifiable_run_key(&run, 1.0),
+                        step.get(2).map(jstr).as_ref(),
+                    ),
+                }
+            }
+            out.extend((0..600).map(|i| take_unverified_notice(&format!("r{i}"), 1.0)));
+            reset_unverifiable_state();
+            arr(&out, |n| n.as_ref().map_or(Value::Null, js))
+        }
         "constants" => Value::Array(vec![
             s(CLARIFICATION_REVIEW_SYSTEM_PROMPT),
             s(VISIBILITY_REVIEW_SYSTEM_PROMPT),
@@ -877,6 +918,7 @@ fn replay(path: &Path) {
 fn recorded_cases_replay() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER3");
     replay(&fixtures.join("cases.json"));
+    replay(&fixtures.join("check.json"));
     let held_out = fixtures.join("heldout.json");
     if held_out.exists() {
         replay(&held_out);

@@ -189,7 +189,7 @@ const verification = () => ({
 const sets = (v: ReturnType<typeof verification>) => ({ ...v, pendingFiles: new Set(v.pendingFiles), touchedFiles: new Set(v.touchedFiles) }) as never;
 const logEntry = () => {
   const entry: Record<string, unknown> = {
-    timestamp: pick(["1970-01-01T00:00:01.000Z", "1970-01-01T00:00:02Z", "not a date", "1970-01-01 00:00:05"]),
+    timestamp: pick(["1970-01-01T00:00:01.000Z", "1970-01-01T00:00:02Z", "not a date", "1970-01-01 00:00:05Z"]),
     level: pick(["warn", "error", "info", "debug", "WARN"]),
     message: pick(["Silent stream error", "Silent stream fallback chat failed", "provider broke for chat-1", "boom", soup(4)]),
   };
