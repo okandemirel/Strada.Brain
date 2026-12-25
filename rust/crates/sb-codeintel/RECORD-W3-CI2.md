@@ -1,3 +1,82 @@
 # sb-codeintel port record, unit W3-CI2
 
 - Start: Fri Dec 25 10:04:24 UTC 2026
+
+## Files and line counts
+
+| Original, src/intelligence | lines |
+| --- | ---: |
+| framework/*.ts (the eleven ported files and index.ts) | 3205 |
+| strada-analyzer.ts, strada-api-sync.ts, strada-core-extractor.ts, strada-drift-validator.ts | 1441 |
+
+| Port, src/intelligence | lines |
+| --- | ---: |
+| framework/ drift, extractor*, package_configs, types, mod | 1345 |
+| framework/ prompt_generator, schema_provider, sync_pipeline | 1322 |
+| framework/ files, process, text (helpers) | 212 |
+| framework/framework_store/ (schema.sql and the migration SQL included) | 1370 |
+| analyzer/ | 936 |
+| strada_api_sync.rs, strada_drift_validator.rs | 587 |
+
+`framework_types` keeps the exported types; the symbols of `strada-analyzer.ts` come from
+`sb-contracts`. No lower crate changed. `sb-codeintel` gained the dependencies sb-config, sb-proc,
+sb-sqlite, sb-values, libc and sha2.
+
+## Left out or folded
+
+| What | Proof |
+| --- | --- |
+| schema provider `getUpdatePhases`, `getSystemAttributes`, `getStaticAPI` | [A14] no caller by name in src, scripts, web-portal/src outside tests and the defining files |
+| store `getProjectLiveSourcePath`, `getPreviousSnapshot`, `getLiveSnapshot`, `deletePackage`, `getStoredPackageIds` | [A14] same search |
+| pipeline `createFrameworkSourceBinding`, `getProjectId` | [A14] same search; the first is only re-exported by index.ts |
+| framework/index.ts | [C4] one importer, `core/bootstrap.ts` |
+| strada-core-extractor.ts | [C5] the legacy path of `sync` runs the C# extractor with the Core configuration |
+| strada-drift-validator.ts 53-80 | [C5] in `framework_drift`; the legacy report keeps `coreValue`, has no package or version fields, and prints `none -> unknown` |
+
+The database schema is unchanged.
+
+## Differences from the original
+
+- chokidar has no port here. `FrameworkSyncPipeline::new` takes a `WatchFactory`; whoever builds
+  the pipeline must pass one that watches as chokidar does.
+- `strada-api-sync`'s `process.exitCode = 1` is the `true` that `run_sync_command` returns, and
+  `console` is passed in.
+- A stored snapshot JSON holding another type than a field's reads as the empty value of the field.
+- The analysis types of `sb-contracts` hold text: an asmdef `name`, `rootNamespace` or reference
+  that is not a string is converted as a template literal converts it.
+- The stack limit of `${value}` on nested arrays is a fixed depth of 1000.
+- A file system error carries Node's message; its constructor name is not Node's `Error`, and
+  nothing prints it.
+
+## Proof
+
+Fixtures recorded from the original with Node 26.15.0, under `fixtures/sb-codeintel/W3-CI2/`:
+`drift.json` (drift reports, the legacy report, scores), `world.json` (extractors, stored rows and
+fingerprints, prompt, schema provider), `upgrade.json` (older databases), `pipeline.json`,
+`analyzer.json`, `sync.json`. git is a fake on PATH. These files have no symbol ids; the goldens
+are the reports and the content fingerprints.
+
+The tests that make symbolic links or run the fake git use a Unix shell and Unix links.
+
+Not run: anything against a real Strada.Core, Strada.Modules or Strada.MCP checkout.
+
+## Await points
+
+`ready` is a `node:fs/promises` or `glob` call that the port makes at once and then awaits.
+
+| async function | original | port |
+| --- | --- | --- |
+| C# and MCP `extract` | realpath, detectVersion, glob, readFile per file | `ready`, `start(ready(..))`, `ready`, `ready` per file |
+| `createExtractor` | `import()` | `yield_now` |
+| `bootSync` | gitFallbackClone, createExtractor, extract | `start`, `start`, `start` |
+| `startWatcher` | `import("chokidar")` | `yield_now` |
+| flush from the debounce | `flushChain.then(flushPendingSync)` | the previous flush or one tick, then `start` |
+| `flushPendingSync` | syncPackage per package | `start` per package |
+| `syncPackage` | createExtractor, extract | `start`, `start` |
+| `stop` | watcher.close, flushChain | `close`, the chain or one tick |
+| pipeline `gitFallbackClone` | runGit | the `Task` of `exec_file` |
+| `analyze` | findCSharpFiles, readFile per file, `Promise.all` of three | `start`, `ready` per file, `try_all` of three |
+| `findAsmdefFiles`, `findPrefabFiles`, `findSceneFiles` | glob, readFile per file | `ready`, `ready` per file |
+| `runSyncCommand` | runMultiPackageSync, stat, extract | `start`, `ready`, `start` |
+| `runMultiPackageSync` | gitFallbackClone, createExtractor, extract, `import()` for Core | `start`, `start`, `start`, `yield_now` |
+| `gitFallbackClone` of `sync` | mkdir | `ready` |
