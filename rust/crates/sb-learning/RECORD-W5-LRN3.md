@@ -81,3 +81,5 @@ Each `await` of an async function of the port is `call(..)` of it, one for one.
 
 The ledger has no `async` function. The cases named "turns of" in `check-pipeline.json` hold the
 number of turns each of these calls takes, `findSimilarInstincts` and its `import()` included.
+
+- End: Fri Dec 25 23:08:28 UTC 2026
