@@ -1214,6 +1214,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-learning"
+version = "0.1.0"
+dependencies = [
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-sqlite",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-log"
 version = "0.1.0"
 dependencies = [
