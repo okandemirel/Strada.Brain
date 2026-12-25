@@ -300,8 +300,8 @@ impl Source {
                 std::io::ErrorKind::PermissionDenied => {
                     (Some("EACCES"), "permission denied".to_owned())
                 }
-                // The same number on Linux and macOS.
-                _ if io.raw_os_error() == Some(24) => {
+                #[cfg(target_os = "macos")]
+                _ if io.raw_os_error() == Some(libc::EMFILE) => {
                     (Some("EMFILE"), "too many open files".to_owned())
                 }
                 _ => (None, io.to_string()),
@@ -379,6 +379,7 @@ impl Source {
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
             .collect();
         names.sort_by(|a, b| sb_js::cmp16(a, b));
+        let listed = names.clone();
 
         let mut current = BTreeMap::new();
         let mut events = Vec::new();
@@ -484,6 +485,7 @@ impl Source {
                 // can arrive first and end that watch, so the change is reported here.
                 if PER_FILE
                     && !self.polling
+                    && !listed.contains(&name)
                     && let Entry::File { stamp: last, .. } = &before
                     && std::fs::metadata(&path).is_ok_and(|m| stamp(&m).inode == last.inode)
                 {

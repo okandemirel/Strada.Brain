@@ -404,9 +404,9 @@ fn a_touched_file_that_became_unreadable_changes_and_goes() {
         let denied = watched.settled().await;
         mode(&watched.root.join("a.md"), 0o644);
         let allowed = watched.settled().await;
-        // macOS: the file's own watch reports the change and the folder is not read again, so
-        // the file stays tracked. The original sometimes adds `unlink a.md` to the first set,
-        // when a late notice of the folder arrives.
+        // macOS: the file's own watch reports each change and the folder is not read again, so
+        // the file stays tracked. The original: the same in 8 runs of 25 seconds a step; 1 of
+        // 4 shorter runs added `unlink a.md` to the first set.
         if cfg!(target_os = "macos") {
             assert_eq!(denied, ["change a.md", "ready"]);
             assert_eq!(allowed, ["change a.md"]);
@@ -499,6 +499,20 @@ async fn settled_tree(poll: Option<f64>) -> Watched {
     .await;
     watched.settled().await;
     watched
+}
+
+/// macOS: a folder that is read again, here for a new file, drops the unreadable one.
+#[cfg(target_os = "macos")]
+#[test]
+fn an_unreadable_file_goes_when_its_folder_is_read_again() {
+    run(async {
+        let watched = Watched::new(None, |root| fs::write(root.join("a.md"), "a").unwrap()).await;
+        watched.settled().await;
+        mode(&watched.root.join("a.md"), 0o000);
+        assert_eq!(watched.settled().await, ["change a.md"]);
+        watched.write("b.md", "b");
+        assert_eq!(watched.settled().await, ["add b.md", "unlink a.md"]);
+    });
 }
 
 #[cfg(target_os = "macos")]

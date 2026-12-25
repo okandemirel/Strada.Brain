@@ -162,13 +162,15 @@ because it uses the real file system where the original mocks it.
 
 - Events: `watcher/kqueue.rs` holds one `kqueue` watch per tracked directory and file, as
   `fs.watch` does, and replaces `notify`'s FSEvents watcher there. It raises the process's
-  descriptor limit, as Node does (checked by hand: 5000 files from a soft limit of 256). The
-  first difference in the list above, about writes that give no event under the watched name,
-  holds on Linux only.
+  descriptor limit, as Node does (checked by hand: 5000 files from a soft limit of 256). Files
+  are watched themselves there; the three cases of the first difference in the list above were
+  not run there.
+- A file written right after `ready` is reported; the original's native events often gave no
+  `add` for it on the machine named below.
 - A notice of a watched file looks at that file alone. A name whose letter case changed reports
   `change` under the old name too.
 - `a_touched_file_that_became_unreadable_changes_and_goes` has its own macOS expectation: the
-  file stays tracked. The last three cases of `vault_watcher_test.rs` run on macOS only.
+  file stays tracked. The last four cases of `vault_watcher_test.rs` run on macOS only.
 - Measured with Node 26.15.0 and `chokidar` 5.0.0 on a loaded machine whose FSEvents delivered
   notices of a folder seconds late or not at all. What the original does on a file's own events
   was measured there; what depends on a folder's notice is expected from the tests and from the
