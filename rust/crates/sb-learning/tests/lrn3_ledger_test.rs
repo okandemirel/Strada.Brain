@@ -488,6 +488,113 @@ mod retiring_a_piece_of_guidance_and_proving_it_stopped {
 
 mod a_run_shown_the_rule_that_did_not_use_it {
     use super::*;
+    use sb_contracts::learning::hooks::error_learning_hooks::{
+        ErrorAnalysis, ErrorContext, ResolutionContext,
+    };
+    use sb_contracts::learning::types::DEFAULT_LEARNING_CONFIG;
+    use sb_learning::learning::hooks::error_learning_hooks::ErrorLearningHooks;
+    use sb_learning::learning::matching::pattern_matcher::PatternMatcher;
+    use sb_learning::learning::pipeline::learning_pipeline::LearningPipeline;
+    use sb_learning::learning::scoring::confidence_scorer::ConfidenceScorer;
+    use sb_replay::TempDir;
+    use sb_sqlite::Db;
+
+    #[test]
+    fn reports_the_misfire_under_its_own_heading_never_as_a_failed_run_or_a_verdict() {
+        sb_rt::run(async {
+            let dir = TempDir::new().unwrap();
+            let db = Db::spawn().unwrap();
+            let storage =
+                LearningStorage::with_strada_home(db, dir.join("learning.db"), dir.join("home"));
+            storage.initialize().unwrap();
+            let pipeline = LearningPipeline::new(
+                storage.clone(),
+                DEFAULT_LEARNING_CONFIG.clone(),
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            let hooks = ErrorLearningHooks::new(
+                pipeline.clone(),
+                PatternMatcher::new(storage.clone(), Default::default()),
+                ConfidenceScorer::default(),
+                storage.clone(),
+            );
+            hooks.enable();
+            let message = "error CS0246: The type or namespace name could not be found";
+            let rule = add(&storage, &format!(r#"{{"triggerPattern":"{message}"}}"#));
+            let error_context = ErrorContext {
+                tool_name: "dotnet_build".to_owned(),
+                error_output: message.into(),
+                analysis: ErrorAnalysis {
+                    has_errors: true,
+                    error_count: 1.0,
+                    summary: "1 error".into(),
+                    recovery_injection: "".into(),
+                    learned_solutions: None,
+                },
+                session_id: "session-other-fix".to_owned(),
+                task_run_id: None,
+                user_id: None,
+                timestamp: sb_rt::date_now(),
+                file_path: None,
+                metadata: None,
+            };
+            let shown = hooks.on_before_error_analysis(&error_context).unwrap();
+            assert!(
+                shown
+                    .suggestions
+                    .iter()
+                    .any(|m| m.instinct.as_ref().is_some_and(|i| i.id == rule.id))
+            );
+            // The run repaired it another way, succeeded, and said it used none of what it
+            // was shown.
+            hooks
+                .on_after_error_resolution(ResolutionContext {
+                    error_context,
+                    action: "Referenced the package that defines the type".into(),
+                    success: true,
+                    resolution_tool: None,
+                    resolution_time_ms: None,
+                    attempts: None,
+                    applied_instinct_ids: Some(Vec::new()),
+                    task_run_id: None,
+                    correlation_id: Some(shown.correlation_id),
+                    derivation: None,
+                })
+                .await
+                .unwrap();
+            let rows = credits(&storage, &rule.id);
+            assert_eq!(rows.len(), 1);
+            assert!(!rows[0].applied && !rows[0].success);
+
+            let entry = ledger(&storage, &rule.id, None);
+            let suspect = suspects(&storage, None)
+                .into_iter()
+                .find(|s| s.id == rule.id)
+                .unwrap();
+            // The two surfaces agree about the one row.
+            assert_eq!(suspect.failed_runs, 0.0);
+            assert_eq!(suspect.shown_not_applied, 1.0);
+            assert!(entry.runs.is_empty());
+            assert_eq!(entry.shown_not_applied.len(), 1);
+            assert_eq!(entry.evidence.against, 0.0);
+            assert_eq!(entry.evidence.shown_not_applied, 1.0);
+            assert!(!entry.evidence.unmeasured);
+            assert_eq!(entry.evidence.first_negative_at, Some(rows[0].timestamp));
+
+            let text = render(&entry);
+            assert!(!text.contains("FAILED"));
+            assert!(!text.contains("verdict 0.25"));
+            assert!(text.contains("RUNS IT INFLUENCED (0 recorded)"));
+            let listed = text.split("SHOWN, NOT USED (1 recorded)").nth(1).unwrap();
+            assert!(listed.contains("session session-other-fix"));
+            pipeline.stop();
+            storage.close().unwrap();
+        })
+        .unwrap();
+    }
 
     #[test]
     fn an_application_that_failed_is_still_a_failed_run_it_influenced() {

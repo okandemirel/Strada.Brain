@@ -168,8 +168,14 @@ mod rival_solutions_to_one_trigger {
             let bobs = rival(ACTION_A, 0.7, Some("user"), Some("bob"));
             seed(&w.storage, &[&alices, &bobs]);
 
-            assert_eq!(found(&w.storage, Some("alice")).await, [alices.id.clone()]);
-            assert_eq!(found(&w.storage, Some("bob")).await, [bobs.id.clone()]);
+            assert_eq!(
+                found(&w.storage, Some("alice")).await,
+                std::slice::from_ref(&alices.id)
+            );
+            assert_eq!(
+                found(&w.storage, Some("bob")).await,
+                std::slice::from_ref(&bobs.id)
+            );
             assert_eq!(get(&w.storage, &alices.id).status, InstinctStatus::Active);
             assert_eq!(get(&w.storage, &bobs.id).status, InstinctStatus::Active);
         });
