@@ -138,7 +138,7 @@ longer assert reconstruction error, `Math.random` draws or visited graph nodes.
 ## Gates, after merging `origin/feat/rust-port`
 
 Node 26.15.0. `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings`
-pass; `cargo test --workspace`: 2469 passed, 0 failed, 4 ignored.
+pass; `cargo test --workspace`: 2688 passed, 0 failed, 4 ignored.
 
 ## Not done
 
@@ -146,3 +146,5 @@ pass; `cargo test --workspace`: 2469 passed, 0 failed, 4 ignored.
   chunk without `filePath` (listed as `""`) and `dimensions` that are text, null or a fraction.
 - Nothing was run on macOS or Windows.
 
+
+- End: Fri Dec 25 08:22:20 UTC 2026
