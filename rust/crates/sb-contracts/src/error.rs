@@ -29,6 +29,9 @@ pub enum ContractError {
         from: &'static str,
         to: &'static str,
     },
+    /// The reason keeps the ids as they are; `Display` replaces a lone surrogate.
+    #[error("Invalid chain DAG: {0}")]
+    InvalidChainDag(sb_js::JsString),
     /// A value too deep for JavaScript's stack.
     #[error(transparent)]
     Js(#[from] sb_js::JsError),

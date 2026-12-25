@@ -131,7 +131,8 @@ fn a_timed_out_deploy_script_is_terminated_together_with_its_process_tree() {
         "sleep 30 &\necho $! > bg.pid\nsleep 30\necho never",
     );
     let started = Instant::now();
-    let result = run(options(file, &dir.path(), 300.0));
+    // Time for the script to write the pid: macOS inspects a new script before its first run.
+    let result = run(options(file, &dir.path(), 1500.0));
 
     assert!(!succeeded(&result));
     assert!(started.elapsed().as_millis() < 5000);
