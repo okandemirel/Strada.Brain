@@ -200,6 +200,8 @@ impl AgentDbMemory {
         &self,
         tier: MemoryTier,
     ) -> LocalFuture<'static, Result<(), AppError>> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        ENFORCED.with_borrow_mut(|tiers| tiers.push(tier.clone()));
         let ctx = Rc::new(self.clone());
         Box::pin(async move {
             let enforced = start(enforce_tier_limits(ctx, tier));
@@ -489,6 +491,17 @@ impl AgentDbVectorContext for AgentDbMemory {
             Ok(as_vector_store(store))
         })
     }
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static ENFORCED: RefCell<Vec<MemoryTier>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The tiers this thread's memories were asked to hold to their limits, since the last take.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn take_enforced_tiers() -> Vec<MemoryTier> {
+    ENFORCED.take()
 }
 
 /// The private methods the original's tests call.

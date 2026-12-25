@@ -12,6 +12,8 @@ mod stats;
 mod write_pipeline;
 
 pub use entry_store::ConsolidationInternals;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use maintenance::take_enforced_tiers;
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
