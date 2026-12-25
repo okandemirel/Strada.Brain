@@ -232,11 +232,13 @@ impl BotApi for HttpBotApi {
         let either = AbortSignal::any(&signals);
         let done = abortable(self.post(method, &url, body), &either).await;
         timer.clear();
-        done.unwrap_or_else(|aborted| {
+        done.unwrap_or_else(|_| {
             let method = method.to_owned();
-            Err(match aborted.0 {
-                AbortReason::TimedOut => ApiError::Timeout { method },
-                _ => ApiError::Network { method },
+            // The client's own deadline is told apart from a caller that gave up.
+            Err(if deadline.signal().aborted() {
+                ApiError::Timeout { method }
+            } else {
+                ApiError::Network { method }
             })
         })
     }
