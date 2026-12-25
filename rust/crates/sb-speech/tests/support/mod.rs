@@ -8,6 +8,9 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_contracts::channels::channel_messages_interface::{
+    Attachment, AttachmentType, ChannelType, IncomingMessage,
+};
 use sb_js::JsString;
 use sb_js::json::{Value, stringify};
 use sb_log::LogEntry;
@@ -21,6 +24,7 @@ use sb_security::security::browser_security::{
     ResolvedAddress, ResponseHeaders, TargetResolver,
 };
 use sb_speech::agents::tools::speech_to_text::SpeechNet;
+use sb_speech::core::incoming_audio_transcription::IncomingAudioTranscriptionResult;
 use sb_speech::core::local_stt_engine::{
     Samples, SttModules, SttPipeline, Transformers, WaveFile, WaveFileCtor, WaveSamples,
 };
@@ -33,6 +37,12 @@ pub struct Script {
     /// The log line that opens the case.
     pub mark: RefCell<String>,
     pub spec: RefCell<Value>,
+    /// What a case sets in the environment as it goes.
+    pub vars: RefCell<Vec<(String, String)>>,
+    /// While a case counts microtasks: how many have passed since the call.
+    pub tick: RefCell<Option<Value>>,
+    /// The tick of each log line, where they are counted.
+    pub stamps: RefCell<Vec<Value>>,
     queues: RefCell<std::collections::HashMap<String, VecDeque<Value>>>,
 }
 
@@ -104,9 +114,21 @@ impl Script {
         Rc::new(script)
     }
 
-    pub fn event(&self, parts: Vec<Value>) {
+    pub fn event(&self, mut parts: Vec<Value>) {
         let lines = self.logged().len();
+        if let Some(tick) = self.tick.borrow().clone() {
+            parts.insert(0, tick);
+        }
         self.events.borrow_mut().push((lines, Value::Array(parts)));
+    }
+
+    /// Gives the log lines since the last call the current tick, then goes on to `next`.
+    pub fn count(&self, next: Option<Value>) {
+        if let Some(tick) = self.tick.borrow().clone() {
+            let lines = self.logged().len();
+            self.stamps.borrow_mut().resize(lines, tick);
+        }
+        *self.tick.borrow_mut() = next;
     }
 
     /// The case's log lines so far.
@@ -152,8 +174,7 @@ fn settle(step: Option<Value>, what: &str) -> Task<Result<Value, Thrown>> {
     if let Some(message) = step.get("reject").and_then(text) {
         done.settle(Err(Thrown::error(message)));
     } else if let Some(value) = step.get("rejectValue") {
-        let shown = text(value).unwrap_or_else(|| stringify_value(value));
-        done.settle(Err(Thrown::Value(shown.into())));
+        done.settle(Err(Thrown::Value(value.clone())));
     } else {
         done.settle(Ok(field(&step, "ok")));
     }
@@ -195,7 +216,7 @@ impl SttModules for Modules {
             if spec.get("shape").and_then(text).as_deref() == Some("none") {
                 return Ok(None);
             }
-            Ok(Some(Rc::new(Fake(script)) as Rc<dyn WaveFileCtor>))
+            Ok(Some(Rc::new(Wave(script, spec)) as Rc<dyn WaveFileCtor>))
         })
     }
 }
@@ -247,7 +268,10 @@ impl SttPipeline for Fake {
     }
 }
 
-impl Fake {
+/// The module, or an instance and what it was made to give.
+struct Wave(Rc<Script>, Value);
+
+impl Wave {
     fn step(&self, name: &str) -> Result<(), Thrown> {
         self.0.event(vec![s("wave"), s(name)]);
         if self
@@ -264,16 +288,21 @@ impl Fake {
     }
 }
 
-impl WaveFileCtor for Fake {
+impl WaveFileCtor for Wave {
     fn open(&self, audio: &[u8]) -> Result<Box<dyn WaveFile>, Thrown> {
         self.step("new")?;
         self.0
             .event(vec![s("wave"), s("bytes"), s(&base64_encode(audio))]);
-        Ok(Box::new(Fake(self.0.clone())))
+        let queued = self.1.get("queue").is_some();
+        let made = queued
+            .then(|| self.0.next(&["wavefile", "queue"]))
+            .flatten();
+        let made = made.unwrap_or_else(|| self.1.clone());
+        Ok(Box::new(Wave(self.0.clone(), made)))
     }
 }
 
-impl WaveFile for Fake {
+impl WaveFile for Wave {
     fn to_bit_depth(&mut self, depth: &str) -> Result<(), Thrown> {
         self.step(&format!("toBitDepth {depth}"))
     }
@@ -284,7 +313,7 @@ impl WaveFile for Fake {
 
     fn get_samples(&mut self) -> Result<WaveSamples, Thrown> {
         self.step("getSamples")?;
-        let spec = self.0.spec("wavefile");
+        let spec = &self.1;
         let wide = spec.get("kind").and_then(text).as_deref() == Some("f64");
         let typed = |list: &Value| {
             let values = items(list)
@@ -299,14 +328,19 @@ impl WaveFile for Fake {
         };
         Ok(match spec.get("channels") {
             Some(channels) => WaveSamples::Channels(items(channels).iter().map(typed).collect()),
-            None => WaveSamples::One(typed(&field(&spec, "samples"))),
+            None => WaveSamples::One(typed(&field(spec, "samples"))),
         })
     }
 }
 
 // ── fetch ───────────────────────────────────────────────────────────────────
 
-struct Chunks(RefCell<VecDeque<Vec<u8>>>, std::cell::Cell<usize>);
+/// Chunks, then zeros, then the failure or the end.
+struct Chunks(
+    RefCell<VecDeque<Vec<u8>>>,
+    std::cell::Cell<usize>,
+    Option<Task<Thrown>>,
+);
 
 impl BodyStream for Chunks {
     fn read(&self) -> Task<Result<Option<Vec<u8>>, Thrown>> {
@@ -316,6 +350,10 @@ impl BodyStream for Chunks {
             self.1.set(self.1.get() - size);
             (size > 0).then(|| vec![0; size])
         });
+        if let (None, Some(broken)) = (&next, &self.2) {
+            let broken = broken.clone();
+            return start(async move { Err(broken.await) });
+        }
         let done = Task::pending();
         done.settle(Ok(next));
         done
@@ -329,6 +367,11 @@ impl BodyStream for Chunks {
 }
 
 fn response(step: &Value) -> Response {
+    broken_response(step, None)
+}
+
+/// A response whose body, with `broken`, fails in the end.
+fn broken_response(step: &Value, broken: Option<Task<Thrown>>) -> Response {
     let status = step.get("status").map_or(200.0, sb_replay::to_number);
     let mut headers = Headers::new();
     if let Some(given) = step.get("headers").and_then(Value::as_object) {
@@ -337,7 +380,10 @@ fn response(step: &Value) -> Response {
         }
     }
     let zeros = step.get("zeros").map(sb_replay::to_number);
-    let body = step.get("body").and_then(text);
+    let body = match &broken {
+        Some(_) => Some("first".to_owned()),
+        None => step.get("body").and_then(text),
+    };
     let stream = (zeros.is_some() || body.is_some()).then(|| {
         let chunks = body
             .filter(|b| !b.is_empty())
@@ -345,7 +391,7 @@ fn response(step: &Value) -> Response {
             .into_iter()
             .collect();
         let zeros = zeros.map_or(0, |z| z as usize);
-        Rc::new(Chunks(RefCell::new(chunks), zeros.into())) as Rc<dyn BodyStream>
+        Rc::new(Chunks(RefCell::new(chunks), zeros.into(), broken)) as Rc<dyn BodyStream>
     });
     Response::new(status, headers, stream)
 }
@@ -371,10 +417,12 @@ struct Net(Rc<Script>);
 
 impl Fetch for Net {
     fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
+        let given = Headers::from_init(&init.headers).unwrap();
         let mut headers: Vec<(String, String)> = init
             .headers
             .iter()
-            .map(|(k, v)| (k.to_ascii_lowercase(), mask_boundary(v)))
+            .map(|(k, _)| (k.to_ascii_lowercase(), given.get(k).unwrap_or_default()))
+            .map(|(k, v)| (k, mask_boundary(&v)))
             .collect();
         headers.sort();
         let body = match &init.body {
@@ -451,15 +499,33 @@ impl PinnedTransport for Pinned {
         Rc::new(Agent(self.0.clone()))
     }
 
-    fn fetch(&self, url: &str, _request: FetchRequest) -> Task<Result<FetchResponse, AppError>> {
+    fn fetch(&self, url: &str, request: FetchRequest) -> Task<Result<FetchResponse, AppError>> {
         // `maxRedirects`, which the original's caller states.
         self.0.event(vec![s("policy"), s(url), Value::Number(0.0)]);
         let step = self.0.next(&["policy"]).unwrap_or(Value::Undefined);
+        let aborted: Task<Thrown> = Task::pending();
+        let abort = aborted.clone();
+        let signal = request.signal.unwrap();
+        signal.add_listener(move |reason| {
+            abort.settle(Thrown::from_reason(reason));
+            Ok(())
+        });
+        if step.get("hang").is_some() {
+            return start(async move { Err(AppError::from(aborted.await)) });
+        }
+        let broken = match step.get("broken").and_then(text) {
+            Some(message) => {
+                let failure = Task::pending();
+                failure.settle(Thrown::type_error(message));
+                Some(failure)
+            }
+            None => step.get("stalls").map(|_| aborted),
+        };
         let done = Task::pending();
         done.settle(match step.get("error").and_then(text) {
             Some(message) => Err(AppError::new(message)),
             None => {
-                let made = response(&step);
+                let made = broken_response(&step, broken);
                 Ok(FetchResponse {
                     status: made.status,
                     headers: Rc::new(Seen(made.headers.clone())),
@@ -495,6 +561,7 @@ pub fn net(script: &Rc<Script>) -> SpeechNet {
 /// The system's host with an environment of the test's own.
 pub struct FakeHost {
     pub env: Vec<(String, String)>,
+    pub script: Rc<Script>,
 }
 
 impl Host for FakeHost {
@@ -503,7 +570,12 @@ impl Host for FakeHost {
     }
 
     fn env(&self) -> Vec<(String, String)> {
-        self.env.clone()
+        let mut env = self.env.clone();
+        for (name, value) in self.script.vars.borrow().iter() {
+            env.retain(|(k, _)| k != name);
+            env.push((name.clone(), value.clone()));
+        }
+        env
     }
 
     fn exec_path(&self) -> String {
@@ -519,13 +591,74 @@ impl Host for FakeHost {
     }
 
     fn spawn(&self, mut spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
-        spec.env.get_or_insert_with(|| self.env.clone());
+        spec.env.get_or_insert_with(|| self.env());
         SystemHost::default().spawn(spec, listener)
     }
 
     fn kill(&self, pid: f64, signal: &str) -> bool {
         SystemHost::default().kill(pid, signal)
     }
+}
+
+/// The message a case's `text` and `attachments` make.
+pub fn message_of(spec: &Value) -> IncomingMessage {
+    let attachments = spec.get("attachments").and_then(Value::as_array);
+    let attachment = |a: &Value| Attachment {
+        r#type: match text(&field(a, "type")).as_deref() {
+            Some("audio") => AttachmentType::Audio,
+            Some("image") => AttachmentType::Image,
+            Some("video") => AttachmentType::Video,
+            _ => AttachmentType::File,
+        },
+        name: text(&field(a, "name")).unwrap_or_default(),
+        url: text(&field(a, "url")),
+        data: text(&field(a, "data")).map(|data| base64_decode(&data)),
+        mime_type: text(&field(a, "mimeType")),
+        size: a.get("size").map(sb_replay::to_number),
+    };
+    IncomingMessage {
+        channel_type: ChannelType::Web,
+        chat_id: "chat-1".to_owned(),
+        conversation_id: None,
+        monitor_scope: None,
+        user_id: "user-1".to_owned(),
+        text: spec
+            .get("text")
+            .and_then(Value::as_str)
+            .cloned()
+            .unwrap_or_default(),
+        attachments: attachments.map(|list| list.iter().map(attachment).collect()),
+        reply_to: None,
+        reply_token: None,
+        timestamp: 0.0,
+    }
+}
+
+/// What a case keeps of `transcribeIncomingAudioMessage`'s answer.
+pub fn shown_message(result: IncomingAudioTranscriptionResult) -> Value {
+    let warning = result.user_warning.map_or(Value::Null, |w| s(&w));
+    object([
+        ("text", Value::String(result.message.text)),
+        ("shouldDrop", Value::Bool(result.should_drop)),
+        ("userWarning", warning),
+    ])
+}
+
+/// What a case keeps of `execute`'s answer.
+pub fn shown_answer((content, is_error): (Value, Option<bool>)) -> Value {
+    let content = match content {
+        Value::Undefined => object([("$js", s("undefined"))]),
+        other => other,
+    };
+    let mut out = object([("content", content)]);
+    if let (Value::Object(out), Some(is_error)) = (&mut out, is_error) {
+        out.insert("isError", Value::Bool(is_error));
+    }
+    out
+}
+
+pub fn shown_text(text: Option<JsString>) -> Value {
+    text.map_or(Value::Null, Value::String)
 }
 
 pub mod run;

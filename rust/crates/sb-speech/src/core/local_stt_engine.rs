@@ -15,7 +15,7 @@ use sb_proc::host::{ExecFileOptions, Host, exec_file};
 use sb_rt::common::strada_home_entry::resolve_strada_home_entry_in;
 use sb_rt::{Task, race, set_timeout, start, yield_now};
 
-use crate::agents::tools::speech_to_text::{SpeechError, logger, trim_value};
+use crate::agents::tools::speech_to_text::{SpeechError, io, logger, trim_value};
 
 /// A typed array of samples.
 #[derive(Clone, Debug, PartialEq)]
@@ -99,18 +99,18 @@ pub struct LocalSttEngine {
     state: Rc<RefCell<State>>,
 }
 
-/// `error instanceof Error ? error.message : String(error)`.
-fn thrown(thrown: Thrown) -> SpeechError {
-    if thrown.is_error() {
-        thrown.into()
-    } else {
-        SpeechError::thrown("Error", thrown.to_string())
-    }
-}
-
 /// The type, without parameters, lower-cased.
 fn base_type(mime_type: &str) -> String {
     to_lower_case(trim(mime_type.split(';').next().unwrap_or_default()))
+}
+
+/// What a table of types gives for a name every object has.
+fn inherited(base: &str) -> Option<&'static str> {
+    match base {
+        "constructor" => Some("function Object() { [native code] }"),
+        "__proto__" => Some("[object Object]"),
+        _ => None,
+    }
 }
 
 fn mime_to_ext(mime_type: &str) -> &'static str {
@@ -121,10 +121,7 @@ fn mime_to_ext(mime_type: &str) -> &'static str {
         "audio/mpeg" => "mp3",
         "audio/wav" | "audio/x-wav" => "wav",
         "audio/flac" => "flac",
-        // The names an object inherits are looked up too.
-        "constructor" => "function Object() { [native code] }",
-        "__proto__" => "[object Object]",
-        _ => "audio",
+        other => inherited(other).unwrap_or("audio"),
     }
 }
 
@@ -138,7 +135,7 @@ pub fn ffmpeg_input_args(mime_type: &str, input_path: &str) -> Option<Vec<String
         "audio/mpeg" => "mp3",
         "audio/wav" | "audio/x-wav" => "wav",
         "audio/flac" => "flac",
-        _ => return None,
+        other => inherited(other)?,
     };
     let args = [
         "-protocol_whitelist",
@@ -414,16 +411,14 @@ impl LocalSttEngine {
         if let Some(pipeline) = &self.state.borrow().pipeline {
             return pipeline.clone();
         }
-        let engine = self.clone();
-        // A failed load is forgotten, so that the next call tries again.
-        let created = start(async move {
-            let loaded = engine.clone().do_create_pipeline().await;
-            if loaded.is_err() {
-                // The handler runs after the promise has been kept.
-                yield_now().await;
+        let created = start(self.clone().do_create_pipeline());
+        // A failed load is forgotten, so that the next call tries again. The first to wait, this
+        // runs before those who asked for the pipeline go on.
+        let (engine, loading) = (self.clone(), created.clone());
+        start(async move {
+            if loading.await.is_err() {
                 engine.state.borrow_mut().pipeline = None;
             }
-            loaded
         });
         self.state.borrow_mut().pipeline = Some(created.clone());
         created
@@ -440,9 +435,7 @@ impl LocalSttEngine {
         };
 
         let prefix = sb_js::path::join(&[&tmpdir(&self.env()), "strada-stt-"]);
-        // The file calls are done at the call; each `await` of them stays.
-        yield_now().await;
-        let dir = mkdtemp(&prefix)?;
+        let dir = io(mkdtemp(&prefix)).await?;
 
         let converted = async {
             let input = sb_js::path::join(&[&dir, &format!("input.{}", mime_to_ext(mime_type))]);
@@ -454,8 +447,9 @@ impl LocalSttEngine {
             let failed = |error: std::io::Error, call: String| {
                 SpeechError::thrown("Error", format!("{}, {call}", reason(&error)))
             };
-            yield_now().await;
-            std::fs::write(&input, audio).map_err(|e| failed(e, format!("open '{input}'")))?;
+            io(std::fs::write(&input, audio))
+                .await
+                .map_err(|e| failed(e, format!("open '{input}'")))?;
 
             let options = [
                 "-ar",
@@ -474,13 +468,13 @@ impl LocalSttEngine {
                 .await
                 .map_err(|message| SpeechError::thrown("Error", message))?;
 
-            yield_now().await;
-            let wav = std::fs::read(&output).map_err(|e| failed(e, format!("open '{output}'")))?;
+            let wav = io(std::fs::read(&output))
+                .await
+                .map_err(|e| failed(e, format!("open '{output}'")))?;
             extract_pcm_from_f32le_wav(&wav)
         }
         .await;
-        yield_now().await;
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = io(std::fs::remove_dir_all(&dir)).await;
         converted
     }
 
@@ -515,11 +509,7 @@ impl LocalSttEngine {
             return Ok(Some(direct));
         }
         let (engine, audio, mime_type) = (self.clone(), audio.to_vec(), mime_type.to_owned());
-        let converted =
-            start(async move { engine.convert_with_ffmpeg(&audio, &mime_type).await }).await;
-        // A promise returned from an `async` function takes a tick more.
-        yield_now().await;
-        converted
+        start(async move { engine.convert_with_ffmpeg(&audio, &mime_type).await }).await
     }
 
     /// The transcribed text, or `None` when local transcription is unavailable or fails.
@@ -550,7 +540,7 @@ impl LocalSttEngine {
             };
 
             let loaded = self.get_or_create_pipeline().await;
-            let pipeline = loaded.map_err(thrown)?;
+            let pipeline = loaded?;
 
             let work = pipeline.run(samples);
             let deadline: Task<Result<Value, Thrown>> = Task::pending();
@@ -559,10 +549,12 @@ impl LocalSttEngine {
                 expired.settle(Err(Thrown::error("Local STT timeout (30 s)")));
             });
             let won = race(vec![work, deadline]).await;
-            // `.finally(...)`.
-            yield_now().await;
             timer.clear();
-            let result = won.value.map_err(thrown)?;
+            // `.finally(...)` waits for what its callback gave before it passes the result on.
+            for _ in 0..3 {
+                yield_now().await;
+            }
+            let result = won.value?;
 
             // `result?.text?.trim() ?? ""`.
             let text = match result {

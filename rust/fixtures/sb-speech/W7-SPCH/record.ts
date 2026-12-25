@@ -1,6 +1,7 @@
 // Records the original's speech-to-text surface:
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-speech/W7-SPCH/record.ts rust/fixtures/sb-speech/W7-SPCH/cases.json
-// SB_SEED draws other inputs (the held-out fixture).
+// SB_SEED draws other inputs and records them with the cases of heldout-cases.ts alone (the
+// held-out fixture, heldout.json, is of SB_SEED=7001).
 import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { delimiter, join } from "node:path";
@@ -30,6 +31,9 @@ script(
   `for a; do echo "$a" >> "${fake}/ffmpeg.args"; if [ "$p" = "-i" ]; then cp "$a" "${fake}/ffmpeg.in"; fi; p=$a; done
 case $(cat "${fake}/ffmpeg.mode") in
   fail) echo boom >&2; exit 1;;
+  lines) printf 'one\\n\\ntwo  \\n' >&2; exit 3;;
+  signal) kill -9 $$;;
+  flood) head -c 1200000 /dev/zero | tr '\\0' x >&2; exit 1;;
   silent) exit 0;;
 esac
 cp "${fake}/ffmpeg.out" "$p"\n`,
@@ -49,7 +53,9 @@ const mask = <T>(value: T): T => {
 };
 
 let events: unknown[] = [];
-const ev = (...item: unknown[]) => events.push(item);
+/** While a case counts microtasks: how many have passed since the call. */
+let tick: number | string | undefined;
+const ev = (...item: unknown[]) => events.push(tick === undefined ? item : [tick, ...item]);
 
 createLogger("debug", join(home, "log.txt"));
 const logger = getLogger() as unknown as Record<string, (m: string, meta?: object) => void>;
@@ -106,6 +112,7 @@ g["__wavefile"] = () => {
     if (spec.throwAt === name) throw new Error(`${name} failed`);
   };
   class WaveFile {
+    private readonly made = spec.queue ? spec.queue.shift() : spec;
     constructor(buffer: Buffer) {
       step("new");
       ev("wave", "bytes", buffer.toString("base64"));
@@ -118,7 +125,8 @@ g["__wavefile"] = () => {
     }
     getSamples() {
       step("getSamples");
-      return spec.channels ? spec.channels.map((c: number[]) => typed(spec.kind, c)) : typed(spec.kind, spec.samples);
+      const made = this.made;
+      return made.channels ? made.channels.map((c: number[]) => typed(made.kind, c)) : typed(made.kind, made.samples);
     }
   }
   if (spec.shape === "default") return { WaveFile: undefined, default: { WaveFile } };
@@ -126,11 +134,22 @@ g["__wavefile"] = () => {
   return { WaveFile, default: undefined };
 };
 
-g["__policy"] = async (url: string, options: { maxRedirects?: number }) => {
+g["__policy"] = async (url: string, options: { maxRedirects?: number; signal: AbortSignal }) => {
   ev("policy", url, options.maxRedirects);
   const spec = state.world["policy"].shift();
+  const aborted = new Promise<never>((_, reject) => {
+    options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+  });
+  aborted.catch(() => {});
+  if (spec.hang) {
+    await aborted.catch((reason) => {
+      ev("dispose");
+      throw reason;
+    });
+  }
   if (spec.error !== undefined) {
-    // The real one closes its agents before it rethrows.
+    // The real one resolves the name first, and closes its agents before it rethrows.
+    await null;
     ev("dispose");
     throw new Error(spec.error);
   }
@@ -146,6 +165,16 @@ g["__policy"] = async (url: string, options: { maxRedirects?: number }) => {
       },
     });
   }
+  if (spec.broken !== undefined || spec.stalls) {
+    let first = true;
+    body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (first) controller.enqueue(new TextEncoder().encode("first"));
+        else controller.error(spec.stalls ? await aborted.catch((reason) => reason) : new TypeError(spec.broken));
+        first = false;
+      },
+    });
+  }
   return {
     response: new Response(body as BodyInit | null, { status: spec.status, headers: spec.headers ?? {} }),
     dispose: async () => void ev("dispose"),
@@ -155,12 +184,16 @@ g["__policy"] = async (url: string, options: { maxRedirects?: number }) => {
 const virtual = (source: string) => ({ format: "module", shortCircuit: true, source } as const);
 registerHooks({
   resolve(specifier, context, next) {
-    const world = /[?&]w=(\d+)/.exec(context.parentURL ?? "")?.[1];
+    const world = /[?&](?:w|fresh)=(\d+)/.exec(context.parentURL ?? "")?.[1];
     if (specifier === "@huggingface/transformers" || specifier === "wavefile") {
       return { url: `sb-fake:${specifier === "wavefile" ? "wavefile" : "transformers"}?w=${world}`, shortCircuit: true };
     }
     if (specifier.endsWith("security/browser-security.js") && context.parentURL?.includes("speech-to-text")) return { url: "sb-fake:policy", shortCircuit: true };
     const found = next(specifier, context);
+    // A copy of the program of its own, whose logger nobody has made.
+    if (specifier.startsWith(".") && /[?&]fresh=/.test(context.parentURL ?? "")) {
+      return { ...found, url: `${found.url.split("?")[0]}?${/fresh=\d+/.exec(context.parentURL!)![0]}`, shortCircuit: true };
+    }
     if (world && /(local-stt-engine|incoming-audio-transcription)\.[tj]s/.test(specifier)) {
       return { ...found, url: `${found.url.split("?")[0]}?w=${world}`, shortCircuit: true };
     }
@@ -181,7 +214,7 @@ registerHooks({
 // ── fetch ───────────────────────────────────────────────────────────────────
 const wire: Promise<void>[] = [];
 globalThis.fetch = (async (url: string, init: RequestInit) => {
-  const entry: unknown[] = ["fetch", url, init.method];
+  const entry: unknown[] = [...(tick === undefined ? [] : [tick]), "fetch", url, init.method];
   events.push(entry);
   const request = new Request(url, init);
   wire.push(
@@ -200,9 +233,14 @@ globalThis.fetch = (async (url: string, init: RequestInit) => {
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) =>
   realTimeout(fn, ms === 30_000 ? 5 : ms, ...rest)) as typeof setTimeout;
+const realSignal = AbortSignal.timeout.bind(AbortSignal);
+AbortSignal.timeout = (ms) => realSignal(ms === 60_000 ? 5 : ms);
 
 // ── Cases ───────────────────────────────────────────────────────────────────
-const ENV = ["STT_MODE", "STT_MODEL", "STT_CACHE_DIR", "STT_PROVIDER", "OPENAI_API_KEY", "GROQ_API_KEY"];
+const ENV = ["STT_MODE", "STT_MODEL", "STT_CACHE_DIR", "STT_PROVIDER", "OPENAI_API_KEY", "GROQ_API_KEY", "TMP", "TEMP"];
+const ownEnv = { TMPDIR: process.env["TMPDIR"], STRADA_HOME: process.env["STRADA_HOME"] };
+/** The recorded cases, or with a seed the drawn ones and those of heldout-cases.ts. */
+const wanted = (name: string) => seed === undefined || /^(drawn|held)/.test(name);
 const rec = recorder("W7-SPCH");
 let worlds = 0;
 
@@ -229,11 +267,12 @@ function wav(samples: number[], o: { format?: number; bits?: number; magic?: str
 }
 
 async function run(name: string, op: string, input: World, call: (world: World) => Promise<unknown>) {
+  if (!wanted(name)) return;
   const world: World = structuredClone(input);
   state.world = world;
   events = [];
   for (const key of ENV) delete process.env[key];
-  Object.assign(process.env, world["vars"] ?? {});
+  Object.assign(process.env, ownEnv, JSON.parse(JSON.stringify(world["vars"] ?? {}).replaceAll("<home>", home)));
   writeFileSync(join(fake, "which.out"), world["which"]?.out?.replaceAll("<fake>", fake) ?? (world["which"] === false ? "" : `${fake}/ffmpeg\n`));
   writeFileSync(join(fake, "which.code"), String(world["which"]?.code ?? (world["which"] === false ? 1 : 0)));
   writeFileSync(join(fake, "ffmpeg.mode"), world["ffmpeg"]?.mode ?? "copy");
@@ -278,23 +317,90 @@ async function local(name: string, input: World) {
   });
 }
 
+const message = (world: World) => ({
+  channelType: "web",
+  chatId: "chat-1",
+  userId: "user-1",
+  timestamp: new Date(0),
+  text: world["text"],
+  attachments: world["attachments"]?.map((a: World) => ({
+    ...a,
+    data: a["data"] === undefined ? undefined : Buffer.from(a["data"], "base64"),
+  })),
+});
+const shown = (result: any) => ({ text: result.message.text, shouldDrop: result.shouldDrop, userWarning: result.userWarning ?? null });
+
 async function incoming(name: string, input: World) {
   const id = ++worlds;
   await run(name, "incoming", input, async (world) => {
     const module = await import(`../../../../src/core/incoming-audio-transcription.ts?w=${id}`);
-    const msg = {
-      channelType: "web",
-      chatId: "chat-1",
-      userId: "user-1",
-      timestamp: new Date(0),
-      text: world["text"],
-      attachments: world["attachments"]?.map((a: World) => ({
-        ...a,
-        data: a["data"] === undefined ? undefined : Buffer.from(a["data"], "base64"),
-      })),
-    };
-    const result = await module.transcribeIncomingAudioMessage(msg, project);
-    return { text: result.message.text, shouldDrop: result.shouldDrop, userWarning: result.userWarning ?? null };
+    // Messages that arrive together, or the one the case is.
+    if (world["messages"]) {
+      return Promise.all(world["messages"].map(async (m: World) => shown(await module.transcribeIncomingAudioMessage(message(m), project))));
+    }
+    return shown(await module.transcribeIncomingAudioMessage(message(world), project));
+  });
+}
+
+/** Calls made together, with the number of microtasks before each thing they do and before each settles. */
+async function ticks(name: string, input: World) {
+  const id = ++worlds;
+  await run(name, "ticks", input, async (world) => {
+    const engine = await import(`../../../../src/core/local-stt-engine.ts?w=${id}`);
+    const module = await import(`../../../../src/core/incoming-audio-transcription.ts?w=${id}`);
+    const { SpeechToTextTool } = await import("../../../../src/agents/tools/speech-to-text.js");
+    // The packages are imported, and what else is remembered is, before the count begins.
+    for (const call of world["warm"] ?? []) await engine.transcribeLocal(Buffer.from(call.audio, "base64"), call.mime);
+    events = [];
+    tick = 0;
+    let left = world["calls"].length;
+    const all = world["calls"].map((call: World, at: number) => {
+      const made: Promise<unknown> = call["audio"] !== undefined
+        ? engine.transcribeLocal(Buffer.from(call["audio"], "base64"), call["mime"])
+        : call["input"]
+          ? new SpeechToTextTool("invented-openai-key").execute(call["input"], { projectPath: project } as never)
+          : module.transcribeIncomingAudioMessage(message(call), project).then(shown);
+      return made.then((value) => {
+        ev("settled", at, value);
+        left--;
+      });
+    });
+    // Where the loader has a say in the number of microtasks, the order alone is the case.
+    if (world["order"]) tick = undefined;
+    while (left > 0 && tick !== undefined && (tick as number) < 200) {
+      await null;
+      (tick as number)++;
+    }
+    // Beyond the count are the calls that had to wait for more than microtasks.
+    if (tick !== undefined) tick = "later";
+    await Promise.all(all);
+    tick = undefined;
+    return null;
+  });
+}
+
+/** Every entry point where `createLogger` has not been called. */
+async function noLogger(name: string, input: World) {
+  const id = ++worlds;
+  await run(name, "noLogger", input, async (world) => {
+    const engine = await import(`../../../../src/core/local-stt-engine.ts?fresh=${id}`);
+    const module = await import(`../../../../src/core/incoming-audio-transcription.ts?fresh=${id}`);
+    const { SpeechToTextTool } = await import(`../../../../src/agents/tools/speech-to-text.ts?fresh=${id}`);
+    const results = [];
+    for (const call of world["calls"]) {
+      try {
+        results.push({
+          ok: call["audio"] !== undefined
+            ? await engine.transcribeLocal(Buffer.from(call["audio"], "base64"), call["mime"])
+            : call["input"]
+              ? await new SpeechToTextTool("invented-openai-key").execute(call["input"], { projectPath: project } as never)
+              : shown(await module.transcribeIncomingAudioMessage(message(call), project)),
+        });
+      } catch (error) {
+        results.push({ threw: (error as Error).message });
+      }
+    }
+    return results;
   });
 }
 
@@ -318,6 +424,7 @@ writeFileSync(join(home, "outside.ogg"), "outside");
 // ── sttMode and ffmpegInputArgs ─────────────────────────────────────────────
 const engine = await import("../../../../src/core/local-stt-engine.js");
 for (const [i, mode] of [null, "", "  AUTO  ", "Local", "CLOUD\n", "Disabled", "\u00a0cloud\ufeff", "İ", "other"].entries()) {
+  if (seed !== undefined) break;
   delete process.env["STT_MODE"];
   if (mode !== null) process.env["STT_MODE"] = mode;
   rec.case(`sttMode ${i}`, "sttMode", { mode }, () => engine.sttMode());
@@ -325,6 +432,7 @@ for (const [i, mode] of [null, "", "  AUTO  ", "Local", "CLOUD\n", "Disabled", "
 delete process.env["STT_MODE"];
 const mimes = ["audio/webm", "audio/ogg; codecs=opus", " AUDIO/MP4 ;x", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/flac", "audio/x-unknown", "", ";audio/ogg", "video/mp4", "audio/ogg\u00a0"];
 for (const [i, mime] of mimes.entries()) {
+  if (seed !== undefined) break;
   rec.case(`ffmpegInputArgs ${i}`, "ffmpegInputArgs", { mime, path: "/in/x" }, () => engine.ffmpegInputArgs(mime, "/in/x"));
 }
 
@@ -502,7 +610,7 @@ await incoming("incoming: cap inside a pair", { vars: openai, text: "", attachme
 const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)]!;
 const pieces = ["", " ", "\n", "(voice message)", "Voice Message", "merhaba", "é𝒽", "\u00a0", "\ufeff", "İ", "x y"];
 const draw = () => Array.from({ length: Math.floor(rnd() * 4) }, () => pick(pieces)).join("");
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < (seed === undefined ? 60 : 160); i++) {
   const count = 1 + Math.floor(rnd() * 4);
   const attachments = Array.from({ length: count }, (_, n) => {
     const over: World = { name: `${draw()}-${n}`, data: b64(`OggS${draw()}`), mimeType: pick(["audio/ogg", "audio/webm", "audio/flac", "AUDIO/OGG;q", "audio/nope", "audio/mpeg"]) };
@@ -512,12 +620,19 @@ for (let i = 0; i < 60; i++) {
   const fetch = attachments.map(() => pick<World>([say({ text: draw() }), say({ text: draw() }), say("no", { status: 400 })]));
   await incoming(`drawn incoming ${i}`, { vars, text: draw(), attachments, fetch });
 }
-for (let i = 0; i < 30; i++) {
+for (let i = 0; i < (seed === undefined ? 30 : 60); i++) {
   const samples = Array.from({ length: Math.floor(rnd() * 5) }, () => rnd() * 2 - 1);
   const out = wav(samples, { size: pick([undefined, samples.length * 4, Math.floor(rnd() * 24)]), extra: pick([0, 0, 1, 4]) });
   const channels = [samples, samples.map(() => rnd())].slice(0, pick([1, 2]));
   const wave = pick([undefined, { kind: pick(["f32", "f64"]), channels }]);
   await local(`drawn local ${i}`, { ...heard([{ ok: { text: draw() } }]), wavefile: wave, ffmpeg: { out: b64(out) }, calls: [pick([ogg, riff])] });
+}
+
+if (seed !== undefined) {
+  const { record } = await import("./heldout-cases.js");
+  // `AbortSignal.timeout` keeps no process alive, as an open socket would.
+  setInterval(() => {}, 1_000);
+  await record({ local, incoming, tool, ticks, noLogger, wav, b64 });
 }
 
 rec.write();

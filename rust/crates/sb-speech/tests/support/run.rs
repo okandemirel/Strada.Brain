@@ -35,7 +35,13 @@ pub fn engine(script: &Rc<Script>, vars: &[(&str, &str)]) -> LocalSttEngine {
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
         .collect();
-    LocalSttEngine::new(Rc::new(FakeHost { env }), Rc::new(Modules(script.clone())))
+    LocalSttEngine::new(
+        Rc::new(FakeHost {
+            env,
+            script: script.clone(),
+        }),
+        Rc::new(Modules(script.clone())),
+    )
 }
 
 pub fn voice(name: &str, mime_type: &str) -> Attachment {

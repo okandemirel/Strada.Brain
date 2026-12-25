@@ -17,9 +17,6 @@ use std::path::Path;
 use std::rc::Rc;
 
 use sb_contracts::agents::tools::tool_core_interface::ToolContext;
-use sb_contracts::channels::channel_messages_interface::{
-    Attachment, AttachmentType, ChannelType, IncomingMessage,
-};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::{LogEntry, Logger, create_logger};
@@ -30,7 +27,8 @@ use sb_speech::core::incoming_audio_transcription::{
 };
 use sb_speech::core::local_stt_engine::{LocalSttEngine, ffmpeg_input_args};
 use support::{
-    FakeHost, Modules, Script, base64_encode, bytes, field, items, net, s, stringify_value, text,
+    FakeHost, Modules, Script, base64_encode, bytes, field, items, message_of, net, s,
+    shown_answer, shown_message, shown_text, stringify_value, text,
 };
 
 struct World {
@@ -63,7 +61,9 @@ fn set_up(home: &str) {
         format!(
             "for a; do echo \"$a\" >> \"{fake}/ffmpeg.args\"; if [ \"$p\" = \"-i\" ]; then cp \
              \"$a\" \"{fake}/ffmpeg.in\"; fi; p=$a; done\ncase $(cat \"{fake}/ffmpeg.mode\") in\n  \
-             fail) echo boom >&2; exit 1;;\n  silent) exit 0;;\nesac\ncp \"{fake}/ffmpeg.out\" \
+             fail) echo boom >&2; exit 1;;\n  lines) printf 'one\\n\\ntwo  \\n' >&2; exit 3;;\n  \
+             signal) kill -9 $$;;\n  flood) head -c 1200000 /dev/zero | tr '\\0' x >&2; exit 1;;\n  \
+             silent) exit 0;;\nesac\ncp \"{fake}/ffmpeg.out\" \
              \"$p\"\n"
         ),
     );
@@ -101,7 +101,8 @@ impl World {
             for (key, value) in vars.iter() {
                 let key = key.to_string_lossy();
                 env.retain(|(k, _)| *k != key);
-                env.push((key, text(value).unwrap_or_default()));
+                let value = text(value).unwrap_or_default();
+                env.push((key, value.replace("<home>", &self.home)));
             }
         }
         env
@@ -152,7 +153,13 @@ impl World {
     }
 
     fn engine(&self, script: &Rc<Script>, env: Vec<(String, String)>) -> LocalSttEngine {
-        LocalSttEngine::new(Rc::new(FakeHost { env }), Rc::new(Modules(script.clone())))
+        LocalSttEngine::new(
+            Rc::new(FakeHost {
+                env,
+                script: script.clone(),
+            }),
+            Rc::new(Modules(script.clone())),
+        )
     }
 
     fn run_world(&self, op: &str, mut input: Value) -> Value {
@@ -195,7 +202,8 @@ impl World {
         let vars = env;
         let script = Script::new(input.clone());
         *script.mark.borrow_mut() = self.mark();
-        let hangs = stringify_value(&input).contains("\"hang\"");
+        let said = stringify_value(&input);
+        let hangs = said.contains("\"hang\"") || said.contains("\"stalls\"");
 
         let (engine, script_in, op) = (self.engine(&script, vars), script.clone(), op.to_owned());
         let outcome = sb_rt::run(async move {
@@ -235,7 +243,7 @@ impl World {
 /// The script's events with the log lines between them.
 fn merged(script: &Script) -> Value {
     let lines = script.logged();
-    let line = |e: &LogEntry| {
+    let line = |tick: Option<Value>, e: &LogEntry| {
         let meta = e.meta.as_ref().map_or(Value::Null, |meta| {
             let mut kept = Object::new();
             for (key, value) in meta.iter() {
@@ -245,21 +253,29 @@ fn merged(script: &Script) -> Value {
             }
             Value::Object(kept)
         });
-        Value::Array(vec![
+        let said = vec![
             s("log"),
             s(e.level.name()),
             Value::String(e.message.clone()),
             meta,
-        ])
+        ];
+        Value::Array(tick.into_iter().chain(said).collect())
+    };
+    let stamps = script.stamps.borrow();
+    // The lines of a range, each with its tick where they are counted.
+    let shown = |range: std::ops::Range<usize>| -> Vec<Value> {
+        range
+            .map(|i| line(stamps.get(i).cloned(), &lines[i]))
+            .collect()
     };
     let mut out = Vec::new();
     let mut written = 0;
     for (before, event) in script.events.borrow().iter() {
-        out.extend(lines[written..*before].iter().map(line));
+        out.extend(shown(written..*before));
         written = *before;
         out.push(event.clone());
     }
-    out.extend(lines[written..].iter().map(line));
+    out.extend(shown(written..lines.len()));
     Value::Array(out)
 }
 
@@ -270,9 +286,16 @@ async fn call(op: &str, engine: LocalSttEngine, script: Rc<Script>, project: Str
         "local" => {
             let mut results = Vec::new();
             for step in items(&script.spec("calls")) {
+                for (name, value) in field(&step, "vars")
+                    .as_object()
+                    .iter()
+                    .flat_map(|o| o.iter())
+                {
+                    let set = (name.to_string_lossy(), text(value).unwrap());
+                    script.vars.borrow_mut().push(set);
+                }
                 let audio = bytes(&field(&step, "audio"));
                 let mime = text(&field(&step, "mime")).unwrap();
-                let shown = |r: Option<JsString>| r.map_or(Value::Null, Value::String);
                 if field(&step, "twice") == Value::Bool(true) {
                     let both = (0..2)
                         .map(|_| {
@@ -284,12 +307,14 @@ async fn call(op: &str, engine: LocalSttEngine, script: Rc<Script>, project: Str
                         })
                         .collect();
                     match sb_rt::try_all(both).await {
-                        Ok(r) => results.push(Value::Array(r.into_iter().map(shown).collect())),
+                        Ok(r) => {
+                            results.push(Value::Array(r.into_iter().map(shown_text).collect()))
+                        }
                         Err(e) => return threw(e.message_js()),
                     }
                 } else {
                     match engine.transcribe_local(&audio, &mime).await {
-                        Ok(r) => results.push(shown(r)),
+                        Ok(r) => results.push(shown_text(r)),
                         Err(e) => return threw(e.message_js()),
                     }
                 }
@@ -297,52 +322,34 @@ async fn call(op: &str, engine: LocalSttEngine, script: Rc<Script>, project: Str
             ok(Value::Array(results))
         }
         "incoming" => {
-            let attachments = script.spec("attachments").as_array().map(|list| {
-                list.iter()
-                    .map(|a| Attachment {
-                        r#type: match text(&field(a, "type")).as_deref() {
-                            Some("audio") => AttachmentType::Audio,
-                            Some("image") => AttachmentType::Image,
-                            _ => AttachmentType::File,
-                        },
-                        name: text(&field(a, "name")).unwrap_or_default(),
-                        url: text(&field(a, "url")),
-                        data: a
-                            .get("data")
-                            .and_then(text)
-                            .map(|_| bytes(&field(a, "data"))),
-                        mime_type: text(&field(a, "mimeType")),
-                        size: a.get("size").map(sb_replay::to_number),
-                    })
-                    .collect()
-            });
-            let message = IncomingMessage {
-                channel_type: ChannelType::Web,
-                chat_id: "chat-1".to_owned(),
-                conversation_id: None,
-                monitor_scope: None,
-                user_id: "user-1".to_owned(),
-                text: script.spec("text").as_str().cloned().unwrap_or_default(),
-                attachments,
-                reply_to: None,
-                reply_token: None,
-                timestamp: 0.0,
-            };
             let services = AudioServices {
                 engine,
                 net: net(&script),
             };
-            match transcribe_incoming_audio_message(services, message, project).await {
-                Ok(result) => ok(object([
-                    ("text", Value::String(result.message.text)),
-                    ("shouldDrop", Value::Bool(result.should_drop)),
-                    (
-                        "userWarning",
-                        result.user_warning.map_or(Value::Null, |w| s(&w)),
-                    ),
-                ])),
+            let heard = |spec: &Value| {
+                sb_rt::start(transcribe_incoming_audio_message(
+                    services.clone(),
+                    message_of(spec),
+                    project.clone(),
+                ))
+            };
+            let together = script.spec("messages");
+            if together != Value::Undefined {
+                let all = items(&together).iter().map(heard).collect();
+                return match sb_rt::try_all(all).await {
+                    Ok(all) => ok(Value::Array(all.into_iter().map(shown_message).collect())),
+                    Err(e) => threw(e.message_js()),
+                };
+            }
+            let spec = script.spec.borrow().clone();
+            match heard(&spec).await {
+                Ok(result) => ok(shown_message(result)),
                 Err(e) => threw(e.message_js()),
             }
+        }
+        "ticks" => {
+            count_ticks(engine, script, project).await;
+            ok(Value::Null)
         }
         "tool" => {
             let args: Vec<String> = items(&script.spec("args"))
@@ -366,23 +373,80 @@ async fn call(op: &str, engine: LocalSttEngine, script: Rc<Script>, project: Str
                 ..ToolContext::default()
             };
             match tool.execute_value(&input, &context).await {
-                Ok((content, is_error)) => {
-                    let mut out = Object::new();
-                    let content = match content {
-                        Value::Undefined => object([("$js", s("undefined"))]),
-                        other => other,
-                    };
-                    out.insert("content", content);
-                    if let Some(is_error) = is_error {
-                        out.insert("isError", Value::Bool(is_error));
-                    }
-                    ok(Value::Object(out))
-                }
+                Ok(answer) => ok(shown_answer(answer)),
                 Err(e) => threw(e.message_js()),
             }
         }
         other => panic!("unknown op {other}"),
     }
+}
+
+/// The case's calls made together, with the number of microtasks before each thing they do and
+/// before each settles.
+async fn count_ticks(engine: LocalSttEngine, script: Rc<Script>, project: String) {
+    for step in items(&script.spec("warm")) {
+        let mime = text(&field(&step, "mime")).unwrap();
+        let audio = bytes(&field(&step, "audio"));
+        engine.transcribe_local(&audio, &mime).await.unwrap();
+    }
+    script.events.borrow_mut().clear();
+    // What the warm calls logged is no part of the case.
+    let mark = format!("{}, counted", script.mark.borrow());
+    let logger = sb_log::get_logger().unwrap();
+    logger.error(mark.clone(), None).unwrap();
+    *script.mark.borrow_mut() = mark;
+    let counted = script.spec("order") != Value::Bool(true);
+    let shown = |tick: Value| counted.then_some(tick);
+    script.count(shown(Value::Number(0.0)));
+
+    let calls = items(&script.spec("calls"));
+    let left = Rc::new(std::cell::Cell::new(calls.len()));
+    let mut all = Vec::new();
+    for (at, call) in calls.into_iter().enumerate() {
+        let (engine, net) = (engine.clone(), net(&script));
+        let project = project.clone();
+        let made: sb_rt::Task<Value> = if call.get("audio").is_some() {
+            sb_rt::start(async move {
+                let mime = text(&field(&call, "mime")).unwrap();
+                let audio = bytes(&field(&call, "audio"));
+                shown_text(engine.transcribe_local(&audio, &mime).await.unwrap())
+            })
+        } else if let Some(input) = call.get("input").and_then(Value::as_object).cloned() {
+            let tool = SpeechToTextTool::new(net, "invented-openai-key");
+            let context = ToolContext {
+                project_path: project,
+                ..ToolContext::default()
+            };
+            sb_rt::start(async move {
+                shown_answer(tool.execute_value(&input, &context).await.unwrap())
+            })
+        } else {
+            let heard = sb_rt::start(transcribe_incoming_audio_message(
+                AudioServices { engine, net },
+                message_of(&call),
+                project,
+            ));
+            // `.then(shown)`.
+            sb_rt::start(async move { shown_message(heard.await.unwrap()) })
+        };
+        let (script, left) = (script.clone(), left.clone());
+        all.push(sb_rt::start(async move {
+            let value = made.await;
+            script.event(vec![s("settled"), Value::Number(at as f64), value]);
+            left.set(left.get() - 1);
+        }));
+    }
+    let mut tick = 0;
+    while left.get() > 0 && tick < 200 {
+        sb_rt::yield_now().await;
+        tick += 1;
+        script.count(shown(Value::Number(f64::from(tick))));
+    }
+    script.count(shown(s("later")));
+    for one in all {
+        one.await;
+    }
+    script.count(None);
 }
 
 fn replay(file: &str) {
@@ -398,7 +462,11 @@ fn replay(file: &str) {
         marks: std::cell::Cell::new(0),
         home,
     };
-    sb_replay::assert_replay(&path, |case| world.run(case));
+    sb_replay::assert_replay(&path, |case| match case.op.as_str() {
+        // This process has a logger: tests/no_logger.rs replays these.
+        "noLogger" => case.expect.clone(),
+        _ => world.run(case),
+    });
 }
 
 #[test]

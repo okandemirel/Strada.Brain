@@ -17,7 +17,7 @@ use sb_log::{Logger, Meta, get_logger, sanitize_secrets};
 use sb_net::common::fetch_with_retry::{FetchWithRetryOptions, fetch_with_retry};
 use sb_net::net::{Fetch, RequestInit, Response, Thrown};
 use sb_net::utils::media_processor::{MediaNet, is_url_safe_to_fetch};
-use sb_rt::{AbortController, AbortReason, Task, set_timeout, start, yield_now};
+use sb_rt::{AbortController, AbortReason, Task, set_immediate, set_timeout, start, yield_now};
 use sb_security::security::browser_security::{
     FetchBody, FetchError, FetchWithPolicyOptions, fetch_with_policy,
 };
@@ -27,8 +27,8 @@ const MAX_AUDIO_SIZE_MB: u32 = 25;
 const MAX_BYTES: f64 = 25.0 * 1024.0 * 1024.0;
 const AUDIO_DOWNLOAD_TIMEOUT_MS: f64 = 60_000.0;
 
-pub const OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
-pub const OPENAI_MODEL: &str = "whisper-1";
+const OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
+const OPENAI_MODEL: &str = "whisper-1";
 
 /// What the tool throws; `Display` is the original's message.
 #[derive(Clone, Debug, thiserror::Error)]
@@ -43,8 +43,8 @@ pub enum SpeechError {
     TooLargeBytes(String),
     #[error("Path traversal blocked: audio path must be within the project directory")]
     Traversal,
-    #[error("Unsupported audio format: .{0}")]
-    UnsupportedFormat(String),
+    #[error("Unsupported audio format: .{}", .0.to_string_lossy())]
+    UnsupportedFormat(JsString),
     /// What something underneath threw, with its own name and message.
     #[error("{}", .message.to_string_lossy())]
     Thrown { name: String, message: JsString },
@@ -54,6 +54,11 @@ impl SpeechError {
     pub fn message_js(&self) -> JsString {
         match self {
             Self::Thrown { message, .. } => message.clone(),
+            Self::UnsupportedFormat(ext) => {
+                let mut message = JsString::from("Unsupported audio format: .");
+                message.push(ext);
+                message
+            }
             other => other.to_string().into(),
         }
     }
@@ -160,6 +165,46 @@ fn truthy(value: &Value) -> bool {
         Value::Number(n) => *n != 0.0 && !n.is_nan(),
         Value::String(s) => !s.units().is_empty(),
         Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
+/// Where [`held`] puts the unpaired surrogates: U+10D800 and on, of private use.
+const HELD: u32 = 0x10_0000;
+
+/// Text as a `String` that loses nothing: an unpaired surrogate becomes a character of its own.
+fn held(text: &JsString) -> String {
+    char::decode_utf16(text.units().iter().copied())
+        .map(|c| {
+            c.unwrap_or_else(|e| {
+                let at = HELD + u32::from(e.unpaired_surrogate());
+                char::from_u32(at).unwrap_or(char::REPLACEMENT_CHARACTER)
+            })
+        })
+        .collect()
+}
+
+/// [`held`] undone, each surrogate as `write` gives it.
+fn released(text: &str, write: impl Fn(u16) -> JsString) -> JsString {
+    let mut out = JsString::new();
+    for c in text.chars() {
+        match u32::from(c).checked_sub(HELD).map(u16::try_from) {
+            Some(Ok(unit @ 0xd800..=0xdfff)) => out.push(&write(unit)),
+            _ => out.push_str(c.encode_utf8(&mut [0; 4])),
+        }
+    }
+    out
+}
+
+/// An `fs/promises` call: the work happens at the call, and the answer comes a turn later.
+pub(crate) async fn io<T>(done: T) -> T {
+    set_immediate().await;
+    done
+}
+
+/// `await import(...)` of a module of Node's own that is there already: six microtasks.
+async fn import() {
+    for _ in 0..6 {
+        yield_now().await;
     }
 }
 
@@ -375,21 +420,21 @@ impl SpeechToTextTool {
         url: &JsString,
         context: &ToolContext,
     ) -> Result<Vec<u8>, SpeechError> {
-        let url = url.to_string_lossy();
+        let path = held(url);
 
-        if url.starts_with("http://") || url.starts_with("https://") {
-            return self.download(url).await;
+        if path.starts_with("http://") || path.starts_with("https://") {
+            return self.download(url.to_string_lossy()).await;
         }
 
         // A local file: the path stays within the project directory.
-        yield_now().await;
+        import().await;
         let cwd = || {
             std::env::current_dir()
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default()
         };
         let safe_root = sb_js::path::resolve(&[&context.project_path], cwd);
-        let resolved = sb_js::path::resolve(&[&safe_root, &url], cwd);
+        let resolved = sb_js::path::resolve(&[&safe_root, &path], cwd);
         if !resolved.starts_with(&format!("{safe_root}/")) && resolved != safe_root {
             return Err(SpeechError::Traversal);
         }
@@ -399,28 +444,32 @@ impl SpeechToTextTool {
             "flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm",
         ];
         if !ALLOWED.contains(&ext.as_str()) {
+            let ext = released(&ext, |unit| JsString::from_units(vec![unit]));
             return Err(SpeechError::UnsupportedFormat(ext));
         }
 
-        // `await import("node:fs/promises")`, then `await stat`.
-        yield_now().await;
-        yield_now().await;
+        import().await;
         if resolved.contains('\0') {
-            return Err(SpeechError::type_error(null_byte_path("path", &resolved)));
+            yield_now().await;
+            let message = null_byte_path("path", &resolved);
+            let message = released(&message, |unit| format!("\\u{unit:x}").into());
+            return Err(SpeechError::type_error(message));
         }
+        let resolved = released(&resolved, |unit| JsString::from_units(vec![unit]));
+        let resolved = resolved.to_string_lossy();
         let fs_error = |error: std::io::Error, call: &str| {
             SpeechError::thrown("Error", format!("{}, {call}", reason(&error)))
         };
-        let info =
-            std::fs::metadata(&resolved).map_err(|e| fs_error(e, &format!("stat '{resolved}'")))?;
+        let info = io(std::fs::metadata(&resolved))
+            .await
+            .map_err(|e| fs_error(e, &format!("stat '{resolved}'")))?;
         let size = info.len() as f64;
         if size > MAX_BYTES {
             return Err(SpeechError::TooLargeBytes(number_to_string(size)));
         }
-        // `await readFile`.
-        yield_now().await;
-        let mut file =
-            File::open(&resolved).map_err(|e| fs_error(e, &format!("open '{resolved}'")))?;
+        let mut file = io(File::open(&resolved))
+            .await
+            .map_err(|e| fs_error(e, &format!("open '{resolved}'")))?;
         let mut data = Vec::new();
         file.read_to_end(&mut data)
             .map_err(|e| fs_error(e, "read"))?;
