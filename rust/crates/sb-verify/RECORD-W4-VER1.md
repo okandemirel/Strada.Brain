@@ -72,6 +72,9 @@
 
 - `fixtures/sb-verify/W4-VER1/record.ts` records the original (Node 26.15.0) at its public surface into
   `cases.json`; `tests/replay.rs` replays it. Worlds record the order of the injected reader's calls.
+- macOS: the original recorded there with both seeds answers differently in 9 world cases: a
+  design document is found under another letter case. They are in `cases.macos.json` and
+  `heldout.macos.json`. (Its zlib also packs the recorder's own pictures differently: inputs.)
 - Held-out: `heldout.json`, the same script under `SB_SEED=730041`, recorded after the port matched and
   replayed by the same test; all equal. Another seed replays with `SB_HELD_OUT`. The checker's own
   scripts were scratch work and are not kept; what they found is under "Independent check".
