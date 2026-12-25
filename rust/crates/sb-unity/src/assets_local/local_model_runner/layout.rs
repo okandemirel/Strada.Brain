@@ -49,13 +49,8 @@ pub fn hf_weights_dir(weights_ref: &str) -> String {
     path::join(&[&weights(), "hub", &folder])
 }
 
-pub(super) struct Found {
-    pub rel: String,
-    pub size: u64,
-}
-
-/// Every file under `dir`, depth-bounded, resolving symlinks for the sizes.
-pub(super) fn files_under(dir: &str, depth: i32) -> Vec<Found> {
+/// Every file under `dir` by its path from there, depth-bounded, links followed.
+pub(super) fn files_under(dir: &str, depth: i32) -> Vec<String> {
     let mut out = Vec::new();
     if depth < 0 {
         return out;
@@ -77,16 +72,10 @@ pub(super) fn files_under(dir: &str, depth: i32) -> Vec<Found> {
         };
         if is_dir {
             for nested in files_under(&full, depth - 1) {
-                out.push(Found {
-                    rel: format!("{}/{}", entry.name, nested.rel),
-                    size: nested.size,
-                });
+                out.push(format!("{}/{nested}", entry.name));
             }
         } else {
-            out.push(Found {
-                rel: entry.name,
-                size: found.len(),
-            });
+            out.push(entry.name);
         }
     }
     out
@@ -167,14 +156,14 @@ pub(super) fn snapshot_holds_weights(spec: &LocalModelSpec, snapshot: &str) -> b
             let nested = format!("/{name}");
             files
                 .iter()
-                .find(|f| f.rel == *name || f.rel.ends_with(&nested))
-                .is_some_and(|f| complete(&f.rel))
+                .find(|f| *f == name || f.ends_with(&nested))
+                .is_some_and(|f| complete(f))
         });
     }
     // Nothing named: at least one file that is a model rather than a description of one.
     files
         .iter()
-        .any(|f| !f.rel.ends_with(".incomplete") && !is_metadata(&f.rel) && complete(&f.rel))
+        .any(|f| !f.ends_with(".incomplete") && !is_metadata(f) && complete(f))
 }
 
 /// The local artifacts an install left behind beyond the weights: a repo-shipped model runs

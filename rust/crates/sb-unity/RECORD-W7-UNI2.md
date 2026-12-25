@@ -59,7 +59,14 @@ No change.
 | `executeProcedural` | import, `validatePath` | `yield_now`, `check_path` |
 | `defaultPrompt`, `defaultNegative` | import | `yield_now` |
 
+`take_turn` waits as `inference` and `preflight` do: the next queued spawn starts before the
+caller of the last one resumes (`runner_inference::the_next_inference_starts_before_the_caller_hears_of_the_last`).
+
 ## Behaviour that rests on the machine
+
+- Several tool calls at once: a dynamic import takes Node several microtasks and the port one,
+  and `validatePath` then waits on the disk, so the order between the calls is not reproduced.
+  Each call alone is.
 
 - `tests/sprite_folder_case.rs` (Linux only): `assets/lower` against a project that holds `Assets/`.
   On a file system that folds case the original answers otherwise.

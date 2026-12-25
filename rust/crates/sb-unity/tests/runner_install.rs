@@ -210,3 +210,11 @@ fn matches_the_windows_basics_the_way_windows_spells_them() {
     }
     assert_eq!(get(&env, "OPENAI_API_KEY"), None);
 }
+
+#[test]
+fn an_override_named_like_an_index_stands_first() {
+    let source = pairs(&[("PATH", "/usr/bin"), ("HF_TOKEN", "planted-value-1")]);
+    let env = model_subprocess_env(&source, &[("HF_HOME", "/w"), ("0", "z")], "linux");
+    assert_eq!(env.first(), Some(&("0".to_owned(), "z".to_owned())));
+    assert_eq!(env.last(), Some(&("HF_HOME".to_owned(), "/w".to_owned())));
+}

@@ -214,6 +214,32 @@ fn queues_a_second_draw_until_the_first_spawn_resolves() {
     });
 }
 
+/// The queue hears of a finished turn before its caller does, as the original's promises settle:
+/// the first draw looks for its file only once the second has been started.
+#[test]
+fn the_next_inference_starts_before_the_caller_hears_of_the_last() {
+    let world = World::new();
+    let (a_png, b_png) = (world.path("a.png"), world.path("b.png"));
+    let first = a_png.clone();
+    let runner = standing_in(answering(move |_, args, _| {
+        if after(args, "--out") != Some(first.as_str()) {
+            put(&first, b"late");
+        }
+        said(0, "", "")
+    }));
+    let (a, b) = run(async move {
+        let draw = |out: &str| {
+            let spec = hand_built("sd15", LocalModelKind::TextToImage);
+            let options = ImageOptions::default();
+            runner.text_to_image(spec, "p".into(), out.to_owned(), options)
+        };
+        let (a, b) = (draw(&a_png), draw(&b_png));
+        (a.await.unwrap(), b.await.unwrap())
+    });
+    assert!(a.ok, "{}", detail(&a));
+    assert!(!b.ok, "{}", detail(&b));
+}
+
 #[test]
 fn image_to_mesh_goes_through_the_same_inference_lock_as_the_draws() {
     let world = World::new();

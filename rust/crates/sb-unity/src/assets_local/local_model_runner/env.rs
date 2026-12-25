@@ -31,7 +31,17 @@ pub fn venv_identity() -> String {
     let cfg = fsx::modified(&path::join(&[&layout::venv(), "pyvenv.cfg"]))
         .map(number_to_string)
         .unwrap_or_default();
-    format!("{}:{ino}:{cfg}", number_to_string(fsx::mtime_ms(&py)))
+    identity(fsx::mtime_ms(&py), ino, &cfg)
+}
+
+/// `${py.mtimeMs}:${py.ino}:${cfg}`: the inode is a number there, so one past 2^53 is rounded.
+#[allow(clippy::cast_precision_loss)]
+fn identity(mtime_ms: f64, ino: u64, cfg: &str) -> String {
+    format!(
+        "{}:{}:{cfg}",
+        number_to_string(mtime_ms),
+        number_to_string(ino as f64)
+    )
 }
 
 /// Read by pip, git and the Hugging Face / torch stack for their own configuration.
@@ -92,7 +102,11 @@ pub fn model_subprocess_env(
     for (key, value) in overrides {
         set(&mut env, key, value);
     }
-    env
+    // An override may be named like an index, and those stand first.
+    object_order(&env)
+        .into_iter()
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
 }
 
 pub(super) fn venv_python() -> String {
@@ -112,4 +126,18 @@ pub(super) fn env_for_repo(spec: &LocalModelSpec) -> Vec<(String, String)> {
     let repo = path::join(&[&layout::root_dir(), "src", &spec.id]);
     set(&mut env, "PYTHONPATH", &repo);
     env
+}
+
+#[cfg(test)]
+mod tests {
+    use super::identity;
+
+    #[test]
+    fn an_inode_past_the_safe_integers_is_the_number_node_reads() {
+        assert_eq!(identity(1.5, 42, "7"), "1.5:42:7");
+        assert_eq!(
+            identity(1.5, 9_007_199_254_740_993, ""),
+            "1.5:9007199254740992:"
+        );
+    }
 }

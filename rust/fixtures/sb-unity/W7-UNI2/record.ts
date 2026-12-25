@@ -226,8 +226,8 @@ function fakeRunner(root: string, script: Script, calls: unknown[]) {
   }
   return runner as never;
 }
-const STYLE = (family: string, notes: string, palette: string[] = ["#112233", "#abcdef", "nope"], shading = "glossy", width = 1) =>
-  JSON.stringify({ family, pipeline: "2d", proportions: { headRatio: 0.4 }, palette, outline: { width, color: "#000000" }, shading, references: [], notes });
+const STYLE = (family: string, notes: string, palette: string[] = ["#112233", "#abcdef", "#ff8800"], shading = "glossy", width = 1) =>
+  JSON.stringify({ family, pipeline: "sprite-native", proportions: { headRatio: 0.4 }, palette, outline: { width, color: "#000000" }, shading, references: [], notes });
 async function toolCase(label: string, world: Entry[], input: Record<string, unknown>, config: { available: boolean; script?: Script; spec?: string | null; readOnly?: boolean; random?: number }) {
   await record.caseAsync(next(label), "tool", { world, input, ...config }, async () => {
     const root = build(world);
@@ -260,7 +260,7 @@ const BASE: Entry[] = [["Assets/", ""]];
 const G1 = "0123456789abcdef0123456789abcdef";
 const art = (dir: string, name: string, blob: string, guid = G1): Entry[] => [[`${dir}/${name}.png`, hex(BLOBS[blob]!)], [`${dir}/${name}.png.meta`, hex(META(guid))]];
 const gen = "Assets/Art/Generated";
-const shapes = ["circle", "square", "rounded", "diamond", "triangle", "ring", "star", "hexagon", "capsule", "creature"];
+const shapes = ["circle", "square", "rounded", "diamond", "triangle", "ring", "star", "arrow", "capsule", "creature"];
 // The procedural path: every shape, the aliases, what a plain object inherits, sizes and colours.
 for (const shape of [...shapes, "sphere", "cone", "organic", "rounded-box", "cylinder", "blob", "constructor", "toString", "__proto__", "hasOwnProperty", ""]) {
   await toolCase("shape", BASE, { name: pick(["Door", "Coin", "Tree"]), shape, size: pick([16, 24, 32]) }, { available: false });
@@ -274,7 +274,7 @@ for (const name of ["Door", "SpiceJar", "player_hero", "a", "Zed-9", "StoneBridg
 for (const color of ["#ff8800", "00ff00", " #010203 ", "#abc", "red", "", null, 123456]) {
   await toolCase("color", BASE, { name: "Orb", size: 16, color, accent: pick(["#000000", "", "zzz", "#123456"]) }, { available: false });
 }
-for (const [family, shading, width] of [["pixel", "flat", 0], ["toon-casual", "glossy", 2], ["realistic", "cel", 1]] as const) {
+for (const [family, shading, width] of [["pixel", "flat", 0], ["toon-casual", "glossy", 2], ["realistic", "unlit", 1]] as const) {
   const world: Entry[] = [...BASE, ["style.json", hex(STYLE(family, "Muted tones. See a/b for more.", undefined, shading, width))]];
   for (const name of ["Door", "Coin", "Lamp"]) await toolCase("styled", world, { name, size: 24, shape: pick(shapes) }, { available: false });
 }
@@ -301,6 +301,12 @@ await toolCase("redirect", art("Assets/Modules/A/Art", "Door", "flat"), { name: 
 await toolCase("redirect many", [...art("Assets/A", "Door", "flat"), ...art("Assets/B", "Door", "specks", "f".repeat(32))], { name: "Door" }, { available: false });
 await toolCase("redirect art", art("Assets/Modules/A/Art", "Door", "art1"), { name: "Door", size: 16 }, { available: false });
 await toolCase("sub name", BASE, { name: "Modules/B/Door.png", size: 16 }, { available: false });
+
+// A profile the schema refuses says nothing.
+await toolCase("refused style", [...BASE, ["style.json", hex(STYLE("pixel", "Muted.", ["nope"]))]], { name: "Door", size: 24 }, { available: false });
+for (const shape of ["arrow", "star", "ring"]) {
+  await toolCase("outlined", [...BASE, ["style.json", hex(STYLE("painterly", "", ["#3366cc"], "glossy", 3))]], { name: "Sign", size: 32, shape }, { available: false });
+}
 
 // The local path.
 const draws: Draw[][] = [

@@ -15,16 +15,13 @@ use sb_verify::agents::autonomy::built_as_specified::{
 };
 use sha2::{Digest, Sha256};
 
+use crate::assets_local::machine;
 use crate::fsx;
-
-fn cwd() -> String {
-    std::env::current_dir().map_or_else(|_| "/".to_owned(), |d| d.to_string_lossy().into_owned())
-}
 
 /// The real path of the nearest existing ancestor of `p` plus the rest: symlinked temp roots
 /// (/var → /private/var) compare equal.
 fn canonical(p: &str) -> String {
-    let mut existing = path::resolve(&[p], cwd);
+    let mut existing = path::resolve(&[p], machine::cwd);
     let mut rest = String::new();
     while !fsx::exists(&existing) {
         let parent = path::dirname(&existing);
@@ -52,7 +49,7 @@ pub fn outside_assets_error(
     requested: &JsString,
 ) -> Option<JsString> {
     let assets = canonical(&path::join(&[project_path, "Assets"]));
-    let rel = path::relative(&assets, &canonical(full_path), cwd);
+    let rel = path::relative(&assets, &canonical(full_path), machine::cwd);
     let drive = matches!(rel.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
     if rel.is_empty() || rel.starts_with("..") || rel.starts_with('/') || drive {
         let mut out = JsString::from("Error: path \"");

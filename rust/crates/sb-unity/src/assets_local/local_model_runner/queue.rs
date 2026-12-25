@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use sb_js::number::number_to_string;
 use sb_js::{JsString, json, path};
 use sb_log::get_logger_safe;
-use sb_rt::{Task, start};
+use sb_rt::{Task, start, yield_now};
 
 use super::env::{env_for_repo, env_with_weights, venv_python};
 use super::hf_cache::{revision_args, weights_revision_for};
@@ -50,14 +50,22 @@ fn take_turn<T: Clone + 'static>(
     });
     let turn = start(async move {
         before.await;
-        run().await
+        let own = run();
+        // A promise settled with another subscribes to it a microtask later.
+        yield_now().await;
+        own.await
     });
     let after = turn.clone();
     let next = start(async move {
         after.await;
     });
     chain.with_borrow_mut(|slot| *slot = Some(next));
-    turn
+    // The caller holds the promise of the async method, which follows the turn: the next turn
+    // starts before the caller hears of this one.
+    start(async move {
+        yield_now().await;
+        turn.await
+    })
 }
 
 fn spawned(
