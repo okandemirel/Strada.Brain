@@ -26,11 +26,11 @@ an ALL-CAPS instruction is an instruction, not a heading	visual_conformance::an_
 a brief written into the heading is kept BESIDE the body	visual_conformance::a_brief_written_into_the_heading_is_kept_beside_the_body
 
 # src/campaign/visual-conformance-usage.test.ts
-one vision call books its tokens once: counters and one cost row, source chat, trigger visual-conformance	visual_conformance_usage::one_vision_call_books_its_tokens_once_counters_and_one_cost_row_source_chat_trigger_visual_conformance
-a check made for a campaign books its row to that campaign (task #73)	visual_conformance_usage::a_check_made_for_a_campaign_books_its_row_to_that_campaign_task_73
-two checks bill two rows, one per provider call, each at its own reply's cost	visual_conformance_usage::two_checks_bill_two_rows_one_per_provider_call_each_at_its_own_replys_cost
-a check that never reaches the provider (no frame) bills nothing	visual_conformance_usage::a_check_that_never_reaches_the_provider_no_frame_bills_nothing
-a reply with no usage books nothing, counts nothing, and says it was not measured	visual_conformance_usage::a_reply_with_no_usage_books_nothing_counts_nothing_and_says_it_was_not_measured
+one vision call books its tokens once: counters and one cost row, source chat, trigger visual-conformance	visual_conformance_usage::one_vision_call_books_its_tokens_once_counters_and_one_cost_row_source_chat_trigger_visual_conformance; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
+a check made for a campaign books its row to that campaign (task #73)	visual_conformance_usage::a_check_made_for_a_campaign_books_its_row_to_that_campaign_task_73; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model
+two checks bill two rows, one per provider call, each at its own reply's cost	visual_conformance_usage::two_checks_bill_two_rows_one_per_provider_call_each_at_its_own_replys_cost; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
+a check that never reaches the provider (no frame) bills nothing	visual_conformance_usage::a_check_that_never_reaches_the_provider_no_frame_bills_nothing; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
+a reply with no usage books nothing, counts nothing, and says it was not measured	visual_conformance_usage::a_reply_with_no_usage_books_nothing_counts_nothing_and_says_it_was_not_measured; the process ledger (agent-core accounting, a later unit) is a stand-in in the test that sums the tokens and prices a row with sb-budget's cost model; left: the daily-token counter (dailyTokens)
 
 # src/campaign/device-run.test.ts
 an iOS export is a proven player and the iOS artifact of a handheld design	device_run::an_ios_export_is_a_proven_player_and_the_ios_artifact_of_a_handheld_design; left: looksLikePlayer(out) is true (core/bootstrap-stages/stage-runtime.ts, W10)
