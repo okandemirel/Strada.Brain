@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use sb_js::JsString;
 use sb_js::json::Object;
 
 use super::tool_core_interface::{
@@ -9,8 +10,22 @@ use super::tool_core_interface::{
 };
 use crate::AppError;
 
+/// What a composite tool has beyond a tool: `toolSequence` and `containsTool`. The chain manager
+/// tells a composite from another tool by these two.
+pub trait ChainToolShape {
+    fn tool_sequence(&self) -> Vec<JsString>;
+    fn contains_tool(&self, name: &JsString) -> bool;
+    /// The tool itself, for a caller that needs more of it than these two.
+    fn as_any(&self) -> &dyn std::any::Any;
+}
+
 /// A tool, with optional metadata.
 pub trait ITool: IToolBase {
+    /// `Some` when the tool has `toolSequence` and `containsTool`.
+    fn as_chain(&self) -> Option<&dyn ChainToolShape> {
+        None
+    }
+
     /// Whether this tool is loaded from a plugin.
     fn is_plugin(&self) -> Option<bool> {
         None

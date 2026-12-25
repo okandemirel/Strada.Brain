@@ -11,6 +11,7 @@ use sb_sqlite::Db;
 use crate::env::{EnvHost, ProcessEnv};
 use crate::error::SkillError;
 
+pub mod bundled;
 pub mod frontmatter_parser;
 pub mod manager;
 pub mod manifest;
@@ -70,6 +71,17 @@ pub(crate) fn read_text(path: &str) -> Result<String, SkillError> {
 /// `mkdir(dir, { recursive: true })`.
 pub(crate) fn make_dirs(dir: &str) -> Result<(), SkillError> {
     sb_log::node_fs::make_dirs(Path::new(dir)).map_err(|e| SkillError::fs(&e, "mkdir", Some(dir)))
+}
+
+/// `mkdir(dir, { recursive: true })` of `fs/promises`.
+pub(crate) fn make_dirs_async(dir: &str) -> Result<(), SkillError> {
+    if dir.contains('\0') {
+        return Err(SkillError::Refused(sb_log::node_fs::null_byte_path(
+            "path", dir,
+        )));
+    }
+    sb_log::node_fs::make_dirs_async(dir)
+        .map_err(|(e, stopped)| SkillError::fs(&e, "mkdir", Some(stopped)))
 }
 
 /// `writeFile(path, data)`.

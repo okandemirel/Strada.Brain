@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-trait = "0.1"
 sb-contracts.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true
@@ -26,7 +27,6 @@ tokio = { workspace = true, features = ["sync"] }
 libc.workspace = true
 
 [dev-dependencies]
-async-trait = "0.1"
 sb-config = { path = "../sb-config" }
 sb-replay.workspace = true
 

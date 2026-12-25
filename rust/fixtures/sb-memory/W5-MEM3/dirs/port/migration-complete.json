@@ -1,0 +1,11 @@
+{
+  "completedAt": "2026-12-25T19:15:20.018Z",
+  "entriesMigrated": 2,
+  "entriesFailed": 0,
+  "sourceSystem": "file-memory-tfidf",
+  "version": 2,
+  "handledIds": [
+    "fa38c9f9-d2fb-48bf-8543-f6157b014879",
+    "727acac0-5c46-42fe-b5f9-c1346f9f35ec"
+  ]
+}

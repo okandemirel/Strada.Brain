@@ -59,12 +59,25 @@ impl FilterableEntry {
     }
 
     /// `entry.tags.includes(tag)`: a stored text has the tag when it holds it anywhere.
-    fn has_tag(&self, tag: &JsString) -> Result<bool, AppError> {
+    pub(crate) fn has_tag(&self, tag: &JsString) -> Result<bool, AppError> {
         Ok(match self.kept.get("tags") {
             None => self.tags.contains(tag),
             Some(Value::Array(items)) => items.iter().any(|item| item.as_str() == Some(tag)),
             Some(Value::String(text)) => {
                 tag.is_empty() || text.units().windows(tag.len()).any(|w| w == tag.units())
+            }
+            Some(absent @ (Value::Undefined | Value::Null)) => {
+                let what = if *absent == Value::Null {
+                    "null"
+                } else {
+                    "undefined"
+                };
+                return Err(AppError {
+                    name: "TypeError".to_owned(),
+                    ..AppError::new(format!(
+                        "Cannot read properties of {what} (reading 'includes')"
+                    ))
+                });
             }
             Some(_) => {
                 return Err(AppError {

@@ -1,6 +1,6 @@
 //! What a caller of the original catches: an `Error` with what Node hangs on it, or any value.
 
-use sb_contracts::AppError;
+use sb_contracts::{AppError, ErrorClass};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, stringify};
 use sb_js::number::number_to_string;
@@ -228,6 +228,11 @@ impl From<Thrown> for AppError {
             error.name = thrown.name().to_owned();
         }
         error.code = thrown.code();
+        if let Thrown::Quota(quota) = &thrown {
+            error.class = Some(ErrorClass::QuotaExhausted {
+                retry_after_ms: quota.retry_after_ms,
+            });
+        }
         error
     }
 }

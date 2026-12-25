@@ -1,3 +1,4 @@
+pub mod chains;
 pub mod feedback;
 pub mod intervention;
 pub mod matching;
