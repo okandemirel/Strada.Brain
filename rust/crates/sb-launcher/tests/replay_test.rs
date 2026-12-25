@@ -207,6 +207,7 @@ fn build(spec: &Value, t: &str) {
     for (file, content) in section("files") {
         parents(&file);
         fs::write(at(&file), fill(text(content))).unwrap();
+        set_time(&at(&file), WRITTEN);
     }
     for (file, mode) in section("modes") {
         let mode = mode.as_number().unwrap() as u32;
@@ -236,15 +237,21 @@ fn build(spec: &Value, t: &str) {
         }
     }
     for (file, seconds) in section("times") {
-        let at_time =
-            UNIX_EPOCH + Duration::from_secs_f64(node_seconds(seconds.as_number().unwrap()));
-        fs::File::options()
-            .write(true)
-            .open(at(&file))
-            .unwrap()
-            .set_modified(at_time)
-            .unwrap();
+        set_time(&at(&file), seconds.as_number().unwrap());
     }
+}
+
+/// The time of a file a world writes and says nothing else of.
+const WRITTEN: f64 = 1500.0;
+
+fn set_time(file: &Path, seconds: f64) {
+    let at_time = UNIX_EPOCH + Duration::from_secs_f64(node_seconds(seconds));
+    fs::File::options()
+        .write(true)
+        .open(file)
+        .unwrap()
+        .set_modified(at_time)
+        .unwrap();
 }
 
 /// `utimesSync` keeps microseconds.
@@ -265,7 +272,7 @@ fn tree(t: &str) -> Value {
             } else {
                 format!("{rel}/{name}")
             };
-            if child == "root/scripts" {
+            if child == "root/scripts" || child == "fakebin" {
                 continue;
             }
             let full = format!("{t}/{child}");
@@ -469,6 +476,13 @@ fn world(spec: &Value) -> Value {
         launcher
             .env
             .insert("GIT_CEILING_DIRECTORIES".to_owned(), ceiling);
+        if let Some(words) = fake_words(spec) {
+            fake_git(&format!("{t}/fakebin"), words);
+            let path = launcher.env.get("PATH").cloned().unwrap_or_default();
+            launcher
+                .env
+                .insert("PATH".to_owned(), format!("{t}/fakebin:{path}"));
+        }
         launcher.console = Rc::new(Shared {
             said,
             events: events.clone(),
@@ -484,6 +498,29 @@ fn world(spec: &Value) -> Value {
     let events = json::stringify(&Value::Array(events.take())).unwrap();
     let events = json::parse(&events.replace(&t, "$T")).unwrap();
     object([("events", events), ("tree", tree(&t))])
+}
+
+/// Where git cannot answer, a git of fixed words answers, so that no installed git decides.
+fn fake_words(spec: &Value) -> Option<&'static str> {
+    match spec.get("git") {
+        None => Some("the fake git finds no repository"),
+        Some(git) if flag(git, "broken") == Some(true) => {
+            Some("the fake git finds the checkout broken")
+        }
+        Some(_) => None,
+    }
+}
+
+fn fake_git(dir: &str, words: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let file = format!("{dir}/git");
+    fs::create_dir_all(dir).unwrap();
+    let script = format!(
+        "#!/bin/sh\nprintf '\\n  fatal: {words}  \\nhint: a second line\\n' >&2\nexit 128\n"
+    );
+    fs::write(&file, script).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 fn replay_file(name: &str) {
@@ -503,7 +540,7 @@ fn recorded_functions() {
     replay_file("functions.json");
 }
 
-/// What git says when it cannot answer is in these: another git may word it otherwise.
+/// What git says when it cannot answer is in these, the words being the fake git's.
 #[test]
 fn recorded_functions_with_gits_words() {
     replay_file("functions-git.json");

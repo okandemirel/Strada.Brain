@@ -26,19 +26,19 @@
 | scripts/source_launcher/mod.rs | 13 |
 | scripts/source_launcher/path.rs | 71 |
 | scripts/source_launcher/path_env.rs | 358 |
-| scripts/source_launcher/purge.rs | 459 |
+| scripts/source_launcher/purge.rs | 529 |
 | scripts/source_launcher/roots.rs | 84 |
 | scripts/source_launcher/supervise.rs | 493 |
-| strada.rs | 550 |
+| strada.rs | 585 |
 | strada_ps1.rs | 292 |
-| total | 3341 |
+| total | 3446 |
 
 `scripts/source_launcher` is split as the unit asked: `roots`, `bindings::{posix,windows}`,
 `path_env`, `purge`, `commands`, `supervise`, plus `context` (what the module takes from its
 process) and `path` (the host's `node:path`). `windows_text` holds the two generated wrapper
 texts; it was produced from the output of the original's builder functions, not typed by hand.
 
-Tests in the crate: 3158 lines.
+Tests in the crate: 3243 lines.
 
 The crate is not wired into the main binary. Its own `sb-launcher` program stands for
 `strada` and `strada.js`, told apart by the name it is run under.
@@ -89,16 +89,17 @@ Fixtures in `rust/fixtures/sb-launcher/`, recorded with Node 26.15.0:
 
 | fixture | recorder | cases |
 | --- | --- | ---: |
-| functions.json | record.ts | 2072 |
+| functions.json | record.ts | 2075 |
 | functions-git.json | record-system.ts | 18 |
-| cli.json | record-cli.ts | 93 |
-| cli-linux.json | record-system-cli.ts | 12 |
+| cli.json | record-cli.ts | 102 |
+| cli-linux.json | record-system-cli.ts | 6 |
 | fold.json | record-fold.ts | 840 |
-| heldout-functions.json | record.ts, `SB_SEED=7340981` | 2073 |
+| heldout-functions.json | record.ts, `SB_SEED=7340981` | 2076 |
 | heldout-cli.json | record-cli.ts, `SB_SEED=7340981` | 51 |
 
-`functions-git.json` and `cli-linux.json` hold the cases whose answer is the system's own
-(git's words, Linux signal numbers). `cli-linux.json` is replayed on Linux only.
+`cli-linux.json` holds the cases whose answer is the system's own (Linux signal numbers, a
+removed current folder) and is replayed on Linux only. `functions-git.json` holds the cases
+with git's words.
 `SIGUSR1` is not among the drawn signals: the Node child answers it by opening its debugger,
 whose text carries a random id.
 
@@ -118,6 +119,20 @@ reason it is left, and the cases of `entry-guard-symlink.test.ts`.
 - The removed current folder is a recorded case. Bash's two lines about it are taken out of
   the recording.
 - Stand-in installs in the tests now hold `scripts/source-launcher.mjs`, as a real one does.
+
+## Fixtures on macOS
+
+A run on macOS failed two test targets, both by the fixtures.
+
+- Freshness followed from the order files were written in. Every file a world writes now has a
+  set modification time, in the recorders and the tests, and source older than, as old as and
+  newer than the build are cases of their own.
+- Git's words were the installed git's. A world with no usable repository now has a fake git of
+  fixed words on `PATH`, on both sides; worlds with a repository use the real one. The cases
+  that moved from `cli-linux.json` to `cli.json` for this now run on macOS too.
+
+The other recorders and fixtures were checked for both. The repaired fixtures have not been run
+on macOS.
 
 ## Waiting
 
@@ -147,4 +162,6 @@ Linux, after merging `origin/feat/rust-port`, Node 26.15.0:
 
 - `cargo fmt --all --check`: passes.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passes.
-- `cargo test --workspace --no-fail-fast`: 994 passed, 0 failed, 0 ignored.
+- `cargo test --workspace --no-fail-fast`: 995 passed, 0 failed, 0 ignored.
+
+- End: Fri Dec 25 03:09:55 UTC 2026

@@ -85,6 +85,10 @@ for (let i = 0; i < 300; i++) {
   });
 }
 
+// Where git cannot answer, a git of fixed words answers, so that no installed git decides.
+const WRITTEN = 1500;
+const fakeGit = (words: string) => `#!/bin/sh\nprintf '\\n  fatal: ${words}  \\nhint: a second line\\n' >&2\nexit 128\n`;
+
 // ----- worlds: files, links and git, then calls on a copy of the launcher inside them -----
 
 type Spec = {
@@ -111,6 +115,9 @@ function build(spec: Spec, t: string) {
   for (const [file, content] of Object.entries(spec.files ?? {})) {
     fs.mkdirSync(path.dirname(at(file)), { recursive: true });
     fs.writeFileSync(at(file), fill(content));
+    // A time of its own for every file: one that follows from the order of writing differs
+    // between file systems. `times` below says otherwise where a case is about age.
+    fs.utimesSync(at(file), WRITTEN, WRITTEN);
   }
   for (const [file, mode] of Object.entries(spec.modes ?? {})) fs.chmodSync(at(file), mode);
   for (const [link, target] of Object.entries(spec.links ?? {})) {
@@ -131,7 +138,7 @@ function tree(t: string) {
   const walk = (rel: string) => {
     for (const name of fs.readdirSync(path.join(t, rel)).sort()) {
       const child = rel ? `${rel}/${name}` : name;
-      if (child === "root/scripts") continue;
+      if (child === "root/scripts" || child === "fakebin") continue;
       const full = path.join(t, child);
       const stat = fs.lstatSync(full);
       if (stat.isSymbolicLink()) out.push([child, "link"]);
@@ -159,6 +166,11 @@ async function world(name: string, spec: Spec) {
   try {
     build(spec, t);
     process.env["GIT_CEILING_DIRECTORIES"] = path.dirname(t);
+    if (!spec.git || spec.git.broken) {
+      fs.mkdirSync(path.join(t, "fakebin"));
+      fs.writeFileSync(path.join(t, "fakebin/git"), fakeGit(spec.git ? "the fake git finds the checkout broken" : "the fake git finds no repository"), { mode: 0o755 });
+      process.env["PATH"] = `${path.join(t, "fakebin")}:${savedPath}`;
+    }
     const launcher = await import(pathToFileURL(path.join(t, "root/scripts/source-launcher.mjs")).href);
     for (const raw of spec.calls) {
       const call = expand(raw, t);
@@ -316,6 +328,16 @@ for (let i = 0; i < 80; i++) {
   await world(`stale-${i}`, {
     files, times, links,
     calls: [{ fn: "stale", options: { env, ...(chance(0.3) ? { portalSrcDir: pick(["$T/root/web-portal/src", "$T/none", "$T/root/web-portal/src/a.tsx"]) } : {}), ...(chance(0.3) ? { servedMarker: pick(["$T/root/dist/channels/web/static/index.html", "$T/none"]) } : {}) } }],
+  });
+}
+
+// Portal source older than the served bundle, as old, and newer.
+for (const [name, seconds] of [["older", 1000], ["equal", 2000], ["newer", 3000]] as const) {
+  const files = { "root/web-portal/src/a.tsx": "x", "root/dist/channels/web/static/index.html": "x" };
+  await world(`stale-${name}`, {
+    files,
+    times: { "root/web-portal/src/a.tsx": seconds, "root/dist/channels/web/static/index.html": 2000 },
+    calls: [{ fn: "stale", options: { env: {} } }],
   });
 }
 

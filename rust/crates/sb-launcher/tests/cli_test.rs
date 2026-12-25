@@ -167,6 +167,12 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
         };
         parents(&at(&file));
         fs::write(at(&file), content).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(at(&file))
+            .unwrap()
+            .set_modified(UNIX_EPOCH + Duration::from_secs(1500))
+            .unwrap();
         // A file in `bin/` stands in for a program of the system.
         if file.starts_with("bin/") {
             executable(&at(&file));
@@ -187,6 +193,16 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
             .status()
             .unwrap();
         assert!(done.success());
+    } else if !without.iter().any(|w| w == "git")
+        && spec.get("files").and_then(|f| f.get("bin/git")).is_none()
+    {
+        // With no repository, git's words come from a git of fixed words, not an installed one.
+        fs::write(
+            at("bin/git"),
+            "#!/bin/sh\necho 'fatal: the fake git finds no repository' >&2\nexit 128\n",
+        )
+        .unwrap();
+        executable(&at("bin/git"));
     }
     for (file, seconds) in pairs(spec.get("times")) {
         let when = UNIX_EPOCH + Duration::from_secs_f64(seconds.as_number().unwrap());
@@ -309,7 +325,7 @@ fn held_out_commands() {
     replay_file("heldout-cli.json");
 }
 
-/// Signal numbers that are Linux's own, and git's words.
+/// Signal numbers that are Linux's own, and a current folder that is gone.
 #[cfg(target_os = "linux")]
 #[test]
 fn recorded_commands_with_the_systems_own_answers() {

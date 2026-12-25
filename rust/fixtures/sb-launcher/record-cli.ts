@@ -9,7 +9,7 @@ import { random, recorder } from "../../crates/sb-replay/node/recorder.mjs";
 
 const seed = process.env["SB_SEED"];
 const record = recorder("sb-launcher/cli");
-// record-system-cli.ts: only the cases whose answer is the system's own (git's words, signal
+// record-system-cli.ts: only the cases whose answer is the system's own (a removed folder, signal
 // numbers that Linux alone has).
 const SYSTEM = (globalThis as any).SB_SYSTEM === true;
 const next = random(Number(seed ?? 7));
@@ -93,6 +93,9 @@ function world(name: string, spec: Spec) {
     for (const [file, content] of Object.entries(spec.files ?? {})) {
       fs.mkdirSync(path.dirname(at(file)), { recursive: true });
       fs.writeFileSync(at(file), content === "APP:source" ? app.replace("ENTRY", "source") : content === "APP:built" ? app.replace("ENTRY", "built") : fill(content));
+      // A time of its own for every file: one that follows from the order of writing differs
+      // between file systems. `times` below says otherwise where a case is about age.
+      fs.utimesSync(at(file), 1500, 1500);
       // A file in `bin/` stands in for a program of the system.
       if (file.startsWith("bin/")) fs.chmodSync(at(file), 0o755);
     }
@@ -101,6 +104,8 @@ function world(name: string, spec: Spec) {
       fs.symlinkSync(target === "$REPO/node_modules" ? path.join(repository, "node_modules") : fill(target), at(link));
     }
     if (spec.git) execFileSync("git", ["init", "-q"], { cwd: at("root") });
+    // With no repository, git's words come from a git of fixed words, not an installed one.
+    else if (!spec.without?.includes("git") && !spec.files?.["bin/git"]) fs.writeFileSync(at("bin/git"), "#!/bin/sh\necho 'fatal: the fake git finds no repository' >&2\nexit 128\n", { mode: 0o755 });
     for (const [file, seconds] of Object.entries(spec.times ?? {})) fs.utimesSync(at(file), seconds, seconds);
 
     const env: Record<string, string> = {
@@ -127,7 +132,7 @@ function world(name: string, spec: Spec) {
     });
     const log = fs.existsSync(at("log")) ? fs.readFileSync(at("log"), "utf8").split(t).join("$T") : "";
     const out = { runs, log, tree: tree(t) };
-    const system = spec.runs.some((r) => r.gone) || JSON.stringify(out).includes("git said:") || /sig:(12|3\d)/.test(spec.env?.["APP"] ?? "");
+    const system = spec.runs.some((r) => r.gone) || /sig:(12|3\d)/.test(spec.env?.["APP"] ?? "");
     if (system === SYSTEM) record.case(name, "cli", JSON.parse(JSON.stringify(spec)), () => out);
   } finally {
     fs.rmSync(t, { recursive: true, force: true });
@@ -212,11 +217,16 @@ if (seed === undefined) {
   for (const git of [
     "while :; do printf '%04096d' 0; done",
     "while :; do echo 'fatal: loop' >&2; done",
-    "printf '%0600000d' 0; printf '%0600000d' 0 >&2",
+    "printf '%01048000d' 0; i=0; while [ $i -lt 100 ]; do echo 'fatal: together' >&2; i=$((i+1)); done",
     "printf '%01048576d' 0",
     "printf '%01048577d' 0",
   ]) {
     add({ files: { ...base, "root/.env": "A=1\n", "bin/git": `#!/bin/sh\n${git}\n` }, git: true, runs: [run("uninstall", "--purge-config", "--force")] });
+  }
+  // Portal source older than the served bundle, as old, and newer.
+  for (const seconds of [1000, 2000, 3000]) {
+    const files = { ...base, "root/dist/channels/web/static/index.html": "o", "root/web-portal/src/a.ts": "s", "root/web-portal/node_modules/k": "" };
+    add({ files, links: modules, times: { "root/dist/channels/web/static/index.html": 2000, "root/web-portal/src/a.ts": seconds }, runs: [run("start")] });
   }
   // A current folder that is gone: the launch folder is the home folder.
   const gone = (via: "strada" | "js", ...args: string[]) => ({ via, gone: true, args });
