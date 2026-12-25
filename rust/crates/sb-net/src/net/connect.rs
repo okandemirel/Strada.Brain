@@ -15,6 +15,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
+use crate::net::http1::{Dialect, read_head};
 use crate::net::thrown::{ErrorInfo, Thrown};
 
 pub trait IoStream: AsyncRead + AsyncWrite + Unpin {}
@@ -36,7 +37,7 @@ impl Conn {
 
     /// Reads more into the buffer; `false` at the end of the stream.
     pub(crate) async fn fill(&mut self) -> Result<bool, Thrown> {
-        let mut chunk = vec![0; 16 * 1024];
+        let mut chunk = vec![0; 64 * 1024];
         let read = self.io.read(&mut chunk).await.map_err(socket_error)?;
         self.buffer.extend(chunk.into_iter().take(read));
         Ok(read > 0)
@@ -61,6 +62,11 @@ impl Conn {
 /// `SocketError: other side closed`.
 pub(crate) fn other_side_closed() -> Thrown {
     Thrown::coded("SocketError", "other side closed", "UND_ERR_SOCKET")
+}
+
+/// `SocketError: bad response`, for a 100 nobody asked for.
+pub(crate) fn bad_response() -> Thrown {
+    Thrown::coded("SocketError", "bad response", "UND_ERR_SOCKET")
 }
 
 /// Node's name for an `errno`, as `node_fs` words it.
@@ -367,8 +373,15 @@ pub(crate) async fn tcp(addresses: &[IpAddr], port: u16) -> Result<Conn, Thrown>
 }
 
 /// The status of the reply to a CONNECT; what follows the head stays in the buffer.
-pub(crate) async fn connect_request(conn: &mut Conn, request: &[u8]) -> Result<f64, Thrown> {
+pub(crate) async fn connect_request(
+    conn: &mut Conn,
+    request: &[u8],
+    dialect: Dialect,
+) -> Result<f64, Thrown> {
     conn.write(request).await?;
-    let head = crate::net::http1::read_head(conn).await?;
+    let head = read_head(conn, dialect).await?;
+    if dialect != Dialect::Node && head.status == 100.0 {
+        return Err(bad_response());
+    }
     Ok(head.status)
 }

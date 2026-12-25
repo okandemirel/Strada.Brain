@@ -26,12 +26,13 @@ fn describe(thrown: &Thrown, depth: u8) -> JsString {
     let mut parts: Vec<JsString> = Vec::new();
     let mut cause: Option<Thrown> = None;
     let field = |key: &str, value: &Value| -> Option<JsString> {
-        let text = match value {
-            Value::String(s) => s.to_string_lossy(),
-            Value::Number(n) => number_to_string(*n),
+        let mut said: JsString = format!("{key}=").into();
+        match value {
+            Value::String(s) => said.push(s),
+            Value::Number(n) => said.push_str(&number_to_string(*n)),
             _ => return None,
-        };
-        Some(format!("{key}={text}").into())
+        }
+        Some(said)
     };
     match thrown {
         Thrown::Error(e) => {

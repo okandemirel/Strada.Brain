@@ -1,7 +1,7 @@
 //! The bytes on the wire and what is made of the answers, recorded from the original against
 //! servers on 127.0.0.1 by `rust/fixtures/sb-net/record-wire.ts`: `wire.json` while the port
-//! was written, `wire-heldout.json` with another seed afterwards. `SB_NET_W2_NET_WIRE` replays
-//! one more file.
+//! was written, `wire-heldout.json` with another seed afterwards, `wire-edges.json` with the
+//! cases of `wire-edges.ts`. `SB_NET_W2_NET_WIRE` replays one more file.
 //!
 //! One test: the environment's proxy and the logger are the process's.
 
@@ -18,9 +18,10 @@ use sb_js::json::{Object, Value};
 use sb_js::whatwg_url::parse_url;
 use sb_js::{JsString, to_lower_case};
 use sb_net::common::env_proxy as proxy;
+use sb_net::common::fetch_with_retry::{FetchWithRetryOptions, fetch_with_retry};
 use sb_net::net::{Client, Fetch, RequestInit, Response, SocketTransport, Thrown, TlsTrust};
 use sb_replay::{Case, Outcome, object};
-use sb_rt::{Task, run};
+use sb_rt::{AbortSignal, Task, run};
 use sb_security::security::browser_security::{
     FetchBody, FetchRequest, PinnedLookup, PinnedTransport, ResolvedAddress, ResolvedTarget,
     TargetResolver,
@@ -143,7 +144,7 @@ async fn response_value(response: Response) -> Value {
             .find(|(n, _)| *n == name && n != "set-cookie")
         {
             Some((_, all)) => {
-                all.push_str(", ");
+                all.push_str(if name == "cookie" { "; " } else { ", " });
                 all.push_str(value);
             }
             None => listed.push((name, value.to_owned())),
@@ -173,6 +174,10 @@ async fn response_value(response: Response) -> Value {
 }
 
 fn init_of(step: &Value, headers: &[(String, String)]) -> RequestInit {
+    let timeout = match field(step, "timeout") {
+        Value::Number(ms) => *ms,
+        _ => 5000.0,
+    };
     RequestInit {
         method: opt_text(step, "method"),
         headers: headers.to_vec(),
@@ -183,7 +188,8 @@ fn init_of(step: &Value, headers: &[(String, String)]) -> RequestInit {
                 FetchBody::Text(body)
             }
         }),
-        signal: None,
+        // As the recorder's.
+        signal: AbortSignal::timeout(timeout).ok(),
         manual_redirect: text(step, "redirect") == "manual",
     }
 }
@@ -225,7 +231,7 @@ async fn pinned(
         record.insert(name.as_str(), value.as_str());
     }
     let request = FetchRequest {
-        signal: None,
+        signal: init.signal,
         method: init.method.unwrap_or_else(|| "GET".to_owned()),
         headers: record,
         body: init.body,
@@ -368,6 +374,20 @@ fn replay_case(certificates: &Certificates, spec: &Value) -> Value {
                     Some(agent) => through_agent(agent, &url, trust.clone()).await,
                     None => object([("error", s("no agent"))]),
                 },
+                "retry" => {
+                    let options = FetchWithRetryOptions {
+                        max_retries: Some(0.0),
+                        network_max_retries: Some(0.0),
+                        return_final_response: true,
+                        ..FetchWithRetryOptions::default()
+                    };
+                    let init = init_of(&step, &headers);
+                    let sent = fetch_with_retry(Rc::new(global.clone()), url, init, options);
+                    match sent.await {
+                        Ok(response) => response_value(response).await,
+                        Err(error) => object([("error", error_value(&error, 0))]),
+                    }
+                }
                 _ => match global.fetch(&url, init_of(&step, &headers)).await {
                     Ok(response) => response_value(response).await,
                     Err(error) => object([("error", error_value(&error, 0))]),
@@ -404,6 +424,7 @@ fn replays_the_recorded_wire_cases() {
     let mut files = vec![
         fixtures.join("wire.json"),
         fixtures.join("wire-heldout.json"),
+        fixtures.join("wire-edges.json"),
     ];
     if let Some(extra) = std::env::var_os("SB_NET_W2_NET_WIRE") {
         files.push(extra.into());

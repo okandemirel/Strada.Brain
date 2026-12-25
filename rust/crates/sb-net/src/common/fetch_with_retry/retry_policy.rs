@@ -134,13 +134,13 @@ pub async fn fetch_with_retry(
     let permit = Permit::new(semaphore);
     match start(run_fetch_loop(fetch, url, init, opts)).await {
         // The permit is held until the body is consumed: the caller reads it after this.
-        Ok(response) => Ok(match response.body.clone() {
+        Ok(response) => match response.body.clone() {
             Some(body) => attach_release_on_body_close(response, body, permit),
             None => {
                 permit.release();
-                response
+                Ok(response)
             }
-        }),
+        },
         Err(error) => {
             permit.release();
             Err(error)

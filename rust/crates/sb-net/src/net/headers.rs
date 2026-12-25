@@ -5,6 +5,30 @@ use crate::net::thrown::Thrown;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Headers(Vec<(String, String)>);
 
+/// A string as WebIDL makes a `ByteString` of it.
+pub(crate) fn byte_string(text: &str) -> Result<(), Thrown> {
+    match text
+        .encode_utf16()
+        .enumerate()
+        .find(|(_, unit)| *unit > 255)
+    {
+        None => Ok(()),
+        Some((at, unit)) => Err(Thrown::type_error(format!(
+            "Cannot convert argument to a ByteString because the character at index {at} has a \
+             value of {unit} which is greater than 255."
+        ))),
+    }
+}
+
+/// What joins the values of a repeated name.
+fn joint(name: &str) -> &'static str {
+    if name.eq_ignore_ascii_case("cookie") {
+        "; "
+    } else {
+        ", "
+    }
+}
+
 /// The whitespace `Headers` cuts from the ends of a value.
 pub(crate) fn trim_value(value: &str) -> &str {
     value.trim_matches(['\t', '\n', '\r', ' '])
@@ -32,25 +56,12 @@ impl Headers {
                     "Headers.append: \"{name}\" is an invalid header name."
                 )));
             }
-            if value
-                .chars()
-                .any(|c| c == '\0' || c == '\r' || c == '\n' || u32::from(c) > 0xff)
-            {
+            if value.contains(['\0', '\r', '\n']) {
                 return Err(Thrown::type_error(format!(
                     "Headers.append: \"{value}\" is an invalid header value."
                 )));
             }
-            match headers
-                .0
-                .iter_mut()
-                .find(|(n, _)| n.eq_ignore_ascii_case(name))
-            {
-                Some((_, existing)) => {
-                    existing.push_str(", ");
-                    existing.push_str(value);
-                }
-                None => headers.push(name.clone(), value),
-            }
+            headers.append(name, value);
         }
         Ok(headers)
     }
@@ -58,7 +69,7 @@ impl Headers {
     /// `headers.get(name)`: every value of the name, joined.
     pub fn get(&self, name: &str) -> Option<String> {
         let values = self.all(name);
-        (!values.is_empty()).then(|| values.join(", "))
+        (!values.is_empty()).then(|| values.join(joint(name)))
     }
 
     /// Each value of the name by itself, as `getSetCookie` gives them.
@@ -94,15 +105,37 @@ impl Headers {
             .find(|(n, _)| n.eq_ignore_ascii_case(name))
         {
             Some((_, existing)) => {
-                existing.push_str(", ");
+                existing.push_str(joint(name));
                 existing.push_str(value);
             }
             None => self.push(name, value),
         }
     }
 
+    pub(crate) fn remove_exactly(&mut self, name: &str) {
+        self.0.retain(|(n, _)| n != name);
+    }
+
     pub(crate) fn remove(&mut self, name: &str) {
         self.0.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+    }
+
+    /// An object's order: names that are array indices first, by number.
+    pub(crate) fn index_names_first(&mut self) {
+        let index = |name: &str| {
+            name.parse::<u32>()
+                .ok()
+                .filter(|n| *n != u32::MAX && n.to_string() == name)
+        };
+        self.0
+            .sort_by_key(|(name, _)| index(name).map_or((1, 0), |n| (0, n)));
+    }
+
+    /// The same list with every value trimmed, as `new Headers(headers)` makes it.
+    pub(crate) fn normalised(&self) -> Self {
+        let trimmed =
+            |(name, value): &(String, String)| (name.clone(), trim_value(value).to_owned());
+        Self(self.0.iter().map(trimmed).collect())
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {

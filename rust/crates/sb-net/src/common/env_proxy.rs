@@ -12,6 +12,7 @@ use sb_rt::{Task, start};
 use sb_security::security::browser_security::{TargetResolver, ip_family};
 
 use crate::net::connect::{self, Conn, Lookup};
+use crate::net::http1::Dialect;
 use crate::net::url::{Parts, basic};
 use crate::net::{IoStream, Thrown, TlsTrust};
 
@@ -274,13 +275,16 @@ pub trait ProxyInstaller {
 /// `http.setGlobalProxyFromEnv` of Node 26.
 pub struct NodeInstaller;
 
-/// The route's values as Node and undici check them: every URL first, then each proxy's
-/// credentials, scheme and path, HTTP before HTTPS.
+/// The route's values as Node and undici check them: every URL first (a line end, which the URL
+/// parser would drop, is refused too), then each proxy's credentials, scheme and path, HTTP
+/// before HTTPS.
 fn proxy_targets(
     route: &EnvProxyRoute,
 ) -> Result<(Option<ProxyTarget>, Option<ProxyTarget>), &'static str> {
     let parse = |proxy: &Option<String>| match proxy {
-        Some(proxy) => parse_url(proxy, None)
+        Some(proxy) => (!proxy.contains(['\r', '\n']))
+            .then(|| parse_url(proxy, None))
+            .flatten()
             .map(|url| Some(Parts::of(&url)))
             .ok_or("ERR_PROXY_INVALID_CONFIG"),
         None => Ok(None),
@@ -542,14 +546,15 @@ impl EnvProxyAgent {
         trust: TlsTrust,
     ) -> Task<Result<AgentSocket, Thrown>> {
         let agent = self.clone();
+        let named = if port == 0 { 443 } else { port };
         start(async move {
             let config = trust.config()?;
             let lookup = resolver.map_or(Lookup::System, Lookup::Injected);
-            let conn = if agent.bypasses(&host, port) {
+            let conn = if agent.bypasses(&host, named) {
                 let addresses = lookup.addresses(&host).await?;
                 connect::tcp(&addresses, port).await?
             } else {
-                open_tunnel(&agent.proxy, &host, port, &lookup, &trust).await?
+                open_tunnel(&agent.proxy, &host, named, &lookup, &trust).await?
             };
             let io = connect::tls(conn, &host, config).await?.io;
             Ok(Rc::new(RefCell::new(io)))
@@ -585,7 +590,15 @@ async fn open_tunnel(
     if proxy.scheme == "https" {
         conn = connect::tls(conn, through, trust.config()?).await?;
     }
-    let status = connect::connect_request(&mut conn, request.as_bytes()).await?;
+    let status = connect::connect_request(&mut conn, request.as_bytes(), Dialect::Node)
+        .await
+        .map_err(|error| {
+            if error == connect::other_side_closed() {
+                Thrown::coded("Error", "socket hang up", "ECONNRESET")
+            } else {
+                error
+            }
+        })?;
     if status != 200.0 {
         // `describeProxy`: the URL can carry credentials.
         return Err(Thrown::error(format!(

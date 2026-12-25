@@ -7,6 +7,7 @@ use std::rc::Rc;
 use sb_rt::{Task, start};
 
 use super::limiter::Semaphore;
+use crate::net::headers::byte_string;
 use crate::net::{Body, BodyStream, Response, Thrown};
 
 type Chunk = Result<Option<Vec<u8>>, Thrown>;
@@ -128,7 +129,7 @@ pub(super) fn attach_release_on_body_close(
     response: Response,
     body: Body,
     permit: Rc<Permit>,
-) -> Response {
+) -> Result<Response, Thrown> {
     let state = Rc::new(State::default());
     let first = pull(&body, &permit, &state);
     *state.queued.borrow_mut() = Some(first);
@@ -137,12 +138,26 @@ pub(super) fn attach_release_on_body_close(
         permit,
         state,
     };
-    Response {
+    // What `new Response(body, init)` refuses, once the stream has begun to read.
+    byte_string(&response.status_text)?;
+    if !(200.0..=599.0).contains(&response.status) {
+        return Err(Thrown::named(
+            "RangeError",
+            "init[\"status\"] must be in the range of 200 to 599, inclusive.",
+        ));
+    }
+    if response
+        .status_text
+        .contains(|c: char| c.is_ascii_control() && c != '\t')
+    {
+        return Err(Thrown::type_error("Invalid statusText"));
+    }
+    Ok(Response {
         status: response.status,
         status_text: response.status_text,
-        headers: response.headers,
+        headers: response.headers.normalised(),
         body: Some(Body::new(Rc::new(monitored))),
         url: String::new(),
         redirected: false,
-    }
+    })
 }

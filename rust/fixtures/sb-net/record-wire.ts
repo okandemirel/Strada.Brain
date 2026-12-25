@@ -9,6 +9,8 @@
 //
 // SB_SEED draws other random requests: `wire-heldout.json`. The certificates are made with
 // `openssl` for the run and are not kept.
+//
+// With SB_EDGES=1 it runs the cases of `wire-edges.ts` instead: `wire-edges.json`.
 import { execFileSync } from "node:child_process";
 import dns from "node:dns";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -52,8 +54,8 @@ const chance = (p: number) => rand() < p;
 
 // ── The servers ────────────────────────────────────────────────────────────
 /** What a server does with each request in turn. */
-type Reply = { send?: string; close?: boolean };
-type Server = { kind: "http" | "https" | "wrong-name" | "connect" | "socks"; replies?: Reply[]; secure?: boolean };
+export type Reply = { send?: string; close?: boolean };
+export type Server = { kind: "http" | "https" | "wrong-name" | "connect" | "socks"; replies?: Reply[]; secure?: boolean };
 
 function wholeRequest(buffer: Buffer): number | undefined {
   const head = buffer.indexOf("\r\n\r\n");
@@ -196,19 +198,20 @@ const http = require("node:http");
 const https = require("node:https");
 const undici = require("undici");
 const browser = await import("../../../src/common/env-proxy.js");
+const { fetchWithRetry } = await import("../../../src/common/fetch-with-retry.js");
 const { pinnedDispatcher } = await import("../../../src/security/browser-security.js");
 const { createLogger } = await import("../../../src/utils/logger.js");
 createLogger("error", path.join(certs, "wire.log"));
 
 // ── One case ───────────────────────────────────────────────────────────────
-type Step = { url: string; method?: string; headers?: Array<[string, string]>; body?: string; bytes?: boolean; redirect?: "manual" };
-type Spec = { client: "global" | "pinned" | "agent"; env?: Record<string, string>; servers: Record<string, Server>; steps: Step[] };
+export type Step = { url: string; method?: string; headers?: Array<[string, string]>; body?: string; bytes?: boolean; redirect?: "manual"; timeout?: number };
+export type Spec = { client: "global" | "pinned" | "agent" | "retry"; env?: Record<string, string>; servers: Record<string, Server>; steps: Step[] };
 
 // A pinned fetch fails to its caller through `fetchWithPolicy`, whose port carries an error's
-// name, message and code, and no cause.
+// name, message and code (where that is a string), and no cause.
 const describeTop = (error: any): any => {
   const { name, message, code } = describe(error, 4);
-  return { name, message, ...(code === undefined ? {} : { code }) };
+  return { name, message, ...(typeof code === "string" ? { code } : {}) };
 };
 const describe = (error: any, depth = 0): any => {
   if (error === null || typeof error !== "object") return { value: String(error) };
@@ -257,7 +260,7 @@ async function run(spec: Spec): Promise<unknown> {
       if (results.length > 0) await new Promise((resolve) => setTimeout(resolve, 20));
       const url = fill(step.url);
       const headers = step.headers?.map(([k, v]) => [k, fill(v)] as [string, string]);
-      const init: any = { signal: AbortSignal.timeout(5000) };
+      const init: any = { signal: AbortSignal.timeout(step.timeout ?? 5000) };
       if (step.method !== undefined) init.method = step.method;
       // The pinned client is reached through `fetchWithPolicy`, whose headers are a record.
       if (headers) init.headers = spec.client === "pinned" ? Object.fromEntries(headers) : headers;
@@ -282,6 +285,8 @@ async function run(spec: Spec): Promise<unknown> {
           const dispatcher = pinnedDispatcher({ hostname: new URL(url).hostname, addresses: [{ address: "127.0.0.1", family: 4 }] } as any);
           dispatchers.push(dispatcher);
           response = await undici.fetch(url, { ...init, dispatcher });
+        } else if (spec.client === "retry") {
+          response = await fetchWithRetry(url, init, { maxRetries: 0, networkMaxRetries: 0, returnFinalResponse: true });
         } else response = await fetch(url, init);
         const out: any = {
           status: response.status,
@@ -297,6 +302,9 @@ async function run(spec: Spec): Promise<unknown> {
         }
         results.push(out);
       } catch (error) {
+        // What was written before the refusal is still on its way to the server.
+        const { code } = (error as any).cause ?? {};
+        if (code === "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH") await new Promise((resolve) => setTimeout(resolve, 50));
         results.push({ error: spec.client === "pinned" ? describeTop(error) : describe(error) });
       }
     }
@@ -323,6 +331,13 @@ const answer = (status: string, headers: string[] = [], body = "ok"): Reply => (
 const raw = (send: string, close = true): Reply => ({ send, close });
 const one = (replies: Reply[], steps: Step[], extra: Partial<Spec> = {}): Spec => ({ client: "global", servers: { A: { kind: "http", replies } }, steps, ...extra });
 const get = (url = "http://127.0.0.1:{A}/"): Step => ({ url });
+
+if (process.env.SB_EDGES) {
+  const { edges } = await import("./wire-edges.js");
+  await edges({ add, int, pick, chance, answer, raw, one, get });
+  record.write(process.argv[2]);
+  process.exit(0);
+}
 
 // Request bytes.
 const HEADERS: Array<[string, string]> = [

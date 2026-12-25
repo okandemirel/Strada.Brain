@@ -22,8 +22,8 @@ use sb_net::net::{Body, BodyStream, ErrorInfo, Fetch, Headers, RequestInit, Resp
 use sb_net::utils::media_processor as media;
 use sb_replay::{Case, Outcome, TempDir, object, to_number};
 use sb_rt::{
-    AbortController, AbortReason, AbortSignal, CancelReason, ScopeLevel, Task, date_now, race, run,
-    set_immediate, set_timeout, start, use_virtual_time,
+    AbortController, AbortReason, AbortSignal, CancelReason, ScopeLevel, Task, TokenResource,
+    VerdictCause, date_now, race, run, set_immediate, set_timeout, start, use_virtual_time,
 };
 use sb_security::security::browser_security::{
     DispatchAgent, FetchRequest, FetchResponse, PinnedLookup, PinnedTransport, ResolvedAddress,
@@ -145,7 +145,7 @@ fn make_error(spec: &Value) -> Thrown {
     let code = field(spec, "code");
     Thrown::Error(Box::new(ErrorInfo {
         name: text(spec, "name"),
-        message: text(spec, "message").into(),
+        message: field(spec, "message").as_str().cloned().unwrap_or_default(),
         code: (!is_undefined(code)).then(|| code.clone()),
         errno: opt_num(spec, "errno"),
         syscall: opt_text(spec, "syscall"),
@@ -346,6 +346,18 @@ fn abort_reason(reason: &Value) -> AbortReason {
             "user-cancel" => CancelReason::UserCancel,
             "hard-timeout" => CancelReason::HardTimeout {
                 scope: ScopeLevel::Task,
+            },
+            "provider-stall" => CancelReason::ProviderStall {
+                scope: ScopeLevel::Call,
+            },
+            "budget-exhausted" => CancelReason::BudgetExhausted {
+                resource: TokenResource::Cost,
+            },
+            "verdict-stop" => CancelReason::VerdictStop {
+                cause: VerdictCause::Health,
+            },
+            "parent-cancelled" => CancelReason::ParentCancelled {
+                root_cause: Rc::new(CancelReason::UserCancel),
             },
             kind => panic!("no cancel reason {kind}"),
         })),

@@ -397,8 +397,7 @@ const captured = (run: (logger: any) => void) => {
   return lines;
 };
 const http = require("node:http");
-for (let i = 0; i < 500; i++) {
-  const env = drawEnv();
+const envCase = (env: Record<string, string>): void => {
   add("env", { env }, () => {
     const settings = proxy.envProxySettings(env);
     // Node's own installer decides; undone at once.
@@ -416,7 +415,8 @@ for (let i = 0; i < 500; i++) {
     }
     return { settings: json(settings), installed: json(installed), report: captured((l) => proxy.reportEnvProxy(installed, l)), agent: proxy.envProxyAgent(env) !== undefined };
   });
-}
+};
+for (let i = 0; i < 500; i++) envCase(drawEnv());
 for (const url of [...PROXIES, "http://user:s3cret@proxy.corp:8080/path", "https://p:443", "socks5://u@h:1", "file:///x", "data:x"]) {
   add("describe_proxy", { url }, () => proxy.describeProxy(url));
 }
@@ -577,6 +577,23 @@ for (let i = 0; i < 500; i++) {
 for (const body of [{ repeat: { size: 1 << 20, times: 50 } }, { repeat: { size: 1 << 20, times: 51 } }]) {
   const spec = { url: "https://ok.test/big", dns: { "ok.test": [{ address: "8.8.8.8", family: 4 }] }, reply: { status: 200, headers: [], body } };
   await addAsync("download", spec, () => download(spec));
+}
+
+// ── Values the lists above do not hold; last, so that the cases before keep their draws ────
+for (const bad of ["http://p\n:1", "http://p\r:1", "http://p\t:1", "http://p\u2028:1", "http://u\n:p@h:1", "socks5://p/\n?", "ftp://a"]) {
+  envCase({ HTTPS_PROXY: bad });
+  envCase({ HTTP_PROXY: bad, HTTPS_PROXY: "http://%zz@p" });
+  envCase({ HTTP_PROXY: "http://q:1", HTTPS_PROXY: bad });
+}
+for (const reason of [{ kind: "provider-stall", scope: "call" }, { kind: "budget-exhausted", resource: "cost" }, { kind: "verdict-stop", cause: "health" },
+  { kind: "parent-cancelled", rootCause: { kind: "user-cancel" } }, ""]) {
+  await retryCase({ calls: [{ provider: "R", outcomes: [{ kind: "response", status: 503, headers: [["retry-after", "20"]], chunks: ["a"], delay: 0 }],
+    random: [], consume: "text", opts: {}, signalIn: "opts", abort: { at: 1500, reason } }] });
+}
+
+for (const spec of [{ kind: "error", name: "Error", message: "half \ud83d", code: "\ude00" }, { kind: "error", name: "Error", message: "a" + "\u{1F600}".repeat(200) },
+  { kind: "value", value: { code: "\ud83d", errno: "\ude00" } }]) {
+  add("describe", spec, () => retry.describeThrown(makeError(spec)));
 }
 
 record.write();

@@ -16,8 +16,8 @@
 (HTTP/1.1, TLS, redirects, decoding, pooling), CONNECT and SOCKS5 tunnels, headers, bodies,
 thrown values, and `net/pinned.rs`, the `PinnedTransport` of sb-security over sockets.
 
-4685 lines of source (4016 without blank and comment lines). Tests and stubs: about 4600 lines;
-recorders: 1108 lines. Fixtures: rust/fixtures/sb-net. Recorded with Node 26.15.0. `src/` and
+5876 lines of source (5070 without blank and comment lines). Tests and stubs: about 4600 lines;
+recorders: 1418 lines. Fixtures: rust/fixtures/sb-net. Recorded with Node 26.15.0. `src/` and
 `scripts/` are unchanged. The crate is not wired into a binary.
 
 ## Changed outside the crate (additive)
@@ -53,12 +53,16 @@ An `await` of a task is one tick, in the port as in the original. Order as in th
 
 ## Proof
 
-- `tests/w2_net_replay.rs`: cases.json and heldout.json (2937 each; the held-out file is seed
+- `tests/w2_net_replay.rs`: cases.json and heldout.json (2966 each; the held-out file is seed
   424242, made after the port): reset durations, describeThrown, retry and limiter timelines on a
   virtual clock, proxy settings, installation and report, media validation, the URL check and
   downloads over a stubbed resolver and transport (the differential fuzz of the address policy).
 - `tests/w2_net_wire.rs`: wire.json and wire-heldout.json (370 each): request bytes, responses,
-  redirects, decoding, TLS, proxies and the pinned client against local servers.
+  redirects, decoding, TLS, proxies and the pinned client against local servers. wire-edges.json
+  (1315; `SB_EDGES=1`, cases of wire-edges.ts) holds what no well-behaved peer sends: malformed
+  heads, chunks and compressed bodies to both undicis' parsers (Node's own is 8, the pinned
+  client's npm undici 6: `Dialect`), odd statuses, stated lengths that do not fit the body, reuse of a
+  connection, proxy and SOCKS replies. `SB_BENT` sets how many of them are drawn (80).
 - `tests/w2_net_pacing.rs`: pacing.json, 12 spellings of PROVIDER_MIN_REQUEST_INTERVAL_MS.
 - `tests/w2_net_pinned.rs`: the pinned connection goes to the checked address with no second
   lookup; TLS checks the host name; an unknown root and another host are refused.
@@ -77,12 +81,17 @@ Other seeds (`SB_SEED` with either recorder) replay through `SB_NET_W2_NET_FIXTU
 - Node's route (`setGlobalProxyFromEnv`) is the only installer; the npm undici route of older Node
   (`new EnvHttpProxyAgent`, which refuses `socks5://`) is not ported. `ProxyInstaller` is the
   seam, and whether fetch now reads the route is the installer's answer.
-- TLS error texts are approximated; a broken compressed body always says `incorrect header check`.
-- `AppError` has no cause, so an error of the pinned transport keeps name, message and code only.
+- TLS error texts are approximated.
+- A broken compressed body fails with the text of Node's zlib, brotli or zstd, but a fault inside a
+  deflate stream always says `invalid block type`, whichever fault it is.
+- When a proxy hangs up right after its 200, the agent says `Client network socket disconnected
+  before secure TLS connection was established`; Node says that or `socket hang up`, by when it
+  sees the end.
+- `syscall` and `hostname` of a thrown error are UTF-8: a lone surrogate in them becomes U+FFFD.
+- `AppError` has no cause, so an error of the pinned transport keeps name, message and a code
+  that is a string (undici's DOMException codes are numbers) only.
 - Retry events of independent calls are compared by time, then call: how two calls interleave
   inside one millisecond counts the ticks of Node's streams. Logs are compared in full order.
-- A `content-length` stated by the caller that does not fit the body is refused before anything is
-  sent; undici sends the head first.
 - Response headers iterate as they arrived, not sorted and combined. Nothing ported iterates them.
 - Two requests with nothing between them may share a connection where undici opens a second.
 

@@ -46,7 +46,14 @@ pub(crate) async fn handshake(
                 "UND_ERR_SOCKS5_AUTH_REJECTED",
             ));
         }
-        2 if with_credentials => {
+        2 if !with_credentials => {
+            return Err(Thrown::coded(
+                "InvalidArgumentError",
+                "Username and password required for authentication",
+                "UND_ERR_INVALID_ARG",
+            ));
+        }
+        2 => {
             let length = |text: &str| {
                 u8::try_from(text.as_bytes().iter().count()).map_err(|_| {
                     Thrown::coded(
