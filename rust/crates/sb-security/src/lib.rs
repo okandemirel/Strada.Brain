@@ -5,6 +5,7 @@
 #![cfg(unix)]
 
 pub mod agents;
+pub mod channels;
 mod error;
 mod re;
 pub mod security;
