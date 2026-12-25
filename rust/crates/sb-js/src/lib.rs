@@ -32,7 +32,9 @@ pub use js_string::JsString;
 pub use regex::{Captures, Regex};
 pub use sort::sort_by;
 pub use template::template_string;
-pub use text::{is_js_space, to_locale_lower_case_tr, trim, trim_end, trim_start, trim_units};
+pub use text::{
+    is_js_space, to_locale_lower_case_tr, to_lower_case, trim, trim_end, trim_start, trim_units,
+};
 pub use timer::timer_delay;
 pub use utf16::{
     char_code_at, cmp16, index_of16, last_index_of_units, last_index_of16, len16, slice16,

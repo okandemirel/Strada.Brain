@@ -118,4 +118,17 @@ for (const [i, host] of hosts.entries()) {
   record.case(`canparse ${i}`, "canparse", [at], () => URL.canParse(at));
   record.case(`canparse http ${i}`, "canparse", [`http://${host}/`], () => URL.canParse(`http://${host}/`));
 }
+
+// `toLowerCase` where Unicode 18 assigned what Node 26.15 (Unicode 17) has not: new letters keep
+// their case and new marks end a word for the final-sigma rule.
+const lowered: [number, number][] = [
+  [0x41, 0x5a], [0x130, 0x131], [0x558, 0x58f], [0xb50, 0xb57], [0x1ad0, 0x1aff], [0x1e90, 0x1e9f], [0x2080, 0x209f],
+  [0xa7c0, 0xa7ff], [0xab60, 0xab6f], [0x10400, 0x10407], [0x10ec0, 0x10eff], [0x1d120, 0x1d12f], [0x1df00, 0x1dfff],
+];
+for (const [from, to] of lowered) {
+  const text = Array.from({ length: to - from + 1 }, (_, i) => String.fromCodePoint(from + i))
+    .map((c) => `AΣ${c}B AΣ${c} ${c}`)
+    .join(" ");
+  record.case(`lower ${from.toString(16)}`, "lower", [text], () => text.toLowerCase());
+}
 record.write();
