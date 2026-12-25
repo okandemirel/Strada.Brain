@@ -2,7 +2,7 @@
 
 # W1-RT port record: run-time helpers in `sb-rt`
 
-Base: `origin/feat/rust-port` at 2c8447e, merged again at dbe8096 before the end. Rust paths are under `rust/crates/sb-rt/src/`.
+Base: `origin/feat/rust-port` at 2c8447e, merged again at 827c7a8 before the end. Rust paths are under `rust/crates/sb-rt/src/`.
 
 ## Files
 
@@ -109,3 +109,11 @@ Run on an untouched checkout of the base with the same results: `sb-app` `preset
 `sb-config` replay of `env.json` (4605/4607, the session is root), `sb-grammars` `trees_replay`
 (4756/4758), `sb-js` `walk.json` (2192/2291, cases recorded for macOS); clippy in
 `sb-app/tests/front_door.rs`.
+
+## Gates after the last merge (Linux, Node 26.15.0)
+
+`cargo fmt --all --check` passes. `cargo clippy --workspace --all-targets -- -D warnings` fails only on
+the base error above; it passes without `sb-app`. `cargo test --workspace`: 667 passed, 4 failed, the
+four above.
+
+- End: Fri Dec 25 00:11:07 UTC 2026
