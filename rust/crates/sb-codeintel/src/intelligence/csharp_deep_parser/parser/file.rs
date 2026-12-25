@@ -1,8 +1,8 @@
 //! The file: usings, namespaces and the types at the top.
 
-use sb_js::JsError;
+use sb_js::{DepthGuard, JsError};
 
-use super::{Depths, Parser};
+use super::{Parser, stack};
 use crate::depth::deeper;
 use crate::intelligence::csharp_deep_parser::ast::{
     CSharpAst, NamespaceDecl, NotParsed, TypeDecl, UsingDirective,
@@ -35,7 +35,7 @@ pub fn parse_deep(content: &[u16], file_path: &str) -> Result<CSharpAst, JsError
     }
     let mut parser = Parser {
         tokens: Cursor::new(tokenize(content)),
-        depth: Depths::default(),
+        stack: DepthGuard::new(stack::BYTES),
     };
     parser.file(&mut ast)?;
     Ok(ast)
@@ -87,7 +87,8 @@ impl Parser {
     fn namespace(&mut self) -> Result<NamespaceDecl, JsError> {
         deeper(
             self,
-            |p| &mut p.depth.namespaces,
+            |p| &mut p.stack,
+            stack::NAMESPACE,
             |p| {
                 let line = p.tokens.peek().line;
                 p.tokens.skip(); // namespace
@@ -120,6 +121,8 @@ impl Parser {
             if self.tokens.keyword("namespace") {
                 // A nested namespace gives its members to this one.
                 let nested = self.namespace()?;
+                self.stack
+                    .enter_costing(stack::spread(nested.members.len()), |_| ())?;
                 members.extend(nested.members);
             } else {
                 self.tokens.skip();

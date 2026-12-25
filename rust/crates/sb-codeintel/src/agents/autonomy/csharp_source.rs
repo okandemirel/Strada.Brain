@@ -90,7 +90,7 @@ impl Stripper<'_> {
             } else if interpolated && is(Some(d), b'{') {
                 self.keep([d]);
                 self.i += 1;
-                deeper(self, |s| &mut s.holes, |s| s.code(true))?;
+                deeper(self, |s| &mut s.holes, 1, |s| s.code(true))?;
                 if is(self.at(self.i), b'}') {
                     self.keep([u16::from(b'}')]);
                     self.i += 1;

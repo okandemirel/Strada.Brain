@@ -2,7 +2,7 @@
 
 use sb_js::{JsError, JsString};
 
-use super::Parser;
+use super::{Parser, stack};
 use crate::depth::deeper;
 use crate::intelligence::csharp_deep_parser::ast::{
     AttributeDecl, ClassDecl, EnumDecl, InterfaceDecl, MemberDecl, StructDecl, TypeDecl,
@@ -48,7 +48,13 @@ impl Parser {
         into: &mut Vec<TypeDecl>,
     ) -> Result<bool, JsError> {
         let declared = if self.tokens.keyword("class") || self.tokens.keyword("record") {
-            deeper(self, |p| &mut p.depth.classes, |p| p.class_or_struct())?.map(|(body, line)| {
+            deeper(
+                self,
+                |p| &mut p.stack,
+                stack::CLASS,
+                |p| p.class_or_struct(),
+            )?
+            .map(|(body, line)| {
                 TypeDecl::Class(ClassDecl {
                     name: body.name,
                     modifiers,
@@ -61,7 +67,13 @@ impl Parser {
                 })
             })
         } else if self.tokens.keyword("struct") {
-            deeper(self, |p| &mut p.depth.structs, |p| p.class_or_struct())?.map(|(body, line)| {
+            deeper(
+                self,
+                |p| &mut p.stack,
+                stack::STRUCT,
+                |p| p.class_or_struct(),
+            )?
+            .map(|(body, line)| {
                 TypeDecl::Struct(StructDecl {
                     name: body.name,
                     modifiers,

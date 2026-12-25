@@ -154,7 +154,7 @@ struct Visit<'a> {
 
 impl Visit<'_> {
     fn node(&mut self, node: Node<'_>) -> Result<(), JsError> {
-        deeper(self, |v| &mut v.depth, |v| v.level(node))
+        deeper(self, |v| &mut v.depth, 1, |v| v.level(node))
     }
 
     fn children(&mut self, node: Node<'_>) -> Result<(), JsError> {

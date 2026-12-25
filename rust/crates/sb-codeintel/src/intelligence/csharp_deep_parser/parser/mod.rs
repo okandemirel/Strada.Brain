@@ -10,28 +10,22 @@ use sb_js::DepthGuard;
 
 use super::lexer::Cursor;
 
-/// The recursions of the parser, each as deep as Node's stack holds it.
-struct Depths {
-    classes: DepthGuard,
-    structs: DepthGuard,
-    namespaces: DepthGuard,
-    refs: DepthGuard,
-    tuples: DepthGuard,
-}
+/// The recursions of the parser share Node's one stack: its bytes, and what a level of each takes.
+mod stack {
+    pub(super) const BYTES: usize = 984 * 1024;
+    pub(super) const CLASS: usize = 328;
+    pub(super) const STRUCT: usize = 371;
+    pub(super) const NAMESPACE: usize = 269;
+    pub(super) const REF: usize = 143;
+    pub(super) const TUPLE: usize = 161;
 
-impl Default for Depths {
-    fn default() -> Self {
-        Self {
-            classes: DepthGuard::new(3069),
-            structs: DepthGuard::new(2718),
-            namespaces: DepthGuard::new(3750),
-            refs: DepthGuard::new(7031),
-            tuples: DepthGuard::new(6250),
-        }
+    /// `members.push(...nested)`, which puts every element on the stack.
+    pub(super) fn spread(elements: usize) -> usize {
+        4500 + elements * 8
     }
 }
 
 struct Parser {
     tokens: Cursor,
-    depth: Depths,
+    stack: DepthGuard,
 }

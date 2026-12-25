@@ -2,7 +2,7 @@
 
 use sb_js::{JsError, JsString};
 
-use super::Parser;
+use super::{Parser, stack};
 use crate::depth::deeper;
 use crate::intelligence::csharp_tokenizer::TokenKind;
 
@@ -22,7 +22,12 @@ impl Parser {
         if ["ref", "out", "in"].iter().any(|k| self.tokens.keyword(k)) {
             let mut name = self.tokens.advance();
             self.tokens.eat_keyword("readonly");
-            let inner = deeper(self, |p| &mut p.depth.refs, |p| p.try_type_reference())?;
+            let inner = deeper(
+                self,
+                |p| &mut p.stack,
+                stack::REF,
+                |p| p.try_type_reference(),
+            )?;
             let Some(inner) = inner else {
                 self.tokens.pos = start;
                 return Ok(None);
@@ -32,7 +37,7 @@ impl Parser {
             return Ok(Some(name));
         }
         let head = if self.tokens.check(TokenKind::Lparen) {
-            deeper(self, |p| &mut p.depth.tuples, |p| p.tuple_type())?
+            deeper(self, |p| &mut p.stack, stack::TUPLE, |p| p.tuple_type())?
         } else {
             self.named_type()
         };
