@@ -16,17 +16,26 @@ use sb_security::security::browser_security::{
 
 use super::{World, done, items, number, string, text};
 
-/// `value` after `ms`, or at once the error of a signal that is aborted before.
+/// `value` after `ms`, or the error of a signal that is aborted before: `lag` microtasks after the
+/// abort, which are the ones of the recorded world's own promises.
 fn later<T: Clone + 'static, E: Clone + From<Thrown> + 'static>(
     ms: f64,
     signal: Option<&AbortSignal>,
+    lag: u32,
     value: impl FnOnce() -> Result<T, E> + 'static,
 ) -> Task<Result<T, E>> {
     let task: Task<Result<T, E>> = Task::pending();
     if let Some(signal) = signal {
         let task = task.clone();
         signal.add_listener(move |_| {
-            task.settle(Err(Thrown::abort_error().into()));
+            start(async move {
+                for _ in 0..lag {
+                    yield_now().await;
+                }
+                if !task.is_settled() {
+                    task.settle(Err(Thrown::abort_error().into()));
+                }
+            });
             Ok(())
         });
     }
@@ -94,10 +103,12 @@ impl BodyStream for Shared {
                 let broken = stream.clone();
                 signal.add_listener(move |_| {
                     broken.closed.set(true);
+                    let url = text(broken.url.as_str());
+                    broken.world.trace.note("body.broken", [url]);
                     Ok(())
                 });
             }
-            return later(ms, self.0.signal.as_ref(), move || Ok(stream.next()));
+            return later(ms, self.0.signal.as_ref(), 2, move || Ok(stream.next()));
         }
         let next = self.0.next();
         let task = Task::pending();
@@ -115,6 +126,9 @@ impl BodyStream for Shared {
 
 impl ResponseBody for Shared {
     fn cancel(&self) -> Task<Result<(), AppError>> {
+        if self.0.closed.get() {
+            return done(Ok(()));
+        }
         self.0.cancel_once();
         // The promise of a stream's `cancel` is one derived from its source's.
         start(async {
@@ -279,7 +293,7 @@ impl PinnedTransport for Transport {
         };
         match after {
             None => done(answer),
-            Some(ms) => later(ms, request.signal.as_ref(), move || answer),
+            Some(ms) => later(ms, request.signal.as_ref(), 1, move || answer),
         }
     }
 }

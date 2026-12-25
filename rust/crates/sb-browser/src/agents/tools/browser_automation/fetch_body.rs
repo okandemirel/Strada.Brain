@@ -9,13 +9,13 @@ use sb_contracts::AppError;
 use sb_js::number::to_number;
 use sb_js::whatwg_url::parse_url;
 use sb_js::{path, to_lower_case};
-use sb_net::net::Response;
+use sb_net::net::{Body, Response};
 use sb_rt::common::rename::FsError;
-use sb_rt::start;
+use sb_rt::{start, yield_now};
 use sb_security::security::browser_security::{FetchResponse, discard_body};
 
 use super::error::{BrowserError, thrown};
-use super::host::PolicyRequest;
+use super::host::{PolicyRequest, caught, io};
 
 pub(crate) const MB_IN_BYTES: f64 = 1024.0 * 1024.0;
 
@@ -95,7 +95,7 @@ pub(crate) async fn read_bounded(
     let mut all: Vec<u8> = Vec::new();
     while let Some(chunk) = body.read().await.map_err(read_error)? {
         if (all.len() + chunk.len()) as f64 > max_bytes {
-            let _ = body.cancel().await;
+            caught(body.cancel()).await;
             return Err(thrown(format!("Document exceeds {max_bytes} bytes")));
         }
         all.extend_from_slice(&chunk);
@@ -175,13 +175,30 @@ pub(crate) async fn read_for_delivery(
             ..DeliverableBody::default()
         }));
     };
+    let mut spool = None;
+    let outcome = deliver(body, memory_max_bytes, spool_max_bytes, &mut spool).await;
+    if outcome.is_err() {
+        // `await cleanup()`, which removes the spool if there is one.
+        match spool.take() {
+            Some(_) => io(()).await,
+            None => yield_now().await,
+        }
+    }
+    outcome
+}
+
+async fn deliver(
+    body: Body,
+    memory_max_bytes: f64,
+    spool_max_bytes: f64,
+    spool: &mut Option<(Spool, String, File)>,
+) -> Result<Rc<DeliverableBody>, BrowserError> {
     let mut held: Vec<u8> = Vec::new();
     let mut total = 0.0;
-    let mut spool: Option<(Spool, String, File)> = None;
     while let Some(chunk) = body.read().await.map_err(read_error)? {
         total += chunk.len() as f64;
         if total > spool_max_bytes {
-            let _ = body.cancel().await;
+            caught(body.cancel()).await;
             return Err(thrown(format!(
                 "Sub-resource exceeds {spool_max_bytes} bytes"
             )));
@@ -189,36 +206,34 @@ pub(crate) async fn read_for_delivery(
         if spool.is_none() && total > memory_max_bytes {
             let env = |name: &str| Some(std::env::var_os(name)?.to_string_lossy().into_owned());
             let prefix = path::join(&[&tmpdir(env), SUBRESOURCE_SPOOL_PREFIX]);
-            let directory = std::future::ready(make_temp_dir(&prefix)).await?;
+            let directory = io(make_temp_dir(&prefix)).await?;
             let file_path = path::join(&[&directory.directory, "body.bin"]);
             // 0o600: the spool holds a credentialed response body.
-            let mut file = std::future::ready(
-                std::fs::OpenOptions::new()
-                    .write(true)
-                    .create(true)
-                    .truncate(true)
-                    .mode(0o600)
-                    .open(&file_path),
-            )
+            let mut file = io(std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&file_path))
             .await
             .map_err(|e| fs_error(&e, &format!("open '{file_path}'")))?;
-            std::future::ready(file.write_all(&held))
+            io(file.write_all(&held))
                 .await
                 .map_err(|e| fs_error(&e, "write"))?;
             held = Vec::new();
-            spool = Some((directory, file_path, file));
+            *spool = Some((directory, file_path, file));
         }
-        match &mut spool {
-            Some((_, _, file)) => std::future::ready(file.write_all(&chunk))
+        match spool {
+            Some((_, _, file)) => io(file.write_all(&chunk))
                 .await
                 .map_err(|e| fs_error(&e, "write"))?,
             None => held.extend_from_slice(&chunk),
         }
     }
-    Ok(Rc::new(match spool {
+    Ok(Rc::new(match spool.take() {
         Some((directory, file_path, file)) => {
             drop(file);
-            std::future::ready(()).await; // handle.close()
+            io(()).await; // handle.close()
             DeliverableBody {
                 body: None,
                 path: Some(file_path),

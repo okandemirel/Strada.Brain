@@ -15,11 +15,11 @@ use sb_security::agents::tools::file_write::open_file_inside_root;
 use sb_security::security::browser_security::{
     FetchError, FetchWithPolicyOptions, discard_body, fetch_with_policy, validate_url_with_config,
 };
-use sb_security::security::path_guard::{ValidatePathOptions, validate_path};
+use sb_security::security::path_guard::{PathValidationResult, ValidatePathOptions, validate_path};
 
 use super::error::{BrowserError, thrown};
 use super::fetch_body::{MB_IN_BYTES, net_response};
-use super::host::{Download, Reply, Script, caught};
+use super::host::{Download, Reply, Script, caught, io};
 use super::js_value::{JsValue, js_number, js_str, js_text, nullish, or_else, truthy};
 use super::navigation::recover_refused_navigation;
 use super::session::{SessionState, check_resolved_target, require_session};
@@ -184,13 +184,26 @@ fn fs_error(error: &std::io::Error, at: &str) -> BrowserError {
 }
 
 /// `mkdir(directory, { recursive: true })`.
-fn make_directory(directory: &str) -> Task<Result<(), BrowserError>> {
-    let task = Task::pending();
-    task.settle(
-        make_dirs(std::path::Path::new(directory))
-            .map_err(|e| fs_error(&e, &format!("mkdir '{directory}'"))),
-    );
-    task
+async fn make_directory(directory: &str) -> Result<(), BrowserError> {
+    io(make_dirs(std::path::Path::new(directory)))
+        .await
+        .map_err(|e| fs_error(&e, &format!("mkdir '{directory}'")))
+}
+
+/// `validatePath` for a file whose folders may be missing. It asks the file system.
+async fn check_path(root: String, file: String) -> Result<PathValidationResult, BrowserError> {
+    let options = ValidatePathOptions {
+        allow_missing_parents: true,
+        ..ValidatePathOptions::default()
+    };
+    let checked = validate_path(&root, &file, options).await;
+    io(checked).await.map_err(|e| thrown(e.to_string()))
+}
+
+/// `openFileInsideRoot` for a download.
+async fn open_inside(root: String, file: String) -> Result<Rc<std::fs::File>, BrowserError> {
+    let opened = open_file_inside_root(root, file, false).await;
+    io(opened).await.map_err(|e| thrown(e.to_string()))
 }
 
 pub(super) async fn handle_screenshot(
@@ -213,7 +226,7 @@ pub(super) async fn handle_screenshot(
     let name = format!(".screenshot-{}.png", date_now());
     let screenshot_path = path::join(&[&context.working_directory, &name]);
     make_directory(&path::dirname(&screenshot_path)).await?;
-    std::future::ready(std::fs::write(&screenshot_path, &buffer))
+    io(std::fs::write(&screenshot_path, &buffer))
         .await
         .map_err(|e| fs_error(&e, &format!("open '{screenshot_path}'")))?;
 
@@ -466,20 +479,7 @@ pub(super) async fn handle_download(
         _ => return Err(thrown("relativePath.includes is not a function")),
     };
     let requested = requested.to_string_lossy();
-    let options = ValidatePathOptions {
-        allow_missing_parents: true,
-        ..ValidatePathOptions::default()
-    };
-    let check = {
-        let (root, requested) = (root.clone(), requested.clone());
-        start(async move {
-            validate_path(&root, &requested, options)
-                .await
-                .map_err(|e| e.to_string())
-        })
-        .await
-        .map_err(thrown)?
-    };
+    let check = start(check_path(root.clone(), requested.clone())).await?;
     if !check.valid {
         return Ok(failed(format!(
             "Download path refused: {}",
@@ -510,7 +510,7 @@ pub(super) async fn handle_download(
 }
 
 async fn is_directory(file: String) -> bool {
-    std::future::ready(std::fs::metadata(file).is_ok_and(|m| m.is_dir())).await
+    io(std::fs::metadata(file).is_ok_and(|m| m.is_dir())).await
 }
 
 /// Writes every chunk `next` gives to the handle: `pipeline(body, handle.createWriteStream())`.
@@ -519,10 +519,12 @@ async fn pipeline(
     mut next: impl AsyncFnMut() -> Result<Option<Vec<u8>>, BrowserError>,
 ) -> Result<(), BrowserError> {
     while let Some(chunk) = next().await? {
-        (&*handle)
-            .write_all(&chunk)
+        io((&*handle).write_all(&chunk))
+            .await
             .map_err(|e| fs_error(&e, "write"))?;
     }
+    drop(handle);
+    io(()).await;
     Ok(())
 }
 
@@ -601,18 +603,8 @@ async fn download_via_browser(
         };
         let mut final_path = target_path.clone();
         if into_directory || start(is_directory(target_path.clone())).await {
-            let options = ValidatePathOptions {
-                allow_missing_parents: true,
-                ..ValidatePathOptions::default()
-            };
-            let (root, joined) = (root.clone(), path::join(&[&target_path, &filename]));
-            let check = start(async move {
-                validate_path(&root, &joined, options)
-                    .await
-                    .map_err(|e| e.to_string())
-            })
-            .await
-            .map_err(thrown)?;
+            let joined = path::join(&[&target_path, &filename]);
+            let check = start(check_path(root.clone(), joined)).await?;
             if !check.valid {
                 return Ok(failed(format!(
                     "Download path refused: {}",
@@ -624,20 +616,14 @@ async fn download_via_browser(
 
         let body = download.create_read_stream().await?;
         make_directory(&path::dirname(&final_path)).await?;
-        let handle = start(open_file_inside_root(
-            root.clone(),
-            final_path.clone(),
-            false,
-        ))
-        .await
-        .map_err(|e| thrown(e.to_string()))?;
+        let handle = start(open_inside(root.clone(), final_path.clone())).await?;
         start(pipeline(handle, async move || Ok(body.read().await?))).await?;
 
-        let size = std::future::ready(size_of(&final_path)).await?;
+        let size = io(size_of(&final_path)).await?;
         let size_mb = size as f64 / MB_IN_BYTES;
 
         if size_mb > inner.config.max_download_size_mb {
-            std::future::ready(std::fs::remove_file(&final_path))
+            io(std::fs::remove_file(&final_path))
                 .await
                 .map_err(|e| fs_error(&e, &format!("unlink '{final_path}'")))?;
             let size = to_fixed(size_mb, 2).map_err(|e| thrown(e.to_string()))?;
@@ -729,16 +715,14 @@ pub(super) async fn fallback_download(
             return Ok(failed("Download failed: No response body"));
         };
 
-        let handle = start(open_file_inside_root(root, target_path.clone(), false))
-            .await
-            .map_err(|e| thrown(e.to_string()))?;
+        let handle = start(open_inside(root, target_path.clone())).await?;
         start(pipeline(handle, async move || {
             body.read()
                 .await
                 .map_err(|e| BrowserError::Thrown(e.into()))
         }))
         .await?;
-        let size = std::future::ready(size_of(&target_path)).await?;
+        let size = io(size_of(&target_path)).await?;
 
         Ok(downloaded(&target_path, size, None))
     }

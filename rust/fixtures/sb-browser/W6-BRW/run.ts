@@ -5,7 +5,7 @@ import { realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
-import { files, project, trace, world, type Exec, type Scenario } from "./world.js";
+import { count, files, project, trace, world, type Exec, type Scenario } from "./world.js";
 import * as clock from "./clock.js";
 
 const fakes: Record<string, string> = {
@@ -50,6 +50,7 @@ async function run(scenario: Scenario) {
   const here = project();
   const root = realpathSync(here.root);
   trace.length = 0;
+  count(scenario.counted ?? false);
   (globalThis as any).__world = world(scenario);
   const last = getLogRingBuffer().at(-1);
   Object.assign(process.env, scenario.env);
@@ -102,7 +103,9 @@ async function run(scenario: Scenario) {
     .map((entry) => JSON.stringify(entry).replace(/screenshot-\d+/, "screenshot-$T"))
     .filter((entry, i, all) => entry !== all[i - 1])
     .map((entry) => JSON.parse(entry));
-  const out = { results, logs, files: left };
+  const out = scenario.loose
+    ? { results: results.map((step: any) => ({ result: step.result })), files: left }
+    : { results, logs, files: left };
   here.end();
   // A thrown error's `stack` names this machine's files.
   const text = JSON.stringify(out, (key, value) => (key === "stack" ? undefined : value)).replaceAll(root, "$P").replace(/strada-browser-[A-Za-z0-9]+/g, "$SPOOL").replace(/screenshot-\d+/g, "screenshot-$T");

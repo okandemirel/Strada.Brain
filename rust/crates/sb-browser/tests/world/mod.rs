@@ -15,7 +15,7 @@ use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_replay::object;
-use sb_rt::{Task, set_immediate, sleep, start};
+use sb_rt::{Task, set_immediate, sleep, start, yield_now};
 use sb_security::security::browser_security::{PinnedLookup, ResolvedAddress, TargetResolver};
 
 pub fn text(value: impl Into<JsString>) -> Value {
@@ -81,12 +81,26 @@ pub fn describe(bytes: &[u8]) -> Value {
 
 /// The calls of a scenario, in order.
 #[derive(Clone, Default)]
-pub struct Trace(pub Rc<RefCell<Vec<Value>>>);
+pub struct Trace(pub Rc<RefCell<Vec<Value>>>, Counter);
+
+/// The microtasks since the last call, where the scenario asks for them.
+type Counter = Rc<RefCell<Option<Rc<Cell<u32>>>>>;
 
 impl Trace {
     pub fn note<const N: usize>(&self, name: &str, entry: [Value; N]) {
         let mut all = vec![text(name)];
         all.extend(entry);
+        if let Some(since) = &mut *self.1.borrow_mut() {
+            all.push(Value::Number(f64::from(since.get())));
+            let mine: Rc<Cell<u32>> = Rc::default();
+            *since = mine.clone();
+            start(async move {
+                while mine.get() < 300 {
+                    yield_now().await;
+                    mine.set(mine.get() + 1);
+                }
+            });
+        }
         self.0.borrow_mut().push(Value::Array(all));
     }
 }
@@ -101,9 +115,12 @@ pub struct World {
 
 impl World {
     pub fn new(scenario: Value) -> Rc<Self> {
+        let trace = Trace::default();
+        let counted = scenario.get("counted").is_some();
+        trace.1.replace(counted.then(Rc::default));
         Rc::new(Self {
             scenario,
-            trace: Trace::default(),
+            trace,
             hits: RefCell::default(),
             lookups: RefCell::default(),
             contexts: Cell::new(0),

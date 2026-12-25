@@ -54,6 +54,19 @@ add("a page that forbids itself while others run", {
   steps: [{ together: [nav(A), nav(B, {}, "c2")] }, { together: [text, act({ action: "get_content" }, "c2")] }],
 });
 
+// ── How far apart calls are ─────────────────────────────────────────────────
+
+const near = (name: string, scenario: Scenario) => add(`microtasks: ${name}`, { counted: true, ...scenario });
+near("navigations and clicks", { net: { ...site, "https://a.example/away": [to(B)] }, clicks: { "#go": "https://a.example/go", "#away": "https://a.example/away" }, steps: [nav(A), act({ action: "click", selector: "#go" }), act({ action: "click", selector: "#away" }), { close: 'chat:["c1","u1"]' }] });
+near("a page that does not open", { net: site, fail: { newPage: "no page", "context.close": "no" }, steps: [nav(A), nav(A)] });
+near("a download that does not start", { net: site, fail: { "evaluate.anchor": "cannot click" }, steps: [nav(A), act({ action: "download", url: "https://a.example/two", downloadPath: "d" })] });
+near("sub-resources", {
+  net: { [A]: [page()], "https://a.example/s": [{ body: "s" }], "https://a.example/large": [{ body: "0123456789", repeat: 1_200_000 }], "https://a.example/cut": [{ body: "x", slow: 31_000 }], "https://a.example/n": [{ status: 204 }], "https://a.example/in": [to("http://10.0.0.1/")] },
+  pages: { [A]: { socket: "wss://a.example/", sub: [...["s", "large", "cut", "n", "in"].map((p) => ({ url: A + p, type: "image" })), { url: A + "cut", type: "xhr", method: "POST" }, { url: "http://127.0.0.1/", type: "image" }] } },
+  steps: [nav(A, { headers: { Authorization: "Bearer y" } })],
+});
+near("documents that are too large", { net: { [A]: [page({ headers: [["content-length", "999999999"]] })], [B]: [to("/big")], "https://b.example/big": [page({ headers: [["content-length", "999999999"]] })] }, steps: [nav(A), nav(B)] });
+
 // ── Calls that hang ─────────────────────────────────────────────────────────
 
 for (const timeout of [undefined, 0, 10, 5000, 7000, -1, "20", null, 3e9]) {
@@ -147,6 +160,17 @@ add("the rate limit passes", {
     text,
   ],
 });
+
+// ── Files while other calls run ─────────────────────────────────────────────
+
+const got = act({ action: "download", url: "https://a.example/f", downloadPath: "d" });
+const inside = act({ action: "download", url: "https://a.example/f", downloadPath: "e/f/" });
+const files = { ...site, "https://a.example/f": [{ body: "bytes" }] };
+const file = { name: "n", chunks: ["1", "2"] };
+add("a download asked for with the navigation it needs", { loose: true, net: files, download: file, steps: [{ together: [nav(A), got] }, { together: [inside, nav(B, {}, "c2"), act({ action: "screenshot" })] }] });
+add("a download asked for before the navigation it needs", { loose: true, net: files, download: file, steps: [{ together: [got, nav(A)] }] });
+add("a refused path asked for with a navigation", { loose: true, net: files, steps: [{ together: [nav(A), act({ action: "download", url: A, downloadPath: "../x" }), act({ action: "download", url: A, downloadPath: ["\0"] }), act({ action: "download", url: A, downloadPath: ["d"] })] }] });
+add("a download fetched without the browser while others run", { loose: true, net: files, fail: { waitForEvent: "none" }, steps: [{ together: [nav(A), got, nav(B, {}, "c2")] }, { together: [inside, act({ action: "download", url: "https://a.example/f", downloadPath: "g" }), text] }] });
 
 // ── The environment ─────────────────────────────────────────────────────────
 
@@ -253,7 +277,12 @@ function drawn(seed: number): [string, Scenario][] {
   };
   // Alone, because a file takes the original real time.
   const file = () => act(one<Record<string, unknown>>([{ action: "download", url: url(), downloadPath: one(["d", "e/"]) }, { action: "screenshot" }]), one(["c1", "c2"]));
-  return Array.from({ length: 40 }, (_, n): [string, Scenario] => {
+  // A page that sends itself to itself would run for ever without the clock moving.
+  const sends = (from: string, then: string) => ({ [from]: { then: from === then ? "http://127.0.0.1/" : then } });
+  const lone = (): Step => (next() < 0.2 ? file() : next() < 0.8 ? { together: Array.from({ length: 1 + Math.floor(next() * 4) }, call) } : { sleep: one([1, 100, 31_000, 2_000_000]) });
+  const mixed = (): Step => ({ together: Array.from({ length: 2 + Math.floor(next() * 3) }, () => (next() < 0.4 ? file() : call())) });
+  return Array.from({ length: 50 }, (_, n): [string, Scenario] => {
+    const loose = n >= 40;
     const net: NonNullable<Scenario["net"]> = {};
     for (const o of [A, B]) for (const p of paths) net[o + p] = [reply(), reply()];
     const hold: Record<string, number> = {};
@@ -261,11 +290,11 @@ function drawn(seed: number): [string, Scenario][] {
       const ms = wait();
       if (next() < 0.4 && ms !== undefined) hold[name] = ms % 7000;
     }
-    const steps = Array.from({ length: 5 }, (): Step => (next() < 0.2 ? file() : next() < 0.8 ? { together: Array.from({ length: 1 + Math.floor(next() * 4) }, call) } : { sleep: one([1, 100, 31_000, 2_000_000]) }));
+    const steps = Array.from({ length: 5 }, loose ? mixed : lone);
     const sub = [{ url: url(), type: one(["image", "script"]) }, { url: url(), type: "document" }].slice(0, Math.floor(next() * 3));
     return [`drawn ${seed} ${n}`, {
-      timed: true, net, hold, steps,
-      pages: { [url()]: { sub }, [url()]: { then: one(["http://127.0.0.1/", B, A + "x"]) } },
+      timed: true, ...(loose ? { loose } : {}), net, hold, steps,
+      pages: { [url()]: { sub }, ...sends(url(), one(["http://127.0.0.1/", B, A + "x"])) },
       clicks: { "#two": A + "x", "#in": "http://127.0.0.1/", "#away": B },
       fail: one<Record<string, string>>([{}, {}, { newPage: "no page" }, { waitForEvent: "no download" }]),
       download: { name: "n", chunks: ["1", "2"] },

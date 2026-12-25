@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use sb_browser::agents::tools::browser_automation::BrowserAutomationTool;
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
+use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_log::logger::{create_logger, get_log_ring_buffer, get_logger};
 use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
@@ -198,6 +199,7 @@ fn run_here(scenario: Value) -> Outcome {
         let mark = format!("mark {root}");
         let _ = logger.debug(mark.as_str(), None);
         let timed = scenario.get("timed").is_some();
+        let loose = scenario.get("loose").is_some();
         if timed {
             sb_rt::use_virtual_time();
         }
@@ -243,7 +245,11 @@ fn run_here(scenario: Value) -> Outcome {
             }
             settle().await;
             let calls = world.trace.0.borrow()[from..].to_vec();
-            results.push(object([("result", result), ("calls", Value::Array(calls))]));
+            results.push(if loose {
+                object([("result", result)])
+            } else {
+                object([("result", result), ("calls", Value::Array(calls))])
+            });
         }
         let _ = reach(timed, start(async move { tool.dispose().await })).await;
         let ring = get_log_ring_buffer();
@@ -268,11 +274,16 @@ fn run_here(scenario: Value) -> Outcome {
             *entry = strings(entry, &|s| mask(s, "screenshot-", true, "screenshot-$T"));
         }
         left.dedup();
-        let out = object([
-            ("results", Value::Array(results)),
-            ("logs", Value::Array(logs)),
-            ("files", Value::Array(left)),
-        ]);
+        let mut out = vec![("results", Value::Array(results))];
+        if !loose {
+            out.push(("logs", Value::Array(logs)));
+        }
+        out.push(("files", Value::Array(left)));
+        let out = Value::Object(
+            out.into_iter()
+                .map(|(k, v)| (JsString::from(k), v))
+                .collect::<Object>(),
+        );
         let out = strings(&out, &|s| {
             let s = s.replace(&root, "$P");
             let s = mask(&s, "strada-browser-", false, "$SPOOL");

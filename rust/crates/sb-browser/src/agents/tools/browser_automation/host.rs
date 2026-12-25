@@ -6,15 +6,21 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_rt::{Task, start};
+use sb_rt::{Task, set_immediate, start};
 
 use super::js_value::JsValue;
 
 /// A promise of a Playwright call.
 pub type Reply<T> = Task<Result<T, AppError>>;
 
+/// An `fs/promises` call: the work happens at the call, and the answer comes a turn later.
+pub(super) async fn io<T>(done: T) -> T {
+    set_immediate().await;
+    done
+}
+
 /// `await promise.catch(() => undefined)`.
-pub(super) async fn caught<T: Clone + 'static>(promise: Reply<T>) {
+pub(super) async fn caught<T: Clone + 'static, E: Clone + 'static>(promise: Task<Result<T, E>>) {
     start(async move {
         let _ = promise.await;
     })

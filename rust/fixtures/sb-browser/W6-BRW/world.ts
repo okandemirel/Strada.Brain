@@ -32,6 +32,10 @@ export type Scenario = {
   /** On the clock of `clock.ts`. */
   timed?: boolean;
   env?: Record<string, string>;
+  /** Files are read while other calls run: only the results and what is left on disk are kept. */
+  loose?: boolean;
+  /** The microtasks between two calls are counted. */
+  counted?: boolean;
   steps: Step[];
 };
 export type Exec = { exec: Record<string, unknown>; chat?: string; user?: string; session?: string; readOnly?: boolean };
@@ -43,7 +47,23 @@ export type Step =
   | { dispose: true };
 
 export const trace: unknown[] = [];
-export const note = (...entry: unknown[]) => trace.push(entry);
+let since: { n: number } | undefined;
+/** From here on, or no more, an entry ends with the microtasks since the one before: 300 are many. */
+export const count = (on: boolean) => void (since = on ? { n: 0 } : undefined);
+export const note = (...entry: unknown[]) => {
+  if (since) {
+    const mine = { n: 0 };
+    entry.push(since.n);
+    since = mine;
+    void (async () => {
+      while (mine.n < 300) {
+        await null;
+        mine.n++;
+      }
+    })();
+  }
+  trace.push(entry);
+};
 
 const tick = async () => {
   for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
@@ -122,6 +142,7 @@ export function world(scenario: Scenario) {
               if (next) c.enqueue(new Uint8Array(next));
               else c.close();
             };
+            if (reply.slow !== undefined) options.signal?.addEventListener("abort", () => note("body.broken", url), { once: true });
             const slow = held("", options.signal, reply.slow);
             return slow ? slow.then(give) : give();
           },

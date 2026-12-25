@@ -50,9 +50,9 @@ writes in separate branches are one call in the port where one code selects the 
 | --- | --- | --- |
 | `cookieHeaderFor` (748) | 1 | `cookie_header_for` 1 |
 | `readBounded` (868) | 3 | `read_bounded` 3 |
-| `readForDelivery` (935) | 9 | `read_for_delivery` 8: the `cleanup` of the failure path is the spool's `Drop` |
-| `cleanup` (952) | 2 (`close`, `rm`) | none: `Drop`, synchronous |
-| `fulfillCredentialedSubresource` (1104) | 8 | 8: six in its block, the spool's end one microtask, `finish` |
+| `readForDelivery` (935) | 9 | `read_for_delivery` 2 and its `deliver` 7: `cleanup` of the failure path is one wait |
+| `cleanup` (952) | 2 (`close`, `rm`) | `Drop`, and the wait of its two callers |
+| `fulfillCredentialedSubresource` (1104) | 8 | 8: six in its block, the spool's end (a turn, or one microtask without a spool), `finish` |
 | its `hopHeaders`, `onSetCookie` | 1, 1 | 1, 1 |
 | `fulfillDocumentUnderPolicy` (1226) | 8 | 8 |
 | its `hopHeaders`, `onSetCookie`, `buildDocument` | 1, 1, 1 | 1, 1, 1 |
@@ -88,8 +88,10 @@ writes in separate branches are one call in the port where one code selects the 
   popup is known, so that the recheck sees them.
 - The driver is a process. When it goes, every call in progress fails as on a closed browser and the
   next launch starts another; the original runs it in its own process.
-- A spooled download is removed by `Drop`, not by two awaited calls. File access is synchronous, so
-  a call that touches files can overtake another session's call that the original would let by.
+- A spooled download is removed by `Drop`, not by two awaited calls. A file is read or written at the
+  call and the answer comes one turn of the loop later (`host::io`); the original's answers take as
+  long as the disk does, so the order against another call's steps in that time is not fixed there
+  either. `validatePath` and `openFileInsideRoot` take one such turn as a whole.
 - A path is UTF-8: a lone surrogate in `downloadPath` becomes U+FFFD in the result's text too.
 
 ## Proof
@@ -100,18 +102,19 @@ writes in separate branches are one call in the port where one code selects the 
   the files left.
 - `heldout.json`: 117 more from another seed, drawn after the port was written; four more seeds
   were replayed once and not kept.
-- `timed.json`: 113 scenarios of overlapping calls, held calls and time-outs, idle sessions, the kept
-  document's age, the rate limit, the environment, odd input and drawn mixtures (`timed.ts`, on the
-  clock of `clock.ts`). Six more seeds of 80 drawn ones were replayed once and not kept. With a
-  counter of microtasks between two calls of the trace, every distance that no file access crosses
-  was equal to the original's.
+- `timed.json`: 132 scenarios (`timed.ts`, on the clock of `clock.ts`) of overlapping calls, held calls
+  and time-outs, idle sessions, the kept document's age, the rate limit, the environment, odd input
+  and drawn mixtures. Those named `microtasks` also hold the microtasks between two calls on the
+  collaborators. Those marked `loose`, where files are read while other calls run, hold the results
+  and the files left, not the order of calls. Other seeds were replayed once and not kept: six of 80
+  drawn scenarios, then four of 150, half of those `loose`.
 - `pure.json`: 920 drawn inputs to the functions that need no browser (`pure.ts`, `pure_tests.rs`);
   276,000 more from three other seeds were equal.
 - `src/playwright/tests.rs`: the client against a scripted driver.
 - `live.json`: 159 steps against a local page server and a real Chromium (`live.ts`, recorded
   with the original; `tests/live.rs`): popups, frames, workers, sockets, dialogs, redirects,
   downloads, pages that close, calls of several sessions at once. A second test there starts the
-  real driver, kills it, and looks for processes left. `live.ts` runs without `record.mjs`, whose fence refuses the
+  real driver, kills it, launches again, and finds neither a driver nor a browser of its own left. `live.ts` runs without `record.mjs`, whose fence refuses the
   local server and the browser.
 - `ported-tests.txt`: the cases of the two test files.
 

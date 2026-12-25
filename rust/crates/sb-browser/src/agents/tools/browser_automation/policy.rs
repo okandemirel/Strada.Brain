@@ -23,7 +23,7 @@ use super::fetch_body::{
 };
 use super::host::{
     Fulfillment, Headers, PolicyContext, PolicyPage, PolicyRoute, Reply, RouteHandler, caught,
-    header_entries, set_header,
+    header_entries, io, set_header,
 };
 
 /// The context option the policy requires: service-worker requests do not reach `context.route`.
@@ -380,8 +380,13 @@ async fn fulfill_credentialed_subresource(
         };
         let fulfilled = route.fulfill(fulfillment).await;
         // The spool is removed once fulfil has read it.
+        let spooled = delivery.path.is_some();
         drop(delivery);
-        yield_now().await;
+        if spooled {
+            io(()).await;
+        } else {
+            yield_now().await;
+        }
         fulfilled?;
         Ok(true)
     }

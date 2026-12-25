@@ -180,14 +180,19 @@ fn a_real_browser_answers_as_the_original_does() {
     );
 }
 
-/// The driver processes this test started.
-fn drivers() -> Vec<String> {
+/// The processes `pgrep` lists.
+fn processes(arguments: &[&str]) -> Vec<String> {
     let listed = Command::new("pgrep")
-        .args(["-P", &std::process::id().to_string(), "-f", "run-driver"])
+        .args(arguments)
         .output()
         .expect("pgrep");
     let listed = String::from_utf8_lossy(&listed.stdout).into_owned();
     listed.lines().map(str::to_owned).collect()
+}
+
+/// The driver processes this test started.
+fn drivers() -> Vec<String> {
+    processes(&["-P", &std::process::id().to_string(), "-f", "run-driver"])
 }
 
 #[test]
@@ -202,6 +207,9 @@ fn one_driver_serves_every_launch_and_is_replaced_when_it_goes() {
             service_workers: "block",
         };
         let before = drivers();
+        let program = executable.clone();
+        let browsers = move || processes(&["-f", &program]);
+        let others = browsers();
         let own = move || {
             let mut now = drivers();
             now.retain(|pid| !before.contains(pid));
@@ -235,12 +243,12 @@ fn one_driver_serves_every_launch_and_is_replaced_when_it_goes() {
         assert_eq!(own().len(), 1);
         drop((page, context, one, two, again, chromium));
         for _ in 0..100 {
-            if own().is_empty() {
+            if own().is_empty() && browsers() == others {
                 return;
             }
             sleep(50.0).await;
         }
-        panic!("a driver is left running");
+        panic!("a driver or a browser is left running");
     })
     .expect("a runtime");
 }
