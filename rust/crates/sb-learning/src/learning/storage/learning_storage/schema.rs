@@ -51,6 +51,7 @@ impl LearningStorage {
             self.run(statement, Vec::new())?;
         }
 
+        self.migrate_status_constraint()?;
         self.migrate_type_constraint()?;
         self.migrate_verdict_judge_type_constraint()?;
 
@@ -115,6 +116,17 @@ impl LearningStorage {
             Vec::new(),
         )?;
         Ok(())
+    }
+
+    /// Rebuilds `instincts` when its CHECK refuses the status `permanent`.
+    fn migrate_status_constraint(&self) -> Result<()> {
+        self.rebuild_instincts_unless_accepted(
+            "__check_permanent__",
+            "error_fix",
+            "permanent",
+            sql::INSTINCTS_TOOL_CHAIN,
+            sql::COPY_INSTINCTS_TOOL_CHAIN,
+        )
     }
 
     /// Rebuilds `instincts` when its CHECK refuses the type `tool_chain`.

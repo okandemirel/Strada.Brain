@@ -32,7 +32,6 @@ yield point). The two `TrajectoryStore` methods are not `async` either. The one 
 |---|---|
 | W5-10: `deleteInstinct`, `createTrajectoryImmediate`, `getErrorPatterns`, `searchErrorPatterns`, `createSolution`, `updateSolutionStats`, `recordObservationImmediate`, `getEvolutionProposals`, `debugClearRuntimeArtifactOwnership`, `getInstinctsByScope`, their row types and statements; the `solutions` table, its index, `error_patterns_fts` and its triggers | none of the names is used outside `learning-storage.ts`, except `getErrorPatterns` at `learning/matching/pattern-matcher.ts:618` (W5-12) |
 | W5-15: `createEvolutionProposal`, the `evolution_proposals` table and its two migrations | the only `SELECT` was `getEvolutionProposals`; the other caller is `runtime-artifact-manager.ts` (W5-LRN2) |
-| W5-X1, in part: `migrateStatusConstraint` | `migrateTypeConstraint`, which is ported, rebuilds after it with a wider status list; confirmed by replay, below |
 | W5-25: the bound values and the reads of the five factor columns, `updateInstinctFactor` | outside storage they are read by `confidence-scorer.ts:103-107` (`calculate`, W5-11); their users in `instinct-retriever.ts` and `feedback-handler.ts` are W5-LRN2. The columns stay in the schema: the table rebuild names them and the original's new database has them; their defaults equal what the original's insert wrote |
 
 W5-X4: `createInstinct` and `updateInstinct` share `head_values`/`tail_values`; the insert adds
@@ -40,19 +39,19 @@ W5-X4: `createInstinct` and `updateInstinct` share `head_values`/`tail_values`; 
 
 An old database keeps the left-out tables it has; the port neither reads nor changes them.
 
-### W5-X1: only one of the two rebuilds folds
+### W5-X1: neither rebuild folds, both are ported
 
-Databases of every generation were replayed, each started three times with an outcome written
-between the first and second start. Without `migrateStatusConstraint` schema and rows are equal
-after every start. Without `migrateTypeConstraint` they are not, so it is ported: that rebuild
-runs before alpha and beta are derived from the stats and creates the `idx_instincts_*` indexes,
-and the V2 rebuild does neither in the same start.
+Databases of every generation were replayed, each started several times with an outcome written
+between two starts. The V2 rebuild neither derives alpha and beta from the stats nor creates the
+`idx_instincts_*` indexes in the same start, so the two older ones show:
 
-This holds for every generation the original can have written. A table whose types include
-`tool_chain` while its statuses lack `permanent` would get its `idx_instincts_*` indexes one
-start later than in the original, and its rows without alpha or beta would not have them derived
-from the stats. No version wrote such a table: the rebuild that brought `tool_chain` lists
-`permanent` too, and the rebuild for `permanent` runs before it.
+- without `migrateTypeConstraint`, on the old generations;
+- without `migrateStatusConstraint`, on a table that has `tool_chain` and not `permanent`, and
+  on any database that still holds the row `__check_permanent__`: the original writes and
+  removes that row in two statements, and its next start then rebuilds the table, which sets
+  `trust_level` and `seed` back or fails on a type or status of today.
+
+The two have the same table and the same copy, so the port calls one function with two probes.
 
 ## Where the types hold less than the original
 
@@ -72,9 +71,9 @@ passed. `messageRef` left out is `None`; there is no `null`.
   old generations, an empty file, and one written by the original. Recorded with Node 26.15.0.
 - Held out, after the port was written: `heldout.json` (362, `SB_SEED=991122`) with
   `heldout-db/`, replayed by the same test.
-- `edges.json` (42, from `record-edges.ts`), replayed by the same test: where the database is
+- `edges.json` (54, from `record-edges.ts`), replayed by the same test: where the database is
   opened, the maintenance lock, tables that lack a column (which statements stay usable), other
-  pairs of old CHECKs, odd stored values, limits, ties, batches that fail, and random sequences
+  pairs of old CHECKs, probe rows that were left, odd stored values, limits, ties, batches that fail, and random sequences
   of calls. `SB_SEED` draws other sequences.
 - `tests/flush_timer_test.rs`: the 5000 ms writer under virtual time, and its failed write.
   `tests/old_tables_test.rs`: a left-out table keeps its rows.

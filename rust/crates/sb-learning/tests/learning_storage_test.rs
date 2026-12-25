@@ -1142,6 +1142,8 @@ fn should_get_instincts_by_scope() {
             .unwrap();
         let scopes = s.get_instinct_scopes(&i.id).unwrap();
         assert_eq!(scopes.len(), 1);
+        assert_eq!(scopes[0].project_path, "/my/project");
+        assert_eq!(scopes[0].user_id.as_deref(), Some("user-1"));
         let found = s.get_instinct_by_pattern(&"CS0246".into(), Some("project"));
         assert_eq!(found.unwrap().map(|f| f.id), Some(i.id));
         let global = s.get_instinct_by_pattern(&"CS0246".into(), Some("global"));

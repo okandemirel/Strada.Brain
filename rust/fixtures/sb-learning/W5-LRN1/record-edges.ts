@@ -227,9 +227,28 @@ const generation = (name: string, sql: string) => runCase(`an old database: ${na
 ]);
 generation("four types", old("'error_fix', 'tool_usage', 'correction', 'verification'", OLD));
 generation("permanent, four types", old("'error_fix', 'tool_usage', 'correction', 'verification'", `${OLD}, 'permanent'`));
+generation("tool chains, not permanent", old(`${FIVE}, 'tool_chain'`, OLD));
+generation("tool chains, not permanent, empty alpha", old(`${FIVE}, 'tool_chain'`, OLD, ", bayesian_alpha REAL, bayesian_beta REAL"));
 generation("stats that are no JSON", old(FIVE, OLD) + "UPDATE instincts SET stats = 'x' WHERE id = 'i2';");
 generation("empty alpha", old(FIVE, OLD, ", bayesian_alpha REAL, bayesian_beta REAL, tags TEXT, source_trajectory_ids TEXT"));
 generation("a rebuild that fails", old(FIVE, OLD, ", CHECK(1)") + "PRAGMA ignore_check_constraints = ON; UPDATE instincts SET confidence = 3 WHERE id = 'i1';");
+
+// A start that ended between writing a probe row and removing it.
+for (const probe of ["__check_permanent__", "__check_tool_chain__", "__check_error_pattern__"]) {
+  for (const [label, over] of [["trust and seed", { trustLevel: "auto_enabled", seed: true }], ["a type of today", { type: "seed" }], ["a status of today", { status: "quarantined" }]] as const) {
+    runCase(`a probe row was left, ${probe}: ${label}`, [
+      INIT, ["createInstinct", instinct("i1", over), "/a"], ["createTrajectory", trajectory("t1", { appliedInstinctIds: ["i1"] })], ["flush"],
+      ["sql", "INSERT INTO instincts (id, name, type, status, confidence, trigger_pattern, action, context_conditions, stats, created_at, updated_at) VALUES (?, '__test__', 'error_fix', 'active', 0.5, '__test__', '__test__', '[]', '{}', 0, 0)", [probe]],
+      ["reopen"], ["getInstinct", "i1"], ["dump"], ["reopen"], ["dump"],
+    ]);
+  }
+}
+
+// The factor columns as an existing database can have them.
+runCase("factor columns that are not at their defaults", [
+  INIT, ["createInstinct", instinct("i1")], ["sql", "UPDATE instincts SET factor_recency = 0.8, factor_consistency = 0.9, factor_scope_breadth = 0.3, factor_user_validation = 0.7, factor_cross_session = 0.4"],
+  ...([["updateInstinctFromStore", "i1"], ["applyOutcome", "i1"], ["reopen"]] as Step[]).flatMap((step): Step[] => [step, ["sql", "SELECT factor_recency, factor_consistency, factor_scope_breadth, factor_user_validation, factor_cross_session FROM instincts"]]),
+]);
 
 // ─── Odd stored values ───────────────────────────────────────────────────────
 
