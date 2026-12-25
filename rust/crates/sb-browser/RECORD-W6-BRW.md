@@ -26,6 +26,10 @@ and their waiters), `routes`, `stream` (a download), `protocol` (values), `drive
 its pipes). `playwright-rs` 0.22.0 only finds and starts the driver. The messages are read on the
 runtime's thread, one a turn, as the original gets them in its own process.
 
+The port is 6612 lines under `src/` (unit tests included) and 5882 under `tests/`. `host` and
+`actions` hold small helpers with awaits of their own (`io`, `caught`, `check_path`, `open_inside`,
+`make_directory`, `started`, `pipeline`); the table counts them as the call of the original they stand for.
+
 ## Left out
 
 [W6-21] folded, as proven: `loadConfig` (lines 1486-1495) spreads `DEFAULT_SECURITY_CONFIG`, whose
@@ -50,14 +54,14 @@ writes in separate branches are one call in the port where one code selects the 
 | --- | --- | --- |
 | `cookieHeaderFor` (748) | 1 | `cookie_header_for` 1 |
 | `readBounded` (868) | 3 | `read_bounded` 3 |
-| `readForDelivery` (935) | 9 | `read_for_delivery` 2 and its `deliver` 7: `cleanup` of the failure path is one wait |
+| `readForDelivery` (935) | 9 | `read_for_delivery` 3 (the discard, the call of `deliver`, the wait of the failure path's `cleanup`) and `deliver` 7 |
 | `cleanup` (952) | 2 (`close`, `rm`) | `Drop`, and the wait of its two callers |
-| `fulfillCredentialedSubresource` (1104) | 8 | 8: six in its block, the spool's end (a turn, or one microtask without a spool), `finish` |
+| `fulfillCredentialedSubresource` (1104) | 8 | 7: the two `route.fulfill`, one per branch, are one call; then the spool's end (a turn, or one microtask without a spool) and `finish` |
 | its `hopHeaders`, `onSetCookie` | 1, 1 | 1, 1 |
 | `fulfillDocumentUnderPolicy` (1226) | 8 | 8 |
 | its `hopHeaders`, `onSetCookie`, `buildDocument` | 1, 1, 1 | 1, 1, 1 |
 | `installNetworkPolicy` (1344) | 2 | 2 |
-| its route handler (1352) | 14 | `handle_route` 10 and the kept document's block 2: four aborts are one |
+| its route handler (1352) | 14 | 11: `handle_route` 9 and the kept document's block 2; four aborts are one |
 | its socket handler (1439) | 1 | 1 |
 | its redirect listener (1453) | 2 | 2 |
 | its frame listener (1474) | 1, and `.catch` of the check | 2 |
@@ -127,3 +131,19 @@ writes in separate branches are one call in the port where one code selects the 
 - The driver's own browser build was not downloaded: the live test uses the preinstalled headless
   shell (Chrome 159) through `SB_BROWSER_EXECUTABLE`, for both sides.
 - macOS was not run.
+
+## Commands and results (Linux, Node 26.15.0, after merging `feat/rust-port`)
+
+| command | result |
+| --- | --- |
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo clippy -p sb-browser --all-targets --features test-hooks -- -D warnings` | clean |
+| `cargo test --workspace` | 6589 passed, 0 failed, 11 ignored |
+| `cargo test -p sb-browser --features test-hooks --test live -- --ignored` | 2 passed |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+| `node scripts/ci/check-fix-guarded.mjs --base origin/feat/rust-port --head HEAD` | fails: five `fix(rust)` commits of this unit; their tests are Rust, which it does not count, and it takes the `.ts` recorders for source |
+| `npx vitest run src/tests/fix-guarded.test.ts` | 3 of 20 fail, here and in a clean worktree of `origin/feat/rust-port` |
+
+Of the ignored tests of this unit, five are the cases the original skips without `EXTERNAL_TESTS`
+and two are the live tests above.

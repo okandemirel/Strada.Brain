@@ -1,6 +1,6 @@
 [package]
 name = "sb-browser"
-description = "The browser_automation tool and its network policy, driven through playwright-rs"
+description = "The browser_automation tool and its network policy, over a Playwright driver that playwright-rs finds and starts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
