@@ -22,7 +22,7 @@ use sb_extensions::skills::skill_loader::{
 };
 use sb_extensions::skills::skill_manager::SkillManager;
 use sb_extensions::skills::trust::policy::assess_workspace_skill_trust;
-use sb_js::json::{self, Value};
+use sb_js::json::{self, Object, Value};
 use sb_rt::Task;
 
 /// No skill here has code that would be imported.
@@ -75,6 +75,16 @@ impl Home {
 
     async fn create(&self, input_json: &str, context: ToolContext) -> (String, bool) {
         call(&self.tool(), input(input_json), context).await
+    }
+
+    /// The content of a result that carries no `isError` at all.
+    async fn create_unflagged(&self, input: Object, context: ToolContext) -> String {
+        let tool = self.tool();
+        let result = sb_rt::start(async move { tool.execute(input, context).await })
+            .await
+            .unwrap();
+        assert!(result.is_error.is_none(), "{:?}", result.is_error);
+        result.content.to_string_lossy()
     }
 
     fn skill_file(&self, name: &str) -> String {
@@ -229,8 +239,8 @@ fn creates_skill_md_in_workspace_skills_directory() {
         let more = r#","author":"Test Author","capabilities":["testing","demo"]"#;
         let body = "# Test Skill\n\nThis is a test skill for unit testing.";
         let text = spec("test-skill", "A test skill", body, more);
-        let (content, error) = home.create(&text, home.context()).await;
-        assert!(!error && content.contains("test-skill") && content.contains("created at"));
+        let content = home.create_unflagged(input(&text), home.context()).await;
+        assert!(content.contains("test-skill") && content.contains("created at"));
         let md = home.skill_file("test-skill");
         for part in [
             "name: test-skill",
@@ -303,7 +313,7 @@ fn creates_skill_without_optional_fields() {
             ("description", "Minimal skill"),
             ("content", "Just some content"),
         ]);
-        assert!(!call(&home.tool(), text, home.context()).await.1);
+        home.create_unflagged(text, home.context()).await;
         let md = home.skill_file("minimal-skill");
         assert!(!md.contains("author:") && !md.contains("capabilities:"));
     });
@@ -346,7 +356,7 @@ fn survives_the_next_boots_discovery_when_the_version_looks_numeric() {
                 ("description", "numeric-looking version"),
                 ("content", "body"),
             ]);
-            assert!(!call(&home.tool(), input, home.context()).await.1);
+            home.create_unflagged(input, home.context()).await;
         }
         let found = discover_skills(
             home.loader(),
@@ -368,8 +378,9 @@ fn says_the_skill_is_available_only_when_the_loader_activated_the_file_just_writ
         let home = Home::new();
         let manager = SkillManager::new(home.loader());
         let text = spec("fresh-skill", "new", "# Fresh", "");
-        let (content, error) = home.create(&text, home.loading_into(&manager)).await;
-        assert!(!error && content.contains("hot-loaded and is available"));
+        let context = home.loading_into(&manager);
+        let content = home.create_unflagged(input(&text), context).await;
+        assert!(content.contains("hot-loaded and is available"));
         let entries = manager.get_entries();
         let entry = named(&entries, "fresh-skill").unwrap();
         assert_eq!(entry.status.as_str(), "active");

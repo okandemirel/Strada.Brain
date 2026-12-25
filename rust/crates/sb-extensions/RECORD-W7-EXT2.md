@@ -32,8 +32,9 @@ Nothing: every function, tool, constant and branch of the listed files has a cou
   original. Test: crates/sb-js/tests/json_worded.rs.
 - sb-extensions: `async-trait` moved from dev-dependencies to dependencies; `pub mod agents;` in
   lib.rs; `pub mod bundled;` in skills/mod.rs.
-- After the independent check, additive too: sb-js `inspect_js`; sb-proc `host::refused_argument`;
-  sb-log `node_fs::make_dirs_async`. The last has a twin in sb-workspace's fsx.rs, left as it is
+- After the independent check: sb-js `inspect_js` (`inspect_str` now goes through it); sb-proc
+  `host::refused_argument` (its private `no_nul` and `invalid_value` take the value through the
+  same type); sb-log `node_fs::make_dirs_async`. What existing callers get is unchanged. The last has a twin in sb-workspace's fsx.rs, left as it is
   because it is another unit's file.
 
 ## Collaborators passed in
@@ -119,3 +120,12 @@ input: "handles null interface values gracefully" gives an interface an empty li
   aarch64-apple-darwin` of the file with stand-ins for its two types), not run.
 - The two file_utils cases about unreadable files return early where the user can read them anyway
   (root), as the original's skip does. Run once as a non-root user (setpriv): both passed in full.
+
+## Not proven
+
+- Nothing was run on macOS. machine.rs, the free-memory line of the check included, was
+  type-checked for it only, and system_machine_test.rs has not run there.
+- CPU model names on ARM Linux: machine.rs reads only "model name" of /proc/cpuinfo, and whether
+  Node names them from "CPU part" there is unverified. system_machine_test may differ on ARM.
+- json_format of JSON nested some thousands of levels: the port's limit is a fixed depth, the
+  original's is what its stack holds.
