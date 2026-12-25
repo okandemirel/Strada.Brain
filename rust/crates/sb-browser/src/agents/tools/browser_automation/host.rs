@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_js::JsString;
-use sb_js::json::Value;
+use sb_js::json::{Object, Value};
 use sb_rt::Task;
 
 use super::js_value::JsValue;
@@ -15,6 +15,22 @@ pub type Reply<T> = Task<Result<T, AppError>>;
 
 /// `Record<string, string>` of request headers, in order.
 pub type Headers = Vec<(String, String)>;
+
+/// `record[name] = value`; `__proto__` makes no property.
+pub(crate) fn set_header(record: &mut Object, name: &str, value: &str) {
+    if name != "__proto__" {
+        record.insert(name, value);
+    }
+}
+
+/// `Object.entries(record)`.
+pub(crate) fn header_entries(record: &Object) -> Headers {
+    let text = |value: &Value| value.as_str().map(|s| s.to_string_lossy());
+    record
+        .iter()
+        .filter_map(|(name, value)| Some((name.to_string_lossy(), text(value)?)))
+        .collect()
+}
 
 pub trait PolicyRequest {
     fn url(&self) -> String;

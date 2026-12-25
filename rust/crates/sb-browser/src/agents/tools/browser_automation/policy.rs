@@ -23,6 +23,7 @@ use super::fetch_body::{
 };
 use super::host::{
     Fulfillment, Headers, PolicyContext, PolicyPage, PolicyRoute, Reply, RouteHandler,
+    header_entries, set_header,
 };
 
 /// The context option the policy requires: service-worker requests do not reach `context.route`.
@@ -155,13 +156,6 @@ fn may_flatten_redirect(requested_url: &str, final_url: &str, resource_type: &st
         || BASE_INSENSITIVE_RESOURCE_TYPES.contains(&resource_type)
 }
 
-/// `record[name] = value`; `__proto__` makes no property.
-fn set_header(record: &mut Object, name: &str, value: &str) {
-    if name != "__proto__" {
-        record.insert(name, Value::String(value.into()));
-    }
-}
-
 fn header(record: &Object, name: &str) -> Option<String> {
     match record.get(name)? {
         Value::String(value) => Some(value.to_string_lossy()),
@@ -170,23 +164,15 @@ fn header(record: &Object, name: &str) -> Option<String> {
 }
 
 fn response_headers(response: &FetchResponse) -> Headers {
-    net_response(response).map_or_else(Vec::new, |response| {
-        response
-            .headers
-            .entries()
-            .into_iter()
-            .filter(|(name, _)| {
-                !DOCUMENT_RESPONSE_HEADERS_DROPPED.contains(&sb_js::to_lower_case(name).as_str())
-            })
-            .fold(Vec::new(), |mut record: Headers, (name, value)| {
-                // A record holds one value of a name.
-                match record.iter_mut().find(|(n, _)| *n == name) {
-                    Some(entry) => entry.1 = value,
-                    None => record.push((name, value)),
-                }
-                record
-            })
-    })
+    let mut record = Object::new();
+    if let Some(response) = net_response(response) {
+        for (name, value) in response.headers.entries() {
+            if !DOCUMENT_RESPONSE_HEADERS_DROPPED.contains(&sb_js::to_lower_case(&name).as_str()) {
+                set_header(&mut record, &name, &value);
+            }
+        }
+    }
+    header_entries(&record)
 }
 
 /// The `hopHeaders` of one fetch: the jar's cookies for that hop, then `extra(hop_url)`.

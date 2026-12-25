@@ -124,10 +124,10 @@ pub(crate) struct DeliverableBody {
 }
 
 /// `os.tmpdir()`.
-fn tmpdir() -> String {
-    let set = std::env::var_os("TMPDIR").map(|v| v.to_string_lossy().into_owned());
-    let directory = set
-        .filter(|v| !v.is_empty())
+fn tmpdir(env: impl Fn(&str) -> Option<String>) -> String {
+    let directory = ["TMPDIR", "TMP", "TEMP"]
+        .into_iter()
+        .find_map(|name| env(name).filter(|v| !v.is_empty()))
         .unwrap_or_else(|| "/tmp".to_owned());
     match directory.strip_suffix('/') {
         Some(cut) if !cut.is_empty() => cut.to_owned(),
@@ -187,7 +187,8 @@ pub(crate) async fn read_for_delivery(
             )));
         }
         if spool.is_none() && total > memory_max_bytes {
-            let prefix = path::join(&[&tmpdir(), SUBRESOURCE_SPOOL_PREFIX]);
+            let env = |name: &str| Some(std::env::var_os(name)?.to_string_lossy().into_owned());
+            let prefix = path::join(&[&tmpdir(env), SUBRESOURCE_SPOOL_PREFIX]);
             let directory = std::future::ready(make_temp_dir(&prefix)).await?;
             let file_path = path::join(&[&directory.directory, "body.bin"]);
             // 0o600: the spool holds a credentialed response body.
@@ -229,4 +230,24 @@ pub(crate) async fn read_for_delivery(
             ..DeliverableBody::default()
         },
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tmpdir;
+
+    #[test]
+    fn the_temporary_directory_is_nodes() {
+        let of = |set: &[(&str, &str)]| {
+            let set: Vec<(String, String)> = set
+                .iter()
+                .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
+                .collect();
+            tmpdir(move |name| Some(set.iter().find(|(n, _)| n == name)?.1.clone()))
+        };
+        assert_eq!(of(&[]), "/tmp");
+        assert_eq!(of(&[("TMPDIR", ""), ("TMP", "/x"), ("TEMP", "/y")]), "/x");
+        assert_eq!(of(&[("TEMP", "/y/")]), "/y");
+        assert_eq!(of(&[("TMPDIR", "/"), ("TMP", "/x")]), "/");
+    }
 }
