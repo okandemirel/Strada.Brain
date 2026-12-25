@@ -42,3 +42,10 @@ fn recorded_cases_replay() {
 fn recorded_cases_of_a_case_telling_disk_replay() {
     replay("scenarios.linux.json");
 }
+
+/// Seeded random calls drawn after the port was written.
+#[cfg(target_os = "linux")]
+#[test]
+fn held_out_cases_replay() {
+    replay("heldout.json");
+}
