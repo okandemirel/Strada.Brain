@@ -5,6 +5,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod check;
+
 use std::cell::{Cell, RefCell};
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -979,8 +981,8 @@ fn dispatch(case: &Case) -> Outcome {
     }
 }
 
-fn check(path: &Path) {
-    // The log ring is the process's: one replay at a time.
+/// One replay at a time: the log ring is the process's.
+fn alone(replay: impl FnOnce()) {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
     static LOGGER: OnceLock<()> = OnceLock::new();
@@ -989,7 +991,13 @@ fn check(path: &Path) {
         std::fs::create_dir_all(&dir).unwrap();
         create_logger("info", &dir.join("test.log").to_string_lossy()).unwrap();
     });
-    sb_replay::assert_replay(path, run);
+    replay();
+}
+
+fn check(path: &Path) {
+    alone(|| {
+        sb_replay::assert_replay(path, run);
+    });
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -1012,4 +1020,9 @@ fn the_held_out_cases_match() {
     if let Ok(more) = std::env::var("SB_HELD_OUT_VIEW") {
         check(Path::new(&more));
     }
+}
+
+#[test]
+fn the_independent_checks_view_cases_match() {
+    alone(|| check::replay("W6-ACC2", "view ", run));
 }

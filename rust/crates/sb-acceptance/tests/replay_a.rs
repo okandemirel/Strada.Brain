@@ -480,7 +480,7 @@ fn replay(path: &Path) {
 
 #[test]
 fn check_cases_replay_equal() {
-    check::replay("a-", |case| {
+    check::replay("W6-ACC1", "a-", |case| {
         CASE.with_borrow_mut(|n| *n = case.name.replacen("a-", "", 1));
         run(case)
     });

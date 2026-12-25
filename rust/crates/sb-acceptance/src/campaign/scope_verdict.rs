@@ -335,6 +335,11 @@ fn reason(reason_class: ReasonClass, code: GreenReasonCode, detail: JsString) ->
     }
 }
 
+/// What a map by row id holds for this row.
+fn of_row<'a, T>(by_row: &'a [(String, T)], rid: &str) -> Option<&'a T> {
+    by_row.iter().find(|(id, _)| id == rid).map(|(_, v)| v)
+}
+
 /// One row's reasons; true when it passed.
 fn judge_row(
     input: &GreenInput,
@@ -356,10 +361,10 @@ fn judge_row(
             ..reason(class, code, detail)
         });
     };
-    let result: Option<&RowResult> = input.results.get(&row.rid);
+    let result: Option<&RowResult> = of_row(&input.results, &row.rid);
     let measured = result.filter(|r| r.revision == input.revision);
     let Some(measured) = measured else {
-        let unbound = input.unbound.as_ref().and_then(|u| u.get(&row.rid));
+        let unbound = input.unbound.as_ref().and_then(|u| of_row(u, &row.rid));
         if let Some(unbound) = unbound {
             // The detail is the bare observable. Asked once without charge.
             let class = if unbound.told {

@@ -315,7 +315,7 @@ fn run(case: &Case) -> Outcome {
 
 #[test]
 fn the_check_cases_replay_equal() {
-    check::replay("c-", run);
+    check::replay("W6-ACC1", "c-", run);
 }
 
 #[test]

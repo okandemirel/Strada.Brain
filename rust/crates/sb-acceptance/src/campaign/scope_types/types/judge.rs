@@ -1,8 +1,6 @@
 //! The judge's input and verdict. The input is stored whole with each judgement, so it holds
 //! what a stored one may lack: no integrity, no gate, no readable terminal key.
 
-use std::collections::HashMap;
-
 use sb_js::JsString;
 use sb_values::agents::autonomy::terminal_key::{RunIntegrity, RunIntegritySource, TerminalKey};
 
@@ -137,16 +135,17 @@ pub struct GreenInput {
     pub own: Vec<RequirementRow>,
     /// Rows that passed before and must still pass.
     pub regression: Vec<RequirementRow>,
-    /// This measurement's outcome per row id.
-    pub results: HashMap<String, RowResult>,
+    /// This measurement's outcome per row id, in the order the rows were measured: the stored
+    /// input's hash covers it.
+    pub results: Vec<(String, RowResult)>,
     /// Absent when no run was attempted.
     pub run: Option<AcceptanceRunResult>,
     pub sources: Vec<AcceptanceSource>,
     pub integrity: Option<GreenIntegrity>,
     pub gates: Gates,
     pub prose_failure: bool,
-    /// Rows the test writer could not observe through the public surface.
-    pub unbound: Option<HashMap<String, Unbound>>,
+    /// Rows the test writer could not observe through the public surface, in the writer's order.
+    pub unbound: Option<Vec<(String, Unbound)>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

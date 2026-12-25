@@ -1,8 +1,10 @@
 //! Cases recorded from the original (`fixtures/sb-acceptance/W6-ACC2/record-rows.ts`):
 //! `cases-rows.json`, and `heldout-rows.json` of another seed, recorded after the port matched.
-//! `SB_HELD_OUT_ROWS` names one more.
+//! `SB_HELD_OUT_ROWS` names one more. The `rows` cases of `check.json` are the independent check's.
 
 #![allow(clippy::unwrap_used)]
+
+mod check;
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -10,7 +12,8 @@ use std::rc::Rc;
 
 use sb_acceptance::campaign::requirement_rows::*;
 use sb_acceptance::campaign::scope_types::{
-    RequirementBounds, RequirementKind, RequirementRow, RequirementSource, RequirementStatus,
+    OwnershipReason, RequirementBounds, RequirementKind, RequirementRow, RequirementSource,
+    RequirementStatus, RowOwnership, RowSpan,
 };
 use sb_contracts::AppError;
 use sb_js::json::{Object, Value};
@@ -223,14 +226,120 @@ fn source(name: &str) -> RequirementSource {
     RequirementSource::parse(name).unwrap()
 }
 
-fn add(input: &[Value]) -> Result<Value, JsError> {
-    let before = earlier(&input[0])?;
-    let text = whole(&input[1]);
-    let replies: Vec<Option<JsString>> = list(&input[2])
-        .iter()
-        .map(|r| r.as_str().cloned())
-        .collect();
-    let given = &input[3];
+/// A row as a stored ledger holds it; it may lack what a later version added.
+fn stored(v: &Value) -> RequirementRow {
+    let maybe = |key: &str| v.get(key).map(whole);
+    let flag = |b: &Value, key: &str| b.get(key).and_then(Value::as_bool);
+    RequirementRow {
+        rid: text(field(v, "rid")),
+        encoded: whole(field(v, "encoded")),
+        label: maybe("label"),
+        text: whole(field(v, "text")),
+        section: whole(field(v, "section")),
+        section_path: v.get("sectionPath").map(texts),
+        section_number: maybe("sectionNumber"),
+        line: to_number(field(v, "line")),
+        span: RowSpan {
+            start: to_number(field(field(v, "span"), "start")),
+            end: to_number(field(field(v, "span"), "end")),
+        },
+        kind: RequirementKind::parse(&text(field(v, "kind"))).unwrap(),
+        source: source(&text(field(v, "source"))),
+        bounds: v
+            .get("bounds")
+            .map(|b| match text(field(b, "kind")).as_str() {
+                "exact" => RequirementBounds::Exact {
+                    value: to_number(field(b, "value")),
+                    tolerance: to_number(field(b, "tolerance")),
+                    unit: b.get("unit").map(whole),
+                },
+                _ => RequirementBounds::Range {
+                    lo: maybe_number(b, "lo"),
+                    hi: maybe_number(b, "hi"),
+                    lo_exclusive: flag(b, "loExclusive"),
+                    hi_exclusive: flag(b, "hiExclusive"),
+                    unit: b.get("unit").map(whole),
+                    hi_first: false,
+                },
+            }),
+        owner: v.get("owner").map(text),
+        ownership: list(field(v, "ownership"))
+            .iter()
+            .map(|o| RowOwnership {
+                milestone_id: text(field(o, "milestoneId")),
+                reason: OwnershipReason::parse(&text(field(o, "reason"))).unwrap(),
+                detail: o.get("detail").map(whole),
+                at_ms: to_number(field(o, "atMs")),
+            })
+            .collect(),
+        status: RequirementStatus::parse(&text(field(v, "status"))).unwrap(),
+        excluded_because: maybe("excludedBecause"),
+        waiver: None,
+        checks: Vec::new(),
+        last: None,
+        gdd_sha256: text(field(v, "gddSha256")),
+        gdd_revision: to_number(field(v, "gddRevision")),
+    }
+}
+
+/// Every object's keys sorted, as the recorder of stored rows left them.
+fn sorted(v: &Value) -> Value {
+    match v {
+        Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
+        Value::Object(object) => {
+            let mut pairs: Vec<_> = object.iter().map(|(k, v)| (k.clone(), sorted(v))).collect();
+            pairs.sort_by(|(a, _), (b, _)| a.cmp(b));
+            Value::Object(pairs.into_iter().collect::<Object>())
+        }
+        other => other.clone(),
+    }
+}
+
+/// The cases that hand over their rows: `[text, quotes or replies, rows, options]`, and for the
+/// owners `[rows, milestones, options]`.
+fn run_stored(case: &Case) -> Outcome {
+    let input = list(&case.input);
+    let rows = |i: usize| list(&input[i]).iter().map(stored).collect::<Vec<_>>();
+    let result = match case.op.as_str() {
+        "stored-quotes" => quotes(&input[0], &input[1], &rows(2), &input[3]),
+        "stored-add" => add(rows(2), &input[0], &input[1], &input[3]).map(|got| {
+            let asks = arr(list(field(&got, "asks")), |a| field(a, "user").clone());
+            some([("result", got.get("result").cloned()), ("asks", Some(asks))])
+        }),
+        "stored-assign" => assign(&rows(0), &input[1], &input[2]),
+        _ => return run(case),
+    };
+    outcome(result.map(|v| sorted(&v)))
+}
+
+fn quotes(
+    text: &Value,
+    quotes: &Value,
+    before: &[RequirementRow],
+    given: &Value,
+) -> Result<Value, JsError> {
+    let options = RowsFromQuotesOptions {
+        gdd_sha256: self::text(field(given, "gddSha256")),
+        gdd_revision: to_number(field(given, "gddRevision")),
+        source: source(&self::text(field(given, "source"))),
+    };
+    rows_from_quotes(&whole(text), &texts(quotes), before, &options).map(|q| {
+        some([
+            ("added", Some(rows(&q.added))),
+            ("rejected", Some(rejected(&q.rejected))),
+        ])
+    })
+}
+
+fn add(
+    before: Vec<RequirementRow>,
+    text: &Value,
+    replies: &Value,
+    given: &Value,
+) -> Result<Value, JsError> {
+    let text = whole(text);
+    let replies: Vec<Option<JsString>> =
+        list(replies).iter().map(|r| r.as_str().cloned()).collect();
     let options = AddOnlyOptions {
         gdd_sha256: self::text(field(given, "gddSha256")),
         gdd_revision: to_number(field(given, "gddRevision")),
@@ -264,7 +373,7 @@ fn add(input: &[Value]) -> Result<Value, JsError> {
     Ok(some([("result", Some(result)), ("asks", Some(asks))]))
 }
 
-fn assign(input: &[Value]) -> Result<Value, JsError> {
+fn changed(input: &[Value]) -> Result<Vec<RequirementRow>, JsError> {
     let mut before = earlier(&input[0])?;
     for (row, change) in before.iter_mut().zip(list(&input[1])) {
         if let Some(status) = change.get("status") {
@@ -274,7 +383,11 @@ fn assign(input: &[Value]) -> Result<Value, JsError> {
             row.owner = Some(text(owner));
         }
     }
-    let milestones: Vec<OwnerCandidate> = list(&input[2])
+    Ok(before)
+}
+
+fn assign(before: &[RequirementRow], milestones: &Value, given: &Value) -> Result<Value, JsError> {
+    let milestones: Vec<OwnerCandidate> = list(milestones)
         .iter()
         .map(|m| OwnerCandidate {
             id: text(field(m, "id")),
@@ -282,13 +395,12 @@ fn assign(input: &[Value]) -> Result<Value, JsError> {
             prompt: m.get("prompt").map(whole),
         })
         .collect();
-    let given = &input[3];
     let options = AssignOptions {
         excluded: given.get("excluded").map(texts).unwrap_or_default(),
         final_id: given.get("finalId").map(text),
         at_ms: to_number(field(given, "atMs")),
     };
-    let result = assign_owners(&before, &milestones, &options)?;
+    let result = assign_owners(before, &milestones, &options)?;
     let strings = |v: &[String]| arr(v, |id| s(id));
     Ok(some([
         ("rows", Some(arr(&result.rows, assigned))),
@@ -345,22 +457,11 @@ fn run(case: &Case) -> Outcome {
                 })
             })
         }
-        "quotes" => earlier(&input[0]).and_then(|before| {
-            let given = &input[3];
-            let options = RowsFromQuotesOptions {
-                gdd_sha256: text(field(given, "gddSha256")),
-                gdd_revision: to_number(field(given, "gddRevision")),
-                source: source(&text(field(given, "source"))),
-            };
-            rows_from_quotes(&whole(&input[1]), &texts(&input[2]), &before, &options).map(|q| {
-                some([
-                    ("added", Some(rows(&q.added))),
-                    ("rejected", Some(rejected(&q.rejected))),
-                ])
-            })
-        }),
-        "add" => add(input),
-        "assign" => assign(input),
+        "quotes" => {
+            earlier(&input[0]).and_then(|before| quotes(&input[1], &input[2], &before, &input[3]))
+        }
+        "add" => earlier(&input[0]).and_then(|before| add(before, &input[1], &input[2], &input[3])),
+        "assign" => changed(input).and_then(|before| assign(&before, &input[2], &input[3])),
         "planned" => Ok(Value::Bool(is_planned_milestone(&text(&input[0])))),
         other => panic!("unknown op {other}"),
     })
@@ -396,4 +497,9 @@ fn named_held_out_rows_cases() {
     if let Some(path) = std::env::var_os("SB_HELD_OUT_ROWS") {
         replay(Path::new(&path));
     }
+}
+
+#[test]
+fn the_independent_checks_rows_cases() {
+    check::replay("W6-ACC2", "rows ", run_stored);
 }

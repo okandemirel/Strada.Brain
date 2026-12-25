@@ -169,7 +169,7 @@ fn replay(name: &str) {
 
 #[test]
 fn requirement_identity_check_cases() {
-    check::replay("b-", |case| {
+    check::replay("W6-ACC1", "b-", |case| {
         run(case).map_or_else(Outcome::from, Outcome::ok)
     });
 }

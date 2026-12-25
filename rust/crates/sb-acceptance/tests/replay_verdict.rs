@@ -1,10 +1,13 @@
 //! Cases recorded from the original (`fixtures/sb-acceptance/W6-ACC2/record-verdict.ts`):
 //! `cases-verdict.json`, and `heldout-verdict.json` of another seed, recorded after the port
-//! matched. `SB_HELD_OUT_VERDICT` names one more.
+//! matched. `SB_HELD_OUT_VERDICT` names one more. The `verdict` cases of `check.json`
+//! are the independent check's.
 
 #![allow(clippy::unwrap_used)]
 
-use std::collections::{HashMap, HashSet};
+mod check;
+
+use std::collections::HashSet;
 use std::path::Path;
 
 use sb_acceptance::campaign::scope_types::*;
@@ -236,7 +239,7 @@ fn green_input(v: &Value) -> GreenInput {
                         },
                     )
                 })
-                .collect::<HashMap<_, _>>()
+                .collect()
         }),
     }
 }
@@ -317,8 +320,24 @@ fn attribution(a: &RunAttribution) -> Value {
     ])
 }
 
+/// The value with `undefined` where the fixture writes it as an object.
+fn given(v: &Value) -> Value {
+    match v {
+        Value::Object(_) if has(v, "$js").is_some_and(|name| text(name) == "undefined") => {
+            Value::Undefined
+        }
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (k.clone(), given(v)))
+                .collect::<Object>(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(given).collect()),
+        other => other.clone(),
+    }
+}
+
 fn ladder(value: &Value) -> Value {
-    match parse_milestone_ladder(value.clone()) {
+    match parse_milestone_ladder(given(value)) {
         Ok(l) => some([(
             "ok",
             Some(some([
@@ -408,4 +427,11 @@ fn recorded_cases_replay_equal() {
     if let Ok(more) = std::env::var("SB_HELD_OUT_VERDICT") {
         replay(Path::new(&more));
     }
+}
+
+#[test]
+fn the_independent_checks_verdict_cases() {
+    std::thread::scope(|scope| {
+        scope.spawn(|| check::replay("W6-ACC2", "verdict ", |case| Outcome::ok(answer(case))));
+    });
 }

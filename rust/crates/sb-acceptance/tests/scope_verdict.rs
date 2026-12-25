@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use sb_acceptance::campaign::scope_types::*;
 use sb_acceptance::campaign::scope_verdict::*;
@@ -140,7 +140,17 @@ fn result(outcome: RowOutcome) -> RowResult {
     }
 }
 
-fn results(list: &[(&str, RowOutcome)]) -> HashMap<String, RowResult> {
+/// `results[rid]`, there or added.
+fn slot<'a>(results: &'a mut Vec<(String, RowResult)>, rid: &str) -> &'a mut RowResult {
+    let at = results.iter().position(|(id, _)| id == rid);
+    let at = at.unwrap_or_else(|| {
+        results.push((rid.to_owned(), result(RowOutcome::Pass)));
+        results.len() - 1
+    });
+    &mut results[at].1
+}
+
+fn results(list: &[(&str, RowOutcome)]) -> Vec<(String, RowResult)> {
     list.iter()
         .map(|(rid, o)| ((*rid).to_owned(), result(*o)))
         .collect()
@@ -396,7 +406,7 @@ fn one_case_per_reason() {
         (with_results(&[("r2", Pass)]), Unmeasurable, "row-not-run"),
         (
             changed(|i| {
-                i.results.insert("r1".into(), other(Pass));
+                *slot(&mut i.results, "r1") = other(Pass);
             }),
             Unmeasurable,
             "row-not-run",
@@ -459,13 +469,10 @@ fn unmeasured_never_reads_as_a_pass() {
     }
     assert!(!is_green(&changed(|i| i.results.clear())));
     assert!(!is_green(&changed(|i| {
-        i.results.insert(
-            "r1".into(),
-            RowResult {
-                revision: OTHER_REV.into(),
-                ..result(Pass)
-            },
-        );
+        *slot(&mut i.results, "r1") = RowResult {
+            revision: OTHER_REV.into(),
+            ..result(Pass)
+        };
     })));
     // An outcome nobody defined has no value here; a reader of stored text gets none.
     assert_eq!(RowOutcome::parse("passed"), None);
@@ -478,7 +485,7 @@ fn unmeasured_never_reads_as_a_pass() {
 fn a_real_red_stays_red() {
     let failing = || {
         let mut r = results(&[("r1", RowOutcome::Fail), ("r2", RowOutcome::Unmeasured)]);
-        r.get_mut("r1").unwrap().detail = s("Expected 57 but was 38");
+        slot(&mut r, "r1").detail = s("Expected 57 but was 38");
         r
     };
     type Change = Box<dyn Fn(&mut GreenInput)>;
@@ -492,7 +499,7 @@ fn a_real_red_stays_red() {
             }
         }),
         Box::new(|i| {
-            i.results.insert("r2".into(), result(RowOutcome::Flaky));
+            *slot(&mut i.results, "r2") = result(RowOutcome::Flaky);
         }),
         Box::new(|i| {
             i.own = vec![row("r1"), with("r2", |r| r.checks.clear())];
@@ -542,8 +549,8 @@ fn a_regression_row_that_fails_is_red_and_names_the_row() {
         r.section_number = Some(s("21.6"));
     });
     let mut given = input_of(vec![row("r1"), row("r2")], vec![g1]);
-    given.results.get_mut("g1").unwrap().outcome = RowOutcome::Fail;
-    given.results.get_mut("g1").unwrap().detail = s("kiln B fired 23 degrees over its rating");
+    slot(&mut given.results, "g1").outcome = RowOutcome::Fail;
+    slot(&mut given.results, "g1").detail = s("kiln B fired 23 degrees over its rating");
     let (state, reasons) = not_green(judge_milestone(&given));
     assert_eq!(state, ReasonClass::Red);
     let reason = reasons
@@ -574,7 +581,7 @@ fn a_regression_row_that_fails_is_red_and_names_the_row() {
     });
     let mut k = input_of(vec![row("r1"), row("r2")], vec![elsewhere]);
     k.sources = vec![source(&["r1", "r2"])];
-    k.results.insert("g2".into(), result(RowOutcome::Fail));
+    *slot(&mut k.results, "g2") = result(RowOutcome::Fail);
     let (_, reasons) = not_green(judge_milestone(&k));
     let found = reasons
         .iter()
@@ -597,6 +604,28 @@ fn a_row_both_owned_and_regressed_is_judged_once() {
         .map(|r| r.code.as_str())
         .collect();
     assert_eq!(of, ["row-failing"]);
+}
+
+/// The judged input is stored with a hash over its text: its maps keep the order they were built in.
+#[test]
+fn the_input_keeps_the_order_of_its_rows() {
+    let rids: Vec<String> = (0..40).rev().map(|n| format!("req-{n:03}")).collect();
+    let mut input = changed(|_| {});
+    input.results = rids
+        .iter()
+        .map(|r| (r.clone(), result(RowOutcome::Pass)))
+        .collect();
+    let told = Unbound {
+        missing_observable: s("the kiln's heat"),
+        told: false,
+    };
+    input.unbound = Some(rids.iter().map(|r| (r.clone(), told.clone())).collect());
+    let input = input.clone();
+    let measured: Vec<String> = input.results.into_iter().map(|(rid, _)| rid).collect();
+    let unbound = input.unbound.unwrap_or_default();
+    let unbound: Vec<String> = unbound.into_iter().map(|(rid, _)| rid).collect();
+    assert_eq!(measured, rids);
+    assert_eq!(unbound, rids);
 }
 
 #[test]
@@ -887,7 +916,7 @@ fn red_reasons(key: TerminalKey) -> Vec<GreenInput> {
     };
     let mut regression = input_of(vec![row("r1"), row("r2")], vec![row("g1")]);
     regression.integrity = Some(held.clone());
-    regression.results.get_mut("g1").unwrap().outcome = RowOutcome::Fail;
+    slot(&mut regression.results, "g1").outcome = RowOutcome::Fail;
     vec![
         with_held(&|i| i.compile.ok = false),
         with_held(&|i| i.tamper = vec![FILE.into()]),
@@ -1343,7 +1372,7 @@ fn feeds_the_judge_a_check_that_no_longer_compiles_is_red() {
     )];
     let two: Vec<ExpectedAcceptanceTest> = expected().into_iter().take(2).collect();
     let a = attribute_run(&given, &two, &before(&["r1"]));
-    let measured: HashMap<String, RowResult> = ["r1", "r2"]
+    let measured: Vec<(String, RowResult)> = ["r1", "r2"]
         .iter()
         .map(|rid| {
             let t = a.get(&name_of(rid)).unwrap();
