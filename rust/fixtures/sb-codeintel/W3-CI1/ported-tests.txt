@@ -130,11 +130,11 @@ skips control flow keywords	csharp_parser_test::skips_control_flow_keywords
 extracts method with no parameters	csharp_parser_test::extracts_method_with_no_parameters
 returns true for matching base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
 returns false for non-matching base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
-strips generic arguments from base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+strips generic arguments from base class	csharp_parser_test::strips_generic_arguments_from_base_class
 returns false when no base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
 returns true for matching interface	left out with inheritsFrom / implementsInterface / usings (read by nobody)
 returns false for non-matching interface	left out with inheritsFrom / implementsInterface / usings (read by nobody)
-strips generic arguments	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+strips generic arguments	csharp_parser_test::strips_generic_arguments
 returns false for empty interfaces	left out with inheritsFrom / implementsInterface / usings (read by nobody)
 a 1 MB generated class with tens of thousands of fields	csharp_parser_test::a_1_mb_generated_class_with_tens_of_thousands_of_fields
 malformed input: initializers with no semicolon, unclosed brackets, blank runs	csharp_parser_test::malformed_input_initializers_brackets_blank_runs

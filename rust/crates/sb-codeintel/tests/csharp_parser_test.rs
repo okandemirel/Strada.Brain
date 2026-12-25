@@ -238,6 +238,19 @@ fn malformed_input_initializers_brackets_blank_runs() {
     assert!(took < Duration::from_secs(3), "{took:?}");
 }
 
+// Asked through `inheritsFrom` and `implementsInterface` in the original, which are left out.
+#[test]
+fn strips_generic_arguments_from_base_class() {
+    let base = strip_generic_args(&JsString::from("EntityMediator<PlayerView>"));
+    assert_eq!(text(&base), "EntityMediator");
+}
+
+#[test]
+fn strips_generic_arguments() {
+    let interface = strip_generic_args(&JsString::from("IService<Player>"));
+    assert_eq!(text(&interface), "IService");
+}
+
 #[test]
 fn a_multi_line_initializer_and_parameter_list_still_parse() {
     let code = [
