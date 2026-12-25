@@ -1,0 +1,38 @@
+[package]
+name = "sb-workspace"
+description = "Lease parts, change review, undo and publication"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The stand-ins the crate's own tests use. No product build enables it.
+test-hooks = []
+
+[dependencies]
+async-trait = "0.1"
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-proc = { path = "../sb-proc" }
+sb-rt.workspace = true
+sb-security = { path = "../sb-security" }
+sb-values.workspace = true
+sb-verify = { path = "../sb-verify" }
+
+getrandom.workspace = true
+hashlink.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+sb-workspace = { path = ".", features = ["test-hooks"] }
+sb-replay.workspace = true
+
+[lints]
+workspace = true

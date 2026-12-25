@@ -1,0 +1,122 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/agents/multi/capture-retention.test.ts
+keeps the newest entries and reports what it removed	capture_retention::keeps_the_newest_entries_and_reports_what_it_removed
+does nothing below the limit and without a Recordings/ directory	capture_retention::does_nothing_below_the_limit_and_without_a_recordings_directory
+never prunes an entry without the lease marker — Recordings/ is also the user's Recorder folder	capture_retention::never_prunes_an_entry_without_the_lease_marker
+
+# src/agents/multi/derived-build-output.test.ts
+counts what a compiler puts in bin/ and obj/	derived_build_output::counts_what_a_compiler_puts_in_bin_and_obj
+does not count a directory that merely shares the name	derived_build_output::does_not_count_a_directory_that_merely_shares_the_name
+a deliberately authored AssemblyInfo.cs in the game's own obj/ folder is authored	derived_build_output::a_deliberately_authored_assembly_info_in_the_games_own_obj_folder_is_authored
+and no C#/VB/F# source directly under obj/ is claimed by the intermediate-name list	derived_build_output::no_source_directly_under_obj_is_claimed_by_the_intermediate_name_list
+an AssemblyInfo.cs outside any obj/ is authored wherever it lives	derived_build_output::an_assembly_info_outside_any_obj_is_authored_wherever_it_lives
+reads both path separators, so a Windows lease is judged the same way	derived_build_output::reads_both_path_separators
+
+# src/agents/multi/kept-lease.test.ts
+drops the engine cache and keeps the unpublished work	kept_lease::drops_the_engine_cache_and_keeps_the_unpublished_work
+drops what the default copy-exclude list names when none is given	kept_lease::drops_what_the_default_copy_exclude_list_names_when_none_is_given
+drops nothing while a Unity editor may hold the lease open	kept_lease::drops_nothing_while_a_unity_editor_may_hold_the_lease_open
+never follows a symlink out of the lease	kept_lease::never_follows_a_symlink_out_of_the_lease
+ignores a name that is not a single path segment	kept_lease::ignores_a_name_that_is_not_a_single_path_segment
+touches nothing outside its lease root	kept_lease::touches_nothing_outside_its_lease_root
+still publishes the work, and reports no deletion, in %s	left: both rows commit a shed lease through the lease manager, which is W4-WS2; shedKeptLease itself is covered above
+
+# src/agents/multi/lease-code-index.test.ts
+# The lease manager, file tools, generators and pipeline are later units: each case calls the point as they do, against a fake index.
+a .cs file a lease publishes is in the root run's code_search right after commit(), under the checkout's path	lease_code_index::a_cs_file_a_lease_publishes_is_in_the_index_under_the_checkouts_path
+what a lease does not publish never enters the index: a conflict, a refused file, a lease released without commit	lease_code_index::what_a_lease_does_not_publish_never_enters_the_index
+a lease that publishes into another lease leaves the index alone; the outer lease's publication brings the file in	lease_code_index::a_lease_that_publishes_into_another_lease_leaves_the_index_alone
+a deletion the commit applied leaves the index; a deletion it left in place keeps the file indexed	lease_code_index::a_deletion_the_commit_applied_leaves_the_index_and_one_left_in_place_stays
+an index update that fails leaves the publication standing and says so in one warning	lease_code_index::an_index_update_that_fails_says_so_in_one_warning
+an undo of a publication takes the index back with the checkout: the added file is gone, the changed one answers with its old content	lease_code_index::an_undo_of_a_publication_takes_the_index_back_with_the_checkout
+a crashed run's lease that the next start salvages is in code_search as soon as the salvage is over	left: the boot salvage is the lease manager (W4-WS2)
+a run's milestone branch merged into the checkout is in code_search as soon as the merge is over (board task #142)	lease_code_index::a_milestone_branch_merged_into_the_checkout_reaches_the_index
+a run without a lease: what file_write writes is in code_search as soon as the tool returns, under the checkout's path	lease_code_index::a_run_without_a_lease_what_file_write_writes_is_indexed_under_the_checkouts_path
+a run without a lease: a file_edit answers with the new content as soon as the tool returns	lease_code_index::a_run_without_a_lease_a_file_edit_answers_with_the_new_content
+a run without a lease: file_rename moves a file in the index, file_delete and file_delete_directory take files out	lease_code_index::a_run_without_a_lease_renames_and_deletes_take_files_out
+a run without a lease: what the strada generators write is in the code index as soon as the tool returns, under the checkout's path	lease_code_index::a_run_without_a_lease_what_the_generators_write_is_indexed
+a run in a lease: what the strada generators write stays out of the index until the lease publishes	lease_code_index::a_run_in_a_lease_what_the_generators_write_waits_for_the_publication
+a run in a lease: its file tools leave the index alone, and the lease's publication brings the files in	lease_code_index::a_run_in_a_lease_its_file_tools_leave_the_index_alone
+a manager with no code index publishes as before and touches no index	lease_code_index::with_no_code_index_nothing_is_touched
+returns after its wait when the index does not answer, says so, and the update still finishes	lease_code_index::returns_after_its_wait_when_the_index_does_not_answer_and_the_update_still_finishes
+is the one the checkout's live lease managers were given; disposing one leaves the other's	lease_code_index::the_checkouts_index_is_the_one_its_live_managers_were_given
+
+# src/agents/multi/system-owned-path.test.ts
+names the folder the plan reserves	system_owned_path::names_the_folder_the_plan_reserves
+a project-relative path inside the folder, the folder itself and its .meta are the system's	system_owned_path::a_relative_path_inside_the_folder_the_folder_and_its_meta_are_the_systems
+however the separators, the case or a detour through .. spell it	system_owned_path::however_the_separators_the_case_or_a_detour_spell_it
+anything else is not, including a lookalike name and a path outside the project	system_owned_path::anything_else_is_not
+an absolute path is judged against the root by both its names (symlinked root)	system_owned_path::an_absolute_path_is_judged_against_the_root_by_both_its_names
+/var and /private/var are one directory (macOS leases)	system_owned_path::var_and_private_var_are_one_directory
+a link inside the project that leads into the folder is the folder	system_owned_path::a_link_inside_the_project_that_leads_into_the_folder_is_the_folder
+without a root, an absolute path is the system's when it runs through the folder	system_owned_path::without_a_root_an_absolute_path_is_judged_by_the_folder_it_runs_through
+a root never makes an absolute path LESS protected: a lease's copy of the folder lives outside the project	system_owned_path::a_root_never_makes_an_absolute_path_less_protected
+declines a check, its .meta and the folder's .meta, where the history rule applies a campaign leftover	system_owned_path::declines_a_check_and_its_meta_where_the_history_rule_applies_a_leftover
+declines a check reached through a symlinked root or a link in the project	system_owned_path::declines_a_check_reached_through_a_symlinked_root_or_a_link
+declines a deletion inside a Strada framework package	system_owned_path::declines_a_deletion_inside_a_strada_framework_package
+
+# src/agents/multi/tree-change-index-tripwire.test.ts
+# The scan is over the Rust sources; writers not ported yet join with their units.
+each function in src/ that takes the project write lock, publishes a lease or validates a write target calls the point, or is listed with its reason	tree_change_index_tripwire::each_function_that_writes_the_project_in_bulk_calls_the_point
+names a new writer that skips the point, and passes one that calls it	tree_change_index_tripwire::names_a_new_writer_that_skips_the_point_and_passes_one_that_calls_it
+
+# src/agents/multi/workspace-change-review.test.ts
+# The lease commit is W4-WS2: `publish` in the Rust file does to the project what it does and hands the review its record.
+records a restore for a file it overwrote and a delete for one it created, with the project's previous bytes preserved	workspace_change_review::records_a_restore_and_a_delete_with_the_previous_bytes_preserved
+records nothing when a commit published nothing	workspace_change_review::records_nothing_when_a_commit_published_nothing
+names every path, what would happen to it, and the commits that would go — and writes nothing	workspace_change_review::names_every_path_and_the_commits_that_would_go_and_writes_nothing
+shows a file a human edited after the run as changed-since, before any undo runs	workspace_change_review::shows_a_file_a_human_edited_after_the_run_as_changed_since
+puts the files, the empty directories and HEAD back exactly as they were before the run	workspace_change_review::puts_the_files_the_empty_directories_and_head_back_exactly
+puts a file the run DELETED back, with its previous bytes	workspace_change_review::puts_a_file_the_run_deleted_back_with_its_previous_bytes
+rolls the whole undo back when one file cannot be put back — the tree is exactly as the undo found it	workspace_change_review::rolls_the_whole_undo_back_when_one_file_cannot_be_put_back
+refuses the whole undo by default and names the file, changing nothing	workspace_change_review::refuses_the_whole_undo_by_default_and_names_the_file
+with onBlocked skip, reverts the rest and keeps the human's version byte for byte	workspace_change_review::with_on_blocked_skip_reverts_the_rest_and_keeps_the_humans_version
+a human deleting the file the run wrote is a decision the undo does not overrule	workspace_change_review::a_human_deleting_the_file_the_run_wrote_is_not_overruled
+a touch or a chmod that changed no byte does not block a legitimate undo	workspace_change_review::a_touch_or_a_chmod_that_changed_no_byte_does_not_block_an_undo
+is changed-since in the preview, and the undo leaves it alone	workspace_change_review::a_same_length_save_in_the_tick_is_changed_since_and_left_alone
+with no hash recorded, an unmoved stamp still proves nothing and the person's bytes stay	workspace_change_review::with_no_hash_recorded_an_unmoved_stamp_still_proves_nothing
+undoes a review the user had already decided to keep — changing your mind is not an error	workspace_change_review::undoes_a_review_the_user_had_already_decided_to_keep
+refuses to move HEAD when something committed after the run, and says which commit it found	workspace_change_review::refuses_to_move_head_when_something_committed_after_the_run
+keeps the version the run published, so an undo is not a second way to lose work	workspace_change_review::keeps_the_version_the_run_published
+lists the reviews a project holds, newest first	workspace_change_review::lists_the_reviews_a_project_holds_newest_first
+refuses an id that tries to walk out of the review root	workspace_change_review::refuses_an_id_that_tries_to_walk_out_of_the_review_root
+keeps the most recent reviews and retires the rest with the copies they hold	workspace_change_review::keeps_the_most_recent_reviews_and_retires_the_rest
+a new commit's record retires the oldest by itself	workspace_change_review::a_new_commits_record_retires_the_oldest_by_itself
+a second undo of the same review never leaves the rejected bytes on disk	workspace_change_review::a_second_undo_of_the_same_review_never_leaves_the_rejected_bytes
+refuses a restore when the file changed between the preview and the write	workspace_change_review::refuses_a_restore_when_the_file_changed_between_the_preview_and_the_write
+does not write while another publisher holds the project write lock, and goes through once it is free	workspace_change_review::does_not_write_while_another_publisher_holds_the_project_write_lock
+holds the project write lock while it writes, so a publisher waits for it	workspace_change_review::holds_the_project_write_lock_while_it_writes
+refuses to delete a file the run created once a person has edited it	workspace_change_review::refuses_to_delete_a_file_the_run_created_once_a_person_has_edited_it
+a target path that climbs out of the project is unrecoverable and nothing is written	workspace_change_review::a_target_path_that_climbs_out_of_the_project_is_unrecoverable
+a previous copy outside the project's change storage is never copied in	workspace_change_review::a_previous_copy_outside_the_change_storage_is_never_copied_in
+a symlinked directory in the tree does not carry an undo outside the project	workspace_change_review::a_symlinked_directory_does_not_carry_an_undo_outside_the_project
+a previous copy that is a link to a file outside the project is refused	workspace_change_review::a_previous_copy_that_is_a_link_outside_the_project_is_refused
+history whose base or head is not an object id is ignored	workspace_change_review::history_whose_base_or_head_is_not_an_object_id_is_ignored
+a legitimate restore from this review's own storage is still read as recoverable	workspace_change_review::a_restore_from_the_reviews_own_storage_is_still_read_as_recoverable
+
+# src/agents/unity-editor-lock.test.ts
+# The orchestrator is W8: each caller here is what it wraps in the lock. That it passes non-editor tools by is its own.
+batch-mode runs on a lease's own project copy queue too — one Unity import at a time	unity_editor_lock::batch_mode_runs_on_a_leases_own_project_copy_queue_too
+a second unity_verify_change waits for the first to finish, then runs	unity_editor_lock::a_second_unity_verify_change_waits_for_the_first_to_finish
+a failing holder releases the editor to the next caller	unity_editor_lock::a_failing_holder_releases_the_editor_to_the_next_caller
+a non-editor tool is not queued behind the editor	unity_editor_lock::a_non_editor_tool_is_not_queued_behind_the_editor
+
+# src/tasks/publication.test.ts
+calls a PARTIAL publication a loss, and names what did not land	publication::calls_a_partial_publication_a_loss_and_names_what_did_not_land
+still calls a total conflict, an unpreserved one and a failed write losses	publication::still_calls_a_total_conflict_an_unpreserved_one_and_a_failed_write_losses
+is silent about a clean publication and only NOTES a declined deletion	publication::is_silent_about_a_clean_publication_and_only_notes_a_declined_deletion
+is disclosed, and the publication stands	publication::a_conflict_on_generated_output_is_disclosed_and_the_publication_stands
+…while a conflict on anything the run AUTHORED is still a loss	publication::a_conflict_on_anything_the_run_authored_is_still_a_loss
+an authored AssemblyInfo.cs in the game's own obj/ folder is a LOSS, not a note	publication::an_authored_assembly_info_in_the_games_own_obj_folder_is_a_loss
+…and the same file where the compiler really writes it is disclosed, not lost	publication::the_same_file_where_the_compiler_writes_it_is_disclosed_not_lost
+and a generated file that could not even be preserved is still a loss	publication::a_generated_file_that_could_not_be_preserved_is_still_a_loss
+is disclosed, not counted as work that was lost	publication::a_conflict_on_the_runs_own_recording_is_disclosed
+still fails on authored work that conflicted beside it	publication::still_fails_on_authored_work_that_conflicted_beside_a_recording
+keeps a hand-written file under Recordings as authored work	publication::keeps_a_hand_written_file_under_recordings_as_authored_work
+is the run's own recording, whatever the recorder named the file	publication::a_file_in_a_claimed_directory_is_the_runs_own_recording
+is still lost work beside authored code that conflicted	publication::is_still_lost_work_beside_authored_code_that_conflicted
+is lost work with %s	publication::is_lost_work_without_a_marker_of_its_own
+needs the marker in the file's own directory, not one above it	publication::needs_the_marker_in_the_files_own_directory
+never reads a marker outside Recordings/	publication::never_reads_a_marker_outside_recordings

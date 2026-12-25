@@ -1,0 +1,218 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. Where the original fakes the driver or the database, the
+counterpart reaches the same behaviour on a real database. `should contain indexes` keeps the memories
+index; the patterns index goes with W5-06, as does the patterns statement of `should prepare all expected statements`.
+
+# src/memory/text-index.test.ts
+splits on non-alphanumeric and lowercases	text_index_test::splits_on_non_alphanumeric_and_lowercases
+filters stop words	text_index_test::filters_stop_words
+filters single-character terms	text_index_test::filters_single_character_terms
+handles C# code snippets	text_index_test::handles_c_code_snippets
+returns empty array for empty input	text_index_test::returns_empty_array_for_empty_input
+normalizes term frequencies by max frequency	text_index_test::normalizes_term_frequencies_by_max_frequency
+handles single term	text_index_test::handles_single_term
+handles empty array	text_index_test::handles_empty_array
+returns 1 for identical vectors	text_index_test::returns_1_for_identical_vectors
+returns 0 for orthogonal vectors	text_index_test::returns_0_for_orthogonal_vectors
+returns value between 0 and 1 for partial overlap	text_index_test::returns_value_between_0_and_1_for_partial_overlap
+handles empty vectors	text_index_test::handles_empty_vectors
+tracks document frequency	text_index_test::tracks_document_frequency	(count read from serialize())
+computes TF-IDF with higher weight for rare terms	text_index_test::computes_tf_idf_with_higher_weight_for_rare_terms
+removeDocument decrements frequency	text_index_test::remove_document_decrements_frequency	(count read from serialize())
+rebuild recreates index from documents	text_index_test::rebuild_recreates_index_from_documents	(on addDocument, which rebuild calls for each document)
+serializes and deserializes	text_index_test::serializes_and_deserializes	(count read from serialize())
+handles empty corpus	text_index_test::handles_empty_corpus
+computeTF gives a finite frequency for 'constructor'	text_index_test::compute_tf_gives_a_finite_frequency_for_constructor
+cosineSimilarity ignores inherited keys on plain records	text_index_test::cosine_similarity_ignores_inherited_keys_on_plain_records
+scores a document containing 'constructor' against a query that shares terms	text_index_test::scores_a_document_containing_constructor_against_a_query_that_shares_terms
+a query of only 'constructor' matches the document that contains it	text_index_test::a_query_of_only_constructor_matches_the_document_that_contains_it
+document frequency for 'constructor' survives serialize/deserialize as a number	text_index_test::document_frequency_for_constructor_survives_serialize_deserialize_as_a_number
+
+# src/memory/retrieval-filters.test.ts
+reads chatId from mode:'chat' options and types from mode:'type' options	retrieval_filters_test::reads_chat_id_from_mode_chat_options_and_types_from_mode_type_options
+reads the flat UnifiedMemoryQuery fields (chatId/type/tier/domain/minImportance/scope)	retrieval_filters_test::reads_the_flat_unified_memory_query_fields_chat_id_type_tier_domain_min_importance_scope
+applies chatId / type / tier / domain exactly as the vector path did	retrieval_filters_test::applies_chat_id_type_tier_domain_exactly_as_the_vector_path_did
+applies minImportance, expiry, tags, importance, archived and time range	retrieval_filters_test::applies_min_importance_expiry_tags_importance_archived_and_time_range
+excludes entries carrying a different chatId / userId / projectId	retrieval_filters_test::excludes_entries_carrying_a_different_chat_id_user_id_project_id
+keeps entries with no userId/projectId and reads identity from metadata	retrieval_filters_test::keeps_entries_with_no_user_id_project_id_and_reads_identity_from_metadata
+no scope keeps today's behaviour	retrieval_filters_test::no_scope_keeps_todays_behaviour
+an entry with chatId 'default' or missing is NOT returned to a scoped chat	retrieval_filters_test::an_entry_with_chat_id_default_or_missing_is_not_returned_to_a_scoped_chat
+it is returned when no scope is given, when the scope names no chat, or when the scope's chatId is 'default'	retrieval_filters_test::it_is_returned_when_no_scope_is_given_when_the_scope_names_no_chat_or_when_the_scopes_chat_id_is_default
+an explicitly shared entry (shared: true or metadata.shared) crosses chats	retrieval_filters_test::an_explicitly_shared_entry_shared_true_or_metadata_shared_crosses_chats
+an owned entry still matches its own chat and no other	retrieval_filters_test::an_owned_entry_still_matches_its_own_chat_and_no_other
+is excluded from an unfiltered or personally-scoped retrieval	retrieval_filters_test::is_excluded_from_an_unfiltered_or_personally_scoped_retrieval
+is returned when asked for by type or when the scope names its project	retrieval_filters_test::is_returned_when_asked_for_by_type_or_when_the_scope_names_its_project
+a shared note with a different userId is excluded from that user's scope	retrieval_filters_test::a_shared_note_with_a_different_user_id_is_excluded_from_that_users_scope
+a shared note with a different projectId is excluded from that project's scope	retrieval_filters_test::a_shared_note_with_a_different_project_id_is_excluded_from_that_projects_scope
+the share still bypasses the chat comparison for the same user and project	retrieval_filters_test::the_share_still_bypasses_the_chat_comparison_for_the_same_user_and_project
+is returned to the same person in another chat	retrieval_filters_test::is_returned_to_the_same_person_in_another_chat
+is never returned to another person, in its own chat or any other	retrieval_filters_test::is_never_returned_to_another_person_in_its_own_chat_or_any_other
+a scope that names no person still falls back to the chat	retrieval_filters_test::a_scope_that_names_no_person_still_falls_back_to_the_chat
+a memory that names no person stays its chat's, whoever asks	retrieval_filters_test::a_memory_that_names_no_person_stays_its_chats_whoever_asks
+the project comparison still applies to the person's own memory	retrieval_filters_test::the_project_comparison_still_applies_to_the_persons_own_memory
+
+# src/memory/unified/agentdb-sqlite.test.ts
+should round-trip a float32 vector through buffer serialization	agentdb_sqlite_test::should_round_trip_a_float32_vector_through_buffer_serialization
+should handle empty vectors	agentdb_sqlite_test::should_handle_empty_vectors
+should handle negative values	agentdb_sqlite_test::should_handle_negative_values
+should preserve high-dimensional vectors	agentdb_sqlite_test::should_preserve_high_dimensional_vectors
+should set sqliteDb on context after successful init	agentdb_sqlite_test::should_set_sqlite_db_on_context_after_successful_init
+should execute the schema SQL	agentdb_sqlite_test::should_execute_the_schema_sql
+should prepare all expected statements	agentdb_sqlite_test::should_prepare_all_expected_statements
+should fall back to in-memory DB when file-based fails	agentdb_sqlite_test::should_fall_back_to_in_memory_db_when_file_based_fails
+records a failed integrity verdict on the context instead of discarding it	agentdb_sqlite_test::records_a_failed_integrity_verdict_on_the_context_instead_of_discarding_it
+records a passed integrity verdict as not failed	agentdb_sqlite_test::records_a_passed_integrity_verdict_as_not_failed
+should set sqliteInitFailed when both file and memory fail	agentdb_sqlite_test::should_set_sqlite_init_failed_when_both_file_and_memory_fail
+should close the database and clear statements	agentdb_sqlite_test::should_close_the_database_and_clear_statements
+should handle close errors gracefully	agentdb_sqlite_test::should_handle_close_errors_gracefully
+should be safe to call when sqliteDb is null	agentdb_sqlite_test::should_be_safe_to_call_when_sqlite_db_is_null
+should do nothing when sqliteDb is null	agentdb_sqlite_test::should_do_nothing_when_sqlite_db_is_null
+should do nothing when upsertMemory statement is missing	agentdb_sqlite_test::should_do_nothing_when_upsert_memory_statement_is_missing
+should call the upsertMemory statement with entry data	agentdb_sqlite_test::should_call_the_upsert_memory_statement_with_entry_data
+should serialize embedding to buffer when present	agentdb_sqlite_test::should_serialize_embedding_to_buffer_when_present
+should pass null for embedding when not present	agentdb_sqlite_test::should_pass_null_for_embedding_when_not_present
+throws when statement.run fails so callers can roll back in-memory indexes	agentdb_sqlite_test::throws_when_statement_run_fails_so_callers_can_roll_back_in_memory_indexes
+should do nothing when sqliteDb is null	agentdb_sqlite_test::persist_decayed_entries_should_do_nothing_when_sqlite_db_is_null
+should write only the score and decayedAt of the given entries, to memory_decay	agentdb_sqlite_test::should_write_only_the_score_and_decayed_at_of_the_given_entries_to_memory_decay
+should not throw when transaction fails	agentdb_sqlite_test::should_not_throw_when_transaction_fails
+should do nothing when sqliteDb is null	agentdb_sqlite_test::remove_persisted_entry_should_do_nothing_when_sqlite_db_is_null
+should call deleteMemory statement with the entry id	agentdb_sqlite_test::should_call_delete_memory_statement_with_the_entry_id
+should not throw when deletion fails	agentdb_sqlite_test::should_not_throw_when_deletion_fails
+should do nothing when sqliteDb is null	agentdb_sqlite_test::save_all_entries_should_do_nothing_when_sqlite_db_is_null
+should persist all entries in a single transaction	agentdb_sqlite_test::should_persist_all_entries_in_a_single_transaction
+should do nothing when sqliteDb is null	agentdb_sqlite_test::load_should_do_nothing_when_sqlite_db_is_null
+should load rows from SQLite into entries map	agentdb_sqlite_test::should_load_rows_from_sqlite_into_entries_map
+should skip corrupted rows silently	agentdb_sqlite_test::should_skip_corrupted_rows_silently
+should deserialize embedding from buffer	agentdb_sqlite_test::should_deserialize_embedding_from_buffer
+should serialize entry fields into statement.run arguments	agentdb_sqlite_test::should_serialize_entry_fields_into_statement_run_arguments
+should contain CREATE TABLE for memories	agentdb_sqlite_test::should_contain_create_table_for_memories
+should contain CREATE TABLE for patterns	left (W5-06): the patterns table is left out
+should contain CREATE TABLE for migration_markers	agentdb_sqlite_test::should_contain_create_table_for_migration_markers
+should contain indexes	agentdb_sqlite_test::should_contain_indexes
+
+# src/memory/unified/agentdb-vector.test.ts
+should convert a memory entry to VectorEntry format	agentdb_vector_test::should_convert_a_memory_entry_to_vector_entry_format
+should use 'memory' as filePath when chatId is not provided	agentdb_vector_test::should_use_memory_as_file_path_when_chat_id_is_not_provided
+should set chunk kind to 'class' and language to 'typescript'	agentdb_vector_test::should_set_chunk_kind_to_class_and_language_to_typescript
+should use hash-based fallback when no provider is configured	agentdb_vector_test::should_use_hash_based_fallback_when_no_provider_is_configured	(on embedWithProvenance, which generateEmbedding hands the text to)
+should use embedding provider when available	agentdb_vector_test::should_use_embedding_provider_when_available	(on embedWithProvenance, which generateEmbedding hands the text to)
+should fall back to hash when provider fails	agentdb_vector_test::should_fall_back_to_hash_when_provider_fails	(on embedWithProvenance, which generateEmbedding hands the text to)
+should produce all-positive components from hash fallback	agentdb_vector_test::should_produce_all_positive_components_from_hash_fallback	(on embedWithProvenance, which generateEmbedding hands the text to)
+should produce different embeddings for different texts	agentdb_vector_test::should_produce_different_embeddings_for_different_texts	(on embedWithProvenance, which generateEmbedding hands the text to)
+should handle empty text	agentdb_vector_test::should_handle_empty_text	(on embedWithProvenance, which generateEmbedding hands the text to)
+should return true for all-positive low-variance embeddings	agentdb_vector_test::should_return_true_for_all_positive_low_variance_embeddings
+should return false for embeddings with negative components	agentdb_vector_test::should_return_false_for_embeddings_with_negative_components
+should return false for all-positive high-variance embeddings	agentdb_vector_test::should_return_false_for_all_positive_high_variance_embeddings
+should return false for empty embeddings	agentdb_vector_test::should_return_false_for_empty_embeddings
+should return false for null/undefined embeddings	agentdb_vector_test::should_return_false_for_null_undefined_embeddings
+should detect hash-based embeddings from generateEmbedding	agentdb_vector_test::should_detect_hash_based_embeddings_from_generate_embedding
+should do nothing when hnswStore is not present	left (W5-18): calls detectAndHandleDimensionMismatch, which is left out
+should do nothing when dimensions match	left (W5-18): calls detectAndHandleDimensionMismatch, which is left out
+should do nothing when index is empty	left (W5-18): calls detectAndHandleDimensionMismatch, which is left out
+should skip rebuild when no embedding provider is available	left (W5-18): calls detectAndHandleDimensionMismatch, which is left out
+should handle missing getHNSWStats method gracefully	left (W5-18): calls detectAndHandleDimensionMismatch, which is left out
+should handle errors gracefully	left (W5-18): calls detectAndHandleDimensionMismatch, which is left out
+re-embeds a hash-based entry even when the migration marker already exists	agentdb_vector_test::re_embeds_a_hash_based_entry_even_when_the_migration_marker_already_exists
+should return early if no embedding provider is configured	agentdb_vector_test::should_return_early_if_no_embedding_provider_is_configured
+should return early if sqliteDb is not available	agentdb_vector_test::should_return_early_if_sqlite_db_is_not_available
+should skip entries that already carry the current provider's provenance	agentdb_vector_test::should_skip_entries_that_already_carry_the_current_providers_provenance
+should set migration marker when all entries are processed without persist failures	agentdb_vector_test::should_set_migration_marker_when_all_entries_are_processed_without_persist_failures
+stamps provider vectors with the provider id	agentdb_vector_test::stamps_provider_vectors_with_the_provider_id
+defaults to 'provider' when the provider has no id	agentdb_vector_test::defaults_to_provider_when_the_provider_has_no_id
+a provider failure yields a 'histogram' vector that cannot enter the provider index	agentdb_vector_test::a_provider_failure_yields_a_histogram_vector_that_cannot_enter_the_provider_index
+with no provider the index is a histogram index and histogram vectors enter it	agentdb_vector_test::with_no_provider_the_index_is_a_histogram_index_and_histogram_vectors_enter_it
+infers 'histogram' for hash-shaped legacy rows and 'unknown' otherwise — never the current provider (round 6 #18)	agentdb_vector_test::infers_histogram_for_hash_shaped_legacy_rows_and_unknown_otherwise_never_the_current_provider_round_6_18
+an unknown vector cannot enter the provider index	agentdb_vector_test::an_unknown_vector_cannot_enter_the_provider_index
+needsReEmbedding names histogram, unknown and foreign-provider vectors; a current-provider vector needs nothing	agentdb_vector_test::needs_re_embedding_names_histogram_unknown_and_foreign_provider_vectors_a_current_provider_vector_needs_nothing
+reEmbedHashEntries re-embeds unknown and foreign vectors with the current provider and stamps its id	agentdb_vector_test::re_embed_hash_entries_re_embeds_unknown_and_foreign_vectors_with_the_current_provider_and_stamps_its_id
+a row deleted while its embedding was in flight is neither persisted nor indexed	agentdb_vector_test::a_row_deleted_while_its_embedding_was_in_flight_is_neither_persisted_nor_indexed
+a delete that takes the write mutex before the HNSW upsert wins: the row is not indexed	agentdb_vector_test::a_delete_that_takes_the_write_mutex_before_the_hnsw_upsert_wins_the_row_is_not_indexed
+isStillLive: same object, version and content; a replaced or rewritten row is not live	agentdb_vector_test::is_still_live_same_object_version_and_content_a_replaced_or_rewritten_row_is_not_live
+sends chunks of RE_EMBED_BATCH_SIZE and never calls the single-text provider	agentdb_vector_test::sends_chunks_of_re_embed_batch_size_and_never_calls_the_single_text_provider
+a failing or short batch falls back to one call per row for that chunk	agentdb_vector_test::a_failing_or_short_batch_falls_back_to_one_call_per_row_for_that_chunk
+
+# src/memory/unified/consolidation-engine.test.ts
+should construct without errors	consolidation_engine_test::should_construct_without_errors
+should mark orphan 'pending' log rows as 'failed' on startup	consolidation_engine_test::should_mark_orphan_pending_log_rows_as_failed_on_startup
+should always exempt the 'instinct' domain	consolidation_engine_test::should_always_exempt_the_instinct_domain
+should merge provided exemptDomains with 'instinct'	consolidation_engine_test::should_merge_provided_exempt_domains_with_instinct
+should return empty array when no eligible entries exist	consolidation_engine_test::should_return_empty_array_when_no_eligible_entries_exist
+should not cluster entries from different tiers	consolidation_engine_test::should_not_cluster_entries_from_different_tiers
+should skip entries without embeddings	consolidation_engine_test::should_skip_entries_without_embeddings
+should respect minAgeMs — skip too-new entries	consolidation_engine_test::should_respect_min_age_ms_skip_too_new_entries
+should respect maxDepth — skip deeply consolidated entries	consolidation_engine_test::should_respect_max_depth_skip_deeply_consolidated_entries
+should form clusters when neighbors exceed threshold and minClusterSize	consolidation_engine_test::should_form_clusters_when_neighbors_exceed_threshold_and_min_cluster_size
+does not cluster on %s vectors even above the threshold	consolidation_engine_test::does_not_cluster_on_s_vectors_even_above_the_threshold
+should not form cluster below minClusterSize	consolidation_engine_test::should_not_form_cluster_below_min_cluster_size
+should sort clusters by highest avgSimilarity first	consolidation_engine_test::should_sort_clusters_by_highest_avg_similarity_first
+should return skipped when no clusters found	consolidation_engine_test::should_return_skipped_when_no_clusters_found
+should emit consolidation:started event	consolidation_engine_test::should_emit_consolidation_started_event
+should return interrupted when signal is aborted before processing	consolidation_engine_test::should_return_interrupted_when_signal_is_aborted_before_processing
+should continue processing remaining clusters after one fails	consolidation_engine_test::should_continue_processing_remaining_clusters_after_one_fails
+does not resurrect a member deleted while the summary was being generated (MEM-16)	consolidation_engine_test::does_not_resurrect_a_member_deleted_while_the_summary_was_being_generated_mem_16
+does not consolidate a member rewritten while the summary was being generated (MEM-16)	consolidation_engine_test::does_not_consolidate_a_member_rewritten_while_the_summary_was_being_generated_mem_16
+should create summary entry and remove original entries from memory	consolidation_engine_test::should_create_summary_entry_and_remove_original_entries_from_memory
+should call HNSW remove on originals and upsert for summary	consolidation_engine_test::should_call_hnsw_remove_on_originals_and_upsert_for_summary
+should use HNSW write mutex when provided	consolidation_engine_test::should_use_hnsw_write_mutex_when_provided
+should track consolidation depth correctly	consolidation_engine_test::should_track_consolidation_depth_correctly
+should rollback SQLite on HNSW failure and re-throw (production path, asserts SQL state)	consolidation_engine_test::should_rollback_sqlite_on_hnsw_failure_and_re_throw_production_path_asserts_sql_state
+should write 'pending' log intent BEFORE mutating memories (two-phase commit)	consolidation_engine_test::should_write_pending_log_intent_before_mutating_memories_two_phase_commit
+should preserve FIFO ordering under writeMutex with concurrent storeEntry + consolidation	consolidation_engine_test::should_preserve_fifo_ordering_under_write_mutex_with_concurrent_store_entry_consolidation
+should preserve the highest importanceScore from members	consolidation_engine_test::should_preserve_the_highest_importance_score_from_members
+should return empty clusters and zero cost when nothing to consolidate	consolidation_engine_test::should_return_empty_clusters_and_zero_cost_when_nothing_to_consolidate
+should estimate cost based on content length	consolidation_engine_test::should_estimate_cost_based_on_content_length
+should not modify entries during preview	consolidation_engine_test::should_not_modify_entries_during_preview
+should reject if log entry not found	consolidation_engine_test::should_reject_if_log_entry_not_found
+should reject if log entry status is not 'completed'	consolidation_engine_test::should_reject_if_log_entry_status_is_not_completed
+awaits the HNSW restore before resolving (no fire-and-forget)	consolidation_engine_test::awaits_the_hnsw_restore_before_resolving_no_fire_and_forget
+should return per-tier breakdown and lifetime totals	consolidation_engine_test::should_return_per_tier_breakdown_and_lifetime_totals
+should count entries per tier correctly	consolidation_engine_test::should_count_entries_per_tier_correctly
+processCluster upserts the summary with chunk.id === entry id and the summary content	consolidation_engine_test::process_cluster_upserts_the_summary_with_chunk_id_entry_id_and_the_summary_content
+undo re-adds originals with chunk.id === entry id and the restored content	consolidation_engine_test::undo_re_adds_originals_with_chunk_id_entry_id_and_the_restored_content
+processCluster removes member terms and adds summary terms, keeping docCount === entries.size	consolidation_engine_test::process_cluster_removes_member_terms_and_adds_summary_terms_keeping_doc_count_entries_size
+undo removes the summary terms and re-registers the restored originals	consolidation_engine_test::undo_removes_the_summary_terms_and_re_registers_the_restored_originals
+warns at construction when no textIndex is supplied — a skipped mirror must not look like a mirrored one	consolidation_engine_test::warns_at_construction_when_no_text_index_is_supplied_a_skipped_mirror_must_not_look_like_a_mirrored_one
+summaryOwnership: a single-chat cluster keeps its chat; unowned stays unowned; a cross-owner list is never shared	consolidation_engine_test::summary_ownership_a_single_chat_cluster_keeps_its_chat_unowned_stays_unowned_a_cross_owner_list_is_never_shared
+a cluster spanning two chats is not consolidated at all — neither chat's memory is published (finding 17)	consolidation_engine_test::a_cluster_spanning_two_chats_is_not_consolidated_at_all_neither_chats_memory_is_published_finding_17
+a cluster owned by one chat stays that chat's memory (not shared)	consolidation_engine_test::a_cluster_owned_by_one_chat_stays_that_chats_memory_not_shared
+summaryOwnership keeps a mixed-owner summary private and preserves userId/projectId	consolidation_engine_test::summary_ownership_keeps_a_mixed_owner_summary_private_and_preserves_user_id_project_id
+a mixed-owner summary does not match an unrelated third person's scoped search	consolidation_engine_test::a_mixed_owner_summary_does_not_match_an_unrelated_third_persons_scoped_search
+ownershipKey separates owners and joins identical ones	consolidation_engine_test::ownership_key_separates_owners_and_joins_identical_ones
+a private chat named like the shared sentinel is not the shared partition (round 9 #9)	consolidation_engine_test::a_private_chat_named_like_the_shared_sentinel_is_not_the_shared_partition_round_9_9
+findClusters never puts two owners in one cluster	consolidation_engine_test::find_clusters_never_puts_two_owners_in_one_cluster
+processCluster refuses a mixed-owner cluster: nothing summarized, both rows left live	consolidation_engine_test::process_cluster_refuses_a_mixed_owner_cluster_nothing_summarized_both_rows_left_live
+two owners produce two single-owner clusters, no member lost	consolidation_engine_test::two_owners_produce_two_single_owner_clusters_no_member_lost
+a single-owner cluster still consolidates and the summary keeps the owner (memory + SQLite row)	consolidation_engine_test::a_single_owner_cluster_still_consolidates_and_the_summary_keeps_the_owner_memory_sqlite_row
+a summary of explicitly shared rows stays shared	consolidation_engine_test::a_summary_of_explicitly_shared_rows_stays_shared
+undo restores the owner it soft-deleted, so a restored row is not an unowned match for everybody	consolidation_engine_test::undo_restores_the_owner_it_soft_deleted_so_a_restored_row_is_not_an_unowned_match_for_everybody
+
+# src/memory/unified/task-execution-store.test.ts
+stores session summaries separately from execution recovery state	task_execution_store_test::stores_session_summaries_separately_from_execution_recovery_state
+merges execution snapshots without overwriting session summaries	task_execution_store_test::merges_execution_snapshots_without_overwriting_session_summaries
+stores summaries and snapshots with secrets redacted (MEM-21)	task_execution_store_test::stores_summaries_and_snapshots_with_secrets_redacted_mem_21
+
+# src/memory/unified/user-profile-store.test.ts
+returns null for unknown chatId	user_profile_store_test::returns_null_for_unknown_chat_id
+returns full profile after upsert	user_profile_store_test::returns_full_profile_after_upsert
+creates new profile with defaults	user_profile_store_test::creates_new_profile_with_defaults
+creates new profile with provided values	user_profile_store_test::creates_new_profile_with_provided_values
+updates existing profile without overwriting unrelated fields (COALESCE)	user_profile_store_test::updates_existing_profile_without_overwriting_unrelated_fields_coalesce
+preserves firstSeenAt on update but refreshes lastSeenAt	user_profile_store_test::preserves_first_seen_at_on_update_but_refreshes_last_seen_at
+persists persona and is retrievable	user_profile_store_test::persists_persona_and_is_retrievable
+auto-creates profile if not exists	user_profile_store_test::set_active_persona_auto_creates_profile_if_not_exists
+stores summary string and topics array	user_profile_store_test::stores_summary_string_and_topics_array
+auto-creates profile if not exists	user_profile_store_test::update_context_summary_auto_creates_profile_if_not_exists
+overwrites previous summary and topics	user_profile_store_test::overwrites_previous_summary_and_topics
+updates lastSeenAt timestamp	user_profile_store_test::updates_last_seen_at_timestamp
+auto-creates profile if not exists	user_profile_store_test::touch_last_seen_auto_creates_profile_if_not_exists
+hydrates autonomous mode for a new identity when defaults are enabled	user_profile_store_test::hydrates_autonomous_mode_for_a_new_identity_when_defaults_are_enabled
+does not override an explicit disabled autonomy preference	user_profile_store_test::does_not_override_an_explicit_disabled_autonomy_preference
+preserves an explicit enabled autonomy preference and expiry	user_profile_store_test::preserves_an_explicit_enabled_autonomy_preference_and_expiry
+should link and resolve identity across channels	user_profile_store_test::should_link_and_resolve_identity_across_channels
+should return null for unknown channel identity	user_profile_store_test::should_return_null_for_unknown_channel_identity
+should return all linked identities for a unified user	user_profile_store_test::should_return_all_linked_identities_for_a_unified_user
+should confirm an identity link	user_profile_store_test::should_confirm_an_identity_link
+should enforce unique channel+user constraint	user_profile_store_test::should_enforce_unique_channel_user_constraint
+stores and retrieves complex preferences object	user_profile_store_test::stores_and_retrieves_complex_preferences_object
+handles empty preferences object	user_profile_store_test::handles_empty_preferences_object
+handles empty topics array	user_profile_store_test::handles_empty_topics_array
