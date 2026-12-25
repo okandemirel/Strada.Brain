@@ -10,6 +10,11 @@ export function heldout(seed: number): Case[] {
   // Some steps run straight into the next, where the order of what settles shows.
   const at = <T extends object>(step: T) => (next() < 0.4 ? { ...step, now: true } : step);
   const D = (steps: unknown[][]) => steps.map((s) => at({ do: s }));
+  type Step = { do: unknown[]; now?: boolean };
+  const apart = (steps: Step[], events: string[]) => {
+    const own = (step?: Step) => events.includes(step?.do[0] as string);
+    return steps.map((step, k) => (own(step) || own(steps[k + 1]) ? { do: step.do } : step));
+  };
   const words = () => many(int(30), () => pick(["a", "bb", "ccccccccc", " ", " ", "\n", "\n\n", "\t", "😀", "é", "*", "_", "`", ".", "-", "\u00a0"])).join("");
   const cases: Case[] = [];
   const add = (op: string, input: unknown) => cases.push([`${op} ${cases.length}`, op, input]);
@@ -133,10 +138,14 @@ export function heldout(seed: number): Case[] {
 
   for (let i = 0; i < 40; i++) {
     const lines = ["hi", "", " ", "exit", "/quit", "/feedback up", "/feedback", "👍", "👎", "1", "2", "3", "yes", "boom", "slow1", "slow2", "0", "1.5", " 2 "];
+    const listener = next() < 0.2;
+    const react = next() < 0.2;
     add("cli", {
-      ...(next() < 0.2 ? { listener: true } : {}),
-      ...(next() < 0.2 ? { react: false } : {}),
-      steps: D([
+      ...(listener ? { listener: true } : {}),
+      ...(react ? { react: false } : {}),
+      // What the terminal says arrives in a turn of its own: nothing runs straight into or out
+      // of it.
+      steps: apart(D([
         ["connect"],
         ...many(6 + int(14), () =>
           pick<() => unknown[]>([
@@ -152,7 +161,7 @@ export function heldout(seed: number): Case[] {
             () => [pick(["start", "update", "finalize"]), pick(["", "ab", "abcd", "xyz"])],
           ])(),
         ),
-      ]),
+      ]), ["line", "close"]),
     });
   }
 
@@ -187,13 +196,12 @@ export function heldout(seed: number): Case[] {
       );
     }
     steps.push(["disconnect"]);
-    // An update arrives in a turn of its own: nothing runs straight into or out of a push.
-    const alone = steps.map((step, k) => step[0] === "push" || steps[k + 1]?.[0] === "push");
     const fail = () => pick([null, null, null, { ok: false, error_code: 400, description: "Bad Request: x" }, "netfail"]);
     add("telegram", {
       rate: pick([undefined, { messagesPerMinute: 2 }, { messagesPerHour: 3 }]),
       responses: next() < 0.6 ? { sendMessage: many(int(6), fail), editMessageText: many(int(4), fail), sendChatAction: many(int(3), fail), answerCallbackQuery: many(int(2), fail) } : {},
-      steps: D(steps).map((step, k) => (alone[k] ? { do: step.do } : step)),
+      // An update arrives in a turn of its own.
+      steps: apart(D(steps), ["push"]),
     });
   }
   return JSON.parse(JSON.stringify(cases));
