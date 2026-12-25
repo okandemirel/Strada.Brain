@@ -587,3 +587,38 @@ fn a_name_whose_case_changes_and_a_deleted_root() {
         }
     });
 }
+
+/// `chokidar` watches a root that is a link through the folder of the link: what takes the link's
+/// place is not read.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn what_takes_the_place_of_a_linked_root_is_not_read() {
+    run(async {
+        for poll in [None, Some(POLL_MS)] {
+            for to in ["d", "."] {
+                let base = TempDir::new().unwrap();
+                let dir = fs::canonicalize(base.path()).unwrap();
+                let dir = dir.to_str().unwrap();
+                fs::create_dir(format!("{dir}/d")).unwrap();
+                let root = format!("{dir}/l");
+                std::os::unix::fs::symlink(to, &root).unwrap();
+                let (batches, on_batch) = recording();
+                let mut opts = options(&root, 100.0, on_batch);
+                opts.poll_interval_ms = poll;
+                let watcher = VaultWatcher::new(opts);
+                watcher.start().await;
+                sleep(300.0).await;
+                fs::remove_file(&root).unwrap();
+                fs::create_dir(&root).unwrap();
+                fs::write(format!("{root}/q.md"), "q").unwrap();
+                sleep(700.0).await;
+                assert!(
+                    batches.borrow().is_empty(),
+                    "{to} {poll:?}: {:?}",
+                    batches.borrow()
+                );
+                watcher.stop().await;
+            }
+        }
+    });
+}
