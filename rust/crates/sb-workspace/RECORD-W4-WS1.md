@@ -2,7 +2,7 @@
 
 ## Files
 
-Original (lines) and where it went, under `src/`. Line counts of the port are as first written.
+Original (lines) and where it went, under `src/`. Line counts are of the original.
 
 | Original | Lines | Port |
 | --- | --- | --- |
@@ -52,8 +52,14 @@ name in `security/system-owned-path.ts` and `security/framework-package-path.ts`
 - The environment a command is given is an ordered list; `reflog_env` takes one, so a test needs no
   process variable.
 - The editor queue's two module variables are thread-locals (one thread).
-- `set_host` (git of the background executor) and `refuse_renames_to` (undo) exist only with
-  `test-hooks`; the second stands in for the original test's spy on `rename`.
+- `refuse_renames_to` (undo) exists only with `test-hooks`; it stands in for the original test's
+  spy on `rename`.
+- A submodule replay's note is a `String` in `sb-contracts`, so half a surrogate pair at the end of
+  clipped git words becomes U+FFFD there. Log lines and the undo's `reason` keep it.
+- A command's arguments are strings. In a hand-edited seed file a submodule baseline that is not a
+  string makes the original's real runner throw Node's argument-type error; the port passes its text
+  to git. A submodule named like a built-in object member (`constructor`) is likewise found by the
+  original's lookup and unknown to the port.
 
 ## Await points
 
@@ -102,13 +108,20 @@ awaits the command's own future.
 
 ## Proof
 
-- Recorded from the original (`rust/fixtures/sb-workspace/W4-WS1/record.ts`): `cases.json`, 3732
-  cases, and `heldout.json`, 3732 cases of another seed (90210), recorded after the port matched and
-  equal at the first run. Replay: `tests/replay.rs`.
+- Recorded from the original (`rust/fixtures/sb-workspace/W4-WS1/record.ts`): `cases.json` and
+  `heldout.json` (seed 90210), 3972 cases each. Replay: `tests/replay.rs`. The first held-out file
+  (3732 cases) was recorded after the port matched and was equal at the first run.
 - The unit's tests are ported by name: `rust/fixtures/sb-workspace/W4-WS1/ported-tests.txt`. Two
   are left, both needing the lease manager.
 - What replay found and was repaired: a sidecar's list of submodules was written back as an object;
   a recorded decision lost its other keys.
+- What the independent check found and was repaired: file system failures worded unlike Node's (NUL
+  in a path, `mkdir`, `rmSync`, a write or `copyFile` failing part-way, `rm` refused); a partial copy
+  left behind; half a surrogate pair lost from clipped git words in log lines, and after it from the
+  undo's `reason`.
+- The `root-git-*` cases run the installed git and hold its words (git 2.43 here). Where another
+  git says otherwise, record those cases into `cases.macos.json` / `heldout.macos.json`. The
+  `odd-*` cases with a NUL in a path assume a short temporary folder (Node cuts the quoted value).
 
 ## Not done
 

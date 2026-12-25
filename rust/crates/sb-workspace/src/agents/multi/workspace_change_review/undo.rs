@@ -7,7 +7,7 @@ use std::fs;
 use std::rc::Rc;
 
 use hashlink::LinkedHashSet;
-use sb_js::path;
+use sb_js::{JsString, path};
 use sb_log::logger::{Meta, MetaValue, get_logger_safe};
 use sb_rt::agents::multi::project_mutation_queue::with_project_mutation;
 use sb_rt::common::project_write_lock::{LockOptions, acquire_project_write_lock};
@@ -88,13 +88,13 @@ pub struct UndoResult {
     pub failed: Vec<String>,
     pub history_moved: bool,
     /// Why nothing (or not everything) was undone.
-    pub reason: Option<String>,
+    pub reason: Option<JsString>,
     /// Anything of the run's change still in the project after this undo claimed to be
     /// complete.
     pub left_over: Vec<String>,
 }
 
-fn refused(review_id: &str, reason: String) -> UndoResult {
+fn refused(review_id: &str, reason: impl Into<JsString>) -> UndoResult {
     UndoResult {
         review_id: review_id.to_owned(),
         status: UndoStatus::Refused,
@@ -103,7 +103,7 @@ fn refused(review_id: &str, reason: String) -> UndoResult {
         kept: Vec::new(),
         failed: Vec::new(),
         history_moved: false,
-        reason: Some(reason),
+        reason: Some(reason.into()),
         left_over: Vec::new(),
     }
 }
@@ -410,7 +410,7 @@ async fn prune_empty_parents(project_root: String, rel: String) {
 async fn give_up(
     run: Rc<Run>,
     kept: Vec<String>,
-    reason: impl FnOnce(&[String]) -> String,
+    reason: impl FnOnce(&[String]) -> JsString,
 ) -> UndoResult {
     let problems = start(rollback(run.clone())).await;
     start(prune_staging(run.staging_root.clone())).await;
@@ -629,11 +629,11 @@ async fn apply_undo_exclusive(
 
     if let Some(aborted) = aborted {
         return Ok(give_up(run, kept, |problems| {
-            if problems.is_empty() {
+            JsString::from(if problems.is_empty() {
                 format!("{aborted}; the project is as it was before the undo")
             } else {
                 format!("{aborted}, but the rollback did not finish — see failed")
-            }
+            })
         })
         .await);
     }
@@ -660,11 +660,16 @@ async fn apply_undo_exclusive(
         ))
         .await?;
         if moved.exit_code != 0 {
-            let why = format!(
-                "the project's HEAD could not be moved back to {} ({}); the files were put back as they were",
-                sb_js::slice16(&history.base, 0, Some(12)),
-                clip(&moved.stderr, 200).to_string_lossy()
-            );
+            // Git's message is clipped by UTF-16 units, and may end in half a character.
+            let mut why: Vec<u16> = format!(
+                "the project's HEAD could not be moved back to {} (",
+                sb_js::slice16(&history.base, 0, Some(12))
+            )
+            .encode_utf16()
+            .collect();
+            why.extend_from_slice(clip(&moved.stderr, 200).units());
+            why.extend("); the files were put back as they were".encode_utf16());
+            let why = JsString::from_units(why);
             return Ok(give_up(run, kept, |_| why).await);
         }
         history_moved = true;
@@ -783,7 +788,7 @@ async fn apply_undo_exclusive(
             let state = history_state.map_or("", HistoryState::as_str);
             reason += &format!(", and the git history ({state})");
         }
-        reason
+        JsString::from(reason)
     });
     Ok(UndoResult {
         review_id,

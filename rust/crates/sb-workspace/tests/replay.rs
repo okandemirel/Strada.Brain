@@ -419,7 +419,7 @@ fn undone(r: &UndoResult) -> Value {
         ("kept", Some(strings(&r.kept))),
         ("failed", Some(strings(&r.failed))),
         ("historyMoved", Some(b(r.history_moved))),
-        ("reason", r.reason.as_deref().map(s)),
+        ("reason", r.reason.as_ref().map(js)),
         ("leftOver", Some(strings(&r.left_over))),
     ])
 }

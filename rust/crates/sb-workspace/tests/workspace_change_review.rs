@@ -382,7 +382,12 @@ fn rolls_the_whole_undo_back_when_one_file_cannot_be_put_back() {
         assert_eq!(done.status.as_str(), "refused");
         assert!(done.restored.is_empty());
         assert!(done.left_over.is_empty());
-        assert!(done.reason.unwrap().contains("as it was before the undo"));
+        assert!(
+            done.reason
+                .unwrap()
+                .to_string_lossy()
+                .contains("as it was before the undo")
+        );
         assert_eq!(snapshot(&root), published);
     });
 }
@@ -409,7 +414,7 @@ fn refuses_the_whole_undo_by_default_and_names_the_file() {
         let done = undo(&root, &id).await;
         assert_eq!(done.status.as_str(), "refused");
         assert_eq!(done.kept, [EXISTING]);
-        let reason = done.reason.unwrap();
+        let reason = done.reason.unwrap().to_string_lossy();
         assert!(reason.contains(EXISTING));
         assert!(reason.contains("onBlocked: \"skip\""));
         assert_eq!(snapshot(&root), published);
@@ -435,6 +440,7 @@ fn with_on_blocked_skip_reverts_the_rest_and_keeps_the_humans_version() {
         assert!(
             done.reason
                 .unwrap()
+                .to_string_lossy()
                 .contains("someone changed after the run")
         );
         assert_eq!(read(&root, EXISTING), "mine, written after the run");
@@ -559,7 +565,12 @@ fn refuses_to_move_head_when_something_committed_after_the_run() {
         assert!(!p.complete);
         let done = undo(&root, &id).await;
         assert_eq!(done.status.as_str(), "refused");
-        assert!(done.reason.unwrap().contains("git history"));
+        assert!(
+            done.reason
+                .unwrap()
+                .to_string_lossy()
+                .contains("git history")
+        );
         assert!(!done.history_moved);
         assert_eq!(snapshot(&root), published);
     });
@@ -609,7 +620,12 @@ fn refuses_an_id_that_tries_to_walk_out_of_the_review_root() {
         assert!(found.is_none());
         let done = undo(&root, "..").await;
         assert_eq!(done.status.as_str(), "refused");
-        assert!(done.reason.unwrap().contains("no change review named"));
+        assert!(
+            done.reason
+                .unwrap()
+                .to_string_lossy()
+                .contains("no change review named")
+        );
     });
 }
 
@@ -795,7 +811,13 @@ fn does_not_write_while_another_publisher_holds_the_project_write_lock() {
         let refused = undo_with(&root, &id, waiting).await;
         publisher.release();
         assert_eq!(refused.status.as_str(), "refused");
-        assert!(refused.reason.unwrap().contains("project write lock"));
+        assert!(
+            refused
+                .reason
+                .unwrap()
+                .to_string_lossy()
+                .contains("project write lock")
+        );
         assert_eq!(read(&root, EXISTING), "the run's version");
         assert!(exists(&root, NEW));
         assert_ne!(status(&root, &id), "undone");

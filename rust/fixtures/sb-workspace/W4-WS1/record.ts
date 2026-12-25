@@ -510,6 +510,19 @@ for (let i = 0; i < 300; i++) {
     }
   }, true);
 }
+// A refused HEAD move whose message is clipped in the middle of a character.
+{
+  const moved = { version: 1, reviewId: "r1", createdAt: 1, changes: [], status: "open", history: { base: sha("a"), head: sha("b"), commits: [sha("b")], paths: [] } };
+  const script: Answer[] = [{ stdout: sha("b") }, { exitCode: 1, stderr: `${"x".repeat(199)}\u{1F600}tail` }];
+  await inWorld("undo-cut-reason", "undo", [{ file: `${store}/r1/review.json`, text: JSON.stringify(moved) }], ["$T", "r1", null, script], async (root, [p, id, , a], calls) => {
+    const off = registerCheckoutCodeIndex(root, fakeIndex(calls, []));
+    try {
+      return await applyUndo(p, id, { runner: runner(a, calls) });
+    } finally {
+      off();
+    }
+  }, true);
+}
 // Records that are not quite records.
 const good = { version: 1, reviewId: "r1", createdAt: 1, changes: [], status: "open" };
 const odd: string[] = [
