@@ -17,7 +17,9 @@ sb-rt.workspace = true
 sb-sqlite.workspace = true
 sb-values.workspace = true
 
+hashlink.workspace = true
 sha2.workspace = true
+url.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
