@@ -18,6 +18,8 @@ pub enum QueueOrdering {
 pub type Settled<V> = Result<V, AppError>;
 
 type ProcessItem<T, V> = Rc<dyn Fn(T) -> LocalFuture<'static, Settled<V>>>;
+/// The wait a rate-limit error asks for, in milliseconds.
+type RetryAfter = Rc<dyn Fn(&AppError) -> Option<f64>>;
 
 pub struct MessageQueueOptions<T, V> {
     pub max_retries: f64,
@@ -33,7 +35,7 @@ pub struct MessageQueueOptions<T, V> {
     pub rate_limit_backoff_ms: f64,
     pub process_item: ProcessItem<T, V>,
     pub is_rate_limit_error: Rc<dyn Fn(&AppError) -> bool>,
-    pub extract_retry_after: Rc<dyn Fn(&AppError) -> Option<f64>>,
+    pub extract_retry_after: RetryAfter,
     /// Asked by a retry timer.
     pub is_connected: Option<Rc<dyn Fn() -> bool>>,
     /// `Math.random`.

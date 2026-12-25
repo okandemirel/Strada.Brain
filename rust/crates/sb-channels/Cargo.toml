@@ -21,8 +21,12 @@ sb-values.workspace = true
 async-trait = "0.1"
 getrandom.workspace = true
 hashlink.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["brotli", "deflate", "gzip", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
+webpki-roots = "1"
 
 [dev-dependencies]
 sb-replay.workspace = true
