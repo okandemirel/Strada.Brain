@@ -10,7 +10,7 @@ use sb_js::{JsError, JsString, path, whatwg_url, zod};
 use sb_log::node_fs;
 use sb_rt::common::atomic_file::{AtomicFileError, AtomicWriteOptions, write_file_atomic};
 use sb_rt::common::rename::FsError;
-use sb_rt::{Task, start};
+use sb_rt::{Task, start, yield_now};
 
 use super::runtime_lock::{install_root_key, install_state_dir};
 
@@ -105,10 +105,15 @@ pub fn withdraw_operator_credential(
     written_bytes: &str,
 ) -> Task<Result<bool, CredentialError>> {
     let (file, expected) = (file_path.to_owned(), written_bytes.to_owned());
-    start(async move {
+    let removed = start(async move {
         remove_lock_if_unchanged(&file, &expected)
             .await
             .map_err(|error| CredentialError::Random(error.to_string()))
+    });
+    // The original's `async` function returns the removal's promise: two adoption ticks.
+    start(async move {
+        yield_now().await;
+        removed.await
     })
 }
 

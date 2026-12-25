@@ -556,7 +556,7 @@ fn the_holder_keeps_its_locks_fresh_so_a_starter_elsewhere_can_tell_it_from_a_cr
         for path in &paths {
             let modified = fs::metadata(path).unwrap().modified().unwrap();
             let since = modified.duration_since(SystemTime::UNIX_EPOCH).unwrap();
-            assert!(sb_rt::date_now() - since.as_millis() as f64 <= 60_000.0);
+            assert!(sb_rt::date_now() - (since.as_millis() as f64) < 60_000.0);
         }
         release(&result).await;
     });

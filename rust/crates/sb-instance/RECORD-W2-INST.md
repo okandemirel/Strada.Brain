@@ -8,7 +8,7 @@
 | --- | ---: | --- | ---: |
 | daemon-dashboard-client.ts | 339 | daemon_dashboard_client.rs | 489 |
 | daemon-mode.ts | 23 | daemon_mode.rs | 17 |
-| operator-credential.ts | 106 | operator_credential.rs | 173 |
+| operator-credential.ts | 106 | operator_credential.rs | 175 |
 | runtime-lifecycle.ts | 249 | runtime_lifecycle.rs | 450 |
 | runtime-lock.ts | 564 | runtime_lock.rs, runtime_lock/disk.rs, runtime_lock/hooks.rs | 959 |
 | shutdown-exit-code.ts | 22 | shutdown_exit_code.rs | 13 |
@@ -70,7 +70,7 @@ Nothing else is left out.
 | release of ownedLock | removeLockIfUnchanged | same |
 | mkdirSafe | mkdir | same |
 | publishOperatorCredential | mkdir, writeFileAtomic | same |
-| withdrawOperatorCredential | none (returns the promise) | none (a `fn` that returns the task) |
+| withdrawOperatorCredential | none (returns the promise: two ticks) | none of its own (`yield_now`, then the removal: the same two ticks) |
 | readOperatorCredential | readFile | same |
 | send | fetchImpl, response.text | same |
 | resolveDaemonOperatorClient | readOperatorCredential | same |
@@ -84,6 +84,7 @@ Nothing else is left out.
 - sb-config: the feature `test-hooks` and `env_file::hooks` (`after_next_rename`, `clear`), with
   one gated call in `env_file/disk.rs`. It is the seam of the original's test that runs a third
   starter the moment a lock is renamed away. No product build has it.
+- sb-log: `node_fs::make_dirs_promised` and the name of `ENOSYS` in `node_fs::reason`.
 
 ## Test seams of this crate (`test-hooks` only)
 
@@ -106,10 +107,17 @@ Recorded with Node 26.15.0, in `rust/fixtures/sb-instance/`:
   each identifying the other's start; takeover of a killed Node's and of a killed Rust's locks;
   the credential published, read and withdrawn across the two. The `.env` save lock between the
   two is sb-config's tests/interop.rs.
+- check.json (record-check.ts): the 569 cases of the independent check, below. All equal.
 - ported-tests.txt: every case of the six test files. One is left (the proxy, above).
+  `runtime-lifecycle.test.ts` needs no mock: of core/auto-updater.ts it takes types only, which
+  sb-contracts has.
 
-Found by held-out inputs and repaired: none in the port; one in the recorder (a JSON round trip
-turned Infinity into null).
+Found by the writer's held-out inputs and repaired: none in the port; one in the recorder (a JSON
+round trip turned Infinity into null). The independent check's repairs are below.
+
+Gates on the finished branch: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets
+-- -D warnings` and `cargo test --workspace` pass, as does
+`npx vitest run src/tests/provider-key-literals.test.ts`.
 
 ## To run again on macOS and Windows
 
@@ -117,7 +125,9 @@ turned Infinity into null).
   namespace and the boot start out of the recorded answers (`without_linux_identity`); that path
   has a test of its own but has **not** run on macOS. Re-record there with record.mjs into
   `<name>.macos.json` if a difference is the system's.
-- ports.json: `listen` errors (cases `probe 10` to `probe 12`).
+- cases whose lock names this host and no pid namespace are left out of the replay off Linux.
+- ports.json: the system decides these, the `listen` errors (cases `probe 10` to `probe 12`) and
+  possibly the empty host on a busy port.
 - Lock and process inspection: interop.rs, runtime_lock_test and runtime_lifecycle_test (start
   times come from `ps` there, not `/proc`).
 
@@ -143,6 +153,9 @@ Found and repaired:
   `make_dirs_promised` for it (additive), used by the lock and the credential.
 - `ENOSYS` had no name in `sb_log::node_fs::reason`, so a file system that answers `link` with it
   never reached the `O_EXCL` write.
+- `withdrawOperatorCredential` returns the removal's promise, two ticks the port did not have
+  (found after the check, on review);
+  `a_withdrawal_settles_two_ticks_after_the_removal_it_returns` fails without them.
 - Tests: a lock of this host without a pid namespace is another container's on Linux and this
   system's own elsewhere, so those cases are left out of the replay off Linux
   (`names_no_namespace`). A listing orders two claims in the making by what they hold, because

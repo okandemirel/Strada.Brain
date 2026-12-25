@@ -121,3 +121,40 @@ fn makes_a_new_random_token_every_run() {
         assert_eq!(bytes.unwrap().len(), 32);
     }
 }
+
+/// Turns of the microtask queue until `task` settles.
+async fn ticks<T: Clone + 'static>(task: sb_rt::Task<T>) -> u32 {
+    let done = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen = done.clone();
+    let watcher = start(async move {
+        task.await;
+        seen.set(true);
+    });
+    let mut turns = 0;
+    while !done.get() {
+        sb_rt::yield_now().await;
+        turns += 1;
+    }
+    watcher.await;
+    turns
+}
+
+#[test]
+fn a_withdrawal_settles_two_ticks_after_the_removal_it_returns() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.join("none");
+    let (direct, withdrawn) = block(async move {
+        let removal = file.clone();
+        let direct = ticks(start(async move {
+            sb_config::env_file::remove_lock_if_unchanged(&removal, "x")
+                .await
+                .is_ok()
+        }))
+        .await;
+        (
+            direct,
+            ticks(withdraw_operator_credential(&file, "x")).await,
+        )
+    });
+    assert_eq!(withdrawn, direct + 2);
+}
