@@ -16,10 +16,10 @@ use sb_retrieval::vault::dev_knowledge_writer::{
     CompletionNoteInput, CompletionTrajectoryStep, compose_completion_note, derive_files_touched,
     slugify,
 };
-use sb_retrieval::vault::framework_vault_targets::{framework_vault_scope, framework_vault_targets};
-use sb_retrieval::vault::obsidian_client::{
-    NetTransport, ObsidianApiClient, ObsidianApiConfig,
+use sb_retrieval::vault::framework_vault_targets::{
+    framework_vault_scope, framework_vault_targets,
 };
+use sb_retrieval::vault::obsidian_client::{NetTransport, ObsidianApiClient, ObsidianApiConfig};
 use w4::*;
 
 /// The clock the recording was pinned to.
@@ -53,10 +53,7 @@ fn deps(value: &Value) -> Option<StradaDepsStatus> {
 }
 
 fn strings(values: Vec<Value>) -> Vec<JsString> {
-    values
-        .iter()
-        .filter_map(|v| v.as_str().cloned())
-        .collect()
+    values.iter().filter_map(|v| v.as_str().cloned()).collect()
 }
 
 async fn client_case(input: Value) -> Value {
@@ -95,7 +92,10 @@ async fn client_case(input: Value) -> Value {
         Ok(value) => object([("ok", value)]),
         Err(error) => object([(
             "err",
-            object([("name", text(&error.name)), ("message", text(&error.message))]),
+            object([
+                ("name", text(&error.name)),
+                ("message", text(&error.message)),
+            ]),
         )]),
     };
     let seen = Value::Array(fetch.seen.borrow().clone());
@@ -153,10 +153,7 @@ fn run(case: &Case) -> Outcome {
                         object([
                             ("name", text(&t.name)),
                             ("rootPath", text(&t.root_path)),
-                            (
-                                "state",
-                                t.state.map_or(Value::Null, |s| text(s.as_str())),
-                            ),
+                            ("state", t.state.map_or(Value::Null, |s| text(s.as_str()))),
                             ("scoped", scoped),
                         ])
                     })
@@ -216,6 +213,36 @@ fn recorded_pure_cases_replay() {
         "{} of {} differ:\n{}",
         failures.len(),
         cases.len(),
-        failures.iter().take(8).cloned().collect::<Vec<_>>().join("\n")
+        failures
+            .iter()
+            .take(8)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
     );
+}
+
+/// Without an `iso_date` the note takes the clock's: the replay above gives every case one.
+#[test]
+fn a_note_without_a_date_takes_the_clock() {
+    sb_rt::run(async {
+        sb_rt::use_virtual_time();
+        let input = CompletionNoteInput {
+            goal: JsString::from("goal"),
+            success: true,
+            reason: None,
+            task_run_id: None,
+            files_touched: Vec::new(),
+            iterations_used: 1.0,
+            mutations_since_verify: 0.0,
+            error_count: 0.0,
+            error_history: Vec::new(),
+            iso_date: None,
+        };
+        let now = sb_js::date::to_iso_string(sb_rt::date_now()).unwrap();
+        let note = compose_completion_note(&input).unwrap();
+        assert!(note.content.to_string_lossy().contains(&format!("\ndate: {now}\n")));
+        assert!(note.rel_path.starts_with(&format!("knowledge/{}/", &now[..10])));
+    })
+    .unwrap();
 }

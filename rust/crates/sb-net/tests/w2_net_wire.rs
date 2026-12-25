@@ -344,7 +344,6 @@ fn replay_case(certificates: &Certificates, spec: &Value) -> Value {
     let steps = items(field(spec, "steps"));
     let trust = TlsTrust {
         extra_roots: vec![certificates.root.clone()],
-        ..TlsTrust::default()
     };
     let results = run(async move {
         let read = |name: &str| env.get(name).cloned();

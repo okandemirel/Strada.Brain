@@ -78,7 +78,6 @@ async fn body(response: FetchResponse) -> String {
 fn trusting(certificates: &Certificates) -> Rc<SocketTransport> {
     Rc::new(SocketTransport::new(TlsTrust {
         extra_roots: vec![certificates.root.clone()],
-        ..TlsTrust::default()
     }))
 }
 

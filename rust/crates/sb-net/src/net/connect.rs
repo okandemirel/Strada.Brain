@@ -185,52 +185,58 @@ fn altname(host: &str, presented: &[String]) -> (String, &'static str) {
 pub struct TlsTrust {
     /// Trusted besides Mozilla's roots and `NODE_EXTRA_CA_CERTS`.
     pub extra_roots: Vec<CertificateDer<'static>>,
-    /// `ca:`: `extra_roots` are the only ones trusted.
-    pub replace_roots: bool,
 }
 
 impl TlsTrust {
     pub(crate) fn config(&self) -> Result<Arc<rustls::ClientConfig>, Thrown> {
         let mut roots = rustls::RootCertStore::empty();
-        if !self.replace_roots {
-            roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-            let from_environment = std::env::var_os("NODE_EXTRA_CA_CERTS")
-                .filter(|path| !path.is_empty())
-                .and_then(|path| CertificateDer::pem_file_iter(path).ok())
-                .into_iter()
-                .flatten()
-                .flatten();
-            roots.add_parsable_certificates(from_environment);
-        }
-        roots.add_parsable_certificates(self.extra_roots.iter().cloned());
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let from_environment = std::env::var_os("NODE_EXTRA_CA_CERTS")
+            .filter(|path| !path.is_empty())
+            .and_then(|path| CertificateDer::pem_file_iter(path).ok())
+            .into_iter()
+            .flatten()
+            .flatten();
+        roots.add_parsable_certificates(from_environment.chain(self.extra_roots.iter().cloned()));
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
+        let mut config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
-            .map_err(|e| Thrown::error(e.to_string()))?;
-        let mut config = if self.replace_roots {
-            let chain = if roots.is_empty() {
-                None
-            } else {
-                Some(
-                    WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
-                        .build()
-                        .map_err(|e| Thrown::error(e.to_string()))?,
-                )
-            };
-            builder
-                .dangerous()
-                .with_custom_certificate_verifier(Arc::new(OwnRoots {
-                    chain,
-                    pinned: self.extra_roots.clone(),
-                    provider,
-                }))
-                .with_no_client_auth()
-        } else {
-            builder.with_root_certificates(roots).with_no_client_auth()
-        };
+            .map_err(|e| Thrown::error(e.to_string()))?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         Ok(Arc::new(config))
     }
+}
+
+/// `new Agent({ connect: { ca } })`: `ca` is all that is trusted.
+pub(crate) fn own_roots_config(
+    ca: &[CertificateDer<'static>],
+) -> Result<Arc<rustls::ClientConfig>, Thrown> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(ca.iter().cloned());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let chain = if roots.is_empty() {
+        None
+    } else {
+        Some(
+            WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
+                .build()
+                .map_err(|e| Thrown::error(e.to_string()))?,
+        )
+    };
+    let mut config = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| Thrown::error(e.to_string()))?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(OwnRoots {
+            chain,
+            pinned: ca.to_vec(),
+            provider,
+        }))
+        .with_no_client_auth();
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(Arc::new(config))
 }
 
 /// Trust in the given certificates alone. OpenSSL also takes a server whose own certificate is

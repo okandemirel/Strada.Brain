@@ -5,6 +5,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Waker};
 
+use rustls_pki_types::CertificateDer;
 use sb_js::json::Value;
 use sb_js::whatwg_url::parse_url;
 use sb_rt::{AbortController, AbortReason, AbortSignal, Task, abortable, set_timeout, start};
@@ -303,8 +304,8 @@ enum Kind {
     Global(Lookup),
     /// An `Agent` whose lookup answers only the vetted addresses.
     Pinned(PinnedLookup),
-    /// An `Agent` of its own: no proxy.
-    Agent,
+    /// An `Agent` of its own, trusting these certificates alone: no proxy.
+    Agent(Vec<CertificateDer<'static>>),
 }
 
 struct Inner {
@@ -453,11 +454,8 @@ impl Client {
     /// `new Agent({ connect: { ca } })`: trusts the certificates of `pem` alone.
     pub fn agent_with_ca(pem: &[u8]) -> Self {
         Self::new(
-            Kind::Agent,
-            TlsTrust {
-                extra_roots: connect::pem_certificates(pem),
-                replace_roots: true,
-            },
+            Kind::Agent(connect::pem_certificates(pem)),
+            TlsTrust::default(),
         )
     }
 
@@ -503,7 +501,10 @@ impl Client {
         if let Some(config) = self.0.tls.borrow().as_ref() {
             return Ok(config.clone());
         }
-        let config = self.0.trust.config()?;
+        let config = match &self.0.kind {
+            Kind::Agent(ca) => connect::own_roots_config(ca)?,
+            _ => self.0.trust.config()?,
+        };
         *self.0.tls.borrow_mut() = Some(config.clone());
         Ok(config)
     }
@@ -521,7 +522,7 @@ impl Client {
     fn proxy_for(&self, url: &Parts) -> Option<ProxyTarget> {
         match &self.0.kind {
             Kind::Global(_) => global_dispatcher()?.proxy_for(url).cloned(),
-            Kind::Pinned(_) | Kind::Agent => None,
+            Kind::Pinned(_) | Kind::Agent(_) => None,
         }
     }
 
@@ -529,7 +530,7 @@ impl Client {
         match &self.0.kind {
             Kind::Global(lookup) => lookup.clone(),
             Kind::Pinned(pinned) => Lookup::Pinned(pinned.clone()),
-            Kind::Agent => Lookup::System,
+            Kind::Agent(_) => Lookup::System,
         }
     }
 
