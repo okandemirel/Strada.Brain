@@ -59,9 +59,14 @@ fn run(dimensions: usize) {
 
         let started = Instant::now();
         store.upsert_batch(entries).await.unwrap();
-        println!("dimensions {dimensions}: add {COUNT} {:?}", started.elapsed());
+        println!(
+            "dimensions {dimensions}: add {COUNT} {:?}",
+            started.elapsed()
+        );
 
-        let queries: Vec<_> = (0..QUERIES).map(|i| vector(COUNT + i, dimensions)).collect();
+        let queries: Vec<_> = (0..QUERIES)
+            .map(|i| vector(COUNT + i, dimensions))
+            .collect();
         let mut times: Vec<f64> = queries
             .iter()
             .map(|q| {

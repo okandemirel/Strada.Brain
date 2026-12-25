@@ -237,7 +237,22 @@ fn extglob_refused(label: &str) -> String {
 
 /// glob matches without case on these platforms.
 fn case_insensitive_platform() -> bool {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(insensitive) = PLATFORM_CASE.get() {
+        return insensitive;
+    }
     cfg!(any(target_os = "macos", windows))
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static PLATFORM_CASE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Stands in for a platform whose glob matches without case, or with it, on this thread.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn pretend_case_insensitive_platform(insensitive: Option<bool>) {
+    PLATFORM_CASE.set(insensitive);
 }
 
 #[derive(Clone, Debug)]

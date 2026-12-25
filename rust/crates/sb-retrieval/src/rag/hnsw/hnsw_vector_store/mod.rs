@@ -42,7 +42,13 @@ fn logged(result: Result<(), sb_js::JsError>) -> Result<(), StoreError> {
     Ok(result?)
 }
 
+/// What a test makes the save wait for once `hnsw.index` is written.
+#[cfg(any(test, feature = "test-hooks"))]
+pub type IndexWriteHold = Rc<dyn Fn() -> sb_contracts::LocalFuture<'static, ()>>;
+
 struct State {
+    #[cfg(any(test, feature = "test-hooks"))]
+    write_hold: Option<IndexWriteHold>,
     config: Object,
     index: Option<ExactVectorIndex>,
     chunks: JsMap<Label, Chunk>,
@@ -85,6 +91,8 @@ impl HnswVectorStore {
         HnswVectorStore(Rc::new(Inner {
             store_path: store_path.to_owned(),
             state: RefCell::new(State {
+                #[cfg(any(test, feature = "test-hooks"))]
+                write_hold: None,
                 config,
                 index: None,
                 chunks: JsMap::default(),
@@ -104,6 +112,12 @@ impl HnswVectorStore {
                 warned_query_dimensions: None,
             }),
         }))
+    }
+
+    /// Holds every later save open between `hnsw.index` and the rest of the files.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn hold_index_writes(&self, hold: IndexWriteHold) {
+        self.0.state.borrow_mut().write_hold = Some(hold);
     }
 
     /// Loads the index in the folder, migrates the older format there, or starts empty.

@@ -1284,8 +1284,8 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+ "sb-retrieval",
  "sb-rt",
- "sb-values",
  "sha2",
  "thiserror",
 ]

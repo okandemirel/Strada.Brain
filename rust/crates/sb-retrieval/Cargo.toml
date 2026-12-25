@@ -7,11 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The switches the crate's own tests use. No product build enables it.
+test-hooks = []
+
 [dependencies]
 sb-js.workspace = true
 sb-rt.workspace = true
 sb-log.workspace = true
-sb-values.workspace = true
 sb-contracts.workspace = true
 sb-codeintel = { path = "../sb-codeintel" }
 
@@ -20,6 +23,7 @@ sha2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-retrieval = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]

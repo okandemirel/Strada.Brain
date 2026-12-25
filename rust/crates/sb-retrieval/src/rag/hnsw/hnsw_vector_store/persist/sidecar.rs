@@ -271,6 +271,13 @@ impl HnswVectorStore {
             None => Ok(()),
         };
         yield_now().await;
+        #[cfg(any(test, feature = "test-hooks"))]
+        {
+            let hold = self.0.state.borrow().write_hold.clone();
+            if let Some(hold) = hold {
+                hold().await;
+            }
+        }
         marked?;
 
         let state = self.0.state.borrow();
