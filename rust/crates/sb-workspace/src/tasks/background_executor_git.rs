@@ -1,10 +1,8 @@
 //! `tasks/background-executor-git.ts`: git at the project's source root, for the background
 //! executor's integration of a run's delivered branches.
 
-use std::rc::Rc;
-
 use sb_js::trim;
-use sb_proc::host::{ErrorCode, ExecFileOptions, Host, SystemHost, exec_file};
+use sb_proc::host::{ErrorCode, ExecFileOptions, SystemHost, exec_file};
 use sb_rt::{Task, start, yield_now};
 
 use crate::error::{Error, Result};
@@ -13,26 +11,6 @@ use crate::re::{fixed, test};
 
 // Branch names a delivery may integrate, and only when a run of ours created them.
 fixed!(INTEGRATION_BRANCH_RE, r"^(milestone|feature)\/", "");
-
-#[cfg(any(test, feature = "test-hooks"))]
-thread_local! {
-    /// The machine git runs on, in place of this one.
-    static HOST: std::cell::RefCell<Option<Rc<dyn Host>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// For tests: `host` runs git on this thread.
-#[cfg(any(test, feature = "test-hooks"))]
-pub fn set_host(host: Option<Rc<dyn Host>>) {
-    HOST.set(host);
-}
-
-fn host() -> Rc<dyn Host> {
-    #[cfg(any(test, feature = "test-hooks"))]
-    if let Some(host) = HOST.with_borrow(Clone::clone) {
-        return host;
-    }
-    Rc::new(SystemHost::default())
-}
 
 /// git at the source root, off the event loop. Rejects on a non-zero exit, the status in the
 /// error's `code`.
@@ -46,15 +24,21 @@ pub async fn git_at_root(root: String, args: Vec<String>) -> Result<String> {
         windows_hide: true,
         ..ExecFileOptions::default()
     };
-    let started = exec_file(&*host(), "git", &argv, options, move |error, stdout, _| {
-        settle.settle(match error {
-            Some(error) => Err(Error::Git {
-                message: error.message,
-                code: error.code,
-            }),
-            None => Ok(stdout.to_string_lossy()),
-        });
-    });
+    let started = exec_file(
+        &SystemHost::default(),
+        "git",
+        &argv,
+        options,
+        move |error, stdout, _| {
+            settle.settle(match error {
+                Some(error) => Err(Error::Git {
+                    message: error.message,
+                    code: error.code,
+                }),
+                None => Ok(stdout.to_string_lossy()),
+            });
+        },
+    );
     if let Err(thrown) = started {
         done.settle(Err(Error::Git {
             message: thrown.to_string(),
