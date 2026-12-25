@@ -164,3 +164,5 @@ Cases the earlier recordings did not hold:
   not exact: 15 `rows` cases of `check.json` reach 26 or 28 decimals. At both, `powf` gives the correctly rounded value
   on Linux (checked against the parsed literals). Not run on macOS; if one of those cases fails there, look here first.
 - The check's cases are read by `tests/check_acc2/mod.rs`; `tests/check` is W6-ACC1's and is unchanged.
+
+- End: Fri Dec 25 14:40:07 UTC 2026
