@@ -120,3 +120,8 @@ pub(crate) fn math_random() -> f64 {
     // 53 random bits.
     (u64::from_le_bytes(bytes) >> 11) as f64 / (1_u64 << 53) as f64
 }
+
+/// `os.homedir()`: the environment's `HOME`, else the account's.
+pub(crate) fn homedir() -> String {
+    var("HOME").unwrap_or_else(sb_log::runtime_paths::home_dir)
+}
