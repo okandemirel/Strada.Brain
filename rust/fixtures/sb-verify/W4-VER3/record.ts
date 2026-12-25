@@ -284,6 +284,21 @@ for (let i = 0; i < 600; i++) {
     }));
 }
 
+const memos = [
+  "The MainCollection fix is complete and verified. Next steps available: start on the Level Selector implementation or the Asset Inventory integration.",
+  "Ready for whichever direction you prefer.", "Should I continue?", "Want me to start on the rest?",
+  "I still need to inspect Assets/Scripts/Gear.cs.", "We should check the console error first.", "Awaiting your decision before implementation.", "Choose between a tween and a coroutine.",
+];
+for (let i = 0; i < 60; i++) {
+  const draft = `${chance(0.3) ? "Please confirm. " : ""}${pick(memos)}${chance(0.3) ? " " + soup(4) : ""}`;
+  const can = chance(0.7);
+  record.case(`boundary-memo-${i}`, "boundary", ["Analyze the project fully", draft, "", "code-generation", 3, can, false, ["file_read", "file_edit"]], () =>
+    decideInteractionBoundary({
+      prompt: "Analyze the project fully", workerDraft: draft, visibleDraft: "", task: { type: "code-generation" } as never,
+      evidence: { totalStepCount: 3, inspectionStepCount: 2, verificationStepCount: 0 } as never, canInspectLocally: can, terminalFailureReported: false, availableToolNames: ["file_read", "file_edit"],
+    }));
+}
+
 // ---- verdicts over real trees -----------------------------------------------------------------
 type Entry = readonly [kind: "file" | "dir" | "link", path: string, content?: string];
 const extraEntries: Entry[] = [
@@ -379,16 +394,20 @@ const scenario = (i: number, calls: number, open = false) => {
     buildGate: null, conformanceGate: null, logs: [], projectPath: chance(0.95) ? "p" : c.projectPath,
     tools: pick([toolSets[0]!, toolSets[0]!, toolSets[0]!, toolSets[1]!, toolSets[4]!]),
   });
-  record.case(`pipeline-${i}`, "pipeline", [entries, list], () => {
+  record.case(`pipeline-${i}`, "pipeline", [entries, list], () => runList(entries, list));
+};
+const runList = (entries: readonly Entry[], list: readonly any[]) => {
     resetNoWorkEvidenceGates();
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "w4ver3-")));
     try {
       build(join(dir, "p"), entries);
       build(join(dir, "lease"), [...entries, ["file", ".strada-lease-owner.json", "{}"]]);
+      // A lease that left everything out but the readme.
+      build(join(dir, "bare"), [["file", "README.md", "# p\n"], ["file", ".strada-lease-owner.json", "{}"]]);
       const at = (p: string | null) => (p === null ? undefined : p === "" ? "" : join(dir, p));
       return list.map((c) => {
         const toolsRoot = c.toolsRoot === "root" ? { path: join(dir, "p"), source: "the project root (the run has no lease)" }
-          : c.toolsRoot === null ? undefined : { path: join(dir, "lease"), source: "the run's workspace lease" };
+          : c.toolsRoot === null ? undefined : { path: join(dir, c.toolsRoot === "bare" ? "bare" : "lease"), source: "the run's workspace lease" };
         const plan = planVerifierPipeline({
           prompt: c.prompt, draft: c.draft, state: state(c.taskDescription, c.steps), task: { type: c.type } as never,
           verificationState: sets(c.verification), buildVerificationGate: c.buildGate, conformanceGate: c.conformanceGate, logEntries: c.logs as never,
@@ -404,11 +423,55 @@ const scenario = (i: number, calls: number, open = false) => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
 };
-for (let i = 0; i < 300; i++) scenario(i, 1);
-for (let i = 300; i < 380; i++) scenario(i, 2 + int(4));
-for (let i = 400; i < 500; i++) scenario(i, 1 + int(3), true);
+for (let i = 0; i < 190; i++) scenario(i, 1);
+for (let i = 300; i < 340; i++) scenario(i, 2 + int(4));
+for (let i = 400; i < 470; i++) scenario(i, 1 + int(3), true);
+
+// ---- the branches the drawn worlds rarely or never reach -------------------------------------
+const station = [
+  "Finish the hilltop weather-station simulator; Station_Spec.md is the reference.", "", "Open items from the last review:",
+  "1. A PlayMode test that runs a storm front past the station and checks the logged gusts.", "2. WindVane: 0 files. Wind direction is never sampled.",
+  "3. Barometer drift: readings are taken once at start-up and never corrected.", "4. Uplink retry with backoff after the modem drops its link.",
+  "5. Solar charge model: the battery level is a constant.",
+].join("\n");
+const lockedEntries: Entry[] = [["dir", ".git/objects"], ["dir", ".strada"], ["file", ".strada-lease-owner.json", "{}"], ["file", "notes/a.md", "a"], ["file", "data.bin", "b"], ["file", "main.py", "x"], ["dir", "node_modules/x"], ["file", "art/x.png", "p"]];
+const sig = (tool: string, path: string, ok: boolean, signature: string | undefined, at: number) => ({
+  toolName: tool, success: ok, summary: ok ? "ok" : `Error: ${path} (EISDIR)`, timestamp: at, targetPath: path, ...(signature === undefined ? {} : { inputSignature: signature }),
+});
+const many = (tool: string, n: number, gap: boolean) => Array.from({ length: n }, (_, k) => [
+  sig(tool, `notes/${"k".repeat(1 + k)}.txt`, false, `q${k}`, 1000 + 2 * k), sig(tool, `notes/${"k".repeat(1 + k)}.txt`, true, gap ? `r${k}` : `q${k}`, 1001 + 2 * k),
+]).flat();
+for (let i = 0; i < 130; i++) {
+  const turkish = chance(0.4);
+  const said = turkish ? "Lütfen notes/lantern.txt dosyasını oluştur ve test et" : chance(0.15) ? station : "Create notes/lantern.txt containing the word LANTERN";
+  const tree: Entry[] = [["file", "README.md", "# p\n"]];
+  const inert = lockedEntries.filter((e) => e[1] !== "data.bin" && e[1] !== "main.py" && (i % 2 === 0 || e[1] !== ".strada-lease-owner.json"));
+  for (const entry of some(chance(0.6) ? inert : lockedEntries, 4)) if (!tree.some((e) => e[1] === entry[1])) tree.push(entry);
+  // Two places the scan leaves unread, and an exit that opens: the listing is plural.
+  const unread = i % 5 === 0;
+  if (unread) tree.splice(1, tree.length, ["dir", ".git/objects"], ["dir", ".strada"]);
+  const steps: Record<string, unknown>[] = chance(0.15) ? [] : chance(0.3)
+    ? many(pick(["file_write", "file_create", "file_edit"]), 1 + int(7), chance(0.5))
+    : [sig("file_write", pick(["README.md/lantern.txt", "notes/lantern.txt"]), false, pick(["a", undefined]), 1001), sig("file_write", pick(["notes/lantern.txt", "./notes//lantern.txt"]), true, pick(["a", "b"]), 1002)];
+  if (chance(0.15)) steps.push(sig("shell_exec", "", false, "s", 1100), sig("shell_exec", "", true, "s", 1101));
+  const claim = turkish ? pick(["Yazdım, testler geçti.", "Tamamlandı ve test edildi.", "Dosyayı yazdım."]) : pick(["Wrote notes/lantern.txt and all tests pass.", "Done. Barometer drift is corrected.", "Wrote notes/lantern.txt."]);
+  const chatId = `gap-${i}`;
+  const calls = chance(0.3) ? 4 : 1 + int(2);
+  const list = Array.from({ length: calls }, () => ({
+    prompt: said, draft: claim,
+    taskDescription: chance(0.2) ? `${said}\n## Scope of this node\\nUse file_write only.` : said,
+    steps,
+    verification: { ...verification(), pendingFiles: [], touchedFiles: chance(0.3) ? ["notes/lantern.txt"] : [], hasCompilableChanges: chance(0.15), lastVerificationAt: null, unityConsoleErrors: [], buildGateExhausted: chance(0.25) },
+    type: pick(["implementation", "code-generation", "refactoring"]),
+    buildGate: chance(0.2) ? "[BUILD REQUIRED] run it" : null, conformanceGate: null, logs: [], chatId, startedAt: 1000,
+    buildTools: chance(0.2) ? false : null,
+    tools: unread ? toolSets[0]! : pick([toolSets[0]!, toolSets[0]!, toolSets[1]!, toolSets[4]!, toolSets[3]!]),
+    projectPath: unread || chance(0.85) ? "p" : null,
+    toolsRoot: unread ? null : pick([null, null, "root", "lease", "bare", "bare", "lease-nop"]),
+  }));
+  record.case(`pipeline-gap-${i}`, "pipeline", [tree, list], () => runList(tree, list));
+}
 
 // The counts are per run, and the 513th run pushes the first one out.
 record.case("crowded", "crowded", [], () => {

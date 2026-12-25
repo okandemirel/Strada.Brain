@@ -354,6 +354,15 @@ fn pipeline(input: &[Value]) -> Result<Value, JsError> {
         s("{}"),
     ]));
     build(&format!("{dir}/lease"), &lease);
+    // A lease that left everything out but the readme.
+    let file = |path: &str, text: &str| Value::Array(vec![s("file"), s(path), s(text)]);
+    build(
+        &format!("{dir}/bare"),
+        &[
+            file("README.md", "# p\n"),
+            file(".strada-lease-owner.json", "{}"),
+        ],
+    );
     let mut out = Vec::new();
     for c in list(&input[1]) {
         let at = |p: &Value| {
@@ -373,7 +382,7 @@ fn pipeline(input: &[Value]) -> Result<Value, JsError> {
                 }
             } else {
                 ToolsRoot {
-                    path: format!("{dir}/lease"),
+                    path: format!("{dir}/{}", if kind == "bare" { "bare" } else { "lease" }),
                     source: ToolsRootSource::Lease,
                 }
             }
