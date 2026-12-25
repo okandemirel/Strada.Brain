@@ -3,6 +3,8 @@
 //! a feedback port and the Bot API.
 #![allow(clippy::unwrap_used, clippy::string_slice, dead_code)]
 
+pub mod telegram;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::future::{Future, poll_fn};
@@ -496,4 +498,149 @@ impl BotApi for FakeApi {
 /// An `AppError` with this message.
 pub fn error(message: impl Into<String>) -> AppError {
     AppError::new(message.into())
+}
+
+// ─── for the ported tests ────────────────────────────────────────────────────
+
+/// Held by every test of a binary that reads the logger's lines, which are the process's.
+pub fn serial() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Runs a test's body on a runtime of its own with a clock that moves only when it waits.
+pub fn run_virtual<T: Clone + 'static>(body: impl Future<Output = T> + 'static) -> T {
+    init_logger();
+    sb_rt::run(async move {
+        sb_rt::use_virtual_time();
+        body.await
+    })
+    .unwrap()
+}
+
+/// Turns of the loop enough for everything that is ready.
+pub async fn drain() {
+    for _ in 0..50 {
+        set_immediate().await;
+    }
+}
+
+/// `vi.advanceTimersByTimeAsync(ms)`.
+pub async fn advance(ms: f64) {
+    drain().await;
+    // A timer's delay is a 32-bit number.
+    let mut left = ms;
+    while left >= 1.0 {
+        let step = left.min(f64::from(i32::MAX));
+        sleep(step).await;
+        left -= step;
+    }
+    drain().await;
+}
+
+/// The events that begin so.
+pub fn events_starting(prefix: &str) -> Vec<String> {
+    events()
+        .into_iter()
+        .filter(|line| line.starts_with(prefix))
+        .collect()
+}
+
+/// Runs `body` in a process of its own, this test binary run again for the one test `name`,
+/// with `env` set and `unset` removed; `HOME` and the like are read from the process.
+pub fn in_child(name: &str, env: &[(&str, &std::path::Path)], unset: &[&str], body: impl FnOnce()) {
+    const CHILD: &str = "SB_CHANNELS_TEST_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        body();
+        return;
+    }
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["--exact", name, "--nocapture"])
+        .env(CHILD, "1");
+    for key in unset {
+        command.env_remove(key);
+    }
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    let output = command.output().unwrap();
+    let out = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && out.contains("1 passed"),
+        "{out}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// `openDescriptorsOn(file)` of `src/tests/helpers/open-handles.ts`: 0 where `/proc` is not.
+pub fn open_descriptors_on(file: &std::path::Path) -> usize {
+    let target = match (file.parent(), file.file_name()) {
+        (Some(dir), Some(name)) => dir
+            .canonicalize()
+            .map_or_else(|_| file.to_path_buf(), |d| d.join(name)),
+        _ => file.to_path_buf(),
+    };
+    let deleted = format!("{} (deleted)", target.display());
+    let Ok(fds) = std::fs::read_dir("/proc/self/fd") else {
+        return 0;
+    };
+    fds.filter_map(|fd| std::fs::read_link(fd.ok()?.path()).ok())
+        .filter(|link| *link == target || link.to_string_lossy() == deleted)
+        .count()
+}
+
+/// One `react` call: reaction, chat, message ref, user, source.
+pub type Reaction = (&'static str, String, Option<String>, String, &'static str);
+
+/// A feedback port that keeps what it was told, attribution included.
+#[derive(Default)]
+pub struct KeptFeedback {
+    pub refuse: Cell<bool>,
+    pub recorded: RefCell<Vec<(String, String, ResponseAttribution)>>,
+    pub reactions: RefCell<Vec<Reaction>>,
+}
+
+impl ResponseFeedbackPort for KeptFeedback {
+    fn record_response(&self, chat_id: &str, message_ref: &str, attribution: ResponseAttribution) {
+        self.recorded
+            .borrow_mut()
+            .push((chat_id.to_owned(), message_ref.to_owned(), attribution));
+    }
+
+    fn react(
+        &self,
+        r#type: ReactionType,
+        target: ReactionTarget,
+        user_id: Option<&str>,
+        source: ReactionSource,
+    ) -> bool {
+        self.reactions.borrow_mut().push((
+            r#type.as_str(),
+            target.chat_id,
+            target.message_ref,
+            user_id.unwrap_or_default().to_owned(),
+            source.as_str(),
+        ));
+        !self.refuse.get()
+    }
+}
+
+/// What the original's tests use as an attribution.
+pub fn attribution_of(run_id: &str, requester: &str) -> ResponseAttribution {
+    ResponseAttribution {
+        instinct_ids: vec!["instinct-a".to_owned()],
+        warned_rules: Vec::new(),
+        run_id: Some(run_id.to_owned()),
+        requester_user_id: Some(requester.to_owned()),
+    }
+}
+
+/// Awaits what must settle without the clock moving: under virtual time an await with nothing
+/// ready jumps to the next timer, whose answer can read like the expected one.
+pub async fn settled_since<T>(since: f64, promise: impl IntoFuture<Output = T>) -> T {
+    let value = promise.await;
+    assert_eq!(sb_rt::date_now(), since, "settled only by a later timer");
+    value
 }

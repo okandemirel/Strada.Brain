@@ -7,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+test-hooks = []
+
 [dependencies]
 sb-config.workspace = true
 sb-contracts.workspace = true
@@ -29,6 +32,7 @@ tokio = { workspace = true, features = ["sync"] }
 webpki-roots = "1"
 
 [dev-dependencies]
+sb-channels = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]

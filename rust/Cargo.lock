@@ -1824,6 +1824,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "rustls-pki-types",
+ "sb-channels",
  "sb-config",
  "sb-contracts",
  "sb-js",

@@ -142,6 +142,26 @@ impl<T: Clone + 'static, V: Clone + 'static> MessageQueue<T, V> {
         promise
     }
 
+    /// `entries.unshift(entry)`: puts an entry at the head, as a test of the original does to
+    /// stand for a queue that changed during a send. Returns its id.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn unshift(&self, item: T, retries: f64) -> u64 {
+        let mut state = self.0.state.borrow_mut();
+        state.next_id += 1;
+        let id = state.next_id;
+        let entry = Rc::new(QueueEntry {
+            id,
+            item,
+            priority: 0.0,
+            retries: Cell::new(retries),
+            enqueued_at: Cell::new(date_now()),
+            retry_after: Cell::new(None),
+            promise: Task::pending(),
+        });
+        state.entries.insert(0, entry);
+        id
+    }
+
     pub fn process_queue(&self) -> impl Future<Output = ()> + use<T, V> {
         let this = self.clone();
         async move {

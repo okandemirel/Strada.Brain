@@ -1,0 +1,155 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. Shared stand-ins are tests/common/mod.rs and tests/common/telegram.rs.
+
+# src/channels/chunk-text.test.ts
+returns no chunks for empty input	chunk_text_test::returns_no_chunks_for_empty_input
+returns the text unchanged when within the limit	chunk_text_test::returns_the_text_unchanged_when_within_the_limit
+throws on a non-positive max	chunk_text_test::throws_on_a_non_positive_max
+never produces a chunk longer than max	chunk_text_test::never_produces_a_chunk_longer_than_max
+preserves line content (chunks rejoin to the original) when no hard-split is needed	chunk_text_test::preserves_line_content_chunks_rejoin_to_the_original_when_no_hard_split_is_needed
+hard-splits a single oversized token with no spaces	chunk_text_test::hard_splits_a_single_oversized_token_with_no_spaces
+breaks an oversized line on a word boundary when possible	chunk_text_test::breaks_an_oversized_line_on_a_word_boundary_when_possible
+
+# src/channels/message-queue.test.ts
+processes items in enqueue order	message_queue_test::processes_items_in_enqueue_order
+removes the entry it actually sent, not whatever is at the head	message_queue_test::removes_the_entry_it_actually_sent_not_whatever_is_at_the_head
+removes the correct entry when the send fails and exhausts retries	message_queue_test::removes_the_correct_entry_when_the_send_fails_and_exhausts_retries
+sorts lower-priority-number items before higher	message_queue_test::sorts_lower_priority_number_items_before_higher
+rejects items whose enqueuedAt exceeds timeoutMs	message_queue_test::rejects_items_whose_enqueued_at_exceeds_timeout_ms
+keeps items whose enqueuedAt is within timeoutMs	message_queue_test::keeps_items_whose_enqueued_at_is_within_timeout_ms
+increments retries and re-enqueues via timer on transient failure	message_queue_test::increments_retries_and_re_enqueues_via_timer_on_transient_failure
+a transient failure at the head ends the pass: B does not overtake A (audit 12F5 / D62)	message_queue_test::a_transient_failure_at_the_head_ends_the_pass_b_does_not_overtake_a_audit_12f5_d62
+an early retry of a parked head cancels its old timer, so a newer backoff is honoured (Codex 2026-09-17)	message_queue_test::an_early_retry_of_a_parked_head_cancels_its_old_timer_so_a_newer_backoff_is_honoured_codex_2026_09_17
+re-inserts a transiently-failed entry at the HEAD to preserve FIFO order	message_queue_test::re_inserts_a_transiently_failed_entry_at_the_head_to_preserve_fifo_order
+rejects the item after maxRetries exceeded	message_queue_test::rejects_the_item_after_max_retries_exceeded
+skips backed-off items and processes the next ready item	message_queue_test::skips_backed_off_items_and_processes_the_next_ready_item
+sets retryAfter > now on transient failure with jitter	message_queue_test::sets_retry_after_now_on_transient_failure_with_jitter
+drains the queue and rejects all entries	message_queue_test::drains_the_queue_and_rejects_all_entries
+clears timers and rejects their entries	message_queue_test::clears_timers_and_rejects_their_entries
+does not fire the rejected timer	message_queue_test::does_not_fire_the_rejected_timer
+stops processing and sets rateLimited when isRateLimitError returns true	message_queue_test::stops_processing_and_sets_rate_limited_when_is_rate_limit_error_returns_true
+rejects the retry entry when isConnected returns false at timer fire	message_queue_test::rejects_the_retry_entry_when_is_connected_returns_false_at_timer_fire
+
+# src/channels/streaming-buffer.test.ts
+flushes immediately when outside throttle window	streaming_buffer_test::flushes_immediately_when_outside_throttle_window
+defers second update when inside throttle window, flush happens once	streaming_buffer_test::defers_second_update_when_inside_throttle_window_flush_happens_once
+calls onFinalize with final text and cancels pending deferred flush	streaming_buffer_test::calls_on_finalize_with_final_text_and_cancels_pending_deferred_flush
+falls back to onFlush when no onFinalize provided	streaming_buffer_test::falls_back_to_on_flush_when_no_on_finalize_provided
+subsequent update calls after finalize are no-ops	streaming_buffer_test::subsequent_update_calls_after_finalize_are_no_ops
+double finalize is a no-op for the second call	streaming_buffer_test::double_finalize_is_a_no_op_for_the_second_call
+cancels pending deferred flush so no timer fires after disconnect	streaming_buffer_test::cancels_pending_deferred_flush_so_no_timer_fires_after_disconnect
+makes subsequent updates no-ops	streaming_buffer_test::makes_subsequent_updates_no_ops
+
+# src/channels/cli/repl.test.ts
+has correct name	cli_repl_test::has_correct_name
+is not healthy before connect	cli_repl_test::is_not_healthy_before_connect
+becomes healthy after connect	cli_repl_test::becomes_healthy_after_connect
+becomes unhealthy after disconnect	cli_repl_test::becomes_unhealthy_after_disconnect
+stores message handler	cli_repl_test::stores_message_handler
+sendText outputs to console	cli_repl_test::send_text_outputs_to_console
+sendMarkdown outputs to console	cli_repl_test::send_markdown_outputs_to_console
+sendTypingIndicator is no-op	cli_repl_test::send_typing_indicator_is_no_op
+requestConfirmation returns 'timeout' (never auto-approves) when rl is null	cli_repl_test::request_confirmation_returns_timeout_never_auto_approves_when_rl_is_null
+requestConfirmation returns selected option	cli_repl_test::request_confirmation_returns_selected_option
+requestConfirmation passes free-form text through verbatim	cli_repl_test::request_confirmation_passes_free_form_text_through_verbatim
+requestConfirmation falls back to 'timeout' for empty confirmation input	cli_repl_test::request_confirmation_falls_back_to_timeout_for_empty_confirmation_input
+routes user input to handler	cli_repl_test::routes_user_input_to_handler
+truncates oversized user input before handing it to the agent	cli_repl_test::truncates_oversized_user_input_before_handing_it_to_the_agent
+handles exit command	cli_repl_test::handles_exit_command
+skips empty input	cli_repl_test::skips_empty_input
+queues consecutive user inputs while a previous message is still processing	cli_repl_test::queues_consecutive_user_inputs_while_a_previous_message_is_still_processing
+stdin EOF with nothing in flight shuts down immediately	cli_repl_test::stdin_eof_with_nothing_in_flight_shuts_down_immediately
+stdin EOF defers shutdown until the in-flight message is answered (audited 2026-09-02)	cli_repl_test::stdin_eof_defers_shutdown_until_the_in_flight_message_is_answered_audited_2026_09_02
+stdin EOF drains every queued line before shutting down (audited 2026-09-02)	cli_repl_test::stdin_eof_drains_every_queued_line_before_shutting_down_audited_2026_09_02
+does not route queued input after disconnect	cli_repl_test::does_not_route_queued_input_after_disconnect
+claims only the local CLI chat id	cli_repl_test::claims_only_the_local_cli_chat_id
+records each final response under its own local ref, and plain sends not at all	cli_repl_test::records_each_final_response_under_its_own_local_ref_and_plain_sends_not_at_all
+reports a thumbs line against the chat's latest response	cli_repl_test::reports_a_thumbs_line_against_the_chats_latest_response
+
+# src/channels/cli/repl.shutdown.test.ts
+invokes the registered SIGINT handler instead of killing the process	cli_repl_shutdown_test::invokes_the_registered_sigint_handler_instead_of_killing_the_process
+
+# src/channels/hub/hub-channel.test.ts
+needs at least two members and names itself after them	hub_channel_test::needs_at_least_two_members_and_names_itself_after_them
+delivers every member's messages to the one handler and replies on the member the chat arrived on	hub_channel_test::delivers_every_members_messages_to_the_one_handler_and_replies_on_the_member_the_chat_arrived_on
+routes a chat it never saw to the member that claims the id's shape, else to the primary with one warning	hub_channel_test::routes_a_chat_it_never_saw_to_the_member_that_claims_the_ids_shape_else_to_the_primary_with_one_warning
+degrades per-chat capabilities a member lacks explicitly instead of dropping them	hub_channel_test::degrades_per_chat_capabilities_a_member_lacks_explicitly_instead_of_dropping_them
+fans setters and broadcasts out to every member that implements them	hub_channel_test::fans_setters_and_broadcasts_out_to_every_member_that_implements_them
+asks the member that knows a caller how it stands, and nobody else	hub_channel_test::asks_the_member_that_knows_a_caller_how_it_stands_and_nobody_else
+passes a final response's attribution through to the owning member	hub_channel_test::passes_a_final_responses_attribution_through_to_the_owning_member
+keeps the first owner of a chat id when a later inbound arrives on another member, and binds by owner row	hub_channel_test::keeps_the_first_owner_of_a_chat_id_when_a_later_inbound_arrives_on_another_member_and_binds_by_owner_row
+never records a shape guess: the first inbound binds the chat, and nothing guessed is persisted	hub_channel_test::never_records_a_shape_guess_the_first_inbound_binds_the_chat_and_nothing_guessed_is_persisted
+lets an inbound take back a chat whose recorded member disowns the id's shape (a guess an older hub persisted)	hub_channel_test::lets_an_inbound_take_back_a_chat_whose_recorded_member_disowns_the_ids_shape_a_guess_an_older_hub_persisted
+asks the owning member whether a markdown message left, and answers yes only for one that cannot queue	hub_channel_test::asks_the_owning_member_whether_a_markdown_message_left_and_answers_yes_only_for_one_that_cannot_queue
+restores chat ownership from the owner store after a simulated restart	hub_channel_test::restores_chat_ownership_from_the_owner_store_after_a_simulated_restart
+persists ownership under the Strada home by default	hub_channel_test::persists_ownership_under_the_strada_home_by_default
+says per chat whether a question can be put, by the member that owns the chat	hub_channel_test::says_per_chat_whether_a_question_can_be_put_by_the_member_that_owns_the_chat
+closes the default owner store it opened when it disconnects	hub_channel_test::closes_the_default_owner_store_it_opened_when_it_disconnects
+leaves a store the caller passed in open for the caller to close	hub_channel_test::leaves_a_store_the_caller_passed_in_open_for_the_caller_to_close
+connects members in order, rolls back on a failure, and is healthy only when all are	hub_channel_test::connects_members_in_order_rolls_back_on_a_failure_and_is_healthy_only_when_all_are
+two hubs writing at once keep both bindings, and neither resurrects a chat the other rebound	hub_channel_test::two_hubs_writing_at_once_keep_both_bindings_and_neither_resurrects_a_chat_the_other_rebound
+drops persisted bindings unused past the TTL when it loads them	hub_channel_test::drops_persisted_bindings_unused_past_the_ttl_when_it_loads_them
+forgets a binding unused past the TTL while running	hub_channel_test::forgets_a_binding_unused_past_the_ttl_while_running
+keeps at most 10000 bindings, least recently used dropped first	hub_channel_test::keeps_at_most_10000_bindings_least_recently_used_dropped_first
+
+# src/channels/hub/owner-store.test.ts
+never rewrites a chat it was not asked to change, even from a stale view	hub_owner_store_test::never_rewrites_a_chat_it_was_not_asked_to_change_even_from_a_stale_view
+keeps both bindings when two stores write from the same stale view	hub_owner_store_test::keeps_both_bindings_when_two_stores_write_from_the_same_stale_view
+round-trips bindings and lets a rebind replace one without touching the others	hub_owner_store_test::round_trips_bindings_and_lets_a_rebind_replace_one_without_touching_the_others
+imports an existing hub-owners.json once and keeps it as .migrated	hub_owner_store_test::imports_an_existing_hub_owners_json_once_and_keeps_it_as_migrated
+lets a database row win over the legacy file for the same chat	hub_owner_store_test::lets_a_database_row_win_over_the_legacy_file_for_the_same_chat
+tolerates a corrupt legacy file: it is left in place and the store still works	hub_owner_store_test::tolerates_a_corrupt_legacy_file_it_is_left_in_place_and_the_store_still_works
+degrades to a no-op instead of throwing when the database cannot be opened	hub_owner_store_test::degrades_to_a_no_op_instead_of_throwing_when_the_database_cannot_be_opened
+defaults to the Strada home	hub_owner_store_test::defaults_to_the_strada_home
+
+# src/channels/telegram/bot.test.ts
+has correct name	telegram_bot_test::has_correct_name
+registers auth middleware	telegram_bot_test::registers_auth_middleware
+auth middleware blocks unauthorized user	telegram_bot_test::auth_middleware_blocks_unauthorized_user
+auth middleware allows authorized user	telegram_bot_test::auth_middleware_allows_authorized_user
+sendText calls bot API	telegram_bot_test::send_text_calls_bot_api
+sendMarkdown with fallback on error	telegram_bot_test::send_markdown_with_fallback_on_error
+sendTypingIndicator sends typing action	telegram_bot_test::send_typing_indicator_sends_typing_action
+chunks messages over 4096 chars so no body is ever oversized	telegram_bot_test::chunks_messages_over_4096_chars_so_no_body_is_ever_oversized
+keeps the plain-text fallback within the 4096 limit	telegram_bot_test::keeps_the_plain_text_fallback_within_the_4096_limit
+retries a throttled chunk honoring retry_after instead of aborting the message	telegram_bot_test::retries_a_throttled_chunk_honoring_retry_after_instead_of_aborting_the_message
+propagates non-429 errors without retrying	telegram_bot_test::propagates_non_429_errors_without_retrying
+serializes concurrent sends to the same chat in order	telegram_bot_test::serializes_concurrent_sends_to_the_same_chat_in_order
+onMessage stores handler	telegram_bot_test::on_message_stores_handler
+routes message:text to handler	telegram_bot_test::routes_message_text_to_handler
+callback_query auth check blocks unauthorized user	telegram_bot_test::callback_query_auth_check_blocks_unauthorized_user
+only allows the original requester to answer a confirmation	telegram_bot_test::only_allows_the_original_requester_to_answer_a_confirmation
+isHealthy reflects polling liveness, not just init state	telegram_bot_test::is_healthy_reflects_polling_liveness_not_just_init_state
+restarts long-polling after a fatal 409 conflict	telegram_bot_test::restarts_long_polling_after_a_fatal_409_conflict
+does not retry auth-class fatal errors	telegram_bot_test::does_not_retry_auth_class_fatal_errors
+disconnect cancels a scheduled polling retry	telegram_bot_test::disconnect_cancels_a_scheduled_polling_retry
+registers media handlers	telegram_bot_test::registers_media_handlers
+routes photo message with attachment to handler	telegram_bot_test::routes_photo_message_with_attachment_to_handler
+routes document message with attachment to handler	telegram_bot_test::routes_document_message_with_attachment_to_handler
+replies not ready when no handler is set	telegram_bot_test::replies_not_ready_when_no_handler_is_set
+tells the user when a download fails and does not forward the caption as if no file was sent (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_download_fails_and_does_not_forward_the_caption_as_if_no_file_was_sent_audited_2026_09_02
+tells the user when a document fails validation, naming the reason, and does not build from the caption alone (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_document_fails_validation_naming_the_reason_and_does_not_build_from_the_caption_alone_audited_2026_09_02
+tells the user when a photo fails the magic-byte check instead of routing a blank message (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_photo_fails_the_magic_byte_check_instead_of_routing_a_blank_message_audited_2026_09_02
+records each sent chunk's message_id, and plain sends not at all	telegram_bot_test::records_each_sent_chunks_message_id_and_plain_sends_not_at_all
+/feedback as a reply names the replied-to message; on its own it names none	telegram_bot_test::feedback_as_a_reply_names_the_replied_to_message_on_its_own_it_names_none
+says there is nothing to judge when the reaction reached no recorded response	telegram_bot_test::says_there_is_nothing_to_judge_when_the_reaction_reached_no_recorded_response
+advertises only commands the daemon handles	telegram_bot_test::advertises_only_commands_the_daemon_handles
+registers that menu with Telegram on connect and forwards /help to the shared command handler	telegram_bot_test::registers_that_menu_with_telegram_on_connect_and_forwards_help_to_the_shared_command_handler
+claims integer chat ids, including negative group ids, and nothing else	telegram_bot_test::claims_integer_chat_ids_including_negative_group_ids_and_nothing_else
+does not claim a Discord snowflake or any integer past what it can address	telegram_bot_test::does_not_claim_a_discord_snowflake_or_any_integer_past_what_it_can_address
+
+# src/channels/telegram/bot.confirmation.test.ts
+sends a sendable payload for five 100-char options and a 6600-char question, then resolves the clicked option	telegram_bot_confirmation_test::sends_a_sendable_payload_for_five_100_char_options_and_a_6600_char_question_then_resolves_the_clicked_option
+a prompt that cannot be sent is not answered — never an option-like word	telegram_bot_confirmation_test::a_prompt_that_cannot_be_sent_is_not_answered_never_an_option_like_word
+a prompt pending at disconnect is not answered	telegram_bot_confirmation_test::a_prompt_pending_at_disconnect_is_not_answered
+
+# src/channels/telegram/bot.polling.test.ts
+a handler that awaits a confirmation receives the click: /run is approved, not 'Command cancelled' after 2 minutes	telegram_bot_polling_test::a_handler_that_awaits_a_confirmation_receives_the_click_run_is_approved_not_command_cancelled_after_2_minutes
+a confirmation pending in one chat does not stall every other chat	telegram_bot_polling_test::a_confirmation_pending_in_one_chat_does_not_stall_every_other_chat
+keeps one chat's messages in the order they were sent while its prompt waits	telegram_bot_polling_test::keeps_one_chats_messages_in_the_order_they_were_sent_while_its_prompt_waits
+a message sent while the daemon was down is delivered on connect, not deleted	telegram_bot_polling_test::a_message_sent_while_the_daemon_was_down_is_delivered_on_connect_not_deleted
+answers a click on a prompt that is no longer pending instead of leaving it spinning	telegram_bot_polling_test::answers_a_click_on_a_prompt_that_is_no_longer_pending_instead_of_leaving_it_spinning
+
+# src/channels/telegram/bot.streaming.test.ts
+keeps the preview within the limit	telegram_bot_streaming_test::keeps_the_preview_within_the_limit
+puts the first chunk in the placeholder and sends only the rest	telegram_bot_streaming_test::puts_the_first_chunk_in_the_placeholder_and_sends_only_the_rest

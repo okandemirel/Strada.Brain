@@ -118,6 +118,17 @@ impl TelegramChannel {
         Ok(answer.await)
     }
 
+    /// The `callback_query:data` handler without the middleware before it, which the original's
+    /// tests call by itself.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub async fn handle_callback_query(&self, update: std::rc::Rc<Value>) {
+        let ctx = Ctx {
+            update,
+            matched: None,
+        };
+        self.answer_click(ctx).await;
+    }
+
     /// `callback_query:data`. What it throws is logged here.
     pub(super) async fn answer_click(&self, ctx: Ctx) {
         if let Err(error) = self.click(&ctx).await {
