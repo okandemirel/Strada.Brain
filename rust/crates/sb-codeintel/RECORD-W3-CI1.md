@@ -8,7 +8,7 @@
 | --- | ---: | --- |
 | agents/autonomy/csharp-source.ts | 185 | agents/autonomy/csharp_source.rs (242) |
 | agents/dotnet-project-presence.ts | 66 | agents/dotnet_project_presence.rs (34) |
-| agents/tools/unity/meta-file-utils.ts | 310 | agents/tools/unity/meta_file_utils.rs (344) |
+| agents/tools/unity/meta-file-utils.ts | 310 | agents/tools/unity/meta_file_utils.rs (347) |
 | intelligence/code-quality.ts | 722 | intelligence/code_quality/{analyze, report, mod, rules/{mod, size, style, strada, architecture}} (951) |
 | intelligence/csharp-deep-parser.ts | 1319 | intelligence/csharp_deep_parser/{mod, ast, lexer, query, parser/{mod, file, types, members, type_ref, skip}} (1488) |
 | intelligence/csharp-parser.ts | 450 | intelligence/csharp_parser.rs (353) |
@@ -16,7 +16,7 @@
 | intelligence/unity-guid-resolver.ts | 424 | intelligence/unity_guid_resolver.rs (478) |
 | vault/symbol-extractor/{csharp-extractor, index, markdown-extractor, typescript-extractor}.ts | 538 | vault/symbol_extractor/{csharp_extractor, index, loader, markdown_extractor, typescript_extractor, mod} (835) |
 
-Totals: 4262 lines (3206 without blank and comment lines) became 5268 (4578). Also src/depth.rs
+Totals: 4262 lines (3206 without blank and comment lines) became 5271 (4581). Also src/depth.rs
 (the stack limit), src/read.rs (`readFile` with Node's size limits), intelligence/text.rs (string calls shared by two parsers) and the module files.
 
 Lower crate, additive: `sb_js::to_upper_case` (rust/crates/sb-js/src/text.rs, exported in lib.rs)
@@ -78,14 +78,14 @@ near a limit (up to a fifth of it) the two can differ. The recorded cases keep a
 ## Proof
 
 - Recorded from the original with Node 26.15.0, replayed equal:
-  fixtures/sb-codeintel/W3-CI1/parsers.json (2330 cases, record-parsers.ts) and fs.json (51 cases,
+  fixtures/sb-codeintel/W3-CI1/parsers.json (2330 cases, record-parsers.ts) and fs.json (52 cases,
   record-fs.ts).
 - Held out, generated after the port was written, all equal: SB_SEED 7 and 12345 for the parsers
-  (11726 cases each), 7 and 99 for the file system (264 each). SB_CODEINTEL_PARSERS and
+  (11742 cases each), 7 and 99 for the file system (268 each). SB_CODEINTEL_PARSERS and
   SB_CODEINTEL_FS point the replay tests at another file.
 - ported-tests.txt: 196 cases of the ten test files. Eight are left out with A13 (three
   `inheritsFrom`, three `implementsInterface`, two on usings); the two on generic arguments ask
-  `strip_generic_args`, which the class parse uses; two belong to the framework
+  `strip_generic_args`, the same stripping the class parse does; two belong to the framework
   extractor's unit. Where a kept case also asserted a left-out member (`usings`, `fields`), the
   other assertions stay; the 1 MB class case checks the class and its line instead of the fields.
 

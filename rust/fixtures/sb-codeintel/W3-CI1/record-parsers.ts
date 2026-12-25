@@ -125,7 +125,7 @@ const deep: [string, Deep, number[]][] = [
   ["pairs", ["class A{ ", "(", 0, "int x; }", ", int)"], [500, 3000, 40000]],
   // Different recursions on the one stack, and the members of a nested namespace spread on it.
   ["class-struct", ["", "class A{struct B{", 0, "", "}}"], [500, 2200]],
-  ["namespace-class", ["namespace N{".repeat(2000), "class A{", 0, "", ""], [300, 2300]],
+  ["namespace-class", ["namespace N{".repeat(2000), "class A{", 0, "", ""], [300, 2900]],
   ["spread", ["namespace N{namespace M{", "enum a ", 0, "", ""], [60000, 140000]],
   ["spread-deep", ["namespace N{".repeat(1500), "enum a ", 0, "", ""], [30000, 100000]],
   ["generics", ["class A{ ", "L<", 0, "int", ">"], [500, 2000]],
