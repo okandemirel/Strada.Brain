@@ -1,0 +1,49 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+# src/agents/tools/unity/generated-asset-guard.test.ts
+classifies the BYTES, not the backup's filename (Codex 2026-09-11 N#5)	generated_asset_guard::classifies_the_bytes_not_the_backups_filename
+two generations at one path do not share backups, and a failed restore keeps them (Codex 2026-09-11 N#9)	generated_asset_guard::two_generations_do_not_share_backups_and_a_failed_restore_keeps_them
+does not roll back art another generation COMMITTED, and a failed restore can be repeated (Codex 2026-09-11 O#17)	generated_asset_guard::does_not_roll_back_committed_art_and_a_failed_restore_can_be_repeated
+a failed overlapping generation puts back the COMMITTED art, not its own stale snapshot (Codex 2026-09-12 P#19)	generated_asset_guard::a_failed_overlapping_generation_puts_back_the_committed_art
+puts back a DAMAGED .meta beside intact committed art (Codex 2026-09-12 Q#6)	generated_asset_guard::puts_back_a_damaged_meta_beside_intact_committed_art
+does not put back a stale snapshot when the committed copy is gone (Codex 2026-09-12 Q#6)	generated_asset_guard::does_not_put_back_a_stale_snapshot_when_the_committed_copy_is_gone
+a superseded retained copy does not outlive the commit that replaced it (Codex 2026-09-12 Q#6)	generated_asset_guard::a_superseded_retained_copy_does_not_outlive_the_commit_that_replaced_it
+restores the committed pair's ABSENCE of a .meta, and keeps nothing half-copied (Codex 2026-09-12 S#9)	generated_asset_guard::restores_the_committed_pairs_absence_of_a_meta
+an unwanted .meta beside INTACT committed art is still removed (Codex 2026-09-12 T#5)	generated_asset_guard::an_unwanted_meta_beside_intact_committed_art_is_still_removed
+a retention that failed leaves nothing behind for Unity to import (Codex 2026-09-12 T#6)	generated_asset_guard::a_retention_that_failed_leaves_nothing_behind_for_unity_to_import
+restores the previous pair byte for byte	generated_asset_guard::restores_the_previous_pair_byte_for_byte
+# src/agents/tools/unity/generation-style-neutrality.test.ts
+says what the profile says, and nothing about families it does not name	generation_style::says_what_the_profile_says_and_nothing_about_families_it_does_not_name
+says nothing at all for an unspecified family with no notes	generation_style::says_nothing_at_all_for_an_unspecified_family_with_no_notes
+asks for nothing in particular when the project has no style profile	generation_style::asks_for_nothing_in_particular_when_the_project_has_no_style_profile
+honours a profile's own family and notes	generation_style::honours_a_profiles_own_family_and_notes
+keeps the profile's own notes in EVERY family, and drops the lighting it never asked for	generation_style::keeps_the_profiles_own_notes_in_every_family_and_drops_unasked_lighting
+does not call an arbitrary subject a character	generation_style::does_not_call_an_arbitrary_subject_a_character
+does not forbid what the project asked for	generation_style::does_not_forbid_what_the_project_asked_for
+is drawn for a profile that asks for gloss, and for nobody else	generation_style::the_gloss_band_is_drawn_for_a_profile_that_asks_for_gloss_and_for_nobody_else
+reads as a report: %s	generation_style::reads_as_a_report
+reads as a look: %s	generation_style::reads_as_a_look
+keeps the look sentences of a note and drops the reporting ones	generation_style::keeps_the_look_sentences_of_a_note_and_drops_the_reporting_ones
+# src/agents/tools/unity/sprite-generate.test.ts
+produces a valid PNG with the right dimensions	sprite_generate::produces_a_valid_png_with_the_right_dimensions
+rejects a mismatched buffer	sprite_generate::rejects_a_mismatched_buffer
+writes a PNG and a sprite .meta under Assets/	sprite_generate::writes_a_png_and_a_sprite_meta_under_assets
+is deterministic in shape/colour when only a name is given	sprite_generate::is_deterministic_in_shape_and_colour_when_only_a_name_is_given
+refuses names that would escape or collide weirdly	sprite_generate::refuses_names_that_would_escape_or_collide_weirdly
+a name carrying a directory, a whole Assets/ path, or a .png suffix lands where it says (measured 2026-09-09: a 'Folder/Name' tail lost a turn)	sprite_generate::a_name_carrying_a_directory_a_whole_assets_path_or_a_png_suffix_lands_where_it_says
+a bare name that names an existing placeholder elsewhere under Assets/ overwrites THAT placeholder (measured 2026-09-09 19:24: new files landed beside the placeholders they were meant to replace, which stayed untouched)	sprite_generate::a_bare_name_that_names_an_existing_placeholder_elsewhere_overwrites_that_placeholder
+finds the same-stem placeholder in a native Windows path too	sprite_generate::finds_the_same_stem_placeholder_in_a_native_windows_path_too
+a batch item may name its target as path/file, and one malformed item does not cost the rest their turn (measured 2026-09-09 21:21)	sprite_generate::a_batch_item_may_name_its_target_as_path_or_file_and_one_malformed_item_is_skipped
+refuses output outside Assets/	sprite_generate::refuses_output_outside_assets
+honours read-only mode	sprite_generate::honours_read_only_mode
+clamps size and rejects bad colours	sprite_generate::clamps_size_and_rejects_bad_colours
+every shape renders some non-transparent pixels	sprite_generate::every_shape_renders_some_non_transparent_pixels
+accepts a custom output dir under Assets/	sprite_generate::accepts_a_custom_output_dir_under_assets
+procedural regeneration: PPU 16, the custom pivot and both slices survive	sprite_meta_keep::procedural_regeneration_keeps_ppu_pivot_and_both_slices
+local regeneration: the meta written before the draw is the authored one	sprite_meta_keep::local_regeneration_writes_the_authored_meta_before_the_draw
+a spriteMode 0 meta is regenerated as a usable Single sprite, the rest of it kept (Codex 2026-09-17)	sprite_meta_keep::a_sprite_mode_0_meta_is_regenerated_as_a_single_sprite_the_rest_kept
+a sheet whose slices no longer fit the regenerated image gets the template, guid kept, and the output says so (Codex 2026-09-17)	sprite_meta_keep::a_sheet_whose_slices_no_longer_fit_gets_the_template_guid_kept_and_says_so
+guard: a meta of the wrong importer type is replaced by the sprite template, guid kept	sprite_meta_keep::a_meta_of_the_wrong_importer_type_is_replaced_by_the_sprite_template_guid_kept
+keeps the drawn sprite and its .meta with %s	sprite_generate::keeps_the_drawn_sprite_and_its_meta_however_it_is_asked
+keeps a file it cannot read as a PNG	sprite_generate::keeps_a_file_it_cannot_read_as_a_png
+still redraws its own small shape, and keeps it once it has been painted over	sprite_generate::still_redraws_its_own_small_shape_and_keeps_it_once_painted_over

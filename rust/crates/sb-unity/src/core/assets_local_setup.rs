@@ -5,7 +5,7 @@ use std::io::{BufRead as _, Write as _};
 use std::rc::Rc;
 
 use sb_js::JsString;
-use sb_rt::{Task, start};
+use sb_rt::Task;
 
 use crate::assets_local::local_model_runner::{LocalModelRunner, Outcome, Progress};
 use crate::assets_local::model_catalog::{
@@ -229,8 +229,7 @@ pub async fn run_assets_local_setup(options: AssetsLocalSetupOptions, world: Set
         ));
         let heard = Rc::clone(log);
         let progress: Progress = Some(Rc::new(move |line: &str| heard(&format!("  {line}"))));
-        let (runner, spec) = (Rc::clone(&runner), spec.clone());
-        let result = start(async move { runner.install(spec, progress).await }).await;
+        let result = runner.install(spec.clone(), progress).await;
         if result.ok {
             log(&format!("  ✓ {}", shown(&result.detail)));
         } else {
