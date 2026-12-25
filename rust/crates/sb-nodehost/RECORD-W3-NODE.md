@@ -141,6 +141,20 @@ Each has a recorded case or a test in helper_test.rs that fails without it.
   to one request the first counts; a line over 10 MB closes the connection; a close does not wait
   for one already under way.
 
+## Base and gates
+
+origin/feat/rust-port merged before the end (cfab2cb); nothing needed repair. On the merged tree:
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+`cargo test --workspace --no-fail-fast` and
+`npx vitest run src/tests/provider-key-literals.test.ts` pass (Linux, Node 26.15.0).
+
+## Not done
+
+- The batch resolver (`setToolResolver`): core/tool-registry.ts, a later wave, hands one to the
+  tool. It needs a request from the helper back into Rust; until then the names inside
+  `batch_execute` run Strada.MCP's own tools.
+- macOS has not run the tests.
+
 ## Differences and limits
 
 - The batch resolver (`setToolResolver`) and the function and object members of `ToolContext` do
@@ -162,3 +176,5 @@ Each has a recorded case or a test in helper_test.rs that fails without it.
 ## Waits
 
 Loading a real Strada.MCP checkout and a Unity Editor: not run here.
+
+- End: Fri Dec 25 18:05:54 UTC 2026
