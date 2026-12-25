@@ -113,3 +113,13 @@ limit of `NaN` together with a tier filter.
   text; `agentDbEmbeddingConfig` awaits it: two ticks) is made in `agentdb_vector/`, not called.
 - `retrieveHybrid`: when the text half throws, a failure of the other half is an unhandled rejection.
 - The promise of a size rebuild settles two ticks after its `.finally` callback, not one.
+
+## Checks
+
+On the merged tree (Linux, Node 26.15.0): `cargo fmt --all --check`, `cargo clippy --workspace
+--all-targets -- -D warnings` and `cargo test --workspace` (4997 passed, 0 failed) pass, as does
+`src/tests/provider-key-literals.test.ts`. In one earlier, interrupted run
+`sb-app`'s `front_door::a_kill_ends_the_process_with_that_signal_and_leaves_nothing_running`
+(not this unit's) failed once; it passed in the full rerun and three times alone.
+
+- End: Fri Dec 25 14:51:34 UTC 2026
