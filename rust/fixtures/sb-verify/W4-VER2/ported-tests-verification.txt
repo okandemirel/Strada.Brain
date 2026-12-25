@@ -1,0 +1,104 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+An `it.each` has one row for each of its rows.
+`reset()` is not ported: its case asserts the live half only (the failing run arms the gate, the prompt says TESTS FAILING).
+The redundant-verification case is asserted on the Rust sources, there being no reflection.
+
+# src/agents/autonomy/self-verification.test.ts
+accepts verification-oriented shell commands as a clean verification signal	self_verification::accepts_verification_oriented_shell_commands_as_a_clean_verification_signal
+treats generic Unity verification tools as valid clean signals	self_verification::treats_generic_unity_verification_tools_as_valid_clean_signals
+a failing test run keeps the gate open after a clean compile (and a red body beats a green flag)	self_verification::a_failing_test_run_keeps_the_gate_open_after_a_clean_compile_and_a_red_body_beats_a_green
+carries no redundant-verification predicate that nothing consumes	self_verification::carries_no_redundant_verification_predicate_that_nothing_consumes
+asks to batch compiles with a rule, not a measurement from some earlier run	self_verification::asks_to_batch_compiles_with_a_rule_not_a_measurement_from_some_earlier_run
+tracks nested batch_execute mutations and verification results	self_verification::tracks_nested_batch_execute_mutations_and_verification_results
+retains touched files across clean verification for completion review	self_verification::retains_touched_files_across_clean_verification_for_completion_review
+says on the tenth ask that it is the last, and keeps the debt visible afterwards	self_verification::says_on_the_tenth_ask_that_it_is_the_last_and_keeps_the_debt_visible_afterwards
+is not exhausted while the gate is still being asked, nor after a clean pass	self_verification::is_not_exhausted_while_the_gate_is_still_being_asked_nor_after_a_clean_pass
+does not clear the gate for: cp Assets/Scripts/Test.cs Assets/Scripts/Test2.cs	self_verification::does_not_clear_the_gate_for_cp_assets_scripts_test_cs_assets_scripts_test2_cs
+does not clear the gate for: mkdir -p build	self_verification::does_not_clear_the_gate_for_mkdir_p_build
+does not clear the gate for: cat GAME_DESIGN.md | grep test	self_verification::does_not_clear_the_gate_for_cat_game_design_md_grep_test
+does not clear the gate for: git commit -m 'add ledger test'	self_verification::does_not_clear_the_gate_for_git_commit_m_add_ledger_test
+does not clear the gate for: rm -rf Library/Bee/build	self_verification::does_not_clear_the_gate_for_rm_rf_library_bee_build
+does not clear the gate for: grep -rn Test Assets/Scripts	self_verification::does_not_clear_the_gate_for_grep_rn_test_assets_scripts
+clears the gate for: npm run typecheck:src	self_verification::clears_the_gate_for_npm_run_typecheck_src
+clears the gate for: cd Assets && npx tsc --noEmit	self_verification::clears_the_gate_for_cd_assets_npx_tsc_noemit
+clears the gate for: dotnet build src/Core/Core.csproj -v q	self_verification::clears_the_gate_for_dotnet_build_src_core_core_csproj_v_q
+clears the gate for: CI=1 npx vitest run src/agents	self_verification::clears_the_gate_for_ci_1_npx_vitest_run_src_agents
+clears the gate for: make test	self_verification::clears_the_gate_for_make_test
+clears the gate for: npm test	self_verification::clears_the_gate_for_npm_test
+re-arms the gate for files a delegated worker wrote	self_verification::re_arms_the_gate_for_files_a_delegated_worker_wrote
+re-arms the gate for a direct edit	self_verification::re_arms_the_gate_for_a_direct_edit
+leaves a non-compilable delegated change alone	self_verification::leaves_a_non_compilable_delegated_change_alone
+tsc exit 2 with ok_exit_codes [0,2] keeps the compile debt (metadata carries the code)	self_verification::tsc_exit_2_with_ok_exit_codes_0_2_keeps_the_compile_debt_metadata_carries_the_code
+a batch child without metadata is judged by the tool's own footer line (Codex on 7cb9d8a3 #1)	self_verification::a_batch_child_without_metadata_is_judged_by_the_tool_s_own_footer_line_codex_on_7cb9d8a3_1
+a test run that exited 1 under ok_exit_codes [0,1] leaves the test gate open	self_verification::a_test_run_that_exited_1_under_ok_exit_codes_0_1_leaves_the_test_gate_open
+a Unity run that died after writing a green results file is not a pass (Codex on 7cb9d8a3 #2)	self_verification::a_unity_run_that_died_after_writing_a_green_results_file_is_not_a_pass_codex_on_7cb9d8a3_2
+guard: an accepted exit 0 still settles the debt	self_verification::guard_an_accepted_exit_0_still_settles_the_debt
+keeps the debt when a tool only ANSWERED A QUESTION	self_verification::keeps_the_debt_when_a_tool_only_answered_a_question
+keeps the debt when the verifier settled nothing	self_verification::keeps_the_debt_when_the_verifier_settled_nothing
+does not accept a build the command SKIPPED	self_verification::does_not_accept_a_build_the_command_skipped
+keeps the debt for the shapes round AF found (Codex 2026-09-13 AF#3)	self_verification::keeps_the_debt_for_the_shapes_round_af_found_codex_2026_09_13_af_3
+reads a BATCH child's own output, not the envelope's (Codex 2026-09-13 AF#3)	self_verification::reads_a_batch_child_s_own_output_not_the_envelope_s_codex_2026_09_13_af_3
+still settles on a conclusive answer	self_verification::still_settles_on_a_conclusive_answer
+# src/agents/autonomy/self-verification-reset.test.ts
+reset() clears a failing test run	self_verification_reset::reset_clears_a_failing_test_run
+"10 errors" does not clear recorded console errors	self_verification_reset::ten_errors_does_not_clear_recorded_console_errors
+# src/agents/autonomy/console-errors-read.test.ts
+unity_console_read	self_verification_console_errors_read::unity_console_read
+unity_console_analyze	self_verification_console_errors_read::unity_console_analyze
+an inconclusive compile status still records the errors it shows	self_verification_console_errors_read::an_inconclusive_compile_status_still_records_the_errors_it_shows
+# src/agents/autonomy/shell-verification-status.test.ts
+a failing run that exits 0 through `dotnet test 2>&1 | tail -5` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_dotnet_test_2_1_pipe_tail_5_keeps_the_gates_open
+a failing run that exits 0 through `dotnet test || true` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_dotnet_test_or_true_keeps_the_gates_open
+a failing run that exits 0 through `dotnet test; echo done` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_dotnet_test_then_echo_done_keeps_the_gates_open
+a failing run that exits 0 through `npx vitest run | tail -3` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_npx_vitest_run_pipe_tail_3_keeps_the_gates_open
+a failing run that exits 0 through `npx jest | tail -4` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_npx_jest_pipe_tail_4_keeps_the_gates_open
+a failing run that exits 0 through `pytest -q || true` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_pytest_q_or_true_keeps_the_gates_open
+a masked run with nothing to show for itself settles nothing	self_verification_shell_verification_status::a_masked_run_with_nothing_to_show_for_itself_settles_nothing
+a masked run that printed a passing verdict and no failure still settles the debt	self_verification_shell_verification_status::a_masked_run_that_printed_a_passing_verdict_and_no_failure_still_settles_the_debt
+a verifier whose status IS the line's is still believed on a silent exit 0	self_verification_shell_verification_status::a_verifier_whose_status_is_the_line_s_is_still_believed_on_a_silent_exit_0
+"dotnet test" → ran	self_verification_shell_verification_status::dotnet_test_is_ran
+"cd Game && dotnet test" → ran	self_verification_shell_verification_status::cd_game_and_dotnet_test_is_ran
+"dotnet build && echo ok" → ran	self_verification_shell_verification_status::dotnet_build_and_echo_ok_is_ran
+"cat list | dotnet test" → ran	self_verification_shell_verification_status::cat_list_pipe_dotnet_test_is_ran
+"dotnet build;" → ran	self_verification_shell_verification_status::dotnet_build_semi_is_ran
+"dotnet test | tail -5" → maybe	self_verification_shell_verification_status::dotnet_test_pipe_tail_5_is_maybe
+"dotnet test |& tail -5" → maybe	self_verification_shell_verification_status::dotnet_test_pipe_both_tail_5_is_maybe
+"dotnet test || true" → maybe	self_verification_shell_verification_status::dotnet_test_or_true_is_maybe
+"dotnet test; echo done" → maybe	self_verification_shell_verification_status::dotnet_test_semi_echo_done_is_maybe
+"dotnet test\necho done" → maybe	self_verification_shell_verification_status::dotnet_test_newline_echo_done_is_maybe
+"dotnet test & wait" → maybe	self_verification_shell_verification_status::dotnet_test_amp_wait_is_maybe
+"dotnet build && echo ok || true" → maybe	self_verification_shell_verification_status::dotnet_build_and_echo_ok_or_true_is_maybe
+"(dotnet test) || true" → maybe	self_verification_shell_verification_status::subshell_dotnet_test_or_true_is_maybe
+"false || dotnet build" → maybe	self_verification_shell_verification_status::false_or_dotnet_build_is_maybe
+"dotnet build; dotnet test" → maybe	self_verification_shell_verification_status::dotnet_build_semi_dotnet_test_is_maybe
+"true || dotnet build" → no	self_verification_shell_verification_status::true_or_dotnet_build_is_no
+"false && dotnet build; true" → no	self_verification_shell_verification_status::false_and_dotnet_build_semi_true_is_no
+"echo 'dotnet test | tail'" → no	self_verification_shell_verification_status::echo_quote_dotnet_test_pipe_tail_quote_is_no
+"dotnet test 'unterminated" → no	self_verification_shell_verification_status::dotnet_test_quote_unterminated_is_no
+"python -m unittest" → ran	self_verification_shell_verification_status::python_m_unittest_is_ran
+"python3 manage.py test" → ran	self_verification_shell_verification_status::python3_manage_py_test_is_ran
+"go vet ./..." → ran	self_verification_shell_verification_status::go_vet_is_ran
+"go run main.go" → no	self_verification_shell_verification_status::go_run_main_go_is_no
+"python manage.py runserver" → no	self_verification_shell_verification_status::python_manage_py_runserver_is_no
+"python -m http.server" → no	self_verification_shell_verification_status::python_m_http_server_is_no
+# src/agents/autonomy/tests-not-run.test.ts
+still wants verification after a clean compile of changed test files	self_verification_tests_not_run::still_wants_verification_after_a_clean_compile_of_changed_test_files
+is satisfied once a tool actually runs them	self_verification_tests_not_run::is_satisfied_once_a_tool_actually_runs_them
+does not gate a run that never touched a test file	self_verification_tests_not_run::does_not_gate_a_run_that_never_touched_a_test_file
+stops asking after the run has genuinely tried and failed	self_verification_tests_not_run::stops_asking_after_the_run_has_genuinely_tried_and_failed
+does not claim unverified compilable files once the compile has passed	self_verification_tests_not_run::does_not_claim_unverified_compilable_files_once_the_compile_has_passed
+does not claim unverified compilable files on the failing-tests path either	self_verification_tests_not_run::does_not_claim_unverified_compilable_files_on_the_failing_tests_path_either
+counts a shell test runner as a test run	self_verification_tests_not_run::counts_a_shell_test_runner_as_a_test_run
+recognises the shapes this project uses	self_verification_tests_not_run::recognises_the_shapes_this_project_uses
+still gates a suite that turns red after three green runs	self_verification_tests_not_run::still_gates_a_suite_that_turns_red_after_three_green_runs
+still demands a test written after three green runs	self_verification_tests_not_run::still_demands_a_test_written_after_three_green_runs
+lets a run go after three red runs since the last green one	self_verification_tests_not_run::lets_a_run_go_after_three_red_runs_since_the_last_green_one
+# src/agents/autonomy/other-tree-label.test.ts
+is not counted as a call that verified this run's tree	self_verification_other_tree_label::is_not_counted_as_a_call_that_verified_this_run_s_tree
+is counted when it carries no such label	self_verification_other_tree_label::is_counted_when_it_carries_no_such_label
+# src/agents/autonomy/node-tool-offer.test.ts
+names the tools in the text, keeps their family and the core, withholds the rest	node_tool_offer::names_the_tools_in_the_text_keeps_their_family_and_the_core_withholds_the_rest
+a node that names no tool keeps the whole offer — narrowing on a guess would hide the tool it needed	node_tool_offer::a_node_that_names_no_tool_keeps_the_whole_offer_narrowing_on_a_guess_would_hide_the_tool
+matches whole identifiers only	node_tool_offer::matches_whole_identifiers_only
+the marker decides whether a task is node-scoped	node_tool_offer::the_marker_decides_whether_a_task_is_node_scoped

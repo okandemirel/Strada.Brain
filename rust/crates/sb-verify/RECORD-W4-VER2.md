@@ -1,1 +1,65 @@
+# sb-verify port record, unit W4-VER2: conformance and self-verification
+
+## Files and line counts
+
+| Original | lines | Port, rust/crates/sb-verify/src | lines |
+| --- | ---: | --- | ---: |
+| src/agents/autonomy/strada-conformance.ts | 2206 | agents/autonomy/strada_conformance/mod.rs | 605 |
+| | | ../project_fs.rs, ../run_facts.rs | 593, 287 |
+| | | ../rules/mod.rs, module_shape.rs, assets.rs, delivery.rs | 5, 422, 492, 131 |
+| src/agents/autonomy/self-verification.ts | 1063 | agents/autonomy/self_verification/mod.rs, shell_classifier.rs, verdict.rs | 17, 221, 325 |
+| | | ../mutation_detector.rs, debt_state.rs, gate_prompt.rs, build_board.rs | 141, 424, 166, 84 |
+| src/agents/autonomy/constants.ts | 218 | agents/autonomy/constants.rs | 260 |
+| src/agents/autonomy/executed-tools.ts | 143 | agents/autonomy/executed_tools.rs | 150 |
+| src/agents/autonomy/verifier-pipeline-project-checks.ts | 322 | agents/autonomy/verifier_pipeline_project_checks.rs | 492 |
+| src/agents/autonomy/node-tool-offer.ts | 88 | agents/autonomy/node_tool_offer.rs | 126 |
+| src/agents/not-delivered-report.ts | 39 | agents/not_delivered_report.rs | 30 |
+
+Changed outside this unit's files: sb-verify/src/re.rs (`Pattern::split`, additive), the module
+lines in agents/mod.rs and agents/autonomy/mod.rs, sb-verify/Cargo.toml (sb-config, sb-contracts,
+sb-values, thiserror) and Cargo.lock. No lower crate changed. `OTHER_TREE_NOTE_PREFIX` comes from
+sb-values. src/ and scripts/ are unchanged.
+
+## Left out or folded
+
+- W4-15, folded. The walker at strada-conformance.ts 66-92 is `TreeSnapshot::replay` of
+  project_walk (W4-VER1) with `follow_links: false`, the walk's own budget and a 60,000 visit cap.
+  Checked by reading both bodies: same order, same visit counting, same two truncation reports.
+  project_walk is not edited.
+- W4-27, left out. `SelfVerification` reset (301-320), getUnityConsoleErrors (562-565),
+  getUnityErrorAttempts (567-570), hasTouchedFiles (622-624).
+  `grep -rnwE "getUnityConsoleErrors|getUnityErrorAttempts|hasTouchedFiles" src scripts` finds the
+  three definitions, tests, and an unrelated local variable of the same name in
+  scripts/release/mock-kimi-hook.mjs. The only `reset()` caller of a SelfVerification is
+  self-verification-reset.test.ts. The proof holds.
+
+## Differences of form
+
+- The guard's methods take `&self` (its state is in cells), so that `prepare` can run on an `Rc`
+  while other calls read the guard, as the original's object allows.
+- A design document that cannot be read is `None`; every caller of the original treats the error
+  as no text.
+
+## Await points (original -> port, equal in number and order)
+
+| Function | Original | Port |
+| --- | --- | --- |
+| knownGuidCensusAsync | fsp.access (non-assets base); snapshotTree; forEachFileText | metadata; snapshot_tree; for_each_file_text |
+| StradaConformanceGuard.prepare | fsp.access; snapshotTree; forEachFileText (sources); forEachFileText (assets); knownGuidCensusAsync | metadata; snapshot_tree; for_each_file_text; for_each_file_text; known_guid_census_async |
+
+The other files of this unit have no async function.
+
+## Proof
+
+- fixtures/sb-verify/W4-VER2/record.ts records the original at the public surface with Node 26.15.0:
+  shell and verdict readers, tool-name sets, path helpers, batch results, the node tool offer,
+  SelfVerification step sequences and its shared build board, the project checks over real trees,
+  and the conformance guard over generated projects (prompts, unmet conditions, the not-delivered
+  report, prepare, the renderer census). Paths are masked; the recording clock is pinned for the
+  verifiers.
+- cases.json: 3250 cases, all equal. heldout.json: 3250 cases of another seed, recorded after the
+  port matched, all equal. A copy with one expected value changed per operation fails in exactly
+  those cases.
+- ported-tests.txt lists every test of the original's test files with its Rust counterpart.
+
 - Start: Fri Dec 25 08:25:13 UTC 2026
