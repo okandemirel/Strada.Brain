@@ -9,7 +9,7 @@ use sb_contracts::learning::types::{ContextConditionType, InstinctType};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
-use super::classify::{extract_error_code, infer_error_category};
+use super::classify::extract_error_code;
 use super::hooks::{ErrorLearningHooks, Result};
 use crate::host::call;
 use crate::learning::pipeline::learning_pipeline::creation::condition;
@@ -30,8 +30,6 @@ impl ErrorLearningHooks {
         let hooks = self.clone();
         async move {
             let context = &resolution.error_context;
-            // The category of the original's details is not part of the rule.
-            let _ = infer_error_category(&context.analysis);
             let message = context.error_output.slice(0, Some(500));
             let code = extract_error_code(&context.error_output);
 

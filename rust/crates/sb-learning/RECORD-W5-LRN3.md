@@ -25,10 +25,15 @@ exist only with the feature `test-hooks`: `matcher`, `pending_resolution_count` 
   by `pipeline-record.ts`) and `pipeline-heldout.json` (`SB_SEED=4177`): return values and errors,
   bus events, the calls made on the embedder, the note writer and the settlement barrier, and the
   tables changed after each call, on a clock only the case moves. Not compared: the factor columns
-  and `evolution_proposals` (left out by W5-LRN1), and `week_start` (the calendar's week of the
-  day the test runs). Drawn ids are compared by the order in which they are first seen, so the
+  and `evolution_proposals` (left out by W5-LRN1), and a match's `priority`, which nothing reads.
+  A replay starts at the recording's time of the week, so `week_start` is compared too. Drawn ids are compared by the order in which they are first seen, so the
   order of draws is covered only where an id shows. The tables are not compared after a call that
   is started and not awaited; they are at the next call.
+- `tests/lrn3_check_replay.rs` replays `check-pipeline.json` (52 cases, recorded by
+  `check-record.ts`; the harness of both recorders is `pipeline-world.ts`): people judging the runs
+  they asked for, whole lives of a rule, creation under a cap and under another run's provenance,
+  each limit on both sides of its edge, and the turns each `async` call takes, with and without an
+  embedder. `SB_CHECK_FIXTURE` names a recording made with `SB_SEED`, to look further.
 - `tests/lrn3_ledger_replay.rs` replays `ledger.json` and `ledger-heldout.json` (`SB_SEED=77`).
 - `ported-tests.txt` names the Rust counterpart of every case of the test files.
 
@@ -60,7 +65,7 @@ Each `await` of an async function of the port is `call(..)` of it, one for one.
 | `handleToolResult` | recordAutoResolution (on a repair), processObservation, detectPatternInline | the same |
 | `runDetectionBatch` | processObservation per row, extractInstinctFromTrajectory per trajectory | the same |
 | `considerInstinctCreation` | findSimilarInstincts | the same |
-| `detectPatternInline` | createInlineInstinct (two sites), considerInstinctCreation | the same |
+| `detectPatternInline` | createInlineInstinct (two sites) | the same |
 | `createInlineInstinct` | considerInstinctCreation | the same |
 | `runPeriodicExtraction` | extractInstinctFromTrajectory per trajectory | the same |
 | `processObservation` | considerInstinctCreation | the same |
@@ -69,8 +74,9 @@ Each `await` of an async function of the port is `call(..)` of it, one for one.
 | `teachExplicit` | none | plain `fn` |
 | `onAfterErrorResolution` | learnFromUntrackedResolution, or handleSuccessfulResolution and recordResolutionObservation | the same |
 | `handleSuccessfulResolution` | considerInstinctFromResolution | the same |
-| `considerInstinctFromResolution` | considerInstinctCreation, recordResolutionObservation | the same |
+| `considerInstinctFromResolution` | considerInstinctCreation | the same |
 | `learnFromUntrackedResolution` | recordResolutionObservation | the same |
 | `recordResolutionObservation` | observeCorrection | the same |
 
-The ledger has no `async` function.
+The ledger has no `async` function. The cases named "turns of" in `check-pipeline.json` hold the
+number of turns each of these calls takes, `findSimilarInstincts` and its `import()` included.
