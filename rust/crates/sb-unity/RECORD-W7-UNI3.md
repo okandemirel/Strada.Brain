@@ -83,6 +83,13 @@ nothing is not listed.
   a Rust counterpart; 21 of `goals/decomposer-game-rules.test.ts` are left (W6-GOAL, and one that reads
   `bootstrap.ts`). Source-text cases check the Rust source instead.
 
+## Gates
+
+On Linux, after merging `feat/rust-port`: `cargo fmt --all --check`, `cargo clippy --workspace
+--all-targets -- -D warnings` and `cargo test --workspace` (8214 passed, 0 failed) pass, as does
+`npx vitest run src/tests/provider-key-literals.test.ts`. They ran with `CARGO_INCREMENTAL=0` and no
+debug information, to fit the machine's disk.
+
 ## Check
 
 An independent check replayed about 12,000 inputs of its own against the original and found four
