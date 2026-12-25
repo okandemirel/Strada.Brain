@@ -14,9 +14,15 @@ sb-grammars = { path = "../sb-grammars" }
 sb-js.workspace = true
 sb-log.workspace = true
 sb-rt.workspace = true
+libc.workspace = true
+sb-config.workspace = true
+sb-proc = { path = "../sb-proc" }
+sb-sqlite.workspace = true
+sb-values.workspace = true
 
 async-trait = "0.1"
 getrandom.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tree-sitter.workspace = true
 
