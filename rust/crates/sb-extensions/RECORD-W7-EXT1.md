@@ -50,7 +50,7 @@ has no switches:
 
 ## Changes to lower crates
 
-`sb-js`, additive: `jsre::interrupt_on(Arc<AtomicBool>)` lets a thread be told to give up a match;
+`sb-js`, additive: `jsre::set_thread_interrupt` (shared with W6-TOOL1) lets a thread be told to give up a match;
 `jsre/vm.rs` looks at the flag every 1024 backtracks and then fails the match as an overflow does.
 Without the call nothing changes. The line search of `project-files.ts` needs it where the original
 terminates its worker.

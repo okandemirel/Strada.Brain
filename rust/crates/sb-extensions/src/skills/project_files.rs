@@ -308,7 +308,7 @@ pub fn search_lines_in_worker(
     let spawned = std::thread::Builder::new()
         .name("sb-line-search".to_owned())
         .spawn(move || {
-            sb_js::jsre::interrupt_on(flag.clone());
+            sb_js::jsre::set_thread_interrupt(Some(flag.clone()));
             // Nobody is left to hear of an abandoned search.
             let _ = send.send(search(&source, &files, max_results, &flag));
         });
