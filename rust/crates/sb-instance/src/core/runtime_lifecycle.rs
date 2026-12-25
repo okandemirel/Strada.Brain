@@ -1,7 +1,7 @@
 //! `core/runtime-lifecycle.ts`: which local processes are this install's runtimes, how they are
 //! stopped, and whether the web ports are free for a restart.
 
-use std::net::{TcpListener, ToSocketAddrs};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, ToSocketAddrs};
 use std::rc::Rc;
 
 use sb_contracts::core::auto_updater::{LocalRuntimeInspection, RuntimeProcessInfo};
@@ -219,17 +219,22 @@ fn probe(port: f64, host: &str) -> Result<bool, ListenError> {
         });
     }
     let port = port as u16;
-    // An empty host is no host: Node listens on every address.
-    let asked = if host.is_empty() { "::" } else { host };
-    let address = (asked, port)
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut found| found.next())
-        .ok_or_else(|| ListenError {
-            code: "ENOTFOUND".to_owned(),
-            message: format!("getaddrinfo ENOTFOUND {host}"),
-        })?;
-    match TcpListener::bind(address) {
+    // An empty host is no host: Node listens on every address, over IPv4 where there is no
+    // IPv6. No lookup happens.
+    let (address, bound) = if host.is_empty() {
+        let any = SocketAddr::from((Ipv6Addr::UNSPECIFIED, port));
+        match TcpListener::bind(any) {
+            Err(error) if no_such_family(&error) => {
+                let any = SocketAddr::from((Ipv4Addr::UNSPECIFIED, port));
+                (any, TcpListener::bind(any))
+            }
+            bound => (any, bound),
+        }
+    } else {
+        let address = lookup(host, port)?;
+        (address, TcpListener::bind(address))
+    };
+    match bound {
         Ok(_) => Ok(false),
         Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => Ok(true),
         Err(error) => {
@@ -245,6 +250,31 @@ fn probe(port: f64, host: &str) -> Result<bool, ListenError> {
             })
         }
     }
+}
+
+fn no_such_family(error: &std::io::Error) -> bool {
+    #[cfg(unix)]
+    return error.raw_os_error() == Some(libc::EAFNOSUPPORT);
+    #[cfg(not(unix))]
+    return error.kind() == std::io::ErrorKind::Unsupported;
+}
+
+/// `dns.lookup`: the first address.
+fn lookup(host: &str, port: u16) -> Result<SocketAddr, ListenError> {
+    // libuv refuses a name that does not fit its buffer before it asks anybody.
+    let code = if host.len() >= 256 {
+        "EINVAL"
+    } else {
+        let found = (host, port).to_socket_addrs().ok();
+        if let Some(address) = found.and_then(|mut found| found.next()) {
+            return Ok(address);
+        }
+        "ENOTFOUND"
+    };
+    Err(ListenError {
+        code: code.to_owned(),
+        message: format!("getaddrinfo {code} {host}"),
+    })
 }
 
 /// libuv's name and text for why a socket could not listen.
