@@ -80,12 +80,25 @@ fn identity_state_sessions() {
                     "initialize" => done(manager.initialize()?),
                     "recordBoot" => done(manager.record_boot()?),
                     "wasCrash" => manager.was_crash().into(),
-                    "updateUptime" => done(manager.update_uptime(num(&a[0]))),
-                    "recordActivity" => done(manager.record_activity()),
-                    "incrementMessages" => done(manager.increment_messages()),
-                    "incrementTasks" => done(manager.increment_tasks()),
+                    "updateUptime" => {
+                        manager.update_uptime(num(&a[0]));
+                        Value::Undefined
+                    }
+                    "recordActivity" => {
+                        manager.record_activity();
+                        Value::Undefined
+                    }
+                    "incrementMessages" => {
+                        manager.increment_messages();
+                        Value::Undefined
+                    }
+                    "incrementTasks" => {
+                        manager.increment_tasks();
+                        Value::Undefined
+                    }
                     "setProjectContext" => {
-                        done(manager.set_project_context(a[0].as_str().unwrap().clone()))
+                        manager.set_project_context(a[0].as_str().unwrap().clone());
+                        Value::Undefined
                     }
                     "recordShutdown" => done(manager.record_shutdown()?),
                     "getState" => as_json(state(manager.get_state())),
