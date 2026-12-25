@@ -26,3 +26,7 @@ pub fn now() -> TimestampMs {
 pub fn duration_ms(ms: f64) -> DurationMs {
     ms
 }
+
+/// Vectors; the source's dimension parameter has no run-time value.
+pub type Vector = Vec<f64>;
+pub type Embedding = Vec<f64>;

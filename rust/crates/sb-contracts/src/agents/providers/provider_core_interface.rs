@@ -61,6 +61,13 @@ impl ConversationMessage {
     }
 }
 
+/// Whether an assistant message has tool calls.
+pub fn has_tool_calls(msg: &AssistantMessage) -> bool {
+    msg.tool_calls
+        .as_ref()
+        .is_some_and(|calls| !calls.is_empty())
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolDefinition {
     pub name: String,

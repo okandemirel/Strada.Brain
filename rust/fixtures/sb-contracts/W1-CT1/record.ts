@@ -12,6 +12,7 @@ import * as events from "../../../../src/agent-core/events/agent-event.js";
 import * as state from "../../../../src/agents/agent-state.js";
 import * as agents from "../../../../src/agents/multi/agent-types.js";
 import * as delegation from "../../../../src/agents/multi/delegation/delegation-types.js";
+import { hasToolCalls } from "../../../../src/agents/providers/provider-core.interface.js";
 import * as providers from "../../../../src/agents/providers/provider.interface.js";
 import * as supervisor from "../../../../src/agents/supervisor/supervisor-types.js";
 import * as input from "../../../../src/agents/tools/tool-input.js";
@@ -327,6 +328,10 @@ add("shapes", null, () => ({
   brand: types.createBrand("id", "ChatId"),
   duration: types.durationMs(-1.5),
 }));
+
+for (const calls of [undefined, [], [{ id: "i", name: "n", input: {} }]]) {
+  add("hasToolCalls", calls, () => hasToolCalls({ role: "assistant", content: "", ...(calls ? { tool_calls: calls } : {}) }));
+}
 
 // ── provider.interface: the calls, and the turn they resume in ─────────────
 for (const streaming of [true, false]) {

@@ -1016,6 +1016,24 @@ fn run(case: &Case) -> Outcome {
             progress_value(&agent_event_to_task_progress(ProgressInput::Update(update)))
         }
         "shapes" => shapes(),
+        "hasToolCalls" => Value::Bool(has_tool_calls(&AssistantMessage {
+            content: JsString::new(),
+            tool_calls: match &input {
+                Value::Array(calls) => Some(
+                    calls
+                        .iter()
+                        .map(|call| ToolCall {
+                            id: text(&get(call, "id")),
+                            name: text(&get(call, "name")),
+                            input: as_object(&get(call, "input")),
+                            provider_metadata: None,
+                        })
+                        .collect(),
+                ),
+                _ => None,
+            },
+            stop_reason: None,
+        })),
         "stream" => stream_case(&input),
         other => panic!("unknown op {other}"),
     };
