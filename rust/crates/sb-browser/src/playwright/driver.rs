@@ -100,7 +100,8 @@ impl BrowserType for PlaywrightChromium {
                     running.borrow_mut().get_or_insert(started).clone()
                 }
             };
-            let mut options = LaunchOptions::new().headless(headless);
+            // The client's default, which the driver requires.
+            let mut options = LaunchOptions::new().headless(headless).timeout(180_000.0);
             if let Some(executable) = executable {
                 options = options.executable_path(executable);
             }

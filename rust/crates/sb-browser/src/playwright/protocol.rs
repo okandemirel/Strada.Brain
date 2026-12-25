@@ -74,13 +74,74 @@ fn serialize(value: &Value, next: &mut u32, depth: usize) -> Json {
 
 /// `parseSerializedValue`.
 pub(super) fn parse_value(wire: &Json) -> Result<JsValue, AppError> {
-    parse(wire, &mut HashMap::new(), &mut DepthGuard::new(MAX_DEPTH))
+    parse(
+        wire,
+        &mut HashMap::new(),
+        &mut Vec::new(),
+        &mut DepthGuard::new(MAX_DEPTH),
+    )
+}
+
+/// An array or object being parsed: its id, its constructor and the member being read.
+struct Level {
+    id: u64,
+    constructor: &'static str,
+    member: String,
+}
+
+/// Puts an array or object on the path and returns its place; one without an id cannot be
+/// referred to.
+fn enter(path: &mut Vec<Level>, id: Option<u64>, constructor: &'static str) -> usize {
+    path.push(Level {
+        id: id.unwrap_or(u64::MAX),
+        constructor,
+        member: String::new(),
+    });
+    path.len() - 1
+}
+
+fn member(path: &mut [Level], level: usize, name: impl FnOnce() -> String) {
+    if let Some(level) = path.get_mut(level) {
+        level.member = name();
+    }
+}
+
+/// The lines V8 adds to "Converting circular structure to JSON": the object the circle starts at,
+/// the members that lead on (the first two and the last) and the member that closes it.
+fn circle(path: &[Level], id: u64) -> String {
+    let Some(from) = path.iter().position(|level| level.id == id) else {
+        return String::new();
+    };
+    let levels = path.get(from..).unwrap_or_default();
+    let Some((first, last)) = levels.first().zip(levels.last()) else {
+        return String::new();
+    };
+    let mut out = format!(
+        "\n    --> starting at object with constructor '{}'",
+        first.constructor
+    );
+    let line = |i: usize| {
+        let (held, holder) = (levels.get(i)?, levels.get(i.checked_sub(1)?)?);
+        Some(format!(
+            "\n    |     {} -> object with constructor '{}'",
+            holder.member, held.constructor
+        ))
+    };
+    let prefix = levels.len().min(3);
+    out.extend((1..prefix).filter_map(line));
+    if levels.len() > 4 {
+        out.push_str("\n    |     ...");
+    }
+    out.extend((prefix.max(levels.len() - 1)..levels.len()).filter_map(line));
+    out.push_str(&format!("\n    --- {} closes the circle", last.member));
+    out
 }
 
 /// `refs` holds each finished array and object by its id; an id still being built is `None`.
 fn parse(
     wire: &Json,
     refs: &mut HashMap<u64, Option<JsValue>>,
+    path: &mut Vec<Level>,
     guard: &mut DepthGuard,
 ) -> Result<JsValue, AppError> {
     let text = |name: &str| wire.get(name).and_then(Json::as_str);
@@ -122,7 +183,7 @@ fn parse(
     if let Some(id) = wire.get("ref").and_then(Json::as_u64) {
         return Ok(match refs.get(&id) {
             Some(Some(value)) => value.clone(),
-            _ => JsValue::Circular,
+            _ => JsValue::Circular(circle(path, id)),
         });
     }
     let id = wire.get("id").and_then(Json::as_u64);
@@ -132,24 +193,30 @@ fn parse(
     let deep = |e: sb_js::JsError| AppError::new(e.to_string());
     let built = if let Some(items) = wire.get("a").and_then(Json::as_array) {
         let mut out = Vec::new();
-        for item in items {
+        let level = enter(path, id, "Array");
+        for (at, item) in items.iter().enumerate() {
+            member(path, level, || format!("index {at}"));
             out.push(
                 guard
-                    .enter(|guard| parse(item, refs, guard))
+                    .enter(|guard| parse(item, refs, path, guard))
                     .map_err(deep)??,
             );
         }
+        path.truncate(level);
         JsValue::Array(out)
     } else if let Some(entries) = wire.get("o").and_then(Json::as_array) {
         let mut out = Vec::new();
+        let level = enter(path, id, "Object");
         for entry in entries {
             let key = entry.get("k").and_then(Json::as_str).unwrap_or_default();
+            member(path, level, || format!("property '{key}'"));
             let value = entry.get("v").unwrap_or(&Json::Null);
             let value = guard
-                .enter(|guard| parse(value, refs, guard))
+                .enter(|guard| parse(value, refs, path, guard))
                 .map_err(deep)??;
             out.push((key.into(), value));
         }
+        path.truncate(level);
         JsValue::Object(out)
     } else {
         JsValue::Undefined
@@ -200,11 +267,32 @@ pub(super) fn with_call_log(mut message: Json) -> Json {
     if log.iter().all(|line| line.is_empty()) {
         return message;
     }
-    let tail = format!("\nCall log:\n{}\n", log.join("\n"));
+    let colors = std::env::var_os("FORCE_COLOR").is_none_or(|v| v != "0");
+    let tail = format!("\nCall log:\n{}\n", dim(&log.join("\n"), colors));
     if let Some(Json::String(text)) = message.pointer_mut("/error/error/message") {
         text.push_str(&tail);
     }
     message
+}
+
+/// `colors.dim` of the client's `ansi-colors`: every line is wrapped by itself, and colours are
+/// on unless `FORCE_COLOR` is `0`.
+fn dim(text: &str, colors: bool) -> String {
+    const OPEN: &str = "\u{1b}[2m";
+    const CLOSE: &str = "\u{1b}[22m";
+    if !colors || text.is_empty() {
+        return text.to_owned();
+    }
+    let text = text.replace(CLOSE, &format!("{CLOSE}{OPEN}"));
+    let mut out = OPEN.to_owned();
+    let mut rest = text.as_str();
+    while let Some((line, after)) = rest.split_once('\n') {
+        let bare = line.trim_end_matches('\r');
+        let returns = &line[bare.len()..];
+        out.push_str(&format!("{bare}{CLOSE}{returns}\n{OPEN}"));
+        rest = after;
+    }
+    out + rest + CLOSE
 }
 
 /// `request.allHeaders()`: lower-case names, the values of a name joined.

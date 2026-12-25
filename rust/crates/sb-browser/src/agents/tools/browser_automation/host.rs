@@ -124,13 +124,13 @@ impl Script {
             Script::UserScript => USER_SCRIPT,
             Script::ClickDownloadAnchor => {
                 r#"(downloadUrl) => {
-            const a = document.createElement("a");
-            a.href = downloadUrl;
-            a.download = "";
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-        }"#
+                    const a = document.createElement("a");
+                    a.href = downloadUrl;
+                    a.download = "";
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }"#
             }
         }
     }

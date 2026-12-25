@@ -26,8 +26,9 @@ pub enum JsValue {
     Error(String),
     Array(Vec<JsValue>),
     Object(Vec<(JsString, JsValue)>),
-    /// A reference back to a value that holds it.
-    Circular,
+    /// A reference back to a value that holds it, with what `JSON.stringify` says of the circle
+    /// after its first line.
+    Circular(String),
 }
 
 impl JsValue {
@@ -66,7 +67,11 @@ impl JsValue {
                 }
                 Value::Object(object)
             }
-            JsValue::Circular => return Err(thrown("Converting circular structure to JSON")),
+            JsValue::Circular(path) => {
+                return Err(thrown(format!(
+                    "Converting circular structure to JSON{path}"
+                )));
+            }
         })
     }
 

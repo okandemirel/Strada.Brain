@@ -55,12 +55,13 @@ fn done<T: Clone + 'static>(outcome: Result<T, AppError>) -> Reply<T> {
     task
 }
 
-/// The `timeout` of a call: the library takes it out of the parameters, so it is refused here
-/// with the validator's words when it is not a number.
+/// The `timeout` of a call: the client takes its default for what is not a number, and the
+/// validator refuses a number that JSON cannot hold.
 fn timeout_of(api: &str, timeout: &Value) -> Result<Json, AppError> {
     match timeout {
         Value::Number(n) if n.is_finite() => Ok(json!(n)),
-        other => Err(invalid(api, "timeout", "float", other)),
+        Value::Number(_) => Err(invalid(api, "timeout", "float", &Value::Null)),
+        _ => Ok(json!(DEFAULT_TIMEOUT_MS)),
     }
 }
 
