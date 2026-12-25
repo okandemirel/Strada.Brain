@@ -117,10 +117,17 @@ fn reads_the_flat_unified_memory_query_fields_chat_id_type_tier_domain_min_impor
     };
     let f = to_retrieval_filters(&query);
     assert_eq!(
-        (f.chat_id.as_deref(), f.entry_type.as_deref(), f.tier.as_deref()),
+        (
+            f.chat_id.as_deref(),
+            f.entry_type.as_deref(),
+            f.tier.as_deref()
+        ),
         (Some("A"), Some("task"), Some("working"))
     );
-    assert_eq!((f.domain.as_deref(), f.min_importance), (Some("d"), Some(0.4)));
+    assert_eq!(
+        (f.domain.as_deref(), f.min_importance),
+        (Some("d"), Some(0.4))
+    );
     assert_eq!(f.scope, Some(scope(None, Some("u1"), None)));
     assert!(has_active_filters(&f));
     let text = RetrievalOptions {
@@ -146,7 +153,10 @@ fn applies_chat_id_type_tier_domain_exactly_as_the_vector_path_did() {
     assert!(!passes(&e, filters! { chat_id: s("B") }));
     assert!(passes(&e, filters! { entry_type: s("task") }));
     assert!(!passes(&e, filters! { entry_type: s("note") }));
-    assert!(passes(&e, filters! { types: Some(vec!["note".into(), "task".into()]) }));
+    assert!(passes(
+        &e,
+        filters! { types: Some(vec!["note".into(), "task".into()]) }
+    ));
     assert!(!passes(&e, filters! { types: Some(vec!["note".into()]) }));
     assert!(passes(&e, filters! { tier: s("working") }));
     assert!(!passes(&e, filters! { tier: s("persistent") }));
@@ -164,22 +174,53 @@ fn applies_min_importance_expiry_tags_importance_archived_and_time_range() {
         ..entry()
     };
     assert!(passes_at(&e, filters! { min_importance: Some(0.5) }, 100.0));
-    assert!(!passes_at(&e, filters! { min_importance: Some(0.9) }, 100.0));
+    assert!(!passes_at(
+        &e,
+        filters! { min_importance: Some(0.9) },
+        100.0
+    ));
     assert!(!passes_at(&e, filters! {}, 1_000.0));
-    assert!(passes_at(&e, filters! { include_expired: Some(true) }, 1_000.0));
-    assert!(passes_at(&e, filters! { tags: Some(vec!["a".into()]) }, 100.0));
-    assert!(!passes_at(&e, filters! { tags: Some(vec!["a".into(), "z".into()]) }, 100.0));
-    assert!(passes_at(&e, filters! { importance: Some(vec!["high".into()]) }, 100.0));
-    assert!(!passes_at(&e, filters! { importance: Some(vec!["low".into()]) }, 100.0));
+    assert!(passes_at(
+        &e,
+        filters! { include_expired: Some(true) },
+        1_000.0
+    ));
+    assert!(passes_at(
+        &e,
+        filters! { tags: Some(vec!["a".into()]) },
+        100.0
+    ));
+    assert!(!passes_at(
+        &e,
+        filters! { tags: Some(vec!["a".into(), "z".into()]) },
+        100.0
+    ));
+    assert!(passes_at(
+        &e,
+        filters! { importance: Some(vec!["high".into()]) },
+        100.0
+    ));
+    assert!(!passes_at(
+        &e,
+        filters! { importance: Some(vec!["low".into()]) },
+        100.0
+    ));
     let archived = FilterableEntry {
         archived: true,
         ..entry()
     };
-    assert!(!passes(&archived, filters! { include_archived: Some(false) }));
+    assert!(!passes(
+        &archived,
+        filters! { include_archived: Some(false) }
+    ));
     assert!(passes(&archived, filters! {}));
     assert!(!passes_at(&e, filters! { after: Some(600.0) }, 100.0));
     assert!(!passes_at(&e, filters! { before: Some(400.0) }, 100.0));
-    assert!(passes_at(&e, filters! { after: Some(400.0), before: Some(600.0) }, 100.0));
+    assert!(passes_at(
+        &e,
+        filters! { after: Some(400.0), before: Some(600.0) },
+        100.0
+    ));
 }
 
 #[test]
@@ -248,7 +289,12 @@ fn an_explicitly_shared_entry_shared_true_or_metadata_shared_crosses_chats() {
         shared: Some(true),
         ..e
     };
-    assert!(in_scope(&shared(chat(UNSCOPED_CHAT_ID)), Some("A"), None, None));
+    assert!(in_scope(
+        &shared(chat(UNSCOPED_CHAT_ID)),
+        Some("A"),
+        None,
+        None
+    ));
     let via_meta = FilterableEntry {
         metadata: metadata(&[("shared", Value::Bool(true))]),
         ..missing()
@@ -285,7 +331,10 @@ fn is_excluded_from_an_unfiltered_or_personally_scoped_retrieval() {
 #[test]
 fn is_returned_when_asked_for_by_type_or_when_the_scope_names_its_project() {
     assert!(passes(&project(), filters! { entry_type: s("project") }));
-    assert!(passes(&project(), filters! { types: Some(vec!["project".into()]) }));
+    assert!(passes(
+        &project(),
+        filters! { types: Some(vec!["project".into()]) }
+    ));
     assert!(passes(&project(), scoped(None, None, Some("p1"))));
     assert!(!passes(&project(), scoped(None, None, Some("p2"))));
 }
@@ -372,7 +421,12 @@ fn a_memory_that_names_no_person_stays_its_chats_whoever_asks() {
         entry_type: s("conversation"),
         ..chat("group-1")
     };
-    assert!(!in_scope(&chat_only, Some("web-conn-2"), Some("alice"), None));
+    assert!(!in_scope(
+        &chat_only,
+        Some("web-conn-2"),
+        Some("alice"),
+        None
+    ));
     assert!(in_scope(&chat_only, Some("group-1"), Some("alice"), None));
 }
 
@@ -383,6 +437,16 @@ fn the_project_comparison_still_applies_to_the_persons_own_memory() {
         project_id: s("project-A"),
         ..chat("web-conn-1")
     };
-    assert!(in_scope(&e, Some("web-conn-2"), Some("alice"), Some("project-A")));
-    assert!(!in_scope(&e, Some("web-conn-2"), Some("alice"), Some("project-B")));
+    assert!(in_scope(
+        &e,
+        Some("web-conn-2"),
+        Some("alice"),
+        Some("project-A")
+    ));
+    assert!(!in_scope(
+        &e,
+        Some("web-conn-2"),
+        Some("alice"),
+        Some("project-B")
+    ));
 }

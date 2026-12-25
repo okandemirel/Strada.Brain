@@ -205,7 +205,23 @@ pub fn ensure_consolidation_columns(connection: &Connection) -> Result<(), DbErr
     Ok(())
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static FAILING_OPENS: Cell<u32> = const { Cell::new(0) };
+}
+
+/// The next `count` opens on this thread fail, as a driver that cannot construct would.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn fail_next_opens(count: u32) {
+    FAILING_OPENS.set(count);
+}
+
 fn open_at(ctx: &AgentDbSqliteContext, path: &str, home: &str, file: bool) -> Result<(), DbError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if FAILING_OPENS.get() > 0 {
+        FAILING_OPENS.set(FAILING_OPENS.get() - 1);
+        return Err(DbError::Error("open failed".to_owned()));
+    }
     let handle = ctx.db.open(path)?;
     *ctx.sqlite_db.borrow_mut() = Some(handle.clone());
     if file {

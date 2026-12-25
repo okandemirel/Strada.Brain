@@ -108,10 +108,7 @@ fn returns_value_between_0_and_1_for_partial_overlap() {
 #[test]
 fn handles_empty_vectors() {
     assert_eq!(cosine_similarity(&record(&[]), &record(&[])), 0.0);
-    assert_eq!(
-        cosine_similarity(&record(&[("a", 1.0)]), &record(&[])),
-        0.0
-    );
+    assert_eq!(cosine_similarity(&record(&[("a", 1.0)]), &record(&[])), 0.0);
 }
 
 #[test]
@@ -150,8 +147,8 @@ fn serializes_and_deserializes() {
     let restored = TextIndex::deserialize(&index.serialize());
     assert_eq!(count(&restored), 2.0);
     let query = terms(&["foo"]);
-    let difference = at(&restored.compute_tfidf(&query), "foo")
-        - at(&index.compute_tfidf(&query), "foo");
+    let difference =
+        at(&restored.compute_tfidf(&query), "foo") - at(&index.compute_tfidf(&query), "foo");
     assert!(difference.abs() < 0.005);
 }
 

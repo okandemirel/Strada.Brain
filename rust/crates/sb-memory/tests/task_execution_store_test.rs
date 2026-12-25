@@ -37,7 +37,11 @@ fn stores_session_summaries_separately_from_execution_recovery_state() {
         )
         .unwrap();
     let m = memory(&store, "user-1");
-    assert!(m.session_summary.unwrap().contains("Unity level import failure"));
+    assert!(
+        m.session_summary
+            .unwrap()
+            .contains("Unity level import failure")
+    );
     assert_eq!(
         json_list(&m.open_items),
         r#"["Compare asset YAML against runtime state"]"#
@@ -76,7 +80,11 @@ fn merges_execution_snapshots_without_overwriting_session_summaries() {
     let m = memory(&store, "user-2");
     assert_eq!(m.session_summary.as_deref(), Some("Recent session summary"));
     assert!(m.branch_summary.unwrap().contains("branch-2"));
-    assert!(m.verifier_summary.unwrap().contains("live Unity failure path"));
+    assert!(
+        m.verifier_summary
+            .unwrap()
+            .contains("live Unity failure path")
+    );
     assert_eq!(
         json_list(&m.learned_insights),
         r#"["Avoid assuming serialized YAML is enough without runtime confirmation."]"#
@@ -117,6 +125,10 @@ fn stores_summaries_and_snapshots_with_secrets_redacted_mem_21() {
         .unwrap();
     assert!(!json_list(&Value::Object(row)).contains(&token));
     let m = memory(&store, "user-1");
-    assert!(m.session_summary.unwrap().contains("while configuring the CI upload"));
+    assert!(
+        m.session_summary
+            .unwrap()
+            .contains("while configuring the CI upload")
+    );
     assert!(json_list(&m.open_items).contains("Rotate"));
 }
