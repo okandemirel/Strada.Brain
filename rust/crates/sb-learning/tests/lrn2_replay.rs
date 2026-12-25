@@ -1,6 +1,13 @@
 //! Replays what `rust/fixtures/sb-learning/W5-LRN2/record.ts` recorded from the original.
 
-#![allow(dead_code, unused_imports)]
+#![allow(
+    dead_code,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::disallowed_methods,
+    clippy::panic,
+    clippy::string_slice
+)]
 
 #[path = "common/records.rs"]
 mod records;

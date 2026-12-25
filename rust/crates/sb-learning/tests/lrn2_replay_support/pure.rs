@@ -35,7 +35,7 @@ use sb_learning::learning::scoring::confidence_scorer::{
 };
 use sb_learning::test_hooks;
 
-use super::{arg, js, js_texts, strings, text, texts};
+use super::{arg, js, strings, text, texts};
 use crate::records::{Shape, instinct, instinct_value, number};
 
 const T0: f64 = 2_000_000_000_000.0;

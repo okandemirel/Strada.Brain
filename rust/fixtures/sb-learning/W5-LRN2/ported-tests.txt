@@ -1,0 +1,393 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/learning/matching/pattern-matcher.test.ts
+should find matching instincts by error code	lrn2_pattern_matcher_test::find_instincts_for_error::should_find_matching_instincts_by_error_code
+should find matching instincts by message similarity	lrn2_pattern_matcher_test::find_instincts_for_error::should_find_matching_instincts_by_message_similarity
+should return empty array for no matches	lrn2_pattern_matcher_test::find_instincts_for_error::should_return_empty_array_for_no_matches
+should respect maxResults option	lrn2_pattern_matcher_test::find_instincts_for_error::should_respect_max_results_option
+should find similar instincts by pattern	lrn2_pattern_matcher_test::find_similar_instincts::should_find_similar_instincts_by_pattern
+should return exact match for identical patterns	lrn2_pattern_matcher_test::find_similar_instincts::should_return_exact_match_for_identical_patterns
+should filter by type when specified	lrn2_pattern_matcher_test::find_similar_instincts::should_filter_by_type_when_specified
+should return true when all conditions match	dropped: isApplicable is not ported
+should return false when exclude condition matches	dropped: isApplicable is not ported
+should return true when no conditions specified	dropped: isApplicable is not ported
+should return the highest confidence match	dropped: getBestMatch is not ported
+should return null when no match meets minimum confidence	dropped: getBestMatch is not ported
+should return empty array when no embedder is configured	dropped: findSimilarInstinctsSemantic is not ported
+should find semantically similar instincts using vector embeddings	dropped: findSimilarInstinctsSemantic is not ported
+finds semantic matches through a BATCH provider via embedderFromProvider (audited 2026-09-02)	lrn2_pattern_matcher_test::find_similar_instincts_semantic::finds_semantic_matches_through_a_batch_provider_via_embedder_from_provider_audited_2026_09_02
+should skip instincts without embeddings	dropped: findSimilarInstinctsSemantic is not ported
+should respect minScore option	dropped: findSimilarInstinctsSemantic is not ported
+should respect maxResults option	dropped: findSimilarInstinctsSemantic is not ported
+should sort results by similarity score descending	dropped: findSimilarInstinctsSemantic is not ported
+should return 1 for identical vectors	lrn2_pattern_matcher_test::vector_cosine_similarity_cases::should_return_1_for_identical_vectors
+should return 0 for orthogonal vectors	lrn2_pattern_matcher_test::vector_cosine_similarity_cases::should_return_0_for_orthogonal_vectors
+should return -1 for opposite vectors	lrn2_pattern_matcher_test::vector_cosine_similarity_cases::should_return_1_for_opposite_vectors
+should handle non-unit vectors correctly	lrn2_pattern_matcher_test::vector_cosine_similarity_cases::should_handle_non_unit_vectors_correctly
+should return 0 for zero-length vectors	lrn2_pattern_matcher_test::vector_cosine_similarity_cases::should_return_0_for_zero_length_vectors
+should compute correct similarity for arbitrary vectors	lrn2_pattern_matcher_test::vector_cosine_similarity_cases::should_compute_correct_similarity_for_arbitrary_vectors
+should extract meaningful keywords	dropped: extractKeywords is not ported
+should filter out stop words	dropped: extractKeywords is not ported
+should handle short words correctly	dropped: extractKeywords is not ported
+should return 1 for identical sets	dropped: jaccardSimilarity is not ported
+should return 0 for disjoint sets	dropped: jaccardSimilarity is not ported
+should calculate correct similarity for overlapping sets	dropped: jaccardSimilarity is not ported
+a similar trigger with a DIFFERENT solution does not erase the existing instinct	lrn2_pattern_matcher_test::dedup_merges_only_true_duplicates::a_similar_trigger_with_a_different_solution_does_not_erase_the_existing_instinct
+a true duplicate is superseded — soft-retired, pointing at its successor, never deleted	lrn2_pattern_matcher_test::dedup_merges_only_true_duplicates::a_true_duplicate_is_superseded_soft_retired_pointing_at_its_successor_never_deleted
+a superseded instinct is out of retrieval and out of the match list (legitimate dedup kept)	lrn2_pattern_matcher_test::dedup_merges_only_true_duplicates::a_superseded_instinct_is_out_of_retrieval_and_out_of_the_match_list_legitimate_dedup_kept
+the superseded instinct's scopes reach the winner (legitimate behaviour kept)	lrn2_pattern_matcher_test::dedup_merges_only_true_duplicates::the_superseded_instincts_scopes_reach_the_winner_legitimate_behaviour_kept
+reports the store's count whether or not anything matches	lrn2_pattern_matcher_test::find_similar_instincts_reports_the_candidates_it_was_given::reports_the_stores_count_whether_or_not_anything_matches
+reports what is left after a type filter, which is what was scored	lrn2_pattern_matcher_test::find_similar_instincts_reports_the_candidates_it_was_given::reports_what_is_left_after_a_type_filter_which_is_what_was_scored
+
+# src/learning/matching/pattern-matcher-bounds.test.ts
+equals the full-matrix distance, and reports 'over' exactly when the bound is exceeded	lrn2_pattern_matcher_bounds_test::equals_the_full_matrix_distance_and_reports_over_exactly_when_the_bound_is_exceeded
+scores short strings exactly as before whenever the score clears the floor	lrn2_pattern_matcher_bounds_test::scores_short_strings_exactly_as_before_whenever_the_score_clears_the_floor
+does not score a short pattern as a copy of a long text that merely starts with it	lrn2_pattern_matcher_bounds_test::does_not_score_a_short_pattern_as_a_copy_of_a_long_text_that_merely_starts_with_it
+combinedSimilarity keeps the dedup decision the unbounded blend made	lrn2_pattern_matcher_bounds_test::combined_similarity_keeps_the_dedup_decision_the_unbounded_blend_made
+a 20 KB prompt against 500 stored rules does not block the event loop	lrn2_pattern_matcher_bounds_test::a_20_kb_prompt_against_500_stored_rules_does_not_block_the_event_loop
+an 8 KB tool error through findInstinctsForError does not block the event loop	lrn2_pattern_matcher_bounds_test::an_8_kb_tool_error_through_find_instincts_for_error_does_not_block_the_event_loop
+a long error that equals a rule's trigger still matches it	lrn2_pattern_matcher_bounds_test::a_long_error_that_equals_a_rules_trigger_still_matches_it
+
+# src/learning/matching/pattern-matcher-embedding.test.ts
+storage reads without the vector keep every other field	lrn2_pattern_matcher_embedding_test::storage_reads_without_the_vector_keep_every_other_field
+writing back an instinct read without its vector keeps the stored vector	lrn2_pattern_matcher_embedding_test::writing_back_an_instinct_read_without_its_vector_keeps_the_stored_vector
+error matching does not read vectors	lrn2_pattern_matcher_embedding_test::error_matching_does_not_read_vectors
+task matching reads vectors only when it has an embedder to compare them with	lrn2_pattern_matcher_embedding_test::task_matching_reads_vectors_only_when_it_has_an_embedder_to_compare_them_with
+
+# src/learning/pipeline/embedding-queue.test.ts
+enqueue does NOT immediately call embed -- waits for batch window	lrn2_embedding_queue_test::enqueue_does_not_immediately_call_embed_waits_for_batch_window
+after ~500ms, flush is called automatically and embeds all queued items in one embed() call	lrn2_embedding_queue_test::after_500ms_flush_is_called_automatically_and_embeds_all_queued_items_in_one_embed_call
+flush calls storage.updateInstinctEmbedding(id, embedding) for each successfully embedded item	lrn2_embedding_queue_test::flush_calls_storage_update_instinct_embedding_id_embedding_for_each_successfully_embedded_item
+if embed() throws, instincts are NOT lost -- error is logged, queue continues	lrn2_embedding_queue_test::if_embed_throws_instincts_are_not_lost_error_is_logged_queue_continues
+multiple enqueue calls within the batch window are collected into a single embed() call	lrn2_embedding_queue_test::multiple_enqueue_calls_within_the_batch_window_are_collected_into_a_single_embed_call
+shutdown clears the timer and discards pending items	lrn2_embedding_queue_test::shutdown_clears_the_timer_and_discards_pending_items
+enqueue after shutdown does nothing (no crash)	lrn2_embedding_queue_test::enqueue_after_shutdown_does_nothing_no_crash
+flush with empty queue is a no-op	lrn2_embedding_queue_test::flush_with_empty_queue_is_a_no_op
+
+# src/learning/pipeline/learning-queue.test.ts
+enqueued functions execute serially (second waits for first to complete)	lrn2_learning_queue_test::enqueued_functions_execute_serially_second_waits_for_first_to_complete
+multiple rapid enqueues process in FIFO order	lrn2_learning_queue_test::multiple_rapid_enqueues_process_in_fifo_order
+queue size bounded at maxQueueSize, oldest item dropped on overflow	lrn2_learning_queue_test::queue_size_bounded_at_max_queue_size_oldest_item_dropped_on_overflow
+enqueue after shutdown is silently ignored	lrn2_learning_queue_test::enqueue_after_shutdown_is_silently_ignored
+shutdown() awaits currently processing item before resolving	lrn2_learning_queue_test::shutdown_awaits_currently_processing_item_before_resolving
+shutdown() discards remaining queued items (does not process them)	lrn2_learning_queue_test::shutdown_discards_remaining_queued_items_does_not_process_them
+processing error is caught and logged, queue continues with next item	lrn2_learning_queue_test::processing_error_is_caught_and_logged_queue_continues_with_next_item
+empty queue does not spin or consume CPU	lrn2_learning_queue_test::empty_queue_does_not_spin_or_consume_cpu
+
+# src/learning/pipeline/learning-queue-bounds.test.ts
+PROOF: a queue configured for two does not hold a hundred pending settlements	lrn2_learning_queue_bounds_test::proof_a_queue_configured_for_two_does_not_hold_a_hundred_pending_settlements
+a refused settlement with no fallback is counted and named, never silently lost	lrn2_learning_queue_bounds_test::a_refused_settlement_with_no_fallback_is_counted_and_named_never_silently_lost
+GUARD: observations stay droppable and the total bound still holds	lrn2_learning_queue_bounds_test::guard_observations_stay_droppable_and_the_total_bound_still_holds
+GUARD: a durable item is still preferred over an observation at the bound	lrn2_learning_queue_bounds_test::guard_a_durable_item_is_still_preferred_over_an_observation_at_the_bound
+PROOF: shutdown returns even while draining work keeps enqueueing more durable work	lrn2_learning_queue_bounds_test::proof_shutdown_returns_even_while_draining_work_keeps_enqueueing_more_durable_work
+PROOF: a single durable item that never settles cannot hold shutdown open for ever	lrn2_learning_queue_bounds_test::proof_a_single_durable_item_that_never_settles_cannot_hold_shutdown_open_for_ever
+PROOF: the drain stops at its ITEM budget too, and hands the rest to their fallbacks	lrn2_learning_queue_bounds_test::proof_the_drain_stops_at_its_item_budget_too_and_hands_the_rest_to_their_fallbacks
+GUARD: an ordinary drain still runs every durable item queued, in order	lrn2_learning_queue_bounds_test::guard_an_ordinary_drain_still_runs_every_durable_item_queued_in_order
+
+# src/learning/scoring/confidence-scorer.test.ts
+should calculate base confidence for new instinct	dropped: calculate is not ported
+should give higher confidence for instinct with higher bayesian alpha	dropped: calculate is not ported
+should give higher confidence for instinct with higher factor scores	dropped: calculate is not ported
+should accept context factors param (unified model derives factors from instinct fields)	dropped: calculate is not ported
+should increase confidence on success	lrn2_confidence_scorer_test::should_increase_confidence_on_success
+should decrease confidence on failure	lrn2_confidence_scorer_test::should_decrease_confidence_on_failure
+should update success rate correctly	lrn2_confidence_scorer_test::should_update_success_rate_correctly
+should weight updates by verdict score when provided	lrn2_confidence_scorer_test::should_weight_updates_by_verdict_score_when_provided
+Beta(1,1) prior with clean success (verdictScore=0.9) produces correct alpha/beta/confidence	lrn2_confidence_scorer_test::beta_1_1_prior_with_clean_success_verdict_score_0_9_produces_correct_alpha_beta_confidence
+Beta(1,1) prior with hard failure (verdictScore=0.2) produces correct alpha/beta/confidence	lrn2_confidence_scorer_test::beta_1_1_prior_with_hard_failure_verdict_score_0_2_produces_correct_alpha_beta_confidence
+Beta(10,2) with clean success produces correct alpha/beta/confidence	lrn2_confidence_scorer_test::beta_10_2_with_clean_success_produces_correct_alpha_beta_confidence
+returns instinct with updated bayesianAlpha and bayesianBeta fields	lrn2_confidence_scorer_test::returns_instinct_with_updated_bayesian_alpha_and_bayesian_beta_fields
+permanent instinct returns unchanged (frozen confidence)	lrn2_confidence_scorer_test::permanent_instinct_returns_unchanged_frozen_confidence
+derives alpha/beta from stats when not stored on instinct	lrn2_confidence_scorer_test::derives_alpha_beta_from_stats_when_not_stored_on_instinct
+no temporal discount applied (pure posterior only)	lrn2_confidence_scorer_test::no_temporal_discount_applied_pure_posterior_only
+no blend factor applied (posterior mean IS the confidence)	lrn2_confidence_scorer_test::no_blend_factor_applied_posterior_mean_is_the_confidence
+initial Beta(1,1) produces mean 0.5 matching MAX_INITIAL	lrn2_confidence_scorer_test::initial_beta_1_1_produces_mean_0_5_matching_max_initial
+should return 'deprecated' for low confidence	dropped: getStatus is not ported
+should return 'active' for medium confidence	dropped: getStatus is not ported
+should return 'evolved' for very high confidence	dropped: getStatus is not ported
+should return 'proposed' for mid confidence	dropped: getStatus is not ported
+should handle 'permanent' status value in getStatus	dropped: getStatus is not ported
+should return valid interval bounds	dropped: getConfidenceInterval is not ported
+should narrow interval with more observations	dropped: getConfidenceInterval is not ported
+should sort instincts by confidence descending	dropped: compareConfidence is not ported
+should compute unified score = bayesian * factorMultiplier	dropped: calculate is not ported
+should clamp factor multiplier to 0.5-1.5 range	dropped: calculate is not ported
+should clamp final result to [0, 1]	dropped: calculate is not ported
+should handle missing factor fields gracefully (default 0.5)	dropped: calculate is not ported
+should use custom weights from config	dropped: calculate is not ported
+should return intervention tier based on confidence	lrn2_confidence_scorer_test::should_return_intervention_tier_based_on_confidence
+should handle exact boundary values deterministically	lrn2_confidence_scorer_test::should_handle_exact_boundary_values_deterministically
+should increase rating on win	dropped: calculateEloRating is not ported
+should decrease rating on loss	dropped: calculateEloRating is not ported
+should change less when favored player wins	dropped: calculateEloRating is not ported
+should return 0.9 for clean success (retryCount 0 or undefined)	lrn2_confidence_scorer_test::should_return_0_9_for_clean_success_retry_count_0_or_undefined
+should return 0.6 for retry success (retryCount > 0)	lrn2_confidence_scorer_test::should_return_0_6_for_retry_success_retry_count_0
+should return 0.2 for hard failure	lrn2_confidence_scorer_test::should_return_0_2_for_hard_failure
+should return [0, 1] for no observations	dropped: wilsonScoreInterval is not ported
+should return narrow interval for high success rate with many samples	dropped: wilsonScoreInterval is not ported
+should return wide interval for moderate success rate with few samples	dropped: wilsonScoreInterval is not ported
+
+# src/learning/intervention/intervention-engine.test.ts
+should return enrich (passive) for proposed instincts regardless of confidence	lrn2_intervention_engine_test::should_return_enrich_passive_for_proposed_instincts_regardless_of_confidence
+should return auto_apply for permanent + auto_enabled + confidence > 0.8	lrn2_intervention_engine_test::should_return_auto_apply_for_permanent_auto_enabled_confidence_0_8
+should cap active instincts at warn tier even when confidence > 0.8	lrn2_intervention_engine_test::should_cap_active_instincts_at_warn_tier_even_when_confidence_0_8
+should exclude deprecated instincts	lrn2_intervention_engine_test::should_exclude_deprecated_instincts
+should exclude evolved instincts	lrn2_intervention_engine_test::should_exclude_evolved_instincts
+should return highest-priority action from multiple instincts	lrn2_intervention_engine_test::should_return_highest_priority_action_from_multiple_instincts
+should return none when no instincts match	lrn2_intervention_engine_test::should_return_none_when_no_instincts_match
+should cap action by trust level — new trust gives enrich even for high confidence active	lrn2_intervention_engine_test::should_cap_action_by_trust_level_new_trust_gives_enrich_even_for_high_confidence_active
+should cap action by trust level — suggest_only gives max suggest	lrn2_intervention_engine_test::should_cap_action_by_trust_level_suggest_only_gives_max_suggest
+should cap action by trust level — warn_enabled gives max warn	lrn2_intervention_engine_test::should_cap_action_by_trust_level_warn_enabled_gives_max_warn
+should default trustLevel to new when missing	lrn2_intervention_engine_test::should_default_trust_level_to_new_when_missing
+should advance new -> suggest_only on first approval	lrn2_intervention_engine_test::should_advance_new_suggest_only_on_first_approval
+should stay new when no approvals	lrn2_intervention_engine_test::should_stay_new_when_no_approvals
+should advance suggest_only -> warn_enabled with 3+ approvals and 0 rejections	lrn2_intervention_engine_test::should_advance_suggest_only_warn_enabled_with_3_approvals_and_0_rejections
+should NOT advance suggest_only -> warn_enabled if rejections > 0	lrn2_intervention_engine_test::should_not_advance_suggest_only_warn_enabled_if_rejections_0
+should NOT advance suggest_only -> warn_enabled if approvals < 3	lrn2_intervention_engine_test::should_not_advance_suggest_only_warn_enabled_if_approvals_3
+should never advance a learned instinct beyond warn_enabled	lrn2_intervention_engine_test::should_never_advance_a_learned_instinct_beyond_warn_enabled
+should treat a learned instinct carrying auto_enabled as warn_enabled	lrn2_intervention_engine_test::should_treat_a_learned_instinct_carrying_auto_enabled_as_warn_enabled
+should demote one step on a rejection	lrn2_intervention_engine_test::should_demote_one_step_on_a_rejection
+should store an intervention log entry with correct fields	lrn2_intervention_engine_test::should_store_an_intervention_log_entry_with_correct_fields
+should store intervention log without userId when not provided	lrn2_intervention_engine_test::should_store_intervention_log_without_user_id_when_not_provided
+
+# src/learning/feedback/correction-detector.test.ts
+should detect EN correction patterns	lrn2_correction_detector_test::should_detect_en_correction_patterns
+should detect TR correction patterns	lrn2_correction_detector_test::should_detect_tr_correction_patterns
+detects TR corrections written with Turkish letters	lrn2_correction_detector_test::detects_tr_corrections_written_with_turkish_letters
+should be case-insensitive	lrn2_correction_detector_test::should_be_case_insensitive
+does not read a long message as a correction, whatever words it contains	lrn2_correction_detector_test::does_not_read_a_long_message_as_a_correction_whatever_words_it_contains
+should return false for non-correction text	lrn2_correction_detector_test::should_return_false_for_non_correction_text
+the orchestrator's message path consults the detector	left: reads the source text of src/agents/orchestrator.ts, which is not ported
+a detected correction is routed into the learning pipeline	left: reads the source text of src/agents/orchestrator.ts, which is not ported
+returns the most recent assistant text	lrn2_correction_detector_test::returns_the_most_recent_assistant_text
+joins the text blocks of a structured assistant message	lrn2_correction_detector_test::joins_the_text_blocks_of_a_structured_assistant_message
+returns null when the agent has not spoken yet — nothing is being corrected	lrn2_correction_detector_test::returns_null_when_the_agent_has_not_spoken_yet_nothing_is_being_corrected
+returns null when the last assistant turn carries no text (tool calls only)	lrn2_correction_detector_test::returns_null_when_the_last_assistant_turn_carries_no_text_tool_calls_only
+
+# src/learning/feedback/feedback-handler.test.ts
+should boost factorUserValidation by +0.1	lrn2_feedback_handler_test::handle_thumbs_up::should_boost_factor_user_validation_by_0_1
+should cap factorUserValidation at 1.0	lrn2_feedback_handler_test::handle_thumbs_up::should_cap_factor_user_validation_at_1_0
+should store a feedback record	lrn2_feedback_handler_test::handle_thumbs_up::should_store_a_feedback_record
+should handle multiple instinct IDs	lrn2_feedback_handler_test::handle_thumbs_up::should_handle_multiple_instinct_ids
+should use 0.5 as default when factorUserValidation is undefined	lrn2_feedback_handler_test::handle_thumbs_up::should_use_0_5_as_default_when_factor_user_validation_is_undefined
+should skip instincts not found in storage	lrn2_feedback_handler_test::handle_thumbs_up::should_skip_instincts_not_found_in_storage
+should reduce factorUserValidation by -0.2	lrn2_feedback_handler_test::handle_thumbs_down::should_reduce_factor_user_validation_by_0_2
+should floor factorUserValidation at 0.0	lrn2_feedback_handler_test::handle_thumbs_down::should_floor_factor_user_validation_at_0_0
+should store a feedback record with type thumbs_down	lrn2_feedback_handler_test::handle_thumbs_down::should_store_a_feedback_record_with_type_thumbs_down
+should skip instincts not found in storage	lrn2_feedback_handler_test::handle_thumbs_down::should_skip_instincts_not_found_in_storage
+should store a teaching feedback record	lrn2_feedback_handler_test::should_store_a_teaching_feedback_record
+should store a correction feedback record	lrn2_feedback_handler_test::should_store_a_correction_feedback_record
+
+# src/learning/feedback/learned-text.test.ts
+leaves text within the cap untouched	lrn2_learned_text_test::leaves_text_within_the_cap_untouched
+cuts longer text to the cap and says it was cut	lrn2_learned_text_test::cuts_longer_text_to_the_cap_and_says_it_was_cut
+never leaves half of a surrogate pair at the cut	lrn2_learned_text_test::never_leaves_half_of_a_surrogate_pair_at_the_cut
+stores a long teaching as a capped action	left: LearningPipeline (teachExplicit, recordCorrection) is not ported; cap_learned_text itself is covered above
+stores a long correction as a capped action and a capped feedback row	left: LearningPipeline (teachExplicit, recordCorrection) is not ported; cap_learned_text itself is covered above
+
+# src/learning/feedback/response-attribution.test.ts
+is empty when no warning fired, and names each rule that did	lrn2_response_attribution_test::the_learned_warning_footer::is_empty_when_no_warning_fired_and_names_each_rule_that_did
+filters, flattens and caps learned text, and never takes more than three lines	lrn2_response_attribution_test::the_learned_warning_footer::filters_flattens_and_caps_learned_text_and_never_takes_more_than_three_lines
+names a rule once however often it warned	lrn2_response_attribution_test::the_learned_warning_footer::names_a_rule_once_however_often_it_warned
+resolves each message to its own record, the latest without a ref, and nothing unknown	lrn2_response_attribution_test::response_attribution_ledger::resolves_each_message_to_its_own_record_the_latest_without_a_ref_and_nothing_unknown
+forgets records past the TTL and past the count bound	lrn2_response_attribution_test::response_attribution_ledger::forgets_records_past_the_ttl_and_past_the_count_bound
+hands a background run's staged response over once	lrn2_response_attribution_test::response_attribution_ledger::hands_a_background_runs_staged_response_over_once
+a reaction on an older message does not credit instincts applied to a newer one, and vice versa	lrn2_response_attribution_test::the_feedback_port_resolves_a_reaction_through_the_reacted_to_message::a_reaction_on_an_older_message_does_not_credit_instincts_applied_to_a_newer_one_and_vice_versa
+a reaction on a message with no record is ignored	lrn2_response_attribution_test::the_feedback_port_resolves_a_reaction_through_the_reacted_to_message::a_reaction_on_a_message_with_no_record_is_ignored
+carries a warned response's rules to the verdict, and a failing store never throws into the channel	lrn2_response_attribution_test::the_feedback_port_resolves_a_reaction_through_the_reacted_to_message::carries_a_warned_responses_rules_to_the_verdict_and_a_failing_store_never_throws_into_the_channel
+
+# src/learning/feedback/teaching-parser.test.ts
+should detect EN teaching patterns with colon	lrn2_teaching_parser_test::should_detect_en_teaching_patterns_with_colon
+should detect EN teaching patterns with 'that'	lrn2_teaching_parser_test::should_detect_en_teaching_patterns_with_that
+should detect TR teaching patterns	lrn2_teaching_parser_test::should_detect_tr_teaching_patterns
+detects TR teaching written with Turkish letters	lrn2_teaching_parser_test::detects_tr_teaching_written_with_turkish_letters
+keeps the Turkish letters of the content it extracts	lrn2_teaching_parser_test::keeps_the_turkish_letters_of_the_content_it_extracts
+should be case-insensitive	lrn2_teaching_parser_test::should_be_case_insensitive
+should return false for non-teaching text	lrn2_teaching_parser_test::should_return_false_for_non_teaching_text
+should extract content from colon-style teaching	lrn2_teaching_parser_test::should_extract_content_from_colon_style_teaching
+should extract content from 'that'-style teaching	lrn2_teaching_parser_test::should_extract_content_from_that_style_teaching
+should detect 'user' scope hint from 'I prefer'	lrn2_teaching_parser_test::should_detect_user_scope_hint_from_i_prefer
+should detect 'project' scope hint from 'in this project'	lrn2_teaching_parser_test::should_detect_project_scope_hint_from_in_this_project
+should return no scope when no hint present	lrn2_teaching_parser_test::should_return_no_scope_when_no_hint_present
+should extract content from TR teaching	lrn2_teaching_parser_test::should_extract_content_from_tr_teaching
+should trim whitespace from extracted content	lrn2_teaching_parser_test::should_trim_whitespace_from_extracted_content
+should return full text as content when pattern not recognized	lrn2_teaching_parser_test::should_return_full_text_as_content_when_pattern_not_recognized
+
+# src/learning/feedback/teaching-scope.test.ts
+keeps a teaching the teacher's own without asking anything	lrn2_teaching_scope_test::keeps_a_teaching_the_teachers_own_without_asking_anything
+grants the project scope the wording asked for to someone who may configure the instance	lrn2_teaching_scope_test::grants_the_project_scope_the_wording_asked_for_to_someone_who_may_configure_the_instance
+keeps anyone else's 'in this project' teaching user-scoped	lrn2_teaching_scope_test::keeps_anyone_elses_in_this_project_teaching_user_scoped
+allows the instance owner	lrn2_teaching_scope_test::allows_the_instance_owner
+refuses a guest on a shared instance	lrn2_teaching_scope_test::refuses_a_guest_on_a_shared_instance
+refuses an identity the instance never issued, and a message with none	lrn2_teaching_scope_test::refuses_an_identity_the_instance_never_issued_and_a_message_with_none
+refuses when the identity store cannot be read	lrn2_teaching_scope_test::refuses_when_the_identity_store_cannot_be_read
+allows the operator of an instance that has issued no identity (CLI-only)	lrn2_teaching_scope_test::allows_the_operator_of_an_instance_that_has_issued_no_identity_cli_only
+
+# src/learning/seeds/strada-core-seeds.test.ts
+should define 5 seed instincts with correct structure	lrn2_strada_core_seeds_test::should_define_5_seed_instincts_with_correct_structure
+should not create duplicate seeds on re-run	lrn2_strada_core_seeds_test::should_not_create_duplicate_seeds_on_re_run
+should skip seeding if pattern already exists at global scope	lrn2_strada_core_seeds_test::should_skip_seeding_if_pattern_already_exists_at_global_scope
+should store each seed with type=seed and status=active	lrn2_strada_core_seeds_test::should_store_each_seed_with_type_seed_and_status_active
+re-seeding rewrites a seed row that still carries an older text	lrn2_strada_core_seeds_test::re_seeding_rewrites_a_seed_row_that_still_carries_an_older_text
+re-seeding leaves a learned instinct on a seed's pattern alone	lrn2_strada_core_seeds_test::re_seeding_leaves_a_learned_instinct_on_a_seeds_pattern_alone
+core seeds are returned under the default project+universal scope filter	lrn2_strada_core_seeds_test::core_seeds_are_returned_under_the_default_project_universal_scope_filter
+seed-utils seeds (MCP) are returned under the default project+universal scope filter	lrn2_strada_core_seeds_test::seed_utils_seeds_mcp_are_returned_under_the_default_project_universal_scope_filter
+re-seeding repairs seeds that an older build registered under project_path ''	lrn2_strada_core_seeds_test::re_seeding_repairs_seeds_that_an_older_build_registered_under_project_path
+
+# src/intelligence/framework/framework-provider.test.ts
+getSystemBaseClasses: returns static when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getSystemBaseClasses: returns live data when snapshot available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getBurstSystemVariants: returns static when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getBurstSystemVariants: returns live data when snapshot available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getPatternBaseClasses: returns static fallback	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getComponentInterface: returns 'IComponent'	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getComponentInterface: returns IComponent from live data	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getNamespaces: returns static when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getNamespaces: returns live namespaces when snapshot available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getUpdatePhases: returns static values	left: schema provider of sb-codeintel, left out with getUpdatePhases (read by nobody) (W3-CI2)
+getStaticAPI: returns STRADA_API	left: schema provider of sb-codeintel, left out with getStaticAPI (read by nobody) (W3-CI2)
+invalidateCache: forces re-read from store	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getFrameworkSchemaProvider returns null before init	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+initializeFrameworkSchemaProvider sets provider	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+buildFrameworkKnowledgeSection: returns null when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+buildFrameworkKnowledgeSection: includes Core section when available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+buildFrameworkKnowledgeSection: includes Modules section when available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+buildFrameworkKnowledgeSection: includes MCP section with tools	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+buildFrameworkKnowledgeSection: caches result	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+invalidateCache: forces regeneration	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+Core section includes namespaces and base classes	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+Core section includes interfaces with methods	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+Core section includes enums with values	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+Core section includes structs	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+MCP section lists tool NAMES only — descriptions and params live in the tool schemas	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+MCP section includes resources	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+MCP section includes prompts	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+combines all three package sections	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+STRADA_MODULES_SEEDS has 3 entries	lrn2_framework_provider_test::strada_modules_seeds::strada_modules_seeds_has_3_entries
+all seeds have confidence 0.60	lrn2_framework_provider_test::strada_modules_seeds::all_seeds_have_confidence_0_60
+all seeds have correct structure	lrn2_framework_provider_test::strada_modules_seeds::all_seeds_have_correct_structure
+contains expected patterns	lrn2_framework_provider_test::strada_modules_seeds::contains_expected_patterns
+STRADA_MCP_SEEDS has 3 entries	lrn2_framework_provider_test::strada_mcp_seeds::strada_mcp_seeds_has_3_entries
+all seeds have confidence 0.60	lrn2_framework_provider_test::strada_mcp_seeds::all_seeds_have_confidence_0_60
+all seeds have correct structure	lrn2_framework_provider_test::strada_mcp_seeds::all_seeds_have_correct_structure
+contains expected patterns	lrn2_framework_provider_test::strada_mcp_seeds::contains_expected_patterns
+seedAllFrameworkConventions is a function	lrn2_framework_provider_test::framework_seeds::seed_all_framework_conventions_is_a_function
+seedAllFrameworkConventions accepts storage and optional deps	lrn2_framework_provider_test::framework_seeds::seed_all_framework_conventions_accepts_storage_and_optional_deps
+
+
+# src/agents/instinct-retriever.test.ts
+returns empty InsightResult when no active instincts exist	lrn2_instinct_retriever_test::returns_empty_insight_result_when_no_active_instincts_exist
+returns formatted insights and matched IDs when matches found	lrn2_instinct_retriever_test::returns_formatted_insights_and_matched_ids_when_matches_found
+limits results to maxInsights parameter	lrn2_instinct_retriever_test::limits_results_to_max_insights_parameter
+excludes deprecated instincts from getInsightsForTask results	lrn2_instinct_retriever_test::excludes_deprecated_instincts_from_get_insights_for_task_results
+excludes deprecated instincts from matchedInstinctIds	lrn2_instinct_retriever_test::excludes_deprecated_instincts_from_matched_instinct_ids
+excludes quarantined instincts from results	lrn2_instinct_retriever_test::excludes_quarantined_instincts_from_results
+includes permanent instincts in results (not filtered out)	lrn2_instinct_retriever_test::includes_permanent_instincts_in_results_not_filtered_out
+applies 1.2x ranking boost to permanent instincts	lrn2_instinct_retriever_test::applies_1_2x_ranking_boost_to_permanent_instincts
+includes cooling instincts (active status with coolingStartedAt) in results	lrn2_instinct_retriever_test::includes_cooling_instincts_active_status_with_cooling_started_at_in_results
+proposed, active, and evolved instincts continue to work as before	lrn2_instinct_retriever_test::proposed_active_and_evolved_instincts_continue_to_work_as_before
+formatInsight falls back to tool+output when no description	lrn2_instinct_retriever_test::format_insight_falls_back_to_tool_output_when_no_description
+formatInsight truncates long output via summarize	lrn2_instinct_retriever_test::format_insight_truncates_long_output_via_summarize
+formatInsight includes provenance metadata when originBootCount is present	lrn2_instinct_retriever_test::format_insight_includes_provenance_metadata_when_origin_boot_count_is_present
+formatInsight uses match.confidence not instinct.confidence	lrn2_instinct_retriever_test::format_insight_uses_match_confidence_not_instinct_confidence
+keeps rival solutions to one trigger, ranked	lrn2_instinct_retriever_test::keeps_rival_solutions_to_one_trigger_ranked
+should include instincts from all scopes when patterns differ	lrn2_instinct_retriever_test::should_include_instincts_from_all_scopes_when_patterns_differ
+renders a prose action as its own description instead of dropping it	lrn2_instinct_retriever_test::renders_a_prose_action_as_its_own_description_instead_of_dropping_it
+neutralizes injection markers in a rendered insight	lrn2_instinct_retriever_test::neutralizes_injection_markers_in_a_rendered_insight
+caps a rendered insight whatever length was stored	lrn2_instinct_retriever_test::caps_a_rendered_insight_whatever_length_was_stored
+credits an id only when an insight for it actually reached the caller	lrn2_instinct_retriever_test::credits_an_id_only_when_an_insight_for_it_actually_reached_the_caller
+returns empty array when no matches found	lrn2_instinct_retriever_test::returns_empty_array_when_no_matches_found
+returns raw Instinct objects instead of formatted strings	lrn2_instinct_retriever_test::returns_raw_instinct_objects_instead_of_formatted_strings
+excludes deprecated instincts	lrn2_instinct_retriever_test::excludes_deprecated_instincts
+applies permanent boost and re-sorts	lrn2_instinct_retriever_test::applies_permanent_boost_and_re_sorts
+respects maxInstincts limit	lrn2_instinct_retriever_test::respects_max_instincts_limit
+deduplicates by scope (most specific wins)	lrn2_instinct_retriever_test::deduplicates_by_scope_most_specific_wins
+skips matches without instinct objects	left: the real matcher never returns a match without its instinct, and the retriever takes the concrete PatternMatcher (no seam to mock)
+calls onOutcome after the factor write, with the instinct id and result	lrn2_instinct_retriever_test::calls_on_outcome_after_the_factor_write_with_the_instinct_id_and_result
+hands a permanent instinct's outcome to onOutcome as well	lrn2_instinct_retriever_test::hands_a_permanent_instincts_outcome_to_on_outcome_as_well
+records the candidates the scope filter actually dropped, not 0	lrn2_instinct_retriever_test::records_the_candidates_the_scope_filter_actually_dropped_not_0
+does not count a deprecated candidate as scope-filtered	lrn2_instinct_retriever_test::does_not_count_a_deprecated_candidate_as_scope_filtered
+records zeros when there was genuinely nothing to drop	lrn2_instinct_retriever_test::records_zeros_when_there_was_genuinely_nothing_to_drop
+separates learning that was there and did not match from a scope that held none	lrn2_instinct_retriever_test::separates_learning_that_was_there_and_did_not_match_from_a_scope_that_held_none
+counts the candidates the store returned, not the matches that survived	lrn2_instinct_retriever_test::counts_the_candidates_the_store_returned_not_the_matches_that_survived
+
+# src/agents/instinct-retriever-lexical.test.ts
+Use object pooling for the bees in the swarm module → object_pooling	lrn2_instinct_retriever_lexical_test::use_object_pooling_for_the_bees_in_the_swarm_module_object_pooling
+Register the new PollenLedgerService in the dependency injection container → dependency_injection	lrn2_instinct_retriever_lexical_test::register_the_new_pollen_ledger_service_in_the_dependency_injection_container_dependency_injection
+Implement the event system that tells the almanac panel the weather changed → event_system	lrn2_instinct_retriever_lexical_test::implement_the_event_system_that_tells_the_almanac_panel_the_weather_changed_event_system
+a request that shares one word with a trigger is not about it	lrn2_instinct_retriever_lexical_test::a_request_that_shares_one_word_with_a_trigger_is_not_about_it
+comparing a trigger with a trigger stays symmetric (the pipeline's duplicate check)	lrn2_instinct_retriever_lexical_test::comparing_a_trigger_with_a_trigger_stays_symmetric_the_pipelines_duplicate_check
+
+# src/agents/skill-knowledge-selection.test.ts
+withholds an active skill the prompt never names, and says which and how big	lrn2_skill_knowledge_selection_test::withholds_an_active_skill_the_prompt_never_names_and_says_which_and_how_big
+includes a skill the prompt names, case-insensitively	lrn2_skill_knowledge_selection_test::includes_a_skill_the_prompt_names_case_insensitively
+includes a skill when one of its declared triggers appears in the prompt	lrn2_skill_knowledge_selection_test::includes_a_skill_when_one_of_its_declared_triggers_appears_in_the_prompt
+includes a skill that says inject: always regardless of the prompt	lrn2_skill_knowledge_selection_test::includes_a_skill_that_says_inject_always_regardless_of_the_prompt
+ignores skills that are not active or have no body	lrn2_skill_knowledge_selection_test::ignores_skills_that_are_not_active_or_have_no_body
+passes a short memory through untouched and cuts a long one with a note that says how much is left	lrn2_skill_knowledge_selection_test::passes_a_short_memory_through_untouched_and_cuts_a_long_one_with_a_note_that_says_how_much_is_left
+keys on the clamped text when the entry was cut, on the entry when it was shown whole	lrn2_skill_knowledge_selection_test::keys_on_the_clamped_text_when_the_entry_was_cut_on_the_entry_when_it_was_shown_whole
+
+# src/agents/tool-failure-archive.test.ts
+writes the whole result, with the tool, chat and input, under <root>/<day>/	lrn2_tool_failure_archive_test::writes_the_whole_result_with_the_tool_chat_and_input_under_root_day
+caps the echoed input, never the result	lrn2_tool_failure_archive_test::caps_the_echoed_input_never_the_result
+returns undefined instead of throwing when the root cannot be created	lrn2_tool_failure_archive_test::returns_undefined_instead_of_throwing_when_the_root_cannot_be_created
+lives under STRADA_HOME/.strada/tool-failures, under the temp root while vitest runs, or where STRADA_TOOL_FAILURE_DIR says	lrn2_tool_failure_archive_test::lives_under_strada_home_strada_tool_failures_under_the_temp_root_while_vitest_runs_or_where_strada_tool_failure_dir_says
+redacts credentials in both the input and the result	lrn2_tool_failure_archive_test::redacts_credentials_in_both_the_input_and_the_result
+stops writing after ARCHIVE_DAY_CAP files in a day and says so by returning undefined	lrn2_tool_failure_archive_test::stops_writing_after_archive_day_cap_files_in_a_day_and_says_so_by_returning_undefined
+removes day directories older than ARCHIVE_KEEP_DAYS when it first archives	lrn2_tool_failure_archive_test::removes_day_directories_older_than_archive_keep_days_when_it_first_archives
+keeps pruning as the days pass in one process (Codex review 2026-09-09: September stayed after October)	lrn2_tool_failure_archive_test::keeps_pruning_as_the_days_pass_in_one_process_codex_review_2026_09_09_september_stayed_after_october
+never overwrites: five failures of one tool in the same millisecond leave five files	lrn2_tool_failure_archive_test::never_overwrites_five_failures_of_one_tool_in_the_same_millisecond_leave_five_files
+redacts with the logger's pattern set, before any cut, and never truncates the result	lrn2_tool_failure_archive_test::redacts_with_the_loggers_pattern_set_before_any_cut_and_never_truncates_the_result
+the tool-execution catch block archives the thrown message, not only error results (Codex review 2026-09-09)	left: the case reads the source of src/agents/orchestrator.ts, which is not in rust/
+
+# src/agents/trajectory-replay-retriever.test.ts
+surfaces success and failure replay insights for the same world context	lrn2_trajectory_replay_retriever_test::surfaces_success_and_failure_replay_insights_for_the_same_world_context
+retrieves exact replay context with chat-scoped taskRunId isolation	lrn2_trajectory_replay_retriever_test::retrieves_exact_replay_context_with_chat_scoped_task_run_id_isolation
+does not return a trajectory recorded for user A to user B	lrn2_trajectory_replay_retriever_test::does_not_return_a_trajectory_recorded_for_user_a_to_user_b
+keeps the same user's trajectories to the project they were recorded in	lrn2_trajectory_replay_retriever_test::keeps_the_same_users_trajectories_to_the_project_they_were_recorded_in
+returns nothing when the turn carries no user	lrn2_trajectory_replay_retriever_test::returns_nothing_when_the_turn_carries_no_user
+does not let another user's newer rows crowd out the owner's within the limit	lrn2_trajectory_replay_retriever_test::does_not_let_another_users_newer_rows_crowd_out_the_owners_within_the_limit
+reads replay candidates without their steps	lrn2_trajectory_replay_retriever_test::reads_replay_candidates_without_their_steps
+shows a legacy row with no recorded owner to nobody, without rewriting it	lrn2_trajectory_replay_retriever_test::shows_a_legacy_row_with_no_recorded_owner_to_nobody_without_rewriting_it
+the per-turn context build asks for the turn's own user and project	lrn2_trajectory_replay_retriever_test::the_per_turn_context_build_asks_for_the_turns_own_user_and_project
+records the route-level owner so it reaches that owner and nobody else	lrn2_trajectory_replay_retriever_test::records_the_route_level_owner_so_it_reaches_that_owner_and_nobody_else
+
+# src/learning/runtime-artifact-manager.test.ts
+materializes workflow and knowledge patch artifacts with aligned evolution proposals	lrn2_runtime_artifact_manager_test::materializes_workflow_and_knowledge_patch_artifacts_with_aligned_evolution_proposals
+matches artifacts by task type, project/world scope, and tool availability	lrn2_runtime_artifact_manager_test::matches_artifacts_by_task_type_project_world_scope_and_tool_availability
+promotes shadow artifacts after verifier-clean shadow samples	lrn2_runtime_artifact_manager_test::promotes_shadow_artifacts_after_verifier_clean_shadow_samples
+does not treat repeated clean evaluations as regressions	lrn2_runtime_artifact_manager_test::does_not_treat_repeated_clean_evaluations_as_regressions
+starts a fresh shadow artifact after a rejection, once its rule has new evidence, instead of reusing terminal state	lrn2_runtime_artifact_manager_test::starts_a_fresh_shadow_artifact_after_a_rejection_once_its_rule_has_new_evidence_instead_of_reusing_terminal_state
+rejects shadow artifacts after repeated blocker-causing regressions	lrn2_runtime_artifact_manager_test::rejects_shadow_artifacts_after_repeated_blocker_causing_regressions
+tracks recent artifact activity per identity for user-facing telemetry	lrn2_runtime_artifact_manager_test::tracks_recent_artifact_activity_per_identity_for_user_facing_telemetry
+evicts least-recently-used identities beyond the cap (M12)	lrn2_runtime_artifact_manager_test::evicts_least_recently_used_identities_beyond_the_cap_m12
+does not promote a shadow artifact nobody was ever shown (D41)	lrn2_runtime_artifact_manager_test::does_not_promote_a_shadow_artifact_nobody_was_ever_shown_d41
+counts an exposure when the run was shown the source instinct (D41 guard)	lrn2_runtime_artifact_manager_test::counts_an_exposure_when_the_run_was_shown_the_source_instinct_d41_guard
+does not promote on exposed runs that were not clean	lrn2_runtime_artifact_manager_test::does_not_promote_on_exposed_runs_that_were_not_clean
+does not hand out execution guidance on a task-type coincidence alone (D41)	lrn2_runtime_artifact_manager_test::does_not_hand_out_execution_guidance_on_a_task_type_coincidence_alone_d41
+refuses a scoped artifact in a different project outright (D41)	lrn2_runtime_artifact_manager_test::refuses_a_scoped_artifact_in_a_different_project_outright_d41
+retires active artifacts after sustained low clean rate	lrn2_runtime_artifact_manager_test::retires_active_artifacts_after_sustained_low_clean_rate
+a rejected artifact records its rule's evidence and is not re-materialized without more	lrn2_runtime_artifact_manager_test::a_rejected_artifact_records_its_rules_evidence_and_is_not_re_materialized_without_more
+a retired artifact is not re-materialized without new evidence either	lrn2_runtime_artifact_manager_test::a_retired_artifact_is_not_re_materialized_without_new_evidence_either
+a closure recorded before the count existed takes today's count as its baseline	lrn2_runtime_artifact_manager_test::a_closure_recorded_before_the_count_existed_takes_todays_count_as_its_baseline
+retiring the rule records the evidence on the artifacts it retires	lrn2_runtime_artifact_manager_test::retiring_the_rule_records_the_evidence_on_the_artifacts_it_retires
+
+# src/learning/runtime-artifact-ownership.test.ts
+PROOF: Alice's promoted private rule is not handed to Bob or to an unidentified caller	lrn2_runtime_artifact_ownership_test::proof_alices_promoted_private_rule_is_not_handed_to_bob_or_to_an_unidentified_caller
+GUARD: the owner still gets her own guidance, as usable execution guidance	lrn2_runtime_artifact_ownership_test::guard_the_owner_still_gets_her_own_guidance_as_usable_execution_guidance
+GUARD: shared project learning stays reachable for everybody, identified or not	lrn2_runtime_artifact_ownership_test::guard_shared_project_learning_stays_reachable_for_everybody_identified_or_not
+a legacy artifact row whose ownership cannot be established is quarantined, not broadcast	lrn2_runtime_artifact_ownership_test::a_legacy_artifact_row_whose_ownership_cannot_be_established_is_quarantined_not_broadcast
+a legacy artifact whose single private source is still on disk is adopted, not quarantined	lrn2_runtime_artifact_ownership_test::a_legacy_artifact_whose_single_private_source_is_still_on_disk_is_adopted_not_quarantined
+ownership survives promotion: the artifact is still Alice's after it goes active	lrn2_runtime_artifact_ownership_test::ownership_survives_promotion_the_artifact_is_still_alices_after_it_goes_active
+the per-identity activity list does not show one person's private artifact to another	lrn2_runtime_artifact_ownership_test::the_per_identity_activity_list_does_not_show_one_persons_private_artifact_to_another
+an artifact of unknown ownership is listed for nobody, and shown to nobody	lrn2_runtime_artifact_ownership_test::an_artifact_of_unknown_ownership_is_listed_for_nobody_and_shown_to_nobody
+GUARD: a public artifact is listed for a chat-scoped identity key too	lrn2_runtime_artifact_ownership_test::guard_a_public_artifact_is_listed_for_a_chat_scoped_identity_key_too
+
+# src/learning/runtime-artifact-provenance.test.ts
+PROOF: a legacy row with NO recorded source is quarantined, not published	lrn2_runtime_artifact_provenance_test::proof_a_legacy_row_with_no_recorded_source_is_quarantined_not_published
+PROOF: a legacy row whose source list is unreadable JSON is quarantined, not published	lrn2_runtime_artifact_provenance_test::proof_a_legacy_row_whose_source_list_is_unreadable_json_is_quarantined_not_published
+PROOF: a legacy row whose source list is not a list is quarantined, not published	lrn2_runtime_artifact_provenance_test::proof_a_legacy_row_whose_source_list_is_not_a_list_is_quarantined_not_published
+GUARD: shared learning is still published — a legacy row with a live project source reaches everybody	lrn2_runtime_artifact_provenance_test::guard_shared_learning_is_still_published_a_legacy_row_with_a_live_project_source_reaches_everybody
+GUARD: a legacy row with one live private source is still adopted by its owner, not quarantined	lrn2_runtime_artifact_provenance_test::guard_a_legacy_row_with_one_live_private_source_is_still_adopted_by_its_owner_not_quarantined
+a quarantined row stays auditable: a corrupt source list does not make it unreadable	lrn2_runtime_artifact_provenance_test::a_quarantined_row_stays_auditable_a_corrupt_source_list_does_not_make_it_unreadable
