@@ -152,3 +152,83 @@ still bounds what lies outside the project's content	lease_uncommitted_state::st
 falls back to a copy when git %s fails, leaving no half-made worktree	lease_uncommitted_state::falls_back_to_a_copy_when_git_add_or_commit_fails_leaving_no_half_made_worktree
 keeps the worktree when the uncommitted state leaves nothing to stage	lease_uncommitted_state::keeps_the_worktree_when_the_uncommitted_state_leaves_nothing_to_stage
 is leased as itself and publishes back into itself	lease_uncommitted_state::a_project_in_a_subdirectory_of_a_repository_is_leased_as_itself_and_publishes_back
+
+# src/agents/multi/workspace-lease-commit.test.ts
+copies a file the agent created back into the project	lease_commit::copies_a_file_the_agent_created_back_into_the_project
+copies a modification back	lease_commit::copies_a_modification_back
+reports untouched files as neither written nor conflicting	lease_commit::reports_untouched_files_as_neither_written_nor_conflicting
+refuses to overwrite a file the user changed while the agent worked	lease_commit::refuses_to_overwrite_a_file_the_user_changed_while_the_agent_worked
+never deletes from the project	lease_commit::never_deletes_from_the_project
+reports a commit of a workspace that vanished as failed, not as nothing to publish	lease_commit::reports_a_commit_of_a_workspace_that_vanished_as_failed_not_as_nothing_to_publish
+leaves a user's uncommitted edit alone on the default git-worktree lease	lease_commit::leaves_a_users_uncommitted_edit_alone_on_the_default_git_worktree_lease
+commits an agent edit on a git-worktree lease	lease_commit::commits_an_agent_edit_on_a_git_worktree_lease
+does not push excluded build directories into the project	lease_commit::does_not_push_excluded_build_directories_into_the_project
+treats a file the user created during the run as a conflict	lease_commit::treats_a_file_the_user_created_during_the_run_as_a_conflict
+creates missing directories in the project	lease_commit::creates_missing_directories_in_the_project
+keeps committing the remaining files when one file cannot be written	lease_commit::keeps_committing_the_remaining_files_when_one_file_cannot_be_written
+quarantines the agent's version of conflicted files instead of destroying it	lease_commit::quarantines_the_agents_version_of_conflicted_files_instead_of_destroying_it
+holds a .meta whose asset failed BEFORE the write phase — even when the asset's name carries parentheses (#34)	lease_commit::holds_a_meta_whose_asset_failed_before_the_write_phase_even_when_its_name_has_parentheses
+holds a .meta whose asset failed DURING the write phase (#34)	lease_commit::holds_a_meta_whose_asset_failed_during_the_write_phase
+the editor's per-user state (UserSettings) is engine state: neither copied nor committed by default (2026-09-10)	lease_commit::the_editors_per_user_state_is_engine_state_neither_copied_nor_committed_by_default
+withdraws a NEW asset whose .meta could not follow, so the pair never lands half (Codex 2026-09-11 #3)	lease_commit::withdraws_a_new_asset_whose_meta_could_not_follow_so_the_pair_never_lands_half
+a pair is not published when the project's copy could not be backed up (Codex 2026-09-12 P#17)	lease_commit::a_pair_is_not_published_when_the_projects_copy_could_not_be_backed_up
+a rollback that could not be applied keeps the project's previous version (Codex 2026-09-12 P#17)	lease_commit::a_rollback_that_could_not_be_applied_keeps_the_projects_previous_version
+keeps the staged copy when a rollback can be neither applied nor preserved (Codex 2026-09-12 Q#6)	lease_commit::keeps_the_staged_copy_when_a_rollback_can_be_neither_applied_nor_preserved
+rolls an OVERWRITTEN asset back when its .meta cannot follow (Codex 2026-09-11 N#6)	lease_commit::rolls_an_overwritten_asset_back_when_its_meta_cannot_follow
+only an ALREADY-GONE file counts as a withdrawal (Codex 2026-09-11 C#36)	lease_commit::only_an_already_gone_file_counts_as_a_withdrawal
+a commit whose ledger cannot be removed still succeeds (Codex 2026-09-11 #8)	lease_commit::a_commit_whose_ledger_cannot_be_removed_still_succeeds
+replay never lands a file under an unreadable directory the walk could not copy home (Codex 2026-09-11 #4)	lease_commit::replay_never_lands_a_file_under_an_unreadable_directory_the_walk_could_not_copy_home
+replay never lands an excluded top-level directory the copy-back skipped (Codex 2026-09-11 #7)	lease_commit::replay_never_lands_an_excluded_top_level_directory_the_copy_back_skipped
+leaves no quarantine behind when there are no conflicts	lease_commit::leaves_no_quarantine_behind_when_there_are_no_conflicts
+acquires a lease when one project directory cannot be stat-walked, instead of failing the delegation	lease_commit_seed::acquires_a_lease_when_one_project_directory_cannot_be_stat_walked
+quarantines a crashed predecessor's work without writing into the project, removes the orphan	lease_commit_seed::quarantines_a_crashed_predecessors_work_without_writing_into_the_project_removes_the_orphan
+a lease acquired while boot salvage is still running waits for it (Codex review 2026-09-08: acquisition raced salvage)	lease_commit_seed::a_lease_acquired_while_boot_salvage_is_still_running_waits_for_it
+with the seed maps the lease persisted, salvage COMMITS the crashed owner's work and quarantines only real conflicts	lease_commit_seed::with_the_seed_maps_salvage_commits_the_crashed_owners_work_and_quarantines_real_conflicts
+a lease that still carries its seed INSIDE the workspace (pre-move) is salvaged by the same rules	lease_commit_seed::a_lease_that_still_carries_its_seed_inside_the_workspace_is_salvaged_by_the_same_rules
+a lease acquired right after construction is seeded AFTER salvage has written the crashed owner's work	lease_commit_seed::a_lease_acquired_right_after_construction_is_seeded_after_salvage_has_written_the_work
+leaves the orphan in place when its work could NOT be quarantined, and reports what it preserved	lease_commit_seed::leaves_the_orphan_in_place_when_its_work_could_not_be_quarantined
+counts only files actually written to quarantine	lease_commit_seed::counts_only_files_actually_written_to_quarantine
+retires the oldest Recordings/ entries after the copy-back and reports it	lease_commit::retires_the_oldest_recordings_entries_after_the_copy_back_and_reports_it
+does not delete a file someone CHANGED while the worker ran, nor split its pair (Codex 2026-09-11 N#7)	lease_commit_replay::does_not_delete_a_file_someone_changed_while_the_worker_ran_nor_split_its_pair
+deletes an asset and its .meta TOGETHER (Codex 2026-09-12 P#5)	lease_commit_replay::deletes_an_asset_and_its_meta_together
+removes a scaffolding scene and a campaign-authored duplicate, keeps a user file	lease_commit_replay::removes_a_scaffolding_scene_and_a_campaign_authored_duplicate_keeps_a_user_file
+applies the deletion even when the history is not campaign-only	lease_commit_replay::applies_the_deletion_even_when_the_history_is_not_campaign_only
+does not replay a version the worker took back (Codex 2026-09-11 N#8)	lease_commit_replay::does_not_replay_a_version_the_worker_took_back
+a series that ends at withdrawn content is held WHOLE, not just at its last commit (Codex 2026-09-12 P#10)	lease_commit_replay::a_series_that_ends_at_withdrawn_content_is_held_whole_not_just_at_its_last_commit
+a person's STAGED version survives the replay (Codex 2026-09-12 Q#12)	lease_commit_replay::a_persons_staged_version_survives_the_replay
+a commit whose metadata cannot be READ is a hole in the series (Codex 2026-09-12 T#4)	lease_commit_replay::a_commit_whose_metadata_cannot_be_read_is_a_hole_in_the_series
+a failed git INSPECTION aborts the chain too, not just a failed stage (Codex 2026-09-12 S#5)	lease_commit_replay::a_failed_git_inspection_aborts_the_chain_too_not_just_a_failed_stage
+an index it could not READ is an index it does not touch (Codex 2026-09-12 S#6)	lease_commit_replay::an_index_it_could_not_read_is_an_index_it_does_not_touch
+a series that cannot be built whole leaves the branch where it was (Codex 2026-09-12 Q#7)	lease_commit_replay::a_series_that_cannot_be_built_whole_leaves_the_branch_where_it_was
+a path whose current content cannot be read is held, not replayed (Codex 2026-09-12 P#10)	lease_commit_replay::a_path_whose_current_content_cannot_be_read_is_held_not_replayed
+a path with a comma in its name is carried whole (Codex 2026-09-12 P#10)	lease_commit_replay::a_path_with_a_comma_in_its_name_is_carried_whole
+replays the agent's commits onto the project's HEAD, in order, with author, message and content	lease_commit_replay::replays_the_agents_commits_onto_the_projects_head_in_order_with_author_message_and_content
+does not commit a conflicted path on the user's behalf, and salvages the stranded commit on a branch	lease_commit_replay::does_not_commit_a_conflicted_path_and_salvages_the_stranded_commit_on_a_branch
+leaves the user's staged changes staged and uncommitted	lease_commit_replay::leaves_the_users_staged_changes_staged_and_uncommitted
+makes no project commit when the agent committed nothing	lease_commit_replay::makes_no_project_commit_when_the_agent_committed_nothing
+keeps the pre-seed stamp for a file that moved during seeding	lease_commit_seed::keeps_the_pre_seed_stamp_for_a_file_that_moved_during_seeding
+publishes a worker rewrite that preserved the seed mtime	lease_commit_seed::publishes_a_worker_rewrite_that_preserved_the_seed_mtime
+still leaves an untouched file alone	lease_commit_seed::still_leaves_an_untouched_file_alone
+publishes a worker rewrite that preserved BOTH the seed mtime and the seed size	lease_commit_seed::publishes_a_worker_rewrite_that_preserved_both_the_seed_mtime_and_the_seed_size
+a stamp answers with everything it recorded, and an older seed keeps its old answer	lease_commit_seed::a_stamp_answers_with_everything_it_recorded_and_an_older_seed_keeps_its_old_answer
+creation and deletion during seeding are baseline transitions, not gaps	lease_commit_seed::creation_and_deletion_during_seeding_are_baseline_transitions_not_gaps
+a hash taken before seeding outlives a post-seed stamp that settled unread, without calling the file moved	lease_commit_seed::a_hash_taken_before_seeding_outlives_a_post_seed_stamp_that_settled_unread
+keeps an explicitly ABSENT path across the sidecar round trip	lease_commit_seed::keeps_an_explicitly_absent_path_across_the_sidecar_round_trip
+quarantines the worker's version when the project's copy changed under the same size and mtime	lease_commit_seed::quarantines_the_workers_version_when_the_projects_copy_changed_under_the_same_size_and_mtime
+a changed ctime with NO commit to check against keeps the project's copy (Codex 2026-09-12 S#7)	lease_commit_seed::a_changed_ctime_with_no_commit_to_check_against_keeps_the_projects_copy
+a permission change that moved no byte is not a conflict	lease_commit_seed::a_permission_change_that_moved_no_byte_is_not_a_conflict
+does not carry, publish or conflict on bin/obj build output	lease_commit::does_not_carry_publish_or_conflict_on_bin_obj_build_output
+reports the commit as unfinished when another writer holds the project lock	lease_commit::reports_the_commit_as_unfinished_when_another_writer_holds_the_project_lock
+
+# src/agents/multi/workspace-lease-switched.test.ts
+switched to %s	lease_switched::switched_to_an_older_branch_over_uncommitted_work
+switched to %s	lease_switched::switched_to_a_branch_ahead_with_a_clean_project
+switched to %s	lease_switched::switched_to_the_commit_before_the_one_it_started_from
+keeps the commits made before the switch on a salvage branch	lease_switched::keeps_the_commits_made_before_the_switch_on_a_salvage_branch
+refuses work committed on a branch made from an older one	lease_switched::refuses_work_committed_on_a_branch_made_from_an_older_one
+still publishes after %s	lease_switched::still_publishes_after_a_branch_of_its_own
+still publishes after %s	lease_switched::still_publishes_after_an_amended_commit
+still publishes after %s	lease_switched::still_publishes_after_a_reset_and_a_stash_that_keep_it_where_it_was
+still publishes after %s	lease_switched::still_publishes_after_a_look_at_another_branch_and_back
+publishes nothing	lease_switched::a_submodule_switched_inside_a_lease_publishes_nothing
+still publishes a commit made on top of the recorded one	lease_switched::a_submodule_still_publishes_a_commit_made_on_top_of_the_recorded_one

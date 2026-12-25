@@ -534,7 +534,8 @@ fn a_no_op_commit_leaves_the_users_recorder_takes_alone() {
         }
         assert!(studio.has(&format!("Recordings/this-run/{CAPTURE_MARKER_FILE}")));
         // 26 old and 1 new marked, keep 25.
-        assert_eq!(result.captures_pruned.unwrap().removed, 2.0);
+        let pruned = result.captures_pruned.unwrap();
+        assert_eq!((pruned.removed, pruned.unmarked), (2.0, 30.0));
     });
 }
 

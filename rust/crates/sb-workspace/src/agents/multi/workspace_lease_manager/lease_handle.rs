@@ -35,17 +35,15 @@ pub(super) struct LeaseHandle {
 
 /// An error as a lease's caller sees it.
 fn app_error(error: Error) -> AppError {
-    match error {
-        Error::Command(error) => error,
-        Error::Fs(error) => AppError {
-            code: Some(error.code.clone()).filter(|code| !code.is_empty()),
-            ..AppError::new(error.message)
-        },
-        Error::Js(error) => AppError {
-            name: format!("{:?}", error.kind),
-            ..AppError::new(error.message)
-        },
-        other => AppError::new(other.to_string()),
+    let code = match error {
+        Error::Command(error) => return error,
+        Error::Fs(ref error) => Some(error.code.clone()).filter(|code| !code.is_empty()),
+        _ => None,
+    };
+    AppError {
+        name: error.name(),
+        code,
+        ..AppError::new(error.to_string())
     }
 }
 

@@ -121,6 +121,7 @@ fn commit_value(r: &WorkspaceCommitResult) -> Value {
                 ("removed", n(c.removed)),
                 ("bytes", n(c.bytes)),
                 ("kept", n(c.kept)),
+                ("unmarked", n(c.unmarked)),
             ]),
         );
     }

@@ -6,12 +6,14 @@
 
 | Original (src/) | lines | Port (rust/crates/sb-workspace/src/) | lines |
 | --- | ---: | --- | ---: |
-| agents/multi/workspace-lease-manager.ts | 2390 | agents/multi/workspace_lease_manager/ (15 files), cp_sync.rs | 4241 |
+| agents/multi/workspace-lease-manager.ts | 2390 | agents/multi/workspace_lease_manager/ (15 files), cp_sync.rs | 4243 |
 | agents/multi/lease-seed-sync.ts | 240 | agents/multi/lease_seed_sync.rs | 340 |
 | agents/multi/lease-seed-recovery.ts | 78 | agents/multi/lease_seed_recovery.rs | 170 |
 | core/bootstrap-stages/workspace-lease-setup.ts | 67 | core/bootstrap_stages/workspace_lease_setup.rs | 71 |
 
-No lower crate and no Cargo.toml changed. lib.rs gained `pub mod core;`. src/ and scripts/ are unchanged.
+One lower crate gained a field: `CapturesPruned::unmarked` in sb-contracts, which the original's object
+carries at run time though its declared type does not name it. No Cargo.toml changed. lib.rs gained
+`pub mod core;`. src/ and scripts/ are unchanged.
 The crate is not wired into the binary.
 
 ## Left out, with the proof
@@ -33,7 +35,7 @@ The crate is not wired into the binary.
 - `await import(...)` before the project lock is one `yield_now`.
 - `utimes` from `mtimeMs` follows Node: whole milliseconds, no rounding to microseconds.
 - Test-only hooks, all behind `cfg(any(test, feature = "test-hooks"))`: a coarse file clock, a stand-in
-  for the salvage, a step after a copy, forgetting salvaged roots, the active lease count.
+  for the salvage, a step after a copy, forgetting salvaged roots, the active lease count, file calls that refuse (`fsx::faults`).
 
 ## Await points
 
@@ -77,13 +79,27 @@ order, the log, and the files. Ids, object names and times are masked.
   matched, all equal.
 - In heldout case lease-70 the original checks two files at once and the order of their commands
   varies from run to run; the fixture holds the order of three later runs.
-- ported-tests.txt: every case of the 14 test files, and the two cases W4-WS1 left for this unit.
+- ported-tests.txt: every case of the 14 test files, the two cases W4-WS1 left for this unit, and 71
+  of the 73 cases of workspace-lease-commit.test.ts and workspace-lease-switched.test.ts.
 
 ## Independent review
 
-@REVIEW@
+By a checker that did not write the port: 863 scenarios of its own on both the original and the port.
+In the last run 11 differed, from the masking of ids and paths or from orders that vary in Node
+itself; none was a port defect. Repaired, the first two each with a test that fails without it:
+
+- A logged error was named `Error` where Node says `RangeError` or `SystemError` (`Error::name`). The
+  same function names the errors a lease's caller sees; that use has no test of its own.
+- A published empty file got a new modification time; libuv's copyFile keeps the source's.
+  `fsx::copy_file` now also gives the copy the source's owner and group where allowed (no test).
+- It found two lease test files that the unit's list does not name and ported them.
+- `capturesPruned` lacked `unmarked`; added, with an assertion in lease_review.
+
+Left as a difference: logged errors carry no `stack`.
 
 ## Not done
 
+- The two `git_branch` cases of workspace-lease-switched.test.ts are open: GitBranchTool is in no
+  Rust crate yet.
 - Nothing was run on macOS: symlinked roots, case-insensitive names and copy behaviour are to be run
   again there.

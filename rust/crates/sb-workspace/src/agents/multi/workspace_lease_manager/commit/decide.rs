@@ -363,7 +363,8 @@ async fn start_read_text(file: &str) -> Option<String> {
 
 fn walk(commit: Rc<Commit>, dir: String) -> std::pin::Pin<Box<dyn Future<Output = Result<()>>>> {
     Box::pin(async move {
-        let entries = match fsx::io(read_dir_sorted(&dir)).await {
+        let listed = fsx::allowed("scandir", &dir, "").and_then(|()| read_dir_sorted(&dir));
+        let entries = match fsx::io(listed).await {
             Ok(entries) => entries,
             Err(e) => {
                 // A directory that cannot be listed must not abort the walk.
@@ -799,5 +800,6 @@ fn prune_captures(project_root: &str, written: &[String]) -> Result<Option<Captu
         removed: pruned.removed,
         bytes: pruned.bytes,
         kept: pruned.kept,
+        unmarked: pruned.unmarked,
     }))
 }

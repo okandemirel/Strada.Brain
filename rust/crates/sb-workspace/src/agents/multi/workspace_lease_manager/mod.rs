@@ -54,7 +54,7 @@ pub use super::lease_seed_sidecar::{
 };
 pub use super::workspace_commit_result::WorkspaceCommitResult;
 #[cfg(any(test, feature = "test-hooks"))]
-pub use crate::fsx::coarse_clock;
+pub use crate::fsx::{coarse_clock, faults};
 pub use manager::{WorkspaceLeaseManager, WorkspaceLeaseManagerOptions, WorkspaceLeaseRequest};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use manager::{forget_salvaged_lease_roots, set_salvage_stand_in};

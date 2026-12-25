@@ -97,17 +97,13 @@ fn first_five(items: &[String]) -> MetaValue {
 }
 
 fn thrown(error: &Error) -> MetaValue {
-    let (name, code) = match error {
-        Error::Command(error) => (error.name.clone(), error.code.clone()),
-        Error::Fs(error) => (
-            "Error".to_owned(),
-            Some(error.code.clone()).filter(|code| !code.is_empty()),
-        ),
-        Error::Js(error) => (format!("{:?}", error.kind), None),
-        _ => ("Error".to_owned(), None),
+    let code = match error {
+        Error::Command(error) => error.code.clone(),
+        Error::Fs(error) => Some(error.code.clone()).filter(|code| !code.is_empty()),
+        _ => None,
     };
     error_value(
-        name,
+        error.name(),
         error.to_string(),
         None,
         code.map(MetaValue::from),
@@ -150,7 +146,12 @@ pub(super) async fn salvage_orphaned_leases(
             "Orphaned workspace died mid-commit and has no seed maps — the planned writes may be half-applied; review the quarantine"
         };
         let started_at = sb_js::date::to_iso_string(ledger.started_at)
-            .ok_or_else(|| Error::Message("Invalid time value".to_owned()))?;
+            .ok_or_else(|| {
+                Error::Js(sb_js::JsError {
+                    kind: sb_js::jsre::ErrorKind::RangeError,
+                    message: "Invalid time value".to_owned(),
+                })
+            })?;
         warn(
             message,
             [

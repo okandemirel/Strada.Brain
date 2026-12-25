@@ -112,7 +112,8 @@ async fn done<T>(result: std::result::Result<T, sb_rt::common::rename::FsError>)
 }
 
 async fn rename(from: &str, to: &str) -> Result<()> {
-    done(fs::rename(from, to).map_err(|e| fsx::error2(&e, "rename", from, to))).await
+    let renamed = fsx::allowed("rename", from, to).and_then(|()| fs::rename(from, to));
+    done(renamed.map_err(|e| fsx::error2(&e, "rename", from, to))).await
 }
 
 async fn unlink(file: &str) -> io::Result<()> {
