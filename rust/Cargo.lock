@@ -2163,6 +2163,7 @@ dependencies = [
  "sb-retrieval",
  "sb-rt",
  "sb-security",
+ "sb-sqlite",
  "sb-tools",
  "sb-values",
  "sb-workspace",
