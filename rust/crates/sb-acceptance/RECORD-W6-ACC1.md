@@ -152,3 +152,5 @@ Repaired:
 
 `how_to_run`, `artifact_run_command` and the readers that answer with a platform or a yes/no keep
 `&str`: their answer, or the file they are written to, is the same for half a pair and U+FFFD.
+
+- End: Fri Dec 25 12:57:37 UTC 2026
