@@ -282,11 +282,12 @@ impl IdentityStateManager {
         })?;
         self.cache.clear();
         for row in rows {
-            let (key, value) = (
-                text(row.get("key")).to_string_lossy(),
-                text(row.get("value")),
-            );
-            self.set_entry(&key, value);
+            // Every reader has a `?? <default>`: a NULL is a key that is not there.
+            if row.get("value") == Some(&Value::Null) {
+                continue;
+            }
+            let key = text(row.get("key")).to_string_lossy();
+            self.set_entry(&key, text(row.get("value")));
         }
         Ok(())
     }

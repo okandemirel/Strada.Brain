@@ -173,3 +173,27 @@ fn was_crash_is_true_only_after_a_boot_without_shutdown() {
     assert!(!third.was_crash());
     third.close().unwrap();
 }
+
+/// The original reads a value with `?? <default>`, so a NULL counts as a key that is not there.
+/// Its own table refuses NULL; one made without that constraint does not.
+#[test]
+fn a_null_value_reads_as_the_default_of_its_key() {
+    let dir = TempDir::new();
+    let file = sb_sqlite::open_database(&dir.join("identity.db")).unwrap();
+    sb_sqlite::exec(
+        &file,
+        "CREATE TABLE identity_state (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT);
+         INSERT INTO identity_state (key, value) VALUES
+         ('agent_uuid', 'u'), ('agent_name', NULL), ('boot_count', NULL), ('total_messages', NULL)",
+    )
+    .unwrap();
+    drop(file);
+    let mut manager = open(&dir, None);
+    let state = manager.get_state();
+    assert_eq!(state.agent_uuid, "u");
+    assert_eq!(state.agent_name, "Strada Brain");
+    assert_eq!(state.boot_count, 0.0);
+    manager.increment_messages();
+    assert_eq!(manager.get_state().total_messages, 1.0);
+    manager.close().unwrap();
+}
