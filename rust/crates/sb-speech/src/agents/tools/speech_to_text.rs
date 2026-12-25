@@ -17,7 +17,7 @@ use sb_log::{Logger, Meta, get_logger, sanitize_secrets};
 use sb_net::common::fetch_with_retry::{FetchWithRetryOptions, fetch_with_retry};
 use sb_net::net::{Fetch, RequestInit, Response, Thrown};
 use sb_net::utils::media_processor::{MediaNet, is_url_safe_to_fetch};
-use sb_rt::{AbortController, AbortReason, Task, set_timeout, start};
+use sb_rt::{AbortController, AbortReason, Task, set_timeout, start, yield_now};
 use sb_security::security::browser_security::{
     FetchBody, FetchError, FetchWithPolicyOptions, fetch_with_policy,
 };
@@ -278,7 +278,8 @@ impl SpeechToTextTool {
         }
 
         let attempt = async {
-            let audio = self.fetch_audio(&audio_url, context).await?;
+            let (tool, url, at) = (self.clone(), audio_url.clone(), context.clone());
+            let audio = start(async move { tool.fetch_audio(&url, &at).await }).await?;
 
             if audio.len() as f64 > MAX_BYTES {
                 return Ok((
@@ -288,7 +289,9 @@ impl SpeechToTextTool {
             }
 
             let language = language.map(|l| l.to_string_lossy());
-            let transcript = self.transcribe(&audio, language.as_deref()).await?;
+            let tool = self.clone();
+            let transcript =
+                start(async move { tool.transcribe(&audio, language.as_deref()).await }).await?;
             if let Some(error) = no_property(&transcript, "length") {
                 return Err(error);
             }
@@ -338,7 +341,7 @@ impl SpeechToTextTool {
             },
         });
 
-        let response = fetch_with_retry(
+        let response = start(fetch_with_retry(
             fetch,
             format!("{}/audio/transcriptions", self.base_url),
             RequestInit {
@@ -354,7 +357,7 @@ impl SpeechToTextTool {
                 caller_name: Some("Whisper".to_owned()),
                 ..FetchWithRetryOptions::default()
             },
-        )
+        ))
         .await?;
 
         let data = parse(&response.text().await?)?;
@@ -379,6 +382,7 @@ impl SpeechToTextTool {
         }
 
         // A local file: the path stays within the project directory.
+        yield_now().await;
         let cwd = || {
             std::env::current_dir()
                 .map(|p| p.to_string_lossy().into_owned())
@@ -398,6 +402,9 @@ impl SpeechToTextTool {
             return Err(SpeechError::UnsupportedFormat(ext));
         }
 
+        // `await import("node:fs/promises")`, then `await stat`.
+        yield_now().await;
+        yield_now().await;
         if resolved.contains('\0') {
             return Err(SpeechError::type_error(null_byte_path("path", &resolved)));
         }
@@ -410,6 +417,8 @@ impl SpeechToTextTool {
         if size > MAX_BYTES {
             return Err(SpeechError::TooLargeBytes(number_to_string(size)));
         }
+        // `await readFile`.
+        yield_now().await;
         let mut file =
             File::open(&resolved).map_err(|e| fs_error(e, &format!("open '{resolved}'")))?;
         let mut data = Vec::new();
@@ -463,7 +472,7 @@ impl SpeechToTextTool {
                 .clone()
                 .and_then(|source| source.downcast::<Response>().ok())
                 .and_then(|response| response.body.clone());
-            read_body_within(body).await
+            start(read_body_within(body)).await
         }
         .await;
         start(fetched.dispose.dispose()).await;

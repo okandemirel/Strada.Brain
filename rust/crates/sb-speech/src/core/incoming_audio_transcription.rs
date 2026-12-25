@@ -155,7 +155,8 @@ async fn transcribe_with_local_engine(
     let Some(data) = &attachment.data else {
         return Ok(None);
     };
-    let text = engine.transcribe_local(data, &mime_of(&attachment)).await?;
+    let (audio, mime_type) = (data.clone(), mime_of(&attachment));
+    let text = start(async move { engine.transcribe_local(&audio, &mime_type).await }).await?;
     Ok(text.map(|t| trimmed(&t)).filter(|t| !t.units().is_empty()))
 }
 
@@ -166,7 +167,8 @@ async fn transcribe_with_cloud_api(
 ) -> Result<Option<JsString>, SpeechError> {
     let present = |text: JsString| Some(text).filter(|t| !t.units().is_empty());
     if let Some(data) = &attachment.data {
-        let transcript = tool.transcribe(data, None).await?;
+        let audio = data.clone();
+        let transcript = start(async move { tool.transcribe(&audio, None).await }).await?;
         return Ok(present(trim_value(&transcript, "transcript")?));
     }
     let Some(url) = attachment
@@ -185,7 +187,8 @@ async fn transcribe_with_cloud_api(
         read_only: true,
         ..ToolContext::default()
     };
-    let (content, is_error) = tool.execute_value(&input, &context).await?;
+    let executed = start(async move { tool.execute_value(&input, &context).await });
+    let (content, is_error) = executed.await?;
     if is_error == Some(true) {
         let error = match content {
             Value::String(ref text) => text.clone(),

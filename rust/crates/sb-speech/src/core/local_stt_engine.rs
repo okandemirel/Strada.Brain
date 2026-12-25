@@ -440,6 +440,8 @@ impl LocalSttEngine {
         };
 
         let prefix = sb_js::path::join(&[&tmpdir(&self.env()), "strada-stt-"]);
+        // The file calls are done at the call; each `await` of them stays.
+        yield_now().await;
         let dir = mkdtemp(&prefix)?;
 
         let converted = async {
@@ -452,6 +454,7 @@ impl LocalSttEngine {
             let failed = |error: std::io::Error, call: String| {
                 SpeechError::thrown("Error", format!("{}, {call}", reason(&error)))
             };
+            yield_now().await;
             std::fs::write(&input, audio).map_err(|e| failed(e, format!("open '{input}'")))?;
 
             let options = [
@@ -471,10 +474,12 @@ impl LocalSttEngine {
                 .await
                 .map_err(|message| SpeechError::thrown("Error", message))?;
 
+            yield_now().await;
             let wav = std::fs::read(&output).map_err(|e| failed(e, format!("open '{output}'")))?;
             extract_pcm_from_f32le_wav(&wav)
         }
         .await;
+        yield_now().await;
         let _ = std::fs::remove_dir_all(&dir);
         converted
     }
@@ -509,7 +514,12 @@ impl LocalSttEngine {
         {
             return Ok(Some(direct));
         }
-        self.convert_with_ffmpeg(audio, mime_type).await
+        let (engine, audio, mime_type) = (self.clone(), audio.to_vec(), mime_type.to_owned());
+        let converted =
+            start(async move { engine.convert_with_ffmpeg(&audio, &mime_type).await }).await;
+        // A promise returned from an `async` function takes a tick more.
+        yield_now().await;
+        converted
     }
 
     /// The transcribed text, or `None` when local transcription is unavailable or fails.
@@ -529,7 +539,9 @@ impl LocalSttEngine {
 
         let logger = logger()?;
         let attempt = async {
-            let samples = self.audio_to_float32(audio, mime_type).await?;
+            let (engine, bytes, mime) = (self.clone(), audio.to_vec(), mime_type.to_owned());
+            let samples =
+                start(async move { engine.audio_to_float32(&bytes, &mime).await }).await?;
             let Some(samples) = samples.filter(|s| !s.is_empty()) else {
                 let mut meta = Meta::new();
                 meta.insert("mimeType", mime_type);
@@ -547,6 +559,8 @@ impl LocalSttEngine {
                 expired.settle(Err(Thrown::error("Local STT timeout (30 s)")));
             });
             let won = race(vec![work, deadline]).await;
+            // `.finally(...)`.
+            yield_now().await;
             timer.clear();
             let result = won.value.map_err(thrown)?;
 
