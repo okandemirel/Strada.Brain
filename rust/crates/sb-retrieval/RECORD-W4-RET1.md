@@ -59,7 +59,7 @@ The error "Product quantizer required for product quantization" stays: a config 
 | compaction task | `rebuildIndex`; detached `withLock`; `setImmediate` | the same, detached `start`; `set_immediate` |
 | `rebuildIndex` | wait loop; `rebuild` | the same |
 | `rebuildFromLiveChunks` | `insertEntries` | the same |
-| `saveIndex` | wait loop; `save` (`drainWrites().then(writeIndexFiles)`) | the same chain |
+| `saveIndex` | wait loop; `save` (`drainWrites().then(writeIndexFiles)`) | the same chain, with one `yield_now` for the tick in which `then` adopts the second promise |
 | `drainWrites` | `yieldToEventLoop` | `set_immediate` |
 | `writeIndexFiles` | `writeIndex` (async, awaits nothing) | `yield_now` |
 | `loadIndex` | `import(quantization)`; `readIndex` (native only) | 7 `yield_now` |
@@ -70,7 +70,8 @@ The error "Product quantizer required for product quantization" stays: a config 
 | flat `initialize`, `shutdown`, `remove`, `search`; hnsw `search` | none | `fn` |
 
 The count of 7 for an `import()` of a module that is already loaded was measured in Node 26.15.0
-under tsx; a recorded case that reads the statistics during a background rebuild depends on it.
+under tsx, the recorder's loader; a recorded case that reads the statistics during a background
+rebuild depends on it. The product runs built output, where a probe with plain Node counted 6.
 
 ## Where the port's form differs
 
@@ -122,3 +123,26 @@ benchmarks of `hnsw-performance` are `#[ignore]`d.
 
 Two switches exist for tests only, behind the `test-hooks` feature, which no product build
 enables: `pretend_case_insensitive_platform` and `hold_index_writes`.
+`hnsw_exact_fallback_test.rs` holds the live cases of `hnsw-exact-fallback.test.ts`.
+
+`cargo test --release -p sb-retrieval --test hnsw_performance_test -- --ignored`: the 10,000 and
+100,000 vector cases pass within the original's limits (debug too). The 1,000,000 vector case is
+`it.skip` in the original; here the process is killed for lack of memory on a 16 GB machine, so it
+has not passed.
+
+Beyond the task's candidate list, these have no counterpart: four quantization cases of the scalar
+copies (W4-05), the graph-visit bound of `hnsw-performance`, the lockfile case of `file-pattern`
+and the two cases of `watch-inside-dot-dir` (no Rust watcher on this base). Re-pointed cases no
+longer assert reconstruction error, `Math.random` draws or visited graph nodes.
+
+## Gates, after merging `origin/feat/rust-port`
+
+Node 26.15.0. `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings`
+pass; `cargo test --workspace`: 2469 passed, 0 failed, 4 ignored.
+
+## Not done
+
+- The stored members of another JSON type (see "Where the port's form differs"), including a
+  chunk without `filePath` (listed as `""`) and `dimensions` that are text, null or a fraction.
+- Nothing was run on macOS or Windows.
+
