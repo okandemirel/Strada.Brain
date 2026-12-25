@@ -97,3 +97,16 @@ It repaired one difference: a NULL value in `identity_state` now reads as the de
 It removed two types nothing used, re-pointed the five cases above and tightened others.
 
 ## Gates
+
+`origin/feat/rust-port` is merged. The merge broke one initializer: `AppError` had gained `code`
+and `spend`; a storage error now carries SQLite's code (`tests/app_error_test.rs`).
+
+On Linux with Node 26.15.0 and the toolchain of `rust-toolchain.toml`, from `rust/`:
+
+- `cargo fmt --all --check`: passes.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passes.
+- `cargo test --workspace --no-fail-fast`: 1881 passed, 0 failed. One earlier run had one failure
+  in `sb-proc`'s `scenario_replay` (a scripted timing case); it passed alone and in the run above,
+  and this unit does not touch that crate.
+
+Not run on macOS.
