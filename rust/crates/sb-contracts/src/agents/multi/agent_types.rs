@@ -66,6 +66,6 @@ pub fn create_agent_id() -> Result<AgentId, getrandom::Error> {
 }
 
 /// The composite key for a channel and a stable conversation identity.
-pub fn resolve_agent_key(channel_type: ChannelType, conversation_id: &str) -> String {
+pub fn resolve_agent_key(channel_type: &ChannelType, conversation_id: &str) -> String {
     format!("{channel_type}:{conversation_id}")
 }

@@ -866,7 +866,7 @@ fn run(case: &Case) -> Outcome {
             }
         }
         "agentKey" => str_value(&resolve_agent_key(
-            ChannelType::parse(&text(&get(&input, "channelType"))).unwrap(),
+            &text(&get(&input, "channelType")).as_str().into(),
             &text(&get(&input, "id")),
         )),
         "catalogVersion" => {

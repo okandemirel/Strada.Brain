@@ -31,11 +31,11 @@ fn returns_unique_ids_on_successive_calls() {
 #[test]
 fn creates_channel_type_chat_id_composite_key() {
     assert_eq!(
-        resolve_agent_key(ChannelType::Web, "chat-123"),
+        resolve_agent_key(&ChannelType::Web, "chat-123"),
         "web:chat-123"
     );
     assert_eq!(
-        resolve_agent_key(ChannelType::Telegram, "456"),
+        resolve_agent_key(&ChannelType::Telegram, "456"),
         "telegram:456"
     );
 }
