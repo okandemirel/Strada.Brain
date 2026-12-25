@@ -14,7 +14,7 @@ fn parse_ipv4_part(part: &str) -> Option<f64> {
                 return None;
             }
             (16, rest)
-        } else if part.len() > 1 && part.starts_with('0') {
+        } else if sb_js::len16(part) > 1 && part.starts_with('0') {
             let rest = part.strip_prefix('0')?;
             if rest.is_empty() || !rest.bytes().all(|b| (b'0'..=b'7').contains(&b)) {
                 return None;
@@ -107,7 +107,7 @@ fn to_groups(segment: &str) -> Option<Vec<u32>> {
             groups.extend([n >> 16, n & 0xffff]);
             continue;
         }
-        if !(1..=4).contains(&g.len()) || !g.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if !(1..=4).contains(&sb_js::len16(g)) || !g.bytes().all(|b| b.is_ascii_hexdigit()) {
             return None;
         }
         groups.push(u32::from_str_radix(g, 16).ok()?);

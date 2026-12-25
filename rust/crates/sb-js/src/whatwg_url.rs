@@ -269,7 +269,7 @@ fn ipv4_number(part: &str) -> Option<u64> {
     }
     let (digits, radix) = match part.strip_prefix("0x").or_else(|| part.strip_prefix("0X")) {
         Some(hex) => (hex, 16),
-        None if part.len() >= 2 && part.starts_with('0') => (part.split_at(1).1, 8),
+        None if crate::len16(part) >= 2 && part.starts_with('0') => (part.split_at(1).1, 8),
         None => (part, 10),
     };
     digits.chars().try_fold(0_u64, |sum, c| {
