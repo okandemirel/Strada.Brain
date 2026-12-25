@@ -156,3 +156,31 @@ pub(crate) fn mtime_ms(metadata: &fs::Metadata) -> f64 {
 pub(crate) fn lower_extname(p: &str) -> String {
     sb_js::to_lower_case(extname(p))
 }
+
+/// `readFile(file)` and `readFileSync(file)`.
+pub(crate) fn read_file(file: &str) -> Result<Vec<u8>, VaultError> {
+    use std::io::Read;
+    let mut handle = fs::File::open(checked(file)?).map_err(fail(file, "open"))?;
+    let mut bytes = Vec::new();
+    handle
+        .read_to_end(&mut bytes)
+        .map_err(|error| VaultError::fs(&error, "read"))?;
+    Ok(bytes)
+}
+
+/// `readFile(file, 'utf8')`.
+pub(crate) fn read_utf8(file: &str) -> Result<String, VaultError> {
+    Ok(match String::from_utf8(read_file(file)?) {
+        Ok(text) => text,
+        Err(error) => String::from_utf8_lossy(error.as_bytes()).into_owned(),
+    })
+}
+
+/// `writeFile(file, data, 'utf8')`.
+pub(crate) fn write_file(file: &str, data: &[u8]) -> Result<(), VaultError> {
+    use std::io::Write;
+    let mut handle = fs::File::create(checked(file)?).map_err(fail(file, "open"))?;
+    handle
+        .write_all(data)
+        .map_err(|error| VaultError::fs(&error, "write"))
+}

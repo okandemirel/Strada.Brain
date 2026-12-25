@@ -1,0 +1,33 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. The fake world of the counterparts is under tests/support/.
+
+# src/agents/tools/speech-to-text.test.ts
+downloads a remote clip through the address-pinned transport, with redirects refused	speech_to_text_test::downloads_a_remote_clip_through_the_address_pinned_transport_with_redirects_refused
+refuses a body past the size cap even when Content-Length is absent	speech_to_text_test::refuses_a_body_past_the_size_cap_even_when_content_length_is_absent
+
+# src/core/incoming-audio-transcription.test.ts
+returns the original message when no audio attachment exists	incoming_audio_transcription_test::returns_the_original_message_when_no_audio_attachment_exists
+replaces a voice placeholder with the transcribed text	incoming_audio_transcription_test::replaces_a_voice_placeholder_with_the_transcribed_text
+normalizes codec-qualified WebM audio before transcription validation	incoming_audio_transcription_test::normalizes_codec_qualified_webm_audio_before_transcription_validation
+drops pure audio messages when transcription is unavailable	incoming_audio_transcription_test::drops_pure_audio_messages_when_transcription_is_unavailable
+recognises Turkish voice placeholder and replaces it with transcript	incoming_audio_transcription_test::recognises_turkish_voice_placeholder_and_replaces_it_with_transcript
+uses Groq Whisper when OpenAI is unavailable	incoming_audio_transcription_test::uses_groq_whisper_when_openai_is_unavailable
+respects explicit STT_PROVIDER=groq even when OpenAI key is available	incoming_audio_transcription_test::respects_explicit_stt_provider_groq_even_when_openai_key_is_available
+recognises all i18n voice placeholders as non-meaningful text	incoming_audio_transcription_test::recognises_all_i18n_voice_placeholders_as_non_meaningful_text
+
+# src/core/local-stt-engine.test.ts
+returns null when STT_MODE is disabled	local_stt_engine_test::returns_null_when_stt_mode_is_disabled
+returns null when STT_MODE is cloud	local_stt_engine_test::returns_null_when_stt_mode_is_cloud
+returns null when @huggingface/transformers is not installed	local_stt_engine_test::returns_null_when_huggingface_transformers_is_not_installed
+returns false when STT_MODE is disabled	local_stt_engine_test::returns_false_when_stt_mode_is_disabled
+returns false when STT_MODE is cloud	local_stt_engine_test::returns_false_when_stt_mode_is_cloud
+returns false when @huggingface/transformers is not available	local_stt_engine_test::returns_false_when_huggingface_transformers_is_not_available
+does not throw when called with no active pipeline	left out: it calls only disposeLocalStt, which has no caller in src (W7-13c)
+retries the model load after a transient failure instead of caching it	local_stt_engine_test::retries_the_model_load_after_a_transient_failure_instead_of_caching_it
+leaves no 30 s timeout timer behind after a transcription	local_stt_engine_test::leaves_no_30_s_timeout_timer_behind_after_a_transcription
+pins the demuxer to the validated MIME type and allows file access only	local_stt_engine_test::pins_the_demuxer_to_the_validated_mime_type_and_allows_file_access_only
+refuses a type it has no demuxer for rather than letting ffmpeg guess	local_stt_engine_test::refuses_a_type_it_has_no_demuxer_for_rather_than_letting_ffmpeg_guess
+updated error message mentions local and cloud options	local_stt_engine_test::updated_error_message_mentions_local_and_cloud_options
+drops audio when STT_MODE is disabled	local_stt_engine_test::drops_audio_when_stt_mode_is_disabled
+uses cloud when STT_MODE is cloud	local_stt_engine_test::uses_cloud_when_stt_mode_is_cloud
+preserves text alongside untranscribable audio	local_stt_engine_test::preserves_text_alongside_untranscribable_audio

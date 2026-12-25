@@ -161,6 +161,29 @@ pub struct VaultSyncResult {
     pub changed: f64,
     pub failed: f64,
     pub duration_ms: f64,
+    /// `canvas?`: absent unless a vault that reports it (Obsidian) tried to regenerate.
+    pub canvas: Option<VaultCanvasStatus>,
+}
+
+/// `{ ok: boolean; error?: string }`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VaultCanvasStatus {
+    pub ok: bool,
+    pub error: Option<String>,
+}
+
+/// A note write the Obsidian API took. With `reindexed` false the note changed but search still
+/// serves its previous rows until the next sync.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VaultNoteWriteResult {
+    pub reindexed: bool,
+    pub reindex_error: Option<String>,
+}
+
+/// The note writer the learning pipeline is given. Never fails: implementations log and answer
+/// whether the note was written.
+pub trait DevKnowledgeNoteWriter {
+    fn write_note<'a>(&'a self, rel_path: &'a str, content: &'a JsString) -> LocalFuture<'a, bool>;
 }
 
 /// What an update listener is told.
@@ -258,6 +281,45 @@ pub trait IVault {
 
     /// `regenerateCanvas?()`.
     fn regenerate_canvas(&self) -> Option<LocalFuture<'_, Result<(), AppError>>> {
+        None
+    }
+
+    /// `startWatch?()`; `None` as the argument is the vault's default debounce.
+    fn start_watch(
+        &self,
+        debounce_ms: Option<f64>,
+    ) -> Option<LocalFuture<'_, Result<(), AppError>>> {
+        let _ = debounce_ms;
+        None
+    }
+
+    /// `appendNote?()`, of an Obsidian vault.
+    fn append_note<'a>(
+        &'a self,
+        path: &'a str,
+        content: &'a JsString,
+    ) -> Option<LocalFuture<'a, Result<VaultNoteWriteResult, AppError>>> {
+        let _ = (path, content);
+        None
+    }
+
+    /// `appendToHeading?()`, of an Obsidian vault.
+    fn append_to_heading<'a>(
+        &'a self,
+        path: &'a str,
+        heading: &'a JsString,
+        content: &'a JsString,
+    ) -> Option<LocalFuture<'a, Result<VaultNoteWriteResult, AppError>>> {
+        let _ = (path, heading, content);
+        None
+    }
+
+    /// `searchObsidian?()`: the API's answer as it came.
+    fn search_obsidian<'a>(
+        &'a self,
+        query: &'a JsString,
+    ) -> Option<LocalFuture<'a, Result<Value, AppError>>> {
+        let _ = query;
         None
     }
 }

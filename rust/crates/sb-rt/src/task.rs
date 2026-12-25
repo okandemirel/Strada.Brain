@@ -70,6 +70,11 @@ impl<T: Clone + 'static> Task<T> {
         }
     }
 
+    /// [`then`](Self::then) for the crates above: `.then(reaction)` with nothing chained on it.
+    pub fn react(&self, reaction: impl FnOnce(&T) + 'static) {
+        self.then(reaction);
+    }
+
     /// `then`: a microtask that runs `reaction` once the value is there.
     pub(crate) fn then(&self, reaction: impl FnOnce(&T) + 'static) {
         self.wait(Waiter::Then(Box::new(reaction)));

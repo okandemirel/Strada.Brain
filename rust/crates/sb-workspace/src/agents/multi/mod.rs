@@ -1,4 +1,5 @@
 pub mod capture_retention;
+mod cp_sync;
 pub mod derived_build_output;
 mod git;
 pub mod kept_lease;
@@ -9,8 +10,10 @@ pub mod lease_copy_excludes;
 pub mod lease_head_guard;
 pub mod lease_head_log;
 pub mod lease_repository_top;
+pub mod lease_seed_recovery;
 pub mod lease_seed_revision;
 pub mod lease_seed_sidecar;
+pub mod lease_seed_sync;
 pub mod lease_submodule_replay;
 pub mod system_owned_path;
 pub mod workspace_change_review;
