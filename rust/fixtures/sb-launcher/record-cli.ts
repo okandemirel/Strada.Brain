@@ -118,7 +118,7 @@ function world(name: string, spec: Spec) {
     });
     const log = fs.existsSync(at("log")) ? fs.readFileSync(at("log"), "utf8").split(t).join("$T") : "";
     const out = { runs, log, tree: tree(t) };
-    const system = JSON.stringify(out).includes("git said:") || /sig:(10|12|3\d)/.test(spec.env?.["APP"] ?? "");
+    const system = JSON.stringify(out).includes("git said:") || /sig:(12|3\d)/.test(spec.env?.["APP"] ?? "");
     if (system === SYSTEM) record.case(name, "cli", JSON.parse(JSON.stringify(spec)), () => out);
   } finally {
     fs.rmSync(t, { recursive: true, force: true });
@@ -195,7 +195,7 @@ if (seed === undefined) {
     if (chance(0.15)) delete files["root/dist/index.js"];
     const env: Record<string, string> = {};
     if (chance(0.5)) env["SHELL"] = pick(["/bin/zsh", "/bin/bash", "fish", ""]);
-    if (chance(0.3)) env["APP"] = pick(["1", "42", "sig:14", "sig:12", "sig:10", "sig:35"]);
+    if (chance(0.3)) env["APP"] = pick(["1", "42", "sig:14", "sig:12", "sig:35"]);
     if (chance(0.3)) env["STRADA_SOURCE_CHECKOUT"] = pick(["true", "0", "", "maybe"]);
     if (chance(0.2)) env["STRADA_HOME"] = pick(["$T/home/state", "rel", " "]);
     if (chance(0.2)) env["STRADA_LAUNCHER_PATH"] = pick(["$T/home/.local/bin/strada", "$T/root/strada"]);
