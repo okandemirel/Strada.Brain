@@ -89,10 +89,11 @@ The case `walk 2242 "/dev"` answers otherwise when the temporary directory is un
 
 ## Gates
 
-On Linux, after merging `origin/feat/rust-port` at 827c7a8, with Node 26.15.0 first on PATH and
+On Linux, after merging `origin/feat/rust-port` at 509e9ef, with Node 26.15.0 first on PATH and
 `node_modules` installed with it: `cargo fmt --all --check` clean, `cargo clippy --workspace
---all-targets -- -D warnings` clean, `cargo test --workspace` 680 passed, 0 failed, 0 ignored.
+--all-targets -- -D warnings` clean, `cargo test --workspace` 747 passed, 0 failed, 0 ignored.
 With the container's Node 22 two tests of `sb-records` `interop` fail, on the base branch as
 well.
 
 The Linux repairs finished: Fri Dec 25 00:29:35 UTC 2026
+- End: Fri Dec 25 00:40:48 UTC 2026
