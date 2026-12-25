@@ -89,12 +89,15 @@ impl Response {
         start(read_all(self.body.clone()))
     }
 
-    /// `response.text()`: UTF-8 with the byte order mark cut.
+    /// `response.text()`: UTF-8 with the byte order mark cut, by undici and then by its
+    /// `TextDecoder`, so that two of them go.
     pub fn text(&self) -> Task<Result<String, Thrown>> {
         let bytes = read_all(self.body.clone());
         start(async move {
             let bytes = bytes.await?;
-            let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+            let mark = b"\xef\xbb\xbf";
+            let bytes = bytes.strip_prefix(mark).unwrap_or(&bytes);
+            let bytes = bytes.strip_prefix(mark).unwrap_or(bytes);
             Ok(String::from_utf8_lossy(bytes).into_owned())
         })
     }
