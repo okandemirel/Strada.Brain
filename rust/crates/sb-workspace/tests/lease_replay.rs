@@ -475,6 +475,8 @@ fn mask(value: &Value, root: &str) -> Value {
         (r#""id":"[0-9a-f]{8}""#, r#""id":"$$S""#),
         (r"\.[0-9a-f]{8}\.(part|tmp)", ".$$S.$1"),
         (r"\b[0-9a-f]{40}\b", "$$H"),
+        // A short id may be all digits, which the next pattern takes for a number.
+        (r#""head":"[0-9a-f]{7,12}""#, r#""head":"$$h""#),
         (
             r"\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,12}\b",
             "$$h",
@@ -559,6 +561,44 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// The file a call looks up in the last commit or hashes, where it does either.
+fn looked_up(call: &Value) -> Option<String> {
+    let args = items(call).first().map(items)?;
+    let texts: Vec<String> = args
+        .iter()
+        .map(|a| a.as_str().map(|v| v.to_string_lossy()).unwrap_or_default())
+        .map(|a| a.to_string())
+        .collect();
+    let has = |arg: &str| texts.iter().any(|t| t == arg);
+    if has("rev-parse") && has("--verify") {
+        return Some(texts.last()?.strip_prefix("$H:")?.to_owned());
+    }
+    let path = |t: &String| t.strip_prefix("--path=").map(str::to_owned);
+    has("hash-object").then(|| texts.iter().find_map(path))?
+}
+
+/// The original looks several files up at once, and which goes first differs from one of its runs
+/// to the next: lookups next to each other are put in the order of their files. The calls of one
+/// file keep theirs.
+fn in_file_order(outcome: Outcome) -> Outcome {
+    let Outcome::Ok(Value::Array(steps)) = &outcome else {
+        return outcome;
+    };
+    let ordered = steps.iter().map(|step| {
+        let (Value::Object(step), Some(Value::Array(calls))) = (step, step.get("calls")) else {
+            return step.clone();
+        };
+        let mut calls = calls.clone();
+        for run in calls.chunk_by_mut(|a, b| looked_up(a).is_some() && looked_up(b).is_some()) {
+            run.sort_by_cached_key(looked_up);
+        }
+        let mut step = step.clone();
+        step.insert("calls", Value::Array(calls));
+        Value::Object(step)
+    });
+    Outcome::Ok(Value::Array(ordered.collect()))
+}
+
 #[test]
 #[allow(unsafe_code, clippy::disallowed_methods)]
 fn recorded_cases_replay() {
@@ -589,6 +629,12 @@ fn recorded_cases_replay() {
         files.push(extra.into());
     }
     for file in files {
-        sb_replay::assert_replay(&file, run);
+        let mut cases = sb_replay::load_here(&file).unwrap();
+        assert!(!cases.is_empty(), "{}: no cases", file.display());
+        for case in &mut cases {
+            case.expect = in_file_order(case.expect.clone());
+        }
+        let report = sb_replay::replay(&cases, |case| in_file_order(run(case)));
+        assert!(report.failed == 0, "{}: {report}", file.display());
     }
 }

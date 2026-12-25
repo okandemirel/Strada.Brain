@@ -185,6 +185,7 @@ function mask(value: unknown, root: string): unknown {
     .replace(/"id":"[0-9a-f]{8}"/g, '"id":"$$S"')
     .replace(/\.[0-9a-f]{8}\.(part|tmp)/g, ".$$S.$1")
     .replace(/\b[0-9a-f]{40}\b/g, "$$H")
+    .replace(/"head":"[0-9a-f]{7,12}"/g, '"head":"$$h"')
     .replace(/\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,12}\b/g, "$$h")
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "$$time")
     .replace(/"stack":"(?:[^"\\]|\\.)*"/g, '"stack":"$$stack"');
