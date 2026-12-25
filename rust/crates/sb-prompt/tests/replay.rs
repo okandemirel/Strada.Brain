@@ -1,6 +1,7 @@
 //! Replays what `record.ts` in `rust/fixtures/sb-prompt/W6-PRM/` recorded from the original.
 
 #![allow(
+    dead_code,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::disallowed_methods,

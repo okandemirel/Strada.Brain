@@ -19,6 +19,8 @@ use sb_prompt::PromptError;
 use sb_replay::{Outcome, TempDir};
 
 pub use convert::*;
+#[allow(unused_imports)]
+pub use worlds::{bare_deps, prompt};
 
 /// What the collaborators were asked, in order.
 pub type Calls = Rc<RefCell<Vec<Value>>>;

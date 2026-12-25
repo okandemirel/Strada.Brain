@@ -904,3 +904,33 @@ pub fn replay(w: &Value) -> Result<Value, PromptError> {
         ("calls", list(calls.take())),
     ]))
 }
+
+/// Dependencies with nothing but the base prompt: what a ported case adds to.
+pub fn bare_deps() -> cb::ContextBuilderDeps {
+    cb::ContextBuilderDeps {
+        memory_manager: None,
+        rag_pipeline: None,
+        task_execution_store: None,
+        soul_loader: None,
+        dm_policy: None,
+        active_goal_trees: Rc::new(RefCell::new(HashMap::new())),
+        project_path: "/projects/game".to_owned(),
+        default_language: "en".to_owned(),
+        system_prompt: "base".into(),
+        task_classifier: Box::new(|_| {
+            Ok(TaskClassification {
+                r#type: named(TaskType::parse, "debugging"),
+                complexity: named(TaskComplexity::parse, "simple"),
+                criticality: named(TaskCriticality::parse, "low"),
+            })
+        }),
+        tool_metadata_by_name: HashMap::new(),
+        tool_definitions: Vec::new(),
+        runtime_artifact_manager: None,
+        trajectory_replay_retriever: None,
+        get_task_execution_context: None,
+        runtime_artifact_matches: None,
+        build_worker_tool_definitions: None,
+        skill_entries: None,
+    }
+}
