@@ -1,0 +1,24 @@
+[package]
+name = "sb-launcher"
+description = "The source launcher and the strada wrapper scripts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-door.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-proc = { path = "../sb-proc" }
+
+libc.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+libc.workspace = true
+sb-replay.workspace = true
+
+[lints]
+workspace = true
