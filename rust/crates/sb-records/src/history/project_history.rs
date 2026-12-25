@@ -9,7 +9,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use sb_js::json::{self, Object, Value};
-use sb_js::number::{parse_int, to_radix_string};
+use sb_js::number::parse_int;
 use sb_js::{DepthGuard, JsError, JsString, len16};
 use sha2::{Digest, Sha256};
 
@@ -185,6 +185,27 @@ pub fn is_project_history_event_id(value: &str) -> bool {
         && is_hex(random, 8)
 }
 
+/// `value.toString(36)` of a whole number that is not negative, as V8 writes it: the digits a
+/// double no longer holds are zeros.
+fn base36(value: f64) -> String {
+    const TWO_TO_53: f64 = 9_007_199_254_740_992.0;
+    let mut rest = value;
+    let mut digits = Vec::new();
+    while rest / 36.0 >= TWO_TO_53 {
+        rest /= 36.0;
+        digits.push('0');
+    }
+    loop {
+        let remainder = rest % 36.0;
+        digits.extend(std::char::from_digit(remainder as u32, 36));
+        rest = (rest - remainder) / 36.0;
+        if rest <= 0.0 {
+            break;
+        }
+    }
+    digits.iter().rev().collect()
+}
+
 /// Mints an id for a new event of `kind`; `now` defaults to the clock.
 pub fn new_project_history_event_id(
     kind: &str,
@@ -196,7 +217,7 @@ pub fn new_project_history_event_id(
     } else {
         0.0
     };
-    let stamp = to_radix_string(millis as i64, 36)?;
+    let stamp = base36(millis);
     let id = format!(
         "hist_{kind}_{stamp:0>width$}_{}",
         random_hex4(),

@@ -11,9 +11,7 @@ mod rec1_common;
 use common::{TempDir, dump};
 use rec1_common::*;
 use sb_contracts::config::subsystem_config_types::UrgencyLevel;
-use sb_contracts::daemon::daemon_types::{
-    ApprovalEntry, ApprovalStatus, AuditEntry, CircuitState,
-};
+use sb_contracts::daemon::daemon_types::{ApprovalEntry, ApprovalStatus, AuditEntry, CircuitState};
 use sb_contracts::daemon::reporting::notification_types::TriggerFireResult;
 use sb_js::json::{Object, Value};
 use sb_records::daemon::daemon_storage::*;
@@ -85,7 +83,12 @@ fn same_columns(expected: &Value, actual: Value) -> Value {
     match (expected, &actual) {
         (Value::Object(e), Value::Object(a)) => Value::Object(
             e.keys()
-                .filter_map(|k| Some((k.clone(), same_columns(e.get(k.clone())?, a.get(k.clone())?.clone()))))
+                .filter_map(|k| {
+                    Some((
+                        k.clone(),
+                        same_columns(e.get(k.clone())?, a.get(k.clone())?.clone()),
+                    ))
+                })
                 .collect(),
         ),
         (Value::Array(e), Value::Array(a)) if e.len() == a.len() => Value::Array(
@@ -166,7 +169,9 @@ fn call(w: &World, store: &mut DaemonStorage, step: &[Value]) -> Result<Value, D
                     .map(|step| inner(w, shared, step.as_array().unwrap()))
                     .collect();
                 match fail {
-                    Some(message) => Err(DaemonStorageError::Db(sb_sqlite::DbError::Error(message))),
+                    Some(message) => {
+                        Err(DaemonStorageError::Db(sb_sqlite::DbError::Error(message)))
+                    }
                     None => Ok(Value::Array(out)),
                 }
             })?
@@ -290,7 +295,9 @@ fn on_store(
                 ("reconciledAt", nullable(r.reconciled_at)),
             ])
         })),
-        "touchBudgetOwner" => done(store.touch_budget_owner(n(0), &s(1), n(2), os(3).as_deref())?),
+        "touchBudgetOwner" => {
+            done(store.touch_budget_owner(n(0), &s(1), n(2), os(3).as_deref())?)
+        }
         "listBudgetOwners" => list(store.list_budget_owners()?.into_iter().map(|o| {
             object(vec![
                 ("ownerPid", o.owner_pid.into()),
@@ -408,8 +415,8 @@ fn on_store(
                 arg(a, 1).as_array().unwrap().iter().map(urgency).collect();
             done(store.prune_notification_buffer(n(0), &levels)?)
         }
-        "insertNotificationHistory" => {
-            done(store.insert_notification_history(&NotificationInsert {
+        "insertNotificationHistory" => done(
+            store.insert_notification_history(&NotificationInsert {
                 urgency: urgency(get("urgency").unwrap()),
                 title: get("title").and_then(Value::as_str).cloned().unwrap(),
                 message: get("message").and_then(Value::as_str).cloned().unwrap(),
@@ -420,8 +427,8 @@ fn on_store(
                     .map(str_of)
                     .collect(),
                 created_at: num(get("createdAt").unwrap()),
-            })?)
-        }
+            })?,
+        ),
         "getNotificationHistory" => list(
             store
                 .get_notification_history(n(0), os(1).map(|l| UrgencyLevel::parse(&l).unwrap()))?
@@ -432,18 +439,23 @@ fn on_store(
                         ("urgency", text(h.urgency.as_str())),
                         ("title", h.title.into()),
                         ("message", h.message.into()),
-                        ("deliveredTo", list(h.delivered_to.into_iter().map(Value::from))),
+                        (
+                            "deliveredTo",
+                            list(h.delivered_to.into_iter().map(Value::from)),
+                        ),
                         ("createdAt", h.created_at.into()),
                     ])
                 }),
         ),
-        "insertTriggerFireHistory" => done(store.insert_trigger_fire_history(&TriggerFireInsert {
-            trigger_name: opt_str(get("triggerName")).unwrap(),
-            result: TriggerFireResult::parse(&opt_str(get("result")).unwrap()).unwrap(),
-            duration_ms: opt_num(get("durationMs")),
-            task_id: opt_str(get("taskId")),
-            timestamp: num(get("timestamp").unwrap()),
-        })?),
+        "insertTriggerFireHistory" => {
+            done(store.insert_trigger_fire_history(&TriggerFireInsert {
+                trigger_name: opt_str(get("triggerName")).unwrap(),
+                result: TriggerFireResult::parse(&opt_str(get("result")).unwrap()).unwrap(),
+                duration_ms: opt_num(get("durationMs")),
+                task_id: opt_str(get("taskId")),
+                timestamp: num(get("timestamp").unwrap()),
+            })?)
+        }
         "getTriggerFireHistory" => list(
             store
                 .get_trigger_fire_history(&s(0), n(1))?
@@ -473,20 +485,22 @@ fn on_store(
                 ("budgetEntries", pruned.budget_entries.into()),
             ])
         }
-        "insertProjectHistoryRow" => done(store.insert_project_history_row(&ProjectHistoryRow {
-            id: opt_str(get("id")).unwrap(),
-            kind: opt_str(get("kind")).unwrap(),
-            project_id: opt_str(get("project_id")).unwrap(),
-            owner_scope: opt_str(get("owner_scope")),
-            owner_user_id: opt_str(get("owner_user_id")),
-            owner_profile_id: opt_str(get("owner_profile_id")),
-            shared_with: opt_str(get("shared_with")),
-            campaign_revision: opt_str(get("campaign_revision")),
-            commit_sha: opt_str(get("commit_sha")),
-            summary: opt_str(get("summary")).unwrap(),
-            payload: opt_str(get("payload")).unwrap(),
-            recorded_at: num(get("recorded_at").unwrap()),
-        })?),
+        "insertProjectHistoryRow" => {
+            done(store.insert_project_history_row(&ProjectHistoryRow {
+                id: opt_str(get("id")).unwrap(),
+                kind: opt_str(get("kind")).unwrap(),
+                project_id: opt_str(get("project_id")).unwrap(),
+                owner_scope: opt_str(get("owner_scope")),
+                owner_user_id: opt_str(get("owner_user_id")),
+                owner_profile_id: opt_str(get("owner_profile_id")),
+                shared_with: opt_str(get("shared_with")),
+                campaign_revision: opt_str(get("campaign_revision")),
+                commit_sha: opt_str(get("commit_sha")),
+                summary: opt_str(get("summary")).unwrap(),
+                payload: opt_str(get("payload")).unwrap(),
+                recorded_at: num(get("recorded_at").unwrap()),
+            })?)
+        }
         "getProjectHistoryHighWaterMark" => store.get_project_history_high_water_mark()?.into(),
         "getProjectHistoryRow" => store
             .get_project_history_row(&s(0), os(1).as_deref())?

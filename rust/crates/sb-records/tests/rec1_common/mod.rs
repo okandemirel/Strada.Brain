@@ -13,10 +13,8 @@ pub const BYTE: u8 = 0xab;
 
 /// The fixtures of the unit; `SB_REC1_FIXTURES` points a run at a held-out recording.
 pub fn fixtures() -> PathBuf {
-    std::env::var_os("SB_REC1_FIXTURES").map_or_else(
-        || crate::common::fixture("W4-REC1"),
-        PathBuf::from,
-    )
+    std::env::var_os("SB_REC1_FIXTURES")
+        .map_or_else(|| crate::common::fixture("W4-REC1"), PathBuf::from)
 }
 
 pub fn committed(name: &str) -> PathBuf {

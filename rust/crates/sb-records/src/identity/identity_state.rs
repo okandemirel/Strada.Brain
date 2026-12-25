@@ -1,6 +1,7 @@
 //! `identity/identity-state.ts`: the agent's identity, boot and activity counters in a
 //! key-value table, and the flag that tells a crash from a clean shutdown.
 
+use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, parse_int};
 use sb_sqlite::{Db, DbError, Handle, SqliteProfile};
@@ -19,7 +20,7 @@ pub struct IdentityState {
     pub last_activity_ts: f64,
     pub total_messages: f64,
     pub total_tasks: f64,
-    pub project_context: String,
+    pub project_context: JsString,
     pub clean_shutdown: bool,
     /// The previous session's last activity, captured before this boot overwrote it. Absent
     /// before `record_boot` or on first boot.
@@ -63,11 +64,11 @@ const DEFAULT_KEYS: [(&str, &str); 10] = [
 ];
 
 /// A column as the text JavaScript would make of it.
-fn text(value: Option<&Value>) -> String {
+fn text(value: Option<&Value>) -> JsString {
     match value {
-        Some(Value::String(s)) => s.to_string_lossy(),
-        Some(Value::Number(n)) => number_to_string(*n),
-        _ => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Number(n)) => number_to_string(*n).into(),
+        _ => JsString::new(),
     }
 }
 
@@ -92,7 +93,7 @@ pub struct IdentityStateManager {
     crash_detected: bool,
     previous_session_activity_ts: f64,
     /// In the order of the original's `Map`.
-    cache: Vec<(String, String)>,
+    cache: Vec<(String, JsString)>,
     /// In the order of the original's `Set`.
     dirty: Vec<String>,
 }
@@ -152,7 +153,7 @@ impl IdentityStateManager {
         let now = iso_now()?;
         for (key, default_value) in DEFAULT_KEYS {
             if self.read_db(key)?.is_none() {
-                self.set_row(key, default_value, &now)?;
+                self.set_row(key, &default_value.into(), &now)?;
             }
         }
         // On first boot, generate the UUID and set first_boot_ts.
@@ -172,11 +173,11 @@ impl IdentityStateManager {
     pub fn record_boot(&mut self) -> Result<(), DbError> {
         self.boot_start_time = date_now();
         self.uptime_counted_until = self.boot_start_time;
-        self.crash_detected = self.cached(CLEAN_SHUTDOWN) == Some("false");
+        self.crash_detected = self.cached(CLEAN_SHUTDOWN).is_some_and(|v| *v == "false");
         self.increment(BOOT_COUNT, 1.0);
-        self.set_cached(CLEAN_SHUTDOWN, "false".to_owned());
+        self.set_cached(CLEAN_SHUTDOWN, "false");
         // Kept before it is overwritten: crash recovery measures the outage from there.
-        let previous = parse_int(self.cached(LAST_ACTIVITY).unwrap_or("0"), 10);
+        let previous = self.number(LAST_ACTIVITY);
         self.previous_session_activity_ts = if previous.is_nan() { 0.0 } else { previous };
         self.set_cached(LAST_ACTIVITY, number_to_string(date_now()));
         self.flush()
@@ -206,7 +207,7 @@ impl IdentityStateManager {
         self.increment(TASKS, 1.0);
     }
 
-    pub fn set_project_context(&mut self, path: impl Into<String>) {
+    pub fn set_project_context(&mut self, path: impl Into<JsString>) {
         self.set_cached(PROJECT, path.into());
     }
 
@@ -218,14 +219,17 @@ impl IdentityStateManager {
             self.boot_start_time = 0.0;
             self.uptime_counted_until = 0.0;
         }
-        self.set_cached(CLEAN_SHUTDOWN, "true".to_owned());
+        self.set_cached(CLEAN_SHUTDOWN, "true");
         self.flush()
     }
 
     /// The state from the in-memory cache: no SQLite reads.
     pub fn get_state(&self) -> IdentityState {
-        let string = |key, default| self.cached(key).unwrap_or(default).to_owned();
-        let number = |key| parse_int(self.cached(key).unwrap_or("0"), 10);
+        let string = |key, default: &str| {
+            self.cached(key)
+                .map_or_else(|| default.to_owned(), JsString::to_string_lossy)
+        };
+        let number = |key| self.number(key);
         IdentityState {
             agent_uuid: string(UUID, ""),
             agent_name: string(NAME, DEFAULT_AGENT_NAME),
@@ -235,8 +239,8 @@ impl IdentityStateManager {
             last_activity_ts: number(LAST_ACTIVITY),
             total_messages: number(MESSAGES),
             total_tasks: number(TASKS),
-            project_context: string(PROJECT, ""),
-            clean_shutdown: self.cached(CLEAN_SHUTDOWN) == Some("true"),
+            project_context: self.cached(PROJECT).cloned().unwrap_or_default(),
+            clean_shutdown: self.cached(CLEAN_SHUTDOWN).is_some_and(|v| *v == "true"),
             previous_session_activity_ts: (self.previous_session_activity_ts > 0.0)
                 .then_some(self.previous_session_activity_ts),
         }
@@ -278,20 +282,26 @@ impl IdentityStateManager {
         })?;
         self.cache.clear();
         for row in rows {
-            let (key, value) = (text(row.get("key")), text(row.get("value")));
+            let (key, value) = (
+                text(row.get("key")).to_string_lossy(),
+                text(row.get("value")),
+            );
             self.set_entry(&key, value);
         }
         Ok(())
     }
 
-    fn cached(&self, key: &str) -> Option<&str> {
-        self.cache
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.as_str())
+    fn cached(&self, key: &str) -> Option<&JsString> {
+        self.cache.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
 
-    fn set_entry(&mut self, key: &str, value: String) {
+    /// `parseInt(cache.get(key) ?? "0", 10)`.
+    fn number(&self, key: &str) -> f64 {
+        self.cached(key)
+            .map_or(0.0, |v| parse_int(&v.to_string_lossy(), 10))
+    }
+
+    fn set_entry(&mut self, key: &str, value: JsString) {
         match self.cache.iter_mut().find(|(k, _)| k == key) {
             Some(entry) => entry.1 = value,
             None => self.cache.push((key.to_owned(), value)),
@@ -299,20 +309,20 @@ impl IdentityStateManager {
     }
 
     /// Sets a value in the cache and marks it for the next flush.
-    fn set_cached(&mut self, key: &str, value: String) {
-        self.set_entry(key, value);
+    fn set_cached(&mut self, key: &str, value: impl Into<JsString>) {
+        self.set_entry(key, value.into());
         if !self.dirty.iter().any(|k| k == key) {
             self.dirty.push(key.to_owned());
         }
     }
 
     fn increment(&mut self, key: &str, by: f64) {
-        let current = parse_int(self.cached(key).unwrap_or("0"), 10);
+        let current = self.number(key);
         self.set_cached(key, number_to_string(current + by));
     }
 
     /// `this.stmtGet?.get(key)`.
-    fn read_db(&self, key: &str) -> Result<Option<String>, DbError> {
+    fn read_db(&self, key: &str) -> Result<Option<JsString>, DbError> {
         let Some(statement) = &self.stmt_get else {
             return Ok(None);
         };
@@ -324,11 +334,15 @@ impl IdentityStateManager {
     }
 
     /// `this.stmtSet?.run(key, value, now)`.
-    fn set_row(&self, key: &str, value: &str, now: &str) -> Result<(), DbError> {
+    fn set_row(&self, key: &str, value: &JsString, now: &str) -> Result<(), DbError> {
         let Some(statement) = &self.stmt_set else {
             return Ok(());
         };
-        let params = [Value::from(key), Value::from(value), Value::from(now)];
+        let params = [
+            Value::from(key),
+            Value::from(value.clone()),
+            Value::from(now),
+        ];
         self.db
             .with(statement, move |c| sb_sqlite::run(c, SET, &params))?;
         Ok(())
@@ -336,6 +350,6 @@ impl IdentityStateManager {
 
     fn write_db(&self, key: &str, value: &str) -> Result<(), DbError> {
         let now = iso_now()?;
-        self.set_row(key, value, &now)
+        self.set_row(key, &value.into(), &now)
     }
 }
