@@ -6,7 +6,7 @@ mod program;
 
 pub use cancel::{cancel, reason};
 pub use events::{bus, emitter, window};
-pub use program::program;
+pub use program::{Clock, program};
 
 use std::cell::RefCell;
 use std::rc::Rc;

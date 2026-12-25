@@ -131,12 +131,6 @@ impl Exec {
         u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 
-    /// Under virtual time: work that takes `ms`.
-    #[cfg(test)]
-    pub(crate) fn pass(&self, ms: u64) {
-        self.frozen.set(self.frozen.get().map(|now| now + ms));
-    }
-
     /// A timer that counts from `now`, which may have passed.
     pub(crate) fn arm_at(&self, after: u64, now: u64, key: u64, wait: Wait) {
         self.timers.borrow_mut().insert(after, now, key, wait);
@@ -558,4 +552,10 @@ pub fn use_virtual_time() {
     let exec = exec();
     let now = exec.now_ms();
     exec.frozen.set(Some(now));
+}
+
+/// For tests, after [`use_virtual_time`]: work that takes `ms`.
+pub fn pass_virtual_time(ms: u64) {
+    let exec = exec();
+    exec.frozen.set(exec.frozen.get().map(|now| now + ms));
 }

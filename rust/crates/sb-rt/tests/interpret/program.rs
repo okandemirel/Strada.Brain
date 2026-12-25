@@ -23,6 +23,7 @@ struct World {
     races: RefCell<HashMap<String, Raced>>,
     /// Await `inline` calls as plain futures.
     inline: bool,
+    clock: Clock,
 }
 
 impl World {
@@ -68,7 +69,11 @@ impl World {
     }
 }
 
-fn busy(ms: f64) {
+/// Work that takes `ms` of the program's clock.
+fn busy(clock: Clock, ms: f64) {
+    if clock == Clock::Virtual {
+        return sb_rt::pass_virtual_time(ms as u64);
+    }
     let from = std::time::Instant::now();
     while from.elapsed().as_secs_f64() * 1000.0 < ms {}
 }
@@ -102,7 +107,7 @@ fn now(world: &Rc<World>, who: &str, step: &Value) -> bool {
                 }
             });
         }
-        "busy" => busy(number(first)),
+        "busy" => busy(world.clock, number(first)),
         "abort" => world.controller(text(first)).abort(AbortReason::Aborted),
         "fail" => {
             let message = text(first);
@@ -240,7 +245,15 @@ async fn wait(world: Rc<World>, who: String, step: Value) {
     say(&world.out, line);
 }
 
-pub fn program(input: &Value, inline: bool) -> Vec<String> {
+/// Whose milliseconds a program counts. On the machine's, a run that is held up may pass a deadline
+/// that the recording did not.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Clock {
+    Machine,
+    Virtual,
+}
+
+pub fn program(input: &Value, inline: bool, clock: Clock) -> Vec<String> {
     let world = Rc::new(World {
         out: Trace::default(),
         tasks: input.get("tasks").cloned().unwrap_or(Value::Null),
@@ -248,6 +261,7 @@ pub fn program(input: &Value, inline: bool) -> Vec<String> {
         controllers: RefCell::default(),
         races: RefCell::default(),
         inline,
+        clock,
     });
     let out = world.out.clone();
     let main = input.get("main").map(items).unwrap_or_default().to_vec();
@@ -257,6 +271,9 @@ pub fn program(input: &Value, inline: bool) -> Vec<String> {
         uncaught: Box::new(move |thrown| say(&thrown_at, format!("uncaught {}", thrown.0))),
     };
     sb_rt::run_with(hooks, async move {
+        if clock == Clock::Virtual {
+            sb_rt::use_virtual_time();
+        }
         start(async move {
             for step in &main {
                 start(wait(world.clone(), "main".to_owned(), step.clone())).await;
