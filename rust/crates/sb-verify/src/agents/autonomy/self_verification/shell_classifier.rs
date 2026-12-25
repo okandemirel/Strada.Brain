@@ -135,11 +135,15 @@ pub fn tool_reports_verdict(
     if let Some(result) = result
         && result.is_error == Some(true)
     {
+        // The metadata speaks first: only without its word is the content made a text.
+        if never_started(result.metadata) {
+            return Ok(false);
+        }
         let content = match result.content {
             None | Some(Value::Null | Value::Undefined) => String::new(),
             Some(value) => template_string(value, &mut DepthGuard::new(4_400))?,
         };
-        if infrastructure_failure(&content, result.metadata)? {
+        if says_never_started(&content)? {
             return Ok(false);
         }
     }
@@ -161,15 +165,20 @@ pub(super) fn infrastructure_failure(
     content: &str,
     metadata: Option<&Object>,
 ) -> Result<bool, JsError> {
+    Ok(never_started(metadata) || says_never_started(content)?)
+}
+
+/// A timeout, or exit 126/127.
+fn never_started(metadata: Option<&Object>) -> bool {
     let get = |key: &str| metadata.and_then(|m| m.get(key));
-    if get("timedOut") == Some(&Value::Bool(true)) {
-        return Ok(true);
-    }
-    if let Some(code) = get("exitCode").and_then(Value::as_number)
-        && (code == 126.0 || code == 127.0)
-    {
-        return Ok(true);
-    }
+    get("timedOut") == Some(&Value::Bool(true))
+        || get("exitCode")
+            .and_then(Value::as_number)
+            .is_some_and(|code| code == 126.0 || code == 127.0)
+}
+
+/// The tool's own line for a spawn error.
+fn says_never_started(content: &str) -> Result<bool, JsError> {
     re!(r"^Error: failed to execute command", "u").test(content)
 }
 

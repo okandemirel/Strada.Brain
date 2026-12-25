@@ -1,8 +1,12 @@
 //! Cases recorded from the original (`fixtures/sb-verify/W4-VER2/record.ts`): `cases.json`, and
-//! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
+//! `heldout.json` of another seed, recorded after the port matched. `review.json` holds a second
+//! recorder's cases: links, unreadable files, the census clock, a tool call during `prepare`,
+//! injected collaborators, the order of reads, the age of a published build, and the calls the
+//! original's suites make. `SB_HELD_OUT` names one more.
 
 #![allow(clippy::unwrap_used)]
 
+use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -238,6 +242,36 @@ fn board() -> Result<Value, sb_js::JsError> {
     Ok(Value::Array(seen))
 }
 
+/// Three verifiers that build, wait and leave, and the shared state after each step.
+async fn aging(steps: Vec<Value>) -> Result<Value, sb_js::JsError> {
+    let mut verifiers = [(); 3].map(|()| SelfVerification::new());
+    let mut seen = Vec::new();
+    for step in &steps {
+        let (op, amount) = (text(&list(step)[0]), to_number(&list(step)[1]));
+        let ran = |content: &str| tool_result(&s(content), Some(false), None);
+        match op.as_str() {
+            "wait" => sb_rt::sleep(amount).await,
+            "dispose" => verifiers[amount as usize].dispose(),
+            _ => {
+                let verifier = &mut verifiers[amount as usize];
+                let mut input = Object::default();
+                input.insert("path", s(&format!("F{amount}.cs")));
+                verifier.track("file_write", &input, &ran("ok"))?;
+                let red = op == "red";
+                let build = ran(if red {
+                    "build failed"
+                } else {
+                    "Build succeeded"
+                });
+                verifier.track("dotnet_build", &Object::default(), &build)?;
+            }
+        }
+        seen.push(global());
+    }
+    verifiers.iter().for_each(SelfVerification::dispose);
+    Ok(Value::Array(seen))
+}
+
 /// Makes a file, folder or link; a path that is already something else stays.
 fn build(dir: &str, kind: &str, path: &str, content: &str) {
     let full = format!("{dir}/{path}");
@@ -248,6 +282,7 @@ fn build(dir: &str, kind: &str, path: &str, content: &str) {
     }
     let _ = match kind {
         "dir" => std::fs::create_dir_all(&full),
+        "bytes" => std::fs::write(&full, from_hex(content)),
         "link" => {
             #[cfg(unix)]
             {
@@ -260,6 +295,13 @@ fn build(dir: &str, kind: &str, path: &str, content: &str) {
         }
         _ => std::fs::write(&full, content),
     };
+}
+
+fn from_hex(digits: &str) -> Vec<u8> {
+    let pairs = digits.as_bytes().chunks(2);
+    pairs
+        .map(|p| u8::from_str_radix(std::str::from_utf8(p).unwrap(), 16).unwrap())
+        .collect()
 }
 
 fn set_age(path: &str, born: f64, age: f64) {
@@ -314,6 +356,47 @@ fn deps(v: &Value) -> Option<StradaDepsStatus> {
     })
 }
 
+/// The run's own record of what the injected collaborators were asked.
+type Asked = Rc<RefCell<Vec<Value>>>;
+
+/// A listing that answers what the case names, and notes the call.
+fn listing(injected: &Value, name: &'static str, dir: &str, asked: &Asked) -> Option<Listing> {
+    let answer = texts(given(field(injected, name))?);
+    let (dir, asked) = (dir.to_owned(), asked.clone());
+    Some(Rc::new(move |of| {
+        let call = Value::Array(vec![s(name), masked(&s(of), &dir)]);
+        asked.borrow_mut().push(call);
+        answer.clone()
+    }))
+}
+
+fn sizes(injected: &Value, dir: &str, asked: &Asked) -> Option<SourceSizes> {
+    let name = "readSourceSizes";
+    let answer: Vec<SourceSize> = list(given(field(injected, name))?)
+        .iter()
+        .map(|size| SourceSize {
+            path: text(field(size, "path")),
+            lines: to_number(field(size, "lines")) as usize,
+        })
+        .collect();
+    let (dir, asked) = (dir.to_owned(), asked.clone());
+    Some(Rc::new(move |of| {
+        let call = Value::Array(vec![s(name), masked(&s(of), &dir)]);
+        asked.borrow_mut().push(call);
+        answer.clone()
+    }))
+}
+
+fn track(guard: &StradaConformanceGuard, step: &[Value], dir: &str) -> Result<(), Error> {
+    guard.track_tool_call(
+        &text(&step[1]),
+        &unmasked(&step[2], dir),
+        flag(&step[3]),
+        step[4].as_str().unwrap(),
+        given(&step[5]).map(|m| unmasked(m, dir)).as_ref(),
+    )
+}
+
 fn error_of(error: &Error) -> Value {
     object([("threw", s(&error.to_string()))])
 }
@@ -326,18 +409,27 @@ async fn guard_world(input: Vec<Value>) -> Value {
         text: field(doc, "text").as_str().map(JsString::to_string_lossy),
         path: field(doc, "path").as_str().map(JsString::to_string_lossy),
     });
+    let out: Asked = Rc::default();
+    let injected = field(options, "injected");
     let guard = Rc::new(StradaConformanceGuard::new(
         deps(&input[0]),
         ConformanceGuardOptions {
             enabled: field(options, "enabled").as_bool(),
             framework_paths_only: field(options, "frameworkPathsOnly").as_bool(),
-            project_path: flag(field(options, "projectPath")).then(|| dir.clone()),
+            // `true`, or what follows the world's folder.
+            project_path: match field(options, "projectPath") {
+                Value::String(rest) => Some(format!("{dir}{}", rest.to_string_lossy())),
+                given => flag(given).then(|| dir.clone()),
+            },
             design_doc,
-            ..ConformanceGuardOptions::default()
+            list_dir: listing(injected, "listDir", &dir, &out),
+            list_asmdefs: listing(injected, "listAsmdefs", &dir, &out),
+            read_source_sizes: sizes(injected, &dir, &out),
+            read_test_sources: listing(injected, "readTestSources", &dir, &out),
         },
     ));
-    let mut out = Vec::new();
     let mut last: Option<String> = None;
+    let mut reading = false;
     for step in list(&input[2]) {
         let step = list(step);
         let result: Result<(), Error> = match text(&step[0]).as_str() {
@@ -356,36 +448,74 @@ async fn guard_world(input: Vec<Value>) -> Value {
                 );
                 Ok(())
             }
-            "track" => guard.track_tool_call(
-                &text(&step[1]),
-                &unmasked(&step[2], &dir),
-                flag(&step[3]),
-                step[4].as_str().unwrap(),
-                maybe_object(&step[5]).as_ref(),
-            ),
+            kind @ ("link" | "dir" | "bytes") => {
+                let content = step.get(2).map(text).unwrap_or_default();
+                build(&dir, kind, &text(&step[1]), &content);
+                Ok(())
+            }
+            "many" => {
+                for i in 0..to_number(&step[2]) as usize {
+                    let path = text(&step[1]).replacen('%', &i.to_string(), 1);
+                    build(&dir, "file", &path, &text(&step[3]));
+                    if let Some(age) = step.get(4) {
+                        set_age(&format!("{dir}/{path}"), born, to_number(age));
+                    }
+                }
+                Ok(())
+            }
+            "rm" => {
+                let path = format!("{dir}/{}", text(&step[1]));
+                let _ = std::fs::remove_file(&path).or_else(|_| std::fs::remove_dir_all(&path));
+                Ok(())
+            }
+            "clock" => {
+                sb_rt::sleep(to_number(&step[1])).await;
+                Ok(())
+            }
+            // The files read since the last such step.
+            "reads" => {
+                if reading {
+                    out.borrow_mut()
+                        .push(masked(&strings(&recorded_reads()), &dir));
+                }
+                reading = true;
+                record_reads();
+                Ok(())
+            }
+            "track" => track(&guard, step, &dir),
+            // A tool call that comes in while `prepare` reads.
+            "race" => {
+                let preparing = sb_rt::start({
+                    let guard = guard.clone();
+                    async move { guard.prepare().await.map_err(|e| e.to_string()) }
+                });
+                let tracked = track(&guard, list(&step[1]), &dir);
+                let prepared = preparing.await.map_err(Error::Fs);
+                tracked.and(prepared)
+            }
             "prompt" => guard.get_prompt().map(|prompt| {
                 let value = prompt
                     .as_deref()
                     .map_or(Value::Null, |p| masked(&s(p), &dir));
                 if prompt.is_some() && prompt == last {
-                    out.push(s("="));
+                    out.borrow_mut().push(s("="));
                 } else {
-                    out.push(value);
+                    out.borrow_mut().push(value);
                 }
                 last = prompt;
             }),
             "unmet" => guard
                 .unmet_delivery_conditions()
-                .map(|unmet| out.push(masked(&strings(&unmet), &dir))),
+                .map(|unmet| out.borrow_mut().push(masked(&strings(&unmet), &dir))),
             "review" => {
-                out.push(b(guard.needs_conformance_review()));
+                out.borrow_mut().push(b(guard.needs_conformance_review()));
                 Ok(())
             }
             "report" => not_delivered_report(&guard, step[1].as_str().unwrap()).map(|report| {
                 let value = report.map_or(Value::Null, |r| {
                     object([("reason", s(&r.reason)), ("text", js(&r.text))])
                 });
-                out.push(masked(&value, &dir));
+                out.borrow_mut().push(masked(&value, &dir));
             }),
             "prepare" => sb_rt::start({
                 let guard = guard.clone();
@@ -394,7 +524,7 @@ async fn guard_world(input: Vec<Value>) -> Value {
             .await
             .map_err(Error::Fs),
             _ => count_scene_renderers_impl(&dir).map(|census| {
-                out.push(object([
+                out.borrow_mut().push(object([
                     ("scenes", n(census.scenes)),
                     ("gameObjects", n(census.game_objects)),
                     ("renderers", n(census.renderers)),
@@ -402,10 +532,10 @@ async fn guard_world(input: Vec<Value>) -> Value {
             }),
         };
         if let Err(error) = result {
-            out.push(masked(&error_of(&error), &dir));
+            out.borrow_mut().push(masked(&error_of(&error), &dir));
         }
     }
-    Value::Array(out)
+    Value::Array(out.take())
 }
 
 fn answer(op: &str, input: &[Value]) -> Result<Value, sb_js::JsError> {
@@ -499,7 +629,14 @@ fn answer(op: &str, input: &[Value]) -> Result<Value, sb_js::JsError> {
 
 fn run(case: &Case) -> Outcome {
     // The recording's clock stands still for the verifiers: equal publication times.
-    let answered = if matches!(case.op.as_str(), "verify" | "board") {
+    let answered = if case.op == "aging" {
+        let steps = list(&list(&case.input)[0]).to_vec();
+        sb_rt::run(async move {
+            sb_rt::use_virtual_time();
+            aging(steps).await
+        })
+        .unwrap()
+    } else if matches!(case.op.as_str(), "verify" | "board") {
         let (op, input) = (case.op.clone(), list(&case.input).to_vec());
         sb_rt::run(async move {
             sb_rt::use_virtual_time();
@@ -523,6 +660,7 @@ fn recorded_cases_replay() {
     if held_out.exists() {
         sb_replay::assert_replay(&held_out, run);
     }
+    sb_replay::assert_replay(&fixtures.join("review.json"), run);
     if let Ok(more) = std::env::var("SB_HELD_OUT") {
         sb_replay::assert_replay(Path::new(&more), run);
     }

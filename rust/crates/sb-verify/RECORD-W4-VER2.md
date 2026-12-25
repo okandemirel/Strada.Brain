@@ -62,9 +62,33 @@ The other files of this unit have no async function.
 - cases.json: 3250 cases, all equal. heldout.json: 3250 cases of another seed, recorded after the
   port matched, all equal. A copy with one expected value changed per operation fails in exactly
   those cases.
+- review.json: 367 cases of a second recorder, all equal: links, unreadable files, the census clock,
+  a tool call during `prepare`, injected collaborators, the order of reads, the age of a published
+  build, and the SelfVerification calls the original's own suites make.
 - ported-tests.txt: 291 rows over 33 test files (the 31 of the unit, conformance-design-doc and
   module-completeness). 284 have a Rust counterpart. Left, with the reason on the row: three cases
   of csharp-source (sb-codeintel), two of createAutonomyBundle, two that read the TypeScript source
   of setup.ts and stage-runtime.ts.
+
+## Independent check
+
+A second writer read every original against its port and compared with inputs of their own (three
+seeds of about 14,700 cases, the census clock, injected collaborators, links, walk limits and the
+SelfVerification calls of the original's suites).
+
+Found and repaired (1): `toolReportsVerdict` made the content of a failed result a text before it
+looked at the metadata, so a timed-out result whose content cannot become text threw instead of
+saying "no verdict". Seven cases of review.json fail without the repair.
+
+Confirmed: the four left-out methods, the folded walker, the seven rows without a counterpart.
+
+## Not done
+
+- The recorder of review.json is not committed; cases.json and heldout.json have record.ts.
+- Other test files of the original also use this unit and are not on its list (for example
+  global-build-state, generator-tools-count, unmeasured-verdicts, mutation-classifier). They have
+  no Rust counterparts here.
+- Nothing was run on macOS.
+
 
 - Start: Fri Dec 25 08:25:13 UTC 2026
