@@ -514,3 +514,86 @@ mod a_run_shown_the_rule_that_did_not_use_it {
         });
     }
 }
+
+mod the_run_to_ledger_path {
+    use super::*;
+    use sb_contracts::core::event_bus::ToolResultEvent;
+    use sb_contracts::learning::types::DEFAULT_LEARNING_CONFIG;
+    use sb_js::json::Object;
+    use sb_learning::learning::pipeline::learning_pipeline::{LearningPipeline, TerminalVerdict};
+    use sb_replay::TempDir;
+    use sb_sqlite::Db;
+
+    #[test]
+    fn a_settled_run_appears_in_the_ledger_with_its_terminal_verdict() {
+        sb_rt::run(async {
+            let dir = TempDir::new().unwrap();
+            let db = Db::spawn().unwrap();
+            let storage =
+                LearningStorage::with_strada_home(db, dir.join("learning.db"), dir.join("home"));
+            storage.initialize().unwrap();
+            let mut config = DEFAULT_LEARNING_CONFIG.clone();
+            config.enabled = true;
+            config.detection_interval_ms = 1000.0;
+            config.evolution_interval_ms = 5000.0;
+            config.min_confidence_for_creation = 0.5;
+            config.batch_size = 5.0;
+            let pipeline =
+                LearningPipeline::new(storage.clone(), config, None, None, None).unwrap();
+            let i = add(
+                &storage,
+                r#"{"confidence":0.5,"bayesianAlpha":3,"bayesianBeta":3}"#,
+            );
+            let event = |session: &str| ToolResultEvent {
+                session_id: session.to_owned(),
+                tool_name: "shell".to_owned(),
+                input: Object::new(),
+                output: "ok".into(),
+                success: true,
+                error_details: None,
+                retry_count: None,
+                task_run_id: None,
+                applied_instinct_ids: Some(vec![i.id.clone()]),
+                timestamp: sb_rt::date_now(),
+            };
+
+            // A run whose terminal verdict is known.
+            pipeline.handle_tool_result(event("run-a")).await.unwrap();
+            assert!(
+                credits(&storage, &i.id).is_empty(),
+                "credit was booked mid-run"
+            );
+            let failed = TerminalVerdict {
+                success: false,
+                verdict_score: None,
+            };
+            pipeline
+                .clear_run_instinct_credits("run-a", Some(failed), None)
+                .unwrap();
+
+            // And one whose caller knew no terminal verdict.
+            pipeline.handle_tool_result(event("run-b")).await.unwrap();
+            pipeline
+                .clear_run_instinct_credits("run-b", None, None)
+                .unwrap();
+
+            let rows = credits(&storage, &i.id);
+            assert_eq!(rows.len(), 2);
+            let of = |session: &str| rows.iter().find(|r| r.session_id == session).unwrap();
+            let a = of("run-a");
+            assert!(!a.success);
+            assert_eq!(a.source, CreditSource::Terminal);
+            let b = of("run-b");
+            assert!(b.success);
+            assert_eq!(b.source, CreditSource::Observed);
+            assert!(a.confidence_after < a.confidence_before);
+
+            let entry = ledger(&storage, &i.id, None);
+            assert_eq!(entry.runs.len(), 2);
+            assert!(render(&entry).contains("session run-a"));
+            pipeline.stop();
+            storage.close().unwrap();
+        })
+        .unwrap();
+    }
+}

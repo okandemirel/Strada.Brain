@@ -20,8 +20,8 @@ A RETIREMENT IS NOT AN EFFECT ENDING BY ITSELF: a live artifact keeps the guidan
 a run SHOWN the rule after a retirement is flagged as something still applying it	lrn3_ledger_test::retiring_a_piece_of_guidance_and_proving_it_stopped::a_run_shown_the_rule_after_a_retirement_is_flagged
 credit settled after a retirement with no recorded exposure is reported as unplaceable	lrn3_ledger_test::retiring_a_piece_of_guidance_and_proving_it_stopped::credit_settled_after_a_retirement_with_no_recorded_exposure_is_unplaceable
 a SUPERSEDED rule explains itself in the timeline (a merge used to log nothing)	lrn3_ledger_test::retiring_a_piece_of_guidance_and_proving_it_stopped::a_superseded_rule_explains_itself_in_the_timeline
-a settled run appears in the ledger with its terminal verdict, and an inferred one says 'observed'	PENDING: needs LearningPipeline / ErrorLearningHooks
-reports the misfire under its own heading, never as a FAILED run or a verdict	PENDING: needs LearningPipeline / ErrorLearningHooks
+a settled run appears in the ledger with its terminal verdict, and an inferred one says 'observed'	lrn3_ledger_test::the_run_to_ledger_path::a_settled_run_appears_in_the_ledger_with_its_terminal_verdict
+reports the misfire under its own heading, never as a FAILED run or a verdict	PENDING: needs ErrorLearningHooks
 an application that failed is still a FAILED run it influenced	lrn3_ledger_test::a_run_shown_the_rule_that_did_not_use_it::an_application_that_failed_is_still_a_failed_run_it_influenced
 
 # src/learning/ledger-exposure.test.ts
