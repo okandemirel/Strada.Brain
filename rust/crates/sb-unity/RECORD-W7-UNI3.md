@@ -115,3 +115,5 @@ prerender timeout.
 
 `tests/unity_prerender.rs` and `tests/unity_generator_auto.rs` run a `#!/bin/sh` stand-in or are unix
 only. No expected result here is text of the system's own tools.
+
+- End: Fri Dec 25 23:32:47 UTC 2026
