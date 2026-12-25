@@ -1,5 +1,6 @@
 //! The actions on an open page, and the downloads.
 
+use std::cell::Cell;
 use std::io::Write;
 use std::rc::Rc;
 
@@ -9,7 +10,7 @@ use sb_js::number::{parse_int, to_fixed};
 use sb_js::{JsString, Regex, path};
 use sb_log::node_fs::make_dirs;
 use sb_rt::common::rename::FsError;
-use sb_rt::{AbortController, AbortReason, Task, date_now, race, set_timeout, start, try_all};
+use sb_rt::{AbortController, AbortReason, Task, date_now, race, set_timeout, start};
 use sb_security::agents::tools::file_write::open_file_inside_root;
 use sb_security::security::browser_security::{
     FetchError, FetchWithPolicyOptions, discard_body, fetch_with_policy, validate_url_with_config,
@@ -18,7 +19,7 @@ use sb_security::security::path_guard::{ValidatePathOptions, validate_path};
 
 use super::error::{BrowserError, thrown};
 use super::fetch_body::{MB_IN_BYTES, net_response};
-use super::host::{Download, Script};
+use super::host::{Download, Reply, Script, caught};
 use super::js_value::{JsValue, js_number, js_str, js_text, nullish, or_else, truthy};
 use super::navigation::recover_refused_navigation;
 use super::session::{SessionState, check_resolved_target, require_session};
@@ -230,7 +231,7 @@ pub(super) async fn handle_screenshot(
 }
 
 /// Defense-in-depth script validation; NOT a security boundary.
-fn validate_script(script: &str) -> Result<Option<String>, BrowserError> {
+pub(super) fn validate_script(script: &str) -> Result<Option<String>, BrowserError> {
     let regex =
         |source: &str, flags: &str| Regex::new(source, flags).map_err(|e| thrown(e.to_string()));
     let strip = |text: String, source: &str, flags: &str, with: &str| {
@@ -288,7 +289,7 @@ fn validate_script(script: &str) -> Result<Option<String>, BrowserError> {
 }
 
 /// A script with no statement keywords or punctuation is evaluated as an expression.
-fn looks_like_expression(script: &str) -> Result<bool, BrowserError> {
+pub(super) fn looks_like_expression(script: &str) -> Result<bool, BrowserError> {
     let trimmed = sb_js::trim(script);
     if trimmed.is_empty() {
         return Ok(false);
@@ -311,9 +312,9 @@ pub(super) async fn handle_evaluate(inner: Rc<Inner>, input: Rc<Object>, id: Str
     let Value::String(code) = &script else {
         return Err(thrown("script.replace is not a function"));
     };
-    // The page is given the text as UTF-8, so a lone surrogate arrives as U+FFFD.
-    let code = code.to_string_lossy();
-    if let Some(refusal) = validate_script(&code)? {
+    // No pattern tells a lone surrogate from U+FFFD.
+    let text = code.to_string_lossy();
+    if let Some(refusal) = validate_script(&text)? {
         return Ok(failed(refusal));
     }
 
@@ -333,8 +334,8 @@ pub(super) async fn handle_evaluate(inner: Rc<Inner>, input: Rc<Object>, id: Str
         })
     };
     let mut arg = Object::new();
-    arg.insert("source", Value::String(code.as_str().into()));
-    arg.insert("asExpression", Value::Bool(looks_like_expression(&code)?));
+    arg.insert("source", script.clone());
+    arg.insert("asExpression", Value::Bool(looks_like_expression(&text)?));
     let evaluation = session
         .page
         .evaluate(Script::UserScript, Value::Object(arg));
@@ -450,8 +451,19 @@ pub(super) async fn handle_download(
     // The containment follows links: the deepest existing ancestor is realpath'd, sensitive
     // files are refused, and the write checks the parent again.
     let root = context.working_directory.clone();
-    let Value::String(requested) = &download_path else {
-        return Err(thrown("relativePath.includes is not a function"));
+    let requested = match &download_path {
+        Value::String(requested) => requested,
+        Value::Array(items) if items.contains(&Value::String("\0".into())) => {
+            return Ok(failed(
+                "Download path refused: Path contains invalid characters",
+            ));
+        }
+        Value::Array(_) => {
+            return Err(thrown(
+                "The \"path\" argument must be of type string. Received an instance of Array",
+            ));
+        }
+        _ => return Err(thrown("relativePath.includes is not a function")),
     };
     let requested = requested.to_string_lossy();
     let options = ValidatePathOptions {
@@ -533,11 +545,33 @@ fn downloaded(file: &str, size: u64, filename: Option<&str>) -> ToolExecutionRes
     )
 }
 
-/// What `Promise.all` of the download's two calls gives back.
-#[derive(Clone)]
-enum Started {
-    Download(Rc<dyn Download>),
-    Clicked,
+/// `Promise.all([waiting, clicking])`, of which only the download is looked at.
+async fn started(
+    waiting: Reply<Rc<dyn Download>>,
+    clicking: Reply<JsValue>,
+) -> Result<Rc<dyn Download>, sb_contracts::AppError> {
+    let both: Reply<Rc<dyn Download>> = Task::pending();
+    let left = Rc::new(Cell::new(2));
+    let download = waiting.clone();
+    // One of the two has settled.
+    let settled = {
+        let both = both.clone();
+        move |outcome: Result<(), sb_contracts::AppError>| {
+            left.set(left.get() - 1);
+            let outcome = match outcome {
+                Ok(()) if left.get() == 0 => download.peek(),
+                Ok(()) => None,
+                Err(error) => Some(Err(error)),
+            };
+            if let Some(outcome) = outcome.filter(|_| !both.is_settled()) {
+                both.settle(outcome);
+            }
+        }
+    };
+    let clicked = settled.clone();
+    start(async move { settled(waiting.await.map(|_| ())) });
+    start(async move { clicked(clicking.await.map(|_| ())) });
+    both.await
 }
 
 async fn download_via_browser(
@@ -551,16 +585,11 @@ async fn download_via_browser(
     let page = session.context.new_page().await?;
     let outcome = async {
         let waiting = page.wait_for_download();
-        let download = start(async move { waiting.await.map(Started::Download) });
         let clicking = page.evaluate(
             Script::ClickDownloadAnchor,
             Value::String(url.as_str().into()),
         );
-        let click = start(async move { clicking.await.map(|_| Started::Clicked) });
-        let started = try_all(vec![download, click]).await?;
-        let Some(Started::Download(download)) = started.into_iter().next() else {
-            return Err(thrown("page.waitForEvent: no download"));
-        };
+        let download = started(waiting, clicking).await?;
 
         // The site names the file: only its last component, never a path.
         let suggested = download.suggested_filename();
@@ -618,7 +647,7 @@ async fn download_via_browser(
         Ok(downloaded(&final_path, size, Some(&filename)))
     }
     .await;
-    let _ = page.close().await;
+    caught(page.close()).await;
     outcome
 }
 

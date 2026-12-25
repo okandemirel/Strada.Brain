@@ -6,12 +6,20 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_rt::Task;
+use sb_rt::{Task, start};
 
 use super::js_value::JsValue;
 
 /// A promise of a Playwright call.
 pub type Reply<T> = Task<Result<T, AppError>>;
+
+/// `await promise.catch(() => undefined)`.
+pub(super) async fn caught<T: Clone + 'static>(promise: Reply<T>) {
+    start(async move {
+        let _ = promise.await;
+    })
+    .await;
+}
 
 /// `Record<string, string>` of request headers, in order.
 pub type Headers = Vec<(String, String)>;

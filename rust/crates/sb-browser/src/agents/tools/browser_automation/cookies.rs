@@ -137,7 +137,7 @@ pub fn is_same_site_url(hop_url: &str, context_url: &str) -> bool {
 }
 
 /// A name or value that can be put in a header without changing its meaning.
-fn is_safe_cookie_field(value: &str) -> bool {
+pub(super) fn is_safe_cookie_field(value: &str) -> bool {
     !value.chars().any(|c| c <= ' ' || c == '\u{7f}' || c == ';')
 }
 

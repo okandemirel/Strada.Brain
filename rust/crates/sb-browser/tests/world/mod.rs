@@ -4,6 +4,8 @@
 // Each test binary that includes this uses a part of it.
 #![allow(dead_code)]
 
+mod network;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::{Rc, Weak};
@@ -12,13 +14,9 @@ use sb_browser::agents::tools::browser_automation::*;
 use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
-use sb_net::net::{BodyStream, Response, Thrown};
 use sb_replay::object;
-use sb_rt::{Task, set_immediate, start};
-use sb_security::security::browser_security::{
-    DispatchAgent, FetchBody, FetchRequest, FetchResponse, LookupOptions, PinnedLookup,
-    PinnedTransport, ResolvedAddress, ResponseBody, ResponseHeaders, TargetResolver,
-};
+use sb_rt::{Task, set_immediate, sleep, start};
+use sb_security::security::browser_security::{PinnedLookup, ResolvedAddress, TargetResolver};
 
 pub fn text(value: impl Into<JsString>) -> Value {
     Value::String(value.into())
@@ -30,10 +28,12 @@ pub fn done<T: Clone + 'static>(value: Result<T, AppError>) -> Reply<T> {
     task
 }
 
-async fn tick() {
-    for _ in 0..50 {
-        set_immediate().await;
-    }
+fn tick() -> Task<()> {
+    start(async {
+        for _ in 0..50 {
+            set_immediate().await;
+        }
+    })
 }
 
 fn entries(value: Option<&Value>) -> Vec<(String, Value)> {
@@ -125,8 +125,24 @@ impl World {
         }
     }
 
+    /// How long the scenario holds the call.
+    fn held(&self, name: &str) -> Option<f64> {
+        number(self.at("hold").and_then(|h| h.get(name)))
+    }
+
+    /// The outcome of the call `name`, when the scenario lets it go.
+    fn outcome<T: Clone + 'static>(&self, name: &str, value: Result<T, AppError>) -> Reply<T> {
+        match self.held(name) {
+            None => done(value),
+            Some(ms) => start(async move {
+                sleep(ms).await;
+                value
+            }),
+        }
+    }
+
     fn gated<T: Clone + 'static>(&self, name: &str, value: T) -> Reply<T> {
-        done(self.gate(name).map(|()| value))
+        self.outcome(name, self.gate(name).map(|()| value))
     }
 
     fn jar(&self) -> Vec<Value> {
@@ -142,7 +158,7 @@ impl World {
                 Some(list) => Some(items(Some(list))),
                 None => Some(vec![text("93.184.216.34")]),
             };
-            done(match answers {
+            let answer = match answers {
                 None => {
                     let mut error = AppError::new(format!("getaddrinfo ENOTFOUND {hostname}"));
                     error.code = Some("ENOTFOUND".to_owned());
@@ -156,224 +172,16 @@ impl World {
                         ResolvedAddress { address, family }
                     })
                     .collect()),
-            })
+            };
+            // The original resolves through a function around `lookup`.
+            let answer = world.outcome(&format!("dns {hostname}"), answer);
+            start(async move { answer.await })
         });
         BrowserToolDeps {
             chromium: Rc::new(Chromium(self.clone())),
-            transport: Rc::new(Transport(self.clone())),
+            transport: Rc::new(network::Transport(self.clone())),
             resolver: Some(resolver),
         }
-    }
-}
-
-// ── The network ─────────────────────────────────────────────────────────────
-
-struct Transport(Rc<World>);
-
-struct FakeAgent(Rc<World>);
-
-impl DispatchAgent for FakeAgent {
-    fn close(&self) -> Task<Result<(), AppError>> {
-        self.0.trace.note("agent.close", []);
-        done(Ok(()))
-    }
-
-    fn destroy(&self) -> Task<Result<(), AppError>> {
-        self.0.trace.note("agent.destroy", []);
-        done(Ok(()))
-    }
-}
-
-struct Stream {
-    world: Rc<World>,
-    url: String,
-    chunks: RefCell<VecDeque<Vec<u8>>>,
-    closed: Cell<bool>,
-}
-
-impl Stream {
-    fn cancel_once(&self) {
-        if !self.closed.replace(true) {
-            self.world
-                .trace
-                .note("body.cancel", [text(self.url.as_str())]);
-        }
-    }
-}
-
-struct Shared(Rc<Stream>);
-
-impl BodyStream for Shared {
-    fn read(&self) -> Task<Result<Option<Vec<u8>>, Thrown>> {
-        let next = self.0.chunks.borrow_mut().pop_front();
-        if next.is_none() {
-            self.0.closed.set(true);
-        }
-        let task = Task::pending();
-        task.settle(Ok(next));
-        task
-    }
-
-    fn cancel(&self) -> Task<Result<(), Thrown>> {
-        self.0.cancel_once();
-        let task = Task::pending();
-        task.settle(Ok(()));
-        task
-    }
-}
-
-impl ResponseBody for Shared {
-    fn cancel(&self) -> Task<Result<(), AppError>> {
-        self.0.cancel_once();
-        done(Ok(()))
-    }
-}
-
-struct FakeHeaders(Vec<(String, String)>);
-
-impl ResponseHeaders for FakeHeaders {
-    fn get(&self, name: &str) -> Option<String> {
-        let found: Vec<&str> = self
-            .0
-            .iter()
-            .filter(|(n, _)| n.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-            .collect();
-        (!found.is_empty()).then(|| found.join(", "))
-    }
-
-    fn get_set_cookie(&self) -> Option<Vec<String>> {
-        Some(
-            self.0
-                .iter()
-                .filter(|(n, _)| n == "set-cookie")
-                .map(|(_, v)| v.clone())
-                .collect(),
-        )
-    }
-}
-
-impl PinnedTransport for Transport {
-    fn agent(&self, lookup: PinnedLookup) -> Rc<dyn DispatchAgent> {
-        self.0.trace.note("agent", []);
-        let agent: Rc<dyn DispatchAgent> = Rc::new(FakeAgent(self.0.clone()));
-        let key = Rc::as_ptr(&agent).cast::<()>() as usize;
-        self.0.lookups.borrow_mut().insert(key, lookup);
-        agent
-    }
-
-    fn fetch(&self, url: &str, request: FetchRequest) -> Task<Result<FetchResponse, AppError>> {
-        let world = self.0.clone();
-        let key = Rc::as_ptr(&request.dispatcher).cast::<()>() as usize;
-        let hostname = sb_js::whatwg_url::parse_url(url, None)
-            .map(|u| u.hostname)
-            .unwrap_or_default();
-        let pinned = world.lookups.borrow().get(&key).and_then(|lookup| {
-            let options = LookupOptions {
-                family: None,
-                all: true,
-            };
-            match lookup.lookup(&hostname, options) {
-                Ok(sb_security::security::browser_security::LookupAnswer::All(a)) => Some(a),
-                _ => None,
-            }
-        });
-        let pinned = pinned.map_or(Value::Null, |list| {
-            Value::Array(
-                list.into_iter()
-                    .map(|a| {
-                        object([
-                            ("address", text(a.address)),
-                            ("family", Value::Number(f64::from(a.family))),
-                        ])
-                    })
-                    .collect(),
-            )
-        });
-        let body = match &request.body {
-            None => Value::Null,
-            Some(FetchBody::Bytes(b)) => text(String::from_utf8_lossy(b).into_owned()),
-            Some(FetchBody::Text(t)) => text(t.as_str()),
-        };
-        world.trace.note(
-            "fetch",
-            [
-                text(url),
-                text(request.method.as_str()),
-                Value::Object(request.headers.clone()),
-                body,
-                text(request.redirect),
-                pinned,
-            ],
-        );
-        let replies = match world.at("net").and_then(|n| n.get(url)) {
-            Some(list) => items(Some(list)),
-            None => vec![object([
-                ("status", Value::Number(404.0)),
-                ("body", text("no such page")),
-            ])],
-        };
-        let at = {
-            let mut hits = world.hits.borrow_mut();
-            let hit = hits.entry(url.to_owned()).or_default();
-            *hit += 1;
-            *hit - 1
-        };
-        let reply = replies
-            .get(at.min(replies.len().saturating_sub(1)))
-            .cloned()
-            .unwrap_or_default();
-        if let Some(message) = string(reply.get("fail")) {
-            return done(Err(AppError::new(message)));
-        }
-        let mut headers: Vec<(String, String)> = Vec::new();
-        for pair in items(reply.get("headers")) {
-            let pair = items(Some(&pair));
-            let name = string(pair.first()).unwrap_or_default();
-            headers.push((
-                sb_js::to_lower_case(&name),
-                string(pair.get(1)).unwrap_or_default(),
-            ));
-        }
-        for cookie in items(reply.get("setCookie")) {
-            headers.push((
-                "set-cookie".to_owned(),
-                string(Some(&cookie)).unwrap_or_default(),
-            ));
-        }
-        let status = number(reply.get("status")).unwrap_or(200.0);
-        let repeat = number(reply.get("repeat")).unwrap_or(1.0) as usize;
-        let bytes = string(reply.get("body")).unwrap_or_default().repeat(repeat);
-        let chunks: VecDeque<Vec<u8>> = if bytes.is_empty() {
-            VecDeque::new()
-        } else {
-            VecDeque::from([bytes.into_bytes()])
-        };
-        let stream = (![204.0, 205.0, 304.0].contains(&status)).then(|| {
-            Rc::new(Stream {
-                world: world.clone(),
-                url: url.to_owned(),
-                chunks: RefCell::new(chunks),
-                closed: Cell::new(false),
-            })
-        });
-        let mut own = sb_net::net::Headers::new();
-        for (name, value) in &headers {
-            own.push(name.clone(), value.clone());
-        }
-        let source = Response::new(
-            status,
-            own,
-            stream
-                .clone()
-                .map(|s| Rc::new(Shared(s)) as Rc<dyn BodyStream>),
-        );
-        done(Ok(FetchResponse {
-            status,
-            headers: Rc::new(FakeHeaders(headers)),
-            body: stream.map(|s| Rc::new(Shared(s)) as Rc<dyn ResponseBody>),
-            source: Some(Rc::new(source)),
-        }))
     }
 }
 
@@ -607,7 +415,11 @@ impl ContextState {
         }
     }
 
-    async fn intercept(&self, made: &FakeRequest) -> Result<Option<Decision>, AppError> {
+    fn intercept(self: &Rc<Self>, made: &FakeRequest) -> Reply<Option<Decision>> {
+        start(self.clone().intercepted(made.clone()))
+    }
+
+    async fn intercepted(self: Rc<Self>, made: FakeRequest) -> Result<Option<Decision>, AppError> {
         let Some(handler) = self.route.borrow().clone() else {
             return Ok(Some(Decision::Continued));
         };
@@ -785,7 +597,7 @@ impl FakePage {
             listener(url.clone());
         }
         tick().await;
-        self.load(url).await
+        start(self.load(url)).await
     }
 
     async fn load(self: Rc<Self>, url: String) -> Result<(), AppError> {
@@ -844,6 +656,7 @@ impl FakePage {
         let value = value.cloned().unwrap_or(Value::Null);
         self.world().trace.note(&call, [selector.clone(), value]);
         let gate = self.world().gate(&call);
+        let held = self.world().held(&call);
         let to = match selector {
             Value::String(s) => string(
                 self.world()
@@ -855,10 +668,13 @@ impl FakePage {
         let page = self.this.upgrade();
         match (gate, to, page) {
             (Ok(()), Some(to), Some(page)) if name == "click" => start(async move {
+                if let Some(ms) = held {
+                    sleep(ms).await;
+                }
                 page.follow(to).await;
                 Ok(())
             }),
-            (gate, ..) => done(gate),
+            (gate, ..) => self.world().outcome(&call, gate),
         }
     }
 }
@@ -890,14 +706,21 @@ impl Page for FakePage {
         ]);
         self.world().trace.note("page.goto", [url.clone(), options]);
         if let Err(e) = self.world().gate("page.goto") {
-            return done(Err(e));
+            return self.world().outcome("page.goto", Err(e));
         }
+        let held = self.world().held("page.goto");
         let url = match url {
             Value::String(s) => s.to_string_lossy(),
             other => json::stringify(other).unwrap_or_default(),
         };
         match self.this.upgrade() {
-            Some(page) => start(page.navigate(url, "page.goto")),
+            Some(page) => match held {
+                None => start(async move { start(page.navigate(url, "page.goto")).await }),
+                Some(ms) => start(async move {
+                    sleep(ms).await;
+                    start(page.navigate(url, "page.goto")).await
+                }),
+            },
             None => done(Ok(())),
         }
     }
@@ -958,8 +781,9 @@ impl Page for FakePage {
         self.world()
             .trace
             .note("page.evaluate", [text(kind), noted]);
-        if let Err(e) = self.world().gate(&format!("evaluate.{kind}")) {
-            return done(Err(e));
+        let call = format!("evaluate.{kind}");
+        if let Err(e) = self.world().gate(&call) {
+            return self.world().outcome(&call, Err(e));
         }
         let value = match script {
             Script::InnerText => parsed(self.world().at("content").unwrap_or(&text(""))),
@@ -976,7 +800,7 @@ impl Page for FakePage {
                 JsValue::Undefined
             }
         };
-        done(Ok(value))
+        self.world().outcome(&call, Ok(value))
     }
 
     fn screenshot(&self, full_page: &Value) -> Reply<Rc<[u8]>> {
@@ -1043,6 +867,7 @@ struct FakeDownload {
 
 struct FakeStream {
     chunks: RefCell<VecDeque<Value>>,
+    repeat: usize,
     error: Option<String>,
 }
 
@@ -1050,7 +875,10 @@ impl ByteStream for FakeStream {
     fn read(&self) -> Reply<Option<Vec<u8>>> {
         let next = self.chunks.borrow_mut().pop_front();
         done(match (next, &self.error) {
-            (Some(chunk), _) => Ok(Some(string(Some(&chunk)).unwrap_or_default().into_bytes())),
+            (Some(chunk), _) => {
+                let chunk = string(Some(&chunk)).unwrap_or_default();
+                Ok(Some(chunk.repeat(self.repeat).into_bytes()))
+            }
             (None, Some(message)) => Err(AppError::new(message.clone())),
             (None, None) => Ok(None),
         })
@@ -1066,6 +894,7 @@ impl Download for FakeDownload {
         self.world.trace.note("download.createReadStream", []);
         let stream: Rc<dyn ByteStream> = Rc::new(FakeStream {
             chunks: RefCell::new(items(self.spec.get("chunks")).into()),
+            repeat: number(self.spec.get("repeat")).unwrap_or(1.0) as usize,
             error: string(self.spec.get("error")),
         });
         done(Ok(stream))

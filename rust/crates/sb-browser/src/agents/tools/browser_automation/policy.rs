@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use sb_js::json::{Object, Value};
-use sb_rt::{AbortController, AbortReason, set_timeout, start};
+use sb_rt::{AbortController, AbortReason, set_timeout, start, yield_now};
 use sb_security::security::browser_security::{
     Dispose, FetchBody, FetchResponse, FetchWithPolicyOptions, Hop, HopHeaders, OnSetCookie,
     PinnedTransport, PublicTargetOptions, TargetResolver, TargetUrl, assert_public_target,
@@ -22,7 +22,7 @@ use super::fetch_body::{
     read_bounded, read_for_delivery, relative_base_of, scheme_of,
 };
 use super::host::{
-    Fulfillment, Headers, PolicyContext, PolicyPage, PolicyRoute, Reply, RouteHandler,
+    Fulfillment, Headers, PolicyContext, PolicyPage, PolicyRoute, Reply, RouteHandler, caught,
     header_entries, set_header,
 };
 
@@ -145,13 +145,20 @@ impl NetworkPolicyOptions {
     }
 }
 
-async fn assert_public(url: String, options: PublicTargetOptions) -> Result<(), BrowserError> {
+pub(super) async fn assert_public(
+    url: String,
+    options: PublicTargetOptions,
+) -> Result<(), BrowserError> {
     assert_public_target(TargetUrl::Text(&url), options).await?;
     Ok(())
 }
 
 /// May the final response of a same-origin redirect chain be delivered AT the requested URL?
-fn may_flatten_redirect(requested_url: &str, final_url: &str, resource_type: &str) -> bool {
+pub(super) fn may_flatten_redirect(
+    requested_url: &str,
+    final_url: &str,
+    resource_type: &str,
+) -> bool {
     relative_base_of(final_url) == relative_base_of(requested_url)
         || BASE_INSENSITIVE_RESOURCE_TYPES.contains(&resource_type)
 }
@@ -374,7 +381,7 @@ async fn fulfill_credentialed_subresource(
         let fulfilled = route.fulfill(fulfillment).await;
         // The spool is removed once fulfil has read it.
         drop(delivery);
-        std::future::ready(()).await;
+        yield_now().await;
         fulfilled?;
         Ok(true)
     }
@@ -517,7 +524,7 @@ async fn handle_route(
     }
     if let Err(error) = start(assert_public(url.clone(), options.policy_options())).await {
         options.blocked(&url, &error.to_string());
-        let _ = route.abort("blockedbyclient").await;
+        caught(route.abort("blockedbyclient")).await;
         return Ok(());
     }
     if !is_document_request(request.as_ref()) {
@@ -545,7 +552,7 @@ async fn handle_route(
                     Ok(false) => {}
                     Err(error) => {
                         options.blocked(&url, &error.to_string());
-                        let _ = route.abort("blockedbyclient").await;
+                        caught(route.abort("blockedbyclient")).await;
                         return Ok(());
                     }
                 }
@@ -556,7 +563,7 @@ async fn handle_route(
                         &url,
                         "credential-bearing sub-resource with an unsafe method was not delivered under the policy",
                     );
-                    let _ = route.abort("failed").await;
+                    caught(route.abort("failed")).await;
                     return Ok(());
                 }
             }
@@ -605,7 +612,7 @@ async fn handle_route(
         }
         BrowserError::Thrown(_) => "failed",
     };
-    let _ = route.abort(code).await;
+    caught(route.abort(code)).await;
     Ok(())
 }
 
@@ -646,7 +653,7 @@ pub async fn install_network_policy(
                     "WebSocket connections are blocked by the network policy",
                 );
                 start(async move {
-                    let _ = closing.await;
+                    caught(closing).await;
                     Ok(())
                 })
             }),

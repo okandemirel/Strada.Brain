@@ -23,7 +23,7 @@ use sb_security::security::browser_security::{
 use super::actions;
 use super::error::BrowserError;
 use super::host::BrowserType;
-use super::js_value::js_str;
+use super::js_value::js_text;
 use super::navigation::handle_navigate;
 use super::session::{
     SessionState, browser_session_key, close_session, load_config, start_cleanup_interval,
@@ -166,7 +166,11 @@ async fn execute_action(
         "wait" => start(actions::handle_wait(inner, input, id)).await,
         "get_content" => start(actions::handle_get_content(inner, id)).await,
         "download" => start(actions::handle_download(inner, input, id, context)).await,
-        _ => Ok(failed(format!("Unknown action: {}", js_str(&action)?))),
+        _ => {
+            let mut content = JsString::from("Unknown action: ");
+            content.push(&js_text(&action)?);
+            Ok(failed(content))
+        }
     }
 }
 
@@ -224,9 +228,9 @@ pub(super) fn done(content: JsString, metadata: Option<Object>) -> ToolExecution
 }
 
 /// `{ content, isError: true }`.
-pub(super) fn failed(content: impl Into<String>) -> ToolExecutionResult {
+pub(super) fn failed(content: impl Into<JsString>) -> ToolExecutionResult {
     ToolExecutionResult {
-        content: content.into().into(),
+        content: content.into(),
         is_error: Some(true),
         metadata: None,
     }

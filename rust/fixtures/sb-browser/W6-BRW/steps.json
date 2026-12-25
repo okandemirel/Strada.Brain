@@ -112,6 +112,7 @@
   {"action":"navigate","url":"http://site.example/popup-moved"},
   {"action":"wait","amount":300},
   {"action":"navigate","url":"http://site.example/popup-blank"},
+  {"action":"evaluate","script":"'\ud800'.charCodeAt(0) + '\ud800x'"},
   {"action":"wait","amount":500},
   {"action":"navigate","url":"http://site.example/dialog"},
   {"action":"evaluate","script":"window.answer"},

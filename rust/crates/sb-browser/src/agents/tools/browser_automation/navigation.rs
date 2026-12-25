@@ -11,6 +11,7 @@ use sb_security::security::browser_security::validate_url_with_config;
 use super::credentials::{OriginCredentials, origin_of, spread};
 use super::error::{BrowserError, CrossOriginRedirectError, SameOriginRedirectError, thrown};
 use super::fetch_body::normalize_url;
+use super::host::caught;
 use super::js_value::{or_else, truthy};
 use super::session::{
     SessionState, check_resolved_target, get_or_create_session, url_text, with_session_lock,
@@ -210,10 +211,7 @@ pub(super) async fn recover_refused_navigation(
     session_id: String,
     timeout: Value,
 ) -> Result<Option<ToolExecutionResult>, BrowserError> {
-    let _ = session
-        .page
-        .wait_for_load_state("networkidle", &timeout)
-        .await;
+    caught(session.page.wait_for_load_state("networkidle", &timeout)).await;
 
     let first = |map: &super::session::Redirects| {
         map.borrow()

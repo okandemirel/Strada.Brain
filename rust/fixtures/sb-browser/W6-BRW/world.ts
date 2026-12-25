@@ -11,6 +11,9 @@ export type Reply = {
   body?: string;
   repeat?: number;
   fail?: string;
+  /** How long the answer, and then its body, takes. */
+  after?: number;
+  slow?: number;
 };
 export type Sub = { url: string; type: string; method?: string; post?: string; referer?: string };
 export type PageSpec = { title?: string; sub?: Sub[]; socket?: string; popup?: string; then?: string };
@@ -23,11 +26,19 @@ export type Scenario = {
   fail?: Record<string, string>;
   content?: string;
   result?: unknown;
-  download?: { name: string; chunks: string[]; error?: string };
+  download?: { name: string; chunks: string[]; repeat?: number; error?: string };
+  /** How long a call takes, by the name `fail` uses for it, or `dns <host>`. */
+  hold?: Record<string, number>;
+  /** On the clock of `clock.ts`. */
+  timed?: boolean;
+  env?: Record<string, string>;
   steps: Step[];
 };
+export type Exec = { exec: Record<string, unknown>; chat?: string; user?: string; session?: string; readOnly?: boolean };
 export type Step =
-  | { exec: Record<string, unknown>; chat?: string; user?: string; session?: string; readOnly?: boolean }
+  | Exec
+  | { together: Exec[] }
+  | { sleep: number }
   | { close: string }
   | { dispose: true };
 
@@ -41,13 +52,31 @@ const tick = async () => {
 export function world(scenario: Scenario) {
   const hits = new Map<string, number>();
   const jar: Record<string, unknown>[] = structuredClone(scenario.jar ?? []);
-  const gate = (name: string) => {
+  const gate = (name: string): Promise<void> | undefined => {
     const message = scenario.fail?.[name];
+    const held = scenario.hold?.[name];
+    if (held !== undefined) {
+      return new Promise((resolve, reject) => {
+        setTimeout(() => (message === undefined ? resolve() : reject(new Error(message))), held);
+      });
+    }
     if (message !== undefined) throw new Error(message);
+    return undefined;
   };
+  // A call that is not held awaits nothing more.
+  const held = (name: string, signal?: AbortSignal, ms = scenario.hold?.[name]) =>
+    ms === undefined
+      ? undefined
+      : new Promise<void>((resolve, reject) => {
+          setTimeout(resolve, ms);
+          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+
+  let wait: Promise<void> | undefined;
 
   const lookup = async (hostname: string) => {
     note("dns", hostname);
+    if ((wait = held(`dns ${hostname}`))) await wait;
     const answers = scenario.dns && hostname in scenario.dns ? scenario.dns[hostname] : ["93.184.216.34"];
     if (answers === null) {
       throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: "ENOTFOUND" });
@@ -76,6 +105,7 @@ export function world(scenario: Scenario) {
     const at = hits.get(url) ?? 0;
     hits.set(url, at + 1);
     const reply = replies[Math.min(at, replies.length - 1)]!;
+    if ((wait = held("", options.signal, reply.after))) await wait;
     if (reply.fail !== undefined) throw new Error(reply.fail);
     const headers = new Headers();
     for (const [name, value] of reply.headers ?? []) headers.append(name, value);
@@ -87,9 +117,13 @@ export function world(scenario: Scenario) {
       ? null
       : new ReadableStream({
           pull(c) {
-            const next = chunks.shift();
-            if (next) c.enqueue(new Uint8Array(next));
-            else c.close();
+            const give = () => {
+              const next = chunks.shift();
+              if (next) c.enqueue(new Uint8Array(next));
+              else c.close();
+            };
+            const slow = held("", options.signal, reply.slow);
+            return slow ? slow.then(give) : give();
           },
           cancel() {
             note("body.cancel", url);
@@ -104,7 +138,7 @@ export function world(scenario: Scenario) {
   const chromium = {
     async launch(options: unknown) {
       note("chromium.launch", options);
-      gate("launch");
+      if ((wait = gate("launch"))) await wait;
       return browser();
     },
   };
@@ -113,12 +147,12 @@ export function world(scenario: Scenario) {
     return {
       async newContext(options: unknown) {
         note("browser.newContext", options);
-        gate("newContext");
+        if ((wait = gate("newContext"))) await wait;
         return context();
       },
       async close() {
         note("browser.close");
-        gate("browser.close");
+        if ((wait = gate("browser.close"))) await wait;
       },
     };
   }
@@ -144,7 +178,7 @@ export function world(scenario: Scenario) {
         method: () => extra.method ?? "GET",
         allHeaders: async () => {
           note("request.allHeaders", url);
-          gate("allHeaders");
+          if ((wait = gate("allHeaders"))) await wait;
           return { ...headers };
         },
         postDataBuffer: () => (extra.post === undefined ? null : Buffer.from(extra.post)),
@@ -160,7 +194,7 @@ export function world(scenario: Scenario) {
         request: () => made,
         async continue() {
           note("route.continue", made.url());
-          gate("route.continue");
+          if ((wait = gate("route.continue"))) await wait;
           decided = { continued: true };
         },
         async abort(code: string) {
@@ -173,7 +207,7 @@ export function world(scenario: Scenario) {
           if (response.path !== undefined) out.file = describe(readFileSync(response.path));
           if (response.contentType !== undefined) out.contentType = response.contentType;
           note("route.fulfill", made.url(), out);
-          gate("route.fulfill");
+          if ((wait = gate("route.fulfill"))) await wait;
           decided = { fulfilled: response };
         },
       });
@@ -227,7 +261,7 @@ export function world(scenario: Scenario) {
 
       const action = (name: string) => async (selector: unknown, value?: unknown) => {
         note(`page.${name}`, selector, value === undefined ? null : value);
-        gate(`page.${name}`);
+        if ((wait = gate(`page.${name}`))) await wait;
         const to = scenario.clicks?.[String(selector)];
         if (name === "click" && to !== undefined) {
           await navigate(to, "page").catch((e) => note("page.navigation.failed", e.message));
@@ -243,18 +277,18 @@ export function world(scenario: Scenario) {
         },
         async goto(url: unknown, options: unknown) {
           note("page.goto", url, options);
-          gate("page.goto");
+          if ((wait = gate("page.goto"))) await wait;
           await navigate(String(url), "page.goto");
         },
         url: () => current,
         async title() {
           note("page.title");
-          gate("page.title");
+          if ((wait = gate("page.title"))) await wait;
           return scenario.pages?.[current]?.title ?? "Untitled";
         },
         async waitForLoadState(state: unknown, options: unknown) {
           note("page.waitForLoadState", state, options);
-          gate("page.waitForLoadState");
+          if ((wait = gate("page.waitForLoadState"))) await wait;
         },
         click: action("click"),
         type: action("type"),
@@ -270,7 +304,7 @@ export function world(scenario: Scenario) {
                 ? "script"
                 : "anchor";
           note("page.evaluate", kind, arg === undefined ? null : arg);
-          gate(`evaluate.${kind}`);
+          if ((wait = gate(`evaluate.${kind}`))) await wait;
           if (kind === "innerText") return scenario.content ?? "";
           if (kind === "script") return scenario.result;
           if (kind === "anchor" && waiting && scenario.download) waiting(download(scenario.download));
@@ -278,21 +312,21 @@ export function world(scenario: Scenario) {
         },
         async screenshot(options: unknown) {
           note("page.screenshot", options);
-          gate("page.screenshot");
+          if ((wait = gate("page.screenshot"))) await wait;
           return Buffer.from("PNG".repeat(3));
         },
         async content() {
           note("page.content");
-          gate("page.content");
+          if ((wait = gate("page.content"))) await wait;
           return scenario.content ?? "<html></html>";
         },
         async waitForSelector(selector: unknown, options: unknown) {
           note("page.waitForSelector", selector, options);
-          gate("page.waitForSelector");
+          if ((wait = gate("page.waitForSelector"))) await wait;
         },
         async waitForTimeout(timeout: unknown) {
           note("page.waitForTimeout", timeout);
-          gate("page.waitForTimeout");
+          if ((wait = gate("page.waitForTimeout"))) await wait;
         },
         waitForEvent(event: string) {
           note("page.waitForEvent", event);
@@ -316,12 +350,12 @@ export function world(scenario: Scenario) {
       },
       async cookies(url: string) {
         note("context.cookies", url);
-        gate("context.cookies");
+        if ((wait = gate("context.cookies"))) await wait;
         return structuredClone(jar);
       },
       async addCookies(cookies: Record<string, unknown>[]) {
         note("context.addCookies", cookies.map(relative));
-        gate("context.addCookies");
+        if ((wait = gate("context.addCookies"))) await wait;
       },
       async routeWebSocket(pattern: string, handler: Handler) {
         note("context.routeWebSocket", pattern);
@@ -332,12 +366,12 @@ export function world(scenario: Scenario) {
       },
       async newPage() {
         note("context.newPage");
-        gate("newPage");
+        if ((wait = gate("newPage"))) await wait;
         return page().page;
       },
       async close() {
         note("context.close");
-        gate("context.close");
+        if ((wait = gate("context.close"))) await wait;
       },
     };
   }
@@ -350,7 +384,7 @@ export function world(scenario: Scenario) {
         const { Readable } = await import("node:stream");
         return Readable.from(
           (async function* () {
-            for (const chunk of spec.chunks) yield Buffer.from(chunk);
+            for (const chunk of spec.chunks) yield Buffer.from(chunk.repeat(spec.repeat ?? 1));
             if (spec.error !== undefined) throw new Error(spec.error);
           })(),
         );

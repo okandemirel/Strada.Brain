@@ -11,16 +11,18 @@ use sb_js::number::parse_int;
 use sb_log::logger::error_value;
 use sb_log::{Meta, MetaValue};
 use sb_rt::{Task, date_now, set_interval, start};
-use sb_security::security::browser_security::{
-    BrowserSecurityConfig, PublicTargetOptions, TargetUrl, assert_public_target,
-};
+use sb_security::security::browser_security::{BrowserSecurityConfig, PublicTargetOptions};
 
 use super::credentials::{OriginCredentials, VettedSlot, take_vetted_document};
 use super::error::{BrowserError, thrown};
 use super::fetch_body::normalize_url;
-use super::host::{Browser, BrowserContext, ContextOptions, Page, PolicyContext, PolicyPage};
+use super::host::{
+    Browser, BrowserContext, ContextOptions, Page, PolicyContext, PolicyPage, caught,
+};
 use super::js_value::{js_str, or_else};
-use super::policy::{NetworkPolicyOptions, POLICY_CONTEXT_SERVICE_WORKERS, install_network_policy};
+use super::policy::{
+    NetworkPolicyOptions, POLICY_CONTEXT_SERVICE_WORKERS, assert_public, install_network_policy,
+};
 use super::tool::{Inner, failed, meta};
 
 /// Idle time after which a session is closed, and how often that is looked at.
@@ -101,7 +103,7 @@ pub(super) async fn check_resolved_target(
         )));
     };
     let url = url.to_string_lossy();
-    match assert_public_target(TargetUrl::Text(&url), resolver_options(&inner)).await {
+    match start(assert_public(url, resolver_options(&inner))).await {
         Ok(_) => Ok(None),
         Err(error) => Ok(Some(failed(format!("URL validation failed: {error}")))),
     }
@@ -181,10 +183,10 @@ pub(super) async fn get_or_create_session(
     .await;
     if outcome.is_err() {
         if let Some(context) = context {
-            let _ = context.close().await;
+            caught(context.close()).await;
         }
         if let Some(browser) = browser {
-            let _ = browser.close().await;
+            caught(browser.close()).await;
         }
     }
     outcome

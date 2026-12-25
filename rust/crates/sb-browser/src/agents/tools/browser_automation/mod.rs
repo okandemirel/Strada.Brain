@@ -9,6 +9,8 @@ mod host;
 mod js_value;
 mod navigation;
 mod policy;
+#[cfg(test)]
+mod pure_tests;
 mod session;
 #[cfg(any(test, feature = "test-hooks"))]
 mod test_hooks;
