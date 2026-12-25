@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::Path;
 
+use sb_js::DepthGuard;
 use sb_js::{JsString, cmp16};
 use sb_log::node_fs;
 use sb_rt::common::rename::FsError;
@@ -115,14 +116,13 @@ fn record_foreign(
     abs: &str,
     rel: &str,
     tamper: &mut Vec<String>,
+    depth: &mut DepthGuard,
 ) -> Result<(), AcceptanceFilesError> {
     if lstat_of(abs).is_some_and(|s| s.is_dir()) {
         for name in sorted_names(abs).map_err(|e| fs_error(&e, "scandir", abs))? {
-            record_foreign(
-                &sb_js::path::join(&[abs, &name]),
-                &format!("{rel}/{name}"),
-                tamper,
-            )?;
+            let child = sb_js::path::join(&[abs, &name]);
+            let child_rel = format!("{rel}/{name}");
+            depth.enter(|deeper| record_foreign(&child, &child_rel, tamper, deeper))??;
         }
     } else if !is_meta(rel) {
         tamper.push(rel.to_owned());
@@ -169,7 +169,7 @@ fn sync_acceptance(
             continue;
         };
         if stat.is_dir() {
-            record_foreign(&abs, &rel, &mut tamper)?;
+            record_foreign(&abs, &rel, &mut tamper, &mut DepthGuard::new(4096))?;
             rm_recursive(&abs)?;
             deleted.push(rel);
         } else if !files.iter().any(|(path, _)| *path == rel) {
