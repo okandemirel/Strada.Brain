@@ -96,9 +96,7 @@ pub struct VaultWatcherOptions {
 
 /// `defaultPollIntervalMs`: zero, which is native events, unless the variable says otherwise.
 fn default_poll_interval_ms() -> f64 {
-    let raw = std::env::var_os("VAULT_WATCH_POLL_INTERVAL_MS")
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let raw = poll_interval_variable();
     if raw.is_empty() {
         return 0.0;
     }
@@ -125,6 +123,27 @@ fn math_min(a: f64, b: f64) -> f64 {
     } else {
         a.min(b)
     }
+}
+
+fn poll_interval_variable() -> String {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(value) = POLL_VARIABLE.with_borrow(Clone::clone) {
+        return value;
+    }
+    std::env::var_os("VAULT_WATCH_POLL_INTERVAL_MS")
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static POLL_VARIABLE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Stands in for `VAULT_WATCH_POLL_INTERVAL_MS` on this thread; empty is unset.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_poll_variable(value: Option<&str>) {
+    POLL_VARIABLE.set(value.map(str::to_owned));
 }
 
 struct Inner {

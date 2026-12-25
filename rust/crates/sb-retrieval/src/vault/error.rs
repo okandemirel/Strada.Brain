@@ -43,6 +43,8 @@ impl VaultError {
     /// `error.name`.
     pub fn name(&self) -> &'static str {
         match self {
+            // Node's own argument check throws a `TypeError`.
+            VaultError::Fs { code, .. } if code == "ERR_INVALID_ARG_VALUE" => "TypeError",
             VaultError::Failed(_) | VaultError::Fs { .. } => "Error",
             VaultError::Db(e) => e.name(),
         }
