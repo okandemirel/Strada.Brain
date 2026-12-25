@@ -18,6 +18,8 @@ sb-log.workspace = true
 sb-contracts.workspace = true
 sb-sqlite = { path = "../sb-sqlite" }
 sb-retrieval = { path = "../sb-retrieval" }
+sb-budget = { path = "../sb-budget" }
+sb-security.workspace = true
 
 getrandom.workspace = true
 # `Math.log` is fdlibm in the original's engine; `f64::ln` is the platform's.
