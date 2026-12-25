@@ -1122,12 +1122,18 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "getrandom 0.3.4",
+ "libc",
+ "sb-config",
  "sb-contracts",
  "sb-grammars",
  "sb-js",
  "sb-log",
+ "sb-proc",
  "sb-replay",
  "sb-rt",
+ "sb-sqlite",
+ "sb-values",
+ "sha2",
  "thiserror",
  "tree-sitter",
 ]
