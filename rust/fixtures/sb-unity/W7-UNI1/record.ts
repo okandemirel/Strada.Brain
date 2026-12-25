@@ -43,6 +43,10 @@ const sha = (text: string) => createHash("sha256").update(Buffer.from(text, "utf
 let caseNo = 0;
 const next = (label: string) => `${label} #${caseNo++}`;
 
+// A rejected `Promise.all` leaves folders still being made, and the logger's file stream holds
+// entries back until the event loop turns: both are waited out before looking.
+const settle = () => new Promise((done) => setTimeout(done, 20));
+
 // ---- worlds ----------------------------------------------------------------------------------------
 const CORE = "Packages/Submodules/Strada.Core";
 type Step =
@@ -149,8 +153,7 @@ async function tool(label: string, kind: Kind, world: Step[], input: unknown, re
     outcome = { err: { name: (error as Error).name, message: (error as Error).message } };
   }
   unregister();
-  // A rejected `Promise.all` leaves the other folders still being made: let them land.
-  await new Promise((done) => setTimeout(done, 20));
+  await settle();
   const seenBy = { calls, logs: takeLog(), tree: tree(root) };
   record.case(name, "tool", { kind, world, input: input as never, readOnly, fail }, () => mask({ ...outcome, ...seenBy }, root));
   rmSync(root, { recursive: true, force: true });
@@ -610,6 +613,7 @@ async function analyze(label: string, text: string, provider: { reply?: string; 
   takeLog();
   const name = next(label);
   const outcome = await new StyleAnalysis(made as never, option === null ? {} : { streamingEnabled: option }).analyze(text);
+  await settle();
   const logs = takeLog();
   record.case(name, "analyze", { text, provider, option }, () => ({ outcome, calls, logs }));
 }
