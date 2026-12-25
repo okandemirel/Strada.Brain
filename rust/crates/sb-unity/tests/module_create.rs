@@ -211,3 +211,19 @@ fn creates_correct_directory_structure() {
     assert!(!dirs.iter().any(|d| d.ends_with("Mediators")));
     assert!(has("Scripts/Interfaces"));
 }
+
+#[test]
+fn test_assemblies_name_a_kept_assembly_as_its_file_spells_it() {
+    let root = project();
+    common::put(
+        &root.path(),
+        &format!("{MODULE}/Own.asmdef"),
+        r#"{"name":"Own\ud800"}"#,
+    );
+    let result = run(&root, r#"{"name":"Combat"}"#);
+    assert_ne!(result.is_error, Some(true), "{}", content(&result));
+    // On disk a lone surrogate in a file name is U+FFFD; in JSON text it stays an escape.
+    let text = written(&root, "Tests/Runtime/Own\u{fffd}.Tests.asmdef");
+    assert!(text.contains(r#""name": "Own\ud800.Tests""#), "{text}");
+    assert!(text.contains(r#""Own\ud800","#), "{text}");
+}

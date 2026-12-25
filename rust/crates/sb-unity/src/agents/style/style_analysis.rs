@@ -13,9 +13,7 @@ use sb_js::{JsError, JsString, to_lower_case};
 use sb_log::get_logger_safe;
 use sb_log::logger::Meta;
 use sb_values::agents::leaked_reasoning::strip_leaked_reasoning;
-use sb_values::campaign::campaign_planner::{
-    GDD_AUDIT_FULL_CHARS, extract_json_object, window_gdd,
-};
+use sb_values::campaign::campaign_planner::{GDD_AUDIT_FULL_CHARS, first_json_object, window_gdd};
 
 use super::style_profile::{
     DEFAULT_OUTLINE_COLOR, Outline, Proportions, StyleProfile, family_defaults,
@@ -278,7 +276,7 @@ impl StyleAnalysis {
         let found = if answer.reasoning_only {
             None
         } else {
-            extract_json_object(&answer.text)
+            first_json_object(&answer.text)
         };
         let Some(found) = found.filter(|t| !t.is_empty()) else {
             return Ok(None);

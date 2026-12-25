@@ -24,7 +24,7 @@ namespaces.rs (the parts of STRADA_API the tools read), texts/ (descriptions and
 byte for byte from a recording). The .cs.txt test data was written by running the two fixture
 modules, not copied by hand.
 
-No lower crate was changed.
+One lower crate was changed: sb-values has first_json_object split out of extract_json_object.
 
 ## Left out or folded
 
@@ -32,8 +32,8 @@ No lower crate was changed.
   `grep -rnwE "readDeclaredModuleFolders|declarationPathFor" src scripts` finds their
   definitions and tests only. The tests that used them call read_module_layout.
 - The JSON-object scan of style-analysis.ts extractJsonObject is the planner's one in
-  sb-values, which also strips leaked reasoning. All recorded cases are equal with it, and two
-  million random reply texts gave no difference after style's own strip.
+  sb-values, first_json_object: the scan alone, since the reply has been stripped of leaked
+  reasoning once already.
 
 ## Await points
 
@@ -61,6 +61,10 @@ between them.
   parse depth (700), chain length (4000) and evaluation depth (20000) and reports the engine's
   message there; the exact size at which the original fails depends on the machine.
   STEP_BUDGET and DEPTH_LIMIT are the original's.
+  With Node 26 on Linux the port refuses some shapes earlier than the original does: from 700
+  levels of blocks, generics, lambdas, conditionals and the like, or 4000 links in one chain.
+- A file path holding a lone surrogate reaches the code index with U+FFFD in its place: the
+  lower crates take paths as Rust strings. The file on disk is the same.
 - A template error carries its message only; the replay test names RangeError and TypeError
   from the message where the original threw one.
 
@@ -71,6 +75,12 @@ between them.
   no port change was needed for it). The recorder waits for the event loop before reading
   files or the log. The report's wall-clock stamp is masked on both sides.
 - The counterpart of every original test: rust/fixtures/sb-unity/W7-UNI1/ported-tests.txt.
+
+## Independent check
+
+A second reader compared all ten originals on inputs of its own and repaired two differences,
+each with a test: style read its reply with the leaked reasoning removed twice, and a lone
+surrogate in a kept assembly's name was lost.
 
 ## Not done
 

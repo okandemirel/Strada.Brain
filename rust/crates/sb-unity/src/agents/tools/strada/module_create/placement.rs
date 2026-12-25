@@ -72,10 +72,10 @@ impl Placement {
         &mut self,
         existing: &ModuleSources,
         folder: &str,
-        file_name: &str,
-        assembly_name: &str,
+        file_name: &JsString,
+        assembly_name: &JsString,
         content: String,
-    ) -> Result<String, AppError> {
+    ) -> Result<JsString, AppError> {
         let segments: Vec<&str> = folder.split('/').filter(|s| !s.is_empty()).collect();
         let owners: Vec<String> = if segments.is_empty() {
             vec![String::new()]
@@ -92,22 +92,19 @@ impl Placement {
                 existing
                     .assemblies
                     .iter()
-                    .find(|a| a.name.as_deref() == Some(assembly_name))
+                    .find(|a| a.name.as_ref() == Some(assembly_name))
             });
         if let Some(owning) = owning {
             self.keep(&owning.rel);
-            return Ok(owning
-                .name
-                .clone()
-                .unwrap_or_else(|| assembly_name.to_owned()));
+            return Ok(owning.name.clone().unwrap_or_else(|| assembly_name.clone()));
         }
         let rel = if folder.is_empty() {
-            file_name.to_owned()
+            file_name.clone()
         } else {
-            format!("{folder}/{file_name}")
+            text(&[&js(folder), &js("/"), file_name])
         };
-        self.place(js(rel), content).await?;
-        Ok(assembly_name.to_owned())
+        self.place(rel, content).await?;
+        Ok(assembly_name.clone())
     }
 }
 

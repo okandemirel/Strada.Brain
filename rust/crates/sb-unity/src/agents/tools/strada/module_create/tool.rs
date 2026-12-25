@@ -335,9 +335,9 @@ async fn create(
     let mut place = Placement::new(project.clone(), full_base, request.module_path.clone());
 
     // 1. Assembly definition.
-    let assembly_name = format!("Game.Modules.{name}");
+    let assembly_name = js(format!("Game.Modules.{name}"));
     let content = asmdef(vec![
-        ("name", Value::from(assembly_name.as_str())),
+        ("name", Value::String(assembly_name.clone())),
         ("rootNamespace", Value::from(namespace)),
         (
             "references",
@@ -357,7 +357,7 @@ async fn create(
         .place_assembly(
             &existing,
             "",
-            &format!("{name}.asmdef"),
+            &js(format!("{name}.asmdef")),
             &assembly_name,
             content,
         )
@@ -369,20 +369,20 @@ async fn create(
             ("Runtime", "Tests", false),
             ("Editor", "Editor.Tests", true),
         ] {
-            let test_assembly = format!("{module_assembly}.{suffix}");
+            let test_assembly = text(&[&module_assembly, &js("."), &js(suffix)]);
             let content = asmdef(vec![
-                ("name", Value::from(test_assembly.as_str())),
+                ("name", Value::String(test_assembly.clone())),
                 (
                     "rootNamespace",
                     Value::from(format!("{namespace}.Tests").as_str()),
                 ),
                 (
                     "references",
-                    strings(&[
-                        &module_assembly,
-                        &assembly_reference("core")?,
-                        "UnityEngine.TestRunner",
-                        "UnityEditor.TestRunner",
+                    Value::Array(vec![
+                        Value::String(module_assembly.clone()),
+                        Value::from(assembly_reference("core")?.as_str()),
+                        Value::from("UnityEngine.TestRunner"),
+                        Value::from("UnityEditor.TestRunner"),
                     ]),
                 ),
                 (
@@ -400,7 +400,7 @@ async fn create(
                 .place_assembly(
                     &existing,
                     &format!("Tests/{dir}"),
-                    &format!("{test_assembly}.asmdef"),
+                    &text(&[&test_assembly, &js(".asmdef")]),
                     &test_assembly,
                     content,
                 )

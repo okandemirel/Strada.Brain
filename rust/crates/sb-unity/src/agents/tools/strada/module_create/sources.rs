@@ -5,7 +5,7 @@ use std::future::ready;
 use sb_contracts::AppError;
 use sb_js::dir::{Kind, read_dir_recursive};
 use sb_js::json::{self, Value};
-use sb_js::{Regex, cmp16, path};
+use sb_js::{JsString, Regex, cmp16, path};
 
 use super::super::input::thrown;
 
@@ -13,7 +13,7 @@ use super::super::input::thrown;
 pub(super) struct Assembly {
     pub(super) rel: String,
     /// `None` when unreadable, or when it declares no name.
-    pub(super) name: Option<String>,
+    pub(super) name: Option<JsString>,
 }
 
 #[derive(Clone)]
@@ -76,7 +76,7 @@ pub(super) async fn read_module_sources(module_root: String) -> Result<ModuleSou
             let name = json::parse(&read(&module_root, rel).await)
                 .ok()
                 .and_then(|parsed| match parsed.get("name") {
-                    Some(Value::String(name)) => Some(name.to_string_lossy()),
+                    Some(Value::String(name)) => Some(name.clone()),
                     _ => None,
                 });
             assemblies.push(Assembly {

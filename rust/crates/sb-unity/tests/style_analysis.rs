@@ -150,3 +150,16 @@ fn with_streaming_disabled_analyzes_through_chat() {
     assert_eq!(provider.chats.get(), 1);
     assert_eq!(provider.streams.get(), 0);
 }
+
+#[test]
+fn removes_thinking_once_and_reads_what_that_leaves() {
+    // Taking the inner block out puts a new pair of tags together; the text between them stays.
+    let reply = format!(
+        "Answer: <rea<think></think>soning>{}</reasoning>{}",
+        profile("realistic", "pbr-realistic"),
+        profile("pixel", "flat")
+    );
+    let found = analyze(replying(reply), None);
+    assert_eq!(found.source, Source::Llm);
+    assert_eq!(found.profile.family, "realistic");
+}
