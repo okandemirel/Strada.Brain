@@ -592,9 +592,13 @@ fn stats_value(stats: &UnifiedMemoryStats) -> Value {
 const MEMORIES: &str = "SELECT id, key, value, metadata, hex(embedding), created_at, updated_at FROM memories ORDER BY rowid";
 
 fn dump(db: &Db, dir: &str) -> Value {
+    table(db, dir, MEMORIES)
+}
+
+fn table(db: &Db, dir: &str, sql: &'static str) -> Value {
     let handle = db.open(&format!("{dir}/memory.db")).unwrap();
     let rows = db
-        .with(&handle, |c| sb_sqlite::all(c, MEMORIES, &[]))
+        .with(&handle, move |c| sb_sqlite::all(c, sql, &[]))
         .unwrap();
     db.close(&handle).unwrap();
     arr(rows
@@ -866,6 +870,12 @@ async fn memory_world(world: Value, mask_clock: f64) -> Value {
                 Ok(Value::Null)
             }
             "dump" => Ok(dump(&db, &dir)),
+            "seed" => {
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::copy(fixtures().join("db/memory.db"), format!("{dir}/memory.db")).unwrap();
+                Ok(Value::Null)
+            }
+            "patterns" => Ok(table(&db, &dir, "SELECT * FROM patterns")),
             other => panic!("no op {other}"),
         };
         sb_rt::set_immediate().await;

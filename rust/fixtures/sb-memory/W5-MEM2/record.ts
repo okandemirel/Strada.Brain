@@ -4,12 +4,14 @@
 //        rust/fixtures/sb-memory/W5-MEM2/cases.json
 //
 // SB_SEED draws other inputs (heldout.json is recorded with SB_SEED=5903).
-import { mkdtempSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { createLogger } from "../../../../src/utils/logger.js";
 import { AgentDBMemory } from "../../../../src/memory/unified/agentdb-memory.js";
+import { MEMORY_SCHEMA_SQL } from "../../../../src/memory/unified/agentdb-sqlite.js";
 import { decaySweep } from "../../../../src/memory/unified/agentdb-tiering.js";
 import { HNSWVectorStore, _simulateMissingHnswForTests } from "../../../../src/rag/hnsw/hnsw-vector-store.js";
 import { SessionSummarizer } from "../../../../src/memory/unified/session-summarizer.js";
@@ -206,6 +208,19 @@ async function run(world: any): Promise<unknown> {
         case "decay_stats": value = memory.getDecayStats(); break;
         case "advance": clock += args[0]; break;
         case "dump": value = dump(world); break;
+        case "seed":
+          mkdirSync(world.dir, { recursive: true });
+          copyFileSync(DB, join(world.dir, "memory.db"));
+          break;
+        case "patterns": {
+          const db = new Database(join(world.dir, "memory.db"), { readonly: true });
+          try {
+            value = db.prepare("SELECT * FROM patterns").all().map((r: any) => Object.values(r));
+          } finally {
+            db.close();
+          }
+          break;
+        }
         default: throw new Error(`no op ${op}`);
       }
       outcome = [op, "ok", value ?? null];
@@ -337,6 +352,59 @@ async function summarize(input: any): Promise<unknown> {
     outcome = ["err", thrown(e)];
   }
   return mask([...calls, ...logged.filter((l: any) => l[2].startsWith("[Session")), outcome]);
+}
+
+// --- a database Node wrote -------------------------------------------------------------------
+// Written once (the seed-1 run) and committed; both sides open a copy. Its times are old on both
+// sides, so they pass through unmasked.
+const FILE = 1_400_000_000_000;
+const DB = join(dirname(fileURLToPath(import.meta.url)), "db", "memory.db");
+
+async function writeDatabase(): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "w-db-"));
+  clock = FILE;
+  memory = new AgentDBMemory(configOf({ dir, config: { dimensions: 8, max: [100, 100, 100], autoTiering: false, ttl: 86_400_000, provider: true, providerId: "fake" } }) as any);
+  unwrap(await memory.initialize());
+  const made: string[] = [];
+  const rows: [string, string, string, number][] = [
+    ["note", "alpha bravo cargo", "persistent", 0.8],
+    ["conversation", "delta echo fixture", "ephemeral", 0.6],
+    ["error", "garnet harbor index", "working", 0.4],
+    ["insight", "juniper kettle lantern", "ephemeral", 0.9],
+    ["task", "alpha echo index \ud83d\ude00", "working", 0.5],
+  ];
+  for (const [type, content, tier, importanceScore] of rows) {
+    const entry = unwrap(await memory.storeEntry({ type, content, tier, importanceScore, importance: "medium", tags: ["seed"], archived: false, metadata: { from: "seed" }, chatId: "chat-a" }));
+    made.push(entry.id);
+    clock += 1000;
+  }
+  // A row promoted to persistent keeps where it came from.
+  unwrap(await memory.promoteEntry(made[1], "persistent"));
+  // Rows that have decayed once.
+  memory.setDecayConfig(structuredClone(DECAY));
+  clock += 3 * 86_400_000;
+  decaySweep(memory.getTieringCtx());
+  unwrap(await memory.shutdown());
+  const db = new Database(join(dir, "memory.db"));
+  db.exec(MEMORY_SCHEMA_SQL);
+  // A row that lost its vector, one written before provenance existed, and the old patterns table.
+  db.prepare("UPDATE memories SET embedding = NULL WHERE id = ?").run(made[2]);
+  db.prepare("UPDATE memories SET value = json_remove(value, '$.embeddingProvenance') WHERE id = ?").run(made[3]);
+  db.prepare("INSERT INTO patterns VALUES (?, ?, ?, ?, ?)").run("p1", "k", "{}", 0.5, FILE);
+  db.pragma("journal_mode = DELETE");
+  db.close();
+  mkdirSync(dirname(DB), { recursive: true });
+  rmSync(DB, { force: true });
+  copyFileSync(join(dir, "memory.db"), DB);
+}
+
+if (SEED === 1) await writeDatabase();
+for (const provider of [true, false]) {
+  world(`a database written by Node, provider ${provider}`, { provider }, [["seed"], ["init"], ["stats"], ["health"], ["awaiting"],
+    ["semantic", "alpha echo", {}], ["retrieve", "harbor index", { mode: "text" }], ["hybrid", "juniper lantern", {}],
+    ["tier", "persistent", null], ["decay_stats"], ["decay_config", DECAY], ["decay"], ["decay_stats"], ["dump"],
+    ["sweep", 1, 7], ["cleanup"], ["reembed", 2], ["awaiting"], ["dump"], ["shutdown"], ["reopen"], ["stats"],
+    ["semantic", "alpha echo", {}], ["dump"], ["patterns"]]);
 }
 
 for (const [name, input] of worlds) {
