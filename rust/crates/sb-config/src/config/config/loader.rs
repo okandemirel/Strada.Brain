@@ -83,6 +83,15 @@ pub fn load_dotenv_overlay(env: &mut Env, module_dir: Option<String>) {
         module_dir,
         ..RuntimePathOptions::default()
     });
+    if env.get("DOTENV_KEY").is_some_and(|key| !key.is_empty())
+        && std::fs::metadata(format!("{path}.vault")).is_err()
+    {
+        let _ = writeln!(
+            std::io::stdout(),
+            "[dotenv@16.6.1][WARN] You set DOTENV_KEY but you are missing a .env.vault file at \
+             null. Did you forget to build it?"
+        );
+    }
     let Ok(bytes) = std::fs::read(path) else {
         return;
     };
@@ -116,13 +125,21 @@ pub fn process_host() -> Host {
     for (key, value) in file {
         env.entry(key.clone()).or_insert_with(|| value.clone());
     }
-    let home_dir = runtime_paths::home_dir();
+    // Node reads the home and the zone from the environment the `.env` was laid under.
+    let home_dir = file
+        .get("HOME")
+        .cloned()
+        .unwrap_or_else(runtime_paths::home_dir);
+    let time_zone = match file.get("TZ") {
+        Some(tz) => sb_js::date::host_zone(Some(tz)).id,
+        None => sb_js::date::system_zone().0.map(str::to_owned),
+    };
     Host {
         env,
         cwd: runtime_paths::safe_current_working_directory(&home_dir),
         home_dir,
         platform: Platform::current(),
-        time_zone: sb_js::date::system_zone().0.map(str::to_owned),
+        time_zone,
         warnings: Rc::new(|line| {
             // A closed stderr loses the warning, as it does in Node.
             let _ = writeln!(std::io::stderr(), "{line}");

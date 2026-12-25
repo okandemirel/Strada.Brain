@@ -663,7 +663,11 @@ impl Config {
                     ("timeoutMs", n(t.timeout_ms)),
                     ("maxIterations", n(t.max_iterations)),
                 ]);
-                spread(&mut out, "systemPrompt", t.system_prompt.as_deref().map(s));
+                spread(
+                    &mut out,
+                    "systemPrompt",
+                    t.system_prompt.clone().map(Value::String),
+                );
                 out
             })
             .collect();

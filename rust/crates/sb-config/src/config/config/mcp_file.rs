@@ -30,6 +30,16 @@ fn read_text(path: &str, host: &Host) -> Result<String, String> {
 fn keep(entries: Vec<Value>, path: &str, host: &Host) -> Result<Vec<Value>, JsError> {
     let mut good = Vec::new();
     for entry in entries {
+        // The length check reads the `length` an object has, and a text it cannot make throws.
+        for field in ["name", "command"] {
+            if let Some(length) = entry
+                .get(field)
+                .and_then(Value::as_object)
+                .and_then(|o| o.get("length"))
+            {
+                template_string(length, &mut DepthGuard::new(NAME_DEPTH))?;
+            }
+        }
         let issues = match mcp_server_schema().safe_parse(entry.clone()) {
             Ok(_) => {
                 good.push(entry);

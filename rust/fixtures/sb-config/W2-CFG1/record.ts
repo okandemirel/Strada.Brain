@@ -13,6 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -76,6 +77,7 @@ function layout(files: Files): void {
     const full = join(root, path);
     mkdirSync(dirname(full), { recursive: true });
     if (content === "<dir>") mkdirSync(full, { recursive: true });
+    else if (content === "<pipe>") spawnSync("mkfifo", [full]);
     else if (content.startsWith("-> ")) symlinkSync(content.slice(3), full);
     else writeFileSync(full, content);
   }
@@ -298,11 +300,10 @@ const VALUES = [
 const usable = new Map<string, string[]>();
 const SKIP = new Set(["UNITY_PROJECT_PATH", "MCP_CONFIG_PATH", "STRADA_HOME", "MEMORY_DB_PATH", "STRADA_LAUNCH_CWD"]);
 layout({});
-for (const name of NAMES) {
-  if (SKIP.has(name)) continue;
-  rec.case(`sweep ${name}`, "sweep", { env: BASE, name, values: VALUES }, () => {
+function sweep(name: string, values: string[], kind = "sweep"): void {
+  rec.case(`${kind} ${name}`, "sweep", { env: BASE, name, values }, () => {
     const groups = new Map<string, { outcome: unknown; at: number[] }>();
-    VALUES.forEach((value, at) => {
+    values.forEach((value, at) => {
       const outcome = load({ ...BASE, [name]: value });
       if (!("error" in outcome)) usable.set(name, [...(usable.get(name) ?? []), value]);
       const key = JSON.stringify(outcome, (_k, v) => (v === undefined ? "\u0000undefined" : v));
@@ -313,6 +314,7 @@ for (const name of NAMES) {
     return [...groups.values()];
   });
 }
+for (const name of NAMES) if (!SKIP.has(name)) sweep(name, VALUES);
 
 // ── Random environments ─────────────────────────────────────────────────────
 function draw(valid: boolean): Record<string, string> {
@@ -420,6 +422,104 @@ for (const [name, path, files] of PROJECT.concat([["empty", "", {}], ["root", "/
   layout(files);
   rec.case(`validate project ${name}`, "projectPath", { path, files }, () =>
     unfill(validateProjectPath(fill(path))));
+}
+
+// ── Links and `..` in paths ─────────────────────────────────────────────────
+const LINKS: Files = {
+  link: "-> deep/er",
+  chain: "-> link/../project",
+  "deep/er/x": "",
+  "deep/project/x": "",
+  "deep/m.json": JSON.stringify([good]),
+  "deep/broken.json": "{oops",
+  "work/rel": "-> ../deep/er",
+  "m.json": "{broken",
+  pipe: "<pipe>",
+  "to-pipe": "-> pipe",
+};
+for (const path of ["<tmp>/link/../m.json", "<tmp>/link/../broken.json", "rel/../m.json", "../m.json"]) {
+  loadCase(`mcp beside a link ${path}`, { MCP_CONFIG_PATH: path }, LINKS);
+}
+for (const path of ["<tmp>/link/../project", "<tmp>/link/../../project", "rel/../project", "<tmp>/chain", "<tmp>/link/../m.json", "<tmp>/link/.//..//nope", "<tmp>/nope/../project", "<tmp>/afile/../project", "<tmp>/to-pipe", "<tmp>/to-pipe/x", "//nope-w2cfg1", "/../nope-w2cfg1", "/..//nope-w2cfg1/.."]) {
+  layout(LINKS);
+  rec.case(`validate project ${path}`, "projectPath", { path, files: LINKS }, () => unfill(validateProjectPath(fill(path))));
+}
+
+// ── Text in JSON ────────────────────────────────────────────────────────────
+loadCase("delegation prompt with half a pair", { DELEGATION_TYPES: `[{"name":"a","tier":"local","timeoutMs":5e3,"maxIterations":1,"systemPrompt":"x\\udc00\\u0000"}]` });
+loadCase("delegation keys twice", { DELEGATION_TYPES: `[{"name":"Bad","name":"\\u0061","tier":"local","timeoutMs":5000.0,"maxIterations":1,"__proto__":{"systemPrompt":"p"}}]` });
+for (const [name, content] of [
+  ["half a pair", `[{"name":"x\\ud800","command":"\\udc00","args":["\\ud83d"],"env":{"\\udc00":"\\ud800"}}]`],
+  ["proto keys", `{"mcpServers":{"__proto__":{"command":"c"},"a":{"command":"c","__proto__":{"name":"p"},"constructor":1},"b":{"__proto__":{"command":"c"}}}}`],
+  ["timeouts", JSON.stringify([null, true, false, "", " 7 ", "0x10", "1e3", "1.5", [5], [], {}, 1e21, 9007199254740992].map((v, i) => ({ ...good, name: `t${i}`, startupTimeoutMs: v })))],
+  ["switches", JSON.stringify(["", " YES ", "\u00a0Off", "maybe", 1, null, "on\u0085"].flatMap((v, i) => [{ ...good, name: `e${i}`, enabled: v }, { ...good, name: `d${i}`, disabled: v }]))],
+  ["a length that is no number", JSON.stringify([5, { ...good, name: { length: 3 } }, { ...good, command: { length: { toString: 1 } } }, good])],
+  ["escapes in the wrong place", `[{"name":"a","command":"c\\x"}]`],
+  ["a control character", `[{"name":"a\tb"}]`],
+  ["bytes after the end", `[] \u00a0`],
+] as [string, string][]) {
+  loadCase(`mcp ${name}`, { MCP_CONFIG_PATH: "<tmp>/m.json" }, { "m.json": content });
+}
+
+// ── Odd text for one setting of each kind ───────────────────────────────────
+const ODD = [
+  "\u0085true", "\ufefftrue\u00a0", "ｔｒｕｅ", "\u212a", "ON\u2028", "\u200btrue", "Off\u000b\f", "٣", "１２", "+5", "-0", "5.", "0b11",
+  "\u00a012", "\u008512", "Infinityx", "123456789012345678901234567890", ".9e0", "0.99999999999999999", "1e", ",,a,, b ,",
+  "9007199254740991,9007199254740992", "a\u00a0,\u2003b", "1.9,-2,+3", "a:b:c", "a :b", "a:\u200b", "a:b\u0085c", "claude:m\u2028n",
+  "a\nb", "x".repeat(39) + "\u{1F600}y", "y".repeat(19) + "\u{1F600}", "\"\\\b\f\u007f\u2028", "HTTP://A.b", " https://a/ ",
+  "https://ex\u00e4mple.com", "https://a:99999", "git@github.com:a/b.git", "file:x", "https:///a", "http://1.2.3.256", "\u0001https://x",
+  "0.0.0.0\u00a0", "::ffff:1.2.3.4", "1::2::3", "01.2.3.4", "a..b.", "a_b", "FE80::A", "europe/istanbul", "Etc/GMT+15", "+03:00",
+  "+24:00", "\u221203:00", "EST", "Asia/Calcutta", "Europe/\u0130stanbul", "Factory", " [1,2,3,4,\"5\"]", "[1e400,1,1,1,1]",
+  "{\"length\":5}", "\"abcde\"", "[1,2,3,4,5,]",
+];
+for (const name of [
+  "READ_ONLY_MODE", "DASHBOARD_PORT", "CONSENSUS_THRESHOLD", "RATE_LIMIT_DAILY_BUDGET_USD", "ALLOWED_TELEGRAM_USER_IDS",
+  "ALLOWED_DISCORD_USER_IDS", "STRADA_CORE_REPO_URL", "STRADA_DAEMON_TIMEZONE", "BIND_HOST", "CAMPAIGN_ACCEPTANCE_WRITER",
+  "CAMPAIGN_SCOPE_GATE", "MODEL_SELECTION", "MODEL_PINS", "MODEL_EXCLUDE", "MODEL_PRICE_CEILING", "MODEL_PROBES_PER_DAY",
+  "STRADA_CONFIDENCE_WEIGHTS", "STRADA_NOTIFY_LOW", "MEMORY_DECAY_EXEMPT_DOMAINS",
+]) sweep(name, ODD, "odd text");
+
+// ── The `.env`, read by a process of its own at import ──────────────────────
+const PROBE = `
+const { loadConfigSafe, resolveMcpConfigPath } = await import(${JSON.stringify(new URL("../../../../src/config/config.ts", import.meta.url).href)});
+const loaded = loadConfigSafe();
+const c = loaded.value;
+console.log("probe:" + JSON.stringify(c === undefined ? { error: loaded.error } : {
+  zone: c.quietHours.timezone ?? null, agentName: c.agentName, logFile: c.logFile, chain: c.providerChain ?? null,
+  dbPath: c.memory.dbPath, mcpPath: resolveMcpConfigPath(process.env), servers: c.mcpServers.map((s) => s.name),
+}));`;
+const START = { TZ: "UTC", STRADA_SOURCE_CHECKOUT: "true", STRADA_INSTALL_ROOT: "<tmp>/app", ANTHROPIC_API_KEY: "test-key", UNITY_PROJECT_PATH: "<tmp>/project" };
+for (const [name, env, files] of [
+  ["none", {}, {}],
+  ["is a folder", {}, { "app/.env": "<dir>" }],
+  ["under the home", { STRADA_SOURCE_CHECKOUT: "0" }, { "home/.strada/.env": "STRADA_AGENT_NAME=home", "app/.env": "STRADA_AGENT_NAME=app" }],
+  ["forms", {}, { "app/.env": "\ufeffexport STRADA_AGENT_NAME: yam  \rPROVIDER_CHAIN = 'a # b' # c\r\nLOG_FILE=\"a\\nb\\\\tc\"\n__proto__=1\nSTRADA_AGENT_NAME=\u00a0last\u00a0#x" }],
+  ["under the environment", { STRADA_AGENT_NAME: "", LOG_FILE: "own" }, { "app/.env": "STRADA_AGENT_NAME=file\nLOG_FILE=file\nPROVIDER_CHAIN=claude" }],
+  ["half quoted", {}, { "app/.env": "STRADA_AGENT_NAME=\"a\nLOG_FILE='b\"\nPROVIDER_CHAIN=`c\nd`\nSYSTEM_PRESET=nope" }],
+  ["zone", { TZ: null }, { "app/.env": "TZ=Asia/Calcutta" }],
+  ["zone with a colon", { TZ: null }, { "app/.env": "TZ=:Europe/Paris" }],
+  ["empty zone", { TZ: null }, { "app/.env": "TZ=" }],
+  ["unknown zone", { TZ: null }, { "app/.env": "TZ=nope/zone" }],
+  ["zone under the environment", { TZ: "Asia/Tokyo" }, { "app/.env": "TZ=Europe/Paris" }],
+  ["home", { HOME: null }, { "app/.env": "HOME=<tmp>/other", "other/.strada/mcp.json": JSON.stringify([good]) }],
+  ["vault key", { DOTENV_KEY: "k" }, { "app/.env": "STRADA_AGENT_NAME=file" }],
+  ["empty vault key", { DOTENV_KEY: "" }, { "app/.env": "STRADA_AGENT_NAME=file" }],
+] as [string, Record<string, string | null>, Files][]) {
+  layout(files);
+  if (files["app/.env"]?.includes("<tmp>")) writeFileSync(join(root, "app/.env"), fill(files["app/.env"]!));
+  const input = { env: { ...START, HOME: "<tmp>/home", ...env }, files };
+  rec.case(`dotenv ${name}`, "dotenv", input, () => {
+    const set = Object.fromEntries(Object.entries(fill(input.env)).filter(([, v]) => v !== null)) as Record<string, string>;
+    const ran = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", PROBE], {
+      cwd: join(root, "work"),
+      env: { PATH: process.env["PATH"]!, NODE_OPTIONS: process.env["NODE_OPTIONS"] ?? "", ...set },
+      encoding: "utf8",
+    });
+    const lines = ran.stdout.trimEnd().split("\n");
+    const said = lines.pop() ?? "";
+    if (!said.startsWith("probe:")) throw new Error(`the probe failed: ${ran.stderr}`);
+    return unfill({ stdout: lines, ...JSON.parse(said.slice(6)) });
+  });
 }
 
 process.chdir(tmpdir());

@@ -1,5 +1,6 @@
 //! Where things are: the stores, `mcp.json` and the Unity project.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 
@@ -29,22 +30,19 @@ fn strada_home(env: &Env, host: &Host) -> String {
     runtime_paths::resolve_strada_home(env, &host.home_dir, &launch_cwd, host.platform)
 }
 
-/// A path as the file system calls of this process read it.
+/// A path as the file system calls of this process read it: `..` stays, so that it leaves the
+/// folder a link leads to.
 pub(super) fn absolute(p: &str, host: &Host) -> String {
-    path::resolve(&[&host.cwd, p], || host.cwd.clone())
+    if path::is_absolute(p) {
+        p.to_owned()
+    } else {
+        format!("{}/{p}", host.cwd)
+    }
 }
 
 /// `existsSync(p)`.
 pub(super) fn exists(p: &str, host: &Host) -> bool {
-    if p.is_empty() {
-        return false;
-    }
-    let p = if path::is_absolute(p) {
-        p.to_owned()
-    } else {
-        format!("{}/{p}", host.cwd)
-    };
-    fs::metadata(p).is_ok()
+    !p.is_empty() && fs::metadata(absolute(p, host)).is_ok()
 }
 
 /// Where the databases live: a named path, else `.strada-memory` under an explicit
@@ -106,39 +104,67 @@ fn failed(e: &io::Error, syscall: &str, path: &str) -> String {
     format!("{}, {syscall} '{path}'", node_fs::reason(e))
 }
 
-/// `realpathSync(p)`: each part of the resolved path is asked in turn, so a failure names the
-/// part and the call that failed.
+#[cfg(unix)]
+fn is_pipe_or_socket(found: &fs::Metadata) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    found.file_type().is_fifo() || found.file_type().is_socket()
+}
+
+#[cfg(not(unix))]
+fn is_pipe_or_socket(_found: &fs::Metadata) -> bool {
+    false
+}
+
+/// `realpathSync(p)`: each part of the path is asked in turn, so a failure names the part and
+/// the call that failed. `..` is taken from the real path walked so far.
 fn realpath_sync(p: &str, host: &Host) -> Result<String, String> {
     let mut full = absolute(p, host);
+    let mut known = HashSet::new();
+    let mut reached_pipe_or_socket = false;
     'resolve: loop {
-        let mut current = String::new();
-        let mut rest = full.as_str();
-        while let Some(part_and_rest) = rest.strip_prefix('/') {
-            let (part, after) = part_and_rest.find('/').map_or((part_and_rest, ""), |at| {
-                part_and_rest.split_at_checked(at).unwrap_or_default()
-            });
+        let mut rest = full.trim_start_matches('/');
+        let mut current: String = full.chars().take_while(|c| *c == '/').collect();
+        while !rest.is_empty() {
+            let (part, after) = rest.split_once('/').unwrap_or((rest, ""));
             rest = after;
-            if part.is_empty() {
+            if part.is_empty() || part == "." {
                 continue;
             }
-            let base = format!("{current}/{part}");
-            let found = fs::symlink_metadata(&base).map_err(|e| failed(&e, "lstat", &base))?;
-            if found.file_type().is_symlink() {
-                fs::metadata(&base).map_err(|e| failed(&e, "stat", &base))?;
-                let target = fs::read_link(&base).map_err(|e| failed(&e, "readlink", &base))?;
-                let parent = if current.is_empty() { "/" } else { &current };
-                let target = target.to_string_lossy();
-                let remaining = rest.trim_start_matches('/');
-                full = path::resolve(&[parent, &target, remaining], || host.cwd.clone());
-                continue 'resolve;
+            if part == ".." {
+                // Node adds the slash after the root's own too.
+                current = format!("{}/", path::dirname(&current));
+                continue;
             }
-            current = base;
+            let base = format!("{current}{part}");
+            if known.contains(&base) {
+                // Below a link to a pipe or a socket the walk stops.
+                if reached_pipe_or_socket {
+                    break;
+                }
+            } else {
+                let found = fs::symlink_metadata(&base).map_err(|e| failed(&e, "lstat", &base))?;
+                if found.file_type().is_symlink() {
+                    let target = fs::metadata(&base).map_err(|e| failed(&e, "stat", &base))?;
+                    reached_pipe_or_socket = is_pipe_or_socket(&target);
+                    let target = fs::read_link(&base).map_err(|e| failed(&e, "readlink", &base))?;
+                    let target = target.to_string_lossy();
+                    let before = if path::is_absolute(&target) {
+                        ""
+                    } else {
+                        &current
+                    };
+                    full = if rest.is_empty() {
+                        format!("{before}{target}")
+                    } else {
+                        format!("{before}{target}/{rest}")
+                    };
+                    continue 'resolve;
+                }
+            }
+            current = format!("{base}/");
+            known.insert(base);
         }
-        return Ok(if current.is_empty() {
-            "/".to_owned()
-        } else {
-            current
-        });
+        return Ok(path::resolve(&[&full], || host.cwd.clone()));
     }
 }
 

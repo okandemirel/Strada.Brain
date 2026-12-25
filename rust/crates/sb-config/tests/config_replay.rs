@@ -9,12 +9,14 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
+use std::process::Command;
 use std::rc::Rc;
 
 use sb_config::config::bind_host::resolve_bind_host;
 use sb_config::config::config::{
     ConfigCache, ConfigError, Host, get_available_provider_names, get_provider_credential_map,
-    resolve_mcp_config_path, resolve_memory_db_path, validate_config_with, validate_project_path,
+    load_config_safe, process_host, resolve_mcp_config_path, resolve_memory_db_path,
+    validate_config_with, validate_project_path,
 };
 use sb_config::config::config_types::Config;
 use sb_config::config::retired_settings::{describe_retired_setting, find_retired_settings};
@@ -53,9 +55,18 @@ impl Sandbox {
                 fs::create_dir_all(full.parent().unwrap()).unwrap();
                 if content == "<dir>" {
                     fs::create_dir_all(full).unwrap();
+                } else if content == "<pipe>" {
+                    let made = Command::new("mkfifo").arg(full).status().unwrap();
+                    assert!(made.success());
                 } else if let Some(target) = content.strip_prefix("-> ") {
                     symlink(target, full).unwrap();
                 } else {
+                    // Only a `.env` names the folder in its text.
+                    let content = if path.to_string_lossy().ends_with(".env") {
+                        sandbox.fill(&content)
+                    } else {
+                        content
+                    };
                     fs::write(full, content).unwrap();
                 }
             }
@@ -379,9 +390,85 @@ impl Replay {
                     (key, sandbox.fill_back(&said).as_str().into()),
                 ]))
             }
+            "dotenv" => Outcome::Ok(dotenv(input)),
             other => Outcome::error("op", other),
         }
     }
+}
+
+/// Names the file a process of [`probe`] writes to.
+const PROBE_OUT: &str = "SB_CONFIG_PROBE_OUT";
+
+/// The `.env` as a fresh process reads it: this test binary again, running only [`probe`].
+fn dotenv(input: &Value) -> Value {
+    let sandbox = Sandbox::new(input.get("files"));
+    let out = format!("{}/probe.json", sandbox.root);
+    let mut child = Command::new(std::env::current_exe().unwrap());
+    child
+        .args(["--exact", "probe", "--nocapture"])
+        .current_dir(format!("{}/work", sandbox.root))
+        .env_clear()
+        .env(PROBE_OUT, &out);
+    for (name, value) in input.get("env").and_then(Value::as_object).unwrap().iter() {
+        if let Some(value) = value.as_str() {
+            child.env(
+                name.to_string_lossy(),
+                sandbox.fill(&value.to_string_lossy()),
+            );
+        }
+    }
+    let ran = child.output().unwrap();
+    assert!(ran.status.success(), "{ran:?}");
+    // The test harness prints around it.
+    let said = String::from_utf8(ran.stdout).unwrap();
+    let said = said.lines().filter(|line| line.starts_with("[dotenv@"));
+    let mut result = Object::new();
+    result.insert("stdout", strings(said.map(str::to_owned)));
+    let probed = json::parse(&fs::read_to_string(out).unwrap()).unwrap();
+    for (key, value) in probed.as_object().unwrap().iter() {
+        result.insert(key.clone(), value.clone());
+    }
+    sandbox.unfill(&Value::Object(result))
+}
+
+/// Does its work in the processes [`dotenv`] starts; in the suite's own there is nothing to say.
+#[test]
+fn probe() {
+    let Ok(out) = std::env::var(PROBE_OUT) else {
+        return;
+    };
+    let host = process_host();
+    let result = match load_config_safe() {
+        Ok(config) => object([
+            (
+                "zone",
+                match config.to_value().get("quietHours").unwrap().get("timezone") {
+                    Some(Value::String(zone)) => Value::String(zone.clone()),
+                    _ => Value::Null,
+                },
+            ),
+            ("agentName", config.agent_name.as_str().into()),
+            ("logFile", config.log_file.as_str().into()),
+            (
+                "chain",
+                config
+                    .provider_chain
+                    .as_deref()
+                    .map_or(Value::Null, Value::from),
+            ),
+            ("dbPath", config.memory.db_path.as_str().into()),
+            (
+                "mcpPath",
+                resolve_mcp_config_path(&host.env, &host).as_str().into(),
+            ),
+            (
+                "servers",
+                strings(config.mcp_servers.iter().map(|s| s.name.to_string_lossy())),
+            ),
+        ]),
+        Err(error) => object([("error", error.as_str().into())]),
+    };
+    fs::write(out, json::stringify(&result).unwrap()).unwrap();
 }
 
 /// The input with `{"$js": "undefined"}` made `undefined` again.
