@@ -145,7 +145,7 @@ pub fn parse_heading_line(line: &str) -> Result<Option<HeadingLine>, JsError> {
             None => (raw.clone(), None),
             Some(n) => {
                 let whole = group(&n, 0).unwrap_or_default();
-                let rest = raw.get(whole.len()..).unwrap_or_default();
+                let rest = raw.strip_prefix(&whole).unwrap_or_default();
                 (trim(rest).to_owned(), group(&n, 1))
             }
         };
@@ -160,7 +160,7 @@ pub fn parse_heading_line(line: &str) -> Result<Option<HeadingLine>, JsError> {
         return Ok(Some(HeadingLine {
             title,
             number,
-            level: group(&markdown, 1).map_or(0, |h| h.len()),
+            level: group(&markdown, 1).map_or(0, |h| len16(&h)),
             title_at: raw_at + title_in_raw,
         }));
     }

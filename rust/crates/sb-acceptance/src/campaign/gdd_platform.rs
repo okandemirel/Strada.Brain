@@ -347,7 +347,7 @@ fn is_excluded(text: &[u16], at: usize) -> Result<bool, JsError> {
     let window = cut(text, at.saturating_sub(40), at);
     let boundary = window
         .iter()
-        .rposition(|&u| [b';', b'.', b'\n'].iter().any(|&c| u == u16::from(c)));
+        .rposition(|&u| b";.\n".iter().any(|&c| u == u16::from(c)));
     re!(
         r"\b(?:no|not|never|without|excluding|apart from|other than)\b[^.\n]{0,20}$",
         "i"
@@ -418,11 +418,9 @@ fn clause_after(text: &[u16]) -> Result<&[u16], JsError> {
 }
 
 fn clause_before(text: &[u16]) -> &[u16] {
-    let cut_at = text.iter().rposition(|&u| {
-        [b'.', b'\n', b'!', b'?', b';']
-            .iter()
-            .any(|&c| u == u16::from(c))
-    });
+    let cut_at = text
+        .iter()
+        .rposition(|&u| b".\n!?;".iter().any(|&c| u == u16::from(c)));
     cut_at.map_or(text, |c| from_index(text, c + 1))
 }
 
