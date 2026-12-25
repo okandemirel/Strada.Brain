@@ -29,7 +29,7 @@ use super::inputs::*;
 use crate::records::{Shape, get, instinct, number, string, text};
 
 type Log = Rc<RefCell<Vec<Value>>>;
-type Answer = Result<Value, String>;
+pub(super) type Answer = Result<Value, String>;
 type Held = Box<dyn FnOnce() -> Result<(), AppError>>;
 
 fn list(items: Vec<Value>) -> Value {
@@ -122,11 +122,18 @@ struct Inner {
     hooks: RefCell<Option<Rc<ErrorLearningHooks>>>,
     bus: RefCell<Option<Bus<LearningEvent>>>,
     correlation: RefCell<String>,
+    correlations: RefCell<Vec<String>>,
     last: RefCell<std::collections::HashMap<String, String>>,
     listening: Cell<bool>,
 }
 
-fn outcome(answer: Answer) -> Object {
+/// `await f()` of an async function: the one turn that costs, however little the function does.
+async fn awaited<T: 'static>(future: impl Future<Output = T> + 'static) -> T {
+    let done = start(async move { Rc::new(RefCell::new(Some(future.await))) }).await;
+    done.take().unwrap()
+}
+
+pub(super) fn outcome(answer: Answer) -> Object {
     let mut out = Object::new();
     match answer {
         Ok(value) => out.insert(JsString::from("ok"), value),
@@ -135,7 +142,7 @@ fn outcome(answer: Answer) -> Object {
     out
 }
 
-fn failed<E: std::fmt::Display>(error: E) -> String {
+pub(super) fn failed<E: std::fmt::Display>(error: E) -> String {
     error.to_string()
 }
 
@@ -229,6 +236,7 @@ impl World {
                 hooks: RefCell::default(),
                 bus: RefCell::default(),
                 correlation: RefCell::new("none".to_owned()),
+                correlations: RefCell::default(),
                 last: RefCell::default(),
                 listening: Cell::new(false),
             }),
@@ -305,7 +313,10 @@ impl World {
             if skipped || name.contains("fts") {
                 continue;
             }
-            let order = if member("sql").to_lowercase().contains("without rowid") {
+            // The key of the scopes is a drawn id: the rules' own order is the one both sides share.
+            let order = if name == "instinct_scopes" {
+                "(SELECT rowid FROM instincts WHERE id = instinct_id), 2"
+            } else if member("sql").to_lowercase().contains("without rowid") {
                 "1, 2"
             } else {
                 "rowid"
@@ -365,6 +376,13 @@ impl World {
                 if s == "$corr" {
                     return self.inner.correlation.borrow().as_str().into();
                 }
+                if let Some(n) = s.strip_prefix("$corr:") {
+                    let all = self.inner.correlations.borrow();
+                    return all
+                        .get(n.parse::<usize>().unwrap())
+                        .map_or("none", String::as_str)
+                        .into();
+                }
                 value.clone()
             }
             Value::Array(items) => list(items.iter().map(|v| self.resolve(v)).collect()),
@@ -378,7 +396,11 @@ impl World {
         }
     }
 
-    fn pipeline(&self) -> LearningPipeline {
+    pub(super) fn storage(&self) -> LearningStorage {
+        self.inner.storage.clone()
+    }
+
+    pub(super) fn pipeline(&self) -> LearningPipeline {
         self.inner.pipeline.borrow().clone().unwrap()
     }
 
@@ -494,7 +516,7 @@ impl World {
         Ok(Value::Null)
     }
 
-    fn call(&self, step: Value) -> std::pin::Pin<Box<dyn Future<Output = Answer>>> {
+    pub(super) fn call(&self, step: Value) -> std::pin::Pin<Box<dyn Future<Output = Answer>>> {
         let world = self.clone();
         Box::pin(async move { world.run(step).await })
     }
@@ -624,7 +646,10 @@ impl World {
             ),
             "handle" => {
                 let pipeline = self.pipeline();
-                done(pipeline.handle_tool_result(tool_result(&a, t0)).await)
+                done(
+                    awaited(async move { pipeline.handle_tool_result(tool_result(&a, t0)).await })
+                        .await,
+                )
             }
             "emit" => {
                 let bus = self.inner.bus.borrow().clone().unwrap();
@@ -695,29 +720,35 @@ impl World {
             "observeCorrection" => {
                 let pipeline = self.pipeline();
                 done(
-                    pipeline
-                        .observe_correction(CorrectionObservation {
-                            session_id: must(&a, "sessionId"),
-                            tool_name: must(&a, "toolName"),
-                            original_input: object(&a, "originalInput"),
-                            original_output: must_text(&a, "originalOutput"),
-                            correction: must_text(&a, "correction"),
-                        })
-                        .await,
+                    awaited(async move {
+                        pipeline
+                            .observe_correction(CorrectionObservation {
+                                session_id: must(&a, "sessionId"),
+                                tool_name: must(&a, "toolName"),
+                                original_input: object(&a, "originalInput"),
+                                original_output: must_text(&a, "originalOutput"),
+                                correction: must_text(&a, "correction"),
+                            })
+                            .await
+                    })
+                    .await,
                 )
             }
             "recordCorrection" => {
                 let pipeline = self.pipeline();
                 done(
-                    pipeline
-                        .record_correction(CorrectionRecord {
-                            original: must_text(&a, "original"),
-                            corrected: must_text(&a, "corrected"),
-                            source: source(&must(&a, "source")),
-                            user_id: string(&a, "userId"),
-                            instinct_ids: None,
-                        })
-                        .await,
+                    awaited(async move {
+                        pipeline
+                            .record_correction(CorrectionRecord {
+                                original: must_text(&a, "original"),
+                                corrected: must_text(&a, "corrected"),
+                                source: source(&must(&a, "source")),
+                                user_id: string(&a, "userId"),
+                                instinct_ids: None,
+                            })
+                            .await
+                    })
+                    .await,
                 )
             }
             "teach" => self
@@ -747,7 +778,7 @@ impl World {
                 trajectory_id: must(&a, "trajectoryId"),
                 judge_type: must(&a, "judgeType").as_str().into(),
                 score: num(&a, "score"),
-                dimensions: PartialDimensions::default(),
+                dimensions: dimensions(&a),
                 feedback: text(&a, "feedback"),
             })),
             "trust" => trust(
@@ -797,9 +828,10 @@ impl World {
                 considered.scope_type = string(&a, "scopeType").map(|s| s.as_str().into());
                 considered.user_id = string(&a, "userId");
                 considered.confidence = number(&a, "confidence");
+                considered.context_conditions =
+                    get(&a, "contextConditions").map(|_| conditions(&a));
                 let pipeline = self.pipeline();
-                pipeline
-                    .consider_instinct_creation(considered)
+                awaited(async move { pipeline.consider_instinct_creation(considered).await })
                     .await
                     .map(|made| made.as_ref().map_or(Value::Null, instinct_value))
                     .map_err(failed)
@@ -814,15 +846,14 @@ impl World {
                     trigger_pattern: must_text(&a, "triggerPattern"),
                     action: must_text(&a, "action"),
                     context_conditions: conditions(&a),
-                    scope_type: None,
-                    user_id: None,
+                    scope_type: string(&a, "scopeType").map(|s| s.as_str().into()),
+                    user_id: string(&a, "userId"),
                 })
                 .map(|made| instinct_value(&made))
                 .map_err(failed),
             "detect" => {
                 let pipeline = self.pipeline();
-                pipeline
-                    .run_detection_batch()
+                awaited(async move { pipeline.run_detection_batch().await })
                     .await
                     .map(|run| {
                         Shape::new()
@@ -915,6 +946,10 @@ impl World {
                     .on_before_error_analysis(&error_context(&a, t0))
                     .map_err(failed)?;
                 self.inner.correlation.replace(offer.correlation_id.clone());
+                self.inner
+                    .correlations
+                    .borrow_mut()
+                    .push(offer.correlation_id.clone());
                 Ok(Shape::new()
                     .put(
                         "suggestions",
@@ -926,7 +961,12 @@ impl World {
             }
             "after" => {
                 let hooks = self.hooks();
-                done(hooks.on_after_error_resolution(resolution(&a, t0)).await)
+                done(
+                    awaited(
+                        async move { hooks.on_after_error_resolution(resolution(&a, t0)).await },
+                    )
+                    .await,
+                )
             }
             "reinforce" => self
                 .hooks()
@@ -975,7 +1015,7 @@ impl World {
                 &ConfidenceScorer::new(ConfidenceScorerConfig::default()),
             )
             .into()),
-            other => panic!("unknown op {other}"),
+            other => Box::pin(self.extra(other, &a, &b)).await,
         }
     }
 }

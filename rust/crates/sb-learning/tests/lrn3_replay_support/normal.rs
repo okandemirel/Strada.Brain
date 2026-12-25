@@ -3,8 +3,9 @@
 
 use std::collections::HashMap;
 
+use sb_js::date::parse;
 use sb_js::json::{Object, Value};
-use sb_js::{Captures, Regex};
+use sb_js::{Captures, JsString, Regex};
 
 struct Normal {
     t0: f64,
@@ -16,14 +17,37 @@ struct Normal {
 
 const WINDOW: f64 = 1e11;
 
+/// The time an ISO string stands for, or the ledger's own form of one; NaN for a day alone.
+fn written(date: &str) -> f64 {
+    match date.len() {
+        10 => f64::NAN,
+        19 => parse(&format!("{}Z", date.replacen(' ', "T", 1))),
+        _ => parse(date),
+    }
+}
+
+/// The text, a lone surrogate written out so that it differs from U+FFFD.
+fn shown(text: &JsString) -> String {
+    char::decode_utf16(text.units().iter().copied())
+        .map(|c| c.map_or_else(|e| format!("<{:x}>", e.unpaired_surrogate()), String::from))
+        .collect()
+}
+
 impl Normal {
     fn text(&mut self, text: &str) -> String {
         let whole = |found: &Captures| found.groups[0].clone().unwrap_or_default();
+        let t0 = self.t0;
         let dated = self
             .date
-            .replace_with(text, |_| "<date>".to_owned())
+            .replace_with(text, |found| {
+                let shown = whole(found);
+                let ms = written(&shown);
+                match (ms - t0).abs() < WINDOW {
+                    true => format!("<date t{}>", ms - t0),
+                    false => "<date>".to_owned(),
+                }
+            })
             .unwrap();
-        let t0 = self.t0;
         let timed = self
             .time
             .replace_with(&dated, |found| match whole(found).parse::<f64>() {
@@ -45,7 +69,7 @@ impl Normal {
             Value::Number(n) if (n - self.t0).abs() < WINDOW => {
                 Value::String(format!("t{}", n - self.t0).into())
             }
-            Value::String(s) => Value::String(self.text(&s.to_string_lossy()).into()),
+            Value::String(s) => Value::String(self.text(&shown(s)).into()),
             Value::Array(items) => Value::Array(items.iter().map(|v| self.value(v)).collect()),
             Value::Object(object) => {
                 let mut members: Vec<_> = object
@@ -59,14 +83,7 @@ impl Normal {
                 Value::Object(
                     members
                         .into_iter()
-                        .map(|(k, v)| {
-                            // A week begins where the calendar says, not where a case does.
-                            let value = match k.to_string_lossy() == "week_start" {
-                                true => Value::from("<week>"),
-                                false => self.value(v),
-                            };
-                            (k.clone(), value)
-                        })
+                        .map(|(k, v)| (k.clone(), self.value(v)))
                         .collect::<Object>(),
                 )
             }
@@ -80,12 +97,12 @@ pub fn normal(t0: f64, steps: &[Value]) -> Vec<Value> {
         t0,
         ids: HashMap::new(),
         id: Regex::new(
-            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?<![0-9a-f.])(?=\d*[a-f])[0-9a-f]{16,}|(?<=_t-?\d{1,12}_)[0-9a-f]{8}",
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?<![0-9a-f.])(?=\d*[a-f])[0-9a-f]{16,}|(?<![0-9a-f.])\d{16}(?![0-9a-f])|(?<=_t-?\d{1,12}_)[0-9a-f]{8}",
             "g",
         )
         .unwrap(),
         time: Regex::new(r"(?<![\d.])\d{13}(?![\d])", "g").unwrap(),
-        date: Regex::new(r"\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d\.\d{3}Z)?", "g").unwrap(),
+        date: Regex::new(r"\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d\.\d{3}Z| \d\d:\d\d:\d\d)?", "g").unwrap(),
     };
     steps.iter().map(|step| normal.value(step)).collect()
 }

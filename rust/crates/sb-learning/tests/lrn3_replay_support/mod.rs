@@ -1,6 +1,7 @@
 //! A case's calls on one fresh database and virtual time, as `runCase` in the recorder makes
 //! them, and the comparison of what they leave.
 
+mod extra;
 mod inputs;
 mod normal;
 mod world;
@@ -14,10 +15,14 @@ use world::World;
 
 /// What the recorder's clock reads when a case begins.
 const RECORDED_T0: f64 = 2_000_000_000_000.0;
+const WEEK_MS: f64 = 7.0 * 24.0 * 60.0 * 60.0 * 1000.0;
 
 fn run_case(steps: Vec<Value>) -> (f64, Vec<Value>) {
     sb_rt::run(async move {
         sb_rt::use_virtual_time();
+        // The same time of the same day of a week, so that weeks end where they did.
+        let into_week = (sb_rt::date_now() - RECORDED_T0).rem_euclid(WEEK_MS);
+        sb_rt::sleep(WEEK_MS - into_week).await;
         let t0 = sb_rt::date_now();
         sb_learning::test_hooks::set_now(None);
         sb_records::host::test_hooks::set_now(None);

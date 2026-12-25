@@ -8,6 +8,7 @@ use sb_contracts::learning::hooks::error_learning_hooks::{
 use sb_contracts::learning::types::{ContextCondition, DEFAULT_LEARNING_CONFIG, LearningConfig};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
+use sb_learning::learning::pipeline::learning_pipeline::PartialDimensions;
 use sb_learning::learning::storage::json_records as json_of;
 
 use crate::records::{boolean, get, list, number, string, text};
@@ -47,6 +48,23 @@ pub fn config(v: &Value) -> LearningConfig {
     if let Some(n) = number(v, "maxInstincts") {
         config.max_instincts = n;
     }
+    for (key, slot) in [
+        ("batchSize", &mut config.batch_size),
+        (
+            "minObservationsBeforeLearning",
+            &mut config.min_observations_before_learning,
+        ),
+        (
+            "observationRetentionDays",
+            &mut config.observation_retention_days,
+        ),
+        ("exposureRetentionDays", &mut config.exposure_retention_days),
+        ("historyRetentionDays", &mut config.history_retention_days),
+    ] {
+        if let Some(n) = number(v, key) {
+            *slot = n;
+        }
+    }
     if let Some(n) = number(v, "detectionIntervalMs") {
         config.detection_interval_ms = n;
     }
@@ -60,6 +78,16 @@ pub fn config(v: &Value) -> LearningConfig {
         config.enabled = b;
     }
     config
+}
+
+pub fn dimensions(v: &Value) -> PartialDimensions {
+    let of = |key: &str| get(v, "dimensions").and_then(|d| number(d, key));
+    PartialDimensions {
+        efficiency: of("efficiency"),
+        correctness: of("correctness"),
+        quality: of("quality"),
+        best_practices: of("bestPractices"),
+    }
 }
 
 pub fn bayesian(v: &Value) -> BayesianConfig {
