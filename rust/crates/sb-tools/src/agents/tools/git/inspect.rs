@@ -262,7 +262,7 @@ impl IToolBase for GitLogTool {
             Ok(count) => count,
             Err(error) => return Ok(fail(error.as_str())),
         };
-        let count = count.unwrap_or(20.0).max(1.0).min(100.0);
+        let count = count.unwrap_or(20.0).clamp(1.0, 100.0);
         // An enum: any other value is refused by name.
         let fmt = match js::member(&input, "format") {
             None => "oneline".to_owned(),

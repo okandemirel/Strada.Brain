@@ -107,10 +107,7 @@ fn rules(value: Option<&Value>) -> Vec<Rule> {
     items(value)
         .iter()
         .map(|rule| Rule {
-            argv: items(get(rule, "argv"))
-                .iter()
-                .map(|part| string_of(part))
-                .collect(),
+            argv: items(get(rule, "argv")).iter().map(string_of).collect(),
             stdout: get_str(rule, "stdout").unwrap_or_default(),
             stderr: get_str(rule, "stderr").unwrap_or_default(),
             code: match get(rule, "code") {

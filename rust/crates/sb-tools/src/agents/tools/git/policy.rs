@@ -50,6 +50,7 @@ pub(super) fn diff_names(
 pub(super) const LEASE_SIDECAR_FILES: [&str; 2] =
     [".strada-lease-owner.json", ".strada-lease-seed.json"];
 
+#[allow(clippy::disallowed_methods)] // An object id is ASCII: the pattern counts either.
 fn is_object_id(id: &str) -> bool {
     (40..=64).contains(&id.len()) && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }

@@ -101,6 +101,7 @@ impl IToolBase for CreatePersonalityTool {
         )
     }
 
+    #[allow(clippy::disallowed_methods)] // The limit is in bytes.
     async fn execute(
         &self,
         input: Object,
