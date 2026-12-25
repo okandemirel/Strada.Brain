@@ -566,7 +566,8 @@ fn reports_not_run_when_no_genuinely_older_release_is_reachable() {
     })
     .unwrap();
     assert_eq!(upgrade.state, State::NotRun, "{:?}", upgrade.reason);
-    let reason = sb_js::to_lower_case(upgrade.reason.as_deref().unwrap_or(""));
+    let reason =
+        sb_js::to_lower_case(&upgrade.reason.clone().unwrap_or_default().to_string_lossy());
     assert!(reason.contains("previous release"), "{reason}");
     assert_eq!(exit_code_for_acceptance(&[upgrade]), 3);
     // No install stamped with an older version while carrying the code under test.
@@ -587,7 +588,7 @@ fn refuses_a_previous_release_whose_version_is_not_older_than_the_release_under_
         panic!("{resolved:?}");
     };
     assert!(
-        sb_js::to_lower_case(&reason).contains("not older"),
+        sb_js::to_lower_case(&reason.to_string_lossy()).contains("not older"),
         "{reason}"
     );
 }
@@ -602,7 +603,11 @@ fn available(resolved: PreviousRelease) -> (String, Value, String) {
     else {
         panic!("{resolved:?}");
     };
-    (source, version, sb_js::to_lower_case(&provenance))
+    (
+        source,
+        version,
+        sb_js::to_lower_case(&provenance.to_string_lossy()),
+    )
 }
 
 #[test]
@@ -652,6 +657,7 @@ fn names_every_place_it_looked_when_nothing_older_is_reachable() {
     let PreviousRelease::Unavailable { reason, .. } = resolved else {
         panic!("{resolved:?}");
     };
+    let reason = reason.to_string_lossy();
     assert!(reason.contains("absent-fixtures"), "{reason}");
     assert!(reason.contains("offline"), "{reason}");
     assert!(

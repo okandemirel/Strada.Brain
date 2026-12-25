@@ -52,6 +52,8 @@ pub struct CliSession {
     output: Arc<Mutex<String>>,
     readers: Vec<JoinHandle<()>>,
     exited: Option<(Option<i32>, Option<String>)>,
+    /// Whether the `exit` event has been told: it is told once, to whoever waits then.
+    told: bool,
 }
 
 fn keep(output: &Arc<Mutex<String>>, mut from: impl Read + Send + 'static) -> JoinHandle<()> {
@@ -98,6 +100,7 @@ impl CliSession {
             output,
             readers,
             exited: None,
+            told: false,
         })
     }
 
@@ -136,6 +139,12 @@ impl CliSession {
         self.exited.is_some()
     }
 
+    /// `await wait(ms)`, in which an exit is told to nobody.
+    pub fn pause(&mut self, ms: u64) {
+        std::thread::sleep(Duration::from_millis(ms));
+        self.told |= self.poll();
+    }
+
     pub fn wait_for(
         &mut self,
         pattern: Pattern,
@@ -145,15 +154,14 @@ impl CliSession {
         if pattern.find(&self.output(), from).is_some() {
             return Ok(());
         }
-        // An `exit` that was already told is not told again: such a wait runs out its time.
-        let was_gone = self.exited.is_some();
         let started = Instant::now();
         loop {
             let gone = self.poll();
             if pattern.find(&self.output(), from).is_some() {
                 return Ok(());
             }
-            if gone && !was_gone {
+            // Told before, it is not told again: such a wait runs out its time.
+            if gone && !std::mem::replace(&mut self.told, true) {
                 let (code, signal) = self.exited.clone().unwrap_or_default();
                 return Err(format!(
                     "Process exited before pattern {pattern} appeared (code={}, signal={}).\n\nOutput:\n{}",
@@ -183,17 +191,16 @@ impl CliSession {
 
     /// `child.exitCode !== null`: a child a signal ended has none.
     fn has_code(&self) -> bool {
-        matches!(self.exited, Some((Some(_), _)))
+        self.told && matches!(self.exited, Some((Some(_), _)))
     }
 
     pub fn wait_for_exit(&mut self, timeout_ms: u64) -> Result<(), String> {
         if self.has_code() {
             return Ok(());
         }
-        let was_gone = self.exited.is_some();
         let started = Instant::now();
         loop {
-            if self.poll() && !was_gone {
+            if self.poll() && !std::mem::replace(&mut self.told, true) {
                 return Ok(());
             }
             if started.elapsed() >= Duration::from_millis(timeout_ms) {

@@ -123,10 +123,7 @@ pub fn main(
     let temp_root = match support::make_temp(env, "strada-release-smoke-") {
         Ok(root) => root,
         Err(e) => {
-            err(&format!(
-                "Error: {}",
-                support::fs_error(&e, "mkdtemp", &support::tmp_dir(env))
-            ));
+            err(&format!("Error: {e}"));
             return 1;
         }
     };
@@ -151,8 +148,4 @@ pub fn main(
 /// Writes a file of the scratch projects.
 fn write(path: &str, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|e| support::fs_error(&e, "open", path))
-}
-
-fn make_dirs(path: &str) -> Result<(), String> {
-    fs::create_dir_all(path).map_err(|e| support::fs_error(&e, "mkdir", path))
 }

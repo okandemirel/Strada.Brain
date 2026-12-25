@@ -3,29 +3,40 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use sb_js::JsString;
+use sb_js::json::Value;
 use sb_log::runtime_paths::Env;
 
 /// `os.tmpdir()`.
 pub(crate) fn tmp_dir(env: &Env) -> String {
-    let given = env
-        .get("TMPDIR")
-        .map(String::as_str)
-        .filter(|d| !d.is_empty());
-    let dir = given.unwrap_or("/tmp");
+    let given = ["TMPDIR", "TMP", "TEMP"]
+        .iter()
+        .find_map(|name| env.get(*name).filter(|d| !d.is_empty()));
+    let dir = given.map_or("/tmp", String::as_str);
     match dir.strip_suffix('/') {
         Some(rest) if !rest.is_empty() => rest.to_owned(),
         _ => dir.to_owned(),
     }
 }
 
-/// `mkdtempSync(path.join(tmpdir(), prefix))`.
-pub(crate) fn make_temp(env: &Env, prefix: &str) -> io::Result<String> {
+/// `Date.now()`.
+pub(crate) fn date_now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_millis() as f64)
+}
+
+/// `mkdtempSync(path.join(tmpdir(), prefix))`: a folder only its owner enters.
+pub(crate) fn make_temp(env: &Env, prefix: &str) -> Result<String, String> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let base = sb_js::path::join(&[&tmp_dir(env), prefix]);
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     loop {
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -41,10 +52,10 @@ pub(crate) fn make_temp(env: &Env, prefix: &str) -> io::Result<String> {
             value /= ALPHABET.len() as u64;
         }
         let path = format!("{base}{suffix}");
-        match fs::create_dir(&path) {
+        match builder.create(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(e),
+            Err(e) => return Err(fs_error(&e, "mkdtemp", &format!("{base}XXXXXX"))),
         }
     }
 }
@@ -65,6 +76,37 @@ pub(crate) fn fs_error(error: &io::Error, call: &str, path: &str) -> String {
     format!("{}, {call} '{path}'", sb_log::node_fs::reason(error))
 }
 
+/// `mkdirSync(dir, { recursive: true })`.
+pub(crate) fn make_dirs(dir: &str) -> Result<(), String> {
+    sb_log::node_fs::make_dirs(Path::new(dir)).map_err(|e| fs_error(&e, "mkdir", dir))
+}
+
+/// `readFileSync(path, "utf8")`. A directory opens, and refuses only the read, which names no
+/// path.
+pub(crate) fn read_text(path: &str) -> Result<String, String> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(e) if e.kind() == io::ErrorKind::IsADirectory => {
+            Err(format!("{}, read", sb_log::node_fs::reason(&e)))
+        }
+        Err(e) => Err(fs_error(&e, "open", path)),
+    }
+}
+
+/// What `path.join` says of a part that is no text.
+pub(crate) fn not_a_path(value: &Value) -> String {
+    let received = match value {
+        Value::Undefined => "undefined".to_owned(),
+        Value::Null => "null".to_owned(),
+        Value::Bool(b) => format!("type boolean ({b})"),
+        Value::Number(n) => format!("type number ({})", sb_js::number::number_to_string(*n)),
+        Value::String(_) => "type string".to_owned(),
+        Value::Array(_) => "an instance of Array".to_owned(),
+        Value::Object(_) => "an instance of Object".to_owned(),
+    };
+    format!("The \"path\" argument must be of type string. Received {received}")
+}
+
 pub(crate) fn exists(path: &str) -> bool {
     Path::new(path).exists()
 }
@@ -77,9 +119,14 @@ pub(crate) fn node_program(env: &Env) -> String {
         .unwrap_or_else(|| "node".to_owned())
 }
 
-/// Whether an entry is a script Node runs; anything else is a program of its own.
-pub(crate) fn is_script(entry: &str) -> bool {
-    [".js", ".mjs", ".cjs"].iter().any(|e| entry.ends_with(e))
+/// Whether an entry is a program of its own, as the `strada` binary is; Node runs all others.
+pub(crate) fn is_program(entry: &str) -> bool {
+    #[cfg(unix)]
+    let runs = |m: &fs::Metadata| std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111;
+    #[cfg(not(unix))]
+    let runs = |_: &fs::Metadata| 1;
+    let script = [".js", ".mjs", ".cjs"].iter().any(|e| entry.ends_with(e));
+    !script && fs::metadata(entry).is_ok_and(|m| m.is_file() && runs(&m) != 0)
 }
 
 /// `SIGKILL` and its like, as Node names the signal a child died of.
@@ -101,6 +148,12 @@ fn signal_name(signal: i32) -> String {
         (libc::SIGPIPE, "SIGPIPE"),
         (libc::SIGALRM, "SIGALRM"),
         (libc::SIGTERM, "SIGTERM"),
+        (libc::SIGXCPU, "SIGXCPU"),
+        (libc::SIGXFSZ, "SIGXFSZ"),
+        (libc::SIGVTALRM, "SIGVTALRM"),
+        (libc::SIGPROF, "SIGPROF"),
+        (libc::SIGIO, "SIGIO"),
+        (libc::SIGSYS, "SIGSYS"),
     ];
     names
         .iter()
@@ -134,9 +187,9 @@ pub(crate) fn send_signal(pid: u32, signal: libc::c_int) {
 }
 
 /// `.slice(-n)` of a string, counted in UTF-16 units.
-pub(crate) fn last_units(text: &str, n: usize) -> String {
-    let start = sb_js::len16(text).saturating_sub(n);
-    sb_js::slice16(text, start as i64, None).into_owned()
+pub(crate) fn last_units(text: &str, n: usize) -> JsString {
+    let text = JsString::from(text);
+    text.slice(text.units().len().saturating_sub(n) as i64, None)
 }
 
 /// The last line with anything in it: `.trim().split("\n").filter(Boolean).pop()`.
@@ -172,45 +225,154 @@ pub(crate) fn symlink(target: &str, link: &str) -> Result<(), String> {
     })
 }
 
+/// The message of a copy Node hands to the C++ library: the system's own words.
+fn copy_error(error: &io::Error, path: &str) -> String {
+    let code = sb_log::node_fs::reason(error);
+    let code = code.split(':').next().unwrap_or_default();
+    let text = error.to_string();
+    let text = text.split(" (os error").next().unwrap_or_default();
+    format!("{code}, {text} '{path}'")
+}
+
+#[cfg(unix)]
+fn same_file(a: &fs::Metadata, b: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+#[cfg(not(unix))]
+fn same_file(_: &fs::Metadata, _: &fs::Metadata) -> bool {
+    false
+}
+
 /// `cpSync(from, to, { recursive: true, force: true })`.
-pub(crate) fn copy_tree(from: &str, to: &str, depth: usize) -> Result<(), String> {
+pub(crate) fn copy_tree(from: &str, to: &str) -> Result<(), String> {
     let kind = fs::symlink_metadata(from).map_err(|e| fs_error(&e, "lstat", from))?;
-    if depth > 256 {
-        return Err("Maximum call stack size exceeded".to_owned());
-    }
-    if kind.is_dir() {
-        if fs::symlink_metadata(to).is_ok_and(|m| !m.is_dir()) {
+    let there = fs::symlink_metadata(to).ok();
+    if let Some(there) = &there {
+        if kind.is_dir() && !there.is_dir() {
             return Err(format!(
-                "Cannot overwrite non-directory with directory: {to}"
+                "Cannot overwrite non-directory {to} with directory {from}"
             ));
         }
-        fs::create_dir_all(to).map_err(|e| fs_error(&e, "mkdir", to))?;
-        for name in names_in(from)? {
-            copy_tree(
-                &sb_js::path::join(&[from, &name]),
-                &sb_js::path::join(&[to, &name]),
-                depth + 1,
-            )?;
+        if !kind.is_dir() && there.is_dir() {
+            return Err(format!(
+                "Cannot overwrite directory {to} with non-directory {from}"
+            ));
         }
-        return Ok(());
     }
-    if fs::symlink_metadata(to).is_ok_and(|m| m.is_dir()) {
-        return Err(format!(
-            "Cannot overwrite directory with non-directory: {to}"
-        ));
+    if kind.is_dir() {
+        let above = Path::new(to).ancestors().skip(1);
+        if above
+            .filter_map(|dir| fs::metadata(dir).ok())
+            .any(|dir| same_file(&dir, &kind))
+        {
+            return Err(format!(
+                "Cannot copy {from}/ to a subdirectory of self {to}"
+            ));
+        }
+        return copy_dir(from, to, &kind);
     }
-    let _ = fs::remove_file(to);
-    if kind.file_type().is_symlink() {
+    if kind.is_symlink() {
         let target = fs::read_link(from).map_err(|e| fs_error(&e, "readlink", from))?;
-        let target = target.to_string_lossy();
-        let target = sb_js::path::resolve(&[&sb_js::path::dirname(from), &target], || {
-            sb_js::path::dirname(from)
-        });
+        let base = sb_js::path::dirname(from);
+        let target = sb_js::path::resolve(&[&base, &target.to_string_lossy()], || base.clone());
+        if there.is_some_and(|m| m.is_symlink()) {
+            fs::metadata(to).map_err(|e| fs_error(&e, "stat", to))?;
+            fs::remove_file(to).map_err(|e| fs_error(&e, "unlink", to))?;
+        }
         return symlink(&target, to);
+    }
+    if !kind.is_file() {
+        return Err(format!("Cannot copy a special file: {to}"));
+    }
+    if there.is_some() {
+        fs::remove_file(to).map_err(|e| fs_error(&e, "unlink", to))?;
     }
     fs::copy(from, to)
         .map(|_| ())
         .map_err(|e| fs_error(&e, "copyfile", from))
+}
+
+/// What is in one directory into another. Unlike the top of the copy, a link in the way is
+/// written through, and a link that is copied names the end of its chain.
+fn copy_dir(from: &str, to: &str, kind: &fs::Metadata) -> Result<(), String> {
+    match fs::create_dir(to) {
+        Ok(()) => {
+            fs::set_permissions(to, kind.permissions()).map_err(|e| copy_error(&e, to))?;
+        }
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists && Path::new(to).is_dir() => {}
+        Err(e) => return Err(copy_error(&e, to)),
+    }
+    for name in names_in(from)? {
+        let source = sb_js::path::join(&[from, &name]);
+        let target = sb_js::path::join(&[to, &name]);
+        let kind = fs::symlink_metadata(&source).map_err(|e| copy_error(&e, &source))?;
+        let there = fs::metadata(&target).ok();
+        if kind.is_symlink() {
+            let end = link_end(&source).map_err(|e| copy_error(&e, to))?;
+            if let Some(there) = there {
+                if fs::symlink_metadata(&target).is_ok_and(|m| m.is_symlink()) {
+                    fs::remove_file(&target).map_err(|e| copy_error(&e, to))?;
+                } else if there.is_file() {
+                    let taken = io::Error::from_raw_os_error(EXISTS);
+                    return Err(copy_error(&taken, &target));
+                }
+            }
+            #[cfg(unix)]
+            let made = std::os::unix::fs::symlink(&end, &target);
+            #[cfg(not(unix))]
+            let made = std::os::windows::fs::symlink_dir(&end, &target);
+            made.map_err(|e| copy_error(&e, to))?;
+        } else if kind.is_dir() {
+            copy_dir(&source, &target, &kind)?;
+        } else if kind.is_file() {
+            if there.is_some_and(|m| !m.is_file()) {
+                let refused = io::Error::from_raw_os_error(INVALID);
+                return Err(copy_error(&refused, to));
+            }
+            fs::copy(&source, &target).map_err(|e| copy_error(&e, to))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+const EXISTS: i32 = libc::EEXIST;
+#[cfg(unix)]
+const INVALID: i32 = libc::EINVAL;
+// ERROR_ALREADY_EXISTS and ERROR_INVALID_PARAMETER.
+#[cfg(not(unix))]
+const EXISTS: i32 = 183;
+#[cfg(not(unix))]
+const INVALID: i32 = 87;
+
+/// `weakly_canonical` of where a link points: the part of it that exists without its links,
+/// and the rest as it is written.
+fn link_end(link: &str) -> io::Result<PathBuf> {
+    let mut there = PathBuf::from(sb_js::path::dirname(link));
+    let mut rest = PathBuf::new();
+    for part in fs::read_link(link)?.components() {
+        if rest.as_os_str().is_empty() {
+            let next = there.join(part);
+            match fs::metadata(&next) {
+                Ok(_) => {
+                    there = next;
+                    continue;
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) if e.kind() == io::ErrorKind::NotADirectory => {}
+                Err(e) => return Err(e),
+            }
+        }
+        rest.push(part);
+    }
+    let there = fs::canonicalize(there)?;
+    if rest.as_os_str().is_empty() {
+        return Ok(there);
+    }
+    let whole = there.join(rest).to_string_lossy().into_owned();
+    Ok(PathBuf::from(sb_js::path::normalize(&whole)))
 }
 
 /// `readdirSync(dir)`.
@@ -238,7 +400,7 @@ pub(crate) fn stage_install(repo_root: &str, binary: &str, into: &str) -> Result
         sb_js::path::dirname(&program),
         sb_js::path::join(&[into, "scripts"]),
     ] {
-        fs::create_dir_all(&dir).map_err(|e| fs_error(&e, "mkdir", &dir))?;
+        make_dirs(&dir)?;
     }
     for file in [
         "package.json",
@@ -248,7 +410,7 @@ pub(crate) fn stage_install(repo_root: &str, binary: &str, into: &str) -> Result
     ] {
         let from = sb_js::path::join(&[repo_root, file]);
         if exists(&from) {
-            copy_tree(&from, &sb_js::path::join(&[into, file]), 0)?;
+            copy_tree(&from, &sb_js::path::join(&[into, file]))?;
         }
     }
     for linked in ["src", "dist", "node_modules", "tsconfig.json"] {

@@ -9,6 +9,8 @@ use std::fs;
 
 use sb_js::jsre::{self, RegExp};
 
+use crate::scripts::support;
+
 /// Directories that hold tests or test helpers, never runtime reads.
 const TEST_DIRECTORIES: [&str; 4] = ["tests", "__tests__", "test-support", "node_modules"];
 
@@ -158,9 +160,7 @@ fn captures(text: &[u16], re: &RegExp) -> Result<Vec<String>, AuditError> {
 }
 
 fn read_text(path: &str) -> Result<String, AuditError> {
-    fs::read(path)
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .map_err(|e| AuditError(format!("{}, open '{path}'", sb_log::node_fs::reason(&e))))
+    support::read_text(path).map_err(AuditError)
 }
 
 /// The entries of a directory in the order `readdirSync` gives, with whether each is one.
@@ -315,11 +315,13 @@ pub fn collect_env_reads(root: &str) -> Result<HashSet<String>, AuditError> {
     Ok(scan.reads)
 }
 
-/// `source.split(/\r?\n/)`.
+/// `source.split(/\r?\n/)`: a `\r` that no `\n` follows stays.
 fn lines(source: &str) -> impl Iterator<Item = &str> {
-    source
-        .split('\n')
-        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+    source.split_inclusive('\n').map(|line| {
+        line.strip_suffix("\r\n")
+            .or_else(|| line.strip_suffix('\n'))
+            .unwrap_or(line)
+    })
 }
 
 /// `collectDocumentedVars`: `KEY=` or `# KEY=`, in the order they appear.
@@ -468,7 +470,9 @@ pub fn audit(root: &str) -> Result<AuditResult, AuditError> {
         .iter()
         .filter(|v| {
             external.last_index = 0;
-            !scan.reads.contains(v.as_str()) && !exempt(v) && !external.test(&units(v))
+            !scan.reads.contains(v.as_str())
+                && listed(&NOT_FOR_ENV_FILE, v).is_none()
+                && !external.test(&units(v))
         })
         .collect();
     deploy_names.sort_by(|a, b| sb_js::cmp16(a, b));

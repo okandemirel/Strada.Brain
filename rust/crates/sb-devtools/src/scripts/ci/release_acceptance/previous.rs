@@ -1,10 +1,11 @@
 //! Where the older half of an upgrade comes from: real older code, or nowhere.
 
+use sb_js::JsString;
 use sb_js::json::Value;
 use sb_js::jsre::RegExp;
 use sb_log::runtime_paths::Env;
 
-use super::machinery::{self, RunOptions};
+use super::machinery::{self, RunOptions, told};
 use crate::scripts::support;
 
 /// `^(\d+)\.(\d+)\.(\d+)` of a version.
@@ -58,7 +59,7 @@ pub fn compare_versions(a: &str, b: &str) -> i32 {
 pub struct PackedRelease {
     pub ok: bool,
     pub tarball: Option<String>,
-    pub detail: String,
+    pub detail: JsString,
 }
 
 /// The options `resolvePreviousRelease` takes.
@@ -77,12 +78,12 @@ pub enum PreviousRelease {
     Available {
         source: String,
         version: Value,
-        provenance: String,
-        looked: Vec<String>,
+        provenance: JsString,
+        looked: Vec<JsString>,
     },
     Unavailable {
-        reason: String,
-        looked: Vec<String>,
+        reason: JsString,
+        looked: Vec<JsString>,
     },
 }
 
@@ -115,7 +116,7 @@ pub(super) fn npm_pack_spec(
     dest: &str,
 ) -> Result<PackedRelease, String> {
     machinery::make_dirs(dest)?;
-    let before = machinery::read_dir(dest)?;
+    let before = machinery::names_in(dest)?;
     let packed = machinery::run(
         "npm",
         &["pack", spec, "--ignore-scripts", "--pack-destination", dest],
@@ -125,7 +126,7 @@ pub(super) fn npm_pack_spec(
             timeout_ms: 180_000.0,
         },
     )?;
-    let refused = |detail: String| {
+    let refused = |detail: JsString| {
         Ok(PackedRelease {
             ok: false,
             tarball: None,
@@ -133,26 +134,21 @@ pub(super) fn npm_pack_spec(
         })
     };
     if packed.code != Some(0) {
-        return refused(format!(
-            "npm pack {spec} failed (exit {}): {}",
-            packed.code_text(),
-            packed.tail(240)
-        ));
+        let what = format!("npm pack {spec} failed (exit {})", packed.code_text());
+        return refused(told(what, &packed.tail(240)));
     }
-    let added: Vec<String> = machinery::read_dir(dest)?
+    let added: Vec<String> = machinery::names_in(dest)?
         .into_iter()
         .filter(|n| n.ends_with(".tgz") && !before.contains(n))
         .collect();
     let [only] = added.as_slice() else {
-        return refused(format!(
-            "npm pack {spec} produced {} tarball(s)",
-            added.len()
-        ));
+        let detail = format!("npm pack {spec} produced {} tarball(s)", added.len());
+        return refused(detail.into());
     };
     Ok(PackedRelease {
         ok: true,
         tarball: Some(sb_js::path::join(&[dest, only])),
-        detail: format!("npm pack {spec}"),
+        detail: format!("npm pack {spec}").into(),
     })
 }
 
@@ -165,7 +161,7 @@ pub fn resolve_previous_release(
 ) -> Result<PreviousRelease, String> {
     let env = options.env;
     let current = machinery::shown(&options.current_version);
-    let mut looked = Vec::new();
+    let mut looked: Vec<JsString> = Vec::new();
     let mut candidates = Vec::new();
 
     let explicit = options
@@ -179,19 +175,18 @@ pub fn resolve_previous_release(
             provenance: format!("explicit --previous-release/STRADA_PREVIOUS_RELEASE {explicit}"),
         }),
         None => looked.push(
-            "no --previous-release path and no STRADA_PREVIOUS_RELEASE in the environment"
-                .to_owned(),
+            "no --previous-release path and no STRADA_PREVIOUS_RELEASE in the environment".into(),
         ),
     }
 
     let fixtures = &options.fixture_dir;
     if support::exists(fixtures) {
-        let tarballs: Vec<String> = machinery::read_dir(fixtures)?
+        let tarballs: Vec<String> = machinery::names_in(fixtures)?
             .into_iter()
             .filter(|n| n.ends_with(".tgz"))
             .collect();
         if tarballs.is_empty() {
-            looked.push(format!("no *.tgz previous-release fixture in {fixtures}"));
+            looked.push(format!("no *.tgz previous-release fixture in {fixtures}").into());
         }
         for name in tarballs {
             let source = sb_js::path::join(&[fixtures, &name]);
@@ -201,7 +196,7 @@ pub fn resolve_previous_release(
             });
         }
     } else {
-        looked.push(format!("the fixture directory {fixtures} does not exist"));
+        looked.push(format!("the fixture directory {fixtures} does not exist").into());
     }
 
     let evaluate = |source: &str| -> Result<Value, String> {
@@ -223,7 +218,7 @@ pub fn resolve_previous_release(
     for candidate in candidates {
         match evaluate(&candidate.source) {
             Ok(version) => usable.push((candidate, version)),
-            Err(detail) => looked.push(detail),
+            Err(detail) => looked.push(detail.into()),
         }
     }
     usable.sort_by(|(_, a), (_, b)| {
@@ -233,7 +228,7 @@ pub fn resolve_previous_release(
         return Ok(PreviousRelease::Available {
             source: pick.source,
             version,
-            provenance: pick.provenance,
+            provenance: pick.provenance.into(),
             looked,
         });
     }
@@ -244,13 +239,12 @@ pub fn resolve_previous_release(
     {
         looked.push(
             "STRADA_ACCEPTANCE_NO_REGISTRY is set, so the npm registry/cache was not consulted"
-                .to_owned(),
+                .into(),
         );
     } else {
         let dest = match &options.download_dir {
             Some(dir) => dir.clone(),
-            None => support::make_temp(env, "strada-previous-release-")
-                .map_err(|e| support::fs_error(&e, "mkdtemp", &support::tmp_dir(env)))?,
+            None => support::make_temp(env, "strada-previous-release-")?,
         };
         let specs = [
             format!("strada-brain@{}", previous_version(&current)?),
@@ -272,16 +266,21 @@ pub fn resolve_previous_release(
                         looked,
                     });
                 }
-                Err(detail) => looked.push(detail),
+                Err(detail) => looked.push(detail.into()),
             }
         }
     }
 
+    let mut places = JsString::new();
+    for (index, place) in looked.iter().enumerate() {
+        places.push_str(if index == 0 { "" } else { "; " });
+        places.push(place);
+    }
+    let what = format!(
+        "no previous release older than {current} could be reached, so an upgrade from older code cannot be measured on this host (supply one with --previous-release <tarball|dir> or commit a fixture tarball)"
+    );
     Ok(PreviousRelease::Unavailable {
-        reason: format!(
-            "no previous release older than {current} could be reached, so an upgrade from older code cannot be measured on this host (supply one with --previous-release <tarball|dir> or commit a fixture tarball): {}",
-            looked.join("; ")
-        ),
+        reason: told(what, &places),
         looked,
     })
 }

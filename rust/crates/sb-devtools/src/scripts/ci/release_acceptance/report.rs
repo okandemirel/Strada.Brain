@@ -1,5 +1,6 @@
 //! The matrix itself and the pure reporting: the honesty rules live here.
 
+use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
 /// One row of the matrix.
@@ -169,7 +170,7 @@ pub enum StepState {
 pub struct Step {
     pub name: String,
     pub state: StepState,
-    pub detail: Option<String>,
+    pub detail: Option<JsString>,
 }
 
 #[derive(Clone, Debug)]
@@ -180,14 +181,14 @@ pub struct ScenarioResult {
     pub state: State,
     pub scope: Option<String>,
     pub why_not: Option<String>,
-    pub reason: Option<String>,
+    pub reason: Option<JsString>,
     pub steps: Vec<Step>,
     pub duration_ms: Option<f64>,
 }
 
 impl ScenarioResult {
     /// `{ ...scenario, state, reason, steps: [] }`.
-    pub fn of(scenario: &Scenario, state: State, reason: Option<String>) -> Self {
+    pub fn of(scenario: &Scenario, state: State, reason: Option<JsString>) -> Self {
         Self {
             id: scenario.id.to_owned(),
             title: scenario.title.to_owned(),
@@ -214,7 +215,7 @@ impl ScenarioResult {
         }
         object.insert("state", self.state.name());
         if let Some(reason) = &self.reason {
-            object.insert("reason", reason.as_str());
+            object.insert("reason", reason.clone());
         }
         let steps: Vec<Value> = self
             .steps
@@ -231,7 +232,7 @@ impl ScenarioResult {
                     },
                 );
                 if let Some(detail) = &step.detail {
-                    entry.insert("detail", detail.as_str());
+                    entry.insert("detail", detail.clone());
                 }
                 Value::Object(entry)
             })
@@ -336,7 +337,7 @@ pub fn format_acceptance_report(results: &[ScenarioResult]) -> String {
             "{gap}  scope: {}",
             scope.as_deref().unwrap_or("undefined")
         ));
-        if let Some(reason) = result.reason.as_deref().filter(|r| !r.is_empty()) {
+        if let Some(reason) = result.reason.as_ref().filter(|r| !r.is_empty()) {
             lines.push(format!("{gap}  reason: {reason}"));
         }
         for step in &result.steps {
@@ -345,7 +346,7 @@ pub fn format_acceptance_report(results: &[ScenarioResult]) -> String {
                 StepState::Failed => "FAILED",
                 StepState::NotMeasured => "NOT MEASURED",
             };
-            let detail = match step.detail.as_deref().filter(|d| !d.is_empty()) {
+            let detail = match step.detail.as_ref().filter(|d| !d.is_empty()) {
                 Some(detail) => format!(" — {detail}"),
                 None => String::new(),
             };

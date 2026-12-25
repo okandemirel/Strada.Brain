@@ -74,7 +74,7 @@ impl Daemon {
             }
         }
         let output = self.output.lock().unwrap_or_else(PoisonError::into_inner);
-        support::last_units(&output.concat(), 8000)
+        support::last_units(&output.concat(), 8000).to_string_lossy()
     }
 }
 
@@ -135,8 +135,7 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
     let text = sb_js::number::number_to_string;
     let dashboard_port = port + 1.0;
 
-    let root = support::make_temp(&env, "strada-boot-smoke-")
-        .map_err(|e| support::fs_error(&e, "mkdtemp", &support::tmp_dir(&env)))?;
+    let root = support::make_temp(&env, "strada-boot-smoke-")?;
     let home = env
         .get("BOOT_SMOKE_HOME")
         .cloned()
@@ -152,7 +151,7 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         sb_js::path::join(&[&unity, "Assets"]),
         sb_js::path::join(&[&unity, "ProjectSettings"]),
     ] {
-        fs::create_dir_all(&dir).map_err(|e| support::fs_error(&e, "mkdir", &dir))?;
+        support::make_dirs(&dir)?;
     }
     // Only the tree this run created is its to delete: an overridden home or install root
     // carries what the next acceptance scenario reads.
@@ -206,8 +205,9 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         // The source launcher would rebuild a stale `dist/` before it started the program.
         child_env.push(("STRADA_SKIP_STALE_REBUILD".into(), "1".into()));
     }
+    let program = support::is_program(&entry);
     // Where the binary finds the Node it hands the command to.
-    if let Some(node) = env.get("STRADA_NODE_PATH") {
+    if let Some(node) = env.get("STRADA_NODE_PATH").filter(|_| program) {
         child_env.push(("STRADA_NODE_PATH".into(), node.clone()));
     }
 
@@ -224,12 +224,12 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         return Ok(1);
     }
 
-    let mut command = if support::is_script(&entry) {
+    let mut command = if program {
+        Command::new(&entry)
+    } else {
         let mut command = Command::new(support::node_program(&env));
         command.arg(&entry);
         command
-    } else {
-        Command::new(&entry)
     };
     let mut child = command
         .args(["start", "--channel", "web"])

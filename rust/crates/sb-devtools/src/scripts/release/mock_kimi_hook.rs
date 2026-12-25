@@ -12,6 +12,8 @@ use sb_js::jsre::RegExp;
 use sb_js::{DepthGuard, ErrorKind, JsError, JsString};
 use sb_replay::sink::{Body, Reply, Request, Sink};
 
+use crate::scripts::support;
+
 /// The preload that stands in for `globalThis.fetch = mockFetch`.
 pub const SHIM: &str = include_str!("mock_fetch_shim.mjs");
 
@@ -698,23 +700,19 @@ fn embedding_response(body: &Value) -> Result<(Value, usize), JsError> {
         Some(other) => vec![other.clone()],
     };
     let model = body.get("model");
-    let name = model.and_then(|m| match m {
-        Value::String(s) => Some(s.to_string_lossy()),
-        _ => None,
-    });
     let dimensions = match body.get("dimensions").and_then(Value::as_number) {
         Some(n) if n.is_finite() && n.trunc() == n => Some(n),
         // `EMBEDDING_DIMENSIONS[model] ?? 1024`, which for an inherited member is no number.
-        _ => match name.as_deref() {
-            Some(name) if OBJECT_MEMBERS.contains(&name) => None,
-            Some(name) => Some(
+        _ => {
+            let model = model.cloned().unwrap_or(Value::Undefined);
+            let name = sb_js::template_string(&model, &mut DepthGuard::new(512))?;
+            (!OBJECT_MEMBERS.contains(&name.as_str())).then(|| {
                 EMBEDDING_DIMENSIONS
                     .iter()
                     .find(|(n, _)| *n == name)
-                    .map_or(1024.0, |(_, d)| *d),
-            ),
-            None => Some(1024.0),
-        },
+                    .map_or(1024.0, |(_, d)| *d)
+            })
+        }
     };
     // `new Array(x)` of no number is a list of that one thing.
     let length = match dimensions {
@@ -939,7 +937,7 @@ fn reply(request: &Request) -> Reply {
         url: &url,
         body: body.as_deref(),
     };
-    let answer = mock_fetch(&call, date_now(), &mut |line| {
+    let answer = mock_fetch(&call, support::date_now(), &mut |line| {
         // Best-effort logging only.
         if let Some(path) = log_path.as_deref().filter(|p| !p.is_empty())
             && let Ok(mut file) = OpenOptions::new().append(true).create(true).open(path)
@@ -976,13 +974,6 @@ fn reply(request: &Request) -> Reply {
             answered("reject", 200, Vec::new(), body)
         }
     }
-}
-
-/// `Date.now()`.
-fn date_now() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_millis() as f64)
 }
 
 /// The mock on a free loopback port until dropped.

@@ -1,30 +1,23 @@
 //! `ScenarioRun`, `run` and the helpers on the file system and on release file sets.
 
-use std::fs;
 use std::io::Read;
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use sb_js::JsString;
 use sb_js::json::Value;
 use sb_log::runtime_paths::Env;
 
 use super::report::{Scenario, ScenarioResult, State, Step, StepState};
 use crate::scripts::support;
-pub(super) use crate::scripts::support::{copy_tree, symlink};
+pub(super) use crate::scripts::support::{copy_tree, date_now, make_dirs, names_in, symlink};
 
 /// The steps of one scenario as they are measured.
 pub(super) struct ScenarioRun {
     scenario: Scenario,
     steps: Vec<Step>,
     started_at: f64,
-    failure: Option<String>,
-}
-
-pub(super) fn date_now() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_millis() as f64)
+    failure: Option<JsString>,
 }
 
 impl ScenarioRun {
@@ -41,19 +34,19 @@ impl ScenarioRun {
     pub(super) fn step(
         &mut self,
         name: &str,
-        work: impl FnOnce() -> Result<Option<String>, String>,
+        work: impl FnOnce() -> Result<Option<String>, JsString>,
     ) -> bool {
         match work() {
             Ok(detail) => {
                 self.steps.push(Step {
                     name: name.to_owned(),
                     state: StepState::Ok,
-                    detail: detail.filter(|d| !d.is_empty()),
+                    detail: detail.filter(|d| !d.is_empty()).map(JsString::from),
                 });
                 true
             }
             Err(message) => {
-                self.failure = Some(format!("{name}: {message}"));
+                self.failure = Some(told(name.to_owned(), &message));
                 self.steps.push(Step {
                     name: name.to_owned(),
                     state: StepState::Failed,
@@ -69,7 +62,7 @@ impl ScenarioRun {
         self.steps.push(Step {
             name: name.to_owned(),
             state: StepState::NotMeasured,
-            detail: Some(detail),
+            detail: Some(detail.into()),
         });
     }
 
@@ -82,11 +75,11 @@ impl ScenarioRun {
         self.result(State::Failed, reason)
     }
 
-    pub(super) fn not_run(self, reason: String) -> ScenarioResult {
+    pub(super) fn not_run(self, reason: JsString) -> ScenarioResult {
         self.result(State::NotRun, Some(reason))
     }
 
-    fn result(self, state: State, reason: Option<String>) -> ScenarioResult {
+    fn result(self, state: State, reason: Option<JsString>) -> ScenarioResult {
         let mut result =
             ScenarioResult::of(&self.scenario, state, reason.filter(|r| !r.is_empty()));
         result.steps = self.steps;
@@ -95,7 +88,14 @@ impl ScenarioRun {
     }
 }
 
-pub(super) fn assert(condition: bool, message: impl FnOnce() -> String) -> Result<(), String> {
+/// `${what}: ${text}`, where the text may begin with half a pair.
+pub(super) fn told(what: String, text: &JsString) -> JsString {
+    let mut message = JsString::from(format!("{what}: "));
+    message.push(text);
+    message
+}
+
+pub(super) fn assert<E>(condition: bool, message: impl FnOnce() -> E) -> Result<(), E> {
     if condition { Ok(()) } else { Err(message()) }
 }
 
@@ -112,8 +112,13 @@ impl Ran {
     }
 
     /// `result.output.trim().slice(-n)`.
-    pub(super) fn tail(&self, n: usize) -> String {
+    pub(super) fn tail(&self, n: usize) -> JsString {
         support::last_units(sb_js::trim(&self.output), n)
+    }
+
+    /// `${what} exited ${result.code}: ${tail}`.
+    pub(super) fn exited(&self, what: &str, n: usize) -> JsString {
+        told(format!("{what} exited {}", self.code_text()), &self.tail(n))
     }
 
     pub(super) fn last_line(&self) -> Option<String> {
@@ -129,9 +134,23 @@ pub(super) struct RunOptions<'a> {
 
 const MAX_BUFFER: usize = 32 * 1024 * 1024;
 
+/// A number as Node's range errors show it: a large whole one in groups of three.
+fn received(n: f64) -> String {
+    let mut text = sb_js::number::number_to_string(n);
+    if n.fract() == 0.0 && n.abs() > 4_294_967_296.0 {
+        let start = usize::from(n < 0.0);
+        let mut at = sb_js::len16(&text);
+        while at >= start + 4 {
+            at -= 3;
+            text.insert(at, '_');
+        }
+    }
+    text
+}
+
 /// The message of the range check `spawnSync` makes of its timeout.
 fn check_timeout(ms: f64) -> Result<(), String> {
-    let shown = sb_js::number::number_to_string(ms);
+    let shown = received(ms);
     if !ms.is_finite() || ms.fract() != 0.0 {
         return Err(format!(
             "The value of \"timeout\" is out of range. It must be an integer. Received {shown}"
@@ -145,7 +164,64 @@ fn check_timeout(ms: f64) -> Result<(), String> {
     Ok(())
 }
 
-/// `spawnSync` with both streams captured. A child past its time gets `SIGTERM`.
+/// What a child prints to one stream, until the stream ends or is closed here.
+struct Pipe<R> {
+    from: Option<R>,
+    bytes: Vec<u8>,
+}
+
+impl<R: Read> Pipe<R> {
+    fn new(from: Option<R>) -> Self {
+        Self {
+            from,
+            bytes: Vec::new(),
+        }
+    }
+
+    /// Reads once.
+    fn read(&mut self) {
+        let mut chunk = [0_u8; 65536];
+        match self.from.as_mut().map(|from| from.read(&mut chunk)) {
+            Some(Ok(n)) if n > 0 => self
+                .bytes
+                .extend_from_slice(chunk.get(..n).unwrap_or_default()),
+            _ => self.from = None,
+        }
+    }
+}
+
+/// Which of two pipes can be read now; waits a few milliseconds for one.
+#[cfg(unix)]
+fn readable<A, B>(out: &Pipe<A>, err: &Pipe<B>) -> [bool; 2]
+where
+    A: std::os::fd::AsRawFd,
+    B: std::os::fd::AsRawFd,
+{
+    // `poll` passes over a negative descriptor.
+    let wanted = |fd: Option<std::os::fd::RawFd>| libc::pollfd {
+        fd: fd.unwrap_or(-1),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let mut both = [
+        wanted(out.from.as_ref().map(A::as_raw_fd)),
+        wanted(err.from.as_ref().map(B::as_raw_fd)),
+    ];
+    // SAFETY: `both` is two `pollfd` that live through the call.
+    #[allow(unsafe_code)]
+    let ready = unsafe { libc::poll(both.as_mut_ptr(), 2, 5) };
+    both.map(|pipe| ready > 0 && pipe.revents != 0)
+}
+
+/// Without `poll` the pipes are read in turn, each read waiting for its text.
+#[cfg(not(unix))]
+fn readable<A, B>(out: &Pipe<A>, err: &Pipe<B>) -> [bool; 2] {
+    std::thread::sleep(Duration::from_millis(5));
+    [out.from.is_some(), err.from.is_some()]
+}
+
+/// `spawnSync` with both streams captured. A child past its time, or that printed more than
+/// `maxBuffer`, gets `SIGTERM`, and its pipes are closed at once.
 pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<Ran, String> {
     check_timeout(options.timeout_ms)?;
     let spawned = Command::new(command)
@@ -164,55 +240,27 @@ pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<
             output: String::new(),
         });
     };
-    let collect = |from: Option<Box<dyn Read + Send>>| {
-        let into = Arc::new(Mutex::new(Vec::new()));
-        let shared = Arc::clone(&into);
-        let reader = from.map(|mut from| {
-            std::thread::spawn(move || {
-                let mut chunk = [0_u8; 65536];
-                loop {
-                    let n = match from.read(&mut chunk) {
-                        Ok(0) | Err(_) => return,
-                        Ok(n) => n,
-                    };
-                    let mut bytes = shared.lock().unwrap_or_else(PoisonError::into_inner);
-                    if bytes.len() < MAX_BUFFER {
-                        bytes.extend_from_slice(chunk.get(..n).unwrap_or_default());
-                    }
-                }
-            })
-        });
-        (into, reader)
-    };
-    let out = collect(
-        child
-            .stdout
-            .take()
-            .map(|s| Box::new(s) as Box<dyn Read + Send>),
-    );
-    let err = collect(
-        child
-            .stderr
-            .take()
-            .map(|s| Box::new(s) as Box<dyn Read + Send>),
-    );
+    let mut out = Pipe::new(child.stdout.take());
+    let mut err = Pipe::new(child.stderr.take());
     let started = Instant::now();
     let limit =
         (options.timeout_ms > 0.0).then(|| Duration::from_millis(options.timeout_ms as u64));
     let mut killed = false;
     let mut exited = None;
-    loop {
+    while exited.is_none() || out.from.is_some() || err.from.is_some() {
+        let [from_out, from_err] = readable(&out, &err);
+        if from_out {
+            out.read();
+        }
+        if from_err {
+            err.read();
+        }
         if exited.is_none() {
             exited = child.try_wait().map_err(|e| e.to_string())?;
         }
-        let drained = [&out, &err]
-            .iter()
-            .all(|(_, r)| r.as_ref().is_none_or(std::thread::JoinHandle::is_finished));
-        // Past its time the pipes are closed with the child, whoever else still holds them.
-        if exited.is_some() && (drained || killed) {
-            break;
-        }
-        if !killed && limit.is_some_and(|limit| started.elapsed() >= limit) {
+        let flooded = out.bytes.len() + err.bytes.len() > MAX_BUFFER;
+        let late = limit.is_some_and(|limit| started.elapsed() >= limit);
+        if !killed && (flooded || late) {
             killed = true;
             #[cfg(unix)]
             if exited.is_none() {
@@ -220,17 +268,18 @@ pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<
             }
             #[cfg(not(unix))]
             let _ = child.kill();
+            // Whoever else still holds them.
+            out.from = None;
+            err.from = None;
         }
-        std::thread::sleep(Duration::from_millis(5));
     }
-    let take = |bytes: &Arc<Mutex<Vec<u8>>>| {
-        let bytes = bytes.lock().unwrap_or_else(PoisonError::into_inner);
-        String::from_utf8_lossy(&bytes).into_owned()
-    };
-    let code = exited.and_then(|status| status.code());
     Ok(Ran {
-        code: code.filter(|_| !killed || exited.is_some()),
-        output: format!("{}{}", take(&out.0), take(&err.0)),
+        code: exited.and_then(|status| status.code()),
+        output: format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.bytes),
+            String::from_utf8_lossy(&err.bytes)
+        ),
     })
 }
 
@@ -243,7 +292,13 @@ pub(super) fn tar(env: &Env, cwd: &str, args: &[&str]) -> Result<Vec<u8>, String
         .envs(env)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| format!("spawnSync tar {}", sb_log::node_fs::reason(&e)))?;
+        .map_err(|e| {
+            let reason = sb_log::node_fs::reason(&e);
+            format!(
+                "spawnSync tar {}",
+                reason.split(':').next().unwrap_or_default()
+            )
+        })?;
     if output.status.success() {
         return Ok(output.stdout);
     }
@@ -255,14 +310,8 @@ pub(super) fn tar(env: &Env, cwd: &str, args: &[&str]) -> Result<Vec<u8>, String
     Err(message)
 }
 
-pub(super) fn read_text(path: &str) -> Result<String, String> {
-    fs::read(path)
-        .map(|b| String::from_utf8_lossy(&b).into_owned())
-        .map_err(|e| support::fs_error(&e, "open", path))
-}
-
 pub(super) fn read_json(path: &str) -> Result<Value, String> {
-    sb_js::json::parse(&read_text(path)?).map_err(|e| e.message)
+    sb_js::json::parse(&support::read_text(path)?).map_err(|e| e.message)
 }
 
 /// `${value}`; a property that is not there reads `undefined`.
@@ -290,25 +339,4 @@ pub(super) fn truthy(value: &Value) -> bool {
         Value::String(s) => !s.is_empty(),
         Value::Array(_) | Value::Object(_) => true,
     }
-}
-
-/// `readdirSync(dir)`.
-pub(super) fn read_dir(dir: &str) -> Result<Vec<String>, String> {
-    let failed = |e: std::io::Error| support::fs_error(&e, "scandir", dir);
-    let mut names = Vec::new();
-    for entry in fs::read_dir(dir).map_err(failed)? {
-        names.push(
-            entry
-                .map_err(failed)?
-                .file_name()
-                .to_string_lossy()
-                .into_owned(),
-        );
-    }
-    names.sort();
-    Ok(names)
-}
-
-pub(super) fn make_dirs(dir: &str) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|e| support::fs_error(&e, "mkdir", dir))
 }

@@ -6,7 +6,7 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::runtime_paths::Env;
 
-use super::machinery::{self, Ran, RunOptions, ScenarioRun, assert};
+use super::machinery::{self, Ran, RunOptions, ScenarioRun, assert, told};
 use super::previous::{
     PreviousOptions, PreviousRelease, compare_versions, npm_pack_spec, resolve_previous_release,
 };
@@ -30,7 +30,7 @@ pub struct Context<'a> {
     pub tools: &'a Tools,
     pub root: String,
     pub tarball: Option<String>,
-    pub pack_failure: Option<String>,
+    pub pack_failure: Option<JsString>,
     pub port: f64,
     pub boot_timeout_s: f64,
     pub previous_release: Option<String>,
@@ -107,19 +107,13 @@ impl Tools {
         home: &str,
         port: f64,
         timeout_s: f64,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<String>, JsString> {
         let result = self.boot_smoke(install_root, home, port, timeout_s)?;
-        assert(result.code == Some(0), || {
-            format!(
-                "boot smoke exited {}: {}",
-                result.code_text(),
-                result.tail(1200)
-            )
-        })?;
+        assert(result.code == Some(0), || result.exited("boot smoke", 1200))?;
         Ok(result.last_line())
     }
 
-    fn pack_published_file_set(&self, root: &str) -> Result<String, String> {
+    fn pack_published_file_set(&self, root: &str) -> Result<String, JsString> {
         let dest = sb_js::path::join(&[root, "pack"]);
         machinery::make_dirs(&dest)?;
         // `--ignore-scripts` skips prepack: the run tests the `dist/` that was built.
@@ -130,18 +124,18 @@ impl Tools {
             300_000.0,
         )?;
         assert(packed.code == Some(0), || {
-            format!("npm pack failed: {}", packed.tail(800))
+            told("npm pack failed".to_owned(), &packed.tail(800))
         })?;
-        let tarballs: Vec<String> = machinery::read_dir(&dest)?
+        let tarballs: Vec<String> = machinery::names_in(&dest)?
             .into_iter()
             .filter(|n| n.ends_with(".tgz"))
             .collect();
         match tarballs.as_slice() {
             [only] => Ok(sb_js::path::join(&[&dest, only])),
-            _ => Err(format!(
-                "expected one tarball in {dest}, found {}",
-                tarballs.len()
-            )),
+            _ => {
+                let found = tarballs.len();
+                Err(format!("expected one tarball in {dest}, found {found}").into())
+            }
         }
     }
 
@@ -174,7 +168,7 @@ impl Tools {
         }
         machinery::make_dirs(into)?;
         let install_root = sb_js::path::join(&[into, "package"]);
-        machinery::copy_tree(source, &install_root, 0)?;
+        machinery::copy_tree(source, &install_root)?;
         self.link_modules(&install_root)?;
         Ok(install_root)
     }
@@ -203,10 +197,10 @@ fn quoted(units: Vec<u16>) -> String {
     sb_js::json::stringify(&Value::String(JsString::from_units(units))).unwrap_or_default()
 }
 
-fn no_tarball(ctx: &Context) -> String {
+fn no_tarball(ctx: &Context) -> JsString {
     ctx.pack_failure
         .clone()
-        .unwrap_or_else(|| "the published file set could not be packed".to_owned())
+        .unwrap_or_else(|| "the published file set could not be packed".into())
 }
 
 fn scenario_clean_install(ctx: &Context) -> Result<ScenarioResult, String> {
@@ -272,13 +266,7 @@ fn scenario_clean_install(ctx: &Context) -> Result<ScenarioResult, String> {
             &install_root,
             120_000.0,
         )?;
-        assert(result.code == Some(0), || {
-            format!(
-                "--version exited {}: {}",
-                result.code_text(),
-                result.tail(400)
-            )
-        })?;
+        assert(result.code == Some(0), || result.exited("--version", 400))?;
         let version = machinery::shown(&packed_version);
         assert(result.output.contains(&version), || {
             let head: Vec<u16> = sb_js::trim(&result.output)
@@ -311,7 +299,7 @@ fn scenario_clean_install(ctx: &Context) -> Result<ScenarioResult, String> {
 
 /// `readdirSync(dir).filter((name) => name.endsWith(".db")).sort()`.
 fn databases(dir: &str) -> Result<Vec<String>, String> {
-    let mut names: Vec<String> = machinery::read_dir(dir)?
+    let mut names: Vec<String> = machinery::names_in(dir)?
         .into_iter()
         .filter(|n| n.ends_with(".db"))
         .collect();
@@ -440,7 +428,8 @@ pub fn scenario_upgrade(ctx: &Context) -> Result<ScenarioResult, String> {
         // Nothing to carry across is not "the upgrade preserved state".
         return Ok(runner.not_run(format!(
             "the older install created no databases under {memory_root}, so there is no state whose survival an upgrade could prove"
-        )));
+        )
+        .into()));
     };
 
     let chosen = if before.iter().any(|n| n == "memory.db") {
@@ -475,14 +464,13 @@ pub fn scenario_upgrade(ctx: &Context) -> Result<ScenarioResult, String> {
     if !runner.step("lay the new file set over the installed one", || {
         let staging = sb_js::path::join(&[&ctx.root, "upgrade-new"]);
         let fresh = tools.install_packed(tarball, &staging)?;
-        for entry in machinery::read_dir(&fresh)? {
+        for entry in machinery::names_in(&fresh)? {
             if entry == "node_modules" {
                 continue;
             }
             machinery::copy_tree(
                 &sb_js::path::join(&[&fresh, &entry]),
                 &sb_js::path::join(&[&install_root, &entry]),
-                0,
             )?;
         }
         let installed = machinery::shown(&version_of(&install_root)?);
@@ -604,9 +592,10 @@ fn scenario_restore(ctx: &Context) -> Result<ScenarioResult, String> {
     let backup_script = join(&[&tools.repo_root, "scripts", "backup.sh"]);
     let restore_script = join(&[&tools.repo_root, "scripts", "restore.mjs"]);
     if !support::exists(&backup_script) {
-        return Ok(runner.not_run(format!(
-            "{backup_script} is absent — nothing produces an archive to restore from"
-        )));
+        return Ok(runner.not_run(
+            format!("{backup_script} is absent — nothing produces an archive to restore from")
+                .into(),
+        ));
     }
 
     if !runner.step(
@@ -672,14 +661,8 @@ fn scenario_restore(ctx: &Context) -> Result<ScenarioResult, String> {
                 timeout_ms: 300_000.0,
             },
         )?;
-        assert(result.code == Some(0), || {
-            format!(
-                "backup.sh exited {}: {}",
-                result.code_text(),
-                result.tail(1200)
-            )
-        })?;
-        let archives: Vec<String> = machinery::read_dir(&backup_dir)?
+        assert(result.code == Some(0), || result.exited("backup.sh", 1200))?;
+        let archives: Vec<String> = machinery::names_in(&backup_dir)?
             .into_iter()
             .filter(|n| n.ends_with(".tar.gz"))
             .collect();
@@ -687,7 +670,8 @@ fn scenario_restore(ctx: &Context) -> Result<ScenarioResult, String> {
             return Err(format!(
                 "expected one archive in {backup_dir}, found {}",
                 archives.len()
-            ));
+            )
+            .into());
         };
         archive = join(&[&backup_dir, only]);
         Ok(Some(format!(
@@ -709,7 +693,7 @@ fn scenario_restore(ctx: &Context) -> Result<ScenarioResult, String> {
                 let file = format!("{campaigns_db}{suffix}");
                 match fs::remove_file(&file) {
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                        return Err(support::fs_error(&e, "unlink", &file));
+                        return Err(support::fs_error(&e, "unlink", &file).into());
                     }
                     _ => {}
                 }
@@ -732,27 +716,29 @@ fn scenario_restore(ctx: &Context) -> Result<ScenarioResult, String> {
             let tampered = join(&[&ctx.root, "tampered"]);
             machinery::make_dirs(&tampered)?;
             machinery::tar(&tools.env, &tools.cwd, &["-xzf", &archive, "-C", &tampered])?;
-            let extracted = machinery::read_dir(&tampered)?
+            let extracted = machinery::names_in(&tampered)?
                 .into_iter()
                 .find(|name| support::exists(&join(&[&tampered, name, "databases.manifest.json"])));
             let Some(extracted) = extracted else {
                 return Err(format!(
                     "extracted archive has no databases.manifest.json: {tampered}"
-                ));
+                )
+                .into());
             };
             let dir = join(&[&tampered, &extracted]);
             let manifest = machinery::read_json(&join(&[&dir, "databases.manifest.json"]))?;
             let list = machinery::property(&manifest, "databases")?;
             let first = match &list {
                 Value::Array(items) => items.first().cloned().unwrap_or(Value::Undefined),
+                Value::String(text) => match text.slice(0, Some(1)) {
+                    first if first.is_empty() => Value::Undefined,
+                    first => Value::String(first),
+                },
                 other => machinery::property(other, "0")?,
             };
             let backup = machinery::property(&first, "backup")?;
             let Value::String(backup) = &backup else {
-                return Err(format!(
-                    "The \"path\" argument must be of type string. Received {}",
-                    machinery::shown(&backup)
-                ));
+                return Err(support::not_a_path(&backup).into());
             };
             let victim = join(&[&dir, &backup.to_string_lossy()]);
             fs::write(&victim, "corrupted").map_err(|e| support::fs_error(&e, "open", &victim))?;
@@ -773,7 +759,12 @@ fn scenario_restore(ctx: &Context) -> Result<ScenarioResult, String> {
                 result
                     .output
                     .contains("refusing to overwrite live databases"),
-                || format!("restore did not say why it refused: {}", result.tail(600)),
+                || {
+                    told(
+                        "restore did not say why it refused".to_owned(),
+                        &result.tail(600),
+                    )
+                },
             )?;
             assert(read_rows(&memory_db)?.is_empty(), || {
                 "the refused restore still wrote to memory.db".to_owned()
@@ -799,17 +790,11 @@ fn scenario_restore(ctx: &Context) -> Result<ScenarioResult, String> {
                 timeout_ms: 300_000.0,
             },
         )?;
-        assert(result.code == Some(0), || {
-            format!(
-                "restore exited {}: {}",
-                result.code_text(),
-                result.tail(1200)
-            )
-        })?;
+        assert(result.code == Some(0), || result.exited("restore", 1200))?;
         assert(result.output.contains("checksum-verified"), || {
-            format!(
-                "restore did not report checksum verification: {}",
-                result.tail(600)
+            told(
+                "restore did not report checksum verification".to_owned(),
+                &result.tail(600),
             )
         })?;
         let restored = result.output.matches("restore: restored ").count();
@@ -948,8 +933,7 @@ fn run_matrix(
         return Ok(2);
     }
 
-    let root = support::make_temp(&tools.env, "strada-acceptance-")
-        .map_err(|e| support::fs_error(&e, "mkdtemp", &support::tmp_dir(&tools.env)))?;
+    let root = support::make_temp(&tools.env, "strada-acceptance-")?;
     let mut ctx = Context {
         tools,
         root: root.clone(),
@@ -986,12 +970,12 @@ fn run_matrix(
     let mut results = Vec::new();
     for scenario in &ACCEPTANCE_SCENARIOS {
         if !scenario.runnable_here {
-            let why = scenario.why_not.map(str::to_owned);
+            let why = scenario.why_not.map(JsString::from);
             results.push(ScenarioResult::of(scenario, State::NotRun, why));
             continue;
         }
         if !selected(scenario.id) {
-            let why = Some("not selected by --only".to_owned());
+            let why = Some("not selected by --only".into());
             results.push(ScenarioResult::of(scenario, State::NotRun, why));
             continue;
         }
@@ -1003,7 +987,7 @@ fn run_matrix(
         };
         // An unexpected throw is a failure of the scenario, not a silent pass.
         let result = implementation(&ctx).unwrap_or_else(|message| {
-            let reason = Some(format!("unexpected error: {message}"));
+            let reason = Some(format!("unexpected error: {message}").into());
             ScenarioResult::of(scenario, State::Failed, reason)
         });
         out(&format!(

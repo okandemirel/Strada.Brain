@@ -113,7 +113,7 @@ fn result(value: &Value) -> ScenarioResult {
         state,
         scope: optional(value, "scope"),
         why_not: optional(value, "whyNot"),
-        reason: optional(value, "reason"),
+        reason: optional(value, "reason").map(Into::into),
         steps: steps
             .iter()
             .map(|step| Step {
@@ -123,7 +123,7 @@ fn result(value: &Value) -> ScenarioResult {
                     "failed" => StepState::Failed,
                     _ => StepState::NotMeasured,
                 },
-                detail: optional(step, "detail"),
+                detail: optional(step, "detail").map(Into::into),
             })
             .collect(),
         duration_ms: None,

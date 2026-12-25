@@ -9,10 +9,10 @@ use sb_sqlite::Connection;
 use super::session::{CliSession, Pattern};
 use super::{
     OFFLINE_GIT_CONFIG, PROVIDER_FALLBACK_ANSWER, PROVIDER_FALLBACK_PROMPT, Sandbox,
-    build_base_env, create_smoke_sandbox, make_dirs, write,
+    build_base_env, create_smoke_sandbox, write,
 };
 use crate::scripts::release::mock_kimi_hook::{MockServer, SHIM};
-use crate::scripts::support;
+use crate::scripts::support::{self, make_dirs, read_text};
 
 const PAOR_RECOVERY_PROMPT: &str = "Run the PAOR recovery smoke: let the initial approach fail, then replan and create Assets/paor-proof.txt with exact content 'paor ok'.";
 const ANALYSIS_CONTINUATION_PROMPT: &str = "Run the analysis continuation smoke: inspect Assets/Resources/Levels, do not hand the next step back to the user, directly inspect Level_031 if needed, and say exactly: analysis continuation ok.";
@@ -125,15 +125,9 @@ fn ensure_file(path: &str) -> Result<(), String> {
         .map_err(|e| support::fs_error(&e, "access", path))
 }
 
-fn read_file(path: &str) -> Result<String, String> {
-    std::fs::read(path)
-        .map(|b| String::from_utf8_lossy(&b).into_owned())
-        .map_err(|e| support::fs_error(&e, "open", path))
-}
-
 /// `text.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))`.
 fn log_entries(path: &str) -> Result<Vec<Value>, String> {
-    let text = read_file(path)?;
+    let text = read_text(path)?;
     sb_js::trim(&text)
         .split('\n')
         .filter(|l| !l.is_empty())
@@ -183,7 +177,11 @@ fn at_least(value: &Value, least: f64) -> bool {
     }
 }
 
-fn wait_for_completed_delegation(memory_dir: &str, timeout_ms: u64) -> Result<(), String> {
+fn wait_for_completed_delegation(
+    session: &mut CliSession,
+    memory_dir: &str,
+    timeout_ms: u64,
+) -> Result<(), String> {
     let started = Instant::now();
     let path = join(&[memory_dir, "daemon.db"]);
     while started.elapsed() < Duration::from_millis(timeout_ms) {
@@ -198,7 +196,7 @@ fn wait_for_completed_delegation(memory_dir: &str, timeout_ms: u64) -> Result<()
         {
             return Ok(());
         }
-        std::thread::sleep(Duration::from_millis(250));
+        session.pause(250);
     }
     Err(format!(
         "Timed out waiting for a completed delegation entry in {path}"
@@ -325,6 +323,9 @@ fn preference_persistence(
         Value::String(s) => sb_js::json::parse_js(s).map_err(|e| e.message)?,
         other => other.clone(),
     };
+    if preferences == Value::Null {
+        return Err("Cannot read properties of null (reading 'assistantName')".to_owned());
+    }
     assert(
         preferences.get("assistantName") == Some(&Value::from("Atlas")),
         "preference smoke should persist the assistant name",
@@ -333,7 +334,11 @@ fn preference_persistence(
         preferences.get("ultrathinkMode") == Some(&Value::Bool(true)),
         "preference smoke should persist ultrathink mode",
     )?;
-    let instruction = string_of(&preferences, "responseFormatInstruction").unwrap_or_default();
+    let instruction = match preferences.get("responseFormatInstruction") {
+        None | Some(Value::Null) => String::new(),
+        Some(given) => sb_js::template_string(given, &mut sb_js::DepthGuard::new(512))
+            .map_err(|e| e.message)?,
+    };
     let units: Vec<u16> = instruction.encode_utf16().collect();
     let custom = sb_js::jsre::RegExp::from_str("önce kısa başlık", "i")
         .map_err(|e| e.message)?
@@ -535,7 +540,7 @@ fn daemon(
         session.send_line(
             "Delegate a brief release-risk analysis to a sub-agent and return the delegated conclusion.",
         );
-        wait_for_completed_delegation(&delegation_memory, 30_000)?;
+        wait_for_completed_delegation(session, &delegation_memory, 30_000)?;
         assert(
             !hands_back(&session.since(cursor)),
             "delegation smoke should not surface a provider draft that hands work back to the user",
@@ -576,13 +581,13 @@ fn daemon_results(
     let autonomy_file = join(&[autonomy_project, "Assets", "autonomy-proof.txt"]);
     ensure_file(&autonomy_file)?;
     assert(
-        read_file(&autonomy_file)? == "autonomy ok\n",
+        read_text(&autonomy_file)? == "autonomy ok\n",
         "autonomy smoke should create the requested file without confirmation",
     )?;
     let paor_file = join(&[delegation_project, "Assets", "paor-proof.txt"]);
     ensure_file(&paor_file)?;
     assert(
-        read_file(&paor_file)? == "paor ok\n",
+        read_text(&paor_file)? == "paor ok\n",
         "PAOR smoke should recover from the failed first approach and write the proof file",
     )?;
 
@@ -645,9 +650,7 @@ fn daemon_results(
         "delegation smoke should write at least one completed delegation_log row",
     )?;
     let Value::String(id) = &id else {
-        return Err(
-            "The \"path\" argument must be of type string. Received type number".to_owned(),
-        );
+        return Err(support::not_a_path(&id));
     };
     ensure_file(&join(&[
         delegation_memory,
