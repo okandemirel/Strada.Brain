@@ -13,6 +13,7 @@ use hashlink::{LinkedHashMap, LinkedHashSet};
 use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
+use sb_proc::host::ErrorCode;
 use sb_replay::{Case, Outcome, TempDir, object, to_number};
 use sb_rt::common::project_write_lock::{LockOptions, acquire_project_write_lock};
 use sb_workspace::agents::multi::capture_retention::*;
@@ -36,6 +37,7 @@ use sb_workspace::agents::multi::workspace_commit_result::{
 use sb_workspace::agents::multi::workspace_lease_manager::*;
 use sb_workspace::agents::orchestrator::find_module_twin;
 use sb_workspace::agents::unity_editor_lock::*;
+use sb_workspace::tasks::background_executor_git::*;
 use sb_workspace::tasks::publication::*;
 
 const NOW: &str = "1790000000000";
@@ -117,11 +119,28 @@ fn parent(path: &str) {
     std::fs::create_dir_all(Path::new(path).parent().unwrap()).unwrap();
 }
 
+/// `git -C <root>/<first> <the rest>`, what it wrote; a world may hold a command that fails.
+fn git(root: &str, words: &[String]) -> String {
+    let (folder, args) = words.split_first().unwrap();
+    let out = std::process::Command::new("git")
+        .args(["-C", &format!("{root}/{folder}")])
+        .args(args)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
 fn build(root: &str, steps: &Value) {
     let at = |p: &Value| text(p).replace("$T", root);
     for step in list(steps) {
         if let Some(dir) = step.get("dir") {
             std::fs::create_dir_all(at(dir)).unwrap();
+        } else if let Some(script) = step.get("mode") {
+            let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+            std::fs::set_permissions(at(script), runs).unwrap();
+        } else if let Some(words) = step.get("git") {
+            let words: Vec<String> = list(words).iter().map(at).collect();
+            git(root, &words);
         } else if let Some(link) = step.get("link") {
             parent(&at(link));
             std::os::unix::fs::symlink(at(field(step, "to")), at(link)).unwrap();
@@ -175,10 +194,10 @@ fn tree(root: &str) -> Value {
 fn mask_random(text: &str) -> String {
     const STAGING: &str = r"staging/[0-9a-f]{8}/[0-9a-f]{8}\.part";
     let mut staged = sb_js::Regex::new(STAGING, "g").unwrap();
-    let mut folder = sb_js::Regex::new(r"staging/[0-9a-f]{8}/", "g").unwrap();
+    let mut folder = sb_js::Regex::new(r"staging/[0-9a-f]{8}(?=[/'])", "g").unwrap();
     let mut temporary = sb_js::Regex::new(r"\.json\.[0-9a-f]{8}\.tmp", "g").unwrap();
     let out = staged.replace(text, "staging/$$U/$$U.part").unwrap();
-    let out = folder.replace(&out, "staging/$$U/").unwrap();
+    let out = folder.replace(&out, "staging/$$U").unwrap();
     temporary.replace(&out, ".json.$$U.tmp").unwrap()
 }
 
@@ -757,6 +776,40 @@ async fn in_world(
             sb_rt::idle().await;
             Value::Null
         }
+        "root-git" => {
+            let args = texts(&a(2));
+            let one = |i: usize| args.get(i).cloned().unwrap_or_default();
+            let done = match t(0).as_str() {
+                "run" => git_at_root(t(1), args).await.map(|out| s(&out)),
+                "branches" => list_integration_branches(t(1)).await.map(|l| strings(&l)),
+                "changed" => files_changed_between(t(1), one(0), one(1))
+                    .await
+                    .map(|l| strings(&l)),
+                _ => merge_delivered_branch(t(1), one(0))
+                    .await
+                    .map(|()| Value::Null),
+            };
+            let done = done.unwrap_or_else(|e| {
+                let code = match &e {
+                    sb_workspace::Error::Git { code, .. } => match code {
+                        ErrorCode::Exit(code) => f(f64::from(*code)),
+                        ErrorCode::Name(name) => s(name),
+                        ErrorCode::Null => Value::Null,
+                    },
+                    _ => Value::Null,
+                };
+                object([("code", code), ("message", s(&e.to_string()))])
+            });
+            let after = |words: &str| {
+                let words: Vec<String> = words.split(' ').map(str::to_owned).collect();
+                s(&git(&root, &words))
+            };
+            list_of(vec![
+                done,
+                after("r status --porcelain"),
+                after("r log --topo-order --format=%s"),
+            ])
+        }
         "preview" => {
             let opts = UndoOptions {
                 runner: Some(run(2)),
@@ -1017,7 +1070,10 @@ fn run(case: &Case) -> Outcome {
             let seen = calls.clone();
             let (op2, root2) = (op.clone(), root.clone());
             let (result, now) = sb_rt::run(async move {
-                sb_rt::use_virtual_time();
+                // A real command takes real time, and its timeout is a timer.
+                if op2 != "root-git" {
+                    sb_rt::use_virtual_time();
+                }
                 let now = sb_js::number::number_to_string(sb_rt::date_now());
                 (in_world(op2, args, root2, seen).await, now)
             })

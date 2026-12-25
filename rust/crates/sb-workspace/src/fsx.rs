@@ -1,9 +1,9 @@
 //! The `node:fs` calls several modules make, with what Node says when they fail, and the path
 //! operations of `node:path` with the process's working directory.
 
-use std::fs;
-use std::io;
-use std::os::unix::fs::MetadataExt;
+use std::fs::{self, File};
+use std::io::{self, Read as _, Write as _};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
 use sb_js::path;
@@ -41,14 +41,29 @@ pub(crate) fn read_text(file: &str) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&fs::read(file)?).into_owned())
 }
 
+/// What Node says of a path with a NUL in it, before it asks the system; `argument` is its
+/// name for the parameter.
+fn null_byte(argument: &str, file: &str) -> Option<FsError> {
+    file.contains('\0').then(|| FsError {
+        code: "ERR_INVALID_ARG_VALUE".to_owned(),
+        message: node_fs::null_byte_path(argument, file),
+    })
+}
+
 /// The error of the call Node names `call` on `file`.
 pub(crate) fn error(e: &io::Error, call: &str, file: &str) -> FsError {
-    FsError::new(e, &format!("{call} '{file}'"))
+    null_byte("path", file).unwrap_or_else(|| FsError::new(e, &format!("{call} '{file}'")))
 }
 
 /// The error of the call Node names `call` from one file to another.
 pub(crate) fn error2(e: &io::Error, call: &str, from: &str, to: &str) -> FsError {
-    FsError::new(e, &format!("{call} '{from}' -> '{to}'"))
+    let (source, target) = match call {
+        "rename" => ("oldPath", "newPath"),
+        _ => ("src", "dest"),
+    };
+    null_byte(source, from)
+        .or_else(|| null_byte(target, to))
+        .unwrap_or_else(|| FsError::new(e, &format!("{call} '{from}' -> '{to}'")))
 }
 
 /// `mtimeMs` of a stat.
@@ -56,32 +71,114 @@ pub(crate) fn mtime_ms(stat: &fs::Metadata) -> f64 {
     stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6
 }
 
+/// `readFile` of either interface: a folder opens and fails at the read, which names no file.
+pub(crate) fn read(file: &str) -> Result<Vec<u8>, FsError> {
+    let mut source = File::open(file).map_err(|e| error(&e, "open", file))?;
+    let mut bytes = Vec::new();
+    match source.read_to_end(&mut bytes) {
+        Ok(_) => Ok(bytes),
+        Err(e) => Err(FsError::new(&e, "read")),
+    }
+}
+
+/// `writeFile` of either interface.
+pub(crate) fn write(file: &str, bytes: &[u8]) -> Result<(), FsError> {
+    let mut target = File::create(file).map_err(|e| error(&e, "open", file))?;
+    target
+        .write_all(bytes)
+        .map_err(|e| FsError::new(&e, "write"))
+}
+
+/// `fsp.copyFile(from, to)`: a copy that fails once the target is open takes the target away.
+pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), FsError> {
+    let copied = || -> io::Result<()> {
+        let mut source = File::open(from)?;
+        let found = source.metadata()?;
+        let mut target = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(found.mode())
+            .open(to)?;
+        let there = target.metadata()?;
+        if (found.dev(), found.ino()) == (there.dev(), there.ino()) {
+            return Ok(());
+        }
+        let filled = target
+            .set_len(0)
+            .and_then(|()| target.set_permissions(found.permissions()))
+            .and_then(|()| io::copy(&mut source, &mut target));
+        if filled.is_err() {
+            let _ = fs::remove_file(to);
+        }
+        filled.map(drop)
+    };
+    copied().map_err(|e| error2(&e, "copyfile", from, to))
+}
+
 /// `rmSync(target, { recursive: true, force: true })`, which words its failures its own way.
 pub(crate) fn remove_tree(target: &str) -> Result<(), FsError> {
-    let found = match fs::symlink_metadata(target) {
-        Ok(found) => found,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(rm_error(&e, target)),
+    // A folder on the way that is a file leaves nothing there to remove.
+    let gone = |e: &io::Error| {
+        matches!(
+            e.kind(),
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+        )
     };
-    let removed = if found.is_dir() {
-        fs::remove_dir_all(target)
-    } else {
-        fs::remove_file(target)
-    };
+    let removed = fs::symlink_metadata(target).and_then(|found| {
+        if found.is_dir() {
+            fs::remove_dir_all(target)
+        } else {
+            fs::remove_file(target)
+        }
+    });
     match removed {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(rm_error(&e, target)),
+        Err(e) if !gone(&e) => Err(rm_error(&e, target)),
         _ => Ok(()),
     }
 }
 
 fn rm_error(e: &io::Error, target: &str) -> FsError {
-    let reason = node_fs::reason(e);
-    let code = reason.split(':').next().unwrap_or_default().to_owned();
     let system = e.to_string();
     let words = system.split(" (os error").next().unwrap_or_default();
+    let named = [libc::EPERM, libc::EACCES, libc::ENOTEMPTY];
+    if !e.raw_os_error().is_some_and(|code| named.contains(&code)) {
+        return FsError {
+            code: String::new(),
+            message: format!(", Unknown error: {words} '{target}'"),
+        };
+    }
+    let reason = node_fs::reason(e);
+    let code = reason.split(':').next().unwrap_or_default().to_owned();
     FsError {
         message: format!("{code}, {words}: '{target}'"),
         code,
+    }
+}
+
+/// `fsp.rm(target, { force: true })`.
+pub(crate) fn remove_file(target: &str) -> Result<(), FsError> {
+    match fs::symlink_metadata(target) {
+        Ok(found) if found.is_dir() => {
+            return Err(FsError {
+                code: "ERR_FS_EISDIR".to_owned(),
+                message: format!(
+                    "Path is a directory: rm returned EISDIR (is a directory) {target}"
+                ),
+            });
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(error(&e, "lstat", target)),
+    }
+    match fs::remove_file(target) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        // It then tries the file as a folder, and that is the failure it tells.
+        Err(e) if e.raw_os_error() == Some(libc::EPERM) => {
+            let not_a_folder = io::Error::from_raw_os_error(libc::ENOTDIR);
+            Err(error(&not_a_folder, "scandir", target))
+        }
+        removed => removed.map_err(|e| error(&e, "unlink", target)),
     }
 }
 
@@ -94,4 +191,76 @@ pub(crate) fn real_path(file: &str) -> Option<String> {
 /// `mkdirSync(dir, { recursive: true })`, with Node's words for a failure.
 pub(crate) fn make_dirs(dir: &str) -> Result<(), FsError> {
     node_fs::make_dirs(Path::new(dir)).map_err(|e| error(&e, "mkdir", dir))
+}
+
+/// `fsp.mkdir(dir, { recursive: true })`. Unlike the synchronous call it names the folder it
+/// stopped at, and a link to nothing on the way is not a folder.
+pub(crate) fn make_dirs_async(dir: &str) -> Result<(), FsError> {
+    if let Some(refused) = null_byte("path", dir) {
+        return Err(refused);
+    }
+    let mut pending = vec![dir];
+    while let Some(next) = pending.pop() {
+        let Err(e) = fs::create_dir(next) else {
+            continue;
+        };
+        let stopped = |code: i32| Err(error(&io::Error::from_raw_os_error(code), "mkdir", next));
+        let code = e.raw_os_error().unwrap_or_default();
+        match code {
+            libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM => return stopped(code),
+            libc::ENOENT => {
+                if let Some((up, _)) = next.rsplit_once('/') {
+                    pending.extend([next, up]);
+                }
+                continue;
+            }
+            _ => {}
+        }
+        match fs::metadata(next) {
+            Ok(found) if found.is_dir() => {}
+            _ if code == libc::EEXIST && !pending.is_empty() => return stopped(libc::ENOTDIR),
+            Ok(_) => return stopped(libc::EEXIST),
+            Err(e) => return stopped(e.raw_os_error().unwrap_or_default()),
+        }
+    }
+    Ok(())
+}
+
+/// Failures no recorded world can hold, each with what Node 26 gave.
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_write_that_fails_names_no_file() {
+        let failed = write("/dev/full", b"x").unwrap_err();
+        assert_eq!(failed.message, "ENOSPC: no space left on device, write");
+    }
+
+    #[test]
+    fn a_copy_that_fails_takes_the_target_away() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let (from, to) = (dir.join("d"), dir.join("x"));
+        fs::create_dir(&from).unwrap();
+        fs::write(&to, "full").unwrap();
+        let failed = copy_file(&from, &to).unwrap_err();
+        let expected =
+            format!("EISDIR: illegal operation on a directory, copyfile '{from}' -> '{to}'");
+        assert_eq!(failed.message, expected);
+        assert!(!exists(&to));
+    }
+
+    #[test]
+    fn a_file_that_may_not_be_removed() {
+        let file = "/proc/self/stat";
+        assert_eq!(
+            remove_file(file).unwrap_err().message,
+            "ENOTDIR: not a directory, scandir '/proc/self/stat'"
+        );
+        assert_eq!(
+            remove_tree(file).unwrap_err().message,
+            "EPERM, Operation not permitted: '/proc/self/stat'"
+        );
+    }
 }

@@ -248,10 +248,10 @@ async fn update_index(
             continue;
         }
         let file = fsx::resolve(&[&checkout, &rel]);
-        let text = match fsx::io(std::fs::read(&file)).await {
+        let text = match fsx::io(fsx::read(&file)).await {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(e) => {
-                failures.push(format!("{rel}: {}", read_error(&e, &file)));
+                failures.push(format!("{rel}: {e}"));
                 continue;
             }
         };
@@ -298,12 +298,4 @@ async fn update_index(
         )
     };
     Finished::Updated
-}
-
-/// What `readFile` of `fs/promises` says: a directory opens and fails at the read.
-fn read_error(e: &std::io::Error, file: &str) -> String {
-    if e.kind() == std::io::ErrorKind::IsADirectory {
-        return "EISDIR: illegal operation on a directory, read".to_owned();
-    }
-    fsx::error(e, "open", file).message
 }

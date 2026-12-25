@@ -33,8 +33,8 @@ fn write_atomically(dir: &str, name: &str, value: &Value) -> Result<()> {
     fsx::make_dirs(dir)?;
     let target = path::join(&[dir, name]);
     let tmp = format!("{target}.{}.tmp", short_id());
-    fs::write(&tmp, json::stringify_pretty(value, "  ")?)
-        .map_err(|e| fsx::error(&e, "open", &tmp))?;
+    let text = json::stringify_pretty(value, "  ")?;
+    fsx::write(&tmp, text.as_bytes())?;
     fs::rename(&tmp, &target).map_err(|e| fsx::error2(&e, "rename", &tmp, &target))?;
     Ok(())
 }

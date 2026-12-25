@@ -134,19 +134,10 @@ async fn capture_target(
     let stat = start(stat_or_undefined(target.clone())).await;
     let mut bytes = None;
     if stat.is_some() {
-        match fsx::io(fs::read(&target)).await {
-            Ok(read) => bytes = Some(Rc::new(read)),
-            Err(e) => {
-                let why = if e.kind() == std::io::ErrorKind::IsADirectory {
-                    "EISDIR: illegal operation on a directory, read".to_owned()
-                } else {
-                    fsx::error(&e, "open", &target).message
-                };
-                return Err(format!(
-                    "this file could not be read before replacing it ({why})"
-                ));
-            }
-        }
+        let read = fsx::io(fsx::read(&target))
+            .await
+            .map_err(|e| format!("this file could not be read before replacing it ({e})"))?;
+        bytes = Some(Rc::new(read));
     }
     let Some(bytes) = bytes else {
         // For a file the run deleted this is the expected state; for one it wrote, somebody
@@ -175,41 +166,27 @@ async fn capture_target(
 }
 
 async fn make_dirs(dir: String) -> std::result::Result<(), String> {
-    fsx::io(fsx::make_dirs(&dir)).await.map_err(|e| e.message)
+    fsx::io(fsx::make_dirs_async(&dir))
+        .await
+        .map_err(|e| e.message)
 }
 
 async fn write_bytes(file: String, bytes: Rc<Vec<u8>>) -> std::result::Result<(), String> {
-    fsx::io(fs::write(&file, bytes.as_slice()))
+    fsx::io(fsx::write(&file, &bytes))
         .await
-        .map_err(|e| fsx::error(&e, "open", &file).message)
+        .map_err(|e| e.message)
 }
 
-/// `fsp.copyFile(from, to)`.
 async fn copy_file(from: String, to: String) -> std::result::Result<(), String> {
-    let copied = if fs::metadata(&from).is_ok_and(|m| m.is_dir()) {
-        Err(std::io::Error::from_raw_os_error(libc::EISDIR))
-    } else {
-        fs::copy(&from, &to).map(drop)
-    };
-    fsx::io(copied)
+    fsx::io(fsx::copy_file(&from, &to))
         .await
-        .map_err(|e| fsx::error2(&e, "copyfile", &from, &to).message)
+        .map_err(|e| e.message)
 }
 
-/// `fsp.rm(target, { force: true })`.
 async fn remove_file(target: String) -> std::result::Result<(), String> {
-    let removed = match fs::symlink_metadata(&target) {
-        Ok(found) if found.is_dir() => Err(format!(
-            "Path is a directory: rm returned EISDIR (is a directory) {target}"
-        )),
-        _ => match fs::remove_file(&target) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                Err(fsx::error(&e, "unlink", &target).message)
-            }
-            _ => Ok(()),
-        },
-    };
-    fsx::io(removed).await
+    fsx::io(fsx::remove_file(&target))
+        .await
+        .map_err(|e| e.message)
 }
 
 const NOT_PRESERVED: &str = "the version this run published could not be preserved, so the undo could not be made reversible";
@@ -686,7 +663,7 @@ async fn apply_undo_exclusive(
             let why = format!(
                 "the project's HEAD could not be moved back to {} ({}); the files were put back as they were",
                 sb_js::slice16(&history.base, 0, Some(12)),
-                clip(&moved.stderr, 200)
+                clip(&moved.stderr, 200).to_string_lossy()
             );
             return Ok(give_up(run, kept, |_| why).await);
         }

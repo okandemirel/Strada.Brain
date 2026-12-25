@@ -1,7 +1,8 @@
 // Records the original of W4-WS1 at its public surface. A world is built step by step and `$T` stands for
 // its folder; commands go to a scripted runner that keeps the order of calls, and each case keeps what
 // was logged. Every file that a time is compared of gets its own. SB_SEED draws held-out inputs.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, lstatSync, utimesSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, lstatSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createLogger, getLogRingBuffer } from "../../../../src/utils/logger.js";
@@ -23,6 +24,7 @@ import { applyUndo, discardChangeReview, isReviewId, keepChanges, keepChangesExc
 import { findModuleTwin } from "../../../../src/agents/orchestrator.js";
 import { isUnityEditorExclusiveTool, withUnityEditorLock } from "../../../../src/agents/unity-editor-lock.js";
 import { acquireProjectWriteLock } from "../../../../src/common/project-write-lock.js";
+import { filesChangedBetween, gitAtRoot, listIntegrationBranches, mergeDeliveredBranch } from "../../../../src/tasks/background-executor-git.js";
 import { isRecordingArtifact, judgePublication, recorderOutputIn } from "../../../../src/tasks/publication.js";
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
@@ -52,13 +54,20 @@ const takeLog = () => {
 type Step =
   | { dir: string }
   | { file: string; text?: string; mtime?: number }
-  | { link: string; to: string };
+  | { link: string; to: string }
+  | { git: string[] }
+  | { mode: string };
+
+/** `git -C <root>/<first> <the rest>`, what it wrote; a world may hold a command that fails. */
+const git = (root: string, [folder, ...args]: string[]) => spawnSync("git", ["-C", `${root}/${folder}`, ...args], { encoding: "utf8" }).stdout;
 
 function build(steps: Step[]): string {
   const root = mkdtempSync(join(tmpdir(), "ws1-"));
   const at = (p: string) => p.replaceAll("$T", root);
   for (const step of steps) {
     if ("dir" in step) mkdirSync(at(step.dir), { recursive: true });
+    else if ("mode" in step) chmodSync(at(step.mode), 0o755);
+    else if ("git" in step) git(root, step.git.map(at));
     else if ("link" in step) {
       mkdirSync(dirname(at(step.link)), { recursive: true });
       symlinkSync(at(step.to), at(step.link));
@@ -102,7 +111,7 @@ function mask(value: unknown, root: string | undefined): unknown {
   }
   text = text
     .replace(/staging\/[0-9a-f]{8}\/[0-9a-f]{8}\.part/g, "staging/$$U/$$U.part")
-    .replace(/staging\/[0-9a-f]{8}\//g, "staging/$$U/")
+    .replace(/staging\/[0-9a-f]{8}(?=[/'])/g, "staging/$$U")
     .replace(/\.json\.[0-9a-f]{8}\.tmp/g, ".json.$$U.tmp");
   return JSON.parse(text);
 }
@@ -565,6 +574,88 @@ for (let i = 0; i < 80; i++) {
 }
 for (const [i, text] of ['{"version":1,"reviewId":"r","decisions":[null,{"path":1,"decision":"keep"},{"path":"a","decision":"x"},{"path":"a","decision":"undo","more":1}],"onBlocked":"no","at":"z"}', '{"version":1,"reviewId":"r","decisions":{}}', '{"version":1,"decisions":[]}', "null", '{"version":2}'].entries()) {
   await inWorld(`decision-odd-${i}`, "decision-read", [{ file: `${store}/r/decision.json`, text }], ["r"], (root, [id]) => readDecisionOutcome(root, id) ?? null);
+}
+
+// ---- file systems in the way -----------------------------------------------------------------------
+const inTheWay: Step[] = [{ file: "$T/f", text: "f" }, { link: "$T/loop", to: "$T/loop" }, { link: "$T/dang", to: "$T/none" }, { link: "$T/dang2", to: "$T/none/x" }, { file: "$T/real.cs", text: "published" }, { link: "$T/in", to: "$T/real.cs" }, { link: "$T/outlink", to: "/usr" }];
+const plainNames = ["a.cs", "Assets/b.cs", "\u00e9/\u{1d6fc} x.cs", "a\\b.cs", "Assets/deep/er/x.cs"];
+const oddNames = ["n\0l.cs", "n\0d/x.cs", `${"n".repeat(300)}.cs`, "f/x", "f/x/y", "f", "loop", "loop/x", "dang", "in", "outlink/x", ".strada/lease-changes/r1/staging", "dir/", "cafe\u0301"];
+const storeInTheWay = (): Step[] => pick<Step[]>([[], [], [{ file: `${store}/r1/undone`, text: "file" }], [{ file: `${store}/r1/staging`, text: "file" }], [{ dir: `${store}/r1/undone/a.cs` }], [{ dir: `${store}/r1/staging/other` }], [{ link: `${store}/r1/staging`, to: "$T/none/x" }]]);
+for (let i = 0; i < 200; i++) {
+  const world: Step[] = [...inTheWay];
+  const changes: Change[] = [];
+  for (let n = 0; n < 1 + int(4); n++) {
+    const path = int(6) === 0 && changes.length > 0 ? (pick(changes)["path"] as string) : pick([...plainNames, ...oddNames]);
+    const action = pick(["restore", "delete", "restore-deleted", "restore-deleted"]);
+    const change: Change = { path, action, publishedHash: hashOf(pick(["published", "published", "before"])) };
+    if (int(9) !== 0) change["previousPath"] = pick([`${store}/r1/previous/p${n}`, `$T/.strada/lease-conflicts/t/p${n}`, `${store}/r1/previous/dir`, `${store}/r1/previous/n\0l`, `${store}/r1/previous/p${n}/`]);
+    if (int(2) === 0) change["previousHash"] = hashOf("before");
+    world.push({ file: `${store}/r1/previous/p${n}`, text: "before" }, { file: `$T/.strada/lease-conflicts/t/p${n}`, text: "before" });
+    if (plainNames.includes(path) && action !== "restore-deleted" && !changes.some((c) => c["path"] === path)) world.push(int(4) === 0 ? { link: `$T/${path}`, to: pick(["$T/real.cs", "$T/f", "$T/dang2"]) } : { file: `$T/${path}`, text: "published" });
+    changes.push(change);
+  }
+  const raw = { version: 1, reviewId: pick(["r1", "r1", "r1", "r2"]), createdAt: 5, changes, status: "open" };
+  world.push({ dir: `${store}/r1/previous/dir` }, { file: `${store}/r1/review.json`, text: JSON.stringify(raw) }, ...storeInTheWay());
+  if (int(6) === 0) world.push(pick<Step>([{ dir: `${store}/r2/review.json/x` }, { file: `${store}/r2`, text: "file" }, { link: `${store}/r2`, to: `${store}/r2` }]));
+  await inWorld(`odd-undo-${i}`, "undo", world, ["$T", "r1", pick(["refuse", "skip", "skip"]), []], async (root, [p, id, onBlocked, a], calls) => {
+    const off = registerCheckoutCodeIndex(root, fakeIndex(calls, []));
+    try {
+      return await applyUndo(p, id, { runner: runner(a, calls), onBlocked });
+    } finally {
+      off();
+    }
+  }, true);
+}
+for (const [i, step] of [{ file: "$T/.strada/lease-changes", text: "f" }, { link: "$T/.strada/lease-changes", to: "$T/.strada/lease-changes" }, { link: "$T/.strada/lease-changes", to: "$T/none" }, { file: `${store}/r0`, text: "f" }].entries()) {
+  await inWorld(`odd-discard-${i}`, "manage", [step], ["$T", "r0", 0, false], (_r, [p, id, k]) => {
+    const kept = keepChanges(p, id);
+    const pruned = pruneChangeReviews(p, k);
+    let discarded: unknown = null;
+    try {
+      discardChangeReview(p, id);
+    } catch (error) {
+      discarded = (error as Error).message;
+    }
+    return [kept ?? null, pruned, discarded, listChangeReviews(p).map((r) => r.reviewId)];
+  }, true);
+}
+for (const [i, name] of ["n\0l.cs", "loop.cs", "a.cs"].entries()) {
+  await inWorld(`odd-index-${i}`, "index-changed", [{ link: "$T/loop.cs", to: "$T/loop.cs" }, { dir: "$T/a.cs" }], ["$T", [name], []], (_r, [c, ch, f], calls) => indexChangedFiles(fakeIndex(calls, f), c, ch, LEASE_PUBLICATION));
+}
+await inWorld("odd-top", "below-top", [{ dir: "$T" }], ["$T/a\0b"], (_r, [d]) => isBelowRepositoryTop(d));
+// Two hundred units end inside a character of two.
+await inWorld("odd-cut", "preserve", [{ file: "$T/w/.git" }], ["$T/p", "$T/w", null, [], [{ stdout: sha("a") }, { stdout: "n\0e\0m" }, { exitCode: 1, stderr: `${"x".repeat(199)}\u{1f600}` }]], (_r, [p, w, base, done, a], calls) => preserveLeaseCommits(runner(a, calls), p, w, 500, base ?? undefined, new Set(done)));
+
+// ---- git at the root ------------------------------------------------------------------------------
+const g = (words: string): Step => ({ git: `r ${words}`.split(" ") });
+const commit = (subject: string): Step[] => [g("add -A"), g(`commit -q -m ${subject}`)];
+const start: Step[] = [{ dir: "$T/r" }, g("init -q -b main"), g("config user.name w"), g("config user.email w@x"), g("config commit.gpgsign false"), g("config core.hooksPath .git/hooks"), { file: "$T/r/a.txt", text: "one\n" }, { file: "$T/r/sub/é 𝛼.txt", text: "x" }, ...commit("first")];
+const delivered: Step[] = [...start, g("checkout -q -b milestone/m1"), { file: "$T/r/b.txt", text: "b" }, ...commit("m1"), g("checkout -q main")];
+const clash: Step[] = [...start, g("checkout -q -b feature/x"), { file: "$T/r/a.txt", text: "theirs\n" }, ...commit("theirs"), g("checkout -q main"), { file: "$T/r/a.txt", text: "ours\n" }, ...commit("ours")];
+const branches: Step[] = [...delivered, ...["feature/é", "features/x", "milestone", "x/milestone/m", "feature/a/b"].map((b) => g(`branch ${b}`)), g("tag milestone/tag")];
+const waiting = (marker: string): Step[] => [...delivered, { file: `$T/r/.git/${marker}`, text: "x" }];
+const rootGit: Array<[string, Step[], string, string, string[]]> = [
+  ["run", start, "run", "$T/r", ["rev-parse", "--show-prefix"]], ["run-exit", start, "run", "$T/r", ["cat-file", "-p", "none"]],
+  ["run-silent", [...start, { file: "$T/r/a.txt", text: "two" }], "run", "$T/r", ["diff", "--quiet"]], ["run-nowhere", start, "run", "$T/none é", ["status"]], ["run-nul", start, "run", "$T/r", ["log", "a\0b"]],
+  ["run-large", start, "run", "$T/r", ["log", `--format=${"%<(9999)%s".repeat(120)}`]],
+  ["branches", branches, "branches", "$T/r", []], ["branches-below", branches, "branches", "$T/r/sub", []], ["branches-none", [{ dir: "$T/r" }], "branches", "$T/r", []],
+  ["changed", [...delivered, g("mv a.txt moved.txt"), { file: "$T/r/sub/n\nl.txt", text: "n" }, ...commit("moved")], "changed", "$T/r", ["milestone/m1", "main"]], ["changed-sub", [...start, { file: "$T/r/sub/é 𝛼.txt", text: "y" }, { file: "$T/r/a.txt", text: "y" }, ...commit("second")], "changed", "$T/r/sub", ["HEAD~1", "HEAD"]], ["changed-same", start, "changed", "$T/r", ["HEAD", "HEAD"]], ["changed-bad", start, "changed", "$T/r", ["nope", "HEAD"]],
+  ["merge", delivered, "merge", "$T/r", ["milestone/m1"]], ["merge-again", [...delivered, g("merge -q --no-ff milestone/m1 -m in")], "merge", "$T/r", ["milestone/m1"]], ["merge-none", delivered, "merge", "$T/r", ["milestone/é"]], ["merge-clash", clash, "merge", "$T/r", ["feature/x"]], ["merge-below", clash, "merge", "$T/r/sub", ["feature/x"]],
+  ["merge-hook", [...delivered, { file: "$T/r/.git/hooks/commit-msg", text: "#!/bin/sh\necho no >&2\nexit 1\n" }, { mode: "$T/r/.git/hooks/commit-msg" }], "merge", "$T/r", ["milestone/m1"]], ["merge-person", [...clash, g("merge -q feature/x")], "merge", "$T/r", ["feature/x"]],
+  ...["MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"].map((marker): [string, Step[], string, string, string[]] => [`merge-${marker}`, waiting(marker), "merge", "$T/r", ["milestone/m1"]]),
+  ["merge-two", [...waiting("REVERT_HEAD"), { dir: "$T/r/.git/rebase-apply" }], "merge", "$T/r", ["milestone/m1"]],
+  ["merge-worktree", [...delivered, g("worktree add -q ../wt -b other"), { file: "$T/r/.git/worktrees/wt/CHERRY_PICK_HEAD", text: "x" }], "merge", "$T/wt", ["milestone/m1"]], ["merge-worktree-free", [...delivered, g("worktree add -q ../wt -b other"), { file: "$T/r/.git/CHERRY_PICK_HEAD", text: "x" }], "merge", "$T/wt", ["milestone/m1"]], ["merge-nowhere", [{ dir: "$T/r" }], "merge", "$T/r", ["milestone/m1"]],
+];
+for (const [name, world, call, root, args] of rootGit) {
+  await inWorld(`root-git-${name}`, "root-git", world, [call, root, args], async (T, [c, r, a]) => {
+    let done: unknown;
+    try {
+      done = c === "run" ? await gitAtRoot(r, a) : c === "branches" ? await listIntegrationBranches(r) : c === "changed" ? await filesChangedBetween(r, a[0], a[1]) : (await mergeDeliveredBranch(r, a[0])) ?? null;
+    } catch (error) {
+      done = { code: (error as { code?: unknown }).code ?? null, message: (error as Error).message };
+    }
+    return [done, git(T, ["r", "status", "--porcelain"]), git(T, ["r", "log", "--topo-order", "--format=%s"])];
+  });
 }
 
 // ---- the editor queue ------------------------------------------------------------------------------
