@@ -1598,6 +1598,7 @@ name = "sb-devtools"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "sb-config",
  "sb-js",
  "sb-log",
  "sb-net",

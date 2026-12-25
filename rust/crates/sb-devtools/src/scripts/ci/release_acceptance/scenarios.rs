@@ -266,7 +266,12 @@ fn scenario_clean_install(ctx: &Context) -> Result<ScenarioResult, String> {
 
     if !runner.step("the installed CLI reports its version", || {
         let entry = sb_js::path::join(&[&install_root, "dist", "index.js"]);
-        let result = tools.run(&tools.node(), &[&entry, "--version"], &install_root, 120_000.0)?;
+        let result = tools.run(
+            &tools.node(),
+            &[&entry, "--version"],
+            &install_root,
+            120_000.0,
+        )?;
         assert(result.code == Some(0), || {
             format!(
                 "--version exited {}: {}",

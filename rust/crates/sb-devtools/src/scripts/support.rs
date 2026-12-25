@@ -234,10 +234,18 @@ pub(crate) fn names_in(dir: &str) -> Result<Vec<String>, String> {
 /// dependencies are linked, so the program that runs is the checkout's.
 pub(crate) fn stage_install(repo_root: &str, binary: &str, into: &str) -> Result<String, String> {
     let program = sb_js::path::join(&[into, "rust-bin", "strada"]);
-    for dir in [sb_js::path::dirname(&program), sb_js::path::join(&[into, "scripts"])] {
+    for dir in [
+        sb_js::path::dirname(&program),
+        sb_js::path::join(&[into, "scripts"]),
+    ] {
         fs::create_dir_all(&dir).map_err(|e| fs_error(&e, "mkdir", &dir))?;
     }
-    for file in ["package.json", "strada", "strada.js", "scripts/source-launcher.mjs"] {
+    for file in [
+        "package.json",
+        "strada",
+        "strada.js",
+        "scripts/source-launcher.mjs",
+    ] {
         let from = sb_js::path::join(&[repo_root, file]);
         if exists(&from) {
             copy_tree(&from, &sb_js::path::join(&[into, file]), 0)?;

@@ -374,6 +374,11 @@ async function mocks() {
   calls.push([embed, JSON.stringify({ input: "default width" })], [embed, "null"]);
   for (const url of ["http://localhost:11434/api/tags", "https://x/api/tags?a", "https://api.kimi.com/coding/v1/models", "https://example.com/models/x", "http://localhost:1/x", "http://127.0.0.1/y", "http://[::1]:9/", "http://LOCALHOST/", "http://127.1/", "https://example.com/", "not a url", "https://docs.anthropic.com/en"]) calls.push([url, undefined]);
 
+  // What the two streaming cases of mock-kimi-hook-stream.test.ts ask.
+  for (const prompt of ["My name is CodexTester", "Use file_write to create Assets/autonomy-proof.txt with exact content 'autonomy ok'."]) {
+    calls.push([chat, JSON.stringify({ messages: [{ role: "system", content: "system" }, { role: "user", content: prompt }], stream: true })]);
+  }
+
   const cases = [];
   for (const [url, body] of calls) {
     rmSync(log, { force: true });
