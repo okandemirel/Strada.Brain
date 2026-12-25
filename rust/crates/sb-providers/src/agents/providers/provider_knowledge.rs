@@ -187,9 +187,9 @@ fn clamp(value: f64) -> f64 {
 /// V8's `Math.log10` (fdlibm), which the platform's `log10` differs from in the last bit. Only
 /// for a finite `x` of at least 1, or a `NaN` or infinity.
 fn log10(x: f64) -> f64 {
-    const IVLN10: f64 = 4.342_944_819_032_518_166_68e-1;
-    const LOG10_2HI: f64 = 3.010_299_956_636_117_713_06e-1;
-    const LOG10_2LO: f64 = 3.694_239_077_158_931_903_66e-13;
+    use std::f64::consts::LOG10_E as IVLN10;
+    const LOG10_2HI: f64 = 3.010_299_956_636_117_7e-1;
+    const LOG10_2LO: f64 = 3.694_239_077_158_932e-13;
     if !x.is_finite() {
         return x + x;
     }
