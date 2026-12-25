@@ -6,7 +6,6 @@ use std::future::Future;
 use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
-use sb_contracts::AppError;
 use sb_contracts::channels::channel_core_interface::{
     ConfirmationRequest, IChannelCore, IChannelInteractive, IChannelReceiver, IChannelSender,
     IChannelStreaming, MessageHandler, SendMarkdownOptions,
@@ -14,12 +13,13 @@ use sb_contracts::channels::channel_core_interface::{
 use sb_contracts::channels::channel_interface::{Channel, IChannelAdapter};
 use sb_contracts::channels::confirmation_payload::CONFIRMATION_NOT_ANSWERED;
 use sb_contracts::learning::feedback::response_attribution::ResponseFeedbackPort;
+use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_js::jsre::RegExp;
 use sb_log::{Level, Meta, MetaValue, get_logger};
 use sb_net::net::{SocketTransport, TlsTrust};
-use sb_net::utils::media_processor::MediaNet;
+use sb_net::utils::media_processor::{DownloadedMedia, MediaNet, download_media};
 use sb_rt::{Task, Thrown, TimerHandle, detach, set_timeout, start};
 use sb_security::security::auth::AuthManager;
 use sb_security::security::rate_limiter::{RateLimitOptions, RateLimiter};
@@ -64,12 +64,32 @@ pub struct TelegramRateLimit {
     pub messages_per_hour: Option<f64>,
 }
 
+/// `downloadMedia`, taking the URL.
+pub type Download =
+    Rc<dyn Fn(String) -> LocalFuture<'static, Result<Option<DownloadedMedia>, AppError>>>;
+
+/// `downloadMedia` over the network.
+fn process_download() -> Download {
+    let net = MediaNet {
+        transport: Rc::new(SocketTransport::new(TlsTrust::default())),
+        resolver: None,
+    };
+    Rc::new(move |url| {
+        let net = net.clone();
+        Box::pin(async move {
+            start(download_media(net, url, None))
+                .await
+                .map_err(|e| AppError::new(e.to_string()))
+        })
+    })
+}
+
 /// What the channel reaches that is not its own.
 #[derive(Clone)]
 pub struct TelegramDeps {
     pub api: Rc<dyn BotApi>,
-    /// `downloadMedia`'s way out.
-    pub media: MediaNet,
+    /// `downloadMedia(url)`.
+    pub download: Download,
     /// `crypto.randomUUID`.
     pub random_uuid: Rc<dyn Fn() -> String>,
 }
@@ -100,10 +120,7 @@ impl TelegramDeps {
     pub fn process(token: &str) -> Result<Self, AppError> {
         Ok(Self {
             api: Rc::new(HttpBotApi::new(token, TELEGRAM_API_ROOT)?),
-            media: MediaNet {
-                transport: Rc::new(SocketTransport::new(TlsTrust::default())),
-                resolver: None,
-            },
+            download: process_download(),
             random_uuid: Rc::new(random_uuid),
         })
     }
@@ -134,7 +151,7 @@ pub(super) struct Inner {
     pub bot: Bot,
     pub auth: Rc<AuthManager>,
     pub limiter: RateLimiter,
-    pub media: MediaNet,
+    pub download: Download,
     pub random_uuid: Rc<dyn Fn() -> String>,
     pub state: RefCell<State>,
 }
@@ -182,7 +199,7 @@ impl TelegramChannel {
             bot: Bot::new(deps.api),
             auth,
             limiter,
-            media: deps.media,
+            download: deps.download,
             random_uuid: deps.random_uuid,
             state: RefCell::new(State {
                 retry_ms: 30_000.0,

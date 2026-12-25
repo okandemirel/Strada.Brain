@@ -8,7 +8,7 @@ use sb_js::JsString;
 use sb_js::json::Value;
 use sb_log::Level;
 use sb_net::utils::media_processor::{
-    DownloadedMedia, download_media, validate_magic_bytes, validate_media_attachment,
+    DownloadedMedia, validate_magic_bytes, validate_media_attachment,
 };
 use sb_rt::{start, yield_now};
 
@@ -76,9 +76,7 @@ impl TelegramChannel {
             self.0.token,
             path.unwrap_or("undefined")
         );
-        start(download_media(self.0.media.clone(), url, None))
-            .await
-            .map_err(|e| AppError::new(e.to_string()))
+        start((self.0.download)(url)).await
     }
 
     /// Fetches and checks the file of `message`; `name` is what a failure names.
