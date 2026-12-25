@@ -436,8 +436,8 @@ impl IMemoryManager for Memory {
         let base = options.base;
         let scope = optional(base.scope, |s| {
             object(vec![
-                ("chatId", optional(s.chat_id, |c| text(c))),
-                ("userId", optional(s.user_id, |u| text(u))),
+                ("chatId", optional(s.chat_id, text)),
+                ("userId", optional(s.user_id, text)),
             ])
         });
         let asked = object(vec![
