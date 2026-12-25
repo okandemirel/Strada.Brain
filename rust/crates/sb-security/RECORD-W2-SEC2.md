@@ -1,4 +1,4 @@
-- Start: Fri Dec 25 05:29 UTC 2026
+- Start: Fri Dec 25 05:28:34 UTC 2026
 
 # W2-SEC2: network policy and web identity
 
@@ -34,6 +34,12 @@
 | channels/web/instance_authorization.rs | 412 |
 | channels/web/web_identity_store.rs | 545 |
 
+| New in sb-js, rust/crates/sb-js/src | lines |
+| --- | ---: |
+| whatwg_url.rs | 772 |
+| whatwg_url/domain.rs | 413 |
+| whatwg_url/tables.rs | 329 |
+
 `InstanceFacts` and `InstanceRole` come from sb-contracts and are re-exported.
 
 ## Left out
@@ -60,6 +66,12 @@ Nothing.
   several international host names. `uri.rs` is as on the base.
 - sb-sqlite: `query::Param` and `query::run_bound` (binding a blob).
 - sb-log: `node_fs::make_dirs_with_mode` now always ends.
+- Workspace manifest: `icu_properties` (already in the lock file) is now a direct dependency,
+  of sb-js.
+
+sb-security depends on sb-js, sb-rt, sb-log, sb-values, sb-contracts, sb-config and sb-sqlite,
+and outside the workspace on `getrandom`, `sha2`, `libc` and `tokio` (the `sync` feature, for
+the channel the lookup thread answers on; sb-sqlite hands work to a thread of its own likewise).
 
 ## make_dirs_with_mode
 
@@ -114,4 +126,7 @@ Host names: `fixtures/sb-js/record-host.ts` records a digest of every block of 5
 in eight places of a name, 3000 drawn names and the length limit (`host.json`, 3531 cases);
 `sb-js/tests/host.rs` replays it.
 
-Platform: the replay and `make_dirs.rs` are unix only (links).
+Platform: the replay and `make_dirs.rs` are unix only (links). Where the answer is the
+system's own it is kept apart: the `/proc` test of `make_dirs.rs` (Linux only) and the tests
+in `system_lookup.rs`. `EAI_ADDRFAMILY` is written by hand off Linux. Nothing was run on
+macOS.
