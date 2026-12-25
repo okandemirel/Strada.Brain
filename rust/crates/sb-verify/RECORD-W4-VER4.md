@@ -35,6 +35,9 @@ module exists: all of it is left out.
 - W4-14: the reply's JSON candidates and formatList are `review_reply` of W4-VER3. Each file keeps
   its own check of the object.
 
+On the owner list and ported as they are: recordUserFacingProgress, recordPhaseOutcome, and the
+progress summaries line of the loop recovery review.
+
 ## Differences of form
 
 - ErrorLearningHooks, LearningPipeline and IAIProvider are the traits of sb-contracts
@@ -46,6 +49,14 @@ module exists: all of it is left out.
   fingerprint and phase telemetry reach the sink with a lone surrogate as U+FFFD, where the
   original hands the unit on. The contract's ErrorAnalysis has no `signature`; no hook reads it.
   The recorder applies both to what the original hands over.
+- `ErrorAnalysis.filePath` and `signature.file` are `String` in the contract as well: a lone
+  surrogate in a file name becomes U+FFFD.
+- A hook or provider that throws before returning a promise cannot be told from a rejected one:
+  the original settles one tick earlier. The after-hook and the provider classes are `async`.
+- `flush_learning` and `record_resolution` are called from outside only by tests, so they are
+  behind `test-hooks`. `record_verifier_result` cannot fail and returns nothing.
+- The time of an open error is read after the discard of the one it replaces, as in the original.
+  No test can tell the two orders apart: the clock does not move inside a synchronous call.
 - The recorder reports successful resolutions as "observed-success" only (W4-13).
 
 ## Await points
@@ -69,5 +80,8 @@ No other function of the unit is async or awaits.
   chain settling one tick before the original, which is repaired; it also showed two faults of
   the harness. The committed set (seed 58231) was made after those repairs and matched on the
   first run.
+
+An independent check then ran 138,712 inputs of its own through both sides. It found one fault,
+`floor(x + 0.5)` where the original uses `Math.round` (repaired, with a test for each place).
 
 The original's test cases: `fixtures/sb-verify/W4-VER4/ported-tests.txt`.

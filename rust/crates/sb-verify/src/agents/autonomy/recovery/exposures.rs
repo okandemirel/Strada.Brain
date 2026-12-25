@@ -104,7 +104,7 @@ pub(super) fn context_before(
 pub(super) fn remember(
     state: &RefCell<State>,
     tool_name: &str,
-    open: OpenError,
+    mut open: OpenError,
 ) -> Result<(), AppError> {
     let discard = |id: String| -> Result<(), AppError> {
         let lessons = state.borrow().hooks.clone();
@@ -119,6 +119,8 @@ pub(super) fn remember(
     if let Some(replaced) = replaced.filter(|id| *id != open.correlation_id) {
         discard(replaced)?;
     }
+    // The clock is read after the replaced exposure is discarded.
+    open.at = sb_rt::date_now();
     {
         let open_errors = &mut state.borrow_mut().open_errors;
         match open_errors.iter_mut().find(|(tool, _)| tool == tool_name) {

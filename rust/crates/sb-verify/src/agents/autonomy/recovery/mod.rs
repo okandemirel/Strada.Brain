@@ -188,7 +188,8 @@ impl ErrorRecoveryEngine {
                         correlation_id,
                         error_output: content.clone(),
                         analysis: analysis.clone(),
-                        at: sb_rt::date_now(),
+                        // Set by `remember`.
+                        at: 0.0,
                     },
                 )?;
             }
