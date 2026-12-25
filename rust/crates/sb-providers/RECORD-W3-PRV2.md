@@ -122,3 +122,5 @@ sha2), `agents/providers/mod.rs` (module lines), rust/Cargo.lock. Only additions
 to lower crates: sb-net exports `byte_string`; sb-replay's sink answers with a paced body
 (`Body::Paced`) or closes without an answer (`Body::Nothing`).
 src/ and scripts/ are unchanged. The crate is not wired into the binary.
+
+- End: Fri Dec 25 15:05:07 UTC 2026
