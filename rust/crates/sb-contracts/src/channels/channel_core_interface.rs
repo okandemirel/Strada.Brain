@@ -125,8 +125,8 @@ pub fn supports_interactivity(channel: Option<&dyn Channel>) -> Option<&dyn ICha
     channel?.interactive()
 }
 
-/// Sends a system notice, as plain text on a channel without system messages. The send is made
-/// by this call; its promise is returned.
+/// Sends a system notice, as plain text on a channel without system messages. As with other async
+/// calls of the port, the send starts when the future is first polled: `start` it at the call.
 pub fn send_channel_notice<'a>(
     channel: &'a dyn IChannelSender,
     chat_id: &'a str,
