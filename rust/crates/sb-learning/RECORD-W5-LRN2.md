@@ -1,1 +1,84 @@
-- Start: Fri Dec 25 12:26:57 UTC 2026
+- Start: Fri Dec 25 07:52:06 UTC 2026
+
+# W5-LRN2: scoring, matching, feedback, queues and seeds
+
+Port of the TypeScript under `src/` into `crates/sb-learning`. Lines below are of the Rust files
+at the first port commit; `git show --stat` has the current ones.
+
+## What was ported
+
+| original (`src/`) | port (`src/`) | lines |
+|---|---|---|
+| learning/runtime-artifact-manager.ts | learning/runtime_artifact_manager/{mod, artifact/{ownership, action_payload, materializer, matcher, lifecycle, activity, repository}} | 1300 |
+| learning/scoring/confidence-scorer.ts | learning/scoring/confidence_scorer.rs | 237 |
+| learning/intervention/{intervention-engine, intervention-types}.ts | learning/intervention/ | 268 |
+| learning/matching/pattern-matcher.ts | learning/matching/pattern_matcher/{mod, similarity, embedder, error_match, retrieval, dedup} | 942 |
+| learning/feedback/{correction-detector, feedback-handler, learned-text, response-attribution, teaching-parser, teaching-scope, turkish-letters}.ts | learning/feedback/ | 897 |
+| learning/seeds/{framework-seeds, seed-utils, strada-core-seeds, strada-mcp-seeds, strada-modules-seeds}.ts | learning/seeds/ | 250 |
+| learning/pipeline/{embedding-queue, learning-queue}.ts | learning/pipeline/ | 522 |
+| agents/{instinct-retriever, trajectory-replay-retriever, tool-failure-archive, skill-knowledge-selection}.ts | agents/ | 998 |
+| (clock, random bytes, JS text helpers) | host.rs, text.rs | 171 |
+
+`ReactionTarget`, `ResponseAttribution`, `ResponseFeedbackPort`, `RunResponse` and `WarnedRule`
+are those of sb-contracts. No source of a lower crate changed. `Cargo.toml` gains the feature
+`test-hooks` (pins the clock and the random bytes; not in the product build) and the dependencies
+getrandom, sb-config, sb-records, sb-retrieval, sb-security and async-trait.
+
+## Left out or folded
+
+Each proof was run on this branch; the search is over `src` (and `scripts` where named), tests
+aside.
+
+| entry | what | proof |
+|---|---|---|
+| W5-32 (B) | trajectory-replay-retriever.ts 156-161 is one helper with 138-143 | `sed -n` on both ranges: the same lines |
+| W5-15 (C) | the `evolution_proposals` row (runtime-artifact-manager.ts 182-184); `proposalCreated` stays and equals `created` | `grep -rn "getEvolutionProposals\|createEvolutionProposal" src scripts`: one writer (that line), the reader has no caller |
+| W5-11 (A) | the five-factor model (`calculate`, `getStatus`, `getConfidenceInterval`, `compareConfidence`, `getInterventionTier`, `getFactorBreakdown`, `calculateEloRating`, `wilsonScoreInterval` and their types) | the unit's grep finds only the definitions, the re-export in learning/index.ts and `getStatus` of other classes |
+| W5-25 (C) | factor column writes and reads (instinct-retriever.ts 178-179, feedback-handler.ts 126); `recordOutcome` stays | `grep -rnE "factor_\|factor(Recency\|...)" src`: apart from those writes, the schema and the storage's row mapping (W5-LRN1), only the left-out `calculate` reads them |
+| W5-12 (A) | `findSimilarInstinctsSemantic`, `findMatchingErrorPatterns`, `isApplicable`, `getBestMatch`, `extractKeywords`, `jaccardSimilarity`; the embedder field stays | the unit's grep over `src scripts`: definitions and the re-export only |
+| W5-26 (A) | `tierFromAction` | `grep -rn tierFromAction src`: the definition only |
+| W5-29 (B) | one seeding function; only the core seeds also rewrite the text of a stored built-in rule | `diff` of the two copies: that block (strada-core-seeds.ts 117-123) and the tag |
+| W5-31 (C) | the options of `EmbeddingQueue` | `grep -rn "new EmbeddingQueue" src scripts`: one call, without options |
+
+The `randomUUID` the original draws for the left-out proposal is not drawn.
+
+## Where the types do not hold all the original can
+
+- sb-contracts holds `String` for the artifact's project-world fingerprint (cut at 220) and for the
+  warning footer: a cut through a surrogate pair is replaced there.
+- A stored instinct whose stats lack `timesApplied` reads it as 0.
+- A failure fingerprint named `__proto__` is skipped, as an assignment to it is in the original;
+  other names of `Object.prototype` are ordinary keys here.
+
+## Await points
+
+`async` functions of the original, and theirs in the port. A function that awaits nothing in the
+original is a plain `fn` that does its work at the call.
+
+| function | original | port |
+|---|---|---|
+| `embedderFromProvider().embed` | provider.embed | the same |
+| `PatternMatcher.findSimilarInstincts` | import(vector-math), embedder.embed (with an embedder) | `yield_now`, embed |
+| `EmbeddingQueue.flush` | provider.embed | the same |
+| `LearningQueue` drain | item.fn(); on a throw import(logger) | work; `yield_now` |
+| `LearningQueue.shutdown` | raceDeadline | the same |
+| `LearningQueue` raceDeadline | Promise.race of `promise.then` and the timer | `race` of the pass and the timer |
+| `InstinctRetriever.getInsightsForTask` | findAndRankMatches | the same |
+| `InstinctRetriever.getMatchedInstincts` | findAndRankMatches | the same |
+| findAndRankMatches | findSimilarInstincts | the same |
+| `seedAllFrameworkConventions` | core; modules and mcp if installed | one tick; three ticks each (they return another async function's promise) |
+| `seedStradaConventions`, `seedInstincts`, the modules and MCP seeds | none | `fn` |
+| `InterventionEngine.logIntervention` | none | `fn` |
+
+## Proof
+
+Fixtures in `rust/fixtures/sb-learning/W5-LRN2/`, recorded from the original with Node 26.15.0:
+
+    node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-learning/W5-LRN2/record.ts \
+         rust/fixtures/sb-learning/W5-LRN2/scenarios.json
+    SB_SEED=918273645 node ... record.ts rust/fixtures/sb-learning/W5-LRN2/heldout.json
+
+1732 cases each (93 of them are sequences of calls on one database, with the calls made to
+collaborators and the events, in order). `tests/lrn2_replay.rs` replays both; all equal. The
+order of an object's members is not compared in returned values, and is in stored text. Drawn ids
+are renamed by first sight on both sides.
