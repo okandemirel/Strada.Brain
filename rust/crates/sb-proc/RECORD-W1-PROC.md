@@ -67,3 +67,32 @@ macOS, and the listeners left after `onSpawn` throws. `tests/system_test.rs` hol
   where that shows.
 - Windows: there is no spawn (`ENOSYS`), and job objects are unproven. The composition root must
   give the path of `node` (`SystemHost::with_exec_path`) for npm to be found.
+
+Unit W1-PROC finished: Fri Dec 25 00:10:50 UTC 2026
+
+## After the unit: checks that failed on Linux
+
+Each has its own commit. None of the macOS recordings changed; none of this was run on macOS.
+
+| Check | Cause | Platform-dependent | Repair |
+| --- | --- | --- | --- |
+| clippy, `sb-app/tests/front_door.rs` | `libc::TIOCSCTTY` already has the argument's type on Linux, not on macOS | the types | the lint is allowed on that line |
+| `sb-grammars` `trees_replay` | for alias symbols in the last large state, the next state is read past the end of the parse table: what lies there is the linker's choice | **the port** (the native build). The recording is not: the original on Linux gave the macOS hashes | those cells (3 in C#, 7 in TypeScript) are not compared, in the test and the recorder; the two hashes are of the masked tables. No case is left out |
+| `sb-app` `preset_replay`, 17 cases | the Perl helper of the full-pipe cases warned that `en_US.UTF-8` is not installed | neither: the machine's locales | `PERL_BADLANG=0` for those cases. The original recorded on Linux then equals `preset.json` byte for byte |
+| `sb-config` `replay`, 2 cases | they need a mode that refuses, which does not refuse root; the original as root answers as the port | neither: the user id | on Linux the replay's thread gives up the override |
+| `sb-js` `walk`, 99 cases | `glob` and the port take the host's platform and file system: case matters on Linux | the recording (and the port follows) | `walk-linux.json`, the original recorded on Linux, chosen by `cfg(target_os)`; all 2291 cases, none taken as read |
+
+In this session `trees_replay` had 2 failing cases of 4758 before the repair, not the 83 of 4692
+the task counted; why the counts differ is not known.
+
+The case `walk 2242 "/dev"` answers otherwise when the temporary directory is under `/dev`.
+
+## Gates
+
+On Linux, after merging `origin/feat/rust-port` at 827c7a8, with Node 26.15.0 first on PATH and
+`node_modules` installed with it: `cargo fmt --all --check` clean, `cargo clippy --workspace
+--all-targets -- -D warnings` clean, `cargo test --workspace` 680 passed, 0 failed, 0 ignored.
+With the container's Node 22 two tests of `sb-records` `interop` fail, on the base branch as
+well.
+
+The Linux repairs finished: Fri Dec 25 00:29:35 UTC 2026
