@@ -240,7 +240,10 @@ fn start_provider(path: &str) {
                 namespaces: Vec::new(),
                 base_classes: vec![
                     base("SystemBase", &["SystemBase", "MySystem"]),
-                    base("BurstSystemBase", &["BurstSystemBase", "BurstSystem<T1, T2>"]),
+                    base(
+                        "BurstSystemBase",
+                        &["BurstSystemBase", "BurstSystem<T1, T2>"],
+                    ),
                     base("Base", &["Base"]),
                 ],
                 attributes: Vec::new(),
