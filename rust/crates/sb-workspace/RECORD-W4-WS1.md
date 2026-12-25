@@ -139,4 +139,7 @@ Gates on Linux, with `origin/feat/rust-port` merged in: `cargo fmt --all --check
   looked up among the file's own entries only, and reaches git as its text whatever its type.
 - Half a surrogate pair at the end of git's words in a submodule replay note (see above).
 
+- Run on macOS afterwards: 41 cases of the two files hold the system's own answer there (the size of a
+  folder, a copy of a folder, a temporary path), recorded with the original. One fault of the port came
+  out and is repaired: a folder that is copied is ENOTSUP on macOS, not EISDIR.
 - End: Fri Dec 25 11:27:57 UTC 2026

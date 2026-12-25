@@ -107,7 +107,11 @@ pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), FsError> {
         let filled = target
             .set_len(0)
             .and_then(|()| target.set_permissions(found.permissions()))
-            .and_then(|()| io::copy(&mut source, &mut target));
+            .and_then(|()| match cfg!(target_os = "macos") && found.is_dir() {
+                // The copyfile(3) that libuv calls there says this of a folder.
+                true => Err(io::Error::from_raw_os_error(libc::ENOTSUP)),
+                false => io::copy(&mut source, &mut target),
+            });
         if filled.is_err() {
             let _ = fs::remove_file(to);
         }
@@ -247,8 +251,12 @@ mod tests {
         fs::create_dir(&from).unwrap();
         fs::write(&to, "full").unwrap();
         let failed = copy_file(&from, &to).unwrap_err();
-        let expected =
-            format!("EISDIR: illegal operation on a directory, copyfile '{from}' -> '{to}'");
+        // Both as Node answers on that system.
+        let reason = match cfg!(target_os = "macos") {
+            true => "ENOTSUP: operation not supported on socket",
+            false => "EISDIR: illegal operation on a directory",
+        };
+        let expected = format!("{reason}, copyfile '{from}' -> '{to}'");
         assert_eq!(failed.message, expected);
         assert!(!exists(&to));
     }
