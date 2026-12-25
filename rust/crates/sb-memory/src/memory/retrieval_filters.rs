@@ -59,7 +59,7 @@ impl FilterableEntry {
     }
 
     /// `entry.tags.includes(tag)`: a stored text has the tag when it holds it anywhere.
-    fn has_tag(&self, tag: &JsString) -> Result<bool, AppError> {
+    pub(crate) fn has_tag(&self, tag: &JsString) -> Result<bool, AppError> {
         Ok(match self.kept.get("tags") {
             None => self.tags.contains(tag),
             Some(Value::Array(items)) => items.iter().any(|item| item.as_str() == Some(tag)),

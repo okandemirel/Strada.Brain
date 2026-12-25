@@ -1,3 +1,4 @@
+pub mod agentdb_adapter;
 pub mod agentdb_memory;
 pub mod agentdb_retrieval;
 pub mod agentdb_sqlite;
