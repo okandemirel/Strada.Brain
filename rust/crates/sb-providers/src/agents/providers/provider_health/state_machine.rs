@@ -60,12 +60,6 @@ impl ProviderHealthRegistry {
         FAILURE_LOG.with_borrow(|log| log.iter().filter(|(at, _)| *at >= since).count())
     }
 
-    /// For tests: forget the failure log.
-    #[cfg(any(test, feature = "test-hooks"))]
-    pub fn clear_failure_log() {
-        FAILURE_LOG.with_borrow_mut(Vec::clear);
-    }
-
     pub(super) fn entry_of(&self, normalized: &str) -> Option<Value> {
         self.0.state.borrow().entries.get(normalized).cloned()
     }

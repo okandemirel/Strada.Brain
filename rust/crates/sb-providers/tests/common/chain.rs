@@ -27,7 +27,7 @@ use sb_rt::{AbortSignal, run, sleep, use_virtual_time};
 static SERIAL: Mutex<()> = Mutex::new(());
 static MARKS: Mutex<u64> = Mutex::new(0);
 
-fn logger() -> &'static sb_log::Logger {
+pub fn logger() -> &'static sb_log::Logger {
     static DIR: OnceLock<sb_replay::TempDir> = OnceLock::new();
     let dir = DIR.get_or_init(|| sb_replay::TempDir::new().unwrap());
     sb_log::create_logger("debug", &dir.join("test.log")).unwrap()

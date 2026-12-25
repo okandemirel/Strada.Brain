@@ -166,6 +166,10 @@ impl ProviderHealthRegistry {
                 "Cannot read properties of null (reading 'entries')".to_owned(),
             ));
         }
+        // An array's `entries` is its method, which cannot be iterated.
+        if matches!(raw, Value::Array(_)) {
+            return Err(Unreadable("raw.entries is not iterable".to_owned()));
+        }
         let field = |name: &str| prop(Some(&raw), name);
         let entries = field("entries");
         if truthy(&entries) {
