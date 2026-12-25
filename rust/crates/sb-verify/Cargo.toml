@@ -32,6 +32,7 @@ sha2.workspace = true
 [dev-dependencies]
 sb-verify = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+async-trait = "0.1"
 
 [lints]
 workspace = true

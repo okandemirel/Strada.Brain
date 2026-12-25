@@ -2507,6 +2507,7 @@ dependencies = [
 name = "sb-verify"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "flate2",
  "getrandom 0.3.4",
  "sb-codeintel",
