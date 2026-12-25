@@ -1,0 +1,42 @@
+Every case of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row that starts with `left` names why there is none. Recorded cases of the original are replayed by
+recorded_tools_test and recorded_functions_test.
+
+# src/tests/integration/cli-release-smoke.test.ts
+keeps HOME, the Strada home and the install root inside the run's temp root	original_cases_test::keeps_home_the_strada_home_and_the_install_root_inside_the_runs_temp_root	the child's command line is read from a binary that notes it
+the smoke's child reads no developer .env, even from a checkout it runs in	original_cases_test::the_smokes_child_reads_no_developer_env_even_from_a_checkout_it_runs_in	through sb-log's path rule and sb-config's .env overlay, not a child process
+a smoke child's git cannot reach a network remote	original_cases_test::a_smoke_childs_git_cannot_reach_a_network_remote
+waits for the fallback's answer, which the echoed prompt does not contain	original_cases_test::waits_for_the_fallbacks_answer_which_the_echoed_prompt_does_not_contain
+
+# src/tests/unit/env-audit-contract.test.ts
+finds no drift between the code, .env.example and the deploy files	original_cases_test::finds_no_drift_between_the_code_env_example_and_the_deploy_files	the audit reads the Rust sources too
+counts reads outside the EnvVarName union (the ones the old audit could not see)	original_cases_test::counts_reads_outside_the_env_var_name_union
+reports drift in a tree that has it, and the CLI fails on it	original_cases_test::reports_drift_in_a_tree_that_has_it_and_the_cli_fails_on_it
+
+# src/tests/unit/release-acceptance.test.ts
+declares the three scenarios a release must prove, plus the ones this host cannot	original_cases_test::declares_the_three_scenarios_a_release_must_prove_plus_the_ones_this_host_cannot
+names the limits of each runnable scenario in its own scope text	original_cases_test::names_the_limits_of_each_runnable_scenario_in_its_own_scope_text
+counts a proven run and exits 0	original_cases_test::counts_a_proven_run_and_exits_0
+never treats a runnable scenario that did not run as a pass	original_cases_test::never_treats_a_runnable_scenario_that_did_not_run_as_a_pass
+exits 1 when a scenario failed, even if the others are proven	original_cases_test::exits_1_when_a_scenario_failed_even_if_the_others_are_proven
+does not let a host-unrunnable scenario hold the exit code hostage	original_cases_test::does_not_let_a_host_unrunnable_scenario_hold_the_exit_code_hostage
+prints NOT RUN rows with their reason and never labels them PROVEN	original_cases_test::prints_not_run_rows_with_their_reason_and_never_labels_them_proven
+prints a not-measured step as NOT MEASURED rather than ok	original_cases_test::prints_a_not_measured_step_as_not_measured_rather_than_ok
+parses the flags and rejects an unknown scenario id	original_cases_test::parses_the_flags_and_rejects_an_unknown_scenario_id
+derives the older version an upgrade starts from	original_cases_test::derives_the_older_version_an_upgrade_starts_from
+npm exposes the runner and the restore driver	original_cases_test::the_tool_exposes_the_runner	partial: the runner is the release-acceptance command; package.json still runs the Node scripts, and the restore driver is sb-backup's
+left	CI runs the acceptance matrix after the build and keeps its report	reads .github/workflows/ci.yml, which runs the Node script; no CI step runs the Rust tool yet
+the boot smoke accepts the overrides the runner drives it with	original_cases_test::the_boot_smoke_accepts_the_overrides_the_runner_drives_it_with
+reports NOT RUN when no genuinely older release is reachable — never a version-stamped copy of itself	original_cases_test::reports_not_run_when_no_genuinely_older_release_is_reachable
+refuses a previous release whose version is not older than the release under test	original_cases_test::refuses_a_previous_release_whose_version_is_not_older_than_the_release_under_test
+accepts a genuinely older release supplied explicitly, and says where it came from	original_cases_test::accepts_a_genuinely_older_release_supplied_explicitly_and_says_where_it_came_from
+finds a previous release tarball in the fixture directory	original_cases_test::finds_a_previous_release_tarball_in_the_fixture_directory
+names every place it looked when nothing older is reachable	original_cases_test::names_every_place_it_looked_when_nothing_older_is_reachable
+
+# src/tests/integration/entry-guard-symlink.test.ts (left by sb-launcher for this unit)
+scripts/audit-env-coverage.mjs runs when started by a symlinked path	original_cases_test::the_env_audit_runs_when_started_by_a_symlinked_path
+scripts/ci/release-acceptance.mjs runs when started by a symlinked path	original_cases_test::the_release_acceptance_runs_when_started_by_a_symlinked_path
+
+# src/tests/integration/mock-kimi-hook-stream.test.ts (partial in sb-providers W3-PRV2 for this unit)
+streams a text reply the Kimi provider parses	original_cases_test::streams_a_text_reply_the_kimi_provider_parses	the port's stream is the original's byte for byte; sb-providers replays it through the Kimi provider
+streams a tool call with its arguments	original_cases_test::streams_a_tool_call_with_its_arguments	as above
