@@ -5,6 +5,7 @@ pub mod delivery_measure;
 pub mod generated_asset_guard;
 mod js_math;
 pub mod mesh_generate;
+pub mod my_assets_cloud_tool;
 pub mod png_chunk;
 pub mod procedural_overwrite;
 pub mod scene_binding;
