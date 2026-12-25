@@ -1,0 +1,158 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/daemon/daemon-storage.test.ts
+creates all 5 tables	daemon_storage_test::creates_all_5_tables
+insertBudgetEntry + sumBudgetSince returns correct rolling 24h total	daemon_storage_test::insert_budget_entry_and_sum_budget_since_returns_correct_rolling_total
+sumBudgetSince correctly excludes entries older than window	daemon_storage_test::sum_budget_since_excludes_entries_older_than_the_window
+clearBudgetEntries removes all entries	daemon_storage_left_out_test::an_emptied_budget_ledger_sums_to_0
+getRecentBudgetEntries returns entries ordered by timestamp desc	daemon_storage_left_out_test::budget_entries_are_ordered_by_the_timestamp_they_were_given
+stores optional fields (model, tokensIn, tokensOut, triggerName)	daemon_storage_test::stores_optional_fields_model_tokens_and_trigger_name
+insertApproval + getPending returns only pending entries	daemon_storage_test::insert_approval_and_get_pending_returns_only_pending_entries
+updateApprovalDecision changes status and sets decidedAt/decidedBy	daemon_storage_test::update_approval_decision_changes_status_and_sets_decided_at_and_by
+getExpiredApprovals returns entries past expiresAt with status pending	daemon_storage_test::get_expired_approvals_returns_pending_entries_past_expires_at
+getApprovalById returns undefined for non-existent id	daemon_storage_test::get_approval_by_id_returns_nothing_for_a_missing_id
+stores and retrieves params as JSON	daemon_storage_test::stores_and_retrieves_params_as_json
+insertAuditEntry + getRecentAudit returns entries in reverse chronological order	daemon_storage_test::insert_audit_entry_and_get_recent_audit_returns_newest_first
+stores optional fields (paramsSummary, decidedBy, triggerName)	daemon_storage_test::stores_optional_fields_params_summary_decided_by_trigger_name
+getRecentAudit respects limit	daemon_storage_test::get_recent_audit_respects_limit
+upsertCircuitState + getCircuitState round-trips correctly	daemon_storage_test::upsert_circuit_state_and_get_circuit_state_round_trips
+upsert overwrites existing state	daemon_storage_test::upsert_overwrites_existing_state
+getCircuitState returns undefined for unknown trigger	daemon_storage_left_out_test::a_removed_or_unknown_trigger_has_no_circuit_state
+getAllCircuitStates returns all states	daemon_storage_test::get_all_circuit_states_returns_all_states
+deleteCircuitState removes a specific trigger's state	daemon_storage_left_out_test::a_removed_or_unknown_trigger_has_no_circuit_state
+setDaemonState + getDaemonState round-trips for key-value pairs	daemon_storage_test::set_and_get_daemon_state_round_trips
+setDaemonState overwrites existing key	daemon_storage_test::set_daemon_state_overwrites_an_existing_key
+getDaemonState returns undefined for non-existent key	daemon_storage_test::get_daemon_state_returns_nothing_for_a_missing_key
+creates notification_buffer, notification_history, digest_state, and trigger_fire_history tables	daemon_storage_test::creates_the_phase_18_tables
+insertNotificationBuffer persists a row, getBufferedNotifications returns it	daemon_storage_test::insert_notification_buffer_persists_a_row
+clearNotificationBuffer removes all rows	daemon_storage_test::clear_notification_buffer_removes_all_rows
+notification buffer respects max size -- oldest low-urgency dropped when full, high/critical never dropped	daemon_storage_test::notification_buffer_drops_oldest_low_urgency_and_never_high_or_critical
+insertNotificationHistory persists, getNotificationHistory returns sorted by created_at DESC	daemon_storage_test::notification_history_is_returned_newest_first
+getNotificationHistory respects level filter	daemon_storage_test::get_notification_history_respects_the_level_filter
+insertTriggerFireHistory persists, getTriggerFireHistory returns per-trigger sorted by timestamp DESC with limit	daemon_storage_test::trigger_fire_history_is_per_trigger_newest_first_with_a_limit
+trigger fire history auto-prunes entries beyond configured depth per trigger	daemon_storage_left_out_test::trigger_fire_history_reads_the_most_recent_rows
+deletes entries with timestamp older than retentionMs	daemon_storage_test::prune_by_age_deletes_entries_older_than_the_retention
+keeps entries newer than cutoff	daemon_storage_test::prune_by_age_keeps_entries_newer_than_the_cutoff
+returns count of deleted entries	daemon_storage_test::prune_by_age_returns_the_count_of_deleted_entries
+returns 0 when no entries to prune (no-op)	daemon_storage_test::prune_by_age_returns_0_when_there_is_nothing_to_prune
+deletes across all triggers in a single call (not per-trigger)	daemon_storage_test::prune_by_age_deletes_across_all_triggers_in_one_call
+digest_state get/set works via existing setDaemonState/getDaemonState pattern	daemon_storage_test::digest_state_get_and_set_work_through_daemon_state
+setSettingsOverride + getSettingsOverride round-trips a value	daemon_storage_test::settings_override_round_trips_a_value
+getSettingsOverride returns undefined for an unset key	daemon_storage_test::get_settings_override_returns_nothing_for_an_unset_key
+setSettingsOverride overwrites an existing value for the same key+scope	daemon_storage_test::set_settings_override_overwrites_the_same_key_and_scope
+defaults to the 'global' scope when none is supplied	daemon_storage_test::settings_override_defaults_to_the_global_scope
+isolates values per scope (chatId) for the same key	daemon_storage_test::settings_override_isolates_values_per_scope
+overwriting one scope does not affect another scope's value	daemon_storage_test::overwriting_one_scope_does_not_affect_another
+persists settings overrides after closing and reopening the same DB file	daemon_storage_test::settings_overrides_persist_across_close_and_reopen
+round-trips a reservation, updates its charge, and survives a restart of the process	daemon_storage_test::a_reservation_round_trips_is_charged_and_survives_a_restart
+upserting the same id updates it instead of failing, and orders rows oldest first	daemon_storage_test::upserting_the_same_id_updates_it_and_rows_are_oldest_first
+answers for one task and one campaign, and says when nothing was attributed	daemon_storage_test::answers_for_one_task_and_one_campaign_and_says_when_nothing_was_attributed
+adds the columns to a database written before them	daemon_storage_test::adds_the_columns_to_a_database_written_before_them
+keeps an unknown arrival unknown for the same incarnation, and stamps a new one	daemon_storage_test::an_unknown_arrival_stays_unknown_for_the_same_incarnation_and_a_new_one_is_stamped
+opens a database left mid-rebuild by an earlier crash, and keeps the row	daemon_storage_test::opens_a_database_left_mid_rebuild_and_keeps_the_row
+two initializers on one database both end up with the migrated table	daemon_storage_test::two_initializers_on_one_database_both_get_the_migrated_table
+keeps a row that exists ONLY in the leftover copy	daemon_storage_test::keeps_a_row_that_exists_only_in_the_leftover_copy
+salvages the rows when the crash landed after the original was dropped	daemon_storage_test::salvages_the_rows_when_the_crash_landed_after_the_original_was_dropped
+prefers the live registry over the stale snapshot when both name one pid	daemon_storage_test::prefers_the_live_registry_over_the_stale_snapshot
+leaves nothing to reconcile after a successful rebuild	daemon_storage_test::leaves_nothing_to_reconcile_after_a_successful_rebuild
+holds the write lock while it inspects and alters the budget tables	daemon_storage_lock_test::holds_the_write_lock_while_it_inspects_and_alters_the_budget_tables
+prunes old ledger rows and keeps recent ones, live deployments and campaign spend	daemon_storage_test::prunes_old_ledger_rows_and_keeps_recent_live_and_campaign_ones
+# src/dashboard/metrics.test.ts
+starts with zero counters	metrics_test::starts_with_zero_counters
+records messages	metrics_test::records_messages
+accumulates token usage	metrics_test::accumulates_token_usage
+keeps recent token usage entries	metrics_test::keeps_recent_token_usage_entries
+records tool calls and errors	metrics_test::records_tool_calls_and_errors
+keeps a credential in a failed tool's output out of every error reader	metrics_test::keeps_a_credential_in_a_failed_tools_output_out_of_every_error_reader
+tracks active sessions	metrics_test::tracks_active_sessions
+includes memory stats when provided	metrics_test::includes_memory_stats_when_provided
+tracks uptime	metrics_test::tracks_uptime
+caps recentTokenUsage at 100 entries	metrics_test::caps_recent_token_usage_at_100_entries
+does not exceed 100 entries even after many small bursts	metrics_test::does_not_exceed_100_entries_even_after_many_small_bursts
+still accumulates total tokens even when recent entries are evicted	metrics_test::still_accumulates_total_tokens_when_recent_entries_are_evicted
+records secret sanitized events with default count	metrics_test::records_secret_sanitized_events_with_default_count
+records secret sanitized events with explicit count	metrics_test::records_secret_sanitized_events_with_explicit_count
+records secret sanitized with count of zero (no-op addition)	metrics_test::records_secret_sanitized_with_count_of_zero
+records tool blocked events	metrics_test::records_tool_blocked_events
+security stats start at zero	metrics_test::security_stats_start_at_zero
+returns null memoryStats when no argument is passed	metrics_test::returns_null_memory_stats_when_no_argument_is_passed
+returns null memoryStats when undefined is passed explicitly	metrics_test::returns_null_memory_stats_when_undefined_is_passed_explicitly
+returns provided memoryStats with zero entries	metrics_test::returns_provided_memory_stats_with_zero_entries
+returns a defensive copy of recentTokenUsage (not a reference)	metrics_test::returns_a_defensive_copy_of_recent_token_usage
+defaults readOnlyMode to false	metrics_test::defaults_read_only_mode_to_false
+reflects readOnlyMode changes in snapshot	metrics_test::reflects_read_only_mode_changes_in_snapshot
+defaults providerName to unknown	metrics_test::defaults_provider_name_to_unknown
+updates providerName to last recorded provider	metrics_test::updates_provider_name_to_last_recorded_provider
+getStartTime returns a reasonable epoch timestamp	metrics_test::get_start_time_returns_a_reasonable_epoch_timestamp
+handles interleaved operations across all recording methods	metrics_test::handles_interleaved_operations_across_all_recording_methods
+handles concurrent-style Promise.all recording without corruption	metrics_test::handles_concurrent_style_recording_without_corruption
+tracks errors independently per tool name	metrics_test::tracks_errors_independently_per_tool_name
+snapshot is not affected by subsequent mutations	metrics_test::snapshot_is_not_affected_by_subsequent_mutations
+# src/history/project-history-campaign.test.ts
+records who approved what, bound to the GDD revision, and shows it to nobody else	project_history_campaign_test::records_who_approved_what_bound_to_the_gdd_revision_and_shows_it_to_nobody_else
+records the approval once, however many times the gate is re-entered	project_history_campaign_test::records_the_approval_once_however_many_times_the_gate_is_re_entered
+records a green and a failed milestone with the commit each landed as, and not a pending one	project_history_campaign_test::records_a_green_and_a_failed_milestone_with_the_commit_each_landed_as
+records a milestone outcome once, not once per save	project_history_campaign_test::records_a_milestone_outcome_once_not_once_per_save
+records the campaign's own terminal state	project_history_campaign_test::records_the_campaigns_own_terminal_state
+records the delivery with its campaign revision and its completeness, owned by the campaign's user	project_history_campaign_test::records_the_delivery_with_its_campaign_revision_and_completeness
+gives every stored package revision its own delivery event, each naming its revision	project_history_campaign_test::gives_every_stored_package_revision_its_own_delivery_event
+still delivers when the history recorder throws	project_history_campaign_test::still_delivers_when_the_history_recorder_throws
+records nothing when no recorder is wired	project_history_campaign_test::records_nothing_when_no_recorder_is_wired
+# src/history/project-history-producers.test.ts
+records against the project it was built for and returns the stored event	project_history_producers_test::records_against_the_project_it_was_built_for_and_returns_the_stored_event
+NEVER widens reach: no identity means 'unknown', not 'shared'	project_history_producers_test::never_widens_reach_no_identity_means_unknown_not_shared
+records a fact once: the same dedupeKey is refused, not duplicated — and the refusal survives a restart	project_history_producers_test::records_a_fact_once_and_the_refusal_survives_a_restart
+swallows a storage failure instead of failing its caller	project_history_producers_test::swallows_a_storage_failure_instead_of_failing_its_caller
+swallows a rejected event (a delivery with no version) instead of failing its caller	project_history_producers_test::swallows_a_rejected_event_a_delivery_with_no_version
+absorbs a recorder that throws, and does nothing at all when none is wired	project_history_producers_test::safe_record_absorbs_a_recorder_that_throws_and_does_nothing_when_none_is_wired
+records an approval against the person who approved it, and nobody else can read it	project_history_producers_test::records_an_approval_against_the_person_who_approved_it
+records a denial too, with the denier as the owner	project_history_producers_test::records_a_denial_too_with_the_denier_as_the_owner
+records a timeout expiry as an unattributed decision — it reaches nobody	project_history_producers_test::records_a_timeout_expiry_as_an_unattributed_decision
+does not record a decision that did not land	left: the guard is ApprovalQueue.decide's own (daemon/security/approval-queue.ts, W9); nothing of this unit decides it
+still approves when the history recorder throws	project_history_producers_test::still_approves_when_the_history_recorder_throws
+records nothing at all when no recorder is wired	project_history_producers_test::records_nothing_at_all_when_no_recorder_is_wired
+builds ONE recorder over the shared daemon storage, keyed by the project	left: reads the source text of src/core/bootstrap.ts, whose port is not on this base
+hands that recorder to both producers	left: reads the source text of src/core/bootstrap.ts, whose port is not on this base
+# src/history/project-history.test.ts
+survives a restart: the decision and the build come back with their version and owner, and a second identity sees neither	project_history_test::survives_a_restart_and_a_second_identity_sees_neither_event
+applies the owner gate in SQL BEFORE the limit, so another identity's events cannot eat the page	project_history_test::applies_the_owner_gate_before_the_limit
+shows a 'shared' event to everyone and an explicitly shared-with event only to the named identity	project_history_test::shows_shared_to_everyone_and_shared_with_only_to_the_named_identity
+matches the portal's profileId as well as the userId	project_history_test::matches_the_portals_profile_id_as_well_as_the_user_id
+stores an unattributable event but shows it to NOBODY	project_history_test::stores_an_unattributable_event_but_shows_it_to_nobody
+filters by project and kind alongside the owner gate	project_history_test::filters_by_project_and_kind_alongside_the_owner_gate
+never overwrites a recorded event	project_history_test::never_overwrites_a_recorded_event
+keeps time moving forward when the wall clock goes backwards, across a restart too	project_history_test::keeps_time_moving_forward_when_the_wall_clock_goes_backwards_across_a_restart_too
+refuses a delivery that names no version	project_history_test::refuses_a_delivery_that_names_no_version
+refuses junk: unknown kind, empty project, empty summary, a non-sha, a comma in an identity	project_history_test::refuses_junk
+validates an event id without touching storage	project_history_test::validates_an_event_id_without_touching_storage
+normalizes ownership: an identity-less 'user' owner becomes 'unknown'	project_history_test::normalizes_ownership_an_identity_less_user_owner_becomes_unknown
+shares one store — and one monotonic clock — per storage connection	project_history_test::shares_one_store_and_one_monotonic_clock_per_storage_connection
+adds the history columns to a database that already holds an older project_history table	project_history_test::adds_the_history_columns_to_a_database_with_an_older_table
+mints ids that isProjectHistoryEventId accepts, at every magnitude	project_history_test::mints_ids_the_validator_accepts_at_every_magnitude
+stores and reads back an event recorded at any of those clocks	project_history_test::stores_and_reads_back_an_event_at_any_of_those_clocks
+ids stay sortable by their timestamp component, which is what padding buys	project_history_test::ids_stay_sortable_by_their_timestamp_component
+# src/identity/crash-recovery.test.ts
+returns CrashRecoveryContext with wasCrash=true, identity state, and interrupted trees	crash_recovery_test::returns_the_context_with_identity_state_and_interrupted_trees
+returns null when wasCrash is false (clean restart)	crash_recovery_test::returns_null_when_was_crash_is_false
+returns context with empty interruptedTrees when wasCrash=true but no interrupted trees	crash_recovery_test::returns_empty_interrupted_trees_when_there_are_none
+marks the tree count unmeasured when detection did not run, instead of reading it as zero	crash_recovery_test::marks_the_tree_count_unmeasured_when_detection_did_not_run
+formats 300000ms as "5 minutes"	crash_recovery_test::formats_300000ms_as_5_minutes
+formats 7200000ms as "2 hours 0 minutes"	crash_recovery_test::formats_7200000ms_as_2_hours_0_minutes
+formats 30000ms as "less than a minute"	crash_recovery_test::formats_30000ms_as_less_than_a_minute
+formats 0ms as "less than a minute"	crash_recovery_test::formats_0ms_as_less_than_a_minute
+formats 60000ms as "1 minute"	crash_recovery_test::formats_60000ms_as_1_minute
+formats 3600000ms as "1 hour 0 minutes"	crash_recovery_test::formats_3600000ms_as_1_hour_0_minutes
+formats 86400000ms as "1 day 0 hours"	crash_recovery_test::formats_86400000ms_as_1_day_0_hours
+formats 90060000ms (1 day 1 hour 1 minute) as "1 day 1 hour"	crash_recovery_test::formats_90060000ms_as_1_day_1_hour
+formats 180000000ms (2 days 2 hours) as "2 days 2 hours"	crash_recovery_test::formats_180000000ms_as_2_days_2_hours
+reports the time since the previous session's last activity	crash_recovery_test::reports_the_time_since_the_previous_sessions_last_activity
+# src/identity/identity-state.test.ts
+first boot generates UUID, sets boot_count=1, first_boot_ts, clean_shutdown=false	identity_state_test::first_boot_generates_uuid_and_counts_one_boot
+second boot preserves UUID, increments boot_count to 2, first_boot_ts unchanged	identity_state_test::second_boot_preserves_uuid_and_increments_boot_count
+updateUptime(1000) then updateUptime(2000) yields cumulative_uptime_ms=3000	identity_state_test::update_uptime_accumulates
+recordActivity() updates last_activity_ts to approximately Date.now()	identity_state_test::record_activity_updates_last_activity_to_now
+incrementMessages() and incrementTasks() increment their respective counters	identity_state_test::increment_messages_and_tasks_increment_their_counters
+recordShutdown() sets clean_shutdown=true and flushes uptime	identity_state_test::record_shutdown_sets_clean_shutdown_and_flushes_uptime
+all state persists across close+reopen cycle	identity_state_test::all_state_persists_across_close_and_reopen
+agent name defaults to 'Strada Brain', respects constructor agentName param	identity_state_test::agent_name_defaults_to_strada_brain_and_respects_the_constructor_param
+counts a session's uptime once across periodic updates and shutdown	identity_state_test::counts_a_sessions_uptime_once_across_periodic_updates_and_shutdown
+wasCrash() returns true when clean_shutdown was false at boot, false when it was true	identity_state_test::was_crash_is_true_only_after_a_boot_without_shutdown
