@@ -138,14 +138,13 @@ impl TelegramChannel {
     pub(super) async fn send_plain(&self, chat_id: &str, text: &JsString) -> Result<(), AppError> {
         let id = chat_number(chat_id);
         let (this, text) = (self.clone(), text.clone());
-        let sent = enqueue_send(self, chat_id, move || async move {
+        enqueue_send(self, chat_id, move || async move {
             for chunk in chunks(&text) {
                 this.send_chunk_with_retry(id.clone(), &chunk, None).await?;
             }
             Ok(())
         })
-        .await;
-        sent
+        .await
     }
 
     pub(super) async fn send_formatted(
@@ -157,7 +156,7 @@ impl TelegramChannel {
         let id = chat_number(chat_id);
         let attribution = options.and_then(|o| o.response_attribution);
         let (this, markdown, chat) = (self.clone(), markdown.clone(), chat_id.to_owned());
-        let sent = enqueue_send(self, chat_id, move || async move {
+        enqueue_send(self, chat_id, move || async move {
             // Chunked before sending, so that the plain fallback is bounded too.
             for chunk in chunks(&markdown) {
                 let message_id = start({
@@ -179,8 +178,7 @@ impl TelegramChannel {
             }
             Ok(())
         })
-        .await;
-        sent
+        .await
     }
 
     /// One bounded chunk as Markdown, else as plain text.
