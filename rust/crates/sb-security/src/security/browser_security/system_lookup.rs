@@ -103,7 +103,7 @@ fn resolve(hostname: &str) -> Result<Vec<ResolvedAddress>, AppError> {
 }
 
 /// `net.isIP`: 4, 6 or no address. A scope may follow an IPv6 address.
-fn ip_family(hostname: &str) -> Option<u8> {
+pub fn ip_family(hostname: &str) -> Option<u8> {
     if hostname.parse::<Ipv4Addr>().is_ok() {
         return Some(4);
     }
@@ -121,7 +121,7 @@ fn ip_family(hostname: &str) -> Option<u8> {
 }
 
 /// `dns.lookup(hostname, { all: true })`, which answers an address with itself.
-pub(super) async fn lookup_all(hostname: String) -> Result<Vec<ResolvedAddress>, AppError> {
+pub async fn lookup_all(hostname: String) -> Result<Vec<ResolvedAddress>, AppError> {
     if hostname.is_empty() {
         let mut error =
             AppError::new("The argument 'hostname' must be a non-empty string. Received ''");
