@@ -99,3 +99,8 @@ fn check(name: &str) {
 fn recorded_cases_replay_equal() {
     check("scenarios.json");
 }
+
+#[test]
+fn held_out_cases_replay_equal() {
+    check("heldout.json");
+}
