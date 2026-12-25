@@ -2181,6 +2181,7 @@ dependencies = [
  "sb-contracts",
  "sb-js",
  "sb-log",
+ "sb-net",
  "sb-proc",
  "sb-replay",
  "sb-rt",

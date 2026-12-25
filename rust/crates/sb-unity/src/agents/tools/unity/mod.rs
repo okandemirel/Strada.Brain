@@ -1,3 +1,4 @@
+pub mod asset_store_cloud;
 pub mod audio_generate;
 mod deflate;
 pub mod delivery_measure;
