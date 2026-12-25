@@ -220,7 +220,7 @@ fn persist_batch(
             entry_row(&copy)
         })
         .collect::<Result<_, _>>()
-        .map_err(|e| thrown("TypeError", &e.message))?;
+        .map_err(|e| thrown(crate::memory::unified::kind_name(e.kind), &e.message))?;
     sqlite
         .db
         .with(&handle, move |c| {
