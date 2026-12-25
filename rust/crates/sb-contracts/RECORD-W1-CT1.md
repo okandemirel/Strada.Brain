@@ -7,12 +7,12 @@ Paths are under `src/` (original) and `rust/crates/sb-contracts/src/` (port).
 | Original | lines | Port | lines |
 | --- | ---: | --- | ---: |
 | agent-core/events/agent-event.ts | 286 | agent_core/events/agent_event.rs | 213 |
-| agent-core/routing/routing-types.ts | 219 | agent_core/routing/routing_types.rs | 269 |
+| agent-core/routing/routing-types.ts | 219 | agent_core/routing/routing_types.rs | 270 |
 | agents/agent-state.ts | 144 | agents/agent_state.rs | 146 |
 | agents/multi/agent-types.ts | 80 | agents/multi/agent_types.rs | 71 |
 | agents/multi/delegation/delegation-types.ts | 144 | agents/multi/delegation/delegation_types.rs | 131 |
-| agents/providers/provider-core.interface.ts | 428 | agents/providers/provider_core_interface.rs | 215 |
-| agents/providers/provider-types.ts | 73 | agents/providers/provider_types.rs | 67 |
+| agents/providers/provider-core.interface.ts | 428 | agents/providers/provider_core_interface.rs | 211 |
+| agents/providers/provider-types.ts | 73 | agents/providers/provider_types.rs | 69 |
 | agents/providers/provider.interface.ts | 232 | agents/providers/provider_interface.rs | 163 |
 | agents/supervisor/supervisor-types.ts | 173 | agents/supervisor/supervisor_types.rs | 179 |
 | agents/tools/tool-core.interface.ts | 354 | agents/tools/tool_core_interface.rs | 158 |
@@ -20,12 +20,12 @@ Paths are under `src/` (original) and `rust/crates/sb-contracts/src/` (port).
 | agents/tools/tool.interface.ts | 141 | agents/tools/tool_interface.rs | 105 |
 | channels/attachment-rejection.ts | 28 | channels/attachment_rejection.rs | 37 |
 | channels/channel-core.interface.ts | 204 | channels/channel_core_interface.rs | 139 |
-| channels/channel-messages.interface.ts | 127 | channels/channel_messages_interface.rs | 91 |
+| channels/channel-messages.interface.ts | 127 | channels/channel_messages_interface.rs | 130 |
 | channels/channel.interface.ts | 111 | channels/channel_interface.rs | 77 |
 | channels/confirmation-payload.ts | 58 | channels/confirmation_payload.rs | 71 |
 | core/tool-registry-types.ts | 47 | core/tool_registry_types.rs | 61 |
 | types/index.ts | 632 | types/index/{mod,ids,json}.rs | 94 |
-| tasks/orchestrator-contract.ts | 129 | tasks/orchestrator_contract.rs | 123 |
+| tasks/orchestrator-contract.ts | 129 | tasks/orchestrator_contract.rs | 124 |
 | tasks/types.ts | 261 | tasks/types.rs | 255 |
 
 The declarations moved in from later-wave files are in the module their file maps to.
@@ -103,3 +103,38 @@ names here are trait methods and function types without a body.
 - Left, each with its reason in ported-tests.txt: the DelegationStatus case, nine cases of the
   config schema, one Slack blocks case, and the 26 cases of the seven learning files, which test
   storage and pipeline code of a later unit.
+
+## Independent review
+
+Compared by a second reader, who did not write the port:
+
+- Every exported name of the 21 files and of the declarations moved in: fields, optional marks,
+  union members, literal strings and constants, against the Rust types. No field, member or
+  literal is missing. Each name left out was searched for again in the imports of `src/` and
+  `scripts/`, inline `import("...")` types included; only the uses listed above were found.
+- 8019 new recorded cases (2673 for each of three seeds), all equal after the repairs. Beyond the
+  generated inputs they hold: replies and failures 1, 2, 3 and 5 ticks late on both paths of
+  `streamOrChatText`; U+0085, U+180E, U+FEFF and U+3000 at each place that trims; own
+  `__proto__` keys; the inbound cap with a pair across it; channel names outside the six.
+
+Repaired, each with a test:
+
+- `ChannelType` holds any text. The channel of a stored task, checkpoint or agent row ("daemon",
+  "goal") could not be given to `resolve_agent_key`, a message or an agent (channel_type_test).
+- Free text cut inside a surrogate pair was lost where a field was `String`. Now `JsString`
+  (free_text_test): the texts ITaskManager takes and the prompt it lists; `OriginalOutput.text`,
+  `ConsensusResult.reasoning`, `PhaseOutcome.reason`, `PhaseScore.latest_reason`;
+  `WorkerRunResult.reason`, `NodeResult.blocked_reason`; `TaskTestVerdict` detail and asset
+  sentence; the guardian's two details; `ProviderActiveInfo.health_error`,
+  `RateLimitDiagnostics.body`; `ErrorContext`, `ErrorAnalysis` and `ResolutionContext` texts;
+  `FileDiff.diff`.
+- The system prompt of `chat`, `chat_stream`, `chat_stream_structured` and `stream_or_chat_text`
+  is `JsString` (provider_interface_test).
+- `ok` and `err` give a result of the caller's own two types (types_index_test).
+
+Not repaired:
+
+- The generated traits.rs, goals_types and learning_types still carry free text as `String`.
+- The depth at which `stepInputSignature` stops is not one number: Node 26 gave from 2501 to 3438
+  for arrays and from 2500 to 8327 for objects, by what ran before. The port's 3126 stays.
+- Own properties of a tool that `namespaceRuntimeTool` would copy, as stated above.
