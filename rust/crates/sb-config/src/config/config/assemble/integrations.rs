@@ -85,6 +85,6 @@ pub(super) fn obsidian(f: &Fields) -> ObsidianConfig {
         api_url: obsidian.str("apiUrl"),
         api_key: obsidian.str("apiKey"),
         vault_path: obsidian.str("vaultPath"),
-        cert_path: obsidian.opt("certPath"),
+        cert_path: obsidian.0.get("certPath").map(|_| obsidian.opt("certPath")),
     }
 }

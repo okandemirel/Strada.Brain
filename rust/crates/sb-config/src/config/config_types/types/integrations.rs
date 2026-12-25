@@ -34,5 +34,7 @@ pub struct ObsidianConfig {
     pub api_url: String,
     pub api_key: String,
     pub vault_path: String,
-    pub cert_path: Option<String>,
+    /// The outer `None` is a record without the key at all, which the dump keeps apart from
+    /// a key that holds `undefined`.
+    pub cert_path: Option<Option<String>>,
 }

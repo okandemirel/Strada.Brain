@@ -6,9 +6,9 @@ use sb_contracts::config::subsystem_config_types::{
     AgentConfig, ComplexityThreshold, DelegationConfig, DelegationTypeConfig, DelegationVerbosity,
     DeploymentConfig, DeploymentUrgency, ModelTier, SupervisorConfig, VerificationMode,
 };
+use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_js::zod::{self, Schema};
-use sb_js::{JsString, slice16};
 
 use super::Fields;
 use crate::config::config::loader::ConfigError;
@@ -40,7 +40,7 @@ fn types_schema() -> Schema {
 fn delegation_types(raw: &str) -> Result<Vec<DelegationTypeConfig>, ConfigError> {
     static SCHEMA: LazyLock<Schema> = LazyLock::new(types_schema);
     let parsed = json::parse(raw)
-        .map_err(|_| ConfigError::DelegationTypesJson(slice16(raw, 0, Some(100)).into_owned()))?;
+        .map_err(|_| ConfigError::DelegationTypesJson(JsString::from(raw).slice(0, Some(100))))?;
     let list = SCHEMA
         .safe_parse(parsed)
         .map_err(|issues| ConfigError::DelegationTypesInvalid(issues.message()))?;

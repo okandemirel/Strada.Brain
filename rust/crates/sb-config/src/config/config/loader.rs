@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 
 use sb_contracts::types::index::ValidationResult;
+use sb_js::JsString;
 use sb_js::json::Value;
 use sb_log::runtime_paths::{self, Env, Platform, RuntimePathOptions};
 
@@ -49,12 +50,29 @@ pub enum ConfigError {
     Invalid(String),
     #[error("{0}")]
     ProjectPath(String),
-    #[error("DELEGATION_TYPES is not valid JSON: {0}")]
-    DelegationTypesJson(String),
+    /// The first 100 units of the variable, which can end inside a surrogate pair.
+    #[error("DELEGATION_TYPES is not valid JSON: {}", .0.to_string_lossy())]
+    DelegationTypesJson(JsString),
     #[error("DELEGATION_TYPES validation failed: {0}")]
     DelegationTypesInvalid(String),
     #[error("Invalid BIND_HOST {shown}: {reason}")]
     BindHost { shown: String, reason: String },
+}
+
+impl ConfigError {
+    /// The message as the original holds it, lone surrogates included.
+    pub fn message(&self) -> JsString {
+        match self {
+            ConfigError::DelegationTypesJson(head) => {
+                let mut units: Vec<u16> = "DELEGATION_TYPES is not valid JSON: "
+                    .encode_utf16()
+                    .collect();
+                units.extend_from_slice(head.units());
+                JsString::from_units(units)
+            }
+            other => JsString::from(other.to_string().as_str()),
+        }
+    }
 }
 
 /// `dotenv.config({ path: resolveDotenvPath() })`: the `.env` fills in what `env` does not

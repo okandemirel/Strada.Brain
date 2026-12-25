@@ -790,7 +790,7 @@ impl Config {
             ("apiKey", s(&o.api_key)),
             ("vaultPath", s(&o.vault_path)),
         ]);
-        spread(&mut obsidian, "certPath", o.cert_path.as_deref().map(s));
+        spread(&mut obsidian, "certPath", o.cert_path.as_ref().map(opt));
         out.insert("obsidian", obsidian);
         let k = &c.campaign;
         let mut campaign = obj([("scopeGate", s(k.scope_gate.as_str()))]);
