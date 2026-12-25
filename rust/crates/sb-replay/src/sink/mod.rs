@@ -58,6 +58,10 @@ pub enum Body {
     Stream(Vec<Vec<u8>>),
     /// A stream the server drops: the pieces, then the connection closes with no end.
     Broken(Vec<Vec<u8>>),
+    /// A stream with a silence of so many milliseconds before each piece.
+    Paced(Vec<(u64, Vec<u8>)>),
+    /// No answer: the connection closes before a byte is sent.
+    Nothing,
 }
 
 impl Reply {

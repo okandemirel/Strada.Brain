@@ -5,9 +5,11 @@ mod index_store;
 mod provenance;
 mod reembed_job;
 
+pub(crate) use embedder::embed_entry;
 pub use embedder::{
     ProvenancedEmbedding, embed_with_provenance, histogram_embedding, is_hash_based_embedding,
 };
+pub(crate) use index_store::vector_entry_of;
 pub use index_store::{
     AgentDbVectorContext, MemoryVectorStore, SearchHit, StoreFuture, TieringParams,
     agent_db_hnsw_config, open_agent_db_hnsw_store, rebuild_hnsw_index, to_vector_entry,

@@ -554,7 +554,11 @@ pub fn balanced_json_objects(text: &JsString) -> Vec<JsString> {
 
 /// `extractJsonObject`: the first object of a reply, its leaked thinking removed.
 pub fn extract_json_object(raw: &JsString) -> Option<JsString> {
-    let text = strip_leaked_reasoning(Some(raw)).text;
+    first_json_object(&strip_leaked_reasoning(Some(raw)).text)
+}
+
+/// The scan of `extractJsonObject`: the first balanced object of a text, taken as it stands.
+pub fn first_json_object(text: &JsString) -> Option<JsString> {
     let text = text.units();
     let start = text.iter().position(|&u| u == u16::from(b'{'))?;
     let mut depth = 0_i64;

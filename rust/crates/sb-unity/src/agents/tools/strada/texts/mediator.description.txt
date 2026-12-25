@@ -1,0 +1,1 @@
+Create a new EntityMediator that bridges ECS components to Unity Views. Mediators sync ECS data to MonoBehaviour views using ComponentBindings. Refuses a path that already exists: it never overwrites a file.

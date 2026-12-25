@@ -1,0 +1,339 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none; a third column says what a counterpart does not cover. Shared helpers are in tests/common/.
+(`it.each` is one row for all its values.)
+
+# src/agents/providers/openai.test.ts
+parses a simple text response correctly	w3_prv2_openai_test::parses_a_simple_text_response_correctly
+parses tool call response with JSON arguments	w3_prv2_openai_test::parses_tool_call_response_with_json_arguments
+falls back to _rawArguments when JSON arguments are malformed	w3_prv2_openai_test::falls_back_to_raw_arguments_when_json_arguments_are_malformed
+throws an error with the status code on non-retryable API failure	w3_prv2_openai_test::throws_an_error_with_the_status_code_on_non_retryable_api_failure
+retries on 429 and eventually throws after max retries	w3_prv2_openai_test::retries_on_429_and_eventually_throws_after_max_retries
+maps stop reasons: tool_calls->tool_use, length->max_tokens, stop->end_turn	w3_prv2_openai_test::maps_stop_reasons
+a per-call maxTokens caps the request below the provider's configured maximum (never above it)	w3_prv2_openai_test::a_per_call_max_tokens_caps_the_request_below_the_configured_maximum
+sends max_completion_tokens, never max_tokens, to the official endpoint's default GPT-5 model	w3_prv2_openai_test::sends_max_completion_tokens_never_max_tokens_to_the_official_endpoint	partial: the default model and official base URL are passed by the test, not defaulted by the constructor
+gives a reasoning model on the official endpoint room to reason, and nothing else more than before (PRV-6)	w3_prv2_openai_test::gives_a_reasoning_model_on_the_official_endpoint_room_to_reason
+keeps max_tokens for an OpenAI-compatible endpoint	w3_prv2_openai_test::keeps_max_tokens_for_an_openai_compatible_endpoint
+switches once when a compatible endpoint names max_completion_tokens as the replacement	w3_prv2_openai_test::switches_once_when_a_compatible_endpoint_names_max_completion_tokens
+does not include tools in the request body when tools array is empty	w3_prv2_openai_test::does_not_include_tools_in_the_request_body_when_tools_array_is_empty
+supports ChatGPT/Codex subscription auth for streaming responses	w3_prv2_openai_test::supports_chatgpt_codex_subscription_auth_for_streaming_responses
+treats subscription keepalive heartbeats as stream progress	w3_prv2_openai_test::treats_subscription_keepalive_heartbeats_as_stream_progress
+requests reasoning summaries and treats summary deltas as progress (not answer text)	w3_prv2_openai_test::requests_reasoning_summaries_and_treats_summary_deltas_as_progress
+treats subscription function-call argument streaming as stream progress	w3_prv2_openai_test::treats_subscription_function_call_argument_streaming_as_stream_progress
+forwards the AbortSignal to the subscription /responses fetch	w3_prv2_openai_test::forwards_the_abort_signal_to_the_subscription_responses_fetch
+rejects the subscription stream when the AbortSignal is already aborted	w3_prv2_openai_test::rejects_the_subscription_stream_when_the_abort_signal_is_already_aborted
+uses output_text for assistant replay on the subscription responses endpoint	w3_prv2_openai_test::uses_output_text_for_assistant_replay_on_the_subscription_responses_endpoint	partial: the port's tool_result content is already text, so stringifying an object result is not covered
+performs a real subscription health probe against the responses endpoint	w3_prv2_openai_test::performs_a_real_subscription_health_probe_against_the_responses_endpoint	partial: the default model gpt-5.2 is passed by the test, not defaulted by the constructor
+fails subscription health check when the responses endpoint rejects the probe	w3_prv2_openai_test::fails_subscription_health_check_when_the_responses_endpoint_rejects_the_probe
+surfaces a model-rejection reason (HTTP 400) instead of a sign-in prompt	w3_prv2_openai_test::surfaces_a_model_rejection_reason_instead_of_a_sign_in_prompt
+fails subscription health check locally when the token is already expired	w3_prv2_openai_test::fails_subscription_health_check_locally_when_the_token_is_already_expired
+returns the slugs from the sibling models_cache.json (incl. this.model, deduped)	w3_prv2_openai_test::returns_the_slugs_from_the_sibling_models_cache
+falls back to [this.model] when the cache file is missing	w3_prv2_openai_test::falls_back_to_this_model_when_the_cache_file_is_missing
+falls back to [this.model] when the cache file is unparseable	w3_prv2_openai_test::falls_back_to_this_model_when_the_cache_file_is_unparseable
+adds originator, codex User-Agent, OpenAI-Beta, a uuid session_id and the bearer token	w3_prv2_openai_test::adds_originator_codex_user_agent_openai_beta_session_id_and_bearer_token
+keeps session_id stable across turns on one instance and distinct across instances	w3_prv2_openai_test::keeps_session_id_stable_across_turns_and_distinct_across_instances
+does NOT leak codex identity headers into api-key mode (regression guard)	w3_prv2_openai_test::does_not_leak_codex_identity_headers_into_api_key_mode	partial: the default base URL (api.openai.com) is passed by the test, not defaulted by the constructor
+sends the configured OPENAI_MODEL, ignoring a churned per-call override the subscription can't serve	w3_prv2_openai_test::sends_the_configured_openai_model_ignoring_a_churned_override
+sends the constructor model when the chooser picked it from the account's list	w3_prv2_openai_test::sends_the_constructor_model_when_the_chooser_picked_it_from_the_accounts_list
+does NOT clamp the model in api-key mode — a per-call/override model is honored (regression guard)	w3_prv2_openai_test::does_not_clamp_the_model_in_api_key_mode
+surfaces a clear, actionable message on a 400 model-unsupported and does not loop	w3_prv2_openai_test::surfaces_a_clear_message_on_a_400_model_unsupported_and_does_not_loop
+rejects a subscription stream that ends in response.failed	w3_prv2_openai_test::rejects_a_subscription_stream_that_ends_in_response_failed
+rejects a subscription stream that carries a top-level error event	w3_prv2_openai_test::rejects_a_subscription_stream_that_carries_a_top_level_error_event
+reports response.incomplete at max_output_tokens as truncated, with its usage	w3_prv2_openai_test::reports_response_incomplete_at_max_output_tokens_as_truncated_with_its_usage
+keeps a cached share the subscription stream reports as 0; no field, no share	w3_prv2_openai_test::keeps_a_cached_share_the_subscription_stream_reports_as_0
+rejects a chat-completions stream chunk that carries an upstream error	w3_prv2_openai_test::rejects_a_chat_completions_stream_chunk_that_carries_an_upstream_error
+# src/agents/providers/provider-features.test.ts
+${name} supports streaming and has chatStream	w3_prv2_openai_test::feature_name_supports_streaming_and_has_chat_stream
+Gemini supports streaming with thought_signature capture	w3_prv2_openai_test::gemini_supports_streaming_with_thought_signature_capture
+Ollama does NOT support streaming	w3_prv2_openai_test::ollama_does_not_support_streaming
+Claude supports streaming via Anthropic SDK	w3_prv2_openai_test::claude_supports_streaming_via_anthropic_sdk
+${name} sends max_tokens=${expected} in request body	w3_prv2_openai_test::name_sends_max_tokens_expected_in_request_body	partial: the vendor's default model and base URL are not in the port's constructor; the test passes them
+Claude's cap is its default model's catalogue limit	w3_prv2_openai_test::claudes_cap_is_its_default_models_catalogue_limit
+Kimi sends User-Agent: claude-code/0.1.0	w3_prv2_openai_test::kimi_sends_user_agent_claude_code
+OpenAI does NOT send User-Agent	w3_prv2_openai_test::openai_does_not_send_user_agent
+OpenCode sends User-Agent: Strada.Brain/1.0	w3_prv2_openai_test::opencode_sends_user_agent_strada_brain
+Mistral sends safe_prompt in body	w3_prv2_openai_test::mistral_sends_safe_prompt_in_body
+Qwen sends result_format and enable_search in body	w3_prv2_openai_test::qwen_sends_result_format_and_enable_search_in_body
+${name} strips <reasoning> blocks from assistant messages	w3_prv2_openai_test::name_strips_reasoning_blocks_from_assistant_messages
+OpenAI does NOT strip reasoning blocks (not applicable)	w3_prv2_openai_test::openai_does_not_strip_reasoning_blocks
+${name} has vision: true	w3_prv2_openai_test::name_has_vision_true
+${name} has vision: false	w3_prv2_openai_test::name_has_vision_false
+retries on 429 (rate limit) and reads the body for diagnostics (drains it)	w3_prv2_openai_test::retries_on_429_and_reads_the_body_for_diagnostics
+retries on 500 (server error)	w3_prv2_openai_test::retries_on_500
+does NOT retry on 400 (bad request)	w3_prv2_openai_test::does_not_retry_on_400
+does NOT retry on 403 (forbidden)	w3_prv2_openai_test::does_not_retry_on_403
+caps retry-after at 60 seconds	w3_prv2_openai_test::caps_retry_after_at_60_seconds
+sanitizes error text with SecretSanitizer	w3_prv2_openai_test::sanitizes_error_text_with_secret_sanitizer	partial: the original mocks the sanitizer; here the real one runs, on a longer key, and its marker is [REDACTED_OPENAI_KEY]
+${name} calls ${expected}	w3_prv2_openai_test::name_calls_expected	partial: the vendor's default base URL is not in the port (its constructor takes it), so the test passes it; only the path join is covered
+parseResponse captures extra_content as providerMetadata	w3_prv2_openai_test::parse_response_captures_extra_content_as_provider_metadata
+buildMessages echoes providerMetadata back into tool_calls	w3_prv2_openai_test::build_messages_echoes_provider_metadata_back_into_tool_calls
+buildMessages injects skip_thought_signature_validator when tool metadata is missing	w3_prv2_openai_test::build_messages_injects_skip_thought_signature_validator
+parseResponse captures reasoning_content in providerMetadata (first tool call only)	w3_prv2_openai_test::parse_response_captures_reasoning_content_on_the_first_tool_call_only
+parseResponse omits providerMetadata when reasoning_content is null	w3_prv2_openai_test::parse_response_omits_provider_metadata_when_reasoning_content_is_null
+parseResponse omits providerMetadata when reasoning_content is empty string	w3_prv2_openai_test::parse_response_omits_provider_metadata_when_reasoning_content_is_empty_string
+buildMessages echoes reasoning_content on assistant tool call message	w3_prv2_openai_test::build_messages_echoes_reasoning_content_on_assistant_tool_call_message
+buildMessages uses '.' fallback for tool-call messages without reasoning	w3_prv2_openai_test::build_messages_uses_dot_fallback_for_tool_call_messages_without_reasoning
+buildMessages finds reasoning_content from any tool call position	w3_prv2_openai_test::build_messages_finds_reasoning_content_from_any_tool_call_position
+throws on null response body	w3_prv2_openai_test::throws_on_null_response_body
+# src/agents/providers/reasoning-effort.test.ts
+is sent when the provider declares it	w3_prv2_openai_test::reasoning_effort_is_sent_when_the_provider_declares_it
+is absent when the provider does not — an unknown key is a 400 elsewhere	w3_prv2_openai_test::reasoning_effort_is_absent_when_the_provider_does_not
+can be overridden for a workload that wants the deliberation	w3_prv2_openai_test::reasoning_effort_can_be_overridden
+# src/agents/providers/reasoning-effort-correction.test.ts
+retries once with the value the endpoint named	w3_prv2_openai_test::retries_once_with_the_value_the_endpoint_named
+does not pay the rejection again for the rest of the session	w3_prv2_openai_test::does_not_pay_the_rejection_again_for_the_rest_of_the_session
+says what happened, naming both values	w3_prv2_openai_test::says_what_happened_naming_both_values
+keeps the streaming path corrected too	w3_prv2_openai_test::keeps_the_streaming_path_corrected_too
+are raised without a second request	w3_prv2_openai_test::errors_that_are_not_this_one_are_raised_without_a_second_request
+do not leave the provider permanently altered	w3_prv2_openai_test::errors_that_are_not_this_one_do_not_leave_the_provider_altered
+# src/agents/providers/structured-output.test.ts
+sends the schema as output_config.format	w3_prv2_openai_test::sends_the_schema_as_output_config_format
+omits the field entirely when no schema is requested	w3_prv2_openai_test::omits_the_field_entirely_when_no_schema_is_requested
+declares the capability	w3_prv2_openai_test::declares_the_capability
+does not send response_format from a subclass that declares no support	w3_prv2_openai_test::does_not_send_response_format_from_a_subclass_that_declares_no_support
+sends response_format.json_schema with strict decoding on chat completions	w3_prv2_openai_test::sends_response_format_json_schema_with_strict_decoding_on_chat_completions
+omits response_format when no schema is requested	w3_prv2_openai_test::omits_response_format_when_no_schema_is_requested
+uses the Responses API's text.format on the subscription path	w3_prv2_openai_test::uses_the_responses_apis_text_format_on_the_subscription_path
+# src/agents/providers/token-usage-contract.test.ts
+normalises Anthropic's split counters into a whole-prompt inputTokens	w3_prv2_openai_test::normalises_anthropics_split_counters_into_a_whole_prompt_input_tokens
+omits the cache fields entirely when Anthropic reports no caching	w3_prv2_openai_test::omits_the_cache_fields_entirely_when_anthropic_reports_no_caching
+keeps a cache read Anthropic reports as 0, and leaves out one it sends as null	w3_prv2_openai_test::keeps_a_cache_read_anthropic_reports_as_0_and_leaves_out_null
+accepts the already-subset shape OpenAI and DeepSeek report	w3_prv2_openai_test::accepts_the_already_subset_shape_openai_and_deepseek_report
+would reject the pre-normalisation Anthropic shape	w3_prv2_openai_test::would_reject_the_pre_normalisation_anthropic_shape
+# src/agents/providers/call-options-contract.test.ts
+%s: chat() sends maxTokens 123 as %s	w3_prv2_openai_test::chat_sends_max_tokens_123_as_param
+gemini: its own chatStream sends maxTokens 123	w3_prv2_openai_test::gemini_its_own_chat_stream_sends_max_tokens_123
+the per-call cap never raises the configured one	w3_prv2_openai_test::the_per_call_cap_never_raises_the_configured_one
+claude: chat() sends max_tokens 123	w3_prv2_openai_test::claude_chat_sends_max_tokens_123
+claude: chatStream() sends max_tokens 123	w3_prv2_openai_test::claude_chat_stream_sends_max_tokens_123
+claude: without a per-call cap the configured one is sent	w3_prv2_openai_test::claude_without_a_per_call_cap_the_configured_one_is_sent
+ollama: chat() sends num_predict 123	w3_prv2_openai_test::ollama_chat_sends_num_predict_123
+gemini: its own chatStream reports a 429 backoff	w3_prv2_openai_test::gemini_its_own_chat_stream_reports_a_429_backoff
+codex subscription: chat() reports a 429 backoff	w3_prv2_openai_test::codex_subscription_chat_reports_a_429_backoff
+the fallback chain still tells its caller about a backoff it handled	left: exercises FallbackChainProvider (fallback-chain.ts, another unit, not a provider client)
+
+# src/agents/providers/claude.test.ts
+returns correct text, empty toolCalls, and end_turn for a simple text response	w3_prv2_claude_test::simple_text_response
+extracts tool calls correctly from a tool_use response	w3_prv2_claude_test::extracts_tool_calls
+passes tools as undefined when the tools array is empty	w3_prv2_claude_test::empty_tools_are_left_out_and_sdk_retries_are_off
+maps stop reasons correctly: end_turn, tool_use, max_tokens	w3_prv2_claude_test::maps_stop_reasons
+tracks usage with inputTokens and outputTokens	w3_prv2_claude_test::tracks_usage
+builds user messages as { role: 'user', content: ... }	w3_prv2_claude_test::builds_user_messages
+builds tool result messages as tool_result blocks	w3_prv2_claude_test::builds_tool_result_blocks
+builds assistant messages with tool_calls as tool_use blocks	w3_prv2_claude_test::builds_assistant_tool_use_blocks
+is in the provider's own offline model list	w3_prv2_claude_test::default_model_is_in_the_offline_list
+is the only Claude id the default-model call sites hardcode	w3_prv2_claude_test::default_call_sites_hardcode_only_listed_ids	partial: scans the TypeScript call sites; they have no Rust port yet
+# src/agents/providers/claude-backoff.test.ts
+chat(): a 429 with Retry-After fires onBackoff once, then the retry succeeds	w3_prv2_claude_test::chat_reports_one_backoff_then_succeeds
+chatStream(): the same, on the streaming path	w3_prv2_claude_test::chat_stream_reports_the_backoff
+no double retry: the SDK's own retries are off, so a persistent 429 makes 1 + 2 attempts	w3_prv2_claude_test::persistent_429_makes_three_attempts	partial: the port's AppError has no APIError class or status field; the status is read from the message
+keeps the SDK's retry rule: a 529 is retried, a 400 is not	w3_prv2_claude_test::retries_529_but_not_400	partial: the port's AppError has no APIError class or status field; the status is read from the message
+# src/agents/providers/claude-output-limit.test.ts
+model %s streams with max_tokens %i	w3_prv2_claude_test::streams_with_the_models_cap
+model %s answers without streaming, asking for %i	w3_prv2_claude_test::answers_without_streaming_under_the_sdk_limit
+a caller's smaller cap is still honoured, streaming or not	w3_prv2_claude_test::a_callers_smaller_cap_is_honoured
+# src/agents/providers/claude-prompt-cache.test.ts
+marks the system prompt as cacheable	w3_prv2_claude_test::system_prompt_is_cacheable
+puts exactly one breakpoint on the last tool, covering the whole block	w3_prv2_claude_test::one_breakpoint_on_the_last_tool
+stays within Anthropic's four-breakpoint budget	w3_prv2_claude_test::stays_within_four_breakpoints
+omits the system field entirely when there is no system prompt	w3_prv2_claude_test::no_system_field_without_a_system_prompt
+omits tools entirely when none are supplied	w3_prv2_claude_test::no_tools_field_without_tools
+applies the same breakpoints on the streaming path	w3_prv2_claude_test::streaming_path_has_the_breakpoints
+# src/agents/providers/claude-vision.test.ts
+declares vision capability	w3_prv2_claude_test::declares_vision
+converts base64 image blocks in buildMessages	w3_prv2_claude_test::converts_base64_image_blocks
+converts URL image blocks	w3_prv2_claude_test::converts_url_image_blocks
+handles mixed text, image, and tool_result blocks	w3_prv2_claude_test::mixed_blocks_put_tool_results_first
+# src/agents/providers/tool-call-ids.test.ts
+maps a Kimi-style id on the tool_use and its tool_result alike	w3_prv2_claude_stream_test::claude_maps_foreign_tool_ids
+maps foreign ids on the call and on the tool message alike	w3_prv2_claude_stream_test::mistral_maps_foreign_tool_ids
+are unique across turns, not restarted per response	w3_prv2_claude_stream_test::ollama_ids_are_unique_across_turns
+# src/agents/providers/reasoning-stream.test.ts
+reads reasoning_content, which DeepSeek and Kimi both send	w3_prv2_claude_stream_test::reads_reasoning_content
+reads the shorter `reasoning` spelling too	w3_prv2_claude_stream_test::reads_the_shorter_spelling
+treats an empty string as no reasoning, not as reasoning	w3_prv2_claude_stream_test::an_empty_string_is_no_reasoning
+says nothing about a delta that carries only content	w3_prv2_claude_stream_test::a_content_only_delta_has_no_reasoning
+survives a chunk with no delta at all	w3_prv2_claude_stream_test::a_chunk_with_no_delta_is_survived
+# src/agents/providers/stream-liveness.test.ts
+a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::claude_slow_tool_arguments_are_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+thinking whose text is withheld is not aborted	w3_prv2_claude_stream_test::claude_withheld_thinking_is_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+a stream that never sends an event is still aborted	w3_prv2_claude_stream_test::claude_silent_stream_is_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+a stream that opens and then only pings is still aborted	w3_prv2_claude_stream_test::claude_pinging_stream_is_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::completions_slow_tool_arguments_are_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+an opening chunk with an empty tool-call list is not proof of life	w3_prv2_claude_stream_test::completions_empty_tool_call_list_is_not_life	partial: FallbackChainProvider (later unit) is a stand-in in the test
+# src/agents/providers/claude-seat-review.test.ts
+PROVIDER_CHAIN=anthropic strict: no other seat exists, so no cross-provider reviewer is claimed	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+PROVIDER_CHAIN=anthropic,openai (strict=%s): the alternate reviewer is openai	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a reviewer on another seat is kept as the strategy chose it	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+the alternate reviewer: openai fails at call time, and the review fails closed instead of falling over	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+the strategy's reviewer on another seat: the chain resolveSupervisorAssignment built is not what reviews	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a healthy openai reviews on its own and its approval stands	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a benched openai is not picked: a bare reviewer has no chain to step past the bench	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an openai that cannot be built gives no reviewer, not a chain of the seats that remain	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a seat that cannot be built does not end the search while another seat can review	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+%s: its own failure benches it, so the next critical steps do not call it again	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+its outage is reported as no review, not as a second model's objection	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a reviewer that answers is healthy again: an old blip does not count toward a bench	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+%s: benched as long as the executor's chain benches its member, since consensus only runs beside another seat	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+%s is no review, and repeated ones bench the seat as a chain would	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+is not benched for it: the caller's deadline is not the seat's failure	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a seat that refuses inside the budget is still recorded (guard)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a bare reviewer named by its display label is booked under its canonical seat, which the cost table knows	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a chain's servedBy stamp still names the member that answered (guard)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+PROVIDER_CHAIN=anthropic strict: a %s node is reviewed by its own seat and says so	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+PROVIDER_CHAIN=anthropic,openai: a %s node is verified by openai (strict=%s)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an openai that cannot be built bare is not the verifier: the chain of the seats that remain answered under its name	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+the worker's own seat that cannot be built bare does not review under its name	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a verifier that fails at call time is benched, so the next node is not sent to it	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a verifier that answers with nothing is benched after repeated empties, as a chain benches its member	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an independent verifier's 503 earns the chain's bench; the only seat reviewing itself keeps the short one	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an openai node on the same chain is verified by the Claude seat	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+# src/config/model-catalog-contract.test.ts
+contains no fabricated date-suffixed Anthropic alias	w3_prv2_claude_stream_test::seed_has_no_date_suffixed_alias
+has at least one Anthropic model so the offline fallback is usable	w3_prv2_claude_stream_test::seed_has_an_anthropic_model
+gives every seed model a sane context window and price	w3_prv2_claude_stream_test::seed_claude_rows_have_sane_window_and_price	partial: Claude rows only; HARDCODED_MODELS (model-intelligence, later unit) is not ported
+%s: providerModels claude id exists in the seed catalog	w3_prv2_claude_stream_test::preset_claude_provider_models_exist
+%s: every delegation tier spec parses	left: its subject is parseTierSpec (delegation tier resolution, later unit)
+%s: claude delegation tiers point at a real model	w3_prv2_claude_stream_test::preset_claude_tiers_point_at_real_models	partial: parseTierSpec (later unit) is a split in the test
+ClaudeProvider's default model exists in the catalog	w3_prv2_claude_stream_test::claude_default_model_is_in_the_catalog
+ClaudeProvider's offline fallback list contains only real ids	w3_prv2_claude_stream_test::claude_offline_fallback_ids_are_real
+lists only Anthropic ids that exist in the seed catalog	w3_prv2_claude_stream_test::offered_claude_options_exist
+offers no date-suffixed Anthropic alias to the user	w3_prv2_claude_stream_test::offered_claude_options_have_no_date_suffix
+# src/tests/integration/mock-kimi-hook-stream.test.ts
+streams a text reply the Kimi provider parses	w3_prv2_claude_stream_test::hook_text_reply_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; the hook itself is not run
+streams a tool call with its arguments	w3_prv2_claude_stream_test::hook_tool_call_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; the hook itself is not run
+
+# src/agents/providers/deepseek.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::deepseek_name_and_capabilities
+extracts reasoning_content and prepends to text	w3_prv2_vendors_test::deepseek_reasoning_content_is_prepended
+returns plain text when no reasoning_content	w3_prv2_vendors_test::deepseek_plain_text_without_reasoning_content
+handles null reasoning_content	w3_prv2_vendors_test::deepseek_null_reasoning_content
+captures cache hit tokens in usage	w3_prv2_vendors_test::deepseek_captures_cache_hit_tokens
+keeps a cache hit of 0 and names the field it came in; no field, no cache share	w3_prv2_vendors_test::deepseek_keeps_a_cache_hit_of_zero
+uses calculated total when total_tokens not provided	w3_prv2_vendors_test::deepseek_calculates_total
+parses tool calls correctly	w3_prv2_vendors_test::deepseek_parses_tool_calls
+strips reasoning blocks from assistant messages	w3_prv2_vendors_test::deepseek_strips_reasoning_blocks
+preserves messages without reasoning blocks	w3_prv2_vendors_test::deepseek_preserves_messages_without_reasoning
+echoes the retained reasoning and keeps it out of the visible content	w3_prv2_vendors_test::deepseek_echoes_retained_reasoning
+sends a placeholder for a thinking model whose reasoning was not retained	w3_prv2_vendors_test::deepseek_placeholder_for_unretained_reasoning
+leaves a non-thinking tool-call turn without the field	w3_prv2_vendors_test::deepseek_non_thinking_tool_turn_has_no_reasoning_field
+
+# src/agents/providers/fireworks.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::fireworks_name_and_capabilities
+uses API total_tokens when provided	w3_prv2_vendors_test::fireworks_uses_api_total_tokens
+calculates total when total_tokens not provided	w3_prv2_vendors_test::fireworks_calculates_total
+parses tool calls correctly	w3_prv2_vendors_test::fireworks_parses_tool_calls
+
+# src/agents/providers/gemini.test.ts
+has correct name and defaults	w3_prv2_vendors_test::gemini_name
+captures extra_content into providerMetadata	w3_prv2_vendors_test::gemini_captures_extra_content
+works without extra_content (older models)	w3_prv2_vendors_test::gemini_without_extra_content
+handles text-only response	w3_prv2_vendors_test::gemini_text_only_response
+echoes extra_content from providerMetadata on tool_calls	w3_prv2_vendors_test::gemini_echoes_extra_content
+injects a dummy thought signature when no providerMetadata exists	w3_prv2_vendors_test::gemini_injects_a_dummy_thought_signature
+keeps the provider's cache share, 0 included, and none when absent	w3_prv2_vendors_test::gemini_keeps_the_cache_share
+reads the cache share off the final usage chunk, 0 included	w3_prv2_vendors_test::gemini_stream_reads_the_cache_share
+
+# src/agents/providers/groq.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::groq_name_and_capabilities
+logs x_groq request ID when present	w3_prv2_vendors_test::groq_logs_the_request_id
+parses response normally without x_groq	w3_prv2_vendors_test::groq_parses_without_x_groq
+parses tool calls via parent	w3_prv2_vendors_test::groq_parses_tool_calls
+
+# src/agents/providers/kimi.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::kimi_name_and_capabilities
+uses default model and base URL	w3_prv2_vendors_test::kimi_default_model_and_base_url	partial: the constructor default is not in the port; the preset value is passed
+accepts custom model and base URL	w3_prv2_vendors_test::kimi_custom_model_and_base_url
+returns text content without reasoning when not present	w3_prv2_vendors_test::kimi_text_without_reasoning
+embeds reasoning_content in text for round-trip survival	w3_prv2_vendors_test::kimi_embeds_reasoning_content
+does not embed empty reasoning_content (Kimi rejects empty string)	w3_prv2_vendors_test::kimi_does_not_embed_empty_reasoning
+does not embed null reasoning_content	w3_prv2_vendors_test::kimi_does_not_embed_null_reasoning
+preserves reasoning on tool_calls via providerMetadata	w3_prv2_vendors_test::kimi_reasoning_on_tool_call_metadata
+only attaches reasoning to first tool call	w3_prv2_vendors_test::kimi_reasoning_only_on_the_first_tool_call
+extracts <reasoning> from assistant text and sets reasoning_content field	w3_prv2_vendors_test::kimi_extracts_reasoning_from_assistant_text
+sets content to null when only reasoning exists	w3_prv2_vendors_test::kimi_null_content_when_only_reasoning
+omits reasoning_content on text-only assistant messages without reasoning	w3_prv2_vendors_test::kimi_omits_reasoning_on_plain_text
+uses '.' fallback for tool-call messages without captured reasoning	w3_prv2_vendors_test::kimi_dot_fallback_for_tool_calls
+extracts reasoning from content for tool-call messages (streaming backup)	w3_prv2_vendors_test::kimi_extracts_reasoning_for_tool_calls
+preserves system and user messages unchanged	w3_prv2_vendors_test::kimi_leaves_user_messages
+keeps the provider's cache share, 0 included, and none when absent	w3_prv2_vendors_test::kimi_keeps_the_cache_share
+
+# src/agents/providers/minimax.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::minimax_name_and_capabilities	partial: maxTokens follows the model, which is the preset value passed, not a constructor default
+extracts reasoning_details and prepends to text	w3_prv2_vendors_test::minimax_reasoning_details_are_prepended
+returns plain text when no reasoning_details	w3_prv2_vendors_test::minimax_plain_text_without_reasoning_details
+handles null reasoning_details	w3_prv2_vendors_test::minimax_null_reasoning_details
+uses total_tokens from API when provided	w3_prv2_vendors_test::minimax_uses_api_total_tokens
+calculates total when total_tokens not provided	w3_prv2_vendors_test::minimax_calculates_total
+parses tool calls correctly	w3_prv2_vendors_test::minimax_parses_tool_calls
+returns reasoning_details from delta	w3_prv2_vendors_test::minimax_stream_reasoning_details
+returns undefined for empty reasoning_details	w3_prv2_vendors_test::minimax_stream_empty_reasoning_details
+passes normal content through extractStreamText	w3_prv2_vendors_test::minimax_stream_passes_content_through
+suppresses <think> open tag from text stream	w3_prv2_vendors_test::minimax_stream_suppresses_the_think_tag
+suppresses content inside <think> block from text, routes to reasoning	w3_prv2_vendors_test::minimax_stream_routes_think_content_to_reasoning
+handles </think> with trailing visible text in same chunk	w3_prv2_vendors_test::minimax_stream_text_after_the_close_tag
+surfaces trailing visible text when a whole think block arrives in one chunk	w3_prv2_vendors_test::minimax_stream_whole_block_in_one_chunk
+does not double-emit single-chunk trailing visible text into reasoning	w3_prv2_vendors_test::minimax_stream_does_not_double_emit
+a new parse state starts outside any think block	w3_prv2_vendors_test::minimax_stream_new_state_starts_outside_a_think_block
+keeps each stream's think-block state to itself	w3_prv2_vendors_test::minimax_concurrent_streams_keep_their_think_state
+returns true on HTTP 200 and cancels response body	w3_prv2_vendors_test::minimax_health_check_true_and_cancels_the_body
+returns false on non-2xx status	w3_prv2_vendors_test::minimax_health_check_false_on_non_2xx
+returns false on network error	w3_prv2_vendors_test::minimax_health_check_false_on_network_error
+sends minimal payload with max_tokens 1	w3_prv2_vendors_test::minimax_health_check_payload	partial: the model is the preset value, not a constructor default
+keeps the provider's cache share, 0 included, and none when absent	w3_prv2_vendors_test::minimax_keeps_the_cache_share
+
+# src/agents/providers/mistral.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::mistral_name_and_capabilities
+includes safe_prompt=false in request body	w3_prv2_vendors_test::mistral_safe_prompt_off
+preserves standard fields in request body	w3_prv2_vendors_test::mistral_preserves_standard_fields
+includes tools when provided	w3_prv2_vendors_test::mistral_includes_tools
+
+# src/agents/providers/ollama.test.ts
+declares a first-response budget that covers a whole non-streamed generation (PRV-21)	w3_prv2_vendors_test::ollama_first_response_budget
+sends correct request to Ollama API	w3_prv2_vendors_test::ollama_sends_the_request
+parses text response	w3_prv2_vendors_test::ollama_parses_text
+parses tool call response	w3_prv2_vendors_test::ollama_parses_a_tool_call
+reports an answer cut off at num_predict as max_tokens, so the runner continues it	w3_prv2_vendors_test::ollama_cut_off_answer_is_max_tokens
+throws on API error	w3_prv2_vendors_test::ollama_throws_on_api_error
+handles missing usage counts	w3_prv2_vendors_test::ollama_missing_usage_counts
+
+# src/agents/providers/opencode.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::opencode_name_and_capabilities
+uses default model and base URL	w3_prv2_vendors_test::opencode_default_model_and_base_url	partial: the constructor default is not in the port; the preset value is passed
+accepts custom model and base URL	w3_prv2_vendors_test::opencode_custom_model_and_base_url
+strips the 'opencode/' prefix from model ids (API expects bare ids)	w3_prv2_vendors_test::opencode_strips_the_model_prefix
+passes a bare model id through unchanged and defaults to a live bare id	w3_prv2_vendors_test::opencode_bare_model_passes_through	partial: the default model is not in the port; the preset value is passed
+sends a stable x-opencode-session id (the API refuses requests without one)	w3_prv2_vendors_test::opencode_sends_a_stable_session_id
+includes User-Agent header	w3_prv2_vendors_test::opencode_user_agent_header
+OPENCODE_CONTEXT_WINDOW sets the window compaction plans against; below 8192 or unset means 128k (measured 2026-09-09: the free tier hung at 57k)	w3_prv2_vendors_opencode_env::opencode_context_window_override_and_floor	partial: the value is read once per process, so 100 and unset are checked on context_window_from
+OPENCODE_MAX_TOKENS below one token is not an override; a fraction is floored (Codex review 2026-09-09: 0.5 became max_tokens 0)	w3_prv2_vendors_test::opencode_max_tokens_override	partial: the value is read once per process, so it is checked on max_tokens_from
+uses the reasoning the response carried in providerMetadata	w3_prv2_vendors_test::opencode_reasoning_from_provider_metadata
+falls back to the <reasoning> block embedded in the text	w3_prv2_vendors_test::opencode_reasoning_from_the_text_block
+never sends a tool-call turn without the field	w3_prv2_vendors_test::opencode_tool_turn_always_has_reasoning	partial: content is a string in the port's contract; null is passed as empty
+a plain assistant turn without tool calls is untouched	w3_prv2_vendors_test::opencode_plain_turn_is_untouched
+fills a dangling tool call with a tool message that says no result was recorded	w3_prv2_vendors_test::opencode_fills_a_dangling_tool_call
+an orphan tool result (its request compacted away) becomes the user's text, so the shape stays legal (measured 2026-09-10 15:41)	w3_prv2_vendors_test::opencode_orphan_tool_result_becomes_user_text
+leaves a fully answered turn exactly as it was	w3_prv2_vendors_test::opencode_leaves_an_answered_turn
+chat(): cacheReadInputTokens carries prompt_cache_hit_tokens	w3_prv2_vendors_test::opencode_chat_reads_deepseek_cache_hits
+chatStream(): the final usage chunk's prompt_cache_hit_tokens becomes cacheReadInputTokens	w3_prv2_vendors_test::opencode_stream_reads_deepseek_cache_hits
+a relay that adds cached_tokens: 0 beside DeepSeek's field still reports the hit; OpenAI's own non-zero field wins	w3_prv2_vendors_test::prompt_cache_usage_with_both_fields
+a cache field that came as 0 is kept as 0 with its name; a field that never came, or came empty, stays absent	w3_prv2_vendors_test::prompt_cache_usage_keeps_zero
+chat() and chatStream(): a miss reported as prompt_cache_hit_tokens: 0 reaches usage as 0 cached, not as no field	w3_prv2_vendors_test::opencode_miss_reaches_usage_as_zero
+
+# src/agents/providers/openrouter.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::openrouter_name_and_capabilities
+uses default model and base URL	w3_prv2_vendors_test::openrouter_default_model_and_base_url	partial: the constructor default is not in the port; the preset value is passed
+accepts custom model and base URL	w3_prv2_vendors_test::openrouter_custom_model_and_base_url
+includes ranking headers and bearer auth	w3_prv2_vendors_test::openrouter_ranking_headers
+
+# src/agents/providers/qwen.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::qwen_name_and_capabilities
+includes result_format=message in request body	w3_prv2_vendors_test::qwen_result_format
+includes enable_search=false in request body	w3_prv2_vendors_test::qwen_search_off
+preserves standard fields	w3_prv2_vendors_test::qwen_preserves_standard_fields
+includes tools when provided	w3_prv2_vendors_test::qwen_includes_tools
+
+# src/agents/providers/together.test.ts
+has correct name and capabilities	w3_prv2_vendors_test::together_name_and_capabilities
+uses API total_tokens when provided	w3_prv2_vendors_test::together_uses_api_total_tokens
+calculates total when total_tokens not provided	w3_prv2_vendors_test::together_calculates_total
+parses tool calls correctly	w3_prv2_vendors_test::together_parses_tool_calls

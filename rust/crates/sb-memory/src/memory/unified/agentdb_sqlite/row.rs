@@ -12,6 +12,8 @@ use sb_contracts::memory::unified::unified_memory_interface::{
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 
+use super::EntryRef;
+
 /// The arguments of the upsert statement.
 #[derive(Debug, PartialEq)]
 pub struct EntryRow {
@@ -84,6 +86,31 @@ pub(crate) fn numeric(value: &Value) -> f64 {
 /// `entry.importanceScore`, as a number.
 pub(crate) fn importance_score(entry: &UnifiedMemoryEntry) -> f64 {
     kept(entry, "importanceScore").map_or(entry.state.importance_score, numeric)
+}
+
+/// `scores.reduce((sum, e) => sum + e.importanceScore, 0) / scores.length`: from the first score
+/// that is no number on, `+` joins texts.
+pub(crate) fn average_score(entries: &[EntryRef]) -> f64 {
+    let mut sum = 0.0;
+    let mut joined: Option<String> = None;
+    for entry in entries {
+        let entry = entry.borrow();
+        let score = kept(&entry, "importanceScore")
+            .cloned()
+            .unwrap_or(Value::Number(entry.state.importance_score));
+        let is_text = matches!(score, Value::String(_) | Value::Array(_) | Value::Object(_));
+        if joined.is_none() && !is_text {
+            sum += numeric(&score);
+            continue;
+        }
+        // Only an object with a `toString` of its own has no text; its sum is no number either.
+        let text = sb_js::template_string(&score, &mut sb_js::DepthGuard::new(1000))
+            .unwrap_or_else(|_| "[object Object]".to_owned());
+        joined
+            .get_or_insert_with(|| sb_js::number::number_to_string(sum))
+            .push_str(&text);
+    }
+    joined.map_or(sum, |text| sb_js::number::to_number(&text)) / entries.len() as f64
 }
 
 /// `entry.tier === tier`.

@@ -14,7 +14,9 @@
 //! is only taken (from a per-thread spare) when the first frame is pushed,
 //! so a match that never has to go back allocates nothing but its result.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::compiler::{
     CharSet, Guard, Inst, NO_GUARD, NO_REG, ONE_PASS_REGS, Program, Step, UNSET, Unit,
@@ -43,6 +45,38 @@ const LOCAL_REGS: usize = ONE_PASS_REGS as usize;
 
 /// Buffers larger than this (in elements) are not kept for the next match.
 const KEEP: usize = 1 << 16;
+
+thread_local! {
+    static INTERRUPT: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+}
+
+/// How many backtracks, or start positions, pass between two looks at the flag.
+const INTERRUPT_EVERY: u32 = 1 << 12;
+
+/// Ends the searches of this thread once `flag` is set, for a caller that would terminate a
+/// worker thread. An ended search fails as one that ran out of stack; its result means nothing.
+pub(super) fn set_interrupt(flag: Option<Arc<AtomicBool>>) {
+    INTERRUPT.with(|held| *held.borrow_mut() = flag);
+}
+
+/// Counts a step and, now and then, asks whether this thread was told to stop.
+#[inline]
+fn tick(steps: &mut u32) -> Result<(), Overflow> {
+    *steps = steps.wrapping_add(1);
+    if (*steps).is_multiple_of(INTERRUPT_EVERY) && interrupted() {
+        return Err(Overflow);
+    }
+    Ok(())
+}
+
+#[inline(never)]
+fn interrupted() -> bool {
+    INTERRUPT.with(|held| {
+        held.borrow()
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Relaxed))
+    })
+}
 
 #[derive(Clone, Copy)]
 struct Frame {
@@ -386,6 +420,7 @@ fn search_one_pass(
     mut seen: Option<usize>,
     regs: &mut [u32; LOCAL_REGS],
 ) -> Option<(usize, usize)> {
+    let mut starts: u32 = 0;
     loop {
         if let Some(end) = one_pass_at(prog, input, start, regs) {
             return Some((start, end));
@@ -393,6 +428,7 @@ fn search_one_pass(
         if sticky || start >= input.len() {
             return None;
         }
+        tick(&mut starts).ok()?;
         start = next_start(prog, input, start + 1, sticky, &mut seen)?;
         *regs = [UNSET; LOCAL_REGS];
     }
@@ -817,6 +853,7 @@ fn search_simple(
     sticky: bool,
     mut seen: Option<usize>,
 ) -> Option<(usize, usize)> {
+    let mut starts: u32 = 0;
     loop {
         if let Some(end) = simple_at(steps, &prog.sets, input, start) {
             return Some((start, end));
@@ -824,6 +861,7 @@ fn search_simple(
         if sticky || start >= input.len() {
             return None;
         }
+        tick(&mut starts).ok()?;
         start = next_start(prog, input, start + 1, sticky, &mut seen)?;
     }
 }
@@ -849,6 +887,7 @@ fn search_vm(
     for r in regs.iter_mut().skip(cap_regs) {
         *r = 0x5A5A_5A5A;
     }
+    let mut starts: u32 = 0;
     loop {
         if let Some(end) = attempt(prog, input, start, regs, stack)? {
             return Ok(Some((start, end)));
@@ -856,6 +895,7 @@ fn search_vm(
         if sticky || start >= len {
             return Ok(None);
         }
+        tick(&mut starts)?;
         match next_start(prog, input, start + 1, sticky, &mut seen) {
             Some(next) => start = next,
             None => return Ok(None),
@@ -963,6 +1003,7 @@ fn attempt(
     let len = input.len();
     let mut pc: usize = 0;
     let mut pos: usize = start;
+    let mut steps: u32 = 0;
     loop {
         let Some(inst) = insts.get(pc) else {
             return Ok(None);
@@ -1148,6 +1189,7 @@ fn attempt(
             continue;
         }
         // Backtrack: pop frames until one says where to resume.
+        tick(&mut steps)?;
         loop {
             let Some(top) = stack.last_mut() else {
                 return Ok(None);
