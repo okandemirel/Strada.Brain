@@ -1,0 +1,106 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/assets-local/local-model-runner.test.ts
+reports not-installed for a model id with no marker	runner_install::reports_not_installed_for_a_model_id_with_no_marker
+installs a pip model by creating the venv and running pip	runner_install::installs_a_pip_model_by_creating_the_venv_and_running_pip
+writes markers under STRADA_ASSETS_LOCAL_ROOT, never under the home directory (2026-09-17)	runner_install::writes_markers_under_the_install_root_never_under_home
+reports a repo install that throws as a failed install instead of rejecting	runner_install::a_repo_install_that_fails_is_a_failed_install
+surfaces pip failures instead of marking the model installed	runner_install::surfaces_pip_failures_instead_of_marking_the_model_installed
+a failed venv creation is an honest failure too	runner_install::a_failed_venv_creation_is_an_honest_failure_too
+refuses inference for a model that is not installed	runner_install::refuses_inference_for_a_model_that_is_not_installed
+no model subprocess (venv, pip, git clone, python) sees this process's secrets (CMP-10)	runner_install::no_model_subprocess_sees_this_processs_secrets
+keeps the basics a subprocess needs and withholds everything secret-looking	runner_install::keeps_the_basics_and_withholds_everything_secret_looking
+matches the Windows basics the way Windows spells them	runner_install::matches_the_windows_basics_the_way_windows_spells_them
+refuses when the inference wrote nothing, whatever was already there	runner_inference::refuses_when_the_inference_wrote_nothing_whatever_was_there
+refuses bytes that are not geometry, and keeps the target untouched	runner_inference::refuses_bytes_that_are_not_geometry_and_keeps_the_target
+refuses a vertex cloud and an empty file, and knows a glTF from a lie	runner_inference::refuses_a_vertex_cloud_and_an_empty_file_and_knows_a_gltf_from_a_lie
+accepts an OBJ written the way exporters write them	runner_inference::accepts_an_obj_written_the_way_exporters_write_them
+accepts a mesh the run actually produced	runner_inference::accepts_a_mesh_the_run_actually_produced
+kills what the child started, not just the child	runner_process::kills_what_the_child_started_not_just_the_child
+# node -e is a real sh: tests run no real node.
+a run that finishes in time keeps its exit code and output	runner_process::a_run_that_finishes_in_time_keeps_its_exit_code_and_output
+a prompt that begins with '-' is passed as --prompt=<value>, not as a separate token	runner_inference::a_prompt_that_begins_with_a_dash_is_one_argument
+queues a second textToImage until the first spawn resolves	runner_inference::queues_a_second_draw_until_the_first_spawn_resolves
+imageToMesh goes through the same inference lock as the draws	runner_inference::image_to_mesh_goes_through_the_same_inference_lock_as_the_draws
+a batch counts only files the run produced, not outputs that already existed	runner_inference::a_batch_counts_only_files_the_run_produced
+writeScripts creates the scripts directory it writes into	runner_inference::write_scripts_creates_the_directory_it_writes_into
+every text-to-image install carries rembg and onnxruntime	runner_background_removal::every_text_to_image_install_carries_rembg_and_onnxruntime
+an existing install without rembg is REPAIRED before the first --rmbg draw: probe, pip, probe, then inference	runner_background_removal::an_existing_install_without_rembg_is_repaired_before_the_first_draw
+when the repair fails the answer says background removal is unavailable and names the fix — no inference, no placeholder	runner_background_removal::when_the_repair_fails_the_answer_names_the_fix
+a failed repair is remembered per venv: the next call (even from a new runner) spawns nothing, until the venv changes (Codex 2026-09-17)	runner_background_removal::a_failed_repair_is_remembered_per_venv_until_the_venv_changes
+the ready marker is bound to the venv: a rebuilt venv is probed again, and install() clears it (Codex 2026-09-17)	runner_background_removal::the_ready_marker_is_bound_to_the_venv_and_install_clears_it
+the batch path refuses the same way, with every job reported missing	runner_background_removal::the_batch_path_refuses_the_same_way_with_every_job_missing
+a hung pip repair does not hold the inference lock: a keepBackground batch runs meanwhile, and the repair gives up at the bound (Codex 2026-09-17)	runner_background_removal::a_hung_pip_repair_does_not_hold_the_inference_lock
+guard: keepBackground (removeBackground false) never probes or installs anything and runs with --rmbg 0	runner_background_removal::keep_background_never_probes_or_installs_and_runs_with_rmbg_0
+GUARD: a complete install (venv + marker + weights) is installed	runner_installed::a_complete_install_is_installed
+a marker with no weights anywhere is NOT an installation	runner_installed::a_marker_with_no_weights_is_not_an_installation
+weights that are all zero bytes are NOT an installation	runner_installed::weights_of_zero_bytes_are_not_an_installation
+an interrupted download of a file the driver loads is NOT an installation; an unrelated one is not its business (round 9 #25)	runner_installed::an_interrupted_download_of_a_loaded_file_is_not_an_installation
+a metadata-only cache is not an installation (round 9 #25)	runner_installed::a_metadata_only_cache_is_not_an_installation
+verifies the revision refs/main names, not files collected from several (round 9 #25)	runner_installed::verifies_the_revision_refs_main_names
+will not guess between revisions when nothing names one (guard)	runner_installed::will_not_guess_between_revisions_when_nothing_names_one
+deleting the weights after install turns installed back to false	runner_installed::deleting_the_weights_after_install_turns_installed_back_to_false
+a repo-shipped model needs the weight file the driver loads BY NAME	runner_installed::a_repo_model_needs_the_weight_file_the_driver_loads_by_name
+a repo-shipped model needs its cloned source too	runner_installed::a_repo_model_needs_its_cloned_source_too
+an empty marker file is not an installation	runner_installed::an_empty_marker_file_is_not_an_installation
+GUARD: the venv is still required — weights alone are not an installation	runner_installed::the_venv_is_still_required
+install fetches the weights, so a finished install can be a ready one	runner_installed::install_fetches_the_weights
+a pinned weights revision is the one fetched, drawn with, and verified (CMP-13)	runner_installed::a_pinned_weights_revision_is_fetched_drawn_with_and_verified
+the drivers take the revision they are given (CMP-13)	runner_installed::the_drivers_take_the_revision_they_are_given
+a repo-shipped model is installed at its pinned commit, and a checkout elsewhere is refused (CMP-13)	runner_installed::a_repo_model_is_installed_at_its_pinned_commit_and_elsewhere_refused
+an existing source tree that is not a finished checkout of the pin is fetched again, not trusted (CMP-13)	runner_installed::a_source_tree_that_is_not_a_finished_checkout_of_the_pin_is_fetched_again
+a failed weights download is an honest failure, not a marker	runner_installed::a_failed_weights_download_is_a_failure_not_a_marker
+the first install records the commit the hub served, and says so once	runner_pinning::the_first_install_records_the_commit_served_and_says_so_once
+a second install fetches the pinned commit, not the moved main, and pins nothing new	runner_pinning::a_second_install_fetches_the_pinned_commit_not_the_moved_main
+a pinned snapshot that went missing is fetched again at the pin, never taken from main	runner_pinning::a_pinned_snapshot_that_went_missing_is_fetched_again_at_the_pin
+a catalog weightsRevision wins over the recorded pin, and does not rewrite it	runner_pinning::a_catalog_revision_wins_over_the_recorded_pin_and_does_not_rewrite_it
+# vi.resetModules is a new thread here: what the runner keeps in memory is per thread.
+the pin survives a restart: a freshly loaded runner reads it from disk	runner_pinning::the_pin_survives_a_restart
+a hub that serves another commit than the pin fails the install	runner_pinning::a_hub_that_serves_another_commit_than_the_pin_fails_the_install
+an unreadable lock stops the fetch instead of re-pinning from main, and leaves the file alone	runner_pinning::an_unreadable_lock_stops_the_fetch_and_is_left_alone
+a pin recorded for another weights repo does not apply to this one	runner_pinning::a_pin_recorded_for_another_weights_repo_does_not_apply
+a mesh lift loads the pinned snapshot, and refuses rather than fall back to the repo id	runner_pinning::a_mesh_lift_loads_the_pinned_snapshot_and_never_the_repo_id
+the driver reports the served commit, and a fetch from several commits is refused	runner_pinning::the_driver_reports_the_served_commit_and_several_commits_are_refused
+an install from before the lock is pinned to the commit refs/main names, and draws and fetches at it	runner_adoption::an_install_from_before_the_lock_is_pinned_to_what_refs_main_names
+with no usable refs/main, the one complete snapshot is pinned	runner_adoption::with_no_usable_refs_main_the_one_complete_snapshot_is_pinned
+leaves ambiguous and incomplete caches unpinned, and says so once per model	runner_adoption_warn::leaves_ambiguous_and_incomplete_caches_unpinned_and_says_so_once_per_model
+never overwrites an existing pin, whatever the cache holds	runner_adoption::never_overwrites_an_existing_pin
+# Narrower than the original: there is no global fetch to spy on (these modules have no HTTP client); the spawn record is checked.
+makes no network call: no fetch, no subprocess	runner_adoption::makes_no_network_call_and_no_subprocess
+a throwaway root used first (the boot liveness probe) does not use up adoption for the real one	runner_adoption::a_throwaway_root_used_first_does_not_use_up_adoption
+an unreadable lock stays the error it was, and is never written	runner_adoption::an_unreadable_lock_stays_the_error_it_was_and_is_never_written
+an explicit catalog revision wins: nothing is adopted for it, and it is what the runner uses	runner_adoption::an_explicit_catalog_revision_wins_and_nothing_is_adopted_for_it
+# src/assets-local/model-catalog.test.ts
+offers triposr + sd15 + sdxl on a 16GB Mac, and nothing CUDA/24GB	model_catalog::offers_triposr_sd15_and_sdxl_on_a_16gb_mac
+still blocks CUDA-only models on a 32GB Mac but offers the 24GB flux	model_catalog::blocks_cuda_only_models_on_a_32gb_mac_but_offers_flux
+offers nothing off Apple Silicon (this catalog targets MPS)	model_catalog::offers_nothing_off_apple_silicon
+picks the smallest supported model per kind as default	model_catalog::picks_the_smallest_supported_model_per_kind_as_default
+documents why SDXL-Turbo is deliberately absent (non-commercial license)	model_catalog::sdxl_turbo_is_absent_for_its_non_commercial_license
+keeps every catalog entry license-clean for an open-source pipeline	model_catalog::keeps_every_entry_license_clean
+# Object.keys is an exhaustive destructure of the row type: a new field stops it compiling.
+carries no CUDA-gated row and no requiresCuda flag	model_catalog::carries_no_cuda_gated_row_and_no_requires_cuda_flag
+every row is offerable on some real device (no dead menu entries)	model_catalog::every_row_is_offerable_on_some_real_device
+every row names the license of an open pipeline and a kind the runner can drive	model_catalog::every_row_names_a_weights_repo_and_a_kind_the_runner_can_drive
+# src/assets-local/weights-lock.test.ts
+no lock file is nothing pinned yet	weights_lock::no_lock_file_is_nothing_pinned_yet
+records a pin next to the others, and leaves no temp file behind	weights_lock::records_a_pin_next_to_the_others_and_leaves_no_temp_file
+a pin applies only to the weights repo it was recorded for	weights_lock::a_pin_applies_only_to_its_own_weights_repo
+a lock that is not valid pins is an error, never 'nothing pinned', and is not overwritten	weights_lock::a_lock_that_is_not_valid_pins_is_an_error_and_is_not_overwritten
+reads a lock written before pins had an origin, and keeps each pin's origin as written	weights_lock::reads_a_lock_without_origins_and_keeps_each_origin_as_written
+keepExisting never replaces an entry, not even one recorded for another repo	weights_lock::keep_existing_never_replaces_an_entry
+only a full commit sha can be pinned	weights_lock::only_a_full_commit_sha_can_be_pinned
+# src/tests/unit/live-verify-weights.test.ts
+picks the catalog model that costs least to fetch	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+installs only what the runner's fetch imports, never the inference stack	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+reaches the runner's private fetch by names that still exist on the class	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit (it checks the script reaches TypeScript's private fetch by name)
+parses its flags, and refuses what it does not know	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+accepts a download pin only as a full commit, from a download, for this repo	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+accepts adoption only as the same commit, from disk, with no network or process attempt	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+passes only when all six checks passed	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+fails on a failed check and names the checks that never ran after it	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+never reports an unrun check as a pass, even with no failure	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+keeps a detail with a pipe from breaking the summary table	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+blocks and records every network and process route, including an ESM import of child_process	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
+# Narrower than the original: the script's process and network guard and its verdict function are not ported; adoption runs in the test's process, and no check of network or process attempts stands in for the guard (the adoption call is given no spawn).
+re-pins the cached commit from disk under HF_HUB_OFFLINE=1, with no network or process attempt	live_verify_weights::re_pins_the_cached_commit_from_disk
