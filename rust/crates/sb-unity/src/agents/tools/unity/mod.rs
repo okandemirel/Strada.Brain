@@ -1,3 +1,4 @@
+pub mod audio_generate;
 mod deflate;
 pub mod generated_asset_guard;
 mod js_math;

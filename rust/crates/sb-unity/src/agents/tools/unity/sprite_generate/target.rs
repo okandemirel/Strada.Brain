@@ -33,7 +33,7 @@ fn ends_with_png(text: &[u16]) -> bool {
 }
 
 /// `/^assets(\/|$)/i`, and with `back` also a backslash.
-pub(super) fn starts_under_assets(dir: &[u16], back: bool) -> bool {
+pub(crate) fn starts_under_assets(dir: &[u16], back: bool) -> bool {
     let word = dir.len() >= 6
         && dir[..6]
             .iter()
