@@ -80,10 +80,7 @@ pub(super) fn link_legacy_edges_if_stale(session: &Session<'_>) -> Result<(), Db
                 sb_sqlite::run(
                     connection,
                     SET_NAME,
-                    &[
-                        Value::from(name.as_str()),
-                        Value::from(to_symbol.as_str()),
-                    ],
+                    &[Value::from(name.as_str()), Value::from(to_symbol.as_str())],
                 )?;
             }
         }
@@ -126,20 +123,14 @@ pub(super) fn write_symbol(session: &Session<'_>, s: &VaultSymbol) -> Result<(),
             ("display", Value::from(s.display.as_str())),
             ("startLine", Value::Number(s.start_line)),
             ("endLine", Value::Number(s.end_line)),
-            (
-                "doc",
-                s.doc.clone().map_or(Value::Null, Value::String),
-            ),
+            ("doc", s.doc.clone().map_or(Value::Null, Value::String)),
         ]),
     )?;
     Ok(())
 }
 
 /// The edge as extracted; gives the name it asks to have linked.
-pub(super) fn write_edge(
-    session: &Session<'_>,
-    e: &VaultEdge,
-) -> Result<Option<String>, DbError> {
+pub(super) fn write_edge(session: &Session<'_>, e: &VaultEdge) -> Result<Option<String>, DbError> {
     let to_name = unresolved_tail_name(&e.to_symbol);
     let (name_value, resolution) = match &to_name {
         Some(name) => (Value::from(name.as_str()), Value::Null),

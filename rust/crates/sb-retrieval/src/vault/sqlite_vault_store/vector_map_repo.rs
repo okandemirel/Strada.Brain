@@ -23,11 +23,9 @@ impl SqliteVaultStore {
             let mut reset_files = 0.0;
             s.transaction(|| {
                 if previous.as_deref() == Some("lexical") && semantic {
-                    reset_files = sb_sqlite::run(
-                        s.connection,
-                        "UPDATE vault_files SET blob_hash = ''",
-                        &[],
-                    )? as f64;
+                    reset_files =
+                        sb_sqlite::run(s.connection, "UPDATE vault_files SET blob_hash = ''", &[])?
+                            as f64;
                 }
                 sb_sqlite::run(
                     s.connection,

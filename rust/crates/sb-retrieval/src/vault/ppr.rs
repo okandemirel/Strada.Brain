@@ -58,13 +58,7 @@ pub fn run_ppr(edges: &[VaultEdge], seeds: &[String], opts: PprOptions) -> Vec<(
     let share_of_one = 1.0 / valid.len() as f64;
     let teleport: Vec<f64> = names
         .iter()
-        .map(|n| {
-            if valid.contains(n) {
-                share_of_one
-            } else {
-                0.0
-            }
-        })
+        .map(|n| if valid.contains(n) { share_of_one } else { 0.0 })
         .collect();
 
     let mut rank = teleport.clone();

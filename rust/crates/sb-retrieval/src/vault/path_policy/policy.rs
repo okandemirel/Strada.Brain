@@ -38,8 +38,7 @@ pub fn ext_lang(extension: &str) -> Option<VaultFileLang> {
     })
 }
 
-const JSON_SECRET_BASENAME: &str =
-    r"^(appsettings.*|\.env.*|secrets?.*|credentials?.*|.*\.secrets\..*|.*\.credentials\..*)\.json$";
+const JSON_SECRET_BASENAME: &str = r"^(appsettings.*|\.env.*|secrets?.*|credentials?.*|.*\.secrets\..*|.*\.credentials\..*)\.json$";
 /// A secret file is the word itself plus extensions; JSON keeps the broader prefix rule above.
 const SECRET_BASENAME: &str = r"^(\.env.*|(secrets?|credentials?)(\..*)?)$";
 

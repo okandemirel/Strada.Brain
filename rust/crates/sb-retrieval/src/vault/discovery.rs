@@ -48,7 +48,11 @@ pub struct IndexableFileScan {
 /// Whether `rel_path` is, or lies under, a path the walk could not read.
 pub fn is_under_unreadable(rel_path: &str, unreadable: &[String]) -> bool {
     unreadable.iter().any(|u| {
-        u == "." || rel_path == u || rel_path.strip_prefix(u.as_str()).is_some_and(|r| r.starts_with('/'))
+        u == "."
+            || rel_path == u
+            || rel_path
+                .strip_prefix(u.as_str())
+                .is_some_and(|r| r.starts_with('/'))
     })
 }
 

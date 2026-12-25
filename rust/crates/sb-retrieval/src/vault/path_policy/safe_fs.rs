@@ -74,7 +74,12 @@ async fn judge_file(
     if !is_indexable_vault_path(&normalized, link_stats.len() as f64) {
         return Ok(refused("not indexable"));
     }
-    if start(has_symlink_ancestor_owned(root_path.clone(), abs_path.clone())).await {
+    if start(has_symlink_ancestor_owned(
+        root_path.clone(),
+        abs_path.clone(),
+    ))
+    .await
+    {
         return Ok(refused("symlink-ancestor"));
     }
     let real = start(real_rel_path_inside(root_path, abs_path.clone())).await?;
@@ -315,8 +320,7 @@ async fn real_rel_path_inside(
 ) -> Result<Option<String>, VaultError> {
     let (root_real, path_real) = ready((node::realpath(&root_path), node::realpath(&path))).await;
     let (root_real, path_real) = (root_real?, path_real?);
-    Ok(is_inside_or_equal(&path_real, &root_real)
-        .then(|| node::relative(&root_real, &path_real)))
+    Ok(is_inside_or_equal(&path_real, &root_real).then(|| node::relative(&root_real, &path_real)))
 }
 
 async fn assert_realpath_inside(root_path: String, path: String) -> Result<String, VaultError> {

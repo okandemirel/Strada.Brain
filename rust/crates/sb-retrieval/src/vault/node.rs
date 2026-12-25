@@ -3,8 +3,6 @@
 use std::fs;
 use std::io;
 
-
-
 use super::error::VaultError;
 
 pub(crate) fn cwd() -> String {

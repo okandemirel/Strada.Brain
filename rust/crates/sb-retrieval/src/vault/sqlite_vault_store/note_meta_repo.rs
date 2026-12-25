@@ -87,12 +87,7 @@ impl SqliteVaultStore {
         })
     }
 
-    pub fn upsert_frontmatter(
-        &self,
-        path: &str,
-        key: &str,
-        value: &str,
-    ) -> Result<(), VaultError> {
+    pub fn upsert_frontmatter(&self, path: &str, key: &str, value: &str) -> Result<(), VaultError> {
         let (path, key, value) = (path.to_owned(), Value::from(key), Value::from(value));
         self.with(move |s| write_frontmatter(s, &path, key, value))
     }

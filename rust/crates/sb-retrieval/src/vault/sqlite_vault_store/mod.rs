@@ -134,7 +134,9 @@ fn optional_text(row: &Object, column: &str) -> Option<String> {
 }
 
 fn number(row: &Object, column: &str) -> f64 {
-    row.get(column).and_then(Value::as_number).unwrap_or(f64::NAN)
+    row.get(column)
+        .and_then(Value::as_number)
+        .unwrap_or(f64::NAN)
 }
 
 fn object<const N: usize>(members: [(&str, Value); N]) -> Object {
