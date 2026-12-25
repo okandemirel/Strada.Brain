@@ -67,13 +67,14 @@ fn thrown(error: &ProcError) -> Value {
     Value::Object(out)
 }
 
-/// The time of a short run is the machine's; past four seconds it says which timer fired.
+/// The time of a short run is the machine's; past four seconds it says which timer fired. The
+/// timers are due a little after the recorded second: a loaded machine may be late, never early.
 fn seconds(since: Instant) -> Value {
     let ms = since.elapsed().as_millis();
     if ms < 4000 {
         Value::from("short")
     } else {
-        number(((ms + 500) / 1000) as f64)
+        number((ms / 1000) as f64)
     }
 }
 
