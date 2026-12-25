@@ -38,7 +38,7 @@ aside.
 | W5-12 (A) | `findSimilarInstinctsSemantic`, `findMatchingErrorPatterns`, `isApplicable`, `getBestMatch`, `extractKeywords`, `jaccardSimilarity`; the embedder field stays | the unit's grep over `src scripts`: definitions and the re-export only |
 | W5-26 (A) | `tierFromAction` | `grep -rn tierFromAction src`: the definition only |
 | W5-29 (B) | one seeding function; only the core seeds also rewrite the text of a stored built-in rule | `diff` of the two copies: that block (strada-core-seeds.ts 117-123) and the tag |
-| W5-31 (C) | the options of `EmbeddingQueue` | `grep -rn "new EmbeddingQueue" src scripts`: one call, without options |
+| W5-31 (C) | the options of `EmbeddingQueue` | `grep -rn "new EmbeddingQueue" src scripts`: one call, without options. The entry's own grep (`allowedProviderNames\|getSignalForProvider\|maxProviders\|MAX_INITIAL`) hits other modules only, none in `embedding-queue.ts` |
 
 The `randomUUID` the original draws for the left-out proposal is not drawn.
 Without the proposal row, an artifact can be made from an instinct that has no row: the original
@@ -105,3 +105,29 @@ many drawn cases; three such runs also replayed equal. It found four differences
 | an insight said `applied 0x` when the count was never stored | `applied 1x` | `uncounted` |
 | an action's `output` with a `length` that is no number was refused | compared as `<=` does | `payload 14` to `payload 16` |
 | the archive's milliseconds were `-00` for a whole second before 1970 | `000` | `archive: no date` |
+
+## Tests
+
+`rust/fixtures/sb-learning/W5-LRN2/ported-tests.txt` lists every case of the unit's 24 test files
+with its Rust counterpart in `tests/lrn2_*.rs`, or why there is none: cases that only call
+left-out functions, framework-provider cases that sb-codeintel already has, and cases that need
+code of another unit (`LearningPipeline`, the orchestrator, the context builder).
+
+## Not done here
+
+- What needs the unported `LearningPipeline`, orchestrator or context builder: two ported cases
+  check less than their originals (noted in `ported-tests.txt`).
+- Queue timing was recorded on real timers and replayed on virtual time.
+- macOS was not run.
+
+## Gates
+
+On the branch with `origin/feat/rust-port` merged in (merge commit e6444779), Linux, Node 26.15.0
+after `npm ci`:
+
+| command | result |
+|---|---|
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace --no-fail-fast` | 4861 passed, 0 failed, 4 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
