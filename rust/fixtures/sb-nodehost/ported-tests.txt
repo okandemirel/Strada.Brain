@@ -1,0 +1,110 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. A row of an `it.each` has its value in the title.
+
+# src/agents/plugins/plugin-loader.test.ts
+returns empty array for non-existent directory	plugin_loader_test::returns_empty_array_for_non_existent_directory
+returns empty array for empty directory	plugin_loader_test::returns_empty_array_for_empty_directory
+returns namespaced tools from a valid plugin	plugin_loader_test::returns_namespaced_tools_from_a_valid_plugin
+keeps metadata a class tool declares through getMetadata() or a getter	plugin_loader_test::keeps_metadata_a_class_tool_declares_through_get_metadata_or_a_getter
+skips non-directory entries	plugin_loader_test::skips_non_directory_entries
+throws when plugin manifest is missing name	plugin_loader_test::throws_when_plugin_manifest_is_missing_name
+throws when plugin manifest is missing entry	plugin_loader_test::throws_when_plugin_manifest_is_missing_entry
+throws when entry path escapes plugin directory	plugin_loader_test::throws_when_entry_path_escapes_plugin_directory
+rejects sibling-prefix paths that only look like they stay inside the plugin directory	plugin_loader_test::rejects_sibling_prefix_paths_that_only_look_like_they_stay_inside_the_plugin_directory
+rejects symlinked entry files that resolve outside the plugin directory	plugin_loader_test::rejects_symlinked_entry_files_that_resolve_outside_the_plugin_directory
+returns loaded plugins after loadAll	plugin_loader_test::returns_loaded_plugins_after_load_all
+returns empty array before loadAll is called	plugin_loader_test::returns_empty_array_before_load_all_is_called
+refuses a plugin name providers would reject in a tool name	plugin_loader_test::refuses_a_plugin_name_providers_would_reject_in_a_tool_name
+refuses a tool name outside the providers' alphabet	plugin_loader_test::refuses_a_tool_name_outside_the_providers_alphabet
+refuses a tool whose registered name would exceed 64 characters	plugin_loader_test::refuses_a_tool_whose_registered_name_would_exceed_64_characters
+still loads a well-named plugin beside a refused one	plugin_loader_test::still_loads_a_well_named_plugin_beside_a_refused_one
+imports each plugin once per reload, not twice (PRV-19)	plugin_loader_test::imports_each_plugin_once_per_reload_not_twice_prv_19
+reloads updated plugin code instead of reusing stale ESM cache	plugin_loader_test::reloads_updated_plugin_code_instead_of_reusing_stale_esm_cache
+
+# src/core/mcp-allowed-paths.test.ts
+adds the lease path when the configured list does not cover it	tool_adapter_test::adds_the_lease_path_when_the_configured_list_does_not_cover_it
+leaves the list untouched when it already covers the call	tool_adapter_test::leaves_the_list_untouched_when_it_already_covers_the_call
+recognises the configured project however the call spells it	tool_adapter_test::recognises_the_configured_project_however_the_call_spells_it
+keeps an unrestricted configuration unrestricted	tool_adapter_test::keeps_an_unrestricted_configuration_unrestricted
+preserves a deliberately narrowed configuration	tool_adapter_test::preserves_a_deliberately_narrowed_configuration
+
+# src/core/mcp-argument-coercion.test.ts
+reads the call the live run failed on	tool_adapter_test::reads_the_call_the_live_run_failed_on
+converts each declared kind, and only from text that really is one	tool_adapter_test::converts_each_declared_kind_and_only_from_text_that_really_is_one
+leaves a declared string alone, even when it looks like JSON	tool_adapter_test::leaves_a_declared_string_alone_even_when_it_looks_like_json
+passes through text that does not convert, so the tool still answers for it	tool_adapter_test::passes_through_text_that_does_not_convert_so_the_tool_still_answers_for_it
+does not take an array for an object, nor an object for an array	tool_adapter_test::does_not_take_an_array_for_an_object_nor_an_object_for_an_array
+keeps a fractional value out of an integer field	tool_adapter_test::keeps_a_fractional_value_out_of_an_integer_field
+invents no key and touches nothing a schema does not declare	tool_adapter_test::invents_no_key_and_touches_nothing_a_schema_does_not_declare
+returns the input untouched when the schema declares no properties	tool_adapter_test::returns_the_input_untouched_when_the_schema_declares_no_properties
+accepts a union type the way the schema writes it	tool_adapter_test::accepts_a_union_type_the_way_the_schema_writes_it
+hands the tool the object the model sent as text	tool_adapter_test::hands_the_tool_the_object_the_model_sent_as_text
+
+# src/core/mcp-tool-timeout.test.ts
+gives a tool the budget its metadata asks for	tool_adapter_test::gives_a_tool_the_budget_its_metadata_asks_for
+still caps a tool that declares nothing	tool_adapter_test::still_caps_a_tool_that_declares_nothing
+passes the declared value through rather than a fixed constant	tool_adapter_test::passes_the_declared_value_through_rather_than_a_fixed_constant
+says the call was not cancelled and refuses to overlap it while it is still out	tool_adapter_test::says_the_call_was_not_cancelled_and_refuses_to_overlap_it_while_it_is_still_out
+bounds the hold: a call that never returns stops blocking once the hold expires	tool_adapter_test::bounds_the_hold_a_call_that_never_returns_stops_blocking_once_the_hold_expires
+keeps one call's orphan when a different concurrent call of the same tool finishes	tool_adapter_test::keeps_one_call_s_orphan_when_a_different_concurrent_call_of_the_same_tool_finishes
+clears only the matching call: the tool is usable again as soon as its own call returns	tool_adapter_test::clears_only_the_matching_call_the_tool_is_usable_again_as_soon_as_its_own_call_returns
+does not invent a headless editor for a tool that launches none	tool_adapter_test::does_not_invent_a_headless_editor_for_a_tool_that_launches_none
+still names the editor for a tool that is known to drive one	tool_adapter_test::still_names_the_editor_for_a_tool_that_is_known_to_drive_one
+
+# src/core/strada-mcp-batch-context.test.ts
+is the run's own context, with a loaded runtime	tool_adapter_test::is_the_run_s_own_context_with_a_loaded_runtime
+is the run's own context, with no runtime	tool_adapter_test::is_the_run_s_own_context_with_no_runtime
+
+# src/core/strada-mcp-lease-bridge.test.ts
+does not send a write to the Editor	lease_bridge_test::does_not_send_a_write_to_the_editor
+does not run the tests of another tree, and that refusal is no failed test run	lease_bridge_test::does_not_run_the_tests_of_another_tree (the refusal; what SelfVerification makes of it is left: agents/autonomy/self-verification.ts is a later wave)
+answers a read through the Editor and says whose tree it describes	lease_bridge_test::answers_a_read_through_the_editor_and_says_whose_tree_it_describes (the answer; what SelfVerification makes of it is left: agents/autonomy/self-verification.ts is a later wave)
+answers a file-readable question from the leased copy	lease_bridge_test::answers_a_file_readable_question_from_the_leased_copy
+holds the same for an operation inside a batch, as the host's registry loads the tools	left: core/tool-registry.ts (later wave) sets the batch resolver
+changes nothing for an Editor open on the lease, or for a run with no lease	lease_bridge_test::changes_nothing_for_an_editor_open_on_the_lease_or_for_a_run_with_no_lease
+does not fail a node for a tool it was refused this way	left: core/bootstrap.ts is a later wave
+still leads with its label once sanitized, alone and inside a batch	left: agents/orchestrator-runtime-utils.ts is a later wave
+is no verification to the planner and no verdict to the campaign	left: agents/autonomy/task-planner.ts and tasks/test-verdict.ts are later waves
+names a tool that does measure the run's copy, and leaves a tool that picks its own tree alone	lease_bridge_test::names_a_tool_that_does_measure_the_run_s_copy_and_leaves_a_tool_that_picks_its_own_tree_alone
+
+# src/core/strada-mcp-router-watch.test.ts
+is made when the Editor opens after the start, and noticed when it closes	router_watch_test::is_made_when_the_editor_opens_after_the_start_and_noticed_when_it_closes
+is made at once when a reconnect is asked for	router_watch_test::is_made_at_once_when_a_reconnect_is_asked_for
+stays down after a requested disconnect until a connection is asked for	router_watch_test::stays_down_after_a_requested_disconnect_until_a_connection_is_asked_for
+is kept again once the router is asked to connect, as unity_editor_route does	router_watch_test::is_kept_again_once_the_router_is_asked_to_connect_as_unity_editor_route_does
+stays down when the disconnect arrives while an attempt is under way	router_watch_test::stays_down_when_the_disconnect_arrives_while_an_attempt_is_under_way
+is left alone after shutdown, and never made on its own with auto-connect off	router_watch_test::is_left_alone_after_shutdown_and_never_made_on_its_own_with_auto_connect_off
+is never one that has another project open	router_watch_test::is_never_one_that_has_another_project_open
+is still the router's own choice when a person asks to reconnect	router_watch_test::is_still_the_router_s_own_choice_when_a_person_asks_to_reconnect
+is the one with this project under another spelling of its path	router_watch_test::is_the_one_with_this_project_under_another_spelling_of_its_path
+
+# src/core/strada-mcp-tool-loader.test.ts
+registers unique Strada.MCP tools into the main toolchain	tool_loader_test::registers_unique_strada_mcp_tools_into_the_main_toolchain
+propagates bridge requirements into Brain tool metadata	tool_loader_test::propagates_bridge_requirements_into_brain_tool_metadata
+skips tool names that already exist in the registry	tool_loader_test::skips_tool_names_that_already_exist_in_the_registry
+loads source-only Strada.MCP installs through tsx when dist is missing	tool_loader_test::loads_source_only_strada_mcp_installs_through_tsx_when_dist_is_missing
+names every tool that lost to a built-in, in order	tool_loader_test::names_every_tool_that_lost_to_a_built_in_in_order
+keeps the count and the names agreeing	tool_loader_test::keeps_the_count_and_the_names_agreeing
+is not imported until the operator opts in	tool_loader_test::is_not_imported_until_the_operator_opts_in
+loads the trusted sibling checkout instead, and names the copy it refused	tool_loader_test::loads_the_trusted_sibling_checkout_instead_and_names_the_copy_it_refused
+redirects the real checkout to the lease, runs there, and says so	tool_loader_test::redirects_the_real_checkout_to_the_lease_runs_there_and_says_so
+redirects a subtree of the real checkout to the same subtree of the lease	tool_loader_test::redirects_a_subtree_of_the_real_checkout_to_the_same_subtree_of_the_lease
+a symlink inside the lease that points at the real checkout is refused, not redirected	tool_loader_test::a_symlink_inside_the_lease_that_points_at_the_real_checkout_is_refused_not_redirected
+canonical paths fold case on case-insensitive platforms and keep it on linux	tool_loader_test::canonical_paths_fold_case_on_case_insensitive_platforms_and_keep_it_on_linux
+a bridge refusal for a scene-composition tool names the file-based tool	tool_loader_test::a_bridge_refusal_for_a_scene_composition_tool_names_the_file_based_tool
+refuses any other tree too, without the lease wording	tool_loader_test::refuses_any_other_tree_too_without_the_lease_wording
+lets the run's own project and its subtrees through, and an omitted path	tool_loader_test::lets_the_run_s_own_project_and_its_subtrees_through_and_an_omitted_path
+
+# src/mcp/mcp-client.test.ts
+namespaces per server so two servers cannot shadow each other	mcp_client_test::namespaces_per_server_so_two_servers_cannot_shadow_each_other
+produces a name providers will accept as a function name	mcp_client_test::produces_a_name_providers_will_accept_as_a_function_name
+stays within the 64-character provider limit, and unique	mcp_client_test::stays_within_the_64_character_provider_limit_and_unique
+keeps two tools whose names sanitize alike apart	mcp_client_test::keeps_two_tools_whose_names_sanitize_alike_apart
+discovers the server's tools over the protocol	mcp_client_test::discovers_the_server_s_tools_over_the_protocol
+calls a tool and returns its text	mcp_client_test::calls_a_tool_and_returns_its_text
+does not hand the parent's secrets to the server process	mcp_client_test::does_not_hand_the_parent_s_secrets_to_the_server_process
+passes a server's own configured env through	mcp_client_test::passes_a_server_s_own_configured_env_through
+surfaces a tool-level failure as an error result	mcp_client_test::surfaces_a_tool_level_failure_as_an_error_result
+summarises non-text content instead of returning nothing	mcp_client_test::summarises_non_text_content_instead_of_returning_nothing
+fails rather than hanging when the server never starts	mcp_client_test::fails_rather_than_hanging_when_the_server_never_starts
+keeps the working servers when one is unreachable	mcp_client_test::keeps_the_working_servers_when_one_is_unreachable

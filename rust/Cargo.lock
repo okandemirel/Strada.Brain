@@ -1754,6 +1754,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-nodehost"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "libc",
+ "rmcp",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-nodehost",
+ "sb-proc",
+ "sb-replay",
+ "sb-rt",
+ "sb-values",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "sb-proc"
 version = "0.1.0"
 dependencies = [

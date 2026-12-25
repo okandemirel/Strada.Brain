@@ -103,6 +103,9 @@ fn of(node: Node) -> Schema {
     }
 }
 
+/// The expression of `z.iso.datetime({ offset: true })`.
+const ISO_DATETIME_OFFSET: &str = r"^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$";
+
 /// `z.string()`.
 pub fn string() -> Schema {
     of(Node::String)
@@ -349,6 +352,12 @@ impl Schema {
             // declares it; nothing then passes.
             Err(_) => self.with(Check::Refine(Box::new(|_| false))),
         }
+    }
+
+    /// `z.iso.datetime({ offset: true })`.
+    #[must_use]
+    pub fn iso_datetime_offset(self) -> Self {
+        self.format(ISO_DATETIME_OFFSET, "", "datetime")
     }
 
     /// `.regex(/source/flags)`; `source` is what stands between the slashes.
