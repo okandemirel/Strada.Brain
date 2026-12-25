@@ -48,11 +48,12 @@ pub async fn open_file_inside_root(
     target_path: String,
     exclusive: bool,
 ) -> Result<Rc<File>, Error> {
-    let (real_parent, real_root) = ready((
-        real_path(&path::dirname(&target_path)),
-        real_path(&root_path),
-    ))
-    .await;
+    let parent = path::dirname(&target_path);
+    let (real_parent, real_root) = ready((real_path(&parent), real_path(&root_path))).await;
+    // A NUL is refused before either call is made, so that error comes first.
+    if root_path.contains('\0') && !parent.contains('\0') {
+        return Err(null_byte(&root_path));
+    }
     let (real_parent, real_root) = (real_parent?, real_root?);
     if !(real_parent == real_root || real_parent.starts_with(&format!("{real_root}/"))) {
         return Err(Error::ParentEscaped);

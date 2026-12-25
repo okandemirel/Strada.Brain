@@ -64,6 +64,20 @@ fn code(result: Result<(), Error>) -> Option<String> {
     result.unwrap_err().code().map(str::to_owned)
 }
 
+/// Not a case of the original file.
+#[test]
+fn write_file_inside_root_names_a_nul_in_the_root_before_a_parent_that_is_not_there() {
+    let error = write_inside("/ro\0ot", "/no-such-folder/a.txt", "x", false).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "The argument 'path' must be a string, Uint8Array, or URL without null bytes. \
+         Received '/ro\\x00ot'"
+    );
+    // One in the parent is still named first.
+    let error = write_inside("/ro\0ot", "/pa\0rent/a.txt", "x", false).unwrap_err();
+    assert!(error.to_string().ends_with("Received '/pa\\x00rent'"));
+}
+
 #[test]
 fn write_file_inside_root_refuses_a_link_at_the_target() {
     let f = fixture();
