@@ -1,0 +1,413 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/security/base64-path-redaction.test.ts
+leaves a long project path alone	base64_path_redaction_test::leaves_a_long_project_path_alone
+leaves a deep path with no extension alone	base64_path_redaction_test::leaves_a_deep_path_with_no_extension_alone
+still redacts a real base64 blob	base64_path_redaction_test::still_redacts_a_real_base64_blob
+still redacts a blob whose slashes do not divide it into path segments	base64_path_redaction_test::still_redacts_a_blob_whose_slashes_do_not_divide_it_into_path_segments
+does not mistake a blob with a single slash for a path	base64_path_redaction_test::does_not_mistake_a_blob_with_a_single_slash_for_a_path
+keeps a lease root under /private/var intact — measured 2026-09-08 05:46, unity_bind_sprite's error lost its path	base64_path_redaction_test::keeps_a_lease_root_under_private_var_intact
+still redacts a base64 blob that happens to start with a slash — review 2026-09-08	base64_path_redaction_test::still_redacts_a_base64_blob_that_happens_to_start_with_a_slash
+# src/security/open-no-follow.test.ts
+is what this file simulates	left: asserts the fs mock that removes O_NOFOLLOW; the Rust cases leave the flag out through open_no_follow::observers and have no constant to assert
+writeFileInsideRoot refuses a link at the target and leaves what it points at untouched	open_no_follow_test::write_file_inside_root_refuses_a_link_at_the_target
+writeFileInsideRoot refuses a link swapped in after the check, without emptying its target	open_no_follow_test::write_file_inside_root_refuses_a_link_swapped_in_after_the_check
+writeFileInsideRoot refuses a link that appears where a new file was about to be created	open_no_follow_test::write_file_inside_root_refuses_a_link_where_a_new_file_was_to_be_created
+writeFileInsideRoot still replaces a regular file's whole content, and still creates one exclusively	open_no_follow_test::write_file_inside_root_still_replaces_and_creates_exclusively
+readRegularFile does not read through a link, whether it was there before or swapped in	left: readRegularFile (skills/project-files.ts) is not ported; the open it makes is asserted in open_no_follow_test::a_read_does_not_go_through_a_link_there_before_or_swapped_in
+openNoFollow defers O_TRUNC until the open is proven, so a followed link is never emptied	open_no_follow_test::open_no_follow_with_o_trunc_never_empties_a_followed_link
+# src/security/path-guard-caches.test.ts
+hold at most PATH_GUARD_CACHE_MAX_ROOTS roots however many leases come and go	path_guard_caches_test::hold_at_most_the_bound_of_roots_however_many_leases_come_and_go
+re-resolves a root that now names a different directory	path_guard_caches_test::re_resolves_a_root_that_now_names_a_different_directory
+# src/security/path-guard-credential-stores.test.ts
+refuses ~/.aws/credentials	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.aws/config	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.git-credentials	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.config/git/credentials	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.docker/config.json	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.kube/config	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.config/gh/hosts.yml	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.pgpass	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.codex/auth.json	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.local/share/opencode/auth.json	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses ~/.strada/locks/0123abcd.operator.json	path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses a command that names one, however the home directory is written	left: sensitiveCommandPaths (agents/tools/shell-sensitive-paths.ts) is not ported; isSensitivePath on the stores is asserted in path_guard_credential_stores_test::refuses_each_standard_credential_store
+refuses a glob into one, whether it is expanded against the disk or judged conservatively	left: sensitiveCommandPaths (agents/tools/shell-sensitive-paths.ts) is not ported; isSensitivePath on the stores is asserted in path_guard_credential_stores_test::refuses_each_standard_credential_store
+leaves ordinary project files with the same base names open	path_guard_credential_stores_test::leaves_ordinary_project_files_with_the_same_base_names_open
+# src/security/path-guard-framework-packages.test.ts
+names every place a Strada package is installed, by any spelling	path_guard_framework_packages_test::names_every_place_a_strada_package_is_installed
+leaves the game's own code and the manifest alone (guard)	path_guard_framework_packages_test::leaves_the_games_own_code_and_the_manifest_alone
+refuses a write into a framework package, and still allows reading it	path_guard_framework_packages_test::refuses_a_write_into_a_framework_package_and_still_allows_reading_it
+refuses a new file under a folder that does not exist yet	path_guard_framework_packages_test::refuses_a_new_file_under_a_folder_that_does_not_exist_yet
+judges where the write lands: an absolute path or a link into the package is the package	path_guard_framework_packages_test::judges_where_the_write_lands
+allows a write into the game's own code (guard)	path_guard_framework_packages_test::allows_a_write_into_the_games_own_code
+file_write	left: FileWriteTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_half_of_file_write
+file_edit	left: FileEditTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_half_of_file_edit
+file_delete and file_rename, from or into one	left: FileDeleteTool/FileRenameTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_half_of_file_delete_and_file_rename
+still writes the game's own files (guard)	left: FileWriteTool not ported (no trait to mock); the guard call it makes is asserted in path_guard_framework_packages_test::guard_and_write_of_the_games_own_files
+# src/security/path-guard-ino-precision.test.ts
+re-resolves a root re-pointed at another directory	path_guard_ino_precision_test::re_resolves_a_root_re_pointed_at_another_directory
+# src/security/path-guard-lease-owner-stamp.test.ts
+names the new checkout when the owner file is rewritten at the same size inside one tick	path_guard_lease_owner_stamp_test::names_the_new_checkout_when_rewritten_at_the_same_size_inside_one_tick
+reads a settled owner file again when its ctime moved and its mtime was put back	path_guard_lease_owner_stamp_test::reads_a_settled_owner_file_again_when_its_ctime_moved
+judges a copied owner file by its ctime: an old mtime does not make a fresh file settled	path_guard_lease_owner_stamp_test::judges_a_copied_owner_file_by_its_ctime
+reads a settled owner file again when its size changed and no stamp moved	path_guard_lease_owner_stamp_test::reads_a_settled_owner_file_again_when_its_size_changed
+reads a settled owner file again when another file replaced it with the same size and stamps	path_guard_lease_owner_stamp_test::reads_a_settled_owner_file_again_when_another_file_replaced_it
+still serves a settled, unchanged owner file from memory	path_guard_lease_owner_stamp_test::still_serves_a_settled_unchanged_owner_file_from_memory
+remembers settled owners, and no more of them than the bound (SEC-23)	path_guard_lease_owner_stamp_test::remembers_settled_owners_and_no_more_than_the_bound
+# src/security/path-guard-lease-redirect.test.ts
+rewrites an absolute path under the owner checkout into the lease	path_guard_lease_redirect_test::rewrites_an_absolute_path_under_the_owner_checkout_into_the_lease
+still refuses an absolute path that is in neither tree, and does nothing outside a lease	path_guard_lease_redirect_test::still_refuses_an_absolute_path_that_is_in_neither_tree
+refuses the lease's own sidecars — a forged seed map could make salvage overwrite or delete user files	path_guard_lease_redirect_test::refuses_the_leases_own_sidecars
+# src/security/path-guard-missing-parents.test.ts
+accepts a target several directories below an existing one	path_guard_missing_parents_test::accepts_a_target_several_directories_below_an_existing_one
+still rejects it without the option	path_guard_missing_parents_test::still_rejects_it_without_the_option
+rejects walking up out of the project	path_guard_missing_parents_test::rejects_walking_up_out_of_the_project
+rejects a sibling directory	path_guard_missing_parents_test::rejects_a_sibling_directory
+rejects a deep path through a symlink that escapes	path_guard_missing_parents_test::rejects_a_deep_path_through_a_symlink_that_escapes
+rejects a path that climbs out mid-way	path_guard_missing_parents_test::rejects_a_path_that_climbs_out_mid_way
+still rejects null bytes	path_guard_missing_parents_test::still_rejects_null_bytes
+calls a path outside the project outside even when its only existing ancestor is the filesystem root	path_guard_missing_parents_test::calls_a_path_outside_when_only_the_filesystem_root_exists_above_it
+refuses Assets/Config/.env even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+refuses Assets/NewDir/credentials.json even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+refuses Assets/NewDir/id_rsa even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+refuses Assets/NewDir/deep/server.key even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+refuses Assets/NewDir/.ssh/authorized_keys even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+refuses NewDir/.npmrc even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+refuses Assets/Config/secrets.json even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+refuses node_modules/evilpkg/index.js even though its parent does not exist yet	path_guard_missing_parents_test::refuses_blocked_names_even_though_their_parent_does_not_exist_yet
+still accepts a benign deep path	path_guard_missing_parents_test::still_accepts_a_benign_deep_path
+# src/security/path-guard-names-root.test.ts
+tells the caller where inside is	path_guard_names_root_test::tells_the_caller_where_inside_is
+still allows a path within the project	path_guard_names_root_test::still_allows_a_path_within_the_project
+# src/security/path-guard-normalize.test.ts
+maps an absolute in-project Windows path to a project-relative one, in any case	path_guard_normalize_test::maps_an_absolute_in_project_windows_path_to_a_relative_one
+still refuses an absolute path outside the project, including a sibling sharing its prefix	path_guard_normalize_test::still_refuses_an_absolute_path_outside_the_project
+keeps the POSIX behaviour	path_guard_normalize_test::keeps_the_posix_behaviour
+# src/security/path-guard-real-form.test.ts
+accepts an existing file	path_guard_real_form_test::accepts_an_existing_file
+accepts a new file in an existing directory	path_guard_real_form_test::accepts_a_new_file_in_an_existing_directory
+accepts a new file below directories that do not exist yet, when the caller allows that	path_guard_real_form_test::accepts_a_new_file_below_missing_directories_when_allowed
+accepts the root itself	path_guard_real_form_test::accepts_the_root_itself
+still accepts the lexical and the relative spelling	path_guard_real_form_test::still_accepts_the_lexical_and_the_relative_spelling
+maps a real-form absolute path to a project-relative one for the tools that normalize first	path_guard_real_form_test::maps_a_real_form_absolute_path_to_a_project_relative_one
+refuses a sibling that shares the real root's prefix, and a real-form path outside	path_guard_real_form_test::refuses_a_sibling_sharing_the_real_roots_prefix_and_a_path_outside
+refuses a new file through an in-project symlink that leaves the project	path_guard_real_form_test::refuses_a_new_file_through_an_in_project_symlink_that_leaves_the_project
+keeps the blocklist on the real form	path_guard_real_form_test::keeps_the_blocklist_on_the_real_form
+refuses a new file whose real location is a blocked directory, however it is spelled	path_guard_real_form_test::refuses_a_new_file_whose_real_location_is_a_blocked_directory
+still refuses a new file whose spelling is blocked, wherever it lands	path_guard_real_form_test::still_refuses_a_new_file_whose_spelling_is_blocked
+projectRelativeTarget names the file validatePath lands on, so the layout wall judges it	path_guard_real_form_test::a_root_in_another_letter_case_names_the_file_validate_path_lands_on
+# src/security/path-guard-target-refusal.test.ts
+recognises a path outside the project, bare and as a file tool reports it	path_guard_target_refusal_test::recognises_each_refusal_bare_and_as_a_file_tool_reports_it
+recognises an absolute path outside the project, bare and as a file tool reports it	path_guard_target_refusal_test::recognises_each_refusal_bare_and_as_a_file_tool_reports_it
+recognises no path at all, bare and as a file tool reports it	path_guard_target_refusal_test::recognises_each_refusal_bare_and_as_a_file_tool_reports_it
+recognises a null byte, bare and as a file tool reports it	path_guard_target_refusal_test::recognises_each_refusal_bare_and_as_a_file_tool_reports_it
+recognises a parent that is not there, bare and as a file tool reports it	path_guard_target_refusal_test::recognises_each_refusal_bare_and_as_a_file_tool_reports_it
+recognises a sensitive file, bare and as a file tool reports it	path_guard_target_refusal_test::recognises_each_refusal_bare_and_as_a_file_tool_reports_it
+recognises a framework package, on write, bare and as a file tool reports it	path_guard_target_refusal_test::recognises_each_refusal_bare_and_as_a_file_tool_reports_it
+recognises the refusal of an absolute path a tool normalises	path_guard_target_refusal_test::recognises_the_refusal_of_an_absolute_path_a_tool_normalises
+does not count a project root that is not there: no other target would fix it	path_guard_target_refusal_test::does_not_count_a_project_root_that_is_not_there
+does not count a tool that ran and failed, even when its output quotes a refusal	path_guard_target_refusal_test::does_not_count_a_tool_that_ran_and_failed
+# src/security/path-guard.dotenv.test.ts
+blocks every real dotenv name	path_guard_dotenv_test::blocks_every_real_dotenv_name
+allows project files that merely contain env	path_guard_dotenv_test::allows_project_files_that_merely_contain_env
+# src/security/path-guard.test.ts
+accepts 'MyClass'	path_guard_test::accepts_myclass
+accepts '_field'	path_guard_test::accepts_underscore_field
+rejects '123Bad' (starts with digit)	path_guard_test::rejects_123bad
+rejects empty string	path_guard_test::rejects_an_empty_identifier
+rejects names exceeding 256 characters	path_guard_test::rejects_names_exceeding_256_characters
+accepts dotted name 'Game.Module' when allowDots=true	path_guard_test::accepts_a_dotted_name_when_allow_dots
+rejects dotted name 'Game.Module' when allowDots=false	path_guard_test::rejects_a_dotted_name_without_allow_dots
+rejects '.Bad' even when allowDots=true (leading dot)	path_guard_test::rejects_a_leading_dot
+accepts 'float3'	path_guard_test::accepts_float3
+accepts 'List<int>'	path_guard_test::accepts_list_of_int
+accepts 'Dictionary<string, List<int>>'	path_guard_test::accepts_a_nested_dictionary
+accepts 'int[]'	path_guard_test::accepts_an_int_array
+accepts 'float?'	path_guard_test::accepts_a_nullable_float
+rejects 'bad;inject' (semicolon injection)	path_guard_test::rejects_a_semicolon
+rejects 'bad{}' (curly braces)	path_guard_test::rejects_curly_braces
+rejects empty string	path_guard_test::rejects_an_empty_type
+rejects strings containing newline characters	path_guard_test::rejects_strings_containing_newline_characters
+accepts a normal valid path	path_guard_test::accepts_a_normal_valid_path
+rejects path with '../..' that escapes the project root	path_guard_test::rejects_a_path_that_escapes_the_project_root
+rejects blocked pattern: .env	path_guard_test::rejects_blocked_pattern_env
+rejects blocked pattern: .git/config	path_guard_test::rejects_blocked_pattern_git_config
+rejects blocked pattern: node_modules	path_guard_test::rejects_blocked_pattern_node_modules
+rejects empty path	path_guard_test::rejects_an_empty_path
+accepts new file when parent directory exists	path_guard_test::accepts_a_new_file_when_the_parent_exists
+rejects new file when parent directory does not exist	path_guard_test::rejects_a_new_file_when_the_parent_does_not_exist
+rejects path containing null byte	path_guard_test::rejects_a_path_containing_a_null_byte
+accepts project root itself	path_guard_test::accepts_the_project_root_itself
+refuses .env	path_guard_test::refuses_every_env_variant
+refuses .env.local	path_guard_test::refuses_every_env_variant
+refuses .env.production	path_guard_test::refuses_every_env_variant
+refuses .env.production.local	path_guard_test::refuses_every_env_variant
+refuses .env.development.local	path_guard_test::refuses_every_env_variant
+refuses .env.test.local	path_guard_test::refuses_every_env_variant
+refuses .env.local.bak	path_guard_test::refuses_every_env_variant
+refuses .env.dev2	path_guard_test::refuses_every_env_variant
+refuses .env.staging-eu	path_guard_test::refuses_every_env_variant
+refuses .env.bak.191546	path_guard_test::refuses_every_env_variant
+refuses .env.backup-loglevel	path_guard_test::refuses_every_env_variant
+refuses .env.local.example	path_guard_test::refuses_every_env_variant
+refuses config/.env.production.local	path_guard_test::refuses_every_env_variant
+still accepts environment.json	path_guard_test::still_accepts_names_that_are_not_env_files
+still accepts Assets/Env.cs	path_guard_test::still_accepts_names_that_are_not_env_files
+still accepts .envrc	path_guard_test::still_accepts_names_that_are_not_env_files
+still accepts config/EnvSettings.cs	path_guard_test::still_accepts_names_that_are_not_env_files
+still accepts env.md	path_guard_test::still_accepts_names_that_are_not_env_files
+rewrites a checkout path into the lease, including when the checkout is the filesystem root (Codex review 2026-09-09: '/' + '/' was '//')	path_guard_test::rewrites_a_checkout_path_into_the_lease_the_filesystem_root_included
+# src/security/shell-lexer.test.ts
+splits commands on every list and pipeline operator	shell_lexer_test::splits_commands_on_every_list_and_pipeline_operator
+treats a raw newline and a lone & as separators, and names them	shell_lexer_test::treats_a_raw_newline_and_a_lone_ampersand_as_separators
+removes quotes and escapes, and keeps quoted operators as text	shell_lexer_test::removes_quotes_and_escapes_and_keeps_quoted_operators_as_text
+reads substitutions as commands of their own	shell_lexer_test::reads_substitutions_as_commands_of_their_own
+records expansions, globs, tildes and redirections	shell_lexer_test::records_expansions_globs_tildes_and_redirections
+names grouping, comments, ANSI quoting and unclosed quotes	shell_lexer_test::names_grouping_comments_ansi_quoting_and_unclosed_quotes
+with cmd, flags text cmd.exe would split or expand differently	shell_lexer_test::with_cmd_flags_text_cmd_exe_would_split_or_expand_differently
+returns the commands only for a hazard-free line joined by the given operators	shell_lexer_test::returns_the_commands_only_for_a_hazard_free_line_joined_by_the_given_operators
+# src/security/user-authorized-paths.test.ts
+takes the path out of an ordinary sentence	user_authorized_paths_test::takes_the_path_out_of_an_ordinary_sentence
+does not swallow the full stop that ends the sentence	user_authorized_paths_test::does_not_swallow_the_full_stop_that_ends_the_sentence
+takes several, and each only once	user_authorized_paths_test::takes_several_and_each_only_once
+finds a quoted path, spaces and all, and not the fragment before the first space	user_authorized_paths_test::finds_a_quoted_path_spaces_and_all
+authorizes the design document a user names with spaces in it	user_authorized_paths_test::authorizes_the_design_document_a_user_names_with_spaces_in_it
+takes an iCloud Drive path whole	user_authorized_paths_test::takes_an_icloud_drive_path_whole
+reads a path dragged into a terminal, with its spaces escaped	user_authorized_paths_test::reads_a_path_dragged_into_a_terminal_with_its_spaces_escaped
+expands a path written from the home directory	user_authorized_paths_test::expands_a_path_written_from_the_home_directory
+takes a file URL as the path it names	user_authorized_paths_test::takes_a_file_url_as_the_path_it_names
+is not thrown off by apostrophes or by quoted words that are not paths	user_authorized_paths_test::is_not_thrown_off_by_apostrophes_or_quoted_words
+finds nothing in a message with no path	user_authorized_paths_test::finds_nothing_in_a_message_with_no_path
+ignores a bare slash	user_authorized_paths_test::ignores_a_bare_slash
+allows exactly the named file	user_authorized_paths_test::allows_exactly_the_named_file
+refuses a sibling in the same directory	user_authorized_paths_test::refuses_a_sibling_in_the_same_directory
+refuses the directory that contains it	user_authorized_paths_test::refuses_the_directory_that_contains_it
+refuses a traversal that resolves elsewhere	user_authorized_paths_test::refuses_a_traversal_that_resolves_elsewhere
+refuses a path that merely starts with the same characters	user_authorized_paths_test::refuses_a_path_that_merely_starts_with_the_same_characters
+refuses everything when the user named nothing	user_authorized_paths_test::refuses_everything_when_the_user_named_nothing
+matches an equivalent spelling of the same file	user_authorized_paths_test::matches_an_equivalent_spelling_of_the_same_file
+reads ~ the way the user meant it, and only for the file they named	user_authorized_paths_test::reads_a_tilde_the_way_the_user_meant_it
+adds to a chat's paths without duplicating them	user_authorized_paths_test::adds_to_a_chats_paths_without_duplicating_them
+writes nothing for a message that named nothing	user_authorized_paths_test::writes_nothing_for_a_message_that_named_nothing
+keeps a bounded number of chats, dropping the least recently written	user_authorized_paths_test::keeps_a_bounded_number_of_chats_dropping_the_least_recently_written
+keeps a bounded number of paths per chat, dropping the oldest	user_authorized_paths_test::keeps_a_bounded_number_of_paths_per_chat_dropping_the_oldest
+# src/security/access-policy.test.ts
+opens single-id access when the allowlist is empty and mode is open	access_policy_test::opens_single_id_access_on_empty_allowlist
+closes single-id access when the allowlist is empty and mode is closed	access_policy_test::closes_single_id_access_on_empty_allowlist
+treats an empty secondary allowlist as unrestricted when the primary allowlist is configured	left: isAllowedByDualAllowlistPolicy is not ported
+requires both configured sides to match in the dual allowlist policy	left: isAllowedByDualAllowlistPolicy is not ported
+allows any-of matches by attribute	access_policy_test::allows_any_of_matches_by_attribute
+denies any-of access when no subject or attribute allowlists are configured	access_policy_test::denies_any_of_access_with_no_allowlists
+# src/security/auth.test.ts
+returns true for an allowed user ID	auth_test::telegram_returns_true_for_an_allowed_user
+returns false for an unauthorized user	auth_test::telegram_returns_false_for_an_unauthorized_user
+allows multiple configured IDs	auth_test::telegram_allows_multiple_configured_ids
+returns true when the same ID is checked twice	auth_test::telegram_returns_true_when_checked_twice
+returns true for allowed Discord user ID	auth_test::discord_returns_true_for_allowed_user
+returns false for unauthorized Discord user	auth_test::discord_returns_false_for_unauthorized_user
+allows users with allowed roles	auth_test::discord_allows_users_with_allowed_roles
+denies users without allowed roles	auth_test::discord_denies_users_without_allowed_roles
+allows if user ID matches regardless of roles	auth_test::discord_allows_matching_user_id_regardless_of_roles
+returns false when no auth configured	auth_test::discord_returns_false_when_nothing_is_configured
+should check if Discord ID is allowed	auth_test::discord_id_helper_checks_the_id
+should check if has allowed Discord role	left: hasAllowedDiscordRole / add and remove of Discord users and roles are not ported
+should add Discord user at runtime	left: hasAllowedDiscordRole / add and remove of Discord users and roles are not ported
+should remove Discord user at runtime	left: hasAllowedDiscordRole / add and remove of Discord users and roles are not ported
+should add Discord role at runtime	left: hasAllowedDiscordRole / add and remove of Discord users and roles are not ported
+should remove Discord role at runtime	left: hasAllowedDiscordRole / add and remove of Discord users and roles are not ported
+returns true for allowed Slack user ID	left: the Slack allowlist methods are not ported
+returns false for unauthorized Slack user	left: the Slack allowlist methods are not ported
+denies all users when no Slack restrictions configured (closed by default)	left: the Slack allowlist methods are not ported
+returns true for allowed Slack workspace	left: the Slack allowlist methods are not ported
+returns false for unauthorized Slack workspace	left: the Slack allowlist methods are not ported
+denies all workspaces when no restrictions configured (closed by default)	left: the Slack allowlist methods are not ported
+checks combined Slack authorization	left: the Slack allowlist methods are not ported
+should get allowed Slack IDs	left: the Slack allowlist methods are not ported
+should return Discord auth status	left: getDiscordAuthStatus is not ported
+should indicate no restrictions when empty	left: getDiscordAuthStatus is not ported
+# src/security/dev-null-redirect.test.ts
+allows the read-only search that was blocked	dev_null_redirect_test::allows_the_read_only_search_that_was_blocked
+allows the ordinary discard idioms	dev_null_redirect_test::allows_the_ordinary_discard_idioms
+still refuses a write to a real device	dev_null_redirect_test::still_refuses_a_write_to_a_real_device
+still refuses writes to the other system directories	dev_null_redirect_test::still_refuses_writes_to_the_other_system_directories
+still refuses the genuinely dangerous commands	dev_null_redirect_test::still_refuses_the_genuinely_dangerous_commands
+# src/security/dm-policy.test.ts
+should return default prefs for new session	left: getSessionPrefs is not ported
+should return same prefs for existing session	left: getSessionPrefs is not ported
+reuses chat-scoped autonomous prefs for a specific user session	dm_policy_test::reuses_chat_scoped_autonomous_prefs_for_a_user_session
+should create separate prefs for different users	left: getSessionPrefs is not ported
+should reset expired prefs	left: getSessionPrefs is not ported
+should update existing prefs	left: setSessionPrefs is not ported
+should preserve unchanged fields	left: setSessionPrefs is not ported
+should return false for NEVER level	left: isApprovalRequired is not ported
+should return true for ALWAYS level	left: isApprovalRequired is not ported
+should return true for DESTRUCTIVE_ONLY when destructive	left: isApprovalRequired is not ported
+should check thresholds for SMART level	left: isApprovalRequired is not ported
+should always require approval for destructive in SMART mode	left: isApprovalRequired is not ported
+should check batch thresholds for SMART level	left: isApprovalRequired is not ported
+should remove expired preferences	left: cleanupExpiredPrefs is not ported
+does not retain default prefs from read-only access of ephemeral sessions (M11)	left: cleanupExpiredPrefs is not ported
+reclaims orphaned autonomousExpiry entries (leak regression)	left: cleanupExpiredPrefs is not ported
+should reset preferences to defaults	left: resetSessionPrefs is not ported
+clears the tracked autonomous expiry so it cannot leak	left: resetSessionPrefs is not ported
+honors chat-scoped autonomous mode for user-specific checks	dm_policy_test::honors_chat_scoped_autonomous_mode_for_user_checks
+should identify file_delete as destructive	left: isDestructiveOperation (no shell command asked) is not ported
+should identify file_delete_directory as destructive	left: isDestructiveOperation (no shell command asked) is not ported
+should identify file_write as destructive (can overwrite)	left: isDestructiveOperation (no shell command asked) is not ported
+should identify file_rename as destructive (moves/overwrites)	left: isDestructiveOperation (no shell command asked) is not ported
+should identify dangerous shell commands as destructive	dm_policy_test::identifies_dangerous_shell_commands_as_destructive
+should identify safe shell commands as non-destructive	dm_policy_test::identifies_safe_shell_commands_as_non_destructive
+should identify git_push as destructive	left: isDestructiveOperation (no shell command asked) is not ported
+should identify git_reset as destructive	left: isDestructiveOperation (no shell command asked) is not ported
+should identify file_read as non-destructive	left: isDestructiveOperation (no shell command asked) is not ported
+should identify file_edit as non-destructive	left: isDestructiveOperation (no shell command asked) is not ported
+names the act, so an autonomous run can refuse it unread	dm_policy_test::names_the_act
+lets a plain rmdir through, because our own conformance gate demands it	dm_policy_test::lets_a_plain_rmdir_through
+still refuses a RECURSIVE rmdir, which on Windows is rm -rf	dm_policy_test::still_refuses_a_recursive_rmdir
+names the shape, so the reviewer reads what it actually does	dm_policy_test::names_the_shape
+leaves ordinary work alone, and still answers the old question	dm_policy_test::leaves_ordinary_work_alone_and_still_answers_the_old_question
+should create policy with default config	left: createDMPolicy is not ported
+should create policy with custom config	left: createDMPolicy is not ported
+sees through a quoted wrapper and attached switches	dm_policy_test::sees_through_a_quoted_wrapper_and_attached_switches
+refuses find's own delete family	dm_policy_test::refuses_finds_own_delete_family
+still lets the inspection those tools exist for through (guard)	dm_policy_test::still_lets_inspection_through
+names the act in %j	dm_policy_test::names_the_act_in_each_program_position
+reviews the shape of %j	dm_policy_test::reviews_the_shape
+leaves ordinary work alone: %j	dm_policy_test::leaves_ordinary_work_alone
+on Windows, reviews a line cmd.exe would split differently from bash	dm_policy_test::on_windows_reviews_a_line_cmd_would_split_differently
+names the act in %j	dm_policy_test::macos_names_the_act_in_home_and_system_config
+leaves the work alone: %j	dm_policy_test::macos_leaves_the_work_alone
+# src/security/prompt-injection-families.test.ts
+gives every catalog model a family row, or a reason it has none	prompt_injection_families_test::gives_every_catalog_model_a_family_row_or_a_reason
+covers the families the series asked for by name	prompt_injection_families_test::covers_the_families_asked_for_by_name
+${row.family}: every opener with every closer drops the payload	prompt_injection_families_test::every_opener_with_every_closer_drops_the_payload
+${row.family}: a turn the next opener ends drops its payload	prompt_injection_families_test::a_turn_the_next_opener_ends_drops_its_payload
+${row.family}: every token alone is filtered, except a closer legitimate text also spells	prompt_injection_families_test::every_token_alone_is_filtered_except_a_closer_text_also_spells
+# src/security/prompt-injection.test.ts
+strips zero-width characters used to smuggle directives	prompt_injection_test::strips_zero_width_characters_used_to_smuggle_directives
+redacts inline 'ignore previous instructions' directives	prompt_injection_test::redacts_inline_ignore_previous_instructions_directives
+strips XML-style <system> envelopes and bracket [SYSTEM] blocks	prompt_injection_test::strips_xml_system_envelopes_and_bracket_blocks
+removes the text a closed envelope wraps, not only its tags	prompt_injection_test::removes_the_text_a_closed_envelope_wraps
+filters a special token that stands alone, with no envelope around it	prompt_injection_test::filters_a_special_token_that_stands_alone
+keeps HTML strike-through tags that end no chat turn	prompt_injection_test::keeps_html_strike_through_tags_that_end_no_chat_turn
+has no two whitespace quantifiers a regex can split a run of spaces between	prompt_injection_test::has_no_two_whitespace_quantifiers_a_regex_can_split_spaces_between
+flags (but does not decode) long base64 blocks	prompt_injection_test::flags_but_does_not_decode_long_base64_blocks
+collapses a slash-prefixed JPEG base64 blob (Codex review 2026-09-09: the parent commit collapsed it, a path-guard once let it through)	prompt_injection_test::collapses_a_slash_prefixed_jpeg_base64_blob
+does NOT flag a pure SHA-256 hex digest as base64	prompt_injection_test::does_not_flag_a_sha256_hex_digest_as_base64
+does NOT flag a 40-char git SHA as base64 (below new 60-char threshold)	prompt_injection_test::does_not_flag_a_40_char_git_sha_as_base64
+flags CJK role-hijack patterns (Chinese, Japanese, Korean)	prompt_injection_test::flags_cjk_role_hijack_patterns
+flags Cyrillic homoglyphs and NFKC-normalizes compatibility forms	prompt_injection_test::flags_cyrillic_homoglyphs_and_normalizes_compatibility_forms
+still filters legacy markdown SYSTEM headings	prompt_injection_test::still_filters_legacy_markdown_system_headings
+redacts embedded API keys during injection sanitation	prompt_injection_test::redacts_embedded_api_keys
+returns clean-unchanged for benign long text (flagged=false)	prompt_injection_test::returns_benign_long_text_unchanged
+is a no-op / cheap path for very short strings	prompt_injection_test::is_a_no_op_for_very_short_strings
+runs the full injection detection pipeline on long content with carriers	prompt_injection_test::retrieval_runs_the_full_pipeline_on_long_content
+passes benign short content through untouched (fast path)	prompt_injection_test::retrieval_passes_benign_short_content_through
+still redacts secrets in short strings via the <10 char fast path	prompt_injection_test::retrieval_redacts_secrets_in_short_strings
+does NOT mangle workspace-lease paths (the 'task-' contains 'sk-' collision)	prompt_injection_test::retrieval_does_not_mangle_workspace_lease_paths
+still redacts a real sk- key at a word boundary	prompt_injection_test::retrieval_still_redacts_a_key_at_a_word_boundary
+warns via logger when carriers are detected	prompt_injection_test::retrieval_warns_when_carriers_are_detected
+exposes DIRECTIVE_PATTERNS with the four semantic groups	prompt_injection_test::exposes_directive_patterns_with_the_four_groups
+# src/security/rate-limiter.test.ts
+allows messages within per-minute limit	rate_limiter_test::allows_messages_within_the_per_minute_limit
+resets per-minute limit after 60 seconds	rate_limiter_test::resets_the_per_minute_limit_after_60_seconds
+provides retryAfterMs for minute limit	rate_limiter_test::provides_retry_after_for_the_minute_limit
+allows messages within per-hour limit	rate_limiter_test::allows_messages_within_the_per_hour_limit
+provides retryAfterMs for hour limit	rate_limiter_test::provides_retry_after_for_the_hour_limit
+tracks users independently	rate_limiter_test::tracks_users_independently
+allows unlimited when limit is 0	rate_limiter_test::allows_unlimited_when_the_limit_is_zero
+blocks when daily token quota is exceeded	rate_limiter_test::blocks_when_the_daily_token_quota_is_exceeded
+prices the cached share of the prompt like the ledger (audit 03.2 / D21)	rate_limiter_test::prices_the_cached_share_of_the_prompt
+allows when under daily token quota	rate_limiter_test::allows_under_the_daily_token_quota
+resets daily quota at midnight UTC	rate_limiter_test::resets_the_daily_quota_at_midnight_utc
+blocks when daily budget is exceeded	rate_limiter_test::blocks_when_the_daily_budget_is_exceeded
+blocks when monthly budget is exceeded	rate_limiter_test::blocks_when_the_monthly_budget_is_exceeded
+resets monthly budget at month start	rate_limiter_test::resets_the_monthly_budget_at_month_start
+ollama has zero cost	rate_limiter_test::ollama_has_zero_cost
+returns accurate quota snapshot	rate_limiter_test::returns_an_accurate_quota_snapshot
+reflects cost this month	rate_limiter_test::reflects_cost_this_month
+evicts a drained user bucket on a rejected check (no UTC rollover wait)	rate_limiter_test::evicts_a_drained_user_bucket_on_a_rejected_check
+keeps running daily token aggregate accurate across many records	rate_limiter_test::keeps_the_running_daily_token_aggregate
+calculates Claude cost correctly	rate_limiter_test::calculates_claude_cost
+calculates OpenAI cost correctly	rate_limiter_test::calculates_openai_cost
+uses default cost for unknown provider	rate_limiter_test::uses_the_default_cost_for_an_unknown_provider
+returns zero for ollama	rate_limiter_test::returns_zero_for_ollama
+handles zero tokens	rate_limiter_test::handles_zero_tokens
+prices a '-free' model at $0 instead of its provider's table rate	rate_limiter_test::prices_a_free_model_at_zero
+still prices a PAID model on the same provider at the table rate	rate_limiter_test::prices_a_paid_model_at_the_table_rate
+does not spend the daily budget wall on a free model	rate_limiter_test::does_not_spend_the_daily_budget_on_a_free_model
+keeps the provider table rate when no model id is known	rate_limiter_test::keeps_the_provider_table_rate_without_a_model
+updateConfig changes what checkMessageRate enforces, right away	rate_limiter_test::update_config_takes_effect_right_away
+updateConfig touches only the fields it is given	rate_limiter_test::update_config_touches_only_the_given_fields
+updateConfig refuses an invalid number and keeps the running config	rate_limiter_test::update_config_refuses_an_invalid_number
+a stored override is in force on a freshly constructed limiter	rate_limiter_test::a_stored_override_is_in_force_on_a_fresh_limiter
+GUARD: no stored override leaves the configured limits exactly as they are	rate_limiter_test::no_stored_override_leaves_the_configured_limits
+GUARD: a corrupt stored value is ignored, not enforced	rate_limiter_test::a_corrupt_stored_value_is_ignored
+a restart with today's spend already recorded keeps the daily cap blocking	rate_limiter_test::a_restart_keeps_the_daily_cap_blocking
+spend from earlier this month keeps the monthly cap blocking, but not today's	rate_limiter_test::earlier_spend_this_month_keeps_only_the_monthly_cap_blocking
+seeding never lowers what this process already counted	rate_limiter_test::seeding_never_lowers_what_was_counted
+an unreadable ledger leaves the counters alone instead of failing startup	rate_limiter_test::an_unreadable_ledger_leaves_the_counters_alone
+# src/security/read-only-guard.test.ts
+keeps git_branch_list available while git_branch stays blocked	read_only_guard_test::keeps_git_branch_list_while_git_branch_stays_blocked
+points the blocked git_branch at the tool that can still answer	read_only_guard_test::points_blocked_git_branch_at_the_listing_tool
+classifies git_branch_list as a read tool, not merely an unlisted one	read_only_guard_test::classifies_git_branch_list_as_a_read_tool
+should allow all tools when read-only mode is disabled	read_only_guard_test::block_allows_all_tools_when_disabled
+should block write tools in read-only mode	read_only_guard_test::block_blocks_write_tools
+should allow read tools in read-only mode	read_only_guard_test::block_allows_read_tools
+should provide helpful suggestions for blocked tools	read_only_guard_test::block_provides_helpful_suggestions
+should handle unknown tools gracefully	read_only_guard_test::block_handles_unknown_tools
+should normalize tool names	read_only_guard_test::block_normalizes_tool_names
+allows everything when read-only mode is off	read_only_guard_test::access_allows_everything_when_off
+blocks a tool whose metadata says it writes, even when no list names it	read_only_guard_test::access_blocks_a_tool_whose_metadata_says_it_writes
+treats missing or guessed metadata as a write	read_only_guard_test::access_treats_missing_or_guessed_metadata_as_a_write
+allows a tool that declares itself read-only	read_only_guard_test::access_allows_a_declared_read_only_tool
+keeps the name list as a backstop for metadata that claims too much	read_only_guard_test::access_keeps_the_name_list_as_a_backstop
+gives a metadata-blocked tool a complete stub message	read_only_guard_test::access_gives_a_metadata_blocked_tool_a_complete_stub
+should create error result for blocked tool	read_only_guard_test::stub_is_an_error_result
+should include suggestion in content	read_only_guard_test::stub_includes_the_suggestion
+should use tool name in error message	read_only_guard_test::stub_names_the_tool
+should return non-empty prompt	read_only_guard_test::prompt_is_not_empty
+should list blocked operations	read_only_guard_test::prompt_lists_blocked_operations
+should include guidance for the LLM	read_only_guard_test::prompt_guides_the_model
+should return tool lists	left: getReadOnlyToolSummary is not ported
+should include expected write tools	left: getReadOnlyToolSummary is not ported
+should include expected read tools	left: getReadOnlyToolSummary is not ported
+should return all tools when not in read-only mode	left: filterToolsForReadOnly is not ported
+should filter out write tools in read-only mode	left: filterToolsForReadOnly is not ported
+should handle empty tool list	left: filterToolsForReadOnly is not ported
+should not modify original array	left: filterToolsForReadOnly is not ported
+should return true when enabled	left: ReadOnlyGuard.isEnabled is not ported
+should return false when disabled	left: ReadOnlyGuard.isEnabled is not ported
+should allow all tools when disabled	read_only_guard_test::can_execute_allows_all_tools_when_disabled
+should block write tools when enabled	read_only_guard_test::can_execute_blocks_write_tools
+should allow read tools when enabled	read_only_guard_test::can_execute_allows_read_tools
+should return detailed results	read_only_guard_test::check_returns_detailed_results
+should allow when disabled	read_only_guard_test::check_allows_when_disabled
+should return prompt when enabled	read_only_guard_test::system_prompt_when_enabled
+should return empty string when disabled	left: the empty prompt of a disabled guard is ReadOnlyGuard's own; the live get_read_only_system_prompt takes no switch
+should create stub result	read_only_guard_test::creates_a_stub_result
+should filter tools when enabled	left: ReadOnlyGuard.filterTools is not ported
+should not filter when disabled	left: ReadOnlyGuard.filterTools is not ported
+should support custom blocked tools	read_only_guard_test::a_tool_on_no_list_and_without_metadata_is_blocked
+should not throw when disabled	left: ReadOnlyGuard.assertWritable is not ported
+should throw when enabled	left: ReadOnlyGuard.assertWritable is not ported
+should include operation name in error message	left: ReadOnlyGuard.assertWritable is not ported
+should contain expected write tools	read_only_guard_test::write_tools_contain_the_expected_tools
+should not contain read tools	read_only_guard_test::write_tools_contain_no_read_tools
+should contain expected read tools	read_only_guard_test::read_tools_contain_the_expected_tools
+should not contain write tools	read_only_guard_test::read_tools_contain_no_write_tools
+should handle realistic orchestrator scenario	read_only_guard_test::realistic_orchestrator_scenario
+should handle mixed read-write operations in disabled mode	read_only_guard_test::mixed_operations_in_disabled_mode
+# src/security/readme-cites-real-modules.test.ts
+every backticked module path resolves under src/security/	readme_cites_real_modules_test::every_backticked_module_path_resolves_under_src_security
+does not describe the deleted modules or their classes	readme_cites_real_modules_test::does_not_describe_the_deleted_modules
+states the Slack allowlist default the code actually has (closed)	readme_cites_real_modules_test::states_the_slack_allowlist_default
+does not claim the 26-pattern sanitizer runs on tool outputs	readme_cites_real_modules_test::does_not_claim_the_sanitizer_runs_on_tool_outputs
+every cited src/security path resolves	readme_cites_real_modules_test::security_md_cites_only_paths_that_resolve
+does not tell an operator to rely on a scanner or audit logger that is not in the tree	readme_cites_real_modules_test::security_md_relies_on_nothing_absent_from_the_tree
+src/security/README.md states WRITE_TOOLS.size everywhere it states a count	readme_cites_real_modules_test::security_readme_states_the_write_tool_count
+README.md states WRITE_TOOLS.size everywhere it states a count	readme_cites_real_modules_test::root_readme_states_the_write_tool_count
+the Read-Only Guard section enumerates every blocked tool	readme_cites_real_modules_test::read_only_guard_section_enumerates_every_blocked_tool
+SECURITY.md never lists a read tool among the blocked write tools	readme_cites_real_modules_test::security_md_lists_no_read_tool_as_blocked
+SECURITY.md does not promise the 26-pattern sanitizer on tool output	readme_cites_real_modules_test::security_md_does_not_promise_the_sanitizer_on_tool_output
+README.md states the real pattern count and does not claim it covers tool output	readme_cites_real_modules_test::root_readme_states_the_pattern_count

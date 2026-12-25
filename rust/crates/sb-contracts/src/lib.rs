@@ -13,6 +13,9 @@ pub mod dashboard;
 pub mod goals;
 pub mod intelligence;
 pub mod learning;
+pub mod memory;
+pub mod rag;
+pub mod skills;
 pub mod supervisor;
 pub mod tasks;
 pub mod types;
@@ -20,11 +23,10 @@ pub mod utils;
 pub mod vault;
 
 // Generated from the TypeScript declarations for files a later unit ports.
-pub mod learning_types;
 pub mod traits;
-pub mod vault_vault_interface;
 
 mod error;
+mod open_union;
 mod str_union;
 
 pub use error::{AppError, CarriedUsage, ContractError, LocalFuture, LostUsagePart};

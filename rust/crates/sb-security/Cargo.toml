@@ -1,0 +1,32 @@
+[package]
+name = "sb-security"
+description = "Paths, shell commands, approval policy and limits"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The observers and switches the crate's own tests use. No product build enables it.
+test-hooks = []
+
+[dependencies]
+hashlink.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-rt.workspace = true
+sb-values.workspace = true
+
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+sb-security = { path = ".", features = ["test-hooks"] }
+sb-config.workspace = true
+sb-replay.workspace = true
+
+[lints]
+workspace = true

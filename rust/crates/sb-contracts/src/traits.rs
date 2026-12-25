@@ -136,16 +136,16 @@ pub trait VaultDirectory {
     fn resolve(
         &self,
         requested: String,
-    ) -> Result<Option<std::rc::Rc<dyn crate::vault_vault_interface::IVault>>, crate::AppError>;
+    ) -> Result<Option<std::rc::Rc<dyn crate::vault::vault_interface::IVault>>, crate::AppError>;
     fn ids(&self) -> Result<Vec<String>, crate::AppError>;
     fn list(
         &self,
-    ) -> Result<Vec<std::rc::Rc<dyn crate::vault_vault_interface::IVault>>, crate::AppError>;
+    ) -> Result<Vec<std::rc::Rc<dyn crate::vault::vault_interface::IVault>>, crate::AppError>;
     fn resolve_vault_for_path(
         &self,
         abs_or_rel_path: String,
         cwd: Option<String>,
-    ) -> Result<Option<std::rc::Rc<dyn crate::vault_vault_interface::IVault>>, crate::AppError>;
+    ) -> Result<Option<std::rc::Rc<dyn crate::vault::vault_interface::IVault>>, crate::AppError>;
 }
 
 #[async_trait::async_trait(?Send)]
@@ -163,7 +163,7 @@ pub trait TrajectoryStore {
     fn get_trajectories(
         &self,
         options: crate::traits::TrajectoryStoreGetTrajectoriesOptions,
-    ) -> Result<Vec<crate::learning_types::Trajectory>, crate::AppError>;
+    ) -> Result<Vec<crate::learning::types::Trajectory>, crate::AppError>;
 }
 
 #[async_trait::async_trait(?Send)]
@@ -308,14 +308,14 @@ pub struct LearningSinkRecordTrajectoryParams {
     pub user_id: Option<String>,
     pub project_id: Option<String>,
     pub task_description: String,
-    pub steps: Vec<crate::learning_types::TrajectoryStep>,
-    pub outcome: crate::learning_types::TrajectoryOutcome,
+    pub steps: Vec<crate::learning::types::TrajectoryStep>,
+    pub outcome: crate::learning::types::TrajectoryOutcome,
     pub applied_instinct_ids: Option<Vec<String>>,
 }
 
 #[derive(Clone)]
 pub struct ErrorLessonsOnBeforeErrorAnalysisResult {
-    pub suggestions: Vec<crate::learning_types::PatternMatch>,
+    pub suggestions: Vec<crate::learning::types::PatternMatch>,
     pub recovery_injection: String,
     pub correlation_id: String,
 }

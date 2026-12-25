@@ -1233,6 +1233,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-security"
+version = "0.1.0"
+dependencies = [
+ "hashlink 0.12.3",
+ "libc",
+ "sb-config",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-values",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-spike"
 version = "0.1.0"
 dependencies = [

@@ -298,3 +298,96 @@ fn relative_by_names(from: &str, to: &str) -> String {
         format!("{}{}", up(from_names.len() - i), tail())
     }
 }
+
+/// `WINDOWS_RESERVED_NAMES.includes(path.slice(0, colon).toUpperCase())`; with no colon the
+/// original's `-1` drops the last unit.
+fn is_reserved_name(path: &[u16], colon: Option<usize>) -> bool {
+    let end = colon.unwrap_or(path.len().saturating_sub(1));
+    let name = text(path.get(..end).unwrap_or_default()).to_uppercase();
+    matches!(name.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || name
+            .strip_prefix("COM")
+            .or_else(|| name.strip_prefix("LPT"))
+            .is_some_and(|n| {
+                matches!(
+                    n,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            })
+}
+
+/// `path.win32.normalize(p)`.
+pub fn normalize(p: &str) -> String {
+    let path: Vec<u16> = p.encode_utf16().collect();
+    let len = path.len();
+    if len == 0 {
+        return ".".to_owned();
+    }
+    if len == 1 {
+        return if p == "/" {
+            "\\".to_owned()
+        } else {
+            p.to_owned()
+        };
+    }
+    let colon_from = |from: usize| {
+        path.iter()
+            .skip(from)
+            .position(|&c| c == COLON)
+            .map(|at| at + from)
+    };
+    let (mut device, mut root_end, absolute) = root(&path);
+    let colon = colon_from(0);
+    if device == [BACKSLASH, BACKSLASH, u16::from(b'.')]
+        || device == [BACKSLASH, BACKSLASH, u16::from(b'?')]
+    {
+        // `\\?\COM1:` and the like name a device of their own.
+        let end = colon.map_or(0, |at| at + 1);
+        let possible = path.get(4..end).unwrap_or_default();
+        if is_reserved_name(possible, possible.len().checked_sub(1)) {
+            device = "\\\\?\\"
+                .encode_utf16()
+                .chain(possible.iter().copied())
+                .collect();
+            root_end = 4 + possible.len();
+        }
+    }
+    if let Some(at) = colon.filter(|&at| at > 0)
+        && device.is_empty()
+        && !path.first().is_some_and(|&c| is_separator(c))
+        && is_reserved_name(&path, Some(at))
+    {
+        device = path.get(..=at).unwrap_or_default().to_vec();
+        root_end = at + 1;
+    }
+    let mut tail = fold(&text(path.get(root_end..).unwrap_or_default()), !absolute);
+    if tail.is_empty() && !absolute {
+        tail.push('.');
+    }
+    if !tail.is_empty() && path.last().is_some_and(|&c| is_separator(c)) {
+        tail.push('\\');
+    }
+    let device = text(&device);
+    // A relative path must not come out as one Windows would read as absolute.
+    if !absolute && device.is_empty() && colon.is_some() {
+        let b = tail.as_bytes();
+        if b.first().is_some_and(u8::is_ascii_alphabetic) && b.get(1) == Some(&b':') {
+            return format!(".\\{tail}");
+        }
+        let mut index = colon;
+        while let Some(at) = index {
+            if at == len - 1 || path.get(at + 1).is_some_and(|&c| is_separator(c)) {
+                return format!(".\\{tail}");
+            }
+            index = colon_from(at + 1);
+        }
+    }
+    if is_reserved_name(&path, colon) {
+        return format!(".\\{device}{tail}");
+    }
+    if absolute {
+        format!("{device}\\{tail}")
+    } else {
+        format!("{device}{tail}")
+    }
+}
