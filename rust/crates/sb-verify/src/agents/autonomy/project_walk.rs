@@ -166,15 +166,22 @@ impl TreeSnapshot {
 }
 
 /// `readEntries(dir)`: one `await` of the readdir, and one of the `stat` of each link.
+/// An `fs/promises` call of the asynchronous measurement: the work happens at the call, and the
+/// loop takes a turn before the answer arrives, so timers and other chains are served meanwhile.
+pub(crate) async fn io<T>(done: T) -> T {
+    sb_rt::set_immediate().await;
+    done
+}
+
 async fn read_entries(dir: &str) -> Option<Vec<TreeEntry>> {
-    let dirents = std::future::ready(read_dir_sorted(dir)).await.ok()?;
+    let dirents = io(read_dir_sorted(dir)).await.ok()?;
     let mut out = Vec::new();
     for d in dirents {
         if d.kind != Kind::Symlink {
             out.push(entry(dir, d));
             continue;
         }
-        let kind = std::future::ready(link_target(&join(&[dir, &d.name]))).await;
+        let kind = io(link_target(&join(&[dir, &d.name]))).await;
         out.push(TreeEntry { name: d.name, kind });
     }
     Some(out)
@@ -235,7 +242,7 @@ pub async fn for_each_file_text(
                         index
                     };
                     let Some(file) = files.get(index) else { break };
-                    let text = std::future::ready(read_utf8(file)).await.ok();
+                    let text = io(read_utf8(file)).await.ok();
                     (use_text.borrow_mut())(file, text);
                 }
             })

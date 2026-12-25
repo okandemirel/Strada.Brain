@@ -1,6 +1,7 @@
 //! `agents/autonomy/asset-provenance.ts`: where a generated asset came from, read back from its
 //! own bytes. The mark is written into the file, never keyed on its path or .meta.
 
+use crate::agents::autonomy::project_walk::io;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
@@ -41,13 +42,13 @@ pub async fn is_procedural_mesh_file_async(abs_path: &str) -> bool {
         return false;
     }
     // `await fsp.open`, `await handle.read`, `await handle.close`.
-    let Ok(mut file) = std::future::ready(fs::File::open(abs_path)).await else {
+    let Ok(mut file) = io(fs::File::open(abs_path)).await else {
         return false;
     };
     let header = PROCEDURAL_MESH_HEADER.as_bytes();
     let mut head = vec![0; header.len()];
-    let read = std::future::ready(file.read(&mut head)).await;
-    std::future::ready(()).await;
+    let read = io(file.read(&mut head)).await;
+    io(()).await;
     read.is_ok() && head == PROCEDURAL_MESH_HEADER.as_bytes()
 }
 

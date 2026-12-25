@@ -1,3 +1,85 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/agents/autonomy/built-as-specified.test.ts
+returns enabled scenes in build order and drops disabled ones	built_as_specified::returns_enabled_scenes_in_build_order_and_drops_disabled_ones
+recognises Unity's generated test scene and Tests/Editor folders only	built_as_specified::recognises_unitys_generated_test_scene_and_tests_editor_folders_only
+refuses a delivery that places nothing, builds primitives in code and leaves art unbound	built_as_specified::refuses_a_delivery_that_places_nothing_builds_primitives_in_code_and_leaves_art_unbound
+refuses when every placed renderer is a Unity built-in and art sits unbound	built_as_specified::refuses_when_every_placed_renderer_is_a_unity_built_in_and_art_sits_unbound
+passes a scene that places prefabs binding real project art	built_as_specified::passes_a_scene_that_places_prefabs_binding_real_project_art
+passes a project with no art at all, and records why no claim is possible	built_as_specified::passes_a_project_with_no_art_at_all_and_records_why_no_claim_is_possible
+never triggers on test scaffolding: empty InitTestScene, Tests/ fixtures, Editor code	built_as_specified::never_triggers_on_test_scaffolding
+does not count a commented-out CreatePrimitive as geometry built in code	built_as_specified::does_not_count_a_commented_out_create_primitive
+records a missing Assets directory instead of reporting a clean project	built_as_specified::records_a_missing_assets_directory_instead_of_reporting_a_clean_project
+records a scene that is in the build list but not on disk	built_as_specified::records_a_scene_that_is_in_the_build_list_but_not_on_disk
+records that the file walk was truncated instead of reporting a partial scan as whole	built_as_specified::records_that_the_file_walk_was_truncated
+records that no scene is enabled rather than passing silently	built_as_specified::records_that_no_scene_is_enabled_rather_than_passing_silently
+names how empty the entry scene is, in the refusal and the disclosures	built_as_specified::names_how_empty_the_entry_scene_is
+counts the scene's OWN objects, not those inside the prefabs it places	built_as_specified::counts_the_scenes_own_objects
+refuses when the sprite art is overwhelmingly flat shapes, naming counts, files and the tools	built_as_specified::refuses_when_the_sprite_art_is_overwhelmingly_flat_shapes
+names the placeholders a shipped scene binds FIRST, and says to replace those before wiring more	built_as_specified::names_the_placeholders_a_shipped_scene_binds_first
+only discloses when the placeholders are a minority	built_as_specified::only_discloses_when_the_placeholders_are_a_minority
+does not call a small or unreadable set placeholder art	built_as_specified::does_not_call_a_small_or_unreadable_set_placeholder_art
+counts clips, duplicates by content and blips, and says so	built_as_specified::counts_clips_duplicates_by_content_and_blips_and_says_so
+says when there is no audio at all	built_as_specified::says_when_there_is_no_audio_at_all
+a HUD CanvasRenderer does not lift the 'renders NOTHING' refusal	built_as_specified::a_hud_canvas_renderer_does_not_lift_the_refusal
+a UI-driven game (a screen built from canvases, no primitives) is not 'renders NOTHING' (Codex 2026-09-11 B#16)	built_as_specified::a_ui_driven_game_is_not_renders_nothing
+a DANGLING sprite GUID is not a UI binding, and a bound movie is a video game's picture (Codex 2026-09-11 D#26, D#27)	built_as_specified::a_dangling_sprite_guid_is_not_a_ui_binding_and_a_bound_movie_is_the_picture
+an orphaned .meta does not resolve a sprite, and a switched-off video is not the picture (Codex 2026-09-11 E#6, E#12)	built_as_specified::an_orphaned_meta_does_not_resolve_a_sprite_and_a_switched_off_video_is_not_the_picture
+flat artwork the GDD ASKED for is a style, not placeholder art (Codex 2026-09-11 B#17)	built_as_specified::flat_artwork_the_gdd_asked_for_is_a_style
+a NEGATED flat phrase does not grant the flat-art exemption (Codex 2026-09-11 C#18)	built_as_specified::a_negated_flat_phrase_does_not_grant_the_exemption
+a PrefabInstance of an imported model is a placed, project-bound mesh	built_as_specified::a_prefab_instance_of_an_imported_model_is_a_placed_mesh
+a Resources.Load game is referenced by name, not refused as unbound	built_as_specified::a_resources_load_game_is_referenced_by_name
+a Tilemap's tiles, a UI Image's sprite and a PrefabInstance override are project bindings	built_as_specified::tilemap_tiles_ui_image_sprite_and_instance_override_are_bindings
+follows materials and animation clips to the textures they bind	built_as_specified::follows_materials_and_animation_clips_to_the_textures_they_bind
+reads CRLF files, skips stripped documents, counts Terrain, and names a missing entry scene	built_as_specified::reads_crlf_files_skips_stripped_documents_counts_terrain_and_names_a_missing_entry_scene
+one CreatePrimitive call site beside referenced art is a disclosure; two are the world	built_as_specified::one_create_primitive_call_is_a_disclosure_two_are_the_world
+a WAV whose data size is 0 (streamed) runs to the end of the file	built_as_specified::a_wav_whose_data_size_is_0_runs_to_the_end_of_the_file
+a file that is not a readable image is neither art nor a placeholder (Codex 2026-09-11 N#5)	built_as_specified::a_file_that_is_not_a_readable_image_is_neither_art_nor_a_placeholder
+a header is not a file: declared chunks must fit in it (Codex 2026-09-11 O#9)	built_as_specified::a_header_is_not_a_file
+a sprite in a format this decoder does not read is not 'unreadable' (Codex 2026-09-11 O#9)	built_as_specified::a_sprite_in_a_format_this_decoder_does_not_read_is_not_unreadable
+placeholder grade is what the pixels say, not what the file weighs	built_as_specified::placeholder_grade_is_what_the_pixels_say
+refuses an IDAT that inflates far past what the header declares	built_as_specified::refuses_an_idat_that_inflates_far_past_what_the_header_declares
+# src/agents/autonomy/built-as-specified-async.test.ts
+gives the report the synchronous measurement gives	built_as_specified_async::gives_the_report_the_synchronous_measurement_gives
+gives the same truncation disclosures under a small walk budget	built_as_specified_async::gives_the_same_truncation_disclosures_under_a_small_walk_budget
+reports a missing Assets/ folder like the synchronous call	built_as_specified_async::reports_a_missing_assets_folder_like_the_synchronous_call
+serves the event loop while it walks and reads	built_as_specified_async::serves_the_event_loop_while_it_walks_and_reads
+# src/agents/autonomy/built-as-specified-png-fallback.test.ts
+really is the fallback that decides an interlaced PNG	built_as_specified_png_fallback::really_is_the_fallback_that_decides_an_interlaced_png
+calls a flat square and a flat disc placeholder-grade at ${size} px (deflate level ${level})	built_as_specified_png_fallback::calls_a_flat_square_and_a_flat_disc_placeholder_grade
+calls noise, a gradient and a shaded ball art at ${size} px (deflate level ${level})	built_as_specified_png_fallback::calls_noise_a_gradient_and_a_shaded_ball_art
+agrees with the pixel reader on the same pictures saved without interlacing	built_as_specified_png_fallback::agrees_with_the_pixel_reader_on_the_same_pictures_without_interlacing
+# src/agents/autonomy/asset-provenance.test.ts
+refuses a project whose models are all primitives, from both measurements	asset_provenance::refuses_a_project_whose_models_are_all_primitives_from_both_measurements
+accepts real models written over the primitives, under the same names	asset_provenance::accepts_real_models_written_over_the_primitives
+discloses one primitive among real models without refusing	asset_provenance::discloses_one_primitive_among_real_models_without_refusing
+accepts primitives a document asked for	asset_provenance::accepts_primitives_a_document_asked_for
+accepts primitives the design asked for: %s	asset_provenance::accepts_primitives_the_design_asked_for
+still refuses primitives the design did not ask for: %s	asset_provenance::still_refuses_primitives_the_design_did_not_ask_for
+reads the plural "flat colors" as a request for flat art	asset_provenance::reads_the_plural_flat_colors_as_a_request_for_flat_art
+leaves unused primitives in a sprite game to the disclosures	asset_provenance::leaves_unused_primitives_in_a_sprite_game_to_the_disclosures
+refuses primitives a shipped scene shows, however many sprites there are	asset_provenance::refuses_primitives_a_shipped_scene_shows_however_many_sprites
+is counted and disclosed, and refuses nothing	asset_provenance::synthesized_audio_is_counted_and_disclosed_and_refuses_nothing
+leaves the clip a valid WAV whose size header and duration agree	asset_provenance::leaves_the_clip_a_valid_wav_whose_size_header_and_duration_agree
+# src/agents/autonomy/gdd-media.test.ts
+counts AudioSource/Animator/Animation/ParticleSystem and which are bound	gdd_media::counts_audio_sources_animators_animations_particle_systems_and_which_are_bound
+refuses the strong audio case: the GDD asks, clips exist, no shipped scene reaches one	gdd_media::refuses_the_strong_audio_case
+a clip reachable through a config asset is not silent; animation and effects never refuse	gdd_media::a_clip_reachable_through_a_config_asset_is_not_silent
+a GDD that asks for audio with NO clip in the project is refused, not merely disclosed (Codex 2026-09-11 B#12)	gdd_media::a_gdd_that_asks_for_audio_with_no_clip_is_refused
+partial silence still asks for sound, and an unused clip does not revoke a real exemption (Codex 2026-09-11 D#28, D#29)	gdd_media::partial_silence_still_asks_for_sound_and_an_unused_clip_does_not_revoke_an_exemption
+an UNBOUND AudioSource does not make a silent delivery audible (Codex 2026-09-11 B#12)	gdd_media::an_unbound_audio_source_does_not_make_a_silent_delivery_audible
+procedural audio and a document that asks for silence are not a silent delivery (Codex 2026-09-11 C#17)	gdd_media::procedural_audio_and_a_document_that_asks_for_silence_are_not_a_silent_delivery
+a passing mention is not an ask: below the threshold nothing refuses	gdd_media::a_passing_mention_is_not_an_ask
+reads the cues the document states, and nothing from a document that only says 'audio'	gdd_media::reads_the_cues_the_document_states_and_nothing_from_one_that_only_says_audio
+one reachable clip does not satisfy six named cues	gdd_media::one_reachable_clip_does_not_satisfy_six_named_cues
+a document with no cue list keeps the old behaviour	gdd_media::a_document_with_no_cue_list_keeps_the_old_behaviour
+does not exempt a game whose document promises it stays playable without sound	gdd_media::does_not_exempt_a_game_that_promises_it_stays_playable_without_sound
+a document with an AUDIO SECTION is not asking for silence	gdd_media::a_document_with_an_audio_section_is_not_asking_for_silence
+still exempts a document that really does ask for silence	gdd_media::still_exempts_a_document_that_really_does_ask_for_silence
+a sound-accessibility sentence does not exempt; a plain denial still does	gdd_media::a_sound_accessibility_sentence_does_not_exempt_a_plain_denial_does
+'no <sound>-only <thing>' denies a kind of content, not sound	gdd_media::no_sound_only_thing_denies_a_kind_of_content
+a SHARED clip is not a missing cue (Codex 2026-09-12 U#F8)	gdd_media::a_shared_clip_is_not_a_missing_cue
 # src/agents/autonomy/batch-write-gate.test.ts
 reads a well-formed batch	batch_write_gate::reads_a_well_formed_batch
 trims a tool name so a padded one still matches the write list	batch_write_gate::trims_a_tool_name

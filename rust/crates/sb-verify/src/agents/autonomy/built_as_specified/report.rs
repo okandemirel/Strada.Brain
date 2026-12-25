@@ -1,5 +1,6 @@
 //! The measurement and its report.
 
+use crate::agents::autonomy::project_walk::io as fs_call;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -1393,10 +1394,7 @@ pub async fn assess_built_as_specified_async(
 ) -> Result<BuiltAsSpecifiedReport, JsError> {
     let assets_root = join(&[&project_root, "Assets"]);
     // `await fsp.access(assetsRoot)`.
-    if std::future::ready(std::fs::metadata(&assets_root))
-        .await
-        .is_err()
-    {
+    if fs_call(std::fs::metadata(&assets_root)).await.is_err() {
         // Nothing to walk; the synchronous call reports the missing folder.
         return assess_built_as_specified(&project_root, None, &opts);
     }
@@ -1451,7 +1449,7 @@ pub async fn assess_built_as_specified_async(
         if !png && !is_audio(&file) {
             continue;
         }
-        let Ok(bytes) = std::future::ready(std::fs::read(&file)).await else {
+        let Ok(bytes) = fs_call(std::fs::read(&file)).await else {
             if png {
                 io.png_grades.insert(file, PngGrade::Invalid);
             } else {

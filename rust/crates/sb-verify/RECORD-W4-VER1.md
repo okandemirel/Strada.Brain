@@ -42,6 +42,10 @@
 - `withRunDesignDoc` is `with_run_design_doc` (future) and `run_design_doc_scope` (function) over the
   `sb_rt` ambient value.
 - `realTarget` recurses in the original; here a loop climbs and then descends with one await a level.
+- `sb_rt` has no file I/O of its own. In the asynchronous measurement alone, each `fs/promises` call
+  does its work at the call and then takes one turn of the loop (`project_walk::io`), so timers and
+  other chains are served during the walk, as the original's test "serves the event loop while it walks
+  and reads" asks. Elsewhere (the judge) such a call is ready at once, as in the other ported crates.
 - A `return x || promise` in an async function (`isKept`) is one `start(...).await`.
 
 ## Await points (original / Rust)
@@ -69,6 +73,8 @@
 - `fixtures/sb-verify/W4-VER1/record.ts` records the original (Node 26.15.0) at its public surface into
   `cases.json`; `tests/replay.rs` replays it. Worlds record the order of the injected reader's calls.
 - Held-out: the same script under `SB_SEED` 9917, 55501 and 777, replayed with `SB_HELD_OUT`, all equal.
-- `fixtures/sb-verify/W4-VER1/ported-tests.txt` lists every case of the original's test files.
+- `fixtures/sb-verify/W4-VER1/ported-tests.txt` lists every case of the original's test files. Left: five
+  cases of `write-judge.test.ts` that call only `chat-work-store.ts` or `task-storage.ts` (W4-REC2).
+  Two cases that read a left-out field (W4-34) now assert the live count it was made from.
 - The worlds hold symbolic links, and the judge worlds run the system's `git`; only whether it holds a
   file's bytes reaches a result, never its text.
