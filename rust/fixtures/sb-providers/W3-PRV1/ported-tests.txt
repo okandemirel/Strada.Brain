@@ -6,7 +6,7 @@ A row without `::` names why there is none; a third column says what a counterpa
 one chat sends the same session id on every call, and two chats send different ones	chat_scope_test::one_chat_sends_the_same_session_id_on_every_call_and_two_chats_send_different_ones	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's
 the chat keeps its session on another account and after a restart, and the raw chat id is not sent	chat_scope_test::the_chat_keeps_its_session_on_another_account_and_the_raw_chat_id_is_not_sent	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's
 a call outside any chat keeps the provider's own id: stable per instance, different across instances	chat_scope_test::a_call_outside_any_chat_keeps_the_providers_own_id	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's; the id is the stand-in's
-the orchestrator's task scope names its chat to the provider, and a nested scope's chat wins inside it	chat_scope_test::the_task_scope_names_its_chat_and_a_nested_scopes_chat_wins_inside_it	partial: with_chat_scope stands for Orchestrator.withTaskExecutionContext (agents/orchestrator.ts)
+the orchestrator's task scope names its chat to the provider, and a nested scope's chat wins inside it	chat_scope_test::the_task_scope_names_its_chat_and_a_nested_scopes_chat_wins_inside_it	partial: a task context in ChatScopedStorage stands for Orchestrator.withTaskExecutionContext (agents/orchestrator.ts)
 
 # src/agents/providers/claude-subscription-auth.test.ts
 carry the OAuth beta header and only the bearer credential	left: claude.ts, a later unit

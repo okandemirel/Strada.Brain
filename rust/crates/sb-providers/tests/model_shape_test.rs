@@ -97,13 +97,18 @@ fn raises_none_of_a_seats_measured_limits_and_leaves_an_unlisted_model_alone() {
 
 #[test]
 fn gives_a_model_with_a_guessed_cap_its_stated_output_cap() {
-    let provider = built("seed-claude-next", true);
+    let provider = Rc::new(CapabilityCell::new(ProviderCapabilities {
+        max_tokens: 8_192.0,
+        context_window: Some(200_000.0),
+        ..ProviderCapabilities::default()
+    }));
+    overlay_model_shape(&provider, "claude", "seed-claude-next", true).unwrap();
     assert_eq!(provider.read().unwrap().max_tokens, 8_192.0);
     let remove = boot();
     let after = provider.read().unwrap();
     assert_eq!(
         (after.max_tokens, after.context_window),
-        (64_000.0, Some(128_000.0))
+        (64_000.0, Some(200_000.0))
     );
     remove();
 }

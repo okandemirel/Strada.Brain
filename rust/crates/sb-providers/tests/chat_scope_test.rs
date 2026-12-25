@@ -1,9 +1,10 @@
 //! `src/agents/providers/chat-scope.test.ts`. The provider that sends the header (opencode.ts)
-//! and the orchestrator's task scope are later units': a stand-in reads the chat when it is
-//! asked, as that provider does, and the task scope is `with_chat_scope`.
+//! and the orchestrator are later units': a stand-in reads the chat when it is asked, as that
+//! provider does, and a task context stands for the orchestrator's in its `ChatScopedStorage`.
 #![allow(clippy::unwrap_used, clippy::string_slice, clippy::disallowed_methods)]
 
 use std::cell::Cell;
+use std::rc::Rc;
 
 use sb_providers::agents::providers::chat_scope::*;
 use sb_rt::{run, start, yield_now};
@@ -65,27 +66,40 @@ fn a_call_outside_any_chat_keeps_the_providers_own_id() {
     assert_ne!(other, outside);
 }
 
+struct Task {
+    chat: &'static str,
+}
+
+impl ChatContext for Task {
+    fn chat_id(&self) -> &str {
+        self.chat
+    }
+}
+
 #[test]
 fn the_task_scope_names_its_chat_and_a_nested_scopes_chat_wins_inside_it() {
     let sent = run(async {
-        with_chat_scope("chat-a", || {
-            start(async {
-                let provider = std::rc::Rc::new(Provider::new());
-                let mut sent = vec![provider.ask()];
-                yield_now().await;
-                let inner = provider.clone();
-                let nested = with_chat_scope("chat-b", || {
-                    start(async move {
-                        yield_now().await;
-                        inner.ask()
-                    })
-                });
-                sent.push(nested.await);
-                sent.push(provider.ask());
-                sent
+        let scope = Rc::new(ChatScopedStorage::<Task>::new());
+        let outer = scope.clone();
+        scope
+            .run(Task { chat: "chat-a" }, || {
+                start(async move {
+                    let provider = Rc::new(Provider::new());
+                    let mut sent = vec![provider.ask()];
+                    yield_now().await;
+                    let inner = provider.clone();
+                    let nested = outer.run(Task { chat: "chat-b" }, || {
+                        start(async move {
+                            yield_now().await;
+                            inner.ask()
+                        })
+                    });
+                    sent.push(nested.await);
+                    sent.push(provider.ask());
+                    sent
+                })
             })
-        })
-        .await
+            .await
     });
     let ids = ["chat-a", "chat-b", "chat-a"].map(chat_session_id);
     assert_eq!(sent.unwrap(), ids);
