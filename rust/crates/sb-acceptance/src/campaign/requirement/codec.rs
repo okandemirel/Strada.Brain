@@ -4,8 +4,8 @@
 use sb_js::number::{number_to_string, to_number};
 use sb_js::{JsError, JsString, trim_units};
 
-/// One requirement's identity. Its text may end in half a surrogate pair: the audit cuts what a
-/// model wrote at a length. The other fields are minted here or by git.
+/// One requirement's identity. Its text comes from outside and may hold half a
+/// surrogate pair. The other fields are minted here or by git.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RequirementIdentity {
     /// `req-<ordinal>-<wording fingerprint>`: the requirement as worded.

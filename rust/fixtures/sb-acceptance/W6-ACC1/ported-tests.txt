@@ -227,7 +227,7 @@ says why it is unknown rather than inventing one	how_to_run::says_why_it_is_unkn
 names the file as Unity writes it on Windows too, not with backslashes	how_to_run::names_the_file_as_unity_writes_it_on_windows_too_not_with_backslashes
 writes only measured facts, each attributed to what measured it	how_to_run::writes_only_measured_facts_each_attributed_to_what_measured_it
 says Unknown, with the reason, for every field nothing measured	how_to_run::says_unknown_with_the_reason_for_every_field_nothing_measured
-states no Build Settings fact when no entry scene was named (audit campaign#6)	how_to_run::states_no_build_settings_fact_when_no_entry_scene_was_named_audit_campaign_6
+states no Build Settings fact when no entry scene was named (audit campaign#6)	how_to_run::states_no_build_settings_fact_when_no_entry_scene_was_named_audit_campaign_6; measuring the three scenes with scene-hygiene.ts is left (W6-ACC5)
 does not claim the suite is the whole suite when the green was filtered	how_to_run::does_not_claim_the_suite_is_the_whole_suite_when_the_green_was_filtered
 does not invent a test platform the verdict never named	how_to_run::does_not_invent_a_test_platform_the_verdict_never_named
 owns ONE suite command, and reads the platform off the verdict rather than guessing	how_to_run::owns_one_suite_command_and_reads_the_platform_off_the_verdict_rather_than_guessing

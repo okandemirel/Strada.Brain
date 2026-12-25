@@ -72,13 +72,13 @@ Where the shape differs, with the same behaviour:
 None in the original file, none in the port: no await points.
 
 ### As the original has it, and differences of shape
-- `stemWord` looks words up in a plain object, so `constructor` (and, called directly, the other inherited
-  members) answers with a function; the port answers with that function's text, which is what the fingerprint
-  joins and hashes.
-- `/[^s]s$/u` does not match behind an astral character in V8; the port matches that (found by held-out cases).
-- Requirement texts are `JsString`: the audit cuts what a model wrote at 300 units, and JSON may hold half a
-  pair. The fingerprints, `normalize_wording`, `content_tokens` and `measured_content` take `&str`: half a pair
-  and U+FFFD give them the same answer. The fields of the identity tail are minted here and stay `String`.
+- `stem_word` answers a word that names a member of `Object.prototype` with that member's text, as the
+  recorded cases have it.
+- `/[^s]s$/u` is matched as V8 matches it behind an astral character.
+- Requirement texts are `JsString`: text from outside may hold half a surrogate pair. The fingerprints,
+  `normalize_wording`, `content_tokens` and `measured_content` take `&str`: half a pair and U+FFFD give the
+  same hashes and words, and their callers (this file, `requirement-rows.ts`, `campaign-planner.ts`) only
+  hash the text or split it into words. The fields of the identity tail are minted here and stay `String`.
 - Regex failures (backtracking) come back as `Result<_, JsError>`.
 - `ReconcileInput.previous` / `proven` default to empty instead of being optional; `identifyRequirements`
   returns the struct `Identified`.
@@ -125,7 +125,7 @@ and need no `.git` above the temporary folder.
 Read: every original against its port, line by line. Compared by running both, Node 26.15.0:
 
 - A generator of the checker's own (not the writers' scripts): strings drawn from the patterns' own
-  sources, documents put together from bounds in five languages, half surrogate pairs, unusual
+  sources, documents put together from bounds in four languages, half surrogate pairs, unusual
   whitespace, Turkish casing, `constructor` and `__proto__`, records with raw half pairs and with
   bytes put in or taken out. About 750,000 cases over several seeds, and the writers' scripts with
   a new seed.
@@ -134,7 +134,9 @@ Read: every original against its port, line by line. Compared by running both, N
 - Records nested 400,000 deep, and texts of 60,000 equal characters.
 - `ported-tests.txt` against every `it` of the twelve test files, by title and by body.
 - The two things left out: `isCosmeticRewording` has no caller outside the two test files;
-  `reconcileDeferred` is declared in `types.ts` and read nowhere, and a tail with unknown keys reads.
+  `reconcileDeferred` is a field of the stored milestone row, declared in `types.ts` and read by no
+  code. No type or reader of that row is in this unit, so reading rows that carry the key is for the
+  unit that ports the campaign storage.
 
 `check.ts` writes `check.json` (seed 7207, 1,648 cases), a small part of the above; each of the three
 replay tests reads its share.

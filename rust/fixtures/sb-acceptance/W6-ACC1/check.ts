@@ -1,6 +1,6 @@
 // The independent check of the port: held-out inputs with halves of surrogate pairs in every
 // text that comes from outside, the whole of Unicode's compatibility forms, and documents put
-// together from bounds in five languages. SB_SEED draws other inputs. The first letter of a
+// together from bounds in four languages. SB_SEED draws other inputs. The first letter of a
 // case's name is the replay test that reads it.
 import { DURATION_LABEL_RE, assessNumericClaims, bootClauseAsksBeyondServices, claimsRefusal, describeClaims, documentRequiresAnOutcome, extractActionBudget, extractNumericClaims, extractSessionAllowanceSeconds, finishedSessionIndices, isMandatoryFloor, sessionsSharedContent } from "../../../../src/campaign/gdd-claims.js";
 import { asksForMobile, gddPlatform, opensWithPlatformName, refusedTargets } from "../../../../src/campaign/gdd-platform.js";
@@ -77,9 +77,8 @@ for (let i = 0; i < 100; i++) {
     });
   });
   const line = bent(`${pick(["", "# ", "## 3.2 ", "3.2 ", "  1.2.3. ", "###\t"])}${pick(["Orchard Map", "İntro", "Credits", "𝒳yz Ab", "must have a shop"])}`, 2);
-  // The key's own text is a comparison key: a half pair in it is shown as U+FFFD.
   record.case(`a-heading-${i}`, "heading", [line], () => present({
-    parsed: parseHeadingLine(line) ?? undefined, normal: normalizeHeading(line).toWellFormed(), trivial: TRIVIAL_HEADING_RE.test(normalizeHeading(line)),
+    parsed: parseHeadingLine(line) ?? undefined, normal: normalizeHeading(line), trivial: TRIVIAL_HEADING_RE.test(normalizeHeading(line)),
     demand: WORK_DEMAND_RE.test(line), label: DURATION_LABEL_RE.test(line),
   }));
 
@@ -101,6 +100,7 @@ for (let i = 0; i < 100; i++) {
 }
 
 // ---- requirements (b) ----------------------------------------------------------------------------
+// The wording is only hashed and split into words, so half a pair in it is shown as U+FFFD.
 const read = (text: string) => ({
   normal: normalizeWording(text).toWellFormed(), tokens: contentTokens(text).map(String), wording: wordingFingerprint(text),
   content: contentFingerprint(text), subject: subjectFingerprint(text) ?? null, shown: requirementText(text),

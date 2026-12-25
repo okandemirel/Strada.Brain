@@ -182,16 +182,16 @@ fn round_trips_the_identity_through_the_persisted_string() {
     assert!(encoded.to_string_lossy().contains(SHA1));
 }
 
-/// The audit cuts what a model wrote at 300 units, which can leave half a surrogate pair.
+/// Text from outside may hold half a surrogate pair.
 #[test]
-fn keeps_half_a_surrogate_pair_at_the_end_of_a_cut_requirement() {
-    let cut = JsString::from(format!("{}😀 more", "x".repeat(299))).slice(0, Some(300));
+fn keeps_half_a_surrogate_pair_of_a_requirement() {
+    let text = JsString::from(format!("{}😀 more", "x".repeat(299))).slice(0, Some(300));
     let got = identify(ReconcileInput {
-        texts: vec![cut.clone()],
+        texts: vec![text.clone()],
         ..ReconcileInput::default()
     });
     assert_eq!(got.encoded[0].units()[299], 0xd83d);
-    assert_eq!(requirement_text(&got.encoded[0]).unwrap(), cut);
+    assert_eq!(requirement_text(&got.encoded[0]).unwrap(), text);
     let read = decode_requirement(&got.encoded[0]).unwrap();
     assert_eq!(read.identity, Some(got.result.identities[0].clone()));
 }
