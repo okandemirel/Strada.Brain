@@ -17,7 +17,8 @@
 | `src/learning/learning-metrics.ts` | 86 | `learning/learning_metrics.rs` |
 | `src/learning/trajectory-replay-match.ts` | 64 | `learning/trajectory_replay_match.rs` |
 
-Shared helpers of this unit: `re.rs` (regular expressions over UTF-16), `store_error.rs`, `transaction.rs`.
+Shared helpers of this unit: `re.rs` (regular expressions over UTF-16), `store_error.rs`, `transaction.rs`,
+`stored.rs` (what JavaScript makes of a stored value of another type).
 `Cargo.toml` of this crate gained `sb-values` and `sb-verify`. No lower crate was changed. The crate is not
 wired into the binary.
 
@@ -43,8 +44,8 @@ Fixtures are in `rust/fixtures/sb-records/W4-REC2/`, recorded with Node 26.15.0.
 
 | Fixture | Recorder | Cases | Test |
 |---|---|---|---|
-| `tasks.json` | `record-tasks.ts` | 47 sessions: task storage and chat work | `tests/tasks_replay.rs` |
-| `metrics.json` | `record-metrics.ts` | 30 sessions: storage and recorder | `tests/metrics_replay.rs` |
+| `tasks.json` | `record-tasks.ts` | 48 sessions: task storage and chat work | `tests/tasks_replay.rs` |
+| `metrics.json` | `record-metrics.ts` | 31 sessions: storage and recorder | `tests/metrics_replay.rs` |
 | `pure.json` | `record-pure.ts` | 1587: test verdict, durations, types, learning | `tests/pure_replay.rs` |
 | `legacy-*.db` | `record-legacy.ts` | old schemas, written by Node | the two store replays |
 | (live) | `driver.ts` | Node reads and writes what the port wrote | `tests/rec2_interop.rs` |
@@ -62,8 +63,11 @@ Listed by name in `rust/fixtures/sb-records/W4-REC2/ported-tests.txt`.
 - `userContent` and attachments are closed types: stored JSON that does not fit gives no `userContent`,
   an attachment of an unknown type is read as a file, a missing name as the empty string.
 - `TaskType` is closed, so a type the original would refuse with the table's CHECK error cannot be passed.
-- A column holding a value of the wrong type is read as `0` or the empty string; text columns that are
-  not well-formed UTF-16 are read lossily.
+- A column holding a value of the wrong type is read as `0` or the empty string, or as absent where the
+  field is optional; text that is not well-formed UTF-16 is read lossily where the field is a `String`.
+  JSON in a blob is parsed as the original parses it, and `chat_task_use.yes` counts when it is truthy.
+- Stored JSON no version ever wrote: attachment data that is an object with a `length` gives no
+  attachments, and a `length` that is no number in `chat_task_use.paths` counts as `NaN`.
 - Chat work: `read` gives the typed ledger only, and writing it back changes only the changed fields, so
   stored keys the type does not name stay. The kind of a trust row is a string.
 - `instinct_ids` of a metric is a JSON value, as stored.
@@ -73,6 +77,43 @@ Listed by name in `rust/fixtures/sb-records/W4-REC2/ported-tests.txt`.
   about that function under Not done applies here too.
 
 ## Independent check
+
+Done by a second agent that did not write the port. The originals and the port were read side by side,
+and recorders of its own, kept out of the repository, were run against the original and replayed here,
+every step compared and not only the first difference.
+
+Inputs the unit's recorders do not generate:
+
+- Task and chat-work store, 20 sessions: NaN, both infinities, negative zero, fractions and numbers
+  past 2^53 as times, limits, cutoffs and sizes; every column but `id` and `status` holding a blob,
+  a word, a number, an empty string or NULL; NULL and empty ids; names with NUL, lone surrogates, a byte
+  order mark and SQL signs; odd JSON in every JSON column; 400 random base64 texts; 13 old or partial
+  schemas (other letter case, a view, untyped columns, missing keys, old chat tables); every method
+  after `close`; `initialize` twice.
+- Metrics store and recorder, 16 sessions: the same numbers and column types, odd clocks, instinct
+  lists of every JSON shape, ties, and 11 old or partial schemas.
+- Pure functions, 16,142 cases: test output put together from fragments with every kind of line end
+  and space, letters that fold to ASCII, surrogates at the cut points and texts of up to 20,000
+  units; durations at the safe-integer edge; replay matches with NaN, infinite and negative options.
+- By hand, both stores on twelve paths (a file or a dangling link as folder, a folder as database, a
+  file that is no database, `:memory:`, the empty path) and on a database another connection holds.
+
+The pure functions, the paths and the locked database gave no difference. The numbers gave one, not of
+this unit: under a clock that is NaN the original's logger throws on a failed write, and `sb-log` does not.
+The schemas gave one: a column in other letter case is absent in the original and `0` here.
+
+Found and repaired, each held by the sessions `other column types` (tasks) and `ids in a blob`
+(metrics), which fail without the repair:
+
+- JSON kept in a blob (the three JSON columns of a task, a chat ledger, the paths of a use, the instinct
+  ids of a metric) was read as absent or empty; the original parses its text. For a ledger, `update`
+  then wrote over what was stored.
+- An attachment whose stored data is no string lost only its data. The original drops the whole list for
+  a number, `true` or a plain object, and reads the bytes of a list or a written-out `Buffer`.
+- A `yes` that is no number counted as an approval by trust; the original takes any truthy value as a yes.
+
+What still differs comes from the closed and `String` types and is listed under "Where the port is shaped
+differently". Nothing was found left out, and no code that nothing needs.
 
 ## Not done
 
