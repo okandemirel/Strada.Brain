@@ -67,7 +67,7 @@ fn delegation_types(raw: &str) -> Result<Vec<DelegationTypeConfig>, ConfigError>
                     .unwrap_or(ModelTier::Standard),
                 timeout_ms: number("timeoutMs"),
                 max_iterations: number("maxIterations"),
-                system_prompt: entry.get("systemPrompt").and_then(Value::as_str).cloned(),
+                system_prompt: text("systemPrompt"),
             }
         })
         .collect())

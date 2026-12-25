@@ -19,8 +19,8 @@
 `undefined` members included.
 
 Outside the unit's own files: `src/lib.rs` gained `pub mod config;`, `Cargo.toml` gained
-`sb-contracts` and `thiserror`. In the lower crates, `sb_js::date::host_zone` gives the zone of a `TZ` that
-the `.env` set, and `DelegationTypeConfig::system_prompt` (`sb-contracts`) is a `JsString`.
+`sb-contracts` and `thiserror`.
+One addition to a lower crate: `sb_js::date::host_zone` gives the zone of a `TZ` that the `.env` set.
 
 ## Left out or folded
 
@@ -56,6 +56,9 @@ The cache is one per thread (`ConfigCache`, behind `load_config` and its neighbo
 
 ## Where the types differ from the original
 
+- `DelegationTypeConfig` (`sb-contracts`) holds `String`: a lone surrogate written as an escape
+  in `DELEGATION_TYPES` becomes U+FFFD. Carrying it would change a lower crate's type, which is
+  not an addition.
 - `STRADA_CONFIDENCE_WEIGHTS` holding an object whose `length` cannot become a number: the
   original's `TypeError` is here an invalid configuration. Both refuse to load.
 - Where the runtime knows no time zone, the zone is `""` and the dump writes `undefined`.
@@ -68,7 +71,8 @@ The cache is one per thread (`ConfigCache`, behind `load_config` and its neighbo
   `validateConfig` on records of its own, and the small functions; then paths through links, odd text in JSON and in one setting of each
   kind, and the `.env` as a process of its own reads it. This is the boot matrix.
 - Held out: the same script with `SB_SEED=7` and `SB_SEED=991234`, both recorded after the
-  port was written. All cases equal (`SB_CASES=<file> cargo test -p sb-config --test config_replay`).
+  port was written, and `SB_SEED=31337` and `5550001` after the check's repairs. All cases equal
+  (`SB_CASES=<file> cargo test -p sb-config --test config_replay`).
 - `rust/fixtures/sb-config/W2-CFG1/ported-tests.txt` lists every test by name. Left there: the
   five listener cases of `bind-host.test.ts`, whose servers a later wave ports. Dropped: the two
   A3 cases.

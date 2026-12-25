@@ -1,8 +1,6 @@
 //! `config/subsystem-config-types.ts`: the shapes of the Config sections whose subsystems sit
 //! above config. Types only.
 
-use sb_js::JsString;
-
 use crate::str_union::str_union;
 
 str_union!(ModelTier {
@@ -32,7 +30,7 @@ pub struct DelegationTypeConfig {
     pub tier: ModelTier,
     pub timeout_ms: f64,
     pub max_iterations: f64,
-    pub system_prompt: Option<JsString>,
+    pub system_prompt: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

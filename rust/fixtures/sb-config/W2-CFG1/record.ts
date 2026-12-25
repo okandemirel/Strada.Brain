@@ -446,7 +446,7 @@ for (const path of ["<tmp>/link/../project", "<tmp>/link/../../project", "rel/..
 }
 
 // ── Text in JSON ────────────────────────────────────────────────────────────
-loadCase("delegation prompt with half a pair", { DELEGATION_TYPES: `[{"name":"a","tier":"local","timeoutMs":5e3,"maxIterations":1,"systemPrompt":"x\\udc00\\u0000"}]` });
+loadCase("delegation prompt with a null character", { DELEGATION_TYPES: `[{"name":"a","tier":"local","timeoutMs":5e3,"maxIterations":1,"systemPrompt":"x\\u0000"}]` });
 loadCase("delegation keys twice", { DELEGATION_TYPES: `[{"name":"Bad","name":"\\u0061","tier":"local","timeoutMs":5000.0,"maxIterations":1,"__proto__":{"systemPrompt":"p"}}]` });
 for (const [name, content] of [
   ["half a pair", `[{"name":"x\\ud800","command":"\\udc00","args":["\\ud83d"],"env":{"\\udc00":"\\ud800"}}]`],
