@@ -1,0 +1,129 @@
+//! Seed a temp-copy lease: the tree as `cpSync` with the seed filter would copy it, timestamps
+//! preserved and links copied as links.
+
+use std::fs::{self, File, FileTimes};
+use std::os::unix::fs::MetadataExt as _;
+use std::rc::Rc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use sb_js::dir::read_dir_sorted;
+use sb_js::path;
+use sb_rt::start;
+
+use super::super::super::lease_seed_revision::read_head;
+use super::super::manager::Inner;
+use super::map_with_concurrency;
+use crate::error::Result;
+use crate::fsx;
+
+/// What `utimes` writes for the `Date` a stat holds: the milliseconds rounded as `Math.round`
+/// does, taken back apart from a double of seconds.
+pub(super) fn date_time(seconds: i64, nanoseconds: i64) -> SystemTime {
+    let ms = seconds as f64 * 1e3 + nanoseconds as f64 / 1e6;
+    let time = (ms + 0.5).floor() / 1000.0;
+    let mut whole = time.trunc() as i64;
+    let mut nanos = ((time - time.trunc()) * 1e9) as i64;
+    if nanos < 0 {
+        nanos += 1_000_000_000;
+        whole -= 1;
+    }
+    let second = Duration::from_secs(whole.unsigned_abs());
+    let at = if whole < 0 {
+        UNIX_EPOCH - second
+    } else {
+        UNIX_EPOCH + second
+    };
+    at + Duration::from_nanos(nanos.unsigned_abs())
+}
+
+fn set_times(target: &str, stats: &fs::Metadata) -> Result<()> {
+    let times = FileTimes::new()
+        .set_accessed(date_time(stats.atime(), stats.atime_nsec()))
+        .set_modified(date_time(stats.mtime(), stats.mtime_nsec()));
+    File::open(target)
+        .and_then(|file| file.set_times(times))
+        .map_err(|e| fsx::error(&e, "utime", target))?;
+    Ok(())
+}
+
+pub(in super::super) async fn create_temp_copy(
+    inner: Rc<Inner>,
+    source_root: String,
+    workspace_path: String,
+) -> Result<Option<String>> {
+    // Before the first byte is copied.
+    let head = start(read_head(inner.command_runner.clone(), source_root.clone())).await;
+    fsx::io(fsx::make_dirs_async(&path::dirname(&workspace_path))).await?;
+    start(copy_tree(
+        inner,
+        source_root.clone(),
+        source_root,
+        workspace_path,
+    ))
+    .await?;
+    Ok(head)
+}
+
+/// The recursive half: entries the seed filter rejects are skipped with their whole subtree.
+fn copy_tree(
+    inner: Rc<Inner>,
+    source_root: String,
+    source: String,
+    target: String,
+) -> std::pin::Pin<Box<dyn Future<Output = Result<()>>>> {
+    Box::pin(async move {
+        // The root is followed: a project reached through a symlink is not copied as a link.
+        let stats = if source == source_root {
+            fsx::io(fs::metadata(&source))
+                .await
+                .map_err(|e| fsx::error(&e, "stat", &source))?
+        } else {
+            fsx::io(fs::symlink_metadata(&source))
+                .await
+                .map_err(|e| fsx::error(&e, "lstat", &source))?
+        };
+
+        if stats.is_dir() {
+            fsx::io(fsx::make_dirs_async(&target)).await?;
+            let entries = fsx::io(read_dir_sorted(&source))
+                .await
+                .map_err(|e| fsx::error(&e, "scandir", &source))?;
+            let kept: Vec<String> = entries
+                .into_iter()
+                .map(|entry| entry.name)
+                .filter(|name| inner.should_copy_entry(&source_root, &path::join(&[&source, name])))
+                .collect();
+            let count = kept.len();
+            let worker = move |index: usize| {
+                let (inner, root) = (inner.clone(), source_root.clone());
+                let name = kept.get(index).cloned().unwrap_or_default();
+                let from = path::join(&[&source, &name]);
+                let to = path::join(&[&target, &name]);
+                start(copy_tree(inner, root, from, to))
+            };
+            // `await mapWithConcurrency(kept, ..)`.
+            return start(map_with_concurrency(count, Rc::new(worker))).await;
+        }
+
+        if stats.file_type().is_symlink() {
+            let link = fsx::io(fs::read_link(&source))
+                .await
+                .map_err(|e| fsx::error(&e, "readlink", &source))?;
+            fsx::io(fsx::remove_file(&target)).await?;
+            let link = link.to_string_lossy().into_owned();
+            fsx::io(std::os::unix::fs::symlink(&link, &target))
+                .await
+                .map_err(|e| fsx::error2(&e, "symlink", &link, &target))?;
+            return Ok(());
+        }
+
+        // Sockets, FIFOs and devices are not project content.
+        if !stats.is_file() {
+            return Ok(());
+        }
+
+        fsx::io(fsx::copy_file(&source, &target)).await?;
+        // The seed snapshot compares mtimes.
+        fsx::io(set_times(&target, &stats)).await
+    })
+}
