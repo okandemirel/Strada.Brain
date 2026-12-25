@@ -187,8 +187,7 @@ fn journal(input: &Value) -> Result<Value, JsError> {
                 "reflect" => journal
                     .record_reflection(&string(step, "decision"), opt_text(step, "text").as_ref()),
                 "verifier" => {
-                    journal
-                        .record_verifier_result(&verifier_result(step.get("result").unwrap()))?;
+                    journal.record_verifier_result(&verifier_result(step.get("result").unwrap()));
                 }
                 "outcome" => journal.record_phase_outcome(
                     &string(step, "phase"),

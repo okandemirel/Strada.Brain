@@ -56,8 +56,7 @@ fn builds_replanning_context_from_failed_approaches_and_verifier_memory() {
             "replan",
             "The current path inspected the file but did not verify the live failing behavior.",
             "[VERIFIER PIPELINE: REPLAN REQUIRED]\n\nRequired actions:\n- Reproduce the failing Unity path.\n- Compare the serialized asset against runtime behavior.",
-        ))
-        .unwrap();
+        ));
     journal.begin_replan(
         &state,
         &js("Verifier requested a new approach around the concrete Unity failure path."),
@@ -81,13 +80,11 @@ fn builds_replanning_context_from_failed_approaches_and_verifier_memory() {
 #[test]
 fn seeds_from_a_previous_snapshot_preserving_insights_and_verifier_summary() {
     let mut original = ExecutionJournal::new(&js("original task"));
-    original
-        .record_verifier_result(&verdict(
-            "replan",
-            "Config uses Zod validation",
-            "[VERIFIER PIPELINE: REPLAN REQUIRED]",
-        ))
-        .unwrap();
+    original.record_verifier_result(&verdict(
+        "replan",
+        "Config uses Zod validation",
+        "[VERIFIER PIPELINE: REPLAN REQUIRED]",
+    ));
     let insight = js("Verifier pipeline: Config uses Zod validation");
     let snapshot = original.snapshot();
     assert!(snapshot.learned_insights.contains(&insight));
@@ -110,13 +107,11 @@ fn seeds_from_a_previous_snapshot_preserving_insights_and_verifier_summary() {
 fn exports_a_compact_snapshot_for_persistent_execution_memory() {
     let mut journal = ExecutionJournal::new(&js("Investigate the broken Unity level import"));
     journal.attach_project_world_context(&js(WORLD), &js(FINGERPRINT));
-    journal
-        .record_verifier_result(&verdict(
-            "continue",
-            "Need to inspect the serialized asset and live runtime behavior together.",
-            "[VERIFIER PIPELINE: CONTINUE REQUIRED]",
-        ))
-        .unwrap();
+    journal.record_verifier_result(&verdict(
+        "continue",
+        "Need to inspect the serialized asset and live runtime behavior together.",
+        "[VERIFIER PIPELINE: CONTINUE REQUIRED]",
+    ));
 
     let snapshot = journal.snapshot();
     let summary = snapshot.verifier_summary.unwrap().to_string_lossy();

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use sb_contracts::agent_core::routing::routing_types::PhaseOutcomeStatus;
 use sb_contracts::agents::agent_state::{AgentPhase, AgentState, StepResult};
 use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
-use sb_js::{JsError, JsString};
+use sb_js::JsString;
 
 use super::loop_recovery_review::{LoopRecoveryBrief, LoopRecoveryDecisionKind};
 use super::review_text::{collapse_spaces, join, join_filled, js, trim, trim_end};
@@ -192,10 +192,7 @@ impl ExecutionJournal {
         self.push_entry(EntryKind::Reflection, js!(decision, ": ", details));
     }
 
-    pub fn record_verifier_result(
-        &mut self,
-        result: &VerifierPipelineResult,
-    ) -> Result<(), JsError> {
+    pub fn record_verifier_result(&mut self, result: &VerifierPipelineResult) {
         let summary = JsString::from(result.summary.as_str());
         self.last_verifier_summary = Some(summary.clone());
         self.last_required_actions = extract_required_actions(result.gate.as_ref());
@@ -210,7 +207,6 @@ impl ExecutionJournal {
         }
         let decision = sb_js::to_upper_case(result.decision.as_str());
         self.push_entry(EntryKind::Verifier, js!(decision, ": ", summary));
-        Ok(())
     }
 
     pub fn record_phase_outcome(

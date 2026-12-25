@@ -98,7 +98,8 @@ impl ErrorRecoveryEngine {
         }
     }
 
-    /// Wait for the learning work `analyze` started.
+    /// Wait for the learning work `analyze` started. Left out of the product: only tests wait.
+    #[cfg(any(test, feature = "test-hooks"))]
     pub async fn flush_learning(&self) {
         let work = self.learning_work.borrow().clone();
         work.await;
@@ -123,7 +124,9 @@ impl ErrorRecoveryEngine {
         exposures::enabled_hooks(&self.state).is_some()
     }
 
-    /// Record a successful resolution for learning.
+    /// Record a resolution for learning. Left out of the product: only tests report one from
+    /// outside, `analyze` reports what it observes.
+    #[cfg(any(test, feature = "test-hooks"))]
     pub async fn record_resolution(&self, report: ResolutionReport) -> Result<(), AppError> {
         exposures::record_resolution(Rc::clone(&self.state), report).await
     }
