@@ -351,4 +351,24 @@ for (let i = 0; i < 4; i++) {
   const steps = scenario(i, false);
   call("norepo", [steps], () => runScenario(steps));
 }
+
+// ---- nesting far past what any stack takes -----------------------------------------------------
+{
+  const deep = '$"{'.repeat(10000);
+  const r = { rid: "req-001-abcdef", text: "Win.", kind: "rule" as const, span: { start: 0, end: 1 } };
+  const n = { ...r, kind: "constant" as const, bounds: { kind: "exact" as const, value: 1, tolerance: 0 } };
+  call("unrooted", [deep, {}], () => A.unrootedNames(deep, {}));
+  call("lint", [r, { rid: r.rid, body: deep }], () => A.lintAcceptanceBody(asRow(r as never), { rid: r.rid, body: deep }));
+  call("render", ["m1", [{ row: n, check: { rid: n.rid, observe: deep } }]], () => A.renderAcceptanceFile("m1", [{ row: asRow(n as never), check: { rid: n.rid, observe: deep } }]));
+  const base: Step[] = [put("p/Assets/G/G.asmdef", JSON.stringify({ name: "Game.G" })), put("p/Assets/G/Deep.cs", deep)];
+  for (const last of [
+    { op: "scan", root: "p" },
+    { op: "digest", root: "p", tokens: [], cap: null },
+    { op: "restore", root: "p", sources: [], mode: "committed", harness: { asmdef: "{}" } },
+    { op: "materialize", root: "p", sources: [], mode: "ephemeral", harness: { asmdef: "{}" } },
+  ] as Step[]) {
+    const steps = [...base, last];
+    call("tree", [steps], () => runScenario(steps));
+  }
+}
 record.write();

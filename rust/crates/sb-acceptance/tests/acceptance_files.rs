@@ -54,7 +54,7 @@ fn source_of(rendered: &RenderedAcceptanceFile) -> String {
 fn usings(source: &str) -> Vec<&str> {
     source
         .split('\n')
-        .filter(|l| l.trim_start().starts_with("using "))
+        .filter(|l| matches(l, r"^\s*using\b"))
         .collect()
 }
 
@@ -533,7 +533,7 @@ fn rejects_a_body_that_escapes_its_method_or_does_not_assert_at_all() {
     );
     let none = lint("yield return Frames(3);");
     assert!(!none.ok);
-    assert!(matches(&none.problems.join("\n"), "[Aa]ssert"));
+    assert!(matches_any_case(&none.problems.join("\n"), "assert"));
 }
 
 #[test]

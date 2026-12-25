@@ -65,7 +65,14 @@ pub fn constant_row() -> RequirementRow {
         rid: "req-012-0123456789ab".to_owned(),
         text: "Coyote time is 0.14–0.22 s.".into(),
         kind: RequirementKind::Range,
-        bounds: Some(range(Some(0.14), Some(0.22), false)),
+        bounds: Some(RequirementBounds::Range {
+            lo: Some(0.14),
+            hi: Some(0.22),
+            lo_exclusive: None,
+            hi_exclusive: None,
+            unit: Some("s".into()),
+            hi_first: false,
+        }),
         span: RowSpan {
             start: 300.0,
             end: 330.0,
@@ -130,6 +137,11 @@ pub fn stamped_like(body: &str) -> String {
 /// `/pattern/.test(text)`.
 pub fn matches(text: &str, pattern: &str) -> bool {
     sb_js::Regex::new(pattern, "").unwrap().test(text).unwrap()
+}
+
+/// `/pattern/i.test(text)`.
+pub fn matches_any_case(text: &str, pattern: &str) -> bool {
+    sb_js::Regex::new(pattern, "i").unwrap().test(text).unwrap()
 }
 
 pub fn replace_all(text: &str, pattern: &str, flags: &str, with: &str) -> String {

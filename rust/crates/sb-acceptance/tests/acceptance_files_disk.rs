@@ -190,6 +190,8 @@ fn meta_guids_are_the_same_on_every_machine_and_every_write() {
         .take(32)
         .collect();
     assert_eq!(acceptance_guid(&path), hashed);
+    let (once, again) = (acceptance_guid(&path), acceptance_guid(&path));
+    assert_eq!(once, again);
     assert_ne!(
         acceptance_guid(&path),
         acceptance_guid(&format!("{ACCEPTANCE_DIR}/Acceptance_M1.cs"))
@@ -865,8 +867,8 @@ fn falls_back_to_event_system_pointer_events_when_only_the_old_input_manager_is_
 fn says_when_no_input_can_be_injected_at_all() {
     let found = detected(r#"{"dependencies":{}}"#, None);
     assert_eq!(found.route, InputRoute::None);
-    assert!(matches(
+    assert!(matches_any_case(
         &harness_api_doc(Some(&found)),
-        "[Nn]o input can be injected"
+        "no input can be injected"
     ));
 }

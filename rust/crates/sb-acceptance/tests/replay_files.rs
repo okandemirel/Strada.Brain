@@ -433,7 +433,10 @@ fn run(case: &Case) -> Outcome {
     let null = Value::Null;
     let first = input.first().unwrap_or(&null);
     let word = || first.as_str().unwrap().clone();
-    let failed = |e: AcceptanceFilesError| Outcome::error("Error", e.to_string());
+    let failed = |e: AcceptanceFilesError| match e {
+        AcceptanceFilesError::Js(e) => Outcome::from(e),
+        e => Outcome::error("Error", e.to_string()),
+    };
     match case.op.as_str() {
         "unrooted" => {
             let opts = &input[1];

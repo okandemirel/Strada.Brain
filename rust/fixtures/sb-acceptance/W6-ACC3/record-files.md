@@ -30,11 +30,22 @@ finds only the C# keyword list and C# text inside strings.
 
 ### Left out
 
-Every `function` of `acceptance-files.ts` has a Rust function of the same name in snake case, except
-these small helpers, which have no item of their own:
+`toPosix` (identity on a posix path; the port uses `sb_js::path::relative` directly) and `stripBom`
+(written inline at its callers). Search: every top-level `function` and arrow `const` of the two
+originals, in snake case, against every `fn` of this area's files only:
 
-- `toPosix`: identity on a posix path; the port uses `sb_js::path::relative` directly.
-- `stripBom`, `lf`, `unityRoot`: written inline at their callers.
+```
+76 functions; without a fn of the same name: ['toPosix', 'stripBom']
+```
+
+### Placement
+
+Some helpers sit in another submodule than the task listed, next to their only reader:
+
+- `bracesUnderConditional`, `declaresTypeLikeName`, `identifierSpelling`: `foreign_scan.rs`, not `lint`.
+- `squash`, `withoutAttributes`, `beforeInitializer`, `memberSignature`: `surface.rs`, not `lint`.
+- `balanced`: `csharp/lexer.rs`, not `lint`.
+- `stampCSharp`, `carriesOwnStamp`: `harness.rs`, not `render`.
 
 ### Shape differences
 
@@ -42,9 +53,8 @@ these small helpers, which have no item of their own:
 - `ACCEPTANCE_FIXTURE_SOURCE` is `acceptance_fixture_source()`.
 - Outside text that can hold a lone surrogate is `JsString`.
 - `InputInjection::detail` is `&'static str`.
-- Recursion on outside input takes a `DepthGuard`: interpolation holes 3000 (the original's own
-  stack gave out near 3100 on the recording machine; the exact number depends on the machine), the
-  project walk and the foreign-file listing 4096.
+- Recursion on outside input takes a `DepthGuard`: interpolation holes 3000, the project walk and
+  the foreign-file listing 4096.
 
 ### Changes to lower crates
 
@@ -52,8 +62,8 @@ None.
 
 ### Proof
 
-- `cases-files.json` (1487 cases, recorded from the original by `record-files.ts`) and
-  `heldout-files.json` (another seed) replay equal in `tests/replay_files.rs`. Tree cases hold the
+- `cases-files.json` (1494 cases, recorded from the original by `record-files.ts`) and
+  `heldout-files.json` (1470 cases, `SB_SEED=40961`) replay equal in `tests/replay_files.rs`. Tree cases hold the
   whole tree (path, mode, bytes, link target) before and after `materialize`, `restoreAcceptance`
   and `removeEphemeral`; `setEphemeralExclude` is seen through those three.
 - Every `it` of the two test files: `ported-files.txt`.
