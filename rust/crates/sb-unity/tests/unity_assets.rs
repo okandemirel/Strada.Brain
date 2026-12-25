@@ -4,17 +4,30 @@
 
 mod uni3_common;
 
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
 
+use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
 use sb_js::JsString;
+use sb_net::net::{Fetch, RequestInit, Response, Thrown};
 use sb_replay::TempDir;
+use sb_rt::{Task, detach, start, yield_now};
 use sb_unity::agents::tools::unity::asset_store_cloud::{
     PurchasedPackage, UnityAssetStoreClient, UnityAssetStoreLink,
 };
 use sb_unity::agents::tools::unity::my_assets_cloud_tool::{MyAssetsCloudTool, mark_downloaded};
 use uni3_common::{Net, block, execute};
+
+/// A network that refuses every request.
+struct Down;
+
+impl Fetch for Down {
+    fn fetch(&self, _: &str, _: RequestInit) -> Task<Result<Response, Thrown>> {
+        start(async { Err(Thrown::from(AppError::new("down"))) })
+    }
+}
 
 const TOKEN_OK: &str = r#"{"access_token":"at-xyz","expires_in":3600}"#;
 const PKG: &[u8] = b"not-really-a-tarball-but-bytes-enough";
@@ -380,4 +393,37 @@ fn a_failed_download_names_its_status() {
     let cache = TempDir::new().unwrap();
     let message = download(&cdn(PKG, 503), &cache.path()).unwrap_err();
     assert!(message.contains("HTTP 503"), "{message}");
+}
+
+/// The ticks from the call until each of `calls` concurrent calls has its refusal, while the
+/// token request is refused by the network. Recorded from the original with Node 26.15.0.
+#[test]
+fn a_failed_refresh_reaches_every_caller_on_the_same_tick() {
+    for calls in [1_usize, 2, 3] {
+        let client = UnityAssetStoreClient::new(link(), Rc::new(Down) as _);
+        let seen = block(async move {
+            let ticks = Rc::new(Cell::new(0));
+            let seen = Rc::new(RefCell::new(Vec::new()));
+            let counter = Rc::clone(&ticks);
+            let ticker = start(async move {
+                for _ in 0..40 {
+                    yield_now().await;
+                    counter.set(counter.get() + 1);
+                }
+            });
+            for _ in 0..calls {
+                let (client, ticks, seen) =
+                    (Rc::clone(&client), Rc::clone(&ticks), Rc::clone(&seen));
+                let call = start(async move { Rc::new(client.list_purchases(50.0, 0.0).await) });
+                detach("caller", async move {
+                    assert!(call.await.is_err());
+                    seen.borrow_mut().push(ticks.get());
+                    Ok(())
+                });
+            }
+            ticker.await;
+            seen.take()
+        });
+        assert_eq!(seen, vec![7; calls]);
+    }
 }

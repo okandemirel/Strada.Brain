@@ -597,6 +597,9 @@ impl UnityAssetStoreClient {
             let settled = start(async move {
                 let result = refreshing.await;
                 client.refresh_in_flight.replace(None);
+                // The promise of `.finally(…)` settles two ticks after its callback.
+                yield_now().await;
+                yield_now().await;
                 result
             });
             self.refresh_in_flight.replace(Some(settled.clone()));
@@ -762,12 +765,6 @@ thread_local! {
     /// The process's one client, so that its token and its single flight are shared. It is
     /// made anew when the link file changes.
     static CACHED_CLIENT: RefCell<Option<Cached>> = const { RefCell::new(None) };
-}
-
-/// Forgets the process's client.
-#[cfg(any(test, feature = "test-hooks"))]
-pub fn reset_cached_client() {
-    CACHED_CLIENT.set(None);
 }
 
 fn link_mtime_ms() -> Option<f64> {
