@@ -112,58 +112,6 @@ fn keeps_all(case: &Case) -> bool {
         .is_some_and(|db| db.to_string_lossy().ends_with("written.db"))
 }
 
-/// The two rebuilds that are folded into the last one (`first.db` and `permanent.db` need them
-/// in the original) also leave the indexes of `instincts` behind in the first start; the last
-/// rebuild alone loses them until the next start.
-fn without_instinct_indexes(dump: &Value) -> Value {
-    let mut out = dump.as_object().cloned().unwrap_or_default();
-    let master = dump
-        .get("master")
-        .and_then(Value::as_array)
-        .unwrap_or_default()
-        .iter()
-        .filter(|entry| {
-            !entry
-                .get("name")
-                .and_then(Value::as_str)
-                .is_some_and(|n| n.to_string_lossy().starts_with("idx_instincts_"))
-        })
-        .cloned()
-        .collect();
-    out.insert("master", Value::Array(master));
-    Value::Object(out)
-}
-
-/// The folded rebuild of `permanent.db` also turned a NULL `bayesian_alpha` into 1 before the
-/// first start derived it from the stats; the last rebuild turns it into 1 after that, and the
-/// next start derives it. The rows of that one dump are left out; the dumps after the second
-/// start are compared whole.
-fn without_instinct_rows(dump: &Value) -> Value {
-    let mut out = dump.as_object().cloned().unwrap_or_default();
-    let mut tables = dump
-        .get("tables")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    if let Some(Value::Object(table)) = tables.get("instincts") {
-        let mut table = table.clone();
-        table.insert("rows", Value::Array(Vec::new()));
-        tables.insert("instincts", Value::Object(table));
-    }
-    out.insert("tables", Value::Object(tables));
-    Value::Object(out)
-}
-
-fn rebuilt_early(case: &Case) -> bool {
-    case.input
-        .get("db")
-        .and_then(Value::as_str)
-        .is_some_and(|db| {
-            let db = db.to_string_lossy();
-            db.ends_with("first.db") || db.ends_with("permanent.db")
-        })
-}
-
 /// Takes what is not ported out of an expectation.
 pub fn expected(case: &mut Case) {
     if case.op != "steps" {
@@ -179,31 +127,16 @@ pub fn expected(case: &mut Case) {
     let Outcome::Ok(Value::Array(results)) = &case.expect else {
         return;
     };
-    let early = rebuilt_early(case);
-    let permanent = case
-        .input
-        .get("db")
-        .and_then(Value::as_str)
-        .is_some_and(|db| db.to_string_lossy().ends_with("permanent.db"));
     let results = results
         .iter()
         .zip(steps)
-        .enumerate()
-        .map(|(i, (result, step))| {
+        .map(|(result, step)| {
             let op = step.as_array().and_then(|s| s[0].as_str()).cloned();
             match op.map(|op| op.to_string_lossy()).as_deref() {
                 Some("dump") if !keep => match (result.as_object(), result.get("ok")) {
                     (Some(o), Some(dump)) => {
                         let mut o = o.clone();
-                        let mut dump = without_left_out(dump);
-                        // The dump right after the first start.
-                        if early && i == 1 {
-                            dump = without_instinct_indexes(&dump);
-                        }
-                        if permanent && i == 1 {
-                            dump = without_instinct_rows(&dump);
-                        }
-                        o.insert("ok", dump);
+                        o.insert("ok", without_left_out(dump));
                         Value::Object(o)
                     }
                     _ => result.clone(),
@@ -256,6 +189,14 @@ fn failed(e: LearningStorageError) -> (String, String) {
 
 fn nothing<E>(r: std::result::Result<(), E>) -> std::result::Result<Value, E> {
     r.map(|()| Value::Null)
+}
+
+fn counts(members: &[(&str, f64)]) -> Value {
+    let mut object = Object::new();
+    for (key, count) in members {
+        object.insert(*key, Value::Number(*count));
+    }
+    Value::Object(object)
 }
 
 fn many<T>(items: Vec<T>, value: impl Fn(&T) -> Value) -> Value {
@@ -372,6 +313,11 @@ impl World {
             )),
             "getInstinct" => ok(s.get_instinct(&word(0)).map(|i| maybe(i, instinct_value))),
             "updateInstinct" => ok(nothing(s.update_instinct(&instinct(&arg(0))))),
+            "updateInstinctAlpha" => ok(nothing(s.get_instinct(&word(0)).and_then(|i| {
+                let mut i = i.expect("a stored instinct");
+                i.bayesian_alpha = Some(i.bayesian_alpha.unwrap_or(1.0) + 1.0);
+                s.update_instinct(&i)
+            }))),
             "updateInstinctFromStore" => {
                 ok(nothing(s.get_instinct(&word(0)).and_then(|i| {
                     s.update_instinct(&i.expect("a stored instinct"))
@@ -434,6 +380,23 @@ impl World {
                     .put("found", many(found, instinct_value))
                     .put("events", Value::Array(events.0.take()))
                     .done())
+            }
+            "quarantineOwnerlessPrivateInstincts" => {
+                ok(s.quarantine_ownerless_private_instincts().map(|x| {
+                    counts(&[
+                        ("ownerRecovered", x.owner_recovered),
+                        ("quarantined", x.quarantined),
+                    ])
+                }))
+            }
+            "quarantineUnownedRuntimeArtifacts" => {
+                ok(s.quarantine_unowned_runtime_artifacts().map(|x| {
+                    counts(&[
+                        ("ownerRecovered", x.owner_recovered),
+                        ("madePublic", x.made_public),
+                        ("quarantined", x.quarantined),
+                    ])
+                }))
             }
             "mergeInstincts" => ok(nothing(s.merge_instincts(&word(0), &word(1)))),
             "instinctEvidenceCounts" => {
@@ -816,13 +779,7 @@ impl World {
                     "deprecated" => WeeklyEvent::Deprecated,
                     "cooling_started" => WeeklyEvent::CoolingStarted,
                     "cooling_recovered" => WeeklyEvent::CoolingRecovered,
-                    // No other value has a type here; the recorded one is a refusal.
-                    _ => {
-                        return Err((
-                            "SqliteError".into(),
-                            "CHECK constraint failed: event_type IN ('promoted', 'deprecated', 'cooling_started', 'cooling_recovered')".into(),
-                        ));
-                    }
+                    other => panic!("no event {other}"),
                 };
                 ok(nothing(s.increment_weekly_counter(event)))
             }
@@ -1013,9 +970,6 @@ fn given(value: &Value) -> Value {
 pub fn run_case(folder: &Path, input: &Value) -> Vec<Value> {
     let root = TempDir::new().unwrap();
     let from = input.get("db").and_then(Value::as_str).cloned();
-    let permanent = from
-        .as_ref()
-        .is_some_and(|db| db.to_string_lossy().ends_with("permanent.db"));
     let keep_all = from
         .as_ref()
         .is_some_and(|db| db.to_string_lossy().ends_with("written.db"));
@@ -1050,10 +1004,7 @@ pub fn run_case(folder: &Path, input: &Value) -> Vec<Value> {
             sb_log::get_logger_safe()
                 .debug(mark.as_str(), None)
                 .unwrap();
-            let mut answer = world.step(&op, &step[1..]).await;
-            if permanent && i == 1 {
-                answer = answer.map(|dump| without_instinct_rows(&dump));
-            }
+            let answer = world.step(&op, &step[1..]).await;
             let mut result = Object::new();
             match answer {
                 Ok(value) => result.insert("ok", plain(&value)),

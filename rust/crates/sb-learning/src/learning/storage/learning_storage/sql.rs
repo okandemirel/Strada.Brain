@@ -375,3 +375,40 @@ pub(super) const VERDICTS: &str = r#"
           FOREIGN KEY (trajectory_id) REFERENCES trajectories(id) ON DELETE CASCADE
         )
       "#;
+
+pub(super) const INSTINCTS_TOOL_CHAIN: &str = r#"
+        CREATE TABLE instincts (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('error_fix', 'tool_usage', 'correction', 'verification', 'optimization', 'tool_chain')),
+          status TEXT NOT NULL DEFAULT 'proposed' CHECK(status IN ('proposed', 'active', 'deprecated', 'evolved', 'permanent')),
+          confidence REAL NOT NULL DEFAULT 0.0 CHECK(confidence >= 0.0 AND confidence <= 1.0),
+          trigger_pattern TEXT NOT NULL,
+          action TEXT NOT NULL,
+          context_conditions TEXT NOT NULL,
+          stats TEXT NOT NULL,
+          embedding TEXT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          evolved_to TEXT,
+          source_trajectory_ids TEXT NOT NULL DEFAULT '[]',
+          tags TEXT NOT NULL DEFAULT '[]',
+          bayesian_alpha REAL DEFAULT 1.0,
+          bayesian_beta REAL DEFAULT 1.0,
+          cooling_started_at INTEGER,
+          cooling_failures INTEGER DEFAULT 0,
+          origin_session_id TEXT,
+          origin_boot_count INTEGER,
+          cross_session_hit_count INTEGER DEFAULT 0,
+          migrated_at INTEGER
+        )
+      "#;
+
+pub(super) const COPY_INSTINCTS_TOOL_CHAIN: &str = r#"
+        INSERT INTO instincts (id, name, type, status, confidence, trigger_pattern, action, context_conditions, stats, embedding, created_at, updated_at, evolved_to, source_trajectory_ids, tags, bayesian_alpha, bayesian_beta, cooling_started_at, cooling_failures, origin_session_id, origin_boot_count, cross_session_hit_count, migrated_at)
+        SELECT id, name, type, status, confidence, trigger_pattern, action, context_conditions, stats, embedding, created_at, updated_at, evolved_to,
+               COALESCE(source_trajectory_ids, '[]'), COALESCE(tags, '[]'),
+               COALESCE(bayesian_alpha, 1.0), COALESCE(bayesian_beta, 1.0), cooling_started_at, COALESCE(cooling_failures, 0),
+               origin_session_id, origin_boot_count, COALESCE(cross_session_hit_count, 0), migrated_at
+        FROM instincts_old
+      "#;

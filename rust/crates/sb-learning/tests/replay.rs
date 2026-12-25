@@ -2,7 +2,8 @@
 //! same calls on the same database files must give the same values, errors and warnings, and
 //! leave the same database. One test, since the logger's ring buffer is the process's.
 //!
-//! `SB_FIXTURE` names another fixture than the committed one (a held-out run).
+//! `heldout.json` holds inputs drawn after the port was written. `SB_FIXTURE` names another
+//! fixture to replay instead of the two.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -14,13 +15,16 @@ use common::run_case;
 use sb_js::json::Value;
 use sb_replay::{Outcome, TempDir, replay};
 
-fn fixture() -> PathBuf {
+fn fixtures() -> Vec<PathBuf> {
+    let committed =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-learning/W5-LRN1");
     std::env::var_os("SB_FIXTURE").map_or_else(
         || {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../fixtures/sb-learning/W5-LRN1/scenarios.json")
+            ["scenarios.json", "heldout.json"]
+                .map(|f| committed.join(f))
+                .to_vec()
         },
-        PathBuf::from,
+        |other| vec![PathBuf::from(other)],
     )
 }
 
@@ -28,9 +32,14 @@ fn fixture() -> PathBuf {
 fn the_recorded_cases_replay_equal() {
     let logs = TempDir::new().unwrap();
     sb_log::logger::create_logger("debug", &logs.join("replay.log")).unwrap();
-    let fixture = fixture();
+    for fixture in fixtures() {
+        replay_fixture(&fixture);
+    }
+}
+
+fn replay_fixture(fixture: &Path) {
     let folder = fixture.parent().unwrap().to_owned();
-    let mut cases = sb_replay::load(&fixture).unwrap();
+    let mut cases = sb_replay::load(fixture).unwrap();
     for case in &mut cases {
         common::expected(case);
     }

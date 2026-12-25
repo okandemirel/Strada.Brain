@@ -51,6 +51,7 @@ impl LearningStorage {
             self.run(statement, Vec::new())?;
         }
 
+        self.migrate_type_constraint()?;
         self.migrate_verdict_judge_type_constraint()?;
 
         // Alpha and beta of rows that only have stats; a row whose stats are no JSON leaves
@@ -116,13 +117,43 @@ impl LearningStorage {
         Ok(())
     }
 
+    /// Rebuilds `instincts` when its CHECK refuses the type `tool_chain`.
+    fn migrate_type_constraint(&self) -> Result<()> {
+        self.rebuild_instincts_unless_accepted(
+            "__check_tool_chain__",
+            "tool_chain",
+            "proposed",
+            sql::INSTINCTS_TOOL_CHAIN,
+            sql::COPY_INSTINCTS_TOOL_CHAIN,
+        )
+    }
+
     /// Rebuilds `instincts` when its CHECKs refuse a type or status of today.
     fn migrate_type_constraint_v2(&self) -> Result<()> {
+        self.rebuild_instincts_unless_accepted(
+            "__check_error_pattern__",
+            "error_pattern",
+            "quarantined",
+            sql::INSTINCTS_V2,
+            sql::COPY_INSTINCTS_V2,
+        )
+    }
+
+    /// Writes and removes a probe row of this type and status; when that fails, `instincts` is
+    /// made again with `table` and filled with `copy`.
+    fn rebuild_instincts_unless_accepted(
+        &self,
+        id: &str,
+        r#type: &str,
+        status: &str,
+        table: &'static str,
+        copy: &'static str,
+    ) -> Result<()> {
         let probe = [
-            "__check_error_pattern__".into(),
+            id.into(),
             "__test__".into(),
-            "error_pattern".into(),
-            "quarantined".into(),
+            r#type.into(),
+            status.into(),
             Value::Number(0.5),
             "__test__".into(),
             "__test__".into(),
@@ -131,12 +162,9 @@ impl LearningStorage {
             Value::Number(0.0),
             Value::Number(0.0),
         ];
-        let accepted = self.run(PROBE_SQL, probe.to_vec()).and_then(|_| {
-            self.run(
-                "DELETE FROM instincts WHERE id = ?",
-                vec!["__check_error_pattern__".into()],
-            )
-        });
+        let accepted = self
+            .run(PROBE_SQL, probe.to_vec())
+            .and_then(|_| self.run("DELETE FROM instincts WHERE id = ?", vec![id.into()]));
         if accepted.is_ok() {
             return Ok(());
         }
@@ -145,8 +173,8 @@ impl LearningStorage {
         self.pragma("legacy_alter_table = ON")?;
         let migrated = self.transaction(|| {
             self.run("ALTER TABLE instincts RENAME TO instincts_old", Vec::new())?;
-            self.run(sql::INSTINCTS_V2, Vec::new())?;
-            self.run(sql::COPY_INSTINCTS_V2, Vec::new())?;
+            self.run(table, Vec::new())?;
+            self.run(copy, Vec::new())?;
             // The replaced table still holds these names, so nothing is created here; the
             // next start creates them.
             for index in INSTINCT_INDEXES {

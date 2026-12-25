@@ -32,26 +32,21 @@ yield point). The two `TrajectoryStore` methods are not `async` either. The one 
 |---|---|
 | W5-10: `deleteInstinct`, `createTrajectoryImmediate`, `getErrorPatterns`, `searchErrorPatterns`, `createSolution`, `updateSolutionStats`, `recordObservationImmediate`, `getEvolutionProposals`, `debugClearRuntimeArtifactOwnership`, `getInstinctsByScope`, their row types and statements; the `solutions` table, its index, `error_patterns_fts` and its triggers | none of the names is used outside `learning-storage.ts`, except `getErrorPatterns` at `learning/matching/pattern-matcher.ts:618` (W5-12) |
 | W5-15: `createEvolutionProposal`, the `evolution_proposals` table and its two migrations | the only `SELECT` was `getEvolutionProposals`; the other caller is `runtime-artifact-manager.ts` (W5-LRN2) |
-| W5-X1: `migrateStatusConstraint`, `migrateTypeConstraint` | `instincts RENAME TO` is in these two and `migrateTypeConstraintV2` only; confirmed by replay, below |
-| W5-25: the bound values and the reads of the five factor columns, `updateInstinctFactor` | outside storage they are read by `confidence-scorer.ts:103-107` (`calculate`, W5-11) only. The columns stay in the schema: the table rebuild names them and the original's new database has them; their defaults equal what the original's insert wrote |
+| W5-X1, in part: `migrateStatusConstraint` | `migrateTypeConstraint`, which is ported, rebuilds after it with a wider status list; confirmed by replay, below |
+| W5-25: the bound values and the reads of the five factor columns, `updateInstinctFactor` | outside storage they are read by `confidence-scorer.ts:103-107` (`calculate`, W5-11); their users in `instinct-retriever.ts` and `feedback-handler.ts` are W5-LRN2. The columns stay in the schema: the table rebuild names them and the original's new database has them; their defaults equal what the original's insert wrote |
 
 W5-X4: `createInstinct` and `updateInstinct` share `head_values`/`tail_values`; the insert adds
 `id`, `embedding`, `created_at`, the update sets `updated_at` to now.
 
 An old database keeps the left-out tables it has; the port neither reads nor changes them.
 
-### W5-X1: what the fold changes on an old database
+### W5-X1: only one of the two rebuilds folds
 
-Replayed on databases of every generation, each started three times. After the second start
-schema and rows are equal to the original's. After the first start alone:
-
-- A database from before `permanent` or `tool_chain`: the original has the two `idx_instincts_*`
-  indexes, the port gets them at the next start (the last rebuild finds the names still on the
-  old table, which it then drops; the original does the same to a database that needs only that
-  rebuild).
-- A database from before `tool_chain` with a NULL `bayesian_alpha`/`beta` and applications: the
-  original's earlier rebuild writes 1 and the same start derives the pair from the stats; the
-  port writes 1 after the derivation, which the next start then does.
+Databases of every generation were replayed, each started three times with an outcome written
+between the first and second start. Without `migrateStatusConstraint` schema and rows are equal
+after every start. Without `migrateTypeConstraint` they are not, so it is ported: that rebuild
+runs before alpha and beta are derived from the stats and creates the `idx_instincts_*` indexes,
+and the V2 rebuild does neither in the same start.
 
 ## Where the types hold less than the original
 
@@ -65,16 +60,17 @@ passed. `messageRef` left out is `None`; there is no `null`.
 
 ## Proof
 
-- `tests/replay.rs`: 339 recorded cases from the original (calls and their values, error names
-  and texts, warnings, schema and row dumps), in
-  `rust/fixtures/sb-learning/W5-LRN1/scenarios.json`, with the databases Node wrote in
-  `scenarios-db/`: five old generations, an empty file, and one written by the original.
-  Recorded with Node 26.15.0.
-- Held out, after the port was written: `SB_SEED` 7, 991122 and 31337 (360 cases each), replayed
-  with `SB_FIXTURE`; all equal.
+- `tests/replay.rs`: the cases recorded from the original (calls and their values, error names
+  and texts, warnings, schema and row dumps), `scenarios.json` (341) in
+  `rust/fixtures/sb-learning/W5-LRN1/`, with the databases Node wrote in `scenarios-db/`: five
+  old generations, an empty file, and one written by the original. Recorded with Node 26.15.0.
+- Held out, after the port was written: `heldout.json` (362, `SB_SEED=991122`) with
+  `heldout-db/`, replayed by the same test.
+- `tests/flush_timer_test.rs`: the 5000 ms writer under virtual time, and its failed write.
+  `tests/old_tables_test.rs`: a left-out table keeps its rows.
 - The test files' cases by name: `rust/fixtures/sb-learning/W5-LRN1/ported-tests.txt`.
 - Not compared: the order of the SQL statements inside a call (what they leave and return is),
-  and the objects of the left-out tables.
+  and the objects of the left-out tables in the replayed dumps.
 - `does_not_leak_the_replaced_connection_when_initialize_is_called_twice` counts descriptors
   through `/proc/self/fd`, as the original's helper does; without it both count 0.
 

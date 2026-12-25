@@ -95,6 +95,11 @@ function runCase(name: string, steps: Step[], from?: string): void {
       return { found, events };
     },
     getLatestTrajectoryVerdictScores: (ids: string[]) => [...storage.getLatestTrajectoryVerdictScores(ids as any)],
+    // What an outcome does: the pair read, one added, written back.
+    updateInstinctAlpha: (id: string) => {
+      const found = storage.getInstinct(id as any)!;
+      storage.updateInstinct({ ...found, bayesianAlpha: (found.bayesianAlpha ?? 1) + 1 });
+    },
     updateInstinctFromStore: (id: string) => storage.updateInstinct(storage.getInstinct(id as any)!),
   };
   for (const [op, ...args] of steps) {
@@ -491,7 +496,8 @@ for (let round = 0; round < rounds; round++) {
     ["incrementWeeklyCounter", "cooling_started"],
     ["tick", 3 * 86_400_000],
     ["incrementWeeklyCounter", "deprecated"],
-    ["incrementWeeklyCounter", "nope"],
+    ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((): Step[] => [["tick", 86_400_000], ["incrementWeeklyCounter", "cooling_recovered"]]),
+    ["sql", "SELECT * FROM instinct_weekly_counters ORDER BY week_start, event_type"],
     ["getWeeklyCounters"],
     ["getWeeklyCounters", 0],
     ["logIntervention", { id: "v1", instinctId: "i1", toolName: "t", tier: "warn", actionTaken: words(), createdAt: T0 - 2 }],
@@ -528,6 +534,34 @@ for (let round = 0; round < rounds; round++) {
     ["getHealthAggregates"],
   ]);
 }
+
+// Private instincts with no owner, one owner or two, and artifacts with no owner recorded.
+const sweeps = (name: string, close: Step[]): void => {
+  const made = ids("i", 8).map((id, n) => instinct(id, { status: ["active", "proposed", "deprecated", "evolved", "quarantined", "permanent", "active", "active"][n] }));
+  const scope = (id: string, path: string, type: string | null, user: string | null): Step => ["sql", "INSERT INTO instinct_scopes (instinct_id, project_path, created_at, scope_type, user_id) VALUES (?, ?, 1, ?, ?)", [id, path, type, user]];
+  runCase(name, [
+    INIT,
+    ...made.map((i): Step => ["createInstinct", i]),
+    scope("i1", "/a", "user", null), scope("i1", "/b", "user", "u1"),
+    scope("i2", "/a", "user", null), scope("i2", "/b", "user", "u1"), scope("i2", "/c", "user", "u2"),
+    scope("i3", "/a", "user", null), scope("i4", "/a", "user", null), scope("i5", "/a", "user", null),
+    scope("i6", "/a", "user", null), scope("i6", "/b", "project", "u9"),
+    scope("i7", "/a", "user", "u7"), scope("i8", "/a", null, null),
+    ...["i1", "i2", "i6", "i7", "i8", "ghost"].map((id, n): Step => ["upsertRuntimeArtifact", artifact(`a${n}`, { sourceInstinctIds: [id] })]),
+    ["upsertRuntimeArtifact", artifact("b1", { sourceInstinctIds: ["i7", "i8"] })],
+    ["upsertRuntimeArtifact", artifact("b2", { sourceInstinctIds: ["i7", "i1"] })],
+    ["upsertRuntimeArtifact", artifact("b3", { sourceInstinctIds: [" ", ""] })],
+    ["upsertRuntimeArtifact", artifact("b4", { sourceInstinctIds: ["i8", "ghost"] })],
+    ["sql", "UPDATE runtime_artifacts SET owner_scope = 'unknown', owner_user_id = NULL"],
+    ["tick", 11],
+    ...close,
+    ["sql", "SELECT id, status, updated_at FROM instincts ORDER BY id"],
+    ["sql", "SELECT * FROM instinct_scopes ORDER BY instinct_id, project_path"],
+    ["sql", "SELECT id, owner_scope, owner_user_id FROM runtime_artifacts ORDER BY id"],
+  ]);
+};
+sweeps("the sweeps, called", [["quarantineOwnerlessPrivateInstincts"], ["quarantineUnownedRuntimeArtifacts"], ["quarantineOwnerlessPrivateInstincts"], ["quarantineUnownedRuntimeArtifacts"]]);
+sweeps("the sweeps, at a start", [["reopen"]]);
 
 // Rows that only another hand could have written: what a read gives and what an update keeps.
 const odd: [string, string, string, string, string][] = [
@@ -665,6 +699,7 @@ for (const [name, generation] of Object.entries(GENERATIONS)) {
   runCase(`an old database: ${name}`, [
     INIT,
     ["dump"],
+    ["updateInstinctAlpha", "i2"],
     ["reopen"],
     ["dump"],
     ["reopen"],
