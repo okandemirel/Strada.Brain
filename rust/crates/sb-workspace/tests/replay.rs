@@ -1114,17 +1114,43 @@ const FILE_OPS: &[&str] = &[
     "decision",
 ];
 
-#[test]
-fn recorded_cases_replay() {
+/// Cases whose expected words are the machine's: the installed git's, or a message that quotes a
+/// temporary path.
+fn holds_system_words(case: &sb_replay::Case) -> bool {
+    case.op == "root-git" || format!("{:?}", case.expect).contains("without null bytes")
+}
+
+fn replay_fixtures(system_words: bool) {
+    // The logger is one per process.
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let logs = TempDir::new().unwrap();
     sb_log::create_logger("debug", &logs.join("log.txt")).unwrap();
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-workspace/W4-WS1");
-    sb_replay::assert_replay(&fixtures.join("cases.json"), run);
-    let held = fixtures.join("heldout.json");
-    if held.exists() {
-        sb_replay::assert_replay(&held, run);
+    let mut files = vec![fixtures.join("cases.json"), fixtures.join("heldout.json")];
+    files.extend(std::env::var_os("SB_HELD_OUT").map(Into::into));
+    for file in files {
+        let mut cases = sb_replay::load_here(&file).unwrap();
+        cases.retain(|case| holds_system_words(case) == system_words);
+        // A file given by hand may hold one kind only.
+        assert!(
+            !cases.is_empty() || std::env::var_os("SB_HELD_OUT").is_some(),
+            "{}: no cases",
+            file.display()
+        );
+        let report = sb_replay::replay(&cases, run);
+        assert!(report.failed == 0, "{}: {report}", file.display());
     }
-    if let Ok(more) = std::env::var("SB_HELD_OUT") {
-        sb_replay::assert_replay(Path::new(&more), run);
-    }
+}
+
+#[test]
+fn recorded_cases_replay() {
+    replay_fixtures(false);
+}
+
+#[test]
+fn recorded_cases_with_the_machines_words_replay() {
+    replay_fixtures(true);
 }

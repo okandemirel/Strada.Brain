@@ -232,6 +232,8 @@ pub(crate) fn make_dirs_async(dir: &str) -> Result<(), FsError> {
 mod tests {
     use super::*;
 
+    // Linux only: it needs a device or a process file.
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_write_that_fails_names_no_file() {
         let failed = write("/dev/full", b"x").unwrap_err();
@@ -251,6 +253,8 @@ mod tests {
         assert!(!exists(&to));
     }
 
+    // Linux only: it needs a device or a process file.
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_file_that_may_not_be_removed() {
         let file = "/proc/self/stat";

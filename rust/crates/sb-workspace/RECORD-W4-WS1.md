@@ -4,6 +4,8 @@
 
 Original (lines) and where it went, under `src/`. Line counts are of the original.
 
+The port is 5217 lines under `src/` and 3772 under `tests/`; the originals are counted per file.
+
 | Original | Lines | Port |
 | --- | --- | --- |
 | `agents/multi/capture-retention.ts` | 110 | `agents/multi/capture_retention.rs` |
@@ -56,10 +58,6 @@ name in `security/system-owned-path.ts` and `security/framework-package-path.ts`
   spy on `rename`.
 - A submodule replay's note is a `String` in `sb-contracts`, so half a surrogate pair at the end of
   clipped git words becomes U+FFFD there. Log lines and the undo's `reason` keep it.
-- A command's arguments are strings. In a hand-edited seed file a submodule baseline that is not a
-  string makes the original's real runner throw Node's argument-type error; the port passes its text
-  to git. A submodule named like a built-in object member (`constructor`) is likewise found by the
-  original's lookup and unknown to the port.
 
 ## Await points
 
@@ -119,11 +117,24 @@ awaits the command's own future.
   in a path, `mkdir`, `rmSync`, a write or `copyFile` failing part-way, `rm` refused); a partial copy
   left behind; half a surrogate pair lost from clipped git words in log lines, and after it from the
   undo's `reason`.
-- The `root-git-*` cases run the installed git and hold its words (git 2.43 here). Where another
-  git says otherwise, record those cases into `cases.macos.json` / `heldout.macos.json`. The
-  `odd-*` cases with a NUL in a path assume a short temporary folder (Node cuts the quoted value).
+- The `root-git-*` cases run the installed git and hold its words (git 2.43 here), and the cases
+  that quote a path with a NUL assume a short temporary folder. Both are in their own test,
+  `recorded_cases_with_the_machines_words_replay`. Where macOS says otherwise, record them into
+  `cases.macos.json` / `heldout.macos.json`.
+- Two tests in `src/fsx.rs` need `/dev/full` or `/proc` and are built on Linux only:
+  `a_write_that_fails_names_no_file`, `a_file_that_may_not_be_removed`.
+- Left, both needing the lease manager (W4-WS2): the `it.each` "still publishes the work, and
+  reports no deletion" (kept lease) and "a crashed run's lease that the next start salvages is in
+  code_search as soon as the salvage is over" (lease code index).
+
+Gates on Linux, after the last change: `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass;
+`npx vitest run src/tests/provider-key-literals.test.ts` passes (3 tests).
 
 ## Not done
 
 - macOS: symlinked roots (`/var`, `/private/var`), case-insensitive names and process checks are to
   be run there.
+- Two inputs that only a hand-edited seed file holds are not matched: a submodule's baseline is
+  looked up among the file's own entries only, and reaches git as its text whatever its type.
+- Half a surrogate pair at the end of git's words in a submodule replay note (see above).
