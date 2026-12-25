@@ -154,7 +154,9 @@ pub fn run_named(connection: &Connection, sql: &str, params: &Object) -> Result<
                 return Err(DbError::Range(TOO_FEW.to_owned()));
             };
             let Some(value) = params.get(name.as_str()) else {
-                return Err(DbError::Range(format!("Missing named parameter \"{name}\"")));
+                return Err(DbError::Range(format!(
+                    "Missing named parameter \"{name}\""
+                )));
             };
             bind_one(&mut statement, index, value)?;
         }
