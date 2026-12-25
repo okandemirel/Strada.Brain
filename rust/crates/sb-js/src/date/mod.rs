@@ -16,7 +16,7 @@ pub use self::core::{
     make_time, time_clip, to_iso_string, to_local, utc as utc_fields,
 };
 pub use parse::{parse, parse_in};
-pub use system::{SystemZone, detect_zone, system_zone};
+pub use system::{SystemZone, detect_zone, host_zone, system_zone};
 pub use tz::Zone;
 
 /// `Date.UTC(year, month, date, hours, minutes, seconds, ms)`; `month` is 0-11, years 0 to 99
