@@ -1,0 +1,26 @@
+[package]
+name = "sb-retrieval"
+description = "Vector stores, chunking and file patterns"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+sb-rt.workspace = true
+sb-log.workspace = true
+sb-values.workspace = true
+sb-contracts.workspace = true
+sb-codeintel = { path = "../sb-codeintel" }
+
+async-trait = "0.1"
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-replay.workspace = true
+
+[lints]
+workspace = true
