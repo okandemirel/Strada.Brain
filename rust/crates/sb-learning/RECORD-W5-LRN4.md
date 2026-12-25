@@ -97,3 +97,6 @@ On Linux with Node 26.15.0 and `npm ci` run under it, after merging `origin/feat
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
 
 Not done: the tests were not run on macOS. No case of this unit depends on the file system.
+- Not done: the usage case runs against a stand-in for the process ledger, which is a later unit.
+
+- End: Fri Dec 25 21:00:09 UTC 2026
