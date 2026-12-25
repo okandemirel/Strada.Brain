@@ -130,3 +130,5 @@ Platform: the replay and `make_dirs.rs` are unix only (links). Where the answer 
 system's own it is kept apart: the `/proc` test of `make_dirs.rs` (Linux only) and the tests
 in `system_lookup.rs`. `EAI_ADDRFAMILY` is written by hand off Linux. Nothing was run on
 macOS.
+
+- End: Fri Dec 25 07:32:19 UTC 2026
