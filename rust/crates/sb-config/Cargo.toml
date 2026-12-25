@@ -9,9 +9,11 @@ publish.workspace = true
 
 [dependencies]
 getrandom.workspace = true
+sb-contracts = { path = "../sb-contracts" }
 sb-js.workspace = true
 sb-log.workspace = true
 sb-values.workspace = true
+thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
 
 [dev-dependencies]
