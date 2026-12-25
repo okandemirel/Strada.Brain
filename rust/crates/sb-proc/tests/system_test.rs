@@ -274,6 +274,6 @@ fn on_macos_a_script_without_a_shebang_does_not_start() {
     let file = dir.join("script");
     std::fs::write(&file, "printf ran\n").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let error = sb_rt::run(run_process(command(&file, &[], 20_000.0)).into_future());
+    let error = sb_rt::run(async move { run_process(command(&file, &[], 20_000.0)).await });
     assert_eq!(error.unwrap().unwrap_err().to_string(), "spawn ENOEXEC");
 }
