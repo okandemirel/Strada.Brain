@@ -54,7 +54,7 @@ pub(super) struct Inner {
 }
 
 pub struct BrowserAutomationTool {
-    inner: Rc<Inner>,
+    pub(super) inner: Rc<Inner>,
     cleanup_interval: RefCell<Option<TimerHandle>>,
 }
 

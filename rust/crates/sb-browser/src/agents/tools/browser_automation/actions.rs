@@ -624,7 +624,7 @@ async fn download_via_browser(
 
 /// The download over the same pinned, hop-by-hop transport as `web_fetch_url`: every hop is
 /// checked against the block patterns and the resolved-target policy.
-async fn fallback_download(
+pub(super) async fn fallback_download(
     inner: Rc<Inner>,
     url: String,
     target_path: String,

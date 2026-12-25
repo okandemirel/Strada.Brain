@@ -10,6 +10,8 @@ mod js_value;
 mod navigation;
 mod policy;
 mod session;
+#[cfg(any(test, feature = "test-hooks"))]
+mod test_hooks;
 mod tool;
 
 pub use cookies::*;
@@ -20,4 +22,6 @@ pub use host::*;
 pub use js_value::*;
 pub use policy::*;
 pub use session::browser_session_key;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use test_hooks::InjectedSession;
 pub use tool::*;

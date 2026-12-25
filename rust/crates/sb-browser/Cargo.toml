@@ -28,6 +28,8 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
+# The tests of the tool itself put a session in and call the fallback download.
+sb-browser = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 sb-security = { workspace = true, features = ["test-hooks"] }
 
