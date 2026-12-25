@@ -152,7 +152,9 @@ impl DaemonStorage {
 
     pub fn exec(&self, sql: &str) -> Result<(), AppError> {
         let sql = sql.to_owned();
-        self.db.with(&self.handle, move |c| exec(c, &sql)).map_err(app)
+        self.db
+            .with(&self.handle, move |c| exec(c, &sql))
+            .map_err(app)
     }
 
     pub fn run(&self, sql: &str, params: Vec<Value>) -> Result<usize, AppError> {
@@ -192,7 +194,10 @@ impl DaemonStorage {
             )
             .unwrap()
             .unwrap();
-        (number(&row, "total").unwrap(), number(&row, "entries").unwrap())
+        (
+            number(&row, "total").unwrap(),
+            number(&row, "entries").unwrap(),
+        )
     }
 
     fn next_claim_seq(&self) -> Result<f64, AppError> {

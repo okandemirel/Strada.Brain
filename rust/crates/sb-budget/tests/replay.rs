@@ -13,9 +13,7 @@ use sb_budget::agents::providers::billed_call::{
     ServedReply, ServedUsage, ServedUsageSink, billed_chat, billed_stream_or_chat_text,
     install_provider_usage_ledger, report_failed_call_usage, report_served_usage,
 };
-use sb_budget::agents::providers::lost_usage::{
-    LostUsage, forget_billed_usage, merge_token_usage,
-};
+use sb_budget::agents::providers::lost_usage::{LostUsage, forget_billed_usage, merge_token_usage};
 use sb_budget::budget::budget_config_store::{
     BudgetConfigStorage, BudgetConfigStore, BudgetConfigUpdate, EnvLookup, SubLimitsUpdate,
 };
@@ -29,7 +27,6 @@ use sb_budget::campaign::campaign_billing::{campaign_billing, for_campaign};
 use sb_budget::daemon::budget::budget_tracker::{
     BudgetTracker, CostOptions, TrackerEntry, TrackerStorage,
 };
-use sb_contracts::{AppError, CarriedUsage, LostUsagePart};
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ProviderCapabilities, ProviderResponse, ProviderServedBy, StopReason,
     StreamCallback, TokenUsage, ToolDefinition,
@@ -38,6 +35,7 @@ use sb_contracts::agents::providers::provider_interface::{
     IAIProvider, IStreamingProvider, ProviderCallOptions,
 };
 use sb_contracts::config::subsystem_config_types::{DaemonBudgetConfig, DaemonBudgetScope};
+use sb_contracts::{AppError, CarriedUsage, LostUsagePart};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_replay::{Case, Outcome, assert_replay, number};
@@ -419,7 +417,12 @@ impl BudgetStorage for Mock {
             "chargeBudgetReservation",
             vec![id.into(), num(charged), self.trace.rel(at)],
         )?;
-        if let Some(row) = self.reservations.borrow_mut().iter_mut().find(|r| r.id == id) {
+        if let Some(row) = self
+            .reservations
+            .borrow_mut()
+            .iter_mut()
+            .find(|r| r.id == id)
+        {
             row.charged_usd = charged;
             row.last_activity_at = Some(at);
         }
@@ -524,7 +527,10 @@ fn config_value(c: &UnifiedBudgetConfig) -> Value {
                 ("verificationPct", num(c.sub_limits.verification_pct)),
             ]),
         ),
-        ("interactiveTokenBudget", opt_num(c.interactive_token_budget)),
+        (
+            "interactiveTokenBudget",
+            opt_num(c.interactive_token_budget),
+        ),
         ("taskReservationUsd", opt_num(c.task_reservation_usd)),
     ])
 }
@@ -573,10 +579,7 @@ fn snapshot_value(s: &BudgetSnapshot) -> Value {
         (
             "subLimitStatus",
             obj(vec![
-                (
-                    "daemonExceeded",
-                    s.sub_limit_status.daemon_exceeded.into(),
-                ),
+                ("daemonExceeded", s.sub_limit_status.daemon_exceeded.into()),
                 ("agentExceeded", record(&s.sub_limit_status.agent_exceeded)),
             ]),
         ),
@@ -733,7 +736,7 @@ async fn manager_case(input: Value, trace: Rc<Trace>) -> Value {
         }) as BudgetConfigListener
     };
     let _first = manager.on_config_updated(first);
-    let unsubscribe: Rc<RefCell<Option<Box<dyn Fn() + '_>>>> = Rc::default();
+    let unsubscribe: Rc<RefCell<Unsubscribe<'_>>> = Rc::default();
     let again = Rc::new(Cell::new(false));
     let second = {
         let trace = trace.clone();
@@ -797,9 +800,7 @@ async fn manager_case(input: Value, trace: Rc<Trace>) -> Value {
                 .map(|()| Value::Undefined),
             "canSpend" => manager.can_spend(amount, src, sid, opts).map(Value::Bool),
             "isGlobalExceeded" => manager.is_global_exceeded(opts).map(Value::Bool),
-            "isSourceExceeded" => manager
-                .is_source_exceeded(src, sid, opts)
-                .map(Value::Bool),
+            "isSourceExceeded" => manager.is_source_exceeded(src, sid, opts).map(Value::Bool),
             "outstandingUsd" => manager
                 .outstanding_usd(OutstandingFilter {
                     source: with_ref.then_some(src),
@@ -872,10 +873,12 @@ async fn manager_case(input: Value, trace: Rc<Trace>) -> Value {
     name_ids(trace.take())
 }
 
+type Unsubscribe<'a> = Option<Box<dyn Fn() + 'a>>;
+
 /// Ids are random: each is named by the order it first appears in.
 fn name_ids(trace: Value) -> Value {
     fn is_id(s: &str) -> bool {
-        s.len() == 36
+        sb_js::len16(s) == 36
             && s.char_indices().all(|(i, c)| match i {
                 8 | 13 | 18 | 23 => c == '-',
                 14 => c == '4',
@@ -894,7 +897,11 @@ fn name_ids(trace: Value) -> Value {
             }
             Value::Array(a) => Value::Array(a.iter().map(|v| walk(v.clone(), found)).collect()),
             // The script writes this trace through `JSON.stringify`, which has no -0.
-            Value::Object(_) if v.get("$js").and_then(Value::as_str).is_some_and(|s| s.to_string_lossy() == "-0") => {
+            Value::Object(_)
+                if v.get("$js")
+                    .and_then(Value::as_str)
+                    .is_some_and(|s| s.to_string_lossy() == "-0") =>
+            {
                 Value::Number(0.0)
             }
             Value::Object(o) => Value::Object(
@@ -981,8 +988,7 @@ impl TrackerStorage for Spend {
 
     fn set_daemon_state(&self, key: &str, value: &str) -> Result<(), AppError> {
         let at = sb_js::number::to_number(value);
-        self.trace
-            .call("set", vec![key.into(), self.trace.rel(at)]);
+        self.trace.call("set", vec![key.into(), self.trace.rel(at)]);
         *self.state.borrow_mut() = Some(value.to_owned());
         Ok(())
     }

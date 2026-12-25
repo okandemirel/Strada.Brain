@@ -1,0 +1,246 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. Shared helpers are in tests/common/.
+
+# src/agents/providers/billed-call-tripwire.test.ts
+counts a method call	billed_call_tripwire_test::counts_a_method_call
+counts an optional receiver	billed_call_tripwire_test::counts_an_optional_receiver
+counts an optional call	billed_call_tripwire_test::counts_an_optional_call
+counts a quoted member	billed_call_tripwire_test::counts_a_quoted_member
+counts a template-quoted member	billed_call_tripwire_test::counts_a_template_quoted_member
+counts a parenthesized callee	billed_call_tripwire_test::counts_a_parenthesized_callee
+counts a non-null callee	billed_call_tripwire_test::counts_a_non_null_callee
+counts a cast receiver	billed_call_tripwire_test::counts_a_cast_receiver
+counts a cast callee	billed_call_tripwire_test::counts_a_cast_callee
+counts call()	billed_call_tripwire_test::counts_call
+counts apply()	billed_call_tripwire_test::counts_apply
+counts bind()	billed_call_tripwire_test::counts_bind
+counts a call split over lines	billed_call_tripwire_test::counts_a_call_split_over_lines
+counts chatStream	billed_call_tripwire_test::counts_chatstream
+counts chatStreamStructured	billed_call_tripwire_test::counts_chatstreamstructured
+counts streamOrChatText	billed_call_tripwire_test::counts_streamorchattext
+counts streamOrChatText through a namespace import	billed_call_tripwire_test::counts_streamorchattext_through_a_namespace_import
+counts streamOrChatText through a quoted namespace member	billed_call_tripwire_test::counts_streamorchattext_through_a_quoted_namespace_member
+counts a parenthesized streamOrChatText	billed_call_tripwire_test::counts_a_parenthesized_streamorchattext
+does not count a line comment	billed_call_tripwire_test::does_not_count_a_line_comment
+does not count a block comment	billed_call_tripwire_test::does_not_count_a_block_comment
+does not count a string	billed_call_tripwire_test::does_not_count_a_string
+does not count a method declaration	billed_call_tripwire_test::does_not_count_a_method_declaration
+does not count a billed call	billed_call_tripwire_test::does_not_count_a_billed_call
+does not count a longer name	billed_call_tripwire_test::does_not_count_a_longer_name
+sees streamOrChatText imported under another name	billed_call_tripwire_test::sees_streamorchattext_imported_under_another_name
+cannot see a method taken into a variable	billed_call_tripwire_test::cannot_see_a_method_taken_into_a_variable
+cannot see a destructured method	billed_call_tripwire_test::cannot_see_a_destructured_method
+scans the source tree (a scan that found nothing would pass vacuously)	billed_call_tripwire_test::scans_the_source_tree_a_scan_that_found_nothing_would_pass_vacuously
+no file outside the allowlist calls a provider directly	billed_call_tripwire_test::no_file_outside_the_allowlist_calls_a_provider_directly
+every allowlisted file makes exactly the calls its reason covers	billed_call_tripwire_test::every_allowlisted_file_makes_exactly_the_calls_its_reason_covers
+nobody imports streamOrChatText under another name	billed_call_tripwire_test::nobody_imports_streamorchattext_under_another_name
+no file bills one call twice: through billed-call.ts and through the engine's own billing	billed_call_tripwire_test::no_file_bills_one_call_twice_through_billed_call_ts_and_through_the_engines_own_billing
+the process ledger is installed at boot: bootstrap wires the spend counters	reads core/bootstrap.ts and bootstrap-spend-counters.ts; waits for the unit that ports bootstrap
+
+# src/agents/providers/billed-call.test.ts
+a non-streamed reply reaches the counters and the run's onUsage once, and books no ledger row of its own	billed_call_test::a_non_streamed_reply_reaches_the_counters_and_the_runs_onusage_once_and_books_no_ledger_row_of_its_own
+a streamed reply is billed once, from the streaming path	billed_call_test::a_streamed_reply_is_billed_once_from_the_streaming_path
+streaming switched off goes to chat() and is billed once	billed_call_test::streaming_switched_off_goes_to_chat_and_is_billed_once
+an interactive run (no onUsage) still bills the counters	billed_call_test::an_interactive_run_no_onusage_still_bills_the_counters
+the model that answered travels with the bill	billed_call_test::the_model_that_answered_travels_with_the_bill
+books one row, priced like a task's, with the purpose as its trigger, and bills the counters	billed_call_test::books_one_row_priced_like_a_tasks_with_the_purpose_as_its_trigger_and_bills_the_counters
+a free model books no dollars but its tokens still count against the daily token quota	billed_call_test::a_free_model_books_no_dollars_but_its_tokens_still_count_against_the_daily_token_quota
+a caller that retries makes two calls and is billed twice — each reply once	billed_call_test::a_caller_that_retries_makes_two_calls_and_is_billed_twice_each_reply_once
+a failover to the chain's second member bills that member once, and the member that refused nothing	billed_call_test::a_failover_to_the_chains_second_member_bills_that_member_once_and_the_member_that_refused_nothing
+an empty answer the chain fell over from is billed beside the reply that replaced it	billed_call_test::an_empty_answer_the_chain_fell_over_from_is_billed_beside_the_reply_that_replaced_it
+a call that threw after spending bills what was hung on the error, once, and rethrows it	billed_call_test::a_call_that_threw_after_spending_bills_what_was_hung_on_the_error_once_and_rethrows_it
+a chain that threw with no member answering bills each member's spend under that member, once — never under the chain (task #90)	billed_call_test::a_chain_that_threw_with_no_member_answering_bills_each_members_spend_under_that_member_once_never_under_the_chain_task_90
+a call that threw with nothing recorded is logged as not measured, bills nothing, and rethrows	billed_call_test::a_call_that_threw_with_nothing_recorded_is_logged_as_not_measured_bills_nothing_and_rethrows
+a reply with no usage field is logged as not measured and bills nothing	billed_call_test::a_reply_with_no_usage_field_is_logged_as_not_measured_and_bills_nothing
+a reply reading 0 in and 0 out is not measured either, and books no ledger row	billed_call_test::a_reply_reading_0_in_and_0_out_is_not_measured_either_and_books_no_ledger_row
+the call still answers, and says its usage was not billed	billed_call_test::the_call_still_answers_and_says_its_usage_was_not_billed
+a reply is booked under the seat and exact model: a free model costs nothing	billed_call_test::a_reply_is_booked_under_the_seat_and_exact_model_a_free_model_costs_nothing
+a call that throws after spending is booked the same way	billed_call_test::a_call_that_throws_after_spending_is_booked_the_same_way
+a reply that names who served it is billed under that name, not the asked one	billed_call_test::a_reply_that_names_who_served_it_is_billed_under_that_name_not_the_asked_one
+
+# src/budget/budget-config-store.test.ts
+returns defaults when no overrides exist	budget_config_store_test::returns_defaults_when_no_overrides_exist
+reads env vars as fallback	budget_config_store_test::reads_env_vars_as_fallback
+reads SUPERVISOR_VERIFICATION_BUDGET_PCT as a percent	budget_config_store_test::reads_supervisor_verification_budget_pct_as_a_percent
+portal override takes priority over env var	budget_config_store_test::portal_override_takes_priority_over_env_var
+updateConfig persists to storage	budget_config_store_test::updateconfig_persists_to_storage
+validates warnPct range (too high)	budget_config_store_test::validates_warnpct_range_too_high
+validates warnPct range (too low)	budget_config_store_test::validates_warnpct_range_too_low
+invalidates cache after updateConfig	budget_config_store_test::invalidates_cache_after_updateconfig
+reads sub-limits from env vars	budget_config_store_test::reads_sub_limits_from_env_vars
+persists sub-limit updates	budget_config_store_test::persists_sub_limit_updates
+
+# src/budget/budget-types.test.ts
+accepts all 4 valid sources	isBudgetSource is left out of the crate (A-5)
+rejects unknown string	isBudgetSource is left out of the crate (A-5)
+rejects empty string	isBudgetSource is left out of the crate (A-5)
+computes pct correctly (3.5/10 = 0.35)	budget_types_test::computes_pct_correctly_3_5_10_0_35
+a limit of ZERO with spend is fully spent; NO limit has no share (plan 2.1b)	budget_types_test::a_limit_of_zero_with_spend_is_fully_spent_no_limit_has_no_share_plan_2_1b
+handles over-budget (15/10 = 1.5)	budget_types_test::handles_over_budget_15_10_1_5
+has no daily limit by default (plan 2.1b: -1, not 0)	budget_types_test::has_no_daily_limit_by_default_plan_2_1b_1_not_0
+has no monthly limit by default, and zero IS a limit	budget_types_test::has_no_monthly_limit_by_default_and_zero_is_a_limit
+has agentDefaultUsd=5.0	budget_types_test::has_agentdefaultusd_5_0
+has verificationPct=0.15	budget_types_test::has_verificationpct_0_15
+
+# src/budget/cost-model.test.ts
+computes claude cost correctly	cost_model_test::computes_claude_cost_correctly
+returns 0 for ollama (free)	cost_model_test::returns_0_for_ollama_free
+uses default cost for unknown providers	cost_model_test::uses_default_cost_for_unknown_providers
+returns deepseek rates	cost_model_test::returns_deepseek_rates
+returns default rates for nonexistent provider	cost_model_test::returns_default_rates_for_nonexistent_provider
+matches flat pricing when no cache tokens are reported	cost_model_test::matches_flat_pricing_when_no_cache_tokens_are_reported
+bills Anthropic cache reads at 0.1x and writes at 1.25x of input	cost_model_test::bills_anthropic_cache_reads_at_0_1x_and_writes_at_1_25x_of_input
+understates nothing when cache fields exceed reported input (defensive clamp)	cost_model_test::understates_nothing_when_cache_fields_exceed_reported_input_defensive_clamp
+degrades to uniform input pricing for providers without cache economics	cost_model_test::degrades_to_uniform_input_pricing_for_providers_without_cache_economics
+has a table entry for every PROVIDER_PRESETS name plus claude	cost_model_test::has_a_table_entry_for_every_provider_presets_name_plus_claude
+prices a model whose id declares itself free at $0, whatever the provider table says	cost_model_test::prices_a_model_whose_id_declares_itself_free_at_0_whatever_the_provider_table_says
+names the fallback: an unknown provider's rates carry source=fallback, warn once, and are listed	cost_model_test::names_the_fallback_an_unknown_providers_rates_carry_source_fallback_warn_once_and_are_listed
+
+# src/budget/unified-budget-manager.test.ts
+zero refuses every spend and reads as exceeded	unified_budget_manager_test::zero_refuses_every_spend_and_reads_as_exceeded
+-1, and an unset config, allow spending	unified_budget_manager_test::minus_1_and_an_unset_config_allow_spending
+a monthly zero stops spending even with an unlimited day	unified_budget_manager_test::a_monthly_zero_stops_spending_even_with_an_unlimited_day
+a positive limit still measures what was spent	unified_budget_manager_test::a_positive_limit_still_measures_what_was_spent
+a zero limit reads as fully spent once anything was spent, and 0% before	unified_budget_manager_test::a_zero_limit_reads_as_fully_spent_once_anything_was_spent_and_0_before
+the config store takes -1 and refuses anything below it	unified_budget_manager_test::the_config_store_takes_1_and_refuses_anything_below_it
+calls insertBudgetEntryWithSource for daemon source	unified_budget_manager_test::calls_insertbudgetentrywithsource_for_daemon_source
+calls insertBudgetEntryWithSource with agentId for agent source	unified_budget_manager_test::calls_insertbudgetentrywithsource_with_agentid_for_agent_source
+calls insertBudgetEntryWithSource for agent source without agentId	unified_budget_manager_test::calls_insertbudgetentrywithsource_for_agent_source_without_agentid
+calls insertBudgetEntryWithSource for chat source	unified_budget_manager_test::calls_insertbudgetentrywithsource_for_chat_source
+skips zero amount	unified_budget_manager_test::skips_zero_amount
+skips negative amount	unified_budget_manager_test::skips_negative_amount
+falls back to insertBudgetEntry when insertBudgetEntryWithSource is absent	unified_budget_manager_test::falls_back_to_insertbudgetentry_when_insertbudgetentrywithsource_is_absent
+returns false when no daily or monthly limit is set (0)	unified_budget_manager_test::returns_false_when_no_daily_or_monthly_limit_is_set_0
+returns true when daily limit is exceeded	unified_budget_manager_test::returns_true_when_daily_limit_is_exceeded
+returns true exactly at daily limit boundary	unified_budget_manager_test::returns_true_exactly_at_daily_limit_boundary
+returns false when under daily limit	unified_budget_manager_test::returns_false_when_under_daily_limit
+returns true when monthly limit is exceeded	unified_budget_manager_test::returns_true_when_monthly_limit_is_exceeded
+returns complete snapshot with correct breakdown	unified_budget_manager_test::returns_complete_snapshot_with_correct_breakdown
+returns zero breakdown for empty storage	unified_budget_manager_test::returns_zero_breakdown_for_empty_storage
+reports daemonExceeded when daemon sub-limit is set and hit	unified_budget_manager_test::reports_daemonexceeded_when_daemon_sub_limit_is_set_and_hit
+does not report daemonExceeded when daemon sub-limit is 0	unified_budget_manager_test::does_not_report_daemonexceeded_when_daemon_sub_limit_is_0
+emits budget:warning when warnPct crossed	unified_budget_manager_test::emits_budget_warning_when_warnpct_crossed
+emits budget:exceeded when daily limit hit	unified_budget_manager_test::emits_budget_exceeded_when_daily_limit_hit
+does not re-emit budget:exceeded on subsequent calls (dedup)	unified_budget_manager_test::does_not_re_emit_budget_exceeded_on_subsequent_calls_dedup
+does not re-emit budget:warning on subsequent calls (dedup)	unified_budget_manager_test::does_not_re_emit_budget_warning_on_subsequent_calls_dedup
+does nothing when dailyLimitUsd is 0	unified_budget_manager_test::does_nothing_when_dailylimitusd_is_0
+emits budget:exceeded when monthly limit is exceeded (daily unlimited)	unified_budget_manager_test::emits_budget_exceeded_when_monthly_limit_is_exceeded_daily_unlimited
+resets exceeded/warning flags when budget recovers (sum drops below limit)	unified_budget_manager_test::resets_exceeded_warning_flags_when_budget_recovers_sum_drops_below_limit
+returns false for daemon when daemonDailyUsd is 0	unified_budget_manager_test::returns_false_for_daemon_when_daemondailyusd_is_0
+returns true for daemon when sub-limit hit	unified_budget_manager_test::returns_true_for_daemon_when_sub_limit_hit
+returns false for daemon when under sub-limit	unified_budget_manager_test::returns_false_for_daemon_when_under_sub_limit
+returns true for agent when per-agent sub-limit hit	unified_budget_manager_test::returns_true_for_agent_when_per_agent_sub_limit_hit
+returns false for agent when under per-agent sub-limit	unified_budget_manager_test::returns_false_for_agent_when_under_per_agent_sub_limit
+returns false for agent when agentDefaultUsd is 0	unified_budget_manager_test::returns_false_for_agent_when_agentdefaultusd_is_0
+always returns false for chat source	unified_budget_manager_test::always_returns_false_for_chat_source
+always returns false for verification source	unified_budget_manager_test::always_returns_false_for_verification_source
+returns true when no limits are set	unified_budget_manager_test::returns_true_when_no_limits_are_set
+returns false when global daily limit exceeded	unified_budget_manager_test::returns_false_when_global_daily_limit_exceeded
+returns false when source sub-limit exceeded	unified_budget_manager_test::returns_false_when_source_sub_limit_exceeded
+returns false when both global and source limits exceeded	unified_budget_manager_test::returns_false_when_both_global_and_source_limits_exceeded
+returns true for chat even with heavy spend (no sub-limit)	unified_budget_manager_test::returns_true_for_chat_even_with_heavy_spend_no_sub_limit
+aggregates raw history into DailyHistoryEntry format	unified_budget_manager_test::aggregates_raw_history_into_dailyhistoryentry_format
+returns empty array when no entries exist	unified_budget_manager_test::returns_empty_array_when_no_entries_exist
+delegates to config store and reflects new values	unified_budget_manager_test::delegates_to_config_store_and_reflects_new_values
+emits budget:config_updated event	unified_budget_manager_test::emits_budget_config_updated_event
+resets warning flags after update	unified_budget_manager_test::resets_warning_flags_after_update
+allows warning to re-fire after manual reset	resetWarningFlags is left out of the crate (A-5)
+fires again on a fresh crossing of the threshold, not once per process	unified_budget_manager_test::fires_again_on_a_fresh_crossing_of_the_threshold_not_once_per_process
+writes the liability before work and a later boot retains the uncertain remainder	unified_budget_manager_test::writes_the_liability_before_work_and_a_later_boot_retains_the_uncertain_remainder
+retains old uncertainty without assigning it a provider charge timestamp	unified_budget_manager_test::retains_old_uncertainty_without_assigning_it_a_provider_charge_timestamp
+leaves a live owner's reservation alone and forgets a released one (guard)	unified_budget_manager_test::leaves_a_live_owners_reservation_alone_and_forgets_a_released_one_guard
+refuses admission with a storage that cannot persist reservations (guard)	unified_budget_manager_test::refuses_admission_with_a_storage_that_cannot_persist_reservations_guard
+
+# src/budget/unified-budget-manager.adversarial.test.ts
+#5 recovered liability consumes the originating agent limit	unified_budget_manager_adversarial_test::n5_recovered_liability_consumes_the_originating_agent_limit
+#5 recovery does not consume another agent limit	unified_budget_manager_adversarial_test::n5_recovery_does_not_consume_another_agent_limit
+#6 admits exact global fits and rejects proposals above source headroom	unified_budget_manager_adversarial_test::n6_admits_exact_global_fits_and_rejects_proposals_above_source_headroom
+#6 guards one cent over, exact source fits, monthly fits and explicit zero freezes	unified_budget_manager_adversarial_test::n6_guards_one_cent_over_exact_source_fits_monthly_fits_and_explicit_zero_freezes
+#4 failed durable admission returns no authorization and no local reservation	unified_budget_manager_adversarial_test::n4_failed_durable_admission_returns_no_authorization_and_no_local_reservation
+#4 successful durable admission authorizes exactly the persisted reservation	unified_budget_manager_adversarial_test::n4_successful_durable_admission_authorizes_exactly_the_persisted_reservation
+#2 cost and charged amount roll back together on reservation update failure	unified_budget_manager_adversarial_test::n2_cost_and_charged_amount_roll_back_together_on_reservation_update_failure
+#2 interrupted reconciliation rolls back and a retry books only once	unified_budget_manager_adversarial_test::n2_interrupted_reconciliation_rolls_back_and_a_retry_books_only_once
+#2 successful charges shrink liability and competing stale reconcilers cannot duplicate recovery	unified_budget_manager_adversarial_test::n2_successful_charges_shrink_liability_and_competing_stale_reconcilers_cannot_duplicate_recovery
+#2 a released row in a stale recovery list cannot be charged	unified_budget_manager_adversarial_test::n2_a_released_row_in_a_stale_recovery_list_cannot_be_charged
+#3 two managers sharing SQLite cannot reserve more than the wallet	unified_budget_manager_adversarial_test::n3_two_managers_sharing_sqlite_cannot_reserve_more_than_the_wallet
+#3 a reused pid with a different generation is recovered after boot	unified_budget_manager_adversarial_test::n3_a_reused_pid_with_a_different_generation_is_recovered_after_boot
+#3 admission reconciles owners that die after boot	unified_budget_manager_adversarial_test::n3_admission_reconciles_owners_that_die_after_boot
+#3 live generations keep durable headroom even when wedged and release restores exact fit	unified_budget_manager_adversarial_test::n3_live_generations_keep_durable_headroom_even_when_wedged_and_release_restores_exact_fit
+#3 admission holds SQLite writer ownership during check and reserve	unified_budget_manager_adversarial_test::n3_admission_holds_sqlite_writer_ownership_during_check_and_reserve
+#1 recovery reports an estimate without inventing a provider charge	unified_budget_manager_adversarial_test::n1_recovery_reports_an_estimate_without_inventing_a_provider_charge
+#1 partial and over-estimate charges stay evidenced while old uncertainty protects the wallet	unified_budget_manager_adversarial_test::n1_partial_and_over_estimate_charges_stay_evidenced_while_old_uncertainty_protects_the_wallet
+#1 a live owner's liability never ages out, and reconciled crashes do not accumulate against today	unified_budget_manager_adversarial_test::n1_a_live_owners_liability_never_ages_out_and_reconciled_crashes_do_not_accumulate_against_today
+#4 adapters without durable admission cannot authorize work	unified_budget_manager_adversarial_test::n4_adapters_without_durable_admission_cannot_authorize_work
+#4 a failed commit returns no authorization or local reservation	unified_budget_manager_adversarial_test::n4_a_failed_commit_returns_no_authorization_or_local_reservation
+#4 a zero estimate still requires a durable admission record	unified_budget_manager_adversarial_test::n4_a_zero_estimate_still_requires_a_durable_admission_record
+#4 durable zero estimates authorize work without consuming headroom	unified_budget_manager_adversarial_test::n4_durable_zero_estimates_authorize_work_without_consuming_headroom
+#6 fractional exact fits survive ordinary dollar floating point addition	unified_budget_manager_adversarial_test::n6_fractional_exact_fits_survive_ordinary_dollar_floating_point_addition
+#6 fractional source headroom still rejects one cent over	unified_budget_manager_adversarial_test::n6_fractional_source_headroom_still_rejects_one_cent_over
+#6 admission and the execution gates agree after a daily rollover	unified_budget_manager_adversarial_test::n6_admission_and_the_execution_gates_agree_after_a_daily_rollover
+#6 the daemon sub-limit gate rolls over exactly when admission does	unified_budget_manager_adversarial_test::n6_the_daemon_sub_limit_gate_rolls_over_exactly_when_admission_does
+#6 admission and the execution gates agree after a monthly rollover	unified_budget_manager_adversarial_test::n6_admission_and_the_execution_gates_agree_after_a_monthly_rollover
+#7 a second live process keeps its headroom under production defaults, aged or not	unified_budget_manager_adversarial_test::n7_a_second_live_process_keeps_its_headroom_under_production_defaults_aged_or_not
+#7 a registered owner that stopped heartbeating and whose PID is gone is reclaimed	unified_budget_manager_adversarial_test::n7_a_registered_owner_that_stopped_heartbeating_and_whose_pid_is_gone_is_reclaimed
+#7 a fresh heartbeat outranks a PID probe: a just-registered owner keeps its headroom	unified_budget_manager_adversarial_test::n7_a_fresh_heartbeat_outranks_a_pid_probe_a_just_registered_owner_keeps_its_headroom
+#7 a successor incarnation on the same live PID proves the previous one exited	unified_budget_manager_adversarial_test::n7_a_successor_incarnation_on_the_same_live_pid_proves_the_previous_one_exited
+#7 an unregistered owner on a running PID is unknown, not dead	unified_budget_manager_adversarial_test::n7_an_unregistered_owner_on_a_running_pid_is_unknown_not_dead
+#7 this process registers itself on every path that commits liability	unified_budget_manager_adversarial_test::n7_this_process_registers_itself_on_every_path_that_commits_liability
+#7 a legacy row with no owner generation is still reclaimable	unified_budget_manager_adversarial_test::n7_a_legacy_row_with_no_owner_generation_is_still_reclaimable
+#7 owner registrations nobody refreshed for a month are pruned	unified_budget_manager_adversarial_test::n7_owner_registrations_nobody_refreshed_for_a_month_are_pruned
+plan 6.1 a recorded cost carries the task and campaign that spent it	unified_budget_manager_adversarial_test::plan_6_1_a_recorded_cost_carries_the_task_and_campaign_that_spent_it
+an idle replacement still proves the previous incarnation exited, a month later	unified_budget_manager_adversarial_test::an_idle_replacement_still_proves_the_previous_incarnation_exited_a_month_later
+a stale MATCHING incarnation is unknown, not dead: its headroom stays	unified_budget_manager_adversarial_test::a_stale_matching_incarnation_is_unknown_not_dead_its_headroom_stays
+a registry row from before this column exists migrates, and still keeps its owner's headroom	unified_budget_manager_adversarial_test::a_registry_row_from_before_this_column_exists_migrates_and_still_keeps_its_owners_headroom
+a registration OLDER than the claim names a predecessor, and proves nothing	unified_budget_manager_adversarial_test::a_registration_older_than_the_claim_names_a_predecessor_and_proves_nothing
+#1 a freshly heartbeating PREDECESSOR does not condemn the live owner	unified_budget_manager_adversarial_test::n1_a_freshly_heartbeating_predecessor_does_not_condemn_the_live_owner
+#3 late accounting against a dead owner's reservation does not erase the replacement's proof	unified_budget_manager_adversarial_test::n3_late_accounting_against_a_dead_owners_reservation_does_not_erase_the_replacements_proof
+a reservation from ANOTHER host is never reclaimed from a local PID probe	unified_budget_manager_adversarial_test::a_reservation_from_another_host_is_never_reclaimed_from_a_local_pid_probe
+another host's registration on the same pid number proves nothing about ours	unified_budget_manager_adversarial_test::another_hosts_registration_on_the_same_pid_number_proves_nothing_about_ours
+a row with no host recorded still behaves exactly as it did before the column	unified_budget_manager_adversarial_test::a_row_with_no_host_recorded_still_behaves_exactly_as_it_did_before_the_column
+round 12 #2 a reservation records the host that made it, so another machine reads it as foreign	unified_budget_manager_adversarial_test::round_12_2_a_reservation_records_the_host_that_made_it_so_another_machine_reads_it_as_foreign
+#1 a clock that moved backwards cannot make a predecessor prove death	unified_budget_manager_adversarial_test::n1_a_clock_that_moved_backwards_cannot_make_a_predecessor_prove_death
+#1 a registration that really is later still proves the claimant exited (guard)	unified_budget_manager_adversarial_test::n1_a_registration_that_really_is_later_still_proves_the_claimant_exited_guard
+#2 two machines on one wallet keep their own liveness evidence	unified_budget_manager_adversarial_test::n2_two_machines_on_one_wallet_keep_their_own_liveness_evidence
+#2 another machine's registration is not evidence about our pid	unified_budget_manager_adversarial_test::n2_another_machines_registration_is_not_evidence_about_our_pid
+#2 a legacy row with no host recorded still answers for this host	unified_budget_manager_adversarial_test::n2_a_legacy_row_with_no_host_recorded_still_answers_for_this_host
+
+# src/budget/unified-budget-manager.reservations.test.ts
+(a) two $0.60 checks with $1 left: the first reserves, the second is refused until release	unified_budget_manager_reservations_test::a_two_0_60_checks_with_1_left_the_first_reserves_the_second_is_refused_until_release
+(a') isGlobalExceeded counts outstanding reservations, and a run's own reservation can stand aside	unified_budget_manager_reservations_test::a_isglobalexceeded_counts_outstanding_reservations_and_a_runs_own_reservation_can_stand_aside
+(b) charging a reservation shrinks it: used + outstanding stays exact, never double counted	unified_budget_manager_reservations_test::b_charging_a_reservation_shrinks_it_used_outstanding_stays_exact_never_double_counted
+(b') chargeReservation on an unknown id is a no-op, and a non-positive estimate reserves nothing but returns an id	unified_budget_manager_reservations_test::b_chargereservation_on_an_unknown_id_is_a_no_op_and_a_non_positive_estimate_reserves_nothing_but_returns_an_id
+source sub-limits count the reserving source's outstanding work	unified_budget_manager_reservations_test::source_sub_limits_count_the_reserving_sources_outstanding_work
+(d) an idle reservation remains liability until explicitly released	unified_budget_manager_reservations_test::d_an_idle_reservation_remains_liability_until_explicitly_released
+getTaskReservationUsd: config, then env, then the 0.25 default; 0 disables	unified_budget_manager_reservations_test::gettaskreservationusd_config_then_env_then_the_0_25_default_0_disables
+reserveIfAffordable refuses the second run on the same dollar	unified_budget_manager_reservations_test::reserveifaffordable_refuses_the_second_run_on_the_same_dollar
+a charge refreshes the lease, so a long working run keeps its headroom	unified_budget_manager_reservations_test::a_charge_refreshes_the_lease_so_a_long_working_run_keeps_its_headroom
+a cost that could not be written does not shrink the reservation	unified_budget_manager_reservations_test::a_cost_that_could_not_be_written_does_not_shrink_the_reservation
+the configured reservation size is what a run reserves	unified_budget_manager_reservations_test::the_configured_reservation_size_is_what_a_run_reserves
+
+# src/campaign/campaign-billing.test.ts
+inside forCampaign the billing carries the campaign; outside it is the base, and that is logged	campaign_billing_test::inside_forcampaign_the_billing_carries_the_campaign_outside_it_is_the_base_and_that_is_logged
+two campaigns working at once each keep their own, across awaits	campaign_billing_test::two_campaigns_working_at_once_each_keep_their_own_across_awaits
+an ownerless call naming a campaign books its row with that campaignId; one naming none books none	campaign_billing_test::an_ownerless_call_naming_a_campaign_books_its_row_with_that_campaignid_one_naming_none_books_none
+a planner call inside forCampaign books its row to that campaign	campaign_billing_test::a_planner_call_inside_forcampaign_books_its_row_to_that_campaign
+a style analysis inside forCampaign books its row to that campaign	campaign_billing_test::a_style_analysis_inside_forcampaign_books_its_row_to_that_campaign
+
+# src/daemon/budget/budget-tracker.test.ts
+returns zero usage when no entries exist	budget_tracker_test::returns_zero_usage_when_no_entries_exist
+reflects a single recordCost call	budget_tracker_test::reflects_a_single_recordcost_call
+accumulates multiple recordCost calls correctly	budget_tracker_test::accumulates_multiple_recordcost_calls_correctly
+returns correct pct as ratio (0.0 to 1.0+)	budget_tracker_test::returns_correct_pct_as_ratio_0_0_to_1_0
+returns pct 0 when dailyBudgetUsd is undefined (unlimited)	budget_tracker_test::returns_pct_0_when_dailybudgetusd_is_undefined_unlimited
+only includes entries within 24h rolling window (older entries excluded)	budget_tracker_test::only_includes_entries_within_24h_rolling_window_older_entries_excluded
+a dedicated daemon limit measures daemon-only spend, so chat spend cannot exhaust it	budget_tracker_test::a_dedicated_daemon_limit_measures_daemon_only_spend_so_chat_spend_cannot_exhaust_it
+a system-scoped limit (the shared wallet) measures every source	budget_tracker_test::a_system_scoped_limit_the_shared_wallet_measures_every_source
+returns false when under budget	BudgetTracker.isExceeded is left out of the crate (A-5)
+returns true when usage >= 100% of dailyBudgetUsd	BudgetTracker.isExceeded is left out of the crate (A-5)
+returns true when usage exceeds budget	BudgetTracker.isExceeded is left out of the crate (A-5)
+returns false when dailyBudgetUsd is undefined	BudgetTracker.isExceeded is left out of the crate (A-5)
+returns true when usage >= warnPct (80%)	BudgetTracker.isWarning is left out of the crate (A-5)
+returns false when under warnPct	BudgetTracker.isWarning is left out of the crate (A-5)
+returns true when exactly at warnPct	BudgetTracker.isWarning is left out of the crate (A-5)
+resets the daemon's counter to zero	budget_tracker_test::resets_the_daemons_counter_to_zero
+leaves the shared ledger alone: other sources and campaign costs survive	budget_tracker_test::leaves_the_shared_ledger_alone_other_sources_and_campaign_costs_survive
+accepts optional model, tokensIn, tokensOut, triggerName	budget_tracker_test::accepts_optional_model_tokensin_tokensout_triggername
+budget persists across BudgetTracker re-instantiation (read from same storage)	budget_tracker_test::budget_persists_across_budgettracker_re_instantiation_read_from_same_storage
