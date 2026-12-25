@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use sb_js::len16;
 use sha2::{Digest, Sha256};
 
 /// Providers reject function names longer than this.
@@ -17,19 +18,17 @@ fn sanitize(part: &str) -> String {
         .collect()
 }
 
-#[allow(clippy::disallowed_methods)] // lengths of bytes, or of ASCII
 fn with_name_hash(name: &str, server: &str, tool: &str) -> String {
     let digest = Sha256::digest(format!("{server}\0{tool}").as_bytes());
     let suffix: String = digest.iter().take(4).map(|b| format!("{b:02x}")).collect();
     // The name is ASCII after sanitizing.
-    let keep = name.len().min(MAX_TOOL_NAME_LENGTH - suffix.len() - 1);
+    let keep = len16(name).min(MAX_TOOL_NAME_LENGTH - len16(&suffix) - 1);
     format!("{}_{suffix}", name.get(..keep).unwrap_or(name))
 }
 
-#[allow(clippy::disallowed_methods)] // lengths of bytes, or of ASCII
 pub fn namespaced_tool_name(server: &str, tool: &str) -> String {
     let name = format!("mcp__{}__{}", sanitize(server), sanitize(tool));
-    if name.len() <= MAX_TOOL_NAME_LENGTH {
+    if len16(&name) <= MAX_TOOL_NAME_LENGTH {
         name
     } else {
         with_name_hash(&name, server, tool)

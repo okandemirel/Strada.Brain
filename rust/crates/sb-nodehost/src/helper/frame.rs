@@ -5,13 +5,12 @@ use sb_js::json::{Value, parse, stringify};
 /// The largest frame taken from the helper.
 const MAX_FRAME: usize = 256 * 1024 * 1024;
 
-#[allow(clippy::disallowed_methods)] // lengths of bytes, or of ASCII
 pub(super) fn encode(value: &Value) -> Option<Vec<u8>> {
-    let body = stringify(value).ok()?;
+    let body = stringify(value).ok()?.into_bytes();
     let length = u32::try_from(body.len()).ok()?;
     let mut out = Vec::with_capacity(body.len() + 4);
     out.extend_from_slice(&length.to_be_bytes());
-    out.extend_from_slice(body.as_bytes());
+    out.extend_from_slice(&body);
     Some(out)
 }
 
@@ -50,7 +49,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[allow(clippy::disallowed_methods)] // lengths of bytes, or of ASCII
     fn a_frame_split_anywhere_is_one_frame() {
         let value = Value::from("é");
         let bytes = encode(&value).unwrap_or_default();

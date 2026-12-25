@@ -14,7 +14,7 @@ use sb_rt::{Task, race, start};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{ChildStdin, ChildStdout, Command};
 
-use super::{CONNECTION_CLOSED, mcp_error};
+use super::{CONNECTION_CLOSED, SUPPORTED_PROTOCOL_VERSIONS, mcp_error};
 
 #[cfg(not(windows))]
 const DEFAULT_INHERITED_ENV_VARS: [&str; 6] = ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
@@ -214,14 +214,6 @@ fn outgoing(item: &TxJsonRpcMessage<RoleClient>) -> Option<Vec<u8>> {
     {
         // A progress token nobody asked for.
         params.remove("_meta");
-        if method.as_deref() == Some("notifications/cancelled")
-            && params.get("reason").and_then(serde_json::Value::as_str) == Some("request timeout")
-        {
-            params.insert(
-                "reason".to_owned(),
-                "McpError: MCP error -32001: Request timed out".into(),
-            );
-        }
         if params.is_empty() && method.as_deref() != Some("initialize") {
             message.as_object_mut()?.remove("params");
         }
@@ -272,7 +264,15 @@ impl Transport<RoleClient> for Wire {
     ) -> impl Future<Output = Result<(), Self::Error>> + Send + 'static {
         let stdin = self.stdin.clone();
         let line = outgoing(&item);
+        // The SDK refuses a protocol version it does not know before it says it is initialized.
+        let refused = lock(&self.shared)
+            .server_version
+            .as_ref()
+            .is_some_and(|v| !SUPPORTED_PROTOCOL_VERSIONS.contains(&v.as_str()));
         async move {
+            if refused {
+                return Ok(());
+            }
             let not_connected = || std::io::Error::other("Not connected");
             let line = line.ok_or_else(not_connected)?;
             let mut stdin = stdin.lock().await;

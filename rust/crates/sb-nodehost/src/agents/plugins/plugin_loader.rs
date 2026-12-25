@@ -267,7 +267,6 @@ fn subdirectories(dir: &str) -> Result<Vec<String>, PluginError> {
         .collect())
 }
 
-#[allow(clippy::disallowed_methods)] // lengths of bytes, or of ASCII
 async fn scan(
     inner: Rc<Inner>,
     skip_roots: Vec<String>,
@@ -332,7 +331,6 @@ async fn scan(
 }
 
 /// `null` where there is no manifest: not a plugin.
-#[allow(clippy::disallowed_methods)] // lengths of bytes, or of ASCII
 async fn load_plugin(
     inner: Rc<Inner>,
     plugin_path: String,
@@ -357,7 +355,7 @@ async fn load_plugin(
     let Some(name) = name
         .and_then(Value::as_str)
         .map(JsString::to_string_lossy)
-        .filter(|n| is_tool_word(n) && n.len() <= 32)
+        .filter(|n| is_tool_word(n) && sb_js::len16(n) <= 32)
     else {
         return Err(PluginError::BadName);
     };

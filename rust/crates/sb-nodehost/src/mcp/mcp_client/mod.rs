@@ -6,11 +6,10 @@ mod process;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
 
 use rmcp::model::{
-    CallToolRequest, CallToolRequestParams, ClientCapabilities, ClientConfig, ClientRequest,
-    Implementation, ListToolsRequest, ProtocolVersion,
+    CallToolRequest, CallToolRequestParams, CancelledNotificationParam, ClientCapabilities,
+    ClientConfig, ClientRequest, Implementation, ListToolsRequest, ProtocolVersion,
 };
 use rmcp::service::{PeerRequestOptions, RunningService, ServiceError};
 use rmcp::{ClientHandler, RoleClient, ServiceExt};
@@ -32,7 +31,7 @@ use process::{Server, Wire, default_environment};
 
 const DEFAULT_STARTUP_TIMEOUT_MS: f64 = 30_000.0;
 /// `DEFAULT_REQUEST_TIMEOUT_MSEC` of the SDK.
-const REQUEST_TIMEOUT_MS: u64 = 60_000;
+const REQUEST_TIMEOUT_MS: f64 = 60_000.0;
 /// `SUPPORTED_PROTOCOL_VERSIONS` of the SDK; the first is the one asked for.
 const SUPPORTED_PROTOCOL_VERSIONS: [&str; 5] = [
     "2025-11-25",
@@ -119,19 +118,38 @@ impl Client {
         let Some(peer) = peer else {
             return Err("Not connected".to_owned());
         };
-        let mut options = PeerRequestOptions::no_options();
-        options.timeout = Some(Duration::from_millis(REQUEST_TIMEOUT_MS));
         let handle = peer
-            .send_cancellable_request(request, options)
+            .send_cancellable_request(request, PeerRequestOptions::no_options())
             .await
             .map_err(service_error)?;
-        let id = handle.id.to_string();
-        let answered = handle.await_response().await;
+        let request_id = handle.id.clone();
+        let id = request_id.to_string();
+        let timed: Task<Option<Result<(), String>>> = Task::pending();
+        let expired = timed.clone();
+        let timer = set_timeout(REQUEST_TIMEOUT_MS, move || expired.settle(None));
+        let answer = start(async move {
+            Some(
+                handle
+                    .await_response()
+                    .await
+                    .map(drop)
+                    .map_err(service_error),
+            )
+        });
+        let answered = race(vec![answer, timed]).await.value;
+        timer.clear();
+        let Some(answered) = answered else {
+            let _ = peer
+                .notify_cancelled(CancelledNotificationParam::new(
+                    Some(request_id),
+                    Some(format!("McpError: {REQUEST_TIMED_OUT}")),
+                ))
+                .await;
+            return Err(REQUEST_TIMED_OUT.to_owned());
+        };
         let raw = self.server.take_result(&id);
-        match answered {
-            Ok(_) => raw.ok_or_else(|| CONNECTION_CLOSED.to_owned()),
-            Err(error) => Err(service_error(error)),
-        }
+        answered?;
+        raw.ok_or_else(|| CONNECTION_CLOSED.to_owned())
     }
 
     async fn close(self: Rc<Self>) {
@@ -150,7 +168,7 @@ struct Listed {
     description: Option<String>,
     input_schema: Object,
     validator: Option<u64>,
-    has_output_schema: bool,
+    output_schema: Option<Object>,
     task_required: bool,
 }
 
@@ -193,10 +211,6 @@ fn listed_tools(
             return Err(input_type_error(index));
         }
         let output = tool.get("outputSchema").filter(|s| s.is_object());
-        let validator = match (output, schemas) {
-            (Some(schema), Some(schemas)) => Some(schemas.compile(&object_of(schema))?),
-            _ => None,
-        };
         out.push(Listed {
             name: name.to_owned(),
             description: tool
@@ -204,13 +218,21 @@ fn listed_tools(
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned),
             input_schema: object_of(schema),
-            validator,
-            has_output_schema: output.is_some(),
+            validator: None,
+            output_schema: output.map(object_of),
             task_required: tool
                 .pointer("/execution/taskSupport")
                 .and_then(serde_json::Value::as_str)
                 == Some("required"),
         });
+    }
+    // `cacheToolMetadata` runs on a result that has already been read as a whole.
+    if let Some(schemas) = schemas {
+        for tool in &mut out {
+            if let Some(schema) = &tool.output_schema {
+                tool.validator = Some(schemas.compile(schema)?);
+            }
+        }
     }
     Ok(out)
 }
@@ -292,7 +314,7 @@ impl McpTool {
         ));
         let result = start(self.client.clone().request(request)).await?;
         let (content, is_error) = call_result(&result)?;
-        if self.listed.has_output_schema {
+        if self.listed.output_schema.is_some() {
             let structured = result.get("structuredContent").filter(|s| !s.is_null());
             if structured.is_none() && !is_error {
                 return Err(mcp_error(
@@ -442,7 +464,7 @@ async fn handshake(client: Rc<Client>, wire: Wire) -> Stage<()> {
     });
     let sdk_deadline: Task<Stage<Rc<RefCell<Option<Running>>>>> = Task::pending();
     let reject = sdk_deadline.clone();
-    let timer = set_timeout(REQUEST_TIMEOUT_MS as f64, move || {
+    let timer = set_timeout(REQUEST_TIMEOUT_MS, move || {
         reject.settle(Err(REQUEST_TIMED_OUT.to_owned()));
     });
     timer.unref();
@@ -514,8 +536,12 @@ pub async fn connect_mcp_server(
     let (server, wire) = match spawned {
         Ok(spawned) => spawned,
         Err(error) => {
+            // The original's `connect` rejects, and `close` is still awaited.
+            let failed: Task<Stage<()>> = start(async move { Err(error) });
+            let rejected = race(vec![failed, connect_deadline]).await.value;
             timer.clear();
-            return Err(McpClientError(error));
+            start(async {}).await;
+            return Err(McpClientError(rejected.err().unwrap_or_default()));
         }
     };
     let client = Rc::new(Client {
