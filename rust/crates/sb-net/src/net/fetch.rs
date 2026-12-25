@@ -303,6 +303,8 @@ enum Kind {
     Global(Lookup),
     /// An `Agent` whose lookup answers only the vetted addresses.
     Pinned(PinnedLookup),
+    /// An `Agent` of its own: no proxy.
+    Agent,
 }
 
 struct Inner {
@@ -448,6 +450,22 @@ impl Client {
         Self::new(Kind::Pinned(lookup), trust)
     }
 
+    /// `new Agent({ connect: { ca } })`: trusts the certificates of `pem` alone.
+    pub fn agent_with_ca(pem: &[u8]) -> Self {
+        Self::new(
+            Kind::Agent,
+            TlsTrust {
+                extra_roots: connect::pem_certificates(pem),
+                replace_roots: true,
+            },
+        )
+    }
+
+    /// `agent.close()` of [`Client::agent_with_ca`].
+    pub fn close_agent(&self) -> Task<()> {
+        self.close()
+    }
+
     /// `agent.close()`: done when nothing is under way.
     pub(crate) fn close(&self) -> Task<()> {
         self.0.closed.set(true);
@@ -503,7 +521,7 @@ impl Client {
     fn proxy_for(&self, url: &Parts) -> Option<ProxyTarget> {
         match &self.0.kind {
             Kind::Global(_) => global_dispatcher()?.proxy_for(url).cloned(),
-            Kind::Pinned(_) => None,
+            Kind::Pinned(_) | Kind::Agent => None,
         }
     }
 
@@ -511,6 +529,7 @@ impl Client {
         match &self.0.kind {
             Kind::Global(lookup) => lookup.clone(),
             Kind::Pinned(pinned) => Lookup::Pinned(pinned.clone()),
+            Kind::Agent => Lookup::System,
         }
     }
 

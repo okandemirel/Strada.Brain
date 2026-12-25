@@ -1,5 +1,11 @@
 //! Sockets: the lookup, the connection to an address, TLS and the CONNECT tunnel.
 
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::client::{WebPkiServerVerifier, verify_server_name};
+use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
+use rustls::server::ParsedCertificate;
+use rustls::{DigitallySignedStruct, SignatureScheme};
+use rustls_pki_types::UnixTime;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -179,28 +185,132 @@ fn altname(host: &str, presented: &[String]) -> (String, &'static str) {
 pub struct TlsTrust {
     /// Trusted besides Mozilla's roots and `NODE_EXTRA_CA_CERTS`.
     pub extra_roots: Vec<CertificateDer<'static>>,
+    /// `ca:`: `extra_roots` are the only ones trusted.
+    pub replace_roots: bool,
 }
 
 impl TlsTrust {
     pub(crate) fn config(&self) -> Result<Arc<rustls::ClientConfig>, Thrown> {
         let mut roots = rustls::RootCertStore::empty();
-        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let from_environment = std::env::var_os("NODE_EXTRA_CA_CERTS")
-            .filter(|path| !path.is_empty())
-            .and_then(|path| CertificateDer::pem_file_iter(path).ok())
-            .into_iter()
-            .flatten()
-            .flatten();
-        roots.add_parsable_certificates(from_environment.chain(self.extra_roots.iter().cloned()));
+        if !self.replace_roots {
+            roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            let from_environment = std::env::var_os("NODE_EXTRA_CA_CERTS")
+                .filter(|path| !path.is_empty())
+                .and_then(|path| CertificateDer::pem_file_iter(path).ok())
+                .into_iter()
+                .flatten()
+                .flatten();
+            roots.add_parsable_certificates(from_environment);
+        }
+        roots.add_parsable_certificates(self.extra_roots.iter().cloned());
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let mut config = rustls::ClientConfig::builder_with_provider(provider)
+        let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
-            .map_err(|e| Thrown::error(e.to_string()))?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+            .map_err(|e| Thrown::error(e.to_string()))?;
+        let mut config = if self.replace_roots {
+            let chain = if roots.is_empty() {
+                None
+            } else {
+                Some(
+                    WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
+                        .build()
+                        .map_err(|e| Thrown::error(e.to_string()))?,
+                )
+            };
+            builder
+                .dangerous()
+                .with_custom_certificate_verifier(Arc::new(OwnRoots {
+                    chain,
+                    pinned: self.extra_roots.clone(),
+                    provider,
+                }))
+                .with_no_client_auth()
+        } else {
+            builder.with_root_certificates(roots).with_no_client_auth()
+        };
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         Ok(Arc::new(config))
     }
+}
+
+/// Trust in the given certificates alone. OpenSSL also takes a server whose own certificate is
+/// one of them, even one marked as an authority, which webpki refuses.
+#[derive(Debug)]
+struct OwnRoots {
+    chain: Option<Arc<WebPkiServerVerifier>>,
+    pinned: Vec<CertificateDer<'static>>,
+    provider: Arc<CryptoProvider>,
+}
+
+impl ServerCertVerifier for OwnRoots {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        let pinned = self.pinned.iter().any(|c| c == end_entity);
+        let outcome = match &self.chain {
+            Some(chain) => {
+                chain.verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+            }
+            None => Err(rustls::Error::InvalidCertificate(
+                rustls::CertificateError::UnknownIssuer,
+            )),
+        };
+        match outcome {
+            // webpki looks at the validity period before it objects to the authority mark.
+            Err(rustls::Error::InvalidCertificate(rustls::CertificateError::Other(_)))
+                if pinned =>
+            {
+                let parsed = ParsedCertificate::try_from(end_entity)?;
+                verify_server_name(&parsed, server_name)?;
+                Ok(ServerCertVerified::assertion())
+            }
+            other => other,
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// The certificates of a PEM text; what is not one is passed over.
+pub(crate) fn pem_certificates(pem: &[u8]) -> Vec<CertificateDer<'static>> {
+    CertificateDer::pem_slice_iter(pem).flatten().collect()
 }
 
 /// TLS over an open connection, checked against `host`.
