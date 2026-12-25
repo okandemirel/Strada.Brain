@@ -296,12 +296,10 @@ impl Sdk {
         let mut headers = Vec::new();
         let agent = format!("Anthropic/JS {VERSION}");
         let retries = retry_count.to_string();
-        let timeout = number_to_string(TIMEOUT_MS / 1000.0);
         for (name, value) in [
             ("Accept", "application/json"),
             ("User-Agent", agent.as_str()),
             ("X-Stainless-Retry-Count", retries.as_str()),
-            ("X-Stainless-Timeout", timeout.as_str()),
             ("X-Stainless-Lang", "js"),
             ("X-Stainless-Package-Version", VERSION),
             ("X-Stainless-OS", platform_os()),
@@ -311,6 +309,14 @@ impl Sdk {
             ("anthropic-version", "2023-06-01"),
         ] {
             set(&mut headers, name, value);
+            // `messages.create` states a timeout; the model listing states none.
+            if name == "X-Stainless-Retry-Count" && json_body {
+                set(
+                    &mut headers,
+                    "X-Stainless-Timeout",
+                    &number_to_string(TIMEOUT_MS / 1000.0),
+                );
+            }
         }
         let mut defaults = self.custom_headers.clone();
         match &self.credential {
