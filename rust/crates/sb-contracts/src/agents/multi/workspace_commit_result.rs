@@ -21,6 +21,8 @@ pub struct CapturesPruned {
     pub removed: f64,
     pub bytes: f64,
     pub kept: f64,
+    /// Carried by the original's object though its declared type does not name it.
+    pub unmarked: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]

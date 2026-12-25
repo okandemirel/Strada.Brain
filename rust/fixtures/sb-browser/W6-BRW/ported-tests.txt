@@ -1,0 +1,125 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+The fakes of the counterparts are tests/support. A row ending in `(ignored)` needs a real network and browser,
+as EXTERNAL_TESTS does in the original. 111 + 7 cases: all ported, none left.
+
+# src/agents/tools/browser-automation.test.ts
+routes every request through the policy: forbidden targets are aborted, public ones continue	policy_requests::routes_every_request_through_the_policy
+lets non-network schemes (data:, blob:, about:) through the route without resolving	policy_requests::lets_non_network_schemes_through_without_resolving
+re-checks every frame navigation and tears down on a forbidden destination	policy_requests::rechecks_every_frame_navigation_and_tears_down_on_a_forbidden_destination
+(a) requires serviceWorkers: block, because a worker's requests never reach the route	policy_requests::requires_service_workers_block
+(b) subscribes to every page the context opens	policy_requests::subscribes_to_every_page_the_context_opens
+(b) re-checks a POPUP's frame navigation and tears the session down	policy_requests::rechecks_a_popups_frame_navigation_and_tears_the_session_down
+(b) a popup's rebound host is caught after the bytes were vetted	policy_requests::a_popups_rebound_host_is_caught_after_the_bytes_were_vetted
+(b) leaves a public popup navigation alone, and still rechecks the first page	policy_requests::leaves_a_public_popup_navigation_alone_and_still_rechecks_the_first_page
+#11 refuses a document request whose redirect lands on a private host at the hop, before the second fetch	policy_requests::r6_11_refuses_a_document_redirect_to_a_private_host_at_the_hop
+#11 fulfils a document request with the vetted response from its own URL (never route.continue)	policy_requests::r6_11_fulfils_a_document_with_the_vetted_response_from_its_own_url
+#11 keeps sub-resources on route.continue (no fetch of our own)	policy_requests::r6_11_keeps_sub_resources_on_route_continue
+#11 closes the session when a sub-resource's redirect chain contains a private hop (post-hoc response check)	policy_requests::r6_11_closes_the_session_when_a_sub_resource_chain_holds_a_private_hop
+#11 a public->public sub-resource chain, or a direct response, does not close the session	policy_requests::r6_11_a_public_chain_or_a_direct_response_does_not_close_the_session
+#13 refuses every WebSocket via routeWebSocket	policy_requests::r6_13_refuses_every_web_socket
+#13 aborts a document whose redirect chain ends on another origin and names the final URL	policy_cookies::r7_13_aborts_a_document_whose_redirect_chain_ends_on_another_origin
+#13 a scheme or port change is an origin change too	policy_cookies::r7_13_a_scheme_or_port_change_is_an_origin_change_too
+#13 a same-origin redirect (path change) is walked and reported for a restart, not refused as cross-origin	policy_cookies::r7_13_a_same_origin_redirect_is_walked_and_reported_for_a_restart
+#14 a navigation carries the context's cookies for that hop's URL (allHeaders + context.cookies), never the original Cookie header	policy_cookies::r7_14_a_navigation_carries_the_jars_cookies_for_each_hop
+#14 a hop with no cookies in the jar sends no Cookie header at all	policy_cookies::r7_14_a_hop_with_no_cookies_sends_no_cookie_header
+#15 two Set-Cookie headers on a redirect hop both land in the jar, scoped to that hop, and are not forwarded through fulfill	policy_cookies::r7_15_two_set_cookie_headers_on_a_hop_both_land_in_the_jar
+#15 a Set-Cookie on the final response lands in the jar and is not forwarded through fulfill	policy_cookies::r7_15_a_set_cookie_on_the_final_response_lands_in_the_jar
+#15 parseSetCookie scopes to the hop: a Domain the host does not match is ignored, a matching one is honoured	policy_cookies::r7_15_parse_set_cookie_scopes_to_the_hop
+#12 downloads through the pinned undici transport, never the global fetch	tool::r6_12_downloads_through_the_pinned_transport
+#12 refuses a download redirect into the network at the hop	tool::r6_12_refuses_a_download_redirect_into_the_network_at_the_hop
+#12 re-applies the block patterns to every redirect hop	tool::r6_12_reapplies_the_block_patterns_to_every_redirect_hop
+refuses a download path whose directory is a symlink out of the project, and a protected name	tool::tls_13_refuses_a_symlinked_directory_out_of_the_project_and_a_protected_name
+the fallback writer does not follow a symlinked final component	tool::tls_13_the_fallback_writer_does_not_follow_a_symlinked_final_component
+should have correct name	tool::schema_should_have_correct_name
+should have input schema defined	tool::schema_should_have_input_schema_defined
+should block localhost URLs	tool::security_should_block_localhost_urls
+should block file:// URLs	tool::security_should_block_file_urls
+should block javascript:// URLs	tool::security_should_block_javascript_urls
+should block private IP ranges	tool::security_should_block_private_ip_ranges
+should block URLs matching blocked patterns	tool::security_should_block_urls_matching_blocked_patterns
+should block navigate to a hostname that resolves to a private address (resolved-target policy)	tool::security_should_block_navigate_to_a_hostname_that_resolves_to_a_private_address
+should block navigate to decimal/hex/octal loopback spellings	tool::security_should_block_navigate_to_decimal_hex_octal_loopback_spellings
+should block download from a hostname that resolves to link-local metadata	tool::security_should_block_download_from_a_hostname_that_resolves_to_link_local_metadata
+should require URL for navigate action	tool::actions_should_require_url_for_navigate_action
+should require selector for click action	tool::actions_should_require_selector_for_click_action
+should require selector for type action	tool::actions_should_require_selector_for_type_action
+should require text for type action	tool::actions_should_require_text_for_type_action
+should return error when no session exists	tool::actions_should_return_error_when_no_session_exists
+should reject invalid URLs	tool::validation_should_reject_invalid_urls
+should reject unknown actions	tool::validation_should_reject_unknown_actions
+should navigate to external URLs	tool::external_should_navigate_to_external_urls (ignored)
+should get page content	tool::external_should_get_page_content (ignored)
+should evaluate JavaScript	tool::external_should_evaluate_javascript (ignored)
+should block dangerous JavaScript	tool::external_should_block_dangerous_javascript (ignored)
+should take screenshots	tool::external_should_take_screenshots (ignored)
+#19 does not send a host-only cookie to a subdomain	policy_cookies::r8_19_does_not_send_a_host_only_cookie_to_a_subdomain
+#19 sends a domain cookie only on a label boundary	policy_cookies::r8_19_sends_a_domain_cookie_only_on_a_label_boundary
+#19 applies the RFC 6265 path rule: /app matches /app and /app/x, never /application	policy_cookies::r8_19_applies_the_rfc_6265_path_rule
+#19 keeps SameSite=Strict/Lax cookies out of a cross-site request context	policy_cookies::r8_19_keeps_strict_and_lax_cookies_out_of_a_cross_site_request
+#19 a same-site navigation still carries Strict, Lax and None cookies	policy_cookies::r8_19_a_same_site_navigation_still_carries_every_cookie
+#19 never sends a Secure cookie over http	policy_cookies::r8_19_never_sends_a_secure_cookie_over_http
+#20 a host-only Set-Cookie keeps its exact Path and default-path	policy_cookies::r8_20_a_host_only_set_cookie_keeps_its_exact_path_and_default_path
+#20 the cookie a Path=/app header set is sent to /app itself	policy_cookies::r8_20_the_cookie_a_path_header_set_is_sent_to_that_path_itself
+#22 does not fulfil a same-origin redirect at the requested URL	policy_cookies::r8_22_does_not_fulfil_a_same_origin_redirect_at_the_requested_url
+#22 a document that did not redirect is still fulfilled at its own URL	policy_cookies::r8_22_a_document_that_did_not_redirect_is_fulfilled_at_its_own_url
+#21/#11 never installs credentials page-wide, and remembers the origin they belong to	tool_navigation::r8_21_never_installs_credentials_page_wide_and_remembers_their_origin
+#21 the origin's credentials still reach a same-origin navigation	tool_navigation::r8_21_the_origins_credentials_still_reach_a_same_origin_navigation
+#22 restarts the navigation at the final URL of a same-origin redirect	tool_navigation::r8_22_restarts_the_navigation_at_the_final_url_of_a_same_origin_redirect
+#22 a same-origin restart still runs the URL policy (blocked patterns)	tool_navigation::r8_22_a_same_origin_restart_still_runs_the_url_policy
+#22 a redirect that keeps redirecting is bounded, not looped	tool_navigation::r8_22_a_redirect_that_keeps_redirecting_is_bounded
+#22 a cross-origin redirect is reported and not followed	tool_navigation::r8_22_a_cross_origin_redirect_is_reported_and_not_followed
+#11 a cross-origin image, frame or script carries no credentials	policy_credentials::r9_11_a_cross_origin_image_frame_or_script_carries_no_credentials
+#11 a cross-origin iframe document carries no credentials	policy_credentials::r9_11_a_cross_origin_iframe_document_carries_no_credentials
+#11 a sibling/subdomain origin carries no credentials	policy_credentials::r9_11_a_subdomain_origin_carries_no_credentials
+#11 a tool-initiated navigation to another origin carries no credentials	policy_credentials::r9_11_a_tool_initiated_navigation_to_another_origin_carries_no_credentials
+#11 a cross-site initiator carries no credentials even when it targets the credential origin	policy_credentials::r9_11_a_cross_site_initiator_carries_no_credentials_to_the_credential_origin
+#11 a same-origin sub-resource still carries the credentials	policy_credentials::r9_11_a_same_origin_sub_resource_still_carries_the_credentials
+#11 the document request for the credential origin carries them	policy_credentials::r9_11_the_document_request_for_the_credential_origin_carries_them
+#11 no credentials configured leaves every request untouched	policy_credentials::r9_11_no_credentials_configured_leaves_every_request_untouched
+#1 a sub-resource redirected to another origin does not hand over the credential	policy_credentials::r10_1_a_sub_resource_redirected_to_another_origin_does_not_hand_over_the_credential
+#1 a document redirected to another origin does not hand over the credential either	policy_credentials::r10_1_a_document_redirected_to_another_origin_does_not_hand_over_the_credential_either
+#1 a same-origin redirect keeps the credential and delivers the body	policy_credentials::r10_1_a_same_origin_redirect_keeps_the_credential_and_delivers_the_body
+#1 a sub-resource that is not the credential origin's is still a plain continue	policy_credentials::r10_1_a_sub_resource_of_another_origin_is_still_a_plain_continue
+#1 a plausible-but-lying content-length under the spool bound does not stop delivery	policy_credentials::r10_1_a_lying_content_length_under_the_spool_bound_does_not_stop_delivery
+#1 a credentialed POST that leaves the origin is aborted, not replayed	policy_credentials::r10_1_a_credentialed_post_that_leaves_the_origin_is_aborted_not_replayed
+#1 a credentialed POST that stays on the origin is delivered	policy_credentials::r10_1_a_credentialed_post_that_stays_on_the_origin_is_delivered
+#1 a forbidden hop in a credentialed sub-resource chain is refused at the hop	policy_credentials::r10_1_a_forbidden_hop_in_a_credentialed_chain_is_refused_at_the_hop
+#1 the jar gets the cookies a credentialed sub-resource hop set	policy_credentials::r10_1_the_jar_gets_the_cookies_a_credentialed_hop_set
+#16 a protected 64 MiB sub-resource is delivered with its credential instead of retried without it	policy_delivery::r11_16_a_protected_64_mib_sub_resource_is_delivered_with_its_credential
+#16 a spooled body under the memory bound is still delivered from memory	policy_delivery::r11_16_a_body_under_the_memory_bound_is_delivered_from_memory
+#16 a body past the spool bound is still refused, by content-length, without reading it	policy_delivery::r11_16_a_body_past_the_spool_bound_is_still_refused_by_content_length
+#16 a large body from a chain that left the origin is neither spooled nor delivered	policy_delivery::r11_16_a_large_body_from_a_chain_that_left_the_origin_is_neither_spooled_nor_delivered
+#17 a stylesheet redirected into another directory is not delivered at the requested URL	policy_delivery::r11_17_a_stylesheet_redirected_into_another_directory_is_not_delivered
+#17 a module script redirected into another directory is not delivered at the requested URL either	policy_delivery::r11_17_a_module_script_redirected_into_another_directory_is_not_delivered_either
+#17 a redirect inside the SAME directory is still flattened, with the credential	policy_delivery::r11_17_a_redirect_inside_the_same_directory_is_still_flattened_with_the_credential
+#17 an image redirected into another directory is still flattened (nothing resolves against it)	policy_delivery::r11_17_an_image_redirected_into_another_directory_is_still_flattened
+#17 a stylesheet with no redirect at all is delivered as before	policy_delivery::r11_17_a_stylesheet_with_no_redirect_is_delivered_as_before
+is the origin plus the directory, which is what a relative reference resolves against	policy_scope::relative_base_is_the_origin_plus_the_directory
+agrees with the browser's own resolution	policy_scope::relative_base_agrees_with_the_browsers_own_resolution
+#12 a scheme change is a site change	policy_scope::r9_12_a_scheme_change_is_a_site_change
+#12 a public suffix is not a site of its own	policy_scope::r9_12_a_public_suffix_is_not_a_site_of_its_own
+#12 isLikelyPublicSuffix classifies the ancestors the rule depends on	policy_scope::r9_12_is_likely_public_suffix_classifies_the_ancestors
+#12 a registrable domain and its subdomains are one site	policy_scope::r9_12_a_registrable_domain_and_its_subdomains_are_one_site
+#12 sibling subdomains stay cross-site (narrower than a browser, by choice)	policy_scope::r9_12_sibling_subdomains_stay_cross_site
+#12 a garbage URL is never same-site	policy_scope::r9_12_a_garbage_url_is_never_same_site
+#12 a Strict cookie does not follow an https -> http redirect on the same host	policy_restart::r9_12_a_strict_cookie_does_not_follow_an_https_to_http_redirect
+#13 a cross-site POST -> 303 -> GET landing receives the Lax cookie	policy_restart::r9_13_a_cross_site_post_303_get_landing_receives_the_lax_cookie
+#13 a cross-site POST -> 307 -> POST receives no Lax cookie	policy_restart::r9_13_a_cross_site_post_307_post_receives_no_lax_cookie
+#14 a single-use destination is requested once and its vetted body is delivered at the restart	policy_restart::r9_14_a_single_use_destination_is_requested_once_and_delivered_at_the_restart
+#14 the kept response is delivered once; a later request for the same URL is fetched	policy_restart::r9_14_the_kept_response_is_delivered_once
+#14 the kept response is only delivered at its own URL	policy_restart::r9_14_the_kept_response_is_only_delivered_at_its_own_url
+#14 a cross-origin redirect keeps nothing	policy_restart::r9_14_a_cross_origin_redirect_keeps_nothing
+#14 a clicked link whose same-origin redirect was refused commits the final document	tool_navigation::r9_14_a_clicked_link_whose_same_origin_redirect_was_refused_commits_the_final_document
+#14 a submitted form's same-origin redirect is recovered the same way	tool_navigation::r9_14_a_submitted_forms_same_origin_redirect_is_recovered_the_same_way
+#14 a clicked link that left the origin is reported, not followed	tool_navigation::r9_14_a_clicked_link_that_left_the_origin_is_reported_not_followed
+#14 the recovery target still runs the URL policy	tool_navigation::r9_14_the_recovery_target_still_runs_the_url_policy
+#14 a click with no refused redirect behaves as before	tool_navigation::r9_14_a_click_with_no_refused_redirect_behaves_as_before
+
+# src/agents/tools/browser-automation.context.test.ts
+blocks service workers on the context it creates	tool_context::blocks_service_workers_on_the_context_it_creates
+still sets the viewport and user agent, and still installs the '**/*' route	tool_context::still_sets_the_viewport_and_user_agent_and_installs_the_route
+the exported contract and the created context agree	tool_context::the_exported_contract_and_the_created_context_agree
+two chats on one project get separate browser contexts	tool_context::two_chats_on_one_project_get_separate_browser_contexts
+two users in one group chat get separate browser contexts	tool_context::two_users_in_one_group_chat_get_separate_browser_contexts
+guard: one user's later call in the same chat reuses their browser	tool_context::one_users_later_call_in_the_same_chat_reuses_their_browser
+another user cannot read a page they never opened	tool_context::another_user_cannot_read_a_page_they_never_opened

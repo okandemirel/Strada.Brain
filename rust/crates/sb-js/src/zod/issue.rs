@@ -131,6 +131,7 @@ impl Raw {
                 "url" => "Invalid URL".to_owned(),
                 "ipv4" => "Invalid IPv4 address".to_owned(),
                 "ipv6" => "Invalid IPv6 address".to_owned(),
+                "datetime" => "Invalid ISO datetime".to_owned(),
                 format => format!("Invalid {format}"),
             },
             "unrecognized_keys" => {
