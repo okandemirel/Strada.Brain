@@ -264,13 +264,7 @@ mod bayesian_lifecycle_state_machine {
             let events = emitted(&env, "instinct:cooling-started", &failing(0.2));
             assert_eq!(events.len(), 1);
             assert_eq!(events[0].from_status.as_str(), "active");
-            assert!(
-                events[0]
-                    .reason
-                    .to_string_lossy()
-                    .to_lowercase()
-                    .contains("cooling")
-            );
+            assert!(sb_js::to_lower_case(&events[0].reason.to_string_lossy()).contains("cooling"));
         });
     }
 
@@ -562,15 +556,16 @@ mod enforce_max_instincts {
             for id in ["junk_a", "junk_b", "junk_c"] {
                 put(&env, id, "proposed", 0.5);
             }
-            create(&capped(&env, 2.0));
+            create(&capped(&env, 3.0));
             assert!(env.has("user_taught"));
-            assert_eq!(env.count(), 2.0);
+            assert_eq!(env.count(), 3.0);
         });
     }
 
     #[test]
     fn names_the_shortfall_when_only_frozen_rows_remain_over_the_cap() {
         run(|env| async move {
+            sb_log::logger::create_logger("warn", &format!("{}.log", env.path)).unwrap();
             put(&env, "perm_a", "permanent", 0.95);
             put(&env, "perm_b", "permanent", 0.9);
             put(&env, "junk", "proposed", 0.5);
@@ -578,6 +573,21 @@ mod enforce_max_instincts {
             assert!(!env.has("junk"));
             assert!(env.has("perm_a") && env.has("perm_b") && env.has(&created));
             assert_eq!(env.count(), 3.0);
+            let warned = sb_log::logger::get_log_ring_buffer()
+                .into_iter()
+                .find(|line| {
+                    line.message
+                        .to_string_lossy()
+                        .starts_with("maxInstincts cap could not be enforced")
+                })
+                .and_then(|line| line.meta)
+                .expect("the shortfall is named");
+            let number = |key: &str| match warned.get(key) {
+                Some(json::Value::Number(n)) => Some(*n),
+                _ => None,
+            };
+            assert_eq!(number("evicted"), Some(1.0));
+            assert_eq!(number("remainingOverCap"), Some(2.0));
         });
     }
 }
