@@ -1,5 +1,6 @@
 Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
-A row without `::` names why there is none.
+A row without `::` names why there is none. A third column names what of the original case waits for
+another unit.
 
 # src/learning/matching/pattern-matcher.test.ts
 should find matching instincts by error code	lrn2_pattern_matcher_test::find_instincts_for_error::should_find_matching_instincts_by_error_code
@@ -193,7 +194,7 @@ names a rule once however often it warned	lrn2_response_attribution_test::the_le
 resolves each message to its own record, the latest without a ref, and nothing unknown	lrn2_response_attribution_test::response_attribution_ledger::resolves_each_message_to_its_own_record_the_latest_without_a_ref_and_nothing_unknown
 forgets records past the TTL and past the count bound	lrn2_response_attribution_test::response_attribution_ledger::forgets_records_past_the_ttl_and_past_the_count_bound
 hands a background run's staged response over once	lrn2_response_attribution_test::response_attribution_ledger::hands_a_background_runs_staged_response_over_once
-a reaction on an older message does not credit instincts applied to a newer one, and vice versa	lrn2_response_attribution_test::the_feedback_port_resolves_a_reaction_through_the_reacted_to_message::a_reaction_on_an_older_message_does_not_credit_instincts_applied_to_a_newer_one_and_vice_versa
+a reaction on an older message does not credit instincts applied to a newer one, and vice versa	lrn2_response_attribution_test::the_feedback_port_resolves_a_reaction_through_the_reacted_to_message::a_reaction_on_an_older_message_does_not_credit_instincts_applied_to_a_newer_one_and_vice_versa	left: the alpha and trust the credited rules end with, which LearningPipeline writes
 a reaction on a message with no record is ignored	lrn2_response_attribution_test::the_feedback_port_resolves_a_reaction_through_the_reacted_to_message::a_reaction_on_a_message_with_no_record_is_ignored
 carries a warned response's rules to the verdict, and a failing store never throws into the channel	lrn2_response_attribution_test::the_feedback_port_resolves_a_reaction_through_the_reacted_to_message::carries_a_warned_responses_rules_to_the_verdict_and_a_failing_store_never_throws_into_the_channel
 
@@ -326,7 +327,7 @@ includes a skill when one of its declared triggers appears in the prompt	lrn2_sk
 includes a skill that says inject: always regardless of the prompt	lrn2_skill_knowledge_selection_test::includes_a_skill_that_says_inject_always_regardless_of_the_prompt
 ignores skills that are not active or have no body	lrn2_skill_knowledge_selection_test::ignores_skills_that_are_not_active_or_have_no_body
 passes a short memory through untouched and cuts a long one with a note that says how much is left	lrn2_skill_knowledge_selection_test::passes_a_short_memory_through_untouched_and_cuts_a_long_one_with_a_note_that_says_how_much_is_left
-keys on the clamped text when the entry was cut, on the entry when it was shown whole	lrn2_skill_knowledge_selection_test::keys_on_the_clamped_text_when_the_entry_was_cut_on_the_entry_when_it_was_shown_whole
+keys on the clamped text when the entry was cut, on the entry when it was shown whole	lrn2_skill_knowledge_selection_test::keys_on_the_clamped_text_when_the_entry_was_cut_on_the_entry_when_it_was_shown_whole	left: memoryDedupKey of src/agents/orchestrator-context-builder.ts
 
 # src/agents/tool-failure-archive.test.ts
 writes the whole result, with the tool, chat and input, under <root>/<day>/	lrn2_tool_failure_archive_test::writes_the_whole_result_with_the_tool_chat_and_input_under_root_day
