@@ -164,35 +164,49 @@ for (let c = 0; c < 80; c++) {
 
 // ─── two guarded calls on one capability ─────────────────────────────────────
 const MESSAGES = ["ECONNRESET", "plain", `${"y".repeat(112)}\ud83d\ude00 fetch failed`, "SOC\u212aET HANG UP", "socket\u00a0hang up"];
+type GuardCall = { adapter: string; revive: number; run: string; ticks: number; message: string };
+async function guardPair(input: { failures: number; cool: number; gap: number; calls: GuardCall[] }) {
+  const trace: string[] = [];
+  const clock = new FakeClock(0);
+  const reg = new CapabilityRegistry(clock);
+  for (let i = 0; i < input.failures; i++) reg.recordFailure("cap", "seed");
+  clock.advance(input.cool);
+  const state = () => { const s = reg.getState("cap")!; return `${s.status} ${s.consecutiveFailures} ${s.cooldownUntil} ${s.downEpisodes}`; };
+  const done = ticking(trace, 24);
+  const begin = (s: GuardCall, n: number) => {
+    void guardExecute({
+      registry: reg,
+      capabilityId: "cap",
+      ...(s.adapter === "none" ? {} : { adapter: { capabilityId: "cap", revive: async () => { trace.push(`${n} revive`); await ticks(s.revive); if (s.adapter === "reject") throw new Error("no"); return s.adapter === "true"; } } }),
+      emitHeartbeat: () => { trace.push(`${n} beat ${state()}`); },
+      run: async () => { trace.push(`${n} run ${state()}`); await ticks(s.ticks); if (s.run === "error") throw new TypeError(s.message); if (s.run === "string") throw s.message; return n; },
+    }).then(
+      (r) => { trace.push(r.kind === "ok" ? `${n} ok ${state()}` : `${n} blocked ${r.blocked.reason} ${state()}`); },
+      (e: unknown) => { trace.push(`${n} threw ${e instanceof Error ? e.message : S(e)} ${state()}`); },
+    );
+  };
+  begin(input.calls[0]!, 1);
+  await ticks(input.gap);
+  begin(input.calls[1]!, 2);
+  await done;
+  return { trace, error: reg.getState("cap")!.lastError };
+}
 for (let c = 0; c < 150; c++) {
   const call = () => ({ adapter: pick(["none", "true", "true", "false", "reject"]), revive: int(4), run: pick(["ok", "ok", "error", "string"]), ticks: int(4), message: pick(MESSAGES) });
   const input = { failures: pick([4, 5, 6]), cool: pick([0, 0, 119_999, 120_000]), gap: int(5), calls: [call(), call()] };
-  await rec.caseAsync(`guard pair ${c}`, "guard", input, async () => {
-    const trace: string[] = [];
-    const clock = new FakeClock(0);
-    const reg = new CapabilityRegistry(clock);
-    for (let i = 0; i < input.failures; i++) reg.recordFailure("cap", "seed");
-    clock.advance(input.cool);
-    const state = () => { const s = reg.getState("cap")!; return `${s.status} ${s.consecutiveFailures} ${s.cooldownUntil} ${s.downEpisodes}`; };
-    const done = ticking(trace, 24);
-    const begin = (s: ReturnType<typeof call>, n: number) => {
-      void guardExecute({
-        registry: reg,
-        capabilityId: "cap",
-        ...(s.adapter === "none" ? {} : { adapter: { capabilityId: "cap", revive: async () => { trace.push(`${n} revive`); await ticks(s.revive); if (s.adapter === "reject") throw new Error("no"); return s.adapter === "true"; } } }),
-        emitHeartbeat: () => { trace.push(`${n} beat ${state()}`); },
-        run: async () => { trace.push(`${n} run ${state()}`); await ticks(s.ticks); if (s.run === "error") throw new TypeError(s.message); if (s.run === "string") throw s.message; return n; },
-      }).then(
-        (r) => { trace.push(r.kind === "ok" ? `${n} ok ${state()}` : `${n} blocked ${r.blocked.reason} ${state()}`); },
-        (e: unknown) => { trace.push(`${n} threw ${e instanceof Error ? e.message : S(e)} ${state()}`); },
-      );
-    };
-    begin(input.calls[0]!, 1);
-    await ticks(input.gap);
-    begin(input.calls[1]!, 2);
-    await done;
-    return { trace, error: reg.getState("cap")!.lastError };
-  });
+  await rec.caseAsync(`guard pair ${c}`, "guard", input, () => guardPair(input));
+}
+// A text cut inside a surrogate pair: at 120 units in what the caller is told, at 200 in the registry.
+for (const run of ["error", "string"]) {
+  for (const cut of [120, 200]) {
+    for (const off of [-1, 0, 1]) {
+      const prefix = run === "error" ? "TypeError: ".length : 0;
+      const message = `fetch failed ${"y".repeat(cut - 1 - prefix - 13 + off)}\ud83d\ude00 end`;
+      const s = { adapter: "none", revive: 0, run, ticks: 0, message };
+      const input = { failures: 4, cool: 0, gap: 3, calls: [s, s] };
+      await rec.caseAsync(`guard cut ${run} ${cut} ${off}`, "guard", input, () => guardPair(input));
+    }
+  }
 }
 for (const [i, message] of MESSAGES.entries()) {
   rec.case(`transport ${i}`, "transport", { message }, () => [classifyToolError(message), classifyToolError(new Error(message))]);
