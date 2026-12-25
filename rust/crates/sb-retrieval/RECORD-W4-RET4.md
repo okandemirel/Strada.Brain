@@ -125,3 +125,5 @@ left-out methods. The `listFiles` candidates are kept: `listFiles` of a vault is
   The cloud session is root, so its unity, obsidian and self test binaries were also run once as
   an unprivileged user, where permissions bind: all passed.
 - No Obsidian application was used; the API is scripted.
+
+- End: Fri Dec 25 18:03:03 UTC 2026
