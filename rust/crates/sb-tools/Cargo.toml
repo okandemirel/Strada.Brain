@@ -28,6 +28,7 @@ sb-rt.workspace = true
 sb-security.workspace = true
 sb-values.workspace = true
 sb-workspace = { path = "../sb-workspace" }
+sha2.workspace = true
 
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
