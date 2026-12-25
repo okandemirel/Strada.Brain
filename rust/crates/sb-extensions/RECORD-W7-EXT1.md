@@ -15,10 +15,10 @@ Port record of unit W7-EXT1: skills, the trust store and the plugin registry, in
 | skills/skill-import-scan.ts | 433 | skills/skill_import_scan.rs | 777 |
 | skills/skill-installer.ts | 133 | skills/skill_installer.rs | 144 |
 | skills/skill-loader.ts | 290 | skills/skill_loader.rs | 303 |
-| skills/skill-manager.ts | 653 | skills/skill_manager.rs, manager/{shadowing,admission,deps,lifecycle}.rs, manifest.rs | 1246 |
+| skills/skill-manager.ts | 653 | skills/skill_manager.rs, manager/{shadowing,admission,deps,lifecycle}.rs, manifest.rs | 1252 |
 | skills/skill-pin.ts | 121 | skills/skill_pin.rs | 153 |
 | skills/skill-registry-client.ts | 134 | skills/skill_registry_client.rs | 231 |
-| skills/skill-trust.ts | 826 | skills/skill_trust.rs, trust/{store,identity,scan,policy,approval}.rs | 1049 |
+| skills/skill-trust.ts | 826 | skills/skill_trust.rs, trust/{store,identity,scan,policy,approval}.rs | 1056 |
 | plugins/registry.ts | 494 (file and notes) | plugins/registry.rs, plugins/console.rs | 532 |
 | plugins/README.md | | module docs of plugins/mod.rs | |
 
@@ -115,6 +115,12 @@ value, which gives up no turn.
 - `fixtures/sb-extensions/W7-EXT1/ported-tests.txt`: the original's test cases by name.
 - The replay found one difference, since repaired: a name found twice moved to the end of the
   discovery order, which changed the order tools were registered in.
+- `fixtures/sb-extensions/W7-EXT1/checker.json` (113 cases, script `checker.ts`): an independent
+  check with inputs of its own. It repaired twelve differences, in `skills.json` shapes, the env
+  and config gates, the process env, the import scan, the manager's dependency reasons and hot load,
+  pins, the legacy trust import, the registry's console lines and `Cargo.toml`.
+- Not checked: the order of concurrent `loadAll`, `loadSingle` and `initializeAll` calls (read
+  only), FIFOs, file names that are not UTF-8, the line search's timeout, and macOS itself.
 
 ## Platform
 
