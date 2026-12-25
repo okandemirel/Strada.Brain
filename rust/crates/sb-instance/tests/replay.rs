@@ -38,6 +38,7 @@ fn replay(name: &str) {
     // The fixtures were recorded on Linux; a `<name>.macos.json` beside one still replaces
     // its cases.
     let mut cases = load_here(&path).expect("the fixture");
+    cases.retain(|case| !common::names_no_namespace(&case.input));
     for case in &mut cases {
         if let Outcome::Ok(value) = &mut case.expect {
             *value = common::without_linux_identity(value);
@@ -118,6 +119,11 @@ fn inputs_drawn_after_the_port_match_too() {
 }
 
 #[test]
+fn the_independent_checks_cases_replay_equal() {
+    replay("check.json");
+}
+
+#[test]
 fn an_answer_recorded_on_linux_can_be_read_where_no_namespace_is() {
     let recorded = object([
         (
@@ -134,4 +140,20 @@ fn an_answer_recorded_on_linux_can_be_read_where_no_namespace_is() {
         ("holder", object([("pid", 1.0.into())])),
     ]);
     assert_eq!(common::without_linux_identity(&recorded), read);
+}
+
+#[test]
+fn a_lock_of_this_host_without_a_namespace_is_told_from_the_others() {
+    let input = |lock: &str| {
+        let write = Value::Array(vec!["write".into(), "primary".into(), lock.into()]);
+        Value::Array(vec![object([("afterJudging", write)])])
+    };
+    for (lock, named) in [
+        (r#"{"pid":1,"host":"$HOST"}"#, true),
+        (r#"{"pid":1,"host":"$HOST","pidNamespace":1}"#, true),
+        (r#"{"pid":1,"host":"$HOST","pidNamespace":"$NS"}"#, false),
+        (r#"{"pid":1,"host":"other"}"#, false),
+    ] {
+        assert_eq!(common::names_no_namespace(&input(lock)), named, "{lock}");
+    }
 }

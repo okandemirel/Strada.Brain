@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use sb_instance::core::operator_credential::{
-    OperatorCredential, OperatorCredentialRead, operator_credential_path,
+    CredentialError, OperatorCredential, OperatorCredentialRead, operator_credential_path,
     publish_operator_credential, read_operator_credential, withdraw_operator_credential,
 };
 use sb_instance::core::runtime_lock::{
@@ -69,6 +69,20 @@ pub fn without_linux_identity(value: &Value) -> Value {
     json::parse(&written).unwrap()
 }
 
+/// Whether an input holds a lock of this host that names no pid namespace. On Linux that is
+/// another container's lock, elsewhere this system's own, so the answer is Linux's alone.
+pub fn names_no_namespace(input: &Value) -> bool {
+    match input {
+        Value::String(held) => {
+            let held = held.to_string_lossy();
+            held.contains(r#""host":"$HOST""#) && !held.contains(r#""pidNamespace":""#)
+        }
+        Value::Array(items) => items.iter().any(names_no_namespace),
+        Value::Object(properties) => properties.iter().any(|(_, item)| names_no_namespace(item)),
+        _ => false,
+    }
+}
+
 pub fn text(value: &Value) -> String {
     value
         .as_str()
@@ -121,6 +135,10 @@ struct World {
     // Kept so the folder goes when the world does.
     _dir: TempDir,
     root: String,
+    /// The root spelled from the working directory, whatever that is.
+    from_here: String,
+    install: RefCell<String>,
+    config: RefCell<String>,
     live: Sleeper,
     namespace: OnceCell<String>,
     logger: &'static Logger,
@@ -132,11 +150,11 @@ struct World {
 
 impl World {
     fn install(&self) -> String {
-        format!("{}/install", self.root)
+        self.install.borrow().clone()
     }
 
     fn config(&self) -> String {
-        format!("{}/config", self.root)
+        self.config.borrow().clone()
     }
 
     fn at(&self, name: &str) -> String {
@@ -167,6 +185,7 @@ impl World {
             .replace("$DEAD", DEAD)
             .replace("$HOST", &host_name())
             .replace("$NS", self.namespace.get().map_or("none", String::as_str))
+            .replace("$REL", &self.from_here)
             .replace("$T", &self.root)
     }
 
@@ -200,6 +219,7 @@ impl World {
         if let Some(namespace) = self.namespace.get() {
             out = out.replace(namespace, "$NS");
         }
+        out = out.replace(&self.from_here, "$REL");
         out = out.replace(&self.root, "$T");
         // Whole words only: a pid can have the digits of a year.
         let pid = std::process::id().to_string();
@@ -296,6 +316,18 @@ impl World {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         names.sort();
+        // Two claims in the making differ by chance alone in their names: by what they hold,
+        // then.
+        let key = |name: &str| self.mask(&format!("{dir}/{name}"));
+        let held = |name: &str| self.mask(&fs::read_to_string(format!("{dir}/{name}")).unwrap());
+        for at in 1..names.len() {
+            for i in (1..=at).rev() {
+                let (before, after) = (&names[i - 1], &names[i]);
+                if key(before) == key(after) && held(after) < held(before) {
+                    names.swap(i - 1, i);
+                }
+            }
+        }
         for name in names {
             let path = format!("{dir}/{name}");
             let stat = fs::symlink_metadata(&path).unwrap();
@@ -304,6 +336,13 @@ impl World {
                     format!("{}/", self.mask(&path)).as_str().into(),
                 ]));
                 self.walk(&path, out);
+            } else if stat.is_symlink() {
+                let target = fs::read_link(&path).unwrap();
+                let target = format!("-> {}", self.mask(target.to_str().unwrap()));
+                out.push(Value::Array(vec![
+                    self.mask(&path).as_str().into(),
+                    target.as_str().into(),
+                ]));
             } else {
                 let held = String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned();
                 out.push(Value::Array(vec![
@@ -410,10 +449,38 @@ fn run_step(world: Rc<World>, step: Value) -> std::pin::Pin<Box<dyn Future<Outpu
                 fs::write(&path, world.fill(&text(&arg(1)))).unwrap();
                 fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
                 let age = arg(2).as_number().unwrap_or(0.0);
-                let when = SystemTime::now() - Duration::from_secs_f64(age);
+                let away = Duration::from_secs_f64(age.abs());
+                let now = SystemTime::now();
+                let when = if age < 0.0 { now + away } else { now - away };
                 let file = fs::File::options().write(true).open(&path).unwrap();
                 file.set_times(fs::FileTimes::new().set_accessed(when).set_modified(when))
                     .unwrap();
+            }
+            "bytes" => {
+                let path = world.at(&text(&arg(0)));
+                fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
+                let bytes: Vec<u8> = world
+                    .fill(&text(&arg(1)))
+                    .chars()
+                    .map(|c| u8::try_from(u32::from(c)).unwrap())
+                    .collect();
+                fs::write(&path, bytes).unwrap();
+            }
+            "deep" => {
+                let depth = arg(2).as_number().unwrap() as usize;
+                let nested = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+                let body = text(&arg(1)).replace("$DEEP", &nested);
+                let step = vec!["write".into(), arg(0), body.as_str().into()];
+                run_step(world.clone(), Value::Array(step)).await;
+            }
+            "symlink" => {
+                let path = world.at(&text(&arg(0)));
+                fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
+                std::os::unix::fs::symlink(world.fill(&text(&arg(1))), path).unwrap();
+            }
+            "roots" => {
+                world.install.replace(world.fill(&text(&arg(0))));
+                world.config.replace(world.fill(&text(&arg(1))));
             }
             "mkdir" => fs::create_dir_all(world.at(&text(&arg(0)))).unwrap(),
             "acquire" => start(acquire(world.clone(), text(&arg(0)), arg(1))).await,
@@ -438,15 +505,30 @@ fn run_step(world: Rc<World>, step: Value) -> std::pin::Pin<Box<dyn Future<Outpu
                     token: arg(2).as_str().unwrap().clone(),
                 };
                 let path = world.at("credential");
-                let bytes =
+                let published =
                     start(async move { publish_operator_credential(&path, &credential).await })
-                        .await
-                        .unwrap();
-                world
-                    .written
-                    .borrow_mut()
-                    .insert(text(&arg(2)), bytes.clone());
-                world.note(vec!["published".into(), bytes.as_str().into()]);
+                        .await;
+                let shown = match published {
+                    Ok(bytes) => {
+                        let shown = bytes.as_str().into();
+                        world.written.borrow_mut().insert(text(&arg(2)), bytes);
+                        shown
+                    }
+                    Err(error) => {
+                        let CredentialError::Fs(failed) = &error else {
+                            panic!("{error}");
+                        };
+                        let message = Regex::new(r"\.(?:\d+|\$PID)\.\d+\.[0-9a-f]{8}\.tmp", "g")
+                            .unwrap()
+                            .replace(&world.mask(&error.to_string()), ".$$PID.$$N.$$HEX.tmp")
+                            .unwrap();
+                        object([
+                            ("error", message.as_str().into()),
+                            ("code", failed.code.as_str().into()),
+                        ])
+                    }
+                };
+                world.note(vec!["published".into(), shown]);
             }
             "read" => {
                 let name = arg(0).as_str().map(JsString::to_string_lossy);
@@ -503,8 +585,13 @@ pub fn scenario(steps: &Value) -> Value {
     let log = TempDir::new().unwrap();
     let mut config = LoggerConfig::new("debug", log.join("log").into());
     config.console = Box::new(std::io::sink());
+    let here = std::env::current_dir().unwrap();
+    let up = vec![".."; here.components().count() - 1].join("/");
     let world = Rc::new(World {
         _dir: dir,
+        from_here: format!("{up}{root}"),
+        install: RefCell::new(format!("{root}/install")),
+        config: RefCell::new(format!("{root}/config")),
         root,
         live: Sleeper::new(),
         namespace: OnceCell::new(),

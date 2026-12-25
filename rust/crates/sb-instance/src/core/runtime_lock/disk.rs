@@ -4,7 +4,6 @@
 use std::fs::{self, File, OpenOptions};
 use std::future::{Ready, ready};
 use std::io::{self, Read, Write};
-use std::path::Path;
 
 use sb_log::node_fs;
 use sb_rt::common::rename::FsError;
@@ -61,7 +60,8 @@ pub(super) fn mtime_ms(path: &str) -> Ready<Option<f64>> {
 /// `mkdir(dir, { recursive: true })`.
 pub(super) fn make_dirs(dir: &str) -> Ready<Result<(), FsError>> {
     ready(refused("mkdir", dir).and_then(|()| {
-        node_fs::make_dirs(Path::new(dir)).map_err(|e| failed(&e, &format!("mkdir '{dir}'")))
+        node_fs::make_dirs_promised(dir, 0o777)
+            .map_err(|(e, at)| failed(&e, &format!("mkdir '{at}'")))
     }))
 }
 

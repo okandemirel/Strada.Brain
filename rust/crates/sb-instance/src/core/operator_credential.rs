@@ -70,11 +70,8 @@ pub fn generate_operator_token() -> Result<String, CredentialError> {
 
 /// `mkdir(dir, { recursive: true, mode: 0o700 })`.
 fn make_private_dirs(dir: &str) -> Ready<Result<(), FsError>> {
-    #[cfg(unix)]
-    let made = node_fs::make_dirs_with_mode(std::path::Path::new(dir), 0o700);
-    #[cfg(not(unix))]
-    let made = node_fs::make_dirs(std::path::Path::new(dir));
-    ready(made.map_err(|e| FsError::new(&e, &format!("mkdir '{dir}'"))))
+    let made = node_fs::make_dirs_promised(dir, 0o700);
+    ready(made.map_err(|(e, at)| FsError::new(&e, &format!("mkdir '{at}'"))))
 }
 
 /// Write the credential readable by this OS user only. Returns the exact bytes written.

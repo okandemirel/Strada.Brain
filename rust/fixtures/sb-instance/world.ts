@@ -3,10 +3,10 @@
 // `$LIVE` and `$DEAD` stand for what differs from machine to machine.
 import { spawn, type ChildProcess } from "node:child_process";
 import {
-  lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync,
+  lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import {
   acquireRuntimeLock, installLockPath, legacyRuntimeLockPath, readRuntimeLockHolder, type AcquireResult,
 } from "../../../src/core/runtime-lock.js";
@@ -29,8 +29,10 @@ const logger = {
 
 export function world() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sbi-")));
-  const install = join(root, "install");
-  const config = join(root, "config");
+  /** The root spelled from the working directory, whatever that is. */
+  const fromHere = relative(process.cwd(), "/") + root;
+  let install = join(root, "install");
+  let config = join(root, "config");
   mkdirSync(install);
   mkdirSync(config);
   const live: ChildProcess = spawn("sleep", ["600"], { stdio: "ignore" });
@@ -60,6 +62,7 @@ export function world() {
     .replaceAll("$DEAD", String(DEAD))
     .replaceAll("$HOST", hostname())
     .replaceAll("$NS", ownNs ?? "none")
+    .replaceAll("$REL", fromHere)
     .replaceAll("$T", root);
 
   const mask = (text: string) => {
@@ -70,6 +73,7 @@ export function world() {
       .replace(/"processBootStart":"[0-9a-f-]{36}:\d+"/g, '"processBootStart":"$BOOT"');
     if (ownNs) out = out.replaceAll(ownNs, "$NS");
     return out
+      .replaceAll(fromHere, "$REL")
       .replaceAll(root, "$T")
       // Whole words only: a pid can have the digits of a year.
       .replace(word(String(process.pid)), "$$PID")
@@ -102,12 +106,24 @@ export function world() {
   function listing(): unknown[] {
     const out: unknown[] = [];
     const walk = (dir: string) => {
-      for (const name of readdirSync(dir).sort()) {
+      // Two claims in the making differ by chance alone in their names: by what they hold, then.
+      const key = (name: string) => mask(join(dir, name));
+      const held = (name: string) => mask(readFileSync(join(dir, name), "utf-8"));
+      const names = readdirSync(dir).sort();
+      for (let at = 1; at < names.length; at++) {
+        for (let i = at; i > 0; i--) {
+          const [before, after] = [names[i - 1]!, names[i]!];
+          if (key(before) === key(after) && held(after) < held(before)) [names[i - 1], names[i]] = [after, before];
+        }
+      }
+      for (const name of names) {
         const path = join(dir, name);
         const stat = lstatSync(path);
         if (stat.isDirectory()) {
           out.push([mask(path) + "/"]);
           walk(path);
+        } else if (stat.isSymbolicLink()) {
+          out.push([mask(path), `-> ${mask(readlinkSync(path))}`]);
         } else {
           out.push([mask(path), mask(readFileSync(path, "utf-8")), stat.mode & 0o777]);
         }
@@ -155,6 +171,28 @@ export function world() {
         utimesSync(path, when, when);
         break;
       }
+      case "bytes": {
+        // One character is one byte.
+        const path = at(args[0] as string);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, Buffer.from(fill(args[1] as string), "latin1"), { mode: 0o644 });
+        break;
+      }
+      case "deep": {
+        // `text` with `$DEEP` as so many nested lists.
+        const [name, text, depth] = args as [string, string, number];
+        await step(["write", name, text.replace("$DEEP", "[".repeat(depth) + "]".repeat(depth))], seen);
+        break;
+      }
+      case "symlink": {
+        const path = at(args[0] as string);
+        mkdirSync(dirname(path), { recursive: true });
+        symlinkSync(fill(args[1] as string), path);
+        break;
+      }
+      case "roots":
+        [install, config] = (args as string[]).map(fill) as [string, string];
+        break;
       case "mkdir":
         mkdirSync(at(args[0] as string), { recursive: true });
         break;
@@ -174,9 +212,14 @@ export function world() {
       }
       case "publish": {
         const [baseUrl, pid, token] = args as [string, number, string];
-        const bytes = await publishOperatorCredential(at("credential"), { baseUrl, pid, token });
-        written.set(token, bytes);
-        seen.push(["published", bytes]);
+        try {
+          const bytes = await publishOperatorCredential(at("credential"), { baseUrl, pid, token });
+          written.set(token, bytes);
+          seen.push(["published", bytes]);
+        } catch (error) {
+          const e = error as NodeJS.ErrnoException;
+          seen.push(["published", { error: mask(e.message).replace(/\.(?:\d+|\$PID)\.\d+\.[0-9a-f]{8}\.tmp/g, ".$PID.$N.$HEX.tmp"), code: e.code ?? null }]);
+        }
         break;
       }
       case "read": {
