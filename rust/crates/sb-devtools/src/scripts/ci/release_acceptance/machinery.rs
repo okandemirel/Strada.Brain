@@ -11,6 +11,7 @@ use sb_log::runtime_paths::Env;
 
 use super::report::{Scenario, ScenarioResult, State, Step, StepState};
 use crate::scripts::support;
+pub(super) use crate::scripts::support::{copy_tree, symlink};
 
 /// The steps of one scenario as they are measured.
 pub(super) struct ScenarioRun {
@@ -310,59 +311,4 @@ pub(super) fn read_dir(dir: &str) -> Result<Vec<String>, String> {
 
 pub(super) fn make_dirs(dir: &str) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| support::fs_error(&e, "mkdir", dir))
-}
-
-/// `symlinkSync(target, link, "dir")`.
-pub(super) fn symlink(target: &str, link: &str) -> Result<(), String> {
-    #[cfg(unix)]
-    let made = std::os::unix::fs::symlink(target, link);
-    #[cfg(not(unix))]
-    let made = std::os::windows::fs::symlink_dir(target, link);
-    made.map_err(|e| {
-        format!(
-            "{}, symlink '{target}' -> '{link}'",
-            sb_log::node_fs::reason(&e)
-        )
-    })
-}
-
-/// `cpSync(from, to, { recursive: true, force: true })`.
-pub(super) fn copy_tree(from: &str, to: &str, depth: usize) -> Result<(), String> {
-    let kind = fs::symlink_metadata(from).map_err(|e| support::fs_error(&e, "lstat", from))?;
-    if depth > 256 {
-        return Err("Maximum call stack size exceeded".to_owned());
-    }
-    if kind.is_dir() {
-        if fs::symlink_metadata(to).is_ok_and(|m| !m.is_dir()) {
-            return Err(format!(
-                "Cannot overwrite non-directory with directory: {to}"
-            ));
-        }
-        make_dirs(to)?;
-        for name in read_dir(from)? {
-            copy_tree(
-                &sb_js::path::join(&[from, &name]),
-                &sb_js::path::join(&[to, &name]),
-                depth + 1,
-            )?;
-        }
-        return Ok(());
-    }
-    if fs::symlink_metadata(to).is_ok_and(|m| m.is_dir()) {
-        return Err(format!(
-            "Cannot overwrite directory with non-directory: {to}"
-        ));
-    }
-    let _ = fs::remove_file(to);
-    if kind.file_type().is_symlink() {
-        let target = fs::read_link(from).map_err(|e| support::fs_error(&e, "readlink", from))?;
-        let target = target.to_string_lossy();
-        let target = sb_js::path::resolve(&[&sb_js::path::dirname(from), &target], || {
-            sb_js::path::dirname(from)
-        });
-        return symlink(&target, to);
-    }
-    fs::copy(from, to)
-        .map(|_| ())
-        .map_err(|e| support::fs_error(&e, "copyfile", from))
 }

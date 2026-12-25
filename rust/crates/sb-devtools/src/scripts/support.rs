@@ -157,3 +157,98 @@ pub(crate) fn file_url(path: &str) -> String {
     }
     url
 }
+
+/// `symlinkSync(target, link, "dir")`.
+pub(crate) fn symlink(target: &str, link: &str) -> Result<(), String> {
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(target, link);
+    #[cfg(not(unix))]
+    let made = std::os::windows::fs::symlink_dir(target, link);
+    made.map_err(|e| {
+        format!(
+            "{}, symlink '{target}' -> '{link}'",
+            sb_log::node_fs::reason(&e)
+        )
+    })
+}
+
+/// `cpSync(from, to, { recursive: true, force: true })`.
+pub(crate) fn copy_tree(from: &str, to: &str, depth: usize) -> Result<(), String> {
+    let kind = fs::symlink_metadata(from).map_err(|e| fs_error(&e, "lstat", from))?;
+    if depth > 256 {
+        return Err("Maximum call stack size exceeded".to_owned());
+    }
+    if kind.is_dir() {
+        if fs::symlink_metadata(to).is_ok_and(|m| !m.is_dir()) {
+            return Err(format!(
+                "Cannot overwrite non-directory with directory: {to}"
+            ));
+        }
+        fs::create_dir_all(to).map_err(|e| fs_error(&e, "mkdir", to))?;
+        for name in names_in(from)? {
+            copy_tree(
+                &sb_js::path::join(&[from, &name]),
+                &sb_js::path::join(&[to, &name]),
+                depth + 1,
+            )?;
+        }
+        return Ok(());
+    }
+    if fs::symlink_metadata(to).is_ok_and(|m| m.is_dir()) {
+        return Err(format!(
+            "Cannot overwrite directory with non-directory: {to}"
+        ));
+    }
+    let _ = fs::remove_file(to);
+    if kind.file_type().is_symlink() {
+        let target = fs::read_link(from).map_err(|e| fs_error(&e, "readlink", from))?;
+        let target = target.to_string_lossy();
+        let target = sb_js::path::resolve(&[&sb_js::path::dirname(from), &target], || {
+            sb_js::path::dirname(from)
+        });
+        return symlink(&target, to);
+    }
+    fs::copy(from, to)
+        .map(|_| ())
+        .map_err(|e| fs_error(&e, "copyfile", from))
+}
+
+/// `readdirSync(dir)`.
+pub(crate) fn names_in(dir: &str) -> Result<Vec<String>, String> {
+    let failed = |e: io::Error| fs_error(&e, "scandir", dir);
+    let mut names = Vec::new();
+    for entry in fs::read_dir(dir).map_err(failed)? {
+        let entry = entry.map_err(failed)?;
+        names.push(entry.file_name().to_string_lossy().into_owned());
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// An install of the checkout at `repo_root` in `into`, with a copy of the binary in it, which
+/// is the path answered.
+///
+/// The launcher the binary starts names the folder its program belongs to as the install root,
+/// over whatever `STRADA_INSTALL_ROOT` said: run from the checkout, a child under test would
+/// take the checkout's `.env` and index its sources. The sources, the build and the
+/// dependencies are linked, so the program that runs is the checkout's.
+pub(crate) fn stage_install(repo_root: &str, binary: &str, into: &str) -> Result<String, String> {
+    let program = sb_js::path::join(&[into, "rust-bin", "strada"]);
+    for dir in [sb_js::path::dirname(&program), sb_js::path::join(&[into, "scripts"])] {
+        fs::create_dir_all(&dir).map_err(|e| fs_error(&e, "mkdir", &dir))?;
+    }
+    for file in ["package.json", "strada", "strada.js", "scripts/source-launcher.mjs"] {
+        let from = sb_js::path::join(&[repo_root, file]);
+        if exists(&from) {
+            copy_tree(&from, &sb_js::path::join(&[into, file]), 0)?;
+        }
+    }
+    for linked in ["src", "dist", "node_modules", "tsconfig.json"] {
+        let target = sb_js::path::join(&[repo_root, linked]);
+        if exists(&target) {
+            symlink(&target, &sb_js::path::join(&[into, linked]))?;
+        }
+    }
+    fs::copy(binary, &program).map_err(|e| fs_error(&e, "copyfile", binary))?;
+    Ok(program)
+}

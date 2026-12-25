@@ -21,8 +21,6 @@ pub struct Tools {
     pub env: Env,
     pub repo_root: String,
     pub cwd: String,
-    /// The `strada` binary.
-    pub binary: String,
     /// The command of the boot smoke: a program and its first arguments.
     pub boot_smoke: Vec<String>,
 }
@@ -64,20 +62,6 @@ impl Tools {
         support::node_program(&self.env)
     }
 
-    /// The `strada` of an installed file set: a copy of the binary under its root.
-    fn installed_binary(install_root: &str) -> String {
-        sb_js::path::join(&[install_root, "rust-bin", "strada"])
-    }
-
-    fn install_binary(&self, install_root: &str) -> Result<(), String> {
-        let into = Self::installed_binary(install_root);
-        machinery::make_dirs(&sb_js::path::dirname(&into))?;
-        let _ = fs::remove_file(&into);
-        fs::copy(&self.binary, &into)
-            .map(|_| ())
-            .map_err(|e| support::fs_error(&e, "copyfile", &self.binary))
-    }
-
     /// One boot check for every scenario.
     fn boot_smoke(
         &self,
@@ -89,7 +73,10 @@ impl Tools {
         let text = sb_js::number::number_to_string;
         let mut env = self.env.clone();
         for (name, value) in [
-            ("BOOT_SMOKE_ENTRY", Self::installed_binary(install_root)),
+            (
+                "BOOT_SMOKE_ENTRY",
+                sb_js::path::join(&[install_root, "dist", "index.js"]),
+            ),
             ("BOOT_SMOKE_INSTALL_ROOT", install_root.to_owned()),
             ("BOOT_SMOKE_HOME", home.to_owned()),
             ("BOOT_SMOKE_PORT", text(port)),
@@ -176,7 +163,6 @@ impl Tools {
             format!("tarball did not contain package/: {tarball}")
         })?;
         self.link_modules(&install_root)?;
-        self.install_binary(&install_root)?;
         Ok(install_root)
     }
 
@@ -190,7 +176,6 @@ impl Tools {
         let install_root = sb_js::path::join(&[into, "package"]);
         machinery::copy_tree(source, &install_root, 0)?;
         self.link_modules(&install_root)?;
-        self.install_binary(&install_root)?;
         Ok(install_root)
     }
 }
@@ -280,8 +265,8 @@ fn scenario_clean_install(ctx: &Context) -> Result<ScenarioResult, String> {
     }
 
     if !runner.step("the installed CLI reports its version", || {
-        let binary = Tools::installed_binary(&install_root);
-        let result = tools.run(&binary, &["--version"], &install_root, 120_000.0)?;
+        let entry = sb_js::path::join(&[&install_root, "dist", "index.js"]);
+        let result = tools.run(&tools.node(), &[&entry, "--version"], &install_root, 120_000.0)?;
         assert(result.code == Some(0), || {
             format!(
                 "--version exited {}: {}",
@@ -950,17 +935,12 @@ fn run_matrix(
             return Ok(2);
         }
     };
-    // The binary runs the built `dist/`, so both have to be there.
-    for needed in [
-        sb_js::path::join(&[&tools.repo_root, "dist", "index.js"]),
-        tools.binary.clone(),
-    ] {
-        if !support::exists(&needed) {
-            err(&format!(
-                "release-acceptance: {needed} missing — run `npm run build` first"
-            ));
-            return Ok(2);
-        }
+    let dist = sb_js::path::join(&[&tools.repo_root, "dist", "index.js"]);
+    if !support::exists(&dist) {
+        err(&format!(
+            "release-acceptance: {dist} missing — run `npm run build` first"
+        ));
+        return Ok(2);
     }
 
     let root = support::make_temp(&tools.env, "strada-acceptance-")

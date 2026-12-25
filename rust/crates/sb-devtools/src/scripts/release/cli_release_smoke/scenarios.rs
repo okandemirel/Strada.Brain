@@ -62,6 +62,8 @@ impl Smoke<'_> {
         };
         env.insert("NODE_OPTIONS".to_owned(), options);
         env.insert("STRADA_SMOKE_MOCK_ORIGIN".to_owned(), self.mock.origin());
+        // The source launcher would rebuild a stale `dist/` before it started the program.
+        env.insert("STRADA_SKIP_STALE_REBUILD".to_owned(), "1".to_owned());
         CliSession::start(self.binary, args, &self.sandbox.home, &env)
     }
 
@@ -762,6 +764,7 @@ fn daemon_results(
 
 pub(super) fn run(
     env: &Env,
+    repo_root: &str,
     binary: &str,
     temp_root: &str,
     out: &mut dyn FnMut(&str),
@@ -786,9 +789,11 @@ pub(super) fn run(
     write(&shim_path, SHIM)?;
     let shim = support::file_url(&shim_path);
     let mock = MockServer::start().map_err(|e| e.to_string())?;
+    // A packaged install under the run's own folder: see `stage_install`.
+    let staged = support::stage_install(repo_root, binary, &join(&[temp_root, "app"]))?;
     let smoke = Smoke {
         env,
-        binary,
+        binary: &staged,
         sandbox,
         mock,
         shim,

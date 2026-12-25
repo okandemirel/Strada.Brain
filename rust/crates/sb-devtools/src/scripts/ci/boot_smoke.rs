@@ -17,13 +17,11 @@ use sb_rt::AbortSignal;
 
 use crate::scripts::support;
 
-/// Where the script lives: what it boots when nothing else is named, and whether that and
-/// what that needs are there.
+/// The checkout the script belongs to: what it boots when nothing else is named.
 pub struct Checkout {
+    pub repo_root: String,
     /// The `strada` binary.
     pub binary: String,
-    /// `<repo>/dist/index.js`, which the binary runs.
-    pub dist_entry: String,
 }
 
 struct Daemon {
@@ -109,11 +107,13 @@ pub trait Console {
 
 async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result<u8, String> {
     let named = env.get("BOOT_SMOKE_ENTRY").cloned();
-    let entry = named.clone().unwrap_or_else(|| checkout.binary.clone());
+    let mut entry = named.clone().unwrap_or_else(|| checkout.binary.clone());
+    // The binary runs the built `dist/`, so the default boot needs both.
+    let dist = sb_js::path::join(&[&checkout.repo_root, "dist", "index.js"]);
     let missing = if !support::exists(&entry) {
         Some(entry.clone())
-    } else if named.is_none() && !support::exists(&checkout.dist_entry) {
-        Some(checkout.dist_entry.clone())
+    } else if named.is_none() && !support::exists(&dist) {
+        Some(dist)
     } else {
         None
     };
@@ -161,6 +161,11 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
     fs::write(&version, "m_EditorVersion: 6000.0.0f1\n")
         .map_err(|e| support::fs_error(&e, "open", &version))?;
 
+    if named.is_none() {
+        let into = sb_js::path::join(&[&root, "app"]);
+        entry = support::stage_install(&checkout.repo_root, &checkout.binary, &into)?;
+    }
+
     // Stub Ollama: a reachable endpoint with no models is the smallest honest provider.
     let ollama = Sink::start(Box::new(|request| {
         Some(if request.target == "/api/tags" {
@@ -197,6 +202,10 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         ("NODE_ENV".into(), "production".into()),
         ("CI".into(), "1".into()),
     ];
+    if named.is_none() {
+        // The source launcher would rebuild a stale `dist/` before it started the program.
+        child_env.push(("STRADA_SKIP_STALE_REBUILD".into(), "1".into()));
+    }
     // Where the binary finds the Node it hands the command to.
     if let Some(node) = env.get("STRADA_NODE_PATH") {
         child_env.push(("STRADA_NODE_PATH".into(), node.clone()));

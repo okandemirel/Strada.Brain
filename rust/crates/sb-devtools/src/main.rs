@@ -63,8 +63,8 @@ fn main() -> ExitCode {
         "audit-env" => audit_env_coverage::main(rest, &root, &cwd, &mut out, &mut err),
         "boot-smoke" => {
             let checkout = boot_smoke::Checkout {
+                repo_root: root,
                 binary,
-                dist_entry: sb_js::path::join(&[&root, "dist", "index.js"]),
             };
             boot_smoke::main(env, checkout, Rc::new(Terminal))
         }
@@ -73,12 +73,11 @@ fn main() -> ExitCode {
                 env,
                 repo_root: root,
                 cwd,
-                binary,
                 boot_smoke: vec![program, "boot-smoke".to_owned()],
             };
             release_acceptance::main(rest, &tools, &mut out, &mut err)
         }
-        "cli-release-smoke" => cli_release_smoke::main(&env, &binary, &mut out, &mut err),
+        "cli-release-smoke" => cli_release_smoke::main(&env, &root, &binary, &mut out, &mut err),
         _ => {
             err(USAGE);
             2

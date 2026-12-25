@@ -111,8 +111,15 @@ pub fn build_base_env(
     env
 }
 
-/// The script. `binary` is the `strada` under test.
-pub fn main(env: &Env, binary: &str, out: &mut dyn FnMut(&str), err: &mut dyn FnMut(&str)) -> u8 {
+/// The script. `binary` is the `strada` under test, `repo_root` the checkout whose build it
+/// runs.
+pub fn main(
+    env: &Env,
+    repo_root: &str,
+    binary: &str,
+    out: &mut dyn FnMut(&str),
+    err: &mut dyn FnMut(&str),
+) -> u8 {
     let temp_root = match support::make_temp(env, "strada-release-smoke-") {
         Ok(root) => root,
         Err(e) => {
@@ -123,7 +130,7 @@ pub fn main(env: &Env, binary: &str, out: &mut dyn FnMut(&str), err: &mut dyn Fn
             return 1;
         }
     };
-    let result = scenarios::run(env, binary, &temp_root, out);
+    let result = scenarios::run(env, repo_root, binary, &temp_root, out);
     if env
         .get("STRADA_SMOKE_KEEP_TEMP")
         .is_some_and(|v| v == "true")

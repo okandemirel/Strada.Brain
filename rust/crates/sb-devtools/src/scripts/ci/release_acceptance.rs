@@ -2,8 +2,8 @@
 //! really performed (clean install, upgrade, restore) and two are printed as NOT RUN with
 //! their reason, because a scenario nobody ran is never summarized as a pass.
 //!
-//! What runs the installed release is the `strada` binary, copied into the installed file set
-//! so that it finds that install as its own.
+//! What runs an installed release is its own `dist/index.js`: the published file set has no
+//! sources, and the `strada` binary starts a program from the sources.
 
 mod machinery;
 mod previous;
