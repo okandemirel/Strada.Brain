@@ -1,0 +1,71 @@
+Every test of acceptance-constructs.test.ts and acceptance-files.test.ts and its Rust counterpart (`it` title, then test binary::function).
+An `it.each` title is one Rust test that holds all of its rows.
+
+# src/campaign/acceptance-constructs.test.ts
+names a framework type the body spells from the root	acceptance_constructs::names_a_framework_type_the_body_spells_from_the_root
+names a module's construct by the path the body wrote, member access included	acceptance_constructs::names_a_modules_construct_by_the_path_the_body_wrote_member_access_included
+records a type resolved through the framework's registration as the registration	acceptance_constructs::records_a_type_resolved_through_the_frameworks_registration_as_the_registration
+reads every part the writer returned, and repeats nothing	acceptance_constructs::reads_every_part_the_writer_returned_and_repeats_nothing
+names nothing for a check that only reads the game's own surface	acceptance_constructs::names_nothing_for_a_check_that_only_reads_the_games_own_surface
+does not take a game type for a framework one, nor a Strada-looking name that is not the framework	acceptance_constructs::does_not_take_a_game_type_for_a_framework_one_nor_a_strada_looking_name_that_is_not_the_framework
+reads the registered type up to its first generic argument	acceptance_constructs::reads_the_registered_type_up_to_its_first_generic_argument
+
+# src/campaign/acceptance-files.test.ts
+renders the exact file: the system's namespace, class, category, names, attributes and Boot()	acceptance_files::renders_the_exact_file
+asserts a constant or range row against the row's bounds — the model supplies only the observation	acceptance_files::asserts_a_constant_or_range_row_against_the_rows_bounds
+spells every name the system writes from the root, so no type a worker declares and no game namespace can answer for a check	acceptance_files::spells_every_name_the_system_writes_from_the_root
+closes the observation on its own line when it ends in a comment, so the comment cannot swallow the closing parenthesis	acceptance_files::closes_the_observation_on_its_own_line_when_it_ends_in_a_comment
+writes exact values with the row's tolerance and one-sided or exclusive bounds as NUnit constraints	acceptance_files::writes_exact_values_with_tolerance_and_one_sided_or_exclusive_bounds
+keeps a GDD line break, quote or backslash inside the comment and the message string	acceptance_files::keeps_a_gdd_line_break_quote_or_backslash_inside_the_comment_and_the_message_string
+chooses unique names in a file and names the file after the milestone, deterministically	acceptance_files::chooses_unique_names_in_a_file_and_names_the_file_after_the_milestone
+refuses to render what it cannot make honest: a numeric row with no observation, a mismatched id, a duplicate	acceptance_files::refuses_to_render_what_it_cannot_make_honest
+accepts a body that observes the game and asserts on it	acceptance_files::accepts_a_body_that_observes_the_game_and_asserts_on_it
+rejects a reflection-only guardrail: an assertion on a type's shape alone	acceptance_files::rejects_a_reflection_only_guardrail
+rejects reflection laundered through a local, a type-name comparison, and a literal-only assertion	acceptance_files::rejects_reflection_laundered_through_a_local_and_literal_only_assertions
+rejects %s	acceptance_files::rejects_each_forbidden_construct
+does not mistake a forbidden word inside a string or a comment for code	acceptance_files::does_not_mistake_a_forbidden_word_inside_a_string_or_a_comment_for_code
+rejects a body that escapes its method or does not assert at all	acceptance_files::rejects_a_body_that_escapes_its_method_or_does_not_assert_at_all
+rejects a harness coroutine that is called but not yielded (it would never run)	acceptance_files::rejects_a_harness_coroutine_that_is_called_but_not_yielded
+an input row must act through the harness's Tap/Drag/Press, and must not start the session itself	acceptance_files::an_input_row_must_act_through_the_harness_and_must_not_start_the_session_itself
+a numeric row takes an observation only; its observation must read the game	acceptance_files::a_numeric_row_takes_an_observation_only
+refuses a bare type or namespace — a worker's type or a game namespace could take the name — and accepts the check's own names	acceptance_files::refuses_a_bare_type_or_namespace_and_accepts_the_checks_own_names
+caps a body at 80 lines	acceptance_files::caps_a_body_at_80_lines
+checks a game namespace named %s: the surface prints it from the root, and nothing in the acceptance file can take the name	acceptance_files::checks_a_game_namespace_named_like_a_framework_type
+knows no game, and offers every member the writer is told about	acceptance_files::knows_no_game_and_offers_every_member_the_writer_is_told_about
+every conditional symbol the harness compiles on is one its assembly defines	acceptance_files::every_conditional_symbol_the_harness_compiles_on_is_one_its_assembly_defines
+routes injected input to the game though a test run has no focused Game View, and puts the project's settings back	acceptance_files::routes_injected_input_to_the_game_and_puts_the_projects_settings_back
+imports nothing and spells every type it names from the root, so no type outside the folder can answer for its verdicts or its data	acceptance_files::imports_nothing_and_spells_every_type_it_names_from_the_root
+stamps its own bytes, so the next Brain version's restore knows them for the system's	acceptance_files::stamps_its_own_bytes
+tags its own failures so a judge can tell a harness fault from a game failure	acceptance_files::tags_its_own_failures_so_a_judge_can_tell_a_harness_fault_from_a_game_failure
+references the game's runtime assemblies, Strada.Core and the test runner, and never an Editor or test assembly	acceptance_files_disk::references_the_games_runtime_assemblies_and_never_an_editor_or_test_assembly
+adds the Input System and uGUI assemblies only when the project has those packages	acceptance_files_disk::adds_the_input_system_and_ugui_assemblies_only_when_the_project_has_those_packages
+a project without Strada.Core cannot build the harness: no-assembly; a vendored copy under Assets counts	acceptance_files_disk::a_project_without_strada_core_cannot_build_the_harness_and_a_vendored_copy_counts
+a project whose code has no runtime assembly cannot be measured: no-assembly	acceptance_files_disk::a_project_whose_code_has_no_runtime_assembly_cannot_be_measured
+are sha256('strada-acceptance:' + path), the same on every machine and every write	acceptance_files_disk::meta_guids_are_the_same_on_every_machine_and_every_write
+finds nothing to restore when the folder holds exactly the stored bytes	acceptance_files_disk::finds_nothing_to_restore_when_the_folder_holds_exactly_the_stored_bytes
+restores a tampered file and reports it	acceptance_files_disk::restores_a_tampered_file_and_reports_it
+deletes a foreign file in the folder, and a whole foreign subfolder, and reports them	acceptance_files_disk::deletes_a_foreign_file_and_a_whole_foreign_subfolder_and_reports_them
+a deleted check is tamper when the checks are committed, and an expected absence when they are ephemeral	acceptance_files_disk::a_deleted_check_is_tamper_when_committed_and_an_expected_absence_when_ephemeral
+replaces a folder swapped for a symlink without writing through it	acceptance_files_disk::replaces_a_folder_swapped_for_a_symlink_without_writing_through_it
+refreshes what the system itself wrote before — an older harness, a check before its regeneration, an older plan — without calling it tamper	acceptance_files_disk::refreshes_what_the_system_itself_wrote_before_without_calling_it_tamper
+does not call a checkout's line endings tamper: CRLF copies of the system's bytes are rewritten, not reported	acceptance_files_disk::does_not_call_a_checkouts_line_endings_tamper
+still calls an edit tamper when the editor kept the stamp line, or hand-wrote an asmdef	acceptance_files_disk::still_calls_an_edit_tamper_when_the_stamp_line_was_kept_or_an_asmdef_hand_written
+without a harness, plans the assembly from the project as it is now: a module added since is referenced, not tamper	acceptance_files_disk::without_a_harness_plans_the_assembly_from_the_project_as_it_is_now
+reports what outside the folder could answer for a check as tamper on every restore, and leaves the worker's files where they are	acceptance_files_disk::reports_what_outside_the_folder_could_answer_for_a_check_on_every_restore
+restores a .meta Unity or a worker changed without calling it tamper	acceptance_files_disk::restores_a_meta_unity_or_a_worker_changed_without_calling_it_tamper
+refuses a stored file whose bytes do not match its sha256, or whose path leaves the folder	acceptance_files_disk::refuses_a_stored_file_whose_bytes_do_not_match_or_whose_path_leaves_the_folder
+are kept out of git while they exist, and removed with their exclude lines	acceptance_files_disk::ephemeral_checks_are_kept_out_of_git_and_removed_with_their_exclude_lines
+committed checks are never excluded	acceptance_files_disk::committed_checks_are_never_excluded
+finds the acceptance namespace declared outside the system's folder, and ignores mentions in comments	acceptance_files_disk::finds_the_acceptance_namespace_declared_outside_the_folder_and_ignores_comments
+finds a test named into the namespace from outside it (NUnit TestName on a global-namespace fixture)	acceptance_files_disk::finds_a_test_named_into_the_namespace_from_outside_it
+finds an assembly reference that compiles code from outside the folder into the acceptance assembly, by name or by GUID	acceptance_files_disk::finds_an_assembly_reference_into_the_acceptance_assembly_by_name_or_by_guid
+reads a namespace as C# does: a verbatim or escaped spelling of Strada.Acceptance is the same namespace	acceptance_files_disk::reads_a_verbatim_or_escaped_spelling_as_the_same_namespace
+drops a soft hyphen or a zero-width character inside a name, raw or escaped	acceptance_files_disk::drops_a_soft_hyphen_or_a_zero_width_character_inside_a_name
+finds a type named var, dynamic, nint or nuint: C# would give it every check's var locals	acceptance_files_disk::finds_a_type_named_var_dynamic_nint_or_nuint
+leaves a delegate's return type and a nested type alone: neither is a type a check's var could find	acceptance_files_disk::leaves_a_delegates_return_type_and_a_nested_type_alone
+does not let an #if branch's braces hide a later type so named: braces the compiler may not see fall back to the whole file	acceptance_files_disk::does_not_let_an_if_branchs_braces_hide_a_later_type_so_named
+lists public signatures of runtime code only, never bodies, tests or editor code	acceptance_files::lists_public_signatures_of_runtime_code_only
+ranks the types a row is about first, and discloses what the cap left out	acceptance_files::ranks_the_types_a_row_is_about_first_and_discloses_what_the_cap_left_out
+routes through the Input System when the package is present and the new input handling is on	acceptance_files_disk::routes_through_the_input_system_when_the_package_and_the_new_handling_are_on
+falls back to EventSystem pointer events when only the old input manager is on	acceptance_files_disk::falls_back_to_event_system_pointer_events_when_only_the_old_input_manager_is_on
+says when no input can be injected at all	acceptance_files_disk::says_when_no_input_can_be_injected_at_all

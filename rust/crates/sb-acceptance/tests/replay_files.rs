@@ -122,8 +122,8 @@ fn source_of(v: &Value) -> AcceptanceSource {
         sha256: text(v, "sha256"),
         source: js(v, "source").unwrap(),
         writer: AcceptanceWriter {
-            provider: text(writer, "provider").into(),
-            model: text(writer, "model").into(),
+            provider: text(writer, "provider"),
+            model: text(writer, "model"),
             independence: WriterIndependence::DifferentModel,
         },
         revisions: 1.0,
