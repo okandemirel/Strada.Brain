@@ -13,11 +13,12 @@ pub fn create_brand<T, B>(value: T, _brand: B) -> T {
 }
 
 /// The source's `Result` (`{ kind: "ok" | "err" }`) is Rust's own.
-pub fn ok<T>(value: T) -> Result<T, std::convert::Infallible> {
+/// `ok` and `err` fit whatever other half the caller's result has.
+pub fn ok<T, E>(value: T) -> Result<T, E> {
     Ok(value)
 }
 
-pub fn err<E>(error: E) -> Result<std::convert::Infallible, E> {
+pub fn err<T, E>(error: E) -> Result<T, E> {
     Err(error)
 }
 

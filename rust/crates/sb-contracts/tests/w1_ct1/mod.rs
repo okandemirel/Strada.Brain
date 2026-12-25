@@ -752,8 +752,8 @@ fn shapes() -> Value {
         out.extend(rest);
         obj(out)
     };
-    let ok = types::ok(1.0);
-    let err = types::err("e");
+    let ok = types::ok::<_, String>(1.0);
+    let err = types::err::<f64, _>("e");
     obj(vec![
         (
             "ok",
@@ -767,8 +767,8 @@ fn shapes() -> Value {
         (
             "isOk",
             Value::Array(vec![
-                Value::Bool(types::is_ok(&types::ok(1))),
-                Value::Bool(types::is_ok(&types::err("e"))),
+                Value::Bool(types::is_ok(&types::ok::<_, String>(1))),
+                Value::Bool(types::is_ok(&types::err::<f64, _>("e"))),
             ]),
         ),
         (
