@@ -55,6 +55,9 @@ Lower crates:
 - sb-learning `learning_storage/mod.rs` and sb-records `daemon_storage.rs`: one `class: None,`
   line each, needed by the new field. These two crates are not in this unit's dependency list.
 
+- sb-budget `tests/billed_call_tripwire_test.rs`: the allowlist gains `fallback_chain/attempt.rs`
+  with 3 calls, as the original's lists `fallback-chain.ts` with 3.
+
 Earlier units' files in sb-providers: `Cargo.toml` (sb-budget, the `test-hooks` feature),
 `claude/sdk.rs` (sets `ApiStatus`), `openai/mod.rs` (`set_disable_thinking`), `claude/mod.rs`
 (the capability cell, `build_request` returns a `Result`, `output_config` only when
