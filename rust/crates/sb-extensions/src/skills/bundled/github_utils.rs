@@ -9,7 +9,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::json::{Object, Value};
 use sb_js::{JsString, trim_units};
-use sb_proc::host::{Host, ProcError};
+use sb_proc::host::{Host, ProcError, refused_argument};
 use sb_proc::utils::execFileNoThrow::{Outcome, exec_file_no_throw_with};
 use sb_rt::{Task, start, yield_now};
 
@@ -246,11 +246,15 @@ async fn run_gh(
     };
     // The project's repository, not whatever the process was started in.
     let cwd = Some(context.project_path.as_str()).filter(|p| !p.is_empty());
-    let args: Vec<String> = subcommand
+    let args: Vec<JsString> = subcommand
         .iter()
-        .map(|&s| s.to_owned())
-        .chain(filtered.iter().map(JsString::to_string_lossy))
+        .map(|&s| s.into())
+        .chain(filtered)
         .collect();
+    if let Some(refused) = refused_argument(&args) {
+        return Err(start_error(refused));
+    }
+    let args: Vec<String> = args.iter().map(JsString::to_string_lossy).collect();
     let result = exec("gh", &args, 15_000.0, cwd)
         .await
         .map_err(start_error)?;

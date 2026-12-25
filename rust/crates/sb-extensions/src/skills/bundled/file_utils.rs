@@ -283,6 +283,16 @@ fn without_lone_surrogates(source: &JsString) -> String {
     out
 }
 
+/// The message of a refused pattern with the pattern as it was given: the error's own text has
+/// U+FFFD for a lone surrogate.
+fn quoting_pattern(message: &str, pattern: &JsString) -> JsString {
+    let lossy = pattern.to_string_lossy();
+    match message.split_once(lossy.as_str()) {
+        Some((before, after)) => concat(&[&before.into(), pattern, &after.into()]),
+        None => message.into(),
+    }
+}
+
 struct FileLineSearch;
 
 #[async_trait::async_trait(?Send)]
@@ -314,7 +324,10 @@ impl IToolBase for FileLineSearch {
         }
         // Compiling is safe on this thread; only matching can run away.
         if let Err(e) = RegExp::new(pattern.units(), "") {
-            return Ok(fail(format!("Error: Invalid regex: {}", e.message)));
+            return Ok(fail(concat(&[
+                &"Error: Invalid regex: ".into(),
+                &quoting_pattern(&e.message, &pattern),
+            ])));
         }
 
         let full_path = match resolve(context, &directory).await? {
