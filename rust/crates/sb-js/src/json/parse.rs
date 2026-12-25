@@ -20,15 +20,35 @@ pub fn parse_js(text: &JsString) -> Result<Value, JsError> {
     Parser::new(text.units()).document()
 }
 
+/// [`parse_js`], with the message as V8's string has it: what it quotes of the text is not put
+/// through UTF-8, so a lone surrogate stays one.
+pub fn parse_js_worded(text: &JsString) -> Result<Value, JsString> {
+    let mut parser = Parser::new(text.units());
+    parser
+        .document()
+        .map_err(|error| match parser.worded.take() {
+            Some(units) => JsString::from_units(units),
+            None => JsString::from(error.message.as_str()),
+        })
+}
+
 /// An array or object still being read, with the key its next value goes under.
 enum Open {
     Array(Vec<Value>),
     Object(Object, JsString),
 }
 
+/// A part of a message: V8's words, or units of the text.
+enum Piece<'a> {
+    Words(&'a str),
+    Quoted(&'a [u16]),
+}
+
 struct Parser<'a> {
     units: &'a [u16],
     at: usize,
+    /// The last message that quotes the text, in the text's own units.
+    worded: std::cell::Cell<Option<Vec<u16>>>,
 }
 
 const QUOTE: u16 = b'"' as u16;
@@ -43,7 +63,11 @@ fn is_digit(unit: Option<u16>) -> bool {
 
 impl<'a> Parser<'a> {
     fn new(units: &'a [u16]) -> Self {
-        Self { units, at: 0 }
+        Self {
+            units,
+            at: 0,
+            worded: std::cell::Cell::default(),
+        }
     }
 
     fn peek(&self) -> Option<u16> {
@@ -102,10 +126,11 @@ impl<'a> Parser<'a> {
             .iter()
             .any(|s| all.iter().copied().eq(s.encode_utf16()))
         {
-            return syntax_error(format!(
-                "\"{}\" is not valid JSON",
-                String::from_utf16_lossy(all)
-            ));
+            return self.quoting(&[
+                Piece::Words("\""),
+                Piece::Quoted(all),
+                Piece::Words("\" is not valid JSON"),
+            ]);
         }
         // V8 quotes the whole text when it is short, else ten units each side of the mistake.
         const CONTEXT: usize = 10;
@@ -118,14 +143,30 @@ impl<'a> Parser<'a> {
         } else {
             (self.at - CONTEXT, self.at + CONTEXT, "...", "...")
         };
-        syntax_error(format!(
-            "Unexpected token '{}', {lead}\"{}\"{tail} is not valid JSON",
-            String::from_utf16_lossy(&[unit]),
-            String::from_utf16_lossy(all.get(from..to).unwrap_or_default()),
-        ))
+        self.quoting(&[
+            Piece::Words("Unexpected token '"),
+            Piece::Quoted(std::slice::from_ref(&unit)),
+            Piece::Words(&format!("', {lead}\"")),
+            Piece::Quoted(all.get(from..to).unwrap_or_default()),
+            Piece::Words(&format!("\"{tail} is not valid JSON")),
+        ])
     }
 
-    fn document(mut self) -> Result<Value, JsError> {
+    /// The `SyntaxError` of a message that quotes the text.
+    fn quoting(&self, pieces: &[Piece<'_>]) -> JsError {
+        let units: Vec<u16> = pieces
+            .iter()
+            .flat_map(|piece| match piece {
+                Piece::Words(words) => words.encode_utf16().collect::<Vec<_>>(),
+                Piece::Quoted(units) => units.to_vec(),
+            })
+            .collect();
+        let error = syntax_error(String::from_utf16_lossy(&units));
+        self.worded.set(Some(units));
+        error
+    }
+
+    fn document(&mut self) -> Result<Value, JsError> {
         let value = self.value()?;
         self.skip_space();
         if self.peek().is_some() {

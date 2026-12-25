@@ -8,6 +8,8 @@ mod win_path;
 
 use std::rc::Rc;
 
+use sb_js::JsString;
+
 pub use decoder::Utf8Decoder;
 pub use exec_file::{ErrorCode, ExecError, ExecFileOptions, exec_file};
 pub use system::SystemHost;
@@ -151,8 +153,8 @@ pub fn object_order<V>(entries: &[(String, V)]) -> Vec<(&String, &V)> {
 }
 
 /// `ERR_INVALID_ARG_VALUE`, its value as `util.inspect` shows it.
-fn invalid_value(name: &str, reason: &str, value: &str) -> ProcError {
-    let mut shown = sb_js::inspect_str(value);
+fn invalid_value(name: &str, reason: &str, value: &JsString) -> ProcError {
+    let mut shown = sb_js::inspect_js(value);
     if sb_js::len16(&shown) > 128 {
         shown = format!("{}...", sb_js::slice16(&shown, 0, Some(128)));
     }
@@ -166,13 +168,23 @@ fn invalid_value(name: &str, reason: &str, value: &str) -> ProcError {
 
 fn no_nul(name: &str, value: &str) -> Result<(), ProcError> {
     if value.contains('\0') {
-        return Err(invalid_value(
-            name,
-            "must be a string without null bytes",
-            value,
-        ));
+        return Err(null_byte(name, &value.into()));
     }
     Ok(())
+}
+
+fn null_byte(name: &str, value: &JsString) -> ProcError {
+    invalid_value(name, "must be a string without null bytes", value)
+}
+
+/// What `spawn` says of the first of `args` with a NUL in it. The arguments of a spawn are text:
+/// only here are the lone surrogates of a refused one still there to be quoted.
+pub fn refused_argument(args: &[JsString]) -> Option<ProcError> {
+    let (i, arg) = args
+        .iter()
+        .enumerate()
+        .find(|(_, arg)| arg.units().contains(&0))?;
+    Some(null_byte(&format!("args[{i}]"), arg))
 }
 
 /// `options.env`.
@@ -243,7 +255,7 @@ pub fn spawn(
 ) -> Result<Rc<dyn Child>, ProcError> {
     no_nul("file", command)?;
     if command.is_empty() {
-        return Err(invalid_value("file", "cannot be empty", command));
+        return Err(invalid_value("file", "cannot be empty", &command.into()));
     }
     for (i, arg) in args.iter().enumerate() {
         no_nul(&format!("args[{i}]"), arg)?;
@@ -254,7 +266,7 @@ pub fn spawn(
         return Err(invalid_value(
             "options.cwd",
             "must be a string, Uint8Array, or URL without null bytes",
-            cwd,
+            &cwd.as_str().into(),
         ));
     }
     let env = env_pairs(host, &options.env)?;

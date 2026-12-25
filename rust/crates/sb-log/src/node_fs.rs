@@ -128,6 +128,46 @@ pub fn make_dirs(dir: &Path) -> io::Result<()> {
     std::fs::create_dir_all(dir)
 }
 
+/// `fsp.mkdir(dir, { recursive: true })`, or its failure and the folder it stopped at, which the
+/// synchronous call does not name; a link to nothing on the way is not a folder.
+#[cfg(unix)]
+pub fn make_dirs_async(dir: &str) -> Result<(), (io::Error, &str)> {
+    let mut pending = vec![dir];
+    // Those whose parent has been asked for: under `/proc` it is there and the child is not made.
+    let mut asked: Vec<&str> = Vec::new();
+    while let Some(next) = pending.pop() {
+        let Err(e) = std::fs::create_dir(next) else {
+            continue;
+        };
+        let stopped = |code: i32| Err((io::Error::from_raw_os_error(code), next));
+        let code = e.raw_os_error().unwrap_or_default();
+        match code {
+            libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM => return stopped(code),
+            libc::ENOENT if asked.contains(&next) => return stopped(code),
+            libc::ENOENT => {
+                asked.push(next);
+                if let Some((up, _)) = next.rsplit_once('/') {
+                    pending.extend([next, up]);
+                }
+                continue;
+            }
+            _ => {}
+        }
+        match std::fs::metadata(next) {
+            Ok(found) if found.is_dir() => {}
+            _ if code == libc::EEXIST && !pending.is_empty() => return stopped(libc::ENOTDIR),
+            Ok(_) => return stopped(libc::EEXIST),
+            Err(e) => return stopped(e.raw_os_error().unwrap_or_default()),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub fn make_dirs_async(dir: &str) -> Result<(), (io::Error, &str)> {
+    std::fs::create_dir_all(dir).map_err(|e| (e, dir))
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use std::io;
