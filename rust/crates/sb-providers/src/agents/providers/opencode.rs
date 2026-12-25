@@ -81,8 +81,8 @@ impl Dialect for OpencodeDialect {
     fn adapt_headers(&self, headers: &mut Vec<(String, String)>) {
         set_header(headers, "User-Agent", "Strada.Brain/1.0");
         // One id per conversation: the chat's when the call serves one.
-        let session = current_chat_id()
-            .map_or_else(|| self.session_id.clone(), |id| chat_session_id(&id));
+        let session =
+            current_chat_id().map_or_else(|| self.session_id.clone(), |id| chat_session_id(&id));
         set_header(headers, "x-opencode-session", &session);
     }
 
@@ -106,7 +106,10 @@ pub fn new(
     deps: ProviderDeps,
 ) -> Result<OpenAiProvider, AppError> {
     let loaded = loaded(&deps.env);
-    let effort = deps.env.get("OPENCODE_REASONING_EFFORT").map_or("low", |v| v);
+    let effort = deps
+        .env
+        .get("OPENCODE_REASONING_EFFORT")
+        .map_or("low", |v| v);
     let parsed = ReasoningEffort::parse(effort);
     let raw_effort = (parsed.is_none() && !effort.is_empty()).then(|| effort.to_owned());
     let capabilities = ProviderCapabilities {

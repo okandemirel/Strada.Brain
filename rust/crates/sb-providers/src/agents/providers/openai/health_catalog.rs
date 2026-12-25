@@ -11,10 +11,10 @@ use sb_net::net::{RequestInit, Response};
 use sb_rt::{AbortSignal, sleep, start, yield_now};
 
 use super::Inner;
+use crate::agents::providers::chatgpt_subscription_models::read_codex_cache_models;
 use crate::agents::providers::codex_model_rejection::{
     codex_model_rejection_message, is_raw_codex_model_rejection,
 };
-use crate::agents::providers::chatgpt_subscription_models::read_codex_cache_models;
 use crate::agents::providers::http;
 use crate::agents::providers::jsv::{self, opt};
 use crate::agents::providers::selection::served_list::parse_model_list;
@@ -95,10 +95,7 @@ impl Inner {
         }
         if !response.ok() {
             let detail = start(self.clone().describe_health_failure(response)).await?;
-            health_warn(
-                format!("{} health check failed: {detail}", self.name),
-                None,
-            );
+            health_warn(format!("{} health check failed: {detail}", self.name), None);
             *self.last_health_detail.borrow_mut() = Some(detail);
             return Ok(false);
         }

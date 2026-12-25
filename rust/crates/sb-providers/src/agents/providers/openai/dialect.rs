@@ -167,7 +167,8 @@ pub(crate) fn parse_openai_response(
         .iter()
         .map(|tc| super::tool_call_of(tc, None))
         .collect::<Result<Vec<_>, _>>()?;
-    let stop_reason = openai_stop_reason(opt(Some(choice), "finish_reason").and_then(Value::as_str));
+    let stop_reason =
+        openai_stop_reason(opt(Some(choice), "finish_reason").and_then(Value::as_str));
     Ok(super::response(
         text,
         tool_calls,

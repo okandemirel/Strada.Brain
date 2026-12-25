@@ -55,7 +55,10 @@ impl Inner {
         meta.insert("model", self.model.as_str());
         meta.insert("messageCount", call.messages.len() as f64);
         meta.insert("toolCount", call.tools.len() as f64);
-        debug(format!("{} ChatGPT/Codex subscription API call", self.name), meta)?;
+        debug(
+            format!("{} ChatGPT/Codex subscription API call", self.name),
+            meta,
+        )?;
 
         let Some(body) = response.body.clone() else {
             return Err(AppError::new(format!(
@@ -76,9 +79,7 @@ impl Inner {
             }
         });
         let state = RefCell::new(ResponsesStream::default());
-        let result = self
-            .read_frames(&body, &call, &state)
-            .await;
+        let result = self.read_frames(&body, &call, &state).await;
         if let (Some(signal), Some(id)) = (&call.signal, listener) {
             signal.remove_listener(id);
         }
@@ -111,10 +112,7 @@ impl Inner {
         }
     }
 
-    async fn send_responses(
-        self: Rc<Self>,
-        call: Rc<ResponsesCall>,
-    ) -> Result<Response, AppError> {
+    async fn send_responses(self: Rc<Self>, call: Rc<ResponsesCall>) -> Result<Response, AppError> {
         let headers = start(self.clone().headers()).await?;
         let body = jsv::json_stringify(&Value::Object(self.responses_request(&call)?))?;
         let url = format!("{}/responses", self.base_url);
@@ -287,7 +285,11 @@ fn is_function_call(item: Option<&Value>) -> bool {
 fn parse_sse_frame(frame: &str) -> Option<(String, Value)> {
     let mut event = "";
     let mut data: Vec<&str> = Vec::new();
-    for line in frame.split('\n').map(sb_js::trim_end).filter(|l| !l.is_empty()) {
+    for line in frame
+        .split('\n')
+        .map(sb_js::trim_end)
+        .filter(|l| !l.is_empty())
+    {
         if let Some(name) = line.strip_prefix("event:") {
             event = sb_js::trim(name);
         } else if let Some(rest) = line.strip_prefix("data:") {
@@ -330,7 +332,9 @@ impl ResponsesStream {
             id: jsv::present(opt(item, "call_id"))
                 .cloned()
                 .unwrap_or_else(|| id.clone()),
-            name: jsv::present(opt(item, "name")).cloned().unwrap_or_else(|| "".into()),
+            name: jsv::present(opt(item, "name"))
+                .cloned()
+                .unwrap_or_else(|| "".into()),
             arguments: jsv::present(opt(item, "arguments"))
                 .cloned()
                 .unwrap_or_else(|| "".into()),
@@ -365,7 +369,8 @@ impl ResponsesStream {
             ));
         }
         let usage = opt(response, "usage");
-        let cached = opt(opt(usage, "input_tokens_details"), "cached_tokens").and_then(Value::as_number);
+        let cached =
+            opt(opt(usage, "input_tokens_details"), "cached_tokens").and_then(Value::as_number);
         self.usage = TokenUsage {
             input_tokens: jsv::count(opt(usage, "input_tokens")),
             output_tokens: jsv::count(opt(usage, "output_tokens")),
@@ -379,14 +384,19 @@ impl ResponsesStream {
         }
         for item in iterate(output, "data.response.output")? {
             let kind = prop(Some(item), "type")?;
-            if kind.and_then(Value::as_str).and_then(JsString::to_utf8).as_deref()
+            if kind
+                .and_then(Value::as_str)
+                .and_then(JsString::to_utf8)
+                .as_deref()
                 != Some("function_call")
             {
                 continue;
             }
             let id = opt(Some(item), "id").cloned().unwrap_or(Value::Undefined);
             let call = ResponsesCallState {
-                id: opt(Some(item), "call_id").cloned().unwrap_or(Value::Undefined),
+                id: opt(Some(item), "call_id")
+                    .cloned()
+                    .unwrap_or(Value::Undefined),
                 name: opt(Some(item), "name").cloned().unwrap_or(Value::Undefined),
                 arguments: jsv::present(opt(Some(item), "arguments"))
                     .cloned()
@@ -440,12 +450,23 @@ fn response_text(output: Option<&Value>) -> Result<JsString, AppError> {
     let mut text = JsString::new();
     for item in iterate(output, "output")? {
         let kind = prop(Some(item), "type")?;
-        if kind.and_then(Value::as_str).and_then(JsString::to_utf8).as_deref() != Some("message") {
+        if kind
+            .and_then(Value::as_str)
+            .and_then(JsString::to_utf8)
+            .as_deref()
+            != Some("message")
+        {
             continue;
         }
-        for part in iterate(jsv::present(opt(Some(item), "content")), "(item.content ?? [])")? {
+        for part in iterate(
+            jsv::present(opt(Some(item), "content")),
+            "(item.content ?? [])",
+        )? {
             let kind = prop(Some(part), "type")?;
-            if kind.and_then(Value::as_str).and_then(JsString::to_utf8).as_deref()
+            if kind
+                .and_then(Value::as_str)
+                .and_then(JsString::to_utf8)
+                .as_deref()
                 == Some("output_text")
                 && let Some(Value::String(t)) = opt(Some(part), "text")
             {

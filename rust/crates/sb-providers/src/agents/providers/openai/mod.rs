@@ -12,16 +12,15 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_contracts::LocalFuture;
 use sb_contracts::agents::providers::provider_core_interface::{
-    AssistantMessage, ConversationMessage, ProviderCapabilities, ProviderResponse,
-    ReasoningEffort, ServedModel, StopReason, StreamCallback, TokenUsage, ToolCall,
-    ToolDefinition,
+    AssistantMessage, ConversationMessage, ProviderCapabilities, ProviderResponse, ReasoningEffort,
+    ServedModel, StopReason, StreamCallback, TokenUsage, ToolCall, ToolDefinition,
 };
 use sb_contracts::agents::providers::provider_interface::{
     IAIProvider, IStreamingProvider, ProviderCallOptions,
 };
 use sb_contracts::types::index::JsonObject;
-use sb_contracts::LocalFuture;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::Meta;
@@ -34,10 +33,10 @@ pub use wire_types::{
     OPENAI_CHATGPT_RESPONSES_BASE_URL, OpenAiProviderAuth, StreamParseState, openai_stop_reason,
 };
 
-pub(crate) use health_catalog::timeout;
 pub(crate) use dialect::{
     choice_of, parse_openai_response, reply_usage, tool_call_list, truthy_text,
 };
+pub(crate) use health_catalog::timeout;
 pub(crate) use history::{assistant_tool_call_message, remove_all};
 
 use crate::agents::providers::http::{self, Http};
@@ -46,9 +45,9 @@ use crate::agents::providers::openai_compat::{StreamedToolCall, convert_tool_def
 use crate::agents::providers::selection::model_shape::CapabilityCell;
 use crate::agents::providers::uuid::random_uuid;
 use crate::common::cli_process::{SpawnSync, SystemSpawnSync, process_env};
-use sb_log::runtime_paths::Env;
 use chat_completions::{SendInit, debug};
 use responses::ResponsesCall;
+use sb_log::runtime_paths::Env;
 
 /// What the original takes from its globals.
 #[derive(Clone)]
@@ -123,7 +122,11 @@ fn base_capabilities() -> ProviderCapabilities {
         structured_output: Some(true),
         reasoning_effort: None,
         first_response_timeout_ms: None,
-        special_features: Some(features(["function_calling", "json_mode", "structured_output"])),
+        special_features: Some(features([
+            "function_calling",
+            "json_mode",
+            "structured_output",
+        ])),
     }
 }
 
@@ -382,10 +385,7 @@ pub(crate) fn parse_tool_arguments(raw: Option<&Value>) -> JsonObject {
         return object.clone();
     }
     let mut kept = Object::new();
-    kept.insert(
-        "_rawArguments",
-        raw.cloned().unwrap_or(Value::Undefined),
-    );
+    kept.insert("_rawArguments", raw.cloned().unwrap_or(Value::Undefined));
     kept
 }
 
@@ -406,10 +406,7 @@ pub(crate) fn tool_call_of(tc: &Value, metadata: Option<JsonObject>) -> Result<T
 }
 
 /// A call a stream built up, as the reply states it.
-pub(crate) fn streamed_tool_call(
-    call: StreamedToolCall,
-    metadata: Option<JsonObject>,
-) -> ToolCall {
+pub(crate) fn streamed_tool_call(call: StreamedToolCall, metadata: Option<JsonObject>) -> ToolCall {
     let text = |v: Option<&Value>| {
         v.map(|v| jsv::text_of(v).to_string_lossy())
             .unwrap_or_default()

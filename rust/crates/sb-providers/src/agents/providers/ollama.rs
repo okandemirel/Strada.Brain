@@ -294,10 +294,7 @@ impl IAIProvider for OllamaProvider {
             ("model", inner.model.clone().into()),
             ("messages", Value::Array(wire)),
             ("stream", false.into()),
-            (
-                "options",
-                jsv::value([("num_predict", num_predict.into())]),
-            ),
+            ("options", jsv::value([("num_predict", num_predict.into())])),
         ]);
         if let Some(tools) = wire_tools {
             body.insert("tools", tools);

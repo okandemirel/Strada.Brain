@@ -21,7 +21,11 @@ pub fn default_http() -> Http {
     Rc::new(Client::global())
 }
 
-pub(crate) fn post(headers: Vec<(String, String)>, body: String, signal: Option<AbortSignal>) -> RequestInit {
+pub(crate) fn post(
+    headers: Vec<(String, String)>,
+    body: String,
+    signal: Option<AbortSignal>,
+) -> RequestInit {
     RequestInit {
         method: Some("POST".to_owned()),
         headers,

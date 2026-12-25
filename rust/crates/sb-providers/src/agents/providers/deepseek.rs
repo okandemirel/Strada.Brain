@@ -48,7 +48,8 @@ impl Dialect for DeepSeekDialect {
                 .cloned()
                 .unwrap_or(Value::Number(0.0));
             meta.insert("cacheMiss", MetaValue::Data(miss));
-            if let Some(reasoning) = opt(opt(usage, "completion_tokens_details"), "reasoning_tokens")
+            if let Some(reasoning) =
+                opt(opt(usage, "completion_tokens_details"), "reasoning_tokens")
             {
                 meta.insert("reasoningTokens", MetaValue::Data(reasoning.clone()));
             }
@@ -57,7 +58,12 @@ impl Dialect for DeepSeekDialect {
                 .debug("DeepSeek cache stats", Some(meta))
                 .map_err(jsv::js_error)?;
         }
-        Ok(response(text, tool_calls, stop_reason, reply_usage(data, true)))
+        Ok(response(
+            text,
+            tool_calls,
+            stop_reason,
+            reply_usage(data, true),
+        ))
     }
 
     /// Old chain of thought is not replayed as visible assistant text.
@@ -94,19 +100,19 @@ pub fn new(
             model: model.to_owned(),
             base_url: base_url.to_owned(),
             capabilities: Some(ProviderCapabilities {
-        max_tokens: 8192.0,
-        streaming: true,
-        structured_streaming: false,
-        tool_calling: true,
-        vision: false,
-        system_prompt: true,
-        context_window: Some(128_000.0),
-        thinking_supported: Some(true),
-        structured_output: None,
-        reasoning_effort: None,
-        first_response_timeout_ms: None,
-        special_features: Some(features(["reasoning", "context_caching"])),
-    }),
+                max_tokens: 8192.0,
+                streaming: true,
+                structured_streaming: false,
+                tool_calling: true,
+                vision: false,
+                system_prompt: true,
+                context_window: Some(128_000.0),
+                thinking_supported: Some(true),
+                structured_output: None,
+                reasoning_effort: None,
+                first_response_timeout_ms: None,
+                special_features: Some(features(["reasoning", "context_caching"])),
+            }),
             dialect: Box::new(DeepSeekDialect),
             raw_effort: None,
         },

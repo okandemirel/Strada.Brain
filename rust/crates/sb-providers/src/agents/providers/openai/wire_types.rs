@@ -27,9 +27,7 @@ pub fn openai_stop_reason(finish_reason: Option<&JsString>) -> StopReason {
 /// `OpenAIProviderAuth`.
 #[derive(Clone)]
 pub enum OpenAiProviderAuth {
-    ApiKey {
-        api_key: String,
-    },
+    ApiKey { api_key: String },
     ChatGptSubscription(ChatGptSubscriptionAuth),
 }
 

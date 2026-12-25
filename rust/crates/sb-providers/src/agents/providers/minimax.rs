@@ -61,11 +61,7 @@ impl Dialect for MiniMaxDialect {
 
     /// `<think>` blocks in the content stay out of the visible stream. The state is the
     /// stream's, never the provider's: chains share a provider across streams.
-    fn stream_text(
-        &self,
-        delta: Option<&Value>,
-        state: &mut StreamParseState,
-    ) -> Option<JsString> {
+    fn stream_text(&self, delta: Option<&Value>, state: &mut StreamParseState) -> Option<JsString> {
         let text = truthy_text(opt(delta, "content"))?;
         let lossy = text.to_string_lossy();
         let was_in_think = state.in_think_block;
@@ -152,7 +148,12 @@ impl Dialect for MiniMaxDialect {
             .collect::<Result<Vec<_>, _>>()?;
         let stop_reason =
             openai_stop_reason(opt(Some(choice), "finish_reason").and_then(Value::as_str));
-        Ok(response(text, tool_calls, stop_reason, reply_usage(data, true)))
+        Ok(response(
+            text,
+            tool_calls,
+            stop_reason,
+            reply_usage(data, true),
+        ))
     }
 }
 

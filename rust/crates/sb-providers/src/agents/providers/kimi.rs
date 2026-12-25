@@ -16,7 +16,11 @@ use super::openai::{
 use crate::re;
 
 re::fixed!(REASONING, r"<reasoning>\s*([\s\S]*?)\s*<\/reasoning>", "g");
-re::fixed!(REASONING_AFTER, r"<reasoning>\s*[\s\S]*?\s*<\/reasoning>\s*\n*", "g");
+re::fixed!(
+    REASONING_AFTER,
+    r"<reasoning>\s*[\s\S]*?\s*<\/reasoning>\s*\n*",
+    "g"
+);
 
 /// The captures of every `<reasoning>` block, joined by newlines.
 fn reasoning_of(content: &JsString) -> Option<JsString> {
@@ -66,15 +70,20 @@ impl Dialect for KimiDialect {
             .enumerate()
             .map(|(index, tc)| {
                 // A turn's reasoning goes with its first tool call.
-                let metadata = reasoning.filter(|_| index == 0).map(|reasoning| {
-                    jsv::object([("reasoning_content", reasoning.clone())])
-                });
+                let metadata = reasoning
+                    .filter(|_| index == 0)
+                    .map(|reasoning| jsv::object([("reasoning_content", reasoning.clone())]));
                 tool_call_of(tc, metadata)
             })
             .collect::<Result<Vec<_>, _>>()?;
         let stop_reason =
             openai_stop_reason(opt(Some(choice), "finish_reason").and_then(Value::as_str));
-        Ok(response(text, tool_calls, stop_reason, reply_usage(data, true)))
+        Ok(response(
+            text,
+            tool_calls,
+            stop_reason,
+            reply_usage(data, true),
+        ))
     }
 
     /// Only `reasoning_content` is the reasoning here; the content streams to the user.
@@ -108,7 +117,8 @@ impl Dialect for KimiDialect {
             }
             let has_reasoning = jsv::present(object.get("reasoning_content")).is_some();
             if !has_reasoning {
-                let has_calls = matches!(object.get("tool_calls"), Some(Value::Array(c)) if !c.is_empty());
+                let has_calls =
+                    matches!(object.get("tool_calls"), Some(Value::Array(c)) if !c.is_empty());
                 // "." stands in where reasoning was not captured.
                 if has_calls {
                     object.insert("reasoning_content", ".");
@@ -155,19 +165,19 @@ pub fn new(
             model: model.to_owned(),
             base_url: base_url.to_owned(),
             capabilities: Some(ProviderCapabilities {
-        max_tokens: 16384.0,
-        streaming: true,
-        structured_streaming: false,
-        tool_calling: true,
-        vision: true,
-        system_prompt: true,
-        context_window: Some(262_000.0),
-        thinking_supported: Some(true),
-        structured_output: None,
-        reasoning_effort: None,
-        first_response_timeout_ms: None,
-        special_features: Some(features(["coding", "reasoning"])),
-    }),
+                max_tokens: 16384.0,
+                streaming: true,
+                structured_streaming: false,
+                tool_calling: true,
+                vision: true,
+                system_prompt: true,
+                context_window: Some(262_000.0),
+                thinking_supported: Some(true),
+                structured_output: None,
+                reasoning_effort: None,
+                first_response_timeout_ms: None,
+                special_features: Some(features(["coding", "reasoning"])),
+            }),
             dialect: Box::new(KimiDialect),
             raw_effort: None,
         },

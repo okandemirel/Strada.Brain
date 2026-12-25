@@ -23,7 +23,10 @@ pub fn to_mistral_tool_id(id: &str) -> String {
 }
 
 fn mapped(id: &Value) -> Value {
-    let id = id.as_str().map(sb_js::JsString::to_string_lossy).unwrap_or_default();
+    let id = id
+        .as_str()
+        .map(sb_js::JsString::to_string_lossy)
+        .unwrap_or_default();
     to_mistral_tool_id(&id).into()
 }
 
@@ -77,19 +80,19 @@ pub fn new(
             model: model.to_owned(),
             base_url: base_url.to_owned(),
             capabilities: Some(ProviderCapabilities {
-        max_tokens: 8192.0,
-        streaming: true,
-        structured_streaming: false,
-        tool_calling: true,
-        vision: false,
-        system_prompt: true,
-        context_window: Some(262_000.0),
-        thinking_supported: Some(false),
-        structured_output: None,
-        reasoning_effort: None,
-        first_response_timeout_ms: None,
-        special_features: Some(features(["safe_prompt", "code_generation"])),
-    }),
+                max_tokens: 8192.0,
+                streaming: true,
+                structured_streaming: false,
+                tool_calling: true,
+                vision: false,
+                system_prompt: true,
+                context_window: Some(262_000.0),
+                thinking_supported: Some(false),
+                structured_output: None,
+                reasoning_effort: None,
+                first_response_timeout_ms: None,
+                special_features: Some(features(["safe_prompt", "code_generation"])),
+            }),
             dialect: Box::new(MistralDialect),
             raw_effort: None,
         },

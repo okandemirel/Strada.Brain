@@ -8,7 +8,9 @@ use sb_log::{Meta, get_logger_safe};
 use sb_rt::start;
 
 use super::Inner;
-use super::wire_types::{ChatGptSubscriptionAuth, CODEX_OPENAI_BETA, CODEX_ORIGINATOR, OpenAiProviderAuth};
+use super::wire_types::{
+    CODEX_OPENAI_BETA, CODEX_ORIGINATOR, ChatGptSubscriptionAuth, OpenAiProviderAuth,
+};
 use crate::agents::providers::http::{self, AuthFetch};
 use crate::common::openai_codex_login::resolve_codex_cli_version;
 use crate::common::openai_subscription_auth::{
@@ -112,7 +114,10 @@ impl Inner {
                 access_token,
                 account_id,
             }),
-            _ => Err(AppError::new(format!("{} {}", self.name, inspection.detail))),
+            _ => Err(AppError::new(format!(
+                "{} {}",
+                self.name, inspection.detail
+            ))),
         }
     }
 

@@ -15,9 +15,9 @@ use sb_net::common::fetch_with_retry::FetchWithRetryOptions;
 use sb_net::net::{Body, Response};
 use sb_rt::{AbortSignal, start, yield_now};
 
+use super::Inner;
 use super::dialect::{CapArgs, StreamStyle};
 use super::wire_types::{MAX_RETRIES, MAX_SSE_BUFFER_BYTES, StreamParseState, openai_stop_reason};
-use super::Inner;
 use crate::agents::providers::http::{self, Utf8Stream};
 use crate::agents::providers::jsv::{self, first, opt};
 use crate::agents::providers::openai_compat::{ToolCallAccumulator, convert_tool_definitions};
@@ -63,11 +63,7 @@ impl Inner {
     }
 
     /// The headers, then the body, then the request.
-    async fn send(
-        self: Rc<Self>,
-        build: BuildBody,
-        init: SendInit,
-    ) -> Result<Response, AppError> {
+    async fn send(self: Rc<Self>, build: BuildBody, init: SendInit) -> Result<Response, AppError> {
         let headers = start(self.clone().headers()).await?;
         let body = jsv::json_stringify(&build()?)?;
         let url = format!("{}/chat/completions", self.base_url);
@@ -244,7 +240,8 @@ impl Inner {
             let Some(this) = this.upgrade() else {
                 return Err(AppError::new("the provider is gone"));
             };
-            let mut body = this.request_body(&messages, tools.as_ref(), schema.as_ref(), max_tokens)?;
+            let mut body =
+                this.request_body(&messages, tools.as_ref(), schema.as_ref(), max_tokens)?;
             if stream {
                 body.insert("stream", true);
                 body.insert(
@@ -260,7 +257,9 @@ impl Inner {
     pub(crate) async fn stream_chat_completions(
         self: Rc<Self>,
         system_prompt: JsString,
-        messages: Vec<sb_contracts::agents::providers::provider_core_interface::ConversationMessage>,
+        messages: Vec<
+            sb_contracts::agents::providers::provider_core_interface::ConversationMessage,
+        >,
         tools: Vec<sb_contracts::agents::providers::provider_core_interface::ToolDefinition>,
         on_chunk: StreamCallback,
         options: ProviderCallOptions,
@@ -294,7 +293,9 @@ impl Inner {
             )));
         };
         let mut stream = StreamReading::default();
-        let result = self.read_events(&body, gemini, &mut stream, &on_chunk).await;
+        let result = self
+            .read_events(&body, gemini, &mut stream, &on_chunk)
+            .await;
         http::release(&body);
         result?;
         Ok(stream.finish(gemini))
@@ -517,7 +518,10 @@ impl StreamReading {
                         .filter(|fields| !fields.is_empty())
                 } else if index == 0 && !reasoning.is_empty() {
                     // The reasoning goes with the first tool call.
-                    Some(jsv::object([("reasoning_content", reasoning.clone().into())]))
+                    Some(jsv::object([(
+                        "reasoning_content",
+                        reasoning.clone().into(),
+                    )]))
                 } else {
                     None
                 };

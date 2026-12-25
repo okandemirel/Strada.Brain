@@ -37,7 +37,8 @@ impl Dialect for GeminiDialect {
                     Value::Object(fields) => {
                         let mut rest = Object::new();
                         for (key, value) in fields.iter() {
-                            if !matches!(key.to_utf8().as_deref(), Some("id" | "type" | "function")) {
+                            if !matches!(key.to_utf8().as_deref(), Some("id" | "type" | "function"))
+                            {
                                 rest.insert(key.clone(), value.clone());
                             }
                         }
@@ -50,7 +51,12 @@ impl Dialect for GeminiDialect {
             .collect::<Result<Vec<_>, _>>()?;
         let stop_reason =
             openai_stop_reason(opt(Some(choice), "finish_reason").and_then(Value::as_str));
-        Ok(response(text, tool_calls, stop_reason, reply_usage(data, false)))
+        Ok(response(
+            text,
+            tool_calls,
+            stop_reason,
+            reply_usage(data, false),
+        ))
     }
 
     fn stream_style(&self) -> StreamStyle {
@@ -108,19 +114,19 @@ pub fn new(
             model: model.to_owned(),
             base_url: base_url.to_owned(),
             capabilities: Some(ProviderCapabilities {
-        max_tokens: 4096.0,
-        streaming: true,
-        structured_streaming: false,
-        tool_calling: true,
-        vision: true,
-        system_prompt: true,
-        context_window: Some(1_000_000.0),
-        thinking_supported: Some(true),
-        structured_output: None,
-        reasoning_effort: None,
-        first_response_timeout_ms: None,
-        special_features: Some(features(["grounding", "thinking_level", "code_execution"])),
-    }),
+                max_tokens: 4096.0,
+                streaming: true,
+                structured_streaming: false,
+                tool_calling: true,
+                vision: true,
+                system_prompt: true,
+                context_window: Some(1_000_000.0),
+                thinking_supported: Some(true),
+                structured_output: None,
+                reasoning_effort: None,
+                first_response_timeout_ms: None,
+                special_features: Some(features(["grounding", "thinking_level", "code_execution"])),
+            }),
             dialect: Box::new(GeminiDialect),
             raw_effort: None,
         },

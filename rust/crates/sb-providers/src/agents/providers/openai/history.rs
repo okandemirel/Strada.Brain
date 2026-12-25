@@ -11,8 +11,16 @@ use sb_js::json::{Object, Value};
 use crate::agents::providers::jsv::{self, opt};
 use crate::re;
 
-re::fixed!(REASONING_BLOCK, r"<reasoning>\s*\n[\s\S]*?\n\s*<\/reasoning>\s*\n*", "g");
-re::fixed!(RETAINED, r"<reasoning>\s*\n([\s\S]*?)\n\s*<\/reasoning>", "");
+re::fixed!(
+    REASONING_BLOCK,
+    r"<reasoning>\s*\n[\s\S]*?\n\s*<\/reasoning>\s*\n*",
+    "g"
+);
+re::fixed!(
+    RETAINED,
+    r"<reasoning>\s*\n([\s\S]*?)\n\s*<\/reasoning>",
+    ""
+);
 
 const ORPHAN_HEAD: &str = "[Result of an earlier tool call";
 const NO_RESULT: &str =
@@ -72,9 +80,7 @@ pub fn repair_tool_call_pairing(messages: Vec<Value>) -> Vec<Value> {
             let result = &messages[i];
             match opt(Some(result), "tool_call_id") {
                 Some(id)
-                    if jsv::truthy(Some(id))
-                        && expected.contains(id)
-                        && !answered.contains(id) =>
+                    if jsv::truthy(Some(id)) && expected.contains(id) && !answered.contains(id) =>
                 {
                     answered.push(id.clone());
                     out.push(result.clone());
@@ -169,7 +175,9 @@ fn content_or_null(content: &JsString) -> Value {
 }
 
 /// The `type: "function"` entry of one tool call.
-fn function_call(call: &sb_contracts::agents::providers::provider_core_interface::ToolCall) -> Object {
+fn function_call(
+    call: &sb_contracts::agents::providers::provider_core_interface::ToolCall,
+) -> Object {
     let arguments = jsv::json_stringify(&Value::Object(call.input.clone())).unwrap_or_default();
     jsv::object([
         ("id", call.id.clone().into()),
@@ -245,10 +253,7 @@ fn append_user_message(result: &mut Vec<Value>, content: &UserContent) {
             ])),
             MessageContent::Image { source } => parts.push(jsv::value([
                 ("type", "image_url".into()),
-                (
-                    "image_url",
-                    jsv::value([("url", image_url(source).into())]),
-                ),
+                ("image_url", jsv::value([("url", image_url(source).into())])),
             ])),
             MessageContent::ToolUse { .. } => {}
         }
