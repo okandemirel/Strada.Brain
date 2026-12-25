@@ -65,10 +65,9 @@ impl IEmbeddingProvider for Embedder {
             .iter()
             .zip(&all)
             .map(|(t, s)| {
-                let units: Vec<u16> = s.encode_utf16().collect();
                 vec![
                     (t.len() % 7) as f64,
-                    f64::from(units.first().copied().unwrap_or(0) % 5),
+                    f64::from(t.units().first().copied().unwrap_or(0) % 5),
                     1.0,
                     if s.contains("error") { 3.0 } else { 0.0 },
                 ]
@@ -187,6 +186,7 @@ fn match_value(m: &PatternMatch) -> Value {
         .maybe("instinct", m.instinct.as_ref().map(instinct_value))
         .put("matchReason", Value::String(m.match_reason.clone()))
         .put("matchedFields", texts(&m.matched_fields))
+        .put("priority", m.priority)
         .done()
 }
 
@@ -260,7 +260,7 @@ impl World {
     pub async fn step(&self, step: &Value) -> Value {
         let parts = step.as_array().unwrap();
         let op = parts[0].as_str().unwrap().to_string_lossy();
-        let answer = self.call(step.clone()).await;
+        let answer = awaited(self.call(step.clone())).await;
         if op != "fire" {
             self.settle().await;
         }

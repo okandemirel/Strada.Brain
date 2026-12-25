@@ -213,9 +213,8 @@ export async function runCase(steps: Step[]): Promise<unknown[]> {
       case "before": return plain((({ correlationId, ...offer }) => {
         correlation = correlationId;
         correlations.push(correlationId);
-        // A match's priority is read by nobody, and the port's id is text.
-        const suggestions = offer.suggestions.map(({ priority, ...match }: any) => match);
-        return { ...offer, suggestions, correlationId: correlationId.toWellFormed() };
+        // The port's id is text.
+        return { ...offer, correlationId: correlationId.toWellFormed() };
       })(hooks.onBeforeErrorAnalysis(context(a))));
       case "after": return void (await hooks.onAfterErrorResolution({ ...a, errorContext: context(a.errorContext) }));
       case "reinforce": return plain(hooks.reinforceInstinct(a, { ...b, errorContext: context(b.errorContext) }));

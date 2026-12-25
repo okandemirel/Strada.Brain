@@ -155,6 +155,18 @@ await drawn("windows of several sessions", () => {
   ];
 });
 
+await drawn("results not waited for", () => [
+  ["new", { bus: true, embed: chance(0.3), config: { batchSize: pick([1, 3, 5, 10]), minObservationsBeforeLearning: pick([1, 3, 9]) } }],
+  ...some(30, (): Step => {
+    const call: Step = ["handle", {
+      sessionId: pick(["chat-1", "chat-1", "chat-2"]), toolName: pick(["shell_exec", "shell_exec", "a->b"]), input: {}, output: "x",
+      ...(chance(0.6) ? { success: true } : { success: false, errorDetails: { category: "runtime", code: "CS0246", message: "m" } }), timestamp: 0,
+    }];
+    return chance(0.4) ? ["fire", call] : call;
+  }),
+  ["settle"], ["stats"],
+]);
+
 await drawn("a life of many runs", () => {
   const config = { ...BAYESIAN, coolingMinObservations: pick([2, 5]), promotionMinObservations: pick([3, 6]), coolingMaxFailures: pick([0, 1, 3]), coolingPeriodDays: pick([0.5, 7]), autoEvolveThreshold: pick([0.95, 0.6]), activeThreshold: pick([0.55, 0.7]) };
   const steps: Step[] = [["new", { bus: true, bayesian: config }], ["writer"], ["setProjectPath", "/no-such-place/harbour"]];
@@ -254,7 +266,7 @@ async function fixed(): Promise<void> {
   const offer = (over: Record<string, unknown> = {}): any =>
     ({ toolName: "shell_exec", errorOutput: FAILURES[0], analysis: { summary: "none", recoveryInjection: "" }, sessionId: "chat-1", timestamp: 0, ...over });
 
-  // The oldest settled run is forgotten at the cap; its late events are then a run of their own.
+  // One run more than are kept, then events of the first, the second and the last.
   await record("late events around the cap of settled runs", [
     ["new", { bus: true }], ["put", rule("i0")],
     ["many", 201, ["emit", "tool:result", plain({ taskRunId: "run-%i", appliedInstinctIds: ["i0"] })]],
@@ -265,7 +277,7 @@ async function fixed(): Promise<void> {
       ["signal", { instinctId: "i0", signal: "approval", userId: "u-one", requesterUserId: "u-one", runId: taskRunId }],
     ]),
   ]);
-  // A forgotten showing leaves the event's own time; a forgotten refusal lets the credit through.
+  // One run more than are kept, then the credit of the first, the second and the last.
   const judged = (["run-0", "run-1", "run-200"]).flatMap((taskRunId): Step[] => [
     ["emit", "tool:result", plain({ taskRunId, appliedInstinctIds: ["i0"], timestamp: 500 })],
     ["clearRun", "chat-1", { runId: taskRunId, verdict: { success: true } }],
