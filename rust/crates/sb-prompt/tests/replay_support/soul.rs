@@ -32,6 +32,9 @@ pub fn run(input: &Value) -> Result<Value, PromptError> {
     let root = base.join("project");
     std::fs::create_dir(&root).unwrap();
     std::fs::write(base.join("outside.md"), "outside").unwrap();
+    for dir in strings(at(input, "dirs")) {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+    }
     for file in items(at(input, "files")) {
         let file = items(&file);
         let path = root.join(text_of(&file[0]));
@@ -41,8 +44,9 @@ pub fn run(input: &Value) -> Result<Value, PromptError> {
     #[cfg(unix)]
     for link in items(at(input, "links")) {
         let link = items(&link);
-        std::fs::create_dir_all(root.join("profiles")).unwrap();
-        std::os::unix::fs::symlink(text_of(&link[1]), root.join(text_of(&link[0]))).unwrap();
+        let path = root.join(text_of(&link[0]));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(text_of(&link[1]), path).unwrap();
     }
     let options = at(input, "options");
     let options = SoulLoaderOptions {
@@ -59,14 +63,20 @@ pub fn run(input: &Value) -> Result<Value, PromptError> {
     };
     let ops: Vec<Vec<Value>> = items(at(input, "ops")).iter().map(items).collect();
     let root_text = root.to_str().unwrap().to_owned();
-    let project = root_text.clone();
+    let mut project = root_text.clone();
+    #[cfg(unix)]
+    if flag(at(input, "rootLink")) {
+        let linked = base.join("linked");
+        std::os::unix::fs::symlink("project", &linked).unwrap();
+        project = linked.to_str().unwrap().to_owned();
+    }
     let mark = mark();
     let results = sb_rt::run(async move {
         let mut results = Vec::new();
         let loader = SoulLoader::new(&project, options);
         loader.clone().initialize().await?;
         for op in ops {
-            let (name, body) = (text_of(&op[1]), js(&op[2]));
+            let (name, body) = (text_of(&op[1]), op.get(2).map(js).unwrap_or_default());
             results.push(match text_of(&op[0]).as_str() {
                 "content" => list(vec![
                     loader.get_content(Some(&name)).into(),

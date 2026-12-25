@@ -104,3 +104,8 @@ fn recorded_cases_replay_equal() {
 fn held_out_cases_replay_equal() {
     check("heldout.json");
 }
+
+#[test]
+fn checker_cases_replay_equal() {
+    check("checker.json");
+}

@@ -60,7 +60,8 @@ of the original that is not listed awaits nothing and is a plain `fn` here.
   compared.
 - Types of lower crates are narrower than JavaScript's values, so a lone surrogate cannot reach a
   `ToolDefinition` description or a `TaskExecutionMemory` summary. SQLite keeps UTF-8, so the store
-  gives none back.
+  gives none back. The project/world fingerprint, cut at 220 units, can end in half a pair; the
+  replay context and the insight query hold it as UTF-8, so there the half is U+FFFD.
 - The original asks `typeof memoryManager.retrieve === "function"`; `IMemoryManager` always has it.
 - `sb-sqlite` is a dev-dependency (not in the unit's list): the artifact-ownership cases drive a real
   `LearningStorage`.
@@ -74,3 +75,19 @@ of the original that is not listed awaits nothing and is a plain `fn` here.
   The soul cases run on real files; the prompt and replay cases on stand-in collaborators.
 - `tests/ported.rs`: the original's cases by name, listed in `ported-tests.txt`.
 - Recorded log lines are taken at the call, not from winston's ring, which lags in a tight loop.
+
+## Checker
+
+- Read each original beside its port; checked the left-out list against the callers in `src/`.
+- `checker.json` (340 cases, from `checker.ts`): directives in upper case, Turkish upper case, NFD and
+  with long s and the Kelvin sign, odd spaces, lone surrogates and cuts at any unit; tool names
+  likewise; the soul loader with folders, files, links in, out, nowhere and to themselves where a file
+  or folder should stand, the project behind a link, and the errors of saving into those.
+- Not committed: about 100 000 mutated cases of every operation of `record.ts` (NaN, negative,
+  fractional and huge numbers among them), texts of one repeated piece up to 3000 units, and the
+  number of microtask ticks of the vault context, the system prompt and the replay context. No
+  difference.
+- Repaired: a watch interval that is no uint32 (fractional, negative, NaN, too large) watches nothing,
+  as `fs.watchFile` throws for it, and one longer than a timer can wait no longer polls at once
+  (`tests/checker.rs`). An unused slot of the watched `stat` is gone.
+- The recordings need the pinned Node 26: an older one sorts short lists with NaN timestamps otherwise.

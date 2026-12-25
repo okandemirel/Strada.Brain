@@ -21,6 +21,8 @@ const DEFAULT_SOUL_FILE: &str = "soul.md";
 const MAX_SOUL_FILE_SIZE: usize = 10 * 1024;
 const DEBOUNCE_MS: f64 = 200.0;
 const WATCH_INTERVAL_MS: f64 = 1000.0;
+/// The longest a timer waits; one set for longer fires at once, which the file poller does not.
+const MAX_TIMER_MS: f64 = 2_147_483_647.0;
 
 #[derive(Clone, Debug, Default)]
 pub struct SoulLoaderOptions {
@@ -108,7 +110,7 @@ fn markdown_names(dir: &str) -> Option<Vec<String>> {
 /// What a `stat` of a watched file says, as far as a change is told by it.
 #[derive(PartialEq)]
 enum Seen {
-    File([i128; 9]),
+    File([i128; 8]),
     Failed(Option<i32>),
 }
 
@@ -125,7 +127,6 @@ fn seen(file: &str) -> Seen {
             i128::from(m.gid()),
             i128::from(m.ino()),
             i128::from(m.dev()),
-            0,
         ]),
         Err(e) => Seen::Failed(e.raw_os_error()),
     }
@@ -140,7 +141,7 @@ fn seen(file: &str) -> Seen {
                 .ok()
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map_or(0, |d| d.as_nanos() as i128);
-            Seen::File([modified, 0, i128::from(m.len()), 0, 0, 0, 0, 0, 0])
+            Seen::File([modified, 0, i128::from(m.len()), 0, 0, 0, 0, 0])
         }
         Err(e) => Seen::Failed(e.raw_os_error()),
     }
@@ -609,11 +610,16 @@ impl SoulLoader {
     /// and a `stat` of the path sees the replacement, a link's current target, and a file that
     /// is deleted and written again.
     fn watch_file(self: &Rc<Self>, key: &str, file_name: &str) {
+        // `fs.watchFile` throws for an interval that is no uint32, and its error is dropped.
+        let interval = self.watch_interval_ms;
+        if interval.fract() != 0.0 || !(0.0..=f64::from(u32::MAX)).contains(&interval) {
+            return;
+        }
         let file_path = resolve(&[&self.base_path, file_name]);
         let mut last = seen(&file_path);
         let loader = self.clone();
         let (key, file_name) = (key.to_owned(), file_name.to_owned());
-        let watcher = set_interval(self.watch_interval_ms, move || {
+        let watcher = set_interval(interval.min(MAX_TIMER_MS), move || {
             let now = seen(&file_path);
             if now != last {
                 last = now;
