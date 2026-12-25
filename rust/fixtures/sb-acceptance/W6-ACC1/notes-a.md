@@ -32,3 +32,5 @@ Where the shape differs, with the same behaviour:
 - An absent field of a record is `None`. A field of the wrong type in a producer's record
   (the `identityVerified: "false"` and `null` rows of `gdd-claims.test.ts`) has no other form
   in `PlaythroughSession`, so the Rust test states those rows as `None`.
+- `game_level_count` returns `Option`: empty only for an empty list, where the original's
+  `reduce` would throw. Its one caller passes at least two counts.

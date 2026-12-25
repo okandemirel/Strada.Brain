@@ -185,6 +185,33 @@ for (let i = 0; i < 900; i++) {
     };
   });
 }
+// Sessions that share what the runner saw: all, some, two groups, none, empty and astral.
+const prints = ["scene-a|3", "scene-a|3", "scene-b|4", "😀|1", "", undefined] as const;
+for (let i = 0; i < 160; i++) {
+  const total = pick([2, 3, 4, 6]);
+  const same = pick(prints);
+  const sessions = Array.from({ length: total }, (_, n) => ({
+    index: int(8) === 0 ? 1 : n + 1,
+    outcome: pick(["Won", "Won", "Won", "None"]),
+    actions: pick([1, 5, 5, 0]),
+    seconds: 20,
+    identityVerified: int(8) !== 0,
+    contentFingerprint: int(2) === 0 ? same : pick(prints),
+  }));
+  const playthrough = { found: true, ok: true, outcome: "Won", sessionCount: pick([total, total, total + 2]), sessions };
+  const claims = [{ kind: "level_count" as const, comparator: pick(["eq", "min", "max"] as const), value: pick([total, total, 2]), text: "levels" }];
+  const opts = maybe({ outcomeRequired: pick([true, false]), verifiedSessions: some([1, 2, 3, 4], 3) }, 3);
+  call(`assess-shared-${i}`, "assess", plain([claims, playthrough, null, opts ?? null]), () => {
+    const assessments = assessNumericClaims(claims, playthrough as never, undefined, opts as never);
+    return {
+      assessments,
+      lines: describeClaims(assessments),
+      refusal: claimsRefusal(assessments),
+      shared: sessionsSharedContent(playthrough.sessions as never, [1, 2, 3]),
+      finished: finishedSessionIndices(playthrough as never, { outcomeRequired: opts?.outcomeRequired }),
+    };
+  });
+}
 call("assess-none", "assess", [[], null, null, null], () => ({
   assessments: [], lines: describeClaims([]), refusal: claimsRefusal([]), shared: sessionsSharedContent(undefined, []), finished: finishedSessionIndices(undefined),
 }));
