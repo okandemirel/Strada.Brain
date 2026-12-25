@@ -143,9 +143,9 @@ fn run(case: &Case) -> Outcome {
     match case.op.as_str() {
         "tokenize" => Outcome::Ok(tokens(&tokenize(&units(input)))),
         "parseDeep" => or_thrown(parse_deep(&units(input), "a/B.cs"), |a| ast(&a)),
-        "parseCSharpFile" => {
-            or_thrown(parse_csharp_file(&units(input), "a/B.cs"), |i| file_info(&i))
-        }
+        "parseCSharpFile" => or_thrown(parse_csharp_file(&units(input), "a/B.cs"), |i| {
+            file_info(&i)
+        }),
         "strip" => or_thrown(
             strip_cs_comments(&units(&list(input)[0]), list(input)[1] == Value::Bool(true)),
             |t| j(&t),
@@ -156,9 +156,7 @@ fn run(case: &Case) -> Outcome {
         "query" => or_thrown(parse_deep(&units(input), "q"), |a| {
             array(flatten_types(&a), |t| {
                 let found = match t {
-                    TypeDecl::Class(c) => {
-                        Some((get_dependencies(c), get_injected_dependencies(c)))
-                    }
+                    TypeDecl::Class(c) => Some((get_dependencies(c), get_injected_dependencies(c))),
                     TypeDecl::Struct(c) => {
                         Some((get_dependencies(c), get_injected_dependencies(c)))
                     }
@@ -166,7 +164,9 @@ fn run(case: &Case) -> Outcome {
                 };
                 Value::Array(vec![
                     j(t.name()),
-                    found.map_or(Value::Null, |(d, i)| Value::Array(vec![texts(&d), texts(&i)])),
+                    found.map_or(Value::Null, |(d, i)| {
+                        Value::Array(vec![texts(&d), texts(&i)])
+                    }),
                 ])
             })
         }),
@@ -179,9 +179,7 @@ fn run(case: &Case) -> Outcome {
             )
         }
         "isVendorPath" => Outcome::Ok(b(is_vendor_path(&text(input)))),
-        "stripGenericArgs" => {
-            Outcome::Ok(j(&strip_generic_args(input.as_str().unwrap())))
-        }
+        "stripGenericArgs" => Outcome::Ok(j(&strip_generic_args(input.as_str().unwrap()))),
         "size" => {
             let content = deep(input);
             let ast = parse_deep(&content, "big.cs").unwrap();
@@ -202,16 +200,15 @@ fn run(case: &Case) -> Outcome {
         "depth" => or_thrown(parse_deep(&deep(input), "d.cs"), |a| {
             n(flatten_types(&a).len())
         }),
-        "depthAnalyze" => analyze_file(&JsString::from_units(deep(input)), "d.cs").map_or_else(
-            quality,
-            |r| {
+        "depthAnalyze" => {
+            analyze_file(&JsString::from_units(deep(input)), "d.cs").map_or_else(quality, |r| {
                 Outcome::Ok(Value::Array(vec![
                     Value::from(r.score as f64),
                     n(r.issues.len()),
                     n(r.metrics.class_count),
                 ]))
-            },
-        ),
+            })
+        }
         "depthStrip" => or_thrown(strip_cs_comments(&deep(input), false), |t| n(t.len())),
         "depthTest" => or_thrown(declares_cs_test(&deep(input)), b),
         "depthExtract" => {

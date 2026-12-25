@@ -67,7 +67,11 @@ fn warning(result: &SafetyCheckResult) -> &str {
 }
 
 fn incomplete(result: &SafetyCheckResult) -> String {
-    result.scan_incomplete.clone().unwrap_or_default().join("\n")
+    result
+        .scan_incomplete
+        .clone()
+        .unwrap_or_default()
+        .join("\n")
 }
 
 fn prefab(guid: &str) -> String {
@@ -106,7 +110,9 @@ fn finds_a_scene_guid_referenced_only_from_editor_build_settings() {
     put(
         &root,
         "ProjectSettings/EditorBuildSettings.asset",
-        &format!("%YAML 1.1\nEditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Level_01.unity\n    guid: {guid}\n"),
+        &format!(
+            "%YAML 1.1\nEditorBuildSettings:\n  m_Scenes:\n  - enabled: 1\n    path: Assets/Scenes/Level_01.unity\n    guid: {guid}\n"
+        ),
     );
     let result = check(&root, "Assets/Scenes/Level_01.unity");
     assert!(!result.safe);
@@ -230,7 +236,10 @@ fn a_complete_scan_with_no_references_stays_safe() {
     put(&root, "Assets/Sub/Other.prefab", &prefab(&"4".repeat(32)));
     let result = check(&root, "Assets/Rock.mat");
     assert!(result.safe);
-    assert_eq!(result.scan_incomplete.unwrap_or_default(), Vec::<String>::new());
+    assert_eq!(
+        result.scan_incomplete.unwrap_or_default(),
+        Vec::<String>::new()
+    );
 }
 
 const C: &str = "cccccccccccccccccccccccccccccccc";
@@ -287,12 +296,16 @@ fn finds_each_reference_spelling_and_file_type() {
         (
             "Assets/UI/Main.uss",
             "Assets/UI/Main.uxml",
-            format!("<ui:UXML><Style src=\"project://database/Assets/UI/Main.uss?fileID=7433441132597879392&amp;guid={G}&amp;type=3#Main\" /></ui:UXML>\n"),
+            format!(
+                "<ui:UXML><Style src=\"project://database/Assets/UI/Main.uss?fileID=7433441132597879392&amp;guid={G}&amp;type=3#Main\" /></ui:UXML>\n"
+            ),
         ),
         (
             "Assets/UI/Base.uss",
             "Assets/UI/Dark.tss",
-            format!("@import url(\"project://database/Assets/UI/Base.uss?fileID=7433441132597879392&guid={G}&type=3#Base\");\n"),
+            format!(
+                "@import url(\"project://database/Assets/UI/Base.uss?fileID=7433441132597879392&guid={G}&type=3#Base\");\n"
+            ),
         ),
         (
             "Assets/Scripts/Core/Core.asmdef",
@@ -307,12 +320,16 @@ fn finds_each_reference_spelling_and_file_type() {
         (
             "Assets/Textures/Noise.png",
             "Assets/Shaders/Water.shadergraph",
-            format!("    \"m_SerializedTexture\": \"{{\\\"texture\\\":{{\\\"fileID\\\":2800000,\\\"guid\\\":\\\"{G}\\\",\\\"type\\\":3}}}}\",\n"),
+            format!(
+                "    \"m_SerializedTexture\": \"{{\\\"texture\\\":{{\\\"fileID\\\":2800000,\\\"guid\\\":\\\"{G}\\\",\\\"type\\\":3}}}}\",\n"
+            ),
         ),
         (
             "Assets/Sprites/Hero.png",
             "Assets/Sprites/Characters.spriteatlasv2",
-            format!("SpriteAtlasAsset:\n  m_ImporterData:\n    packables:\n    - {{fileID: 102900000, guid: {G}, type: 3}}\n"),
+            format!(
+                "SpriteAtlasAsset:\n  m_ImporterData:\n    packables:\n    - {{fileID: 102900000, guid: {G}, type: 3}}\n"
+            ),
         ),
         (
             "Assets/Prefabs/Boss.prefab",
@@ -379,6 +396,9 @@ fn a_safe_verdict_names_the_file_types_it_read() {
         ".shadergraph",
         ".spriteatlasv2",
     ] {
-        assert!(result.scanned_file_types.iter().any(|t| t == wanted), "{wanted}");
+        assert!(
+            result.scanned_file_types.iter().any(|t| t == wanted),
+            "{wanted}"
+        );
     }
 }

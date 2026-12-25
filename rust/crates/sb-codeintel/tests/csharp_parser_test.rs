@@ -198,7 +198,7 @@ fn lines(make: impl Fn(usize) -> String, target: usize) -> String {
     let mut i = 0;
     while length < target {
         let line = make(i);
-        length += line.len() + 1;
+        length += line.chars().count() + 1;
         out.push(line);
         i += 1;
     }

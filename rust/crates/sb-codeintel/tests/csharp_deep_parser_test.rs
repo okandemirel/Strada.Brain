@@ -48,10 +48,10 @@ fn returns_empty_ast_for_oversized_files() {
 #[test]
 fn marks_an_oversized_file_as_not_parsed() {
     let huge = format!("public class Big {{ }}\n{}", "// filler\n".repeat(120_000));
-    assert!(huge.len() > 1024 * 1024);
+    assert!(huge.chars().count() > 1024 * 1024);
     let not_parsed = parse(&huge).not_parsed.unwrap();
     assert_eq!(NotParsed::REASON, "file-too-large");
-    assert_eq!(not_parsed.content_length, huge.len());
+    assert_eq!(not_parsed.content_length, huge.chars().count());
     assert_eq!(not_parsed.limit, 1024 * 1024);
     assert!(parse("public class Small { }").not_parsed.is_none());
 }
@@ -230,9 +230,7 @@ fn parses_interface_methods() {
 
 #[test]
 fn parses_enum_with_values() {
-    let ast = parse(
-        "\npublic enum Direction {\n    North,\n    South,\n    East,\n    West\n}",
-    );
+    let ast = parse("\npublic enum Direction {\n    North,\n    South,\n    East,\n    West\n}");
     let enums = get_enums(&ast);
     assert_eq!(enums.len(), 1);
     assert_eq!(text(&enums[0].name), "Direction");
@@ -247,7 +245,8 @@ fn parses_enum_with_explicit_values() {
 
 #[test]
 fn parses_public_method_with_parameters() {
-    let class = first_class("\npublic class A {\n    public void Process(int x, string name) { }\n}");
+    let class =
+        first_class("\npublic class A {\n    public void Process(int x, string name) { }\n}");
     let methods = get_methods(&class);
     assert_eq!(methods.len(), 1);
     assert_eq!(text(&methods[0].name), "Process");
@@ -267,9 +266,8 @@ fn parses_async_method() {
 
 #[test]
 fn parses_override_method() {
-    let method = first_method(
-        "\npublic class A {\n    public override void OnUpdate(float dt) { }\n}",
-    );
+    let method =
+        first_method("\npublic class A {\n    public override void OnUpdate(float dt) { }\n}");
     assert!(has(&method.modifiers, "override"));
     assert_eq!(text(&method.name), "OnUpdate");
 }
@@ -292,9 +290,8 @@ fn parses_method_with_default_parameters() {
 
 #[test]
 fn parses_method_with_generic_return_type() {
-    let method = first_method(
-        "\npublic class A {\n    public List<string> GetItems() { return new(); }\n}",
-    );
+    let method =
+        first_method("\npublic class A {\n    public List<string> GetItems() { return new(); }\n}");
     assert!(text(&method.return_type).contains("List"));
 }
 
@@ -481,7 +478,8 @@ public class Outer {
 
 #[test]
 fn collects_types_from_namespaces_and_top_level() {
-    let names = flattened("\npublic class TopLevel { }\n\nnamespace NS1 {\n    public class Inside { }\n}");
+    let names =
+        flattened("\npublic class TopLevel { }\n\nnamespace NS1 {\n    public class Inside { }\n}");
     assert!(names.contains(&"TopLevel".to_owned()));
     assert!(names.contains(&"Inside".to_owned()));
 }

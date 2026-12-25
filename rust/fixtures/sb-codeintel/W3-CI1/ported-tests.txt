@@ -1,0 +1,218 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/agents/dotnet-project-presence.test.ts
+finds a solution	dotnet_project_presence_test::finds_a_solution
+finds a project file	dotnet_project_presence_test::finds_a_project_file
+finds nothing in a Unity project the Editor has never opened	dotnet_project_presence_test::finds_nothing_in_a_unity_project_the_editor_has_never_opened
+is not fooled by a similar name	dotnet_project_presence_test::is_not_fooled_by_a_similar_name
+says no for a directory it cannot read	dotnet_project_presence_test::says_no_for_a_directory_it_cannot_read
+notices a solution that appears mid-run	dotnet_project_presence_test::notices_a_solution_that_appears_mid_run
+does not re-scan once it has found one	dotnet_project_presence_test::does_not_re_scan_once_it_has_found_one
+names the two that cannot run without one	dotnet_project_presence_test::names_the_two_that_cannot_run_without_one
+
+# src/agents/tools/unity/meta-file-utils.test.ts
+accepts a real file path when the project is given by its symlink (the lease case)	meta_file_utils_test::accepts_a_real_file_path_when_the_project_is_given_by_its_symlink
+accepts a symlinked file path when the project is given by its real path	meta_file_utils_test::accepts_a_symlinked_file_path_when_the_project_is_given_by_its_real_path
+still refuses what is outside Assets/, in either form	meta_file_utils_test::still_refuses_what_is_outside_assets_in_either_form
+does not need the project to exist (lexical roots only)	meta_file_utils_test::does_not_need_the_project_to_exist
+a TextureImporter meta with PPU 16, a custom pivot and two slices survives byte for byte	meta_file_utils_test::a_texture_importer_meta_with_ppu_16_survives_byte_for_byte
+only textureType is enforced on a TextureImporter: a plain texture becomes a Sprite, the rest stays	meta_file_utils_test::only_texture_type_is_enforced_on_a_texture_importer
+Model and Audio importer metas are kept untouched	meta_file_utils_test::model_and_audio_importer_metas_are_kept_untouched
+guard: a meta of the WRONG importer type is replaced by the template — with its guid	meta_file_utils_test::guard_a_meta_of_the_wrong_importer_type_is_replaced_with_its_guid
+spriteMode 0 becomes 1 (Single) with every other authored field kept; with slices it becomes 2	meta_file_utils_test::sprite_mode_0_becomes_1_and_with_slices_2
+a 1024-wide sheet regenerated at 512×512 falls back to the template, guid kept, and says why	meta_file_utils_test::a_1024_wide_sheet_regenerated_at_512_falls_back_to_the_template
+guard: a sheet whose slices still fit is kept; without image dimensions nothing is judged	meta_file_utils_test::guard_a_sheet_whose_slices_still_fit_is_kept
+guard: no meta at all gets the template with a fresh guid; a meta with no guid gets one too	meta_file_utils_test::guard_no_meta_or_no_guid_gets_the_template_with_a_fresh_guid
+
+# src/intelligence/code-quality.test.ts
+returns 100 score for clean simple class	code_quality_test::returns_100_score_for_clean_simple_class
+detects god class with too many methods	code_quality_test::detects_god_class_with_too_many_methods
+detects god class with too many fields	code_quality_test::detects_god_class_with_too_many_fields
+detects too many constructor dependencies	code_quality_test::detects_too_many_constructor_dependencies
+detects empty catch block	code_quality_test::detects_empty_catch_block
+detects ECS component with reference type field	code_quality_test::detects_ecs_component_with_reference_type_field
+detects system without EntityQuery	code_quality_test::detects_system_without_entity_query
+does not flag system that uses EntityQuery	code_quality_test::does_not_flag_system_that_uses_entity_query
+detects service without interface	code_quality_test::detects_service_without_interface
+does not flag service with interface	code_quality_test::does_not_flag_service_with_interface
+detects private field without underscore prefix	code_quality_test::detects_private_field_without_underscore_prefix
+does not flag private field with underscore	code_quality_test::does_not_flag_private_field_with_underscore
+detects multiple classes in one file	code_quality_test::detects_multiple_classes_in_one_file
+computes metrics accurately	code_quality_test::computes_metrics_accurately
+analyzeFile refuses to score a file the parser did not read	code_quality_test::analyze_file_refuses_to_score_a_file_the_parser_did_not_read
+analyzeProject names the skipped files and does not invent a 100 score for zero analyzed files	code_quality_test::analyze_project_names_the_skipped_files_and_does_not_invent_a_100_score
+analyzeProject still scores the survivors but never lets Files Analyzed stand alone	code_quality_test::analyze_project_still_scores_the_survivors
+formats a summary correctly	code_quality_test::formats_a_summary_correctly
+
+# src/intelligence/csharp-deep-parser-members.test.ts
+reads %s and everything after it	csharp_deep_parser_members_test::reads_each_member_form_and_everything_after_it
+measures the body of a generic method	csharp_deep_parser_members_test::measures_the_body_of_a_generic_method
+keeps the class open over %s	csharp_deep_parser_members_test::keeps_the_class_open_over_a_form_it_does_not_know
+reads %s	csharp_deep_parser_members_test::reads_a_primary_constructor_and_a_record_with_a_body
+reads %s	csharp_deep_parser_members_test::reads_variant_and_attributed_generic_parameters
+reads an interface's generic methods	csharp_deep_parser_members_test::reads_an_interfaces_generic_methods
+lists a variant interface's methods and the namespace of the type after it	intelligence/framework/framework-extractor-csharp, another unit: it runs CSharpFrameworkExtractor
+lists a generic method of an interface and the namespace of the type after a generic class	intelligence/framework/framework-extractor-csharp, another unit: it runs CSharpFrameworkExtractor
+
+# src/intelligence/csharp-deep-parser.test.ts
+returns empty AST for oversized files	csharp_deep_parser_test::returns_empty_ast_for_oversized_files
+marks an oversized file as not parsed instead of silently returning an empty AST (audited 2026-09-02)	csharp_deep_parser_test::marks_an_oversized_file_as_not_parsed
+parses using directives	csharp_deep_parser_test::parses_using_directives
+parses using static	csharp_deep_parser_test::parses_using_static
+parses using alias	csharp_deep_parser_test::parses_using_alias
+parses block namespace	csharp_deep_parser_test::parses_block_namespace
+parses file-scoped namespace	csharp_deep_parser_test::parses_file_scoped_namespace
+parses simple class	csharp_deep_parser_test::parses_simple_class
+parses abstract class	csharp_deep_parser_test::parses_abstract_class
+parses static class	csharp_deep_parser_test::parses_static_class
+parses partial class	csharp_deep_parser_test::parses_partial_class
+parses class with inheritance	csharp_deep_parser_test::parses_class_with_inheritance
+parses class with interfaces	csharp_deep_parser_test::parses_class_with_interfaces
+parses generic class	csharp_deep_parser_test::parses_generic_class
+parses class with generic base type	csharp_deep_parser_test::parses_class_with_generic_base_type
+parses nested generics in base type	csharp_deep_parser_test::parses_nested_generics_in_base_type
+parses class with attributes	csharp_deep_parser_test::parses_class_with_attributes
+parses nested class	csharp_deep_parser_test::parses_nested_class
+calculates line numbers	csharp_deep_parser_test::calculates_line_numbers
+parses struct with interface	csharp_deep_parser_test::parses_struct_with_interface
+parses readonly struct	csharp_deep_parser_test::parses_readonly_struct
+parses interface with base interfaces	csharp_deep_parser_test::parses_interface_with_base_interfaces
+parses interface methods	csharp_deep_parser_test::parses_interface_methods
+parses enum with values	csharp_deep_parser_test::parses_enum_with_values
+parses enum with explicit values	csharp_deep_parser_test::parses_enum_with_explicit_values
+parses public method with parameters	csharp_deep_parser_test::parses_public_method_with_parameters
+parses async method	csharp_deep_parser_test::parses_async_method
+parses override method	csharp_deep_parser_test::parses_override_method
+parses expression-bodied method	csharp_deep_parser_test::parses_expression_bodied_method
+parses method with default parameters	csharp_deep_parser_test::parses_method_with_default_parameters
+parses method with generic return type	csharp_deep_parser_test::parses_method_with_generic_return_type
+parses constructor with DI parameters	csharp_deep_parser_test::parses_constructor_with_di_parameters
+parses constructor with base call	csharp_deep_parser_test::parses_constructor_with_base_call
+parses private field	csharp_deep_parser_test::parses_private_field
+parses field with initializer	csharp_deep_parser_test::parses_field_with_initializer
+parses auto-property	csharp_deep_parser_test::parses_auto_property
+parses read-only property	csharp_deep_parser_test::parses_read_only_property
+parses expression-bodied property	csharp_deep_parser_test::parses_expression_bodied_property
+parses a full Strada.Core system file	csharp_deep_parser_test::parses_a_full_strada_core_system_file
+parses a Strada component struct	csharp_deep_parser_test::parses_a_strada_component_struct
+handles comments and strings without false matches	csharp_deep_parser_test::handles_comments_and_strings_without_false_matches
+handles preprocessor directives	csharp_deep_parser_test::handles_preprocessor_directives
+collects types from namespaces and top-level	csharp_deep_parser_test::collects_types_from_namespaces_and_top_level
+collects nested types recursively	csharp_deep_parser_test::collects_nested_types_recursively
+does not duplicate nested types while flattening	csharp_deep_parser_test::does_not_duplicate_nested_types_while_flattening
+matches simple base class	csharp_deep_parser_test::matches_simple_base_class
+strips generics for matching	csharp_deep_parser_test::strips_generics_for_matching
+matches interface in base types	csharp_deep_parser_test::matches_interface_in_base_types
+
+# src/intelligence/csharp-parser.test.ts
+returns empty result for files exceeding 1MB	csharp_parser_test::returns_empty_result_for_files_exceeding_1mb
+parses a complete C# file	csharp_parser_test::parses_a_complete_c_sharp_file
+extracts using statements	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+returns empty for no usings	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+extracts block namespace	csharp_parser_test::extracts_block_namespace
+extracts file-scoped namespace	csharp_parser_test::extracts_file_scoped_namespace
+returns empty when no namespace	csharp_parser_test::returns_empty_when_no_namespace
+extracts simple class	csharp_parser_test::extracts_simple_class
+extracts abstract class	csharp_parser_test::extracts_abstract_class
+extracts static class	csharp_parser_test::extracts_static_class
+extracts partial class	csharp_parser_test::extracts_partial_class
+extracts generic class	csharp_parser_test::extracts_generic_class
+extracts class with inheritance and interfaces	csharp_parser_test::extracts_class_with_inheritance_and_interfaces
+detects I-prefix as interface, not base class	csharp_parser_test::detects_i_prefix_as_interface_not_base_class
+calculates line numbers	csharp_parser_test::calculates_line_numbers
+extracts struct with interface	csharp_parser_test::extracts_struct_with_interface
+detects readonly struct	csharp_parser_test::detects_readonly_struct
+extracts struct without interfaces	csharp_parser_test::extracts_struct_without_interfaces
+extracts public method	csharp_parser_test::extracts_public_method
+extracts async method modifiers	csharp_parser_test::extracts_async_method_modifiers
+skips control flow keywords	csharp_parser_test::skips_control_flow_keywords
+extracts method with no parameters	csharp_parser_test::extracts_method_with_no_parameters
+returns true for matching base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+returns false for non-matching base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+strips generic arguments from base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+returns false when no base class	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+returns true for matching interface	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+returns false for non-matching interface	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+strips generic arguments	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+returns false for empty interfaces	left out with inheritsFrom / implementsInterface / usings (read by nobody)
+a 1 MB generated class with tens of thousands of fields	csharp_parser_test::a_1_mb_generated_class_with_tens_of_thousands_of_fields
+malformed input: initializers with no semicolon, unclosed brackets, blank runs	csharp_parser_test::malformed_input_initializers_brackets_blank_runs
+a multi-line initializer and parameter list still parse	csharp_parser_test::a_multi_line_initializer_and_parameter_list_still_parse
+
+# src/intelligence/unity-guid-resolver.test.ts
+treats a file whose only reference is its own .meta as safe (backslash input)	unity_guid_resolver_test::treats_a_file_whose_only_reference_is_its_own_meta_as_safe
+still reports a genuine external reference	unity_guid_resolver_test::still_reports_a_genuine_external_reference
+finds a scene GUID referenced only from ProjectSettings/EditorBuildSettings.asset	unity_guid_resolver_test::finds_a_scene_guid_referenced_only_from_editor_build_settings
+finds a GUID referenced only from a prefab under Packages/	unity_guid_resolver_test::finds_a_guid_referenced_only_from_a_prefab_under_packages
+finds a GUID referenced only from an .overrideController or a .renderTexture (audit U5)	unity_guid_resolver_test::finds_a_guid_referenced_only_from_an_override_controller_or_a_render_texture
+reports the true referrer count instead of a silently capped one	unity_guid_resolver_test::reports_the_true_referrer_count
+a reference below the depth cap blocks the delete and names the cap	unity_guid_resolver_test::a_reference_below_the_depth_cap_blocks_the_delete_and_names_the_cap
+an unreadable directory blocks the delete and names the directory	unity_guid_resolver_test::an_unreadable_directory_blocks_the_delete_and_names_the_directory
+a scan that hit the result cap says 'at least' instead of a hard count	unity_guid_resolver_test::a_scan_that_hit_the_result_cap_says_so
+a complete scan with no references stays safe and reports an empty incomplete list	unity_guid_resolver_test::a_complete_scan_with_no_references_stays_safe
+finds a reference inside a symlinked folder that stays in the project	unity_guid_resolver_test::finds_a_reference_inside_a_symlinked_folder_that_stays_in_the_project
+a symlinked folder that leads outside the project makes the verdict unverified, not safe	unity_guid_resolver_test::a_symlinked_folder_that_leads_outside_the_project_is_unverified
+a link back into the walked tree does not loop	unity_guid_resolver_test::a_link_back_into_the_walked_tree_does_not_loop
+finds %s	unity_guid_resolver_test::finds_each_reference_spelling_and_file_type
+a GUID inside a longer hex run is not a reference, and an unreferenced asset stays safe	unity_guid_resolver_test::a_guid_inside_a_longer_hex_run_is_not_a_reference
+a Unity asset under a project path with no scan root is unverified, not safe	unity_guid_resolver_test::an_asset_under_a_project_path_with_no_scan_root_is_unverified
+a safe verdict names the file types it read	unity_guid_resolver_test::a_safe_verdict_names_the_file_types_it_read
+
+# src/vault/symbol-extractor/csharp-extractor.test.ts
+reports lang as 'csharp'	csharp_extractor_test::reports_lang_as_csharp
+returns only the <module> virtual symbol for empty content	csharp_extractor_test::returns_only_the_module_virtual_symbol_for_empty_content
+emits a <module> namespace symbol at line 1	csharp_extractor_test::emits_a_module_namespace_symbol_at_line_1
+emits import edges for each using directive	csharp_extractor_test::emits_import_edges_for_each_using_directive
+import edges originate from the <module> symbol	csharp_extractor_test::import_edges_originate_from_the_module_symbol
+import edge targets include the imported namespace	csharp_extractor_test::import_edge_targets_include_the_imported_namespace
+extracts the namespace as a symbol with kind 'namespace'	csharp_extractor_test::extracts_the_namespace_as_a_symbol
+extracts a class inside the namespace	csharp_extractor_test::extracts_a_class_inside_the_namespace
+extracts the class symbol with kind 'class'	csharp_extractor_test::extracts_the_class_symbol_with_kind_class
+extracts method declarations from the class body	csharp_extractor_test::extracts_method_declarations_from_the_class_body
+emits call edges for method invocations inside a method body	csharp_extractor_test::emits_call_edges_for_method_invocations
+extracts an interface symbol with kind 'interface'	csharp_extractor_test::extracts_an_interface_symbol
+extracts method declarations from interface body	csharp_extractor_test::extracts_method_declarations_from_interface_body
+extracts a struct as a 'class' kind symbol	csharp_extractor_test::extracts_a_struct_as_a_class_kind_symbol
+emits 'inherits' edges for base types	csharp_extractor_test::emits_inherits_edges_for_base_types
+extracts constructor as a method-kind symbol	csharp_extractor_test::extracts_constructor_as_a_method_kind_symbol
+captures leading /// comments as the doc field	csharp_extractor_test::captures_leading_triple_slash_comments_as_the_doc_field
+doc is null when no leading /// comment on the class	csharp_extractor_test::doc_is_null_when_no_leading_triple_slash_comment
+includes the file path in the symbolId	csharp_extractor_test::includes_the_file_path_in_the_symbol_id
+prefixes all symbolIds with 'csharp::'	csharp_extractor_test::prefixes_all_symbol_ids_with_csharp
+reports correct startLine for a top-level class	csharp_extractor_test::reports_correct_start_line_for_a_top_level_class
+reports endLine >= startLine for all symbols	csharp_extractor_test::reports_end_line_not_before_start_line
+always returns empty wikilinks array	csharp_extractor_test::always_returns_empty_wikilinks_array
+gives each overload its own symbol, separated by parameter TYPES not arity	csharp_extractor_test::gives_each_overload_its_own_symbol_separated_by_parameter_types
+separates a ref/out parameter from its by-value overload, and keeps a plain method simple (guard)	csharp_extractor_test::separates_a_ref_parameter_from_its_by_value_overload
+a call edge still leaves the method's own symbol as its source	csharp_extractor_test::a_call_edge_still_leaves_the_methods_own_symbol_as_its_source
+separates params overloads from each other and from the empty one	csharp_extractor_test::separates_params_overloads_from_each_other_and_from_the_empty_one
+reads generics, attributes, defaults and out/ref the same way (guard)	csharp_extractor_test::reads_generics_attributes_defaults_and_out_ref_the_same_way
+keeps a quoted comma, angle bracket or parenthesis out of the signature	csharp_extractor_test::keeps_a_quoted_comma_angle_bracket_or_parenthesis_out_of_the_signature
+the same method with and without a default is the SAME callable (guard)	csharp_extractor_test::the_same_method_with_and_without_a_default_is_the_same_callable
+
+# src/vault/symbol-extractor/markdown-extractor.test.ts
+parses frontmatter with LF line endings	markdown_extractor_test::parses_frontmatter_with_lf_line_endings
+parses frontmatter with CRLF (Windows) line endings	markdown_extractor_test::parses_frontmatter_with_crlf_line_endings
+
+# src/vault/symbol-extractor/typescript-extractor.test.ts
+reports lang as 'typescript'	typescript_extractor_test::reports_lang_as_typescript
+returns empty symbols/edges/wikilinks for empty content	typescript_extractor_test::returns_empty_symbols_edges_wikilinks_for_empty_content
+always emits a <module> namespace symbol at line 1	typescript_extractor_test::always_emits_a_module_namespace_symbol_at_line_1
+extracts a top-level class symbol	typescript_extractor_test::extracts_a_top_level_class_symbol
+extracts method symbols inside the class body	typescript_extractor_test::extracts_method_symbols_inside_the_class_body
+extracts call edges from method body	typescript_extractor_test::extracts_call_edges_from_method_body
+extracts an exported class via export_statement wrapper	typescript_extractor_test::extracts_an_exported_class_via_export_statement_wrapper
+extracts methods from an exported class body	typescript_extractor_test::extracts_methods_from_an_exported_class_body
+extracts an exported interface symbol	typescript_extractor_test::extracts_an_exported_interface_symbol
+extracts method signatures from an exported interface body	typescript_extractor_test::extracts_method_signatures_from_an_exported_interface_body
+extracts an exported top-level function symbol	typescript_extractor_test::extracts_an_exported_top_level_function_symbol
+line range of the function matches source	typescript_extractor_test::line_range_of_the_function_matches_source
+emits import edges for named imports	typescript_extractor_test::emits_import_edges_for_named_imports
+emits import edges for default imports	typescript_extractor_test::emits_import_edges_for_default_imports
+includes the file path in the symbolId	typescript_extractor_test::includes_the_file_path_in_the_symbol_id
+prefixes all symbolIds with 'typescript::'	typescript_extractor_test::prefixes_all_symbol_ids_with_typescript
+captures the leading JSDoc comment on a class	typescript_extractor_test::captures_the_leading_jsdoc_comment_on_a_class
+doc is null for a class without a leading /** comment */	typescript_extractor_test::doc_is_null_for_a_class_without_a_leading_comment
+extracts all three top-level declarations	typescript_extractor_test::extracts_all_three_top_level_declarations
+always returns empty wikilinks array	typescript_extractor_test::always_returns_empty_wikilinks_array

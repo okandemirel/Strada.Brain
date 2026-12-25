@@ -155,7 +155,8 @@ fn model_and_audio_importer_metas_are_kept_untouched() {
 
 #[test]
 fn guard_a_meta_of_the_wrong_importer_type_is_replaced_with_its_guid() {
-    let other = format!("fileFormatVersion: 2\nguid: {GUID}\nDefaultImporter:\n  externalObjects: {{}}\n");
+    let other =
+        format!("fileFormatVersion: 2\nguid: {GUID}\nDefaultImporter:\n  externalObjects: {{}}\n");
     let replaced = ImporterMetaResult {
         kept: false,
         ..kept()
@@ -200,9 +201,9 @@ fn a_1024_wide_sheet_regenerated_at_512_falls_back_to_the_template() {
     assert_eq!(r.guid, GUID);
     assert!(!r.kept);
     assert!(
-        r.reason.unwrap().contains(
-            "1 of 2 sprite-sheet slices no longer fit the regenerated 512×512 image"
-        )
+        r.reason
+            .unwrap()
+            .contains("1 of 2 sprite-sheet slices no longer fit the regenerated 512×512 image")
     );
     assert_eq!(read(&path), template(TEXTURE)(GUID));
 }
@@ -222,8 +223,12 @@ fn guard_no_meta_or_no_guid_gets_the_template_with_a_fresh_guid() {
     let (_base, path) = meta_file(None);
     let r = write(&path, TEXTURE, None);
     assert!(!r.kept);
-    assert_eq!(r.guid.len(), 32);
-    assert!(r.guid.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+    assert_eq!(r.guid.chars().count(), 32);
+    assert!(
+        r.guid
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    );
     assert_eq!(read(&path), template(TEXTURE)(&r.guid));
     let (_base2, no_guid) = meta_file(Some(
         "fileFormatVersion: 2\nTextureImporter:\n  textureType: 8\n",

@@ -46,7 +46,7 @@ pub(super) async fn with_parsed_tree<T>(
     content: &JsString,
     visit: impl FnOnce(Source<'_>, Node<'_>) -> Result<T, JsError>,
 ) -> Result<T, AppError> {
-    load_language_parser(language).await;
+    start(load_language_parser(language)).await;
     let grammar = match language {
         Language::Typescript => TYPESCRIPT,
         Language::Csharp => CSHARP,

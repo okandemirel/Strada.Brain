@@ -67,11 +67,9 @@ impl World {
                 )
             }
             Value::Array(items) => Value::Array(items.iter().map(|v| self.mask(v)).collect()),
-            Value::Object(o) => Value::Object(
-                o.iter()
-                    .map(|(k, v)| (k.clone(), self.mask(v)))
-                    .collect(),
-            ),
+            Value::Object(o) => {
+                Value::Object(o.iter().map(|(k, v)| (k.clone(), self.mask(v))).collect())
+            }
             other => other.clone(),
         }
     }
@@ -132,7 +130,10 @@ fn safety(r: &SafetyCheckResult) -> Value {
         ("references", Some(references(&r.references))),
         ("warning", r.warning.as_deref().map(s)),
         ("scannedRoots", Some(array(&r.scanned_roots, |t| s(t)))),
-        ("scannedFileTypes", Some(array(&r.scanned_file_types, |t| s(t)))),
+        (
+            "scannedFileTypes",
+            Some(array(&r.scanned_file_types, |t| s(t))),
+        ),
         (
             "scanIncomplete",
             r.scan_incomplete.as_ref().map(|l| array(l, |t| s(t))),

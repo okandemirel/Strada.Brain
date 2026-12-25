@@ -185,10 +185,7 @@ pub fn ast(ast: &CSharpAst) -> Value {
                 object([
                     ("kind", s("using")),
                     ("namespace", j(&u.namespace)),
-                    (
-                        "alias",
-                        u.alias.as_ref().map_or_else(undefined, j),
-                    ),
+                    ("alias", u.alias.as_ref().map_or_else(undefined, j)),
                     ("isStatic", b(u.is_static)),
                     ("line", n(u.line)),
                 ])

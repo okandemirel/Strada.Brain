@@ -198,7 +198,8 @@ fn oversized() -> String {
         })
         .collect();
     let mut code = format!("public class GeneratedGodService\n{{\n{methods}}}\n");
-    while code.len() <= 1024 * 1024 {
+    // ASCII: characters are the units.
+    while code.chars().count() <= 1024 * 1024 {
         code.push_str("// generated filler line that carries no numeric literal\n");
     }
     code

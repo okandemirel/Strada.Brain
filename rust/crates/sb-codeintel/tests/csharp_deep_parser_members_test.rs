@@ -114,11 +114,7 @@ fn reads_each_member_form_and_everything_after_it() {
             "property",
             "this",
         ),
-        (
-            "public Jar this[string label] => null;",
-            "property",
-            "this",
-        ),
+        ("public Jar this[string label] => null;", "property", "this"),
         (
             "public ref readonly Jar Peek() { return ref jar; }",
             "method",
@@ -140,7 +136,8 @@ fn reads_each_member_form_and_everything_after_it() {
 
 #[test]
 fn measures_the_body_of_a_generic_method() {
-    let members = shelf("public T Pick<T>(int at)\n{\n    at++;\n    at++;\n    return default;\n}");
+    let members =
+        shelf("public T Pick<T>(int at)\n{\n    at++;\n    at++;\n    return default;\n}");
     let MemberDecl::Method(method) = &members[0] else {
         panic!("{members:?}");
     };
@@ -158,7 +155,11 @@ fn keeps_the_class_open_over_a_form_it_does_not_know() {
         "private Map<int, int> map = new Map<int, int> { { 1, 2 } };",
     ] {
         let members = shelf(member);
-        assert_eq!(kind_and_name(members.last().unwrap()).1, "After", "{member}");
+        assert_eq!(
+            kind_and_name(members.last().unwrap()).1,
+            "After",
+            "{member}"
+        );
     }
 }
 

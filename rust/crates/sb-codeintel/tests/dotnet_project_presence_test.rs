@@ -17,7 +17,9 @@ fn project(files: &[&str]) -> TempDir {
 
 #[test]
 fn finds_a_solution() {
-    assert!(has_dotnet_project_file(&project(&["Clockworks.sln"]).path()));
+    assert!(has_dotnet_project_file(
+        &project(&["Clockworks.sln"]).path()
+    ));
 }
 
 #[test]
