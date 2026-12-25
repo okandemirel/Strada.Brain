@@ -11,6 +11,7 @@ use sb_sqlite::{Connection, Db, Handle};
 use sb_verify::agents::write_judge::{Ledger, TrustKind};
 
 use crate::store_error::{StoreError, type_error};
+use crate::stored::{filled_json, json_source, truthy};
 use crate::transaction::transaction;
 
 type Result<T> = std::result::Result<T, StoreError>;
@@ -105,14 +106,10 @@ fn empty_ledger_object() -> Object {
 /// `{ ...emptyLedger(), ...JSON.parse(stored) }`, or the empty ledger.
 fn stored_ledger(row: Option<&Object>) -> Result<Object> {
     let mut out = empty_ledger_object();
-    let Some(stored) = row
-        .and_then(|row| row.get("ledger"))
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-    else {
+    let Some(stored) = row.and_then(|row| filled_json(row, "ledger")) else {
         return Ok(out);
     };
-    match &mut json::parse(&stored.to_string_lossy())? {
+    match &mut json::parse(&stored)? {
         Value::Object(object) => {
             for (key, value) in object.iter() {
                 out.insert(key.clone(), value.clone());
@@ -282,11 +279,7 @@ fn earlier_attempts(c: &Connection, has_tasks: bool, task_id: &str) -> Result<Ve
 
 /// `JSON.parse(paths).length`; `NaN` where there is no such property.
 fn stored_length(paths: Option<&Value>) -> Result<f64> {
-    let source = match paths {
-        Some(Value::String(s)) => s.to_string_lossy(),
-        _ => "null".to_owned(),
-    };
-    Ok(match &json::parse(&source)? {
+    Ok(match &json::parse(&json_source(paths))? {
         Value::Array(items) => items.len() as f64,
         Value::String(s) => s.len() as f64,
         Value::Object(object) => object
@@ -338,7 +331,7 @@ fn settle_on(
             forget_on(c, &project, &person, &name)?;
             continue;
         }
-        if number(used, "yes") != 0.0 {
+        if used.get("yes").is_some_and(truthy) {
             run(
                 c,
                 "INSERT INTO chat_trust (project, person, kind, streak) VALUES (?, ?, ?, 1) \
@@ -455,10 +448,7 @@ impl ChatWorkStore {
     pub fn read(&self, root: &str) -> Result<ChatLineage> {
         let row = self.first(READ_LINEAGE, vec![text(root)])?;
         let ledger = typed_ledger(&stored_ledger(row.as_ref())?);
-        let closed = row
-            .as_ref()
-            .map(|row| column(row, "closed"))
-            .filter(|closed| !closed.is_empty());
+        let closed = row.as_ref().and_then(|row| filled_json(row, "closed"));
         Ok(ChatLineage { closed, ledger })
     }
 

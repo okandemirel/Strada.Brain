@@ -6,6 +6,7 @@ use sb_js::json::{self, Object, Value};
 use super::aggregation::where_clause;
 use super::{MetricsStorage, Result};
 use crate::metrics::metrics_types::{CompletionStatus, MetricsFilter, TaskMetric, TaskType};
+use crate::stored::json_source;
 
 fn string(row: &Object, key: &str) -> Option<String> {
     row.get(key)
@@ -35,7 +36,7 @@ fn row_to_metric(row: &Object) -> Result<TaskMetric> {
             .unwrap_or(CompletionStatus::Partial),
         paor_iterations: count("paor_iterations"),
         tool_call_count: count("tool_call_count"),
-        instinct_ids: json::parse(&text("instinct_ids"))?,
+        instinct_ids: json::parse(&json_source(row.get("instinct_ids")))?,
         instinct_count: count("instinct_count"),
         started_at: count("started_at"),
         completed_at: count("completed_at"),

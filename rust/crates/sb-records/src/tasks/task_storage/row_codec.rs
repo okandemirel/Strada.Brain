@@ -11,6 +11,7 @@ use sb_contracts::types::index::ImageSource;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 
+use crate::stored::{buffer_from, filled_json, truthy};
 use crate::tasks::test_verdict::parse_run_integrity;
 
 fn value<'a>(row: &'a Object, key: &str) -> Option<&'a Value> {
@@ -55,7 +56,7 @@ pub(super) fn row_to_task(row: &Object, progress: Vec<ProgressEntry>) -> Task {
         status: TaskStatus::parse(&text("status")).unwrap_or(TaskStatus::Failed),
         prompt: js_string(row, "prompt").unwrap_or_default(),
         result: js_string(row, "result"),
-        verification: parse_verification(filled(row, "verification_json").as_deref()),
+        verification: parse_verification(filled_json(row, "verification_json").as_deref()),
         error: js_string(row, "error"),
         progress,
         created_at: number(row, "created_at").unwrap_or(0.0),
@@ -70,8 +71,8 @@ pub(super) fn row_to_task(row: &Object, progress: Vec<ProgressEntry>) -> Task {
             .then_some(SupervisorMode::Off),
         goal_tree: None,
         force_shared_planning: Some(number(row, "force_shared_planning") == Some(1.0)),
-        user_content: parse_user_content(filled(row, "user_content_json").as_deref()),
-        attachments: parse_attachments(filled(row, "attachments_json").as_deref()),
+        user_content: parse_user_content(filled_json(row, "user_content_json").as_deref()),
+        attachments: parse_attachments(filled_json(row, "attachments_json").as_deref()),
         orchestrator: None,
     }
 }
@@ -297,7 +298,7 @@ pub(super) fn serialize_attachments(attachments: Option<&[Attachment]>) -> Resul
     Ok(Value::from(json::stringify(&Value::Array(encoded))?))
 }
 
-/// An entry that is not an object reads as one without properties.
+/// An entry that is not an object reads as one without properties. `None` is a throw.
 fn attachment(value: &Value) -> Option<Attachment> {
     if matches!(value, Value::Null) {
         return None;
@@ -308,6 +309,11 @@ fn attachment(value: &Value) -> Option<Attachment> {
             .map(JsString::to_string_lossy)
             .filter(|s| !s.is_empty())
     };
+    let data = match value.get("dataBase64").filter(|v| truthy(v)) {
+        None => None,
+        Some(Value::String(text)) => Some(base64_decode(text.units())),
+        Some(other) => Some(buffer_from(other)?),
+    };
     Some(Attachment {
         // The five types are all that is ever written.
         r#type: field("type")
@@ -317,9 +323,7 @@ fn attachment(value: &Value) -> Option<Attachment> {
             .map(JsString::to_string_lossy)
             .unwrap_or_default(),
         url: filled("url"),
-        data: field("dataBase64")
-            .filter(|s| !s.is_empty())
-            .map(|s| base64_decode(s.units())),
+        data,
         mime_type: filled("mimeType"),
         size: value.get("size").and_then(Value::as_number),
     })

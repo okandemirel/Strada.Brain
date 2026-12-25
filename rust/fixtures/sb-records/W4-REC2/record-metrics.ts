@@ -126,6 +126,8 @@ session("retention fails", [["init"], ["sql", "DROP TABLE task_metrics_rollup"],
 session("odd rows", [["init"], ["task", task()], ["sql", "UPDATE task_metrics SET instinct_ids = '{bad'"], ["tasks", {}], ["aggregation", {}], ["leaderboard", null], ["retain", START + 400 * DAY], ["sql", "UPDATE task_metrics SET instinct_ids = '[1,\"a\",null]'"], ["tasks", {}], ["leaderboard", null], ["sql", "UPDATE task_metrics SET instinct_ids = '7'"], ["tasks", {}], ["dump"]]);
 session("legacy", [["dump"], ["init"], ["tasks", {}], ["aggregation", {}], ["aggregation", { taskType: "subtask" }], ["retrievalAggregation", null], ["retrievals", null], ["leaderboard", null], ["dump"]], "legacy-metrics.db");
 session("statements missing", [["init"], ["task", task()], ["retrieval", retrieval()], ["leaderboard", null], ["tasks", {}], ["close"], ["init"], ["dump"]], "legacy-badmetrics.db");
+session("ids in a blob", [["init"], ["task", { id: "m1", sessionId: "s", taskType: "interactive", taskDescription: "d", completionStatus: "success", paorIterations: 1, toolCallCount: 1, instinctIds: [], instinctCount: 0, startedAt: START, completedAt: START, durationMs: 0 }],
+  ...['["a"]', "", "{bad"].flatMap((t): Step[] => [["sql", `UPDATE task_metrics SET instinct_ids = x'${Buffer.from(t).toString("hex")}'`], ["tasks", {}]])]);
 
 record.write();
 logs.done();

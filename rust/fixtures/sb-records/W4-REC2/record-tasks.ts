@@ -262,4 +262,20 @@ asks.push(["open", "cli", "ann", "c1", "NEEDS APPROVAL", "ASK"], ["open", "cli",
   ["stopped", "t3"], ["stopped", "t1"], ["stopped", "t5"], ["contains", "t3", "t5"], ["contains", "t5", "t3"], ["contains", "t3", "t3"], ["live", "t3"], ["rootId", "t5"], ["descendant", "t3"], ["retain", 0], ["dump"]);
 session("open questions and stops", asks);
 
+// JSON kept in a blob, attachment data that is no string, and a `yes` that is no number.
+const blob = (s: string) => `x'${Buffer.from(s).toString("hex")}'`;
+const columns: Step[] = [["init"], ["save", base("t1")], ["note", "t1", "ann"]];
+for (const [column, texts] of [
+  ["user_content_json", ['"in a blob"', "", "{bad"]],
+  ["attachments_json", ['[{"type":"file","name":"n","dataBase64":"QUJD"}]', ""]],
+  ["verification_json", ['{"testsGreen":true,"detail":"d"}', ""]],
+] as const) for (const t of texts) columns.push(["sql", `UPDATE tasks SET ${column} = ${blob(t)}`], ["load", "t1"]);
+for (const data of [5, true, 0, false, null, {}, [], [65, 300, -1, "7", "x", 1.9, null, true], { type: "Buffer", data: [1, 2] }, { type: "Buffer" }, { type: "other", data: [1] }])
+  columns.push(["sql", `UPDATE tasks SET attachments_json = ${lit(JSON.stringify([{ type: "file", name: "n", dataBase64: data }]))}`], ["load", "t1"]);
+for (const l of ['{"changed":["x"],"windows":2,"extra":1}', "", "{bad"]) columns.push(
+  ["sql", `INSERT OR REPLACE INTO chat_lineage (root, ledger) VALUES ('r', ${blob(l)})`], ["read", "r"], ["update", "r", { windows: 1 }], ["read", "r"], ["dump"]);
+for (const yes of ["'x'", "''", "x''", "0.5", "-1"]) columns.push(["sql", `INSERT INTO chat_task_use VALUES ('t1', '/p', 'ann', 'large-change', ${yes}, '["a"]')`], ["settle", "t1", "completed"], ["trustOf", "ann"]);
+for (const paths of ['["a","b"]', ""]) columns.push(["sql", `INSERT INTO chat_task_use VALUES ('t1', '/p', 'ann', 'large-change', 0, ${blob(paths)})`], ["settle", "t1", "completed"]);
+session("other column types", columns);
+
 record.write();
