@@ -8,11 +8,11 @@ Paths are under `src/` (original) and `rust/crates/sb-contracts/src/` (port).
 
 | Original | lines | Port | lines |
 | --- | ---: | --- | ---: |
-| learning/types.ts | 1040 | learning/types/{mod,ids,instinct,trajectory,verdict,artifact,stats}.rs | 777 |
+| learning/types.ts | 1040 | learning/types/{mod,ids,instinct,trajectory,verdict,artifact,stats}.rs | 774 |
 | learning/error-signature.ts | 140 | learning/error_signature.rs | 177 |
 | learning/chains/chain-types.ts | 387 | learning/chains/chain_types.rs | 531 |
 | memory/memory.interface.ts | 727 | memory/{memory_interface,entry,query,manager}.rs | 651 |
-| memory/unified/unified-memory.interface.ts | 752 | memory/unified/unified_memory_interface/*.rs | 489 |
+| memory/unified/unified-memory.interface.ts | 752 | memory/unified/unified_memory_interface/*.rs | 487 |
 | rag/rag.interface.ts | 722 | rag/{rag_interface,types,traits}.rs | 498 |
 | rag/docs/doc-rag.interface.ts | 73 | rag/docs/doc_rag_interface.rs | 65 |
 | vault/vault.interface.ts | 133 | vault/vault_interface.rs | 257 |
@@ -104,6 +104,5 @@ Repaired:
 Left as it is:
 - The typed chain readers give an absent member for one set to `undefined` explicitly. JSON text
   cannot carry that, and nothing in `src/learning/chains` tells the two apart.
-- For the memory unit: an entry reloaded by the unified store lacks the fields of its kind, so it
-  has to be held as `MemoryEntryBody::Other` with the kind's name.
-
+- For the memory unit: an entry whose stored form has none of the fields of its kind is held as
+  `MemoryEntryBody::Other` with the kind's name.
