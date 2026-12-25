@@ -464,7 +464,7 @@ fn hides_the_proxy_variables_from_node_http_s_installer_for_that_call_only_wheth
     // Once for the route, then the route and each variable alone when refused.
     let (https, http) = (Some("http://127.0.0.1:9"), Some("http://127.0.0.1:8"));
     let both = route(https, http, &no_proxy_default());
-    assert_eq!(*takes.routes.borrow(), [both.clone()]);
+    assert_eq!(*takes.routes.borrow(), std::slice::from_ref(&both));
     assert_eq!(
         *refuses.routes.borrow(),
         [
