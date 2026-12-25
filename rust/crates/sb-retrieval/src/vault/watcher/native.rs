@@ -227,6 +227,9 @@ struct Source {
     lost: Cell<bool>,
     /// The root was there from the start, so its return is not waited for.
     began: Cell<bool>,
+    /// The root was a link at the start, so a directory that takes its place is not
+    /// read (`chokidar` watches a link through the directory the link is in).
+    linked: Cell<bool>,
     live: Cell<bool>,
     ticker: RefCell<Option<sb_rt::TimerHandle>>,
 }
@@ -532,7 +535,7 @@ impl Source {
     fn refresh_root(&self, touched: bool) {
         let metadata = std::fs::symlink_metadata(&self.root).ok();
         let is_dir = metadata.as_ref().is_some_and(|m| m.is_dir());
-        if is_dir {
+        if is_dir && !self.linked.get() {
             let known = self.dirs.borrow().contains_key(&self.root);
             if !known && !self.skipped(&self.root, Some(false)) {
                 let mut found = vec![self.root.clone()];
@@ -544,7 +547,7 @@ impl Source {
                     self.adopt(&dir, &mut found);
                 }
             }
-        } else if !self.polling {
+        } else if !is_dir && !self.polling {
             self.forget(&self.root);
         }
         let now = metadata
@@ -848,6 +851,7 @@ impl WatchBackend for NativeBackend {
             polled: RefCell::default(),
             lost: Cell::new(false),
             began: Cell::new(false),
+            linked: Cell::new(false),
             live: Cell::new(false),
             ticker: RefCell::new(None),
         });
@@ -859,6 +863,9 @@ impl WatchBackend for NativeBackend {
             }
             let is_dir = std::fs::symlink_metadata(&begin.root).is_ok_and(|m| m.is_dir());
             begin.began.set(is_dir);
+            begin
+                .linked
+                .set(std::fs::symlink_metadata(&begin.root).is_ok_and(|m| m.is_symlink()));
             if !polling {
                 let inbox = begin.inbox.clone();
                 let made = system_watcher(move |notice| deliver(&inbox, Some(notice)));
