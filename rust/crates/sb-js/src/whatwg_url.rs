@@ -755,7 +755,11 @@ fn properties(url: &Record) -> WhatwgUrl {
     };
     let pathname = match &url.opaque {
         Some(opaque) => opaque.clone(),
-        None => url.path.iter().map(|segment| format!("/{segment}")).collect(),
+        None => url
+            .path
+            .iter()
+            .map(|segment| format!("/{segment}"))
+            .collect(),
     };
     WhatwgUrl {
         href: serialize(url),
