@@ -132,7 +132,7 @@ async function pure() {
     try { flags = m.parseAcceptanceArgs(argv); } catch (e: any) { error = e.message; }
     if (flags) {
       for (const key of ["bootTimeoutS", "port"]) flags[key] = String(flags[key]);
-      for (const key of ["json", "previousRelease"]) if (flags[key]) flags[key] = flags[key].replace(process.cwd(), "<CWD>");
+      for (const key of ["json", "previousRelease"]) if (flags[key]) flags[key] = flags[key].replace(process.cwd(), "<CWD>").replace(path.dirname(process.cwd()), "<PARENT>");
     }
     cases.push({ kind: "args", name: JSON.stringify(argv), argv, flags, error });
   }
@@ -335,7 +335,7 @@ async function mocks() {
   ];
   const systems = [
     "You are Strada.", "Name: Ada\nx", "name: no", "Name:    \n\nName: Bob", 'Assistant Identity: When referring to yourself, use the name "Atlas".\nResponse Format Instruction: short then long',
-    'Assistant Identity: When referring to yourself, use the name "Atlas".', "You are a shell safety arbiter.", "## Plan Phase", "## Replanning Phase", "## Reflection Phase", "a completion reviewer no more",
+    'Assistant Identity: When referring to yourself, use the name "Atlas".', "You are a shell safety arbiter.", "## Plan Phase", "## Replanning Phase", "## Reflection Phase", "a reviewer of completions",
   ];
   const results = [
     "Error: file not found: Assets/missing-proof.txt", "File written: Assets/paor-proof.txt (2 lines)", "$ npm test\nExit code: 0", "$ npm test\nExit code: 1", "Contents of 'Assets/Resources/Levels' (1 items):", "File: Assets/Resources/Levels/Level_031.asset", "Sub-agent analysis: low", "", "  padded  ",

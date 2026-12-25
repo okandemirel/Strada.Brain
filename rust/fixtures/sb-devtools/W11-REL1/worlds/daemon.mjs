@@ -15,11 +15,15 @@ if (process.argv.includes("--version")) {
 }
 
 console.log(`daemon: ${process.argv.slice(2).join(" ")} [${MODE}]`);
+// Two pipes keep no order between them: what one says is read before the other speaks.
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
 console.error(`daemon: chain=${process.env.PROVIDER_CHAIN} level=${process.env.LOG_LEVEL} env=${process.env.NODE_ENV} ci=${process.env.CI}`);
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
 if (MODE === "exit-early") process.exit(3);
 if (MODE === "kill-early") process.kill(process.pid, "SIGKILL");
-if (MODE === "long-output") for (let i = 0; i < 900; i += 1) console.log(`line ${i} ${"é".repeat(20)}`);
-if (MODE === "long-output") process.exit(5);
+if (MODE === "long-output") for (let i = 0; i < 400; i += 1) console.log(`line ${i} ${"é".repeat(20)}`);
+// Leaves only when the pipe has taken it all.
+if (MODE === "long-output") process.stdout.write("", () => process.exit(5));
 
 const memory = process.env.MEMORY_DB_PATH;
 if (memory && MODE !== "no-databases") {
