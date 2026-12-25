@@ -81,9 +81,52 @@ No other ported function is `async`.
   pinned, no network. `cases.json` (seed 20261225) and `heldout.json` (seed 777001,
   made after the port) replay through `tests/replay.rs`. A key-shaped test string is
   stored as `$KEY` and filled in by both sides.
-- Differential fuzz: further seeds recorded and replayed with
-  `SB_SECURITY_FIXTURE=<file> cargo test -p sb-security --test replay`.
+- Differential fuzz: seeds 2001-2030 (12237 cases each) recorded and replayed with
+  `SB_SECURITY_FIXTURE=<file> cargo test -p sb-security --test replay`, all equal. The
+  checking pass below added about 1.4 million cases of its own.
 - Existing tests: `rust/fixtures/sb-security/W2-SEC1/ported-tests.txt`.
+
+## Tests
+
+`ported-tests.txt` lists every case. Cases that go with left-out code are marked there
+with the reason. Eight cases of live behaviour cannot close yet:
+
+- open-no-follow: the case that checks its own mock of `O_NOFOLLOW`, and the
+  `readRegularFile` case (skills/project-files.ts).
+- path-guard-credential-stores: the two command-scanning cases
+  (agents/tools/shell-sensitive-paths.ts).
+- path-guard-framework-packages: the four file-tool cases (file-edit.ts, file-manage.ts,
+  file-write.ts tools).
+
+Test-only observers, `#[doc(hidden)]`, stand where the original tests stub a module:
+`open_no_follow::observers` (run something right before the open; leave `O_NOFOLLOW`
+out) and `path_guard::observers` (the owner file's times; how often it was read).
+path-guard-ino-precision has no observer: ids here are always whole 64-bit numbers, and
+its assertions are unchanged.
+
+Stand-ins: the spend ledger is an in-memory list behind `SpendLedgerReader`, so the two
+restart cases do not reopen a real database; the provider default models are copied from
+provider-registry.ts; rate-limiter dates are in 2099 because virtual time only moves
+forward.
+
+System-dependent: the other-letter-case case in `path_guard_real_form_test` returns
+early on a case-sensitive volume, so it did not assert here; `toLocaleString` as above.
+
+## Check
+
+A separate pass recorded the original with generators of its own (path guard, shell
+checks, prompt injection, policy, limits) and replayed them. It repaired two
+differences, each with a test: a braced special parameter is listed without its braces,
+and a NUL in the root is reported ahead of a missing parent. When the parent and the
+root both fail to resolve for other reasons, which error Node reports depends on timing;
+Rust reports the parent's.
+
+## Gates
+
+On Linux, after merging `origin/feat/rust-port`: `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass,
+the last with Node 26.15.0 first on `PATH` (under Node 22 some `sb-replay` and
+`sb-records` tests fail).
 
 ## Waiting
 

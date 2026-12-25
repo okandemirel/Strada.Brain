@@ -14,7 +14,7 @@ use sb_security::security::rate_limiter::{
     RateLimitConfig, RateLimitOptions, RateLimitOverrideSource, RateLimitPatch,
     RateLimitSettingField, RateLimiter, SpendLedgerReader, apply_stored_rate_limit_overrides,
 };
-use sb_values::common::cost_model::{CacheableTokenUsage, resolve_cost_rates};
+use sb_values::common::cost_model::{CacheableTokenUsage, estimate_cost_with_cache};
 
 /// Runs `body` at noon UTC on the first of March.
 fn march(body: impl Future<Output = ()> + 'static) {
@@ -311,10 +311,16 @@ fn keeps_the_running_daily_token_aggregate() {
     });
 }
 
-/// `estimateCost`, which only tests use.
+/// `estimateCost`: with no cached tokens the cache-aware estimate is the same sum.
 fn estimate_cost(input: f64, output: f64, provider: &str) -> f64 {
-    let rates = resolve_cost_rates(provider, None);
-    (input * rates.input + output * rates.output) / 1_000_000.0
+    let usage = CacheableTokenUsage {
+        input_tokens: input,
+        output_tokens: output,
+        cache_creation_input_tokens: None,
+        cache_read_input_tokens: None,
+        model: None,
+    };
+    estimate_cost_with_cache(&usage, provider)
 }
 
 #[test]

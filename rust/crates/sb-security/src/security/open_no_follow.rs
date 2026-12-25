@@ -12,6 +12,40 @@ use sb_rt::common::rename::FsError;
 
 use crate::Error;
 
+/// Test observer: the moment between the check of a path and its open.
+#[doc(hidden)]
+pub mod observers {
+    use std::cell::RefCell;
+
+    type Hook = Box<dyn FnOnce()>;
+
+    thread_local! {
+        static BEFORE_OPEN: RefCell<Option<Hook>> = const { RefCell::new(None) };
+        static WITHOUT_NOFOLLOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Runs `hook` once, right before the next open made on this thread.
+    pub fn before_next_open(hook: impl FnOnce() + 'static) {
+        BEFORE_OPEN.set(Some(Box::new(hook)));
+    }
+
+    /// Opens on this thread leave `O_NOFOLLOW` out, as on a platform without it.
+    pub fn set_without_nofollow(without: bool) {
+        WITHOUT_NOFOLLOW.set(without);
+    }
+
+    pub(super) fn nofollow() -> i32 {
+        if let Some(hook) = BEFORE_OPEN.take() {
+            hook();
+        }
+        if WITHOUT_NOFOLLOW.get() {
+            0
+        } else {
+            libc::O_NOFOLLOW
+        }
+    }
+}
+
 fn refused(full_path: &str) -> Error {
     Error::FollowRefusal {
         path: full_path.to_owned(),
@@ -62,7 +96,7 @@ pub async fn open_no_follow(
     let truncate = flags & libc::O_TRUNC != 0;
     let handle = ready(open(
         full_path,
-        (flags & !libc::O_TRUNC) | libc::O_NOFOLLOW,
+        (flags & !libc::O_TRUNC) | observers::nofollow(),
         mode.unwrap_or(0o666),
     ))
     .await?;

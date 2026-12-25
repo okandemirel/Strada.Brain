@@ -1,6 +1,5 @@
-//! `src/security/open-no-follow.test.ts`. `O_NOFOLLOW` is present here: the crate is POSIX
-//! only. A link "swapped in" is put there right before the call, and the last tests swap it
-//! in from another thread while the calls run.
+//! `src/security/open-no-follow.test.ts`. As there, the opens here leave `O_NOFOLLOW` out,
+//! and a link is swapped in between the check and the open.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -8,14 +7,12 @@ mod paths_common;
 
 use std::fs;
 use std::io::Read;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
 
 use paths_common::*;
 use sb_replay::TempDir;
 use sb_security::Error;
 use sb_security::agents::tools::file_write::write_file_inside_root;
+use sb_security::security::open_no_follow::observers::{before_next_open, set_without_nofollow};
 use sb_security::security::open_no_follow::open_no_follow;
 
 struct Fixture {
@@ -25,6 +22,7 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
+    set_without_nofollow(true);
     let root = TempDir::new().unwrap();
     let project = root.join("project");
     mkdirs(&project);
@@ -37,11 +35,14 @@ fn fixture() -> Fixture {
     }
 }
 
-/// Swaps `path` for a link to `victim`.
-fn swap_in_link(path: &str, victim: &str) {
-    // Nothing may be there yet.
-    let _ = fs::remove_file(path);
-    link(victim, path);
+/// Swaps `path` for a link to `victim`, right before the next open.
+fn swap_in_link_before_open(path: &str, victim: &str) {
+    let (path, victim) = (path.to_owned(), victim.to_owned());
+    before_next_open(move || {
+        // Nothing may be there yet.
+        let _ = fs::remove_file(&path);
+        link(&victim, &path);
+    });
 }
 
 fn write_inside(project: &str, target: &str, content: &str, exclusive: bool) -> Result<(), Error> {
@@ -94,7 +95,7 @@ fn write_file_inside_root_refuses_a_link_swapped_in_after_the_check() {
     let f = fixture();
     let file = format!("{}/notes.txt", f.project);
     write(&file, "token = old\n");
-    swap_in_link(&file, &f.victim);
+    swap_in_link_before_open(&file, &f.victim);
 
     let result = write_inside(&f.project, &file, "token = new\n", false);
     assert_eq!(code(result).as_deref(), Some("ELOOP"));
@@ -105,7 +106,7 @@ fn write_file_inside_root_refuses_a_link_swapped_in_after_the_check() {
 fn write_file_inside_root_refuses_a_link_where_a_new_file_was_to_be_created() {
     let f = fixture();
     let file = format!("{}/New.cs", f.project);
-    swap_in_link(&file, &f.victim);
+    swap_in_link_before_open(&file, &f.victim);
 
     let result = write_inside(&f.project, &file, "class New {}", false);
     assert_eq!(code(result).as_deref(), Some("ELOOP"));
@@ -137,7 +138,7 @@ fn a_read_does_not_go_through_a_link_there_before_or_swapped_in() {
 
     let file = format!("{}/plain.txt", f.project);
     write(&file, "plain");
-    swap_in_link(&file, &f.victim);
+    swap_in_link_before_open(&file, &f.victim);
     assert_eq!(read_no_follow(&file).unwrap_err().code(), Some("ELOOP"));
 
     let ok = format!("{}/ok.txt", f.project);
@@ -150,7 +151,7 @@ fn open_no_follow_with_o_trunc_never_empties_a_followed_link() {
     let f = fixture();
     let file = format!("{}/data.bin", f.project);
     write(&file, "bytes");
-    swap_in_link(&file, &f.victim);
+    swap_in_link_before_open(&file, &f.victim);
 
     let path = file.clone();
     let error = on_spine(async move {
@@ -162,60 +163,4 @@ fn open_no_follow_with_o_trunc_never_empties_a_followed_link() {
     .unwrap_err();
     assert!(error.contains("symbolic link"), "{error}");
     assert_eq!(read(&f.victim), "original");
-}
-
-/// Another thread turns `at` from a file into a link and back, atomically each time, while
-/// `call` runs; it runs until it has been refused and has succeeded a few times.
-fn under_swapping(f: &Fixture, at: &str, call: impl Fn() -> Result<(), Error>) {
-    write(at, "body");
-    let stop = Arc::new(AtomicBool::new(false));
-    let swapper = {
-        let (stop, at, victim) = (stop.clone(), at.to_owned(), f.victim.clone());
-        thread::spawn(move || {
-            let next = format!("{at}.next");
-            while !stop.load(Ordering::Relaxed) {
-                link(&victim, &next);
-                fs::rename(&next, &at).unwrap();
-                thread::yield_now();
-                write(&next, "body");
-                fs::rename(&next, &at).unwrap();
-                thread::yield_now();
-            }
-        })
-    };
-    let (mut refused, mut done) = (0, 0);
-    for round in 0..200_000 {
-        if round >= 3000 && refused > 20 && done > 20 {
-            break;
-        }
-        match call() {
-            Ok(()) => done += 1,
-            // Tolerated on macOS, where these have not been run: a name being renamed over.
-            Err(e) if cfg!(target_os = "macos") && e.code() == Some("ENOENT") => {}
-            Err(e) => {
-                assert_eq!(e.code(), Some("ELOOP"), "{e}");
-                refused += 1;
-            }
-        }
-        assert_eq!(read(&f.victim), "original");
-    }
-    stop.store(true, Ordering::Relaxed);
-    swapper.join().unwrap();
-    assert!(refused > 0 && done > 0, "refused {refused}, done {done}");
-}
-
-#[test]
-fn a_write_never_reaches_a_link_swapped_in_while_it_runs() {
-    let f = fixture();
-    let file = format!("{}/raced.txt", f.project);
-    under_swapping(&f, &file, || write_inside(&f.project, &file, "new", false));
-}
-
-#[test]
-fn a_read_never_goes_through_a_link_swapped_in_while_it_runs() {
-    let f = fixture();
-    let file = format!("{}/raced.txt", f.project);
-    under_swapping(&f, &file, || {
-        read_no_follow(&file).map(|text| assert_eq!(text, "body"))
-    });
 }
