@@ -1,0 +1,92 @@
+# W3-PRV5: every `it` of the unit's test files and the Rust test that carries it.
+# title<TAB>binary::function
+
+# src/agents/providers/dynamic-profile-persistence.test.ts
+persists accumulators across store instances (survives restart)	w3_prv5_ported_test::persists_accumulators_across_store_instances_survives_restart
+a full-state save replaces prior rows (no stale accumulation)	w3_prv5_ported_test::a_full_state_save_replaces_prior_rows_no_stale_accumulation
+loads empty on a fresh database	w3_prv5_ported_test::loads_empty_on_a_fresh_database
+carries observationCount across a restart through SQLite	w3_prv5_ported_test::carries_observation_count_across_a_restart_through_sqlite
+upgrades a database created before the observations column existed	w3_prv5_ported_test::upgrades_a_database_created_before_the_observations_column_existed
+
+# src/agents/providers/model-intelligence.test.ts
+has all 25 default model entries	w3_prv5_ported_test::has_all_25_default_model_entries
+every entry has valid contextWindow > 0 and maxOutputTokens > 0	w3_prv5_ported_test::every_entry_has_valid_context_window_and_max_output_tokens
+each entry has the expected provider name	w3_prv5_ported_test::each_entry_has_the_expected_provider_name
+ModelInfo from HARDCODED_MODELS has all required fields	w3_prv5_ported_test::model_info_from_hardcoded_models_has_all_required_fields
+RefreshResult has expected shape	w3_prv5_ported_test::refresh_result_has_expected_shape
+initialize creates DB tables without error	w3_prv5_ported_test::initialize_creates_db_tables_without_error
+getModelInfo returns undefined for unknown model	w3_prv5_ported_test::get_model_info_returns_undefined_for_unknown_model
+getModelInfo returns hardcoded fallback for known models	w3_prv5_ported_test::get_model_info_returns_hardcoded_fallback_for_known_models
+getModelInfo resolves slash-prefixed preset ids via prefix-stripped catalog key	w3_prv5_ported_test::get_model_info_resolves_slash_prefixed_preset_ids_via_prefix_stripped_catalog_key
+getModelInfo resolves multi-segment slash-prefixed ids via last-segment key	w3_prv5_ported_test::get_model_info_resolves_multi_segment_slash_prefixed_ids_via_last_segment_key
+getProviderModels returns correct models for claude after initialize	w3_prv5_ported_test::get_provider_models_returns_correct_models_for_claude_after_initialize
+getProviderModels returns empty array for unknown provider	w3_prv5_ported_test::get_provider_models_returns_empty_array_for_unknown_provider
+isStale returns true before any refresh	w3_prv5_ported_test::is_stale_returns_true_before_any_refresh
+refresh handles fetch failure gracefully	w3_prv5_ported_test::refresh_handles_fetch_failure_gracefully
+refresh returns hardcoded fallback when all fetches fail	w3_prv5_ported_test::refresh_returns_hardcoded_fallback_when_all_fetches_fail
+shutdown can be called multiple times safely	w3_prv5_ported_test::shutdown_can_be_called_multiple_times_safely
+refresh integrates LiteLLM data when fetch succeeds	w3_prv5_ported_test::refresh_integrates_litellm_data_when_fetch_succeeds
+refresh integrates models.dev data when LiteLLM fails	w3_prv5_ported_test::refresh_integrates_models_dev_data_when_litellm_fails
+LiteLLM data fills a model the static catalog does not declare	w3_prv5_ported_test::litellm_data_fills_a_model_the_static_catalog_does_not_declare
+context window values are reasonable for all known models	w3_prv5_ported_test::context_window_values_are_reasonable_for_all_known_models
+provider filtering works correctly across multiple providers	w3_prv5_ported_test::provider_filtering_works_correctly_across_multiple_providers
+handles LiteLLM returning non-object JSON gracefully	w3_prv5_ported_test::handles_litellm_returning_non_object_json_gracefully
+ignores a models.dev feed that is not keyed by provider	w3_prv5_ported_test::ignores_a_models_dev_feed_that_is_not_keyed_by_provider
+reports HTTP errors with status code	w3_prv5_ported_test::reports_http_errors_with_status_code
+size property returns model count	w3_prv5_ported_test::size_property_returns_model_count
+extracts official provider signals from configured official sources	w3_prv5_ported_test::extracts_official_provider_signals_from_configured_official_sources
+persists official provider snapshots across initialize calls	w3_prv5_ported_test::persists_official_provider_snapshots_across_initialize_calls
+deferred initialize refreshes official snapshots even when model cache is fresh	w3_prv5_ported_test::deferred_initialize_refreshes_official_snapshots_even_when_model_cache_is_fresh
+reports provider catalog health with snapshot age and staleness	w3_prv5_ported_test::reports_provider_catalog_health_with_snapshot_age_and_staleness
+no deprecated opencode ids remain in HARDCODED_MODELS or PROVIDER_MODEL_OPTIONS	w3_prv5_ported_test::no_deprecated_opencode_ids_remain_in_hardcoded_models_or_provider_model_options
+skips an unparseable provider-snapshot row and still loads the rest	w3_prv5_ported_test::skips_an_unparseable_provider_snapshot_row_and_still_loads_the_rest
+clears stale official snapshots when a later successful refresh yields no relevant signals	w3_prv5_ported_test::clears_stale_official_snapshots_when_a_later_successful_refresh_yields_no_relevant_signals
+another provider's row never changes a model the static catalog declares	w3_prv5_ported_test::another_providers_row_never_changes_a_model_the_static_catalog_declares
+the declaring provider's price wins over the hand-written one, also after a restart	w3_prv5_ported_test::the_declaring_providers_price_wins_over_the_hand_written_one_also_after_a_restart
+models.dev is believed before LiteLLM, and a listed model without a price has an unknown price	w3_prv5_ported_test::models_dev_is_believed_before_litellm_and_a_listed_model_without_a_price_has_an_unknown_price
+a feed that is down keeps the facts it last stated	w3_prv5_ported_test::a_feed_that_is_down_keeps_the_facts_it_last_stated
+a cache written by an older build cannot override the static catalog either	w3_prv5_ported_test::a_cache_written_by_an_older_build_cannot_override_the_static_catalog_either
+files LiteLLM rows under Strada's provider names	w3_prv5_ported_test::files_litellm_rows_under_stradas_provider_names
+keeps LiteLLM's non-chat models out of a provider's list	w3_prv5_ported_test::keeps_litellms_non_chat_models_out_of_a_providers_list
+gives a shared model id to its maker's row, whichever the feed lists first	w3_prv5_ported_test::gives_a_shared_model_id_to_its_makers_row_whichever_the_feed_lists_first
+skips malformed LiteLLM rows instead of casting them in	w3_prv5_ported_test::skips_malformed_litellm_rows_instead_of_casting_them_in
+parses models.dev as provider -> models, never as provider-named models	w3_prv5_ported_test::parses_models_dev_as_provider_models_never_as_provider_named_models
+reads no price, or 0 for a model that is not free by rule, as unknown — also after a restart	w3_prv5_ported_test::reads_no_price_or_0_for_a_model_that_is_not_free_by_rule_as_unknown_also_after_a_restart
+
+# src/agents/providers/provider-knowledge.test.ts
+formats token counts in K notation	w3_prv5_ported_test::formats_token_counts_in_k_notation
+derives feature tags from provider capabilities and live model intelligence	w3_prv5_ported_test::derives_feature_tags_from_provider_capabilities_and_live_model_intelligence
+builds generic strengths, limitations, and hints without provider-specific tables	w3_prv5_ported_test::builds_generic_strengths_limitations_and_hints_without_provider_specific_tables
+derives workload scores from generic capabilities	w3_prv5_ported_test::derives_workload_scores_from_generic_capabilities
+renders a provider intelligence block from runtime snapshots	w3_prv5_ported_test::renders_a_provider_intelligence_block_from_runtime_snapshots
+pins workload scores for known provider "${provider}"	w3_prv5_ported_test::pins_workload_scores_for_known_provider
+pins pure feature-flag scores for an unknown provider	w3_prv5_ported_test::pins_pure_feature_flag_scores_for_an_unknown_provider
+keeps every workload score within [0, 1]	w3_prv5_ported_test::keeps_every_workload_score_within_0_1
+uses the behavioral composite for known providers on mapped workloads	w3_prv5_ported_test::uses_the_behavioral_composite_for_known_providers_on_mapped_workloads
+keeps the feature-flag score for known providers on unmapped workloads	w3_prv5_ported_test::keeps_the_feature_flag_score_for_known_providers_on_unmapped_workloads
+uses pure feature-flag scores for unknown providers	w3_prv5_ported_test::uses_pure_feature_flag_scores_for_unknown_providers
+uses live context windows when available	w3_prv5_ported_test::uses_live_context_windows_when_available
+falls back to balanced defaults without external metadata	w3_prv5_ported_test::falls_back_to_balanced_defaults_without_external_metadata
+
+# src/agents/providers/provider-model-catalog-store.test.ts
+round-trips a snapshot via save() then load()	w3_prv5_ported_test::round_trips_a_snapshot_via_save_then_load
+creates the parent directory when saving to a missing dir	w3_prv5_ported_test::creates_the_parent_directory_when_saving_to_a_missing_dir
+returns null when the file is missing (without throwing)	w3_prv5_ported_test::returns_null_when_the_file_is_missing_without_throwing
+returns null when the file is corrupt/unparseable (without throwing)	w3_prv5_ported_test::returns_null_when_the_file_is_corrupt_unparseable_without_throwing
+
+# src/agents/providers/provider-model-catalog.test.ts
+reads one seat's list again when asked for that seat, however fresh it is	w3_prv5_ported_test::reads_one_seats_list_again_when_asked_for_that_seat_however_fresh_it_is
+refresh() populates the cache and getProviderModels returns loaded models	w3_prv5_ported_test::refresh_populates_the_cache_and_get_provider_models_returns_loaded_models
+isStale reflects the TTL window against the injected clock	w3_prv5_ported_test::is_stale_reflects_the_ttl_window_against_the_injected_clock
+refresh() captures a loader rejection in errors without throwing	w3_prv5_ported_test::refresh_captures_a_loader_rejection_in_errors_without_throwing
+refresh() persists the current snapshot via persist.save()	w3_prv5_ported_test::refresh_persists_the_current_snapshot_via_persist_save
+seeds the cache from persist.load() so reads are warm before any refresh	w3_prv5_ported_test::seeds_the_cache_from_persist_load_so_reads_are_warm_before_any_refresh
+ticks call refresh() and the timer is unref'd; stop clears it	w3_prv5_ported_test::ticks_call_refresh_and_the_timer_is_unrefd_stop_clears_it
+skips a tick when a refresh is still in flight (no overlap)	w3_prv5_ported_test::skips_a_tick_when_a_refresh_is_still_in_flight_no_overlap
+
+# src/agents/providers/provider-source-registry.test.ts
+ships the registry file beside the module	w3_prv5_ported_test::ships_the_registry_file_beside_the_module
+loads the registry when cwd is NOT the repo root	w3_prv5_ported_test::loads_the_registry_when_cwd_is_not_the_repo_root
+treats the legacy repo-relative default as 'use the shipped file'	w3_prv5_ported_test::treats_the_legacy_repo_relative_default_as_use_the_shipped_file
+still honors an explicit path relative to cwd	w3_prv5_ported_test::still_honors_an_explicit_path_relative_to_cwd
+extracts MiniMax model ids and feature lines from official source text	w3_prv5_ported_test::extracts_minimax_model_ids_and_feature_lines_from_official_source_text

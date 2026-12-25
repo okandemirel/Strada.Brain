@@ -1583,7 +1583,9 @@ async fn run_case(
 pub fn run_fixture(name: &str) {
     // The log is the process's: one fixture at a time.
     static SERIAL: Mutex<()> = Mutex::new(());
-    let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     logger();
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-providers/W3-PRV5")
