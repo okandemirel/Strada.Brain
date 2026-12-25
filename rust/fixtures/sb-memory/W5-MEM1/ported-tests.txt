@@ -94,12 +94,12 @@ should contain indexes	agentdb_sqlite_test::should_contain_indexes
 should convert a memory entry to VectorEntry format	agentdb_vector_test::should_convert_a_memory_entry_to_vector_entry_format
 should use 'memory' as filePath when chatId is not provided	agentdb_vector_test::should_use_memory_as_file_path_when_chat_id_is_not_provided
 should set chunk kind to 'class' and language to 'typescript'	agentdb_vector_test::should_set_chunk_kind_to_class_and_language_to_typescript
-should use hash-based fallback when no provider is configured	left (W5-18): calls generateEmbedding, which is left out, and nothing live
-should use embedding provider when available	left (W5-18): calls generateEmbedding, which is left out, and nothing live
-should fall back to hash when provider fails	left (W5-18): calls generateEmbedding, which is left out, and nothing live
-should produce all-positive components from hash fallback	left (W5-18): calls generateEmbedding, which is left out, and nothing live
-should produce different embeddings for different texts	left (W5-18): calls generateEmbedding, which is left out, and nothing live
-should handle empty text	left (W5-18): calls generateEmbedding, which is left out, and nothing live
+should use hash-based fallback when no provider is configured	agentdb_vector_test::should_use_hash_based_fallback_when_no_provider_is_configured	(on embedWithProvenance, which generateEmbedding hands the text to)
+should use embedding provider when available	agentdb_vector_test::should_use_embedding_provider_when_available	(on embedWithProvenance, which generateEmbedding hands the text to)
+should fall back to hash when provider fails	agentdb_vector_test::should_fall_back_to_hash_when_provider_fails	(on embedWithProvenance, which generateEmbedding hands the text to)
+should produce all-positive components from hash fallback	agentdb_vector_test::should_produce_all_positive_components_from_hash_fallback	(on embedWithProvenance, which generateEmbedding hands the text to)
+should produce different embeddings for different texts	agentdb_vector_test::should_produce_different_embeddings_for_different_texts	(on embedWithProvenance, which generateEmbedding hands the text to)
+should handle empty text	agentdb_vector_test::should_handle_empty_text	(on embedWithProvenance, which generateEmbedding hands the text to)
 should return true for all-positive low-variance embeddings	agentdb_vector_test::should_return_true_for_all_positive_low_variance_embeddings
 should return false for embeddings with negative components	agentdb_vector_test::should_return_false_for_embeddings_with_negative_components
 should return false for all-positive high-variance embeddings	agentdb_vector_test::should_return_false_for_all_positive_high_variance_embeddings

@@ -11,7 +11,9 @@ use sb_rt::start;
 
 use super::ownership::has_semantic_vector;
 use super::{ConsolidationError, MemoryConsolidationEngine, OwnedRow, ownership_key};
-use crate::memory::unified::agentdb_sqlite::{blob_of, buffer_to_embedding};
+use crate::memory::unified::agentdb_sqlite::{
+    embedding_of, has_tier, numeric, provenance_of, same_provenance,
+};
 use crate::memory::unified::agentdb_vector::is_hash_based_embedding;
 use crate::memory::unified::consolidation_types::{HistogramMerge, MemoryCluster};
 
@@ -21,16 +23,6 @@ pub(super) const ALL_TIERS: [MemoryTier; 3] = [
     MemoryTier::Ephemeral,
     MemoryTier::Persistent,
 ];
-
-/// A value as `Math.max` and `>=` read it.
-fn numeric(value: &Value) -> f64 {
-    match value {
-        Value::Number(n) => *n,
-        Value::String(s) => sb_js::number::to_number(&s.to_string_lossy()),
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        _ => f64::NAN,
-    }
-}
 
 impl MemoryConsolidationEngine {
     fn is_exempt(&self, entry: &UnifiedMemoryEntry) -> bool {
@@ -93,11 +85,11 @@ impl MemoryConsolidationEngine {
             .into_iter()
             .filter(|entry| {
                 let e = entry.borrow();
-                e.state.tier == tier
+                has_tier(&e, &tier)
                     && !self.is_exempt(&e)
                     && !too_young_or_deep(&e)
                     && !consolidated.contains(&e.base.id)
-                    && has_semantic_vector(e.state.embedding_provenance.as_deref())
+                    && has_semantic_vector(provenance_of(&e).as_ref())
             })
             .collect();
 
@@ -117,7 +109,7 @@ impl MemoryConsolidationEngine {
 
             // A cluster covers one owner: another owner's neighbour is skipped, not visited.
             let seed_ownership = ownership_key(&OwnedRow::from(&*entry.borrow()));
-            let seed_provenance = entry.borrow().state.embedding_provenance.clone();
+            let seed_provenance = provenance_of(&entry.borrow());
 
             let mut members = vec![id.clone()];
             let mut total_similarity = 0.0;
@@ -135,8 +127,8 @@ impl MemoryConsolidationEngine {
                 };
                 let other = other.borrow();
                 // Scores compare only within one embedder's space.
-                if other.state.embedding_provenance != seed_provenance
-                    || other.state.tier != tier
+                if !same_provenance(provenance_of(&other).as_ref(), seed_provenance.as_ref())
+                    || !has_tier(&other, &tier)
                     || ownership_key(&OwnedRow::from(&*other)) != seed_ownership
                     || self.is_exempt(&other)
                     || too_young_or_deep(&other)
@@ -209,8 +201,7 @@ impl MemoryConsolidationEngine {
                 .is_some_and(|p| *p == HISTOGRAM_PROVENANCE));
         }
         // A row from before provenance: classified by shape, as on load.
-        Ok(blob_of(row.get("embedding"))
-            .is_some_and(|bytes| is_hash_based_embedding(&buffer_to_embedding(&bytes))))
+        Ok(embedding_of(row.get("embedding")).is_some_and(|e| is_hash_based_embedding(&e)))
     }
 
     /// Completed merges decided on histogram similarity, newest first. Read-only.

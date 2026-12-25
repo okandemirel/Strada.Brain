@@ -368,6 +368,48 @@ fn enters(config: &UnifiedMemoryConfig, r: &ProvenancedEmbedding) -> bool {
     can_enter_index(config, Some(&r.embedding), Some(&r.provenance))
 }
 
+// The six cases of `generateEmbedding`, on the function it hands the text to.
+
+#[test]
+fn should_use_hash_based_fallback_when_no_provider_is_configured() {
+    let embedding = embed(&config(8.0), "hello world").embedding;
+    assert_eq!(embedding.len(), 8);
+    let magnitude = embedding.iter().fold(0.0, |a, b| a + b * b).sqrt();
+    assert!((magnitude - 1.0).abs() < 0.005);
+}
+
+#[test]
+fn should_use_embedding_provider_when_available() {
+    let (provide, asked) = provider(&[0.1, 0.2, 0.3, 0.4]);
+    let embedding = embed(&with_provider(4.0, provide, None), "hello").embedding;
+    assert_eq!(*asked.borrow(), ["hello"]);
+    assert_eq!(embedding, [0.1, 0.2, 0.3, 0.4]);
+}
+
+#[test]
+fn should_fall_back_to_hash_when_provider_fails() {
+    let embedding = embed(&with_provider(4.0, failing(), None), "hello").embedding;
+    assert_eq!(embedding, hash_of(4.0, "hello"));
+    assert!(embedding.len() == 4 && embedding.iter().all(|v| v.is_finite()));
+}
+
+#[test]
+fn should_produce_all_positive_components_from_hash_fallback() {
+    let embedding = embed(&config(16.0), "test string with some length").embedding;
+    assert!(embedding.iter().all(|v| *v >= 0.0));
+}
+
+#[test]
+fn should_produce_different_embeddings_for_different_texts() {
+    let c = config(16.0);
+    assert_ne!(embed(&c, "hello").embedding, embed(&c, "world").embedding);
+}
+
+#[test]
+fn should_handle_empty_text() {
+    assert_eq!(embed(&config(4.0), "").embedding, [0.0; 4]);
+}
+
 #[test]
 fn stamps_provider_vectors_with_the_provider_id() {
     let (provide, _) = provider(&[0.1, -0.2, 0.3, 0.4]);

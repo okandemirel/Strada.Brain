@@ -210,8 +210,10 @@ fn should_set_sqlite_init_failed_when_both_file_and_memory_fail() {
 
 #[test]
 fn should_close_the_database_and_clear_statements() {
-    let (ctx, _) = opened();
+    let (ctx, handle) = opened();
     close_sqlite(&ctx);
+    let closed = ctx.db.with(&handle, |c| sb_sqlite::exec(c, "SELECT 1"));
+    assert!(closed.is_err());
     assert!(ctx.connection().is_none());
     assert!(ctx.sqlite_statements.borrow().is_empty());
 }

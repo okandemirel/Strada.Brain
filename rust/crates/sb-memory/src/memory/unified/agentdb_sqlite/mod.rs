@@ -19,6 +19,10 @@ pub use row::{
     EntryRow, RowError, blob_of, buffer_to_embedding, default_provenance, embedding_to_buffer,
     entry_from_row, entry_row,
 };
+pub(crate) use row::{
+    embedding_of, has_tier, importance_score, kept, numeric, provenance_of, restored_entry,
+    same_provenance, truthy,
+};
 
 pub const MEMORY_SCHEMA_SQL: &str = include_str!("schema.sql");
 
@@ -360,7 +364,9 @@ pub fn persist_decayed_entries(ctx: &AgentDbSqliteContext, entry_ids: &[String])
             let at = entry.state.decayed_at?;
             Some([
                 Value::from(id.as_str()),
-                Value::Number(entry.state.importance_score),
+                kept(&entry, "importanceScore")
+                    .cloned()
+                    .unwrap_or(Value::Number(entry.state.importance_score)),
                 Value::Number(at),
             ])
         })

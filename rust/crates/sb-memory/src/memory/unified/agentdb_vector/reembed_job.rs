@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use sb_contracts::memory::unified::unified_memory_interface::UnifiedMemoryConfig;
+use sb_contracts::memory::unified::unified_memory_interface::{
+    UnifiedMemoryConfig, UnifiedMemoryEntry,
+};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -12,7 +14,7 @@ use sb_rt::{sleep, start};
 use super::index_store::{AgentDbVectorContext, MemoryVectorStore, vector_entry_of};
 use super::{ReEmbedReason, needs_re_embedding, provider_provenance};
 use crate::memory::unified::agentdb_sqlite::{
-    EntryMap, EntryRef, EntryRow, entry_row, run_upsert, thrown, transaction,
+    EntryMap, EntryRef, EntryRow, entry_row, kept, run_upsert, thrown, transaction,
 };
 
 /// Rows per provider call when the provider takes arrays.
@@ -67,12 +69,21 @@ pub fn count_entries_needing_re_embedding(config: &UnifiedMemoryConfig, entries:
     entries
         .values()
         .iter()
-        .filter(|e| reason(config, e).is_some())
+        .filter(|e| re_embed_reason(config, &e.borrow()).is_some())
         .count() as f64
 }
 
-fn reason(config: &UnifiedMemoryConfig, entry: &EntryRef) -> Option<ReEmbedReason> {
-    let entry = entry.borrow();
+/// [`needs_re_embedding`] of an entry.
+pub fn re_embed_reason(
+    config: &UnifiedMemoryConfig,
+    entry: &UnifiedMemoryEntry,
+) -> Option<ReEmbedReason> {
+    // `entry.embeddingProvenance ?? inferred`: a stored `null` is inferred like none.
+    if kept(entry, "embeddingProvenance").is_some_and(|raw| *raw != Value::Null)
+        && entry.base.embedding.as_ref().is_some_and(|e| !e.is_empty())
+    {
+        return Some(ReEmbedReason::Foreign);
+    }
     needs_re_embedding(
         config,
         entry.base.embedding.as_deref(),
@@ -245,7 +256,7 @@ async fn upsert_live(
         .into_iter()
         .map(|item| vector_entry_of(&item.row.entry.borrow(), item.embedding))
         .collect();
-    store.upsert(vectors).await
+    start(store.upsert(vectors)).await
 }
 
 /// `(key) => Promise<boolean>`.
@@ -359,7 +370,7 @@ pub async fn re_embed_hash_entries(
 
         let mut to_embed = Vec::new();
         for entry in all.get(from..to.max(from)).unwrap_or_default() {
-            let Some(why) = reason(ctx.config(), entry) else {
+            let Some(why) = re_embed_reason(ctx.config(), &entry.borrow()) else {
                 result.skipped += 1.0;
                 continue;
             };

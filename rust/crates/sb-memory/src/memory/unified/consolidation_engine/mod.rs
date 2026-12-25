@@ -19,7 +19,7 @@ use sb_log::Level;
 use sb_rt::memory::unified::hnsw_write_mutex::HnswWriteMutex;
 use sb_sqlite::{Db, DbError, Handle};
 
-use super::agentdb_sqlite::{SharedEntries, thrown};
+use super::agentdb_sqlite::{RowError, SharedEntries, thrown};
 use super::agentdb_vector::MemoryVectorStore;
 use super::consolidation_types::ConsolidationConfig;
 use super::kind_name;
@@ -68,6 +68,15 @@ impl From<AppError> for ConsolidationError {
 impl From<DbError> for ConsolidationError {
     fn from(error: DbError) -> Self {
         Self::Db(error)
+    }
+}
+
+impl From<RowError> for ConsolidationError {
+    fn from(error: RowError) -> Self {
+        match error {
+            RowError::Json(error) => Self::Js(error),
+            RowError::NullValue => Self::Type(error.to_string()),
+        }
     }
 }
 

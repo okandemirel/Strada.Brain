@@ -2,11 +2,13 @@
 
 use std::rc::Rc;
 
+use sb_contracts::memory::unified::unified_memory_interface::UnifiedMemoryEntry;
 use sb_js::json::{Object, Value};
 use sb_log::Level;
 use sb_rt::{AbortSignal, start};
 
 use super::{ConsolidationError, MemoryConsolidationEngine};
+use crate::memory::unified::agentdb_sqlite::kept;
 use crate::memory::unified::consolidation_types::{
     ConsolidationPreview, ConsolidationResult, CycleStatus,
 };
@@ -118,15 +120,17 @@ impl MemoryConsolidationEngine {
             0.0
         } else {
             let entries = self.entries.borrow();
-            let sum = clusters.iter().fold(0.0, |sum, cluster| {
-                let chars = cluster.member_ids.iter().fold(0.0, |s, id| {
-                    let length = entries
-                        .get(id)
-                        .map_or(0, |e| e.borrow().base.content.units().len());
-                    s + length as f64
-                });
-                sum + (chars / 4000.0) * 0.001
-            });
+            let mut sum = 0.0;
+            for cluster in &clusters {
+                let mut chars = 0.0;
+                for id in &cluster.member_ids {
+                    chars += match entries.get(id) {
+                        Some(entry) => content_length(&entry.borrow())?,
+                        None => 0.0,
+                    };
+                }
+                sum += (chars / 4000.0) * 0.001;
+            }
             sum / clusters.len() as f64
         };
 
@@ -137,4 +141,23 @@ impl MemoryConsolidationEngine {
             total_estimated_cost: total,
         })
     }
+}
+
+/// `entry.content.length ?? 0`
+fn content_length(entry: &UnifiedMemoryEntry) -> Result<f64, ConsolidationError> {
+    Ok(match kept(entry, "content") {
+        None => entry.base.content.units().len() as f64,
+        Some(raw @ (Value::Undefined | Value::Null)) => {
+            return Err(ConsolidationError::Type(format!(
+                "Cannot read properties of {} (reading 'length')",
+                if *raw == Value::Null {
+                    "null"
+                } else {
+                    "undefined"
+                }
+            )));
+        }
+        Some(Value::Array(items)) => items.len() as f64,
+        Some(_) => 0.0,
+    })
 }

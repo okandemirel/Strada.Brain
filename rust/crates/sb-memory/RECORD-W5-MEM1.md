@@ -9,14 +9,14 @@ Crate `sb-memory` (new). Node 26.15.0 for every recording.
 | TypeScript (lines) | Rust, under `src/memory/` (lines) |
 |---|---|
 | `text-index.ts` (200) | `text_index.rs` (281) |
-| `retrieval-filters.ts` (277) | `retrieval_filters.rs` (337) |
-| `unified/agentdb-sqlite.ts` (574) | `unified/agentdb_sqlite/` (mod 461, row 352, entry_map 87, schema.sql 38) |
+| `retrieval-filters.ts` (277) | `retrieval_filters.rs` (397) |
+| `unified/agentdb-sqlite.ts` (574) | `unified/agentdb_sqlite/` (mod 467, row 509, entry_map 87, schema.sql 38) |
 | `unified/agentdb-time.ts` (26) | `unified/agentdb_time.rs` (33) |
-| `unified/agentdb-vector.ts` (857) | `unified/agentdb_vector/` (provenance 78, embedder 89, index_store 472, reembed_job 488, mod 23) |
+| `unified/agentdb-vector.ts` (857) | `unified/agentdb_vector/` (provenance 78, embedder 89, index_store 513, reembed_job 499, mod 23) |
 | `unified/consolidation-types.ts` (137) | `unified/consolidation_types.rs` (107) |
-| `unified/consolidation-engine.ts` (1157) | `unified/consolidation_engine/` (mod 190, ownership 103, cluster_planner 289, merge_executor 666, repository 172, cycle_runner 140) |
-| `unified/user-profile-store.ts` (451) | `unified/user_profile_store.rs` (562) |
-| `unified/task-execution-store.ts` (134) | `unified/task_execution_store.rs` (188) |
+| `unified/consolidation-engine.ts` (1157) | `unified/consolidation_engine/` (mod 199, ownership 151, cluster_planner 280, merge_executor 621, repository 172, cycle_runner 163) |
+| `unified/user-profile-store.ts` (451) | `unified/user_profile_store.rs` (566) |
+| `unified/task-execution-store.ts` (134) | `unified/task_execution_store.rs` (190) |
 
 Also `unified/ids.rs` (random ids, `Math.random`/`randomUUID`) and `unified/store_error.rs`.
 
@@ -49,13 +49,13 @@ Every `async` function of the originals, in the original's order. A line number 
 
 | Function | TS awaits | Rust |
 |---|---|---|
-| `resolveAutonomousModeWithDefault` | setAutonomousMode (69), returned `isAutonomousMode` | the same two |
+| `resolveAutonomousModeWithDefault` | setAutonomousMode (69), returned `isAutonomousMode` | the same two; the returned promise takes its two extra microtasks |
 | `setAutonomousMode` | none | `fn`, ready value |
 | `isAutonomousMode` | setAutonomousMode (381), expired case only | one, same case |
 | `loadEntriesWithoutHnsw` | none | none |
 | `embedWithProvenance` | provider (200) | one |
-| `openAgentDbHnswStore` | createHNSWVectorStore (287) | one |
-| `rebuildHnswIndex` | mutex reset (382), create (385), load (394), mutex upsert (422), embed (428), mutex upsert (441) | 314, 323, 332, `upsert_locked`, 455, `upsert_locked` of `index_store.rs`, same order |
+| `openAgentDbHnswStore` | createHNSWVectorStore (287), returned createHNSWVectorStore after the removal | the same two; the returned promise as above |
+| `rebuildHnswIndex` | mutex reset (382), create (385), load (394), mutex upsert (422), embed (428), mutex upsert (441) | the same six, same order (`rebuild_hnsw_index`, `rebuild_one`, `upsert_locked`) |
 | `embedRows` / `embedOneByOne` | single (601), batch (620), one-by-one (616, 630) | single, batch, one call for both one-by-one paths |
 | `reEmbedHashEntries` | hasMarker (692), pause (709), embedRows (733), mutex upsert (788, 793), setMarker (835) | the same five, same order |
 | `findClusters` | search (480) | one per seed |
@@ -70,7 +70,7 @@ Every `async` function of the originals, in the original's order. A line number 
 ## Proof
 
 - Test counterparts: `rust/fixtures/sb-memory/W5-MEM1/ported-tests.txt` lists all 200 cases of the
-  seven files: 186 ported, 14 left with their reason.
+  seven files: 192 ported, 8 left with their reason.
 - Recorded worlds: `fixtures/sb-memory/W5-MEM1/record.ts` runs scripted worlds on the original
   (consolidation timelines on a pinned clock with every collaborator call, log line, event, table and
   index state in order; re-embed passes; index rebuilds; store operation sequences; `memory.db` files written by
@@ -78,6 +78,17 @@ Every `async` function of the originals, in the original's order. A line number 
   `tests/replay.rs` runs the same worlds on the port: `cases.json` (386) equal.
 - Held out: `heldout.json` (386) is the same script with `SB_SEED=7041`, recorded after the port was
   written: equal.
+- Checked: `odd.ts` stores rows whose members have another JSON type or a lone surrogate and takes
+  them through load, filters, ownership, persist, decay, consolidation and undo; runs two calls at
+  once with a change of rows or schema between their microtasks; and counts the microtasks of every
+  async function. `odd.json` (199) equal. It does not count `openAgentDbHnswStore`, whose store
+  opens files.
+- Members a typed field cannot hold stay in `base.read_from`; filters, ownership and consolidation
+  ask there first.
+- Known differences, all for stored values no writer makes: a filter on `tags` stored as a number or
+  an object matches nothing where the original throws; `summarizeWithLLM` gets `""` for a content
+  that is no text; an id list in `consolidation_log` that nests an array restores under the
+  inner id; the vector entry's `filePath` is well-formed text.
 - Not replayed: a re-embed pause above zero (the recording's clock does not move, the replay's
   does; `tests/agentdb_vector_test.rs` covers the pause).
 

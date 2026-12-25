@@ -9,6 +9,8 @@ use sb_contracts::memory::unified::unified_memory_interface::{
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
+use crate::memory::unified::agentdb_sqlite::{numeric, truthy};
+
 /// The chatId `storeEntry` assigns when a caller passes none.
 pub const UNSCOPED_CHAT_ID: &str = "default";
 
@@ -33,6 +35,39 @@ pub struct FilterableEntry {
     pub importance_score: Option<f64>,
     pub expires_at: Option<f64>,
     pub metadata: Object,
+    /// Stored members the fields above do not hold, under the names they have in the original
+    /// (`UnifiedMemoryEntry::base.read_from`). One that is here counts and not its field.
+    pub kept: Object,
+}
+
+impl FilterableEntry {
+    /// `entry[name] === wanted`.
+    fn is(&self, name: &str, field: Option<&String>, wanted: &str) -> bool {
+        self.kept.get(name).is_none() && field.is_some_and(|value| value == wanted)
+    }
+
+    /// `list.includes(entry[name])`.
+    fn is_in(&self, name: &str, field: Option<&str>, list: &[String]) -> bool {
+        self.kept.get(name).is_none()
+            && field.is_some_and(|value| list.iter().any(|item| item == value))
+    }
+
+    /// `entry[name]` as a comparison with a number reads it; `None` is `undefined`.
+    fn number(&self, name: &str, field: Option<f64>) -> Option<f64> {
+        self.kept.get(name).map(numeric).or(field)
+    }
+
+    /// `entry.tags.includes(tag)`: a stored text has the tag when it holds it anywhere.
+    fn has_tag(&self, tag: &JsString) -> bool {
+        match self.kept.get("tags") {
+            None => self.tags.contains(tag),
+            Some(Value::Array(items)) => items.iter().any(|item| item.as_str() == Some(tag)),
+            Some(Value::String(text)) => {
+                tag.is_empty() || text.units().windows(tag.len()).any(|w| w == tag.units())
+            }
+            Some(_) => false,
+        }
+    }
 }
 
 impl From<&MemoryEntry> for FilterableEntry {
@@ -54,6 +89,7 @@ impl From<&MemoryEntry> for FilterableEntry {
             importance_score: state.map(|s| s.importance_score),
             expires_at: state.and_then(|s| s.expires_at),
             metadata: base.metadata.clone(),
+            kept: Object::new(),
         }
     }
 }
@@ -76,6 +112,7 @@ impl From<&UnifiedMemoryEntry> for FilterableEntry {
             importance_score: Some(state.importance_score),
             expires_at: state.expires_at,
             metadata: base.metadata.clone(),
+            kept: base.read_from.clone(),
         }
     }
 }
@@ -174,23 +211,32 @@ pub fn has_active_filters(filters: &RetrievalFilters) -> bool {
         || filters.scope.is_some()
 }
 
-/// `userId` or `projectId`: the top-level field, else the metadata key.
-pub(crate) fn identity(direct: Option<&str>, metadata: &Object, key: &str) -> Option<String> {
-    match direct {
-        Some(value) if !value.is_empty() => Some(value.to_owned()),
-        _ => match metadata.get(key) {
-            Some(Value::String(s)) if !s.is_empty() => Some(s.to_string_lossy()),
-            _ => None,
-        },
-    }
+/// `userId` or `projectId`: the top-level member, else the metadata key.
+pub(crate) fn identity(
+    direct: Option<&str>,
+    kept: &Object,
+    metadata: &Object,
+    key: &str,
+) -> Option<JsString> {
+    let text = |members: &Object| match members.get(key) {
+        Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    };
+    let direct = match direct {
+        Some(value) if !value.is_empty() && kept.get(key).is_none() => Some(value.into()),
+        _ => text(kept),
+    };
+    direct.or_else(|| text(metadata))
 }
 
-fn entry_user(entry: &FilterableEntry) -> Option<String> {
-    identity(entry.user_id.as_deref(), &entry.metadata, "userId")
+fn entry_user(entry: &FilterableEntry) -> Option<JsString> {
+    let direct = entry.user_id.as_deref();
+    identity(direct, &entry.kept, &entry.metadata, "userId")
 }
 
-fn entry_project(entry: &FilterableEntry) -> Option<String> {
-    identity(entry.project_id.as_deref(), &entry.metadata, "projectId")
+fn entry_project(entry: &FilterableEntry) -> Option<JsString> {
+    let direct = entry.project_id.as_deref();
+    identity(direct, &entry.kept, &entry.metadata, "projectId")
 }
 
 /// True when the entry was deliberately shared with every chat.
@@ -200,10 +246,11 @@ pub fn is_explicitly_shared(entry: &FilterableEntry) -> bool {
 
 /// True when nobody recorded which chat owns the entry.
 pub fn is_unowned_by_chat(entry: &FilterableEntry) -> bool {
-    entry
-        .chat_id
-        .as_deref()
-        .is_none_or(|chat| chat == UNSCOPED_CHAT_ID)
+    entry.kept.get("chatId").is_none()
+        && entry
+            .chat_id
+            .as_deref()
+            .is_none_or(|chat| chat == UNSCOPED_CHAT_ID)
 }
 
 fn is_project_knowledge_of_scope(entry: &FilterableEntry, scope: &MemoryScope) -> bool {
@@ -213,14 +260,14 @@ fn is_project_knowledge_of_scope(entry: &FilterableEntry, scope: &MemoryScope) -
     let Some(project) = &scope.project_id else {
         return false;
     };
-    entry_project(entry).as_ref() == Some(project)
+    entry_project(entry).is_some_and(|p| p == *project.as_str())
 }
 
 fn is_owned_by_scope_user(entry: &FilterableEntry, scope: &MemoryScope) -> bool {
     let Some(user) = &scope.user_id else {
         return false;
     };
-    entry_user(entry).as_ref() == Some(user)
+    entry_user(entry).is_some_and(|u| u == *user.as_str())
 }
 
 /// Identity scope check.
@@ -237,25 +284,21 @@ pub fn matches_scope(entry: &FilterableEntry, scope: Option<&MemoryScope>) -> bo
             if scope_chat != UNSCOPED_CHAT_ID {
                 return false;
             }
-        } else if entry.chat_id.as_ref() != Some(scope_chat) {
+        } else if !entry.is("chatId", entry.chat_id.as_ref(), scope_chat) {
             return false;
         }
     }
     if let Some(user) = &scope.user_id
-        && entry_user(entry).is_some_and(|u| u != *user)
+        && entry_user(entry).is_some_and(|u| u != *user.as_str())
     {
         return false;
     }
     if let Some(project) = &scope.project_id
-        && entry_project(entry).is_some_and(|p| p != *project)
+        && entry_project(entry).is_some_and(|p| p != *project.as_str())
     {
         return false;
     }
     true
-}
-
-fn includes(list: Option<&Vec<String>>, value: Option<&str>) -> bool {
-    list.is_some_and(|list| value.is_some_and(|v| list.iter().any(|item| item == v)))
 }
 
 fn project_type_allowed(entry: &FilterableEntry, filters: &RetrievalFilters) -> bool {
@@ -265,11 +308,12 @@ fn project_type_allowed(entry: &FilterableEntry, filters: &RetrievalFilters) -> 
     if filters.entry_type.as_deref() == Some(PROJECT_MEMORY_TYPE) {
         return true;
     }
-    if includes(filters.types.as_ref(), Some(PROJECT_MEMORY_TYPE)) {
+    let types = filters.types.as_deref().unwrap_or_default();
+    if types.iter().any(|t| t == PROJECT_MEMORY_TYPE) {
         return true;
     }
     match filters.scope.as_ref().and_then(|s| s.project_id.as_ref()) {
-        Some(project) => entry_project(entry).as_ref() == Some(project),
+        Some(project) => entry_project(entry).is_some_and(|p| p == *project.as_str()),
         None => false,
     }
 }
@@ -281,44 +325,60 @@ pub fn matches_retrieval_filters(
     now: Option<f64>,
 ) -> bool {
     let now = now.unwrap_or_else(sb_rt::date_now);
-    if let (Some(wanted), Some(chat)) = (&filters.chat_id, &entry.chat_id)
-        && wanted != chat
+    if let Some(wanted) = &filters.chat_id
+        && (entry.chat_id.is_some() || entry.kept.get("chatId").is_some())
+        && !entry.is("chatId", entry.chat_id.as_ref(), wanted)
     {
         return false;
     }
-    if filters.entry_type.is_some() && entry.entry_type != filters.entry_type {
-        return false;
-    }
-    if filters.types.as_ref().is_some_and(|t| !t.is_empty())
-        && !includes(filters.types.as_ref(), entry.entry_type.as_deref())
+    if let Some(wanted) = &filters.entry_type
+        && !entry.is("type", entry.entry_type.as_ref(), wanted)
     {
         return false;
     }
-    if filters.tier.is_some() && entry.tier != filters.tier {
+    if let Some(types) = filters.types.as_ref().filter(|t| !t.is_empty())
+        && !entry.is_in("type", entry.entry_type.as_deref(), types)
+    {
         return false;
     }
-    if filters.domain.is_some() && entry.domain != filters.domain {
+    if let Some(wanted) = &filters.tier
+        && !entry.is("tier", entry.tier.as_ref(), wanted)
+    {
+        return false;
+    }
+    if let Some(wanted) = &filters.domain
+        && !entry.is("domain", entry.domain.as_ref(), wanted)
+    {
         return false;
     }
     if let Some(min) = filters.min_importance
-        && entry.importance_score.unwrap_or(0.0) < min
+        && entry
+            .number("importanceScore", entry.importance_score)
+            .unwrap_or(0.0)
+            < min
     {
         return false;
     }
-    if filters.include_expired != Some(true) && entry.expires_at.is_some_and(|at| now > at) {
+    if filters.include_expired != Some(true)
+        && entry
+            .number("expiresAt", entry.expires_at)
+            .is_some_and(|at| now > at)
+    {
         return false;
     }
     if let Some(tags) = &filters.tags
-        && !tags.iter().all(|tag| entry.tags.contains(tag))
+        && !tags.iter().all(|tag| entry.has_tag(tag))
     {
         return false;
     }
-    if filters.importance.as_ref().is_some_and(|i| !i.is_empty())
-        && !includes(filters.importance.as_ref(), Some(&entry.importance))
+    if let Some(importance) = filters.importance.as_ref().filter(|i| !i.is_empty())
+        && !entry.is_in("importance", Some(&entry.importance), importance)
     {
         return false;
     }
-    if filters.include_archived == Some(false) && entry.archived {
+    if filters.include_archived == Some(false)
+        && entry.kept.get("archived").map_or(entry.archived, truthy)
+    {
         return false;
     }
     if filters.after.is_some_and(|after| entry.created_at < after) {

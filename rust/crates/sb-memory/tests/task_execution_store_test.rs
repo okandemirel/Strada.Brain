@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_memory::memory::unified::task_execution_store::{
     TaskExecutionMemory, TaskExecutionSnapshot, TaskExecutionStore,
@@ -15,8 +16,8 @@ fn open() -> (Db, Handle, TaskExecutionStore) {
     (db, handle, store)
 }
 
-fn list(items: &[&str]) -> Vec<String> {
-    items.iter().map(|i| (*i).to_owned()).collect()
+fn list(items: &[&str]) -> Vec<JsString> {
+    items.iter().map(|i| JsString::from(*i)).collect()
 }
 
 fn json_list(value: &Value) -> String {
@@ -101,7 +102,7 @@ fn stores_summaries_and_snapshots_with_secrets_redacted_mem_21() {
         .update_session_summary(
             "user-1",
             &format!("User pasted {token} while configuring the CI upload."),
-            &[format!("Rotate {token}")],
+            &[format!("Rotate {token}").into()],
             &list(&["ci"]),
         )
         .unwrap();
@@ -111,7 +112,7 @@ fn stores_summaries_and_snapshots_with_secrets_redacted_mem_21() {
             &TaskExecutionSnapshot {
                 branch_summary: Some(format!("pushed with {token}")),
                 verifier_summary: Some(format!("verified {token}")),
-                learned_insights: Some(vec![format!("never commit {token}")]),
+                learned_insights: Some(vec![format!("never commit {token}").into()]),
             },
         )
         .unwrap();

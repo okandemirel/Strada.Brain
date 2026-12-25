@@ -19,5 +19,5 @@ pub use provenance::{
 pub use reembed_job::{
     HasMarker, InFlightRow, RE_EMBED_BATCH_SIZE, ReEmbedOptions, ReEmbedResult, RowVersion,
     SetMarker, count_entries_needing_re_embedding, is_still_live, re_embed_hash_entries,
-    row_version,
+    re_embed_reason, row_version,
 };

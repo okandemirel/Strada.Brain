@@ -1450,7 +1450,7 @@ fn a_single_owner_cluster_still_consolidates_and_the_summary_keeps_the_owner_mem
         chat_id: "chat-7".to_owned(),
         user_id: summary.base.user_id,
         project_id: summary.base.project_id,
-        shared: false,
+        ..SummaryOwnership::default()
     };
     assert!(found_by(&owner, "alice", "chat-7", "proj-A"));
 }
@@ -1513,7 +1513,7 @@ fn undo_restores_the_owner_it_soft_deleted_so_a_restored_row_is_not_an_unowned_m
         chat_id: restored.base.chat_id.unwrap(),
         user_id: restored.base.user_id,
         project_id: restored.base.project_id,
-        shared: false,
+        ..SummaryOwnership::default()
     };
     assert!(!found_by(&owner, "bob", "chat-9", "proj-A"));
 }

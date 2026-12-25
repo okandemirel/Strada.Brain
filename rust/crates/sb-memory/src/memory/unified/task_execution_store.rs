@@ -1,7 +1,9 @@
 //! `memory/unified/task-execution-store.ts`.
 
+use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_log::redact_secrets;
+use sb_log::secret_patterns::redact_secrets_js;
 use sb_sqlite::{Db, DbError, Handle};
 
 use super::StoreError;
@@ -23,7 +25,7 @@ pub struct TaskExecutionMemory {
 pub struct TaskExecutionSnapshot {
     pub branch_summary: Option<String>,
     pub verifier_summary: Option<String>,
-    pub learned_insights: Option<Vec<String>>,
+    pub learned_insights: Option<Vec<JsString>>,
 }
 
 const TASK_EXECUTION_SCHEMA: &str = "
@@ -96,11 +98,11 @@ fn redacted(text: &str) -> Result<Value, StoreError> {
 }
 
 /// The redacted texts, as the JSON a column holds.
-fn redacted_list(items: &[String]) -> Result<Value, StoreError> {
+fn redacted_list(items: &[JsString]) -> Result<Value, StoreError> {
     let items = items
         .iter()
-        .map(|item| redacted(item))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|item| Ok(Value::String(redact_secrets_js(item)?)))
+        .collect::<Result<Vec<_>, StoreError>>()?;
     Ok(Value::from(json::stringify(&Value::Array(items))?))
 }
 
@@ -143,8 +145,8 @@ impl TaskExecutionStore {
         &self,
         scope_key: &str,
         summary: &str,
-        open_items: &[String],
-        topics: &[String],
+        open_items: &[JsString],
+        topics: &[JsString],
     ) -> Result<TaskExecutionMemory, StoreError> {
         let now = sb_rt::date_now();
         // Summaries quote the conversation and are read back into prompts: stored redacted.

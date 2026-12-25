@@ -1,8 +1,9 @@
 //! A stored `memories` row and the entry it stands for.
 //!
-//! A stored member whose value the typed field cannot hold (another JSON type, `null` where
-//! the original keeps it, or no member at all) is kept as it was in `base.read_from` under its
-//! name, and written back from there. Whoever assigns such a field removes that member.
+//! A stored member whose value the typed field cannot hold (another JSON type, a text with a
+//! lone surrogate, `null` where the original keeps it, or no member at all) is kept as it was in
+//! `base.read_from` under its name. It is written back from there, and what compares the member
+//! asks [`kept`] first. Whoever assigns such a field removes that member.
 
 use sb_contracts::memory::memory_interface::{MemoryEntryBase, MemoryEntryBody, MemoryImportance};
 use sb_contracts::memory::unified::unified_memory_interface::{
@@ -45,6 +46,62 @@ pub fn blob_of(column: Option<&Value>) -> Option<Vec<u8>> {
             .map(|n| n.as_number().unwrap_or(0.0) as u8)
             .collect(),
     )
+}
+
+/// The embedding a row's column stands for. Only a blob has numbers; any other value that is
+/// not falsy reads as no numbers.
+pub(crate) fn embedding_of(column: Option<&Value>) -> Option<Vec<f64>> {
+    match blob_of(column) {
+        Some(bytes) => Some(buffer_to_embedding(&bytes)),
+        None => column.is_some_and(truthy).then(Vec::new),
+    }
+}
+
+/// `entry[name]` when the typed field does not hold it.
+pub(crate) fn kept<'a>(entry: &'a UnifiedMemoryEntry, name: &str) -> Option<&'a Value> {
+    entry.base.read_from.get(name)
+}
+
+/// A value as `<`, `>` and `Math.max` read it.
+pub(crate) fn numeric(value: &Value) -> f64 {
+    match value {
+        Value::Null => 0.0,
+        Value::Number(n) => *n,
+        Value::String(s) => sb_js::number::to_number(&s.to_string_lossy()),
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        // An array reads as the text of its items: none as "", one as itself.
+        Value::Array(items) => match items.as_slice() {
+            [] => 0.0,
+            [item @ (Value::Null | Value::Number(_) | Value::String(_) | Value::Array(_))] => {
+                numeric(item)
+            }
+            _ => f64::NAN,
+        },
+        _ => f64::NAN,
+    }
+}
+
+/// `entry.importanceScore`, as a number.
+pub(crate) fn importance_score(entry: &UnifiedMemoryEntry) -> f64 {
+    kept(entry, "importanceScore").map_or(entry.state.importance_score, numeric)
+}
+
+/// `entry.tier === tier`.
+pub(crate) fn has_tier(entry: &UnifiedMemoryEntry, tier: &MemoryTier) -> bool {
+    kept(entry, "tier").is_none() && entry.state.tier == *tier
+}
+
+/// `entry.embeddingProvenance === other.embeddingProvenance`, for two entries.
+pub(crate) fn same_provenance(a: Option<&Value>, b: Option<&Value>) -> bool {
+    // Two arrays or objects are never the same one.
+    !matches!(a, Some(Value::Array(_) | Value::Object(_))) && a == b
+}
+
+/// `entry.embeddingProvenance`; `None` is `undefined`.
+pub(crate) fn provenance_of(entry: &UnifiedMemoryEntry) -> Option<Value> {
+    kept(entry, "embeddingProvenance")
+        .cloned()
+        .or_else(|| entry.state.embedding_provenance.as_deref().map(text))
 }
 
 fn text(value: &str) -> Value {
@@ -120,10 +177,12 @@ pub fn entry_row(entry: &UnifiedMemoryEntry) -> Result<EntryRow, JsError> {
         None => Value::Object(entry.base.metadata.clone()),
     };
     let metadata = json::stringify(&metadata)?;
-    let kind = entry
-        .body
-        .entry_type()
-        .map_or(Value::Null, |t| text(t.as_str()));
+    let kind = kept(entry, "type").cloned().unwrap_or_else(|| {
+        entry
+            .body
+            .entry_type()
+            .map_or(Value::Null, |t| text(t.as_str()))
+    });
     Ok(EntryRow {
         params: [
             text(&entry.base.id),
@@ -142,7 +201,7 @@ pub fn entry_row(entry: &UnifiedMemoryEntry) -> Result<EntryRow, JsError> {
 pub enum RowError {
     #[error(transparent)]
     Json(#[from] JsError),
-    #[error("Cannot read properties of null")]
+    #[error("Cannot read properties of null (reading 'type')")]
     NullValue,
 }
 
@@ -166,13 +225,13 @@ impl<'a> Members<'a> {
     fn or<T>(&mut self, name: &str, fallback: T, fit: impl Fn(&Value) -> Option<T>) -> T {
         match self.raw(name) {
             None | Some(Value::Null) => fallback,
-            Some(value) => match fit(value) {
-                Some(read) => read,
-                None => {
+            Some(value) => {
+                let read = fit(value);
+                if read.is_none() || is_broken(value) {
                     self.keep(name);
-                    fallback
                 }
-            },
+                read.unwrap_or(fallback)
+            }
         }
     }
 
@@ -180,13 +239,22 @@ impl<'a> Members<'a> {
     fn optional_text(&mut self, name: &str) -> Option<String> {
         match self.raw(name) {
             None => None,
-            Some(Value::String(s)) => Some(s.to_string_lossy()),
-            Some(_) => {
-                self.keep(name);
-                None
+            Some(value) => {
+                let read = string(value);
+                if read.is_none() || is_broken(value) {
+                    self.keep(name);
+                }
+                read
             }
         }
     }
+}
+
+/// A text a `String` cannot hold: it has a lone surrogate.
+fn is_broken(value: &Value) -> bool {
+    value
+        .as_str()
+        .is_some_and(|s| String::from_utf16(s.units()).is_err())
 }
 
 fn string(value: &Value) -> Option<String> {
@@ -201,7 +269,7 @@ fn strings(value: &Value) -> Option<Vec<JsString>> {
         .collect()
 }
 
-fn truthy(value: &Value) -> bool {
+pub(crate) fn truthy(value: &Value) -> bool {
     match value {
         Value::Undefined | Value::Null => false,
         Value::Bool(b) => *b,
@@ -222,7 +290,7 @@ pub fn entry_from_row(row: &Object) -> Result<UnifiedMemoryEntry, RowError> {
     if parsed == Value::Null {
         return Err(RowError::NullValue);
     }
-    let embedding = blob_of(row.get("embedding")).map(|b| buffer_to_embedding(&b));
+    let embedding = embedding_of(row.get("embedding"));
     let id = string(&column("id")).unwrap_or_default();
     let created_at = column("created_at").as_number().unwrap_or(f64::NAN);
     let mut members = Members {
@@ -231,7 +299,7 @@ pub fn entry_from_row(row: &Object) -> Result<UnifiedMemoryEntry, RowError> {
     };
 
     let kind = members.raw("type").and_then(string);
-    if kind.is_none() {
+    if kind.is_none() || members.raw("type").is_some_and(is_broken) {
         members.keep("type");
     }
     let content = match members.raw("content") {
@@ -349,4 +417,93 @@ pub fn default_provenance(entry: &mut UnifiedMemoryEntry, inferred: Option<Strin
         read_from.remove("embeddingProvenance");
         entry.state.embedding_provenance = inferred;
     }
+}
+
+/// The entry `undo` makes of a row. It carries no provenance, expiry, decay time or index
+/// place.
+pub(crate) fn restored_entry(id: &str, row: &Object) -> Result<UnifiedMemoryEntry, RowError> {
+    let column = |name: &str| match row.get(name) {
+        Some(Value::String(s)) => json::parse_js(s),
+        Some(Value::Null) | None => json::parse("{}"),
+        Some(other) => Ok(other.clone()),
+    };
+    let parsed = column("value")?;
+    let metadata = column("metadata")?;
+    if parsed == Value::Null {
+        return Err(RowError::NullValue);
+    }
+    let created_at = row
+        .get("created_at")
+        .and_then(Value::as_number)
+        .unwrap_or(f64::NAN);
+    let mut members = Members {
+        parsed: parsed.as_object(),
+        kept: Object::new(),
+    };
+    let kind = members.or("type", "note".to_owned(), string);
+    let content = match members.raw("content") {
+        Some(Value::String(s)) => s.clone(),
+        raw => {
+            if raw.is_some_and(|v| *v != Value::Null) {
+                members.keep("content");
+            }
+            JsString::from("")
+        }
+    };
+    let tier = members.or("tier", "ephemeral".to_owned(), string);
+    let domain = members.optional_text("domain");
+    let importance = members.or("importance", "medium".to_owned(), string);
+    let importance_score = members.or("importanceScore", 0.5, Value::as_number);
+    let last_accessed_at = members.or("lastAccessedAt", created_at, Value::as_number);
+    let access_count = members.or("accessCount", 0.0, Value::as_number);
+    let tags = members.or("tags", Vec::new(), strings);
+    let archived = members.or("archived", false, Value::as_bool);
+    let chat_id = members.or("chatId", "default".to_owned(), string);
+    // Only a text is taken over.
+    let mut owner = |name: &str| match members.raw(name) {
+        Some(Value::String(_)) => members.optional_text(name),
+        _ => None,
+    };
+    let (user_id, project_id) = (owner("userId"), owner("projectId"));
+    let shared = (members.raw("shared") == Some(&Value::Bool(true))).then_some(true);
+    let version = members.or("version", 1.0, Value::as_number);
+    let metadata = match &metadata {
+        Value::Object(metadata) => metadata.clone(),
+        other => {
+            members.kept.insert("metadata", other.clone());
+            Object::new()
+        }
+    };
+    Ok(UnifiedMemoryEntry {
+        base: MemoryEntryBase {
+            id: id.to_owned(),
+            content,
+            created_at,
+            last_accessed_at: Some(last_accessed_at),
+            access_count,
+            tags,
+            importance: MemoryImportance::from(importance.as_str()),
+            archived,
+            embedding: Some(embedding_of(row.get("embedding")).unwrap_or_default()),
+            metadata,
+            chat_id: Some(chat_id),
+            user_id,
+            project_id,
+            shared,
+            unified: None,
+            read_from: members.kept,
+        },
+        state: UnifiedState {
+            embedding_provenance: None,
+            domain,
+            tier: MemoryTier::from(tier.as_str()),
+            expires_at: None,
+            importance_score,
+            decayed_at: None,
+            persistent_origin: None,
+            hnsw_index: None,
+            version: Some(version),
+        },
+        body: MemoryEntryBody::Other(Some(kind)),
+    })
 }

@@ -3,6 +3,10 @@
 // The slices of `Mask` are cut at ASCII matches.
 #![allow(clippy::unwrap_used, clippy::string_slice)]
 
+mod replay_odd;
+
+use replay_odd::{js_texts, owner_of};
+
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -1363,14 +1367,14 @@ async fn stores(world: Value) -> Vec<Value> {
                     .get_memory(&t(1))
                     .map(|m| m.as_ref().map_or(Value::Null, memory_value)),
                 "updateSessionSummary" => tasks
-                    .update_session_summary(&t(1), &t(2), &texts(&a(3)), &texts(&a(4)))
+                    .update_session_summary(&t(1), &t(2), &js_texts(&a(3)), &js_texts(&a(4)))
                     .map(|m| memory_value(&m)),
                 "updateExecutionSnapshot" => {
                     let v = a(2);
                     let snapshot = TaskExecutionSnapshot {
                         branch_summary: opt_text(&v, "branchSummary"),
                         verifier_summary: opt_text(&v, "verifierSummary"),
-                        learned_insights: get(&v, "learnedInsights").map(texts),
+                        learned_insights: get(&v, "learnedInsights").map(js_texts),
                     };
                     tasks
                         .update_execution_snapshot(&t(1), &snapshot)
@@ -1516,19 +1520,6 @@ fn filters_of(v: &Value) -> RetrievalFilters {
             chat_id: opt_text(sc, "chatId"),
             project_id: opt_text(sc, "projectId"),
         }),
-    }
-}
-
-fn owner_of(v: &Value) -> OwnedRow {
-    OwnedRow {
-        chat_id: opt_text(v, "chatId"),
-        user_id: opt_text(v, "userId"),
-        project_id: opt_text(v, "projectId"),
-        shared: get(v, "shared").and_then(Value::as_bool),
-        metadata: get(v, "metadata")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default(),
     }
 }
 
@@ -1683,6 +1674,10 @@ fn run_case(case: &Case) -> Outcome {
             "database" => arr(database(world, clock).await),
             "pure" => pure(&world, clock),
             "histogram" => arr(histogram(world).await),
+            "odd" => arr(replay_odd::odd(world, clock).await),
+            "overlap" => arr(replay_odd::overlap(world, clock).await),
+            "tasks" => replay_odd::tasks(&world),
+            "ticks" => replay_odd::ticks(world, clock).await,
             other => panic!("unknown op {other}"),
         };
         (clock, value)
@@ -1703,7 +1698,7 @@ fn run_case(case: &Case) -> Outcome {
 
 #[test]
 fn replays_the_recorded_worlds() {
-    for name in ["cases.json", "heldout.json"] {
+    for name in ["cases.json", "heldout.json", "odd.json"] {
         let report = assert_replay(&fixtures().join(name), run_case);
         eprintln!("{name}: {report}");
     }

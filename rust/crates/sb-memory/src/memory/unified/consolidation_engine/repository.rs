@@ -10,7 +10,7 @@ use super::merge_executor::{
     SOFT_DELETE, UNFLAG,
 };
 use super::{ConsolidationError, MemoryConsolidationEngine};
-use crate::memory::unified::agentdb_sqlite::ensure_consolidation_columns;
+use crate::memory::unified::agentdb_sqlite::{ensure_consolidation_columns, has_tier};
 use crate::memory::unified::consolidation_types::{ConsolidationStats, ConsolidationTierStats};
 
 const LOG_SCHEMA: &str = "
@@ -127,7 +127,7 @@ impl MemoryConsolidationEngine {
                 .borrow()
                 .values()
                 .iter()
-                .filter(|e| e.borrow().state.tier == tier)
+                .filter(|e| has_tier(&e.borrow(), &tier))
                 .count() as f64;
             let clustered = self.count(
                 "SELECT COUNT(*) as cnt FROM memories WHERE consolidated_into IS NOT NULL AND json_extract(value, '$.tier') = ?",

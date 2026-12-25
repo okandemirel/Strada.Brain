@@ -4,9 +4,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use sb_contracts::memory::memory_interface::{MemoryEntryBase, MemoryEntryBody, MemoryImportance};
-use sb_contracts::memory::unified::unified_memory_interface::{
-    MemoryTier, UnifiedMemoryEntry, UnifiedState,
-};
+use sb_contracts::memory::unified::unified_memory_interface::{UnifiedMemoryEntry, UnifiedState};
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_log::Level;
@@ -19,7 +17,8 @@ use super::{
 };
 use crate::memory::text_index::extract_terms;
 use crate::memory::unified::agentdb_sqlite::{
-    EntryRef, blob_of, buffer_to_embedding, embedding_to_buffer, entry_ref, transaction,
+    EntryRef, embedding_of, embedding_to_buffer, entry_ref, importance_score, kept, provenance_of,
+    restored_entry, same_provenance, transaction,
 };
 use crate::memory::unified::agentdb_vector::to_vector_entry;
 use crate::memory::unified::consolidation_types::MemoryCluster;
@@ -46,10 +45,9 @@ pub struct ClusterOutcome {
 /// The members as they were when the summary was asked for.
 struct Snapshot {
     members: Vec<EntryRef>,
-    ids: Vec<String>,
     contents: Vec<JsString>,
     versions: Vec<(Option<f64>, Option<Value>)>,
-    provenance: Option<String>,
+    provenance: Option<Value>,
 }
 
 impl Snapshot {
@@ -80,34 +78,35 @@ fn member_owners(members: &[EntryRef]) -> Vec<OwnedRow> {
 fn summary_value(entry: &UnifiedMemoryEntry) -> Result<String, ConsolidationError> {
     let (base, state) = (&entry.base, &entry.state);
     let mut out = Object::new();
-    out.insert("type", text("note"));
-    out.insert("content", Value::String(base.content.clone()));
-    out.insert("tags", Value::Array(Vec::new()));
-    out.insert("importance", text(base.importance.as_str()));
-    out.insert("tier", text(state.tier.as_str()));
-    out.insert("accessCount", Value::Number(base.access_count));
-    out.insert(
-        "lastAccessedAt",
-        Value::Number(base.last_accessed_at.unwrap_or(f64::NAN)),
+    // `None` is `undefined`: the member is left out.
+    let mut put = |name: &str, typed: Option<Value>| {
+        if let Some(value) = kept(entry, name).cloned().or(typed) {
+            out.insert(name, value);
+        }
+    };
+    let optional = |value: &Option<String>| value.as_deref().map(text);
+    let last_accessed_at = base.last_accessed_at.unwrap_or(f64::NAN);
+    put("type", Some(text("note")));
+    put("content", Some(Value::String(base.content.clone())));
+    put("tags", Some(Value::Array(Vec::new())));
+    put("importance", Some(text(base.importance.as_str())));
+    put("tier", Some(text(state.tier.as_str())));
+    put("accessCount", Some(Value::Number(base.access_count)));
+    put("lastAccessedAt", Some(Value::Number(last_accessed_at)));
+    put(
+        "importanceScore",
+        Some(Value::Number(state.importance_score)),
     );
-    out.insert("importanceScore", Value::Number(state.importance_score));
-    if let Some(chat) = &base.chat_id {
-        out.insert("chatId", text(chat));
-    }
-    if let Some(provenance) = &state.embedding_provenance {
-        out.insert("embeddingProvenance", text(provenance));
-    }
+    put("chatId", optional(&base.chat_id));
+    put("embeddingProvenance", optional(&state.embedding_provenance));
     // The identity scope travels with the summary: without it the row matches every scope.
-    if let Some(user) = &base.user_id {
-        out.insert("userId", text(user));
-    }
-    if let Some(project) = &base.project_id {
-        out.insert("projectId", text(project));
-    }
-    if base.shared == Some(true) {
-        out.insert("shared", Value::Bool(true));
-    }
-    out.insert("version", Value::Number(1.0));
+    put("userId", optional(&base.user_id));
+    put("projectId", optional(&base.project_id));
+    put(
+        "shared",
+        (base.shared == Some(true)).then_some(Value::Bool(true)),
+    );
+    put("version", Some(Value::Number(1.0)));
     Ok(json::stringify(&Value::Object(out))?)
 }
 
@@ -148,17 +147,19 @@ impl MemoryConsolidationEngine {
         }
 
         // One semantic embedder per cluster, and the summary is embedded by it too.
-        let provenances: HashSet<Option<String>> = members
-            .iter()
-            .map(|m| m.borrow().state.embedding_provenance.clone())
-            .collect();
-        let provenance = members
-            .first()
-            .filter(|_| provenances.len() == 1)
-            .and_then(|m| m.borrow().state.embedding_provenance.clone())
-            .filter(|p| has_semantic_vector(Some(p)));
+        let provenance = match members.split_first() {
+            Some((first, others)) => {
+                let first = provenance_of(&first.borrow());
+                others
+                    .iter()
+                    .all(|m| same_provenance(first.as_ref(), provenance_of(&m.borrow()).as_ref()))
+                    .then_some(first)
+                    .flatten()
+                    .filter(|p| has_semantic_vector(Some(p)))
+            }
+            None => None,
+        };
         let snapshot = Snapshot {
-            ids: members.iter().map(|m| m.borrow().base.id.clone()).collect(),
             contents: members
                 .iter()
                 .map(|m| m.borrow().base.content.clone())
@@ -180,10 +181,8 @@ impl MemoryConsolidationEngine {
             let entries = self.entries.borrow();
             snapshot.members.iter().enumerate().any(|(i, member)| {
                 let held = member.borrow();
-                !snapshot
-                    .ids
-                    .get(i)
-                    .and_then(|_| entries.get(&held.base.id))
+                !entries
+                    .get(&held.base.id)
                     .is_some_and(|live| Rc::ptr_eq(&live, member))
                     || snapshot.contents.get(i) != Some(&held.base.content)
                     || snapshot.versions.get(i) != Some(&Snapshot::version(&held))
@@ -212,7 +211,7 @@ impl MemoryConsolidationEngine {
         let max_importance = snapshot
             .members
             .iter()
-            .map(|m| m.borrow().state.importance_score)
+            .map(|m| importance_score(&m.borrow()))
             .fold(f64::NEG_INFINITY, js_max);
 
         let summary_id = random_uuid().map_err(|e| ConsolidationError::Error(e.to_string()))?;
@@ -232,7 +231,14 @@ impl MemoryConsolidationEngine {
         let mut metadata = Object::new();
         metadata.insert("consolidation", Value::Object(consolidation));
 
-        let owner = summary_ownership(&member_owners(&snapshot.members));
+        let mut owner = summary_ownership(&member_owners(&snapshot.members));
+        let provenance = snapshot.provenance.as_ref().and_then(|p| {
+            let read = p.as_str().and_then(|s| String::from_utf16(s.units()).ok());
+            if read.is_none() {
+                owner.kept.insert("embeddingProvenance", p.clone());
+            }
+            read
+        });
         let summary = UnifiedMemoryEntry {
             base: MemoryEntryBase {
                 id: summary_id.clone(),
@@ -250,10 +256,10 @@ impl MemoryConsolidationEngine {
                 project_id: owner.project_id,
                 shared: owner.shared.then_some(true),
                 unified: None,
-                read_from: Object::new(),
+                read_from: owner.kept,
             },
             state: UnifiedState {
-                embedding_provenance: snapshot.provenance.clone(),
+                embedding_provenance: provenance,
                 domain: None,
                 tier: cluster.tier.clone(),
                 expires_at: None,
@@ -361,8 +367,7 @@ impl MemoryConsolidationEngine {
         // Only after both stores took it. Terms leave before the content leaves the map.
         if let Some(index) = &self.text_index {
             for member in &snapshot.members {
-                let content = member.borrow().base.content.to_string_lossy();
-                index.remove_document(&extract_terms(&content));
+                index.remove_document(&terms_of(&member.borrow())?);
             }
         }
         for id in &cluster.member_ids {
@@ -456,24 +461,33 @@ impl MemoryConsolidationEngine {
 
         let summary_id = column("summary_entry_id").unwrap_or_default();
         let sources = json::parse(&column("source_entry_ids").unwrap_or_default())?;
-        let sources: Vec<String> = sources
-            .as_array()
-            .ok_or_else(|| ConsolidationError::Type("sourceEntryIds is not iterable".to_owned()))?
-            .iter()
-            .filter_map(|v| v.as_str().map(|s| s.to_string_lossy()))
-            .collect();
-
         for sql in [UNFLAG, DELETE_SUMMARY, MARK_UNDONE] {
             self.db
                 .with(&self.handle, move |c| sb_sqlite::check(c, sql))?;
         }
 
+        // What `for (const id of sourceEntryIds)` goes through: the ids as they are stored.
+        let (sources, count) = match &sources {
+            Value::Array(items) => (items.clone(), items.len()),
+            // A text goes by code points.
+            Value::String(s) => {
+                let points = char::decode_utf16(s.units().iter().copied());
+                let points = points.map(|c| text(&c.unwrap_or('\u{fffd}').to_string()));
+                (points.collect(), s.units().len())
+            }
+            _ => {
+                return Err(ConsolidationError::Type(
+                    "sourceEntryIds is not iterable".to_owned(),
+                ));
+            }
+        };
+
         // Read before the transaction, for the index.
         let mut originals: Vec<(String, Vec<f64>)> = Vec::new();
         for id in &sources {
-            let row = self.get("SELECT embedding FROM memories WHERE id = ?", text(id))?;
-            if let Some(bytes) = row.as_ref().and_then(|r| blob_of(r.get("embedding"))) {
-                originals.push((id.clone(), buffer_to_embedding(&bytes)));
+            let row = self.get("SELECT embedding FROM memories WHERE id = ?", id.clone())?;
+            if let Some(embedding) = row.and_then(|r| embedding_of(r.get("embedding"))) {
+                originals.push((key_of(id), embedding));
             }
         }
 
@@ -483,7 +497,7 @@ impl MemoryConsolidationEngine {
             self.db.with(&self.handle, move |c| {
                 transaction(c, || {
                     for id in &sources {
-                        sb_sqlite::run(c, UNFLAG, &[Value::Number(now), text(id)])?;
+                        sb_sqlite::run(c, UNFLAG, &[Value::Number(now), id.clone()])?;
                     }
                     sb_sqlite::run(c, DELETE_SUMMARY, &[text(&summary)])?;
                     sb_sqlite::run(c, MARK_UNDONE, &[text(&log)])?;
@@ -494,18 +508,18 @@ impl MemoryConsolidationEngine {
 
         let summary = self.entries.borrow().get(&summary_id);
         if let (Some(summary), Some(index)) = (&summary, &self.text_index) {
-            let content = summary.borrow().base.content.to_string_lossy();
-            index.remove_document(&extract_terms(&content));
+            index.remove_document(&terms_of(&summary.borrow())?);
         }
         self.entries.borrow_mut().delete(&summary_id);
 
         for id in &sources {
-            let row = self.get("SELECT * FROM memories WHERE id = ?", text(id))?;
+            let row = self.get("SELECT * FROM memories WHERE id = ?", id.clone())?;
             if let Some(row) = row {
-                let (entry, content) = restored_entry(id, &row)?;
-                self.entries.borrow_mut().set(id, entry_ref(entry));
+                let id = key_of(id);
+                let entry = entry_ref(restored_entry(&id, &row)?);
+                self.entries.borrow_mut().set(&id, entry.clone());
                 if let Some(index) = &self.text_index {
-                    index.add_document(&extract_terms(&content));
+                    index.add_document(&terms_of(&entry.borrow())?);
                 }
             }
         }
@@ -535,7 +549,7 @@ impl MemoryConsolidationEngine {
         let mut meta = Object::new();
         meta.insert("logId", text(&log_id));
         meta.insert("summaryEntryId", text(&summary_id));
-        meta.insert("restoredCount", Value::Number(sources.len() as f64));
+        meta.insert("restoredCount", Value::Number(count as f64));
         self.logger
             .log(Level::Info, "[Consolidation] Undo completed", meta);
         Ok(())
@@ -575,6 +589,17 @@ impl MemoryConsolidationEngine {
 
 const MARK_UNDONE: &str = "UPDATE consolidation_log SET status = 'undone' WHERE id = ?";
 
+/// A listed id as the key of its entry; one that is no text finds its row by its text.
+fn key_of(id: &Value) -> String {
+    match id {
+        Value::Array(items) => items.first().map(key_of).unwrap_or_default(),
+        other => other
+            .as_str()
+            .map(|s| s.to_string_lossy())
+            .unwrap_or_default(),
+    }
+}
+
 /// `Math.max` of two numbers.
 fn js_max(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
@@ -584,83 +609,13 @@ fn js_max(a: f64, b: f64) -> f64 {
     }
 }
 
-/// The entry an undone row becomes. It carries no provenance, expiry or index place.
-fn restored_entry(
-    id: &str,
-    row: &Object,
-) -> Result<(UnifiedMemoryEntry, String), ConsolidationError> {
-    let parse = |name: &str| match row.get(name) {
-        Some(Value::String(s)) => json::parse_js(s),
-        Some(Value::Null) | None => json::parse("{}"),
-        Some(other) => Ok(other.clone()),
+/// `extractTerms(entry.content)`
+fn terms_of(entry: &UnifiedMemoryEntry) -> Result<Vec<String>, ConsolidationError> {
+    let why = match kept(entry, "content") {
+        None => return Ok(extract_terms(&entry.base.content.to_string_lossy())),
+        Some(Value::Undefined) => "Cannot read properties of undefined (reading 'toLowerCase')",
+        Some(Value::Null) => "Cannot read properties of null (reading 'toLowerCase')",
+        Some(_) => "text.toLowerCase is not a function",
     };
-    let parsed = parse("value")?;
-    let metadata = parse("metadata")?;
-    if parsed == Value::Null {
-        return Err(ConsolidationError::Type(
-            "Cannot read properties of null (reading 'type')".to_owned(),
-        ));
-    }
-    let embedding = blob_of(row.get("embedding"))
-        .map(|b| buffer_to_embedding(&b))
-        .unwrap_or_default();
-    let created_at = row
-        .get("created_at")
-        .and_then(Value::as_number)
-        .unwrap_or(f64::NAN);
-    let member = |name: &str| parsed.get(name).filter(|v| **v != Value::Null);
-    let string = |name: &str| {
-        member(name)
-            .and_then(Value::as_str)
-            .map(|s| s.to_string_lossy())
-    };
-    let number = |name: &str, or: f64| member(name).and_then(Value::as_number).unwrap_or(or);
-    // `typeof x === "string"`
-    let typed = |name: &str| {
-        parsed
-            .get(name)
-            .and_then(Value::as_str)
-            .map(|s| s.to_string_lossy())
-    };
-    let content = member("content")
-        .and_then(Value::as_str)
-        .cloned()
-        .unwrap_or_else(|| JsString::from(""));
-    let terms_text = content.to_string_lossy();
-    let entry = UnifiedMemoryEntry {
-        base: MemoryEntryBase {
-            id: id.to_owned(),
-            content,
-            created_at,
-            last_accessed_at: Some(number("lastAccessedAt", created_at)),
-            access_count: number("accessCount", 0.0),
-            tags: member("tags")
-                .and_then(Value::as_array)
-                .map(|tags| tags.iter().filter_map(|t| t.as_str().cloned()).collect())
-                .unwrap_or_default(),
-            importance: MemoryImportance::from(string("importance").as_deref().unwrap_or("medium")),
-            archived: member("archived").and_then(Value::as_bool).unwrap_or(false),
-            embedding: Some(embedding),
-            metadata: metadata.as_object().cloned().unwrap_or_default(),
-            chat_id: Some(string("chatId").unwrap_or_else(|| "default".to_owned())),
-            user_id: typed("userId"),
-            project_id: typed("projectId"),
-            shared: (parsed.get("shared") == Some(&Value::Bool(true))).then_some(true),
-            unified: None,
-            read_from: Object::new(),
-        },
-        state: UnifiedState {
-            embedding_provenance: None,
-            domain: string("domain"),
-            tier: MemoryTier::from(string("tier").as_deref().unwrap_or("ephemeral")),
-            expires_at: None,
-            importance_score: number("importanceScore", 0.5),
-            decayed_at: None,
-            persistent_origin: None,
-            hnsw_index: None,
-            version: Some(number("version", 1.0)),
-        },
-        body: MemoryEntryBody::Other(Some(string("type").unwrap_or_else(|| "note".to_owned()))),
-    };
-    Ok((entry, terms_text))
+    Err(ConsolidationError::Type(why.to_owned()))
 }
