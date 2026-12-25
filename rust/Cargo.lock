@@ -1279,6 +1279,8 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-sqlite",
+ "sb-values",
+ "sb-verify",
  "sha2",
  "thiserror",
 ]
