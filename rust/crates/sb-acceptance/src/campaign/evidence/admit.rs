@@ -28,7 +28,7 @@ pub fn record_sha256(bytes: &str) -> String {
 /// same bytes in one operation.
 pub fn receive_evidence(
     ticket: Option<&EvidenceTicket>,
-    bytes: Option<&str>,
+    bytes: Option<&JsString>,
     transport: &ExecutionObservation,
     opts: &ReceiveOptions,
 ) -> EvidenceDecision {
@@ -43,7 +43,7 @@ pub fn receive_evidence(
     };
     match admit_evidence(ticket, &parsed, transport, opts) {
         Ok(()) => EvidenceDecision::Admitted {
-            record_sha256: record_sha256(bytes.unwrap_or_default()),
+            record_sha256: record_sha256(&bytes.map(JsString::to_string_lossy).unwrap_or_default()),
             record: Box::new(parsed),
         },
         Err((refusal, detail)) => EvidenceDecision::Refused { refusal, detail },

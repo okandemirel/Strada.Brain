@@ -23,7 +23,7 @@ pub const PLAYED_SESSIONS_PER_RUN: f64 = 12.0;
 #[derive(Clone, Debug, Default)]
 pub struct AssessOptions {
     pub platform: Option<GddPlatform>,
-    pub built_target: Option<String>,
+    pub built_target: Option<JsString>,
     /// Whether the DOCUMENT requires a session to end in a win or a lose state.
     pub outcome_required: Option<bool>,
     /// How many sessions ONE RUN was able to ask for.
@@ -50,11 +50,11 @@ pub fn is_mandatory_floor(text: &[u16]) -> Result<bool, JsError> {
     .test_u(text)
 }
 
-fn name_of_medium(medium: Option<&str>) -> &str {
+fn name_of_medium(medium: Option<&JsString>) -> JsString {
     match medium {
-        Some("editor-playmode-batch") => "editor play mode, batch",
-        Some(other) => other,
-        None => "",
+        Some(m) if *m == "editor-playmode-batch" => "editor play mode, batch".into(),
+        Some(other) => other.clone(),
+        None => JsString::new(),
     }
 }
 
@@ -85,9 +85,9 @@ struct Judge<'a> {
     perf: Option<&'a PlaythroughPerf>,
     player_perf: Option<&'a PlaythroughPerf>,
     boot_from: Option<&'a PlaythroughPerf>,
-    boot_medium: &'a str,
+    boot_medium: JsString,
     timed_run: Option<&'a PlaythroughEvidence>,
-    timed_medium: &'a str,
+    timed_medium: JsString,
     counted_run: Option<&'a PlaythroughEvidence>,
 }
 
@@ -150,8 +150,9 @@ fn scope_words(scope: &GddPlatform) -> Vec<u16> {
 }
 
 impl Judge<'_> {
-    fn built_target(&self) -> Option<&str> {
-        self.opts.and_then(|o| o.built_target.as_deref())
+    fn built_target(&self) -> Option<String> {
+        let target = self.opts.and_then(|o| o.built_target.as_ref());
+        target.map(JsString::to_string_lossy)
     }
 
     /// A CLAUSE THAT NAMES ITS OWN PLATFORM is about that platform, whatever it measures.
@@ -171,14 +172,19 @@ impl Judge<'_> {
         if !from_player {
             return Ok(named);
         }
-        Ok((!frame_rate_answers_platform(&scope, opts.built_target.as_deref())?).then_some(scope))
+        Ok(
+            (!frame_rate_answers_platform(&scope, self.built_target().as_deref())?)
+                .then_some(scope),
+        )
     }
 
-    fn built_for(&self) -> String {
-        format!(
-            "a player built for {}",
-            self.built_target().unwrap_or("the project's own target")
-        )
+    fn built_for(&self) -> Vec<u16> {
+        let target = self.opts.and_then(|o| o.built_target.as_ref());
+        [
+            units("a player built for "),
+            target.map_or_else(|| units("the project's own target"), |t| t.units().to_vec()),
+        ]
+        .concat()
     }
 
     fn answer_it_there(&self, scope: &GddPlatform) -> Vec<u16> {
@@ -201,14 +207,12 @@ impl Judge<'_> {
                 None => None,
             };
             if let Some(scope) = scope
-                && !frame_rate_answers_platform(&scope, self.built_target())?
+                && !frame_rate_answers_platform(&scope, self.built_target().as_deref())?
             {
                 let note = text(&[
-                    &units(&format!(
-                        "{} fps in a player built for {}, but this requirement is for ",
-                        to_fixed(avg, 1)?,
-                        self.built_target().unwrap_or("the project's own target"),
-                    )),
+                    &units(&format!("{} fps in ", to_fixed(avg, 1)?)),
+                    &self.built_for(),
+                    &units(", but this requirement is for "),
                     &scope_words(&scope),
                     &units(" — build for that target and play it there to answer this"),
                 ]);
@@ -259,17 +263,22 @@ impl Judge<'_> {
             Some(ms) => format!(" (worst frame {} ms)", to_fixed(ms, 0)?),
             None => String::new(),
         };
-        let note = format!(
-            "{} fps loop rate over {} frames in {}, which renders only at capture points{worst} — no evidence about the player's frame rate; a measurement inside the built player is the next rung",
-            to_fixed(avg, 1)?,
-            number_to_string(perf.play_frames),
-            name_of_medium(Some(&perf.medium)),
-        );
+        let note = text(&[
+            &units(&format!(
+                "{} fps loop rate over {} frames in ",
+                to_fixed(avg, 1)?,
+                number_to_string(perf.play_frames)
+            )),
+            name_of_medium(Some(&perf.medium)).units(),
+            &units(&format!(
+                ", which renders only at capture points{worst} — no evidence about the player's frame rate; a measurement inside the built player is the next rung"
+            )),
+        ]);
         Ok(verdict(
             claim,
             ClaimStatus::Unmeasured,
             Some(rounded(avg, 1)?),
-            note.into(),
+            note,
             false,
         ))
     }
@@ -288,11 +297,9 @@ impl Judge<'_> {
         let from_player = self.player_perf.is_some_and(|p| p.boot_seconds.is_some());
         if let Some(elsewhere) = self.wrong_platform(claim.text.units(), from_player)? {
             let note = text(&[
-                &units(&format!(
-                    "{} s to boot {}, but ",
-                    to_fixed(boot, 1)?,
-                    self.built_for()
-                )),
+                &units(&format!("{} s to boot ", to_fixed(boot, 1)?)),
+                &self.built_for(),
+                &units(", but "),
                 &self.answer_it_there(&elsewhere),
             ]);
             return Ok(verdict(
@@ -304,50 +311,49 @@ impl Judge<'_> {
             ));
         }
         let measured = Some(rounded(boot, 2)?);
-        let loaded = format!(
-            "scene load → services in {} s ({})",
-            to_fixed(boot, 1)?,
-            self.boot_medium
-        );
+        let medium = self.boot_medium.units();
+        let loaded = text(&[
+            &units(&format!(
+                "scene load → services in {} s (",
+                to_fixed(boot, 1)?
+            )),
+            medium,
+            &units(")"),
+        ]);
         // OVER THE BUDGET IS OVER THE BUDGET.
         if boot > claim.value {
-            return Ok(verdict(
-                claim,
-                ClaimStatus::NotMet,
-                measured,
-                loaded.into(),
-                true,
-            ));
+            return Ok(verdict(claim, ClaimStatus::NotMet, measured, loaded, true));
         }
         // …AND WITHIN IT IS ONLY WITHIN IT FOR WHAT WAS MEASURED.
         let claim_text = String::from_utf16_lossy(claim.text.units());
-        if let Some(parts) = boot_clause_asks_beyond_services(&claim_text, self.boot_medium)? {
-            let note = format!(
-                "{} s from {} to the bootstrapper's services ({}), within {} s — but the document asks about {parts}, which nothing here measures",
-                to_fixed(boot, 1)?,
-                if self.boot_medium == "player" {
-                    "launch"
-                } else {
-                    "scene load"
-                },
-                self.boot_medium,
-                number_to_string(claim.value),
-            );
+        if let Some(parts) =
+            boot_clause_asks_beyond_services(&claim_text, &self.boot_medium.to_string_lossy())?
+        {
+            let note = text(&[
+                &units(&format!(
+                    "{} s from {} to the bootstrapper's services (",
+                    to_fixed(boot, 1)?,
+                    if self.boot_medium == "player" {
+                        "launch"
+                    } else {
+                        "scene load"
+                    },
+                )),
+                medium,
+                &units(&format!(
+                    "), within {} s — but the document asks about {parts}, which nothing here measures",
+                    number_to_string(claim.value)
+                )),
+            ]);
             return Ok(verdict(
                 claim,
                 ClaimStatus::Unmeasured,
                 measured,
-                note.into(),
+                note,
                 false,
             ));
         }
-        Ok(verdict(
-            claim,
-            ClaimStatus::Met,
-            measured,
-            loaded.into(),
-            true,
-        ))
+        Ok(verdict(claim, ClaimStatus::Met, measured, loaded, true))
     }
 
     fn session(&self, claim: &NumericClaim) -> Result<ClaimAssessment, JsError> {
@@ -363,8 +369,8 @@ impl Judge<'_> {
         };
         let outcome = timed
             .outcome
-            .as_deref()
-            .filter(|o| !o.is_empty() && *o != "None");
+            .as_ref()
+            .filter(|o| !o.is_empty() && **o != "None");
         let (Some(timed_perf), Some(true), Some(outcome)) = (timed_perf, timed.ok, outcome) else {
             return Ok(unmeasured(
                 claim,
@@ -373,10 +379,9 @@ impl Judge<'_> {
         };
         if let Some(elsewhere) = self.wrong_platform(claim.text.units(), is_player)? {
             let note = text(&[
-                &units(&format!(
-                    "driven play measured in {}, but ",
-                    self.built_for()
-                )),
+                &units("driven play measured in "),
+                &self.built_for(),
+                &units(", but "),
                 &self.answer_it_there(&elsewhere),
             ]);
             return Ok(verdict(
@@ -393,7 +398,10 @@ impl Judge<'_> {
             .sessions
             .iter()
             .flatten()
-            .filter(|x| !matches!(x.outcome.as_deref(), Some("None" | "Refused")))
+            .filter(|x| {
+                let outcome = x.outcome.as_ref();
+                !outcome.is_some_and(|o| *o == "None" || *o == "Refused")
+            })
             .collect();
         let per_session: Vec<f64> = counted
             .iter()
@@ -451,23 +459,31 @@ impl Judge<'_> {
             ));
         }
         let note = if per_session.is_empty() {
-            format!(
-                "session {} reached {outcome} after {} s of driven play ({}){partly}",
-                timed
-                    .session
-                    .map_or_else(|| "?".to_owned(), number_to_string),
-                to_fixed(timed_perf.play_seconds, 1)?,
-                self.timed_medium,
-            )
+            let session = timed
+                .session
+                .map_or_else(|| "?".to_owned(), number_to_string);
+            text(&[
+                &units(&format!("session {session} reached ")),
+                outcome.units(),
+                &units(&format!(
+                    " after {} s of driven play (",
+                    to_fixed(timed_perf.play_seconds, 1)?
+                )),
+                self.timed_medium.units(),
+                &units(&format!("){partly}")),
+            ])
         } else {
             let shortest = extreme(per_session.iter().copied(), f64::INFINITY, f64::min);
-            format!(
-                "{} session(s) reached an outcome, each {}–{} s of driven play ({}){partly}",
-                per_session.len(),
-                to_fixed(shortest, 1)?,
-                to_fixed(longest, 1)?,
-                self.timed_medium,
-            )
+            text(&[
+                &units(&format!(
+                    "{} session(s) reached an outcome, each {}–{} s of driven play (",
+                    per_session.len(),
+                    to_fixed(shortest, 1)?,
+                    to_fixed(longest, 1)?,
+                )),
+                self.timed_medium.units(),
+                &units(&format!("){partly}")),
+            ])
         };
         // A driven play-through is faster than a person's, so a range's floor is disclosed,
         // UNLESS the document makes it mandatory.
@@ -477,7 +493,7 @@ impl Judge<'_> {
             claim,
             met_or_not(met),
             Some(measured),
-            note.into(),
+            note,
             blocking,
         ))
     }
@@ -638,9 +654,9 @@ pub fn assess_numeric_claims(
         _ => playthrough,
     };
     let timed_medium = if same(timed_run, player) {
-        name_of_medium(Some(player_perf.map_or("player", |p| p.medium.as_str())))
+        player_perf.map_or_else(|| "player".into(), |p| name_of_medium(Some(&p.medium)))
     } else {
-        name_of_medium(perf.map(|p| p.medium.as_str()))
+        name_of_medium(perf.map(|p| &p.medium))
     };
     let counted_run = match player {
         Some(p) if p.found && p.session_count.is_some() => player,
@@ -654,7 +670,7 @@ pub fn assess_numeric_claims(
         perf,
         player_perf,
         boot_from,
-        boot_medium: name_of_medium(boot_from.map(|p| p.medium.as_str())),
+        boot_medium: name_of_medium(boot_from.map(|p| &p.medium)),
         timed_run,
         timed_medium,
         counted_run,

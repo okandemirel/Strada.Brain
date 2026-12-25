@@ -102,10 +102,6 @@ fn anchored_patterns() -> [Pattern; 6] {
     ]
 }
 
-fn units(s: &str) -> Vec<u16> {
-    s.encode_utf16().collect()
-}
-
 /// `text.slice(from, to)` for in-range non-negative ends.
 fn cut(text: &[u16], from: usize, to: usize) -> &[u16] {
     let to = to.min(text.len());
@@ -356,8 +352,8 @@ fn is_excluded(text: &[u16], at: usize) -> Result<bool, JsError> {
 }
 
 /// The operating systems the document names only to refuse: "no iOS version".
-pub fn refused_targets(gdd_text: Option<&str>) -> Result<Vec<BuildTarget>, JsError> {
-    let text = without_emphasis(&units(gdd_text.unwrap_or("")))?;
+pub fn refused_targets(gdd_text: Option<impl Into<JsString>>) -> Result<Vec<BuildTarget>, JsError> {
+    let text = without_emphasis(gdd_text.map(Into::into).unwrap_or_default().units())?;
     let mut out = Vec::new();
     for (target, re) in platform_patterns() {
         for m in re.all_u(&text)? {
@@ -569,11 +565,11 @@ impl Hits<'_> {
     }
 }
 
-pub fn gdd_platform(gdd_text: Option<&str>) -> Result<GddPlatform, JsError> {
-    platform_of(&units(gdd_text.unwrap_or("")))
+pub fn gdd_platform(gdd_text: Option<impl Into<JsString>>) -> Result<GddPlatform, JsError> {
+    platform_of(gdd_text.map(Into::into).unwrap_or_default().units())
 }
 
-/// [`gdd_platform`] of a text that may hold half a surrogate pair.
+/// [`gdd_platform`] of a slice of a text.
 pub(crate) fn platform_of(gdd_text: &[u16]) -> Result<GddPlatform, JsError> {
     if gdd_text.is_empty() {
         return Ok(GddPlatform {
@@ -641,8 +637,9 @@ pub(crate) fn platform_of(gdd_text: &[u16]) -> Result<GddPlatform, JsError> {
 }
 
 /// Does the document ask for a phone or tablet build?
-pub fn asks_for_mobile(gdd_text: Option<&str>) -> Result<bool, JsError> {
-    let platform = gdd_platform(gdd_text)?;
+pub fn asks_for_mobile(gdd_text: Option<impl Into<JsString>>) -> Result<bool, JsError> {
+    let gdd_text = gdd_text.map(Into::into).unwrap_or_default();
+    let platform = platform_of(gdd_text.units())?;
     if platform
         .targets
         .iter()
@@ -650,10 +647,10 @@ pub fn asks_for_mobile(gdd_text: Option<&str>) -> Result<bool, JsError> {
     {
         return Ok(true);
     }
-    let Some(gdd_text) = gdd_text.filter(|t| !t.is_empty() && platform.handheld) else {
+    if gdd_text.is_empty() || !platform.handheld {
         return Ok(false);
-    };
-    let text = without_emphasis(&units(gdd_text))?;
+    }
+    let text = without_emphasis(gdd_text.units())?;
     for m in re!(HANDHELD_SOURCE, "gi").all_u(&text)? {
         let at = m.index;
         if is_excluded(&text, at)? {

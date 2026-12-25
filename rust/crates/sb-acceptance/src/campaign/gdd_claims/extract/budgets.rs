@@ -1,7 +1,7 @@
 //! What the play-through runner may spend: actions per session, and how long one may take.
 
 use sb_js::number::to_number;
-use sb_js::{JsError, trim_units};
+use sb_js::{JsError, JsString, trim_units};
 
 use super::super::clause::to_seconds;
 use super::super::{ClaimKind, units};
@@ -9,12 +9,12 @@ use super::numeric::extract_numeric_claims;
 use crate::re::Pattern;
 
 /// The actions one session may take, when the document states them: the largest stated figure.
-pub fn extract_action_budget(gdd_text: &str) -> Result<Option<f64>, JsError> {
+pub fn extract_action_budget(gdd_text: impl Into<JsString>) -> Result<Option<f64>, JsError> {
     let budget = re!(
         r"\b(\d{1,4})\s+(?:taps|clicks|moves|actions|swipes|inputs|turns|drags|placements)\b[^.\n]{0,24}?\b(?:per|a|each|in\s+a|in\s+each)\s+(?:session|level|round|match|run|game|stage|puzzle)\b",
         "gi"
     );
-    let text = units(gdd_text);
+    let text = gdd_text.into().into_units();
     let mut most = 0.0_f64;
     for m in budget.all_u(&text)? {
         let value = to_number(&String::from_utf16_lossy(
@@ -43,16 +43,19 @@ pub fn is_duration_label(line: &[u16]) -> Result<bool, JsError> {
 /// The longest ONE RUN may spend on ONE session, whatever the document says.
 pub const MAX_SESSION_ALLOWANCE_SECONDS: f64 = 3600.0;
 
-pub fn extract_session_allowance_seconds(gdd_text: &str) -> Result<Option<f64>, JsError> {
+pub fn extract_session_allowance_seconds(
+    gdd_text: impl Into<JsString>,
+) -> Result<Option<f64>, JsError> {
+    let gdd_text = gdd_text.into();
     let mut longest = 0.0_f64;
     // What the prose already states, ceilings and floors alike.
-    for c in extract_numeric_claims(gdd_text)?.claims {
+    for c in extract_numeric_claims(&gdd_text)?.claims {
         if c.kind == ClaimKind::SessionSeconds {
             longest = longest.max(c.value);
         }
     }
     // …and what a label/value table states, on the line the label introduces or the next one.
-    let text = units(gdd_text);
+    let text = gdd_text.units();
     let newline = u16::from(b'\n');
     let mut raw: Vec<&[u16]> = text.split(|&u| u == newline).collect();
     let breaks = raw.len() - 1;

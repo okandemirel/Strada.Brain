@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 
 use sb_acceptance::campaign::requirement_identity::*;
+use sb_js::JsString;
 
 const SHA1: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const SHA2: &str = "2222222222222222222222222222222222222222222222222222222222222222";
@@ -42,7 +43,7 @@ fn identify(input: ReconcileInput) -> Identified {
 }
 fn texts(list: &[&str]) -> ReconcileInput {
     ReconcileInput {
-        texts: owned(list),
+        texts: list.iter().map(|&t| t.into()).collect(),
         ..ReconcileInput::default()
     }
 }
@@ -165,7 +166,7 @@ fn gives_two_requirements_with_identical_wording_distinct_ids_in_one_revision() 
 fn round_trips_the_identity_through_the_persisted_string() {
     let identity = RequirementIdentity {
         id: "req-003-0123456789ab".to_string(),
-        text: "Save progress across restarts: absent".to_string(),
+        text: "Save progress across restarts: absent".into(),
         lineage: "req-001-ffffffffffff".to_string(),
         gdd_sha256: Some(SHA1.to_string()),
         gdd_revision: Some(4.0),
@@ -178,14 +179,34 @@ fn round_trips_the_identity_through_the_persisted_string() {
         decode_requirement(&encoded).unwrap().identity,
         Some(identity)
     );
-    assert!(encoded.contains(SHA1));
+    assert!(encoded.to_string_lossy().contains(SHA1));
+}
+
+/// The audit cuts what a model wrote at 300 units, which can leave half a surrogate pair.
+#[test]
+fn keeps_half_a_surrogate_pair_at_the_end_of_a_cut_requirement() {
+    let cut = JsString::from(format!("{}😀 more", "x".repeat(299))).slice(0, Some(300));
+    let got = identify(ReconcileInput {
+        texts: vec![cut.clone()],
+        ..ReconcileInput::default()
+    });
+    assert_eq!(got.encoded[0].units()[299], 0xd83d);
+    assert_eq!(requirement_text(&got.encoded[0]).unwrap(), cut);
+    let read = decode_requirement(&got.encoded[0]).unwrap();
+    assert_eq!(read.identity, Some(got.result.identities[0].clone()));
+}
+
+/// Unicode 18 gives U+209D a compatibility form; Node 26.15 has Unicode 17.
+#[test]
+fn leaves_a_code_point_that_node_does_not_assign_as_it_is() {
+    assert_eq!(normal("Level\u{209d} ﬁle"), "level\u{209d} file");
 }
 
 #[test]
 fn hands_back_the_text_alone_for_a_person_a_worker_or_a_model() {
     let encoded = encode_requirement(&RequirementIdentity {
         id: "req-001-0123456789ab".to_string(),
-        text: "Shop: absent".to_string(),
+        text: "Shop: absent".into(),
         lineage: "req-001-0123456789ab".to_string(),
         ..RequirementIdentity::default()
     })
@@ -198,7 +219,7 @@ fn hands_back_the_text_alone_for_a_person_a_worker_or_a_model() {
             .identity
             .is_none()
     );
-    let ids: Vec<String> = decode_identities(&["Shop: absent", &encoded])
+    let ids: Vec<String> = decode_identities(&["Shop: absent".into(), encoded])
         .unwrap()
         .into_iter()
         .map(|i| i.id)

@@ -7,12 +7,21 @@
 use std::path::PathBuf;
 
 use sb_acceptance::campaign::requirement_identity::*;
-use sb_js::JsError;
 use sb_js::json::{Object, Value};
+use sb_js::{JsError, JsString};
 use sb_replay::{Case, Outcome, assert_replay, number, object, to_number};
 
 fn text(v: &Value) -> String {
     v.as_str().unwrap().to_string_lossy()
+}
+fn whole(v: &Value) -> JsString {
+    v.as_str().unwrap().clone()
+}
+fn js(v: &JsString) -> Value {
+    Value::String(v.clone())
+}
+fn wholes(v: &Value) -> Vec<JsString> {
+    list(v).iter().map(whole).collect()
 }
 fn list(v: &Value) -> &[Value] {
     v.as_array().unwrap()
@@ -32,7 +41,7 @@ fn identity(v: &Value) -> RequirementIdentity {
     let opt_text = |key: &str| v.get(key).map(text);
     RequirementIdentity {
         id: text(v.get("id").unwrap()),
-        text: text(v.get("text").unwrap()),
+        text: whole(v.get("text").unwrap()),
         lineage: text(v.get("lineage").unwrap()),
         gdd_sha256: opt_text("gddSha256"),
         gdd_revision: v.get("gddRevision").map(to_number),
@@ -47,7 +56,7 @@ fn identity(v: &Value) -> RequirementIdentity {
 fn shown(i: &RequirementIdentity) -> Value {
     let mut out: Vec<(&str, Value)> = vec![
         ("id", s(&i.id)),
-        ("text", s(&i.text)),
+        ("text", js(&i.text)),
         ("lineage", s(&i.lineage)),
     ];
     out.extend(i.gdd_sha256.as_deref().map(|v| ("gddSha256", s(v))));
@@ -76,7 +85,7 @@ fn reconcile_input(v: &Value) -> ReconcileInput {
             .iter()
             .map(identity)
             .collect(),
-        texts: texts(v.get("texts").unwrap()),
+        texts: wholes(v.get("texts").unwrap()),
         gdd: v.get("gdd").map(|g| GddRevision {
             sha256: g.get("sha256").map(text),
             revision: g.get("revision").map(to_number),
@@ -101,28 +110,34 @@ fn run(case: &Case) -> Result<Value, JsError> {
                     "subject",
                     subject_fingerprint(&t)?.map_or(Value::Null, |v| s(&v)),
                 ),
-                ("shown", s(&requirement_text(&t)?)),
+                ("shown", js(&requirement_text(whole(&args[0]))?)),
             ])
         }
         "mint" => s(&mint_requirement_id(&text(&args[0]), to_number(&args[1]))?),
         "decode" => {
-            let decoded = decode_requirement(&text(&args[0]))?;
-            let mut out = vec![("text", s(&decoded.text))];
+            let decoded = decode_requirement(whole(&args[0]))?;
+            let mut out = vec![("text", js(&decoded.text))];
             out.extend(decoded.identity.as_ref().map(|i| ("identity", shown(i))));
             Value::Object(out.into_iter().collect::<Object>())
         }
-        "encode" => s(&encode_requirement(&identity(&args[0]))?),
+        "encode" => js(&encode_requirement(&identity(&args[0]))?),
         "list" => {
-            let items = texts(&args[0]);
+            let items = wholes(&args[0]);
             object([
                 ("identities", identities(&decode_identities(&items)?)),
-                ("texts", strings(&requirement_texts(&items)?)),
+                (
+                    "texts",
+                    Value::Array(requirement_texts(&items)?.iter().map(js).collect()),
+                ),
             ])
         }
         "reconcile" => {
             let got = identify_requirements(&reconcile_input(&args[0]))?;
             object([
-                ("encoded", strings(&got.encoded)),
+                (
+                    "encoded",
+                    Value::Array(got.encoded.iter().map(js).collect()),
+                ),
                 (
                     "result",
                     object([
@@ -157,5 +172,10 @@ fn requirement_identity_recorded_cases() {
 
 #[test]
 fn requirement_identity_held_out_cases() {
+    if let Ok(more) = std::env::var("SB_HELD_OUT_B") {
+        assert_replay(std::path::Path::new(&more), |case| {
+            run(case).map_or_else(Outcome::from, Outcome::ok)
+        });
+    }
     replay("heldout-b.json");
 }

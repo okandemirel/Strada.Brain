@@ -2,9 +2,9 @@
 
 use std::collections::HashMap;
 
-use sb_js::JsError;
 use sb_js::jsre::Match;
 use sb_js::number::{number_to_string, to_number};
+use sb_js::{JsError, JsString};
 
 use super::super::clause::{clause_tail, fragment, platform_of_claim, to_seconds};
 use super::super::{ClaimKind, Comparator, NumericClaim, cut, is_mandatory_floor, units};
@@ -424,8 +424,8 @@ fn session_lengths(text: &[u16], claims: &mut Claims) -> Result<(), JsError> {
 
 /// Every numeric claim in the GDD this module knows how to read, in document order, de-duplicated
 /// by kind and value, capped at twelve (the cap is reported through `truncated`).
-pub fn extract_numeric_claims(gdd_text: &str) -> Result<NumericClaims, JsError> {
-    let text = units(gdd_text);
+pub fn extract_numeric_claims(gdd_text: impl Into<JsString>) -> Result<NumericClaims, JsError> {
+    let text = gdd_text.into().into_units();
     let mut claims = Claims::default();
     frame_rates(&text, &mut claims)?;
     boot_times(&text, &mut claims)?;

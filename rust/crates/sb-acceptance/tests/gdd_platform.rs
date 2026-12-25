@@ -57,7 +57,7 @@ fn names_the_first_target_and_carries_every_platform_the_document_asks_for() {
         evidence: None,
     };
     assert_eq!(read("A game about harbours."), nothing);
-    assert_eq!(gdd_platform(None).unwrap(), nothing);
+    assert_eq!(gdd_platform(None::<&str>).unwrap(), nothing);
 }
 
 #[test]

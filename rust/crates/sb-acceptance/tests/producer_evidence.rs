@@ -5,6 +5,7 @@
 use std::cell::Cell;
 
 use sb_acceptance::campaign::producer_evidence::*;
+use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 
 fn revision() -> String {
@@ -162,7 +163,7 @@ fn game_session(requested: u32, index: u32, verified: bool) -> String {
 }
 
 fn parse(bytes: &str) -> Result<ProducerEvidence, EvidenceRefusal> {
-    parse_producer_evidence(Some(bytes))
+    parse_producer_evidence(Some(&bytes.into()))
 }
 
 #[track_caller]
@@ -183,7 +184,7 @@ fn admitted(decision: &EvidenceDecision) -> ProducerEvidence {
     }
 }
 fn receive(ticket: &EvidenceTicket, bytes: &str) -> EvidenceDecision {
-    receive_evidence(Some(ticket), Some(bytes), &OK, &observed())
+    receive_evidence(Some(ticket), Some(&bytes.into()), &OK, &observed())
 }
 
 use EvidenceRefusal as R;
@@ -287,7 +288,7 @@ fn refuses_a_record_for_another_run_another_kind_another_medium_or_another_targe
         R::TargetMismatch,
     );
     refused(
-        &receive_evidence(None, Some(&record(&[])), &OK, &observed()),
+        &receive_evidence(None, Some(&record(&[]).into()), &OK, &observed()),
         R::RunUnknown,
     );
 }
@@ -296,13 +297,16 @@ fn refuses_a_record_for_another_run_another_kind_another_medium_or_another_targe
 fn refuses_a_measurement_of_another_tree_of_a_tree_that_was_moving_or_of_a_tree_nobody_observed() {
     let other = record(&[("revision", &quoted(&"c".repeat(40)))]);
     refused(&receive(&plain(), &other), R::RevisionMismatch);
-    let r = record(&[]);
+    let r = JsString::from(record(&[]));
     let opts = at(&"d".repeat(40));
     refused(
         &receive_evidence(Some(&plain()), Some(&r), &OK, &opts),
         R::RevisionMismatch,
     );
-    refused(&receive(&ticket(|b| b.dirty = true), &r), R::SourceDirty);
+    refused(
+        &receive(&ticket(|b| b.dirty = true), &r.to_string_lossy()),
+        R::SourceDirty,
+    );
     let moving = ReceiveOptions {
         dirty_now: Some(true),
         ..observed()
@@ -320,7 +324,7 @@ fn refuses_a_measurement_of_another_tree_of_a_tree_that_was_moving_or_of_a_tree_
         R::RevisionMismatch,
     );
     let android = ticket(|b| b.target = Some("android".to_owned()));
-    refused(&receive(&android, &r), R::TargetMismatch);
+    refused(&receive(&android, &r.to_string_lossy()), R::TargetMismatch);
 }
 
 fn player_ticket(artifact: &str) -> EvidenceTicket {
@@ -330,7 +334,7 @@ fn player_ticket(artifact: &str) -> EvidenceTicket {
     })
 }
 fn run(ticket: &EvidenceTicket, bytes: &str, opts: &ReceiveOptions) -> EvidenceDecision {
-    receive_evidence(Some(ticket), Some(bytes), &OK, opts)
+    receive_evidence(Some(ticket), Some(&bytes.into()), &OK, opts)
 }
 
 #[test]
@@ -353,7 +357,7 @@ fn holds_a_player_run_to_the_artifact_the_build_produced_as_someone_else_measure
 fn refuses_a_run_that_did_not_finish_whichever_side_says_so_or_says_nothing() {
     let r = record(&[]);
     let decide = |bytes: &str, transport: &ExecutionObservation| {
-        receive_evidence(Some(&plain()), Some(bytes), transport, &observed())
+        receive_evidence(Some(&plain()), Some(&bytes.into()), transport, &observed())
     };
     refused(&decide(&r, &seen(false, None, false)), R::ProcessIncomplete);
     refused(
@@ -542,7 +546,7 @@ fn judges_a_run_with_no_process_of_its_own_on_completion_alone() {
         ])
     };
     let decide = |ticket: &EvidenceTicket, bytes: String| {
-        receive_evidence(Some(ticket), Some(&bytes), &SILENT, &observed())
+        receive_evidence(Some(ticket), Some(&bytes.into()), &SILENT, &observed())
     };
     admitted(&decide(&compiling(Some(false)), compile("null")));
     refused(
@@ -642,7 +646,7 @@ fn compile_ticket(change: impl FnOnce(&mut EvidenceBinding)) -> EvidenceTicket {
 }
 /// A record with no revision, decided by a transport that read no code.
 fn silent(ticket: &EvidenceTicket, bytes: &str) -> EvidenceDecision {
-    receive_evidence(Some(ticket), Some(bytes), &SILENT, &at(""))
+    receive_evidence(Some(ticket), Some(&bytes.into()), &SILENT, &at(""))
 }
 fn compiled(medium: &str, exit: &str) -> String {
     small("compile", medium, exit, &[])
@@ -676,7 +680,7 @@ fn a_code_the_transport_read_is_judged_on_its_own_whoever_owns_the_process() {
         let ticket = compile_ticket(|b| b.process_owned = owned);
         let decision = receive_evidence(
             Some(&ticket),
-            Some(&compiled("compiler", "0")),
+            Some(&compiled("compiler", "0").into()),
             &seen(true, Some(42.0), false),
             &at(""),
         );
@@ -706,7 +710,7 @@ fn and_a_repository_state_the_caller_could_not_read_binds_nothing_at_all() {
     };
     let decision = receive_evidence(
         Some(&compile_ticket(|_| {})),
-        Some(&compiled("compiler", "0")),
+        Some(&compiled("compiler", "0").into()),
         &SILENT,
         &opts,
     );
@@ -886,7 +890,12 @@ fn install_ticket(with_device: bool) -> EvidenceTicket {
     })
 }
 fn installed(ticket: &EvidenceTicket, bytes: &str, digest: &str) -> EvidenceDecision {
-    receive_evidence(Some(ticket), Some(bytes), &SILENT, &measured(digest))
+    receive_evidence(
+        Some(ticket),
+        Some(&bytes.into()),
+        &SILENT,
+        &measured(digest),
+    )
 }
 
 #[test]

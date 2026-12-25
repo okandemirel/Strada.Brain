@@ -1,7 +1,7 @@
 //! Reading a producer's bytes (`campaign/producer-evidence.ts`).
 
 use sb_js::json::{self, Value};
-use sb_js::{JsString, trim};
+use sb_js::{JsString, trim_units};
 
 use super::types::{
     EvidenceKind, EvidenceMedium, EvidenceRefusal, ExecutionObservation, IdentitySource,
@@ -65,27 +65,29 @@ fn session(raw: &Value) -> Option<SessionObservation> {
 }
 
 /// Read a producer's bytes into a record, or say why they are not one.
-pub fn parse_producer_evidence(bytes: Option<&str>) -> Result<ProducerEvidence, EvidenceRefusal> {
+pub fn parse_producer_evidence(
+    bytes: Option<&JsString>,
+) -> Result<ProducerEvidence, EvidenceRefusal> {
     use EvidenceRefusal::{
         EvidenceMissing, EvidenceSchemaInvalid as Invalid, EvidenceTooLarge,
         EvidenceVersionUnsupported,
     };
     let bytes = bytes
-        .filter(|b| !trim(b).is_empty())
+        .filter(|b| !trim_units(b.units()).is_empty())
         .ok_or(EvidenceMissing)?;
     // `Buffer.byteLength`: this limit is in UTF-8 bytes.
     #[allow(clippy::disallowed_methods)]
-    let size = bytes.len();
+    let size = bytes.to_string_lossy().len();
     if size > MAX_EVIDENCE_BYTES {
         return Err(EvidenceTooLarge);
     }
-    let parsed = json::parse(bytes).map_err(|_| Invalid)?;
+    let parsed = json::parse_js(bytes).map_err(|_| Invalid)?;
     let r = parsed.as_object().ok_or(Invalid)?;
     if r.get("schemaVersion").and_then(Value::as_number) != Some(1.0) {
         return Err(EvidenceVersionUnsupported);
     }
     let run_id = r.get("runId").and_then(Value::as_str).ok_or(Invalid)?;
-    if sb_js::trim_units(run_id.units()).is_empty() || run_id.len() > 200 {
+    if trim_units(run_id.units()).is_empty() || run_id.len() > 200 {
         return Err(Invalid);
     }
     let kind = member(r.get("kind"), EvidenceKind::parse).ok_or(Invalid)?;

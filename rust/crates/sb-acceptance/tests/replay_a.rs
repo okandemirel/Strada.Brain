@@ -49,6 +49,9 @@ fn some<const N: usize>(pairs: [(&str, Option<Value>); N]) -> Value {
 fn units(v: &Value) -> Vec<u16> {
     v.as_str().unwrap().units().to_vec()
 }
+fn whole(v: &Value) -> JsString {
+    v.as_str().unwrap().clone()
+}
 fn text(v: &Value) -> String {
     v.as_str().unwrap().to_string_lossy()
 }
@@ -111,13 +114,13 @@ fn assessment(a: &ClaimAssessment) -> Value {
 fn shared(v: &SharedContent) -> Value {
     object([
         ("shared", b(true)),
-        ("fingerprint", s(&v.fingerprint)),
+        ("fingerprint", js(&v.fingerprint)),
         ("indices", arr(&v.indices, |&n| number(n))),
     ])
 }
 fn heading(h: &HeadingLine) -> Value {
     some([
-        ("title", Some(s(&h.title))),
+        ("title", Some(js(&h.title))),
         ("number", h.number.as_deref().map(s)),
         ("level", Some(count(h.level))),
         ("titleAt", Some(count(h.title_at))),
@@ -125,7 +128,7 @@ fn heading(h: &HeadingLine) -> Value {
 }
 fn scope(g: &GddScope) -> Value {
     some([
-        ("headings", Some(arr(&g.headings, |h| s(h)))),
+        ("headings", Some(arr(&g.headings, js))),
         ("elements", Some(count(g.elements))),
         ("levels", g.levels.map(number)),
         ("screens", Some(count(g.screens))),
@@ -170,19 +173,19 @@ fn in_claim(v: &Value) -> NumericClaim {
 fn in_session(v: &Value) -> PlaythroughSession {
     PlaythroughSession {
         index: numeric(field(v, "index")),
-        outcome: maybe(field(v, "outcome")),
+        outcome: field(v, "outcome").as_str().cloned(),
         actions: numeric(field(v, "actions")),
         seconds: numeric(field(v, "seconds")),
         reached_outcome: field(v, "reachedOutcome").as_bool(),
         identity_verified: field(v, "identityVerified").as_bool(),
         observed_index: numeric(field(v, "observedIndex")),
-        content_fingerprint: maybe(field(v, "contentFingerprint")),
+        content_fingerprint: field(v, "contentFingerprint").as_str().cloned(),
         ..PlaythroughSession::default()
     }
 }
 fn in_perf(v: &Value) -> PlaythroughPerf {
     PlaythroughPerf {
-        medium: text(field(v, "medium")),
+        medium: whole(field(v, "medium")),
         boot_seconds: numeric(field(v, "bootSeconds")),
         play_seconds: to_number(field(v, "playSeconds")),
         play_frames: to_number(field(v, "playFrames")),
@@ -195,7 +198,7 @@ fn in_evidence(v: &Value) -> Option<PlaythroughEvidence> {
     Some(PlaythroughEvidence {
         found: field(v, "found").as_bool() == Some(true),
         ok: field(v, "ok").as_bool(),
-        outcome: maybe(field(v, "outcome")),
+        outcome: field(v, "outcome").as_str().cloned(),
         session: numeric(field(v, "session")),
         session_count: numeric(field(v, "sessionCount")),
         sessions: field(v, "sessions")
@@ -226,7 +229,7 @@ fn in_options(v: &Value) -> Option<AssessOptions> {
     v.as_object()?;
     Some(AssessOptions {
         platform: in_platform(field(v, "platform")),
-        built_target: maybe(field(v, "builtTarget")),
+        built_target: field(v, "builtTarget").as_str().cloned(),
         outcome_required: field(v, "outcomeRequired").as_bool(),
         sessions_per_run: numeric(field(v, "sessionsPerRun")),
         verified_sessions: field(v, "verifiedSessions")
@@ -278,8 +281,8 @@ fn run_op(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
             })
         }
         "platform" => {
-            let doc = text(arg(0));
-            let units: Vec<u16> = doc.encode_utf16().collect();
+            let doc = whole(arg(0));
+            let units = doc.units();
             object([
                 ("platform", platform(&gdd_platform(Some(&doc))?)),
                 (
@@ -287,11 +290,11 @@ fn run_op(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
                     arr(&refused_targets(Some(&doc))?, |&t| target(t)),
                 ),
                 ("mobile", b(asks_for_mobile(Some(&doc))?)),
-                ("opens", b(opens_with_platform_name(&units)?)),
+                ("opens", b(opens_with_platform_name(units)?)),
             ])
         }
         "build" => {
-            let doc = text(arg(0));
+            let doc = whole(arg(0));
             let (wanted, built, artifact) = (maybe(arg(1)), maybe(arg(2)), maybe(arg(3)));
             let host = wanted
                 .as_deref()
@@ -323,7 +326,7 @@ fn run_op(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
         }
         "host" => opt(host_target_of(&text(arg(0))), target),
         "claims" => {
-            let doc = text(arg(0));
+            let doc = whole(arg(0));
             let found = extract_numeric_claims(&doc)?;
             some([
                 (
@@ -390,13 +393,17 @@ fn run_op(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
             ])
         }
         "scope" => {
-            let doc = text(arg(0));
-            let covered: Vec<String> = list(arg(1)).iter().map(text).collect();
-            let mut lines: Vec<&str> = doc.split('\n').collect();
-            let breaks = lines.len() - 1;
-            for line in lines.iter_mut().take(breaks) {
-                *line = line.strip_suffix('\r').unwrap_or(line);
+            let doc = whole(arg(0));
+            let covered: Vec<JsString> = list(arg(1)).iter().map(whole).collect();
+            let mut lines: Vec<JsString> = Vec::new();
+            let mut rest = doc.units();
+            while let Some(at) = rest.iter().position(|&u| u == 10) {
+                let line = &rest[..at];
+                let line = line.strip_suffix(&[13]).unwrap_or(line);
+                lines.push(JsString::from_units(line.to_vec()));
+                rest = &rest[at + 1..];
             }
+            lines.push(JsString::from_units(rest.to_vec()));
             let headings = extract_headings(&doc)?;
             let mut claimed = Vec::new();
             for h in &headings {
@@ -414,7 +421,7 @@ fn run_op(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
                 ),
                 (
                     "uncovered",
-                    Some(arr(&uncovered_sections(&headings, &covered)?, |h| s(h))),
+                    Some(arr(&uncovered_sections(&headings, &covered)?, js)),
                 ),
                 ("claimed", Some(Value::Array(claimed))),
                 ("asks", Some(Value::Array(asks))),
@@ -422,15 +429,17 @@ fn run_op(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
         }
         "heading" => {
             let line = text(arg(0));
-            let units: Vec<u16> = line.encode_utf16().collect();
             let normal = normalize_heading(&line)?;
             let trivial = is_trivial_heading(&normal)?;
             some([
-                ("parsed", parse_heading_line(&line)?.map(|h| heading(&h))),
+                (
+                    "parsed",
+                    parse_heading_line(whole(arg(0)))?.map(|h| heading(&h)),
+                ),
                 ("normal", Some(s(&normal))),
                 ("trivial", Some(b(trivial))),
                 ("demand", Some(b(demands_work(&line)?))),
-                ("label", Some(b(is_duration_label(&units)?))),
+                ("label", Some(b(is_duration_label(&units(arg(0)))?))),
             ])
         }
         other => panic!("no op {other}"),

@@ -1,6 +1,6 @@
 //! The sessions a play-through finished, and whether two of them showed the same content.
 
-use sb_js::trim;
+use sb_js::{JsString, trim_units};
 
 use crate::campaign::types::{PlaythroughEvidence, PlaythroughSession};
 
@@ -44,7 +44,8 @@ pub fn finished_session_indices(
         {
             continue;
         }
-        let outcome = trim(session.outcome.as_deref().unwrap_or(""));
+        let outcome = session.outcome.as_ref().map(JsString::units);
+        let outcome = JsString::from_units(trim_units(outcome.unwrap_or_default()).to_vec());
         // A REFUSED session is not a session played under ANY contract.
         if outcome == "Refused" {
             continue;
@@ -77,7 +78,7 @@ pub fn finished_session_indices(
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SharedContent {
-    pub fingerprint: String,
+    pub fingerprint: JsString,
     pub indices: Vec<f64>,
 }
 
@@ -87,9 +88,9 @@ pub fn sessions_shared_content(
     sessions: Option<&[PlaythroughSession]>,
     counted: &[f64],
 ) -> Option<SharedContent> {
-    let mut by_print: Vec<(&str, Vec<f64>)> = Vec::new();
+    let mut by_print: Vec<(&JsString, Vec<f64>)> = Vec::new();
     for s in sessions.unwrap_or_default() {
-        let Some(print) = s.content_fingerprint.as_deref().filter(|p| !p.is_empty()) else {
+        let Some(print) = s.content_fingerprint.as_ref().filter(|p| !p.is_empty()) else {
             continue;
         };
         let Some(index) = integer(s.index).filter(|i| counted.contains(i)) else {
@@ -110,7 +111,7 @@ pub fn sessions_shared_content(
         .map(|(fingerprint, mut indices)| {
             indices.sort_by(f64::total_cmp);
             SharedContent {
-                fingerprint: fingerprint.to_owned(),
+                fingerprint: fingerprint.clone(),
                 indices,
             }
         })

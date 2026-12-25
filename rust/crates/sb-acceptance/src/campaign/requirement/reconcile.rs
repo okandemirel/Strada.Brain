@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use sb_js::JsError;
+use sb_js::{JsError, JsString};
 
 use super::codec::{RequirementIdentity, encode_requirement, requirement_text};
 use super::fingerprint::{
@@ -27,7 +27,7 @@ pub struct ReconcileInput {
     /// Identities the campaign already holds.
     pub previous: Vec<RequirementIdentity>,
     /// The requirements of the revision being reconciled, in document order.
-    pub texts: Vec<String>,
+    pub texts: Vec<JsString>,
     pub gdd: Option<GddRevision>,
     /// Ids the campaign has proven closed.
     pub proven: HashSet<String>,
@@ -48,7 +48,7 @@ pub struct ReconcileResult {
 /// [`identify_requirements`]' answer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Identified {
-    pub encoded: Vec<String>,
+    pub encoded: Vec<JsString>,
     pub result: ReconcileResult,
 }
 
@@ -90,17 +90,18 @@ struct Minting<'a> {
 impl Minting<'_> {
     fn mint(
         &mut self,
-        text: &str,
+        text: &JsString,
         ordinal: f64,
         wording: &str,
         predecessor: Option<&RequirementIdentity>,
         kind: Kind,
     ) -> Result<RequirementIdentity, JsError> {
-        let mut id = mint_requirement_id(text, ordinal)?;
+        let minted = mint_requirement_id(&text.to_string_lossy(), ordinal)?;
+        let mut id = minted.clone();
         // An id is never reused for a different requirement.
         let mut bump = 2u64;
         while self.used_ids.get(&id).is_some_and(|w| w != wording) {
-            id = format!("{}-{bump}", mint_requirement_id(text, ordinal)?);
+            id = format!("{minted}-{bump}");
             bump += 1;
         }
         let proven = predecessor.is_some_and(|p| self.input.proven.contains(&p.id));
@@ -109,7 +110,7 @@ impl Minting<'_> {
         let gdd = self.input.gdd.as_ref();
         let identity = RequirementIdentity {
             id: id.clone(),
-            text: text.to_string(),
+            text: text.clone(),
             lineage: predecessor.map_or_else(|| id.clone(), |p| p.lineage.clone()),
             gdd_sha256: gdd.and_then(|g| g.sha256.clone()),
             gdd_revision: gdd.and_then(|g| g.revision),
@@ -148,13 +149,14 @@ pub fn reconcile_requirements(input: &ReconcileInput) -> Result<ReconcileResult,
     for (index, raw) in input.texts.iter().enumerate() {
         let text = requirement_text(raw)?;
         let ordinal = (index + 1) as f64;
-        let wording = wording_fingerprint(&text)?;
-        let content = content_fingerprint(&text)?;
-        let subject = subject_fingerprint(&text)?;
+        let read = text.to_string_lossy();
+        let wording = wording_fingerprint(&read)?;
+        let content = content_fingerprint(&read)?;
+        let subject = subject_fingerprint(&read)?;
 
         // 1 — the same wording.
         if let Some(same) = find_free(previous, &claimed, |p| {
-            Ok(wording_fingerprint(&p.text)? == wording)
+            Ok(wording_fingerprint(&p.text.to_string_lossy())? == wording)
         })? {
             claimed.insert(same.id.clone());
             identities.push(RequirementIdentity {
@@ -167,14 +169,14 @@ pub fn reconcile_requirements(input: &ReconcileInput) -> Result<ReconcileResult,
 
         // 2 — a provably cosmetic rewording.
         let mut found = find_free(previous, &claimed, |p| {
-            Ok(content_fingerprint(&p.text)? == content)
+            Ok(content_fingerprint(&p.text.to_string_lossy())? == content)
         })?
         .map(|p| (p, Kind::Cosmetic));
 
         // 3a — the same subject, rediagnosed.
         if found.is_none() && subject.is_some() {
             found = find_free(previous, &claimed, |p| {
-                Ok(subject_fingerprint(&p.text)? == subject)
+                Ok(subject_fingerprint(&p.text.to_string_lossy())? == subject)
             })?
             .map(|p| (p, Kind::Reworded));
         }
@@ -185,8 +187,10 @@ pub fn reconcile_requirements(input: &ReconcileInput) -> Result<ReconcileResult,
             && let Some(at_position) = previous.get(index)
             && !claimed.contains(&at_position.id)
         {
-            let mine = token_set(&text)?;
-            let theirs: HashSet<String> = content_tokens(&at_position.text)?.into_iter().collect();
+            let mine = token_set(&read)?;
+            let theirs: HashSet<String> = content_tokens(&at_position.text.to_string_lossy())?
+                .into_iter()
+                .collect();
             let shared = mine.iter().filter(|t| theirs.contains(*t)).count();
             let smaller = mine.len().min(theirs.len());
             if smaller > 0

@@ -1,7 +1,7 @@
 //! The lines of the delivery report, the refusal sentence, and whether a session must end.
 
 use sb_js::number::number_to_string;
-use sb_js::{JsError, JsString, trim};
+use sb_js::{JsError, JsString, trim_units};
 
 use super::{ClaimAssessment, ClaimKind, ClaimStatus, Comparator, text, units};
 
@@ -134,9 +134,12 @@ pub fn claims_refusal(assessments: &[ClaimAssessment]) -> Option<JsString> {
 }
 
 /// Does this document require a session to END?
-pub fn document_requires_an_outcome(gdd_text: Option<&str>) -> Result<bool, JsError> {
-    let text = gdd_text.unwrap_or("");
-    if trim(text).is_empty() {
+pub fn document_requires_an_outcome(
+    gdd_text: Option<impl Into<JsString>>,
+) -> Result<bool, JsError> {
+    let text = gdd_text.map(Into::into).unwrap_or_default();
+    let text = text.units();
+    if trim_units(text).is_empty() {
         return Ok(false);
     }
     // An explicit endless statement wins.
@@ -144,7 +147,7 @@ pub fn document_requires_an_outcome(gdd_text: Option<&str>) -> Result<bool, JsEr
         r"\b(?:endless|infinite|never\s+ends|sandbox|free\s*play|creative\s+mode|no\s+(?:win|lose|fail)\s+(?:state|condition)|sonsuz|serbest\s+mod)\b",
         "i"
     )
-    .test(text)?
+    .test_u(text)?
     {
         return Ok(false);
     }
@@ -152,5 +155,5 @@ pub fn document_requires_an_outcome(gdd_text: Option<&str>) -> Result<bool, JsEr
         r"\b(?:win(?:s|ning)?\s+condition|lose\s+condition|loss\s+condition|fail(?:ure)?\s+(?:condition|state)|game\s+over|victory|defeat|you\s+win|you\s+lose|complete\s+the\s+level|clear\s+the\s+(?:level|stage|board)|reach\s+the\s+(?:goal|exit)|kazanma\s+koşulu|kaybetme\s+koşulu|oyun\s+bitti)\b",
         "i"
     )
-    .test(text)
+    .test_u(text)
 }

@@ -1,16 +1,17 @@
 //! The identity tail of `campaign/requirement-identity.ts`: the identity rides in the persisted
 //! requirement string.
 
-use sb_js::JsError;
 use sb_js::number::{number_to_string, to_number};
+use sb_js::{JsError, JsString, trim_units};
 
-/// One requirement's identity.
+/// One requirement's identity. Its text may end in half a surrogate pair: the audit cuts what a
+/// model wrote at a length. The other fields are minted here or by git.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RequirementIdentity {
     /// `req-<ordinal>-<wording fingerprint>`: the requirement as worded.
     pub id: String,
     /// The requirement's text, with no identity tail.
-    pub text: String,
+    pub text: JsString,
     /// Id of the first ancestor: the requirement across rewordings.
     pub lineage: String,
     pub gdd_sha256: Option<String>,
@@ -27,38 +28,38 @@ fn tail() -> crate::re::Pattern {
 }
 
 /// The requirement as a person or a model must see it: the text without any identity tail.
-pub fn requirement_text(encoded: &str) -> Result<String, JsError> {
-    Ok(sb_js::trim(&tail().replace(encoded, "")?).to_string())
+pub fn requirement_text(encoded: impl Into<JsString>) -> Result<JsString, JsError> {
+    let shown = tail().replace_u(encoded.into().units(), "")?;
+    Ok(JsString::from_units(trim_units(&shown).to_vec()))
 }
 
 /// A list of requirements as a person or a model must see it.
-pub fn requirement_texts<S: AsRef<str>>(encoded: &[S]) -> Result<Vec<String>, JsError> {
-    encoded
-        .iter()
-        .map(|item| requirement_text(item.as_ref()))
-        .collect()
+pub fn requirement_texts(encoded: &[JsString]) -> Result<Vec<JsString>, JsError> {
+    encoded.iter().map(requirement_text).collect()
 }
 
 /// A persisted requirement string: its text, and the identity it carries when it carries one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecodedRequirement {
-    pub text: String,
+    pub text: JsString,
     pub identity: Option<RequirementIdentity>,
 }
 
 /// The identity carried by a persisted requirement string, when it carries one.
-pub fn decode_requirement(encoded: &str) -> Result<DecodedRequirement, JsError> {
-    let found = tail().exec(encoded)?;
-    let text = requirement_text(encoded)?;
+pub fn decode_requirement(encoded: impl Into<JsString>) -> Result<DecodedRequirement, JsError> {
+    let encoded = encoded.into();
+    let found = tail().exec_u(encoded.units())?;
+    let text = requirement_text(&encoded)?;
     let Some(found) = found else {
         return Ok(DecodedRequirement {
             text,
             identity: None,
         });
     };
-    let body = crate::re::group(&found, 1).unwrap_or_default();
+    let body = found.group(encoded.units(), 1).unwrap_or_default();
+    let body = String::from_utf16_lossy(trim_units(body));
     let mut fields: Vec<(String, String)> = Vec::new();
-    for part in re!(r"\s+", "u").split(sb_js::trim(&body))? {
+    for part in re!(r"\s+", "u").split(&body)? {
         if let Some((key, value)) = part.split_once(':')
             && !key.is_empty()
         {
@@ -109,7 +110,7 @@ pub fn decode_requirement(encoded: &str) -> Result<DecodedRequirement, JsError> 
 }
 
 /// The requirement text plus its identity, as one persistable string.
-pub fn encode_requirement(identity: &RequirementIdentity) -> Result<String, JsError> {
+pub fn encode_requirement(identity: &RequirementIdentity) -> Result<JsString, JsError> {
     let mut parts = vec![
         format!("rid:{}", identity.id),
         format!("lin:{}", identity.lineage),
@@ -138,20 +139,16 @@ pub fn encode_requirement(identity: &RequirementIdentity) -> Result<String, JsEr
     if identity.reopened == Some(true) {
         parts.push("reopen:1".to_string());
     }
-    Ok(format!(
-        "{} ⟦{}⟧",
-        requirement_text(&identity.text)?,
-        parts.join(" ")
-    ))
+    let mut encoded = requirement_text(&identity.text)?;
+    encoded.push_str(&format!(" ⟦{}⟧", parts.join(" ")));
+    Ok(encoded)
 }
 
 /// Every identity a set of persisted requirement strings carries.
-pub fn decode_identities<S: AsRef<str>>(
-    encoded: &[S],
-) -> Result<Vec<RequirementIdentity>, JsError> {
+pub fn decode_identities(encoded: &[JsString]) -> Result<Vec<RequirementIdentity>, JsError> {
     let mut out = Vec::new();
     for raw in encoded {
-        out.extend(decode_requirement(raw.as_ref())?.identity);
+        out.extend(decode_requirement(raw)?.identity);
     }
     Ok(out)
 }

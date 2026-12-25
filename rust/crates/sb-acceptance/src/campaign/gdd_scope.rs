@@ -1,11 +1,12 @@
 //! `campaign/gdd-scope.ts`: the design document's measured scope, what the ladder has to cover and
 //! how big it should be. Deterministic, no model, nothing game-specific.
 
-use sb_js::{JsError, last_index_of16, len16, to_lower_case, trim};
+use sb_js::jsre::Match;
+use sb_js::{JsError, JsString, len16, to_lower_case, trim, trim_units};
 use sb_verify::agents::autonomy::spec_scope::extract_scheduled_elements;
 
 use crate::campaign::gdd_claims::{ClaimKind, extract_numeric_claims};
-use crate::re::{Pattern, group};
+use crate::re::Pattern;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GddAsks {
@@ -21,7 +22,7 @@ pub struct GddAsks {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GddScope {
     /// Section headings a plan must account for, in document order (trivial ones removed).
-    pub headings: Vec<String>,
+    pub headings: Vec<JsString>,
     pub elements: usize,
     pub levels: Option<f64>,
     pub screens: usize,
@@ -111,12 +112,13 @@ fn section_number_re() -> Pattern {
 }
 
 /// Does the body under this heading ask for work, whatever the heading is called?
-pub fn section_asks_for_work(lines: &[&str], heading_index: usize) -> Result<bool, JsError> {
+pub fn section_asks_for_work(lines: &[JsString], heading_index: usize) -> Result<bool, JsError> {
     for line in lines.iter().skip(heading_index + 1).take(12) {
-        if heading_re().test(line)? || numbered_heading_re().test(line)? {
+        let line = line.units();
+        if heading_re().test_u(line)? || numbered_heading_re().test_u(line)? {
             break; // the next section
         }
-        if demands_work(line)? {
+        if work_demand_re().test_u(line)? {
             return Ok(true);
         }
     }
@@ -126,7 +128,7 @@ pub fn section_asks_for_work(lines: &[&str], heading_index: usize) -> Result<boo
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HeadingLine {
     /// The heading as the document spells it, its number removed.
-    pub title: String,
+    pub title: JsString,
     /// "3.2" for "3.2 Scoring" or "## 3.2 Scoring"; absent for an unnumbered heading.
     pub number: Option<String>,
     /// Nesting depth.
@@ -136,49 +138,52 @@ pub struct HeadingLine {
 }
 
 /// The heading on one line, read by the same rules `extract_headings` uses.
-pub fn parse_heading_line(line: &str) -> Result<Option<HeadingLine>, JsError> {
-    let units = |s: &str| s.encode_utf16().collect::<Vec<_>>();
-    if let Some(markdown) = heading_re().exec(line)? {
-        let raw = group(&markdown, 2).unwrap_or_default();
-        let numbered = section_number_re().exec(&raw)?;
-        let (title, number) = match numbered {
+pub fn parse_heading_line(line: impl Into<JsString>) -> Result<Option<HeadingLine>, JsError> {
+    let line = line.into();
+    let group = |m: &Match, i: usize| {
+        JsString::from_units(m.group(line.units(), i).unwrap_or_default().to_vec())
+    };
+    let section_number = |text: &JsString| -> Result<Option<(usize, String)>, JsError> {
+        let found = section_number_re().exec_u(text.units())?;
+        Ok(found.map(|n| {
+            let digits = n.group(text.units(), 1).unwrap_or_default();
+            (n.end, String::from_utf16_lossy(digits))
+        }))
+    };
+    if let Some(markdown) = heading_re().exec_u(line.units())? {
+        let raw = group(&markdown, 2);
+        let (title, number) = match section_number(&raw)? {
             None => (raw.clone(), None),
-            Some(n) => {
-                let whole = group(&n, 0).unwrap_or_default();
-                let rest = raw.strip_prefix(&whole).unwrap_or_default();
-                (trim(rest).to_owned(), group(&n, 1))
-            }
+            Some((end, number)) => (
+                trimmed(raw.units().get(end..).unwrap_or_default()),
+                Some(number),
+            ),
         };
-        let line_units = units(line);
-        let raw_units = units(&raw);
-        let raw_at = sb_js::JsString::from_units(line_units)
-            .index_of(&sb_js::JsString::from_units(raw_units.clone()), 0)
-            .unwrap_or(0);
-        let title_in_raw = sb_js::JsString::from_units(raw_units)
-            .index_of(&title.as_str().into(), 0)
-            .unwrap_or(0);
         return Ok(Some(HeadingLine {
+            title_at: line.index_of(&raw, 0).unwrap_or(0) + raw.index_of(&title, 0).unwrap_or(0),
             title,
             number,
-            level: group(&markdown, 1).map_or(0, |h| len16(&h)),
-            title_at: raw_at + title_in_raw,
+            level: group(&markdown, 1).len(),
         }));
     }
-    let Some(plain) = numbered_heading_re().exec(line)? else {
+    let Some(plain) = numbered_heading_re().exec_u(line.units())? else {
         return Ok(None);
     };
-    let title = trim(&group(&plain, 1).unwrap_or_default()).to_owned();
-    let number = section_number_re().group(line)?;
-    let level = number.as_ref().map_or(1, |n| n.split('.').count());
-    let title_at = last_index_of16(line, &title, None).unwrap_or(0);
+    let title = trimmed(group(&plain, 1).units());
+    let number = section_number(&line)?.map(|(_, number)| number);
     Ok(Some(HeadingLine {
+        level: number.as_ref().map_or(1, |n| n.split('.').count()),
+        title_at: line.last_index_of(&title, None).unwrap_or(0),
         title,
         number,
-        level,
-        title_at,
     }))
 }
 
+fn trimmed(text: &[u16]) -> JsString {
+    JsString::from_units(trim_units(text).to_vec())
+}
+
+/// Half a surrogate pair may come in as U+FFFD: either is a separator here.
 pub fn normalize_heading(h: &str) -> Result<String, JsError> {
     // THE NUMBERING FIRST, as a TOKEN.
     let unnumbered = re!(
@@ -193,10 +198,10 @@ pub fn normalize_heading(h: &str) -> Result<String, JsError> {
 }
 
 struct Heading {
-    title: String,
+    title: JsString,
     level: usize,
     index: usize,
-    line: String,
+    line: Vec<u16>,
 }
 
 /// THE DOCUMENT'S OWN TITLE IS NOT A SECTION TO PLAN.
@@ -208,38 +213,38 @@ fn is_document_title(found: &[Heading], at: usize) -> Result<bool, JsError> {
         return Ok(false);
     };
     // A heading that carries its own section marker is a section, never the title.
-    if re!(r"^\s*(?:§|\d|[IVXLC]+[.)]\s)", "u").test(&head.line)? {
+    if re!(r"^\s*(?:§|\d|[IVXLC]+[.)]\s)", "u").test_u(&head.line)? {
         return Ok(false);
     }
     Ok(found.iter().any(|h| h.level > head.level))
 }
 
-pub fn extract_headings(gdd_text: &str) -> Result<Vec<String>, JsError> {
-    let lines = split_lines(gdd_text);
+pub fn extract_headings(gdd_text: impl Into<JsString>) -> Result<Vec<JsString>, JsError> {
+    let lines = split_lines(gdd_text.into().units());
     let mut found: Vec<Heading> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for (index, raw) in lines.iter().enumerate() {
         // The heading AS WRITTEN, number and all: that spelling is what a plan's coveredSections
         // are matched against.
-        let title = match heading_re().exec(raw)? {
-            Some(m) => group(&m, 2),
-            None => numbered_heading_re().group(raw)?,
+        let line = raw.units();
+        let title = match heading_re().exec_u(line)? {
+            Some(m) => m.group(line, 2),
+            None => numbered_heading_re()
+                .exec_u(line)?
+                .and_then(|m| m.group(line, 1)),
         };
-        let Some(title) = title else {
+        let Some(title) = title.map(trimmed) else {
             continue;
         };
-        let title = trim(&title).to_owned();
         let level = parse_heading_line(raw)?.map_or(1, |h| h.level);
-        if len16(&title) < 3 || len16(&title) > 90 {
+        if title.len() < 3 || title.len() > 90 {
             continue;
         }
         // AN APPARATUS NAME OVER A SECTION THAT ASKS FOR WORK IS WORK.
-        if is_trivial_heading(&normalize_heading(&title)?)?
-            && !section_asks_for_work(&lines, index)?
-        {
+        let key = normalize_heading(&title.to_string_lossy())?;
+        if is_trivial_heading(&key)? && !section_asks_for_work(&lines, index)? {
             continue;
         }
-        let key = normalize_heading(&title)?;
         if key.is_empty() || seen.contains(&key) {
             continue;
         }
@@ -248,7 +253,7 @@ pub fn extract_headings(gdd_text: &str) -> Result<Vec<String>, JsError> {
             title,
             level,
             index,
-            line: re!(r"^#+\s*", "").replace(trim(raw), "")?,
+            line: re!(r"^#+\s*", "").replace_u(trim_units(line), "")?,
         });
         if found.len() >= 81 {
             break;
@@ -266,20 +271,23 @@ pub fn extract_headings(gdd_text: &str) -> Result<Vec<String>, JsError> {
 }
 
 /// `text.split(/\r?\n/)`.
-fn split_lines(text: &str) -> Vec<&str> {
-    let mut lines: Vec<&str> = text.split('\n').collect();
+fn split_lines(text: &[u16]) -> Vec<JsString> {
+    let mut lines: Vec<&[u16]> = text.split(|&u| u == u16::from(b'\n')).collect();
     let breaks = lines.len() - 1;
     for line in lines.iter_mut().take(breaks) {
-        *line = line.strip_suffix('\r').unwrap_or(line);
+        *line = line.strip_suffix(&[u16::from(b'\r')]).unwrap_or(line);
     }
-    lines
+    let whole = |line: &[u16]| JsString::from_units(line.to_vec());
+    lines.into_iter().map(whole).collect()
 }
 
-pub fn measure_gdd_scope(gdd_text: &str) -> Result<GddScope, JsError> {
-    let text = gdd_text;
-    let headings = extract_headings(text)?;
+pub fn measure_gdd_scope(gdd_text: impl Into<JsString>) -> Result<GddScope, JsError> {
+    let gdd_text = gdd_text.into();
+    let headings = extract_headings(&gdd_text)?;
+    // Everything below is counted, and nothing it reads tells half a pair from U+FFFD.
+    let text = &gdd_text.to_string_lossy();
     let elements = extract_scheduled_elements(text, None)?.len();
-    let levels = extract_numeric_claims(text)?
+    let levels = extract_numeric_claims(&gdd_text)?
         .claims
         .into_iter()
         .find(|c| c.kind == ClaimKind::LevelCount)
@@ -290,7 +298,7 @@ pub fn measure_gdd_scope(gdd_text: &str) -> Result<GddScope, JsError> {
     );
     let mut named: Vec<String> = Vec::new();
     for m in screen.all(text)? {
-        let name = to_lower_case(&group(&m, 0).unwrap_or_default());
+        let name = to_lower_case(&crate::re::group(&m, 0).unwrap_or_default());
         if !named.contains(&name) {
             named.push(name);
         }
@@ -352,10 +360,14 @@ pub fn measure_gdd_scope(gdd_text: &str) -> Result<GddScope, JsError> {
 }
 
 /// Headings no milestone claims. Short claims (under 4 units) never match anything.
-pub fn uncovered_sections(headings: &[String], covered: &[String]) -> Result<Vec<String>, JsError> {
+pub fn uncovered_sections(
+    headings: &[JsString],
+    covered: &[JsString],
+) -> Result<Vec<JsString>, JsError> {
     let mut out = Vec::new();
     for h in headings {
-        if len16(&normalize_heading(h)?) >= 4 && !heading_claimed_by(h, covered)? {
+        if len16(&normalize_heading(&h.to_string_lossy())?) >= 4 && !heading_claimed_by(h, covered)?
+        {
             out.push(h.clone());
         }
     }
@@ -363,14 +375,17 @@ pub fn uncovered_sections(headings: &[String], covered: &[String]) -> Result<Vec
 }
 
 /// Does any claim cover this heading?
-pub fn heading_claimed_by(heading: &str, claims: &[String]) -> Result<bool, JsError> {
-    let key = normalize_heading(heading)?;
+pub fn heading_claimed_by(
+    heading: impl Into<JsString>,
+    claims: &[JsString],
+) -> Result<bool, JsError> {
+    let key = normalize_heading(&heading.into().to_string_lossy())?;
     if len16(&key) < 4 {
         return Ok(false);
     }
     let normalized = claims
         .iter()
-        .map(|c| normalize_heading(c))
+        .map(|c| normalize_heading(&c.to_string_lossy()))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(normalized
         .iter()
@@ -378,8 +393,12 @@ pub fn heading_claimed_by(heading: &str, claims: &[String]) -> Result<bool, JsEr
 }
 
 /// The screen the document says the game OPENS ON, when it names one.
-pub fn entry_screen_in_document(gdd_text: Option<&str>) -> Result<Option<String>, JsError> {
-    let text = gdd_text.unwrap_or("");
+/// Its name is Latin letters and spaces.
+pub fn entry_screen_in_document(
+    gdd_text: Option<impl Into<JsString>>,
+) -> Result<Option<String>, JsError> {
+    let text = gdd_text.map(Into::into).unwrap_or_default();
+    let text = &text.to_string_lossy();
     let boots_to = re!(
         r"\b(?:boots?|booting|launch(?:es|ing)?|starts?|opens?|resumes?)\b[^.\n;]{0,30}?\b(?:to|into|at|on)\s+(?:the\s+)?(home|main\s+menu|menu|title(?:\s+screen)?|start\s+screen|lobby|hub|dashboard|map)\b",
         "i"

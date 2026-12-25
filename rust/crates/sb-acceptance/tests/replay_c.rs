@@ -162,13 +162,8 @@ fn receive(input: &[Value]) -> Value {
         artifact_sha256: maybe(field(opts, "artifactSha256")),
         source_unknown: truth(field(opts, "sourceUnknown")),
     };
-    let bytes = maybe(bytes);
-    decision(&receive_evidence(
-        t.as_ref(),
-        bytes.as_deref(),
-        &transport,
-        &opts,
-    ))
+    let bytes = bytes.as_str();
+    decision(&receive_evidence(t.as_ref(), bytes, &transport, &opts))
 }
 
 // ---- how to run ------------------------------------------------------------------------------------
@@ -225,7 +220,7 @@ fn run(case: &Case) -> Outcome {
     let input = list(&case.input);
     let arg = |i: usize| input.get(i).unwrap_or(&NULL);
     Outcome::Ok(match case.op.as_str() {
-        "parse" => match parse_producer_evidence(maybe(arg(0)).as_deref()) {
+        "parse" => match parse_producer_evidence(arg(0).as_str()) {
             Ok(record) => evidence(&record),
             Err(refusal) => s(refusal.as_str()),
         },

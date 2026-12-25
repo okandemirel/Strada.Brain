@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used)]
 
 use sb_acceptance::campaign::gdd_scope::*;
+use sb_js::JsString;
 
 const BIG: &str = "# Orchard Seasons
 ## Contents
@@ -35,14 +36,17 @@ An orchard map screen, an inventory screen, a leaderboard and a pause menu.
 ## Appendix C
 ";
 
+fn shown(items: &[JsString]) -> Vec<String> {
+    items.iter().map(JsString::to_string_lossy).collect()
+}
 fn headings(text: &str) -> Vec<String> {
-    extract_headings(text).unwrap()
+    shown(&extract_headings(text).unwrap())
 }
 fn lines(parts: &[&str]) -> Vec<String> {
     headings(&parts.join("\n"))
 }
-fn strings(items: &[&str]) -> Vec<String> {
-    items.iter().map(|&s| s.to_owned()).collect()
+fn strings(items: &[&str]) -> Vec<JsString> {
+    items.iter().map(|&s| s.into()).collect()
 }
 fn normal(heading: &str) -> String {
     normalize_heading(heading).unwrap()
@@ -51,7 +55,7 @@ fn claimed(heading: &str, claims: &[&str]) -> bool {
     heading_claimed_by(heading, &strings(claims)).unwrap()
 }
 fn uncovered(headings: &[&str], claims: &[&str]) -> Vec<String> {
-    uncovered_sections(&strings(headings), &strings(claims)).unwrap()
+    shown(&uncovered_sections(&strings(headings), &strings(claims)).unwrap())
 }
 fn trivial(heading: &str) -> bool {
     is_trivial_heading(&normal(heading)).unwrap()
@@ -308,7 +312,7 @@ fn falls_back_to_a_sentence_that_names_the_first_screen_without_a_boot_verb() {
 fn names_nothing_when_the_document_never_says_where_the_game_opens() {
     assert_eq!(entry("The crane starts at dawn on the pier."), None);
     assert_eq!(entry("A parade lap lasts four minutes."), None);
-    assert_eq!(entry_screen_in_document(None).unwrap(), None);
+    assert_eq!(entry_screen_in_document(None::<&str>).unwrap(), None);
 }
 
 #[test]

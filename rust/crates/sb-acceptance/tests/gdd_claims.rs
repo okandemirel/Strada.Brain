@@ -49,7 +49,7 @@ fn counts(text: &str) -> Vec<f64> {
 fn session(index: f64, outcome: &str, actions: f64, seconds: f64) -> PlaythroughSession {
     PlaythroughSession {
         index: Some(index),
-        outcome: Some(outcome.to_owned()),
+        outcome: Some(outcome.into()),
         actions: Some(actions),
         seconds: Some(seconds),
         ..Default::default()
@@ -69,7 +69,7 @@ fn at(indices: &[f64], actions: f64, seconds: f64) -> Vec<PlaythroughSession> {
 }
 fn perf(medium: &str, boot: f64, play: f64, frames: f64, avg: f64, worst: f64) -> PlaythroughPerf {
     PlaythroughPerf {
-        medium: medium.to_owned(),
+        medium: medium.into(),
         boot_seconds: Some(boot),
         play_seconds: play,
         play_frames: frames,
@@ -92,7 +92,7 @@ fn won(actions: f64) -> PlaythroughEvidence {
     PlaythroughEvidence {
         found: true,
         ok: Some(true),
-        outcome: Some("Won".to_owned()),
+        outcome: Some("Won".into()),
         session: Some(1.0),
         actions: Some(actions),
         ..Default::default()
@@ -156,7 +156,7 @@ fn assess_built(
 ) -> Vec<ClaimAssessment> {
     let options = AssessOptions {
         platform: Some(gdd_platform(Some(gdd)).unwrap()),
-        built_target: Some(built.to_owned()),
+        built_target: Some(built.into()),
         ..Default::default()
     };
     assess_numeric_claims(claims, Some(run), player, Some(&options)).unwrap()
@@ -455,7 +455,7 @@ fn a_session_that_never_ended_has_no_length_and_a_blown_session_budget_blocks() 
         &claims,
         &evidence_with(|e| {
             e.ok = Some(false);
-            e.outcome = Some("None".to_owned());
+            e.outcome = Some("None".into());
         }),
     );
     let length = find(&unfinished, ClaimKind::SessionSeconds);
@@ -521,7 +521,7 @@ fn counts_a_session_once_only_inside_the_catalog_and_only_when_it_did_something(
     let played = |index: f64, outcome: &str, actions: f64| PlaythroughSession {
         identity_verified: Some(true),
         index: Some(index),
-        outcome: Some(outcome.to_owned()),
+        outcome: Some(outcome.into()),
         actions: Some(actions),
         ..Default::default()
     };
@@ -563,7 +563,7 @@ fn every_level_played_to_an_outcome_is_met() {
 fn a_record_with_no_outcome_at_all_is_not_a_level_played() {
     let record = |index: f64, outcome: Option<&str>, reached: Option<bool>| PlaythroughSession {
         index: Some(index),
-        outcome: outcome.map(str::to_owned),
+        outcome: outcome.map(Into::into),
         actions: Some(5.0),
         reached_outcome: reached,
         ..Default::default()
@@ -1251,7 +1251,7 @@ fn fingerprinted(prints: [Option<&str>; 3]) -> Vec<PlaythroughSession> {
             reached_outcome: Some(true),
             identity_verified: Some(true),
             observed_index: Some(f64::from(i)),
-            content_fingerprint: print.map(str::to_owned),
+            content_fingerprint: print.map(Into::into),
             ..session(f64::from(i), "Won", 12.0, 20.0)
         })
         .collect()
@@ -1288,7 +1288,7 @@ const FINITE: &str =
 
 fn sandbox() -> PlaythroughEvidence {
     let mut e = won(60.0);
-    e.outcome = Some("None".to_owned());
+    e.outcome = Some("None".into());
     e.session_count = Some(3.0);
     e.sessions = Some(
         (1..=3)
@@ -1337,7 +1337,7 @@ fn and_still_demands_the_outcome_when_the_document_states_a_win_or_lose_conditio
 #[test]
 fn a_session_the_game_refused_is_not_a_level_played_under_either_contract() {
     let mut refused = sandbox();
-    refused.sessions.as_mut().unwrap()[0].outcome = Some("Refused".to_owned());
+    refused.sessions.as_mut().unwrap()[0].outcome = Some("Refused".into());
     let judged = judged_level(ENDLESS, &refused, Some(&contract(false)));
     assert_eq!(judged.status, ClaimStatus::NotMet);
     assert!(note(&judged).contains("2 of 3 played session(s)"));

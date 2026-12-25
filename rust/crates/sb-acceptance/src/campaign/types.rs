@@ -1,5 +1,7 @@
 //! `campaign/types.ts`, the types this unit's files name. Types only; the unit that ports the
-//! file uses these declarations.
+//! file uses these declarations. What the producer wrote stays `JsString`.
+
+use sb_js::JsString;
 
 /// The campaign's view of a unity_playthrough verdict (see playthrough-verdict.ts).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -14,16 +16,16 @@ pub struct PlaythroughEvidence {
     /// What the batch plan changed about the allowance this run was given.
     pub allowance_note: Option<String>,
     pub ok: Option<bool>,
-    pub reasons: Option<Vec<String>>,
-    pub scene: Option<String>,
+    pub reasons: Option<Vec<JsString>>,
+    pub scene: Option<JsString>,
     pub session: Option<f64>,
     /// PlaythroughOutcome name the driver reported: Won, Lost, Ended (None while unfinished).
-    pub outcome: Option<String>,
+    pub outcome: Option<JsString>,
     /// IsSessionActive read after boot, before StartSession.
     pub auto_started: Option<bool>,
     pub actions: Option<f64>,
     /// Why the test could not drive at all.
-    pub missing: Option<String>,
+    pub missing: Option<JsString>,
     pub frames: Option<PlaythroughFrames>,
     /// ISessionCatalog.SessionCount when the game registers one.
     pub session_count: Option<f64>,
@@ -33,7 +35,7 @@ pub struct PlaythroughEvidence {
     pub runtime: Option<RuntimeSceneDump>,
     /// Boot time and frame timing of the play-through.
     pub perf: Option<PlaythroughPerf>,
-    pub measured_at: Option<String>,
+    pub measured_at: Option<JsString>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -48,7 +50,7 @@ pub struct PlaythroughFrames {
 pub struct PlaythroughSession {
     pub index: Option<f64>,
     /// Required by the type; the readers of a record also accept one without it.
-    pub outcome: Option<String>,
+    pub outcome: Option<JsString>,
     pub actions: Option<f64>,
     pub seconds: Option<f64>,
     pub reached_outcome: Option<bool>,
@@ -56,11 +58,11 @@ pub struct PlaythroughSession {
     pub identity_verified: Option<bool>,
     pub requested_index: Option<f64>,
     /// WHERE the identity came from.
-    pub identity_source: Option<String>,
+    pub identity_source: Option<JsString>,
     /// The index the game itself reported as active.
     pub observed_index: Option<f64>,
     /// What the RUNNER saw of the loaded content.
-    pub content_fingerprint: Option<String>,
+    pub content_fingerprint: Option<JsString>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -73,14 +75,14 @@ pub struct RuntimeSceneDump {
     pub particle_systems: f64,
     pub audio_sources: f64,
     pub audio_playing: f64,
-    pub sprites: Vec<String>,
-    pub meshes: Vec<String>,
+    pub sprites: Vec<JsString>,
+    pub meshes: Vec<JsString>,
     pub primitive_meshes: f64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlaythroughPerf {
-    pub medium: String,
+    pub medium: JsString,
     pub boot_seconds: Option<f64>,
     pub play_seconds: f64,
     pub play_frames: f64,
