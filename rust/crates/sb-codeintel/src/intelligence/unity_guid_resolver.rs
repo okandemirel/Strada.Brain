@@ -10,9 +10,9 @@ use std::pin::Pin;
 use sb_js::jsre::RegExp;
 use sb_js::{JsError, path, to_lower_case};
 use sb_log::logger::{Meta, get_logger_safe};
-use sb_log::node_fs;
 
 use crate::agents::tools::unity::meta_file_utils::{UNITY_EXCLUDED_DIRS, cwd};
+use crate::read::{ReadError, code, read_utf8};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuidReference {
@@ -107,16 +107,10 @@ fn searchable(name: &str) -> bool {
     SEARCHABLE_EXTENSIONS.contains(&ext.as_str())
 }
 
-/// The code of a Node system error: `error.code ?? "error"`.
-fn code(error: &io::Error) -> String {
-    let reason = node_fs::reason(error);
-    reason.split(':').next().unwrap_or("error").to_owned()
-}
-
 /// `await readFile(file, "utf-8")`. The `fs/promises` calls are ready at once until `sb_rt` can
 /// run them off the spine.
-fn read_file(file: &str) -> Ready<io::Result<String>> {
-    ready(fs::read(file).map(|b| String::from_utf8_lossy(&b).into_owned()))
+fn read_file(file: &str) -> Ready<Result<String, ReadError>> {
+    ready(read_utf8(file))
 }
 
 fn real_path(of: &str) -> Ready<io::Result<String>> {
@@ -256,8 +250,11 @@ impl Scan<'_> {
                 match read_file(&full).await {
                     Ok(content) => self.references(&full, &content),
                     Err(e) => {
-                        let why =
-                            format!("unreadable file {relative}/{} ({})", entry.name, code(&e));
+                        let why = format!(
+                            "unreadable file {relative}/{} ({})",
+                            entry.name,
+                            e.code.as_deref().unwrap_or("error")
+                        );
                         self.found.incomplete.push(why);
                     }
                 }

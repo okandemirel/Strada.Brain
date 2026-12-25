@@ -1,13 +1,11 @@
 //! One file, and a whole project.
 
-use std::fs;
 use std::future::{Ready, ready};
-use std::io::Read;
 use std::path::Path;
 
 use sb_js::glob::{Glob, Ignore, glob};
 use sb_js::number::{round, to_fixed};
-use sb_js::{JsString, path};
+use sb_js::{ErrorKind, JsError, JsString, path};
 use sb_log::logger::get_logger;
 use sb_log::node_fs;
 
@@ -21,6 +19,7 @@ use crate::intelligence::csharp_deep_parser::{
     NotParsed, get_classes, get_constructors, get_dependencies, get_fields, get_methods,
     get_structs, parse_deep,
 };
+use crate::read::read_utf8;
 
 fn describe(not_parsed: NotParsed) -> Result<String, QualityError> {
     let mb = |n: usize| to_fixed(n as f64 / (1024.0 * 1024.0), 2).map(|n| format!("{n}MB"));
@@ -86,34 +85,26 @@ pub fn analyze_file(
     })
 }
 
-/// The longest string V8 makes.
-const MAX_STRING_LENGTH: usize = 0x1fff_ffe8;
-
 /// `await readFile(file, "utf-8")`. The `fs/promises` calls are ready at once until `sb_rt` can
 /// run them off the spine.
 fn read_file(file: &str) -> Ready<Result<JsString, String>> {
-    let failed = |e: std::io::Error, at: &str| format!("{}, {at}", node_fs::reason(&e));
-    let read = || {
-        let mut opened = fs::File::open(file).map_err(|e| failed(e, &format!("open '{file}'")))?;
-        let size = opened.metadata().map_or(0, |m| m.len());
-        if size > 1 << 31 {
-            return Err(format!("File size ({size}) is greater than 2 GiB"));
-        }
-        let mut bytes = Vec::new();
-        opened
-            .read_to_end(&mut bytes)
-            .map_err(|e| failed(e, "read"))?;
-        let text: Vec<u16> = String::from_utf8_lossy(&bytes).encode_utf16().collect();
-        if text.len() > MAX_STRING_LENGTH {
-            return Err("Cannot create a string longer than 0x1fffffe8 characters".to_owned());
-        }
-        Ok(JsString::from_units(text))
-    };
-    ready(read())
+    ready(
+        read_utf8(file)
+            .map(|text| JsString::from(text.as_str()))
+            .map_err(|e| e.message),
+    )
 }
 
-fn list(project_path: &str) -> Ready<Result<Vec<String>, sb_js::JsError>> {
-    let mut options = Glob::new(Path::new(project_path));
+fn list(project_path: &str) -> Ready<Result<Vec<String>, JsError>> {
+    let root = path::resolve(&[project_path], cwd);
+    // The glob hands its root to `readdir`, which refuses a NUL.
+    if root.contains('\0') {
+        return ready(Err(JsError {
+            kind: ErrorKind::TypeError,
+            message: node_fs::null_byte_path("path", &root),
+        }));
+    }
+    let mut options = Glob::new(Path::new(&root));
     options.absolute = true;
     options.ignore = Ignore::Patterns(&[
         "**/node_modules/**",

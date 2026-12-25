@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use common::*;
 use sb_codeintel::agents::dotnet_project_presence::*;
 use sb_codeintel::agents::tools::unity::meta_file_utils::*;
-use sb_codeintel::intelligence::code_quality::{analyze_project, format_quality_report};
+use sb_codeintel::intelligence::code_quality::{
+    QualityError, analyze_project, format_quality_report,
+};
 use sb_codeintel::intelligence::unity_guid_resolver::*;
 use sb_js::json::{self, Value};
 use sb_js::jsre::RegExp;
@@ -166,12 +168,20 @@ fn write_step(world: &mut World, path: &str, importer: &str, image: &Value) {
                 ("reason", r.reason.as_deref().map(s)),
             ])
         })
-        .map_err(|e| error(e.to_string()));
+        .map_err(|e| match e.to_string() {
+            // The port's callers read the message only.
+            message if message.starts_with("The argument '") => ("TypeError".to_owned(), message),
+            message => error(message),
+        });
     world.call(result);
     let read = match std::fs::read(path) {
         Ok(bytes) => Ok(s(&String::from_utf8_lossy(&bytes))),
         Err(e) if e.kind() == std::io::ErrorKind::IsADirectory => Err(error(
             "EISDIR: illegal operation on a directory, read".to_owned(),
+        )),
+        Err(_) if path.contains('\0') => Err((
+            "TypeError".to_owned(),
+            sb_log::node_fs::null_byte_path("path", path),
         )),
         Err(e) => Err(error(format!(
             "{}, open '{path}'",
@@ -198,6 +208,13 @@ fn step(world: &mut World, step: &[Value]) {
             };
             std::fs::write(path, content).unwrap();
         }
+        "sparse" => {
+            let path = under(world, 1);
+            make_parent(&path);
+            let file = std::fs::File::create(path).unwrap();
+            file.set_len(to_number(&step[2]) as u64).unwrap();
+        }
+        "cwd" => std::env::set_current_dir(world.at(&arg(1))).unwrap(),
         "dir" => std::fs::create_dir_all(under(world, 1)).unwrap(),
         "link" => {
             let path = under(world, 2);
@@ -259,12 +276,14 @@ fn step(world: &mut World, step: &[Value]) {
                 analyze_project(&project)
                     .await
                     .map(std::rc::Rc::new)
-                    .map_err(|e| e.to_string())
+                    .map_err(|e| match e {
+                        QualityError::Js(e) => (format!("{:?}", e.kind), e.message),
+                        other => error(other.to_string()),
+                    })
             })
             .unwrap();
-            let result = got
-                .map(|r| Value::Array(vec![project_report(&r), j(&format_quality_report(&r))]))
-                .map_err(error);
+            let result =
+                got.map(|r| Value::Array(vec![project_report(&r), j(&format_quality_report(&r))]));
             world.call(result);
         }
         other => panic!("no such step: {other}"),

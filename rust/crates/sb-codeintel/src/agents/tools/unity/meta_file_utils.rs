@@ -9,6 +9,8 @@ use sb_js::number::{number_to_string, to_number};
 use sb_js::{JsError, path, to_lower_case};
 use sb_log::node_fs;
 
+use crate::read::{MAX_STRING_LENGTH, read_utf8};
+
 #[derive(Debug, thiserror::Error)]
 pub enum MetaError {
     /// What `writeFileSync` threw.
@@ -76,9 +78,12 @@ struct Rect {
     height: f64,
 }
 
-/// `readFileSync(file, "utf8")`.
-fn read_text(file: &str) -> io::Result<Vec<u16>> {
-    fs::read(file).map(|bytes| String::from_utf8_lossy(&bytes).encode_utf16().collect())
+/// `readFileSync(file, "utf8")`, nothing where it throws. Its limit is a unit shorter than the
+/// promise's.
+fn read_text(file: &str) -> Option<Vec<u16>> {
+    let text = read_utf8(file).ok()?;
+    let units: Vec<u16> = text.encode_utf16().collect();
+    (units.len() < MAX_STRING_LENGTH).then_some(units)
 }
 
 /// `writeFileSync(file, text, "utf8")`.
@@ -145,7 +150,7 @@ pub fn write_importer_meta(
     template: &dyn Fn(&str) -> String,
     options: ImporterMetaOptions,
 ) -> Result<ImporterMetaResult, MetaError> {
-    let existing = read_text(meta_file_path).ok();
+    let existing = read_text(meta_file_path);
     let guid_match = match &existing {
         Some(text) => RegExp::from_str(r"guid:\s*([0-9a-f]{32})", "i")?
             .try_exec(text)?

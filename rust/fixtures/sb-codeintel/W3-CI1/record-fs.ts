@@ -8,7 +8,7 @@ if (process.env.UV_THREADPOOL_SIZE !== "1") {
   const again = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, UV_THREADPOOL_SIZE: "1" } });
   process.exit(again.status ?? 1);
 }
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DotnetProjectPresence, hasDotnetProjectFile } from "../../../../src/agents/dotnet-project-presence.js";
@@ -61,6 +61,8 @@ async function world(steps: Step[]): Promise<unknown[]> {
       switch (op) {
         case "file": mkdirSync(dirname(join(root, s[0]!)), { recursive: true }); writeFileSync(join(root, s[0]!), a[1] as string); break;
         case "bytes": mkdirSync(dirname(join(root, s[0]!)), { recursive: true }); writeFileSync(join(root, s[0]!), Buffer.from(a[1] as number[])); break;
+        case "sparse": writeFileSync(join(root, s[0]!), ""); truncateSync(join(root, s[0]!), a[1] as number); break;
+        case "cwd": process.chdir(at(s[0]!)); break;
         case "dir": mkdirSync(join(root, s[0]!), { recursive: true }); break;
         case "link": mkdirSync(dirname(join(root, s[1]!)), { recursive: true }); symlinkSync(at(s[0]!), join(root, s[1]!)); break;
         case "meta": await call(() => shouldGenerateMeta(at(s[0]!), at(s[1]!))); break;
@@ -181,6 +183,22 @@ const scenarios: [string, Step[]][] = [
     ["file", "q/only/Huge.cs", "a".repeat(1024 * 1024 + 1)], ["analyze", "$T/q"],
   ]],
 ];
+
+// Files with a size and no blocks, over what Node reads.
+scenarios.push(["sizes", [
+  ["file", "p/Assets/t.meta", meta(G)], ["sparse", "p/Assets/big.asset", 2 ** 31], ["safe", "$T/p", "Assets/t"], ["guid", "$T/p/Assets/big.asset"],
+  ["dir", "q"], ["sparse", "q/Limit.cs", 2 ** 31], ["sparse", "q/Over.cs", 3e9], ["analyze", "$T/q"],
+  ["sparse", "big.meta", 3e9], ["writeMeta", "$T/big.meta", "ModelImporter", null],
+]]);
+scenarios.push(["nul", [
+  ["dir", "p/Assets"], ["scan", "$T/p\0", G, 25, 100], ["analyze", "$T/p\0"], ["analyze", "$T/q/../p\0x'/"],
+  ["meta", "$T/p/Assets/\0/a", "$T/p"], ["dotnet", "$T/p\0"], ["guid", "$T/p\0"], ["writeMeta", "$T/p\0", "ModelImporter", null],
+]]);
+scenarios.push(["relative", [
+  ["file", "p/Assets/t.meta", meta(G)], ["file", "p/Assets/a.mat", G], ["file", "p/a.cs", "class a {}"], ["file", "p/A.sln", ""], ["cwd", "$T/p"],
+  ["analyze", "."], ["analyze", ""], ["analyze", "../p/"], ["safe", ".", "Assets/t"], ["scan", "", G, 25, 100], ["dotnet", "."],
+  ["meta", "Assets/x", "."], ["meta", "Assets/x", "$T/p"], ["meta", "x", "."], ["cwd", "/"],
+]]);
 
 // Its result is the system's own: the glob ignores case on macOS and not on Linux.
 scenarios.push(["linux-analyze-extension-case", [["file", "p/c.CS", "class c {}"], ["analyze", "$T/p"]]]);
