@@ -1,0 +1,168 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/config/campaign-config.test.ts
+defaults: gate off, writer auto, 400 requirement rows	campaign_config_test::defaults_gate_off_writer_auto_400_requirement_rows
+CAMPAIGN_SCOPE_GATE takes off, shadow and on	campaign_config_test::campaign_scope_gate_takes_off_shadow_and_on
+an unreadable CAMPAIGN_SCOPE_GATE boots with the gate off and a warning naming it	campaign_config_test::an_unreadable_campaign_scope_gate_boots_with_the_gate_off_and_a_warning_naming_it
+CAMPAIGN_ACCEPTANCE_WRITER reads provider[:model]; auto or empty means pick at run time	campaign_config_test::campaign_acceptance_writer_reads_provider_model_auto_or_empty_means_pick_at_run_time
+a malformed CAMPAIGN_ACCEPTANCE_WRITER is a config error that names the setting	campaign_config_test::a_malformed_campaign_acceptance_writer_is_a_config_error_that_names_the_setting
+CAMPAIGN_MAX_REQUIREMENT_ROWS is held to 50..2000	campaign_config_test::campaign_max_requirement_rows_is_held_to_50_to_2000
+defaults: no physical device named, and Xcode may not change provisioning	campaign_config_test::defaults_no_physical_device_named_and_xcode_may_not_change_provisioning
+CAMPAIGN_DEVICE_ID names the device; CAMPAIGN_ALLOW_PROVISIONING_UPDATES is on only when it says so	campaign_config_test::campaign_device_id_names_the_device_and_provisioning_is_on_only_when_it_says_so
+# src/config/config-readme-contract.test.ts
+PROVIDER_MAX_CONCURRENT_REQUESTS: documented range is the schema's range	config_readme_contract_test::provider_max_concurrent_requests_documented_range_is_the_schemas_range
+MULTI_AGENT_ENABLED / TASK_DELEGATION_ENABLED: documented default is the schema prefault	config_readme_contract_test::multi_agent_enabled_task_delegation_enabled_documented_default_is_the_schema_prefault
+WEBSOCKET_DASHBOARD_PORT: documented default is the schema prefault (and not the dashboard's port)	config_readme_contract_test::websocket_dashboard_port_documented_default_is_the_schema_prefault
+CAMPAIGN_SCOPE_GATE / CAMPAIGN_ACCEPTANCE_WRITER: documented defaults are the schema's	config_readme_contract_test::campaign_scope_gate_campaign_acceptance_writer_documented_defaults_are_the_schemas
+CAMPAIGN_MAX_REQUIREMENT_ROWS: documented default and range are the schema's	config_readme_contract_test::campaign_max_requirement_rows_documented_default_and_range_are_the_schemas
+Validation Helpers section does not present uncalled helpers as the boot gate	dropped with the left-out code (A3): the case only exercises it
+# src/config/config.test.ts
+loads valid configuration	config_test::loads_valid_configuration
+throws when ANTHROPIC_API_KEY is missing	config_test::throws_when_anthropic_api_key_is_missing
+accepts Claude subscription auth without an Anthropic API key	config_test::accepts_claude_subscription_auth_without_an_anthropic_api_key
+rejects a stale Claude auth token when auth mode is api-key	config_test::rejects_a_stale_claude_auth_token_when_auth_mode_is_api_key
+throws when UNITY_PROJECT_PATH is missing	config_test::throws_when_unity_project_path_is_missing
+accepts optional telegramBotToken	config_test::accepts_optional_telegram_bot_token
+sets telegramBotToken when provided	config_test::sets_telegram_bot_token_when_provided
+loads task delegation env vars into runtime config	config_test::loads_task_delegation_env_vars_into_runtime_config
+loads Strada dependency config into structured runtime config	config_test::loads_strada_dependency_config_into_structured_runtime_config
+mirrors CLAUDE_MODEL across the claude and anthropic provider-model keys	config_test::mirrors_claude_model_across_the_claude_and_anthropic_provider_model_keys
+wires OPENCODE_DEFAULT_MODEL into providerModels.opencode	config_test::wires_opencode_default_model_into_provider_models_opencode
+lets a sibling seat name its own endpoint and model	config_test::lets_a_sibling_seat_name_its_own_endpoint_and_model
+wires OPENCODE_BASE_URL into providerBaseUrls.opencode	config_test::wires_opencode_base_url_into_provider_base_urls_opencode
+omits providerBaseUrls.opencode when OPENCODE_BASE_URL is unset	config_test::omits_provider_base_urls_opencode_when_opencode_base_url_is_unset
+loads OPENROUTER_API_KEY and OPENROUTER_MODEL into runtime config	config_test::loads_openrouter_api_key_and_openrouter_model_into_runtime_config
+accepts OpenRouter as the sole provider key (no Anthropic key required)	config_test::accepts_openrouter_as_the_sole_provider_key
+loads streaming timeout config into runtime config	config_test::loads_streaming_timeout_config_into_runtime_config
+loads model intelligence provider source registry path into runtime config	config_test::loads_model_intelligence_provider_source_registry_path_into_runtime_config
+loads interaction policy env vars into runtime config	config_test::loads_interaction_policy_env_vars_into_runtime_config
+accepts OpenAI ChatGPT/Codex subscription auth without an OpenAI API key	config_test::accepts_openai_chatgpt_codex_subscription_auth_without_an_openai_api_key
+loads manual OpenAI subscription token overrides into runtime config	config_test::loads_manual_openai_subscription_token_overrides_into_runtime_config
+loads task routing env vars into runtime config	config_test::loads_task_routing_env_vars_into_runtime_config
+parses CSV user IDs correctly	config_test::parses_csv_user_ids_correctly
+ignores trailing comma / blank tokens in CSV user IDs (M14)	config_test::ignores_trailing_comma_blank_tokens_in_csv_user_ids
+still rejects genuinely non-numeric user IDs (M14 guard)	config_test::still_rejects_genuinely_non_numeric_user_ids
+does not pair a user EMBEDDING_PROVIDER with the preset embedding model/baseUrl (M15)	config_test::does_not_pair_a_user_embedding_provider_with_the_preset_embedding_model
+applies preset embedding provider/model/baseUrl when no EMBEDDING_PROVIDER override (M15 guard)	config_test::applies_preset_embedding_provider_model_base_url_without_an_override
+boots SYSTEM_PRESET=free with no API key: the preset chain is resolved BEFORE the credential gate (audited 2026-09-02)	config_test::boots_system_preset_free_with_no_api_key
+explicit PROVIDER_CHAIN still wins over the preset chain (preset-before-validation guard)	config_test::explicit_provider_chain_still_wins_over_the_preset_chain
+still rejects an unknown SYSTEM_PRESET by name	config_test::still_rejects_an_unknown_system_preset_by_name
+counts a sibling OpenCode account (OPENCODE2/OPENCODE3_API_KEY) as a credential at the boot gate (audited 2026-09-02)	config_test::counts_a_sibling_opencode_account_as_a_credential_at_the_boot_gate
+still refuses a config with no credential at all (sibling-key guard)	config_test::still_refuses_a_config_with_no_credential_at_all
+counts subscription-authenticated accounts toward derived parallelism (audited 2026-09-02)	config_test::counts_subscription_authenticated_accounts_toward_derived_parallelism
+does not double-count a provider that has both a key and a subscription (capacity guard)	config_test::does_not_double_count_a_provider_that_has_both_a_key_and_a_subscription
+loads channel auth configuration into structured runtime config	config_test::loads_channel_auth_configuration_into_structured_runtime_config
+applies default values	config_test::applies_default_values
+parses boolean strings correctly	config_test::parses_boolean_strings_correctly
+keeps the schema default for an empty boolean value	config_test::keeps_the_schema_default_for_an_empty_boolean_value
+accepts on/off spellings for boolean values	config_test::accepts_on_off_spellings_for_boolean_values
+rejects an unrecognised boolean value instead of reading it as false	config_test::rejects_an_unrecognised_boolean_value_instead_of_reading_it_as_false
+reads the DEPLOY_* variables into the deployment config	config_test::reads_the_deploy_variables_into_the_deployment_config
+leaves project-local Strada.MCP loading off unless STRADA_MCP_ALLOW_PROJECT_LOCAL opts in	config_test::leaves_project_local_strada_mcp_loading_off_unless_opted_in
+reads STRADA_CORE_PATH and STRADA_MODULES_PATH into the dependency config (WP-1.2)	config_test::reads_strada_core_path_and_strada_modules_path_into_the_dependency_config
+caches config on subsequent calls	config_test::caches_config_on_subsequent_calls
+resets cache with resetConfigCache	config_test::resets_cache_with_reset_config_cache
+throws when project path does not exist	config_test::throws_when_project_path_does_not_exist
+throws when project path is not a directory	config_test::throws_when_project_path_is_not_a_directory
+resolves symlinked project path	config_test::resolves_symlinked_project_path
+includes backend field with default 'agentdb'	config_test::includes_backend_field_with_default_agentdb
+includes unified sub-object with correct defaults	config_test::includes_unified_sub_object_with_correct_defaults
+accepts MEMORY_BACKEND=agentdb	config_test::accepts_memory_backend_agentdb
+accepts MEMORY_BACKEND=file	config_test::accepts_memory_backend_file
+rejects invalid MEMORY_BACKEND value	config_test::rejects_invalid_memory_backend_value
+validates MEMORY_DIMENSIONS range 64-4096	config_test::validates_memory_dimensions_range_64_4096
+rejects MEMORY_DIMENSIONS below minimum	config_test::rejects_memory_dimensions_below_minimum
+rejects MEMORY_DIMENSIONS above maximum	config_test::rejects_memory_dimensions_above_maximum
+rejects non-numeric MEMORY_DIMENSIONS	config_test::rejects_non_numeric_memory_dimensions
+converts MEMORY_AUTO_TIERING string to boolean	config_test::converts_memory_auto_tiering_string_to_boolean
+defaults MEMORY_AUTO_TIERING to false	config_test::defaults_memory_auto_tiering_to_false
+validates MEMORY_TIER_WORKING_MAX as positive integer	config_test::validates_memory_tier_working_max_as_positive_integer
+validates MEMORY_TIER_EPHEMERAL_MAX as positive integer	config_test::validates_memory_tier_ephemeral_max_as_positive_integer
+validates MEMORY_TIER_PERSISTENT_MAX as positive integer	config_test::validates_memory_tier_persistent_max_as_positive_integer
+validates MEMORY_EPHEMERAL_TTL_HOURS as positive integer	config_test::validates_memory_ephemeral_ttl_hours_as_positive_integer
+default config (no env vars) produces valid MemoryConfig with all unified fields	config_test::default_config_produces_valid_memory_config_with_all_unified_fields
+validates with sensible defaults	config_test::validates_with_sensible_defaults_bayesian
+rejects invalid threshold ordering (deprecated >= active)	config_test::rejects_invalid_threshold_ordering
+accepts custom threshold values within range	config_test::accepts_custom_threshold_values_within_range
+validates with sensible defaults	config_test::validates_with_sensible_defaults_daemon
+rejects an unknown daemon timezone	config_test::rejects_an_unknown_daemon_timezone
+rejects intervalMs < 10000	config_test::rejects_interval_ms_below_10000
+rejects intervalMs > 300000	config_test::rejects_interval_ms_above_300000
+rejects dailyBudget <= 0 when provided	config_test::rejects_daily_budget_of_zero_or_less_when_provided
+accepts comma-separated STRADA_DAEMON_AUTO_APPROVE_TOOLS	config_test::accepts_comma_separated_strada_daemon_auto_approve_tools
+returns Config with daemon property matching DaemonConfig shape	config_test::returns_config_with_daemon_property_matching_daemon_config_shape
+defaults STRADA_DAEMON_TIMEZONE to empty string	config_test::defaults_strada_daemon_timezone_to_empty_string
+accepts custom daemon values	config_test::accepts_custom_daemon_values
+ignores legacy daemon env aliases	config_test::ignores_legacy_daemon_env_aliases
+parses autonomous defaults	config_test::parses_autonomous_defaults
+ignores legacy memory env aliases	config_test::ignores_legacy_memory_env_aliases
+validates with sensible defaults	config_test::validates_with_sensible_defaults_chain_resilience
+accepts CHAIN_ROLLBACK_ENABLED=false	config_test::accepts_chain_rollback_enabled_false
+accepts CHAIN_PARALLEL_ENABLED=false	config_test::accepts_chain_parallel_enabled_false
+accepts CHAIN_MAX_PARALLEL_BRANCHES within range	config_test::accepts_chain_max_parallel_branches_within_range
+rejects CHAIN_MAX_PARALLEL_BRANCHES below 1	config_test::rejects_chain_max_parallel_branches_below_1
+rejects CHAIN_MAX_PARALLEL_BRANCHES above 10	config_test::rejects_chain_max_parallel_branches_above_10
+accepts CHAIN_COMPENSATION_TIMEOUT_MS within range	config_test::accepts_chain_compensation_timeout_ms_within_range
+rejects CHAIN_COMPENSATION_TIMEOUT_MS below 1000	config_test::rejects_chain_compensation_timeout_ms_below_1000
+rejects CHAIN_COMPENSATION_TIMEOUT_MS above 300000	config_test::rejects_chain_compensation_timeout_ms_above_300000
+produces a stable top-level structure from a fixed env	config_test::produces_a_stable_top_level_structure_from_a_fixed_env
+RATE_LIMIT_*: an explicit 0 is kept, and unset or empty stays unset (SEC-21)	config_test::rate_limit_an_explicit_0_is_kept_and_unset_or_empty_stays_unset
+RATE_LIMIT_*: a negative limit is still refused	config_test::rate_limit_a_negative_limit_is_still_refused
+bearer_token matches tokens containing digits 1-9 (L11)	dropped with the left-out code (A3): the case only exercises it
+# src/config/mcp-config.test.ts
+reads the object form other MCP hosts write	mcp_config_test::reads_the_object_form_other_mcp_hosts_write
+reads a bare array	mcp_config_test::reads_a_bare_array
+applies defaults so a minimal entry is usable	mcp_config_test::applies_defaults_so_a_minimal_entry_is_usable
+keeps a server's own credentials	mcp_config_test::keeps_a_servers_own_credentials
+ignores a malformed file rather than refusing to start	mcp_config_test::ignores_a_malformed_file_rather_than_refusing_to_start
+ignores a file with an unrecognised shape	mcp_config_test::ignores_a_file_with_an_unrecognised_shape
+returns nothing when no config file exists	mcp_config_test::returns_nothing_when_no_config_file_exists
+reads a JSON boolean `enabled` rather than dropping the server	mcp_config_test::reads_a_json_boolean_enabled_rather_than_dropping_the_server
+keeps a server another host marked `disabled: true` off	mcp_config_test::keeps_a_server_another_host_marked_disabled_true_off
+says why it skipped an entry	mcp_config_test::says_why_it_skipped_an_entry
+reads mcp.json from the app home that STRADA_HOME names	mcp_config_test::reads_mcp_json_from_the_app_home_that_strada_home_names
+still reads a file left at the old <STRADA_HOME>/.strada location	mcp_config_test::still_reads_a_file_left_at_the_old_strada_home_strada_location
+# src/config/memory-db-path.test.ts
+puts the stores under an explicit home when the working directory holds none	memory_db_path_test::puts_the_stores_under_an_explicit_home_when_the_working_directory_holds_none
+keeps a store the working directory already holds, and says which it kept	memory_db_path_test::keeps_a_store_the_working_directory_already_holds_and_says_which_it_kept
+leaves an installation with no home set exactly as it was	memory_db_path_test::leaves_an_installation_with_no_home_set_exactly_as_it_was
+never overrides a path the operator named	memory_db_path_test::never_overrides_a_path_the_operator_named
+# src/config/model-selection-settings.test.ts
+default to auto, no pins, no exclusions, a derived ceiling and 3 probes a day	model_selection_settings_test::default_to_auto_no_pins_no_exclusions_a_derived_ceiling_and_3_probes_a_day
+read the owner's limits, a model id keeping its own colons	model_selection_settings_test::read_the_owners_limits_a_model_id_keeping_its_own_colons
+stop the boot on %s=%s rather than run without the limit	model_selection_settings_test::stop_the_boot_on_a_limit_that_cannot_be_read_rather_than_run_without_it
+# src/config/preset-cli.test.ts
+replaces SYSTEM_PRESET and keeps every other line	preset_cli_test::replaces_system_preset_and_keeps_every_other_line
+leaves the .env readable by its owner only	preset_cli_test::leaves_the_env_readable_by_its_owner_only
+rejects a prototype key instead of loading a preset of undefined fields	config_test::rejects_a_prototype_key_instead_of_loading_a_preset_of_undefined_fields
+# src/config/retired-settings.test.ts
+lists every retired setting the environment still sets	config_retired_settings_test::lists_every_retired_setting_the_environment_still_sets
+does not count a blank value as set	config_retired_settings_test::does_not_count_a_blank_value_as_set
+lists nothing when none is set	config_retired_settings_test::lists_nothing_when_none_is_set
+no longer refuses to boot over a value nothing reads	config_retired_settings_test::no_longer_refuses_to_boot_over_a_value_nothing_reads
+carries no config field for them, so no code can start trusting one again	config_retired_settings_test::carries_no_config_field_for_them_so_no_code_can_start_trusting_one_again
+# src/core/bind-host.test.ts
+defaults to loopback so a local run is unchanged	bind_host_test::defaults_to_loopback_so_a_local_run_is_unchanged
+returns a configured wildcard address	bind_host_test::returns_a_configured_wildcard_address
+rejects a value that is not a host (validated, not trusted)	bind_host_test::rejects_a_value_that_is_not_a_host
+is what the config exposes	bind_host_test::is_what_the_config_exposes
+the dashboard server binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
+the WebSocket dashboard binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
+the Prometheus exporter binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
+the web channel binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
+still binds loopback when BIND_HOST is unset	left: starts a channel, dashboard or metrics server, which a later wave ports
+# src/tests/unit/auto-update-config.test.ts
+should parse AUTO_UPDATE_ENABLED as boolean	auto_update_config_test::should_parse_auto_update_enabled_as_boolean
+should default AUTO_UPDATE_ENABLED to true	auto_update_config_test::should_default_auto_update_enabled_to_true
+should parse AUTO_UPDATE_INTERVAL_HOURS as number	auto_update_config_test::should_parse_auto_update_interval_hours_as_number
+should default AUTO_UPDATE_INTERVAL_HOURS to 6	auto_update_config_test::should_default_auto_update_interval_hours_to_6
+should parse AUTO_UPDATE_IDLE_TIMEOUT_MIN as number	auto_update_config_test::should_parse_auto_update_idle_timeout_min_as_number
+should default AUTO_UPDATE_IDLE_TIMEOUT_MIN to 5	auto_update_config_test::should_default_auto_update_idle_timeout_min_to_5
+should parse AUTO_UPDATE_CHANNEL as enum	auto_update_config_test::should_parse_auto_update_channel_as_enum
+should default AUTO_UPDATE_CHANNEL to latest	auto_update_config_test::should_default_auto_update_channel_to_latest
+should reject invalid AUTO_UPDATE_CHANNEL	auto_update_config_test::should_reject_invalid_auto_update_channel
+should parse AUTO_UPDATE_NOTIFY as boolean	auto_update_config_test::should_parse_auto_update_notify_as_boolean
+should parse AUTO_UPDATE_AUTO_RESTART as boolean	auto_update_config_test::should_parse_auto_update_auto_restart_as_boolean
+should default AUTO_UPDATE_NOTIFY to true	auto_update_config_test::should_default_auto_update_notify_to_true
+should default AUTO_UPDATE_AUTO_RESTART to true	auto_update_config_test::should_default_auto_update_auto_restart_to_true
+should parse AUTO_UPDATE_BUILD_TIMEOUT_MIN as number	auto_update_config_test::should_parse_auto_update_build_timeout_min_as_number
+should default AUTO_UPDATE_BUILD_TIMEOUT_MIN to 15	auto_update_config_test::should_default_auto_update_build_timeout_min_to_15

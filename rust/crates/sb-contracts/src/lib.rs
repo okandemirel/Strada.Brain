@@ -29,4 +29,4 @@ mod error;
 mod open_union;
 mod str_union;
 
-pub use error::{AppError, ContractError, LocalFuture};
+pub use error::{AppError, CarriedUsage, ContractError, LocalFuture, LostUsagePart};

@@ -1,6 +1,8 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use crate::agents::providers::provider_core_interface::TokenUsage;
+
 /// What a promise of a later layer resolves to when it is returned, not awaited.
 pub type LocalFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
@@ -10,13 +12,36 @@ pub type LocalFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 pub struct AppError {
     pub name: String,
     pub message: String,
+    /// The `code` of the error, as `SqliteError` and Node's system errors have one.
+    pub code: Option<String>,
+    /// The `usage` and `usageBy` a fallback chain hangs on the error it throws.
+    pub spend: Option<Box<CarriedUsage>>,
 }
+
+/// One chain member's share of the spend that did not become the answer (`lost-usage.ts`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LostUsagePart {
+    pub provider: String,
+    pub model: Option<String>,
+    pub usage: TokenUsage,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CarriedUsage {
+    pub usage: Option<TokenUsage>,
+    pub usage_by: Vec<LostUsagePart>,
+}
+
+// The counts are never compared for identity; `AppError` keeps the `Eq` it had.
+impl Eq for CarriedUsage {}
 
 impl AppError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             name: "Error".to_owned(),
             message: message.into(),
+            code: None,
+            spend: None,
         }
     }
 }
