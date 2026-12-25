@@ -5,10 +5,11 @@ use std::rc::Rc;
 
 use sb_browser::agents::tools::browser_automation::*;
 use sb_contracts::AppError;
+use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
 use sb_js::JsString;
 use sb_js::json::Value;
 
-use super::{FakeContext, FakePage, ready};
+use super::{Dns, FakeContext, FakePage, Net, ready};
 
 /// The hook of `page.goto` and `page.click`, given the URL or the selector.
 type Hook = Rc<dyn Fn(&str) -> Result<(), AppError>>;
@@ -230,5 +231,62 @@ impl BrowserType for Chromium {
         self.0.seen.launches.borrow_mut().push(headless);
         let browser: Rc<dyn Browser> = self.0.clone();
         ready(Ok(browser))
+    }
+}
+
+/// The tool on fakes: what `new BrowserAutomationTool()` is under the original's module mocks.
+pub struct Rig {
+    pub tool: BrowserAutomationTool,
+    pub net: Rc<Net>,
+    pub dns: Rc<Dns>,
+    pub browser: Rc<FakeBrowser>,
+}
+
+pub fn rig(page: Rc<Tab>) -> Rig {
+    let net = Net::new();
+    let dns = Dns::open();
+    let browser = FakeBrowser::around(page);
+    let tool = BrowserAutomationTool::new(BrowserToolDeps {
+        chromium: Rc::new(Chromium(browser.clone())),
+        transport: net.transport(),
+        resolver: Some(dns.resolver()),
+    })
+    .expect("the tool");
+    Rig {
+        tool,
+        net,
+        dns,
+        browser,
+    }
+}
+
+/// `tool.execute(input, context)`, the input written as JSON.
+pub async fn execute(
+    tool: &BrowserAutomationTool,
+    input: &str,
+    context: &ToolContext,
+) -> ToolExecutionResult {
+    let parsed = sb_js::json::parse(input).expect("JSON");
+    let Value::Object(ref input) = parsed else {
+        panic!("an input that is no object: {input}");
+    };
+    tool.run(input.clone(), context.clone()).await
+}
+
+pub fn text(result: &ToolExecutionResult) -> String {
+    result.content.to_string_lossy()
+}
+
+pub fn is_error(result: &ToolExecutionResult) -> bool {
+    result.is_error == Some(true)
+}
+
+/// A context whose project and working directory are as given.
+pub fn context(project: &str, working: &str) -> ToolContext {
+    ToolContext {
+        project_path: project.to_owned(),
+        working_directory: working.to_owned(),
+        read_only: false,
+        ..ToolContext::default()
     }
 }
