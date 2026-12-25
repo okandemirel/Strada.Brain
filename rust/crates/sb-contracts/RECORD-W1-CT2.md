@@ -106,3 +106,4 @@ Left as it is:
   cannot carry that, and nothing in `src/learning/chains` tells the two apart.
 - For the memory unit: an entry whose stored form has none of the fields of its kind is held as
   `MemoryEntryBody::Other` with the kind's name.
+- End: Fri Dec 25 02:55:43 UTC 2026
