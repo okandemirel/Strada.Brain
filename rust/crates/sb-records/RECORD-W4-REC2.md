@@ -123,5 +123,21 @@ differently". Nothing was found left out, and no code that nothing needs.
 
 ## Not done
 
+- Not run on macOS. No test of this unit is known to print system text there.
+- `tests/rec2_interop.rs` needs Node on `PATH`.
+- The two `TaskManager.cancel` cases of `cancel-blocked.test.ts` over a stub storage belong to the unit
+  that ports `task-manager.ts`; `ported-tests.txt` says which.
+- The differences listed under "Where the port is shaped differently", and under a NaN clock `sb-log`
+  does not throw where the original's logger does.
+- A column written in other letter case reads as `0`; the original does not see it.
+
 ## Gates
 
+Run on Linux with Node 26.15.0, after the last merge of `origin/feat/rust-port`:
+
+| Command | Result |
+|---|---|
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace` | 3677 passed, 0 failed, 4 ignored (none of them in this crate) |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
