@@ -153,5 +153,8 @@ because it uses the real file system where the original mocks it.
 
 - `cargo fmt --all --check`: clean.
 - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
-- `cargo test --workspace` (Node 26.15.0 on PATH): 3771 passed, 0 failed, 4 ignored.
+- `cargo test --workspace` (Node 26.15.0 on PATH; fake `claude`, `codex`, `gh`, `npm` first, the
+  `npm` one answering only `--version`): 3771 passed, 0 failed, 4 ignored.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+- End: Fri Dec 25 12:18:40 UTC 2026
