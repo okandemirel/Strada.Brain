@@ -2508,12 +2508,14 @@ name = "sb-verify"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "getrandom 0.3.4",
  "sb-codeintel",
  "sb-config",
  "sb-contracts",
  "sb-js",
  "sb-log",
  "sb-proc",
+ "sb-providers",
  "sb-replay",
  "sb-rt",
  "sb-security",
