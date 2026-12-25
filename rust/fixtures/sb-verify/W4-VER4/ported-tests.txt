@@ -1,0 +1,271 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+An `it.each` has one row for each of its rows; the one Rust test loops over them.
+No case of these files has a counterpart in an earlier unit's list.
+
+Cases that stand a later wave's code in (the assertions on this unit's files are ported):
+- completion-review-shell-check: the run loop's step recording (W7) is made by the test's `recorded`,
+  and the recovery injection is appended without `appendToSanitizedToolResult`'s sanitizing and
+  length cap (W7).
+- error-recovery, error-recovery-correlation: the learning hooks, pipeline, matcher, scorer and storage
+  (W5) are `FakeLessons` behind `ErrorLessons`. Not asserted: the hooks' `activeErrors` and
+  `unjudgedExposures` counts (W5-26), the stored credit rows, instincts and exposure coverage. The
+  engine's side of each is asserted as the calls it makes: before, after (with its correlation id and
+  derivation) and discard.
+- task-planner: the pipeline and storage (W5) are a sink behind `LearningSink` that keeps what it is
+  given; the recorded trajectory is read there.
+
+Assertions without a counterpart:
+- "should enable learning", "should disable learning" (task-planner): `enableLearning` and
+  `disableLearning` are not ported; the pipeline is attached by `start_task` and both assert that a
+  tracked call tells it nothing.
+- "should no longer call pipeline.observeToolUse from trackToolCall": `LearningSink` has no
+  `observeToolUse`.
+- "takes the caller's write verdict ...": the call that passes a tool name as the verdict cannot be
+  written with a `bool` parameter.
+
+`incrementTextOnlyGate` and `getStallEpisodes` are reached through the crate's `test-hooks` feature.
+
+# src/agents/autonomy/completion-review-shell-check.test.ts
+a crash with a short stderr, and the error recovery's hint is not a check	w4ver4_completion_review_shell_check::s_is_not_a_check
+a crash whose trace names a strada-vitest temp path is not a check	w4ver4_completion_review_shell_check::s_is_not_a_check
+"ls tests/" names a check word but runs no check	w4ver4_completion_review_shell_check::j_names_a_check_word_but_runs_no_check
+"mkdir build" names a check word but runs no check	w4ver4_completion_review_shell_check::j_names_a_check_word_but_runs_no_check
+"cat check.log" names a check word but runs no check	w4ver4_completion_review_shell_check::j_names_a_check_word_but_runs_no_check
+"grep test src/app.js" names a check word but runs no check	w4ver4_completion_review_shell_check::j_names_a_check_word_but_runs_no_check
+"echo npm test" names a check word but runs no check	w4ver4_completion_review_shell_check::j_names_a_check_word_but_runs_no_check
+"npm test" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"pytest" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"cd app && npm test" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"npm run typecheck" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"npm run lint" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"npm run build" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"npx vitest run" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"npx jest" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"npx tsc --noEmit" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"tsc" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"python -m pytest -q" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"python -m unittest" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"python manage.py test" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"go test ./..." is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"go vet ./..." is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"go build ./..." is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"cargo test" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"cargo check" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"make test" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"dotnet build" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+"dotnet test" is a check	w4ver4_completion_review_shell_check::j_is_a_check
+a failing check still counts: it ran and answered red	w4ver4_completion_review_shell_check::a_failing_check_still_counts_it_ran_and_answered_red
+a shell step with no recorded command is not a check, whatever its summary says	w4ver4_completion_review_shell_check::a_shell_step_with_no_recorded_command_is_not_a_check_whatever_its_summary_says
+only shell_exec steps record a command	asserts only which steps the run loop (recordStepResultsAndCheckReflection, a later unit: W7) gives a command; nothing of this unit runs
+
+# src/agents/autonomy/control-loop-tracker.test.ts
+triggers when the same fingerprint repeats within the short window	w4ver4_control_loop_tracker::triggers_when_the_same_fingerprint_repeats_within_the_short_window
+resets its window after clean verification	w4ver4_control_loop_tracker::resets_its_window_after_clean_verification
+escalates the recovery episode counter after each recovery attempt	w4ver4_control_loop_tracker::escalates_the_recovery_episode_counter_after_each_recovery_attempt
+uses custom fingerprint threshold from config	w4ver4_control_loop_tracker::uses_custom_fingerprint_threshold_from_config
+default fingerprint threshold stays at 15 for generic reflection gates	w4ver4_control_loop_tracker::default_fingerprint_threshold_stays_at_15_for_generic_reflection_gates
+uses a tighter default fingerprint threshold for repeated internal review gates	w4ver4_control_loop_tracker::uses_a_tighter_default_fingerprint_threshold_for_repeated_internal_review_gates
+exposes maxRecoveryEpisodes from config	w4ver4_control_loop_tracker::exposes_maxrecoveryepisodes_from_config
+triggers stale_analysis_loop after consecutive gates without tool execution	w4ver4_control_loop_tracker::triggers_stale_analysis_loop_after_consecutive_gates_without_tool_execution
+resets stale analysis counter on markToolExecution with mutation tool	w4ver4_control_loop_tracker::resets_stale_analysis_counter_on_marktoolexecution_with_mutation_tool
+does NOT reset stale analysis counter on read-only tool execution	w4ver4_control_loop_tracker::does_not_reset_stale_analysis_counter_on_read_only_tool_execution
+resets stale analysis counter on markVerificationClean	w4ver4_control_loop_tracker::resets_stale_analysis_counter_on_markverificationclean
+stale analysis triggers before fingerprint matching when threshold is lower	w4ver4_control_loop_tracker::stale_analysis_triggers_before_fingerprint_matching_when_threshold_is_lower
+incrementTextOnlyGate increments counter without recording gate event	w4ver4_control_loop_tracker::incrementtextonlygate_increments_counter_without_recording_gate_event
+getConsecutiveTextOnlyGates returns current counter value	w4ver4_control_loop_tracker::getconsecutivetextonlygates_returns_current_counter_value
+custom staleAnalysisThreshold from config	w4ver4_control_loop_tracker::custom_staleanalysisthreshold_from_config
+mixed gate kinds still accumulate stale analysis counter	w4ver4_control_loop_tracker::mixed_gate_kinds_still_accumulate_stale_analysis_counter
+triggers read_only_stall after consecutive read-only tool calls without mutations	w4ver4_control_loop_tracker::triggers_read_only_stall_after_consecutive_read_only_tool_calls_without_mutations
+does not call eight DISTINCT reads a stall when a gate is recorded (AUT-21)	w4ver4_control_loop_tracker::does_not_call_eight_distinct_reads_a_stall_when_a_gate_is_recorded
+a recovery restarts the read-only clock as well as the count (AUT-21)	w4ver4_control_loop_tracker::a_recovery_restarts_the_read_only_clock_as_well_as_the_count
+a streak of DISTINCT read-only calls is reported at READ_ONLY_STREAK_LIMIT and re-arms for the next streak (measured 2026-09-08: a long streak of distinct reads raised no gate)	w4ver4_control_loop_tracker::a_streak_of_distinct_read_only_calls_is_reported_at_read_only_streak_limit_and_re_arms_for_the_next_streak
+a read-only streak is also a stall by TIME: 15 minutes of reads at a slow pace, well under the count limit (measured 2026-09-09: a slow run read for an hour and no gate fired)	w4ver4_control_loop_tracker::a_read_only_streak_is_also_a_stall_by_time
+fewer than READ_ONLY_TIME_MIN_CALLS reads are not a stall however long they take (a slow single read is not a loop)	w4ver4_control_loop_tracker::fewer_than_read_only_time_min_calls_reads_are_not_a_stall_however_long_they_take
+counts the streaks a run has been told about, and a change resets the count (the escalation level)	w4ver4_control_loop_tracker::counts_the_streaks_a_run_has_been_told_about_and_a_change_resets_the_count
+restrictToProgressTools keeps only tools that change the project, and leaves a list without any alone	w4ver4_control_loop_tracker::restricttoprogresstools_keeps_only_tools_that_change_the_project_and_leaves_a_list_without_any_alone
+a shell grep does not end a read-only streak; a file write does	w4ver4_control_loop_tracker::a_shell_grep_does_not_end_a_read_only_streak_a_file_write_does
+does NOT trigger read_only_stall below threshold	w4ver4_control_loop_tracker::does_not_trigger_read_only_stall_below_threshold
+resets read-only counter on mutation tool execution	w4ver4_control_loop_tracker::resets_read_only_counter_on_mutation_tool_execution
+resets read-only counter on markVerificationClean	w4ver4_control_loop_tracker::resets_read_only_counter_on_markverificationclean
+resets read-only counter on markRecoveryAttempt	w4ver4_control_loop_tracker::resets_read_only_counter_on_markrecoveryattempt
+hadMutationsSinceLastReset returns false initially	w4ver4_control_loop_tracker::hadmutationssincelastreset_returns_false_initially
+hadMutationsSinceLastReset returns true after mutation tool	w4ver4_control_loop_tracker::hadmutationssincelastreset_returns_true_after_mutation_tool
+hadMutationsSinceLastReset stays false after read-only tool	w4ver4_control_loop_tracker::hadmutationssincelastreset_stays_false_after_read_only_tool
+hadMutationsSinceLastReset resets on markVerificationClean	w4ver4_control_loop_tracker::hadmutationssincelastreset_resets_on_markverificationclean
+hadMutationsSinceLastReset true even after read-only calls follow a mutation	w4ver4_control_loop_tracker::hadmutationssincelastreset_true_even_after_read_only_calls_follow_a_mutation
+getConsecutiveReadOnlyToolCalls returns current counter value	w4ver4_control_loop_tracker::getconsecutivereadonlytoolcalls_returns_current_counter_value
+answers the stall question without a gate being raised	w4ver4_control_loop_tracker::answers_the_stall_question_without_a_gate_being_raised
+stays quiet below the threshold	w4ver4_control_loop_tracker::stays_quiet_below_the_threshold
+a mutation clears it	w4ver4_control_loop_tracker::a_mutation_clears_it
+reports once per episode rather than on every call after	w4ver4_control_loop_tracker::reports_once_per_episode_rather_than_on_every_call_after
+reports again after the run makes progress and stalls anew	w4ver4_control_loop_tracker::reports_again_after_the_run_makes_progress_and_stalls_anew
+stays quiet while distinct targets are being read	w4ver4_control_loop_tracker::stays_quiet_while_distinct_targets_are_being_read
+catches the same call repeated	w4ver4_control_loop_tracker::catches_the_same_call_repeated
+still catches a streak long enough that its content cannot excuse it	w4ver4_control_loop_tracker::still_catches_a_streak_long_enough_that_its_content_cannot_excuse_it
+a changed target restarts the repetition count	w4ver4_control_loop_tracker::a_changed_target_restarts_the_repetition_count
+one write between two streaks no longer buys a fresh level 1: the second stall speaks at level 2	w4ver4_control_loop_tracker::one_write_between_two_streaks_no_longer_buys_a_fresh_level_1_the_second_stall_speaks_at_level_2
+different gates with edits between them are not a repeated-gate loop	w4ver4_control_loop_tracker::different_gates_with_edits_between_them_are_not_a_repeated_gate_loop
+the same gate three times is still a loop, whatever happened between	w4ver4_control_loop_tracker::the_same_gate_three_times_is_still_a_loop_whatever_happened_between
+classifies checks as neutral, project writers as progress and inspections as reading	w4ver4_control_loop_tracker::classifies_checks_as_neutral_project_writers_as_progress_and_inspections_as_reading
+15+ minutes of scene building and playmode verification is not a read-only streak	w4ver4_control_loop_tracker::fifteen_minutes_of_scene_building_and_playmode_verification_is_not_a_read_only_streak
+a verifier neither ends a real reading streak nor extends it	w4ver4_control_loop_tracker::a_verifier_neither_ends_a_real_reading_streak_nor_extends_it
+an MCP writer the registry declares ends the streak	w4ver4_control_loop_tracker::an_mcp_writer_the_registry_declares_ends_the_streak
+the same check, same input, same result eight times in a row is a stall	w4ver4_control_loop_tracker::the_same_check_same_input_same_result_eight_times_in_a_row_is_a_stall
+a poll whose answer changes (a compile finishing) never adds up	w4ver4_control_loop_tracker::a_poll_whose_answer_changes_never_adds_up
+a write between polls starts the count over	w4ver4_control_loop_tracker::a_write_between_polls_starts_the_count_over
+the same check with different input, or with no result reported, is not counted	w4ver4_control_loop_tracker::the_same_check_with_different_input_or_with_no_result_reported_is_not_counted
+
+# src/agents/autonomy/error-recovery-correlation.test.ts
+correlates with the exposure the same engine created	w4ver4_error_recovery_correlation::correlates_with_the_exposure_the_same_engine_created
+does not erase a newer error's correlation when an older resolution drains	w4ver4_error_recovery_correlation::does_not_erase_a_newer_errors_correlation_when_an_older_resolution_drains
+is reported by the runtime when the same tool succeeds afterwards	w4ver4_error_recovery_correlation::is_reported_by_the_runtime_when_the_same_tool_succeeds_afterwards
+failing the same tool three times, then succeeding, leaves nothing tracked	w4ver4_error_recovery_correlation::failing_the_same_tool_three_times_then_succeeding_leaves_nothing_tracked
+a repair outside the link window releases the exposure	w4ver4_error_recovery_correlation::a_repair_outside_the_link_window_releases_the_exposure
+a failure with no analysis is never recorded as shown guidance	w4ver4_error_recovery_correlation::a_failure_with_no_analysis_is_never_recorded_as_shown_guidance
+
+# src/agents/autonomy/error-recovery.test.ts
+should return null for successful tool result	w4ver4_error_recovery::should_return_null_for_successful_tool_result
+should analyze build errors	w4ver4_error_recovery::should_analyze_build_errors
+should analyze test failures	w4ver4_error_recovery::should_analyze_test_failures
+should detect runtime errors	w4ver4_error_recovery::should_detect_runtime_errors
+should handle generic tool errors	w4ver4_error_recovery::should_handle_generic_tool_errors
+should categorize CS0246 as missing_type	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS0103 as undefined_symbol	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS1061 as missing_member	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS0029 as type_mismatch	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS1002 as syntax	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS0012 as missing_reference	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS0101 as duplicate	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS0122 as access	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS0115 as override	w4ver4_error_recovery::should_categorize_code_as_expected
+should categorize CS8600 as null_safety	w4ver4_error_recovery::should_categorize_code_as_expected
+should include recovery steps in analysis	w4ver4_error_recovery::should_include_recovery_steps_in_analysis
+should start with learning disabled	w4ver4_error_recovery::should_start_with_learning_disabled
+should enable learning	w4ver4_error_recovery::should_enable_learning
+should disable learning	exercises only disableLearning, which is not ported
+should record resolution when learning is enabled	w4ver4_error_recovery::should_record_resolution_when_learning_is_enabled
+should include learned solutions when learning is enabled	w4ver4_error_recovery::should_include_learned_solutions_when_learning_is_enabled
+
+# src/agents/autonomy/execution-journal.test.ts
+builds replanning context from failed approaches and verifier memory	w4ver4_execution_journal::builds_replanning_context_from_failed_approaches_and_verifier_memory
+seeds from a previous snapshot preserving insights and verifier summary	w4ver4_execution_journal::seeds_from_a_previous_snapshot_preserving_insights_and_verifier_summary
+exports a compact snapshot for persistent execution memory	w4ver4_execution_journal::exports_a_compact_snapshot_for_persistent_execution_memory
+
+# src/agents/autonomy/interaction-policy.test.ts
+blocks write operations while explicit plan review is pending	w4ver4_interaction_policy::blocks_write_operations_while_explicit_plan_review_is_pending
+clears a pending plan-review gate after an approval-like user message	w4ver4_interaction_policy::clears_a_pending_plan_review_gate_after_an_approval_like_user_message
+keeps the gate for replies that only start with an approval word (AUT-9)	w4ver4_interaction_policy::keeps_the_gate_for_replies_that_only_start_with_an_approval_word
+still clears the gate on short, unconditional approvals (AUT-9)	w4ver4_interaction_policy::still_clears_the_gate_on_short_unconditional_approvals
+retains the latest concrete plan text for deferred plan-review surfacing	w4ver4_interaction_policy::retains_the_latest_concrete_plan_text_for_deferred_plan_review_surfacing
+takes the caller's write verdict instead of re-deriving it from the static allowlist	w4ver4_interaction_policy::takes_the_callers_write_verdict_instead_of_re_deriving_it_from_the_static_allowlist
+only the user who asked for the plan can approve it (AUT-9)	w4ver4_interaction_policy::only_the_user_who_asked_for_the_plan_can_approve_it
+a re-parked plan keeps its latest requester	w4ver4_interaction_policy::a_re_parked_plan_keeps_its_latest_requester
+
+# src/agents/autonomy/loop-recovery-review.test.ts
+system prompt requires blocked as absolute last resort	w4ver4_loop_recovery_review::system_prompt_requires_blocked_as_absolute_last_resort
+includes daemon mode info when opts provided	w4ver4_loop_recovery_review::includes_daemon_mode_info_when_opts_provided
+
+# src/agents/autonomy/progress-assessment.test.ts
+classifies steps into mutation, inspection, and verification	w4ver4_progress_assessment::classifies_steps_into_mutation_inspection_and_verification
+handles empty step results	w4ver4_progress_assessment::handles_empty_step_results
+extracts project-relative target hints from the prompt	w4ver4_progress_assessment::extracts_project_relative_target_hints_from_the_prompt
+reflects plan presence	w4ver4_progress_assessment::reflects_plan_presence
+truncates prompt and draftExcerpt to 200 chars	w4ver4_progress_assessment::truncates_prompt_and_draftexcerpt_to_200_chars
+computes timeSinceLastMutationMs from last mutation step	w4ver4_progress_assessment::computes_timesincelastmutationms_from_last_mutation_step
+includes reflectionCount and failedApproachCount from state	w4ver4_progress_assessment::includes_reflectioncount_and_failedapproachcount_from_state
+parses valid JSON with verdict and confidence	w4ver4_progress_assessment::parses_valid_json_with_verdict_and_confidence
+parses stuck verdict with directive	w4ver4_progress_assessment::parses_stuck_verdict_with_directive
+parses JSON wrapped in markdown code block	w4ver4_progress_assessment::parses_json_wrapped_in_markdown_code_block
+extracts JSON embedded in surrounding text	w4ver4_progress_assessment::extracts_json_embedded_in_surrounding_text
+returns null for invalid JSON	w4ver4_progress_assessment::returns_null_for_invalid_json
+returns null for missing verdict	w4ver4_progress_assessment::returns_null_for_missing_verdict
+returns null for invalid verdict value	w4ver4_progress_assessment::returns_null_for_invalid_verdict_value
+returns null for invalid confidence value	w4ver4_progress_assessment::returns_null_for_invalid_confidence_value
+returns null for empty string	w4ver4_progress_assessment::returns_null_for_empty_string
+formats all snapshot fields into the request	w4ver4_progress_assessment::formats_all_snapshot_fields_into_the_request
+shows 'none' when lastToolName is null	w4ver4_progress_assessment::shows_none_when_lasttoolname_is_null
+includes prompt target hints when available	w4ver4_progress_assessment::includes_prompt_target_hints_when_available
+includes directive when provided	w4ver4_progress_assessment::includes_directive_when_provided
+uses fallback message when no directive	w4ver4_progress_assessment::uses_fallback_message_when_no_directive
+trims whitespace-only directive and uses fallback	w4ver4_progress_assessment::trims_whitespace_only_directive_and_uses_fallback
+includes touched files when present	w4ver4_progress_assessment::includes_touched_files_when_present
+shows (none) when no files touched	w4ver4_progress_assessment::shows_none_when_no_files_touched
+limits files to first 5	w4ver4_progress_assessment::limits_files_to_first_5
+truncates long prompts to 200 chars	w4ver4_progress_assessment::truncates_long_prompts_to_200_chars
+contains key terms for progress assessment	w4ver4_progress_assessment::contains_key_terms_for_progress_assessment
+specifies valid verdict and confidence values	w4ver4_progress_assessment::specifies_valid_verdict_and_confidence_values
+names a successful mutation among the last steps	w4ver4_progress_assessment::names_a_successful_mutation_among_the_last_steps
+names a recent mutation even when the last steps were reads	w4ver4_progress_assessment::names_a_recent_mutation_even_when_the_last_steps_were_reads
+is silent for a genuine read-only loop	w4ver4_progress_assessment::is_silent_for_a_genuine_read_only_loop
+does not count a failed edit as progress	w4ver4_progress_assessment::does_not_count_a_failed_edit_as_progress
+a young task that never edited is not 'recently edited'	w4ver4_progress_assessment::a_young_task_that_never_edited_is_not_recently_edited
+
+# src/agents/autonomy/task-planner.test.ts
+should reset to initial state	w4ver4_task_planner::should_reset_to_initial_state
+should start task with learning	w4ver4_task_planner::should_start_task_with_learning
+should end task and record trajectory	w4ver4_task_planner::should_end_task_and_record_trajectory
+persists chatId and taskRunId with the recorded trajectory	w4ver4_task_planner::persists_chatid_and_taskrunid_with_the_recorded_trajectory
+records replay context alongside the trajectory outcome	w4ver4_task_planner::records_replay_context_alongside_the_trajectory_outcome
+should track mutations	w4ver4_task_planner::should_track_mutations
+should track verifications	w4ver4_task_planner::should_track_verifications
+should treat generic Unity verification tools as successful verification	w4ver4_task_planner::should_treat_generic_unity_verification_tools_as_successful_verification
+should expand nested batch_execute operations for verification tracking	w4ver4_task_planner::should_expand_nested_batch_execute_operations_for_verification_tracking
+should track consecutive errors	w4ver4_task_planner::should_track_consecutive_errors
+should reset consecutive errors on success	w4ver4_task_planner::should_reset_consecutive_errors_on_success
+should track iterations	w4ver4_task_planner::should_track_iterations
+should reset only the active budget window	w4ver4_task_planner::should_reset_only_the_active_budget_window
+should record error summary	w4ver4_task_planner::should_record_error_summary
+should bound error history to 10 entries	w4ver4_task_planner::should_bound_error_history_to_10_entries
+should return empty string when no intervention needed	w4ver4_task_planner::should_return_empty_string_when_no_intervention_needed
+should warn about verification when threshold exceeded	w4ver4_task_planner::should_warn_about_verification_when_threshold_exceeded
+should warn about stall when consecutive errors exceed threshold	w4ver4_task_planner::should_warn_about_stall_when_consecutive_errors_exceed_threshold
+should warn about budget when iterations exceed the configured threshold	w4ver4_task_planner::should_warn_about_budget_when_iterations_exceed_the_configured_threshold
+should include multiple warnings when applicable	w4ver4_task_planner::should_include_multiple_warnings_when_applicable
+should record steps during task	w4ver4_task_planner::should_record_steps_during_task
+should not record steps when no task active	w4ver4_task_planner::should_not_record_steps_when_no_task_active
+should record corrections	exercises only recordCorrection, which is not ported
+should enable learning	w4ver4_task_planner::should_enable_learning
+should disable learning	w4ver4_task_planner::should_disable_learning
+should no longer call pipeline.observeToolUse from trackToolCall	w4ver4_task_planner::should_no_longer_call_pipeline_observetooluse_from_tracktoolcall
+should still record trajectory steps (step tracking not removed)	w4ver4_task_planner::should_still_record_trajectory_steps
+(a) byte-identical default: endTask WITHOUT appliedInstinctIds forwards undefined into recordTrajectory	w4ver4_task_planner::a_byte_identical_default_endtask_without_appliedinstinctids_forwards_undefined_into_recordtrajectory
+(b) flag-ON path: endTask forwards the participating instinct set VERBATIM into recordTrajectory	w4ver4_task_planner::b_flag_on_path_endtask_forwards_the_participating_instinct_set_verbatim_into_recordtrajectory
+records EXACTLY ONE trajectory per task (no double-record from the pass-through)	w4ver4_task_planner::records_exactly_one_trajectory_per_task
+
+# src/agents/autonomy/unmeasured-verdicts.test.ts
+counts the snake_case verifiers, and not the tools that only inspect	w4ver4_unmeasured_verdicts::counts_the_snake_case_verifiers_and_not_the_tools_that_only_inspect
+does not accuse a run that verified and changed nothing of NO WORK EVIDENCE	w4ver4_unmeasured_verdicts::does_not_accuse_a_run_that_verified_and_changed_nothing_of_no_work_evidence
+still finds no work in a run that only inspected	w4ver4_unmeasured_verdicts::still_finds_no_work_in_a_run_that_only_inspected
+ends a same-error streak at a clean compile, and not at a console read	w4ver4_unmeasured_verdicts::ends_a_same_error_streak_at_a_clean_compile_and_not_at_a_console_read
+keeps every gate open when unity_test_run returns a completed, failed suite with no error flag	w4ver4_unmeasured_verdicts::keeps_every_gate_open_when_unity_test_run_returns_a_completed_failed_suite_with_no_error_flag
+reads the verdict from the head of a record the transcript truncated	w4ver4_unmeasured_verdicts::reads_the_verdict_from_the_head_of_a_record_the_transcript_truncated
+keeps a red record red when it is read back with unity_test_results	w4ver4_unmeasured_verdicts::keeps_a_red_record_red_when_it_is_read_back_with_unity_test_results
+settles on a suite that ran and passed	w4ver4_unmeasured_verdicts::settles_on_a_suite_that_ran_and_passed
+does not call a suite that executed nothing, or an inconclusive one, a pass	w4ver4_unmeasured_verdicts::does_not_call_a_suite_that_executed_nothing_or_an_inconclusive_one_a_pass
+keeps the compile debt after a build-settings read, a test list or an idle results read	w4ver4_unmeasured_verdicts::keeps_the_compile_debt_after_a_build_settings_read_a_test_list_or_an_idle_results_read
+does not take an idle or an unverified compile status for a verdict	w4ver4_unmeasured_verdicts::does_not_take_an_idle_or_an_unverified_compile_status_for_a_verdict
+still takes a verified compile status for one, green or red	w4ver4_unmeasured_verdicts::still_takes_a_verified_compile_status_for_one_green_or_red
+keeps an earlier failed step in the completion review	w4ver4_unmeasured_verdicts::keeps_an_earlier_failed_step_in_the_completion_review
+does not turn a red build into an unknown one	w4ver4_unmeasured_verdicts::does_not_turn_a_red_build_into_an_unknown_one
+still moves the review window on a conclusive verification	w4ver4_unmeasured_verdicts::still_moves_the_review_window_on_a_conclusive_verification
+records neither a failing build nor failing tests, and says the run was not measured	w4ver4_unmeasured_verdicts::records_neither_a_failing_build_nor_failing_tests_and_says_the_run_was_not_measured
+counts each attempt, so tooling that never runs still lets the gate close	w4ver4_unmeasured_verdicts::counts_each_attempt_so_tooling_that_never_runs_still_lets_the_gate_close
+keeps a real red red, whatever its output says about time	w4ver4_unmeasured_verdicts::keeps_a_real_red_red_whatever_its_output_says_about_time
+says NOT MEASURED after a non-answer, and stops saying it once a verifier answers	w4ver4_unmeasured_verdicts::says_not_measured_after_a_non_answer_and_stops_saying_it_once_a_verifier_answers
+keeps a counted compile error red even beside verified:false	w4ver4_unmeasured_verdicts::keeps_a_counted_compile_error_red_even_beside_verified_false
+is red when the rerun fails, and nothing when it found nothing to run	w4ver4_unmeasured_verdicts::is_red_when_the_rerun_fails_and_nothing_when_it_found_nothing_to_run
+finds no work in a run whose only check never answered	w4ver4_unmeasured_verdicts::finds_no_work_in_a_run_whose_only_check_never_answered
+still counts a check that answered, red or green	w4ver4_unmeasured_verdicts::still_counts_a_check_that_answered_red_or_green
+does not end a same-error streak at a check that answered without a verdict, or answered red	w4ver4_unmeasured_verdicts::does_not_end_a_same_error_streak_at_a_check_that_answered_without_a_verdict_or_answered_red
+asks for targeted verification of an error logged after the last verdict, and not of one logged before it	w4ver4_unmeasured_verdicts::asks_for_targeted_verification_of_an_error_logged_after_the_last_verdict_and_not_of_one_logged_before_it
+is neutral whatever its registry metadata says, so reading beside it is still a streak	w4ver4_unmeasured_verdicts::is_neutral_whatever_its_registry_metadata_says_so_reading_beside_it_is_still_a_streak
+keeps the inspections reading and the checks neutral	w4ver4_unmeasured_verdicts::keeps_the_inspections_reading_and_the_checks_neutral
+keeps the written tests and the compile owed after a shell run that executed nothing	w4ver4_unmeasured_verdicts::keeps_the_written_tests_and_the_compile_owed_after_a_shell_run_that_executed_nothing
+still settles on a run where some project ran tests and passed	w4ver4_unmeasured_verdicts::still_settles_on_a_run_where_some_project_ran_tests_and_passed
+keeps a red red beside a project that ran nothing, masked exit or not	w4ver4_unmeasured_verdicts::keeps_a_red_red_beside_a_project_that_ran_nothing_masked_exit_or_not
+
+# src/agents/autonomy/verify-checkpoint-tool.test.ts
+names the headless one by default	w4ver4_verify_checkpoint_tool::names_the_headless_one_by_default
+names dotnet_build when the caller says there is a solution	w4ver4_verify_checkpoint_tool::names_dotnet_build_when_the_caller_says_there_is_a_solution
+stops asking once the named tool has run	w4ver4_verify_checkpoint_tool::stops_asking_once_the_named_tool_has_run

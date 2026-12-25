@@ -191,6 +191,15 @@ pub fn tool_call(v: &Value) -> ToolCall {
     }
 }
 
+pub fn result_of(content: &str, is_error: bool) -> ToolResult {
+    ToolResult {
+        tool_call_id: "t".to_owned(),
+        content: content.into(),
+        is_error: Some(is_error),
+        metadata: None,
+    }
+}
+
 pub fn tool_result(v: &Value) -> ToolResult {
     ToolResult {
         tool_call_id: string(v, "toolCallId"),
