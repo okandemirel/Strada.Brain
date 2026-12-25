@@ -10,9 +10,7 @@ use std::path::Path;
 
 use sb_js::json::Value;
 use sb_replay::{Case, Outcome, assert_replay};
-use sb_tools::agents::tools::dotnet_tools::{
-    BuildError, parse_build_output, parse_trx_report,
-};
+use sb_tools::agents::tools::dotnet_tools::{BuildError, parse_build_output, parse_trx_report};
 use sb_tools::agents::tools::shell_exec::{
     SensitiveScanOptions, predicate_exit_codes, sensitive_command_paths,
 };

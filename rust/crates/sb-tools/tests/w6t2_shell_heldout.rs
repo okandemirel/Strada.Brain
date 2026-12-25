@@ -127,7 +127,10 @@ fn judge(world: &World, command: &JsString, cmd: bool) -> Value {
             signal: Some(controller.signal().clone()),
             ..ToolContext::default()
         };
-        match ShellExecTool::with_host(spawned).execute(input, context).await {
+        match ShellExecTool::with_host(spawned)
+            .execute(input, context)
+            .await
+        {
             Ok(result) => result_value(result),
             Err(e) => thrown(&e.name, &e.message),
         }

@@ -5,7 +5,7 @@
 // Test code may unwrap, and not every test file uses every helper.
 #![allow(clippy::unwrap_used, dead_code)]
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
@@ -17,10 +17,10 @@ use sb_contracts::agents::tools::tool_core_interface::{
 use sb_js::json::{Object, Value};
 use sb_js::{JsString, path};
 use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec, SystemHost};
-use sb_tools::agents::tools::dotnet_tools::{
-    DotnetBuildTool, DotnetTestTool, reset_failed_builds,
-};
+use sb_tools::agents::tools::dotnet_tools::{DotnetBuildTool, DotnetTestTool, reset_failed_builds};
 use sb_tools::agents::tools::shell_exec::ShellExecTool;
+
+pub mod calls;
 
 /// The clock of every recording.
 pub const NOW: f64 = 1_700_000_000_000.0;
@@ -34,6 +34,8 @@ const FAKE: &str = concat!(
 pub struct TestHost {
     pub env: Vec<(String, String)>,
     pub spawns: Cell<u32>,
+    /// What each spawn was given.
+    pub specs: RefCell<Vec<SpawnSpec>>,
     system: SystemHost,
 }
 
@@ -42,6 +44,7 @@ impl TestHost {
         Rc::new(TestHost {
             env,
             spawns: Cell::new(0),
+            specs: RefCell::default(),
             system: SystemHost::default(),
         })
     }
@@ -65,6 +68,7 @@ impl Host for TestHost {
     }
     fn spawn(&self, spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
         self.spawns.set(self.spawns.get() + 1);
+        self.specs.borrow_mut().push(spec.clone());
         self.system.spawn(spec, listener)
     }
     fn kill(&self, pid: f64, signal: &str) -> bool {
@@ -133,22 +137,21 @@ impl World {
     }
 
     pub fn mask(&self, s: &str) -> String {
-        let mut out = s.replace(&self.root, "$T").replace(&self.base, "$B");
+        let out = s.replace(&self.root, "$T").replace(&self.base, "$B");
         const RESULTS: &str = "strada-dotnet-test-";
-        let mut from = 0;
-        while let Some(found) = out[from..].find(RESULTS) {
-            let start = from + found + RESULTS.len();
-            let random = out[start..]
-                .bytes()
-                .take(6)
-                .take_while(u8::is_ascii_alphanumeric)
-                .collect::<Vec<_>>();
-            if random.iter().count() == 6 {
-                out.replace_range(start..start + 6, "******");
+        let mut parts = out.split(RESULTS);
+        let mut masked = parts.next().unwrap_or_default().to_owned();
+        for part in parts {
+            masked.push_str(RESULTS);
+            let random = part.chars().take_while(char::is_ascii_alphanumeric).count();
+            if random >= 6 {
+                masked.push_str("******");
+                masked.extend(part.chars().skip(6));
+            } else {
+                masked.push_str(part);
             }
-            from = start;
         }
-        out
+        masked
     }
 
     pub fn calls(&self) -> Vec<String> {
@@ -287,7 +290,10 @@ pub fn result_value(result: ToolExecutionResult) -> Value {
     });
     object(vec![
         ("content", Value::String(result.content)),
-        ("isError", result.is_error.map_or(Value::Undefined, Value::Bool)),
+        (
+            "isError",
+            result.is_error.map_or(Value::Undefined, Value::Bool),
+        ),
         ("metadata", metadata),
     ])
 }

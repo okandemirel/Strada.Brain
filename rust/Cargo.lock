@@ -2165,6 +2165,7 @@ dependencies = [
  "sb-security",
  "sb-tools",
  "sb-values",
+ "sb-verify",
  "sb-workspace",
  "stacker",
  "thiserror",
