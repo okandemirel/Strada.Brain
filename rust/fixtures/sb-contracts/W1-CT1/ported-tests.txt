@@ -1,0 +1,146 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/agents/agent-state.test.ts
+should set phase to PLANNING	agent_state_test::should_set_phase_to_planning
+should store the task description	agent_state_test::should_store_the_task_description
+should set iteration to 0	agent_state_test::should_set_iteration_to_0
+should set plan to null	agent_state_test::should_set_plan_to_null
+should set empty stepResults	agent_state_test::should_set_empty_step_results
+should set empty failedApproaches	agent_state_test::should_set_empty_failed_approaches
+should set reflectionCount to 0	agent_state_test::should_set_reflection_count_to_0
+should set lastReflection to null	agent_state_test::should_set_last_reflection_to_null
+should set consecutiveErrors to 0	agent_state_test::should_set_consecutive_errors_to_0
+should set empty learnedInsights	agent_state_test::should_set_empty_learned_insights
+should allow PLANNING -> EXECUTING	agent_state_test::should_allow_planning_executing
+should allow PLANNING -> FAILED	agent_state_test::should_allow_planning_failed
+should allow EXECUTING -> REFLECTING	agent_state_test::should_allow_executing_reflecting
+should allow EXECUTING -> COMPLETE	agent_state_test::should_allow_executing_complete
+should allow EXECUTING -> FAILED	agent_state_test::should_allow_executing_failed
+should allow REFLECTING -> EXECUTING	agent_state_test::should_allow_reflecting_executing
+should allow REFLECTING -> REPLANNING	agent_state_test::should_allow_reflecting_replanning
+should allow REFLECTING -> COMPLETE	agent_state_test::should_allow_reflecting_complete
+should allow REFLECTING -> FAILED	agent_state_test::should_allow_reflecting_failed
+should allow REPLANNING -> EXECUTING	agent_state_test::should_allow_replanning_executing
+should allow REPLANNING -> FAILED	agent_state_test::should_allow_replanning_failed
+should allow REPLANNING -> REPLANNING (idempotent re-replan)	agent_state_test::should_allow_replanning_replanning_idempotent_re_replan
+should reject PLANNING -> REFLECTING	agent_state_test::should_reject_planning_reflecting
+should reject PLANNING -> COMPLETE	agent_state_test::should_reject_planning_complete
+should allow PLANNING -> REPLANNING	agent_state_test::should_allow_planning_replanning
+should reject COMPLETE -> any phase	agent_state_test::should_reject_complete_any_phase
+should reject FAILED -> any phase	agent_state_test::should_reject_failed_any_phase
+should reject EXECUTING -> PLANNING	agent_state_test::should_reject_executing_planning
+should reject REFLECTING -> PLANNING	agent_state_test::should_reject_reflecting_planning
+should reject self-transitions except the REPLANNING idempotent self-edge	agent_state_test::should_reject_self_transitions_except_the_replanning_idempotent_self_edge
+should return a new state object with updated phase	agent_state_test::should_return_a_new_state_object_with_updated_phase
+should preserve all other fields	agent_state_test::should_preserve_all_other_fields
+should not mutate the original state	agent_state_test::should_not_mutate_the_original_state
+should allow REPLANNING -> REPLANNING without throwing (re-replan)	agent_state_test::should_allow_replanning_replanning_without_throwing_re_replan
+should throw on invalid transition	agent_state_test::should_throw_on_invalid_transition
+should throw with descriptive message on invalid transition	agent_state_test::should_throw_with_descriptive_message_on_invalid_transition
+should throw when transitioning from terminal state COMPLETE	agent_state_test::should_throw_when_transitioning_from_terminal_state_complete
+should throw when transitioning from terminal state FAILED	agent_state_test::should_throw_when_transitioning_from_terminal_state_failed
+should support multi-step valid transition chains	agent_state_test::should_support_multi_step_valid_transition_chains
+
+# src/agents/multi/agent-types.test.ts
+returns a UUID string	agent_types_test::returns_a_uuid_string
+returns unique ids on successive calls	agent_types_test::returns_unique_ids_on_successive_calls
+creates channelType:chatId composite key	agent_types_test::creates_channel_type_chat_id_composite_key
+AgentStatus accepts all valid values	agent_types_test::agent_status_accepts_all_valid_values
+AgentConfig has all required fields	agent_types_test::agent_config_has_all_required_fields
+AgentInstance has all required fields	agent_types_test::agent_instance_has_all_required_fields
+AgentLifecycleEvent has required fields	agent_types_test::agent_lifecycle_event_has_required_fields
+AgentBudgetEvent extends lifecycle with budget fields	agent_types_test::agent_budget_event_extends_lifecycle_with_budget_fields
+
+# src/agents/multi/delegation/delegation-types.test.ts
+accepts only valid tier values	delegation_types_test::accepts_only_valid_tier_values
+contains 4 built-in types	delegation_types_test::contains_4_built_in_types
+has code_review with tier cheap	delegation_types_test::has_code_review_with_tier_cheap
+has documentation with tier cheap	delegation_types_test::has_documentation_with_tier_cheap
+has analysis with tier standard	delegation_types_test::has_analysis_with_tier_standard
+has implementation with tier standard	delegation_types_test::has_implementation_with_tier_standard
+has correct order: cheap -> standard -> premium	delegation_types_test::has_correct_order_cheap_standard_premium
+excludes local tier	delegation_types_test::excludes_local_tier
+has required fields: name, tier, timeoutMs, maxIterations	delegation_types_test::has_required_fields_name_tier_timeout_ms_max_iterations
+accepts optional systemPrompt	delegation_types_test::accepts_optional_system_prompt
+has required fields: enabled, maxDepth, maxConcurrentPerParent, tiers, types, verbosity	delegation_types_test::has_required_fields_enabled_max_depth_max_concurrent_per_parent_tiers_types_verbosity
+has content and metadata with model/tier/cost/duration/toolsUsed	delegation_types_test::has_content_and_metadata_with_model_tier_cost_duration_tools_used
+supports escalation metadata	delegation_types_test::supports_escalation_metadata
+accepts sync and async	delegation_types_test::accepts_sync_and_async
+accepts all 5 statuses	left: its type, DelegationStatus, is left out (nothing uses it)
+has all required fields	delegation_types_test::has_all_required_fields
+accepts optional context string	delegation_types_test::accepts_optional_context_string
+DelegationStartedEvent has required fields	delegation_types_test::delegation_started_event_has_required_fields
+DelegationCompletedEvent has required fields	delegation_types_test::delegation_completed_event_has_required_fields
+DelegationFailedEvent has required fields	delegation_types_test::delegation_failed_event_has_required_fields
+DelegationFailedEvent supports optional originalTier	delegation_types_test::delegation_failed_event_supports_optional_original_tier
+validates taskDelegationEnabled defaults to false	left: it tests the schema of config/config.ts, a later unit
+validates agentMaxDelegationDepth defaults to 2	left: it tests the schema of config/config.ts, a later unit
+validates agentMaxConcurrentDelegations defaults to 3	left: it tests the schema of config/config.ts, a later unit
+defaults all 4 tiers to empty so they are derived from the live catalog	left: it tests the schema of config/config.ts, a later unit
+still accepts an explicit provider:model pin for each tier	left: it tests the schema of config/config.ts, a later unit
+validates delegationVerbosity defaults to normal	left: it tests the schema of config/config.ts, a later unit
+rejects invalid delegationVerbosity	left: it tests the schema of config/config.ts, a later unit
+validates agentMaxDelegationDepth rejects out of range	left: it tests the schema of config/config.ts, a later unit
+validates delegationTypes as optional JSON string	left: it tests the schema of config/config.ts, a later unit
+
+# src/agents/providers/provider.interface.test.ts
+streams when the provider can and nothing turned streaming off	provider_interface_test::streams_when_the_provider_can_and_nothing_turned_streaming_off
+calls chat(), never chatStream(), when streaming is off — with the caller's options	provider_interface_test::calls_chat_never_chat_stream_when_streaming_is_off_with_the_callers_options
+
+# src/agents/tools/tool-input.test.ts
+accepts integers and digit strings, and leaves an absent value to the default	tool_input_test::accepts_integers_and_digit_strings_and_leaves_an_absent_value_to_the_default
+refuses what would have become NaN (or a fraction), by name	tool_input_test::refuses_what_would_have_become_nan_or_a_fraction_by_name
+
+# src/channels/channel-messages.interface.test.ts
+returns short text unchanged	channel_messages_interface_test::returns_short_text_unchanged
+returns text exactly at the cap unchanged (no marker when nothing was dropped)	channel_messages_interface_test::returns_text_exactly_at_the_cap_unchanged_no_marker_when_nothing_was_dropped
+discloses truncation in-band with the exact dropped count and stays within the cap (audited 2026-09-02)	channel_messages_interface_test::discloses_truncation_in_band_with_the_exact_dropped_count_and_stays_within_the_cap_audited_2026_09_02
+does not leave a lone high surrogate when the cap splits a surrogate pair	channel_messages_interface_test::does_not_leave_a_lone_high_surrogate_when_the_cap_splits_a_surrogate_pair
+keeps a complete surrogate pair that ends exactly at the kept length	channel_messages_interface_test::keeps_a_complete_surrogate_pair_that_ends_exactly_at_the_kept_length
+
+# src/channels/confirmation-payload.test.ts
+fits Telegram's 64-byte callback_data and Discord's 100-char customId for any option	confirmation_payload_test::fits_telegrams_64_byte_callback_data_and_discords_100_char_custom_id_for_any_option
+maps an index back to its option and refuses anything else	confirmation_payload_test::maps_an_index_back_to_its_option_and_refuses_anything_else
+fitText never exceeds the limit or splits a surrogate pair	confirmation_payload_test::fit_text_never_exceeds_the_limit_or_splits_a_surrogate_pair
+fits a 6600-character question and an entity-heavy details text	left: it tests createConfirmationBlocks (channels/slack/blocks.ts), a later unit
+
+# src/learning/feedback/reaction-evidence.test.ts
+fifty thumbs-up from one person move alpha by at most one reaction's worth	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+repeated thumbs-down from one person count once	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a reaction nobody can be named for moves nothing, and a second person still counts	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+the de-duplication survives a restart	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+
+# src/learning/history-retention.test.ts
+the periodic pass deletes rows older than each table's window and keeps the rest	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a trajectory not yet learned from is kept whatever its age	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+
+# src/learning/pipeline/default-creation-gate.test.ts
+a pipeline built with the defaults creates an auto-derived instinct	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a gate no instinct could pass is refused at construction	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+
+# src/learning/pipeline/max-instincts-eviction.test.ts
+never evicts the instinct that was just created	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a storage error during eviction does not escape as an unhandled rejection	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+
+# src/learning/storage/instinct-ownership.test.ts
+a private row whose owner was never recorded is quarantined, not broadcast	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a private row keeps its owner when the owner is recoverable from another scope row	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+an ownerless private row is not returned even before the quarantine sweep runs	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a bookkeeping (session_hit) row does not admit another owner's instinct	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+GUARD: project and global learning stays reachable for every caller	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+GUARD: the quarantine sweep leaves an owned private instinct alone	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+
+# src/learning/storage/legacy-owner-recovery.test.ts
+PROOF: two private owners are quarantined as ambiguous, not adopted by one of them	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+PROOF (reversed insertion and project-path order): the answer does not depend on row order	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+PROOF: a project row carrying a user id does not establish private ownership	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+an ambiguously-owned private rule reaches nobody even before the sweep runs	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a bookkeeping-only instinct has no recoverable owner and is quarantined	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+GUARD: a single recorded owner is still recovered and the rule keeps working for her	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+GUARD: shared project and global learning is untouched by the sweep	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+
+# src/learning/storage/retrieval-age.test.ts
+a seed convention from 100 days ago is still retrievable	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a rule created 100 days ago and used yesterday is retrievable; one untouched for 100 days is not	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+learning an aged-out rule again brings it back instead of being refused as a duplicate	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
