@@ -51,7 +51,8 @@ pub fn lease_seed_path(lease_path: &str) -> String {
 pub struct LeaseBaseline {
     pub commit: String,
     /// Submodule path to commit. A sidecar's values are taken as they are.
-    pub submodules: Object,
+    /// `Record<string, string>` as far as the type says: the sidecar's own value, which may be a list.
+    pub submodules: Value,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -143,7 +144,7 @@ fn to_map(value: Option<&Value>) -> Option<SeedMap> {
 }
 
 /// `typeof v === "object" && v !== null`, its entries as `Object.entries` lists them.
-fn as_record(value: &Value) -> Option<Object> {
+pub fn as_record(value: &Value) -> Option<Object> {
     match value {
         Value::Object(object) => Some(object.clone()),
         Value::Array(items) => {
@@ -172,7 +173,10 @@ pub fn read_lease_seed(lease_path: &str) -> Option<PersistedLeaseSeed> {
     let baseline = raw.get("baseline").and_then(|baseline| {
         Some(LeaseBaseline {
             commit: baseline.get("commit")?.as_str()?.to_string_lossy(),
-            submodules: as_record(baseline.get("submodules")?)?,
+            submodules: baseline
+                .get("submodules")
+                .filter(|v| as_record(v).is_some())?
+                .clone(),
         })
     });
     Some(PersistedLeaseSeed {

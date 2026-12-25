@@ -138,6 +138,8 @@ impl Decision {
 pub struct RecordedDecision {
     pub path: String,
     pub decision: Decision,
+    /// The object as a record read back holds it, other keys and all; `None` for a new one.
+    pub raw: Option<Object>,
 }
 
 /// What was decided about a review, and what the caller was told; `version` is always 1.
@@ -159,6 +161,9 @@ pub fn write_decision_outcome(project_root: &str, outcome: &RecordedDecisionOutc
         .decisions
         .iter()
         .map(|d| {
+            if let Some(raw) = &d.raw {
+                return Value::Object(raw.clone());
+            }
             let mut o = Object::new();
             o.insert("path", d.path.as_str());
             o.insert("decision", d.decision.as_str());
@@ -198,7 +203,11 @@ pub fn read_decision_outcome(
             _ => continue,
         };
         if let Some(path) = text("path") {
-            decisions.push(RecordedDecision { path, decision });
+            decisions.push(RecordedDecision {
+                path,
+                decision,
+                raw: d.as_object().cloned(),
+            });
         }
     }
     Some(RecordedDecisionOutcome {

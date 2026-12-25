@@ -8,7 +8,7 @@ use sb_rt::start;
 use super::git::{params, words};
 use super::lease_commit_list::LEASE_SEED_EMAIL;
 use super::lease_head_log::{HeadMove, read_head_log, wrote_a_commit};
-use super::lease_seed_sidecar::LeaseBaseline;
+use super::lease_seed_sidecar::{LeaseBaseline, as_record};
 use super::workspace_lease_manager::WorkspaceCommandRunner;
 use crate::error::Result;
 use crate::re::{fixed, test};
@@ -113,7 +113,7 @@ pub async fn switched_lease_refusal(
     ))
     .await?;
     // A submodule is a checkout of its own, published file by file with the rest.
-    for (sub_path, head) in baseline.submodules.iter() {
+    for (sub_path, head) in as_record(&baseline.submodules).unwrap_or_default().iter() {
         if log.is_some() {
             continue;
         }

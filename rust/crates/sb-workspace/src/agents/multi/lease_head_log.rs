@@ -135,16 +135,25 @@ pub async fn lease_holds_only_its_own(
 /// The environment that makes git start a new worktree's HEAD reflog, appended to any config
 /// already passed this way.
 pub fn reflog_on_env() -> Vec<(String, Option<String>)> {
-    let mut env: Vec<(String, Option<String>)> = std::env::vars_os()
-        .map(|(k, v)| {
-            (
-                k.to_string_lossy().into_owned(),
-                Some(v.to_string_lossy().into_owned()),
-            )
-        })
-        .collect();
-    let count =
-        std::env::var_os("GIT_CONFIG_COUNT").map_or(0.0, |v| to_number(&v.to_string_lossy()));
+    reflog_env(
+        std::env::vars_os()
+            .map(|(k, v)| {
+                (
+                    k.to_string_lossy().into_owned(),
+                    Some(v.to_string_lossy().into_owned()),
+                )
+            })
+            .collect(),
+    )
+}
+
+/// [`reflog_on_env`] over `env` as the process's environment.
+pub fn reflog_env(mut env: Vec<(String, Option<String>)>) -> Vec<(String, Option<String>)> {
+    let count = env
+        .iter()
+        .find(|(k, _)| k == "GIT_CONFIG_COUNT")
+        .and_then(|(_, v)| v.as_deref())
+        .map_or(0.0, to_number);
     let at = if count.is_nan() { 0.0 } else { count };
     let mut set = |key: String, value: String| match env.iter_mut().find(|(k, _)| *k == key) {
         Some(entry) => entry.1 = Some(value),

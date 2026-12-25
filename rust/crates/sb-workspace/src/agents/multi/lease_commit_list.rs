@@ -7,7 +7,7 @@ use std::io;
 use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_js::{path, trim};
 use sb_log::logger::{Meta, MetaValue, get_logger_safe};
 use sb_rt::start;
@@ -56,7 +56,10 @@ pub async fn read_lease_baseline(
             submodules.insert(sub_path, head);
         }
     }
-    Ok(Some(LeaseBaseline { commit, submodules }))
+    Ok(Some(LeaseBaseline {
+        commit,
+        submodules: Value::Object(submodules),
+    }))
 }
 
 /// Called for each commit that could not be read.
