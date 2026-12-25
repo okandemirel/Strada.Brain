@@ -12,8 +12,8 @@ Crate `sb-memory`. Node 26.15.0 for every recording.
 | `unified/migration.ts` (680) | `unified/migration/` (runner 472, entry_mapper 286, migration_ledger 208, mod 71, backup 52, legacy_format 19) |
 | `file-memory-manager.ts` (1286) | `file_memory_manager/` (entry 288, mod 250, store 196, flush 181, retrieval 140, analysis_cache 115, stats 99, eviction 83) |
 
-Also `js_values.rs` (the JavaScript reads and `TypeError`s the files share) and `node_files.rs`
-(`fs` calls with Node's error texts). `README.md`: what still holds is in the module docs
+Also `js_values.rs` (the JavaScript reads and `TypeError`s the files share), `js_math.rs` (the
+engine's logarithm) and `node_files.rs` (`fs` calls with Node's error texts). `README.md`: what still holds is in the module docs
 (AgentDB is the backend, the file store its fallback, the two JSON files).
 
 Proposed modules that differ: the adapter has no `mutate` or `transfer` module (all of it is left
@@ -89,6 +89,11 @@ Each needs a file or a caller the program does not make.
   the port's typed analysis has them empty.
 - A `chatId` that is no text does not reach a vector chunk's metadata as it was.
 
+- `getStatus()` of a migration under way: the original's copy shares its list of errors with the
+  migrator and grows with it, the port's is as it was at the call. Nothing calls it.
+- File calls are ready at once: a step that starts while the original waits for the disk finds the
+  port's save done. The log line of that save then counts the entries of an earlier moment.
+
 ## On the owner list
 
 `file-memory-manager.ts`, the file backend, is ported as it is.
@@ -128,8 +133,9 @@ candidates: `migration.test.ts` "should respect dry run mode", whose option noth
 - The log "Starting migration" has its `dryRun: false`.
 - `entries` of `memory.json` that is no array but has a large `length`, a number or a text: the
   warning and the error are the original's ("entriesToMigrate is not iterable").
-- Two ported tests lacked an assertion of the original: the entries saved after a quarantine, and
-  the second entry's `userMessage` in a chat's history.
+- Four ported tests asserted less than the original's: the entries saved after a quarantine, the
+  second entry's `userMessage` in a chat's history, the query of a chat search, and which entries
+  a limit keeps.
 
 The recorded worlds are more, and compare more:
 
@@ -142,6 +148,8 @@ The recorded worlds are more, and compare more:
 - Files with odd times, ids and indexes, and directories where a file is expected.
 
 Two inputs of the recorder were not what callers give: `importance` is now a list, and
-`cases.json` is the recording of the default seed. Not comparable: which save is done first, and
-how many entries the log line of a save counts while a step is in flight, because the port's file
-calls are ready at once.
+`cases.json` is the recording of the default seed. Left out of the comparison, because the port's
+file calls are ready at once: the order in which steps of the file store come back, and the count
+in the log line of a save while a step is in flight. The recorder runs timers due in the same
+millisecond in the order they were armed, the runtime by lists of one delay as the engine does; the
+steps of "at" are set so that they do not fall together with a timer of another delay.

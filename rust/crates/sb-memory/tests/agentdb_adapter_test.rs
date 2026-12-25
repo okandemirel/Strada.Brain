@@ -738,7 +738,13 @@ fn retrieve_from_chat_asks_in_chat_mode_and_keeps_conversations() {
             .await;
         assert_eq!(conversation_ids(&found.unwrap().unwrap()), ["mem_300"]);
         assert_eq!(mock.calls().len(), 1);
-        assert!(mock.calls()[0].ends_with("chat limit=Some(10.0)"));
+        assert_eq!(
+            mock.calls()[0],
+            format!(
+                "retrieve {:?} chat limit=Some(10.0)",
+                JsString::from("test query")
+            )
+        );
     });
 }
 

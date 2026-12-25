@@ -240,7 +240,8 @@ fn limits_chat_results() {
             say(&manager, "chat1", &format!("Message {i}")).await;
         }
         let limited = found(&manager, in_chat("chat1", "message", Some(2.0))).await;
-        assert_eq!(limited.len(), 2);
+        // All five score the same, so the first two stored are kept.
+        assert_eq!(contents(&limited), ["Message 0", "Message 1"]);
         close(&manager).await;
     });
 }
