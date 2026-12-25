@@ -9,14 +9,14 @@ is not wired into a binary.
 
 | Original | lines | Port, rust/crates/sb-learning/src/learning/chains/ | lines |
 | --- | ---: | --- | ---: |
-| chain-detector.ts | 127 | chain_detector.rs | 160 |
+| chain-detector.ts | 127 | chain_detector.rs | 146 |
 | chain-manager.ts | 309 | chain_manager.rs | 442 |
 | chain-rollback.ts | 184 | chain_rollback.rs | 160 |
 | chain-synthesizer.ts | 496 | chain_synthesizer.rs | 654 |
 | chain-validator.ts | 221 | chain_validator.rs | 214 |
-| composite-tool.ts | 650 | tool.rs, plan.rs, executor.rs, mapping.rs, events.rs | 149, 98, 450, 160, 40 |
+| composite-tool.ts | 650 | tool.rs, plan.rs, executor.rs, mapping.rs, events.rs | 149, 98, 452, 160, 40 |
 | index.ts | 44 | mod.rs | 24 |
-| | | storage.rs, support.rs (new) | 38, 76 |
+| | | storage.rs, support.rs (new) | 38, 91 |
 
 ## Left out
 
@@ -24,9 +24,10 @@ is not wired into a binary.
   `grep -rnE "getQuarantinedInstincts|enforceMaxInstincts|tierFromAction|clearActiveErrors|unjudgedExposures|\.activeCount\b" src`
   outside test files finds `.activeCount` only in `src/dashboard/templates/dashboard.js`, a
   field of the agents' API answer. The other names are other units'.
-- The `AbortController` of `executeDAG` and its `signal.aborted` branches: the signal is read
-  only inside a batch and aborted only after that batch has settled, and each batch has a new
-  one. No branch can see it aborted.
+- The `AbortController` of `executeDAG` as an object, and the check of its signal after a branch's
+  await: a wave is aborted only once a batch has settled, when no branch is under way. The check
+  before a branch starts is ported as a flag of the wave: after a failed step whose id is `""` the
+  later batches of the wave do run on, and their steps are cancelled.
 
 Ported as it is, on the owner list: chain rollback, `executeDAG` and the rollback branch,
 `handleToolRemoved`.
@@ -46,7 +47,9 @@ sb-learning now depends on sb-budget and sb-verify.
 - What the original takes by structural type is a trait: `ToolRegistry`, `ChainStorage`,
   `Detect`, `Synthesize`, `ValidatePostSynthesis`, `UpdateConfidence`, `ChainToolHost`.
 - Event payload names and `ITool::name` are `String` in sb-contracts: a lone surrogate in a
-  stored chain's name is replaced there. The synthesizer's schema allows no such name.
+  stored chain's name is replaced there. The synthesizer's schema allows no such name. The same
+  holds for a tool's `description`, for `AppError::message` (a DAG error naming step ids) and for
+  `PlannedOperation`'s `tool` and `unresolved` in sb-verify.
 
 ## Await points
 
@@ -75,3 +78,9 @@ The other methods are synchronous in both.
   the collaborators in order, events, log lines, results and error text. Recorded with Node
   26.15.0 by `rust/fixtures/sb-learning/W5-LRN4/record.ts`.
 - The 115 cases of the eight test files are ported (`ported-tests.txt`), none dropped.
+- `tests/lrn4_edge_test.rs`: a branch count that is not a number, a failed step with the id `""`,
+  and a compensation of a step without an output; expected values taken from the original.
+- Independent check: 23,200 further cases from a generator of its own (step ids and parameter names
+  such as `""` and `__proto__`, lone surrogates, zero, negative, fractional and NaN settings,
+  malformed replies and stored actions, chains that run chains, repeated `start`) replay equal,
+  except for the lone surrogates replaced as listed under Shapes.
