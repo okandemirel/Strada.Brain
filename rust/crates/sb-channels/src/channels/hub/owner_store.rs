@@ -27,6 +27,7 @@ const CREATE_TABLE: &str = "
         )
       ";
 
+const SELECT_ALL: &str = "SELECT chat_id, channel_type FROM hub_owners";
 const UPSERT: &str = "INSERT INTO hub_owners (chat_id, channel_type, updated_at)
          VALUES (?, ?, ?)
          ON CONFLICT(chat_id) DO UPDATE SET
@@ -222,6 +223,8 @@ impl HubOwnerStore {
         db.with(&handle, move |c| {
             configure_sqlite_pragmas(c, &name, SqliteProfile::Identity, &home)?;
             exec(c, CREATE_TABLE)?;
+            // Both statements are prepared at the start: the first that fails is what is said.
+            sb_sqlite::check(c, SELECT_ALL)?;
             sb_sqlite::check(c, UPSERT)
         })
         .map_err(message)?;

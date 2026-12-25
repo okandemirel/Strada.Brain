@@ -42,11 +42,11 @@ const watch = (name: string, promise: Promise<unknown>) =>
 // ---- streaming buffer -------------------------------------------------------
 
 async function buffer(input: any): Promise<void> {
-  const flush = (label: string) => (text: string) => {
+  // A stand-in that waits is an `async` function that awaits, as the replay's futures are.
+  const flush = (label: string) => async (text: string) => {
     log(`${label} ${since()} ${json(text)}`);
-    if (text.startsWith("bad")) return Promise.reject(new Error("flush failed"));
-    if (text.startsWith("slow")) return gate.wait(text);
-    return Promise.resolve();
+    if (text.startsWith("bad")) throw new Error("flush failed");
+    if (text.startsWith("slow")) await gate.wait(text);
   };
   const b = new StreamingBuffer({
     throttleMs: input.throttle,
@@ -61,7 +61,7 @@ async function buffer(input: any): Promise<void> {
     else if ("disconnect" in step) b.clearOnDisconnect();
     else if ("release" in step) gate.release(step.release, step.fail);
     else if ("advance" in step) await advance(step.advance);
-    await drain();
+    if (!step.now) await drain();
   }
 }
 
@@ -72,12 +72,12 @@ async function queue(input: any): Promise<void> {
   let connected = true;
   const q = new MessageQueue<string>({
     ...input.options,
-    processItem: (item: string) => {
+    processItem: async (item: string) => {
       const plan = plans[item]?.shift() ?? "ok";
       log(`process ${since()} ${item} ${plan}`);
-      if (plan === "ok") return Promise.resolve(`sent ${item}`);
-      if (plan === "hang") return gate.wait(item).then(() => `sent ${item}`);
-      return Promise.reject(new Error(plan));
+      if (plan === "hang") await gate.wait(item);
+      else if (plan !== "ok") throw new Error(plan);
+      return `sent ${item}`;
     },
     isRateLimitError: (e: Error) => e.message.startsWith("rate"),
     extractRetryAfter: (e: Error) => (e.message.includes(":") ? Number(e.message.split(":")[1]) : null),
@@ -93,7 +93,7 @@ async function queue(input: any): Promise<void> {
     else if ("rejectAll" in step) q.rejectAll(step.rejectAll);
     else if ("rejectTimers" in step) q.rejectRetryTimers(step.rejectTimers);
     else if ("disconnect" in step) connected = false;
-    await drain();
+    if (!step.now) await drain();
     state();
   }
 }
@@ -124,6 +124,12 @@ async function store(input: any): Promise<void> {
     mkdirSync(join(dir, "nested"));
     writeFileSync(join(dir, "nested", "hub-owners.json"), input.legacy);
   }
+  if (input.schema !== undefined) {
+    mkdirSync(join(dir, "nested"), { recursive: true });
+    const db = new Database(path);
+    db.exec(input.schema);
+    db.close();
+  }
   const stores = new Map<string, any>();
   const open = (name: string) => stores.get(name) ?? stores.set(name, new HubOwnerStore(path)).get(name);
   open("a");
@@ -135,7 +141,7 @@ async function store(input: any): Promise<void> {
     else if ("close" in step) s.close();
     else if ("advance" in step) await advance(step.advance);
   }
-  log(`rows ${json(rows(path))}`);
+  if (input.schema === undefined) log(`rows ${json(rows(path))}`);
   events.forEach((line, i) => (events[i] = line.replaceAll(dir, "<dir>")));
   log(`legacy ${existsSync(join(dir, "nested", "hub-owners.json"))} ${existsSync(join(dir, "nested", "hub-owners.json.migrated"))}`);
 }
@@ -235,8 +241,9 @@ async function hub(input: any): Promise<void> {
     } catch (error) {
       log(`${op} threw ${(error as Error).message}`);
     }
-    await drain();
+    if (!step.now) await drain();
   }
+  await drain();
   stores.forEach((s) => s.close());
 }
 
@@ -270,11 +277,10 @@ async function cli(input: any): Promise<void> {
       },
     });
     if (!input.noHandler)
-      channel.onMessage((msg: any) => {
+      channel.onMessage(async (msg: any) => {
         log(`handler ${json([msg.channelType, msg.chatId, msg.userId, msg.text.length > 80 ? msg.text.slice(-120) : msg.text])}`);
-        if (msg.text.startsWith("slow")) return gate.wait(msg.text);
-        if (msg.text.startsWith("boom")) return Promise.reject(new Error("handler failed"));
-        return Promise.resolve();
+        if (msg.text.startsWith("slow")) await gate.wait(msg.text);
+        else if (msg.text.startsWith("boom")) throw new Error("handler failed");
       });
     for (const step of input.steps as Step[]) {
       const [op, ...a] = step.do as [string, ...any[]];
@@ -294,8 +300,9 @@ async function cli(input: any): Promise<void> {
       else if (op === "start") watch(op, channel.startStreamingMessage("cli-local"));
       else if (op === "update") watch(op, channel.updateStreamingMessage("cli-local", "cli-stream", a[0]));
       else if (op === "finalize") watch(op, channel.finalizeStreamingMessage("cli-local", "cli-stream", a[0]));
-      await drain();
+      if (!step.now) await drain();
     }
+    await drain();
   } finally {
     process.removeListener("SIGINT", listener);
     Object.assign(console, { log: original.log, error: original.error });
@@ -412,8 +419,9 @@ async function telegram(input: any): Promise<void> {
     else if (op === "start") watch(op, channel.startStreamingMessage(a[0]));
     else if (op === "update") watch(op, channel.updateStreamingMessage(a[0], a[1], text(a[2])));
     else if (op === "finalize") watch(op, channel.finalizeStreamingMessage(a[0], a[1], text(a[2])));
-    await drain();
+    if (!step.now) await drain();
   }
+  await drain();
 }
 
 // ---- run ----------------------------------------------------------------------

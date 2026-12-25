@@ -291,7 +291,6 @@ impl<T: Clone + 'static, V: Clone + 'static> MessageQueue<T, V> {
             state.next_id += 1;
             state.next_id
         };
-        // Weak, so that a queue nobody holds does not live on in its own timers.
         let (this, parked) = (self.clone(), entry.clone());
         let timer = set_timeout(delay, move || {
             this.0.state.borrow_mut().timers.retain(|t| t.0 != timer_id);

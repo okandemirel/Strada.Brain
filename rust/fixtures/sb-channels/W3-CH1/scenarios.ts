@@ -89,6 +89,9 @@ const queue: Case[] = [
 
 const store: Case[] = [
   ["empty", { steps: [{ load: true }, { close: true }] }],
+  ["another table stands", { schema: "CREATE TABLE hub_owners (chat_id TEXT PRIMARY KEY, updated_at INTEGER)", steps: [{ load: true }, { bind: ["1", "web"] }, { prune: [0, 1] }] }],
+  ["a table without its key", { schema: "CREATE TABLE hub_owners (chat_id TEXT, channel_type TEXT, updated_at INTEGER)", steps: [{ load: true }, { bind: ["1", "web"] }] }],
+  ["a file that is no database", { schema: "PRAGMA user_version = 1", steps: [{ bind: ["1", "web"] }, { load: true }] }],
   ["bind and reload", { steps: [{ bind: ["1", "telegram"] }, { advance: 5 }, { bind: ["2", "web"] }, { bind: ["1", "cli"] }, { load: true }, { close: true }, { store: "b", load: true }] }],
   ["prune by age", { steps: [{ bind: ["old", "web"] }, { advance: 100 }, { bind: ["new", "web"] }, { prune: [50, 100] }, { load: true }] }],
   ["prune by count", { steps: [{ bind: ["a", "web"] }, { advance: 1 }, { bind: ["b", "web"] }, { advance: 1 }, { bind: ["c", "web"] }, { prune: [-10, 2] }, { load: true }, { prune: [-10, 0] }] }],

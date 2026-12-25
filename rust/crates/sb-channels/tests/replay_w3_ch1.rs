@@ -165,7 +165,9 @@ async fn buffer(input: Value, clock: Clock) {
         } else if let Some(ms) = num_of(step, "advance") {
             advance(ms).await;
         }
-        drain().await;
+        if step.get("now").is_none() {
+            drain().await;
+        }
     }
 }
 
@@ -256,7 +258,9 @@ async fn queue(input: Value, clock: Clock) {
         } else if step.get("disconnect").is_some() {
             connected.set(false);
         }
-        drain().await;
+        if step.get("now").is_none() {
+            drain().await;
+        }
         let entries = q.entries().into_iter().map(|e| {
             let after = e.retry_after.get();
             array([
@@ -307,6 +311,12 @@ async fn store(input: Value, clock: Clock) {
         std::fs::create_dir(&nested).unwrap();
         std::fs::write(nested.join("hub-owners.json"), legacy).unwrap();
     }
+    let schema = str_of(&input, "schema");
+    if let Some(schema) = &schema {
+        std::fs::create_dir_all(&nested).unwrap();
+        let db = sb_sqlite::Connection::open(&path).unwrap();
+        db.execute_batch(schema).unwrap();
+    }
     let mut stores: HashMap<String, Rc<HubOwnerStore>> = HashMap::new();
     let mut open = |name: String| {
         let path = path.to_string_lossy().into_owned();
@@ -341,7 +351,9 @@ async fn store(input: Value, clock: Clock) {
             advance(ms).await;
         }
     }
-    log(format!("rows {}", rows(&path, clock)));
+    if schema.is_none() {
+        log(format!("rows {}", rows(&path, clock)));
+    }
     mask(&dir.path());
     log(format!(
         "legacy {} {}",
@@ -767,8 +779,11 @@ async fn hub(input: Value, clock: Clock) {
             }
             other => panic!("unknown step {other}"),
         }
-        drain().await;
+        if step.get("now").is_none() {
+            drain().await;
+        }
     }
+    drain().await;
     stores.iter().for_each(|s| s.close());
 }
 
@@ -931,8 +946,11 @@ async fn cli(input: Value, _clock: Clock) {
             }
             other => panic!("unknown step {other}"),
         }
-        drain().await;
+        if step.get("now").is_none() {
+            drain().await;
+        }
     }
+    drain().await;
 }
 
 // ─── Telegram ────────────────────────────────────────────────────────────────
@@ -1167,8 +1185,11 @@ async fn telegram(input: Value, _clock: Clock) {
             }
             other => panic!("unknown step {other}"),
         }
-        drain().await;
+        if step.get("now").is_none() {
+            drain().await;
+        }
     }
+    drain().await;
 }
 
 // ─── run ─────────────────────────────────────────────────────────────────────

@@ -5,8 +5,10 @@
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::future::Future;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
 use std::rc::Rc;
+use std::task::Poll;
 
 use hashlink::LinkedHashMap;
 use sb_contracts::channels::channel_core_interface::{
@@ -135,9 +137,32 @@ struct Inner {
 #[derive(Clone)]
 pub struct HubChannel(Rc<Inner>);
 
-/// The value of an `async` function that returns a promise: one tick after it settles.
-async fn returned<T>(promise: impl Future<Output = T>) -> T {
+/// `await promise` as the last thing an `async` function does: it goes on one tick after the
+/// promise settles.
+async fn awaited<T>(promise: impl Future<Output = T>) -> T {
     let value = promise.await;
+    yield_now().await;
+    value
+}
+
+/// `return promise` from an `async` function: a promise that has already settled is adopted two
+/// ticks later, one that is pending settles the function's one tick after itself.
+async fn returned<T>(promise: impl Future<Output = T>) -> T {
+    let mut promise = pin!(promise);
+    let settled = poll_fn(|cx| {
+        Poll::Ready(match promise.as_mut().poll(cx) {
+            Poll::Ready(value) => Some(value),
+            Poll::Pending => None,
+        })
+    })
+    .await;
+    let value = match settled {
+        Some(value) => {
+            yield_now().await;
+            value
+        }
+        None => promise.await,
+    };
     yield_now().await;
     value
 }
@@ -523,7 +548,7 @@ impl IChannelRichMessaging for HubChannel {
     async fn send_typing_indicator(&self, chat_id: &str) -> Result<(), AppError> {
         let owner = self.owner_of(chat_id);
         match owner.typing_indicator(chat_id) {
-            Some(sent) => returned(sent).await,
+            Some(sent) => awaited(sent).await,
             None => {
                 yield_now().await;
                 Ok(())
@@ -558,7 +583,7 @@ impl IChannelRichMessaging for HubChannel {
             )
             .as_str(),
         );
-        returned(owner.send_markdown(chat_id, &line, None)).await
+        awaited(owner.send_markdown(chat_id, &line, None)).await
     }
 }
 
@@ -594,7 +619,7 @@ impl IChannelStreaming for HubChannel {
     ) -> Result<(), AppError> {
         let owner = self.owner_of(chat_id);
         match owner.stream_update(chat_id, stream_id, accumulated_text) {
-            Some(updated) => returned(updated).await,
+            Some(updated) => awaited(updated).await,
             None => {
                 yield_now().await;
                 Ok(())
@@ -612,7 +637,7 @@ impl IChannelStreaming for HubChannel {
         match owner.stream_finalize(chat_id, stream_id, final_text) {
             Some(finalized) => returned(finalized).await,
             // Never started on this member; the text still has to reach the chat.
-            None => returned(owner.send_markdown(chat_id, final_text, None)).await,
+            None => awaited(owner.send_markdown(chat_id, final_text, None)).await,
         }
     }
 }
@@ -680,7 +705,7 @@ impl HubMember for HubChannel {
             if let Some(delivered) = owner.markdown_delivered(chat_id, markdown) {
                 return returned(delivered).await;
             }
-            returned(owner.send_markdown(chat_id, markdown, None)).await?;
+            awaited(owner.send_markdown(chat_id, markdown, None)).await?;
             Ok(true)
         }))
     }

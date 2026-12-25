@@ -7,7 +7,9 @@ export function heldout(seed: number): Case[] {
   const int = (n: number) => Math.floor(next() * n);
   const pick = <T>(list: T[]): T => list[int(list.length)]!;
   const many = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
-  const D = (steps: unknown[][]) => steps.map((s) => ({ do: s }));
+  // Some steps run straight into the next, where the order of what settles shows.
+  const at = <T extends object>(step: T) => (next() < 0.4 ? { ...step, now: true } : step);
+  const D = (steps: unknown[][]) => steps.map((s) => at({ do: s }));
   const words = () => many(int(30), () => pick(["a", "bb", "ccccccccc", " ", " ", "\n", "\n\n", "\t", "😀", "é", "*", "_", "`", ".", "-", "\u00a0"])).join("");
   const cases: Case[] = [];
   const add = (op: string, input: unknown) => cases.push([`${op} ${cases.length}`, op, input]);
@@ -28,7 +30,7 @@ export function heldout(seed: number): Case[] {
           () => ({ release: `slow${int(4)}`, ...(next() < 0.3 ? { fail: "gone" } : {}) }),
           () => (next() < 0.3 ? { finalize: text() } : { update: text() }),
           () => (next() < 0.1 && n++ < 1 ? { disconnect: true } : { advance: 10 }),
-        ])();
+        ].map((make) => () => at(make())))();
       }),
     });
   }
@@ -60,7 +62,7 @@ export function heldout(seed: number): Case[] {
           () => ({ advance: pick([1, 10, 25, 100, 400]) }),
           () => ({ release: pick(items), ...(next() < 0.4 ? { fail: pick(["late", "rate"]) } : {}) }),
           () => (next() < 0.2 ? { rejectAll: "stop" } : next() < 0.3 ? { rejectTimers: "halt" } : next() < 0.2 ? { disconnect: true } : { process: true }),
-        ])(),
+        ].map((make) => () => at(make())))(),
       ),
     });
   }
@@ -185,11 +187,13 @@ export function heldout(seed: number): Case[] {
       );
     }
     steps.push(["disconnect"]);
+    // An update arrives in a turn of its own: nothing runs straight into or out of a push.
+    const alone = steps.map((step, k) => step[0] === "push" || steps[k + 1]?.[0] === "push");
     const fail = () => pick([null, null, null, { ok: false, error_code: 400, description: "Bad Request: x" }, "netfail"]);
     add("telegram", {
       rate: pick([undefined, { messagesPerMinute: 2 }, { messagesPerHour: 3 }]),
       responses: next() < 0.6 ? { sendMessage: many(int(6), fail), editMessageText: many(int(4), fail), sendChatAction: many(int(3), fail), answerCallbackQuery: many(int(2), fail) } : {},
-      steps: D(steps),
+      steps: D(steps).map((step, k) => (alone[k] ? { do: step.do } : step)),
     });
   }
   return JSON.parse(JSON.stringify(cases));
