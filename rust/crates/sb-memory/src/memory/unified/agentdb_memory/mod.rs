@@ -3,7 +3,7 @@
 //! The submodules hold the store's methods by responsibility; this one holds its state and its
 //! start and end.
 
-mod analysis_json;
+pub(crate) mod analysis_json;
 mod embedding_index;
 mod entry_store;
 mod maintenance;

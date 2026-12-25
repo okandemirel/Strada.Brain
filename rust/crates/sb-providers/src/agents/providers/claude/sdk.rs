@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use sb_contracts::AppError;
+use sb_contracts::{AppError, ErrorClass};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, parse_float};
@@ -180,7 +180,9 @@ async fn status_error(response: &Response) -> AppError {
     };
     let body = json_parse(&text).ok();
     let message = (!jsv::truthy(body.as_ref())).then_some(text.as_str());
-    AppError::new(api_message(Some(response.status), body.as_ref(), message))
+    let mut error = AppError::new(api_message(Some(response.status), body.as_ref(), message));
+    error.class = Some(ErrorClass::ApiStatus(response.status));
+    error
 }
 
 /// The controller the SDK makes for one request: the caller's signal aborts it.

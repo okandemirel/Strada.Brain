@@ -1,0 +1,39 @@
+[package]
+name = "sb-channels"
+description = "The messaging channels: shared channel code, hub, CLI, Telegram"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+test-hooks = []
+
+[dependencies]
+sb-config.workspace = true
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-net.workspace = true
+sb-rt.workspace = true
+sb-security.workspace = true
+sb-sqlite.workspace = true
+sb-values.workspace = true
+
+async-trait = "0.1"
+getrandom.workspace = true
+hashlink.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["brotli", "deflate", "gzip", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+webpki-roots = "1"
+
+[dev-dependencies]
+sb-channels = { path = ".", features = ["test-hooks"] }
+sb-replay.workspace = true
+
+[lints]
+workspace = true

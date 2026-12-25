@@ -1,0 +1,166 @@
+Every case of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+An `it.each` is one row: its function runs every value of the table.
+What a counterpart checks by a stand-in is named in rust/crates/sb-extensions/RECORD-W7-EXT2.md.
+
+# src/agents/tools/dynamic/create-skill.test.ts
+has correct name and schema	create_skill_test::has_correct_name_and_schema
+writes the selection fields it advertises (inject, triggers) and the loader reads them back (Codex review 2026-09-09)	create_skill_test::writes_the_selection_fields_it_advertises_and_the_loader_reads_them_back
+records the inject: always approval the user asked for, so the hot-load and the next boot honour it (SEC-12)	create_skill_test::records_the_inject_always_approval_the_user_asked_for
+does not approve code already sitting in the skill directory (SEC-12)	create_skill_test::does_not_approve_code_already_sitting_in_the_skill_directory
+creates SKILL.md in workspace skills directory	create_skill_test::creates_skill_md_in_workspace_skills_directory
+rejects empty name	create_skill_test::rejects_empty_name
+rejects invalid name format	create_skill_test::rejects_invalid_name_format
+rejects empty description	create_skill_test::rejects_empty_description
+rejects empty content	create_skill_test::rejects_empty_content
+rejects content exceeding 50,000 characters	create_skill_test::rejects_content_exceeding_50_000_characters
+rejects if skill already exists	create_skill_test::rejects_if_skill_already_exists
+creates skill without optional fields	create_skill_test::creates_skill_without_optional_fields
+shows content preview in success message	create_skill_test::shows_content_preview_in_success_message
+blocks skill creation in read-only mode	create_skill_test::blocks_skill_creation_in_read_only_mode
+survives the next boot's discovery when the version looks numeric	create_skill_test::survives_the_next_boots_discovery_when_the_version_looks_numeric
+says the skill is available only when the loader activated the file just written	create_skill_test::says_the_skill_is_available_only_when_the_loader_activated_the_file_just_written
+does not claim availability when a skill of that name is already loaded from elsewhere	create_skill_test::does_not_claim_availability_when_a_skill_of_that_name_is_already_loaded_from_elsewhere
+names the tools the hot-load handed this run, and only those	create_skill_test::names_the_tools_the_hot_load_handed_this_run_and_only_those
+reports a loader that returned no entry instead of claiming a hot-load	create_skill_test::reports_a_loader_that_returned_no_entry_instead_of_claiming_a_hot_load
+# src/skills/bundled/file-utils/file-utils.test.ts
+returns file statistics for a file, resolved against the project root	file_utils_test::returns_file_statistics_for_a_file_resolved_against_the_project_root
+returns error when path parameter is missing	file_utils_test::returns_error_when_path_parameter_is_missing
+returns error when path is not a file	file_utils_test::returns_error_when_path_is_not_a_file
+returns error when file does not exist	file_utils_test::returns_error_when_file_does_not_exist
+rejects path with null byte	file_utils_test::rejects_path_with_null_byte
+refuses paths outside the project and sensitive files inside it	file_utils_test::refuses_paths_outside_the_project_and_sensitive_files_inside_it
+refuses without a project directory	file_utils_test::refuses_without_a_project_directory
+returns error when directory parameter is missing	file_utils_test::returns_error_when_directory_parameter_is_missing
+finds large files sorted by size descending	file_utils_test::finds_large_files_sorted_by_size_descending
+uses default minSizeKb of 1024 when not specified	file_utils_test::uses_default_min_size_kb_of_1024_when_not_specified
+limits results to 20 files	file_utils_test::limits_results_to_20_files
+rejects directories outside the project and null bytes	file_utils_test::rejects_directories_outside_the_project_and_null_bytes
+does not follow symlinks out of the project	file_utils_test::does_not_follow_symlinks_out_of_the_project
+returns error when directory parameter is missing	file_utils_test::search_returns_error_when_directory_parameter_is_missing
+returns error when pattern parameter is missing	file_utils_test::returns_error_when_pattern_parameter_is_missing
+finds matching lines in files	file_utils_test::finds_matching_lines_in_files
+supports regex patterns	file_utils_test::supports_regex_patterns
+returns error for invalid regex	file_utils_test::returns_error_for_invalid_regex
+returns no matches message when nothing found	file_utils_test::returns_no_matches_message_when_nothing_found
+limits results to 50 matches	file_utils_test::limits_results_to_50_matches
+names the files it could not read or that were over the size limit	file_utils_test::names_the_files_it_could_not_read_or_that_were_over_the_size_limit
+says no file was searched when every file was skipped	file_utils_test::says_no_file_was_searched_when_every_file_was_skipped
+rejects over-long patterns	file_utils_test::rejects_over_long_patterns
+stops a catastrophically backtracking pattern without blocking the event loop	file_utils_test::stops_a_catastrophically_backtracking_pattern_without_blocking_the_event_loop
+searching `.` with a secret-looking pattern sees only the project, never sensitive files or anything outside it	file_utils_test::searching_dot_sees_only_the_project_never_sensitive_files_or_anything_outside_it
+never opens a FIFO in the project (the walk used to block on it)	file_utils_test::never_opens_a_fifo_in_the_project
+# src/skills/bundled/github-utils/github-utils.test.ts
+returns gh pr status output on success	github_utils_test::returns_gh_pr_status_output_on_success
+passes extra args when provided	github_utils_test::pr_status_passes_extra_args_when_provided
+returns error message on non-zero exit	github_utils_test::pr_status_returns_error_message_on_non_zero_exit
+returns issue list on success	github_utils_test::returns_issue_list_on_success
+returns fallback text when no issues exist	github_utils_test::returns_fallback_text_when_no_issues_exist
+passes extra args when provided	github_utils_test::issue_list_passes_extra_args_when_provided
+returns error message on non-zero exit	github_utils_test::issue_list_returns_error_message_on_non_zero_exit
+returns repo info on success	github_utils_test::returns_repo_info_on_success
+passes extra args when provided	github_utils_test::repo_view_passes_extra_args_when_provided
+returns error message on non-zero exit	github_utils_test::repo_view_returns_error_message_on_non_zero_exit
+runs gh in the project directory	github_utils_test::runs_gh_in_the_project_directory
+%s refuses args %j without running gh	github_utils_test::refuses_args_without_running_gh
+%s passes allowed args %j as %j	github_utils_test::passes_allowed_args
+# src/skills/bundled/json-utils/json-utils.test.ts
+pretty-prints valid JSON by default	json_utils_test::pretty_prints_valid_json_by_default
+minifies JSON when minify is true	json_utils_test::minifies_json_when_minify_is_true
+returns error for missing json parameter	json_utils_test::format_returns_error_for_missing_json_parameter
+returns error for invalid JSON	json_utils_test::format_returns_error_for_invalid_json
+handles arrays	json_utils_test::handles_arrays
+handles null value	json_utils_test::handles_null_value
+extracts a top-level property	json_utils_test::extracts_a_top_level_property
+extracts a nested property	json_utils_test::extracts_a_nested_property
+extracts array element with bracket notation	json_utils_test::extracts_array_element_with_bracket_notation
+extracts nested array element property	json_utils_test::extracts_nested_array_element_property
+returns stringified object when result is an object	json_utils_test::returns_stringified_object_when_result_is_an_object
+returns stringified array when result is an array	json_utils_test::returns_stringified_array_when_result_is_an_array
+returns error for missing json parameter	json_utils_test::query_returns_error_for_missing_json_parameter
+returns error for missing path parameter	json_utils_test::returns_error_for_missing_path_parameter
+returns error for invalid JSON	json_utils_test::query_returns_error_for_invalid_json
+returns error for out-of-bounds array index	json_utils_test::returns_error_for_out_of_bounds_array_index
+returns error for accessing property on non-object	json_utils_test::returns_error_for_accessing_property_on_non_object
+handles numeric values	json_utils_test::handles_numeric_values
+handles boolean values	json_utils_test::handles_boolean_values
+handles null values in path	json_utils_test::handles_null_values_in_path
+reports no differences for identical objects	json_utils_test::reports_no_differences_for_identical_objects
+detects added properties	json_utils_test::detects_added_properties
+detects removed properties	json_utils_test::detects_removed_properties
+detects changed values	json_utils_test::detects_changed_values
+detects nested differences	json_utils_test::detects_nested_differences
+detects array differences	json_utils_test::detects_array_differences
+detects added array elements	json_utils_test::detects_added_array_elements
+detects removed array elements	json_utils_test::detects_removed_array_elements
+detects multiple differences	json_utils_test::detects_multiple_differences
+returns error for missing a parameter	json_utils_test::returns_error_for_missing_a_parameter
+returns error for missing b parameter	json_utils_test::returns_error_for_missing_b_parameter
+returns error for invalid JSON in a	json_utils_test::returns_error_for_invalid_json_in_a
+returns error for invalid JSON in b	json_utils_test::returns_error_for_invalid_json_in_b
+handles type changes between object and array	json_utils_test::handles_type_changes_between_object_and_array
+compares primitive root values	json_utils_test::compares_primitive_root_values
+does not report equality for documents that differ below the depth limit	json_utils_test::does_not_report_equality_for_documents_that_differ_below_the_depth_limit
+still finds a difference within the depth limit, with no note	json_utils_test::still_finds_a_difference_within_the_depth_limit_with_no_note
+says the list is incomplete when it stops at 1000 differences	json_utils_test::says_the_list_is_incomplete_when_it_stops_at_1000_differences
+applies the 1000 cap to added array elements and keys too	json_utils_test::applies_the_1000_cap_to_added_array_elements_and_keys_too
+keeps the plain count when exactly every difference was listed	json_utils_test::keeps_the_plain_count_when_exactly_every_difference_was_listed
+# src/skills/bundled/system-info/system-info.test.ts
+returns formatted uptime and load averages	system_info_test::returns_formatted_uptime_and_load_averages
+formats short uptime without days/hours	system_info_test::formats_short_uptime_without_days_hours
+formats zero uptime as just seconds	system_info_test::formats_zero_uptime_as_just_seconds
+returns CPU, memory, and disk info	system_info_test::returns_cpu_memory_and_disk_info
+shows disk as unavailable when df fails	system_info_test::shows_disk_as_unavailable_when_df_fails
+handles unknown CPU model gracefully	system_info_test::handles_unknown_cpu_model_gracefully
+returns external network interfaces	system_info_test::returns_external_network_interfaces
+returns message when no external interfaces found	system_info_test::returns_message_when_no_external_interfaces_found
+handles empty network interfaces	system_info_test::handles_empty_network_interfaces
+handles null interface values gracefully	system_info_test::handles_null_interface_values_gracefully
+%s returns isError when the os call throws	system_info_test::returns_is_error_when_the_os_call_throws
+does not flag a successful read	system_info_test::does_not_flag_a_successful_read
+# src/skills/bundled/unity-helpers/unity-helpers.test.ts
+returns error when directory parameter is missing	unity_helpers_test::find_scripts_returns_error_when_directory_parameter_is_missing
+finds .cs files in a flat directory	unity_helpers_test::finds_cs_files_in_a_flat_directory
+finds .cs files recursively in nested directories	unity_helpers_test::finds_cs_files_recursively_in_nested_directories
+lists paths relative to the directory searched	unity_helpers_test::lists_paths_relative_to_the_directory_searched
+returns message when no .cs files found	unity_helpers_test::returns_message_when_no_cs_files_found
+returns error when directory parameter is missing	unity_helpers_test::list_scenes_returns_error_when_directory_parameter_is_missing
+finds .unity scene files recursively	unity_helpers_test::finds_unity_scene_files_recursively
+returns message when no .unity files found	unity_helpers_test::returns_message_when_no_unity_files_found
+resolves `.` against the project root, not the process working directory	unity_helpers_test::resolves_dot_against_the_project_root_not_the_process_working_directory
+refuses directories outside the project, including through a symlink	unity_helpers_test::refuses_directories_outside_the_project_including_through_a_symlink
+never lists files reached through a symlink or under a sensitive directory	unity_helpers_test::never_lists_files_reached_through_a_symlink_or_under_a_sensitive_directory
+rejects path with null byte	unity_helpers_test::rejects_path_with_null_byte
+refuses without a project directory	unity_helpers_test::refuses_without_a_project_directory
+# src/skills/bundled/web-search/web-search.test.ts
+fetches URL and returns text content	web_search_test::fetches_url_and_returns_text_content
+truncates content longer than 8000 characters	web_search_test::truncates_content_longer_than_8000_characters
+stops reading a huge body at the byte cap and cancels the transfer	web_search_test::stops_reading_a_huge_body_at_the_byte_cap_and_cancels_the_transfer
+rejects URLs without http/https scheme	web_search_test::rejects_urls_without_http_https_scheme
+rejects empty or missing URL	web_search_test::rejects_empty_or_missing_url
+returns error on HTTP failure status	web_search_test::returns_error_on_http_failure_status
+returns timeout error when fetch is aborted	web_search_test::returns_timeout_error_when_fetch_is_aborted
+returns error on network failure	web_search_test::returns_error_on_network_failure
+accepts http:// URLs	web_search_test::accepts_http_urls
+#14 returns promptly on a 404 whose body is unfinished: the body is cancelled before the Agent is closed	web_search_test::returns_promptly_on_a_404_whose_body_is_unfinished
+refuses a public-looking hostname that resolves to a private address, without fetching	web_search_test::refuses_a_public_looking_hostname_that_resolves_to_a_private_address
+refuses a hostname resolving to %s (%s)	web_search_test::refuses_a_hostname_resolving_to_a_forbidden_address
+refuses when ANY resolved address is forbidden (dual-stack with one private)	web_search_test::refuses_when_any_resolved_address_is_forbidden
+refuses IP literal spelling %s without DNS and without fetching	web_search_test::refuses_ip_literal_spellings_without_dns_and_without_fetching
+refuses an unresolvable hostname (fail closed)	web_search_test::refuses_an_unresolvable_hostname
+re-resolves immediately before the request: DNS rebinding public->private is refused on the second call	web_search_test::re_resolves_immediately_before_the_request
+follows redirects manually and refuses a public->private redirect at the hop	web_search_test::follows_redirects_manually_and_refuses_a_public_to_private_redirect
+refuses a redirect to an IP-literal internal address (relative Location resolved against the hop)	web_search_test::refuses_a_redirect_to_an_ip_literal_internal_address
+follows a public->public redirect chain and returns the final body	web_search_test::follows_a_public_redirect_chain_and_returns_the_final_body
+stops after the redirect hop bound	web_search_test::stops_after_the_redirect_hop_bound
+pins the connection to the vetted addresses via a per-hop undici Agent with a custom lookup	web_search_test::pins_the_connection_to_the_vetted_addresses
+returns parsed search results from DuckDuckGo HTML	web_search_test::returns_parsed_search_results_from_duckduckgo_html
+falls back to result titles when no snippets found	web_search_test::falls_back_to_result_titles_when_no_snippets_found
+returns no results message when HTML has no matches	web_search_test::returns_no_results_message_when_html_has_no_matches
+limits results to 5	web_search_test::limits_results_to_5
+rejects empty query	web_search_test::rejects_empty_query
+encodes query parameters in the URL	web_search_test::encodes_query_parameters_in_the_url
+returns error on search request failure	web_search_test::returns_error_on_search_request_failure
+returns timeout error when search fetch is aborted	web_search_test::returns_timeout_error_when_search_fetch_is_aborted
+times out a results page that stalls after the headers	web_search_test::times_out_a_results_page_that_stalls_after_the_headers
+flags a search that could not connect as a failure	web_search_test::flags_a_search_that_could_not_connect_as_a_failure
+strips HTML tags from snippets	web_search_test::strips_html_tags_from_snippets

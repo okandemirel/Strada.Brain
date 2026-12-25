@@ -270,6 +270,7 @@ fn executed(success: bool) -> ChainExecutionEvent {
         chain_name: "test".to_owned(),
         success,
         step_results: vec![ChainStepOutcome {
+            step_id: "step_0".into(),
             tool: "a".to_owned(),
             success,
             duration_ms: 100.0,

@@ -84,7 +84,7 @@ pub(super) fn terms_of(entry: &UnifiedMemoryEntry) -> Result<Vec<String>, AppErr
 }
 
 /// `list.slice(0, end)`.
-pub(super) fn slice_to<T>(mut list: Vec<T>, end: Option<f64>) -> Vec<T> {
+pub(crate) fn slice_to<T>(mut list: Vec<T>, end: Option<f64>) -> Vec<T> {
     let Some(end) = end else {
         return list;
     };

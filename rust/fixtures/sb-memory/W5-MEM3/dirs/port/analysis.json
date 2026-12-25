@@ -1,0 +1,28 @@
+{
+  "projectPath": "/p/one",
+  "analysis": {
+    "modules": [],
+    "systems": [
+      {
+        "name": "Move",
+        "filePath": "Move.cs",
+        "namespace": "G",
+        "baseClass": "SystemBase",
+        "lineNumber": 9
+      }
+    ],
+    "components": [],
+    "services": [],
+    "mediators": [],
+    "controllers": [],
+    "events": [],
+    "dependencies": [],
+    "asmdefs": [],
+    "prefabs": [],
+    "scenes": [],
+    "csFileCount": 3,
+    "analyzedFileCount": 3,
+    "skippedFiles": [],
+    "analyzedAt": "2099-12-03T16:53:20.000Z"
+  }
+}

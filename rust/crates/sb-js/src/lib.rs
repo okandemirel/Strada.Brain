@@ -28,7 +28,7 @@ pub mod zod;
 pub use collate::locale_compare;
 pub use depth::DepthGuard;
 pub use error::{ErrorKind, JsError};
-pub use inspect::inspect_str;
+pub use inspect::{inspect_js, inspect_str};
 pub use js_string::JsString;
 pub use regex::{Captures, Regex};
 pub use sort::sort_by;

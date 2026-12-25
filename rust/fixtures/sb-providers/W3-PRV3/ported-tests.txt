@@ -1,0 +1,382 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none; a third column says what a counterpart does not cover. Shared helpers are in tests/common/.
+(`it.each` is one row per value or one for all its values.)
+
+# src/agents/providers/fallback-chain.test.ts
+throws when given empty provider list	w3_prv3_chain_test::throws_when_given_empty_provider_list
+uses first provider when it succeeds	w3_prv3_chain_test::uses_first_provider_when_it_succeeds
+logs a 'Provider call failed' line for every attempt that did not answer	w3_prv3_chain_test::logs_a_provider_call_failed_line_for_every_attempt_that_did_not_answer
+logs one 'Provider call' line per successful call with its duration	w3_prv3_chain_test::logs_one_provider_call_line_per_successful_call_with_its_duration
+a fully cooled chain says who is cooling, why and when, not 'try again later'	w3_prv3_chain_test::a_fully_cooled_chain_says_who_is_cooling_why_and_when_not_try_again_later
+falls through to second provider on failure	w3_prv3_chain_test::falls_through_to_second_provider_on_failure
+stamps the sibling that served when the assigned member is in cooldown	w3_prv3_chain_test::stamps_the_sibling_that_served_when_the_assigned_member_is_in_cooldown
+falls back to the member's own name when no attempt metadata was supplied	w3_prv3_chain_test::falls_back_to_the_members_own_name_when_no_attempt_metadata_was_supplied
+keeps a nested chain's own stamp instead of naming the inner chain	w3_prv3_chain_test::keeps_a_nested_chains_own_stamp_instead_of_naming_the_inner_chain
+stamps the streaming path the same way	w3_prv3_chain_test::stamps_the_streaming_path_the_same_way
+does not poison health or fall over when the external signal is aborted (benign cancel)	w3_prv3_chain_test::does_not_poison_health_or_fall_over_when_the_external_signal_is_aborted_benign_cancel
+still falls over and records failure on a stall when the external signal is NOT aborted	w3_prv3_chain_test::still_falls_over_and_records_failure_on_a_stall_when_the_external_signal_is_not_aborted
+is not handed to the siblings when the watchdog fires mid-attempt	w3_prv3_chain_test::is_not_handed_to_the_siblings_when_the_watchdog_fires_mid_attempt
+asks no member at all when it arrives already aborted	w3_prv3_chain_test::asks_no_member_at_all_when_it_arrives_already_aborted	partial: an abort reason carries no Error here, so the caller's own message (watchdog fired) is not asserted; the standard AbortError is
+an empty first answer from the ONLY provider is retried, and its tokens travel as auxiliaryUsage (audit 03.4 / D22)	w3_prv3_chain_test::an_empty_first_answer_from_the_only_provider_is_retried_and_its_tokens_travel_as_auxiliaryusage_audit_03_4_d22
+an empty answer that FELL OVER rides on the survivor's response as auxiliaryUsage (Codex 2026-09-17 #5)	w3_prv3_chain_test::an_empty_answer_that_fell_over_rides_on_the_survivors_response_as_auxiliaryusage_codex_2026_09_17_5
+an empty answer followed by a THROWN retry still hangs its tokens on the error (Codex 2026-09-17 round 3)	w3_prv3_chain_test::an_empty_answer_followed_by_a_thrown_retry_still_hangs_its_tokens_on_the_error_codex_2026_09_17_round_3
+when nothing answers, the error carries what was spent (Codex 2026-09-17 #5)	w3_prv3_chain_test::when_nothing_answers_the_error_carries_what_was_spent_codex_2026_09_17_5
+the error names the member that spent the lost tokens, not just the total (task #90)	w3_prv3_chain_test::the_error_names_the_member_that_spent_the_lost_tokens_not_just_the_total_task_90
+falls over to the next provider when a provider returns an empty response	w3_prv3_chain_test::falls_over_to_the_next_provider_when_a_provider_returns_an_empty_response
+returns a tool-call response with empty text without failing over	w3_prv3_chain_test::returns_a_tool_call_response_with_empty_text_without_failing_over
+tries all providers and throws when all fail	w3_prv3_chain_test::tries_all_providers_and_throws_when_all_fail
+names itself with provider chain	w3_prv3_chain_test::names_itself_with_provider_chain
+passes all arguments to providers	w3_prv3_chain_test::passes_all_arguments_to_providers
+reports healthy when a fallback provider passes healthCheck	w3_prv3_chain_test::reports_healthy_when_a_fallback_provider_passes_healthcheck
+falls through on reasoning_content 400 error instead of rethrowing	w3_prv3_chain_test::falls_through_on_reasoning_content_400_error_instead_of_rethrowing
+falls over on a 'model not supported' / ModelError (even with 401) instead of treating it as fatal	w3_prv3_chain_test::falls_over_on_a_model_not_supported_modelerror_even_with_401_instead_of_treating_it_as_fatal
+skips a provider whose subscription rejects its model and lets a SIBLING answer, without churning health	w3_prv3_chain_test::skips_a_provider_whose_subscription_rejects_its_model_and_lets_a_sibling_answer_without_churning_health
+fails over when a model refuses the request for its own CONTEXT LENGTH (Codex 2026-09-12 AE#6)	w3_prv3_chain_test::fails_over_when_a_model_refuses_the_request_for_its_own_context_length_codex_2026_09_12_ae_6
+still ends the chain for a request NO provider could serve	w3_prv3_chain_test::still_ends_the_chain_for_a_request_no_provider_could_serve
+fails over past a rejected credential, and benches the provider	w3_prv3_chain_test::fails_over_past_a_rejected_credential_and_benches_the_provider
+falls back to a later provider for listModels	w3_prv3_chain_test::falls_back_to_a_later_provider_for_listmodels
+applies long cooldown for 403 quota errors and skips the provider on subsequent calls	w3_prv3_chain_test::applies_long_cooldown_for_403_quota_errors_and_skips_the_provider_on_subsequent_calls
+does not stack an existing quota cooldown on repeated failures	w3_prv3_chain_test::does_not_stack_an_existing_quota_cooldown_on_repeated_failures
+probes recovering provider before sending real traffic	w3_prv3_chain_test::probes_recovering_provider_before_sending_real_traffic
+waits once for the soonest provider to recover when the whole chain is transiently cooled	w3_prv3_chain_test::waits_once_for_the_soonest_provider_to_recover_when_the_whole_chain_is_transiently_cooled
+fails fast (no bounded wait) when the soonest recovery is beyond the window	w3_prv3_chain_test::fails_fast_no_bounded_wait_when_the_soonest_recovery_is_beyond_the_window
+skips provider when probe fails	w3_prv3_chain_test::skips_provider_when_probe_fails
+does not probe healthy providers	w3_prv3_chain_test::does_not_probe_healthy_providers
+records overloaded for 529 errors with extended cooldown	w3_prv3_chain_test::records_overloaded_for_529_errors_with_extended_cooldown
+probe success records as probe kind (degraded, not full reset)	w3_prv3_chain_test::probe_success_records_as_probe_kind_degraded_not_full_reset
+abort + thinkingSupported + single provider: disables thinking exactly once	w3_prv3_chain_test::abort_thinkingsupported_single_provider_disables_thinking_exactly_once
+abort + cancel in message: not classified as reasoning timeout	w3_prv3_chain_test::abort_cancel_in_message_not_classified_as_reasoning_timeout
+abort + task.interrupted in message: not classified as reasoning timeout	w3_prv3_chain_test::abort_task_interrupted_in_message_not_classified_as_reasoning_timeout
+abort + multi-provider: warning may log but disableThinking is NOT called	w3_prv3_chain_test::abort_multi_provider_warning_may_log_but_disablethinking_is_not_called
+abort + thinkingSupported false: not classified as reasoning timeout	w3_prv3_chain_test::abort_thinkingsupported_false_not_classified_as_reasoning_timeout
+abort + already disabled: disableThinking is idempotent (not called again)	w3_prv3_chain_test::abort_already_disabled_disablethinking_is_idempotent_not_called_again
+times out an unresponsive attempt and fails over to a healthy provider	w3_prv3_chain_test::times_out_an_unresponsive_attempt_and_fails_over_to_a_healthy_provider
+a single unresponsive provider fails fast instead of hanging forever	w3_prv3_chain_test::a_single_unresponsive_provider_fails_fast_instead_of_hanging_forever
+counts a timed-out attempt as a provider failure (trips the circuit breaker)	w3_prv3_chain_test::counts_a_timed_out_attempt_as_a_provider_failure_trips_the_circuit_breaker
+does not time out when attemptTimeoutMs is 0 (disabled — back-compat)	w3_prv3_chain_test::does_not_time_out_when_attempttimeoutms_is_0_disabled_back_compat
+does NOT kill a streaming provider after its first chunk (long healthy stream)	w3_prv3_chain_test::does_not_kill_a_streaming_provider_after_its_first_chunk_long_healthy_stream
+notifies onModelUnresponsive (provider, model) when an attempt times out	w3_prv3_chain_test::notifies_onmodelunresponsive_provider_model_when_an_attempt_times_out
+notifies onModelResponsive (provider, model) on a successful attempt	w3_prv3_chain_test::notifies_onmodelresponsive_provider_model_on_a_successful_attempt
+a transient 429-then-success completes within budget instead of aborting at the timeout (coherence)	w3_prv3_chain_test::a_transient_429_then_success_completes_within_budget_instead_of_aborting_at_the_timeout_coherence
+classifies a 429 backoff that exceeds the budget as RATE-LIMITED, not unresponsive	w3_prv3_chain_test::classifies_a_429_backoff_that_exceeds_the_budget_as_rate_limited_not_unresponsive
+does NOT mark a rate-limited model unresponsive (no auto-demote for 429)	w3_prv3_chain_test::does_not_mark_a_rate_limited_model_unresponsive_no_auto_demote_for_429
+surfaces a terminal rate-limited message when 429 retries are exhausted by the provider	w3_prv3_chain_test::surfaces_a_terminal_rate_limited_message_when_429_retries_are_exhausted_by_the_provider
+a genuinely-silent endpoint (no 429, no bytes) STILL times out as unresponsive (protection intact)	w3_prv3_chain_test::a_genuinely_silent_endpoint_no_429_no_bytes_still_times_out_as_unresponsive_protection_intact
+cools the quota-blocked provider down and IMMEDIATELY tries the next provider	w3_prv3_chain_test::cools_the_quota_blocked_provider_down_and_immediately_tries_the_next_provider
+does NOT auto-demote the quota-blocked provider as unresponsive (it answered, with a 429)	w3_prv3_chain_test::does_not_auto_demote_the_quota_blocked_provider_as_unresponsive_it_answered_with_a_429
+surfaces a distinct quota terminal when the quota-blocked provider is the only one	w3_prv3_chain_test::surfaces_a_distinct_quota_terminal_when_the_quota_blocked_provider_is_the_only_one
+classifies a flattened (plain-Error) quota message as a hard stop too	w3_prv3_chain_test::classifies_a_flattened_plain_error_quota_message_as_a_hard_stop_too
+does NOT append the fallback's full text after a partial stream was delivered	w3_prv3_chain_test::does_not_append_the_fallbacks_full_text_after_a_partial_stream_was_delivered
+still fails over when NOTHING was delivered yet (first-response failure)	w3_prv3_chain_test::still_fails_over_when_nothing_was_delivered_yet_first_response_failure
+still fails over when only empty heartbeat chunks were delivered (PRV-2)	w3_prv3_chain_test::still_fails_over_when_only_empty_heartbeat_chunks_were_delivered_prv_2
+judges each attempt by its own output: a sibling that fails before streaming still fails over (providers#3)	w3_prv3_chain_test::judges_each_attempt_by_its_own_output_a_sibling_that_fails_before_streaming_still_fails_over_providers_3
+records the failed provider's health before refusing to fail over	w3_prv3_chain_test::records_the_failed_providers_health_before_refusing_to_fail_over
+a probe answered with 403 quota re-benches the provider for the quota cooldown (8h), not 30s	w3_prv3_chain_test::a_probe_answered_with_403_quota_re_benches_the_provider_for_the_quota_cooldown_8h_not_30s
+a probe answered with 401 benches the provider for the session (credential class)	w3_prv3_chain_test::a_probe_answered_with_401_benches_the_provider_for_the_session_credential_class
+a probe answered with 429 gets the overload cooldown (minutes), not the 30s degraded one	w3_prv3_chain_test::a_probe_answered_with_429_gets_the_overload_cooldown_minutes_not_the_30s_degraded_one
+names the failed probes (and carries the last probe error) instead of blaming a cooldown	w3_prv3_chain_test::names_the_failed_probes_and_carries_the_last_probe_error_instead_of_blaming_a_cooldown	partial: the error carries no cause, so the cause text is not asserted
+a call that arrives while another call is probing WAITS for the probe, then sends real traffic	w3_prv3_chain_test::a_call_that_arrives_while_another_call_is_probing_waits_for_the_probe_then_sends_real_traffic
+a waiter whose probe fails is told the probe failed, not that it measured nothing	w3_prv3_chain_test::a_waiter_whose_probe_fails_is_told_the_probe_failed_not_that_it_measured_nothing
+a waiter stops waiting when its own call is aborted	w3_prv3_chain_test::a_waiter_stops_waiting_when_its_own_call_is_aborted
+the call running the probe stops waiting when it is aborted, and the probe still gives its verdict (PRV-17)	w3_prv3_chain_test::the_call_running_the_probe_stops_waiting_when_it_is_aborted_and_the_probe_still_gives_its_verdict_prv_17
+a probe that fails on a hard quota stop honors the provider's Retry-After	w3_prv3_chain_test::a_probe_that_fails_on_a_hard_quota_stop_honors_the_providers_retry_after
+names each member's cause and expiry, and the soonest capacity	w3_prv3_chain_test::names_each_members_cause_and_expiry_and_the_soonest_capacity
+says a member has no recorded cooldown rather than inventing a wait	w3_prv3_chain_test::says_a_member_has_no_recorded_cooldown_rather_than_inventing_a_wait
+keeps a secret out of the cause it quotes	w3_prv3_chain_test::keeps_a_secret_out_of_the_cause_it_quotes
+cools for %s as long as the seat alone	w3_prv3_chain_test::cools_for_s_as_long_as_the_seat_alone
+is named once when the whole chain is cooling	w3_prv3_chain_test::is_named_once_when_the_whole_chain_is_cooling
+# src/agents/providers/first-response-budget.test.ts
+uses the chain's when the provider declares none	w3_prv3_chain_more_test::uses_the_chains_when_the_provider_declares_none
+uses the provider's when it declares one	w3_prv3_chain_more_test::uses_the_providers_when_it_declares_one
+lets a provider ask for LESS, not only more	w3_prv3_chain_more_test::lets_a_provider_ask_for_less_not_only_more
+falls back to the chain rather than disabling the protection	w3_prv3_chain_more_test::falls_back_to_the_chain_rather_than_disabling_the_protection
+survives a provider with no capabilities at all	w3_prv3_chain_more_test::survives_a_provider_with_no_capabilities_at_all	partial: a provider always has capabilities here; the default ones are used
+is the provider's, so the number reported is the one that ran out	w3_prv3_chain_more_test::is_the_providers_so_the_number_reported_is_the_one_that_ran_out
+asks for more than the chain's 90s, because its queue exceeds it	w3_prv3_chain_more_test::asks_for_more_than_the_chains_90s_because_its_queue_exceeds_it
+can be traded back for faster failover	w3_prv3_chain_more_test::can_be_traded_back_for_faster_failover
+keeps the measured default when the override is nonsense	w3_prv3_chain_more_test::keeps_the_measured_default_when_the_override_is_nonsense
+believes what the provider said it needs	w3_prv3_chain_more_test::believes_what_the_provider_said_it_needs
+is never stricter than the call it gates	w3_prv3_chain_more_test::is_never_stricter_than_the_call_it_gates
+keeps the historical 15s for a provider that declared nothing	w3_prv3_chain_more_test::keeps_the_historical_15s_for_a_provider_that_declared_nothing
+falls back rather than trusting a nonsense declaration	w3_prv3_chain_more_test::falls_back_rather_than_trusting_a_nonsense_declaration
+aborts the probe on the provider's own deadline, not a hardcoded one	w3_prv3_chain_more_test::aborts_the_probe_on_the_providers_own_deadline_not_a_hardcoded_one
+# src/agents/providers/fallback-chain-probe-billing.test.ts
+the probe's tokens reach metrics, the rate limiter and the cost ledger once; the real reply is left to its consumer	w3_prv3_chain_more_test::the_probes_tokens_reach_metrics_the_rate_limiter_and_the_cost_ledger_once_the_real_reply_is_left_to_its_consumer	partial: a recording ledger stands for the process ledger; metrics totals, rate-limiter daily total and the cost entry are not asserted
+the probe is booked under the member's seat and model, so a free one books nothing	w3_prv3_chain_more_test::the_probe_is_booked_under_the_members_seat_and_model_so_a_free_one_books_nothing	partial: that a free seat books no cost is the process ledger's part, not asserted; seat, model and counts are
+a probe that throws after spending bills what it spent	w3_prv3_chain_more_test::a_probe_that_throws_after_spending_bills_what_it_spent	partial: asserted on the recording ledger, not the metrics and rate-limiter totals
+a failed probe's spend is billed once, not again by the caller when the chain rethrows it (QA #72)	w3_prv3_chain_more_test::a_failed_probes_spend_is_billed_once_not_again_by_the_caller_when_the_chain_rethrows_it_qa_72	partial: asserted on the recording ledger, not the metrics and rate-limiter totals
+# src/agents/providers/fallback-chain-vision.test.ts
+sends the image to the paid vision seat, past the blind free head, and says so in one line	w3_prv3_chain_more_test::sends_the_image_to_the_paid_vision_seat_past_the_blind_free_head_and_says_so_in_one_line
+keeps a text request on the free head, even one the matcher would tag 'vision'	w3_prv3_chain_more_test::keeps_a_text_request_on_the_free_head_even_one_the_matcher_would_tag_vision
+writes no reorder line when the head already sees	w3_prv3_chain_more_test::writes_no_reorder_line_when_the_head_already_sees
+falls back to the blind seat when the vision seat fails, and warns that the image was removed	w3_prv3_chain_more_test::falls_back_to_the_blind_seat_when_the_vision_seat_fails_and_warns_that_the_image_was_removed
+warns that the image was removed when no member of the chain can see	w3_prv3_chain_more_test::warns_that_the_image_was_removed_when_no_member_of_the_chain_can_see
+asks the blind members in their own order once the vision seat is out	w3_prv3_chain_more_test::asks_the_blind_members_in_their_own_order_once_the_vision_seat_is_out
+# src/agents/providers/stall-survives-once.test.ts
+is asked once more, and the answer stands	w3_prv3_chain_more_test::is_asked_once_more_and_the_answer_stands
+gives up when it is silent twice — that is not a blink	w3_prv3_chain_more_test::gives_up_when_it_is_silent_twice_that_is_not_a_blink
+says so, rather than retrying silently	w3_prv3_chain_more_test::says_so_rather_than_retrying_silently
+falls over instead of asking the same silent provider again	w3_prv3_chain_more_test::falls_over_instead_of_asking_the_same_silent_provider_again
+still retries the LAST provider, which has nowhere left to fall to	w3_prv3_chain_more_test::still_retries_the_last_provider_which_has_nowhere_left_to_fall_to
+does not re-ask a provider that answered with a 429	w3_prv3_chain_more_test::does_not_re_ask_a_provider_that_answered_with_a_429
+does not re-ask a provider that threw outright	w3_prv3_chain_more_test::does_not_re_ask_a_provider_that_threw_outright
+does not re-ask a call the caller cancelled mid-stall	w3_prv3_chain_more_test::does_not_re_ask_a_call_the_caller_cancelled_mid_stall
+# src/agents/providers/strict-chain-doors.test.ts
+the vision door picks a seeing provider inside the chain, never the excluded account	left: provider-manager.ts, a later unit
+the by-name primary door refuses an excluded provider	left: provider-manager.ts, a later unit
+the by-name chain door refuses an excluded provider instead of answering with the chain under its name	left: provider-manager.ts, a later unit
+a stored preference for an excluded provider is reported as what actually runs	left: provider-manager.ts, a later unit
+the model catalog does not list the chain's models under an excluded provider's name	left: provider-manager.ts, a later unit
+an unpinned deployment still reaches every credentialed provider	left: provider-manager.ts, a later unit
+PROVIDER_CHAIN=%s opens every door to the Claude seat and none to openai	left: provider-manager.ts, a later unit
+a preference under the other spelling is what runs, reported and pooled as itself	left: provider-manager.ts, a later unit
+a %s row stored under a label keeps its model in the pool	left: provider-manager.ts, a later unit
+a chain built for the other spelling holds the seat once and keeps the requested model	left: provider-manager.ts, a later unit
+# src/agents/providers/free-tier-limit.test.ts
+waits far longer than an overload, and far less than a paid quota block	w3_prv3_chain_more_test::waits_far_longer_than_an_overload_and_far_less_than_a_paid_quota_block
+never shortens a longer cooldown already in place	w3_prv3_chain_more_test::never_shortens_a_longer_cooldown_already_in_place
+# src/agents/providers/provider-ready-log.test.ts
+carries a fingerprint of the key, never its characters	w3_prv3_chain_more_test::carries_a_fingerprint_of_the_key_never_its_characters
+
+# src/agents/providers/provider-health.test.ts
+cooldown escalates on repeated down cycles	w3_prv3_health_registry_test::cooldown_escalates_on_repeated_down_cycles
+cooldown caps at MAX_ADAPTIVE_COOLDOWN_MS (10 minutes)	w3_prv3_health_registry_test::cooldown_caps_at_max_adaptive_cooldown_ms_10_minutes
+success resets down episode counter	w3_prv3_health_registry_test::success_resets_down_episode_counter
+degraded cooldown is not affected by episodes	w3_prv3_health_registry_test::degraded_cooldown_is_not_affected_by_episodes
+probe success downgrades to degraded instead of fully resetting	w3_prv3_health_registry_test::probe_success_downgrades_to_degraded_instead_of_fully_resetting
+real success fully resets to healthy	w3_prv3_health_registry_test::real_success_fully_resets_to_healthy
+default recordSuccess kind is real	w3_prv3_health_registry_test::default_record_success_kind_is_real	partial: the port has no default argument, the call passes Real
+probe after real failure with 1 consecutive failure keeps at degraded	w3_prv3_health_registry_test::probe_after_real_failure_with_1_consecutive_failure_keeps_at_degraded
+sets status to down with 5-minute base cooldown	w3_prv3_health_registry_test::sets_status_to_down_with_5_minute_base_cooldown
+escalates cooldown on repeated overloads	w3_prv3_health_registry_test::escalates_cooldown_on_repeated_overloads
+caps at MAX_ADAPTIVE_COOLDOWN_MS	w3_prv3_health_registry_test::caps_at_max_adaptive_cooldown_ms
+probe does not fully reset overload episode escalation	w3_prv3_health_registry_test::probe_does_not_fully_reset_overload_episode_escalation
+sizes the cooldown from the Retry-After (within the cap)	w3_prv3_health_registry_test::sizes_the_cooldown_from_the_retry_after_within_the_cap
+caps an absurd Retry-After at the max quota cooldown (default 7d)	w3_prv3_health_registry_test::caps_an_absurd_retry_after_at_the_max_quota_cooldown_default_7d
+falls back to the default quota cooldown when Retry-After is NaN	w3_prv3_health_registry_test::falls_back_to_the_default_quota_cooldown_when_retry_after_is_nan
+does not shorten an already-longer active cooldown	w3_prv3_health_registry_test::does_not_shorten_an_already_longer_active_cooldown
+a 403 quota landing on an active 30s degraded cooldown gets the full 8h	w3_prv3_health_registry_test::a_403_quota_landing_on_an_active_30s_degraded_cooldown_gets_the_full_8h
+the single-provider (15m) variant likewise replaces a shorter active cooldown	w3_prv3_health_registry_test::the_single_provider_15m_variant_likewise_replaces_a_shorter_active_cooldown
+still does not shorten an already-longer active cooldown	w3_prv3_health_registry_test::still_does_not_shorten_an_already_longer_active_cooldown
+keeps the 8h quota bench (and its reason) through a later generic failure	w3_prv3_health_registry_test::keeps_the_8h_quota_bench_and_its_reason_through_a_later_generic_failure
+keeps the quota bench through an overload (503) and a single-provider overload	w3_prv3_health_registry_test::keeps_the_quota_bench_through_an_overload_503_and_a_single_provider_overload
+keeps a multi-day hard stop through a later credential rejection	w3_prv3_health_registry_test::keeps_a_multi_day_hard_stop_through_a_later_credential_rejection
+a real success still clears the bench, and an expired bench no longer holds	w3_prv3_health_registry_test::a_real_success_still_clears_the_bench_and_an_expired_bench_no_longer_holds
+returns false when no providers are tracked	w3_prv3_health_registry_test::returns_false_when_no_providers_are_tracked
+returns false when at least one provider is available	w3_prv3_health_registry_test::returns_false_when_at_least_one_provider_is_available
+returns true when all tracked providers are in cooldown	w3_prv3_health_registry_test::returns_true_when_all_tracked_providers_are_in_cooldown
+returns false when cooldown has expired	w3_prv3_health_registry_test::returns_false_when_cooldown_has_expired
+returns true when provider is degraded with active cooldown	w3_prv3_health_registry_test::returns_true_when_provider_is_degraded_with_active_cooldown
+returns false when degraded cooldown has expired	w3_prv3_health_registry_test::returns_false_when_degraded_cooldown_has_expired
+ignores a healthy chain(...) alias when every real member is in cooldown	w3_prv3_health_registry_test::ignores_a_healthy_chain_alias_when_every_real_member_is_in_cooldown
+returns false when the only entries are chain(...) aliases (nothing was measured)	w3_prv3_health_registry_test::returns_false_when_the_only_entries_are_chain_aliases_nothing_was_measured
+returns null when no providers are tracked	w3_prv3_health_registry_test::returns_null_when_no_providers_are_tracked
+returns null when at least one provider is available (use it, no wait)	w3_prv3_health_registry_test::returns_null_when_at_least_one_provider_is_available_use_it_no_wait
+returns the bounded wait when all cooled and soonest recovery is imminent	w3_prv3_health_registry_test::returns_the_bounded_wait_when_all_cooled_and_soonest_recovery_is_imminent
+returns null when the soonest recovery is beyond the wait window	w3_prv3_health_registry_test::returns_null_when_the_soonest_recovery_is_beyond_the_wait_window
+returns the smaller remaining cooldown across multiple cooled providers	w3_prv3_health_registry_test::returns_the_smaller_remaining_cooldown_across_multiple_cooled_providers
+honours PROVIDER_HEALTH_RECOVERY_WAIT_MS to widen the window	w3_prv3_health_registry_test::honours_provider_health_recovery_wait_ms_to_widen_the_window
+scopes the decision to the given provider set (ignores out-of-scope providers)	w3_prv3_health_registry_test::scopes_the_decision_to_the_given_provider_set_ignores_out_of_scope_providers
+returns null when a scoped provider is untracked (fresh ⇒ available ⇒ no wait)	w3_prv3_health_registry_test::returns_null_when_a_scoped_provider_is_untracked_fresh_available_no_wait
+returns true for providers with expired cooldown and failures	w3_prv3_health_registry_test::returns_true_for_providers_with_expired_cooldown_and_failures
+returns false for healthy providers	w3_prv3_health_registry_test::returns_false_for_healthy_providers
+returns false for providers still in cooldown	w3_prv3_health_registry_test::returns_false_for_providers_still_in_cooldown
+disableThinking / isThinkingDisabled / enableThinking lifecycle	w3_prv3_health_registry_test::disable_thinking_is_thinking_disabled_enable_thinking_lifecycle
+requires 3 consecutive successes to re-enable	w3_prv3_health_registry_test::requires_3_consecutive_successes_to_re_enable
+resets success counter on failure	w3_prv3_health_registry_test::resets_success_counter_on_failure
+clearProviderState removes all state including thinking	w3_prv3_health_registry_test::clear_provider_state_removes_all_state_including_thinking
+counts the failures recorded since a moment, after the provider recovers	w3_prv3_health_registry_test::counts_the_failures_recorded_since_a_moment_after_the_provider_recovers
+counts every failure class, not only the generic one (audit providers#5)	w3_prv3_health_registry_test::counts_every_failure_class_not_only_the_generic_one_audit_providers_5
+
+# src/agents/providers/credential-rejected.test.ts
+does not end the call — the sibling still gets its turn	w3_prv3_health_credential_test::does_not_end_the_call_the_sibling_still_gets_its_turn
+is benched, so the next call never asks it again	w3_prv3_health_credential_test::is_benched_so_the_next_call_never_asks_it_again
+says what happened and which provider it was	w3_prv3_health_credential_test::says_what_happened_and_which_provider_it_was
+counts the refusal once	w3_prv3_health_credential_test::counts_the_refusal_once
+warns that no fallback remains when the bench leaves the chain one live seat	w3_prv3_health_credential_test::warns_that_no_fallback_remains_when_the_bench_leaves_the_chain_one_live_seat
+still fails the call when it was the only provider	w3_prv3_health_credential_test::still_fails_the_call_when_it_was_the_only_provider
+treats a permission 403 the same way	w3_prv3_health_credential_test::treats_a_permission_403_the_same_way
+still ends the call on a 400 — the sibling would reject it identically	w3_prv3_health_credential_test::still_ends_the_call_on_a_400_the_sibling_would_reject_it_identically
+does not bench a provider over a quota 403, which is about the clock	w3_prv3_health_credential_test::does_not_bench_a_provider_over_a_quota_403_which_is_about_the_clock
+fails over on an Anthropic credit-balance 400 and benches the seat like a quota	w3_prv3_health_credential_test::fails_over_on_an_anthropic_credit_balance_400_and_benches_the_seat_like_a_quota
+fails over on %s	w3_prv3_health_credential_test::fails_over_on_each_400_that_is_about_one_provider	one test over all five rows
+still ends the call on a body that is not valid JSON — every provider would reject it	w3_prv3_health_credential_test::still_ends_the_call_on_a_body_that_is_not_valid_json_every_provider_would_reject_it
+does not bench the seat when the gateway rejects the model, not the key	w3_prv3_health_credential_test::does_not_bench_the_seat_when_the_gateway_rejects_the_model_not_the_key
+does not bench a seat whose 400 body merely cites a 401	w3_prv3_health_credential_test::does_not_bench_a_seat_whose_400_body_merely_cites_a_401
+still benches an SDK 401 that carries its status as a number	w3_prv3_health_credential_test::still_benches_an_sdk_401_that_carries_its_status_as_a_number
+still benches a 401 in a message that names no status marker	w3_prv3_health_credential_test::still_benches_a_401_in_a_message_that_names_no_status_marker
+is not read as %s	w3_prv3_health_credential_test::is_not_read_as_an_overload_a_rate_limit_or_a_quota_wall	one test over all three rows
+still cools down a seat that states the overload	w3_prv3_health_credential_test::still_cools_down_a_seat_that_states_the_overload
+is warned about once per seat and model, and the seat keeps its health	w3_prv3_health_credential_test::is_warned_about_once_per_seat_and_model_and_the_seat_keeps_its_health
+
+# src/agents/providers/health-persistence.test.ts
+writes a quota exhaustion the moment it happens, not at shutdown	w3_prv3_health_files_test::writes_a_quota_exhaustion_the_moment_it_happens_not_at_shutdown
+hands the cooldown to the next process	w3_prv3_health_files_test::hands_the_cooldown_to_the_next_process
+writes nothing when no path was ever given	w3_prv3_health_files_test::writes_nothing_when_no_path_was_ever_given
+leaves a healthy provider available across processes	w3_prv3_health_files_test::leaves_a_healthy_provider_available_across_processes
+hands the down-episode escalation to the next process	w3_prv3_health_files_test::hands_the_down_episode_escalation_to_the_next_process
+
+# src/agents/providers/health-name-agreement.test.ts
+answers the canonical name the assigner actually asks	w3_prv3_health_files_test::answers_the_canonical_name_the_assigner_actually_asks
+agrees whichever spelling either side happens to hold	w3_prv3_health_files_test::agrees_whichever_spelling_either_side_happens_to_hold
+still tracks a provider it has never heard of	w3_prv3_health_files_test::still_tracks_a_provider_it_has_never_heard_of
+reads a file written under the old display-name key	w3_prv3_health_files_test::reads_a_file_written_under_the_old_display_name_key
+
+# src/agents/providers/seat-identity.test.ts
+stamps an unstamped entry instead of clearing it	w3_prv3_health_files_test::stamps_an_unstamped_entry_instead_of_clearing_it
+keeps the bench when the seat has not moved	w3_prv3_health_files_test::keeps_the_bench_when_the_seat_has_not_moved
+forgets the bench when the seat now calls somewhere else	w3_prv3_health_files_test::forgets_the_bench_when_the_seat_now_calls_somewhere_else
+the stamp survives the next failure	w3_prv3_health_files_test::the_stamp_survives_the_next_failure
+the identity changes with the key and never carries key material	w3_prv3_health_files_test::the_identity_changes_with_the_key_and_never_carries_key_material
+a rotated key clears the bench the old key earned	w3_prv3_health_files_test::a_rotated_key_clears_the_bench_the_old_key_earned
+a chain spelled 'anthropic' reconciles the bench Claude records under 'claude'	w3_prv3_health_files_test::a_chain_spelled_anthropic_reconciles_the_bench_claude_records_under_claude
+a stamp from before the fingerprint existed is upgraded, not cleared, when endpoint and model still match	w3_prv3_health_files_test::a_stamp_from_before_the_fingerprint_existed_is_upgraded_not_cleared_when_endpoint_and_model_still_match
+saves atomically: no partial file is ever at the path, and a corrupt file is reported, not swallowed	w3_prv3_health_files_test::saves_atomically_no_partial_file_is_ever_at_the_path_and_a_corrupt_file_is_reported_not_swallowed
+
+# src/agents/providers/every-record-persists.test.ts
+recordFailure reaches the file	w3_prv3_health_files_test::record_failure_reaches_the_file
+recordOverloaded reaches the file	w3_prv3_health_files_test::record_overloaded_reaches_the_file
+recordOverloadedShort reaches the file	w3_prv3_health_files_test::record_overloaded_short_reaches_the_file
+recordQuotaExhausted reaches the file	w3_prv3_health_files_test::record_quota_exhausted_reaches_the_file
+recordQuotaExhaustedShort reaches the file	w3_prv3_health_files_test::record_quota_exhausted_short_reaches_the_file
+recordQuotaHardStop reaches the file	w3_prv3_health_files_test::record_quota_hard_stop_reaches_the_file
+hands the state to the next process, which is the whole point	w3_prv3_health_files_test::hands_the_state_to_the_next_process_which_is_the_whole_point
+writes nothing when no path was given	w3_prv3_health_files_test::writes_nothing_when_no_path_was_given
+
+
+# src/agents/providers/provider-registry.test.ts
+includes all major providers	w3_prv3_registry_test::includes_all_major_providers
+each preset has baseUrl, defaultModel, and label	w3_prv3_registry_test::each_preset_has_base_url_default_model_and_label
+tracks the current MiniMax default worker model	w3_prv3_registry_test::tracks_the_current_minimax_default_worker_model
+creates Claude provider	w3_prv3_registry_test::creates_claude_provider
+creates Claude provider from a subscription auth token	w3_prv3_registry_test::creates_claude_provider_from_a_subscription_auth_token
+ignores a stale Claude auth token unless subscription mode is selected	w3_prv3_registry_test::ignores_a_stale_claude_auth_token_unless_subscription_mode_is_selected
+creates Ollama provider	w3_prv3_registry_test::creates_ollama_provider
+creates OpenAI-compatible provider from preset with correct label	w3_prv3_registry_test::creates_openai_compatible_provider_from_preset_with_correct_label
+uses preset label for Kimi provider	w3_prv3_registry_test::uses_preset_label_for_kimi_provider
+throws for unknown provider without baseUrl	w3_prv3_registry_test::throws_for_unknown_provider_without_base_url
+throws when API key missing for Claude	w3_prv3_registry_test::throws_when_api_key_missing_for_claude
+throws when API key missing for OpenAI-compatible	w3_prv3_registry_test::throws_when_api_key_missing_for_openai_compatible
+accepts OpenAI ChatGPT/Codex subscription auth without an API key	w3_prv3_registry_test::accepts_openai_chatgpt_codex_subscription_auth_without_an_api_key
+uses correct label for OpenAI provider	w3_prv3_registry_test::uses_correct_label_for_openai_provider
+returns correct class instances for each provider	w3_prv3_registry_test::returns_correct_class_instances_for_each_provider	partial: a trait object has no class; name, capabilities and request are compared with the vendor constructor's
+flows an opencode model override through to the provider .model (not the hardcoded default)	w3_prv3_registry_test::flows_an_opencode_model_override_through_to_the_provider_model
+defaults opencode .baseUrl to Zen when no override is supplied	w3_prv3_registry_test::defaults_opencode_base_url_to_zen_when_no_override_is_supplied
+flows an OPENCODE_BASE_URL override through to the provider .baseUrl	w3_prv3_registry_test::flows_an_opencode_base_url_override_through_to_the_provider_base_url
+flows a model override for %s through to the provider .model	w3_prv3_registry_test::flows_a_model_override_for_s_through_to_the_provider_model
+builds single provider	w3_prv3_registry_test::builds_single_provider
+builds fallback chain from multiple providers	w3_prv3_registry_test::builds_fallback_chain_from_multiple_providers
+skips providers with missing keys	w3_prv3_registry_test::skips_providers_with_missing_keys
+throws when no valid providers	w3_prv3_registry_test::throws_when_no_valid_providers
+includes ollama without API key	w3_prv3_registry_test::includes_ollama_without_api_key
+builds OpenAI from ChatGPT/Codex subscription credentials	w3_prv3_registry_test::builds_openai_from_chatgpt_codex_subscription_credentials
+builds Claude from subscription token credentials	w3_prv3_registry_test::builds_claude_from_subscription_token_credentials
+threads opencode model + baseUrl overrides through to the chained provider	w3_prv3_registry_test::threads_opencode_model_base_url_overrides_through_to_the_chained_provider
+
+# src/agents/providers/provider-behavioral-profiles.test.ts
+has a behavioral profile for every registry provider preset	w3_prv3_registry_profiles_test::has_a_behavioral_profile_for_every_registry_provider_preset
+has profiles for the special-cased claude and ollama providers	w3_prv3_registry_profiles_test::has_profiles_for_the_special_cased_claude_and_ollama_providers
+should have scores for all 12 dimensions per provider	w3_prv3_registry_profiles_test::should_have_scores_for_all_12_dimensions_per_provider
+should have non-empty bestWorkloads for each provider	w3_prv3_registry_profiles_test::should_have_non_empty_best_workloads_for_each_provider
+should have a valid updatedAt timestamp for each provider	w3_prv3_registry_profiles_test::should_have_a_valid_updated_at_timestamp_for_each_provider
+profiles should be frozen (immutable)	w3_prv3_registry_profiles_test::profiles_should_be_frozen_immutable	partial: values are copies, there is no frozen object
+should return the profile for a valid provider	w3_prv3_registry_profiles_test::should_return_the_profile_for_a_valid_provider
+should return undefined for an unknown provider	w3_prv3_registry_profiles_test::should_return_undefined_for_an_unknown_provider
+should be case-insensitive	w3_prv3_registry_profiles_test::should_be_case_insensitive
+should trim whitespace from provider ID	w3_prv3_registry_profiles_test::should_trim_whitespace_from_provider_id
+should return a string provider ID	left: A12
+should return 'claude' for deepPlanning (highest score 0.95)	w3_prv3_registry_profiles_test::should_return_claude_for_deep_planning_highest_score_0_95
+should return 'groq' for fastExecution (highest score 0.95)	w3_prv3_registry_profiles_test::should_return_groq_for_fast_execution_highest_score_0_95
+should return 'kimi' for agentSwarm (highest score 0.95)	w3_prv3_registry_profiles_test::should_return_kimi_for_agent_swarm_highest_score_0_95
+should return 'qwen' for multilingualStrength (highest score 0.95)	w3_prv3_registry_profiles_test::should_return_qwen_for_multilingual_strength_highest_score_0_95
+should work with a custom profile map	left: A12
+should return undefined for an empty profile map	left: A12
+should have weights for all 6 workload types	w3_prv3_registry_profiles_test::should_have_weights_for_all_6_workload_types
+should have weights that sum to 1.0 for each workload	w3_prv3_registry_profiles_test::should_have_weights_that_sum_to_1_0_for_each_workload
+should only reference valid BehavioralDimension values	w3_prv3_registry_profiles_test::should_only_reference_valid_behavioral_dimension_values
+should return all providers sorted by composite score	left: A12
+should return empty array for an invalid workload type	left: A12
+should rank claude first for planning	w3_prv3_registry_profiles_test::should_rank_claude_first_for_planning
+should have composite scores between 0 and 1	w3_prv3_registry_profiles_test::should_have_composite_scores_between_0_and_1
+should round composite scores to 3 decimal places	left: A12
+should return frozen results	left: A12
+should work with a custom profile map	left: A12
+should produce consistent rankings for the same inputs	left: A12
+should differentiate rankings across different workloads	w3_prv3_registry_profiles_test::should_differentiate_rankings_across_different_workloads
+should have exactly 12 dimensions	w3_prv3_registry_profiles_test::should_have_exactly_12_dimensions
+should include all expected dimensions	w3_prv3_registry_profiles_test::should_include_all_expected_dimensions
+
+# src/agents/providers/dynamic-behavioral-profiles.test.ts
+always emits a toolCallReliability signal	w3_prv3_registry_profiles_test::always_emits_a_tool_call_reliability_signal
+emits errorRecovery only under retry/rollback pressure	w3_prv3_registry_profiles_test::emits_error_recovery_only_under_retry_rollback_pressure
+emits deepPlanning only for the planning phase	w3_prv3_registry_profiles_test::emits_deep_planning_only_for_the_planning_phase
+emits codeRefactoring only for code/refactoring tasks	w3_prv3_registry_profiles_test::emits_code_refactoring_only_for_code_refactoring_tasks
+a replan verdict drives intentUnderstanding low in planning	w3_prv3_registry_profiles_test::a_replan_verdict_drives_intent_understanding_low_in_planning
+with no evidence, the blended profile equals the static baseline	w3_prv3_registry_profiles_test::with_no_evidence_the_blended_profile_equals_the_static_baseline
+repeated approved outcomes pull an observed dimension above its baseline	w3_prv3_registry_profiles_test::repeated_approved_outcomes_pull_an_observed_dimension_above_its_baseline
+repeated failures pull an observed dimension below its baseline	w3_prv3_registry_profiles_test::repeated_failures_pull_an_observed_dimension_below_its_baseline
+never touches a dimension the telemetry cannot inform (stays at prior)	w3_prv3_registry_profiles_test::never_touches_a_dimension_the_telemetry_cannot_inform_stays_at_prior
+an unknown provider with no baseline yields no profile	w3_prv3_registry_profiles_test::an_unknown_provider_with_no_baseline_yields_no_profile
+ranks models for a workload, best first	w3_prv3_registry_profiles_test::ranks_models_for_a_workload_best_first
+prunes de-supported models via the live-models map	w3_prv3_registry_profiles_test::prunes_de_supported_models_via_the_live_models_map
+does NOT prune when a provider's live set is empty (discovery failure ≠ de-supported)	w3_prv3_registry_profiles_test::does_not_prune_when_a_provider_s_live_set_is_empty_discovery_failure_de_supported
+drift is positive when a model beats its baseline	w3_prv3_registry_profiles_test::drift_is_positive_when_a_model_beats_its_baseline
+confidence rises with more observations	w3_prv3_registry_profiles_test::confidence_rises_with_more_observations
+getAllSnapshots covers both provider- and model-level keys	w3_prv3_registry_profiles_test::get_all_snapshots_covers_both_provider_and_model_level_keys
+ignores malformed outcomes without a provider	w3_prv3_registry_profiles_test::ignores_malformed_outcomes_without_a_provider
+round-trips accumulators through the persistence boundary	w3_prv3_registry_profiles_test::round_trips_accumulators_through_the_persistence_boundary
+prior weight is the documented constant	w3_prv3_registry_profiles_test::prior_weight_is_the_documented_constant
+restores observationCount after a restart, alongside the scores it explains	w3_prv3_registry_profiles_test::restores_observation_count_after_a_restart_alongside_the_scores_it_explains
+rows written before the count existed still load (count reads as 0, not NaN)	w3_prv3_registry_profiles_test::rows_written_before_the_count_existed_still_load_count_reads_as_0_not_nan
+keeps nothing under a chain name, neither a new outcome nor a persisted row	w3_prv3_registry_profiles_test::keeps_nothing_under_a_chain_name_neither_a_new_outcome_nor_a_persisted_row
+does not score a seat by what its shell review said of a command	w3_prv3_registry_profiles_test::does_not_score_a_seat_by_what_its_shell_review_said_of_a_command
+
+# src/agents/providers/provider-call-log.test.ts
+writes one 'Provider call' line with who answered, how long, and what it cost	w3_prv3_registry_log_test::writes_one_provider_call_line_with_who_answered_how_long_and_what_it_cost
+carries the cached part of the input, so a run can say what its prefix-cache hit rate was	w3_prv3_registry_log_test::carries_the_cached_part_of_the_input_so_a_run_can_say_what_its_prefix_cache_hit_rate_was
+writes a cache share that came as 0, and which provider field it came in	w3_prv3_registry_log_test::writes_a_cache_share_that_came_as_0_and_which_provider_field_it_came_in
+says nothing about the cache when the provider reported nothing — absence is not zero	w3_prv3_registry_log_test::says_nothing_about_the_cache_when_the_provider_reported_nothing_absence_is_not_zero
+writes 'Provider call failed' with the error when the call threw	w3_prv3_registry_log_test::writes_provider_call_failed_with_the_error_when_the_call_threw
+is the serialized size of the tool schemas the request carries, 0 when there are none	w3_prv3_registry_log_test::is_the_serialized_size_of_the_tool_schemas_the_request_carries_0_when_there_are_none
+names a thrown cancel-reason object instead of printing [object Object]	w3_prv3_registry_log_test::names_a_thrown_cancel_reason_object_instead_of_printing_object_object
+keeps a median of recent answered TURN durations for the node budget (failures and other labels do not count)	w3_prv3_registry_log_test::keeps_a_median_of_recent_answered_turn_durations_for_the_node_budget_failures_and_other_labels_do_not_count
+
+# src/agents/providers/conversation-chars.test.ts
+sums the history and names the largest single message	w3_prv3_registry_log_test::sums_the_history_and_names_the_largest_single_message
+measures a structured content block without pretending it is empty	w3_prv3_registry_log_test::measures_a_structured_content_block_without_pretending_it_is_empty
+answers zero for an empty or absent conversation	w3_prv3_registry_log_test::answers_zero_for_an_empty_or_absent_conversation
+does not throw on content that cannot be serialised	w3_prv3_registry_log_test::does_not_throw_on_content_that_cannot_be_serialised	partial: a value cannot hold itself; a deeply nested one stands for it
+names the turn context apart from the system prompt and the stored history	w3_prv3_registry_log_test::names_the_turn_context_apart_from_the_system_prompt_and_the_stored_history
+
+# src/agents/providers/selection/model-pins.test.ts
+is what a provider built for another model on the seat sends	w3_prv3_registry_test::is_what_a_provider_built_for_another_model_on_the_seat_sends
+is what the seat sends when a chain falls back to it	w3_prv3_registry_test::is_what_the_seat_sends_when_a_chain_falls_back_to_it
+is what the manager says the seat runs	left: provider-manager.ts, a later unit
+keeps a request for one of a seat's pins, and leaves other seats alone	w3_prv3_registry_test::keeps_a_request_for_one_of_a_seat_s_pins_and_leaves_other_seats_alone
+
+# src/agents/providers/selection/seat-price.test.ts
+a gateway seat takes its own feed provider's row, a direct seat the maker's	w3_prv3_registry_price_test::a_gateway_seat_takes_its_own_feed_provider_s_row_a_direct_seat_the_maker_s	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+an OpenCode seat on the Go endpoint takes the opencode-go row	w3_prv3_registry_price_test::an_opencode_seat_on_the_go_endpoint_takes_the_opencode_go_row	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+a provider built without a base URL does not move a Go seat back to Zen	w3_prv3_registry_price_test::a_provider_built_without_a_base_url_does_not_move_a_go_seat_back_to_zen	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+with no row for the gateway the price is unknown, not the maker's	w3_prv3_registry_price_test::with_no_row_for_the_gateway_the_price_is_unknown_not_the_maker_s	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+a seat the feed spells differently still finds its rows	w3_prv3_registry_price_test::a_seat_the_feed_spells_differently_still_finds_its_rows	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+a free id is free on any seat, and a declared model no feed lists keeps its hand-written price	w3_prv3_registry_price_test::a_free_id_is_free_on_any_seat_and_a_declared_model_no_feed_lists_keeps_its_hand_written_price	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+the lookup goes with the service	w3_prv3_registry_price_test::the_lookup_goes_with_the_service	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+a flat-fee account costs nothing whatever its model lists at, under its label too	w3_prv3_registry_price_test::a_flat_fee_account_costs_nothing_whatever_its_model_lists_at_under_its_label_too	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+
+# src/tests/unit/live-verify-providers.test.ts
+without OPENCODE_API_KEY reports NOT RUN with a warning, exits 0, and never says pass	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+passes only when all three checks passed	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+fails the job when a configured check failed, and names it	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+never exits 0 when a secret was set and a check did not run	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+redacts a thrown provider error that contains the key before it is stored or printed	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+redacts a key that surfaces while the provider is being built	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+removes the value raw and URL-encoded, and any authorization header or key parameter	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+filters every write to the process streams, strings and buffers alike	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+covers OpenCode only, with the variable names .env.example documents, and never an Anthropic key	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+runs on the cheapest OpenCode model the project's catalog prices, sent bare	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+honours OPENCODE_DEFAULT_MODEL, and falls back to the preset default without a priced model	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+targets OpenCode Zen by default and refuses to send the key over plain http to a remote host	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+passes all three checks through the compiled OpenCode provider, with the cap and the key it was given	w3_prv3_registry_test::passes_all_three_checks_through_the_compiled_opencode_provider	partial: the three calls go to the opencode provider over a stand-in fetch; the script, its report and the tool-result turn are not ported
+fails with exit 1 when the endpoint rejects the key, and never prints the key it echoed	w3_prv3_registry_test::fails_with_exit_1_when_the_endpoint_rejects_the_key	partial: only that the provider's error carries the 401; exit code and redaction are the script's
+without the secret sends nothing, warns NOT RUN and exits 0	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
