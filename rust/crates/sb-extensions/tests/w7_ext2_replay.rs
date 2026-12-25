@@ -14,7 +14,7 @@ use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_extensions::skills::bundled::system_info::Machine;
 use sb_extensions::skills::bundled::{github_utils, system_info};
 use sb_js::json::Value;
-use sb_replay::{Case, Outcome, load_here, replay};
+use sb_replay::{Case, Outcome, load_here, replay, to_number};
 
 fn list(items: impl IntoIterator<Item = Value>) -> Value {
     Value::Array(items.into_iter().collect())
@@ -49,8 +49,21 @@ fn unordered(value: &Value) -> Value {
     Value::Object(out)
 }
 
+/// An input with the values JSON cannot hold in place of their `$js` marks.
+fn decoded(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => list(items.iter().map(decoded)),
+        Value::Object(o) => match o.get("$js").and_then(Value::as_str) {
+            Some(mark) if *mark == "undefined" => Value::Undefined,
+            Some(_) => Value::Number(to_number(value)),
+            None => Value::Object(o.iter().map(|(k, v)| (k.clone(), decoded(v))).collect()),
+        },
+        other => other.clone(),
+    }
+}
+
 fn run(case: &Case) -> Outcome {
-    let input = case.input.clone();
+    let input = decoded(&case.input);
     let op = case.op.clone();
     let out = sb_rt::run(async move {
         // Only the web tools' timers are a matter of the case: the others wait for processes and

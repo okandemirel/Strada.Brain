@@ -6,11 +6,11 @@
 
 | Original | lines | Port (rust/crates/sb-extensions) | lines |
 | --- | ---: | --- | ---: |
-| src/skills/bundled/file-utils/index.ts | 310 | src/skills/bundled/file_utils.rs | 419 |
-| src/skills/bundled/github-utils/index.ts | 210 | src/skills/bundled/github_utils.rs | 376 |
+| src/skills/bundled/file-utils/index.ts | 310 | src/skills/bundled/file_utils.rs | 432 |
+| src/skills/bundled/github-utils/index.ts | 210 | src/skills/bundled/github_utils.rs | 380 |
 | src/skills/bundled/hello-world/index.ts | 32 | src/skills/bundled/hello_world.rs | 39 |
 | src/skills/bundled/json-utils/index.ts | 365 | src/skills/bundled/json_utils.rs | 528 |
-| src/skills/bundled/system-info/index.ts | 152 | src/skills/bundled/system_info.rs, system_info/machine.rs | 219 + 244 |
+| src/skills/bundled/system-info/index.ts | 152 | src/skills/bundled/system_info.rs, system_info/machine.rs | 228 + 362 |
 | src/skills/bundled/unity-helpers/index.ts | 103 | src/skills/bundled/unity_helpers.rs | 141 |
 | src/skills/bundled/web-search/index.ts | 254 | src/skills/bundled/web_search.rs | 362 |
 | src/agents/tools/dynamic/create-skill.ts | 239 | src/agents/tools/dynamic/create_skill.rs | 365 |
@@ -32,6 +32,9 @@ Nothing: every function, tool, constant and branch of the listed files has a cou
   original. Test: crates/sb-js/tests/json_worded.rs.
 - sb-extensions: `async-trait` moved from dev-dependencies to dependencies; `pub mod agents;` in
   lib.rs; `pub mod bundled;` in skills/mod.rs.
+
+- After the independent check: sb-js `inspect_js`; sb-proc `host::refused_argument`; sb-log
+  `node_fs::make_dirs_async`, moved there from sb-workspace, which calls it.
 
 ## Collaborators passed in
 
@@ -82,6 +85,8 @@ undici, fetch and DNS; no network), inputs.ts (seeded inputs), record.ts. Node 2
 - heldout.json: 1620 cases of another seed (SB_SEED=20261225), recorded after the port was written,
   all equal.
 
+- checker.json: 2075 cases of the independent check (checker.ts), written against the original.
+
 Compared: content, isError or what was thrown, the trace of network calls, the arguments of each
 run of the fake gh and df, the calls of onSkillCreated, and the files create_skill leaves. The
 blocks of file_line_search are compared sorted: their order is the order the file system lists.
@@ -89,6 +94,20 @@ Cases with a time limit run on virtual time.
 
 Found by replay and repaired: gh and df inherited the operating system's environment instead of
 process.env; the text of a JSON error lost a lone surrogate.
+
+Found by the independent check and repaired, each with a test that fails without it:
+
+- a refused regular expression and a refused gh argument quoted U+FFFD for a lone surrogate;
+- system_network listed interfaces whose names are numbers in the system's order;
+- create_skill worded a failed mkdir as the synchronous call does, and a path with a NUL in it
+  as an unknown system error;
+- SystemMachine: load averages and uptime come from /proc as they stand there; CPUs and memory
+  that cannot be read are an empty list and the kernel's own count, not errors; an
+  IPv4-compatible IPv6 address ends in its IPv4 part; the wording of a refused
+  networkInterfaces; on macOS free memory counts the speculative pages (type-checked only).
+
+A url with a lone surrogate reaches the transport with U+FFFD in its place, which is what undici
+makes of it before it sends; checker.ts leaves that input out.
 
 Every `it` of the seven test files is listed in ported-tests.txt (155 rows). One differs in its
 input: "handles null interface values gracefully" gives an interface an empty list, because
