@@ -177,7 +177,6 @@ fn never_reports_installed_when_the_dispatcher_did_not_reach_the_key_fetch_reads
 #[test]
 fn reports_a_proxy_value_no_installer_accepts_instead_of_throwing_and_installs_nothing() {
     on_real_timers(async {
-        let port = origin("direct");
         let vars = env(&[("HTTPS_PROXY", "http://[not-an-address")]);
         let setup = install_env_proxy_with(&vars, &NodeInstaller);
         assert!(matches!(setup, EnvProxySetup::Invalid { .. }), "{setup:?}");
@@ -185,8 +184,8 @@ fn reports_a_proxy_value_no_installer_accepts_instead_of_throwing_and_installs_n
             route_of(&setup).https_proxy.as_deref(),
             Some("http://[not-an-address")
         );
-        let got = fetched(&Client::global(), &format!("http://127.0.0.2:{port}/")).await;
-        assert_ne!(got.unwrap_or_default(), "via-proxy");
+        // Nothing went in: a name only a proxy could answer for is not answered.
+        assert!(text("http://upstream.example.test/ping").await.is_err());
     });
 }
 
