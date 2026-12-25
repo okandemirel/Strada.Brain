@@ -520,11 +520,12 @@ fn the_default_prompt_carries_no_verification_note() {
         Ok(())
     }));
     sprite(&p, &runner, NAMED);
-    let first = prompts.borrow()[0].to_ascii_lowercase();
+    let prompt = prompts.borrow()[0].clone();
     assert!(
-        first.contains("sun-bleached sandstone and indigo ink"),
-        "{first}"
+        prompt.contains("sun-bleached sandstone and indigo ink"),
+        "{prompt}"
     );
+    let first = prompt.to_ascii_lowercase();
     assert!(
         !first.contains("verif") && !first.contains("prefab"),
         "{first}"

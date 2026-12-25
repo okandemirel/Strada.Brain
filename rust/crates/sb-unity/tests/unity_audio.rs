@@ -71,7 +71,7 @@ fn a_music_loop_is_whole_bars_long() {
         seconds: 10.0,
         seed: 3.0,
     });
-    assert!((music.seconds - 10.0).abs() < 1e-5);
+    assert!((music.seconds - 10.0).abs() < 5e-6);
     assert_eq!(music.progression.len(), 4);
     assert!(peak(&music.samples) > 0.5);
 }

@@ -107,6 +107,10 @@ straight to the resolver (the `style.json` schema rejects such a colour).
 Real runs wait: no Unity editor, Unity account or local models here. The editor, the Unity CLI, the
 identity and package servers and the model runner are stood in.
 
+Not exercised: macOS, and two processes refreshing the account token at once. Compared by reading
+only: the await ticks of the tools that check paths (their file reads are real) and the 30-minute
+prerender timeout.
+
 ## macOS
 
 `tests/unity_prerender.rs` and `tests/unity_generator_auto.rs` run a `#!/bin/sh` stand-in or are unix
