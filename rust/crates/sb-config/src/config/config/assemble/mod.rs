@@ -15,7 +15,7 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
 use super::capacity::{explicit_int, provider_account_count};
-use super::loader::{ConfigError, Host, process_host};
+use super::loader::{ConfigError, Host, dotenv_check, process_host};
 use crate::config::campaign_settings::campaign_config_from;
 use crate::config::config_schema::config_schema;
 use crate::config::config_types::Config;
@@ -81,6 +81,7 @@ impl Fields {
 
 /// `validateConfig(raw)` in this process.
 pub fn validate_config(raw: &Value) -> Result<ValidationResult<Config>, ConfigError> {
+    dotenv_check()?;
     validate_config_with(raw, &process_host())
 }
 
