@@ -1598,11 +1598,9 @@ fn pure(world: &Value, clock: f64) -> Value {
         ),
         (
             "matches",
-            Some(Value::Bool(matches_retrieval_filters(
-                &entry,
-                &filters,
-                Some(clock),
-            ))),
+            Some(Value::Bool(
+                matches_retrieval_filters(&entry, &filters, Some(clock)).unwrap(),
+            )),
         ),
         (
             "active",

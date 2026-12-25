@@ -117,7 +117,22 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
+fn write_chunk(mut stream: &TcpStream, piece: &[u8]) -> io::Result<()> {
+    // An empty chunk would be read as the end.
+    if piece.is_empty() {
+        return Ok(());
+    }
+    let mut chunk = format!("{:x}\r\n", piece.len()).into_bytes();
+    chunk.extend_from_slice(piece);
+    chunk.extend_from_slice(b"\r\n");
+    stream.write_all(&chunk)?;
+    stream.flush()
+}
+
 pub(super) fn write_reply(mut stream: &TcpStream, reply: &Reply) -> io::Result<()> {
+    if matches!(reply.body, Body::Nothing) {
+        return stream.shutdown(Shutdown::Write);
+    }
     let mut head = format!("HTTP/1.1 {} {}\r\n", reply.status, reason(reply.status));
     for (name, value) in &reply.headers {
         head.push_str(&format!("{name}: {value}\r\n"));
@@ -132,18 +147,23 @@ pub(super) fn write_reply(mut stream: &TcpStream, reply: &Reply) -> io::Result<(
         Body::Stream(pieces) | Body::Broken(pieces) => {
             head.push_str("transfer-encoding: chunked\r\n\r\n");
             stream.write_all(head.as_bytes())?;
-            // An empty chunk would be read as the end.
-            for piece in pieces.iter().filter(|p| !p.is_empty()) {
-                let mut chunk = format!("{:x}\r\n", piece.len()).into_bytes();
-                chunk.extend_from_slice(piece);
-                chunk.extend_from_slice(b"\r\n");
-                stream.write_all(&chunk)?;
-                stream.flush()?;
+            for piece in pieces {
+                write_chunk(stream, piece)?;
             }
             if matches!(reply.body, Body::Stream(_)) {
                 stream.write_all(b"0\r\n\r\n")?;
             }
         }
+        Body::Paced(pieces) => {
+            head.push_str("transfer-encoding: chunked\r\n\r\n");
+            stream.write_all(head.as_bytes())?;
+            for (silence, piece) in pieces {
+                std::thread::sleep(std::time::Duration::from_millis(*silence));
+                write_chunk(stream, piece)?;
+            }
+            stream.write_all(b"0\r\n\r\n")?;
+        }
+        Body::Nothing => {}
     }
     stream.flush()?;
     stream.shutdown(Shutdown::Write)

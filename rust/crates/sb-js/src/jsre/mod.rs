@@ -130,6 +130,13 @@ mod unicode_props;
 mod unicode_tables;
 mod vm;
 
+/// Ends the searches of the calling thread once `flag` is set, so that a thread matching a
+/// pattern that backtracks without end can be told to stop. A search ended this way fails, and
+/// its result means nothing; `None` takes the flag away.
+pub fn set_thread_interrupt(flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) {
+    vm::set_interrupt(flag);
+}
+
 use std::fmt;
 use std::sync::Arc;
 

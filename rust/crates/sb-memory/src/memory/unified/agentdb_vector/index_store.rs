@@ -7,18 +7,19 @@ use std::rc::Rc;
 use sb_contracts::memory::unified::unified_memory_interface::{
     UnifiedMemoryConfig, UnifiedMemoryEntry,
 };
-use sb_contracts::rag::types::{BaseChunk, ChunkBody, ChunkKind, ChunkOf, CodeFields, VectorEntry};
+use sb_contracts::rag::types::VectorEntry;
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_log::log;
+use sb_retrieval::rag::chunk_json::chunk_from_value;
 use sb_retrieval::rag::hnsw::hnsw_vector_store::{HnswVectorStore, create_hnsw_vector_store};
 use sb_rt::memory::unified::hnsw_write_mutex::HnswWriteMutex;
 use sb_rt::{start, yield_now};
 
-use super::{can_enter_index, embed_with_provenance, index_provenance};
+use super::{can_enter_index, embed_entry, index_provenance};
 use crate::memory::unified::agentdb_sqlite::{
-    AgentDbSqliteContext, EntryRef, load_entries_without_hnsw, persist_entry, thrown,
+    AgentDbSqliteContext, EntryRef, kept, load_entries_without_hnsw, persist_entry, thrown,
 };
 
 /// A hit of a search, as far as the memory reads it.
@@ -128,45 +129,60 @@ pub fn to_vector_entry(
     VectorEntry {
         id: id.to_owned(),
         vector: embedding,
-        chunk: ChunkOf {
-            base: BaseChunk {
-                id: id.to_owned(),
-                content: content.clone(),
-                content_hash: String::new(),
-                file_content_hash: None,
-                file_path: chat_id.unwrap_or("memory").to_owned(),
-                indexed_at: created_at,
-                embedding: None,
-                read_from: Object::new(),
-            },
-            body: ChunkBody::Code(CodeFields {
-                kind: ChunkKind::from("class"),
-                start_line: 0.0,
-                end_line: 0.0,
-                symbol: None,
-                parent_symbol: None,
-                namespace: None,
-                language: "typescript".to_owned(),
-                access_modifier: None,
-                type_parameters: None,
-            }),
-        },
+        chunk: chunk_from_value(&chunk_value(
+            id,
+            Value::String(content.clone()),
+            Value::from(chat_id.unwrap_or("memory")),
+            created_at,
+        )),
         added_at: created_at,
         access_count,
         last_accessed_at: None,
     }
 }
 
-/// [`to_vector_entry`] of an entry as it is now, with `embedding`.
+/// The chunk as the index's metadata file holds it, its members in this order.
+fn chunk_value(id: &str, content: Value, file_path: Value, created_at: f64) -> Value {
+    let mut chunk = Object::new();
+    chunk.insert("id", id);
+    chunk.insert("content", content);
+    chunk.insert("contentHash", "");
+    chunk.insert("filePath", file_path);
+    chunk.insert("indexedAt", Value::Number(created_at));
+    chunk.insert("kind", "class");
+    chunk.insert("startLine", Value::Number(0.0));
+    chunk.insert("endLine", Value::Number(0.0));
+    chunk.insert("language", "typescript");
+    Value::Object(chunk)
+}
+
+/// [`to_vector_entry`] of an entry as it is now, with `embedding`. The chunk takes a stored
+/// content or chat that is no text as it is.
 pub(crate) fn vector_entry_of(entry: &UnifiedMemoryEntry, embedding: Vec<f64>) -> VectorEntry {
-    to_vector_entry(
-        &entry.base.id,
-        &entry.base.content,
-        entry.base.chat_id.as_deref(),
+    let base = &entry.base;
+    let made = to_vector_entry(
+        &base.id,
+        &base.content,
+        base.chat_id.as_deref(),
         embedding,
-        entry.base.created_at,
-        entry.base.access_count,
-    )
+        base.created_at,
+        base.access_count,
+    );
+    let (content, chat) = (kept(entry, "content"), kept(entry, "chatId"));
+    if content.is_none() && chat.is_none() {
+        return made;
+    }
+    let chat = chat.cloned().unwrap_or_else(|| {
+        let chat = base.chat_id.as_deref();
+        Value::from(chat.unwrap_or("memory"))
+    });
+    let content = content
+        .cloned()
+        .unwrap_or_else(|| Value::String(base.content.clone()));
+    VectorEntry {
+        chunk: chunk_from_value(&chunk_value(&base.id, content, chat, base.created_at)),
+        ..made
+    }
 }
 
 /// The HNSW store configuration derived from the memory's.
@@ -460,8 +476,7 @@ async fn rebuild_one(
         return Ok(Rebuilt::Indexed);
     }
 
-    let content = entry.borrow().base.content.clone();
-    let embedded = start(embed_with_provenance(ctx.config().clone(), content)).await?;
+    let embedded = start(embed_entry(ctx.config().clone(), entry.clone())).await?;
     {
         let mut held = entry.borrow_mut();
         held.base.embedding = Some(embedded.embedding.clone());

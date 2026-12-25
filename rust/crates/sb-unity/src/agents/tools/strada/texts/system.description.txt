@@ -1,0 +1,1 @@
+Create a new ECS System for Strada.Core. Systems process entities with specific component queries. Supports SystemBase (standard), JobSystemBase (Burst-compiled), and BurstSystem (generic Burst with 1-4 component type args). Needs the components the system queries (query_components). Refuses a path that already exists: it never overwrites a file.

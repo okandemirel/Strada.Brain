@@ -1,7 +1,18 @@
-//! `campaign/types.ts`, the types this unit's files name. Types only; the unit that ports the
-//! file uses these declarations. What the producer wrote stays `JsString`.
+//! `campaign/types.ts`. The aggregate is in `model`, the planner's output in `plan_schema`, the
+//! build's evidence in `build_evidence` and the campaign id in `ids`; this module names all of
+//! them and declares the play-through's records. What the producer wrote stays `JsString`.
 
 use sb_js::JsString;
+
+pub use super::build_evidence::{
+    BuildArtifact, PhoneBuildOutcome, PhoneBuildRecord, PhonePlatform, PlayerBuildEvidence,
+};
+pub use super::ids::{generate_campaign_id, random_suffix};
+pub use super::model::*;
+pub use super::plan_schema::{
+    MilestoneLadder, MilestonePlan, PlannedLadder, milestone_ladder_schema, milestone_plan_schema,
+    parse_milestone_ladder,
+};
 
 /// The campaign's view of a unity_playthrough verdict (see playthrough-verdict.ts).
 #[derive(Clone, Debug, Default, PartialEq)]

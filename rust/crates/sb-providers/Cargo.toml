@@ -1,6 +1,6 @@
 [package]
 name = "sb-providers"
-description = "AI providers: credentials and wire leaves"
+description = "AI providers: credentials, wire leaves and vendor clients"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,9 +8,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-trait = "0.1"
 sb-config.workspace = true
 sb-contracts.workspace = true
 sb-js.workspace = true
+sb-net = { path = "../sb-net" }
+sb-security.workspace = true
 sb-log.workspace = true
 sb-proc = { path = "../sb-proc" }
 sb-rt.workspace = true
@@ -19,10 +22,10 @@ sb-values.workspace = true
 
 hashlink.workspace = true
 sha2.workspace = true
+getrandom.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-async-trait = "0.1"
 sb-replay.workspace = true
 
 [lints]

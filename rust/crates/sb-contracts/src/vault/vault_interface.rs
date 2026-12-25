@@ -199,6 +199,12 @@ pub trait IVault {
 
     async fn read_file(&self, path: &str) -> Result<String, AppError>;
 
+    /// `reindexFile?()`, which the interface does not declare and a vault may have.
+    fn reindex_file(&self, path: String) -> Option<LocalFuture<'static, Result<bool, AppError>>> {
+        let _ = path;
+        None
+    }
+
     /// `writeFile?()`.
     fn write_file<'a>(
         &'a self,

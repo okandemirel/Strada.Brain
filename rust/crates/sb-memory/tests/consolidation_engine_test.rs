@@ -1283,7 +1283,7 @@ fn found_by(owner: &SummaryOwnership, user: &str, chat: &str, project: &str) -> 
         }),
         ..RetrievalFilters::default()
     };
-    matches_retrieval_filters(&entry, &filters, None)
+    matches_retrieval_filters(&entry, &filters, None).unwrap()
 }
 
 #[test]

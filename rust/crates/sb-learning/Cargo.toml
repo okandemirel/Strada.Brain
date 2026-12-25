@@ -7,16 +7,28 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# What only tests need: a pinned clock and pinned random bytes.
+test-hooks = []
+
 [dependencies]
+getrandom.workspace = true
+sb-config.workspace = true
 sb-contracts.workspace = true
+sb-records = { path = "../sb-records" }
+sb-retrieval = { path = "../sb-retrieval" }
+sb-security.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true
 sb-rt.workspace = true
 sb-sqlite.workspace = true
 
+async-trait = "0.1"
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-learning = { path = ".", features = ["test-hooks"] }
+sb-records = { path = "../sb-records", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]

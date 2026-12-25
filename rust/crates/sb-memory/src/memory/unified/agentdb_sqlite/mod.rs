@@ -20,8 +20,8 @@ pub use row::{
     entry_from_row, entry_row,
 };
 pub(crate) use row::{
-    embedding_of, has_tier, importance_score, kept, numeric, provenance_of, restored_entry,
-    same_provenance, truthy,
+    average_score, embedding_of, has_tier, importance_score, kept, numeric, provenance_of,
+    restored_entry, same_provenance, truthy,
 };
 
 pub const MEMORY_SCHEMA_SQL: &str = include_str!("schema.sql");
