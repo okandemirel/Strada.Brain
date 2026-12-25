@@ -35,7 +35,7 @@ impl From<SearchResult> for Candidate {
 fn extract_query_terms(query: &str) -> Vec<String> {
     sb_js::to_lower_case(query)
         .split(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit()))
-        .filter(|t| t.len() >= 2)
+        .filter(|t| sb_js::len16(t) >= 2)
         .map(str::to_owned)
         .collect()
 }
