@@ -20,8 +20,16 @@ pub const SETUP_WRITE_PROXY_PATHS: [&str; 10] = [
 ];
 
 fixed!(SKILL_INSTALL, r"^\/api\/skills\/install$", "");
-fixed!(SKILL_TOGGLE, r"^\/api\/skills\/[^/]+\/(enable|disable)$", "");
-fixed!(AGENT_CONTROL, r"^\/api\/agents\/[^/]+\/(stop|start|budget)$", "");
+fixed!(
+    SKILL_TOGGLE,
+    r"^\/api\/skills\/[^/]+\/(enable|disable)$",
+    ""
+);
+fixed!(
+    AGENT_CONTROL,
+    r"^\/api\/agents\/[^/]+\/(stop|start|budget)$",
+    ""
+);
 
 /// One of [`owner_only_proxy_routes`].
 pub struct OwnerOnlyRoute {

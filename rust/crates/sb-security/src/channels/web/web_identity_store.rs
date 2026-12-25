@@ -488,11 +488,9 @@ impl WebIdentityStore {
         let expected: Vec<u8> = match row.get("token_hash") {
             // A blob, as `column` shows a `Buffer`.
             Some(Value::Object(buffer)) => match buffer.get("data") {
-                Some(Value::Array(bytes)) => bytes
-                    .iter()
-                    .filter_map(number)
-                    .map(|b| b as u8)
-                    .collect(),
+                Some(Value::Array(bytes)) => {
+                    bytes.iter().filter_map(number).map(|b| b as u8).collect()
+                }
                 _ => return Ok(false),
             },
             // Text of the digest's length reaches `timingSafeEqual`, which takes no string.

@@ -199,9 +199,7 @@ pub fn instance_identity_state() -> InstanceIdentityState {
     if let Err(code) = stat(&db_path) {
         if code == "ENOENT" || code == "ENOTDIR" {
             return InstanceIdentityState::None {
-                why: format!(
-                    "this instance has issued no web identity ({db_path} does not exist)"
-                ),
+                why: format!("this instance has issued no web identity ({db_path} does not exist)"),
             };
         }
         let why = format!("the identity database at {db_path} could not be examined ({code})");
@@ -274,7 +272,9 @@ fn verified_profile_id(
 pub enum InstanceAuthorization {
     Decision(AccessDecision),
     /// The identity state could not be read: the caller must answer 503 and deny.
-    Unavailable { why: String },
+    Unavailable {
+        why: String,
+    },
 }
 
 fn read_facts(
@@ -368,8 +368,12 @@ pub fn authorize_instance_request(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ViewerResolution {
     /// No `viewer`: the caller proved no identity.
-    Viewer { viewer: Option<String> },
-    Unavailable { why: String },
+    Viewer {
+        viewer: Option<String>,
+    },
+    Unavailable {
+        why: String,
+    },
 }
 
 /// The identity a read should be scoped to: derived from the verified pair and nothing else.
@@ -397,4 +401,3 @@ pub fn verified_request_identity(headers: Option<&IncomingHttpHeaders>) -> Viewe
 
 /// The same resolution, under the name the project-history routes use for it.
 pub use verified_request_identity as verified_request_viewer;
-

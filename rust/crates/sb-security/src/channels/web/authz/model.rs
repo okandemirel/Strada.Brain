@@ -265,7 +265,9 @@ pub fn decide_instance_access(req: &AccessRequest<'_>) -> AccessDecision {
         };
         return decide(
             AccessCode::DenyUnidentified,
-            format!("{who} may not {verb}{what}: {why}, so it cannot be attributed to {owner_name}"),
+            format!(
+                "{who} may not {verb}{what}: {why}, so it cannot be attributed to {owner_name}"
+            ),
         );
     }
 
@@ -309,7 +311,10 @@ pub fn decide_instance_access(req: &AccessRequest<'_>) -> AccessDecision {
         actor.is_some() && actor.as_deref() == resource
     };
     if own(&req.actor.profile_id, resource_profile) || own(&req.actor.chat_id, resource_chat) {
-        return decide(AccessCode::AllowSelf, format!("{who} may {verb}{what}: its own"));
+        return decide(
+            AccessCode::AllowSelf,
+            format!("{who} may {verb}{what}: its own"),
+        );
     }
     if req.actor.profile_id.is_none() && anonymous_fallback_available(req.instance) {
         return no_identity_to_separate();

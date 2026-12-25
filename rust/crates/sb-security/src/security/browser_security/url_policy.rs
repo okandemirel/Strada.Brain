@@ -89,7 +89,9 @@ fn is_private_ip(host: &str) -> bool {
 
 /// `new RegExp(pattern, "i").test(url)`; `None` is what the original catches.
 fn matches(pattern: &str, url: &str) -> Option<bool> {
-    Regex::new(pattern, "i").and_then(|mut re| re.test(url)).ok()
+    Regex::new(pattern, "i")
+        .and_then(|mut re| re.test(url))
+        .ok()
 }
 
 /// `validateUrlWithConfig`; the error is `getLogger()` with no logger made.

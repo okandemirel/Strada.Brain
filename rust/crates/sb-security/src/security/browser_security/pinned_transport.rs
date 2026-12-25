@@ -73,7 +73,9 @@ impl PinnedLookup {
             Err(error)
         };
         if sb_js::to_lower_case(hostname) != self.hostname {
-            return refuse(format!("Refusing to connect to unvetted host \"{hostname}\""));
+            return refuse(format!(
+                "Refusing to connect to unvetted host \"{hostname}\""
+            ));
         }
         let family = options.family.filter(|family| matches!(family, 4 | 6));
         let candidates: Vec<ResolvedAddress> = self

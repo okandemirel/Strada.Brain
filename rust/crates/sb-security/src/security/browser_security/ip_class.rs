@@ -8,25 +8,24 @@ fn parse_ipv4_part(part: &str) -> Option<f64> {
     if part.is_empty() {
         return None;
     }
-    let (radix, digits) = if let Some(rest) =
-        part.strip_prefix("0x").or_else(|| part.strip_prefix("0X"))
-    {
-        if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return None;
-        }
-        (16, rest)
-    } else if part.len() > 1 && part.starts_with('0') {
-        let rest = part.strip_prefix('0')?;
-        if rest.is_empty() || !rest.bytes().all(|b| (b'0'..=b'7').contains(&b)) {
-            return None;
-        }
-        (8, rest)
-    } else {
-        if !part.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        (10, part)
-    };
+    let (radix, digits) =
+        if let Some(rest) = part.strip_prefix("0x").or_else(|| part.strip_prefix("0X")) {
+            if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            (16, rest)
+        } else if part.len() > 1 && part.starts_with('0') {
+            let rest = part.strip_prefix('0')?;
+            if rest.is_empty() || !rest.bytes().all(|b| (b'0'..=b'7').contains(&b)) {
+                return None;
+            }
+            (8, rest)
+        } else {
+            if !part.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            (10, part)
+        };
     Some(parse_int(digits, radix)).filter(|v| v.is_finite())
 }
 

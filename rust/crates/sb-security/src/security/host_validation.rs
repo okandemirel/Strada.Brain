@@ -3,8 +3,8 @@
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 use sb_js::json::{self, Object, Value};
-use sb_js::whatwg_url::parse_url;
 use sb_js::to_lower_case;
+use sb_js::whatwg_url::parse_url;
 
 use crate::re::{fixed, units};
 
