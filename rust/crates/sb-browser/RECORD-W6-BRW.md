@@ -20,8 +20,11 @@
 | `tool` | the class, `execute`, `executeAction` |
 | `host`, `js_value` | what the tool takes from Playwright, and a value of `page.evaluate` |
 
-`src/playwright/` is the adapter over `playwright-rs` 0.22.0. It sends the protocol messages the
-JS client sends, and names errors as that client does.
+`src/playwright/` is the client side of Playwright's protocol, as `playwright-core` 1.60.0 has it in
+`coreBundle.js`: `connection` (messages, objects, errors), `state` (events), `objects` (the calls
+and their waiters), `routes`, `stream` (a download), `protocol` (values), `driver` (the process and
+its pipes). `playwright-rs` 0.22.0 only finds and starts the driver. The messages are read on the
+runtime's thread, one a turn, as the original gets them in its own process.
 
 ## Left out
 
@@ -49,7 +52,7 @@ writes in separate branches are one call in the port where one code selects the 
 | `readBounded` (868) | 3 | `read_bounded` 3 |
 | `readForDelivery` (935) | 9 | `read_for_delivery` 8: the `cleanup` of the failure path is the spool's `Drop` |
 | `cleanup` (952) | 2 (`close`, `rm`) | none: `Drop`, synchronous |
-| `fulfillCredentialedSubresource` (1104) | 8 | 8: six in its block, the spool's end a ready value, `finish` |
+| `fulfillCredentialedSubresource` (1104) | 8 | 8: six in its block, the spool's end one microtask, `finish` |
 | its `hopHeaders`, `onSetCookie` | 1, 1 | 1, 1 |
 | `fulfillDocumentUnderPolicy` (1226) | 8 | 8 |
 | its `hopHeaders`, `onSetCookie`, `buildDocument` | 1, 1, 1 | 1, 1, 1 |
@@ -79,14 +82,15 @@ writes in separate branches are one call in the port where one code selects the 
 
 ## Where the port differs, and why it cannot do otherwise
 
-- The driver is 1.65.2, which `playwright-rs` 0.22.0 pins; the original runs `playwright` 1.60.0.
-  Seen in the live differential: the call log quotes a selector `locator("#x")` for `locator('#x')`,
-  and a thrown error of `evaluate` names other lines of the driver's own script.
-- A lone surrogate in a value from the page arrives as U+FFFD: the library's JSON reader. A lone
-  surrogate in a script goes out as U+FFFD.
-- A spooled download is removed by `Drop`, not by two awaited calls.
-- `playwright-rs` types the viewport as two `u32`.
-- The driver's two pumps run through `sb_rt::start`; the library itself spawns on tokio inside.
+- The driver is 1.65.2, which `playwright-rs` 0.22.0 pins; the original runs `playwright` 1.60.0. A
+  thrown error of `evaluate` names other lines of the driver's own script. That driver announces a
+  popup after its first navigation, the older one before: `state` keeps those navigations until the
+  popup is known, so that the recheck sees them.
+- The driver is a process. When it goes, every call in progress fails as on a closed browser and the
+  next launch starts another; the original runs it in its own process.
+- A spooled download is removed by `Drop`, not by two awaited calls. File access is synchronous, so
+  a call that touches files can overtake another session's call that the original would let by.
+- A path is UTF-8: a lone surrogate in `downloadPath` becomes U+FFFD in the result's text too.
 
 ## Proof
 
@@ -96,8 +100,18 @@ writes in separate branches are one call in the port where one code selects the 
   the files left.
 - `heldout.json`: 117 more from another seed, drawn after the port was written; four more seeds
   were replayed once and not kept.
-- `live.json`: 74 tool inputs against a local page server and a real Chromium (`live.ts`, recorded
-  with the original; `tests/live.rs`). `live.ts` runs without `record.mjs`, whose fence refuses the
+- `timed.json`: 113 scenarios of overlapping calls, held calls and time-outs, idle sessions, the kept
+  document's age, the rate limit, the environment, odd input and drawn mixtures (`timed.ts`, on the
+  clock of `clock.ts`). Six more seeds of 80 drawn ones were replayed once and not kept. With a
+  counter of microtasks between two calls of the trace, every distance that no file access crosses
+  was equal to the original's.
+- `pure.json`: 920 drawn inputs to the functions that need no browser (`pure.ts`, `pure_tests.rs`);
+  276,000 more from three other seeds were equal.
+- `src/playwright/tests.rs`: the client against a scripted driver.
+- `live.json`: 159 steps against a local page server and a real Chromium (`live.ts`, recorded
+  with the original; `tests/live.rs`): popups, frames, workers, sockets, dialogs, redirects,
+  downloads, pages that close, calls of several sessions at once. A second test there starts the
+  real driver, kills it, and looks for processes left. `live.ts` runs without `record.mjs`, whose fence refuses the
   local server and the browser.
 - `ported-tests.txt`: the cases of the two test files.
 
