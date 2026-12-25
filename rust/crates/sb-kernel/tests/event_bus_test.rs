@@ -240,7 +240,12 @@ fn guarded_sleep_emits_the_heartbeat_before_the_timer_fires() {
         ));
         assert_eq!(bus.head_seq(), prior + 1.0);
         let log = bus.log();
-        assert_eq!(log[log.len() - 1].body.event_type(), "heartbeat");
+        assert!(matches!(
+            log[log.len() - 1].body,
+            EmittableEvent::Heartbeat {
+                source: HeartbeatSource::LoopYield
+            }
+        ));
         clock.advance(5000.0);
         asleep.await;
     });

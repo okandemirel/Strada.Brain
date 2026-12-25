@@ -5,7 +5,7 @@ mod common;
 
 use std::rc::Rc;
 
-use common::{close, vin};
+use common::vin;
 use sb_kernel::agent_core::control::*;
 use sb_kernel::agents::iteration_health_tracker::*;
 
@@ -92,7 +92,7 @@ fn mixed_3_successes_then_5_fails_the_ledger_asks_and_does_not_abort() {
         ledger.record_failure("p", false);
         last = ledger.verdict(&vin()).decision();
     }
-    close(tracker.get_failure_rate(), 5.0 / 8.0);
+    assert_eq!(tracker.get_failure_rate(), 5.0 / 8.0);
     assert_eq!(tracker.get_consecutive_failures(), 5.0);
     assert_ne!(last, "stop");
     assert_eq!(last, "ask_user");
