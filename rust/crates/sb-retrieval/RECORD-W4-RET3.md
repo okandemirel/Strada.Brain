@@ -96,8 +96,18 @@ of a lower crate changed. New dependency of this crate: `notify`.
   original hands the text on.
 - `VaultInitState.error` is a `String` in sb-contracts: where the 200-unit cut splits a surrogate
   pair, the original keeps the half and here it becomes U+FFFD.
-- `Math.max(1, ...counts)` in the canvas throws a `RangeError` past about 120 thousand arguments;
-  here it does not.
+- At very large inputs (about 120 thousand groups) the canvas has no argument-count limit; the
+  original's limit comes from the JavaScript engine.
+- With native events, for a directory replaced by a link the original can also report files under
+  the link's path; the port does not.
+- A root deleted while another process still has it open can be reported again by the port.
+- A lone surrogate cannot be held in a `String` field: it becomes U+FFFD.
+
+## Not covered
+
+- macOS: nothing here was built or run there.
+- The repair for a directory whose watch is refused (`EACCES`) has no permanent test: it needs a
+  process without root's file rights. It was checked once by hand.
 
 ## Proof
 
@@ -136,4 +146,12 @@ assertion, and `discovery.test.ts` calls `scan_indexable_files(..).files`.
 
 Test-only hooks (feature `test-hooks`): a fixed home folder for redaction, a fixed `realpath`
 answer, the watcher's poll variable, a refused watch, and the watcher's private dirty set, drain
-schedule and watched tree.
+schedule and watched tree. One short-name case is adapted: it writes the file before the lookup,
+because it uses the real file system where the original mocks it.
+
+## Gates, on the tree merged with origin/feat/rust-port
+
+- `cargo fmt --all --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo test --workspace` (Node 26.15.0 on PATH): 3771 passed, 0 failed, 4 ignored.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
