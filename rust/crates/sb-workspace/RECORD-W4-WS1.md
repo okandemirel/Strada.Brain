@@ -127,7 +127,7 @@ awaits the command's own future.
   reports no deletion" (kept lease) and "a crashed run's lease that the next start salvages is in
   code_search as soon as the salvage is over" (lease code index).
 
-Gates on Linux, after the last change: `cargo fmt --all --check`,
+Gates on Linux, with `origin/feat/rust-port` merged in: `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass;
 `npx vitest run src/tests/provider-key-literals.test.ts` passes (3 tests).
 
@@ -138,3 +138,5 @@ Gates on Linux, after the last change: `cargo fmt --all --check`,
 - Two inputs that only a hand-edited seed file holds are not matched: a submodule's baseline is
   looked up among the file's own entries only, and reaches git as its text whatever its type.
 - Half a surrogate pair at the end of git's words in a submodule replay note (see above).
+
+- End: Fri Dec 25 11:27:57 UTC 2026
