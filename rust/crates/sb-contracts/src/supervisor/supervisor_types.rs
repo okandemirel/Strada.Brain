@@ -10,7 +10,7 @@ use crate::agent_core::control::budget::{Budget, ChildBudget};
 use crate::agents::providers::billed_call::ServedUsageSink;
 use crate::agents::providers::provider_core_interface::ToolResult;
 use crate::agents::supervisor::supervisor_types::WorkerExecutionEnvelope;
-use crate::goals_types::GoalTree;
+use crate::goals::types::GoalTree;
 use crate::str_union::str_union;
 use crate::{AppError, LocalFuture};
 
