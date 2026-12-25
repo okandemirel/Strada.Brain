@@ -5,7 +5,7 @@
 
 | Original (`src/agents/...`) | lines | Port | lines |
 |---|---|---|---|
-| providers/provider-registry.ts | 406 | providers/provider_registry.rs | 451 |
+| providers/provider-registry.ts | 406 | providers/provider_registry.rs | 459 |
 | providers/provider-identity.ts | 124 | providers/provider_identity.rs | 104 |
 | providers/provider-health.ts | 869 | providers/provider_health/ (mod, policy, state_machine, queries, store, seat_identity, events, thinking_suppression, error_classification) | 1204 |
 | providers/fallback-chain.ts | 1079 | providers/fallback_chain/ (mod, classify, attempt, probe, failover, report) | 1682 |
@@ -58,7 +58,7 @@ Lower crates:
 - sb-budget `tests/billed_call_tripwire_test.rs`: the allowlist gains `fallback_chain/attempt.rs`
   with 3 calls, as the original's lists `fallback-chain.ts` with 3.
 
-Earlier units' files in sb-providers: `Cargo.toml` (sb-budget, the `test-hooks` feature),
+Earlier units' files in sb-providers: `Cargo.toml` (sb-budget),
 `claude/sdk.rs` (sets `ApiStatus`), `openai/mod.rs` (`set_disable_thinking`), `claude/mod.rs`
 (the capability cell, `build_request` returns a `Result`, `output_config` only when
 `structured_output` is true), `selection/model_shape.rs` (`make_live`, `Live` are crate-visible).
@@ -96,6 +96,11 @@ function of the unit is synchronous in both.
 - A health file with a status outside the known names reads as `degraded` from `get_status`,
   which returns an enum.
 - A logger failure inside the chain is ignored.
+- A log call whose extra fields reuse the name of an earlier field (`model`, say) places it
+  differently. No caller here does.
+- A seat named `constructor` with a base URL and a key: the original's class table yields the
+  built-in `Object`, so it returns a boxed string that is no provider. The port builds the
+  generic OpenAI-compatible provider. (`__proto__` throws the same `TypeError` in both.)
 - `describe_cooling_chain` returns a Rust string (it becomes an error message), so a cut in the
   middle of a surrogate pair gives U+FFFD where the original keeps half the pair.
 - Entries, profiles and snapshots are handed out as copies, where the original hands out the
