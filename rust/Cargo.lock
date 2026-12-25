@@ -1099,6 +1099,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-budget"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-sqlite",
+ "sb-values",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-config"
 version = "0.1.0"
 dependencies = [

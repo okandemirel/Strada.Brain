@@ -1,0 +1,27 @@
+[package]
+name = "sb-budget"
+description = "Budgets and billing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-rt.workspace = true
+sb-values.workspace = true
+
+getrandom.workspace = true
+hashlink.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+sb-replay.workspace = true
+sb-sqlite.workspace = true
+
+[lints]
+workspace = true
