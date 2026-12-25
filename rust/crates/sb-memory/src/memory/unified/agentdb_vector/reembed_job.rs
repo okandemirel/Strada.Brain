@@ -11,6 +11,7 @@ use sb_js::json::{Object, Value};
 use sb_log::{MetaValue, log};
 use sb_rt::{sleep, start};
 
+use super::embedder::{refusal_passes, refused_content};
 use super::index_store::{AgentDbVectorContext, MemoryVectorStore, vector_entry_of};
 use super::{ReEmbedReason, needs_re_embedding, provider_provenance};
 use crate::memory::unified::agentdb_sqlite::{
@@ -134,6 +135,11 @@ fn id_of(row: &InFlightRow) -> String {
     row.entry.borrow().base.id.clone()
 }
 
+/// What the provider throws for the row, when its content is no text.
+fn refused(row: &InFlightRow) -> Option<AppError> {
+    kept(&row.entry.borrow(), "content").map(refused_content)
+}
+
 async fn embed_one_by_one(
     ctx: Rc<dyn AgentDbVectorContext>,
     chunk: Vec<InFlightRow>,
@@ -143,7 +149,14 @@ async fn embed_one_by_one(
     let single = ctx.config().embedding_provider.clone();
     for row in chunk {
         let Some(single) = &single else { break };
-        match start(single(row.content.clone())).await {
+        let embedding = match refused(&row) {
+            Some(error) => {
+                refusal_passes().await;
+                Err(error)
+            }
+            None => start(single(row.content.clone())).await,
+        };
+        match embedding {
             Ok(embedding) => embedded.push(Embedded { row, embedding }),
             Err(error) => {
                 failed += 1.0;
@@ -172,7 +185,14 @@ async fn embed_rows(
         let chunk = chunk.to_vec();
         if let Some(batch) = &batch {
             let texts = chunk.iter().map(|row| row.content.clone()).collect();
-            let vectors = start(batch(texts)).await.and_then(|vectors| {
+            let answered = match chunk.iter().find_map(refused) {
+                Some(error) => {
+                    refusal_passes().await;
+                    Err(error)
+                }
+                None => start(batch(texts)).await,
+            };
+            let vectors = answered.and_then(|vectors| {
                 if vectors.len() == chunk.len() {
                     Ok(vectors)
                 } else {

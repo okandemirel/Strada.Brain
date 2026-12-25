@@ -1703,8 +1703,10 @@ dependencies = [
 name = "sb-memory"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "getrandom 0.3.4",
  "libm",
+ "sb-budget",
  "sb-contracts",
  "sb-js",
  "sb-log",
@@ -1712,6 +1714,7 @@ dependencies = [
  "sb-replay",
  "sb-retrieval",
  "sb-rt",
+ "sb-security",
  "sb-sqlite",
  "thiserror",
 ]
