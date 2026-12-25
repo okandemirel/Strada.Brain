@@ -472,14 +472,18 @@ impl LearningSink for LearningPipeline {
         &self,
         params: LearningSinkObserveCorrectionParams,
     ) -> std::result::Result<(), AppError> {
-        let observed = self.observe_correction(CorrectionObservation {
-            session_id: params.session_id,
-            tool_name: params.tool_name,
-            original_input: params.original_input,
-            original_output: JsString::from(params.original_output.as_str()),
-            correction: JsString::from(params.correction.as_str()),
-        });
-        Ok(call(observed).await?)
+        let observed = LearningPipeline::observe_correction(
+            self,
+            CorrectionObservation {
+                session_id: params.session_id,
+                tool_name: params.tool_name,
+                original_input: params.original_input,
+                original_output: JsString::from(params.original_output.as_str()),
+                correction: JsString::from(params.correction.as_str()),
+            },
+        );
+        // The inherent method is the async function: awaiting it here adds no tick.
+        Ok(observed.await?)
     }
 
     fn record_trajectory(
