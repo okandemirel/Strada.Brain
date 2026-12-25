@@ -248,18 +248,12 @@ fn on_error(attempt: &Rc<RefCell<Attempt>>, message: &str) {
     result.settle(CodexLoginStart {
         started: false,
         url: None,
-        error: Some(message.into_js()),
+        error: Some(js(message)),
     });
 }
 
-trait IntoJs {
-    fn into_js(&self) -> JsString;
-}
-
-impl IntoJs for str {
-    fn into_js(&self) -> JsString {
-        JsString::from_units(units(self))
-    }
+fn js(text: &str) -> JsString {
+    JsString::from_units(units(text))
 }
 
 fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i32>) {
@@ -276,12 +270,10 @@ fn on_exit(attempt: &Rc<RefCell<Attempt>>, code: Option<i32>) {
             Some(code) if !a.settled && a.url.is_none() && code != 0 => {
                 let said = trim_units(a.output.units());
                 let error = if said.is_empty() {
-                    format!(
+                    js(&format!(
                         "codex login exited with code {}",
                         number::number_to_string(f64::from(code))
-                    )
-                    .as_str()
-                    .into_js()
+                    ))
                 } else {
                     let from = said.len().saturating_sub(500);
                     JsString::from_units(said.get(from..).unwrap_or_default().to_vec())
@@ -313,7 +305,7 @@ fn not_started(error: &str) -> Task<CodexLoginStart> {
     resolved(CodexLoginStart {
         started: false,
         url: None,
-        error: Some(error.into_js()),
+        error: Some(js(error)),
     })
 }
 
