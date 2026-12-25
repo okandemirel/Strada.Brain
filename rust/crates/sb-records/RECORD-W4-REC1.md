@@ -61,8 +61,9 @@ the port was written replayed equal (`SB_REC1_FIXTURES` points a test run at the
 ## Tests of the original
 
 `rust/fixtures/sb-records/W4-REC1/ported-tests.txt` lists every case with its counterpart or why it
-is left: five exercise only left-out code, one only the approval queue's own guard (W9), two read
-the source text of `src/core/bootstrap.ts`.
+is left: one exercises only the approval queue's own guard (W9), two read the source text of
+`src/core/bootstrap.ts`. No case goes with left-out code: the five candidates that call a left-out
+method also reach live code and are re-pointed (`daemon_storage_left_out_test.rs`).
 
 Where a counterpart differs in form:
 
