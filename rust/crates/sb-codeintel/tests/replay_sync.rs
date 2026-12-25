@@ -39,7 +39,7 @@ fn mask(line: &str, root: &str) -> String {
     )
 }
 
-#[allow(unsafe_code)]
+#[allow(unsafe_code, clippy::disallowed_methods)]
 fn set_env(name: &str, value: Option<&str>) {
     // SAFETY: one test in this binary, and no other thread reads the environment here.
     unsafe {

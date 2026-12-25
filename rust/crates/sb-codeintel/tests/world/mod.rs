@@ -42,7 +42,7 @@ pub fn fake_git() -> TempDir {
         std::env::var("PATH").unwrap_or_default()
     );
     // SAFETY: the callers are test binaries with one test, before any other thread.
-    #[allow(unsafe_code)]
+    #[allow(unsafe_code, clippy::disallowed_methods)]
     unsafe {
         std::env::set_var("PATH", path);
     }

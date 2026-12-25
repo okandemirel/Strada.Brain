@@ -77,9 +77,9 @@ fn snapshot(v: &Value) -> FrameworkApiSnapshot {
 /// `JSON.stringify(report, null, 2)` with the time of the run masked.
 fn masked_json(report: &Value) -> Value {
     let out = json::stringify_pretty(report, "  ").unwrap();
-    let start = out.find("\"validatedAt\": \"").unwrap() + "\"validatedAt\": \"".len();
-    let end = start + out[start..].find('"').unwrap();
-    Value::from(format!("{}$NOW{}", &out[..start], &out[end..]).as_str())
+    let (head, rest) = out.split_once("\"validatedAt\": \"").unwrap();
+    let (_, tail) = rest.split_once('"').unwrap();
+    Value::from(format!("{head}\"validatedAt\": \"$NOW\"{tail}").as_str())
 }
 
 fn drift_case(op: &str, input: &Value) -> Outcome {
@@ -336,14 +336,16 @@ impl World {
 
 /// The `extractedAt` of a stored JSON that the run stamped, as the recorder masks it.
 fn mask_stamps(text: &str) -> String {
-    let key = "\"extractedAt\":";
-    let Some(at) = text.find(key).map(|i| i + key.len()) else {
+    let Some((head, rest)) = text.split_once("\"extractedAt\":") else {
         return text.to_owned();
     };
-    let digits = text[at..].chars().take_while(char::is_ascii_digit).count();
-    let value: f64 = text[at..at + digits].parse().unwrap_or(0.0);
+    let tail = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+    let value: f64 = rest
+        .strip_suffix(tail)
+        .and_then(|digits| digits.parse().ok())
+        .unwrap_or(0.0);
     if value > 1.5e12 {
-        format!("{}\"$NOW\"{}", &text[..at], &text[at + digits..])
+        format!("{head}\"extractedAt\":\"$NOW\"{tail}")
     } else {
         text.to_owned()
     }
@@ -406,7 +408,7 @@ fn the_framework_replays() {
         std::env::var("PATH").unwrap_or_default()
     );
     // SAFETY: this test binary has one test, and nothing else reads the environment yet.
-    #[allow(unsafe_code)]
+    #[allow(unsafe_code, clippy::disallowed_methods)]
     unsafe {
         std::env::set_var("PATH", path);
     }

@@ -93,7 +93,7 @@ fn run_world(input: &Value) -> Value {
     write_tree(&root, input.get("files").unwrap());
     std::fs::create_dir_all(format!("{root}/project")).unwrap();
     // SAFETY: one test in this binary, and no other thread reads the environment here.
-    #[allow(unsafe_code)]
+    #[allow(unsafe_code, clippy::disallowed_methods)]
     unsafe {
         std::env::set_var("FAKE_GIT_REPOS", format!("{root}/repos"));
     }
