@@ -812,7 +812,7 @@ fn recorded_vault_scenarios_replay() {
         },
         PathBuf::from,
     );
-    let cases = sb_replay::load(&fixture).unwrap();
+    let cases = sb_replay::load_here(&fixture).unwrap();
     assert!(!cases.is_empty());
     let only = std::env::var("SB_ONLY").unwrap_or_default();
     let mut failures = Vec::new();
