@@ -4,6 +4,8 @@
 //! Every function that is `async` in the original is one here, and awaits where it does.
 
 mod disk;
+#[cfg(feature = "test-hooks")]
+pub mod hooks;
 mod lock;
 mod merge;
 mod view;
