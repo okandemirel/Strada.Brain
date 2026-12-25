@@ -1535,12 +1535,16 @@ fn run_op(case: &Case, logged: &Rc<Cell<usize>>) -> Outcome {
 fn the_recorded_cases_replay_equal() {
     let logs = sb_replay::TempDir::new().unwrap();
     sb_log::create_logger("debug", &format!("{}/krn1.log", logs.path())).unwrap();
-    let logged = Rc::new(Cell::new(sb_log::get_log_ring_buffer().len()));
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-kernel/W5-KRN1");
     for name in ["cases.json", "heldout.json"] {
         let path = fixtures.join(name);
-        if path.exists() {
+        // Each file was recorded in a process of its own: a thread of its own starts the
+        // cost model's warn-once set afresh.
+        std::thread::spawn(move || {
+            let logged = Rc::new(Cell::new(sb_log::get_log_ring_buffer().len()));
             assert_replay(&path, |case| run_op(case, &logged));
-        }
+        })
+        .join()
+        .unwrap();
     }
 }
