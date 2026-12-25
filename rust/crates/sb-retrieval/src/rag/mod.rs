@@ -1,5 +1,7 @@
 pub mod chunk_json;
 pub mod chunker;
+pub mod docs;
+pub mod embeddings;
 mod error;
 pub mod file_pattern;
 mod fsx;
