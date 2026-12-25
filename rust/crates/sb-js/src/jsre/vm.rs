@@ -963,6 +963,7 @@ fn attempt(
     let len = input.len();
     let mut pc: usize = 0;
     let mut pos: usize = start;
+    let mut backtracks: u32 = 0;
     loop {
         let Some(inst) = insts.get(pc) else {
             return Ok(None);
@@ -1146,6 +1147,10 @@ fn attempt(
         };
         if ok {
             continue;
+        }
+        backtracks = backtracks.wrapping_add(1);
+        if backtracks.is_multiple_of(1024) && super::interrupted() {
+            return Err(Overflow);
         }
         // Backtrack: pop frames until one says where to resume.
         loop {

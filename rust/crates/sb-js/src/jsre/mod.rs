@@ -132,6 +132,7 @@ mod vm;
 
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The constructor of the error V8 throws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,6 +170,21 @@ impl fmt::Display for JsError {
 }
 
 impl std::error::Error for JsError {}
+
+thread_local! {
+    static INTERRUPT: std::cell::RefCell<Option<Arc<AtomicBool>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Makes every search of this thread give up, as one that ran out of stack does, once `flag` is
+/// set. It is how a search on its own thread is terminated.
+pub fn interrupt_on(flag: Arc<AtomicBool>) {
+    INTERRUPT.set(Some(flag));
+}
+
+pub(super) fn interrupted() -> bool {
+    INTERRUPT.with_borrow(|flag| flag.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)))
+}
 
 /// The flags of a regular expression.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
