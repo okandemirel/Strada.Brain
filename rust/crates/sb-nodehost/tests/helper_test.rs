@@ -67,6 +67,26 @@ async fn call(tool: Rc<dyn ITool>, context: ToolContext) -> Result<String, Strin
         .map_err(|e| e.message)
 }
 
+/// Waits, for as long as a loaded machine may need, until `reached`.
+async fn until(mut reached: impl AsyncFnMut() -> bool) {
+    for _ in 0..600 {
+        if reached().await {
+            return;
+        }
+        sleep(50.0).await;
+    }
+    panic!("not reached in half a minute");
+}
+
+/// Until the helper after a lost one answers the plugin's calls.
+async fn answering_again(tools: &[Rc<dyn ITool>]) {
+    until(async || {
+        let answer = call(find(tools, "thrower"), context()).await;
+        answer != Err(LOST_MESSAGE.to_owned())
+    })
+    .await;
+}
+
 fn run(case: impl AsyncFnOnce(TempDir, Helper) + 'static) {
     let temp = TempDir::new("helper");
     sb_rt::run(async move {
@@ -93,7 +113,7 @@ fn a_call_in_flight_when_the_helper_dies_could_not_run_and_a_new_helper_takes_ov
         // Still waiting out the delay.
         let early = call(find(&tools, "count"), context()).await;
         assert_eq!(early, Err(LOST_MESSAGE.to_owned()));
-        sleep(800.0).await;
+        answering_again(&tools).await;
         // A new process, holding the same plugin: its module starts over.
         assert_eq!(
             call(find(&tools, "count"), context()).await,
@@ -277,7 +297,11 @@ fn a_new_helper_connects_the_bridge_again_and_its_tools_get_the_client() {
         assert!(runtime.get_status().unwrap().bridge_connected);
         script_connects(&temp, UP);
         call(find(&plugins, "die"), context()).await.unwrap_err();
-        sleep(1_200.0).await;
+        answering_again(&plugins).await;
+        until(async || {
+            trace(&temp).contains("unity_live") && runtime.get_status().unwrap().bridge_connected
+        })
+        .await;
         let status = runtime.get_status().unwrap();
         assert_eq!(status.bridge_state, "connected");
         let trace = trace(&temp);
@@ -301,7 +325,8 @@ fn a_bridge_that_a_new_helper_cannot_connect_is_told_and_costs_nothing_else() {
             let plugins = load(&temp, helper).await;
             script_connects(&temp, connects);
             call(find(&plugins, "die"), context()).await.unwrap_err();
-            sleep(1_200.0).await;
+            answering_again(&plugins).await;
+            until(async || runtime.get_status().unwrap().bridge_state == state).await;
             // The plugin was loaded after the bridge was connected.
             let count = call(find(&plugins, "count"), context()).await;
             assert_eq!(count, Ok("1".to_owned()));
@@ -322,7 +347,9 @@ fn a_bridge_that_was_shut_down_is_not_connected_by_a_new_helper() {
         runtime.shutdown().unwrap();
         script_connects(&temp, UP);
         call(find(&plugins, "die"), context()).await.unwrap_err();
-        sleep(1_200.0).await;
+        answering_again(&plugins).await;
+        // Time for a connection that must not come.
+        sleep(500.0).await;
         let count = call(find(&plugins, "count"), context()).await;
         assert_eq!(count, Ok("1".to_owned()));
         assert!(!trace(&temp).contains(r#"["connect"]"#));
