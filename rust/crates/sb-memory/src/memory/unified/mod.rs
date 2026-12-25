@@ -9,6 +9,7 @@ pub mod consolidation_engine;
 pub mod consolidation_types;
 mod ids;
 pub mod memory_store;
+pub mod migration;
 pub mod session_summarizer;
 mod store_error;
 pub mod task_execution_store;
