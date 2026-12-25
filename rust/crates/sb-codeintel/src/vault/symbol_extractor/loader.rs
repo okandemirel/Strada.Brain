@@ -53,7 +53,7 @@ pub(super) async fn with_parsed_tree<T>(
     };
     let tree = sb_grammars::parse(grammar, content.units()).map_err(|aborted| AppError {
         name: sb_grammars::Aborted::NAME.to_owned(),
-        message: aborted.to_string(),
+        ..AppError::new(aborted.to_string())
     })?;
     visit(Source(content.units()), tree.root_node()).map_err(thrown)
 }
@@ -61,7 +61,7 @@ pub(super) async fn with_parsed_tree<T>(
 pub(super) fn thrown(error: JsError) -> AppError {
     AppError {
         name: format!("{:?}", error.kind),
-        message: error.message,
+        ..AppError::new(error.message)
     }
 }
 
