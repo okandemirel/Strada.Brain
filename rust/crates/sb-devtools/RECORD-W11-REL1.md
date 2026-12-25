@@ -59,7 +59,7 @@ Only the boot smoke waits on a runtime (sb-rt); the other four tools are synchro
 - Release acceptance does not target the binary: the packed npm file set holds no `src/`, so the
   binary cannot run from it. It runs the release's own `dist/index.js` under Node, as the original.
 - Env audit: reads of the Rust sources under rust/crates/*/src count too (not sb-devtools, sb-replay,
-  `_test.rs` files or `#[cfg(test)]` items). Names only Rust reads and that do not belong in
+  `_test.rs`, `_tests.rs` and `tests.rs` files or `#[cfg(test)]` items). Names only Rust reads and that do not belong in
   .env.example are listed in RUST_ONLY_NOT_FOR_ENV_FILE. "Read by src/" now counts more names
   (394 where the original counts 379 on this tree); the verdict is the same.
 

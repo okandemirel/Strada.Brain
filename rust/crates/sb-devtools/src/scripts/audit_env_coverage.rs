@@ -273,7 +273,14 @@ fn scan_rust(root: &str, scan: &mut Scan) -> Result<(), AuditError> {
     for (_, _, rust) in DYNAMIC_FAMILIES {
         evidence.push(regex(rust, "")?);
     }
-    let wanted = |name: &str| name.ends_with(".rs") && !name.ends_with("_test.rs");
+    // Test modules are files of their own: `x_test.rs`, `x_tests.rs`, `tests.rs`.
+    let wanted = |name: &str| {
+        name.ends_with(".rs")
+            && !["_test.rs", "_tests.rs"]
+                .iter()
+                .any(|end| name.ends_with(end))
+            && name != "tests.rs"
+    };
     for (name, is_dir) in entries(&crates)? {
         let src = sb_js::path::join(&[&crates, &name, "src"]);
         if !is_dir

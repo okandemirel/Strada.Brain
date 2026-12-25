@@ -93,6 +93,23 @@ fn reports_drift_in_a_tree_that_has_it_and_the_cli_fails_on_it() {
     assert_eq!(code, Some(0), "{out}");
 }
 
+/// The Rust sources are scanned too; a test module in a file of its own is not the program.
+#[test]
+fn a_rust_test_module_in_its_own_file_is_no_read() {
+    let world = World::empty();
+    let src = world.root.join("rust/crates/sb-x/src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::create_dir(world.root.join("src")).unwrap();
+    std::fs::write(world.root.join(".env.example"), "").unwrap();
+    for name in ["a_test.rs", "a_tests.rs", "tests.rs", "latests.rs"] {
+        let knob = name.replace(".rs", "").to_uppercase();
+        let text = format!("fn f() {{ let _ = std::env::var(\"KNOB_{knob}\"); }}\n");
+        std::fs::write(src.join(name), text).unwrap();
+    }
+    let result = audit(world.root.to_str().unwrap()).unwrap();
+    assert_eq!(result.undocumented, ["KNOB_LATESTS"]);
+}
+
 /* ─── entry-guard-symlink.test.ts, the two cases of these scripts ────────── */
 
 /// `strada-dev` started by a symlink to it, in a folder of its own.
