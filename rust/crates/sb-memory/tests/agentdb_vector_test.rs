@@ -691,3 +691,25 @@ fn a_rebuild_without_a_store_to_reset_waits_for_the_new_store_and_the_load() {
     });
     assert_eq!(microtasks, 3);
 }
+
+// Beyond the original's cases: the replayed worlds never pause, their recording's clock stands.
+#[test]
+fn a_pause_stands_between_two_batches_and_not_before_the_first() {
+    let (embed, _) = provider(&REAL);
+    let (ctx, _) = context(with_provider(8.0, embed, Some("model-a")), true);
+    hashed_rows(&ctx, 3);
+    let elapsed = run(async move {
+        sb_rt::use_virtual_time();
+        let from = sb_rt::date_now();
+        let has: HasMarker = Box::new(|_| ready(Ok(false)));
+        let set: SetMarker = Box::new(|_, _| ready(Ok(())));
+        let options = ReEmbedOptions {
+            batch_size: Some(1.0),
+            pause_ms: Some(40.0),
+            ..ReEmbedOptions::default()
+        };
+        re_embed_hash_entries(ctx, has, set, options).await.unwrap();
+        sb_rt::date_now() - from
+    });
+    assert_eq!(elapsed, 80.0);
+}

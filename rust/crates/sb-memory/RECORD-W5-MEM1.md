@@ -93,8 +93,19 @@ Every `async` function of the originals, in the original's order. A line number 
   ids that are no text in the histogram-merge listing may come out differently.
 - Not replayed: a re-embed pause above zero (the recording's clock does not move, the replay's
   does; `tests/agentdb_vector_test.rs` covers the pause).
+- A `patterns` table of an old database is neither read nor changed. With `pattern_key` in it, the
+  original also removes its duplicate keys and adds a unique index. Without `pattern_key` or
+  `confidence`, the original's index statements fail and it falls back to a database in memory,
+  where the port opens the file. `db/old.db` holds the current shape of the table.
 
 ## Test hooks
 
 Behind `test-hooks` only: `agentdb_time::set_now_fn`, `ids::set_random_source`,
 `agentdb_sqlite::fail_next_opens`.
+
+## Gates
+
+Linux, Node 26.15.0, `origin/feat/rust-port` at 50154a8 merged in: `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass
+(3472 passed, 0 failed, 4 ignored). After that run one test of this crate was added and an unused
+dependency removed; fmt, clippy and the crate's tests pass with both. Not run on macOS.
