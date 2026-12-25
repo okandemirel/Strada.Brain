@@ -157,6 +157,7 @@ impl IMemoryManager for Memory {
             .filter(|(entry, score)| {
                 *score >= options.base.min_score.unwrap_or(0.0)
                     && matches_retrieval_filters(&FilterableEntry::from(entry), &filters, None)
+                        .unwrap()
             })
             .map(|(entry, score)| RetrievalResult {
                 entry,
