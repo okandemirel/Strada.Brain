@@ -584,6 +584,7 @@ fn is_tried_as_a_simulator_export_under_its_own_build_ticket_and_the_line_says_w
         got.asked,
         ["player-install", "player-build", "player-install"]
     );
+    assert_eq!(got.runs.len(), 1);
     assert_eq!(got.runs[0].status, DeviceRunStatus::Ran);
     assert_eq!(got.runs[0].artifact_path, js(out));
     assert_eq!(got.runs[0].on_simulator_export, Some(true));
@@ -620,6 +621,7 @@ fn a_strada_core_too_old_to_export_for_it_leaves_the_delivered_run_with_the_prod
     };
     let got = stage(Some(export_of(old)), None, None, None);
     assert_eq!(got.installed, std::slice::from_ref(&got.delivered));
+    assert_eq!(got.runs.len(), 1);
     assert_eq!(got.runs[0].status, DeviceRunStatus::NotTried);
     assert_eq!(got.runs[0].artifact_path, got.delivered);
     let line = &lines("Ships on iOS.", Some(&got.runs))[0];

@@ -118,3 +118,45 @@ Lower-crate additions: none.
 
 ### System-dependent results
 The frame walk and the screenshot path use the disk's own answers; recorded names differ in more than letter case and no clipped text holds a temp path, so no macOS file is recorded (not run on macOS).
+
+## Independent check
+
+By a checker who did not write the port.
+
+### Read
+All six originals beside every file of the port, and the eight test files beside their Rust counterparts.
+By script: the 345 words of the word lists (equal, in order), the regex literals (the two bullet and `\r` ones and the
+two path ones are hand-written in the port; the cases below cover them), the exported names and the fields.
+Missing names: `rowsToGaps` and `renderVisualConformance`, and the three milestone fields listed above. `ACCEPTANCE_DIR`
+is in `sb-values`; `StampDecoder` is a closure parameter.
+Await points are the original's: one per chunk in `proposeRowsAddOnly`, and the table above for the rest.
+
+### Compared
+`fixtures/sb-acceptance/W6-ACC2/check.ts`, its own generators: designs in five languages cut, swapped, re-cased and
+filled with half surrogate pairs, odd spaces, look-alike letters and long numbers; lines at each length and cap limit;
+option values such as NaN, -0, 0.5 and infinities; producer JSON with odd values; paths, models and names that differ
+in case folding only.
+- `check.json`: 1870 cases, seed 40417, replayed by `replay_rows`, `replay_verdict` and `replay_view` (a case's first
+  word names its reader).
+- Not committed: 52656 more cases of seeds 1000001, 2000002 and 3000003 (`SB_CHECK=<file>`). All equal.
+
+Cases the earlier recordings did not hold:
+- the rejection over the cap of ten rows (10, 11 and 13 proposals, one of them rejected before the cap);
+- "its identity is an existing row's";
+- stored rows without `sectionPath`, with a changed heading, number, span, text or identity tail;
+- `hi_first`: a maximum then a minimum, and three claims in one fragment. The flag is right and enough: `hi` leads only
+  while `lo` was absent, and a third claim puts `lo` first again. Dropping the flag or its `lo`/`hi` condition, moving
+  the cap by one, or skipping the identity test makes a case fail.
+
+### Repaired
+- `GreenInput.results` and `unbound` were hash maps. The judged input is stored as JSON with a sha256 over it, and the
+  original builds both maps in ledger order; a hash map loses that order before the storage unit sees it. Both are lists
+  of pairs now. Test: `scope_verdict::the_input_keeps_the_order_of_its_rows`, which fails on the hash maps.
+- Two device-stage tests did not assert that the stage returns one run, as `toMatchObject([..])` does.
+
+### Left
+- Key order of the structs is not a fault of this unit: none of the six files writes JSON or hashes an object. The unit
+  that writes the campaign file has to restore it, per path, from the list under "Shape differences".
+- `RunAttribution.tests` is in the order asked; a JS object would list names that are whole numbers first. The system's
+  names all start with `Strada.Acceptance.`.
+- The tolerance is `10_f64.powf(n)`; equal to V8 on Linux for the lengths drawn, up to 28 decimals. Not run on macOS.
