@@ -33,7 +33,7 @@ pub fn suggest_tool(name: &str, registered: &[String]) -> Result<Option<String>,
     let lower = to_lower_case(name);
     let tokens: Vec<&str> = lower
         .split(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit()))
-        .filter(|t| t.len() >= 3)
+        .filter(|t| sb_js::len16(t) >= 3)
         .collect();
     let mut best: Option<(&String, usize)> = None;
     for candidate in registered {

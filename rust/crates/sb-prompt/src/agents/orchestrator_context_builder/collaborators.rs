@@ -122,6 +122,9 @@ pub struct TaskExecutionContext {
 
 pub type TaskClassifierFn = Box<dyn Fn(&JsString) -> Result<TaskClassification, PromptError>>;
 
+/// The names of the run's tool list for a task.
+pub type ToolNamesFn = Box<dyn Fn(&TaskClassification) -> Vec<String>>;
+
 pub struct ContextBuilderDeps {
     pub memory_manager: Option<Rc<dyn IMemoryManager>>,
     pub rag_pipeline: Option<Rc<dyn IRAGPipeline>>,
@@ -142,7 +145,7 @@ pub struct ContextBuilderDeps {
     pub get_task_execution_context: Option<Box<dyn Fn() -> Option<TaskExecutionContext>>>,
     pub runtime_artifact_matches: Option<Rc<RefCell<ArtifactLedger>>>,
     /// The names of the run's tool list: the same in every phase and role.
-    pub build_worker_tool_definitions: Option<Box<dyn Fn(&TaskClassification) -> Vec<String>>>,
+    pub build_worker_tool_definitions: Option<ToolNamesFn>,
     /// Active skill entries with their optional knowledge body.
     pub skill_entries: Option<Vec<SkillEntry>>,
 }

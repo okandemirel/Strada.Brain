@@ -182,7 +182,8 @@ fn phase_telemetry(
         match keys.iter().position(|k| *k == key) {
             Some(at) => {
                 if let Some(existing) = replays.get_mut(at)
-                    && !(existing.timestamp > trace.timestamp)
+                    && existing.timestamp.partial_cmp(&trace.timestamp)
+                        != Some(std::cmp::Ordering::Greater)
                 {
                     *existing = replay;
                 }
