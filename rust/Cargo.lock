@@ -1164,6 +1164,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-launcher"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sb-door",
+ "sb-js",
+ "sb-log",
+ "sb-proc",
+ "sb-replay",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-log"
 version = "0.1.0"
 dependencies = [
@@ -1215,6 +1228,22 @@ dependencies = [
  "stacker",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "sb-security"
+version = "0.1.0"
+dependencies = [
+ "hashlink 0.12.3",
+ "libc",
+ "sb-config",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-values",
+ "thiserror",
 ]
 
 [[package]]

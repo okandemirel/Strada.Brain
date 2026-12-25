@@ -1,0 +1,7 @@
+{"unit":"sb-security/W2-SEC1","cases":[
+{"name":"lease 10240","op":"lease","in":{"root":"$W/proj","p":"Scripts"},"ok":[null,null,"$CWD/scripts"]},
+{"name":"lease 11440","op":"lease","in":{"root":"$W/lease","p":"$W/linked/.env/.."},"ok":["$W/proj",null,"$W/proj"]},
+{"name":"lease 11576","op":"lease","in":{"root":"$W/nope","p":"Scripts"},"ok":[null,null,"$CWD/scripts"]},
+{"name":"lease 11676","op":"lease","in":{"root":"$W/badowner","p":"$W/linked/.env/."},"ok":[null,null,"$W/proj/.env"]},
+{"name":"lease 11976","op":"lease","in":{"root":"$W/rootowner","p":"Scripts"},"ok":["/",null,"$CWD/scripts"]}
+]}
