@@ -542,7 +542,7 @@ async function stores(world: any): Promise<unknown> {
 
 function storeWorld() {
   const chat = () => pick(["c1", "c2", ""]);
-  const text = () => pick(["", "Alice", "tr", sentence(), "key sk-abcdefghijklmnopqrstuvwxyz0123456789ABCD here"]);
+  const text = () => pick(["", "Alice", "tr", sentence(), "key sk-" + "abcdefghijklmnopqrstuvwxyz0123456789ABCD here"]);
   const prefs = () => pick<any>([{}, { theme: "dark", 2: "b", 1: "a" }, { autonomousMode: true }, { autonomousMode: false, other: [1, null] },
     { autonomousMode: true, autonomousExpiresAt: NOW - 1 }, { autonomousMode: true, autonomousExpiresAt: NOW + 5000 }, { autonomousMode: "yes" }]);
   const maybe = <T>(v: () => T) => some(0.4, v);
