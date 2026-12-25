@@ -17,6 +17,7 @@ use std::rc::Rc;
 
 use sb_contracts::memory::unified::unified_memory_interface::NewUnifiedEntry;
 use sb_contracts::{AppError, LocalFuture};
+use sb_js::json::Value;
 
 use super::agentdb_memory::AgentDbMemory;
 
@@ -34,6 +35,13 @@ impl MigrationTarget for AgentDbMemory {
         &self,
         entry: NewUnifiedEntry,
     ) -> LocalFuture<'static, Result<Result<(), AppError>, AppError>> {
+        // An entry without content (an analysis file with no `analysis`) cannot be embedded.
+        if entry.entry.read_from.get("content") == Some(&Value::Undefined) {
+            let error = crate::memory::js_values::type_error(
+                "Cannot read properties of undefined (reading 'toLowerCase')",
+            );
+            return Box::pin(std::future::ready(Ok(Err(error))));
+        }
         let this = self.clone();
         Box::pin(async move { Ok(AgentDbMemory::store_entry(&this, entry).await.map(|_| ())) })
     }

@@ -43,6 +43,18 @@ use super::text_index::TextIndex;
 
 const DEFAULT_MAX_ENTRIES: f64 = 500.0;
 
+/// The analysis as `analysis.json` holds it, for the replay of recorded worlds.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn analysis_to_json(analysis: &StradaProjectAnalysis) -> sb_js::json::Value {
+    crate::memory::unified::agentdb_memory::analysis_json::analysis_value(analysis)
+}
+
+/// The reverse of [`analysis_to_json`].
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn analysis_from_json(value: &sb_js::json::Value) -> StradaProjectAnalysis {
+    crate::memory::unified::agentdb_memory::analysis_json::analysis_from_value(value)
+}
+
 struct Inner {
     db_path: String,
     max_entries: f64,

@@ -360,7 +360,11 @@ impl MemoryMigrator {
 fn preview(memory_path: &str, analysis_path: &str) -> Result<MigrationPreview, AppError> {
     let raw = node_files::read_text(memory_path).map_err(node_files::fs_error)?;
     let data = sb_js::json::parse(&raw).map_err(super::super::memory_store::js_thrown)?;
-    let entry_count = member(&member(&data, "entries")?, "length")?;
+    let entry_count = match &data {
+        // An array's `entries` is the method every array has, which takes no argument.
+        Value::Array(_) => Value::Number(0.0),
+        data => member(&member(data, "entries")?, "length")?,
+    };
     let has_analysis_cache = node_files::exists(analysis_path);
     // The text's length in UTF-16 units, the other file's in bytes.
     let analysis = if node_files::exists(analysis_path) {
