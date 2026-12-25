@@ -1749,6 +1749,7 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-values",
+ "sb-verify",
  "sb-workspace",
  "sha2",
  "stacker",

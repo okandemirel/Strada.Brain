@@ -26,6 +26,7 @@ thiserror.workspace = true
 [dev-dependencies]
 sha2.workspace = true
 sb-replay.workspace = true
+sb-verify = { path = "../sb-verify" }
 
 [lints]
 workspace = true
