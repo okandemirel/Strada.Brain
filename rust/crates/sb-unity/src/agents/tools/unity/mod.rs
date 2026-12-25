@@ -7,6 +7,7 @@ mod js_math;
 pub mod mesh_generate;
 pub mod my_assets_cloud_tool;
 pub mod png_chunk;
+pub mod prerender_frames;
 pub mod procedural_overwrite;
 pub mod scene_binding;
 pub mod sprite_generate;
