@@ -1735,6 +1735,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-unity"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-budget",
+ "sb-codeintel",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-values",
+ "sb-workspace",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-values"
 version = "0.1.0"
 dependencies = [
