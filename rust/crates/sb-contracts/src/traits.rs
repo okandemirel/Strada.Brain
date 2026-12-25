@@ -15,7 +15,7 @@ pub trait NodeSupervisor {
     fn should_execute(
         &self,
         task: String,
-        goal_tree: Option<crate::goals_types::GoalTree>,
+        goal_tree: Option<crate::goals::types::GoalTree>,
     ) -> Result<bool, crate::AppError>;
     async fn execute(
         &self,
@@ -80,13 +80,13 @@ pub trait MonitorSink {
     fn goal_decomposed(
         &self,
         conversation_scope: String,
-        goal_tree: crate::goals_types::GoalTree,
+        goal_tree: crate::goals::types::GoalTree,
         monitor_scope: Option<String>,
     ) -> Result<(), crate::AppError>;
     fn goal_restructured(
         &self,
         conversation_scope: String,
-        goal_tree: crate::goals_types::GoalTree,
+        goal_tree: crate::goals::types::GoalTree,
         monitor_scope: Option<String>,
     ) -> Result<(), crate::AppError>;
     fn request_end(
@@ -239,11 +239,11 @@ pub trait UpdateControl {
 
 #[derive(Clone)]
 pub struct TaskControlSubmitOptions {
-    pub origin: Option<crate::daemon_daemon_types::TaskOrigin>,
+    pub origin: Option<crate::daemon::daemon_types::TaskOrigin>,
     pub trigger_name: Option<String>,
     pub workspace_policy: Option<String>,
     pub supervisor_mode: Option<crate::traits::TaskControlSubmitOptionsSupervisorMode>,
-    pub goal_tree: Option<crate::goals_types::GoalTree>,
+    pub goal_tree: Option<crate::goals::types::GoalTree>,
     pub force_shared_planning: Option<bool>,
     pub user_content: Option<crate::traits::TaskControlSubmitOptionsUserContent>,
     pub attachments: Option<Vec<crate::channels::channel_messages_interface::Attachment>>,
