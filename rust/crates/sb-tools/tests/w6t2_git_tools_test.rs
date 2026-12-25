@@ -956,15 +956,7 @@ fn git_diff_refuses_a_blob_pair_or_a_subtree_whatever_names_the_listing_would_sh
     repo.git(&["add", ".env", ".ssh"]);
     repo.git(&["commit", "-m", "secrets"]);
     // `git mktree` of no input: the tree without entries.
-    let empty_tree = {
-        let mut command = std::process::Command::new("git");
-        command
-            .args(["mktree"])
-            .current_dir(&repo.root)
-            .stdin(std::process::Stdio::null());
-        let output = command.output().unwrap();
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    };
+    let empty_tree = repo.git(&["mktree"]);
     let env_blob = repo.git(&["rev-parse", "HEAD:.env"]);
     let file_blob = repo.git(&["rev-parse", "HEAD:file.txt"]);
     run(async move {

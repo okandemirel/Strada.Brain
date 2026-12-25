@@ -71,6 +71,10 @@ The seam in its place is `reset_rate_limits` (test-hooks).
 
 ## Await points
 
+`return promise` in an async function of the original is `start(..).await` here: the same one
+await point, not an added one. A function that is not async and returns a promise returns the
+future.
+
 | Function | Original | Port |
 | --- | --- | --- |
 | runGit | runProcess | the same |
@@ -82,8 +86,8 @@ The seam in its place is `reset_rate_limits` (test-hooks).
 | GitLogTool | runGit | the same |
 | GitCommitTool | top level, all[diffNames, ls-files], check-ignore, add, diffNames (index), reset, diff --quiet, commit | the same |
 | listBranches | runGit | the same |
-| GitBranchListTool | none (returns listBranches' promise) | `start(..).await` |
-| GitBranchTool | list: returned promise; create: runGit; checkout: runGit | the same |
+| GitBranchListTool | returns listBranches' promise | the same |
+| GitBranchTool | list: returns listBranches' promise; create: runGit; checkout: runGit | the same |
 | GitPushTool | check-ref-format, remote, push | the same |
 | readStash | top level, runGit | the same |
 | GitStashTool | push: readStash, runGit, readStash; pop, drop: readStash, runGit; list: readStash | the same |
