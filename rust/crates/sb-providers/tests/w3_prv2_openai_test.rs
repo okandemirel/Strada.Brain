@@ -232,7 +232,7 @@ fn deps(stub: &Rc<Stub>) -> ProviderDeps {
     deps_env(stub, &[])
 }
 
-/// `sk-test`, put together so that no scanner takes it for a key.
+/// The key of the original, put together so that no scanner takes it for a key.
 fn test_key() -> String {
     ["sk-", "test"].concat()
 }
@@ -249,7 +249,7 @@ fn openai_at(
     OpenAiProvider::new(auth, model, base, "OpenAI", d).unwrap()
 }
 
-/// `new OpenAIProvider("sk-test")`.
+/// `new OpenAIProvider(key)`.
 fn openai(stub: &Rc<Stub>) -> OpenAiProvider {
     openai_at(test_key().as_str(), "gpt-5.2", OPENAI_URL, deps(stub))
 }
@@ -1558,7 +1558,7 @@ fn caps_retry_after_at_60_seconds() {
         let start = sb_rt::date_now();
         chat(&vendor("OpenAI", "key", &stub), "test").await.unwrap();
         let elapsed = sb_rt::date_now() - start;
-        assert!(elapsed < 65_000.0, "{elapsed}");
+        assert!((59_000.0..65_000.0).contains(&elapsed), "{elapsed}");
         assert_eq!(stub.count(), 2);
     });
 }
@@ -2120,8 +2120,7 @@ fn contract(usage: &TokenUsage) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Claude's usage for a reply carrying `usage`, without the name of the field it was read from,
-/// which the original has not.
+/// Claude's usage for a reply carrying `usage`.
 async fn claude_usage(usage: &str) -> TokenUsage {
     let stub = Stub::one(anthropic(usage));
     chat(&claude("test-api-key", &stub), "hi")
