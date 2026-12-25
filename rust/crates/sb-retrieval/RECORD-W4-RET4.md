@@ -30,6 +30,10 @@
 - A vector hit's `chunkId` is taken only when it is a string. Unreachable otherwise: the one writer
   of the store is the embedding adapter, with `{ chunkId: string }` (`embedding-adapter.ts:147`).
 - `IVault` takes `String`, so a lone surrogate cannot arrive through query text or paths.
+- The file calls of a canvas write and of a note read are synchronous here. When two `sync` calls
+  overlap, the original's order of events (which call reports the change, whether an `embed` or the
+  first call's update comes first) depends on the disk's speed; the port gives one of those orders
+  every time.
 - The Obsidian client's TLS is rustls: the plugin's self-signed certificate is accepted when it is
   the configured one and names the host. The text and code of a refused certificate in the `cause`
   of a logged request are `sb-net`'s, which approximates them.

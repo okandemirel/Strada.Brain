@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use sb_js::JsString;
 use sb_js::uri::encode_uri_component;
-use sb_net::net::{Fetch, Headers, RequestInit, Response, Thrown};
+use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
 use sb_retrieval::vault::obsidian_client::{
     ObsidianAgent, ObsidianApiClient, ObsidianApiConfig, ObsidianTransport,
 };
@@ -33,12 +33,31 @@ impl Sent {
     }
 }
 
+/// A body that comes in one chunk.
+struct Once(RefCell<Option<Vec<u8>>>);
+
+impl BodyStream for Once {
+    fn read(&self) -> Task<Result<Option<Vec<u8>>, Thrown>> {
+        let chunk = Task::pending();
+        chunk.settle(Ok(self.0.borrow_mut().take()));
+        chunk
+    }
+
+    fn cancel(&self) -> Task<Result<(), Thrown>> {
+        let done = Task::pending();
+        done.settle(Ok(()));
+        done
+    }
+}
+
 /// Records what it is sent. Answers 204, or the status it is given; or never, until aborted.
 #[derive(Default)]
 struct Recording {
     sent: RefCell<Vec<Sent>>,
     status: Cell<Option<u16>>,
     silent: Cell<bool>,
+    /// Answered with 200 and this body.
+    json: RefCell<Option<&'static str>>,
 }
 
 impl Fetch for Recording {
@@ -60,6 +79,10 @@ impl Fetch for Recording {
                 aborted.settle(Err(Thrown::named("TimeoutError", "timed out")));
                 Ok(())
             });
+        } else if let Some(json) = *self.json.borrow() {
+            let body = Once(RefCell::new(Some(json.as_bytes().to_vec())));
+            let body: Rc<dyn BodyStream> = Rc::new(body);
+            answer.settle(Ok(Response::new(200.0, Headers::new(), Some(body))));
         } else {
             let status = f64::from(self.status.get().unwrap_or(204));
             answer.settle(Ok(Response::new(status, Headers::new(), None)));
@@ -316,7 +339,10 @@ fn trusts_the_cert_path_certificate_through_a_client_scoped_agent() {
         };
         let client = ObsidianApiClient::new(config, &transport);
         assert!(client.clone().health_check().await);
-        assert!(client.clone().health_check().await);
+        let agent = transport.agents.borrow()[0].1.clone();
+        *agent.requests.json.borrow_mut() = Some("[\"a.md\"]");
+        let found = client.clone().search(text("a")).await.unwrap();
+        assert_eq!(sb_js::json::stringify(&found).unwrap(), "[\"a.md\"]");
 
         let agents = transport.agents.take();
         assert_eq!(agents.len(), 1);
