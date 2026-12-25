@@ -171,6 +171,10 @@ fn run(shared: &Install, setup: &Value) -> Value {
         .env("STRADA_SOURCE_CHECKOUT", "false")
         .env("STRADA_LAUNCH_CWD", &home)
         .stdin(Stdio::null());
+    // Perl, which holds the full pipe, warns on standard error where the locale is not installed.
+    if setup.get("fullStdout").is_some() || setup.get("fullStderr").is_some() {
+        command.env("PERL_BADLANG", "0");
+    }
     for (key, value) in entries(setup, "env") {
         match value {
             Value::Null => command.env_remove(&key),

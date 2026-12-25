@@ -1103,6 +1103,7 @@ name = "sb-config"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
+ "libc",
  "sb-js",
  "sb-log",
  "sb-replay",
@@ -1115,8 +1116,14 @@ name = "sb-contracts"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "getrandom 0.3.4",
  "sb-js",
+ "sb-log",
+ "sb-replay",
  "sb-rt",
+ "sb-values",
+ "sha1",
+ "thiserror",
 ]
 
 [[package]]
@@ -1162,6 +1169,18 @@ dependencies = [
  "libc",
  "sb-js",
  "sb-replay",
+]
+
+[[package]]
+name = "sb-proc"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sb-js",
+ "sb-replay",
+ "sb-rt",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

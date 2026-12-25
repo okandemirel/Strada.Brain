@@ -1,7 +1,8 @@
 //! `sb_js::glob::glob` against `glob` (`fixtures/sb-js/record-walk.ts`), over the same trees.
 //!
-//! Recorded on a file system that ignores case, with links: it is replayed on macOS, and on
-//! other Unix systems without the cases that rest on that.
+//! The walk's answers are the system's own (whether case matters, on the disk and by default in
+//! `glob`), so there is one recording for Linux (`walk-linux.json`) and one for macOS
+//! (`walk.json`).
 #![cfg(unix)]
 
 use std::fs;
@@ -100,7 +101,14 @@ fn run(base: &str, case: &Case) -> Outcome {
 
 #[test]
 fn walks_as_glob_walks() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-js/walk.json");
+    let recording = if cfg!(target_os = "linux") {
+        "walk-linux.json"
+    } else {
+        "walk.json"
+    };
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-js")
+        .join(recording);
     let temp = TempDir::new().unwrap_or_else(|e| panic!("{e}"));
     let base = temp.path();
     let cases = load(&fixture).unwrap_or_else(|e| panic!("{e}"));
@@ -124,19 +132,10 @@ fn walks_as_glob_walks() {
             }
         }
     }
-    let report = assert_replay(&fixture, |case| {
-        let folds = case
-            .input
-            .as_array()
-            .and_then(|a| a.get(3))
-            .and_then(Value::as_bool);
-        match case.op.as_str() {
-            "tree" => Outcome::Ok(true.into()),
-            // A case that rests on a file system ignoring case is taken as read elsewhere.
-            "glob" if folds == Some(true) && !cfg!(target_os = "macos") => case.expect.clone(),
-            "glob" => run(&base, case),
-            op => Outcome::error("unknown", op),
-        }
+    let report = assert_replay(&fixture, |case| match case.op.as_str() {
+        "tree" => Outcome::Ok(true.into()),
+        "glob" => run(&base, case),
+        op => Outcome::error("unknown", op),
     });
     assert!(report.total > 2280, "{}", report.total);
 }

@@ -54,6 +54,11 @@ fn every_case_recorded_from_the_original_plays_the_same() {
         fixtures.push(recorded.join("w1.linux.json"));
         fixtures.push(recorded.join("w1-heldout.linux.json"));
     }
+    if cfg!(target_os = "macos") {
+        // The locks and their holders; the reader of /proc is Linux's alone.
+        fixtures.push(recorded.join("w1.macos.json"));
+        fixtures.push(recorded.join("w1-heldout.macos.json"));
+    }
     if let Some(other) = std::env::var_os("SB_W1_FIXTURE") {
         fixtures = vec![PathBuf::from(other)];
     }

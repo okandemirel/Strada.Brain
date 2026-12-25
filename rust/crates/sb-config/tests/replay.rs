@@ -321,8 +321,44 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
+/// Root opens files whatever their mode says, and the original as root does too: two cases need
+/// a file and a folder that refuse. This thread gives that privilege up for the replay.
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
+fn file_modes_hold() {
+    #[repr(C)]
+    struct Header {
+        version: u32,
+        pid: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct Data {
+        effective: u32,
+        permitted: u32,
+        inheritable: u32,
+    }
+    const VERSION_3: u32 = 0x2008_0522;
+    // CAP_DAC_OVERRIDE and CAP_DAC_READ_SEARCH.
+    const OVERRIDE: u32 = (1 << 1) | (1 << 2);
+    let mut header = Header {
+        version: VERSION_3,
+        pid: 0,
+    };
+    let mut data = [Data::default(); 2];
+    // SAFETY: the header and the two data words are those version 3 of the call reads and writes.
+    let got = unsafe { libc::syscall(libc::SYS_capget, &raw mut header, data.as_mut_ptr()) };
+    assert_eq!(got, 0, "capget: {}", std::io::Error::last_os_error());
+    data[0].effective &= !OVERRIDE;
+    // SAFETY: as above; only this thread's effective set is narrowed.
+    let set = unsafe { libc::syscall(libc::SYS_capset, &raw mut header, data.as_ptr()) };
+    assert_eq!(set, 0, "capset: {}", std::io::Error::last_os_error());
+}
+
 #[test]
 fn the_recorded_cases_of_the_original_replay_equal() {
+    #[cfg(target_os = "linux")]
+    file_modes_hold();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-config/env.json");
     let report = assert_replay(&fixture, run);
     assert_eq!(report.total, 4607, "{report}");

@@ -4,8 +4,8 @@
 #[async_trait::async_trait(?Send)]
 pub trait ParentRun {
     fn signal(&self) -> sb_rt::AbortSignal;
-    fn budget(&self) -> std::rc::Rc<dyn crate::agent_core_control_budget::Budget>;
-    fn clock_view(&self) -> std::rc::Rc<dyn crate::agent_core_control_run_clock::RunClockView>;
+    fn budget(&self) -> std::rc::Rc<dyn crate::agent_core::control::budget::Budget>;
+    fn clock_view(&self) -> std::rc::Rc<dyn crate::agent_core::control::run_clock::RunClockView>;
     fn metric_id(&self) -> Option<String>;
     fn instinct_user_id(&self) -> Option<String>;
 }
@@ -20,22 +20,22 @@ pub trait NodeSupervisor {
     async fn execute(
         &self,
         task: String,
-        context: crate::supervisor_supervisor_types::SupervisorContext,
-    ) -> Result<Option<crate::supervisor_supervisor_types::SupervisorResult>, crate::AppError>;
+        context: crate::supervisor::supervisor_types::SupervisorContext,
+    ) -> Result<Option<crate::supervisor::supervisor_types::SupervisorResult>, crate::AppError>;
 }
 
 #[async_trait::async_trait(?Send)]
 pub trait CommandGate {
     async fn command_gate(
         &self,
-        caller: crate::tasks_command_handler::ChatCaller,
-        command: crate::tasks_types::TaskCommand,
+        caller: crate::tasks::command_handler::ChatCaller,
+        command: crate::tasks::types::TaskCommand,
         args: Vec<String>,
     ) -> Result<bool, crate::AppError>;
     async fn handle(
         &self,
         chat_id: String,
-        command: crate::tasks_types::TaskCommand,
+        command: crate::tasks::types::TaskCommand,
         args: Vec<String>,
         user_id: Option<String>,
         channel_type: Option<String>,
@@ -50,16 +50,16 @@ pub trait TaskControl {
         channel_type: String,
         prompt: String,
         options: Option<crate::traits::TaskControlSubmitOptions>,
-    ) -> Result<crate::tasks_types::Task, crate::AppError>;
+    ) -> Result<crate::tasks::types::Task, crate::AppError>;
     fn get_status(
         &self,
         task_id: String,
-    ) -> Result<Option<crate::tasks_types::Task>, crate::AppError>;
+    ) -> Result<Option<crate::tasks::types::Task>, crate::AppError>;
     fn list_active_tasks(
         &self,
         chat_id: String,
-    ) -> Result<Vec<crate::tasks_types::Task>, crate::AppError>;
-    fn list_all_active_tasks(&self) -> Result<Vec<crate::tasks_types::Task>, crate::AppError>;
+    ) -> Result<Vec<crate::tasks::types::Task>, crate::AppError>;
+    fn list_all_active_tasks(&self) -> Result<Vec<crate::tasks::types::Task>, crate::AppError>;
     fn fail(&self, task_id: String, error: String) -> Result<(), crate::AppError>;
 }
 
@@ -132,7 +132,7 @@ pub trait VaultDirectory {
     fn get_init_state(
         &self,
         id: String,
-    ) -> Result<Option<crate::vault_vault_registry::VaultInitState>, crate::AppError>;
+    ) -> Result<Option<crate::vault::vault_registry::VaultInitState>, crate::AppError>;
     fn resolve(
         &self,
         requested: String,
@@ -184,11 +184,11 @@ pub trait ErrorLessons {
     fn disable(&self) -> Result<(), crate::AppError>;
     fn on_before_error_analysis(
         &self,
-        context: crate::learning_hooks_error_learning_hooks::ErrorContext,
+        context: crate::learning::hooks::error_learning_hooks::ErrorContext,
     ) -> Result<crate::traits::ErrorLessonsOnBeforeErrorAnalysisResult, crate::AppError>;
     async fn on_after_error_resolution(
         &self,
-        resolution: crate::learning_hooks_error_learning_hooks::ResolutionContext,
+        resolution: crate::learning::hooks::error_learning_hooks::ResolutionContext,
     ) -> Result<(), crate::AppError>;
     fn discard_exposure(&self, correlation_id: String) -> Result<(), crate::AppError>;
 }
@@ -197,36 +197,36 @@ pub trait ErrorLessons {
 pub trait ToolCatalog {
     fn register_or_update(
         &self,
-        tool: std::rc::Rc<dyn crate::agents_tools_tool_interface::ITool>,
+        tool: std::rc::Rc<dyn crate::agents::tools::tool_interface::ITool>,
         metadata: Option<crate::traits::ToolCatalogRegisterOrUpdateMetadata>,
     ) -> Result<(), crate::AppError>;
     fn unregister(&self, name: String) -> Result<bool, crate::AppError>;
     fn get(
         &self,
         name: String,
-    ) -> Result<Option<std::rc::Rc<dyn crate::agents_tools_tool_interface::ITool>>, crate::AppError>;
+    ) -> Result<Option<std::rc::Rc<dyn crate::agents::tools::tool_interface::ITool>>, crate::AppError>;
     fn has(&self, name: String) -> Result<bool, crate::AppError>;
     fn get_metadata(
         &self,
         name: String,
-    ) -> Result<Option<crate::core_tool_registry_types::ToolMetadata>, crate::AppError>;
+    ) -> Result<Option<crate::core::tool_registry_types::ToolMetadata>, crate::AppError>;
     async fn execute(
         &self,
         name: String,
         input: sb_js::json::Object,
-        context: crate::agents_tools_tool_core_interface::ToolContext,
-    ) -> Result<crate::agents_tools_tool_core_interface::ToolExecutionResult, crate::AppError>;
+        context: crate::agents::tools::tool_core_interface::ToolContext,
+    ) -> Result<crate::agents::tools::tool_core_interface::ToolExecutionResult, crate::AppError>;
 }
 
 #[async_trait::async_trait(?Send)]
 pub trait CampaignControl {
     fn follow_requester(
         &self,
-        msg: crate::channels_channel_messages_interface::IncomingMessage,
+        msg: crate::channels::channel_messages_interface::IncomingMessage,
     ) -> Result<(), crate::AppError>;
     async fn try_handle_incoming(
         &self,
-        msg: crate::channels_channel_messages_interface::IncomingMessage,
+        msg: crate::channels::channel_messages_interface::IncomingMessage,
     ) -> Result<bool, crate::AppError>;
 }
 
@@ -234,7 +234,7 @@ pub trait CampaignControl {
 pub trait UpdateControl {
     async fn request_immediate_check(
         &self,
-    ) -> Result<crate::core_auto_updater::UpdateCheckResult, crate::AppError>;
+    ) -> Result<crate::core::auto_updater::UpdateCheckResult, crate::AppError>;
 }
 
 #[derive(Clone)]
@@ -246,8 +246,8 @@ pub struct TaskControlSubmitOptions {
     pub goal_tree: Option<crate::goals_types::GoalTree>,
     pub force_shared_planning: Option<bool>,
     pub user_content: Option<crate::traits::TaskControlSubmitOptionsUserContent>,
-    pub attachments: Option<Vec<crate::channels_channel_messages_interface::Attachment>>,
-    pub orchestrator: Option<std::rc::Rc<dyn crate::tasks_orchestrator_contract::IOrchestrator>>,
+    pub attachments: Option<Vec<crate::channels::channel_messages_interface::Attachment>>,
+    pub orchestrator: Option<std::rc::Rc<dyn crate::tasks::orchestrator_contract::IOrchestrator>>,
     pub conversation_id: Option<String>,
     pub user_id: Option<String>,
     pub parent_id: Option<String>,
@@ -265,7 +265,7 @@ pub enum TaskControlSubmitOptionsSupervisorMode {
 #[derive(Clone)]
 pub enum TaskControlSubmitOptionsUserContent {
     V0(Box<String>),
-    Array(Box<Vec<crate::agents_providers_provider_core_interface::MessageContent>>),
+    Array(Box<Vec<crate::agents::providers::provider_core_interface::MessageContent>>),
 }
 
 #[derive(Clone)]
@@ -324,7 +324,7 @@ pub struct ErrorLessonsOnBeforeErrorAnalysisResult {
 pub struct ToolCatalogRegisterOrUpdateMetadata {
     pub name: Option<String>,
     pub description: Option<String>,
-    pub category: Option<crate::core_tool_registry_types::ToolCategory>,
+    pub category: Option<crate::core::tool_registry_types::ToolCategory>,
     pub dangerous: Option<bool>,
     pub requires_confirmation: Option<bool>,
     pub read_only: Option<bool>,

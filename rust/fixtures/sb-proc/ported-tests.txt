@@ -1,0 +1,78 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. A row of an `it.each` has its value in the title.
+
+# src/agents/tools/shell-env-policy.test.ts
+withholds ANTHROPIC_API_KEY	shell_env_policy_test::withholds_anthropic_api_key
+withholds ANTHROPIC_AUTH_TOKEN	shell_env_policy_test::withholds_anthropic_auth_token
+withholds OPENAI_API_KEY	shell_env_policy_test::withholds_openai_api_key
+withholds GEMINI_API_KEY	shell_env_policy_test::withholds_gemini_api_key
+withholds DEEPSEEK_API_KEY	shell_env_policy_test::withholds_deepseek_api_key
+withholds DISCORD_BOT_TOKEN	shell_env_policy_test::withholds_discord_bot_token
+withholds TELEGRAM_BOT_TOKEN	shell_env_policy_test::withholds_telegram_bot_token
+withholds SLACK_BOT_TOKEN	shell_env_policy_test::withholds_slack_bot_token
+withholds WHATSAPP_SESSION	shell_env_policy_test::withholds_whatsapp_session
+withholds AWS_SECRET_ACCESS_KEY	shell_env_policy_test::withholds_aws_secret_access_key
+withholds DATABASE_URL	shell_env_policy_test::withholds_database_url
+leaks no secret VALUE under any key	shell_env_policy_test::leaks_no_secret_value_under_any_key
+reports withheld names so the drop is auditable	shell_env_policy_test::reports_withheld_names_so_the_drop_is_auditable
+withholds NODE_OPTIONS	shell_env_policy_test::withholds_node_options
+withholds GIT_ASKPASS	shell_env_policy_test::withholds_git_askpass
+withholds GIT_SSH_COMMAND	shell_env_policy_test::withholds_git_ssh_command
+withholds LD_PRELOAD	shell_env_policy_test::withholds_ld_preload
+forwards PATH, HOME and locale	shell_env_policy_test::forwards_path_home_and_locale
+forwards LC_* by prefix	shell_env_policy_test::forwards_lc_by_prefix
+forwards toolchain and proxy vars	shell_env_policy_test::forwards_toolchain_and_proxy_vars
+always pins FORCE_COLOR=0 for deterministic output	shell_env_policy_test::always_pins_force_color_0_for_deterministic_output
+forwards only the names the operator listed	shell_env_policy_test::forwards_only_the_names_the_operator_listed
+never forwards the passthrough variable itself	shell_env_policy_test::never_forwards_the_passthrough_variable_itself
+forwards nothing extra when unset	shell_env_policy_test::forwards_nothing_extra_when_unset
+parses ''	shell_env_policy_test::parses_the_empty_string
+parses '  '	shell_env_policy_test::parses_blanks
+parses 'A,B'	shell_env_policy_test::parses_two_names
+parses ' A , B ,'	shell_env_policy_test::parses_padded_names_and_a_trailing_comma
+treats an undefined list as empty	shell_env_policy_test::treats_an_undefined_list_as_empty
+is default-deny: an unknown name is dropped	shell_env_policy_test::is_default_deny_an_unknown_name_is_dropped
+skips undefined values instead of forwarding them as 'undefined'	shell_env_policy_test::skips_undefined_values_instead_of_forwarding_them_as_undefined
+keeps the allowed-prefix list minimal	shell_env_policy_test::keeps_the_allowed_prefix_list_minimal
+does not allowlist any obviously secret-shaped name	shell_env_policy_test::does_not_allowlist_any_obviously_secret_shaped_name
+forwards a tool's own extra names, and nothing else, when asked	shell_env_policy_test::forwards_a_tools_own_extra_names_and_nothing_else_when_asked
+
+# src/daemon/deployment/bounded-process.test.ts
+a deploy script that leaves a background process holding stdout still completes	bounded_process_test::a_deploy_script_that_leaves_a_background_process_holding_stdout_still_completes
+a timed-out deploy script is terminated together with its process tree	bounded_process_test::a_timed_out_deploy_script_is_terminated_together_with_its_process_tree
+a readiness test command that leaves a watcher behind still yields a verdict, and the watcher is stopped	bounded_process_test::a_readiness_test_command_that_leaves_a_watcher_behind_still_yields_a_verdict_and_the_watcher_is_stopped
+resolves at the hard deadline and reports the timeout	bounded_process_test::resolves_at_the_hard_deadline_and_reports_the_timeout
+runs a bare npm or npx through this Node's own CLI script on Windows	bounded_process_test::runs_a_bare_npm_or_npx_through_this_nodes_own_cli_script_on_windows
+leaves every other command, and every other platform, as given	bounded_process_test::leaves_every_other_command_and_every_other_platform_as_given
+falls back to the command as given when the CLI script is not beside node	bounded_process_test::falls_back_to_the_command_as_given_when_the_cli_script_is_not_beside_node
+
+# src/utils/execFileNoThrow.test.ts
+carries the command's real exit code	exec_file_no_throw_test::carries_the_commands_real_exit_code
+reports a timeout as 124 and says so	exec_file_no_throw_test::reports_a_timeout_as_124_and_says_so
+reports success as 0	exec_file_no_throw_test::reports_success_as_0
+reports a missing binary as 127	exec_file_no_throw_test::reports_a_missing_binary_as_127
+runs in the given working directory	exec_file_no_throw_test::runs_in_the_given_working_directory
+
+# src/utils/process-runner-kill.test.ts
+signals the whole process group on POSIX	process_runner_kill_test::signals_the_whole_process_group_on_posix
+walks the tree with taskkill /T /F on Windows, by absolute path	process_runner_kill_test::walks_the_tree_with_taskkill_on_windows_by_absolute_path
+still names taskkill when SystemRoot is unknown	process_runner_kill_test::still_names_taskkill_when_systemroot_is_unknown
+win32: spawns without a process group and kills the tree with taskkill	process_runner_kill_test::win32_spawns_without_a_process_group_and_kills_the_tree_with_taskkill
+win32: falls back to the direct child when taskkill cannot start	process_runner_kill_test::win32_falls_back_to_the_direct_child_when_taskkill_cannot_start
+POSIX: keeps the process-group spawn and the negative-pid kill	process_runner_kill_test::posix_keeps_the_process_group_spawn_and_the_negative_pid_kill
+
+# src/utils/process-runner.test.ts
+stops waiting for a grandchild holding the pipe open	process_runner_test::stops_waiting_for_a_grandchild_holding_the_pipe_open
+leaves nothing of the command running	process_runner_test::leaves_nothing_of_the_command_running
+still reports an ordinary command normally	process_runner_test::still_reports_an_ordinary_command_normally
+carries a failing command's exit code	process_runner_test::carries_a_failing_commands_exit_code
+reports a timeout as exit code 124 even when the killed command exits with a code of its own	process_runner_test::reports_a_timeout_as_exit_code_124_even_when_the_killed_command_exits_with_a_code_of_its_own
+kills the grandchild, not just cmd.exe, and returns promptly	left: runs on a Windows host only (describe.runIf win32); no Windows build yet
+answers anyway rather than waiting on the pipe	process_runner_test::answers_anyway_rather_than_waiting_on_the_pipe
+keeps the head and the tail, and marks and counts the dropped middle	process_runner_test::keeps_the_head_and_the_tail_and_marks_and_counts_the_dropped_middle
+applies the same to stderr	process_runner_test::applies_the_same_to_stderr
+decodes a multi-byte character split across two reads	process_runner_test::decodes_a_multi_byte_character_split_across_two_reads
+never cuts an astral character in half at the capture limit (TLS-14)	process_runner_test::never_cuts_an_astral_character_in_half_at_the_capture_limit
+leaves output within the cap untouched and unmarked	process_runner_test::leaves_output_within_the_cap_untouched_and_unmarked
+is killed, and reported as cancelled rather than as a timeout	process_runner_test::a_cancelled_command_is_killed_and_reported_as_cancelled_rather_than_as_a_timeout
+is never started when the run is already cancelled	process_runner_test::is_never_started_when_the_run_is_already_cancelled

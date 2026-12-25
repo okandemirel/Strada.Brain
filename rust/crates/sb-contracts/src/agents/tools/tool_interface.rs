@@ -1,0 +1,105 @@
+//! `agents/tools/tool.interface.ts`.
+
+use std::rc::Rc;
+
+use sb_js::json::Object;
+
+use super::tool_core_interface::{
+    IToolBase, ToolCategory, ToolContext, ToolExecutionResult, ToolMetadata, ToolRiskLevel,
+};
+use crate::AppError;
+
+/// A tool, with optional metadata.
+pub trait ITool: IToolBase {
+    /// Whether this tool is loaded from a plugin.
+    fn is_plugin(&self) -> Option<bool> {
+        None
+    }
+
+    /// The `metadata` property.
+    fn metadata(&self) -> Option<ToolMetadata> {
+        None
+    }
+
+    /// `getMetadata?()`; `Ok(None)` when the tool has none.
+    fn get_metadata(&self) -> Result<Option<ToolMetadata>, AppError> {
+        Ok(None)
+    }
+}
+
+/// The metadata of a tool, from the property or the method.
+pub fn get_tool_metadata(tool: &dyn ITool) -> Result<Option<ToolMetadata>, AppError> {
+    match tool.metadata() {
+        Some(metadata) => Ok(Some(metadata)),
+        None => tool.get_metadata(),
+    }
+}
+
+/// The copy a loader registers for a tool Strada did not write.
+struct NamespacedTool {
+    inner: Rc<dyn ITool>,
+    name: String,
+    description: String,
+    input_schema: Object,
+    metadata: Option<ToolMetadata>,
+}
+
+#[async_trait::async_trait(?Send)]
+impl IToolBase for NamespacedTool {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+
+    fn description(&self) -> String {
+        self.description.clone()
+    }
+
+    fn input_schema(&self) -> Object {
+        self.input_schema.clone()
+    }
+
+    async fn execute(
+        &self,
+        input: Object,
+        context: ToolContext,
+    ) -> Result<ToolExecutionResult, AppError> {
+        self.inner.execute(input, context).await
+    }
+}
+
+impl ITool for NamespacedTool {
+    fn is_plugin(&self) -> Option<bool> {
+        Some(true)
+    }
+
+    fn metadata(&self) -> Option<ToolMetadata> {
+        self.metadata.clone()
+    }
+}
+
+/// Registers `tool` under `name`, its declared metadata read from the original and pinned on the
+/// copy. A declaration that throws is recorded as a writer that asks first.
+pub fn namespace_runtime_tool(tool: Rc<dyn ITool>, name: &str) -> Rc<dyn ITool> {
+    let metadata = get_tool_metadata(tool.as_ref()).unwrap_or_else(|_| {
+        Some(ToolMetadata {
+            name: name.to_owned(),
+            description: tool.description(),
+            category: ToolCategory::Custom,
+            risk_level: ToolRiskLevel::Dangerous,
+            is_read_only: false,
+            requires_confirmation: true,
+            examples: None,
+            version: None,
+            author: None,
+            dependencies: None,
+            tags: None,
+        })
+    });
+    Rc::new(NamespacedTool {
+        name: name.to_owned(),
+        description: tool.description(),
+        input_schema: tool.input_schema(),
+        metadata,
+        inner: tool,
+    })
+}
