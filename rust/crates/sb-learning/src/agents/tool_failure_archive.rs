@@ -134,7 +134,7 @@ pub fn archive_tool_failure(
         });
     };
     let day = day_of(&iso);
-    let millis = at.rem_euclid(1000.0);
+    let millis = at.rem_euclid(1000.0) as u16;
     let stamp = format!(
         "{}-{millis:03}",
         sb_js::slice16(&iso, 11, Some(19)).replace(':', "")

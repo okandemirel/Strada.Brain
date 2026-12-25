@@ -2,6 +2,7 @@
 
 mod pure;
 mod steps;
+mod timed;
 
 use sb_js::JsString;
 use sb_js::json::Value;
@@ -15,13 +16,16 @@ pub fn arg(input: &Value, i: usize) -> Value {
         .unwrap_or(Value::Null)
 }
 
-/// As the original got it: `undefined` is written as `{ "$js": "undefined" }`.
+/// As the original got it: `{ "$js": "undefined" }` is absent, `{ "$js": "NaN" }` a number.
 pub fn given(value: &Value) -> Value {
+    let undefined =
+        |v: &Value| v.get("$js").and_then(Value::as_str) == Some(&JsString::from("undefined"));
     match value {
-        Value::Object(o) if o.get("$js").is_some() => Value::Null,
+        v if undefined(v) => Value::Null,
+        v if v.get("$js").is_some() => Value::Number(sb_replay::to_number(v)),
         Value::Object(o) => Value::Object(
             o.iter()
-                .filter(|(_, v)| v.get("$js").is_none())
+                .filter(|(_, v)| !undefined(v))
                 .map(|(k, v)| (k.clone(), given(v)))
                 .collect(),
         ),
@@ -58,7 +62,10 @@ pub fn js_texts(items: &[JsString]) -> Value {
 pub fn run(op: &str, input: &Value) -> Outcome {
     let input = given(input);
     match op {
-        "steps" => Outcome::Ok(steps::run(&arg(&input, 0))),
+        "steps" => Outcome::Ok(steps::run(&arg(&input, 0), false)),
+        "checkSteps" => Outcome::Ok(steps::run(&arg(&input, 0), true)),
+        "timedQueue" => Outcome::Ok(timed::learning_queue(&input)),
+        "embeddingQueue" => Outcome::Ok(timed::embedding_queue(&input)),
         "queue" => Outcome::Ok(pure::queue(&input)),
         "archive" => Outcome::Ok(pure::archive(&arg(&input, 0))),
         _ => Outcome::Ok(pure::run(op, &input)),

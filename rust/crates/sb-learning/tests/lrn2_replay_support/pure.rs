@@ -320,9 +320,9 @@ fn event(name: &str, i: usize) -> Value {
     Value::Array(vec![name.into(), (i as f64).into()])
 }
 
-fn stats(queue: &LearningQueue) -> Value {
+pub fn stats_value(queue: &LearningQueue) -> Value {
     let s = queue.stats();
-    let counts = Shape::new()
+    Shape::new()
         .put("queued", s.queued)
         .put("durableQueued", s.durable_queued)
         .put("durableRefused", s.durable_refused)
@@ -330,8 +330,11 @@ fn stats(queue: &LearningQueue) -> Value {
             "durableRefusedWithoutFallback",
             s.durable_refused_without_fallback,
         )
-        .done();
-    Value::Array(vec!["stats".into(), counts])
+        .done()
+}
+
+fn stats(queue: &LearningQueue) -> Value {
+    Value::Array(vec!["stats".into(), stats_value(queue)])
 }
 
 pub fn queue(input: &Value) -> Value {
@@ -441,11 +444,12 @@ pub fn archive(failures: &Value) -> Value {
                 at: number(f, "at"),
             },
             &base,
-        )
-        .unwrap();
-        written.push(path.map_or(Value::Null, |p| {
-            p.strip_prefix(&format!("{base}/")).unwrap().into()
-        }));
+        );
+        written.push(match path {
+            Ok(Some(path)) => path.strip_prefix(&format!("{base}/")).unwrap().into(),
+            Ok(None) => Value::Null,
+            Err(error) => error.message.as_str().into(),
+        });
     }
     let mut files = Vec::new();
     walk(base.as_ref(), base.as_ref(), &mut files);

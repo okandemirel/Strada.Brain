@@ -26,13 +26,15 @@ use sb_learning::learning::matching::pattern_matcher::{
     ScopeContext, SimilarOptions,
 };
 use sb_learning::learning::runtime_artifact_manager::{
-    MatchForTaskParams, RecentArtifactsOptions, RuntimeArtifactEvaluationInput,
+    MatchForTaskParams, Materialized, RecentArtifactsOptions, RuntimeArtifactEvaluationInput,
     RuntimeArtifactManager, Verdict,
 };
 use sb_learning::learning::seeds::framework_seeds::seed_all_framework_conventions;
 use sb_learning::learning::storage::json_records as json_of;
 use sb_learning::learning::storage::learning_storage::{InstinctFilter, LearningStorage};
 use sb_learning::test_hooks;
+use sb_records::metrics::metrics_recorder::MetricsRecorder;
+use sb_records::metrics::metrics_storage::MetricsStorage;
 use sb_replay::TempDir;
 use sb_sqlite::Db;
 
@@ -142,6 +144,21 @@ impl EmbedderLike for Embedder {
             })
         })
     }
+}
+
+/// The same, with what the second set of cases also looks at.
+fn found_in_full(matches: &[PatternMatch]) -> Value {
+    let rows = found(matches);
+    let rows = rows.as_array().unwrap().iter().zip(matches);
+    Value::Array(
+        rows.map(|(row, m)| {
+            let mut row = row.as_array().unwrap().to_vec();
+            row.push(m.priority.into());
+            row.push(texts(&m.matched_fields));
+            Value::Array(row)
+        })
+        .collect(),
+    )
 }
 
 fn found(matches: &[PatternMatch]) -> Value {
@@ -282,6 +299,10 @@ fn renamed(value: &Value) -> Value {
 }
 
 struct World {
+    /// The second set of cases: matches in full, an error as its message.
+    in_full: bool,
+    root: TempDir,
+    db: Db,
     storage: LearningStorage,
     calls: Seen,
     matcher: PatternMatcher,
@@ -333,7 +354,109 @@ fn hooks(calls: &Seen) -> FeedbackHandlerOptions {
     }
 }
 
+/// Hooks that note their call; the one named `which` then throws.
+fn failing_hooks(calls: &Seen, which: &str) -> FeedbackHandlerOptions {
+    let hook = |own: &'static str| {
+        let (calls, fails) = (calls.clone(), own == which);
+        move |id: &str| {
+            calls
+                .borrow_mut()
+                .push(Value::Array(vec![own.into(), id.into()]));
+            if fails {
+                return Err(AppError::new(format!("{own} fails")));
+            }
+            Ok(())
+        }
+    };
+    let (reaction, signal, verdict) = (
+        hook("onReaction"),
+        hook("onHumanSignal"),
+        hook("onWarningVerdict"),
+    );
+    FeedbackHandlerOptions {
+        on_reaction: Some(Rc::new(move |it, _| reaction(it.id.as_str()))),
+        on_human_signal: Some(Rc::new(move |id, _, _, _| signal(id))),
+        on_warning_verdict: Some(Rc::new(move |rule, _, _, _| verdict(&rule.instinct_id))),
+    }
+}
+
+fn reaction(p: &Value) -> ReactionParams {
+    ReactionParams {
+        instinct_ids: strings(p.get("instinctIds").unwrap()),
+        user_id: string(p, "userId"),
+        source: FeedbackSource::parse(&string(p, "source").unwrap()).unwrap(),
+        context: ReactionContext {
+            run_id: string(p, "runId"),
+            requester_user_id: string(p, "requesterUserId"),
+            warned_rules: p.get("warnedRules").map(rules),
+        },
+    }
+}
+
+fn materialized(made: &Materialized) -> Value {
+    Shape::new()
+        .put("artifact", artifact_value(&made.artifact))
+        .put("proposalCreated", made.proposal_created)
+        .put("created", made.created)
+        .done()
+}
+
 impl World {
+    fn matches(&self, matches: &[PatternMatch]) -> Value {
+        if self.in_full {
+            found_in_full(matches)
+        } else {
+            found(matches)
+        }
+    }
+
+    /// One retrieval by a retriever made for it, and the metrics row it wrote.
+    async fn retrieve(
+        &self,
+        setup: &Value,
+        query: JsString,
+        max: Option<f64>,
+        user: Option<String>,
+    ) -> Value {
+        let metrics = Rc::new(MetricsStorage::new(self.db.clone(), ":memory:"));
+        metrics.initialize().unwrap();
+        let semantic = setup.get("semantic").and_then(Value::as_bool) == Some(true);
+        let matcher = if semantic {
+            &self.semantic
+        } else {
+            &self.matcher
+        };
+        let retriever = InstinctRetriever::new(
+            matcher.clone(),
+            InstinctRetrieverOptions {
+                storage: Some(self.storage.clone()),
+                scope_context: setup.get("scope").map(scope),
+                metrics_recorder: Some(Rc::new(MetricsRecorder::new(metrics.clone()))),
+                on_outcome: None,
+            },
+        );
+        let result = match retriever.get_insights_for_task(query, max, user).await {
+            Ok(result) => Shape::new()
+                .put("insights", js_texts(&result.insights))
+                .put("matchedInstinctIds", texts(&result.matched_instinct_ids))
+                .done(),
+            Err(error) => error.to_string().as_str().into(),
+        };
+        let rows = metrics.get_retrieval_metrics(None).unwrap();
+        let rows = rows.iter().map(|row| {
+            Shape::new()
+                .put("retrievalTimeMs", row.retrieval_time_ms)
+                .put("candidatesLoaded", row.candidates_loaded)
+                .put("instinctsScanned", row.instincts_scanned)
+                .put("scopeFiltered", row.scope_filtered)
+                .put("insightsReturned", row.insights_returned)
+                .done()
+        });
+        let rows = Value::Array(rows.collect());
+        metrics.close().unwrap();
+        Value::Array(vec![result, rows])
+    }
+
     fn rows(&self, sql: String) -> Result<Value, (String, String)> {
         let (db, handle) = self.storage.get_database().unwrap();
         db.with(&handle, move |c| {
@@ -397,6 +520,10 @@ impl World {
                 Value::Null
             }
             "sql" => self.rows(word(0))?,
+            "exec" => {
+                self.rows(word(0))?;
+                Value::Null
+            }
             "evaluate" => {
                 let found = self.engine.evaluate(&word(0), &self.stored());
                 let matches = found
@@ -436,12 +563,17 @@ impl World {
                             file_path: string(&input, "filePath"),
                             tool_name: string(&input, "toolName"),
                             language: None,
-                            context: None,
+                            context: input.get("context").and_then(|c| c.as_object().cloned()),
                             session_id: None,
                         },
                         ErrorMatchOptions {
                             min_confidence: number(&options, "minConfidence"),
-                            admit: None,
+                            admit: options.get("refuse").map(|v| {
+                                let refused = strings(v);
+                                Box::new(move |m: &PatternMatch| {
+                                    !refused.iter().any(|r| r == m.r#type.as_str())
+                                }) as _
+                            }),
                             max_results: number(&options, "maxResults"),
                             status_filter: options
                                 .get("statusFilter")
@@ -450,7 +582,7 @@ impl World {
                         },
                     )
                     .map_err(fail)?;
-                found(&matches)
+                self.matches(&matches)
             }
             "similar" | "similarSemantic" => {
                 let matcher = if op == "similar" {
@@ -462,24 +594,25 @@ impl World {
                     .find_similar_instincts(js(&arg(0)), similar_options(&arg(1)))
                     .await
                     .map_err(fail)?;
-                found(&matches)
+                self.matches(&matches)
             }
             "thumbsUp" | "thumbsDown" => {
-                let p = arg(0);
-                let params = ReactionParams {
-                    instinct_ids: strings(p.get("instinctIds").unwrap()),
-                    user_id: string(&p, "userId"),
-                    source: FeedbackSource::parse(&string(&p, "source").unwrap()).unwrap(),
-                    context: ReactionContext {
-                        run_id: string(&p, "runId"),
-                        requester_user_id: string(&p, "requesterUserId"),
-                        warned_rules: p.get("warnedRules").map(rules),
-                    },
-                };
+                let params = reaction(&arg(0));
                 if op == "thumbsUp" {
                     self.feedback.handle_thumbs_up(&params).map_err(fail)?;
                 } else {
                     self.feedback.handle_thumbs_down(&params).map_err(fail)?;
+                }
+                Value::Null
+            }
+            "reactFailing" => {
+                let hooks = failing_hooks(&self.calls, &word(0));
+                let feedback = FeedbackHandler::new(self.storage.clone(), hooks);
+                let params = reaction(&arg(2));
+                if word(1) == "handleThumbsUp" {
+                    feedback.handle_thumbs_up(&params).map_err(fail)?;
+                } else {
+                    feedback.handle_thumbs_down(&params).map_err(fail)?;
                 }
                 Value::Null
             }
@@ -527,7 +660,7 @@ impl World {
                 .resolve(&word(0), &word(1), opt(2).as_deref())
                 .map_or(Value::Null, |a| attribution_value(&a)),
             "ledgerPrune" => {
-                self.clock.set(self.clock.get() + num(0).unwrap());
+                self.clock.set(self.clock.get() + num(0).unwrap_or(0.0));
                 self.ledger.prune().map_err(fail)?.into()
             }
             "seed" => {
@@ -556,11 +689,14 @@ impl World {
                     .manager
                     .materialize_shadow_artifact(&it, opt(1).as_deref())
                     .map_err(fail)?;
-                Shape::new()
-                    .put("artifact", artifact_value(&made.artifact))
-                    .put("proposalCreated", made.proposal_created)
-                    .put("created", made.created)
-                    .done()
+                materialized(&made)
+            }
+            "materializeRaw" => {
+                let made = self
+                    .manager
+                    .materialize_shadow_artifact(&instinct(&arg(0)), opt(1).as_deref())
+                    .map_err(fail)?;
+                materialized(&made)
             }
             "match" => {
                 let p = arg(0);
@@ -691,6 +827,27 @@ impl World {
                     .map_err(fail)?;
                 Value::Array(found.iter().map(|i| i.id.as_str().into()).collect())
             }
+            "retrieve" => self.retrieve(&arg(0), js(&arg(1)), num(2), opt(3)).await,
+            "outcomeFailing" => {
+                let retriever = InstinctRetriever::new(
+                    self.matcher.clone(),
+                    InstinctRetrieverOptions {
+                        storage: Some(self.storage.clone()),
+                        on_outcome: Some(Rc::new(|_: &str, _| {
+                            Err(AppError::new("onOutcome fails"))
+                        })),
+                        ..Default::default()
+                    },
+                );
+                retriever
+                    .record_outcome(&word(0), a[1].as_bool().unwrap())
+                    .map_err(fail)?;
+                Value::Null
+            }
+            "close" => {
+                self.storage.close().map_err(fail)?;
+                Value::Null
+            }
             "outcome" => {
                 self.retriever
                     .record_outcome(&word(0), a[1].as_bool().unwrap())
@@ -702,7 +859,7 @@ impl World {
     }
 }
 
-pub fn run(steps: &Value) -> Value {
+pub fn run(steps: &Value, in_full: bool) -> Value {
     let steps = steps.as_array().unwrap().to_vec();
     // The pure cases pin this thread's clock; here it follows the runtime's.
     test_hooks::set_now(None);
@@ -712,8 +869,11 @@ pub fn run(steps: &Value) -> Value {
         sb_rt::use_virtual_time();
         sleep_until(T0).await;
         let db = Db::spawn().unwrap();
-        let storage =
-            LearningStorage::with_strada_home(db, root.join("learning.db"), root.join("home"));
+        let storage = LearningStorage::with_strada_home(
+            db.clone(),
+            root.join("learning.db"),
+            root.join("home"),
+        );
         storage.initialize().unwrap();
         let calls: Seen = Rc::default();
         let events: Seen = Rc::default();
@@ -767,6 +927,9 @@ pub fn run(steps: &Value) -> Value {
             },
         );
         let world = World {
+            in_full,
+            root,
+            db,
             engine: InterventionEngine::new(storage.clone()),
             feedback: FeedbackHandler::new(storage.clone(), hooks(&calls)),
             manager: RuntimeArtifactManager::new(storage.clone()),
@@ -789,11 +952,17 @@ pub fn run(steps: &Value) -> Value {
             let mut result = Object::new();
             match answer {
                 Ok(value) => result.insert("ok", value),
+                Err((_, message)) if world.in_full => {
+                    result.insert("err", message.replace(&world.root.path(), "$T").as_str())
+                }
                 Err((name, message)) => result.insert(
                     "err",
                     Shape::new()
                         .put("name", name.as_str())
-                        .put("message", message.replace(&root.path(), "$T").as_str())
+                        .put(
+                            "message",
+                            message.replace(&world.root.path(), "$T").as_str(),
+                        )
                         .done(),
                 ),
             };

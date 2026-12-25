@@ -1,6 +1,8 @@
 //! JavaScript string operations on text that may hold a lone surrogate.
 
 use sb_js::JsString;
+use sb_js::json::Value;
+use sb_js::number::to_number;
 
 /// `text.toLowerCase()`.
 pub(crate) fn lower(text: &JsString) -> JsString {
@@ -69,6 +71,17 @@ pub(crate) fn slice_end(end: f64, len: usize) -> usize {
         (len as f64 + end).max(0.0) as usize
     } else {
         end.min(len as f64) as usize
+    }
+}
+
+/// What the original's `<=`, `>` and `+` make of a stored value that should be a number.
+pub(crate) fn as_operand(value: Option<&Value>) -> f64 {
+    match value {
+        Some(Value::Number(n)) => *n,
+        Some(Value::Null) => 0.0,
+        Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+        Some(Value::String(s)) => to_number(&s.to_string_lossy()),
+        None | Some(_) => f64::NAN,
     }
 }
 

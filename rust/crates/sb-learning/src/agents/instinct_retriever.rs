@@ -19,7 +19,7 @@ use crate::host::{call, date_now};
 use crate::learning::feedback::learned_text::cap_learned_text;
 use crate::learning::matching::pattern_matcher::{PatternMatcher, ScopeContext, SimilarOptions};
 use crate::learning::storage::learning_storage::{LearningStorage, LearningStorageError};
-use crate::text::{collapse_spaces, lower, slice_end, trimmed};
+use crate::text::{as_operand, collapse_spaces, lower, slice_end, trimmed};
 
 /// The longest learned insight rendered into a prompt.
 pub const MAX_INSIGHT_CHARS: f64 = 300.0;
@@ -347,10 +347,7 @@ fn summarize(output: &Value) -> Result<JsString, JsError> {
             let head = items.get(..MAX).unwrap_or_default().to_vec();
             Ok(cut(shown(&Value::Array(head))?))
         }
-        Value::Object(o) => match o.get("length") {
-            Some(Value::Number(n)) if *n <= MAX as f64 => shown(output),
-            _ => Err(not_sliceable()),
-        },
+        Value::Object(o) if as_operand(o.get("length")) <= MAX as f64 => shown(output),
         _ => Err(not_sliceable()),
     }
 }
@@ -389,6 +386,13 @@ fn format_insight(found: &PatternMatch) -> Result<Option<JsString>, InstinctRetr
     let mut insight = cap_learned_text(&filtered, MAX_INSIGHT_CHARS);
 
     let stats = &instinct.stats;
+    // `stats.timesApplied ?? 1`: the count of a row that never had one is read as 0.
+    let uncounted = stats.times_applied == 0.0
+        && matches!(
+            stats.read_from.get("timesApplied"),
+            None | Some(Value::Null)
+        );
+    let applied = if uncounted { 1.0 } else { stats.times_applied };
     let success = if stats.times_applied != 0.0 && !stats.times_applied.is_nan() {
         stats.success_rate * 100.0
     } else {
@@ -398,7 +402,7 @@ fn format_insight(found: &PatternMatch) -> Result<Option<JsString>, InstinctRetr
         " ({}% confidence, {}% success, applied {}x)",
         number_to_string(round(found.confidence * 100.0)),
         number_to_string(round(success)),
-        number_to_string(stats.times_applied)
+        number_to_string(applied)
     ));
 
     if let Some(boot) = instinct.origin_boot_count {

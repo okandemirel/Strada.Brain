@@ -8,12 +8,12 @@ use sb_contracts::learning::types::{
 };
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_js::number::{number_to_string, to_fixed, to_number};
+use sb_js::number::{number_to_string, to_fixed};
 
 use super::super::RuntimeArtifactManager;
 use crate::host::date_now;
 use crate::learning::storage::learning_storage::LearningStorageError;
-use crate::text::is;
+use crate::text::{as_operand, is};
 
 const PROMOTION_MIN_SAMPLES: f64 = 5.0;
 const PROMOTION_MIN_CLEAN_RATE: f64 = 0.8;
@@ -46,16 +46,26 @@ fn trimmed_set(ids: &[String]) -> HashSet<&str> {
         .collect()
 }
 
-/// A stored count as a number.
-fn count(value: Option<&Value>) -> f64 {
-    match value {
-        None => f64::NAN,
-        Some(Value::Number(n)) => *n,
-        Some(Value::Null) => 0.0,
-        Some(Value::Bool(b)) => f64::from(u8::from(*b)),
-        Some(Value::String(s)) => to_number(&s.to_string_lossy()),
-        Some(_) => f64::NAN,
-    }
+/// What `{}` answers for a name of `Object.prototype` it does not hold itself, as text.
+fn inherited(name: &JsString) -> Option<String> {
+    const METHODS: [&str; 10] = [
+        "__defineGetter__",
+        "__defineSetter__",
+        "__lookupGetter__",
+        "__lookupSetter__",
+        "hasOwnProperty",
+        "isPrototypeOf",
+        "propertyIsEnumerable",
+        "toLocaleString",
+        "toString",
+        "valueOf",
+    ];
+    let function = if is(name, "constructor") {
+        "Object"
+    } else {
+        METHODS.into_iter().find(|method| is(name, method))?
+    };
+    Some(format!("function {function}() {{ [native code] }}"))
 }
 
 /// `(counts[fingerprint] ?? 0) + 1`.
@@ -70,8 +80,12 @@ fn bump(counts: &mut Object, fingerprint: &JsString) {
             joined.push_str(&number_to_string(1.0));
             Value::String(joined)
         }
-        Some(Value::Null) | None => Value::Number(1.0),
-        other => Value::Number(count(other) + 1.0),
+        None => match inherited(fingerprint) {
+            Some(function) => Value::String(format!("{function}1").into()),
+            None => Value::Number(1.0),
+        },
+        Some(Value::Null) => Value::Number(1.0),
+        other => Value::Number(as_operand(other) + 1.0),
     };
     counts.insert(fingerprint.clone(), next);
 }
@@ -150,14 +164,14 @@ fn judge(
         let repeated = stats
             .regression_fingerprints
             .iter()
-            .any(|(_, v)| count(Some(v)) > 1.0);
+            .any(|(_, v)| as_operand(Some(v)) > 1.0);
         let blocker_repeated = input
             .failure_fingerprint
             .as_ref()
             .filter(|f| input.blocker && !f.is_empty())
             .filter(|f| {
                 let held = stats.regression_fingerprints.get((*f).clone());
-                held.is_some_and(|v| count(Some(v)) > 1.0)
+                held.is_some_and(|v| as_operand(Some(v)) > 1.0)
             });
         if stats.harmful_count >= REJECTION_HARMFUL_THRESHOLD || blocker_repeated.is_some() {
             let reason = match blocker_repeated {

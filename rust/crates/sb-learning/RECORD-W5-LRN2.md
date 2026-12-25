@@ -46,9 +46,11 @@ The `randomUUID` the original draws for the left-out proposal is not drawn.
 
 - sb-contracts holds `String` for the artifact's project-world fingerprint (cut at 220) and for the
   warning footer: a cut through a surrogate pair is replaced there.
-- A stored instinct whose stats lack `timesApplied` reads it as 0.
-- A failure fingerprint named `__proto__` is skipped, as an assignment to it is in the original;
-  other names of `Object.prototype` are ordinary keys here.
+- A stored instinct whose stats lack a number reads it as 0; the retriever still shows a missing
+  `timesApplied` as 1, as the original does.
+- A failure fingerprint named `__proto__` is skipped, as an assignment to it is in the original. One
+  named like another member of `Object.prototype` (`constructor`) is counted as the original does:
+  as the member's text with a `1` added at each hit.
 
 ## Await points
 
@@ -82,3 +84,19 @@ Fixtures in `rust/fixtures/sb-learning/W5-LRN2/`, recorded from the original wit
 collaborators and the events, in order). `tests/lrn2_replay.rs` replays both; all equal. The
 order of an object's members is not compared in returned values, and is in stored text. Drawn ids
 are renamed by first sight on both sides.
+
+A third fixture was recorded when the port was checked by someone who had not written it:
+
+    node ... check.ts rust/fixtures/sb-learning/W5-LRN2/check.json
+
+153 cases: action payloads of every shape, long artifact lives, duplicate and tied rules, hooks that
+throw, tables that are gone, a closed database, metrics rows, a full archive day, and both queues'
+timing (real timers there, virtual time here). `SB_SEED=5000001` and the like record five times as
+many drawn cases; three such runs also replayed equal. It found four differences, repaired:
+
+| was | is | case |
+|---|---|---|
+| a fingerprint named like a member of `Object.prototype` was counted | its text grows by a `1` | `fingerprint constructor` |
+| an insight said `applied 0x` when the count was never stored | `applied 1x` | `uncounted` |
+| an action's `output` with a `length` that is no number was refused | compared as `<=` does | `payload 14` to `payload 16` |
+| the archive's milliseconds were `-00` for a whole second before 1970 | `000` | `archive: no date` |

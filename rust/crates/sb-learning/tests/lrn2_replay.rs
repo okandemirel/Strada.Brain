@@ -1,4 +1,5 @@
-//! Replays what `rust/fixtures/sb-learning/W5-LRN2/record.ts` recorded from the original.
+//! Replays what `record.ts` and `check.ts` in `rust/fixtures/sb-learning/W5-LRN2/` recorded from
+//! the original.
 
 #![allow(
     dead_code,
@@ -69,4 +70,9 @@ fn recorded_cases_replay_equal() {
 #[test]
 fn held_out_cases_replay_equal() {
     check("heldout.json");
+}
+
+#[test]
+fn check_cases_replay_equal() {
+    check("check.json");
 }
