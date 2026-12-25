@@ -2166,6 +2166,7 @@ dependencies = [
  "sb-sqlite",
  "sb-tools",
  "sb-values",
+ "sb-verify",
  "sb-workspace",
  "sha2",
  "stacker",

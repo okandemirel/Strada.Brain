@@ -1,0 +1,143 @@
+Every test of this half unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. The helpers of the counterparts are tests/w6t2_shell_support/.
+An `it.each` has one row per case, unless one counterpart runs every row: then its row says so.
+
+# src/agents/tools/shell-exec.test.ts
+has correct tool metadata	w6t2_shell_exec_test::has_correct_tool_metadata
+blocks execution in read-only mode	w6t2_shell_exec_test::blocks_execution_in_read_only_mode
+a non-zero exit code is an error, and a zero exit is not (audit 04.1)	w6t2_shell_exec_test::a_non_zero_exit_code_is_an_error_and_a_zero_exit_is_not_audit_04_1
+a predicate's 'no' is not a failure: grep with no match, git diff --exit-code on a dirty tree (Codex 2026-09-17)	w6t2_shell_exec_test::a_predicate_s_no_is_not_a_failure_grep_with_no_match_git_diff_exit_code_on_a_dirty_tree_codex_2026_09_17
+the caller can name the exit codes that mean success	w6t2_shell_exec_test::the_caller_can_name_the_exit_codes_that_mean_success
+a timed-out command is an error even when its exit code is not the caller's	w6t2_shell_exec_test::a_timed_out_command_is_an_error_even_when_its_exit_code_is_not_the_caller_s
+requires a command	w6t2_shell_exec_test::requires_a_command
+executes a simple echo command	w6t2_shell_exec_test::executes_a_simple_echo_command
+captures stderr	w6t2_shell_exec_test::captures_stderr
+reports non-zero exit codes	w6t2_shell_exec_test::reports_non_zero_exit_codes
+blocks rm -rf /	w6t2_shell_exec_test::blocks_rm_rf
+blocks shutdown commands	w6t2_shell_exec_test::blocks_shutdown_commands
+blocks the power-state command doas reboot wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_doas_reboot
+blocks the power-state command nohup halt wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_nohup_halt
+blocks the power-state command timeout 5 poweroff wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_timeout_poweroff
+blocks the power-state command echo bye; /sbin/shutdown now wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_after_a_semicolon
+blocks the power-state command if true; then reboot; fi wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_after_then
+blocks the power-state command init 0 wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_init_0
+blocks the power-state command systemctl --no-wall poweroff wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_systemctl
+a power-state word inside an identifier or argument is not a command (TLS-18)	w6t2_shell_exec_test::a_power_state_word_inside_an_identifier_or_argument_is_not_a_command_tls_18
+blocks dangerous pipe patterns	w6t2_shell_exec_test::blocks_dangerous_pipe_patterns
+blocks working directory outside project	w6t2_shell_exec_test::blocks_working_directory_outside_project
+handles command timeout	w6t2_shell_exec_test::handles_command_timeout
+runs multiline output commands	w6t2_shell_exec_test::runs_multiline_output_commands
+handles commands that don't exist	w6t2_shell_exec_test::handles_commands_that_don_t_exist
+allows safe git commands	w6t2_shell_exec_test::allows_safe_git_commands
+allows dotnet-like commands	w6t2_shell_exec_test::allows_dotnet_like_commands
+includes duration in output	w6t2_shell_exec_test::includes_duration_in_output
+blocks awk 'BEGIN { system("touch /tmp/pwned") }' /etc/passwd	w6t2_shell_exec_test::blocks_awk_system
+blocks find . -name '*.cs' -exec rm {} +	w6t2_shell_exec_test::blocks_find_exec
+blocks find . -execdir sh -c ';' \;	w6t2_shell_exec_test::blocks_find_execdir
+blocks cat list | xargs sh -c	w6t2_shell_exec_test::blocks_xargs_invoking_a_shell
+blocks env FOO=bar sh -c 'id'	w6t2_shell_exec_test::blocks_env_launching_a_shell
+blocks git -c core.fsmonitor=/tmp/evil.sh status	w6t2_shell_exec_test::blocks_git_core_fsmonitor_injection
+blocks sudo cat /etc/shadow	w6t2_shell_exec_test::blocks_privilege_escalation_via_sudo
+blocks nested sh -c invocation	w6t2_shell_exec_test::blocks_nested_sh_c_invocation
+refuses a command that names a secret, by the name it used	w6t2_shell_exec_test::refuses_a_command_that_names_a_secret_by_the_name_it_used
+leaves ordinary commands alone	w6t2_shell_exec_test::leaves_ordinary_commands_alone
+a glob, brace list, variable or redirection that reaches a secret is refused before it runs (TLS-7)	w6t2_shell_exec_test::a_glob_brace_list_variable_or_redirection_that_reaches_a_secret_is_refused_before_it_runs_tls_7
+judges globs by what is on disk and variables by the child's real environment (TLS-7)	w6t2_shell_exec_test::judges_globs_by_what_is_on_disk_and_variables_by_the_child_s_real_environment_tls_7
+the tool refuses the command before running it	w6t2_shell_exec_test::the_tool_refuses_the_command_before_running_it
+does not leave the command running: shell_exec is handed the run's signal	w6t2_shell_exec_test::does_not_leave_the_command_running_shell_exec_is_handed_the_run_s_signal
+
+# src/agents/tools/shell-exec-lease-cwd.test.ts
+maps the real project root onto the lease instead of refusing	w6t2_shell_exec_test::maps_the_real_project_root_onto_the_lease_instead_of_refusing
+still refuses a directory outside both roots	w6t2_shell_exec_test::still_refuses_a_directory_outside_both_roots
+
+# src/agents/tools/shell-exec-workspace.test.ts
+writes into the workspace instead	w6t2_shell_exec_test::writes_into_the_workspace_instead
+says it redirected, so the agent stops using the stale path	w6t2_shell_exec_test::says_it_redirected_so_the_agent_stops_using_the_stale_path
+reads the workspace's file, not the source project's	w6t2_shell_exec_test::reads_the_workspace_s_file_not_the_source_project_s
+rewrites every occurrence in the command	w6t2_shell_exec_test::rewrites_every_occurrence_in_the_command
+leaves a command that names no project path alone	w6t2_shell_exec_test::leaves_a_command_that_names_no_project_path_alone
+does nothing when there is no separate source project	w6t2_shell_exec_test::does_nothing_when_there_is_no_separate_source_project
+
+# src/agents/tools/shell-sensitive-paths.test.ts
+refuses %s (every row)	w6t2_shell_sensitive_paths_test::refuses_words_the_shell_reads
+refuses %s: a real match is protected (every row)	w6t2_shell_sensitive_paths_test::refuses_globs_a_real_match_is_protected
+allows a glob whose real matches are all ordinary	w6t2_shell_sensitive_paths_test::allows_a_glob_whose_real_matches_are_all_ordinary
+honours the leading-dot rule, and dotglob only when the command enables it	w6t2_shell_sensitive_paths_test::honours_the_leading_dot_rule_and_dotglob_only_when_the_command_enables_it
+a glob matching nothing stays as written, and that text is judged	w6t2_shell_sensitive_paths_test::a_glob_matching_nothing_stays_as_written_and_that_text_is_judged
+falls back to the conservative rule when the walk is over budget	w6t2_shell_sensitive_paths_test::falls_back_to_the_conservative_rule_when_the_walk_is_over_budget
+refuses %s (every row)	w6t2_shell_sensitive_paths_test::refuses_words_that_resolve_through_variables
+allows what resolves to ordinary text: unset is empty, env and loop values are known	w6t2_shell_sensitive_paths_test::allows_what_resolves_to_ordinary_text_unset_is_empty_env_and_loop_values_are_known
+carets, backslash paths and %VAR%	w6t2_shell_sensitive_paths_test::carets_backslash_paths_and_var
+allows %s (every row)	w6t2_shell_sensitive_paths_test::allows_ordinary_commands
+
+# src/agents/tools/dotnet-tools.test.ts
+parses MSBuild errors	w6t2_dotnet_tools_test::parses_msbuild_errors
+parses MSBuild warnings	w6t2_dotnet_tools_test::parses_msbuild_warnings
+handles clean build output	w6t2_dotnet_tools_test::handles_clean_build_output
+parses mixed errors and warnings	w6t2_dotnet_tools_test::parses_mixed_errors_and_warnings
+counts error, timeout and aborted results as failures and decodes the message	w6t2_dotnet_tools_test::counts_error_timeout_and_aborted_results_as_failures_and_decodes_the_message
+reads a skipped test as neither passed nor failed	w6t2_dotnet_tools_test::reads_a_skipped_test_as_neither_passed_nor_failed
+returns null, not an empty run, for a report with no summary	w6t2_dotnet_tools_test::returns_null_not_an_empty_run_for_a_report_with_no_summary
+a run that exited non-zero is not reported as PASSED	w6t2_dotnet_tools_test::a_run_that_exited_non_zero_is_not_reported_as_passed
+reads an all-passing run as PASSED, whatever language the console spoke	w6t2_dotnet_tools_test::reads_an_all_passing_run_as_passed_whatever_language_the_console_spoke
+names the test that failed and its message, not a log line that starts with 'Failed'	w6t2_dotnet_tools_test::names_the_test_that_failed_and_its_message_not_a_log_line_that_starts_with_failed
+says NOT MEASURED, never PASSED, when a filter matched no test	w6t2_dotnet_tools_test::says_not_measured_never_passed_when_a_filter_matched_no_test
+says NOT MEASURED when the run wrote no report at all (nothing to test was found)	w6t2_dotnet_tools_test::says_not_measured_when_the_run_wrote_no_report_at_all_nothing_to_test_was_found
+is never green on a report it cannot read, whatever the console claims	w6t2_dotnet_tools_test::is_never_green_on_a_report_it_cannot_read_whatever_the_console_claims
+says NOT MEASURED when every test was skipped	w6t2_dotnet_tools_test::says_not_measured_when_every_test_was_skipped
+is FAILED when the report records a failure, even if dotnet exited 0	w6t2_dotnet_tools_test::is_failed_when_the_report_records_a_failure_even_if_dotnet_exited_0
+sums the reports of every test project in a solution	w6t2_dotnet_tools_test::sums_the_reports_of_every_test_project_in_a_solution
+shows the output when the run failed before any test did (a build error)	w6t2_dotnet_tools_test::shows_the_output_when_the_run_failed_before_any_test_did_a_build_error
+is FAILED, and says it was stopped, when a run hung past its time limit	w6t2_dotnet_tools_test::is_failed_and_says_it_was_stopped_when_a_run_hung_past_its_time_limit
+removes the report directory it made	w6t2_dotnet_tools_test::removes_the_report_directory_it_made
+does not run the last good DLL after the build failed, and names the failure	w6t2_dotnet_tools_test::does_not_run_the_last_good_dll_after_the_build_failed_and_names_the_failure
+runs again once a build of the same target has succeeded	w6t2_dotnet_tools_test::runs_again_once_a_build_of_the_same_target_has_succeeded
+is refused after a failed build of another project in the workspace (a referenced library is stale too)	w6t2_dotnet_tools_test::is_refused_after_a_failed_build_of_another_project_in_the_workspace_a_referenced_library_is_stale_too
+treats a building dotnet_test that failed to compile as a failed build, and one that exited 0 as a clean one	w6t2_dotnet_tools_test::treats_a_building_dotnet_test_that_failed_to_compile_as_a_failed_build_and_one_that_exited_0_as_a_clean_one
+does not read a building run whose TESTS failed as a failed build	w6t2_dotnet_tools_test::does_not_read_a_building_run_whose_tests_failed_as_a_failed_build
+does not hold one workspace's failed build against another	w6t2_dotnet_tools_test::does_not_hold_one_workspace_s_failed_build_against_another
+treats a building dotnet_test that wrote no report and failed (an analyzer error whose code is mixed-case) as a failed build	w6t2_dotnet_tools_test::a_failed_build_an_analyzer_error_whose_code_is_mixed_case
+treats a building dotnet_test that wrote no report and failed (an error with no code) as a failed build	w6t2_dotnet_tools_test::a_failed_build_an_error_with_no_code
+treats a building dotnet_test that wrote no report and failed (a run stopped at its time limit before any test host started) as a failed build	w6t2_dotnet_tools_test::a_failed_build_a_run_stopped_at_its_time_limit_before_any_test_host_started
+does not run `dotnet test --no-build` after dotnet_build failed, and the gate keeps the debt	w6t2_dotnet_tools_test::does_not_run_dotnet_test_no_build_after_dotnet_build_failed_and_the_gate_keeps_the_debt
+records a shell `dotnet build` that failed, so dotnet_test {no_build} is refused	w6t2_dotnet_tools_test::records_a_shell_dotnet_build_that_failed_so_dotnet_test_no_build_is_refused
+records a shell `dotnet build` whose output was sent to /dev/null by its exit code	w6t2_dotnet_tools_test::records_a_shell_dotnet_build_by_its_exit_code_sent_to_dev_null
+records a shell `dotnet build` whose output was sent to a log with its errors by its exit code	w6t2_dotnet_tools_test::records_a_shell_dotnet_build_by_its_exit_code_sent_to_a_log_with_its_errors
+records a shell `dotnet build` whose output was sent to /dev/null after `cd … &&` by its exit code	w6t2_dotnet_tools_test::records_a_shell_dotnet_build_by_its_exit_code_sent_to_dev_null_after_cd
+records the failed build of a line that printed nothing and exited non-zero (a hidden build, then a no-build test `&&` never ran)	w6t2_dotnet_tools_test::records_a_silent_line_a_hidden_build_then_a_no_build_test_that_never_ran
+records the failed build of a line that printed nothing and exited non-zero (a building `dotnet test` with its output hidden)	w6t2_dotnet_tools_test::records_a_silent_line_a_building_dotnet_test_with_its_output_hidden
+records the failed build of a line that printed nothing and exited non-zero (a building `dotnet test` with its output and errors in a log)	w6t2_dotnet_tools_test::records_a_silent_line_a_building_dotnet_test_with_its_output_and_errors_in_a_log
+holds a line that printed nothing against its build even when its tests were what failed	w6t2_dotnet_tools_test::holds_a_line_that_printed_nothing_against_its_build_even_when_its_tests_were_what_failed
+does not read the non-zero exit of a line whose tests failed (a building `dotnet test` with its output hidden) as a failed build	w6t2_dotnet_tools_test::a_line_whose_tests_failed_a_building_dotnet_test_with_its_output_hidden
+does not read the non-zero exit of a line whose tests failed (a hidden build that compiled, then a no-build test) as a failed build	w6t2_dotnet_tools_test::a_line_whose_tests_failed_a_hidden_build_that_compiled_then_a_no_build_test
+does not read the non-zero exit of a line whose tests failed (a hidden build that compiled, then a hidden no-build test) as a failed build	w6t2_dotnet_tools_test::a_line_whose_tests_failed_a_hidden_build_that_compiled_then_a_hidden_no_build_test
+says NOT MEASURED when the line's own build failed before its no-build test ran	w6t2_dotnet_tools_test::says_not_measured_when_the_line_s_own_build_failed_before_its_no_build_test_ran
+runs a line that rebuilds before its no-build test, and a clean shell build clears the failure for dotnet_test too	w6t2_dotnet_tools_test::runs_a_line_that_rebuilds_before_its_no_build_test_and_a_clean_shell_build_clears_the_failure_for_dotnet_test_too
+keeps a line whose own build failed under && an error, and says its tests were not measured	w6t2_dotnet_tools_test::keeps_a_line_whose_own_build_failed_under_an_error_and_says_its_tests_were_not_measured
+does not read a shell `dotnet test` whose TESTS failed as a failed build	w6t2_dotnet_tools_test::does_not_read_a_shell_dotnet_test_whose_tests_failed_as_a_failed_build
+keeps the written tests owed after a run of zero tests	w6t2_dotnet_tools_test::keeps_the_written_tests_owed_after_a_run_of_zero_tests
+still clears them after a run that passed	w6t2_dotnet_tools_test::still_clears_them_after_a_run_that_passed
+dotnet_build: has correct metadata	w6t2_dotnet_tools_test::dotnet_build_has_correct_metadata
+dotnet_build: blocks in read-only mode	w6t2_dotnet_tools_test::dotnet_build_blocks_in_read_only_mode
+dotnet_build: handles dotnet not installed gracefully	w6t2_dotnet_tools_test::dotnet_build_handles_dotnet_not_installed_gracefully
+takes a configuration NAME only, for build and test alike (TLS-17)	w6t2_dotnet_tools_test::takes_a_configuration_name_only_for_build_and_test_alike_tls_17
+dotnet_test: has correct metadata	w6t2_dotnet_tools_test::dotnet_test_has_correct_metadata
+dotnet_test: blocks in read-only mode	w6t2_dotnet_tools_test::dotnet_test_blocks_in_read_only_mode
+dotnet_test: handles dotnet not installed gracefully	w6t2_dotnet_tools_test::dotnet_test_handles_dotnet_not_installed_gracefully
+is refused by the guard before the tool has to refuse it	w6t2_dotnet_tools_test::is_refused_by_the_guard_before_the_tool_has_to_refuse_it
+is not promised by the read-only system prompt	w6t2_dotnet_tools_test::is_not_promised_by_the_read_only_system_prompt
+still refuses at the tool when called directly in read-only mode	w6t2_dotnet_tools_test::still_refuses_at_the_tool_when_called_directly_in_read_only_mode
+dotnet_build withholds secrets and keeps what dotnet needs	w6t2_dotnet_tools_test::dotnet_build_withholds_secrets_and_keeps_what_dotnet_needs
+dotnet_test withholds secrets and keeps what dotnet needs	w6t2_dotnet_tools_test::dotnet_test_withholds_secrets_and_keeps_what_dotnet_needs
+dotnet_build hands the run's signal to the process	w6t2_dotnet_tools_test::dotnet_build_hands_the_run_s_signal_to_the_process
+dotnet_test hands the run's signal to the process	w6t2_dotnet_tools_test::dotnet_test_hands_the_run_s_signal_to_the_process
+
+# src/agents/multi/workspace-lease-switched.test.ts
+switched to %s	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+keeps the commits made before the switch on a salvage branch	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+refuses work committed on a branch made from an older one	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+still publishes after %s	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+git_branch refuses the checkout in a lease, before any file moves	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+git_branch still checks out in the project itself	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+publishes nothing	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+still publishes a commit made on top of the recorded one	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools

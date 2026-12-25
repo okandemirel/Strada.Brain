@@ -41,6 +41,7 @@ sb-sqlite = { path = "../sb-sqlite" }
 sb-tools = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 sb-workspace = { path = "../sb-workspace", features = ["test-hooks"] }
+sb-verify = { path = "../sb-verify" }
 
 [lints]
 workspace = true
