@@ -1,6 +1,8 @@
 //! `memory/unified/agentdb-sqlite.test.ts`. Where the original mocks the driver, the same
 //! behaviour is reached on a real database.
 
+#![allow(clippy::unwrap_used)]
+
 use sb_contracts::memory::memory_interface::{MemoryEntryBase, MemoryEntryBody, MemoryImportance};
 use sb_contracts::memory::unified::unified_memory_interface::{
     MemoryTier, UnifiedMemoryEntry, UnifiedState,

@@ -1,5 +1,7 @@
 //! `memory/unified/task-execution-store.test.ts`.
 
+#![allow(clippy::unwrap_used)]
+
 use sb_js::json::{self, Value};
 use sb_memory::memory::unified::task_execution_store::{
     TaskExecutionMemory, TaskExecutionSnapshot, TaskExecutionStore,

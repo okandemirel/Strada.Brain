@@ -176,7 +176,7 @@ impl AgentDbSqliteContext {
     /// The connection and the text of the prepared statement `name`, when both are there.
     pub fn statement(&self, name: &str) -> Option<(Handle, &'static str)> {
         let handle = self.connection()?;
-        if !self.sqlite_statements.borrow().iter().any(|s| *s == name) {
+        if !self.sqlite_statements.borrow().contains(&name) {
             return None;
         }
         let (_, sql) = STATEMENTS.iter().find(|(n, _)| *n == name)?;

@@ -1236,7 +1236,6 @@ dependencies = [
  "async-trait",
  "getrandom 0.3.4",
  "libm",
- "sb-config",
  "sb-contracts",
  "sb-js",
  "sb-log",

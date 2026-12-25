@@ -1,5 +1,7 @@
 //! `memory/retrieval-filters.test.ts`.
 
+#![allow(clippy::unwrap_used)]
+
 use sb_contracts::memory::memory_interface::{
     BaseRetrievalOptions, ChatMode, MemoryEntryType, MemoryScope, RetrievalMode, RetrievalOptions,
     TextMode, TypeMode,

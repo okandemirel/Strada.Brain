@@ -1,6 +1,8 @@
 //! `memory/unified/agentdb-vector.test.ts`. `generateEmbedding` is left out: its hash vector
 //! is what `histogram_embedding` gives.
 
+#![allow(clippy::unwrap_used)]
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -494,10 +496,10 @@ fn a_row_deleted_while_its_embedding_was_in_flight_is_neither_persisted_nor_inde
     let shared: Rc<RefCell<Option<SharedEntries>>> = Rc::default();
     let held = shared.clone();
     let provide: EmbeddingFn = Rc::new(move |text| {
-        if text.to_string_lossy() == "content for doomed" {
-            if let Some(entries) = held.borrow().as_ref() {
-                entries.borrow_mut().delete("doomed");
-            }
+        if text.to_string_lossy() == "content for doomed"
+            && let Some(entries) = held.borrow().as_ref()
+        {
+            entries.borrow_mut().delete("doomed");
         }
         ready(Ok(FRESH.to_vec()))
     });

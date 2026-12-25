@@ -1,5 +1,7 @@
 //! `memory/text-index.test.ts`.
 
+#![allow(clippy::unwrap_used)]
+
 use sb_js::json::{self, Object, Value};
 use sb_memory::memory::text_index::{
     TextIndex, TextIndexData, compute_tf, cosine_similarity, extract_terms,

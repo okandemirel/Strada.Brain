@@ -1,6 +1,8 @@
 //! `memory/unified/consolidation-engine.test.ts`, on a real database where the original fakes
 //! one.
 
+#![allow(clippy::unwrap_used)]
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

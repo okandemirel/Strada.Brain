@@ -1,5 +1,7 @@
 //! `memory/unified/user-profile-store.test.ts`.
 
+#![allow(clippy::unwrap_used)]
+
 use sb_js::json::{self, Value};
 use sb_memory::memory::unified::user_profile_store::{
     AutonomousDefaultOptions, AutonomousState, ProfileUpdates, UserProfile, UserProfileStore,

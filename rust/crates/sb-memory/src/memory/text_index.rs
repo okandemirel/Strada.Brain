@@ -145,7 +145,7 @@ pub type TermRecord = Object;
 pub fn extract_terms(text: &str) -> Vec<String> {
     sb_js::to_lower_case(text)
         .split(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit()))
-        .filter(|t| t.len() >= 2 && !STOP_WORDS.contains(t))
+        .filter(|t| sb_js::len16(t) >= 2 && !STOP_WORDS.contains(t))
         .map(str::to_owned)
         .collect()
 }
