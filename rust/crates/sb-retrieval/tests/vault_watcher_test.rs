@@ -590,7 +590,6 @@ fn a_name_whose_case_changes_and_a_deleted_root() {
 
 /// `chokidar` watches a root that is a link through the folder of the link: what takes the link's
 /// place is not read.
-#[cfg(not(target_os = "macos"))]
 #[test]
 fn what_takes_the_place_of_a_linked_root_is_not_read() {
     run(async {

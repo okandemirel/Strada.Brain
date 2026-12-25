@@ -227,7 +227,7 @@ struct Source {
     lost: Cell<bool>,
     /// The root was there from the start, so its return is not waited for.
     began: Cell<bool>,
-    /// Not on macOS: the root was a link at the start, so a directory that takes its place is not
+    /// The root was a link at the start, so a directory that takes its place is not
     /// read (`chokidar` watches a link through the directory the link is in).
     linked: Cell<bool>,
     live: Cell<bool>,
@@ -863,10 +863,9 @@ impl WatchBackend for NativeBackend {
             }
             let is_dir = std::fs::symlink_metadata(&begin.root).is_ok_and(|m| m.is_dir());
             begin.began.set(is_dir);
-            begin.linked.set(
-                cfg!(not(target_os = "macos"))
-                    && std::fs::symlink_metadata(&begin.root).is_ok_and(|m| m.is_symlink()),
-            );
+            begin
+                .linked
+                .set(std::fs::symlink_metadata(&begin.root).is_ok_and(|m| m.is_symlink()));
             if !polling {
                 let inbox = begin.inbox.clone();
                 let made = system_watcher(move |notice| deliver(&inbox, Some(notice)));

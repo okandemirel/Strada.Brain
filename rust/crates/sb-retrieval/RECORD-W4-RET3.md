@@ -178,6 +178,6 @@ because it uses the real file system where the original mocks it.
 - Gates on macOS: `cargo fmt --all --check`, `cargo clippy -p sb-retrieval --all-targets
   -- -D warnings` and `cargo test -p sb-retrieval` are clean.
 
-- Linux check of the macOS watcher changes (2026-12-25): one repair, a root that is a link is not read as a folder once a folder takes its place (test `what_takes_the_place_of_a_linked_root_is_not_read`, not on macOS); then fmt and clippy clean, sb-retrieval 390 passed, 0 failed, 4 ignored, `vault_watcher_test` 15 of 15.
+- Linux check of the macOS watcher changes (2026-12-25): one repair, a root that is a link is not read as a folder once a folder takes its place (test `what_takes_the_place_of_a_linked_root_is_not_read`; on macOS too, where the original with native events gave nothing in two runs); then fmt and clippy clean, sb-retrieval 390 passed, 0 failed, 4 ignored, `vault_watcher_test` 15 of 15.
 
 - End: Fri Dec 25 12:18:40 UTC 2026
