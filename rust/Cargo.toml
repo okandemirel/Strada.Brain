@@ -36,6 +36,7 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha1 = "0.11"
 sha2 = "0.11"
 stacker = "0.1"
+thiserror = "2"
 # The version of web-tree-sitter the original parses with.
 tree-sitter = "=0.26.9"
 tokio = { version = "1", default-features = false }

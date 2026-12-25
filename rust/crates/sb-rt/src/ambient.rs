@@ -38,12 +38,17 @@ pub fn ambient_of<T: 'static>() -> Option<Rc<T>> {
     value.clone()?.downcast().ok()
 }
 
-async fn under<F: Future>(of: TypeId, value: Option<Rc<dyn Any>>, future: F) -> F::Output {
+/// The current chain with this value in it.
+fn with_value(of: TypeId, value: Option<Rc<dyn Any>>) -> Ambient {
     let outer = current();
     let mut stores: Vec<Store> = outer.0.as_deref().unwrap_or_default().to_vec();
     stores.retain(|(have, _)| *have != of);
     stores.push((of, value));
-    let chain = Ambient(Some(stores.into()));
+    Ambient(Some(stores.into()))
+}
+
+async fn under<F: Future>(of: TypeId, value: Option<Rc<dyn Any>>, future: F) -> F::Output {
+    let chain = with_value(of, value);
     let mut future = std::pin::pin!(future);
     poll_fn(move |cx| {
         let outer = enter(chain.clone());
@@ -63,4 +68,19 @@ pub fn with_ambient<T: 'static, F: Future>(value: T, future: F) -> impl Future<O
 /// `run(undefined, fn)` for the values of type `T`.
 pub fn without_ambient<T: 'static, F: Future>(future: F) -> impl Future<Output = F::Output> {
     under(TypeId::of::<T>(), None, future)
+}
+
+/// `run(value, fn)` for a `fn` that is not awaited here: it, and what it starts, have the value.
+pub fn ambient_scope<T: 'static, R>(value: T, run: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Ambient>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            if let Some(outer) = self.0.take() {
+                enter(outer);
+            }
+        }
+    }
+    let chain = with_value(TypeId::of::<T>(), Some(Rc::new(value)));
+    let _outer = Restore(Some(enter(chain)));
+    run()
 }

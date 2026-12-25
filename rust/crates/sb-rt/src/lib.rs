@@ -11,6 +11,7 @@
 //! - `setImmediate` is [`set_immediate`]; `await Promise.resolve()` is [`yield_now`].
 
 mod abort;
+mod all;
 mod ambient;
 mod cancel;
 mod emitter;
@@ -23,17 +24,29 @@ mod timers;
 mod wait;
 
 pub use abort::{AbortController, AbortReason, AbortSignal, Aborted, abortable};
-pub use ambient::{Ambient, ambient_of, with_ambient, without_ambient};
+pub use all::{all, try_all};
+pub use ambient::{Ambient, ambient_of, ambient_scope, with_ambient, without_ambient};
 pub use cancel::{
     CancelReason, CancelToken, Registration, ScopeLevel, TokenResource, VerdictCause,
 };
 pub use emitter::{Bus, BusListener, Emit, Event, Handled, ListenerError, NodeEmitter};
-pub use exec::{Hooks, detach, idle, run, run_with, start};
+pub use exec::{
+    Hooks, date_now, detach, idle, process_uptime, run, run_with, start, use_virtual_time,
+};
 pub use owned::Owned;
 pub use race::{Won, race};
 pub use task::Task;
-pub use timers::{Sleep, TimerHandle, set_timeout, sleep};
+pub use timers::{Sleep, TimerHandle, set_interval, set_timeout, sleep};
 pub use wait::{set_immediate, yield_now};
+
+pub mod agent_core;
+pub mod agents;
+pub mod channels;
+pub mod common;
+pub mod core;
+pub mod learning;
+pub mod memory;
+pub mod vault;
 
 /// What a callback threw.
 #[derive(Clone, Debug, PartialEq, Eq)]

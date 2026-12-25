@@ -1,5 +1,6 @@
-//! Node's `path` module as it behaves on POSIX. Node's own is not the system's: `join` and
-//! `resolve` fold `..` as text, without looking at links.
+//! Node's `path` module: the functions here as they behave on POSIX, [`win32`] as on Windows.
+//! Node's own is not the system's: `join` and `resolve` fold `..` as text, without looking at
+//! links.
 
 /// `path.isAbsolute(p)`.
 pub fn is_absolute(p: &str) -> bool {
@@ -86,6 +87,27 @@ pub fn resolve(parts: &[&str], cwd: impl FnOnce() -> String) -> String {
         (false, false) => out,
     }
 }
+
+/// `path.relative(from, to)` for a process standing in `cwd()`.
+pub fn relative(from: &str, to: &str, cwd: impl Fn() -> String) -> String {
+    if from == to {
+        return String::new();
+    }
+    let (from, to) = (resolve(&[from], &cwd), resolve(&[to], &cwd));
+    let names = |p: &str| -> Vec<String> {
+        p.split('/')
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let (from, to) = (names(&from), names(&to));
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut steps = vec![".."; from.len() - common];
+    steps.extend(to.iter().skip(common).map(String::as_str));
+    steps.join("/")
+}
+
+pub mod win32;
 
 /// `p` without its trailing separators.
 fn trimmed(p: &str) -> &str {

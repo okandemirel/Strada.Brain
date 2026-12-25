@@ -15,9 +15,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Poll, Waker};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::time::Instant;
 
@@ -81,6 +82,10 @@ pub(crate) struct Exec {
     pub(crate) timers: RefCell<Timers>,
     /// Where the milliseconds of the timers count from.
     epoch: Instant,
+    /// What the wall clock read at `epoch`.
+    wall: f64,
+    /// Set by [`use_virtual_time`]: the milliseconds since `epoch`, moved by timers only.
+    frozen: Cell<Option<u64>>,
     idle: RefCell<Vec<Task<()>>>,
     panic: RefCell<Option<Panic>>,
     hooks: Hooks,
@@ -119,12 +124,21 @@ impl Exec {
         id
     }
 
-    fn now_ms(&self) -> u64 {
+    pub(crate) fn now_ms(&self) -> u64 {
+        if let Some(frozen) = self.frozen.get() {
+            return frozen;
+        }
         u64::try_from(self.epoch.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 
-    pub(crate) fn arm(&self, after: u64, key: u64, wait: Wait) {
-        let now = self.now_ms();
+    /// Under virtual time: work that takes `ms`.
+    #[cfg(test)]
+    pub(crate) fn pass(&self, ms: u64) {
+        self.frozen.set(self.frozen.get().map(|now| now + ms));
+    }
+
+    /// A timer that counts from `now`, which may have passed.
+    pub(crate) fn arm_at(&self, after: u64, now: u64, key: u64, wait: Wait) {
         self.timers.borrow_mut().insert(after, now, key, wait);
         self.shared.wake_driver();
     }
@@ -325,9 +339,11 @@ impl Exec {
         let now = self.now_ms();
         loop {
             let due = self.timers.borrow_mut().due(now);
-            let Some((after, wait)) = due else { break };
+            let Some((after, list, wait)) = due else {
+                break;
+            };
             self.reach(&wait);
-            self.timers.borrow_mut().sweep(after);
+            self.timers.borrow_mut().fired(after, list);
             self.checkpoint(true);
             if root.is_settled() {
                 return root.peek();
@@ -376,17 +392,21 @@ async fn drive<T: Clone + 'static>(exec: Rc<Exec>, root: Task<T>) -> T {
                 let _ = std::pin::pin!(tokio::task::yield_now()).poll(cx);
                 return Poll::Pending;
             }
-            let next_timer = exec.timers.borrow().next_expiry();
-            let Some(at) = next_timer else {
+            if !exec.idle.borrow().is_empty() && !exec.timers.borrow().has_ref() {
                 let idle = std::mem::take(&mut *exec.idle.borrow_mut());
-                if idle.is_empty() {
-                    return Poll::Pending;
-                }
                 for task in idle {
                     task.settle(());
                 }
                 continue;
+            }
+            let next_timer = exec.timers.borrow().next_expiry();
+            let Some(at) = next_timer else {
+                return Poll::Pending;
             };
+            if let Some(now) = exec.frozen.get() {
+                exec.frozen.set(Some(now.max(at)));
+                continue;
+            }
             alarm.as_mut().reset(exec.epoch + Duration::from_millis(at));
             if alarm.as_mut().poll(cx).is_pending() {
                 return Poll::Pending;
@@ -410,6 +430,7 @@ pub fn run_with<T: Clone + 'static>(
     // Read before the runtime starts its clock, so that a timer's millisecond has begun on it
     // too when the alarm rings and the alarm is not a millisecond late.
     let epoch = Instant::now();
+    note_process_start();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -424,6 +445,8 @@ pub fn run_with<T: Clone + 'static>(
         rejections: RefCell::default(),
         timers: RefCell::default(),
         epoch,
+        wall: system_now(),
+        frozen: Cell::default(),
         idle: RefCell::default(),
         panic: RefCell::default(),
         hooks,
@@ -500,4 +523,39 @@ pub fn idle() -> Task<()> {
     exec.idle.borrow_mut().push(task.clone());
     exec.shared.wake_driver();
     task
+}
+
+static PROCESS_START: OnceLock<std::time::Instant> = OnceLock::new();
+
+fn note_process_start() -> std::time::Instant {
+    *PROCESS_START.get_or_init(std::time::Instant::now)
+}
+
+/// `process.uptime()`, in seconds, counted from the first [`run`].
+pub fn process_uptime() -> f64 {
+    note_process_start().elapsed().as_secs_f64()
+}
+
+fn system_now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_millis() as f64)
+}
+
+/// `Date.now()`, which follows the timers under [`use_virtual_time`].
+pub fn date_now() -> f64 {
+    current()
+        .and_then(|exec| {
+            let frozen = exec.frozen.get()?;
+            Some(exec.wall + frozen as f64)
+        })
+        .unwrap_or_else(system_now)
+}
+
+/// For tests: from here on the time stands still while anything can run, and jumps to the next
+/// timer when nothing can.
+pub fn use_virtual_time() {
+    let exec = exec();
+    let now = exec.now_ms();
+    exec.frozen.set(Some(now));
 }
