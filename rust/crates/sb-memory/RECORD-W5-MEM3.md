@@ -12,7 +12,7 @@ Crate `sb-memory`. Node 26.15.0 for every recording.
 | `unified/migration.ts` (680) | `unified/migration/` (runner 472, entry_mapper 286, migration_ledger 208, mod 71, backup 52, legacy_format 19) |
 | `file-memory-manager.ts` (1286) | `file_memory_manager/` (entry 288, mod 250, store 196, flush 181, retrieval 140, analysis_cache 115, stats 99, eviction 83) |
 
-Also `js_values.rs` (the JavaScript reads and `TypeError`s the files share), `js_math.rs` (the
+Also `js_math.rs` (`Math.log` as the engine computes it), `js_values.rs` (the JavaScript reads and `TypeError`s the files share), `js_math.rs` (the
 engine's logarithm) and `node_files.rs` (`fs` calls with Node's error texts). `README.md`: what still holds is in the module docs
 (AgentDB is the backend, the file store its fallback, the two JSON files).
 
@@ -153,3 +153,19 @@ file calls are ready at once: the order in which steps of the file store come ba
 in the log line of a save while a step is in flight. The recorder runs timers due in the same
 millisecond in the order they were armed, the runtime by lists of one delay as the engine does; the
 steps of "at" are set so that they do not fall together with a timer of another delay.
+
+## Kept though only tests set it
+
+`MigrationConfig`'s `tier_assignment` and `max_entries`: the program runs the defaults, and
+W5-17b does not list them.
+
+## Checks
+
+Linux, Node 26.15.0, after `npm ci`; `origin/feat/rust-port` had nothing to merge.
+
+| Command | Result |
+|---|---|
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace` | 6545 passed, 0 failed, 4 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
