@@ -1,5 +1,8 @@
 //! `common/web-static-dir.test.ts`.
 
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 
 use sb_config::common::web_static_dir::{dir_has_built_assets, resolve_web_static_dir};

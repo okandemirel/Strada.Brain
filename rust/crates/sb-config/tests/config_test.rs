@@ -1245,3 +1245,14 @@ fn rejects_a_prototype_key_instead_of_loading_a_preset_of_undefined_fields() {
         "Invalid SYSTEM_PRESET",
     );
 }
+
+/// The text is kept as the UTF-16 it was, as the original keeps it.
+#[test]
+fn a_lone_surrogate_in_a_delegation_system_prompt_survives() {
+    let config = Project::new().load(&[(
+        "DELEGATION_TYPES",
+        r#"[{"name":"a","tier":"cheap","timeoutMs":5000,"maxIterations":1,"systemPrompt":"x\ud800"}]"#,
+    )]);
+    let prompt = config.delegation.types[0].system_prompt.as_ref().unwrap();
+    assert_eq!(prompt.units(), [u16::from(b'x'), 0xD800]);
+}

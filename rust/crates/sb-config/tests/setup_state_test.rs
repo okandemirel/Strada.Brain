@@ -1,5 +1,8 @@
 //! `common/setup-state.test.ts`.
 
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
 use sb_config::common::setup_state::*;
 use sb_js::json;
 use sb_log::runtime_paths::Env;

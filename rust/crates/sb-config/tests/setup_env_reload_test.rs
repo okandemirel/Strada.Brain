@@ -1,5 +1,8 @@
 //! `core/setup-env-reload.test.ts`, and the refusal of an encrypted `.env.vault`.
 
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 
 use sb_config::core::setup_env_reload::{ReloadEnvOptions, reload_env_after_setup};

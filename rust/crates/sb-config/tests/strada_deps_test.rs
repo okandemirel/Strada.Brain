@@ -1,6 +1,8 @@
 //! `config/strada-deps.test.ts`.
 
 #![cfg(unix)]
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
 
 use std::fs;
 use std::process::Command;
@@ -471,8 +473,8 @@ fn does_not_count_a_package_folder_under_packages_submodules_that_the_manifest_d
     assert!(!bare.modules_installed);
     assert_eq!(bare.modules_source, None);
     let warnings = joined(&bare.warnings);
-    let at = warnings.find("Submodules/Strada.Modules").unwrap();
-    assert!(warnings[at..].contains("manifest.json does not reference it"));
+    let after = warnings.split_once("Submodules/Strada.Modules").unwrap().1;
+    assert!(after.contains("manifest.json does not reference it"));
 
     beside.bed.write(
         "root/Game/Packages/manifest.json",

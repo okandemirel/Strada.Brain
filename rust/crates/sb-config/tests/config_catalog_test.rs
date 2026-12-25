@@ -1,5 +1,8 @@
 //! `config/config-catalog.test.ts`.
 
+// Helpers of a test file are test code, which may unwrap.
+#![allow(clippy::unwrap_used)]
+
 use sb_config::config::config_catalog::{
     build_config_catalog_entries, describe_config_entry, summarize_config_catalog,
 };
