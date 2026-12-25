@@ -77,7 +77,7 @@ export async function exchange(x: Exchange): Promise<unknown> {
       ? await client.postJson(x.path, x.body ?? {}, x.postTimeoutMs === undefined ? undefined : { timeoutMs: x.postTimeoutMs })
       : await client.getJson(x.path);
   }
-  return { base, calls, result: JSON.parse(JSON.stringify(result)) };
+  return { base, calls, result };
 }
 
 export interface Stop {

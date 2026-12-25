@@ -95,3 +95,8 @@ fn the_recorded_port_and_signal_cases_replay_equal() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-instance/ports.json");
     assert_replay(&path, |case| run_port(case, busy));
 }
+
+#[test]
+fn inputs_drawn_after_the_port_match_too() {
+    replay("heldout.json");
+}
