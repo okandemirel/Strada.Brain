@@ -1,0 +1,32 @@
+[package]
+name = "sb-memory"
+description = "The memory stores, their vectors and consolidation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The switches the crate's own tests use. No product build enables it.
+test-hooks = []
+
+[dependencies]
+sb-js.workspace = true
+sb-rt.workspace = true
+sb-log.workspace = true
+sb-contracts.workspace = true
+sb-sqlite = { path = "../sb-sqlite" }
+sb-retrieval = { path = "../sb-retrieval" }
+
+getrandom.workspace = true
+# `Math.log` is fdlibm in the original's engine; `f64::ln` is the platform's.
+libm = "0.2"
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-memory = { path = ".", features = ["test-hooks"] }
+sb-replay.workspace = true
+
+[lints]
+workspace = true

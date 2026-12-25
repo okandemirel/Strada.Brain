@@ -27,6 +27,7 @@ pub fn reason(e: &io::Error) -> String {
         (libc::ENOSPC, "ENOSPC: no space left on device"),
         (libc::ENOTEMPTY, "ENOTEMPTY: directory not empty"),
         (libc::ENOTDIR, "ENOTDIR: not a directory"),
+        (libc::ENOTSUP, "ENOTSUP: operation not supported on socket"),
         (libc::ENXIO, "ENXIO: no such device or address"),
         (libc::EPERM, "EPERM: operation not permitted"),
         (libc::EPIPE, "EPIPE: broken pipe"),

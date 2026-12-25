@@ -927,6 +927,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "libm"
+version = "0.2.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
+
+[[package]]
 name = "libsqlite3-sys"
 version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1362,6 +1368,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
 
 [[package]]
+name = "sb-acceptance"
+version = "0.1.0"
+dependencies = [
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-values",
+ "sb-verify",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-app"
 version = "0.1.0"
 dependencies = [
@@ -1413,12 +1432,18 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "getrandom 0.3.4",
+ "libc",
+ "sb-config",
  "sb-contracts",
  "sb-grammars",
  "sb-js",
  "sb-log",
+ "sb-proc",
  "sb-replay",
  "sb-rt",
+ "sb-sqlite",
+ "sb-values",
+ "sha2",
  "thiserror",
  "tree-sitter",
 ]
@@ -1542,6 +1567,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-memory"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "libm",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-memory",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-sqlite",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-net"
 version = "0.1.0"
 dependencies = [
@@ -1612,6 +1654,8 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-sqlite",
+ "sb-values",
+ "sb-verify",
  "sha2",
  "thiserror",
 ]
@@ -1732,6 +1776,28 @@ dependencies = [
  "sb-values",
  "sb-verify",
  "sha1",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "sb-workspace"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
+ "libc",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-proc",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-values",
+ "sb-verify",
+ "sb-workspace",
  "sha2",
  "thiserror",
 ]
