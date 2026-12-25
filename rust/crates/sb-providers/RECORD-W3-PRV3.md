@@ -96,6 +96,8 @@ function of the unit is synchronous in both.
 - A health file with a status outside the known names reads as `degraded` from `get_status`,
   which returns an enum.
 - A logger failure inside the chain is ignored.
+- `describe_cooling_chain` returns a Rust string (it becomes an error message), so a cut in the
+  middle of a surrogate pair gives U+FFFD where the original keeps half the pair.
 - Entries, profiles and snapshots are handed out as copies, where the original hands out the
   object itself or a frozen one.
 - Process globals of the original (failure log, warned model mismatches) belong to the logic
