@@ -1,0 +1,19 @@
+//! The outbound client: what Node's `fetch` and undici's `Agent` do over sockets.
+
+mod body;
+pub(crate) mod connect;
+mod decode;
+mod fetch;
+mod headers;
+mod http1;
+mod pinned;
+mod socks;
+mod thrown;
+pub(crate) mod url;
+
+pub use body::{Body, BodyStream, Response};
+pub use connect::IoStream;
+pub use fetch::{Client, Fetch, RequestInit, TlsTrust};
+pub use headers::Headers;
+pub use pinned::SocketTransport;
+pub use thrown::{ErrorInfo, QuotaExhaustedError, Thrown};

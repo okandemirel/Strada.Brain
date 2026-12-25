@@ -1,0 +1,897 @@
+//! `fetch`: the request as undici writes it, the redirects, the pool, the abort and the body.
+
+use std::cell::{Cell, RefCell};
+use std::pin::Pin;
+use std::rc::Rc;
+use std::task::{Context, Waker};
+
+use sb_js::json::Value;
+use sb_js::whatwg_url::parse_url;
+use sb_rt::{AbortController, AbortReason, AbortSignal, Task, abortable, set_timeout, start};
+use sb_security::security::browser_security::{FetchBody, PinnedLookup, TargetResolver};
+use tokio::io::{AsyncRead, ReadBuf};
+use tokio::time::Instant;
+
+use crate::common::env_proxy::{ProxyTarget, global_dispatcher};
+use crate::net::body::{BodyStream, Response};
+use crate::net::connect::{self, Conn, Lookup};
+use crate::net::decode::Decoder;
+use crate::net::headers::{Headers, trim_value};
+use crate::net::http1::{Framing, Head, read_head};
+use crate::net::socks;
+use crate::net::thrown::{ErrorInfo, Thrown};
+use crate::net::url::Parts;
+
+pub use crate::net::connect::TlsTrust;
+
+/// The second argument of `fetch`.
+#[derive(Clone, Default)]
+pub struct RequestInit {
+    pub method: Option<String>,
+    pub headers: Vec<(String, String)>,
+    pub body: Option<FetchBody>,
+    pub signal: Option<AbortSignal>,
+    /// `redirect: "manual"`; otherwise redirects are followed.
+    pub manual_redirect: bool,
+}
+
+/// `Math.random()`.
+fn math_random() -> f64 {
+    let mut bytes = [0; 8];
+    // Where the system has no randomness left the jitter is none.
+    if getrandom::fill(&mut bytes).is_err() {
+        return 0.0;
+    }
+    (u64::from_le_bytes(bytes) >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+/// What the original takes from its globals: `fetch` and `Math.random`.
+pub trait Fetch {
+    fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>>;
+
+    fn random(&self) -> f64 {
+        math_random()
+    }
+}
+
+const CONNECT_TIMEOUT_MS: f64 = 10_000.0;
+const HEADERS_TIMEOUT_MS: f64 = 300_000.0;
+const BODY_TIMEOUT_MS: f64 = 300_000.0;
+const KEEP_ALIVE_MS: u64 = 4_000;
+const MAX_REDIRECTS: u32 = 20;
+
+/// The ports `fetch` refuses.
+const BAD_PORTS: &[u16] = &[
+    1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102,
+    103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465,
+    512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993,
+    995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668,
+    6669, 6679, 6697, 10080,
+];
+
+/// Why a request or a body was stopped.
+#[derive(Clone)]
+struct Stop {
+    controller: AbortController,
+    why: Rc<RefCell<Option<Thrown>>>,
+}
+
+impl Stop {
+    fn new() -> Self {
+        Self {
+            controller: AbortController::new(),
+            why: Rc::default(),
+        }
+    }
+
+    fn raise(&self, why: Thrown) {
+        if !self.controller.signal().aborted() {
+            *self.why.borrow_mut() = Some(why);
+            self.controller.abort(AbortReason::Aborted);
+        }
+    }
+
+    fn why(&self) -> Option<Thrown> {
+        self.why.borrow().clone()
+    }
+
+    /// The work, ended by the signal or by `timeout`.
+    async fn run<T>(
+        &self,
+        timeout: f64,
+        late: impl FnOnce() -> Thrown + 'static,
+        work: impl Future<Output = Result<T, Thrown>>,
+    ) -> Result<T, Thrown> {
+        let timer = {
+            let stop = self.clone();
+            set_timeout(timeout, move || stop.raise(late()))
+        };
+        let done = abortable(work, self.controller.signal()).await;
+        timer.clear();
+        match done {
+            Ok(done) => done,
+            Err(_) => Err(self.why().unwrap_or_else(Thrown::abort_error)),
+        }
+    }
+}
+
+/// Follows the caller's signal with `stop`, until dropped.
+struct Following(Option<(AbortSignal, u64)>);
+
+impl Following {
+    fn new(signal: Option<&AbortSignal>, stop: &Stop) -> Self {
+        Self(signal.map(|signal| {
+            if let Some(reason) = signal.reason() {
+                stop.raise(Thrown::from_reason(&reason));
+            }
+            let stop = stop.clone();
+            let id = signal.add_listener(move |reason| {
+                stop.raise(Thrown::from_reason(reason));
+                Ok(())
+            });
+            (signal.clone(), id)
+        }))
+    }
+}
+
+impl Drop for Following {
+    fn drop(&mut self) {
+        if let Some((signal, id)) = &self.0 {
+            signal.remove_listener(*id);
+        }
+    }
+}
+
+struct Idle {
+    key: String,
+    conn: Conn,
+    until: Instant,
+}
+
+enum Kind {
+    /// The global dispatcher, which the environment's proxy replaces.
+    Global(Lookup),
+    /// An `Agent` whose lookup answers only the vetted addresses.
+    Pinned(PinnedLookup),
+}
+
+struct Inner {
+    kind: Kind,
+    trust: TlsTrust,
+    tls: RefCell<Option<std::sync::Arc<rustls::ClientConfig>>>,
+    pool: RefCell<Vec<Idle>>,
+    /// Requests and bodies under way, for `close` and `destroy`.
+    active: RefCell<Vec<(u64, Stop)>>,
+    next: Cell<u64>,
+    drained: RefCell<Vec<Task<()>>>,
+    closed: Cell<bool>,
+    destroyed: Cell<bool>,
+}
+
+/// One dispatcher and its connections. Clones are the same one.
+#[derive(Clone)]
+pub struct Client(Rc<Inner>);
+
+/// One of the requests under way; dropping it takes it off the list.
+struct Active {
+    client: Client,
+    id: u64,
+}
+
+impl Drop for Active {
+    fn drop(&mut self) {
+        let inner = &self.client.0;
+        inner.active.borrow_mut().retain(|(id, _)| *id != self.id);
+        if inner.active.borrow().is_empty() {
+            for waiting in inner.drained.take() {
+                waiting.settle(());
+            }
+        }
+    }
+}
+
+fn fetch_failed(cause: Thrown) -> Thrown {
+    Thrown::caused("fetch failed", cause)
+}
+
+fn invalid_url() -> Thrown {
+    Thrown::from(ErrorInfo {
+        name: "TypeError".to_owned(),
+        message: "Invalid URL".into(),
+        code: Some(Value::from("ERR_INVALID_URL")),
+        ..ErrorInfo::default()
+    })
+}
+
+/// `new Request`: the method, normalised.
+fn method_of(method: Option<&str>) -> Result<String, Thrown> {
+    let Some(method) = method else {
+        return Ok("GET".to_owned());
+    };
+    let token = |c: char| c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c);
+    if method.is_empty() || !method.chars().all(token) {
+        return Err(Thrown::type_error(format!(
+            "'{method}' is not a valid HTTP method."
+        )));
+    }
+    let upper = method.to_ascii_uppercase();
+    if matches!(upper.as_str(), "CONNECT" | "TRACE" | "TRACK") {
+        return Err(Thrown::type_error(format!(
+            "'{method}' HTTP method is unsupported."
+        )));
+    }
+    let known = ["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"];
+    Ok(if known.contains(&upper.as_str()) {
+        upper
+    } else {
+        method.to_owned()
+    })
+}
+
+/// Whether the address is one a browser would trust without TLS.
+fn trustworthy(url: &Parts) -> bool {
+    let host = url.socket_host();
+    url.scheme == "https"
+        || host == "localhost"
+        || host.ends_with(".localhost")
+        || host == "::1"
+        || host
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+struct Hop {
+    url: Parts,
+    method: String,
+    headers: Headers,
+    body: Option<Rc<[u8]>>,
+    /// A string body brings its `content-type`.
+    text_body: bool,
+}
+
+impl Client {
+    fn new(kind: Kind, trust: TlsTrust) -> Self {
+        Self(Rc::new(Inner {
+            kind,
+            trust,
+            tls: RefCell::default(),
+            pool: RefCell::default(),
+            active: RefCell::default(),
+            next: Cell::new(0),
+            drained: RefCell::default(),
+            closed: Cell::new(false),
+            destroyed: Cell::new(false),
+        }))
+    }
+
+    /// Node's `fetch`.
+    pub fn global() -> Self {
+        Self::global_with(TlsTrust::default(), None)
+    }
+
+    /// Node's `fetch` with more roots, or a resolver in place of the system's.
+    pub fn global_with(trust: TlsTrust, resolver: Option<TargetResolver>) -> Self {
+        let lookup = resolver.map_or(Lookup::System, Lookup::Injected);
+        Self::new(Kind::Global(lookup), trust)
+    }
+
+    pub(crate) fn pinned(lookup: PinnedLookup, trust: TlsTrust) -> Self {
+        Self::new(Kind::Pinned(lookup), trust)
+    }
+
+    /// `agent.close()`: done when nothing is under way.
+    pub(crate) fn close(&self) -> Task<()> {
+        self.0.closed.set(true);
+        self.0.pool.borrow_mut().clear();
+        let done = Task::pending();
+        if self.0.active.borrow().is_empty() {
+            done.settle(());
+        } else {
+            self.0.drained.borrow_mut().push(done.clone());
+        }
+        done
+    }
+
+    /// `agent.destroy()`.
+    pub(crate) fn destroy(&self) {
+        self.0.destroyed.set(true);
+        self.0.pool.borrow_mut().clear();
+        let active: Vec<Stop> = self
+            .0
+            .active
+            .borrow()
+            .iter()
+            .map(|(_, s)| s.clone())
+            .collect();
+        for stop in active {
+            stop.raise(Thrown::coded(
+                "ClientDestroyedError",
+                "The client is destroyed",
+                "UND_ERR_DESTROYED",
+            ));
+        }
+    }
+
+    fn tls_config(&self) -> Result<std::sync::Arc<rustls::ClientConfig>, Thrown> {
+        if let Some(config) = self.0.tls.borrow().as_ref() {
+            return Ok(config.clone());
+        }
+        let config = self.0.trust.config()?;
+        *self.0.tls.borrow_mut() = Some(config.clone());
+        Ok(config)
+    }
+
+    fn track(&self, stop: &Stop) -> Active {
+        let id = self.0.next.get();
+        self.0.next.set(id + 1);
+        self.0.active.borrow_mut().push((id, stop.clone()));
+        Active {
+            client: self.clone(),
+            id,
+        }
+    }
+
+    fn proxy_for(&self, url: &Parts) -> Option<ProxyTarget> {
+        match &self.0.kind {
+            Kind::Global(_) => global_dispatcher()?.proxy_for(url).cloned(),
+            Kind::Pinned(_) => None,
+        }
+    }
+
+    fn lookup(&self) -> Lookup {
+        match &self.0.kind {
+            Kind::Global(lookup) => lookup.clone(),
+            Kind::Pinned(pinned) => Lookup::Pinned(pinned.clone()),
+        }
+    }
+
+    fn idle(&self, key: &str) -> Option<Conn> {
+        loop {
+            let at = self.0.pool.borrow().iter().position(|i| i.key == key)?;
+            let mut idle = self.0.pool.borrow_mut().remove(at);
+            if Instant::now() >= idle.until {
+                continue;
+            }
+            // A server that closed, or sent what nobody asked for, is readable now.
+            let mut probe = [0; 1];
+            let mut buffer = ReadBuf::new(&mut probe);
+            let mut context = Context::from_waker(Waker::noop());
+            if Pin::new(&mut idle.conn.io)
+                .poll_read(&mut context, &mut buffer)
+                .is_pending()
+            {
+                return Some(idle.conn);
+            }
+        }
+    }
+
+    /// A new connection for this URL.
+    async fn open(&self, url: &Parts, proxy: Option<&ProxyTarget>) -> Result<Conn, Thrown> {
+        let secure = url.scheme == "https";
+        let host = url.socket_host();
+        let port = url.port_or_default();
+        let lookup = self.lookup();
+        let Some(proxy) = proxy else {
+            let addresses = lookup.addresses(host).await?;
+            let conn = connect::tcp(&addresses, port).await?;
+            return if secure {
+                connect::tls(conn, host, self.tls_config()?).await
+            } else {
+                Ok(conn)
+            };
+        };
+        let through = &proxy.url;
+        let addresses = lookup.addresses(through.socket_host()).await?;
+        let mut conn = connect::tcp(&addresses, through.port_or_default()).await?;
+        if through.scheme.starts_with("socks") {
+            let (user, password) = through
+                .credentials()
+                .map_err(|()| Thrown::named("URIError", "URI malformed"))?;
+            socks::handshake(&mut conn, host, port, &user, &password).await?;
+        } else {
+            if through.scheme == "https" {
+                conn = connect::tls(conn, through.socket_host(), self.tls_config()?).await?;
+            }
+            if !secure {
+                return Ok(conn);
+            }
+            let mut request = format!(
+                "CONNECT {}:{port} HTTP/1.1\r\nhost: {}\r\nconnection: close\r\n",
+                url.hostname, url.host
+            );
+            if let Some(authorization) = &proxy.authorization {
+                request.push_str(&format!("proxy-authorization: {authorization}\r\n"));
+            }
+            request.push_str("proxy-connection: keep-alive\r\n\r\n");
+            let status = connect::connect_request(&mut conn, request.as_bytes()).await?;
+            if status != 200.0 {
+                let aborted = Thrown::coded(
+                    "AbortError",
+                    format!(
+                        "Proxy response ({}) !== 200 when HTTP Tunneling",
+                        sb_js::number::number_to_string(status)
+                    ),
+                    "UND_ERR_ABORTED",
+                );
+                return Err(Thrown::from(ErrorInfo {
+                    name: "Error".to_owned(),
+                    message: "Request was cancelled.".into(),
+                    code: Some(Value::Number(0.0)),
+                    cause: Some(aborted),
+                    dom: true,
+                    ..ErrorInfo::default()
+                }));
+            }
+        }
+        if secure {
+            connect::tls(conn, host, self.tls_config()?).await
+        } else {
+            Ok(conn)
+        }
+    }
+
+    /// The bytes of the request: an HTTP proxy that only forwards gets the whole URL.
+    fn request_bytes(&self, hop: &Hop, proxy: Option<&ProxyTarget>) -> Vec<u8> {
+        let url = &hop.url;
+        let forwarding =
+            proxy.filter(|p| url.scheme == "http" && !p.url.scheme.starts_with("socks"));
+        let node = matches!(self.0.kind, Kind::Global(_));
+
+        let mut headers = hop.headers.clone();
+        headers.remove("host");
+        headers.remove("content-length");
+        let connection = headers
+            .get("connection")
+            .unwrap_or_else(|| "keep-alive".to_owned());
+        headers.remove("connection");
+        let add = |headers: &mut Headers, name: &str, value: &str| {
+            if !headers.has(name) {
+                headers.push(name, value);
+            }
+        };
+        if hop.text_body {
+            add(&mut headers, "content-type", "text/plain;charset=UTF-8");
+        }
+        add(&mut headers, "accept", "*/*");
+        add(&mut headers, "accept-language", "*");
+        if trustworthy(url) {
+            add(&mut headers, "sec-fetch-mode", "cors");
+        }
+        add(
+            &mut headers,
+            "user-agent",
+            if node { "node" } else { "undici" },
+        );
+        if headers.has("range") {
+            add(&mut headers, "accept-encoding", "identity");
+        }
+        let encodings = match (url.scheme.as_str(), node) {
+            ("https", true) => "br, gzip, deflate, zstd",
+            ("https", false) => "br, gzip, deflate",
+            _ => "gzip, deflate",
+        };
+        add(&mut headers, "accept-encoding", encodings);
+
+        let target = match forwarding {
+            Some(_) => format!("{}{}", url.origin(), url.target()),
+            None => url.target(),
+        };
+        let mut text = format!(
+            "{} {target} HTTP/1.1\r\nhost: {}\r\nconnection: {connection}\r\n",
+            hop.method, url.host
+        );
+        if let Some(authorization) = forwarding.and_then(|p| p.authorization.as_ref()) {
+            text.push_str(&format!("proxy-authorization: {authorization}\r\n"));
+        }
+        for (name, value) in headers.iter() {
+            text.push_str(&format!("{name}: {value}\r\n"));
+        }
+        let length = match &hop.body {
+            Some(body) => Some(body.len()),
+            None => matches!(hop.method.as_str(), "POST" | "PUT" | "PATCH").then_some(0),
+        };
+        if let Some(length) = length {
+            text.push_str(&format!("content-length: {length}\r\n"));
+        }
+        text.push_str("\r\n");
+        // Header values are Latin-1, one byte a character.
+        let mut bytes: Vec<u8> = text.chars().map(|c| c as u8).collect();
+        bytes.extend_from_slice(hop.body.as_deref().unwrap_or_default());
+        bytes
+    }
+
+    /// Writes the request on a pooled or a new connection and reads the head of the answer.
+    async fn exchange(&self, hop: &Hop, stop: &Stop) -> Result<(Head, Conn, String), Thrown> {
+        if self.0.destroyed.get() {
+            return Err(Thrown::coded(
+                "ClientDestroyedError",
+                "The client is destroyed",
+                "UND_ERR_DESTROYED",
+            ));
+        }
+        if self.0.closed.get() {
+            return Err(Thrown::coded(
+                "ClientClosedError",
+                "The client is closed",
+                "UND_ERR_CLOSED",
+            ));
+        }
+        let url = &hop.url;
+        let proxy = self.proxy_for(url);
+        let through = proxy
+            .as_ref()
+            .map(|p| p.url.href.as_str())
+            .unwrap_or_default();
+        let key = format!("{} {through}", url.origin());
+
+        let mut conn = match self.idle(&key) {
+            Some(conn) => conn,
+            None => {
+                let at = format!("{}:{}", url.hostname, url.port_or_default());
+                let late = move || {
+                    Thrown::coded(
+                        "ConnectTimeoutError",
+                        format!(
+                            "Connect Timeout Error (attempted address: {at}, timeout: 10000ms)"
+                        ),
+                        "UND_ERR_CONNECT_TIMEOUT",
+                    )
+                };
+                stop.run(CONNECT_TIMEOUT_MS, late, self.open(url, proxy.as_ref()))
+                    .await?
+            }
+        };
+
+        let bytes = self.request_bytes(hop, proxy.as_ref());
+        let late = || {
+            Thrown::coded(
+                "HeadersTimeoutError",
+                "Headers Timeout Error",
+                "UND_ERR_HEADERS_TIMEOUT",
+            )
+        };
+        let answered = async {
+            // A server may answer and close before it has read everything.
+            let written = conn.write(&bytes).await;
+            let head = loop {
+                let head = match read_head(&mut conn).await {
+                    Ok(head) => head,
+                    Err(error) => return Err(written.err().unwrap_or(error)),
+                };
+                if head.status == 100.0 {
+                    return Err(Thrown::coded(
+                        "SocketError",
+                        "bad response",
+                        "UND_ERR_SOCKET",
+                    ));
+                }
+                if head.status >= 200.0 || head.status == 101.0 {
+                    break head;
+                }
+            };
+            Ok((head, conn))
+        };
+        let (head, conn) = stop.run(HEADERS_TIMEOUT_MS, late, answered).await?;
+        if head.status == 407.0 && proxy.is_some() && url.scheme == "http" {
+            return Err(Thrown::coded(
+                "InvalidArgumentError",
+                "Proxy Authentication Required (407)",
+                "UND_ERR_INVALID_ARG",
+            ));
+        }
+        Ok((head, conn, key))
+    }
+
+    async fn run(self, input: String, init: RequestInit) -> Result<Response, Thrown> {
+        let Some(parsed) = parse_url(&input, None) else {
+            let mut error = ErrorInfo {
+                name: "TypeError".to_owned(),
+                message: format!("Failed to parse URL from {input}").into(),
+                ..ErrorInfo::default()
+            };
+            error.cause = Some(invalid_url());
+            return Err(Thrown::from(error));
+        };
+        let url = Parts::of(&parsed);
+        if !url.username.is_empty() || !url.password.is_empty() {
+            return Err(Thrown::type_error(format!(
+                "Request cannot be constructed from a URL that includes credentials: {input}"
+            )));
+        }
+        let method = method_of(init.method.as_deref())?;
+        let headers = Headers::from_init(&init.headers)?;
+        if init.body.is_some() && (method == "GET" || method == "HEAD") {
+            return Err(Thrown::type_error(
+                "Request with GET/HEAD method cannot have body.",
+            ));
+        }
+        let text_body = matches!(init.body, Some(FetchBody::Text(_)));
+        let body: Option<Rc<[u8]>> = init.body.map(|body| match body {
+            FetchBody::Bytes(bytes) => bytes,
+            FetchBody::Text(text) => Rc::from(text.into_bytes()),
+        });
+        if let Some(reason) = init.signal.as_ref().and_then(AbortSignal::reason) {
+            return Err(Thrown::from_reason(&reason));
+        }
+
+        let stop = Stop::new();
+        let following = Following::new(init.signal.as_ref(), &stop);
+        let active = self.track(&stop);
+        let mut hop = Hop {
+            url,
+            method,
+            headers,
+            body,
+            text_body,
+        };
+        let mut redirects = 0;
+        loop {
+            if !matches!(hop.url.scheme.as_str(), "http" | "https") {
+                let said = if redirects == 0 {
+                    "unknown scheme"
+                } else {
+                    "URL scheme must be a HTTP(S) scheme"
+                };
+                return Err(fetch_failed(Thrown::error(said)));
+            }
+            if BAD_PORTS.contains(&hop.url.port_or_default()) {
+                return Err(fetch_failed(Thrown::error("bad port")));
+            }
+            let (head, conn, key) = match self.exchange(&hop, &stop).await {
+                Ok(answered) => answered,
+                Err(error) => {
+                    // An abort is the caller's own reason, not a failure of the network.
+                    let aborted = init.signal.as_ref().is_some_and(AbortSignal::aborted);
+                    return Err(if aborted { error } else { fetch_failed(error) });
+                }
+            };
+            let location = head.headers.get("location");
+            let redirect = matches!(head.status as u16, 301 | 302 | 303 | 307 | 308);
+            let Some(location) = location.filter(|_| redirect && !init.manual_redirect) else {
+                return self.respond(
+                    head,
+                    conn,
+                    key,
+                    &hop,
+                    redirects > 0,
+                    stop,
+                    following,
+                    active,
+                );
+            };
+            if redirects == MAX_REDIRECTS {
+                return Err(fetch_failed(Thrown::error("redirect count exceeded")));
+            }
+            redirects += 1;
+            let next = parse_url(trim_value(&location), Some(&hop.url.href))
+                .ok_or_else(|| fetch_failed(invalid_url()))?;
+            let next = Parts::of(&next);
+            let status = head.status;
+            if (status == 303.0 && hop.method != "GET" && hop.method != "HEAD")
+                || ((status == 301.0 || status == 302.0) && hop.method == "POST")
+            {
+                hop.method = "GET".to_owned();
+                hop.body = None;
+                hop.text_body = false;
+                for name in [
+                    "content-encoding",
+                    "content-language",
+                    "content-location",
+                    "content-type",
+                ] {
+                    hop.headers.remove(name);
+                }
+            }
+            if next.origin() != hop.url.origin() {
+                for name in ["authorization", "proxy-authorization", "cookie", "host"] {
+                    hop.headers.remove(name);
+                }
+            }
+            hop.url = next;
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn respond(
+        &self,
+        head: Head,
+        conn: Conn,
+        key: String,
+        hop: &Hop,
+        redirected: bool,
+        stop: Stop,
+        following: Following,
+        active: Active,
+    ) -> Result<Response, Thrown> {
+        let framing = Framing::of(&head, &hop.method).map_err(fetch_failed)?;
+        let connection = head.headers.get("connection").unwrap_or_default();
+        let closes = connection.eq_ignore_ascii_case("close")
+            || (head.http10 && !connection.eq_ignore_ascii_case("keep-alive"));
+        let keep = head
+            .headers
+            .get("keep-alive")
+            .and_then(|v| {
+                let after = v.split("timeout=").nth(1)?;
+                let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+                digits.parse::<u64>().ok()
+            })
+            // undici gives a hint a second of its own.
+            .map_or(KEEP_ALIVE_MS, |seconds| {
+                seconds.saturating_mul(1000).saturating_sub(1000)
+            });
+        let pool = (!closes && keep > 0 && !matches!(framing, Framing::UntilClose))
+            .then(|| (key, keep.min(600_000)));
+
+        let null_body = hop.method == "HEAD" || matches!(head.status as u16, 101 | 204 | 205 | 304);
+        let decoder = match head.headers.get("content-encoding") {
+            Some(coding) if !null_body => Decoder::new(&coding)?,
+            _ => Decoder::new("identity")?,
+        };
+        let reading = Reading {
+            client: self.clone(),
+            state: RefCell::new(Some(State {
+                conn,
+                framing,
+                decoder,
+                pool,
+                _following: following,
+                _active: active,
+            })),
+            stop,
+            last: RefCell::default(),
+            cancelled: Cell::new(false),
+        };
+        reading.finish_if_done();
+        let body: Option<Rc<dyn BodyStream>> = (!null_body).then(|| {
+            let body: Rc<dyn BodyStream> = Rc::new(NetBody(Rc::new(reading)));
+            body
+        });
+        let mut response = Response::new(head.status, head.headers, body);
+        response.status_text = head.reason;
+        response.url = hop
+            .url
+            .href
+            .split('#')
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        response.redirected = redirected;
+        Ok(response)
+    }
+}
+
+impl Fetch for Client {
+    fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
+        start(self.clone().run(url.to_owned(), init))
+    }
+}
+
+/// What a body that is being read holds.
+struct State {
+    conn: Conn,
+    framing: Framing,
+    decoder: Decoder,
+    /// Where the connection goes back to, and for how many milliseconds.
+    pool: Option<(String, u64)>,
+    _following: Following,
+    _active: Active,
+}
+
+struct Reading {
+    client: Client,
+    /// `None` while a read holds it, and once the body has ended.
+    state: RefCell<Option<State>>,
+    stop: Stop,
+    last: RefCell<Option<Task<Chunk>>>,
+    cancelled: Cell<bool>,
+}
+
+type Chunk = Result<Option<Vec<u8>>, Thrown>;
+
+impl Reading {
+    /// Gives the connection back once the body has all been read.
+    fn finish_if_done(&self) {
+        let done = self
+            .state
+            .borrow()
+            .as_ref()
+            .is_some_and(|s| s.framing.done());
+        if done && let Some(state) = self.state.take() {
+            let inner = &self.client.0;
+            if let Some((key, keep)) = state.pool
+                && !inner.closed.get()
+                && !inner.destroyed.get()
+                && state.conn.buffer.is_empty()
+            {
+                inner.pool.borrow_mut().push(Idle {
+                    key,
+                    conn: state.conn,
+                    until: Instant::now() + std::time::Duration::from_millis(keep),
+                });
+            }
+        }
+    }
+
+    async fn next(self: Rc<Self>) -> Chunk {
+        loop {
+            if self.cancelled.get() {
+                return Ok(None);
+            }
+            let Some(mut state) = self.state.take() else {
+                // Ended: by its framing, or by the failure the signal holds.
+                return match self.stop.why() {
+                    Some(why) => Err(why),
+                    None => Ok(None),
+                };
+            };
+            let late = || {
+                Thrown::coded(
+                    "BodyTimeoutError",
+                    "Body Timeout Error",
+                    "UND_ERR_BODY_TIMEOUT",
+                )
+            };
+            let arrived = async {
+                let piece = state.framing.next(&mut state.conn).await?;
+                let piece = match piece {
+                    Some(piece) => Some(state.decoder.push(piece)?),
+                    None => None,
+                };
+                Ok((piece, state))
+            };
+            match self.stop.run(BODY_TIMEOUT_MS, late, arrived).await {
+                Ok((piece, state)) => {
+                    *self.state.borrow_mut() = Some(state);
+                    self.finish_if_done();
+                    match piece {
+                        Some(piece) if piece.is_empty() => {}
+                        Some(piece) => return Ok(Some(piece)),
+                        None => return Ok(None),
+                    }
+                }
+                Err(_) if self.cancelled.get() => return Ok(None),
+                Err(error) => {
+                    // The signal's reason as it is; anything else ends a body as `terminated`.
+                    let error = match (&error, self.stop.why()) {
+                        (_, Some(why)) => why,
+                        (e, None) if e.name() == "TypeError" => error,
+                        (_, None) => Thrown::caused("terminated", error),
+                    };
+                    self.stop.raise(error.clone());
+                    return Err(error);
+                }
+            }
+        }
+    }
+}
+
+struct NetBody(Rc<Reading>);
+
+impl BodyStream for NetBody {
+    fn read(&self) -> Task<Chunk> {
+        let reading = self.0.clone();
+        let before = reading.last.borrow().clone();
+        let mine = start({
+            let reading = reading.clone();
+            async move {
+                // Reads are answered in the order they were asked.
+                if let Some(before) = before.filter(|b| !b.is_settled()) {
+                    let _ = before.await;
+                }
+                reading.next().await
+            }
+        });
+        *self.0.last.borrow_mut() = Some(mine.clone());
+        mine
+    }
+
+    fn cancel(&self) -> Task<Result<(), Thrown>> {
+        self.0.cancelled.set(true);
+        self.0.stop.raise(Thrown::abort_error());
+        let dropped = self.0.state.take();
+        drop(dropped);
+        let done = Task::pending();
+        done.settle(Ok(()));
+        done
+    }
+}
