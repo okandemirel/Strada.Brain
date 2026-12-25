@@ -286,6 +286,14 @@ fn build_provider(config: &ProviderConfig, deps: &ProviderDeps) -> Result<Built,
     if set(&config.base_url).is_some() {
         record_seat_endpoint(name, base_url);
     }
+    // The original's class table is an object: under this name it finds its prototype, which
+    // cannot be constructed.
+    if name == "__proto__" {
+        return Err(AppError {
+            name: "TypeError".to_owned(),
+            ..AppError::new("ProviderClass is not a constructor")
+        });
+    }
     let deps = deps.clone();
     let built = match name {
         "gemini" => gemini::new(api_key, model, base_url, deps),

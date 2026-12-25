@@ -497,7 +497,7 @@ async function dynamicCases(): Promise<void> {
 
 // ── Names, prices, trials, pins, holds ─────────────────────────────────────
 function nameCases(): void {
-  const names = ["", " ", "claude", "Claude", "Anthropic Claude", "openai", "OpenAI (ChatGPT/Codex subscription)", "Moonshot AI", "kimi", "Kimi (Moonshot)", "Qwen", "Alibaba Qwen", "DeepSeek", "Google Gemini", "gemini", "Z.ai", "OpenCode Zen", "opencode2", "chain(a→b)", "Chain(x)", "chain(", "fallback", "İstanbul", "Ollama (local)", "Together AI", "Fireworks AI", "MiniMax", "Groq", "Mistral AI", "OpenRouter"];
+  const names = ["", " ", "claude", "Claude", "Anthropic Claude", "openai", "OpenAI (ChatGPT/Codex subscription)", "Moonshot AI", "kimi", "Kimi (Moonshot)", "Qwen", "Alibaba Qwen", "DeepSeek", "Google Gemini", "gemini", "Z.ai", "OpenCode Zen", "opencode2", "chain(a→b)", "Chain(x)", "chain(", "fallback", "İstanbul", "Ollama (local)", "Together AI", "Fireworks AI", "MiniMax", "Groq", "Mistral AI", "OpenRouter", "constructor", "__proto__", "toString", "hasOwnProperty"];
   const models = [null, "", "m", "openai/gpt-5", "opencode/x", "a/b/c", " spaced ", "models/gemini-3", "UPPER/Case"];
   names.forEach((name, i) => out.case(`name ${i}`, "name", { name }, () => ({
     chain: identity.isChainName(name),

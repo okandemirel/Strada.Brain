@@ -182,6 +182,13 @@ pub fn workload_dimension_weights(workload: WorkloadType) -> &'static [Dimension
     }
 }
 
+/// A ranked provider entry, as a leaderboard names it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RankedProvider {
+    pub provider_id: String,
+    pub composite_score: f64,
+}
+
 /// `Date.UTC(2026, 3, 1)`.
 const BASELINE_TIMESTAMP: f64 = 1_775_001_600_000.0;
 

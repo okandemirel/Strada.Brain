@@ -1183,10 +1183,7 @@ pub fn run_fixture(name: &str) {
     // One thread for all cases, as the recording was one process; a runtime for each, so that
     // what a case leaves unfinished is dropped with it.
     std::thread::spawn(move || {
-        let mut cases = sb_replay::load(&path).unwrap();
-        if let Ok(only) = std::env::var("ONLY") {
-            cases.retain(|c| c.name.starts_with(&only));
-        }
+        let cases = sb_replay::load(&path).unwrap();
         assert!(!cases.is_empty());
         let shared = Rc::new(Shared::default());
         let temp = sb_replay::TempDir::new().unwrap();

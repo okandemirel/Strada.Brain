@@ -779,3 +779,22 @@ fn fails_with_exit_1_when_the_endpoint_rejects_the_key() {
         assert!(error.message.contains("401"), "{}", error.message);
     });
 }
+
+/// Not in the TypeScript files: `__proto__` finds the prototype of the class table.
+#[test]
+fn a_seat_named_like_the_class_tables_prototype_cannot_be_built() {
+    world(|| async {
+        let error = create(ProviderConfig {
+            name: "__proto__".to_owned(),
+            credential: keyed("k"),
+            base_url: Some("http://127.0.0.1:9/v1".to_owned()),
+            ..ProviderConfig::default()
+        })
+        .err()
+        .unwrap();
+        assert_eq!(
+            (error.name.as_str(), error.message.as_str()),
+            ("TypeError", "ProviderClass is not a constructor")
+        );
+    });
+}
