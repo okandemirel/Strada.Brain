@@ -45,7 +45,7 @@ The welcome texts and the catalog rules were generated from the TypeScript by sc
   a stray character above U+FFFF names half of it, and a catalog key can hold one. `JsError.message`
   and `ConfigCatalogEntry.key` are UTF-8, so both show U+FFFD here.
 - A `version` of a `package.json` made of more than 1000 nested arrays is refused as V8 refuses one
-  that is deeper still.
+  that is deeper still; 3000 pass in Node.
 - `run_exec_file`: the original runs `npm.cmd` through a shell on Windows. sb-proc has no shell
   option, so `installer_invocation` says so and the runner does not. Paths are posix.
 - A `manifest.json` nested deeply enough to overflow Node's `JSON.stringify` is written here
@@ -74,10 +74,13 @@ The other files of the unit have no async function and no await.
 - Held-out recordings made after the port was written (`SB_SEED=7` and `SB_SEED=991234`) replayed
   equal through `SB_CASES`.
 - `ported-tests.txt` names a counterpart for every `it` of the five test files; none is left.
-- A second set, written apart from `record.ts` (2398 cases: project path spellings, links and folders
-  in place of files, commands that fail in other ways, invalid manifests, `localeCompare` near-ties,
-  `.env` paths, and the `git` and `which` calls of the scans in order), was compared too. It found
-  that the installers took an empty project path for the working directory; Node cannot start `git`
-  there. Repaired, held by `strada_deps_test::an_empty_project_path_is_no_git_repo`. The rest replayed
-  equal, but for keys and messages named under "Differences and limits".
+- A second comparison: about 800 cases drawn apart from `record.ts` (project path spellings, links
+  and folders in place of files, commands that fail in other ways, invalid manifests,
+  `localeCompare` near-ties, `.env` paths), and 1220 of its random worlds on new seeds, all with the
+  `git` and `which` calls of the scans in order. It found that the installers took an empty project
+  path for the working directory; Node cannot start `git` there. Repaired, held by
+  `strada_deps_test::an_empty_project_path_is_no_git_repo`. The rest replayed equal, but for keys and
+  messages named under "Differences and limits".
+- The warning of a `DOTENV_KEY` without a vault is compared with the original's by sb-app's
+  `shadow_preset::a_dotenv_key_without_a_vault_is_said_as_the_original_says_it`.
 - Not exercised: a real remote clone, a real Unity editor, macOS and Windows.
