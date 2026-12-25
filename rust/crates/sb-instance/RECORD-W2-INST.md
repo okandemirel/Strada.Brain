@@ -120,3 +120,33 @@ turned Infinity into null).
 - ports.json: `listen` errors (cases `probe 10` to `probe 12`).
 - Lock and process inspection: interop.rs, runtime_lock_test and runtime_lifecycle_test (start
   times come from `ps` there, not `/proc`).
+
+## Independent check
+
+Compared: the six originals with the port, line by line: every branch, message, await and
+persisted field, and what the port takes from lower crates (`removeLockIfUnchanged`, the
+recursive `mkdir`, error codes, the pid probe, the atomic write).
+
+Recorded: `record-check.ts` into `check.json`, 569 cases: links to a live lock, a stale one,
+nothing, themselves and a folder at each lock path; links and files where state folders belong;
+25 spellings of the two roots (relative, `..`, doubled and trailing slashes, linked, too long,
+under a file); pids and start times at the edges; bytes that are no UTF-8; 100,000 nested lists;
+URLs, links and folders at the credential; 96 dashboard answers; 240 channel texts; and 40
+scenarios of starts inside the pauses of starts, up to four deep. A second draw (seed 5150) was
+replayed and not committed. All equal after the repairs.
+
+Found and repaired:
+
+- `mkdir` of `fs/promises` is not `mkdirSync`: its error names the directory it stopped at, and a
+  parent that links to nothing is `ENOTDIR`, not `ENOENT`. So an install root that links to
+  nothing skips the mirror and starts; the port refused the start. `sb_log::node_fs` has
+  `make_dirs_promised` for it (additive), used by the lock and the credential.
+- `ENOSYS` had no name in `sb_log::node_fs::reason`, so a file system that answers `link` with it
+  never reached the `O_EXCL` write.
+- Tests: a lock of this host without a pid namespace is another container's on Linux and this
+  system's own elsewhere, so those cases are left out of the replay off Linux
+  (`names_no_namespace`). A listing orders two claims in the making by what they hold, because
+  their names differ by chance.
+
+Left: file permissions, which root ignores (`runtime_lock::hooks` stands in for them); a real
+file system without hard links; macOS and Windows, neither of which this check ran on.
