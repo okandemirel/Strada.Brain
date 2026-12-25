@@ -1,6 +1,7 @@
 //! `src/security/prompt-injection.ts`: neutralises the obvious carriers of an injected
 //! instruction in stored or retrieved text before it reaches a prompt.
 
+#[cfg(any(test, feature = "test-hooks"))]
 use std::cell::RefCell;
 use std::sync::LazyLock;
 
@@ -9,7 +10,9 @@ use sb_js::unicode::{Form, normalize, normalize_js};
 use sb_js::{JsError, JsString, to_lower_case};
 use sb_log::api_key_redaction::redact_sensitive_text_js;
 
-use crate::re::{compile, fixed, test, units};
+#[cfg(any(test, feature = "test-hooks"))]
+use crate::re::test;
+use crate::re::{compile, fixed, units};
 
 /// One model family's chat-template special tokens, as the tokenizer spells them.
 #[derive(Clone, Copy, Debug)]
@@ -263,6 +266,7 @@ fixed!(CYRILLIC, "[\u{400}-\u{4ff}]", "");
 fixed!(GREEK, "[\u{370}-\u{3ff}]", "");
 
 /// `DIRECTIVE_PATTERNS`, by category: what the tests read the rules through.
+#[cfg(any(test, feature = "test-hooks"))]
 #[doc(hidden)]
 pub fn directive_patterns() -> [(&'static str, Vec<&'static RegExp>); 4] {
     [
@@ -393,15 +397,18 @@ pub fn sanitize_prompt_injection(text: impl Into<JsString>) -> Result<JsString, 
     Ok(detect_prompt_injection(text)?.clean)
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
 /// What the retrieval logger is told: the calling subsystem, the reasons, the length.
 pub type RetrievalLogger = Box<dyn Fn(&str, &[&'static str], usize)>;
 
+#[cfg(any(test, feature = "test-hooks"))]
 thread_local! {
     static RETRIEVAL_LOGGER: RefCell<Option<RetrievalLogger>> = const { RefCell::new(None) };
 }
 
 /// `globalThis.__strada_logger__`, which only a test sets: the warning is
 /// `[sanitizeRetrievalContent] prompt-injection carriers filtered`.
+#[cfg(any(test, feature = "test-hooks"))]
 #[doc(hidden)]
 pub fn set_retrieval_logger(logger: Option<RetrievalLogger>) {
     RETRIEVAL_LOGGER.set(logger);
@@ -419,7 +426,10 @@ pub fn sanitize_retrieval_content(
     if text.len() < 10 {
         return Ok(JsString::from_units(redact(text.units())?));
     }
+    #[cfg(not(any(test, feature = "test-hooks")))]
+    let _ = source;
     let result = detect_prompt_injection(text.clone())?;
+    #[cfg(any(test, feature = "test-hooks"))]
     if result.flagged {
         RETRIEVAL_LOGGER.with_borrow(|logger| {
             if let Some(warn) = logger {
@@ -461,6 +471,7 @@ fn looks_like_file_path(run: &str, after: &[u16]) -> bool {
 }
 
 /// `row.models.test(model)`.
+#[cfg(any(test, feature = "test-hooks"))]
 #[doc(hidden)]
 pub fn model_matches(models: &str, model: &str) -> Result<bool, JsError> {
     test(&compile(models, "i"), model)

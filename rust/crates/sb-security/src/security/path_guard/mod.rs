@@ -11,7 +11,10 @@ pub use confinement::{
     normalize_tool_path_input, project_relative_target, validate_path,
 };
 pub use csharp_names::{is_valid_csharp_identifier, is_valid_csharp_type};
-pub use lease_redirect::{lease_owner_root_of, observers, redirect_real_checkout_path};
+#[cfg(any(test, feature = "test-hooks"))]
+#[doc(hidden)]
+pub use lease_redirect::observers;
+pub use lease_redirect::{lease_owner_root_of, redirect_real_checkout_path};
 pub use sensitive_paths::is_sensitive_path;
 
 /// Both caches are keyed by project root, and every task lease is a new root, so each keeps at
@@ -19,6 +22,7 @@ pub use sensitive_paths::is_sensitive_path;
 pub const PATH_GUARD_CACHE_MAX_ROOTS: usize = 256;
 
 /// The number of roots each cache holds.
+#[cfg(any(test, feature = "test-hooks"))]
 #[doc(hidden)]
 pub fn path_guard_cache_sizes() -> (usize, usize) {
     (confinement::cached_roots(), lease_redirect::cached_owners())

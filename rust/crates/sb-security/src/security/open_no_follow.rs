@@ -13,6 +13,7 @@ use sb_rt::common::rename::FsError;
 use crate::Error;
 
 /// Test observer: the moment between the check of a path and its open.
+#[cfg(any(test, feature = "test-hooks"))]
 #[doc(hidden)]
 pub mod observers {
     use std::cell::RefCell;
@@ -94,9 +95,13 @@ pub async fn open_no_follow(
     }
 
     let truncate = flags & libc::O_TRUNC != 0;
+    #[cfg(not(any(test, feature = "test-hooks")))]
+    let nofollow = libc::O_NOFOLLOW;
+    #[cfg(any(test, feature = "test-hooks"))]
+    let nofollow = observers::nofollow();
     let handle = ready(open(
         full_path,
-        (flags & !libc::O_TRUNC) | observers::nofollow(),
+        (flags & !libc::O_TRUNC) | nofollow,
         mode.unwrap_or(0o666),
     ))
     .await?;

@@ -1226,6 +1226,7 @@ dependencies = [
  "sb-log",
  "sb-replay",
  "sb-rt",
+ "sb-security",
  "sb-values",
  "thiserror",
 ]

@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The observers and switches the crate's own tests use. No product build enables it.
+test-hooks = []
+
 [dependencies]
 hashlink.workspace = true
 sb-js.workspace = true
@@ -20,6 +24,7 @@ thiserror.workspace = true
 libc.workspace = true
 
 [dev-dependencies]
+sb-security = { path = ".", features = ["test-hooks"] }
 sb-config.workspace = true
 sb-replay.workspace = true
 

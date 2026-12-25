@@ -27,6 +27,7 @@ thread_local! {
 }
 
 /// Test observers: the times the owner file's stat reports, and how often it is read.
+#[cfg(any(test, feature = "test-hooks"))]
 #[doc(hidden)]
 pub mod observers {
     use std::cell::Cell;
@@ -54,12 +55,14 @@ pub mod observers {
     }
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
 pub(super) fn cached_owners() -> usize {
     OWNERS.with_borrow(|cache| cache.0.len())
 }
 
 /// `parsed.projectRoot` of the owner file, resolved, when it is a string with something in it.
 fn read_owner(file: &str) -> Option<String> {
+    #[cfg(any(test, feature = "test-hooks"))]
     observers::count_read();
     let bytes = fs::read(file).ok()?;
     let parsed = json::parse(&String::from_utf8_lossy(&bytes)).ok()?;
@@ -80,10 +83,10 @@ pub fn lease_owner_root_of(project_root: &str) -> Option<String> {
     let started_ns = date_now() as i128 * 1_000_000;
     let stat = fs::metadata(&file).ok()?;
     let ns = |seconds: i64, nanos: i64| i128::from(seconds) * 1_000_000_000 + i128::from(nanos);
-    let (mtime, ctime) = observers::times((
-        ns(stat.mtime(), stat.mtime_nsec()),
-        ns(stat.ctime(), stat.ctime_nsec()),
-    ));
+    let mtime = ns(stat.mtime(), stat.mtime_nsec());
+    let ctime = ns(stat.ctime(), stat.ctime_nsec());
+    #[cfg(any(test, feature = "test-hooks"))]
+    let (mtime, ctime) = observers::times((mtime, ctime));
     let stamp = format!("{}:{mtime}:{ctime}:{}", stat.size(), stat.ino());
     if let Some(cached) = OWNERS.with_borrow_mut(|cache| cache.get(project_root))
         && cached.stamp == stamp

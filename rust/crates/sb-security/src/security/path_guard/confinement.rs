@@ -55,6 +55,7 @@ thread_local! {
     static REAL_ROOTS: RefCell<Lru<RealRoot>> = RefCell::new(Lru::new());
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
 pub(super) fn cached_roots() -> usize {
     REAL_ROOTS.with_borrow(|cache| cache.0.len())
 }

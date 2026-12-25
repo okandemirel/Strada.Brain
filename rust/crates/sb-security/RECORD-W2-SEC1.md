@@ -101,7 +101,7 @@ cached tokens. Eight cases of live behaviour cannot close yet:
 - path-guard-framework-packages: the four file-tool cases (file-edit.ts, file-manage.ts,
   file-write.ts tools).
 
-Test-only observers, `#[doc(hidden)]`, stand where the original tests stub a module:
+Test-only observers, in the `test-hooks` build only, stand where the original tests stub a module:
 `open_no_follow::observers` (run something right before the open; leave `O_NOFOLLOW`
 out) and `path_guard::observers` (the owner file's times; how often it was read).
 path-guard-ino-precision has no observer: ids here are always whole 64-bit numbers, and
@@ -114,6 +114,19 @@ forward.
 
 System-dependent: the other-letter-case case in `path_guard_real_form_test` returns
 early on a case-sensitive volume, so it did not assert here; `toLocaleString` as above.
+
+## Test hooks
+
+Everything that exists only for tests is under `#[cfg(any(test, feature = "test-hooks"))]`:
+`open_no_follow::observers`, `path_guard::observers`, `path_guard_cache_sizes` and the two
+counts behind it, `directive_patterns`, `model_matches`, `set_retrieval_logger` with its
+type and thread-local, and the places that call them. The crate's tests turn the feature on
+through a dev-dependency on itself; no other build does.
+
+Shown on a clean `cargo build -p sb-security`: rustc is not given the feature; `nm` finds no
+symbol of any hook (66 with `--features test-hooks`); a probe that imports one fails with
+"found an item that was configured out". The library's metadata still holds the names of
+some configured-out items, which rustc keeps for that message.
 
 ## Check
 
@@ -135,4 +148,4 @@ the last with Node 26.15.0 first on `PATH` (under Node 22 some `sb-replay` and
 
 - Path rules on a case-insensitive file system have to be re-run on a Mac.
 
-- End: Fri Dec 25 02:36:28 UTC 2026
+- End: Fri Dec 25 02:52:50 UTC 2026
