@@ -694,3 +694,80 @@ pub fn declarations(folder: &Folder) -> Value {
             .collect::<Object>(),
     )
 }
+
+// ── For the ported tests ────────────────────────────────────────────────────
+
+/// A world on disk with `project` as the session's project, and `outside` beside it.
+pub struct Project {
+    pub folder: Folder,
+    pub dir: String,
+    pub outside: String,
+}
+
+impl Default for Project {
+    fn default() -> Self {
+        let folder = Folder::new(&Value::Array(Vec::new()));
+        std::fs::create_dir_all(folder.path("outside")).unwrap();
+        let (dir, outside) = (folder.path("project"), folder.path("outside"));
+        Project {
+            folder,
+            dir,
+            outside,
+        }
+    }
+}
+
+impl Project {
+    pub fn context(&self) -> ToolContext {
+        ToolContext {
+            project_path: self.dir.clone(),
+            working_directory: self.dir.clone(),
+            ..ToolContext::default()
+        }
+    }
+
+    pub fn put_at(&self, root: &str, rel: &str, content: impl AsRef<[u8]>) -> String {
+        let full = format!("{root}/{rel}");
+        std::fs::create_dir_all(Path::new(&full).parent().unwrap()).unwrap();
+        std::fs::write(&full, content).unwrap();
+        full
+    }
+
+    pub fn put(&self, rel: &str, content: impl AsRef<[u8]>) -> String {
+        self.put_at(&self.dir, rel, content)
+    }
+
+    pub fn link(&self, target: &str, rel: &str) {
+        std::os::unix::fs::symlink(target, format!("{}/{rel}", self.dir)).unwrap();
+    }
+}
+
+/// An input object of JSON text.
+pub fn input(json_text: &str) -> Object {
+    members(&json::parse(json_text).unwrap())
+}
+
+/// An input of string members.
+pub fn strings_input(members: &[(&str, &str)]) -> Object {
+    members
+        .iter()
+        .map(|(k, v)| (JsString::from(*k), Value::from(*v)))
+        .collect()
+}
+
+/// `(content, isError)` of one run.
+pub async fn call(tool: &Rc<dyn ITool>, input: Object, context: ToolContext) -> (String, bool) {
+    let tool = tool.clone();
+    let result = sb_rt::start(async move { tool.execute(input, context).await })
+        .await
+        .unwrap();
+    (
+        result.content.to_string_lossy(),
+        result.is_error.unwrap_or(false),
+    )
+}
+
+/// Runs a test body on the runtime's thread.
+pub fn on_runtime(body: impl Future<Output = ()> + 'static) {
+    sb_rt::run(body).unwrap();
+}
