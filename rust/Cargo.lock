@@ -1583,14 +1583,17 @@ name = "sb-providers"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "getrandom 0.3.4",
  "hashlink 0.12.3",
  "sb-config",
  "sb-contracts",
  "sb-js",
  "sb-log",
+ "sb-net",
  "sb-proc",
  "sb-replay",
  "sb-rt",
+ "sb-security",
  "sb-sqlite",
  "sb-values",
  "sha2",
