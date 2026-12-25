@@ -33,7 +33,9 @@ The type-only union `MeshShape` has no Rust type: a shape is a string checked ag
 - Unit W7-UNI2's `sprite_generate`: `tool`, `strip_trailing_slashes`, `is_sprite_name`,
   `OBJECT_PROTOTYPE_KEYS`, `starts_under_assets` and the `tool` helpers became crate visible, and
   `executeProcedural`'s target path check now calls the shared `target_path`.
-- Lower crates: no change.
+- Lower crates: no source change. `sb-workspace/tests/tree_change_index_tripwire.rs` gained the
+  original's `UNROUTED` entry for `refresh_access_token` (and its stale-entry check): the lock it
+  takes is on the folder of the account link file, outside every project.
 
 ## Left out or folded
 
