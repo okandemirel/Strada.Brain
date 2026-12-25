@@ -9,6 +9,8 @@ pub mod file_manage;
 pub mod file_read;
 pub mod file_write;
 mod fsx;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use fsx::set_file_id;
 pub mod git_internals_guard;
 mod js;
 pub mod memory_search;

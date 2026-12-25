@@ -68,6 +68,17 @@ fn with_metadata(content: JsString, is_error: bool, extra: Object) -> ToolExecut
 
 pub struct FileDeleteTool;
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static SAFETY_CHECK_FAILS: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Makes the asset-reference check of this thread throw `message`, for tests; `None` undoes it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_safety_check_failure(message: Option<&str>) {
+    SAFETY_CHECK_FAILS.set(message.map(str::to_owned));
+}
+
 #[async_trait::async_trait(?Send)]
 impl IToolBase for FileDeleteTool {
     fn name(&self) -> String {
@@ -131,6 +142,11 @@ impl IToolBase for FileDeleteTool {
                     .map_err(|e| e.message)
             })
             .await;
+            #[cfg(any(test, feature = "test-hooks"))]
+            let safety = match SAFETY_CHECK_FAILS.with_borrow(Clone::clone) {
+                Some(message) => Err(message),
+                None => safety,
+            };
             match safety {
                 Ok(safety) => {
                     if !safety.safe

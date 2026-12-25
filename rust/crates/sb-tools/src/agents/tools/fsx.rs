@@ -38,6 +38,18 @@ pub struct Stats {
     pub ino: u64,
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static FILE_IDS: std::cell::RefCell<std::collections::HashMap<String, (u64, u64)>> = std::cell::RefCell::default();
+}
+
+/// Makes `stat` of this thread answer `(dev, ino)` for `path`, for tests: no disk gives two
+/// files whose ids differ beyond what a double holds on demand.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_file_id(path: &str, id: (u64, u64)) {
+    FILE_IDS.with_borrow_mut(|ids| ids.insert(path.to_owned(), id));
+}
+
 pub fn stat(path: &str) -> Result<Stats, FsError> {
     let found = fs::metadata(checked(path)?).map_err(failed("stat", path))?;
     #[cfg(unix)]
@@ -59,6 +71,10 @@ pub fn stat(path: &str) -> Result<Stats, FsError> {
         0,
         0,
     );
+    #[cfg(any(test, feature = "test-hooks"))]
+    let (dev, ino) = FILE_IDS
+        .with_borrow(|ids| ids.get(path).copied())
+        .unwrap_or((dev, ino));
     Ok(Stats {
         is_file: found.is_file(),
         is_dir: found.is_dir(),
