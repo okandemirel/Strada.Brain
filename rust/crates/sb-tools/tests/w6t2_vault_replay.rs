@@ -31,3 +31,9 @@ fn replay(file: &str) {
 fn recorded_cases_replay() {
     replay("scenarios.json");
 }
+
+/// Seeded random calls drawn after the port was written.
+#[test]
+fn held_out_cases_replay() {
+    replay("heldout.json");
+}

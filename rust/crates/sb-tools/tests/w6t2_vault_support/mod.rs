@@ -762,3 +762,80 @@ async fn call(places: Places, scenario: Value) -> Value {
         ("tree", array(files)),
     ]))
 }
+
+// -- what the named tests use --------------------------------------------
+
+/// A registry of fake vaults, each spec a JSON object with `id`, `kind`, `root` and the methods
+/// it has.
+pub fn registry_of(specs: &[Value], log: &Log) -> VaultRegistry {
+    let registry = VaultRegistry::new();
+    for spec in specs {
+        let root = get_str(spec, "root").unwrap();
+        let name = get_str(spec, "name");
+        registry
+            .register(FakeVault::new(spec.clone(), root, log), name.as_deref())
+            .unwrap();
+    }
+    registry
+}
+
+/// A vault spec: `id`, `kind`, `root` and `methods`, the inside of a JSON object.
+pub fn spec(id: &str, kind: &str, root: &str, methods: &str) -> Value {
+    let Value::Object(ref parsed) = json(&format!("{{{methods}}}")) else {
+        panic!("not methods: {methods}")
+    };
+    let mut all = parsed.clone();
+    all.insert("id", text(id));
+    all.insert("kind", text(kind));
+    all.insert("root", text(root));
+    Value::Object(all)
+}
+
+pub fn context_of(registry: &VaultRegistry, project: &str, source: Option<&str>) -> ToolContext {
+    ToolContext {
+        project_path: project.to_owned(),
+        source_project_path: source.map(str::to_owned),
+        working_directory: project.to_owned(),
+        vault_registry: Some(Rc::new(registry.clone())),
+        ..ToolContext::default()
+    }
+}
+
+/// One call from inside `sb_rt::run`.
+pub async fn execute(
+    name: &str,
+    registry: &VaultRegistry,
+    input: &str,
+    context: ToolContext,
+) -> ToolExecutionResult {
+    let (tool, input) = (tool(name, registry), obj(input));
+    start(async move { tool.execute(input, context).await })
+        .await
+        .unwrap()
+}
+
+pub fn content(result: &ToolExecutionResult) -> String {
+    result.content.to_string_lossy()
+}
+
+pub fn is_error(result: &ToolExecutionResult) -> bool {
+    result.is_error == Some(true)
+}
+
+/// The ids of the vaults whose method `name` was called, in order.
+pub fn called(log: &Log, name: &str) -> Vec<String> {
+    log.borrow()
+        .iter()
+        .filter_map(|entry| match entry {
+            Value::Array(all) => match all.as_slice() {
+                [Value::String(method), Value::String(id), ..]
+                    if method.to_string_lossy() == name =>
+                {
+                    Some(id.to_string_lossy())
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
