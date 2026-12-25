@@ -23,6 +23,8 @@ use sb_learning::learning::chains::ChainSynthesizer;
 struct Ledger {
     input: Cell<f64>,
     output: Cell<f64>,
+    /// The rate limiter's daily total.
+    daily_tokens: Cell<f64>,
     booked: RefCell<Vec<(f64, BudgetSource, CostMetadata)>>,
 }
 
@@ -44,6 +46,8 @@ impl ProviderUsageLedger for Ledger {
         let usage = &served.usage;
         self.input.set(self.input.get() + usage.input_tokens);
         self.output.set(self.output.get() + usage.output_tokens);
+        self.daily_tokens
+            .set(self.daily_tokens.get() + usage.input_tokens + usage.output_tokens);
         let ProviderCallBilling::Ownerless(owner) = billing else {
             panic!("chain synthesis is nobody's run");
         };
@@ -100,6 +104,7 @@ mod chainsynthesizer_bills_the_synthesis_call_task_71 {
             assert_eq!(tools.len(), 1);
             assert_eq!(provider.asked.borrow().len(), 1);
             assert_eq!((ledger.input.get(), ledger.output.get()), (1900.0, 310.0));
+            assert_eq!(ledger.daily_tokens.get(), 2210.0);
             let booked = ledger.booked.borrow();
             assert_eq!(booked.len(), 1);
             let (amount, source, metadata) = &booked[0];

@@ -1,7 +1,7 @@
-# Every `it` of the unit's test files and the Rust test that ports it:
-#   <it title> TAB <test binary>::<module path>::<function>
-# Nothing is dropped. The chain-manager cases that read the left-out `activeCount` [W5-26] observe the
-# active chains by removing a component tool instead.
+Every `it` of the unit's test files and the Rust test that ports it:
+<it title> TAB <test binary>::<module path>::<function>
+Nothing is dropped. The chain-manager cases that read the left-out `activeCount` [W5-26] observe the
+active chains by removing a component tool instead.
 
 # src/learning/chains/chain-detector.test.ts
 should detect a 2-tool sequence appearing 3+ times	lrn4_chain_detector_test::chain_detector::detect::should_detect_a_2_tool_sequence_appearing_3_times
@@ -67,7 +67,7 @@ should handle compensation timeout by marking step as rollbackFailed	lrn4_chain_
 a compensation that returns isError is rollbackFailed, not rolledBack	lrn4_chain_rollback_test::execute_rollback_treats_an_error_result_as_a_failed_compensation_lrn_17::a_compensation_that_returns_iserror_is_rollbackfailed_not_rolledback
 
 # src/learning/chains/chain-synthesizer-usage.test.ts
-a synthesis reply with usage reaches the counters and books one ledger row under daemon	lrn4_chain_synthesizer_usage_test::chainsynthesizer_bills_the_synthesis_call_task_71::a_synthesis_reply_with_usage_reaches_the_counters_and_books_one_ledger_row_under_daemon
+a synthesis reply with usage reaches the counters and books one ledger row under daemon	lrn4_chain_synthesizer_usage_test::chainsynthesizer_bills_the_synthesis_call_task_71::a_synthesis_reply_with_usage_reaches_the_counters_and_books_one_ledger_row_under_daemon	the real process ledger is agent-core's: a stand-in in the test counts the tokens and books the row
 
 # src/learning/chains/chain-synthesizer.test.ts
 should create instinct, register tool, and emit event for successful synthesis	lrn4_chain_synthesizer_test::chainsynthesizer::synthesize::should_create_instinct_register_tool_and_emit_event_for_successful_synthesis
