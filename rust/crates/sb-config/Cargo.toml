@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The switches other crates' tests use. No product build enables it.
+test-hooks = []
+
 [dependencies]
 getrandom.workspace = true
 sb-contracts = { path = "../sb-contracts" }
