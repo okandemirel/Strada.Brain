@@ -1,0 +1,9 @@
+
+namespace Strada.Core.Editor.ModuleGenerator.Config
+{
+    public class DirectoryStructureConfig : ScriptableObject
+    {
+        [SerializeField] private int _schemaVersion;
+        [SerializeField] private List<FolderEntry> _folders = ModuleLayout.DefaultEntries();
+    }
+}

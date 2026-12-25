@@ -1,5 +1,6 @@
 //! `memory/retrieval-filters.ts`: the one filter every retrieval path applies.
 
+use sb_contracts::AppError;
 use sb_contracts::memory::memory_interface::{
     BaseRetrievalOptions, MemoryEntry, MemoryScope, RetrievalMode, RetrievalOptions,
 };
@@ -58,15 +59,20 @@ impl FilterableEntry {
     }
 
     /// `entry.tags.includes(tag)`: a stored text has the tag when it holds it anywhere.
-    fn has_tag(&self, tag: &JsString) -> bool {
-        match self.kept.get("tags") {
+    fn has_tag(&self, tag: &JsString) -> Result<bool, AppError> {
+        Ok(match self.kept.get("tags") {
             None => self.tags.contains(tag),
             Some(Value::Array(items)) => items.iter().any(|item| item.as_str() == Some(tag)),
             Some(Value::String(text)) => {
                 tag.is_empty() || text.units().windows(tag.len()).any(|w| w == tag.units())
             }
-            Some(_) => false,
-        }
+            Some(_) => {
+                return Err(AppError {
+                    name: "TypeError".to_owned(),
+                    ..AppError::new("entry.tags.includes is not a function")
+                });
+            }
+        })
     }
 }
 
@@ -323,33 +329,33 @@ pub fn matches_retrieval_filters(
     entry: &FilterableEntry,
     filters: &RetrievalFilters,
     now: Option<f64>,
-) -> bool {
+) -> Result<bool, AppError> {
     let now = now.unwrap_or_else(sb_rt::date_now);
     if let Some(wanted) = &filters.chat_id
         && entry.chat_id.is_some()
         && !entry.is("chatId", entry.chat_id.as_ref(), wanted)
     {
-        return false;
+        return Ok(false);
     }
     if let Some(wanted) = &filters.entry_type
         && !entry.is("type", entry.entry_type.as_ref(), wanted)
     {
-        return false;
+        return Ok(false);
     }
     if let Some(types) = filters.types.as_ref().filter(|t| !t.is_empty())
         && !entry.is_in("type", entry.entry_type.as_deref(), types)
     {
-        return false;
+        return Ok(false);
     }
     if let Some(wanted) = &filters.tier
         && !entry.is("tier", entry.tier.as_ref(), wanted)
     {
-        return false;
+        return Ok(false);
     }
     if let Some(wanted) = &filters.domain
         && !entry.is("domain", entry.domain.as_ref(), wanted)
     {
-        return false;
+        return Ok(false);
     }
     if let Some(min) = filters.min_importance
         && entry
@@ -357,41 +363,41 @@ pub fn matches_retrieval_filters(
             .unwrap_or(0.0)
             < min
     {
-        return false;
+        return Ok(false);
     }
     if filters.include_expired != Some(true)
         && entry
             .number("expiresAt", entry.expires_at)
             .is_some_and(|at| now > at)
     {
-        return false;
+        return Ok(false);
     }
-    if let Some(tags) = &filters.tags
-        && !tags.iter().all(|tag| entry.has_tag(tag))
-    {
-        return false;
+    for tag in filters.tags.iter().flatten() {
+        if !entry.has_tag(tag)? {
+            return Ok(false);
+        }
     }
     if let Some(importance) = filters.importance.as_ref().filter(|i| !i.is_empty())
         && !entry.is_in("importance", Some(&entry.importance), importance)
     {
-        return false;
+        return Ok(false);
     }
     if filters.include_archived == Some(false)
         && entry.kept.get("archived").map_or(entry.archived, truthy)
     {
-        return false;
+        return Ok(false);
     }
     if filters.after.is_some_and(|after| entry.created_at < after) {
-        return false;
+        return Ok(false);
     }
     if filters
         .before
         .is_some_and(|before| entry.created_at > before)
     {
-        return false;
+        return Ok(false);
     }
     if !project_type_allowed(entry, filters) {
-        return false;
+        return Ok(false);
     }
-    matches_scope(entry, filters.scope.as_ref())
+    Ok(matches_scope(entry, filters.scope.as_ref()))
 }

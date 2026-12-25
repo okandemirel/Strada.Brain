@@ -345,7 +345,7 @@ pub(super) async fn odd(world: Value, clock: f64) -> Vec<Value> {
             let filters = filters_of(f);
             let held = entries.iter().map(|e| {
                 let entry = FilterableEntry::from(&*e.borrow());
-                Value::Bool(matches_retrieval_filters(&entry, &filters, Some(clock)))
+                Value::Bool(matches_retrieval_filters(&entry, &filters, Some(clock)).unwrap())
             });
             arr(held.collect())
         })

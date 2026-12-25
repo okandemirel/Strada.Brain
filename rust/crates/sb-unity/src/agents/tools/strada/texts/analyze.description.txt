@@ -1,0 +1,1 @@
+Analyze the entire Strada.Core Unity project. Scans all C# files and returns a structured overview of modules, systems, components, services, mediators, controllers, and EventBus usage. Use this to understand the project architecture before making changes.

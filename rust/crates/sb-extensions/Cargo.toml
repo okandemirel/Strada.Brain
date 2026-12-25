@@ -1,0 +1,34 @@
+[package]
+name = "sb-extensions"
+description = "Skills, the skill trust store and the plugin registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-proc = { path = "../sb-proc" }
+sb-rt.workspace = true
+sb-security.workspace = true
+sb-sqlite.workspace = true
+
+getrandom.workspace = true
+hashlink.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+sb-config = { path = "../sb-config" }
+sb-replay.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,1 @@
+Create a new ECS component (unmanaged struct implementing IComponent) for Strada.Core. Components are data-only structs that can be attached to entities. Refuses a path that already exists: it never overwrites a file.

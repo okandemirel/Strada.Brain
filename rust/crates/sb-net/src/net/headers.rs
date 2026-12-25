@@ -6,7 +6,7 @@ use crate::net::thrown::Thrown;
 pub struct Headers(Vec<(String, String)>);
 
 /// A string as WebIDL makes a `ByteString` of it.
-pub(crate) fn byte_string(text: &str) -> Result<(), Thrown> {
+pub fn byte_string(text: &str) -> Result<(), Thrown> {
     match text
         .encode_utf16()
         .enumerate()

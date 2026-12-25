@@ -1,9 +1,14 @@
+pub mod agentdb_memory;
+pub mod agentdb_retrieval;
 pub mod agentdb_sqlite;
+pub mod agentdb_tiering;
 pub mod agentdb_time;
 pub mod agentdb_vector;
 pub mod consolidation_engine;
 pub mod consolidation_types;
 mod ids;
+pub mod memory_store;
+pub mod session_summarizer;
 mod store_error;
 pub mod task_execution_store;
 pub mod user_profile_store;
