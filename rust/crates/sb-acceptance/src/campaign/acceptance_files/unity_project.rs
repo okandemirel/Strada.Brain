@@ -18,7 +18,7 @@ fn cwd() -> String {
 }
 
 /// `resolve(projectRoot)`.
-pub(super) fn resolve_root(project_root: &str) -> String {
+pub(crate) fn resolve_root(project_root: &str) -> String {
     sb_js::path::resolve(&[project_root], cwd)
 }
 

@@ -25,6 +25,8 @@ mod store_sync;
 mod surface;
 mod unity_project;
 
+pub(crate) use unity_project::resolve_root;
+
 pub use crate::campaign::scope_types::ACCEPTANCE_DIR;
 pub use csharp::{UnrootedNamesOptions, check_body_sha, system_asserts_row, unrooted_names};
 pub use foreign_scan::scan_foreign_acceptance_namespace;

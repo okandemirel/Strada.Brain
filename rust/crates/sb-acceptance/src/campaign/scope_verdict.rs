@@ -78,7 +78,7 @@ fn join(parts: &[JsString], separator: &str) -> JsString {
 }
 
 /// `toLowerCase()`, half a surrogate pair kept where it stands.
-fn lower(units: &[u16]) -> Vec<u16> {
+pub(crate) fn lower(units: &[u16]) -> Vec<u16> {
     let mut out = Vec::with_capacity(units.len());
     let mut valid = String::new();
     let flush = |valid: &mut String, out: &mut Vec<u16>| {
