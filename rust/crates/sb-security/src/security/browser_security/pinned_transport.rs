@@ -221,7 +221,8 @@ pub fn strip_credential_headers(headers: &HeaderRecord) -> HeaderRecord {
     let mut kept = Object::new();
     for (name, value) in headers.iter() {
         let lower = sb_js::to_lower_case(&name.to_string_lossy());
-        if !CROSS_ORIGIN_STRIPPED_HEADERS.contains(&lower.as_str()) {
+        // `kept["__proto__"] = value` makes no property.
+        if !CROSS_ORIGIN_STRIPPED_HEADERS.contains(&lower.as_str()) && *name != "__proto__" {
             kept.insert(name.clone(), value.clone());
         }
     }

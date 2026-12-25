@@ -39,6 +39,15 @@ fn thrown(error: DbError) -> AppError {
     out
 }
 
+/// `String(error)`.
+fn error_text(error: &AppError) -> String {
+    match (error.name.as_str(), error.message.as_str()) {
+        ("", message) => message.to_owned(),
+        (name, "") => name.to_owned(),
+        (name, message) => format!("{name}: {message}"),
+    }
+}
+
 impl InstanceIdentityStoreView for WebIdentityStore {
     fn verify(&self, profile_id: &str, profile_token: &str) -> Result<bool, AppError> {
         WebIdentityStore::verify(self, profile_id, profile_token).map_err(thrown)
@@ -176,7 +185,7 @@ pub fn instance_identity_state() -> InstanceIdentityState {
         return match store.count() {
             Ok(_) => InstanceIdentityState::Store(store),
             Err(error) => {
-                let error = format!("{}: {}", error.name(), error.message());
+                let error = error_text(&thrown(error));
                 let why = format!("the identity database stopped being readable: {error}");
                 warn(
                     "[instance-access] identity store unreadable",
@@ -219,7 +228,7 @@ pub fn instance_identity_state() -> InstanceIdentityState {
             InstanceIdentityState::Store(store)
         }
         Err(error) => {
-            let error = format!("{}: {}", error.name(), error.message());
+            let error = error_text(&thrown(error));
             let why = format!(
                 "the identity database at {db_path} exists but could not be opened: {error}"
             );
@@ -325,7 +334,7 @@ pub fn authorize_instance_request(
         Ok(read) => read,
         Err(error) => {
             // The same unknown owner as a failed open.
-            let error = format!("{}: {}", error.name, error.message);
+            let error = error_text(&error);
             let why = format!("the identity database could not be read: {error}");
             warn(
                 "[instance-access] identity store read failed",
@@ -391,8 +400,8 @@ pub fn verified_request_identity(headers: Option<&IncomingHttpHeaders>) -> Viewe
             release_opened_store();
             ViewerResolution::Unavailable {
                 why: format!(
-                    "the identity database could not be read: {}: {}",
-                    error.name, error.message
+                    "the identity database could not be read: {}",
+                    error_text(&error)
                 ),
             }
         }

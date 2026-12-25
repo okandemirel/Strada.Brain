@@ -368,3 +368,37 @@ fn refuses_to_name_a_viewer_when_the_identity_state_cannot_be_read() {
         ViewerResolution::Unavailable { .. }
     ));
 }
+
+/// What a store throws without a message is its name alone, as `String(error)` gives it.
+#[test]
+fn an_error_without_a_message_is_named_without_a_colon() {
+    struct Silent;
+    impl InstanceIdentityStoreView for Silent {
+        fn verify(&self, _: &str, _: &str) -> Result<bool, AppError> {
+            Err(AppError::new(""))
+        }
+        fn owner_profile_id(&self) -> Result<Option<String>, AppError> {
+            Err(AppError::new(""))
+        }
+        fn has(&self, _: &str) -> Result<bool, AppError> {
+            Err(AppError::new(""))
+        }
+        fn count(&self) -> Result<f64, AppError> {
+            Err(AppError::new(""))
+        }
+    }
+    let _instance = Instance::new();
+    set_instance_identity_store(Some(Rc::new(Silent)));
+    let said = "the identity database could not be read: Error";
+    assert_eq!(unavailable(stop(&nobody())), said);
+    let pair = headers(&[
+        ("x-strada-profile-id", "a"),
+        ("x-strada-profile-token", "b"),
+    ]);
+    assert_eq!(
+        viewer(&pair),
+        ViewerResolution::Unavailable {
+            why: said.to_owned()
+        }
+    );
+}

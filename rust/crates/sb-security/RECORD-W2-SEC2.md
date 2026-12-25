@@ -21,8 +21,8 @@
 | security/browser_security/url_policy.rs | 172 |
 | security/browser_security/browser_limits.rs | 161 |
 | security/browser_security/target_policy.rs | 165 |
-| security/browser_security/pinned_transport.rs | 440 |
-| security/browser_security/system_lookup.rs | 92 |
+| security/browser_security/pinned_transport.rs | 441 |
+| security/browser_security/system_lookup.rs | 234 |
 | security/host_validation.rs | 138 |
 | security/origin_validation.rs | 82 |
 | channels/web/mod.rs | 6 |
@@ -31,7 +31,7 @@
 | channels/web/authz/model.rs | 354 |
 | channels/web/authz/routes.rs | 94 |
 | channels/web/authz/commands.rs | 115 |
-| channels/web/instance_authorization.rs | 403 |
+| channels/web/instance_authorization.rs | 412 |
 | channels/web/web_identity_store.rs | 545 |
 
 `InstanceFacts` and `InstanceRole` come from sb-contracts and are re-exported.
@@ -46,13 +46,16 @@ Nothing.
   This unit has no HTTP client. `PinnedTransport` is given the pinned lookup and makes the
   requests; the socket-level implementation belongs to whoever wires in a client.
 - The DNS lookup of `defaultTargetResolver` is `getaddrinfo` on its own thread
-  (`system_lookup.rs`, the one place with `unsafe`).
+  (`system_lookup.rs`, the one place with `unsafe`). What Node does around it is there too:
+  an address is answered with itself, an empty name is `ERR_INVALID_ARG_VALUE`, a name over
+  255 bytes is `EINVAL`, and codes and IPv6 addresses are written as libuv writes them.
 - `randomUUID` and `randomBytes` of the identity store are an `IdentitySource`.
 
 ## Changes to lower crates (additive)
 
 - sb-js: new `whatwg_url` (`new URL(input, base)`). It is the URL standard's parser written
-  out, with `idna` for international hosts: the `url` crate differs from Node on file URLs
+  out, with Node's own steps and tables for international hosts (`whatwg_url/domain.rs`,
+  `whatwg_url/tables.rs`, over the `icu` crates): the `url` crate differs from Node on file URLs
   with extra slashes, spaces in opaque paths, backslashes against a non-special base and
   several international host names. `uri.rs` is as on the base.
 - sb-sqlite: `query::Param` and `query::run_bound` (binding a blob).
@@ -105,8 +108,10 @@ Recorder: `rust/fixtures/sb-security/W2-SEC2/record.ts`, Node 26.15.0. Fixtures 
 port). Test: `tests/w2_sec2_replay.rs`; `SB_SECURITY_W2_SEC2_FIXTURE` replays another file.
 
 Differential fuzz beyond the fixtures: seeds 1-9 at the fixture's size and seeds 11-13 at 20
-times it (about 700 000 cases) replay equal. One further probe of 15 258 host names built
-around combining marks differed in one: an `XN--` label whose decoded text is not in NFC,
-beside a mark newer than Node's table, which Node takes and the port refuses.
+times it (about 700 000 cases) replay equal.
+
+Host names: `fixtures/sb-js/record-host.ts` records a digest of every block of 512 code points
+in eight places of a name, 3000 drawn names and the length limit (`host.json`, 3531 cases);
+`sb-js/tests/host.rs` replays it.
 
 Platform: the replay and `make_dirs.rs` are unix only (links).

@@ -1492,3 +1492,10 @@ fn should_allow_new_session_after_release() {
     manager.release_session("session-1");
     assert!(acquire(&mut manager, "session-4"));
 }
+
+/// Assigning to `__proto__` makes no property, so the original loses such a header here.
+#[test]
+fn strip_credential_headers_loses_a_header_named_proto() {
+    let kept = strip_credential_headers(&record(&[("__proto__", "x"), ("Accept", "a")]));
+    assert_eq!(properties(&kept), properties(&record(&[("Accept", "a")])));
+}

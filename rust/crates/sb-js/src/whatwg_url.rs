@@ -3,9 +3,10 @@
 //! host parsed as Node parses it. The `url` crate differs from Node in too many places (file
 //! slashes, opaque paths, backslashes after a foreign base, international names) to be used.
 
-use idna::uts46::{AsciiDenyList, DnsLength, Hyphens, Uts46};
+mod domain;
+mod tables;
 
-use crate::jsre::is_unassigned;
+use domain::domain_to_ascii;
 
 /// A parsed URL: what the properties of the same names give.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,115 +131,6 @@ fn percent_decode(input: &str) -> Vec<u8> {
 
 // ── Hosts ──────────────────────────────────────────────────────────────────
 
-/// Whether a punycode label stands for a character Node has not assigned: the crate knows a
-/// later Unicode version.
-fn holds_unassigned(label: &str) -> bool {
-    label
-        .strip_prefix("xn--")
-        .and_then(idna::punycode::decode_to_string)
-        .is_some_and(|decoded| decoded.chars().any(is_unassigned))
-}
-
-/// Combining marks that Node 26.15 does not know as such, so a label may start with one.
-const LATE_MARKS: &[(u32, u32)] = &[
-    (0x897, 0x89f),
-    (0x8ca, 0x8d2),
-    (0xc3c, 0xc3c),
-    (0xcf3, 0xcf3),
-    (0xece, 0xece),
-    (0x1715, 0x1715),
-    (0x1ac1, 0x1add),
-    (0x1ae0, 0x1aeb),
-    (0x1dfa, 0x1dfa),
-    (0x10d69, 0x10d6d),
-    (0x10efa, 0x10eff),
-    (0x10f82, 0x10f85),
-    (0x11070, 0x11070),
-    (0x11073, 0x11074),
-    (0x110c2, 0x110c2),
-    (0x11241, 0x11241),
-    (0x113b8, 0x113c0),
-    (0x113c2, 0x113c2),
-    (0x113c5, 0x113c5),
-    (0x113c7, 0x113ca),
-    (0x113cc, 0x113d0),
-    (0x113d2, 0x113d2),
-    (0x113e1, 0x113e2),
-    (0x11b60, 0x11b67),
-    (0x11f00, 0x11f01),
-    (0x11f03, 0x11f03),
-    (0x11f34, 0x11f3a),
-    (0x11f3e, 0x11f42),
-    (0x11f5a, 0x11f5a),
-    (0x13440, 0x13440),
-    (0x13447, 0x13455),
-    (0x1611e, 0x1612f),
-    (0x1cf00, 0x1cf2d),
-    (0x1cf30, 0x1cf46),
-    (0x1e08f, 0x1e08f),
-    (0x1e2ae, 0x1e2ae),
-    (0x1e4ec, 0x1e4ef),
-    (0x1e5ee, 0x1e5ef),
-    (0x1e6e3, 0x1e6e3),
-    (0x1e6e6, 0x1e6e6),
-    (0x1e6ee, 0x1e6ef),
-    (0x1e6f5, 0x1e6f5),
-];
-
-fn starts_with_late_mark(label: &str) -> bool {
-    label.chars().next().is_some_and(|first| {
-        let c = u32::from(first);
-        LATE_MARKS.iter().any(|&(lo, hi)| (lo..=hi).contains(&c))
-    })
-}
-
-fn checked(label: &str) -> Option<String> {
-    Uts46::new()
-        .to_ascii(
-            label.as_bytes(),
-            AsciiDenyList::EMPTY,
-            Hyphens::Allow,
-            DnsLength::Ignore,
-        )
-        .ok()
-        .map(std::borrow::Cow::into_owned)
-        .filter(|ascii| !holds_unassigned(ascii))
-}
-
-fn label_to_ascii(label: &str) -> Option<String> {
-    let written = label.to_ascii_lowercase();
-    let punycode = written
-        .strip_prefix("xn--")
-        .and_then(idna::punycode::decode_to_string);
-    let text = punycode.as_deref().unwrap_or(label);
-    if !starts_with_late_mark(text) {
-        return checked(label);
-    }
-    // Checked behind a hyphen, which composes with nothing, and written without it.
-    let behind = checked(&format!("-{text}"))?;
-    let mapped = idna::punycode::decode_to_string(behind.strip_prefix("xn--")?)?;
-    let ascii = format!(
-        "xn--{}",
-        idna::punycode::encode_str(mapped.strip_prefix('-')?)?
-    );
-    // A label already in punycode has to be what its own text gives.
-    (punycode.is_none() || ascii == written).then_some(ascii)
-}
-
-/// ASCII is only lower-cased, so a label that merely looks like punycode (`xn--a`) passes.
-/// Anything else is mapped and checked label by label: the direction rules never reach from
-/// one label into another.
-fn domain_to_ascii(domain: &str) -> Option<String> {
-    if domain.is_ascii() {
-        return Some(domain.to_ascii_lowercase());
-    }
-    let labels: Option<Vec<String>> = domain
-        .split(['.', '\u{3002}', '\u{ff0e}', '\u{ff61}'])
-        .map(label_to_ascii)
-        .collect();
-    Some(labels?.join("."))
-}
-
 fn forbidden_in_host(c: char) -> bool {
     matches!(
         c,
@@ -344,7 +236,7 @@ fn parse_host(input: &str, special: bool) -> Option<String> {
         return Some(out);
     }
     let domain = String::from_utf8_lossy(&percent_decode(input)).into_owned();
-    let ascii = domain_to_ascii(&domain)?;
+    let ascii = domain_to_ascii(&domain, input)?;
     let forbidden = |c: char| forbidden_in_host(c) || c <= '\u{1f}' || c == '%' || c == '\u{7f}';
     if ascii.is_empty() || ascii.chars().any(forbidden) {
         return None;
