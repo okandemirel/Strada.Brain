@@ -47,7 +47,8 @@ type Spec = {
   git?: boolean;
   without?: string[];
   env?: Record<string, string>;
-  runs: { via?: "strada" | "js"; args: string[] }[];
+  // `at` is the folder the script is named in, when it is not the install itself.
+  runs: { via?: "strada" | "js"; at?: string; args: string[] }[];
 };
 
 function tree(t: string) {
@@ -107,8 +108,8 @@ function world(name: string, spec: Spec) {
       GIT_CEILING_DIRECTORIES: path.dirname(t),
       ...Object.fromEntries(Object.entries(spec.env ?? {}).map(([k, v]) => [k, fill(v)])),
     };
-    const runs = spec.runs.map(({ via, args }) => {
-      const [file, full] = via === "js" ? [at("sys/node"), [at("root/strada.js"), ...args.map(fill)]] : [at("root/strada"), args.map(fill)];
+    const runs = spec.runs.map(({ via, at: folder = "root", args }) => {
+      const [file, full] = via === "js" ? [at("sys/node"), [at(`${folder}/strada.js`), ...args.map(fill)]] : [at(`${folder}/strada`), args.map(fill)];
       const done = spawnSync(file, full, { cwd: at("launch"), env, encoding: "utf8", timeout: 60_000 });
       const tokens = (s: string) => s.split(t).join("$T").split(node).join("$NODE").split(repository).join("$REPO").replace(/\(node:\d+\)/g, "(node:$$PID)");
       let stderr = tokens(done.stderr);
@@ -184,6 +185,16 @@ if (seed === undefined) {
   for (const env of [{ STRADA_SOURCE_CHECKOUT: "false" }, { STRADA_SOURCE_CHECKOUT: " No " }, { STRADA_SOURCE_CHECKOUT: "weird" }, { STRADA_LAUNCH_CWD: "  /elsewhere  " }, { STRADA_LAUNCH_CWD: "  " }, { STRADA_INSTALL_ROOT: "/x", STRADA_LAUNCHER_PATH: "/y" }]) {
     add({ files: base, links: modules, env, runs: [run("cli")] });
     add({ files: base, links: modules, env, runs: [run("other")] });
+  }
+  // Links: to the checkout, and to `strada.js` alone.
+  const linked = { ...modules, link: "$T/root", "home/strada.js": "$T/root/strada.js" };
+  for (const command of [["cli"], ["other"], ["install-command"], ["uninstall", "--purge-config"]]) {
+    add({
+      files: { ...base, "root/strada-brain.log": "x\n" },
+      links: linked,
+      git: true,
+      runs: [{ at: "link", args: command }, { via: "js", at: "link", args: command }, { via: "js", at: "home", args: command }],
+    });
   }
 } else {
   const words = ["install-command", "uninstall", "uninstall-command", "refresh-command-bindings", "--purge-config", "--force", "cli", "doctor", "start", "--channel", "web", "setup", "--terminal", "--web", "x y", "", "--wrapper-kind", "cmd", "--wrapper-path", "é😀"];

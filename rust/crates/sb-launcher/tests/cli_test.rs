@@ -232,7 +232,9 @@ fn world(spec: &Value, node: &str, repository: &str) -> Value {
         .iter()
         .map(|run| {
             let js = run.get("via").map(text).as_deref() == Some("js");
-            let program = at(if js { "root/strada.js" } else { "root/strada" });
+            let folder = run.get("at").map_or_else(|| "root".to_owned(), text);
+            let name = if js { "strada.js" } else { "strada" };
+            let program = at(&format!("{folder}/{name}"));
             let done = Command::new(program)
                 .args(list(run.get("args")).iter().map(|a| fill(&text(a))))
                 .current_dir(at("launch"))
