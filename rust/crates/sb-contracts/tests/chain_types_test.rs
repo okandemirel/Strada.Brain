@@ -483,32 +483,43 @@ fn should_convert_v1_metadata_to_valid_v2_with_sequential_steps() {
 
 #[test]
 fn should_produce_v2_that_passes_the_v2_schema() {
-    let v2_made = migrate_v1_to_v2(&v1(&["a", "b"], Some(&["traj_1"])));
-    // The members of the object the original validates.
-    let steps: Vec<String> = v2_made
-        .steps
+    // Every member but the empty mappings is what the migration gave.
+    let ChainMetadataV2 {
+        tool_sequence,
+        steps,
+        parameter_mappings,
+        is_fully_reversible,
+        success_rate,
+        occurrences,
+        source_trajectory_ids,
+        description,
+    } = migrate_v1_to_v2(&v1(&["a", "b"], Some(&["traj_1"])));
+    assert!(parameter_mappings.is_empty());
+    assert_eq!(description, None);
+    let list = |items: &[JsString]| {
+        let quoted: Vec<String> = items
+            .iter()
+            .map(|s| format!(r#""{}""#, s.to_string_lossy()))
+            .collect();
+        format!("[{}]", quoted.join(","))
+    };
+    let steps: Vec<String> = steps
         .iter()
         .map(|s| {
-            let depends: Vec<String> = s
-                .depends_on
-                .iter()
-                .map(|d| format!(r#""{}""#, d.to_string_lossy()))
-                .collect();
             format!(
-                r#"{{"stepId":"{}","toolName":"{}","dependsOn":[{}],"reversible":{}}}"#,
+                r#"{{"stepId":"{}","toolName":"{}","dependsOn":{},"reversible":{}}}"#,
                 s.step_id.to_string_lossy(),
                 s.tool_name.to_string_lossy(),
-                depends.join(","),
+                list(&s.depends_on),
                 s.reversible
             )
         })
         .collect();
     let text = format!(
-        r#"{{"version":2,"toolSequence":["a","b"],"steps":[{}],"parameterMappings":[],"isFullyReversible":{},"successRate":{},"occurrences":{},"sourceTrajectoryIds":["traj_1"]}}"#,
+        r#"{{"version":2,"toolSequence":{},"steps":[{}],"parameterMappings":[],"isFullyReversible":{is_fully_reversible},"successRate":{success_rate},"occurrences":{occurrences},"sourceTrajectoryIds":{}}}"#,
+        list(&tool_sequence),
         steps.join(","),
-        v2_made.is_fully_reversible,
-        v2_made.success_rate,
-        v2_made.occurrences
+        list(&source_trajectory_ids.unwrap()),
     );
     assert!(accepts(chain_metadata_v2_schema(), &text));
 }
