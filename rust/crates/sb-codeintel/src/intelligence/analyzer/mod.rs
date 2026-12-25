@@ -55,6 +55,12 @@ pub struct StradaAnalyzer {
 }
 
 impl StradaAnalyzer {
+    /// `StradaAnalyzer.formatAnalysis`.
+    #[must_use]
+    pub fn format_analysis(analysis: &StradaProjectAnalysis) -> String {
+        report::format_analysis(analysis)
+    }
+
     pub fn new(project_path: impl Into<String>) -> Self {
         Self {
             project_path: project_path.into(),
