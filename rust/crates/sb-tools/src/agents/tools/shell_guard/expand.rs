@@ -46,6 +46,13 @@ fn append(variants: &mut Vec<Pattern>, options: &[Pattern]) {
         *variants = vec![any_pattern()];
         return;
     }
+    // One form of each: the same forms, without copying every word once per character.
+    if let [only] = options {
+        for v in variants.iter_mut() {
+            v.extend_from_slice(only);
+        }
+        return;
+    }
     let mut next = Vec::with_capacity(total);
     for v in variants.iter() {
         for o in options {
