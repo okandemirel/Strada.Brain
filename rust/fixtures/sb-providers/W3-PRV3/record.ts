@@ -190,10 +190,10 @@ function member(spec: any, calls: any[]): any {
   return provider;
 }
 
-async function chainCase(index: number): Promise<void> {
+async function chainCase(index: number | string, given?: any): Promise<void> {
   const names = ["alpha", "beta", "gamma"].slice(0, 1 + int(3)).map((n) => `${n}${index}`);
   if (names.length > 1 && chance(0.1)) names.push(names[0]!);
-  const specs = names.map((name) => ({
+  const random = names.map((name) => ({
     name,
     streaming: chance(0.4),
     thinking: chance(0.3),
@@ -201,13 +201,13 @@ async function chainCase(index: number): Promise<void> {
     ...(chance(0.15) ? { budget: pick([500, 1500, 60_000]) } : {}),
     acts: many(5, () => act(), 1),
   }));
-  const meta = chance(0.6)
-    ? specs.map((s, i) => ({ provider: s.name, model: `m${i}`, ...(chance(0.12) && i === 0 ? { newcomer: true } : {}) }))
+  const meta0 = chance(0.6)
+    ? random.map((s, i) => ({ provider: s.name, model: `m${i}`, ...(chance(0.12) && i === 0 ? { newcomer: true } : {}) }))
     : undefined;
-  const input = {
+  const input = given ?? {
     timeout: pick([0, 0, 1000, 3000]),
-    members: specs,
-    ...(meta ? { meta } : {}),
+    members: random,
+    ...(meta0 ? { meta: meta0 } : {}),
     calls: many(6, () => ({
       stream: chance(0.4),
       advance: pick([0, 0, 1000, 31_000, 61_000, 700_000, 30_000_000]),
@@ -216,6 +216,8 @@ async function chainCase(index: number): Promise<void> {
       ...(chance(0.07) ? { stallAt: pick([0, 3, 700, 2500]) } : {}),
     }), 1),
   };
+  const specs = input.members;
+  const meta = input.meta;
   now = START;
   timers.clear();
   const health = fresh();
@@ -273,6 +275,59 @@ async function chainCase(index: number): Promise<void> {
   out.case(`chain ${index}`, "chain", input, () => JSON.parse(JSON.stringify(result)));
 }
 
+// ── Timelines written by hand ──────────────────────────────────────────────
+/** The three states of an attempt's first-response budget, and a benched member coming back. */
+async function timelines(): Promise<void> {
+  const answer = { do: "answer", text: "done", usage: [3, 4] };
+  const after = (ms: number, then: any = answer) => ({ do: "after", ms, then });
+  const limited = (ms: number, then: any, status = 429) => ({ do: "backoff", status, ms, then });
+  const chunks = (list: string[], then: any) => ({ do: "chunks", chunks: list, then });
+  const fail = (message: string, status?: number) => ({ do: "fail", message, ...(status ? { status } : {}) });
+  const scripts: [string, number, any[], any[], number?][] = [
+    ["armed: answers inside the budget", 1000, [after(999)], [{}]],
+    ["armed: the budget runs out", 1000, [after(1001)], [{}]],
+    ["armed: a member's own budget", 5000, [{ do: "hang" }], [{}], 700],
+    ["armed: the caller cancels first", 1000, [{ do: "hang" }], [{ cancelAt: 300 }]],
+    ["armed: the watchdog fires first", 1000, [{ do: "hang" }], [{ stallAt: 300 }]],
+    ["extended: a 429 wait does not count", 1000, [limited(1500, after(10))], [{}]],
+    ["extended: and then silence", 1000, [limited(1500, { do: "hang" })], [{}]],
+    ["extended: twice", 1000, [limited(900, limited(900, after(5)))], [{}]],
+    ["extended: other statuses", 1000, [limited(1500, after(10), 503)], [{}]],
+    ["disarmed: a first chunk", 1000, [chunks(["x"], after(5000))], [{ stream: true }]],
+    ["disarmed: an empty chunk", 1000, [chunks([""], after(5000))], [{ stream: true }]],
+    ["disarmed: a chunk after a 429", 1000, [limited(1500, chunks(["x"], after(9000)))], [{ stream: true }]],
+    ["disarmed: then cancelled", 1000, [chunks(["x"], { do: "hang" })], [{ stream: true, cancelAt: 4000 }]],
+    ["failover: down, cooling, probed, back", 1000,
+      [fail("API error 503: overloaded", 503), fail("API error 503: overloaded", 503), fail("API error 503: overloaded", 503), answer],
+      [{}, {}, {}, { advance: 1000 }, { advance: 31_000 }, { advance: 301_000 }, { advance: 3_600_000 }]],
+  ];
+  for (const [what, timeout, acts, asked, budget] of scripts) {
+    const names = [`${what} / first`, `${what} / second`];
+    await chainCase(`timeline, ${what}`, {
+      timeout,
+      members: [
+        { name: names[0], streaming: true, thinking: false, vision: false, ...(budget ? { budget } : {}), acts },
+        { name: names[1], streaming: false, thinking: false, vision: false, acts: [answer] },
+      ],
+      meta: names.map((provider, i) => ({ provider, model: `m${i}` })),
+      calls: asked.map((c) => ({ stream: false, advance: 0, image: false, ...c })),
+    });
+  }
+  const down = { seat: "kimi", error: "API error 503: overloaded" };
+  const wait = (ms: number) => ({ op: "advance", ms });
+  await healthCase("timeline", {
+    env: {},
+    ops: [
+      { op: "failure", ...down }, { op: "failure", ...down }, { op: "status", ...down }, { op: "failure", ...down },
+      { op: "entry", ...down }, { op: "available", ...down }, wait(59_999), { op: "available", ...down }, wait(1),
+      { op: "available", ...down }, { op: "recovering", ...down }, { op: "probe", ...down }, { op: "entry", ...down },
+      { op: "overloaded", ...down }, { op: "wait" }, wait(300_000), { op: "entry", ...down },
+      { op: "quota", ...down }, { op: "entry", ...down }, wait(90_000_000), { op: "available", ...down },
+      { op: "success", ...down }, { op: "entry", ...down }, { op: "episodes", ...down },
+    ],
+  });
+}
+
 // ── The health registry ────────────────────────────────────────────────────
 const SEATS = ["kimi", "OpenAI", " claude ", "Moonshot AI", "opencode", "chain(a→b)", ""];
 const STORED = [
@@ -296,7 +351,7 @@ const HEALTH_OPS = [
   "recovering", "wait", "unavailable", "successor", "identities", "clear", "advance", "thinking",
 ];
 
-async function healthCase(index: number): Promise<void> {
+async function healthCase(index: number | string, given?: { env: Record<string, string>; ops: any[] }): Promise<void> {
   const env: Record<string, string> = {};
   if (chance(0.2)) env.PROVIDER_HEALTH_COOLDOWN_MS = pick(["1000", "0", "abc"]);
   if (chance(0.2)) env.PROVIDER_HEALTH_DOWN_AFTER = pick(["1", "5", "-1"]);
@@ -313,16 +368,16 @@ async function healthCase(index: number): Promise<void> {
     if (op === "identities") return { op, identities: many(3, () => [pick(SEATS), pick(["a", "b", "c"])]) };
     return { op, seat, error: pick([...MESSAGES, "x".repeat(600), `${"y".repeat(499)}😀z`]) };
   }, 5);
-  const input = { env, ...(stored !== undefined ? { stored } : {}), ops };
+  const input: { env: Record<string, string>; stored?: string; ops: any[] } = given ?? { env, ...(stored !== undefined ? { stored } : {}), ops };
   now = START;
-  const health = fresh(env);
+  const health = fresh(input.env);
   const logs = mark();
   const benches: unknown[] = [];
   health.onCredentialBench((event) => benches.push(JSON.parse(JSON.stringify(event))));
   const path = join(work, `health-${index}.json`);
-  if (stored !== undefined) writeFileSync(path, stored);
+  if (input.stored !== undefined) writeFileSync(path, input.stored);
   health.load(path);
-  const results = ops.map((o: any) => {
+  const results = input.ops.map((o: any) => {
     try {
       switch (o.op) {
         case "success": return health.recordSuccess(o.seat);
@@ -533,5 +588,6 @@ pinCases();
 holdCases();
 for (let i = 0; i < 110; i++) await healthCase(i);
 for (let i = 0; i < 260; i++) await chainCase(i);
+await timelines();
 out.write();
 process.exit(0);
