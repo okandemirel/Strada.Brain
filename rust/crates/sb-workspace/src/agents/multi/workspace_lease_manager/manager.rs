@@ -208,15 +208,44 @@ impl WorkspaceLeaseManager {
         acquire_lease(self.inner.clone(), request)
     }
 
+    /// `getActiveLeaseCount()`, which only tests ask.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn active_lease_count(&self) -> usize {
+        self.inner.active_leases.borrow().len()
+    }
+
     /// Release every outstanding lease, keeping the work in it.
     pub fn dispose(&self) -> impl Future<Output = ()> + 'static {
         dispose(self.inner.clone())
     }
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+type SalvageStandIn = Rc<dyn Fn() -> Task<Result<()>>>;
+
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static SALVAGE_STAND_IN: RefCell<Option<SalvageStandIn>> = RefCell::default();
+}
+
+/// Puts a stand-in where the salvage of orphaned leases runs, for a test that holds or fails it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_salvage_stand_in(stand_in: Option<SalvageStandIn>) {
+    SALVAGE_STAND_IN.with_borrow_mut(|held| *held = stand_in);
+}
+
+/// `this.salvageOrphanedLeases(orphans)`.
+fn salvage(inner: Rc<Inner>, orphans: Vec<String>) -> Task<Result<()>> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(stand_in) = SALVAGE_STAND_IN.with_borrow(Clone::clone) {
+        return stand_in();
+    }
+    start(salvage_orphaned_leases(inner, orphans))
+}
+
 /// `salvageOrphanedLeases(orphans).catch(..).finally(..)`, kept for the leases that wait on it.
 fn start_salvage(inner: Rc<Inner>, orphans: Vec<String>, key: String) {
-    let running = start(salvage_orphaned_leases(inner, orphans));
+    let running = salvage(inner, orphans);
     let salvage: Task<()> = Task::pending();
     let (done, slot) = (salvage.clone(), key.clone());
     sb_rt::detach("workspace lease salvage", async move {

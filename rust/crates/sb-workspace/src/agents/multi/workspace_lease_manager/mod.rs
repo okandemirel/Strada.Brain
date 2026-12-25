@@ -54,7 +54,11 @@ pub use super::lease_seed_sidecar::{
 };
 pub use super::workspace_commit_result::WorkspaceCommitResult;
 #[cfg(any(test, feature = "test-hooks"))]
-pub use manager::forget_salvaged_lease_roots;
+pub use crate::fsx::coarse_clock;
 pub use manager::{WorkspaceLeaseManager, WorkspaceLeaseManagerOptions, WorkspaceLeaseRequest};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use manager::{forget_salvaged_lease_roots, set_salvage_stand_in};
 pub use path_filter::is_already_gone;
 pub use seed_snapshot::{existed_at_seed, reconcile_seed_baseline, stamp_unchanged};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use seeding::temp_copy::set_after_copy;

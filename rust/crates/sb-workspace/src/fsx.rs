@@ -68,7 +68,61 @@ pub(crate) fn error2(e: &io::Error, call: &str, from: &str, to: &str) -> FsError
 
 /// `mtimeMs` of a stat.
 pub(crate) fn mtime_ms(stat: &fs::Metadata) -> f64 {
-    stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6
+    coarse_ms(stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6)
+}
+
+/// A file time as the file system keeps it; a test may make its clock tick more coarsely.
+#[cfg(not(any(test, feature = "test-hooks")))]
+pub(crate) fn coarse_ms(ms: f64) -> f64 {
+    ms
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub(crate) use coarse_clock::coarse_ms;
+
+/// The stand-in for a file system whose clock ticks coarsely, and for a slow seed.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod coarse_clock {
+    use std::cell::{Cell, RefCell};
+
+    type Hook = (String, Box<dyn FnOnce()>);
+
+    thread_local! {
+        static TICK_MS: Cell<Option<f64>> = const { Cell::new(None) };
+        static AHEAD_MS: Cell<f64> = const { Cell::new(0.0) };
+        static BEFORE_STAT: RefCell<Option<Hook>> = RefCell::default();
+    }
+
+    /// Every file time is rounded down to a multiple of `ms` from here on.
+    pub fn tick_every(ms: f64) {
+        TICK_MS.set(Some(ms));
+    }
+
+    /// Runs once, right before the seed's first stat of a path under `prefix`.
+    pub fn before_stat_under(prefix: &str, run: impl FnOnce() + 'static) {
+        BEFORE_STAT.set(Some((prefix.to_owned(), Box::new(run))));
+    }
+
+    /// The seed's `Date.now()` is `ms` ahead from here on.
+    pub fn run_ahead(ms: f64) {
+        AHEAD_MS.set(ms);
+    }
+
+    pub(crate) fn coarse_ms(ms: f64) -> f64 {
+        TICK_MS.get().map_or(ms, |tick| (ms / tick).floor() * tick)
+    }
+
+    pub(crate) fn stat_called(file: &str) {
+        let hook = BEFORE_STAT
+            .with_borrow_mut(|slot| slot.take_if(|(prefix, _)| file.starts_with(prefix.as_str())));
+        if let Some((_, run)) = hook {
+            run();
+        }
+    }
+
+    pub(crate) fn ahead_ms() -> f64 {
+        AHEAD_MS.get()
+    }
 }
 
 /// `readFile` of either interface: a folder opens and fails at the read, which names no file.

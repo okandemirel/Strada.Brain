@@ -153,6 +153,8 @@ async fn visit(state: Rc<Walk>, full: String, kind: Kind) -> Result<()> {
     if kind != Kind::File {
         return Ok(());
     }
+    #[cfg(any(test, feature = "test-hooks"))]
+    fsx::coarse_clock::stat_called(&full);
     let stat = fsx::io(std::fs::metadata(&full)).await;
     let st = match stat {
         Ok(st) => st,
@@ -181,6 +183,14 @@ async fn visit(state: Rc<Walk>, full: String, kind: Kind) -> Result<()> {
     Ok(())
 }
 
+/// `Date.now()` of the seed walk.
+fn seed_now() -> f64 {
+    #[cfg(any(test, feature = "test-hooks"))]
+    return date_now() + fsx::coarse_clock::ahead_ms();
+    #[cfg(not(any(test, feature = "test-hooks")))]
+    date_now()
+}
+
 /// Records every seeded file's stamp, so a commit can tell an edit the user made during the run
 /// from a file that merely shares the lease's timestamp.
 pub(super) async fn snapshot_mtimes(
@@ -195,7 +205,7 @@ pub(super) async fn snapshot_mtimes(
         exclude_root,
         hash_fresh,
         // Measured before the walk, as git measures a racily clean entry.
-        fresh_after_ms: date_now() - SEED_SETTLED_MS,
+        fresh_after_ms: seed_now() - SEED_SETTLED_MS,
         seeded: RefCell::default(),
         skipped: RefCell::default(),
     });

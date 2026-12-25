@@ -46,6 +46,20 @@ fn set_times(target: &str, stats: &fs::Metadata) -> Result<()> {
     Ok(())
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+type AfterCopy = Rc<dyn Fn(&str)>;
+
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static AFTER_COPY: std::cell::RefCell<Option<AfterCopy>> = std::cell::RefCell::default();
+}
+
+/// Called with each file a temporary copy has just taken, for a test that acts in between.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_after_copy(seen: Option<AfterCopy>) {
+    AFTER_COPY.with_borrow_mut(|held| *held = seen);
+}
+
 pub(in super::super) async fn create_temp_copy(
     inner: Rc<Inner>,
     source_root: String,
@@ -123,6 +137,10 @@ fn copy_tree(
         }
 
         fsx::io(fsx::copy_file(&source, &target)).await?;
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(seen) = AFTER_COPY.with_borrow(Clone::clone) {
+            seen(&source);
+        }
         // The seed snapshot compares mtimes.
         fsx::io(set_times(&target, &stats)).await
     })

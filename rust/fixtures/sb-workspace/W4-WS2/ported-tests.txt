@@ -1,0 +1,154 @@
+# src/agents/multi/lease-derived-safety.test.ts
+a lease derived from another lease skips the configured heavy directories	lease_derived_safety::a_lease_derived_from_another_lease_skips_the_configured_heavy_directories
+conflict quarantine lands under the PROJECT, not inside the parent lease	lease_derived_safety::conflict_quarantine_lands_under_the_project_not_inside_the_parent_lease
+a lease whose parent is gone refuses to commit rather than re-create it, and shutdown keeps it	lease_derived_safety::a_lease_whose_parent_is_gone_refuses_to_commit_rather_than_re_create_it_and_shutdown_keeps_it
+refuses the shared default lease root under vitest	lease_derived_safety::refuses_the_shared_default_lease_root_under_vitest
+
+# src/agents/multi/workspace-deletions.test.ts
+reports them without removing them	lease_deletions::reports_them_without_removing_them
+says nothing when the agent deleted nothing	lease_deletions::says_nothing_when_the_agent_deleted_nothing
+does not report a file the agent replaced	lease_deletions::does_not_report_a_file_the_agent_replaced
+does not report a file the user had already removed themselves	lease_deletions::does_not_report_a_file_the_user_had_already_removed_themselves
+
+# src/agents/multi/workspace-lease-acceptance.test.ts
+a NEW check the worker wrote is not published, is reported, and its bytes are kept for review	lease_acceptance::a_new_check_the_worker_wrote_is_not_published_is_reported_and_its_bytes_are_kept_for_review
+an EDITED check is not published and its commit is not replayed; the rest of the commit is	lease_acceptance::an_edited_check_is_not_published_and_its_commit_is_not_replayed_the_rest_of_the_commit_is
+an edit the worker committed and then took back never enters the project's history	lease_acceptance::an_edit_the_worker_committed_and_then_took_back_never_enters_the_project_s_history
+holds when the project is reached through a symlink and a link in it leads into the folder	lease_acceptance::holds_when_the_project_is_reached_through_a_symlink_and_a_link_in_it_leads_into_the_folder
+holds on a git-worktree lease of a project reached through a symlink	lease_acceptance::holds_on_a_git_worktree_lease_of_a_project_reached_through_a_symlink
+holds however the folder's name is cased, before the campaign has created it	lease_acceptance::holds_however_the_folder_s_name_is_cased_before_the_campaign_has_created_it
+an untouched seeded check is neither a conflict nor a refusal	lease_acceptance::an_untouched_seeded_check_is_neither_a_conflict_nor_a_refusal
+a deleted check stays in the project even where every commit that touched it was the campaign's	lease_acceptance::a_deleted_check_stays_in_the_project_even_where_every_commit_that_touched_it_was_the_campaign_s
+
+# src/agents/multi/workspace-lease-coarse-clock.test.ts
+an agent's same-length rewrite inside the seed's tick is the agent's work, and is published	lease_coarse_clock::an_agent_s_same_length_rewrite_inside_the_seed_s_tick_is_the_agent_s_work_and_is_published
+a person's same-length save inside the tick, after the seed was read, is not overwritten	lease_coarse_clock::a_person_s_same_length_save_inside_the_tick_after_the_seed_was_read_is_not_overwritten
+a file whose copy kept an old mtime is fresh by its ctime, and a save that puts the mtime back is still seen	lease_coarse_clock::a_file_whose_copy_kept_an_old_mtime_is_fresh_by_its_ctime_and_a_save_that_puts_the_mtime_back_is_still_seen
+a person's same-length save inside the tick, while the lease was being seeded, is not overwritten	lease_coarse_clock::a_person_s_same_length_save_inside_the_tick_while_the_lease_was_being_seeded_is_not_overwritten
+a person's same-length save inside the tick while seeding is not overwritten when the seed outlasts the settle window	lease_coarse_clock::a_person_s_same_length_save_inside_the_tick_while_seeding_is_not_overwritten_when_the_seed_outlasts_the_settle_window
+a file nobody saved while a slow seed ran is still the agent's to publish	lease_coarse_clock::a_file_nobody_saved_while_a_slow_seed_ran_is_still_the_agent_s_to_publish
+a deletion does not take a file a person saved inside the tick after the seed was read	lease_coarse_clock::a_deletion_does_not_take_a_file_a_person_saved_inside_the_tick_after_the_seed_was_read
+keeps the bytes' hash of a stamp too fresh to vouch for them	lease_coarse_clock::keeps_the_bytes_hash_of_a_stamp_too_fresh_to_vouch_for_them
+
+# src/agents/multi/workspace-lease-framework-packages.test.ts
+an edited framework file and a note dropped into the package are not published, are reported, and are kept for review	lease_framework::an_edited_framework_file_and_a_note_dropped_into_the_package_are_not_published_are_reported_and_are_kept_for_review
+a committed framework edit is not replayed; the rest of the commit is	lease_framework::a_committed_framework_edit_is_not_replayed_the_rest_of_the_commit_is
+a framework edit committed and then taken back never enters the project's history	lease_framework::a_framework_edit_committed_and_then_taken_back_never_enters_the_project_s_history
+
+# src/agents/multi/workspace-lease-manager.test.ts
+creates a git worktree lease and removes it on release	lease_manager::creates_a_git_worktree_lease_and_removes_it_on_release
+yields to the event loop while seeding a large temp copy	lease_manager::yields_to_the_event_loop_while_seeding_a_large_temp_copy
+falls back to a temp copy when git worktree setup fails	lease_manager::falls_back_to_a_temp_copy_when_git_worktree_setup_fails
+can be forced to use a temp copy without consulting git	lease_manager::can_be_forced_to_use_a_temp_copy_without_consulting_git
+can derive a temp-copy lease from an existing workspace root	lease_manager::can_derive_a_temp_copy_lease_from_an_existing_workspace_root
+rejects source roots outside the project and lease roots	lease_manager::rejects_source_roots_outside_the_project_and_lease_roots
+a lease being seeded is owned from the first byte — a second process must not salvage it	lease_manager::a_lease_being_seeded_is_owned_from_the_first_byte_a_second_process_must_not_salvage_it
+
+# src/agents/multi/workspace-shutdown-commit.test.ts
+keeps the agent's work when leases are disposed	lease_shutdown::keeps_the_agent_s_work_when_leases_are_disposed
+still removes the workspace	lease_shutdown::still_removes_the_workspace
+KEEPS the workspace when the commit fails (Codex 2026-09-12 Q#11)	lease_shutdown::keeps_the_workspace_when_the_commit_fails_codex_2026_09_12_q_11
+does not touch a file the user changed during the run	lease_shutdown::does_not_touch_a_file_the_user_changed_during_the_run
+
+# src/core/bootstrap-stages/workspace-lease-setup.test.ts
+makes leases under WORKSPACE_LEASE_ROOT, and leaves out WORKSPACE_COPY_EXCLUDES	lease_setup::makes_leases_under_workspace_lease_root_and_leaves_out_workspace_copy_excludes
+refuses a relative WORKSPACE_LEASE_ROOT, which would resolve against the process's directory	lease_setup::refuses_a_relative_workspace_lease_root_which_would_resolve_against_the_process_s_directory
+takes a blank WORKSPACE_LEASE_ROOT as unset, which a test may not use	lease_setup::takes_a_blank_workspace_lease_root_as_unset_which_a_test_may_not_use
+a manager that cannot be built still registers the index for the checkout	lease_setup::a_manager_that_cannot_be_built_still_registers_the_index_for_the_checkout
+a built manager registers the index once, not twice	lease_setup::a_built_manager_registers_the_index_once_not_twice
+
+# src/agents/multi/kept-lease.test.ts (left to this unit by W4-WS1)
+still publishes the work, and reports no deletion, in %s	lease_kept_and_salvaged::still_publishes_the_work_and_reports_no_deletion_in_a_temp_copy_and_a_git_worktree
+
+# src/agents/multi/lease-code-index.test.ts (left to this unit by W4-WS1)
+a crashed run's lease that the next start salvages is in code_search as soon as the salvage is over	lease_kept_and_salvaged::a_crashed_run_s_lease_that_the_next_start_salvages_is_in_code_search_as_soon_as_the_salvage_is_over
+
+# src/agents/multi/workspace-lease-replay-baseline.test.ts
+does not bring back a commit the user amended while the worker committed nothing	lease_replay_baseline::does_not_bring_back_an_amended_commit_when_the_worker_committed_nothing
+replays the worker's commit alone when the user dropped one of theirs	lease_replay_baseline::replays_the_workers_commit_alone_when_the_user_dropped_one_of_theirs
+counts from the lease's baseline, past the commit that carries the uncommitted state	lease_replay_baseline::counts_from_the_leases_baseline_past_the_commit_that_carries_the_uncommitted_state
+does not bring back an amended commit when a crashed owner's lease is salvaged	lease_replay_baseline::does_not_bring_back_an_amended_commit_when_a_crashed_owners_lease_is_salvaged
+does not put it back after the user dropped it, when it came in by %s	lease_replay_baseline::does_not_put_it_back_after_the_user_dropped_it_however_it_came_in
+does not put its content back when the user moved it off the branch and %s still holds it	lease_replay_baseline::does_not_put_its_content_back_when_the_user_moved_it_off_the_branch_and_a_ref_holds_it
+replays the worker's commit in a project that keeps no reflogs	lease_replay_baseline::replays_the_workers_commit_in_a_project_that_keeps_no_reflogs
+replays the worker's commit rebased onto a commit the user still has	lease_replay_baseline::replays_the_workers_commit_rebased_onto_a_commit_the_user_still_has
+leaves the user's branch alone and keeps the commits on a salvage branch	lease_replay_baseline::an_unknown_baseline_leaves_the_users_branch_alone_and_keeps_the_commits_on_a_salvage_branch
+puts it on a salvage branch before the crashed lease is removed	lease_replay_baseline::salvage_puts_a_commit_it_could_not_replay_on_a_salvage_branch
+leaves the crashed lease in place when the salvage branch cannot be made	lease_replay_baseline::leaves_the_crashed_lease_in_place_when_the_salvage_branch_cannot_be_made
+replays the worker's submodule commit	lease_replay_baseline::replays_the_workers_submodule_commit
+does not move the submodule forward to a commit the user dropped	lease_replay_baseline::does_not_move_the_submodule_forward_to_a_commit_the_user_dropped
+does not bring back a user commit the lease's submodule took in during the run	lease_replay_baseline::does_not_bring_back_a_user_commit_the_leases_submodule_took_in_during_the_run
+keeps a worker commit built on a dropped one in the submodule, without moving its head	lease_replay_baseline::keeps_a_worker_commit_built_on_a_dropped_one_in_the_submodule
+
+# src/agents/multi/workspace-lease-review.test.ts
+a user's Assets/Editor and Assets/Tests scripts are not 'scaffolding scenes'	lease_review::a_users_editor_and_tests_scripts_are_not_scaffolding_scenes
+a loose script that merely shares a module file's NAME is not a duplicate	lease_review::a_loose_script_that_merely_shares_a_module_files_name_is_not_a_duplicate
+with no ledger yet, a loose script that merely shares a module file's NAME stays	lease_review::with_no_ledger_yet_a_loose_script_that_merely_shares_a_module_files_name_stays
+with no ledger, a twin whose history is the user's own stays — the history rule decides	lease_review::with_no_ledger_a_twin_whose_history_is_the_users_own_stays
+a ledger that exists but cannot be read is not a licence to delete	lease_review::a_ledger_that_exists_but_cannot_be_read_is_not_a_licence_to_delete
+a user's file swept into a 'campaign:' envelope commit is not the system's without the ledger's word	lease_review::a_users_file_swept_into_a_campaign_commit_is_not_the_systems_without_the_ledgers_word
+the ledger records what each commit wrote	lease_review::the_ledger_records_what_each_commit_wrote
+a file the commit could not write is quarantined, not destroyed with the lease	lease_review::a_file_the_commit_could_not_write_is_quarantined_not_destroyed_with_the_lease
+a gitignored user file the worktree never held is a conflict, not a write	lease_review::a_gitignored_user_file_the_worktree_never_held_is_a_conflict_not_a_write
+a file the user deleted during the run is not re-created by an agent edit	lease_review::a_file_the_user_deleted_during_the_run_is_not_re_created_by_an_agent_edit
+an asset and its .meta travel together or not at all	lease_review::an_asset_and_its_meta_travel_together_or_not_at_all
+git stash inside a worktree lease does not revert the user's WIP in the project	lease_review::git_stash_inside_a_worktree_lease_does_not_revert_the_users_wip_in_the_project
+an uncommitted relative symlink stays relative inside the worktree	lease_review::an_uncommitted_relative_symlink_stays_relative_inside_the_worktree
+writes an agent edit over a project file whose mtime moved but whose bytes still equal the seed-time HEAD	lease_review::writes_an_agent_edit_over_a_file_whose_mtime_moved_but_whose_bytes_still_equal_the_seed_head
+still refuses when the bytes differ from the seed-time HEAD	lease_review::still_refuses_when_the_bytes_differ_from_the_seed_time_head
+a CRLF checkout of the seed-time HEAD is not a user edit	lease_review::a_crlf_checkout_of_the_seed_time_head_is_not_a_user_edit
+a binary asset whose bytes still equal the seed-time HEAD is not a user edit	lease_review::a_binary_asset_whose_bytes_still_equal_the_seed_time_head_is_not_a_user_edit
+a no-op commit leaves the user's Recorder takes alone; only lease-written entries are pruned	lease_review::a_no_op_commit_leaves_the_users_recorder_takes_alone
+a SECOND manager for the same project waits for the first manager's salvage (audit 02.3 / D17)	lease_review::a_second_manager_for_the_same_project_waits_for_the_first_managers_salvage
+a salvage that FAILS does not fail every later acquire on the managers built during it (Codex 2026-09-17)	lease_review::a_salvage_that_fails_does_not_fail_every_later_acquire_on_the_managers_built_during_it
+an orphan that died mid-commit carries a ledger: salvage reads it, finishes what it can, and removes it (#34)	lease_review::an_orphan_that_died_mid_commit_carries_a_ledger_and_salvage_removes_it
+a commit that finishes leaves no ledger behind	lease_review::a_commit_that_finishes_leaves_no_ledger_behind
+an orphan recorded for another project is left for that project's manager	lease_review::an_orphan_recorded_for_another_project_is_left_for_that_projects_manager
+
+# src/agents/multi/workspace-lease-seeded-revision.test.ts
+keeps a commit made after the lease's checkout	lease_seeded_revision::keeps_a_commit_made_after_the_leases_checkout
+keeps an edit that was uncommitted before seeding and committed during it, which moves no file stamp	lease_seeded_revision::keeps_an_edit_that_was_uncommitted_before_seeding_and_committed_during_it
+does not bring back a file whose deletion was committed during seeding	lease_seeded_revision::does_not_bring_back_a_file_whose_deletion_was_committed_during_seeding
+keeps a commit made after a temp-copy lease copied the file	lease_seeded_revision::keeps_a_commit_made_after_a_temp_copy_lease_copied_the_file
+keeps a submodule commit made during seeding	lease_seeded_revision::keeps_a_submodule_commit_made_during_seeding
+still publishes over a commit the lease did receive	lease_seeded_revision::still_publishes_over_a_commit_the_lease_did_receive
+judges an uncommitted file the lease was seeded with by those bytes, not by the last commit	lease_seeded_revision::judges_an_uncommitted_file_the_lease_was_seeded_with_by_those_bytes
+is not trusted for the revision it names, which was read after seeding	lease_seeded_revision::a_seed_of_the_previous_version_is_not_trusted_for_the_revision_it_names
+keeps the committed edit, and the worker's copy for review	lease_seeded_revision::a_previous_versions_lease_keeps_the_committed_edit_and_the_workers_copy_for_review
+does not bring back a file whose deletion was committed during seeding	lease_seeded_revision::a_previous_versions_lease_does_not_bring_back_a_file_deleted_during_seeding
+keeps it when the worker rewrote its copy back to what it was given	lease_seeded_revision::a_previous_versions_lease_keeps_it_when_the_worker_rewrote_its_copy_back
+still publishes over uncommitted work the lease was given, past the worker's own commits	lease_seeded_revision::a_previous_versions_lease_still_publishes_over_uncommitted_work_it_was_given
+keeps every change for review when the lease's log no longer says what it was given	lease_seeded_revision::a_previous_versions_lease_keeps_every_change_for_review_when_its_log_is_gone
+keeps a submodule edit committed during seeding	lease_seeded_revision::a_previous_versions_lease_keeps_a_submodule_edit_committed_during_seeding
+
+# src/agents/multi/workspace-local-submodules.test.ts
+replays them into the project's submodule and leaves its git pointer intact	lease_local_submodules::replays_them_into_the_projects_submodule_and_leaves_its_git_pointer_intact
+does not replay or copy back an agent's commit inside a Strada framework submodule	lease_local_submodules::does_not_replay_or_copy_back_an_agents_commit_inside_a_strada_framework_submodule
+contains the submodule's content	lease_local_submodules::contains_the_submodules_content
+leaves git working in the lease, with the user's work in the baseline commit	lease_local_submodules::leaves_git_working_in_the_lease_with_the_users_work_in_the_baseline_commit
+works when the project's submodule keeps its git directory inside it	lease_local_submodules::works_when_the_projects_submodule_keeps_its_git_directory_inside_it
+keeps an embedded repository a repository in the lease	lease_local_submodules::keeps_an_embedded_repository_a_repository_in_the_lease
+is a checkout of its own in the lease, standing where the project's does	lease_local_submodules::a_freshly_added_submodule_is_a_checkout_of_its_own_in_the_lease
+stays a submodule in the project when the worker commits in it	lease_local_submodules::a_freshly_added_submodule_stays_a_submodule_when_the_worker_commits_in_it
+is leased as a copy when the submodule's checkout cannot be made	lease_local_submodules::a_freshly_added_submodule_is_leased_as_a_copy_when_its_checkout_cannot_be_made
+
+# src/agents/multi/workspace-submodules.test.ts
+checks out submodules into the new worktree	lease_submodules::checks_out_submodules_into_the_new_worktree
+runs the checkout after the worktree exists, not before	lease_submodules::runs_the_checkout_after_the_worktree_exists_not_before
+skips the checkout when the project has no submodules	lease_submodules::skips_the_checkout_when_the_project_has_no_submodules
+still hands over a usable workspace when the checkout fails	lease_submodules::still_hands_over_a_usable_workspace_when_the_checkout_fails
+
+# src/agents/multi/workspace-uncommitted-state.test.ts
+shows an uncommitted edit, not the committed version	lease_uncommitted_state::shows_an_uncommitted_edit_not_the_committed_version
+shows a file the user created but never committed	lease_uncommitted_state::shows_a_file_the_user_created_but_never_committed
+does not show a file the user deleted	lease_uncommitted_state::does_not_show_a_file_the_user_deleted
+follows a rename to its new path	lease_uncommitted_state::follows_a_rename_to_its_new_path
+ignores files git is ignoring	lease_uncommitted_state::ignores_files_git_is_ignoring
+does not send seeded uncommitted files back on commit	lease_uncommitted_state::does_not_send_seeded_uncommitted_files_back_on_commit
+asks the runner not to truncate the listing	lease_uncommitted_state::asks_the_runner_not_to_truncate_the_listing
+refuses a truncated listing rather than seeding a partial workspace	lease_uncommitted_state::refuses_a_truncated_listing_rather_than_seeding_a_partial_workspace
+seeds every uncommitted Assets/ path, and an agent edit to the last of them commits back	lease_uncommitted_state::seeds_every_uncommitted_assets_path_and_an_edit_to_the_last_commits_back
+still bounds what lies outside the project's content	lease_uncommitted_state::still_bounds_what_lies_outside_the_projects_content
+falls back to a copy when git %s fails, leaving no half-made worktree	lease_uncommitted_state::falls_back_to_a_copy_when_git_add_or_commit_fails_leaving_no_half_made_worktree
+keeps the worktree when the uncommitted state leaves nothing to stage	lease_uncommitted_state::keeps_the_worktree_when_the_uncommitted_state_leaves_nothing_to_stage
+is leased as itself and publishes back into itself	lease_uncommitted_state::a_project_in_a_subdirectory_of_a_repository_is_leased_as_itself_and_publishes_back

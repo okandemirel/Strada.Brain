@@ -12,13 +12,14 @@ use std::rc::Rc;
 use sb_rt::{Task, start, try_all};
 
 use crate::error::Result;
+use crate::fsx;
 
 /// How many filesystem operations the seed and commit walks keep in flight.
 const WALK_CONCURRENCY: usize = 16;
 
 /// `ctimeMs` of a stat.
 pub(super) fn ctime_ms(stat: &fs::Metadata) -> f64 {
-    stat.ctime() as f64 * 1e3 + stat.ctime_nsec() as f64 / 1e6
+    fsx::coarse_ms(stat.ctime() as f64 * 1e3 + stat.ctime_nsec() as f64 / 1e6)
 }
 
 /// The `worker` of the items: called for one, it returns the running promise.
