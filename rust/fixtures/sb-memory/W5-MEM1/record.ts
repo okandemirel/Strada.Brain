@@ -439,6 +439,79 @@ function reembedWorld() {
   };
 }
 
+// --- rebuild worlds -------------------------------------------------------------------------
+async function rebuild(world: any): Promise<unknown> {
+  const trace: unknown[] = [];
+  const ctx = open(world.entries);
+  const db = ctx.sqliteDb;
+  const ids = world.entries.map((s: Spec) => s.id);
+  if (world.fromDisk) ctx.entries.clear();
+  ctx.dbPath = mkdtempSync(join(tmpdir(), "sb-mem-hnsw-"));
+  ctx.config = {
+    dimensions: 8,
+    maxEntriesPerTier: { working: 100, ephemeral: 1000, persistent: 1000 },
+    hnswParams: { M: 16, efConstruction: 200, efSearch: 128 },
+    quantizationType: "none",
+    embeddingProviderId: "model-a",
+    async embeddingProvider(text: string) {
+      trace.push(["single", text]);
+      if (world.deleteOn && text === world.deleteOn[0]) ctx.entries.delete(world.deleteOn[1]);
+      if (text.includes("boom")) throw new Error("provider refused");
+      return REAL.map((v) => v * (1 + (text.length % 4)));
+    },
+  };
+  const held = new Set<string>(world.indexed);
+  let upserts = 0;
+  const fake = {
+    has: (id: string) => held.has(id),
+    async resetDimensions(dimensions: number) {
+      trace.push(["reset", dimensions]);
+      held.clear();
+    },
+    async upsert(entries: any[]) {
+      trace.push(["upsert", entries.map((v) => [v.id, v.vector, v.chunk.content, v.chunk.filePath, v.chunk.indexedAt, v.addedAt, v.accessCount])]);
+      if (world.failUpsert.includes(upserts++)) throw new Error("upsert failed");
+      for (const v of entries) held.add(v.id);
+    },
+  };
+  ctx.hnswStore = world.live ? fake : undefined;
+  ctx.writeMutex = new HnswWriteMutex();
+  ctx.rebuildInProgress = world.busy;
+  ctx.tieringTimer = world.tiering ? {} : null;
+  ctx.tieringParams = world.params ? { intervalMs: 5, promotionThreshold: 4, demotionTimeoutDays: 3 } : null;
+  ctx.stopAutoTiering = () => void trace.push(["stopTiering"]);
+  ctx.startAutoTiering = (...args: number[]) => void trace.push(["startTiering", ...args]);
+  await step(trace, "rebuild", () => vector.rebuildHnswIndex(ctx));
+  trace.push(["has", ids.filter((id: string) => ctx.hnswStore?.has(id) ?? false), ctx.rebuildInProgress]);
+  trace.push(["map", dumpEntries(ctx.entries)]);
+  trace.push(["memories", dumpMemories(db)]);
+  db.close();
+  return mask(trace);
+}
+
+function rebuildWorld() {
+  const count = chance(0.1) ? 0 : 1 + int(6);
+  const entries: Spec[] = Array.from({ length: count }, (_, i) => ({
+    id: `b${i}`,
+    content: `row ${i} ${chance(0.2) ? "boom" : sentence()}`,
+    embedding: pick([HASHY, REAL, REAL, [], [0.5, -0.5]]),
+    prov: pick([undefined, "histogram", "model-a", "model-a", "model-b"]),
+    chatId: pick(["c", "default", undefined]),
+    age: (6 - i) * 1000,
+  }));
+  return {
+    entries,
+    live: chance(0.7),
+    fromDisk: chance(0.3),
+    indexed: entries.map((e) => e.id).filter(() => chance(0.25)),
+    failUpsert: chance(0.2) ? [int(3)] : [],
+    busy: chance(0.08),
+    tiering: chance(0.5),
+    params: chance(0.7),
+    deleteOn: count && chance(0.15) ? [pick(entries.map((e) => e.content)), pick(entries.map((e) => e.id))] : null,
+  };
+}
+
 // --- stores -----------------------------------------------------------------------------------
 async function stores(world: any): Promise<unknown> {
   const trace: unknown[] = [];
@@ -663,6 +736,7 @@ const run = async (op: string, count: number, make: (i: number) => any, call: (w
 await run("consolidate", 90, consolidationWorld, consolidate);
 await run("histogram-merges", 2, (i) => histogramWorld(i === 0), consolidate);
 await run("reembed", 60, reembedWorld, reembed);
+await run("rebuild", 40, rebuildWorld, rebuild);
 await run("stores", 40, storeWorld, stores);
 await run("database", 3, (i) => ({ file: [null, "current.db", "old.db"][i] }), database);
 await run("pure", 150, pureWorld, pure);

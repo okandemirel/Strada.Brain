@@ -11,8 +11,8 @@ use sb_contracts::memory::memory_interface::{
     MemoryEntryBase, MemoryEntryBody, MemoryImportance, MemoryScope,
 };
 use sb_contracts::memory::unified::unified_memory_interface::{
-    EmbeddingBatchFn, EmbeddingFn, MemoryTier, UnifiedMemoryConfig, UnifiedMemoryEntry,
-    UnifiedState, default_memory_config,
+    EmbeddingBatchFn, EmbeddingFn, MaxEntriesPerTier, MemoryTier, UnifiedMemoryConfig,
+    UnifiedMemoryEntry, UnifiedState, default_memory_config,
 };
 use sb_contracts::rag::types::{ChunkBody, VectorEntry};
 use sb_contracts::{AppError, LocalFuture};
@@ -1016,6 +1016,204 @@ async fn reembed(world: Value, clock: f64) -> Vec<Value> {
     trace
 }
 
+// --- rebuild worlds ---------------------------------------------------------------------------
+
+struct Live {
+    trace: Trace,
+    held: RefCell<Vec<String>>,
+    upserts: Cell<usize>,
+    fail_upsert: Vec<f64>,
+}
+
+impl MemoryVectorStore for Live {
+    fn has(&self, id: &str) -> bool {
+        self.held.borrow().iter().any(|held| held == id)
+    }
+    fn upsert(&self, entries: Vec<VectorEntry>) -> StoreFuture<()> {
+        self.trace.borrow_mut().push(arr(vec![
+            s("upsert"),
+            arr(entries
+                .iter()
+                .map(|v| {
+                    arr(vec![
+                        s(&v.id),
+                        numbers(&v.vector),
+                        js(&v.chunk.base.content),
+                        s(&v.chunk.base.file_path),
+                        n(v.chunk.base.indexed_at),
+                        n(v.added_at),
+                        n(v.access_count),
+                    ])
+                })
+                .collect()),
+        ]));
+        let at = self.upserts.replace(self.upserts.get() + 1);
+        if self.fail_upsert.contains(&(at as f64)) {
+            return ready(Err(AppError::new("upsert failed")));
+        }
+        self.held
+            .borrow_mut()
+            .extend(entries.iter().map(|v| v.id.clone()));
+        ready(Ok(()))
+    }
+    fn remove(&self, _ids: Vec<String>) -> StoreFuture<()> {
+        ready(Ok(()))
+    }
+    fn search(&self, _query: &[f64], _top_k: f64) -> StoreFuture<Vec<SearchHit>> {
+        ready(Ok(Vec::new()))
+    }
+    fn can_reset_dimensions(&self) -> bool {
+        true
+    }
+    fn reset_dimensions(&self, dimensions: f64) -> Result<(), AppError> {
+        self.trace
+            .borrow_mut()
+            .push(arr(vec![s("reset"), n(dimensions)]));
+        self.held.borrow_mut().clear();
+        Ok(())
+    }
+    fn set_write_serializer(&self, _mutex: Rc<HnswWriteMutex>) {}
+}
+
+struct Rebuilding {
+    base: Ctx,
+    trace: Trace,
+    tiering: bool,
+    params: bool,
+}
+
+impl AgentDbVectorContext for Rebuilding {
+    fn sqlite(&self) -> &AgentDbSqliteContext {
+        &self.base.sqlite
+    }
+    fn config(&self) -> &UnifiedMemoryConfig {
+        &self.base.config
+    }
+    fn hnsw_store(&self) -> Option<Rc<dyn MemoryVectorStore>> {
+        self.base.hnsw_store()
+    }
+    fn set_hnsw_store(&self, store: Rc<dyn MemoryVectorStore>) {
+        self.base.set_hnsw_store(store);
+    }
+    fn write_mutex(&self) -> Rc<HnswWriteMutex> {
+        self.base.write_mutex()
+    }
+    fn rebuild_in_progress(&self) -> &Cell<bool> {
+        &self.base.rebuilding
+    }
+    fn tiering_timer_active(&self) -> bool {
+        self.tiering
+    }
+    fn tiering_params(&self) -> Option<TieringParams> {
+        self.params.then_some(TieringParams {
+            interval_ms: 5.0,
+            promotion_threshold: 4.0,
+            demotion_timeout_days: 3.0,
+        })
+    }
+    fn start_auto_tiering(&self, p: TieringParams) {
+        self.trace.borrow_mut().push(arr(vec![
+            s("startTiering"),
+            n(p.interval_ms),
+            n(p.promotion_threshold),
+            n(p.demotion_timeout_days),
+        ]));
+    }
+    fn stop_auto_tiering(&self) {
+        self.trace.borrow_mut().push(arr(vec![s("stopTiering")]));
+    }
+}
+
+async fn rebuild(world: Value, clock: f64) -> Vec<Value> {
+    let world = &world;
+    let trace: Trace = Rc::default();
+    let dir = sb_replay::TempDir::new().unwrap();
+    let mut sqlite = open(list(world, "entries"), clock);
+    let handle = sqlite.connection().unwrap();
+    let ids: Vec<String> = list(world, "entries")
+        .iter()
+        .map(|e| text(e.get("id").unwrap()))
+        .collect();
+    if flag(world, "fromDisk") {
+        for id in &ids {
+            sqlite.entries.borrow_mut().delete(id);
+        }
+    }
+    sqlite.db_path = dir.join("").to_string();
+    let entries = sqlite.entries.clone();
+    let delete_on = get(world, "deleteOn").map(texts);
+    let t = trace.clone();
+    let provider: EmbeddingFn = Rc::new(move |input: JsString| {
+        t.borrow_mut().push(arr(vec![s("single"), js(&input)]));
+        let input_text = input.to_string_lossy();
+        if let Some(on) = &delete_on
+            && on[0] == input_text
+        {
+            entries.borrow_mut().delete(&on[1]);
+        }
+        ready(if input_text.contains("boom") {
+            Err(AppError::new("provider refused"))
+        } else {
+            Ok(vector_for(&input))
+        })
+    });
+    let config = UnifiedMemoryConfig {
+        dimensions: 8.0,
+        embedding_provider_id: Some("model-a".to_owned()),
+        embedding_provider: Some(provider),
+        max_entries_per_tier: MaxEntriesPerTier {
+            working: 100.0,
+            ephemeral: 1000.0,
+            persistent: 1000.0,
+        },
+        ..default_memory_config()
+    };
+    let live: Option<Rc<dyn MemoryVectorStore>> = flag(world, "live").then(|| {
+        Rc::new(Live {
+            trace: trace.clone(),
+            held: RefCell::new(texts(world.get("indexed").unwrap())),
+            upserts: Cell::new(0),
+            fail_upsert: floats(world.get("failUpsert").unwrap()),
+        }) as Rc<dyn MemoryVectorStore>
+    });
+    let ctx = Rc::new(Rebuilding {
+        base: Ctx {
+            sqlite,
+            config,
+            store: RefCell::new(live),
+            mutex: Rc::new(HnswWriteMutex::new()),
+            rebuilding: Cell::new(flag(world, "busy")),
+        },
+        trace: trace.clone(),
+        tiering: flag(world, "tiering"),
+        params: flag(world, "params"),
+    });
+    let passed = ctx.clone();
+    step(&trace, "rebuild", async move {
+        rebuild_hnsw_index(passed)
+            .await
+            .map(|()| Value::Null)
+            .map_err(|e| format!("{}: {}", e.name, e.message))
+    })
+    .await;
+    let held: Vec<&String> = ids
+        .iter()
+        .filter(|id| ctx.hnsw_store().is_some_and(|store| store.has(id)))
+        .collect();
+    let mut trace = trace.borrow().clone();
+    trace.push(arr(vec![
+        s("has"),
+        strings(&held),
+        Value::Bool(ctx.base.rebuilding.get()),
+    ]));
+    trace.push(arr(vec![s("map"), dump_entries(&ctx.base.sqlite.entries)]));
+    trace.push(arr(vec![
+        s("memories"),
+        rows(&ctx.base.sqlite.db, &handle, MEMORIES),
+    ]));
+    trace
+}
+
 // --- stores ------------------------------------------------------------------------------------
 
 fn profile_value(p: &UserProfile) -> Value {
@@ -1480,6 +1678,7 @@ fn run_case(case: &Case) -> Outcome {
         let value = match op.as_str() {
             "consolidate" | "histogram-merges" => arr(consolidate(world, clock).await),
             "reembed" => arr(reembed(world, clock).await),
+            "rebuild" => arr(rebuild(world, clock).await),
             "stores" => arr(stores(world).await),
             "database" => arr(database(world, clock).await),
             "pure" => pure(&world, clock),

@@ -73,13 +73,13 @@ Every `async` function of the originals, in the original's order. A line number 
   seven files: 186 ported, 14 left with their reason.
 - Recorded worlds: `fixtures/sb-memory/W5-MEM1/record.ts` runs scripted worlds on the original
   (consolidation timelines on a pinned clock with every collaborator call, log line, event, table and
-  index state in order; re-embed passes; store operation sequences; `memory.db` files written by
+  index state in order; re-embed passes; index rebuilds; store operation sequences; `memory.db` files written by
   Node, current and pre-consolidation schema; pure functions; histogram vectors).
-  `tests/replay.rs` runs the same worlds on the port: `cases.json` (346) equal.
-- Held out: `heldout.json` (346) is the same script with `SB_SEED=7041`, recorded after the port was
+  `tests/replay.rs` runs the same worlds on the port: `cases.json` (386) equal.
+- Held out: `heldout.json` (386) is the same script with `SB_SEED=7041`, recorded after the port was
   written: equal.
-- Not replayed: a re-embed pause above zero (the recording's clock does not move, the replay's does;
-  `tests/agentdb_vector_test.rs` covers the pause) and `rebuildHnswIndex` (covered by its tests).
+- Not replayed: a re-embed pause above zero (the recording's clock does not move, the replay's
+  does; `tests/agentdb_vector_test.rs` covers the pause).
 
 ## Test hooks
 
