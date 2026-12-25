@@ -270,7 +270,7 @@ for (const [column, texts] of [
   ["attachments_json", ['[{"type":"file","name":"n","dataBase64":"QUJD"}]', ""]],
   ["verification_json", ['{"testsGreen":true,"detail":"d"}', ""]],
 ] as const) for (const t of texts) columns.push(["sql", `UPDATE tasks SET ${column} = ${blob(t)}`], ["load", "t1"]);
-for (const data of [5, true, 0, false, null, {}, [], [65, 300, -1, "7", "x", 1.9, null, true], { type: "Buffer", data: [1, 2] }, { type: "Buffer" }, { type: "other", data: [1] }])
+for (const data of [5, true, 0, false, null, {}, [], [65, 300, -1, "7", "x", 1.9, null, true], { type: "Buffer", data: [1, 2] }, { type: "Buffer" }, { type: "other", data: [1] }, [[7], [true], ["9"], [[["3"]]], [], [null], [1, 2]]])
   columns.push(["sql", `UPDATE tasks SET attachments_json = ${lit(JSON.stringify([{ type: "file", name: "n", dataBase64: data }]))}`], ["load", "t1"]);
 for (const l of ['{"changed":["x"],"windows":2,"extra":1}', "", "{bad"]) columns.push(
   ["sql", `INSERT OR REPLACE INTO chat_lineage (root, ledger) VALUES ('r', ${blob(l)})`], ["read", "r"], ["update", "r", { windows: 1 }], ["read", "r"], ["dump"]);

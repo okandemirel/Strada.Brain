@@ -70,6 +70,8 @@ Listed by name in `rust/fixtures/sb-records/W4-REC2/ported-tests.txt`.
   attachments, and a `length` that is no number in `chat_task_use.paths` counts as `NaN`.
 - Chat work: `read` gives the typed ledger only, and writing it back changes only the changed fields, so
   stored keys the type does not name stay. The kind of a trust row is a string.
+- A `closed` value stored as a blob is present and equals no state, as in the original; it reads as the
+  empty string, not as its bytes (`tests/chat_closed_blob_test.rs`).
 - `instinct_ids` of a metric is a JSON value, as stored.
 - `ChatWorkStore` is given the database handle. The recorder writes through the `MetricsWriter` trait.
 - `test_verdict` has two helpers that build the values in the property order `JSON.stringify` gives.
@@ -111,6 +113,10 @@ Found and repaired, each held by the sessions `other column types` (tasks) and `
 - An attachment whose stored data is no string lost only its data. The original drops the whole list for
   a number, `true` or a plain object, and reads the bytes of a list or a written-out `Buffer`.
 - A `yes` that is no number counted as an approval by trust; the original takes any truthy value as a yes.
+- A `closed` value stored as a blob read as not closed (held by `tests/chat_closed_blob_test.rs`).
+
+One fix round after the check: a list inside the stored bytes of an attachment (`[[7]]`) reads as the
+original writes it, and the blob `closed` value equals no state.
 
 What still differs comes from the closed and `String` types and is listed under "Where the port is shaped
 differently". Nothing was found left out, and no code that nothing needs.

@@ -448,7 +448,12 @@ impl ChatWorkStore {
     pub fn read(&self, root: &str) -> Result<ChatLineage> {
         let row = self.first(READ_LINEAGE, vec![text(root)])?;
         let ledger = typed_ledger(&stored_ledger(row.as_ref())?);
-        let closed = row.as_ref().and_then(|row| filled_json(row, "closed"));
+        // A blob is there but is none of the states: the original hands on the bytes themselves,
+        // which equal no text. It reads here as the empty string.
+        let closed = row.as_ref().and_then(|row| match row.get("closed") {
+            Some(Value::Object(_)) => Some(String::new()),
+            _ => filled_json(row, "closed"),
+        });
         Ok(ChatLineage { closed, ledger })
     }
 

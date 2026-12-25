@@ -15,6 +15,20 @@ fn bytes(items: Option<&[Value]>) -> Option<Vec<u8>> {
 
 /// One element written to a `Uint8Array`.
 fn byte(value: &Value) -> u8 {
+    // An array is the number of its text: one element stands for itself (of the elements only
+    // numbers and strings read as a number that way), none or several give 0.
+    let mut value = value;
+    if let Value::Array(_) = value {
+        while let Value::Array(items) = value {
+            match items.as_slice() {
+                [only] => value = only,
+                _ => return 0,
+            }
+        }
+        if matches!(value, Value::Bool(_)) {
+            return 0;
+        }
+    }
     let number = match value {
         Value::Number(n) => *n,
         Value::Bool(b) => f64::from(u8::from(*b)),
