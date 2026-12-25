@@ -41,6 +41,11 @@ aside.
 | W5-31 (C) | the options of `EmbeddingQueue` | `grep -rn "new EmbeddingQueue" src scripts`: one call, without options |
 
 The `randomUUID` the original draws for the left-out proposal is not drawn.
+Without the proposal row, an artifact can be made from an instinct that has no row: the original
+writes the artifact and then throws `FOREIGN KEY constraint failed`. Its one caller outside tests,
+`runEvolution` (learning-pipeline.ts 2022), passes rows it has just read
+(`grep -rn "materializeRuntimeArtifact\|materializeShadowArtifact" src scripts`), so `check.ts`
+stores the instinct first.
 
 ## Where the types do not hold all the original can
 
