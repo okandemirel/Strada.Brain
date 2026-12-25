@@ -8,7 +8,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
 };
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, to_fixed};
 use sb_js::trim_units;
 
@@ -181,10 +181,19 @@ impl IToolBase for Network {
         _context: ToolContext,
     ) -> Result<ToolExecutionResult, AppError> {
         let read = || {
-            let entries: Vec<String> = self
-                .0
-                .network_interfaces()?
+            let interfaces = self.0.network_interfaces()?;
+            // The keys of an object: names that are numbers come first.
+            let order: Object = interfaces
                 .iter()
+                .enumerate()
+                .map(|(i, (name, _))| (name.as_str(), i as f64))
+                .collect();
+            let entries: Vec<String> = order
+                .iter()
+                .filter_map(|(_, i)| match i {
+                    Value::Number(i) => interfaces.get(*i as usize),
+                    _ => None,
+                })
                 .flat_map(|(name, addresses)| {
                     addresses
                         .iter()
