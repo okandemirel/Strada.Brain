@@ -1,5 +1,4 @@
-Every test of the framework store, knowledge and multi-project test files and its Rust counterpart
-(`it` title, then test binary::function).
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
 A row without `::` names why there is none.
 
 # src/intelligence/framework/framework-knowledge-store.test.ts
@@ -113,8 +112,6 @@ guard: one project alone, installing that directory, reads it as its installatio
 guard: one project alone, only falling back to that directory, never reads it as installed	multi_project_test::guard_one_project_alone_only_falling_back_to_that_directory_never_reads_it_as_installed
 each project's own binding is recorded, and neither reads the other's	multi_project_test::each_project_s_own_binding_is_recorded_and_neither_reads_the_other_s
 the fallback project does not inherit the installing project's 'installed here' in the reverse order	multi_project_test::the_fallback_project_does_not_inherit_the_installing_project_s_installed_here_in_the_reverse_order
-Every test of the TypeScript files below and its Rust counterpart (`it` title, then test binary::function).
-A row without `::` names why there is none.
 
 # src/intelligence/framework/concrete-classes.test.ts
 renders concrete classes, not only the abstract ones	prompt_test::renders_concrete_classes_not_only_the_abstract_ones
