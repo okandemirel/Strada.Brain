@@ -17,7 +17,7 @@ With `lib.rs` and the `mod.rs` files (13 lines) the crate's sources are 2765 lin
 
 Left out: nothing.
 
-Changed outside the unit's own files:
+Changed outside the unit's own files (the Linux repairs further down have their own list):
 
 - `rust/Cargo.toml`: `thiserror = "2"` among the workspace dependencies. `Cargo.lock`.
 - `sb-proc/Cargo.toml` uses tokio (`net`, `process`, `rt`): the host reads pipes and exits on the
@@ -52,6 +52,22 @@ signal, the tick a failed start is reported on, a start with no descriptor left,
 order of the inherited environment, the size of the pipe buffers, a script without a shebang on
 macOS, and the listeners left after `onSpawn` throws. `tests/system_test.rs` holds cases for them.
 
+The extra proof of this unit, by case name in `scenarios.json`:
+
+- A timeout signals the group, waits, then kills: `run:` and `bounded: timeout escalates to
+  SIGKILL`, `run:` and `bounded: timeout kills the whole group`.
+- A held pipe is abandoned at the same deadline: `run: timeout reaches a grandchild holding the
+  pipe`, `run: a process outside the group is abandoned`, `bounded: hard deadline past a process
+  outside the group`.
+- Caps count UTF-16 units: `run: output cap <n> on astral characters`, `bounded: astral character
+  cut at the cap`.
+- `kill_on_drop` is never set (no occurrence in the crate).
+
+`bounded-process.test.ts` also imports the deployment executor, its types and the readiness
+checker. Its three cases about them run `run_bounded_process` with the options those callers pass,
+and assert the verdict the caller would draw from the result; the callers themselves belong to a
+later unit. No case of this file is left.
+
 ## Still different, or not proven
 
 - A child inherits descriptors above 2 and the open-file limit of this process as they are. Node
@@ -83,7 +99,11 @@ Each has its own commit. None of the macOS recordings changed; none of this was 
 | `sb-js` `walk`, 99 cases | `glob` and the port take the host's platform and file system: case matters on Linux | the recording (and the port follows) | `walk-linux.json`, the original recorded on Linux, chosen by `cfg(target_os)`; all 2291 cases, none taken as read |
 
 In this session `trees_replay` had 2 failing cases of 4758 before the repair, not the 83 of 4692
-the task counted; why the counts differ is not known.
+the task counted. 4692 is the case count of `grammars.json` as of b102f75; e907cc5 recorded it
+again with 4758.
+
+Besides test files and fixtures, these repairs add a Linux-only `libc` dev-dependency to
+`sb-config/Cargo.toml` (and `Cargo.lock`).
 
 The case `walk 2242 "/dev"` answers otherwise when the temporary directory is under `/dev`.
 
@@ -96,4 +116,4 @@ With the container's Node 22 two tests of `sb-records` `interop` fail, on the ba
 well.
 
 The Linux repairs finished: Fri Dec 25 00:29:35 UTC 2026
-- End: Fri Dec 25 00:40:48 UTC 2026
+- End: Fri Dec 25 00:43:58 UTC 2026
