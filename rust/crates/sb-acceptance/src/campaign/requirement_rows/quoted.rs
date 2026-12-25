@@ -157,19 +157,20 @@ fn span_inside(spans: &[(f64, f64, String)], span: (usize, usize)) -> Option<&st
 
 /// One model pass that may only add rows. A proposal is accepted only when its quote is in the
 /// approved text verbatim, the proposed requirement is about that quote, and it is not a row
-/// already read. A failed call costs nothing but its own additions.
+/// already read. A failed call costs nothing but its own additions. The arguments are owned, so
+/// that a caller can `start` the future.
 pub async fn propose_rows_add_only(
-    gdd_text: &JsString,
-    ask: &CompleteText,
-    rows: &[RequirementRow],
-    options: &AddOnlyOptions,
+    gdd_text: JsString,
+    ask: CompleteText,
+    rows: Vec<RequirementRow>,
+    options: AddOnlyOptions,
 ) -> Result<AddOnlyResult, JsError> {
     let doc = read_document(gdd_text.units())?;
     let fold: FoldedText = fold_whitespace(&doc.text);
     let mut accepted = Vec::new();
     let mut rejected = Vec::new();
     let mut known = HashSet::new();
-    for row in rows {
+    for row in &rows {
         known.insert(fingerprint(row.text.units())?);
     }
     let mut spans: Vec<(f64, f64, String)> = rows
@@ -292,7 +293,7 @@ pub async fn propose_rows_add_only(
             failed_calls,
         });
     }
-    let identified = identify(rows, &accepted, &options.gdd_sha256, options.gdd_revision)?;
+    let identified = identify(&rows, &accepted, &options.gdd_sha256, options.gdd_revision)?;
     let mut added = Vec::new();
     for ((a, identity), encoded) in accepted
         .into_iter()
