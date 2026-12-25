@@ -7,7 +7,6 @@ use super::types::CompletionReviewEvidence;
 use crate::agents::autonomy::review_text::trim;
 use crate::re::Pattern;
 
-/// The tool names of the turn, read by the checklist test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriftKind {
     None,

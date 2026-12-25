@@ -5,6 +5,7 @@
 mod review_common;
 
 use review_common::*;
+use sb_js::JsString;
 use sb_js::json::Value;
 use sb_verify::agents::autonomy::clarification_review::*;
 
@@ -112,4 +113,25 @@ fn only_runs_clarification_review_for_drafts_that_structurally_look_user_facing(
     let signals = analyze_clarification_draft(&js("A) Fix the bug\nB) Add a feature")).unwrap();
     assert!(signals.enumerates_choices);
     assert!(runs("A) Fix the bug\nB) Add a feature"));
+}
+
+/// Not in the original's tests: an option that is a list is joined unit by unit, a lone
+/// surrogate kept.
+#[test]
+fn an_option_that_is_a_list_keeps_its_units() {
+    let reply = js(r#"{"options":[["a\ud83d",null,1e21,["\ud800"]],{"b":1}]}"#);
+    let parsed = parse_clarification_review_decision(&reply);
+    let decision = sanitize_clarification_review_decision(parsed.as_ref())
+        .unwrap()
+        .unwrap();
+    let units: Vec<u16> = "a"
+        .encode_utf16()
+        .chain([0xd83d])
+        .chain(",,1e+21,".encode_utf16())
+        .chain([0xd800])
+        .collect();
+    assert_eq!(
+        decision.options.unwrap(),
+        [JsString::from_units(units), js("[object Object]")]
+    );
 }

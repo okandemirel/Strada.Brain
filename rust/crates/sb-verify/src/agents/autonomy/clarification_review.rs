@@ -235,6 +235,26 @@ pub fn parse_clarification_review_decision(text: &JsString) -> Option<Value> {
         .find(|parsed| matches!(parsed, Value::Object(_) | Value::Array(_)))
 }
 
+/// `String(option)`, a lone surrogate kept.
+fn option_text(option: &Value, depth: &mut DepthGuard) -> Result<JsString, JsError> {
+    match option {
+        Value::String(text) => Ok(text.clone()),
+        Value::Array(items) => {
+            let parts = depth.enter(|depth| {
+                items
+                    .iter()
+                    .map(|item| match item {
+                        Value::Null => Ok(JsString::new()),
+                        other => option_text(other, depth),
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })??;
+            Ok(join(&parts, ","))
+        }
+        other => Ok(template_string(other, depth)?.as_str().into()),
+    }
+}
+
 pub fn sanitize_clarification_review_decision(
     decision: Option<&Value>,
 ) -> Result<Option<ClarificationReviewDecision>, JsError> {
@@ -250,13 +270,7 @@ pub fn sanitize_clarification_review_decision(
         Some(Value::Array(items)) => {
             let mut options = Vec::new();
             for item in items {
-                // `String(option)`.
-                let option = match item {
-                    Value::String(text) => text.clone(),
-                    other => template_string(other, &mut DepthGuard::new(MAX_DEPTH))?
-                        .as_str()
-                        .into(),
-                };
+                let option = option_text(item, &mut DepthGuard::new(MAX_DEPTH))?;
                 options.push(collapsed(&option));
             }
             options.retain(|option| !option.is_empty());
