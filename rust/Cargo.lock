@@ -1162,6 +1162,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-launcher"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sb-door",
+ "sb-js",
+ "sb-log",
+ "sb-proc",
+ "sb-replay",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-log"
 version = "0.1.0"
 dependencies = [
