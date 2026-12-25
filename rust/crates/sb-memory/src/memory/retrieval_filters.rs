@@ -324,7 +324,10 @@ pub fn matches_retrieval_filters(
     if filters.after.is_some_and(|after| entry.created_at < after) {
         return false;
     }
-    if filters.before.is_some_and(|before| entry.created_at > before) {
+    if filters
+        .before
+        .is_some_and(|before| entry.created_at > before)
+    {
         return false;
     }
     if !project_type_allowed(entry, filters) {

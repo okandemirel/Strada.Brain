@@ -25,12 +25,7 @@ pub fn reset_random_source() {
 pub(crate) fn random_bytes(out: &mut [u8]) -> Result<(), getrandom::Error> {
     #[cfg(any(test, feature = "test-hooks"))]
     {
-        let taken = SOURCE.with(|s| {
-            s.borrow_mut()
-                .as_mut()
-                .map(|source| source(out))
-                .is_some()
-        });
+        let taken = SOURCE.with(|s| s.borrow_mut().as_mut().map(|source| source(out)).is_some());
         if taken {
             return Ok(());
         }

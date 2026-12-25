@@ -135,9 +135,8 @@ impl TaskExecutionStore {
 
     /// The row after a write.
     fn written(&self, scope_key: &str) -> Result<TaskExecutionMemory, StoreError> {
-        self.get_memory(scope_key)?.ok_or_else(|| {
-            StoreError::Db(DbError::Error("the written row is gone".to_owned()))
-        })
+        self.get_memory(scope_key)?
+            .ok_or_else(|| StoreError::Db(DbError::Error("the written row is gone".to_owned())))
     }
 
     pub fn update_session_summary(

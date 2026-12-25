@@ -205,12 +205,7 @@ pub fn ensure_consolidation_columns(connection: &Connection) -> Result<(), DbErr
     Ok(())
 }
 
-fn open_at(
-    ctx: &AgentDbSqliteContext,
-    path: &str,
-    home: &str,
-    file: bool,
-) -> Result<(), DbError> {
+fn open_at(ctx: &AgentDbSqliteContext, path: &str, home: &str, file: bool) -> Result<(), DbError> {
     let handle = ctx.db.open(path)?;
     *ctx.sqlite_db.borrow_mut() = Some(handle.clone());
     if file {

@@ -4,9 +4,7 @@
 //! the original keeps it, or no member at all) is kept as it was in `base.read_from` under its
 //! name, and written back from there. Whoever assigns such a field removes that member.
 
-use sb_contracts::memory::memory_interface::{
-    MemoryEntryBase, MemoryEntryBody, MemoryImportance,
-};
+use sb_contracts::memory::memory_interface::{MemoryEntryBase, MemoryEntryBody, MemoryImportance};
 use sb_contracts::memory::unified::unified_memory_interface::{
     MemoryTier, UnifiedMemoryEntry, UnifiedState,
 };

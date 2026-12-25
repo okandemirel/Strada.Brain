@@ -2,11 +2,11 @@
 
 use sb_contracts::LocalFuture;
 use sb_js::json::{self, Object, Value};
-use sb_sqlite::{Db, Handle};
 use sb_rt::start;
+use sb_sqlite::{Db, Handle};
 
-use super::ids::{hex, random_bytes};
 use super::StoreError;
+use super::ids::{hex, random_bytes};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct UserProfile {
@@ -70,8 +70,12 @@ pub trait AutonomousModeStore {
     fn get_profile(&self, _chat_id: &str) -> Option<Result<Option<UserProfile>, StoreError>> {
         None
     }
-    fn set_autonomous_mode(&self, chat_id: &str, enabled: bool, expires_at: Option<f64>)
-    -> SetFuture;
+    fn set_autonomous_mode(
+        &self,
+        chat_id: &str,
+        enabled: bool,
+        expires_at: Option<f64>,
+    ) -> SetFuture;
     fn is_autonomous_mode(&self, chat_id: &str) -> StateFuture;
 }
 
@@ -433,8 +437,7 @@ impl UserProfileStore {
         if preference(preferences, "autonomousMode") != Some(&Value::Bool(true)) {
             return done(Ok(AutonomousState::default()));
         }
-        let expires_at =
-            preference(preferences, "autonomousExpiresAt").and_then(Value::as_number);
+        let expires_at = preference(preferences, "autonomousExpiresAt").and_then(Value::as_number);
         let Some(expires_at) = expires_at else {
             return done(Ok(AutonomousState {
                 enabled: true,

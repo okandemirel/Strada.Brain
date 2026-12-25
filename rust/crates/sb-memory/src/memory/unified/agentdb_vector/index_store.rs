@@ -115,11 +115,7 @@ pub trait AgentDbVectorContext {
     fn start_auto_tiering(&self, params: TieringParams);
     fn stop_auto_tiering(&self);
     /// `createHNSWVectorStore`.
-    fn create_store(
-        &self,
-        path: String,
-        config: Object,
-    ) -> StoreFuture<Rc<dyn MemoryVectorStore>> {
+    fn create_store(&self, path: String, config: Object) -> StoreFuture<Rc<dyn MemoryVectorStore>> {
         Box::pin(create(path, config))
     }
 }
@@ -203,7 +199,10 @@ pub fn agent_db_hnsw_config(config: &UnifiedMemoryConfig) -> Object {
     );
     out.insert("efSearch", Value::Number(config.hnsw_params.ef_search));
     out.insert("metric", Value::from("cosine"));
-    out.insert("quantization", Value::from(config.quantization_type.as_str()));
+    out.insert(
+        "quantization",
+        Value::from(config.quantization_type.as_str()),
+    );
     // The store is bounded by the tier caps, so exact search is a workable fallback.
     out.insert("allowExactFallback", Value::Bool(true));
     out
@@ -266,7 +265,10 @@ pub async fn open_agent_db_hnsw_store(
 /// Rebuilds the index from scratch at the current size, embedding what needs it.
 pub async fn rebuild_hnsw_index(ctx: Rc<dyn AgentDbVectorContext>) -> Result<(), AppError> {
     if ctx.rebuild_in_progress().get() {
-        log!(Warn, "[AgentDBMemory] HNSW rebuild already in progress, skipping");
+        log!(
+            Warn,
+            "[AgentDBMemory] HNSW rebuild already in progress, skipping"
+        );
         return Ok(());
     }
     ctx.rebuild_in_progress().set(true);
@@ -332,7 +334,10 @@ async fn rebuild(ctx: &Rc<dyn AgentDbVectorContext>) -> Result<(), AppError> {
 
     let total = entries.borrow().len();
     if total == 0 {
-        log!(Info, "[AgentDBMemory] No entries to re-embed — rebuild complete");
+        log!(
+            Info,
+            "[AgentDBMemory] No entries to re-embed — rebuild complete"
+        );
         return Ok(());
     }
     let total = total as f64;

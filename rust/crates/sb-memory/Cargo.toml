@@ -16,7 +16,6 @@ sb-js.workspace = true
 sb-rt.workspace = true
 sb-log.workspace = true
 sb-contracts.workspace = true
-sb-config.workspace = true
 sb-sqlite = { path = "../sb-sqlite" }
 sb-retrieval = { path = "../sb-retrieval" }
 

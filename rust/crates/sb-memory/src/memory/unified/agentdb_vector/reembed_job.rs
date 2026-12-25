@@ -63,10 +63,7 @@ pub struct ReEmbedOptions {
 }
 
 /// Rows a pass would send to the provider.
-pub fn count_entries_needing_re_embedding(
-    config: &UnifiedMemoryConfig,
-    entries: &EntryMap,
-) -> f64 {
+pub fn count_entries_needing_re_embedding(config: &UnifiedMemoryConfig, entries: &EntryMap) -> f64 {
     entries
         .values()
         .iter()
@@ -201,10 +198,7 @@ async fn embed_rows(
 }
 
 /// Writes the rows with their new vectors in one transaction.
-fn persist_batch(
-    ctx: &Rc<dyn AgentDbVectorContext>,
-    rows: &[Embedded],
-) -> Result<(), String> {
+fn persist_batch(ctx: &Rc<dyn AgentDbVectorContext>, rows: &[Embedded]) -> Result<(), String> {
     let sqlite = ctx.sqlite();
     let Some((handle, sql)) = sqlite.statement("upsertMemory") else {
         return Err("Error: upsertMemory statement unavailable".to_owned());
@@ -296,7 +290,10 @@ pub async fn re_embed_hash_entries(
     let mut result = ReEmbedResult::default();
 
     if ctx.config().embedding_provider.is_none() {
-        log!(Warn, "[AgentDB] Re-embed skipped — no embedding provider configured");
+        log!(
+            Warn,
+            "[AgentDB] Re-embed skipped — no embedding provider configured"
+        );
         return Ok(result);
     }
     if ctx.sqlite().connection().is_none() {
