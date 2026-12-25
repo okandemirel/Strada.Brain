@@ -18,6 +18,8 @@ sb-log.workspace = true
 sb-contracts.workspace = true
 sb-sqlite = { path = "../sb-sqlite" }
 sb-retrieval = { path = "../sb-retrieval" }
+sb-budget = { path = "../sb-budget" }
+sb-security.workspace = true
 
 getrandom.workspace = true
 # `Math.log` is fdlibm in the original's engine; `f64::ln` is the platform's.
@@ -27,6 +29,7 @@ thiserror.workspace = true
 [dev-dependencies]
 sb-memory = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+async-trait = "0.1"
 
 [lints]
 workspace = true

@@ -984,6 +984,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "libz-rs-sys"
+version = "0.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae1ae09f984d016f5437f7520c3b3f74347b5999396fd4aac1f6a64924b4eaea"
+dependencies = [
+ "zlib-rs",
+]
+
+[[package]]
 name = "litemap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1469,9 +1478,15 @@ dependencies = [
 name = "sb-acceptance"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
  "sb-js",
  "sb-log",
  "sb-replay",
+ "sb-rt",
  "sb-values",
  "sb-verify",
  "sha2",
@@ -1586,6 +1601,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-extensions"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
+ "libc",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-proc",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sha2",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "sb-grammars"
 version = "0.1.0"
 dependencies = [
@@ -1645,11 +1682,18 @@ dependencies = [
 name = "sb-learning"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "sb-config",
  "sb-contracts",
  "sb-js",
+ "sb-learning",
  "sb-log",
+ "sb-records",
  "sb-replay",
+ "sb-retrieval",
  "sb-rt",
+ "sb-security",
  "sb-sqlite",
  "thiserror",
 ]
@@ -1668,8 +1712,10 @@ dependencies = [
 name = "sb-memory"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "getrandom 0.3.4",
  "libm",
+ "sb-budget",
  "sb-contracts",
  "sb-js",
  "sb-log",
@@ -1677,6 +1723,7 @@ dependencies = [
  "sb-replay",
  "sb-retrieval",
  "sb-rt",
+ "sb-security",
  "sb-sqlite",
  "thiserror",
 ]
@@ -1723,14 +1770,17 @@ name = "sb-providers"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "getrandom 0.3.4",
  "hashlink 0.12.3",
  "sb-config",
  "sb-contracts",
  "sb-js",
  "sb-log",
+ "sb-net",
  "sb-proc",
  "sb-replay",
  "sb-rt",
+ "sb-security",
  "sb-sqlite",
  "sb-values",
  "sha2",
@@ -1850,6 +1900,52 @@ dependencies = [
  "sb-js",
  "sb-log",
  "sb-replay",
+]
+
+[[package]]
+name = "sb-tools"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "libc",
+ "libz-rs-sys",
+ "sb-codeintel",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-memory",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-security",
+ "sb-tools",
+ "sb-values",
+ "sb-workspace",
+ "stacker",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "sb-unity"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-budget",
+ "sb-codeintel",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-values",
+ "sb-verify",
+ "sb-workspace",
+ "sha2",
+ "stacker",
+ "thiserror",
 ]
 
 [[package]]

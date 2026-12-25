@@ -1,0 +1,231 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/agents/context/strada-core-api-fidelity.test.ts
+reads the Core checkout's API, not its test suites or build tools	needs a real Strada.Core checkout (the original skips here too) and checks no code of this unit
+the static framework block and the code conventions	checks strada-knowledge.ts, which belongs to another unit and is not ported
+the learning seeds	checks learning/seeds/strada-core-seeds.ts, which belongs to another unit and is not ported
+what Brain says about when [Inject] runs	strada_core_api_fidelity::what_brain_says_about_when_inject_runs
+when the framework block says an EntityCommandBuffer plays back	checks strada-knowledge.ts, which belongs to another unit and is not ported
+the way the deps context and the FILE TOO LONG gate divide work	needs a real Strada.Core checkout (the original skips here too); the text is sb-values' STRADA_WORK_DIVISION, not this unit's
+the STRADA_API reference	needs a real Strada.Core checkout (the original skips here too); STRADA_API belongs to sb-values, not this unit
+sync:check finds no drift between STRADA_API and the checkout	needs a real Strada.Core checkout (the original skips here too); the drift validator and extractor are sb-codeintel's
+holds a namespace with a wildcard to the namespaces Core declares	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
+accepts the namespace Core's module generator gives game code, and no other	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
+holds a module tree's folders to Core's module layout and its notes to Core's types	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
+holds each piece of a work division to what Core lets a module register	tests only the original test file's own work-division reader over sb-values' text; no product code of this unit
+# Narrower than the original: the preamble and framework-block texts (strada-knowledge.ts, not ported) and the
+# "at least 4 texts" assertion are left out, and without STRADA_CORE_PATH it runs against a stand-in Core.
+holds what a text says about [Inject] to the registrations whose body runs it	strada_core_api_fidelity::holds_inject_claims_to_the_registrations_whose_body_runs_it
+reads when a job system plays back its command buffer from the order of its update	tests only the original test file's own reader, which serves the framework block check (strada-knowledge.ts, not ported)
+is the one copy, in the deps context's item 7	needs buildDepsContext of strada-knowledge.ts, which is not ported
+is written with / on Windows too, where glob answers with \	sb-js glob takes a platform but no filesystem to walk a fake Windows drive with, and the extractor's file list is internal to sb-codeintel
+skips the root Tests/ and Tools/ trees and keeps an Editor/Tools folder	strada_core_api_fidelity::the_core_extractor_skips_the_root_tests_and_tools_trees
+# src/agents/style/style-analysis-usage.test.ts
+a streaming call books its tokens once: counters and one cost row, source chat, trigger style-analysis	style_analysis_usage::a_streaming_call_books_its_tokens_once
+with STREAMING_ENABLED=false the chat() path bills the same way	style_analysis_usage::with_streaming_disabled_the_chat_path_bills_the_same_way
+two analyses bill two rows, one per provider call	style_analysis_usage::two_analyses_bill_two_rows
+a reply with no usage books nothing, counts nothing, and says it was not measured	style_analysis_usage::a_reply_with_no_usage_books_nothing_and_says_so
+# src/agents/style/style-analysis.test.ts
+ignores a draft object inside a closed <reasoning> block	style_analysis::ignores_a_draft_object_inside_a_closed_reasoning_block
+does not take an object from a reply that never left its reasoning block	style_analysis::takes_no_object_from_a_reply_that_never_left_its_reasoning_block
+with STREAMING_ENABLED=false analyzes through chat(), never chatStream()	style_analysis::with_streaming_disabled_analyzes_through_chat
+# src/agents/style/style-profile.test.ts
+accepts a full toon-casual profile and fills defaults	style_profile::accepts_a_full_toon_casual_profile_and_fills_defaults
+rejects bad palettes and unknown families	style_profile::rejects_bad_palettes_and_unknown_families
+round-trips a profile through the project file	style_profile::round_trips_a_profile_through_the_project_file
+returns undefined for a missing or corrupt file	style_profile::returns_nothing_for_a_missing_or_corrupt_file
+gives every family a coherent, distinct default	style_profile::gives_every_family_a_coherent_distinct_default
+reads pixel-art docs as pixel, cartoon docs as toon, military as realistic	style_profile::keyword_fallback_reads_pixel_toon_and_realistic_documents
+an unrecognized document gets NO invented style: unspecified family, its own colours, a matching pipeline (Codex 2026-09-11 B#20)	style_profile::an_unrecognized_document_gets_no_invented_style
+never crashes on an empty document — returns a marked fallback	style_profile::never_crashes_on_an_empty_document
+# src/agents/tools/strada/analyze-project.test.ts
+# The analyzer cannot be mocked: the real one runs, and the failure comes from the memory manager behind the same catch.
+returns formatted analysis	analyze_project::returns_formatted_analysis
+returns error when analysis fails	analyze_project::returns_error_when_analysis_fails
+# src/agents/tools/strada/component-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
+creates a valid component with StructLayout attribute	component_create::creates_a_valid_component_with_struct_layout
+includes Unity.Mathematics for math types	component_create::includes_unity_mathematics_for_math_types
+returns error in read-only mode	component_create::returns_error_in_read_only_mode
+returns error for invalid name	component_create::returns_error_for_invalid_name
+returns error for invalid field type	component_create::returns_error_for_invalid_field_type
+returns error for invalid default value	component_create::returns_error_for_invalid_default_value
+returns error when required params missing	component_create::returns_error_when_required_params_missing
+# src/agents/tools/strada/generators-keep-existing.test.ts
+keeps the implemented files and creates only what is missing	generators_keep_existing::keeps_the_implemented_files_and_creates_only_what_is_missing
+creates neither half of the service pair when the service is already there	generators_keep_existing::creates_neither_half_of_the_service_pair_when_the_service_is_there
+finds the interface where the framework's own layout files it	generators_keep_existing::finds_the_interface_where_the_frameworks_own_layout_files_it
+does not generate a system the module already declares under another file name	generators_keep_existing::does_not_generate_a_system_declared_under_another_file_name
+still creates and registers the whole pair in a fresh module	generators_keep_existing::still_creates_and_registers_the_whole_pair_in_a_fresh_module
+points the test assemblies at the module assembly it kept	generators_keep_existing::points_the_test_assemblies_at_the_module_assembly_it_kept
+keeps a test assembly the Tests folder already has above the mode folder	generators_keep_existing::keeps_a_test_assembly_the_tests_folder_has_above_the_mode_folder
+keeps a hand-written ModuleConfig wherever in the module it sits	generators_keep_existing::keeps_a_hand_written_module_config_wherever_it_sits
+keeps an assembly the module root already has under another name	generators_keep_existing::keeps_an_assembly_the_module_root_has_under_another_name
+overwrites nothing when the whole module is already there	generators_keep_existing::overwrites_nothing_when_the_whole_module_is_there
+strada_create_system leaves the file as it was and does not report it created	generators_keep_existing::create_system_leaves_the_file_as_it_was
+strada_create_system still creates a file that is not there	generators_keep_existing::create_system_still_creates_a_file_that_is_not_there
+strada_create_component leaves the file as it was and does not report it created	generators_keep_existing::create_component_leaves_the_file_as_it_was
+strada_create_component still creates a file that is not there	generators_keep_existing::create_component_still_creates_a_file_that_is_not_there
+strada_create_mediator leaves the file as it was and does not report it created	generators_keep_existing::create_mediator_leaves_the_file_as_it_was
+strada_create_mediator still creates a file that is not there	generators_keep_existing::create_mediator_still_creates_a_file_that_is_not_there
+# src/agents/tools/strada/generators-live-inputs.test.ts
+burst_component_count: 0 makes a plain system, not a refusal	generators_live_inputs::a_zero_burst_component_count_makes_a_plain_system
+burst_component_count: null and base_class: "" are absent too	generators_live_inputs::a_null_count_and_an_empty_base_class_are_absent_too
+a real count is still held to its range and its components	generators_live_inputs::a_real_count_is_still_held_to_its_range_and_components
+strada_create_module takes an empty path and namespace as its defaults	generators_live_inputs::create_module_takes_an_empty_path_and_namespace_as_its_defaults
+strada_create_system creates the missing parent folders	generators_live_inputs::create_system_creates_the_missing_parent_folders
+strada_create_system still refuses a path outside the project	generators_live_inputs::create_system_still_refuses_a_path_outside_the_project
+strada_create_system refuses a path without .cs and writes nothing	generators_live_inputs::create_system_refuses_a_path_without_cs
+strada_create_system: path example	generators_live_inputs::create_system_path_example
+strada_create_component creates the missing parent folders	generators_live_inputs::create_component_creates_the_missing_parent_folders
+strada_create_component still refuses a path outside the project	generators_live_inputs::create_component_still_refuses_a_path_outside_the_project
+strada_create_component refuses a path without .cs and writes nothing	generators_live_inputs::create_component_refuses_a_path_without_cs
+strada_create_component: path example	generators_live_inputs::create_component_path_example
+strada_create_mediator creates the missing parent folders	generators_live_inputs::create_mediator_creates_the_missing_parent_folders
+strada_create_mediator still refuses a path outside the project	generators_live_inputs::create_mediator_still_refuses_a_path_outside_the_project
+strada_create_mediator refuses a path without .cs and writes nothing	generators_live_inputs::create_mediator_refuses_a_path_without_cs
+strada_create_mediator: path example	generators_live_inputs::create_mediator_path_example
+# src/agents/tools/strada/mediator-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
+creates mediator with bindings	mediator_create::creates_mediator_with_bindings
+creates mediator without bindings (TODO comment)	mediator_create::creates_mediator_without_bindings
+returns error for invalid binding identifier	mediator_create::returns_error_for_invalid_binding_identifier
+returns error in read-only mode	mediator_create::returns_error_in_read_only_mode
+returns error when required params missing	mediator_create::returns_error_when_required_params_missing
+# src/agents/tools/strada/system-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
+creates a valid SystemBase system with correct namespaces and lifecycle methods	system_create::creates_a_valid_system_base_system
+creates a compile-safe JobSystemBase system scaffold	system_create::creates_a_compile_safe_job_system_base_scaffold
+creates a scheduled JobSystemBase scaffold when query components are provided	system_create::creates_a_scheduled_job_scaffold_for_query_components
+creates a BurstSystem with generic variants	system_create::creates_a_burst_system_with_generic_variants
+generates query with ForEach delegate pattern	system_create::generates_a_query_with_the_for_each_delegate_pattern
+generates [Inject] attribute fields for injected services	system_create::generates_inject_attribute_fields
+supports custom system_order	system_create::supports_custom_system_order
+refuses a SystemBase with no query_components, says what is needed, and writes nothing	system_create::refuses_a_system_base_with_no_query_components
+refuses a JobSystemBase with no query_components, says what is needed, and writes nothing	system_create::refuses_a_job_system_base_with_no_query_components
+writes no TODO and no commented-out code into a system it makes	system_create::writes_no_commented_out_code
+returns error for invalid system name	system_create::returns_error_for_invalid_system_name
+returns error for invalid namespace	system_create::returns_error_for_invalid_namespace
+returns error for invalid base_class	system_create::returns_error_for_invalid_base_class
+returns error for invalid component name in query_components	system_create::returns_error_for_invalid_component_name
+returns error for invalid service name in inject_services	system_create::returns_error_for_invalid_service_name
+returns error in read-only mode	system_create::returns_error_in_read_only_mode
+returns error when required fields are missing	system_create::returns_error_when_required_fields_are_missing
+returns error for path traversal attempts	system_create::returns_error_for_path_traversal_attempts
+
+# src/agents/tools/strada/module-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
+creates full module with system and service	module_create::creates_full_module_with_system_and_service
+creates module without system and service	module_create::creates_module_without_system_and_service
+returns error for lowercase module name	module_create::returns_error_for_lowercase_module_name
+returns error for invalid module name	module_create::returns_error_for_invalid_module_name
+returns error for invalid namespace	module_create::returns_error_for_invalid_namespace
+returns error in read-only mode	module_create::returns_error_in_read_only_mode
+uses default path and namespace	module_create::uses_default_path_and_namespace
+creates correct directory structure	module_create::creates_correct_directory_structure
+# src/agents/tools/strada/module-create-core-templates.test.ts
+a default module: config wired to the PatternManager, an IService interface, and no empty system	module_create_core_templates::a_default_module_config_wired_an_iservice_interface_and_no_empty_system
+a controller and config data come from Core's templates too	module_create_core_templates::a_controller_and_config_data_come_from_cores_templates_too
+a system only when asked for, and then Core's, with no TODO or commented-out code	module_create_core_templates::a_system_only_when_asked_for_and_then_cores
+registers only what this call made: a hand-written service is neither stubbed nor registered	module_create_core_templates::registers_only_what_this_call_made
+a hand-written controller is kept, and the result says the new config does not register it	module_create_core_templates::a_hand_written_controller_is_kept_and_reported_unregistered
+a kept config is named, with what is left to register and hand to the PatternManager	module_create_core_templates::a_kept_config_is_named_with_what_is_left_to_register
+keeps Brain's own templates, says so, and still makes no system by default	module_create_core_templates::a_core_without_templates_keeps_brains_own_says_so_and_makes_no_system
+a system asked for is Core's shape, with no TODO or commented-out ForEach	module_create_core_templates::without_core_templates_a_system_asked_for_is_cores_shape
+refuses, names the file and the construct, and writes nothing	module_create_core_templates::unreadable_templates_refuse_name_the_construct_and_write_nothing
+refuses a framework member it would otherwise print as its last word	module_create_core_templates::refuses_a_framework_member_it_would_otherwise_print
+refuses a requested component whose option the installed Core does not declare, before writing anything	module_create_core_templates::refuses_a_requested_component_whose_option_core_does_not_declare
+# src/agents/tools/strada/module-create-missing-parents.test.ts
+creates a module under a Modules folder that does not exist yet	module_create_missing_parents::creates_a_module_under_a_modules_folder_that_does_not_exist_yet
+still refuses a path that escapes the project	module_create_missing_parents::still_refuses_a_path_that_escapes_the_project
+# src/agents/tools/strada/module-create-naming.test.ts
+does not double the suffix in the config class	module_create_naming::does_not_double_the_suffix_in_the_config_class
+does not double it in the asset menu either	module_create_naming::does_not_double_it_in_the_asset_menu_either
+puts the module in one OrreryModule folder, not OrreryModuleModule	module_create_naming::puts_the_module_in_one_orrery_module_folder
+lands in the same place whether or not the caller wrote the suffix	module_create_naming::lands_in_the_same_place_with_or_without_the_suffix
+leaves a name that merely contains the word alone	module_create_naming::leaves_a_name_that_merely_contains_the_word_alone
+# src/agents/tools/strada/module-create-structure.test.ts
+keeps code under Scripts/	module_create_structure::keeps_code_under_scripts
+keeps Tests beside Scripts, not inside it	module_create_structure::keeps_tests_beside_scripts_not_inside_it
+puts the asmdef at the module root	module_create_structure::puts_the_asmdef_at_the_module_root
+does not invent a Mediators folder the framework never declared	module_create_structure::does_not_invent_a_mediators_folder
+splits Data the way the framework declares it	module_create_structure::splits_data_the_way_the_framework_declares_it
+puts Commands and edit-mode code where the framework declares them	module_create_structure::puts_commands_and_edit_mode_code_where_the_framework_declares_them
+creates an authored-asset folder at the module root when asked	module_create_structure::creates_an_authored_asset_folder_at_the_module_root_when_asked
+creates the declared asset folders without being asked	module_create_structure::creates_the_declared_asset_folders_without_being_asked
+creates none of them when explicitly given an empty list	module_create_structure::creates_none_of_them_when_explicitly_given_an_empty_list
+creates only what was named when a list is given	module_create_structure::creates_only_what_was_named_when_a_list_is_given
+refuses an asset folder the framework never declared	module_create_structure::refuses_an_asset_folder_the_framework_never_declared
+refuses to guess when the framework is not installed	module_create_structure::refuses_to_guess_when_the_framework_is_not_installed
+describes the layout it actually created	module_create_structure::describes_the_layout_it_actually_created
+creates the module	module_create_structure::module_layout_cs_creates_the_module
+puts signals in the folder the framework files them in	module_create_structure::module_layout_cs_puts_signals_in_the_folder_the_framework_files_them_in
+says so when a requested component has no folder in the layout	module_create_structure::says_so_when_a_requested_component_has_no_folder_in_the_layout
+tells an unreadable layout apart from a missing framework	module_create_structure::tells_an_unreadable_layout_apart_from_a_missing_framework
+calls an empty framework directory an incomplete checkout	module_create_structure::calls_an_empty_framework_directory_an_incomplete_checkout
+describes both layouts without calling either one current	module_create_structure::describes_both_layouts_without_calling_either_one_current
+# src/agents/tools/strada/module-create-tests-default.test.ts
+carries Tests/Runtime and Tests/Editor without being asked	module_create_tests_default::carries_tests_runtime_and_tests_editor_without_being_asked
+gives each test folder its own assembly	module_create_tests_default::gives_each_test_folder_its_own_assembly
+still omits them when explicitly told to	module_create_tests_default::still_omits_them_when_explicitly_told_to
+# src/agents/tools/strada/module-tests-layout.test.ts
+splits tests by mode, inside the module	module_tests_layout::splits_tests_by_mode_inside_the_module
+gives each test mode an assembly that can see the module	module_tests_layout::gives_each_test_mode_an_assembly_that_can_see_the_module
+constrains the editor test assembly to the editor	module_tests_layout::constrains_the_editor_test_assembly_to_the_editor
+creates no test folders when tests were not asked for	module_tests_layout::creates_no_test_folders_when_tests_were_not_asked_for
+# src/agents/tools/strada/module-folders.test.ts
+reads path, mandatory, optional and component off each entry	module_folders::reads_path_mandatory_optional_and_component_off_each_entry
+ignores fields it does not know about	module_folders::ignores_fields_it_does_not_know_about
+treats ComponentType.None as no component	module_folders::treats_component_type_none_as_no_component
+returns null when the framework is not installed	module_folders::returns_null_when_the_framework_is_not_installed
+reads the declaration out of an installed Strada.Core	module_folders::reads_the_declaration_out_of_an_installed_strada_core
+reads ModuleLayout.cs when the config only refers to it	module_folders::reads_module_layout_cs_when_the_config_only_refers_to_it
+still reads the literal list of an older Strada.Core	module_folders::still_reads_the_literal_list_of_an_older_strada_core
+names the file it read the layout from	module_folders::names_the_file_it_read_the_layout_from
+takes the first file that lists folders, newest home first	module_folders::takes_the_first_file_that_lists_folders_newest_home_first
+tells a missing framework apart from a layout it cannot read	module_folders::tells_a_missing_framework_apart_from_a_layout_it_cannot_read
+reads FolderOwner, and only FolderOwner	module_folders::reads_folder_owner_and_only_folder_owner
+reads FolderOwner written as a switch expression	module_folders::reads_folder_owner_written_as_a_switch_expression
+reads only FolderOwner's own body, with or without a default arm	module_folders::reads_only_folder_owners_own_body_with_or_without_a_default_arm
+gives a component the folder its owner declares	module_folders::gives_a_component_the_folder_its_owner_declares
+has no folder for a component the layout no longer declares	module_folders::has_no_folder_for_a_component_the_layout_no_longer_declares
+creates the owner's folder for a component that shares it	module_folders::creates_the_owners_folder_for_a_component_that_shares_it
+always creates the mandatory ones	module_folders::always_creates_the_mandatory_ones
+creates a component's folder only when that component was selected	module_folders::creates_a_components_folder_only_when_that_component_was_selected
+leaves optional folders out unless they are asked for	module_folders::leaves_optional_folders_out_unless_they_are_asked_for
+creates an optional folder that was asked for	module_folders::creates_an_optional_folder_that_was_asked_for
+takes a parent folder to mean everything declared beneath it	module_folders::takes_a_parent_folder_to_mean_everything_declared_beneath_it
+tolerates a trailing slash the way an author would write it	module_folders::tolerates_a_trailing_slash
+lists the optional folders an author may ask for	module_folders::lists_the_optional_folders_an_author_may_ask_for
+finds the checkout STRADA_CORE_PATH names	module_folders::finds_the_checkout_strada_core_path_names
+declares its layout where this reader looks	module_folders::declares_its_layout_where_this_reader_looks
+parses, and declares Scripts mandatory	module_folders::parses_and_declares_scripts_mandatory
+keeps code under Scripts and authored assets at the root	module_folders::keeps_code_under_scripts_and_authored_assets_at_the_root
+agrees with the fixture the tests build projects from	module_folders::agrees_with_the_fixture_the_tests_build_projects_from
+announces the framework when its layout can be read	module_folders::announces_the_framework_when_its_layout_can_be_read
+does not announce a framework whose layout strada_create_module cannot read	module_folders::does_not_announce_a_framework_whose_layout_cannot_be_read
+still says it is a Strada project when only the layout cannot be read	module_folders::still_says_it_is_a_strada_project_when_only_the_layout_cannot_be_read
+calls an empty framework directory an incomplete checkout, not an installed framework	module_folders::calls_an_empty_framework_directory_an_incomplete_checkout
+keeps 'unreadable' for a populated checkout whose layout file moved	module_folders::keeps_unreadable_for_a_populated_checkout_whose_layout_file_moved
+reports absence without a framework directory	module_folders::reports_absence_without_a_framework_directory
+is silent without a configured Unity project	module_folders::is_silent_without_a_configured_unity_project
+# src/agents/tools/strada/module-templates.test.ts
+reads the option fields off ModuleTemplateOptions' constructor	module_templates::reads_the_option_fields_off_the_constructor
+runs Files(): the files a selection produces, in Core's order, with Core's text	module_templates::runs_files_in_cores_order_with_cores_text
+takes an unset option at Core's default: summaries on, the rest off	module_templates::takes_an_unset_option_at_cores_default
+calls a Core without the file absent, not unreadable	module_templates::calls_a_core_without_the_file_absent_not_unreadable
+a construct outside the part of C# it reads	module_templates::a_construct_outside_the_part_of_csharp_it_reads
+a call on a value it does not model, found when the file is read	module_templates::a_call_on_a_value_it_does_not_model_found_when_the_file_is_read
+no Files() at all	module_templates::no_files_at_all
+a class-level constant it does not read	module_templates::a_class_level_constant_it_does_not_read
+a framework member it does not model: string.Empty	module_templates::a_framework_member_it_does_not_model_string_empty
+a framework type it does not model: Environment.NewLine	module_templates::a_framework_type_it_does_not_model_environment_new_line
+a comparison of values it does not model, which it would answer by identity	module_templates::a_comparison_of_values_it_does_not_model
+a list built from another, which it would have made empty	module_templates::a_list_built_from_another
+refuses a field ModuleTemplateOptions does not have, instead of rendering without it	module_templates::refuses_a_field_module_template_options_does_not_have
+a file that would never finish	module_templates::a_file_that_would_never_finish
+finds a Strada.Core checkout where STRADA_CORE_PATH points	module_templates::finds_a_strada_core_checkout_where_strada_core_path_points
+are read	module_templates::are_read
+agree with the fixture copy the tests build projects from	module_templates::agree_with_the_fixture_copy
+renders what Core's own code renders	opt-in comparison that builds and runs Core's C# with dotnet (STRADA_TEMPLATE_GROUND_TRUTH=1): not ported, tests run no real external program

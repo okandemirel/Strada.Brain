@@ -14,6 +14,6 @@ pub(crate) mod url;
 pub use body::{Body, BodyStream, Response};
 pub use connect::IoStream;
 pub use fetch::{Client, Fetch, RequestInit, TlsTrust};
-pub use headers::Headers;
+pub use headers::{Headers, byte_string};
 pub use pinned::SocketTransport;
 pub use thrown::{ErrorInfo, QuotaExhaustedError, Thrown};

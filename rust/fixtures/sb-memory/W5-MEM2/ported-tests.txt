@@ -1,0 +1,228 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row that says `left` names why there is none.
+
+# src/memory/unified/agentdb-retrieval.test.ts
+should return results ranked by TF-IDF relevance	agentdb_retrieval_test::tfidf_ranks_by_relevance
+should return empty array for empty query terms	agentdb_retrieval_test::tfidf_empty_query_terms
+should respect limit option	agentdb_retrieval_test::tfidf_respects_limit
+should respect minScore option	agentdb_retrieval_test::tfidf_respects_min_score
+should filter by chatId in chat mode	agentdb_retrieval_test::tfidf_filters_by_chat_id_in_chat_mode
+should filter by type in type mode	agentdb_retrieval_test::tfidf_filters_by_type_in_type_mode
+should return empty for empty entries map	agentdb_retrieval_test::tfidf_empty_entries_map
+should fallback to TF-IDF when no HNSW store	agentdb_retrieval_test::semantic_falls_back_to_tfidf_without_a_store
+should use HNSW store when available and apply filters	agentdb_retrieval_test::semantic_uses_the_store_and_applies_filters
+should filter by chatId	agentdb_retrieval_test::semantic_filters_by_chat_id
+should filter by domain	agentdb_retrieval_test::semantic_filters_by_domain
+should filter by minImportance	agentdb_retrieval_test::semantic_filters_by_min_importance
+should skip expired entries by default	agentdb_retrieval_test::semantic_skips_expired_entries_by_default
+should include expired entries when includeExpired is true	agentdb_retrieval_test::semantic_includes_expired_entries_when_asked
+should increment accessCount and update lastAccessedAt on hits	agentdb_retrieval_test::semantic_counts_an_access_on_hits
+counts an access only for the entries it returns, not every candidate (MEM-22)	agentdb_retrieval_test::semantic_counts_access_only_for_returned_entries
+hybrid retrieval counts only the entries it returns (MEM-22)	agentdb_retrieval_test::hybrid_counts_access_only_for_returned_entries
+should track search time in searchTimes array	agentdb_retrieval_test::semantic_tracks_search_time
+should cap searchTimes at 100 entries	agentdb_retrieval_test::semantic_caps_search_times_at_100
+should respect limit option	agentdb_retrieval_test::semantic_respects_limit
+should apply MMR when useMMR is true	agentdb_retrieval_test::semantic_applies_mmr
+should skip entries not found in entries map	agentdb_retrieval_test::semantic_skips_entries_not_in_the_map
+should merge semantic and TF-IDF results	agentdb_retrieval_test::hybrid_merges_semantic_and_tfidf
+should apply semantic weight correctly	agentdb_retrieval_test::hybrid_applies_semantic_weight
+should return empty array on error	agentdb_retrieval_test::hybrid_returns_empty_on_error
+should respect limit option	agentdb_retrieval_test::hybrid_respects_limit
+should filter by tier when specified	agentdb_retrieval_test::hybrid_filters_by_tier
+limit 1, four chat-A hits above one chat-B hit: scope B still returns the B hit	agentdb_retrieval_test::window_widens_until_the_scoped_hit_is_found
+stops once limit eligible hits are found (no needless widening)	agentdb_retrieval_test::window_stops_once_limit_hits_are_found
+stops at the index size when no eligible hit exists (never loops forever)	agentdb_retrieval_test::window_stops_at_the_index_size
+an unfiltered query keeps a single window	agentdb_retrieval_test::window_single_for_an_unfiltered_query
+should return empty array for empty results	agentdb_retrieval_test::mmr_empty_results
+should return up to limit results	agentdb_retrieval_test::mmr_returns_up_to_limit
+should select highest relevance first	agentdb_retrieval_test::mmr_selects_highest_relevance_first
+should promote diversity with lower lambda	agentdb_retrieval_test::mmr_promotes_diversity_with_lower_lambda
+should handle results without embeddings gracefully	agentdb_retrieval_test::mmr_handles_results_without_embeddings
+should not exceed remaining results count	agentdb_retrieval_test::mmr_does_not_exceed_remaining_results
+retrieveTFIDF filters a short override payload with no carrier characters	agentdb_retrieval_test::tfidf_filters_a_short_override_payload
+retrieveSemantic filters short envelope and role-hijack payloads	agentdb_retrieval_test::semantic_filters_envelope_and_role_hijack_payloads
+retrieveTFIDF with a flat chatId filter returns only that chat (before: unfiltered)	agentdb_retrieval_test::tfidf_flat_chat_id_filter
+retrieveTFIDF honours type, tier and domain	agentdb_retrieval_test::tfidf_honours_type_tier_and_domain
+retrieveSemantic without an HNSW store falls back to the same filtered set	agentdb_retrieval_test::semantic_without_a_store_falls_back_to_the_filtered_set
+a provider failure at query time falls back to the text path, never searches the provider index, and still honours filters	agentdb_retrieval_test::provider_failure_falls_back_to_text_and_keeps_filters
+the vector path skips a hit whose stored provenance differs from the query's	agentdb_retrieval_test::vector_path_skips_another_provenance
+two chats: scope chatId A returns only A's memories, never B's nor an unowned 'default' row (round 6 #16)	agentdb_retrieval_test::scope_chat_returns_only_its_own_memories
+an explicitly shared entry is returned to a scoped chat (round 6 #16)	agentdb_retrieval_test::scope_returns_an_explicitly_shared_entry
+no scope keeps today's behaviour (both chats returned)	agentdb_retrieval_test::no_scope_returns_both_chats
+project knowledge is excluded from personal recall and returned only by type or project scope	agentdb_retrieval_test::project_knowledge_only_by_type_or_project_scope
+the vector path applies the same scope	agentdb_retrieval_test::vector_path_applies_the_same_scope
+retrieveHybrid carries the scope into both halves	agentdb_retrieval_test::hybrid_carries_the_scope_into_both_halves
+awaitingMigration names rows with a vector of another provenance; empty vectors are not awaiting	agentdb_retrieval_test::awaiting_migration_names_vectors_of_another_provenance
+returns the index hit plus the unknown/foreign rows through text; a row with no vector is left to the text-only paths	agentdb_retrieval_test::migration_returns_the_index_hit_plus_rows_through_text
+the fallback honours the scope: chat-A sees its legacy row, never chat-B's foreign row	agentdb_retrieval_test::migration_fallback_honours_the_scope
+respects the limit after merging and keeps the semantic hit ranked by its score	agentdb_retrieval_test::migration_merge_respects_the_limit
+once every vector carries the index provenance, no text fallback runs	agentdb_retrieval_test::no_text_fallback_once_every_vector_is_current
+the merged order follows rank, not the two scorers' incomparable magnitudes	agentdb_retrieval_test::fused_order_follows_rank_not_magnitudes
+a fused score stays in [0,1] and the whole merged set is returned	agentdb_retrieval_test::fused_scores_stay_in_range_and_descend
+a text-only result keeps the index's own scores and order (round 9 #10)	agentdb_retrieval_test::a_text_only_result_keeps_its_scores_and_order
+with no row awaiting migration the raw provider scores are kept untouched (guard)	agentdb_retrieval_test::raw_provider_scores_kept_with_nothing_awaiting
+changing only a foreign row's vector does not change which rows survive diversity selection	agentdb_retrieval_test::a_foreign_vector_does_not_decide_diversity
+rows that DO share the query's provenance are still compared as vectors (guard)	agentdb_retrieval_test::same_provenance_rows_are_compared_as_vectors
+# src/memory/unified/consolidation-semantic-gate.test.ts
+does not cluster unrelated memories whose only likeness is a character histogram	agentdb_gate_test::does_not_cluster_unrelated_memories_on_histograms
+still merges related memories, and the summary keeps the provider's provenance across a restart	agentdb_gate_test::merges_related_memories_and_keeps_the_providers_provenance
+lists them newest first for undo, changes nothing by listing, and the listed undo order restores every original	agentdb_gate_test::lists_histogram_merges_newest_first_and_undo_restores_every_original
+does not list merges made on provider vectors	agentdb_gate_test::does_not_list_merges_made_on_provider_vectors
+lists a merge whose unstamped source rows hold histogram vectors	agentdb_gate_test::lists_a_merge_whose_unstamped_sources_hold_histogram_vectors
+does not list a merge whose unstamped source rows hold provider vectors	agentdb_gate_test::does_not_list_a_merge_whose_unstamped_sources_hold_provider_vectors
+# src/rag/hnsw/hnsw-exact-fallback.test.ts
+still refuses to open without the opt-in, and names no deprecated installer	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
+answers searches exactly with the opt-in	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
+reopens from its own saved files	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
+an index saved by the fallback reopens under hnswlib	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
+AgentDB memory initializes and indexes vectors without hnswlib-node	agentdb_gate_test::agentdb_memory_initializes_and_indexes_vectors_without_hnswlib
+
+# src/memory/unified/agentdb-memory.test.ts
+should detect hash-based embeddings (all non-negative values)	agentdb_memory_test::detects_hash_based_embeddings
+should not flag real embeddings (has negative values)	agentdb_memory_test::does_not_flag_real_embeddings
+should handle empty array	agentdb_memory_test::handles_empty_array
+should handle single element array	agentdb_memory_test::handles_single_element_array
+should handle null/undefined embedding	agentdb_memory_test::handles_a_missing_embedding
+should detect zero vector from empty content as hash-based	agentdb_memory_test::detects_zero_vector_from_empty_content
+should detect hash embedding generated by the actual hash fallback	agentdb_memory_test::detects_the_hash_fallback_of_a_stored_note
+should not flag embedding with even a single negative value	agentdb_memory_test::does_not_flag_a_single_negative_value
+returns an error and rolls back HNSW when SQLite persistence fails	agentdb_memory_test::returns_an_error_and_rolls_back_hnsw_when_sqlite_persistence_fails
+should return false for non-existent marker	agentdb_memory_test::returns_false_for_a_marker_that_does_not_exist
+should set and detect marker	agentdb_memory_test::sets_and_detects_a_marker
+should be idempotent (setting same marker twice)	agentdb_memory_test::setting_the_same_marker_twice_is_idempotent
+should store metadata with marker	agentdb_memory_test::stores_metadata_with_a_marker
+should handle marker without metadata	agentdb_memory_test::handles_a_marker_without_metadata
+should distinguish between different marker keys	agentdb_memory_test::distinguishes_between_marker_keys
+rebuilds persisted HNSW state from SQLite when reopened with a larger capacity	agentdb_memory_test::rebuilds_persisted_hnsw_state_when_reopened_with_a_larger_capacity
+discards the persisted HNSW index and reloads every row from SQLite	agentdb_memory_test::discards_the_persisted_index_and_reloads_every_row_on_a_dimension_change
+closes the SQLite handle when initialize() fails	agentdb_memory_test::closes_the_sqlite_handle_when_initialize_fails
+loads only the summary, not the soft-deleted originals	agentdb_memory_test::loads_only_the_summary_not_the_soft_deleted_originals
+reports a failed integrity check as an issue and isHealthy: false	agentdb_memory_test::reports_a_failed_integrity_check_as_an_issue_and_unhealthy
+names an in-memory fallback store as degraded	agentdb_memory_test::names_an_in_memory_fallback_store_as_degraded
+clears expiresAt when demoting Ephemeral -> Persistent	agentdb_memory_test::clears_expires_at_when_demoting_ephemeral_to_persistent
+never gives a persistent-origin entry a TTL, through any tier moves	agentdb_memory_test::never_gives_a_persistent_origin_entry_a_ttl
+still gives a Working entry demoted to Ephemeral its TTL	agentdb_memory_test::still_gives_a_working_entry_demoted_to_ephemeral_its_ttl
+an entry that trips index capacity is still inserted into the rebuilt index	agentdb_memory_test::an_entry_that_trips_index_capacity_is_still_inserted_into_the_rebuilt_index
+repairs a hash vector written after the migration marker was set	agentdb_memory_test::repairs_a_hash_vector_written_after_the_migration_marker_was_set
+should return zeros when no embedding provider	agentdb_memory_test::returns_zeros_when_no_embedding_provider
+should set migration marker after completion	agentdb_memory_test::sets_the_migration_marker_after_completion
+should migrate hash-based entries when embedding provider is available	agentdb_memory_test::migrates_hash_based_entries_when_a_provider_is_available
+is idempotent: a second call on a clean store re-scans, finds no hash vectors, calls no provider	agentdb_memory_test::a_second_call_on_a_clean_store_calls_no_provider
+should skip entries that already have real embeddings	agentdb_memory_test::skips_entries_that_already_have_real_embeddings
+should handle embedding provider failures gracefully	agentdb_memory_test::handles_embedding_provider_failures_gracefully
+should not set the migration marker when SQLite persistence fails	agentdb_memory_test::does_not_set_the_migration_marker_when_sqlite_persistence_fails
+redacts OpenAI API keys embedded in note content before persisting	agentdb_memory_test::redacts_api_keys_in_note_content_before_persisting
+redacts secrets in conversation user/assistant messages stored via storeConversation	agentdb_memory_test::redacts_secrets_in_conversation_messages
+does not modify ID, tier, or other structural fields when sanitizing	agentdb_memory_test::does_not_modify_structural_fields_when_sanitizing
+sanitizes content exactly once (no double-redaction across memory + SQLite layers)	agentdb_memory_test::sanitizes_content_exactly_once
+a histogram vector written during a provider outage never lands in the provider index	agentdb_memory_test::a_histogram_vector_written_during_an_outage_never_lands_in_the_provider_index
+a provider-failure retrieval falls back to text and still honours the chatId filter	agentdb_memory_test::a_provider_failure_retrieval_falls_back_to_text_and_honours_the_chat_filter
+retrieve with scope chatId A returns only A's memories; project knowledge is not personal recall	agentdb_memory_test::retrieve_with_a_chat_scope_returns_only_that_chats_memories
+provenance and identity survive a reopen and gate the rebuilt index	agentdb_memory_test::provenance_and_identity_survive_a_reopen_and_gate_the_rebuilt_index
+storeNote with { chatId: 'A' } is recalled in A's scope and not in B's; an unowned note in neither (round 7 #19)	agentdb_memory_test::a_note_with_an_owner_is_recalled_in_that_scope_only
+cacheAnalysis writes the analysis row shared: true — global by nature, recalled by every chat (round 7 #19)	agentdb_memory_test::cache_analysis_writes_a_shared_row_recalled_by_every_chat
+# src/memory/unified/unified-memory.test.ts
+should store and retrieve a conversation	agentdb_unified_memory_test::stores_and_retrieves_a_conversation
+should store and retrieve a note	agentdb_unified_memory_test::stores_and_retrieves_a_note
+should support all memory tiers	agentdb_unified_memory_test::supports_all_memory_tiers
+should perform semantic search	agentdb_unified_memory_test::performs_semantic_search
+should filter by tier in semantic search	agentdb_unified_memory_test::filters_by_tier_in_semantic_search
+should promote entries between tiers	agentdb_unified_memory_test::promotes_entries_between_tiers
+should demote entries between tiers	agentdb_unified_memory_test::demotes_entries_between_tiers
+should enforce tier limits	agentdb_unified_memory_test::enforces_tier_limits
+should clean up expired ephemeral entries	agentdb_unified_memory_test::cleans_up_expired_ephemeral_entries
+should get statistics	agentdb_unified_memory_test::gets_statistics
+should check index health	agentdb_unified_memory_test::checks_index_health
+should cache and retrieve project analysis	agentdb_unified_memory_test::caches_and_retrieves_project_analysis
+should return null for expired cache	agentdb_unified_memory_test::returns_nothing_for_an_expired_cache
+# src/memory/unified/agentdb-embedding-size.test.ts
+a provider-less memory given another size's query vector serves the search and warns once	agentdb_embedding_size_test::a_provider_less_memory_given_another_sizes_query_vector_serves_the_search_and_warns_once
+a provider-less memory never compares a same-size provider vector against its histogram index	agentdb_embedding_size_test::a_provider_less_memory_never_compares_a_same_size_provider_vector
+rebuilds the index once for the new size and searches it (provider answers at another size at runtime)	agentdb_embedding_size_test::rebuilds_the_index_once_for_the_new_size_and_searches_it
+adopts the provider's real size when it differs from the declared one from the start	agentdb_embedding_size_test::adopts_the_providers_real_size_when_it_differs_from_the_declared_one
+recall with the orchestrator's vectors from the same provider adopts the size instead of discarding them	agentdb_embedding_size_test::recall_with_the_orchestrators_vectors_adopts_the_size_instead_of_discarding_them
+a restart with an embedder of another size serves the old entries and re-embeds them into the new index	agentdb_embedding_size_test::a_restart_with_another_size_serves_the_old_entries_and_re_embeds_them
+# src/memory/unified/agentdb-maintenance-exclusion.test.ts
+does not open (or create) memory.db while a restore holds the exclusion	agentdb_maintenance_exclusion_test::does_not_open_memory_db_while_a_restore_holds_the_exclusion
+closes the file handle before falling back to an in-memory database	agentdb_maintenance_exclusion_test::closes_the_file_handle_before_falling_back_to_an_in_memory_database
+
+# src/memory/unified/agentdb-tiering.test.ts
+should return higher base score for Persistent tier	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should return higher base score for Ephemeral than Working	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should increase score for longer content via length factor	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should cap length factor at 0.2	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should boost score when important keywords are present	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should recognize all important keywords	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should be case-insensitive for keyword detection	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should clamp result to maximum 1.0	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should return at least the tier base for empty content	left: calculateImportanceScore is dead code (only storeConversation/storeNote call it, neither ported)
+should not remove entries when under the limit	agentdb_tiering_test::should_not_remove_entries_when_under_the_limit
+should remove lowest-scoring entries when over the limit	agentdb_tiering_test::should_remove_lowest_scoring_entries_when_over_the_limit
+keeps the most important entries even when some scores are non-finite	agentdb_tiering_test::keeps_the_most_important_entries_even_when_some_scores_are_non_finite
+should keep higher-scoring entries and remove lower-scoring ones	agentdb_tiering_test::should_keep_higher_scoring_entries_and_remove_lower_scoring_ones
+should call HNSW remove when hnswStore is present	agentdb_tiering_test::should_call_hnsw_remove_when_hnsw_store_is_present
+should call removePersistedEntry for evicted entries	agentdb_tiering_test::should_call_remove_persisted_entry_for_evicted_entries
+should only affect entries in the specified tier	agentdb_tiering_test::should_only_affect_entries_in_the_specified_tier
+moves Working overflow to Persistent instead of deleting it, lowest-scoring first	agentdb_tiering_test::moves_working_overflow_to_persistent_instead_of_deleting_it_lowest_scoring_first
+moved overflow counts against the Persistent cap, which is the one that deletes	agentdb_tiering_test::moved_overflow_counts_against_the_persistent_cap_which_is_the_one_that_deletes
+keeps Working overflow it could not move rather than deleting it	agentdb_tiering_test::keeps_working_overflow_it_could_not_move_rather_than_deleting_it
+should promote entries with high access count and recent access	agentdb_tiering_test::should_promote_entries_with_high_access_count_and_recent_access
+should promote Persistent to Ephemeral when threshold met	agentdb_tiering_test::should_promote_persistent_to_ephemeral_when_threshold_met
+should demote stale Working entries to Ephemeral	agentdb_tiering_test::should_demote_stale_working_entries_to_ephemeral
+should demote stale Ephemeral entries to Persistent	agentdb_tiering_test::should_demote_stale_ephemeral_entries_to_persistent
+should not change tier for entries that do not meet any threshold	agentdb_tiering_test::should_not_change_tier_for_entries_that_do_not_meet_any_threshold
+should enforce tier limits after sweep	agentdb_tiering_test::should_enforce_tier_limits_after_sweep
+should apply exponential decay to importance scores	agentdb_tiering_test::should_apply_exponential_decay_to_importance_scores
+should use correct lambda for each tier	agentdb_tiering_test::should_use_correct_lambda_for_each_tier
+should skip exempt domains in decay	agentdb_tiering_test::should_skip_exempt_domains_in_decay
+should not decay entries accessed just now	agentdb_tiering_test::should_not_decay_entries_accessed_just_now
+should floor decayed scores at 0.01	agentdb_tiering_test::should_floor_decayed_scores_at_0_01
+repeated sweeps compose to the closed form instead of compounding (MEM-6)	agentdb_tiering_test::repeated_sweeps_compose_to_the_closed_form_instead_of_compounding
+persists a score only once it has moved by the epsilon since the last write, and decays it in memory every pass	agentdb_tiering_test::persists_a_score_only_once_it_has_moved_by_the_epsilon_and_decays_it_in_memory_every_pass
+should batch-persist all decayed entries	agentdb_tiering_test::should_batch_persist_all_decayed_entries
+should not persist when no scores changed	agentdb_tiering_test::should_not_persist_when_no_scores_changed
+should skip decay when decayConfig is disabled	agentdb_tiering_test::should_skip_decay_when_decay_config_is_disabled
+# src/memory/unified/auto-tiering.test.ts
+should promote Persistent->Ephemeral when accessCount >= threshold and recently accessed	auto_tiering_test::should_promote_persistent_to_ephemeral_when_access_count_reaches_threshold_and_recent
+should promote Ephemeral->Working when accessCount >= threshold and recently accessed	auto_tiering_test::should_promote_ephemeral_to_working_when_access_count_reaches_threshold_and_recent
+should NOT promote when accessCount is below threshold	auto_tiering_test::should_not_promote_when_access_count_is_below_threshold
+should NOT over-promote: Working tier stays Working even with high access count	auto_tiering_test::should_not_over_promote_working_tier_stays_working_even_with_high_access_count
+should demote Working->Ephemeral when lastAccessedAt > demotionTimeoutDays ago	auto_tiering_test::should_demote_working_to_ephemeral_when_last_accessed_before_the_timeout
+should demote Ephemeral->Persistent when lastAccessedAt > demotionTimeoutDays ago	auto_tiering_test::should_demote_ephemeral_to_persistent_when_last_accessed_before_the_timeout
+should NOT over-demote: Persistent tier stays Persistent even when stale	auto_tiering_test::should_not_over_demote_persistent_tier_stays_persistent_even_when_stale
+should call enforceTierLimits for all 3 tiers after promotions/demotions	auto_tiering_test::should_call_enforce_tier_limits_for_all_3_tiers_after_promotions_demotions
+should start and stop auto-tiering timer via startAutoTiering/stopAutoTiering	auto_tiering_test::should_start_and_stop_auto_tiering_timer
+should not create duplicate timers on repeated startAutoTiering calls	auto_tiering_test::should_not_create_duplicate_timers_on_repeated_start_auto_tiering_calls
+should call stopAutoTiering in shutdown() before saveEntries	auto_tiering_test::should_call_stop_auto_tiering_in_shutdown_before_save_entries
+should log debug messages for tier transitions	auto_tiering_test::should_log_debug_messages_for_tier_transitions
+should correctly handle mixed promotion/demotion in one sweep	auto_tiering_test::should_correctly_handle_mixed_promotion_demotion_in_one_sweep
+decay formula: after 10 days at lambda 0.10, score is ~0.37 of original	auto_tiering_test::decay_formula_after_10_days_at_lambda_0_10_score_is_0_37_of_original
+entries with domain 'instinct' are exempt from decay (MEM-11)	auto_tiering_test::entries_with_domain_instinct_are_exempt_from_decay
+entries with domain 'analysis-cache' are exempt from decay	auto_tiering_test::entries_with_domain_analysis_cache_are_exempt_from_decay
+accessing a memory resets decay (daysSinceAccess ~ 0)	auto_tiering_test::accessing_a_memory_resets_decay
+importance score never drops below 0.01 floor	auto_tiering_test::importance_score_never_drops_below_0_01_floor
+MEMORY_DECAY_ENABLED=false leaves all scores unchanged (backward compatible)	auto_tiering_test::memory_decay_enabled_false_leaves_all_scores_unchanged
+per-tier lambda rates: Working decays faster than Ephemeral, Ephemeral faster than Persistent	auto_tiering_test::per_tier_lambda_rates_working_decays_faster_than_ephemeral_than_persistent
+custom exempt domain added to config is respected	auto_tiering_test::custom_exempt_domain_added_to_config_is_respected
+decay is applied BEFORE tiering: decayed score influences demotion decision	auto_tiering_test::decay_is_applied_before_tiering_decayed_score_influences_demotion_decision
+decayed entries are persisted to DB via transaction	auto_tiering_test::decayed_entries_are_persisted_to_db_via_transaction
+# src/memory/unified/agentdb-decay-writes.test.ts
+a pass that moves every score writes the scores, not the rows	agentdb_decay_writes_test::a_pass_that_moves_every_score_writes_the_scores_not_the_rows
+a 5-minute pass writes nothing while no score has moved by the epsilon, and still decays in memory	agentdb_decay_writes_test::a_5_minute_pass_writes_nothing_while_no_score_has_moved_by_the_epsilon
+a crash after a pass reloads the decayed score	agentdb_decay_writes_test::a_crash_after_a_pass_reloads_the_decayed_score
+a whole-row write after a pass outranks the score the pass persisted	agentdb_decay_writes_test::a_whole_row_write_after_a_pass_outranks_the_score_the_pass_persisted
+# src/memory/unified/session-summarizer.test.ts
+calls LLM and parses JSON response into SessionSummary	session_summarizer_test::calls_llm_and_parses_json_response_into_session_summary
+returns empty summary without calling LLM when messages is empty	session_summarizer_test::returns_empty_summary_without_calling_llm_when_messages_is_empty
+handles LLM failure gracefully (returns empty summary, does not throw)	session_summarizer_test::handles_llm_failure_gracefully
+handles malformed LLM JSON response (returns empty summary)	session_summarizer_test::handles_malformed_llm_json_response
+strips markdown fencing from LLM response before parsing	session_summarizer_test::strips_markdown_fencing_from_llm_response_before_parsing
+defaults missing fields to empty arrays	session_summarizer_test::defaults_missing_fields_to_empty_arrays
+handles MessageContent[] content in user messages	session_summarizer_test::handles_message_content_arrays_in_user_messages
+calls summarize then updates profile store	session_summarizer_test::calls_summarize_then_updates_profile_store
+does not update profile when summary is empty (empty messages)	session_summarizer_test::does_not_update_profile_when_summary_is_empty
+returns summary even when profile update fails	session_summarizer_test::returns_summary_even_when_profile_update_fails
+# src/memory/unified/session-summarizer-usage.test.ts
+a summary reply with usage reaches the counters and books one ledger row under daemon	session_summarizer_test::a_summary_reply_with_usage_reaches_the_counters_and_books_one_ledger_row_under_daemon
+a reply from a free model is counted but books no cost row	session_summarizer_test::a_reply_from_a_free_model_is_counted_but_books_no_cost_row
+a reply without usage books nothing, counts nothing, and says so	session_summarizer_test::a_reply_without_usage_books_nothing_counts_nothing_and_says_so
