@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The stand-ins the crate's own tests use. No product build enables it.
+test-hooks = []
+
 [dependencies]
 sb-contracts.workspace = true
 sb-js.workspace = true
@@ -18,6 +22,7 @@ sb-values.workspace = true
 sb-verify = { path = "../sb-verify" }
 
 getrandom.workspace = true
+hashlink.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 
@@ -25,6 +30,7 @@ thiserror.workspace = true
 libc.workspace = true
 
 [dev-dependencies]
+sb-workspace = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]
