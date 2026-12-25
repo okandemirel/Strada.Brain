@@ -8,7 +8,7 @@ does not mistake a blob with a single slash for a path	base64_path_redaction_tes
 keeps a lease root under /private/var intact — measured 2026-09-08 05:46, unity_bind_sprite's error lost its path	base64_path_redaction_test::keeps_a_lease_root_under_private_var_intact
 still redacts a base64 blob that happens to start with a slash — review 2026-09-08	base64_path_redaction_test::still_redacts_a_base64_blob_that_happens_to_start_with_a_slash
 # src/security/open-no-follow.test.ts
-is what this file simulates	left: asserts the fs mock that removes O_NOFOLLOW; the crate is POSIX only and always has it
+is what this file simulates	left: asserts the fs mock that removes O_NOFOLLOW; the Rust cases leave the flag out through open_no_follow::observers and have no constant to assert
 writeFileInsideRoot refuses a link at the target and leaves what it points at untouched	open_no_follow_test::write_file_inside_root_refuses_a_link_at_the_target
 writeFileInsideRoot refuses a link swapped in after the check, without emptying its target	open_no_follow_test::write_file_inside_root_refuses_a_link_swapped_in_after_the_check
 writeFileInsideRoot refuses a link that appears where a new file was about to be created	open_no_follow_test::write_file_inside_root_refuses_a_link_where_a_new_file_was_to_be_created
@@ -47,7 +47,7 @@ still writes the game's own files (guard)	left: FileWriteTool not ported (no tra
 # src/security/path-guard-ino-precision.test.ts
 re-resolves a root re-pointed at another directory	path_guard_ino_precision_test::re_resolves_a_root_re_pointed_at_another_directory
 # src/security/path-guard-lease-owner-stamp.test.ts
-names the new checkout when the owner file is rewritten at the same size inside one tick	path_guard_lease_owner_stamp_test::names_the_new_checkout_when_rewritten_at_the_same_size_at_once
+names the new checkout when the owner file is rewritten at the same size inside one tick	path_guard_lease_owner_stamp_test::names_the_new_checkout_when_rewritten_at_the_same_size_inside_one_tick
 reads a settled owner file again when its ctime moved and its mtime was put back	path_guard_lease_owner_stamp_test::reads_a_settled_owner_file_again_when_its_ctime_moved
 judges a copied owner file by its ctime: an old mtime does not make a fresh file settled	path_guard_lease_owner_stamp_test::judges_a_copied_owner_file_by_its_ctime
 reads a settled owner file again when its size changed and no stamp moved	path_guard_lease_owner_stamp_test::reads_a_settled_owner_file_again_when_its_size_changed

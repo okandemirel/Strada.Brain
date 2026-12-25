@@ -89,7 +89,10 @@ No other ported function is `async`.
 ## Tests
 
 `ported-tests.txt` lists every case. Cases that go with left-out code are marked there
-with the reason. Eight cases of live behaviour cannot close yet:
+with the reason; among them read-only-guard "should return empty string when disabled",
+which only exercises the left-out class (the live prompt function takes no switch). The
+five `estimateCost` cases run through `sb_values`' `estimate_cost_with_cache` with no
+cached tokens. Eight cases of live behaviour cannot close yet:
 
 - open-no-follow: the case that checks its own mock of `O_NOFOLLOW`, and the
   `readRegularFile` case (skills/project-files.ts).
@@ -126,7 +129,7 @@ Rust reports the parent's.
 On Linux, after merging `origin/feat/rust-port`: `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass,
 the last with Node 26.15.0 first on `PATH` (under Node 22 some `sb-replay` and
-`sb-records` tests fail).
+`sb-records` tests fail). Last run: 169 test binaries, 1213 tests passed, none failed.
 
 ## Waiting
 
