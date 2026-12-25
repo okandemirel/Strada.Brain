@@ -12,10 +12,10 @@
 | Port, src/intelligence | lines |
 | --- | ---: |
 | framework/ drift, extractor*, package_configs, types, mod | 1345 |
-| framework/ prompt_generator, schema_provider, sync_pipeline | 1325 |
+| framework/ prompt_generator, schema_provider, sync_pipeline | 1350 |
 | framework/ files, process, text (helpers) | 232 |
 | framework/framework_store/ (schema.sql and the migration SQL included) | 1371 |
-| analyzer/ | 936 |
+| analyzer/ | 942 |
 | strada_api_sync.rs, strada_drift_validator.rs | 587 |
 
 `framework_types` keeps the exported types; the symbols of `strada-analyzer.ts` come from
@@ -53,6 +53,9 @@ The database schema is unchanged.
   `[]` prints no `Namespace:` line where the original prints an empty one. A lone surrogate in an
   analyzed name becomes U+FFFD (found by reading, not run).
 - A git HEAD cut in the middle of a surrogate pair prints U+FFFD in the line that skips a sync.
+- The asmdef, prefab and scene scans run side by side and their loops take turns once per file.
+  In the original the turns depend on how long each read takes, so which "Failed to parse" line
+  comes first can differ. The replay compares those lines in one order.
 - The stack limit of `${value}` on nested arrays is a fixed depth of 1000.
 - A file system error carries Node's message; its constructor name is not Node's `Error`, and
   nothing prints it.
@@ -62,7 +65,8 @@ The database schema is unchanged.
 Fixtures recorded from the original with Node 26.15.0, under `fixtures/sb-codeintel/W3-CI2/`:
 `drift.json` (drift reports, the legacy report, scores), `world.json` (extractors, stored rows and
 fingerprints, prompt, schema provider), `upgrade.json` (older databases), `pipeline.json`,
-`analyzer.json`, `sync.json`. git is a fake on PATH. These files have no symbol ids; the goldens
+`analyzer.json`, `sync.json`, `nodedb.json` (a database file Node wrote, opened and read by the
+port). git is a fake on PATH. These files have no symbol ids; the goldens
 are the reports and the content fingerprints.
 
 `check_world.json`, `check_pipeline.json`, `check_sync.json` and `check_analyzer.json` hold
@@ -72,12 +76,26 @@ its worlds to the recorder without the prefix.
 Held-out inputs, generated after the port was written (`SB_SEED` 9001, 31337, 555, 4242 for
 `drift`, `world` and `analyzer`), replay equal.
 
-The asmdef, prefab and scene scans run side by side. Which of their "Failed to parse" lines comes
-first depends on the disk in the original, so the replay compares those lines in one order.
+Tests of the test files: 211 have a Rust counterpart, 19 are left with the reason in
+`ported-tests.txt`. Where a Rust test observes something else than the original's:
 
-The tests that make symbolic links or run the fake git use a Unix shell and Unix links.
+- the two "event outside every package" pipeline cases check that nothing was stored or notified,
+  where the original spies on `syncPackage`;
+- the mid-flush edit case makes the edit from a snapshot listener instead of a spy;
+- "returns null before init" reads the provider of its own thread.
 
-Not run: anything against a real Strada.Core, Strada.Modules or Strada.MCP checkout.
+Results that are the system's own, to be looked at first on macOS: the unreadable-file case of
+`analyzer_test` (as root it falls back to a link into `/proc`, Linux only), the symbolic link loop
+of `check_pipeline.json`, and the `rmSync` messages of the check worlds. The tests that make
+symbolic links or run the fake git need a Unix shell and Unix links.
+
+## Not done
+
+- Wrong-typed stored snapshot JSON behaves differently (above).
+- No file watcher: the builder of the pipeline passes one.
+- The `rmSync` "permission denied" message has no test (the suite runs as root).
+- Not run on macOS.
+- Not run against a real Strada.Core, Strada.Modules or Strada.MCP checkout.
 
 ## Await points
 
@@ -86,6 +104,8 @@ Not run: anything against a real Strada.Core, Strada.Modules or Strada.MCP check
 | async function | original | port |
 | --- | --- | --- |
 | C# and MCP `extract` | realpath, detectVersion, glob, readFile per file | `ready`, `start(ready(..))`, `ready`, `ready` per file |
+| `detectVersion` | none | a ready value, started |
+| `StradaCoreExtractor.extract` | the C# `extract` | folded: one await fewer |
 | `createExtractor` | `import()` | `yield_now` |
 | `bootSync` | gitFallbackClone, createExtractor, extract | `start`, `start`, `start` |
 | `startWatcher` | `import("chokidar")` | `yield_now` |
