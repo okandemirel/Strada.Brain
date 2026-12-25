@@ -9,6 +9,8 @@ pub mod common;
 pub mod config;
 pub mod core;
 pub mod daemon;
+pub mod dashboard;
+pub mod goals;
 pub mod intelligence;
 pub mod learning;
 pub mod supervisor;
@@ -18,8 +20,6 @@ pub mod utils;
 pub mod vault;
 
 // Generated from the TypeScript declarations for files a later unit ports.
-pub mod daemon_daemon_types;
-pub mod goals_types;
 pub mod learning_types;
 pub mod traits;
 pub mod vault_vault_interface;
