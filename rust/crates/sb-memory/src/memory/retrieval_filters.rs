@@ -326,7 +326,7 @@ pub fn matches_retrieval_filters(
 ) -> bool {
     let now = now.unwrap_or_else(sb_rt::date_now);
     if let Some(wanted) = &filters.chat_id
-        && (entry.chat_id.is_some() || entry.kept.get("chatId").is_some())
+        && entry.chat_id.is_some()
         && !entry.is("chatId", entry.chat_id.as_ref(), wanted)
     {
         return false;

@@ -16,6 +16,7 @@ import { MemoryConsolidationEngine, ownershipKey } from "../../../../src/memory/
 import { UserProfileStore, resolveAutonomousModeWithDefault } from "../../../../src/memory/unified/user-profile-store.js";
 import { TaskExecutionStore } from "../../../../src/memory/unified/task-execution-store.js";
 import { matchesRetrievalFilters } from "../../../../src/memory/retrieval-filters.js";
+import { createHNSWVectorStore } from "../../../../src/rag/hnsw/hnsw-vector-store.js";
 import { HnswWriteMutex } from "../../../../src/memory/unified/hnsw-write-mutex.js";
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
@@ -140,7 +141,11 @@ async function odd(world: any): Promise<unknown> {
   return mask(trace);
 }
 
+const MINUS_ZERO = "minus zero"; // `stringify` writes -0 as 0
 const LONE = ["\ud800", "a\ud801", "\udc00b", "😀"];
+/** Members rows must share to be merged: often taken from the row before. */
+const OWNED = ["tier", "chatId", "userId", "projectId", "embeddingProvenance", "shared"];
+let previous: Record<string, unknown> = {};
 function oddRow(i: number) {
   const value: Record<string, unknown> = {};
   const put = (name: string, plain: () => unknown, odd: unknown[]) => {
@@ -148,28 +153,33 @@ function oddRow(i: number) {
     if (v !== undefined) value[name] = v;
   };
   put("type", () => pick(["note", "project"]), [5, true, ...LONE]);
-  value["content"] = chance(0.9) ? pick(["alpha beta", "gamma", ...LONE]) : undefined;
+  value["content"] = chance(0.85) ? pick(["alpha beta", "gamma", ...LONE]) : pick([undefined, null, 5, true, ["one", "two"], ""]);
   put("tags", () => pick([[], ["a"], ["a", "b"]]), ["abc", ["a", 1], [1], ["\ud800"]]);
   put("importance", () => pick(["low", "high"]), [5, ...LONE]);
   put("archived", () => chance(0.5), ["yes", "", 0, 1]);
   put("tier", () => "ephemeral", [5, "nowhere", ...LONE]);
-  put("accessCount", () => int(4), ["3", true]);
+  put("accessCount", () => int(4), ["3", true, 1e21, MINUS_ZERO]);
   put("lastAccessedAt", () => NOW - 9, ["yesterday"]);
   put("expiresAt", () => pick([undefined, NOW + 5, NOW - 5]), [0, "", "abc", "12", true, "1e99"]);
   put("hnswIndex", () => i, ["7"]);
   put("version", () => 2, ["2.0", true]);
-  put("importanceScore", () => pick([0.25, 0.75]), ["0.9", "x", true, 1e300]);
+  put("importanceScore", () => pick([0.25, 0.75]), ["0.9", "x", true, 1e300, [0.6], [], MINUS_ZERO]);
   put("decayedAt", () => NOW - 4, ["never"]);
   put("persistentOrigin", () => true, [1]);
   put("domain", () => undefined, ["unity", 5, "instinct", ...LONE]);
   put("chatId", () => "c", [5, true, "", "default", { a: 1 }, ...LONE]);
-  put("embeddingProvenance", () => "embedder-a", [5, "histogram", "unknown", "", ...LONE]);
+  put("embeddingProvenance", () => "embedder-a", [5, true, [5], "histogram", "unknown", "", ...LONE]);
   put("userId", () => undefined, [5, "ann", "", ...LONE]);
   put("projectId", () => undefined, [5, "p", "", ...LONE]);
   put("shared", () => undefined, [true, "yes", 1]);
+  if (i > 0 && chance(0.6)) for (const name of OWNED) {
+    if (name in previous) value[name] = previous[name];
+    else delete value[name];
+  }
+  previous = value;
   return {
     id: `o${i}`,
-    value: JSON.stringify(value),
+    value: JSON.stringify(value).replaceAll(`"${MINUS_ZERO}"`, "-0"),
     metadata: chance(0.6) ? "{}" : pick(["null", "[3]", "\"s\"", "7", ...LONE.map((u) => JSON.stringify({ userId: u, projectId: "p" })),
       JSON.stringify({ shared: true, userId: 5 }), JSON.stringify({ consolidation: { depth: "2" } }), JSON.stringify({ consolidation: { depth: [9] } }), JSON.stringify({ consolidation: "x" })]),
     embedding: chance(0.8) ? pick([[1, -1, 0.5, 2], [0.5, 0.5, 0.5, 0.5]]) : pick([null, [], "text", "", 7, 0]),
@@ -185,10 +195,11 @@ const oddFilter = () => ({
   tags: maybe(0.2, () => pick([["a"], ["ab"], ["1"]])), importance: maybe(0.2, () => pick([["low", "medium"], ["\ufffd", "high"]])), includeArchived: maybe(0.4, () => false),
   scope: maybe(0.5, () => ({ chatId: maybe(0.6, text), userId: maybe(0.4, text), projectId: maybe(0.3, text) })),
 });
+const SOURCES = ["null", "7", "\"o1\"", "[\"o1\",5,null]", "[true]", "[\"o0\",\"o1\"]", "{{", "{\"a\":1}"];
 const oddWorld = () => ({
   rows: Array.from({ length: 2 + int(7) }, (_, i) => oddRow(i)),
   filters: Array.from({ length: 12 }, oddFilter),
-  sources: chance(0.75) ? null : pick(["null", "7", "\"o1\"", "[\"o1\",5,null]", "[true]", "[\"o0\",\"o1\"]", "{{", "{\"a\":1}"]),
+  sources: chance(0.5) ? null : pick(SOURCES),
 });
 
 // --- lists of the task store ------------------------------------------------------------------------
@@ -233,6 +244,10 @@ const STEPS: Record<string, (world: any) => Promise<number>> = {
     const ctx = vectorContext(rows, provider, batch);
     await sqlite.loadEntriesWithoutHnsw(ctx);
     return ticks(() => vector.reEmbedHashEntries(ctx, async () => false, async () => {}));
+  },
+  async store({ call }) {
+    const store = await createHNSWVectorStore(join(mkdtempSync(join(tmpdir(), "sb-mem-store-")), "hnsw"), { dimensions: 4 } as any);
+    return ticks(() => call === "search" ? store.search([1, 0, 0, 0], 3) : call === "remove" ? store.remove(["none"]) : store.upsert([]));
   },
   async engine({ rows, call, mutex, fail }) {
     const ctx = openRows(rows);
@@ -296,8 +311,14 @@ async function overlap(world: any): Promise<unknown> {
     has: () => false,
     resetDimensions() {},
     search: async () => [...ctx.entries.keys()].map((id) => ({ id, score: 0.9 })),
-    remove: async (ids: string[]) => said("remove", [...ids]),
-    upsert: async (list: any[]) => said("upsert", list.map((v) => [v.id, v.vector, v.chunk.content, v.addedAt])),
+    remove: async (ids: string[]) => {
+      said("remove", [...ids]);
+      if (world.fail === "remove") throw new Error("no");
+    },
+    upsert: async (list: any[]) => {
+      said("upsert", list.map((v) => [v.id, v.vector, v.chunk.content, v.addedAt]));
+      if (world.fail === "upsert") throw new Error("no");
+    },
   };
   const terms = (name: string) => (list: string[]) => said(name, [...list]);
   const engine = new MemoryConsolidationEngine({
@@ -357,6 +378,7 @@ const CALLS = ["run", "run", "undo", "preview", "rebuild", "reembed"];
 const overlapWorld = () => ({
   rows: [...plainRows(3 + int(3), "embedder-a"), ...plainRows(int(3), "histogram").map((r) => ({ ...r, id: `h${r.id}` }))],
   calls: [pick(CALLS), pick(CALLS)], batch: maybe(0.5, () => "ok"), at: int(16), embed: int(4), summarize: int(4),
+  fail: maybe(0.3, () => pick(["remove", "upsert"])),
   change: pick(["none", "delete", "replace", "version", "content", "refuse", "drop", "finish"]),
 });
 
@@ -366,6 +388,11 @@ const run = async (op: string, name: string, make: any, call: (w: any) => unknow
   await record.caseAsync(name, op, world, async () => call(structuredClone(world)));
 };
 for (let i = 0; i < (process.env.SB_SEED ? 400 : 60); i++) await run("odd", `odd ${i}`, oddWorld(), odd);
+for (const [i, sources] of [null, null, null, ...SOURCES].entries()) {
+  const provenance: any = i < 3 ? [[5], 5, null][i] : "embedder-a";
+  const rows = plainRows(3, provenance);
+  await run("odd", `odd merge ${i}`, { rows, filters: [], sources }, odd);
+}
 for (let i = 0; i < (process.env.SB_SEED ? 400 : 60); i++) await run("overlap", `overlap ${i}`, overlapWorld(), overlap);
 await run("tasks", "tasks", { items: ["plain", ...LONE, "x\udfff\ud83d"] }, tasks);
 const micro = (step: string, world: any) => run("ticks", `ticks ${step} ${JSON.stringify(world).replace(/"rows":\[.*\],?/, `${world.rows?.length} rows `)}`, { step, ...world }, STEPS[step]!);
@@ -375,6 +402,7 @@ await micro("load", {});
 for (const provider of ["ok", "fail", "none"]) await micro("embed", { provider });
 for (const prov of ["embedder-a", "histogram"]) for (const count of [0, 1, 3]) for (const fromDisk of [false, true]) for (const provider of ["ok", "fail"]) await micro("rebuild", { prov, rows: plainRows(count, prov), fromDisk, provider });
 for (const count of [0, 1, 3, 65]) for (const provider of ["ok", "fail"]) for (const batch of [undefined, "ok", "fail"]) await micro("reembed", { rows: plainRows(count, "histogram"), provider, batch });
+for (const call of ["search", "remove", "upsert"]) await micro("store", { call });
 for (const mutex of [false, true]) {
   for (const call of ["find", "preview", "run", "process", "undo"]) await micro("engine", { call, mutex, rows: plainRows(3, "embedder-a") });
   await micro("engine", { call: "process", mutex, fail: true, rows: plainRows(3, "embedder-a") });

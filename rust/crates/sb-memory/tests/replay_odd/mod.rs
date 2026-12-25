@@ -2,6 +2,7 @@
 //! the task store, and the microtasks of every async function.
 
 use super::*;
+use sb_retrieval::rag::hnsw::hnsw_vector_store::create_hnsw_vector_store;
 use sb_rt::{start, yield_now};
 
 pub(super) fn js_texts(v: &Value) -> Vec<JsString> {
@@ -90,7 +91,18 @@ fn open_rows(specs: &[Value], clock: f64) -> AgentDbSqliteContext {
 struct Near {
     entries: SharedEntries,
     trace: Trace,
-    fail: bool,
+    /// The call that is refused.
+    fail: Option<String>,
+}
+
+impl Near {
+    fn answer(&self, call: &str) -> StoreFuture<()> {
+        ready(if self.fail.as_deref() == Some(call) {
+            Err(AppError::new("no"))
+        } else {
+            Ok(())
+        })
+    }
 }
 
 impl MemoryVectorStore for Near {
@@ -111,11 +123,7 @@ impl MemoryVectorStore for Near {
         self.trace
             .borrow_mut()
             .push(arr(vec![s("remove"), strings(&ids)]));
-        ready(if self.fail {
-            Err(AppError::new("no"))
-        } else {
-            Ok(())
-        })
+        self.answer("remove")
     }
     fn upsert(&self, entries: Vec<VectorEntry>) -> StoreFuture<()> {
         let shown = entries
@@ -132,7 +140,7 @@ impl MemoryVectorStore for Near {
         self.trace
             .borrow_mut()
             .push(arr(vec![s("upsert"), arr(shown)]));
-        ready(Ok(()))
+        self.answer("upsert")
     }
     fn can_reset_dimensions(&self) -> bool {
         true
@@ -180,8 +188,8 @@ impl TextIndexContract for Terms {
 #[derive(Default)]
 struct Answers {
     mutex: Option<Rc<HnswWriteMutex>>,
-    /// The store refuses to remove.
-    fail: bool,
+    /// The call the store refuses.
+    fail: Option<String>,
     cost: f64,
     /// The microtasks a summary and an embedding take; the calls are then traced as well.
     paces: Option<(f64, f64)>,
@@ -559,11 +567,11 @@ pub(super) async fn overlap(world: Value, clock: f64) -> Vec<Value> {
         Answers {
             mutex: Some(mutex.clone()),
             cost: 1.0,
+            fail: opt_text(&world, "fail"),
             paces: Some((
                 opt_num(&world, "summarize").unwrap(),
                 opt_num(&world, "embed").unwrap(),
             )),
-            ..Answers::default()
         },
     );
     let handle = sqlite.connection().unwrap();
@@ -579,7 +587,7 @@ pub(super) async fn overlap(world: Value, clock: f64) -> Vec<Value> {
     let store = Near {
         entries: sqlite.entries.clone(),
         trace: trace.clone(),
-        fail: false,
+        fail: opt_text(&world, "fail"),
     };
     let ctx = Rc::new(Ctx {
         sqlite,
@@ -684,7 +692,8 @@ pub(super) async fn ticks(world: Value, clock: f64) -> Value {
     let trace: Trace = Rc::default();
     let step = opt_text(&world, "step").unwrap();
     let call = opt_text(&world, "call").unwrap_or_default();
-    let (rows, fail) = (list(&world, "rows"), flag(&world, "fail"));
+    let rows = list(&world, "rows");
+    let fail = flag(&world, "fail").then(|| "remove".to_owned());
     let refused = opt_text(&world, "provider").as_deref() == Some("fail");
     n(match step.as_str() {
         "profile" => {
@@ -768,6 +777,19 @@ pub(super) async fn ticks(world: Value, clock: f64) -> Value {
                     ReEmbedOptions::default(),
                 ))
                 .await
+            }
+        }
+        "store" => {
+            let dir = sb_replay::TempDir::new().unwrap();
+            let mut config = Object::new();
+            config.insert("dimensions", n(4.0));
+            let path = format!("{}/hnsw", dir.path());
+            let store = create_hnsw_vector_store(&path, &config).await.unwrap();
+            let store: Rc<dyn MemoryVectorStore> = Rc::new(store);
+            match call.as_str() {
+                "search" => count(store.search(&[1.0, 0.0, 0.0, 0.0], 3.0)).await,
+                "remove" => count(store.remove(vec!["none".to_owned()])).await,
+                _ => count(store.upsert(Vec::new())).await,
             }
         }
         "engine" => {

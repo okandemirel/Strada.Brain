@@ -70,7 +70,7 @@ Every `async` function of the originals, in the original's order. A line number 
 ## Proof
 
 - Test counterparts: `rust/fixtures/sb-memory/W5-MEM1/ported-tests.txt` lists all 200 cases of the
-  seven files: 192 ported, 8 left with their reason.
+  seven files: 193 ported, 7 left with their reason.
 - Recorded worlds: `fixtures/sb-memory/W5-MEM1/record.ts` runs scripted worlds on the original
   (consolidation timelines on a pinned clock with every collaborator call, log line, event, table and
   index state in order; re-embed passes; index rebuilds; store operation sequences; `memory.db` files written by
@@ -81,11 +81,11 @@ Every `async` function of the originals, in the original's order. A line number 
 - Checked: `odd.ts` stores rows whose members have another JSON type or a lone surrogate and takes
   them through load, filters, ownership, persist, decay, consolidation and undo; runs two calls at
   once with a change of rows or schema between their microtasks; and counts the microtasks of every
-  async function. `odd.json` (199) equal. It does not count `openAgentDbHnswStore`, whose store
+  async function. `odd.json` (213) equal. It does not count `openAgentDbHnswStore`, whose store
   opens files.
 - Members a typed field cannot hold stay in `base.read_from`; filters, ownership and consolidation
   ask there first.
-- Known differences, all for stored values no writer makes: a filter on `tags` stored as a number or
+- Differences left, all for stored values no writer makes: a filter on `tags` stored as a number or
   an object matches nothing where the original throws; `summarizeWithLLM` gets `""` for a content
   that is no text; an id list in `consolidation_log` that nests an array restores under the
   inner id; the vector entry's `filePath` is well-formed text.
