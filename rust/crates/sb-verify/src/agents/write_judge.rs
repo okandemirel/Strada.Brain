@@ -733,18 +733,19 @@ pub fn against_totals(judged: Judged, ledger: &Ledger) -> Judged {
 }
 
 /// Hashes what the call left behind, for the files whose content is now the task's own, as an
-/// object's entries.
+/// object's entries: in its key order, and `__proto__` is no key of it.
 pub async fn owned_content(judged: Judged) -> Vec<(String, String)> {
-    let mut own: Vec<(String, String)> = Vec::new();
+    let mut own = Object::default();
     for Target { path, file } in judged.owned {
-        if let Some(hash) = start(content_hash(file)).await {
-            match own.iter_mut().find(|(have, _)| *have == path) {
-                Some(entry) => entry.1 = hash,
-                None => own.push((path, hash)),
-            }
+        if let Some(hash) = start(content_hash(file)).await
+            && path != "__proto__"
+        {
+            own.insert(path.as_str(), hash.as_str());
         }
     }
-    own
+    own.iter()
+        .filter_map(|(path, hash)| Some((path.to_string_lossy(), hash.as_str()?.to_string_lossy())))
+        .collect()
 }
 
 // ─── The verdict ──────────────────────────────────────────────────────────────

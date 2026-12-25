@@ -168,7 +168,7 @@ pub(crate) fn scan_unity_file(
                 }
                 if class == "MonoBehaviour" && key == "m_EditorClassIdentifier" {
                     // "Assembly::Namespace.Class" → "Class"; an empty name is dropped.
-                    let last = trim(&rest).rsplit("::").next().unwrap_or("");
+                    let last = trim(&rest).split("::").last().unwrap_or("");
                     let short = last.rsplit('.').next().unwrap_or("");
                     if !short.is_empty() {
                         tally.scripts.add(short);

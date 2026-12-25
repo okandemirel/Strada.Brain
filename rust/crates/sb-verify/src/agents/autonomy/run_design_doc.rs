@@ -3,7 +3,7 @@
 
 use std::future::Future;
 
-use sb_rt::{ambient_of, ambient_scope, with_ambient};
+use sb_rt::{ambient_of, with_ambient};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RunDesignDoc {
@@ -24,12 +24,33 @@ pub fn with_run_design_doc<F: Future>(
     with_ambient(Current(doc), future)
 }
 
-/// `withRunDesignDoc(doc, fn)` of a synchronous `fn`.
-pub fn run_design_doc_scope<R>(doc: Option<RunDesignDoc>, run: impl FnOnce() -> R) -> R {
-    ambient_scope(Current(doc), run)
-}
-
 /// The design document of the run in progress; `None` when it serves no campaign.
 pub fn current_run_design_doc() -> Option<RunDesignDoc> {
     ambient_of::<Current>().and_then(|current| current.0.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_run_and_what_it_starts_have_its_document_and_none_hides_the_outer_one() {
+        let doc = RunDesignDoc {
+            text: Some("A harbour at dusk.".to_owned()),
+            path: None,
+        };
+        let held = doc.clone();
+        let seen = sb_rt::run(async move {
+            let inner = with_run_design_doc(Some(held), async {
+                sb_rt::set_immediate().await;
+                let started = sb_rt::start(async { current_run_design_doc() }).await;
+                let hidden = with_run_design_doc(None, async { current_run_design_doc() }).await;
+                [started, hidden, current_run_design_doc()]
+            })
+            .await;
+            (inner, current_run_design_doc())
+        })
+        .unwrap_or_default();
+        assert_eq!(seen, ([Some(doc.clone()), None, Some(doc)], None));
+    }
 }

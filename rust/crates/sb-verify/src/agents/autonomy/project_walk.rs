@@ -165,7 +165,6 @@ impl TreeSnapshot {
     }
 }
 
-/// `readEntries(dir)`: one `await` of the readdir, and one of the `stat` of each link.
 /// An `fs/promises` call of the asynchronous measurement: the work happens at the call, and the
 /// loop takes a turn before the answer arrives, so timers and other chains are served meanwhile.
 pub(crate) async fn io<T>(done: T) -> T {
@@ -173,6 +172,7 @@ pub(crate) async fn io<T>(done: T) -> T {
     done
 }
 
+/// `readEntries(dir)`: one `await` of the readdir, and one of the `stat` of each link.
 async fn read_entries(dir: &str) -> Option<Vec<TreeEntry>> {
     let dirents = io(read_dir_sorted(dir)).await.ok()?;
     let mut out = Vec::new();

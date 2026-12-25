@@ -80,6 +80,10 @@ fn bytes_of(v: &Value) -> Vec<u8> {
     }
     out
 }
+fn record(properties: Vec<(&str, Value)>) -> Value {
+    let properties = properties.into_iter();
+    Value::Object(properties.map(|(k, v)| (JsString::from(k), v)).collect())
+}
 fn b64(bytes: &[u8]) -> Value {
     const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
@@ -316,9 +320,101 @@ fn options(v: &Value) -> AssessOptions {
     }
 }
 
+/// A scene as the original builds it, in its key order.
+fn scene_json(r: &SceneStructure) -> Value {
+    let head = [
+        ("scene", Value::from(r.scene.as_str())),
+        ("missing", Value::from(r.missing)),
+        ("scaffolding", Value::from(r.scaffolding)),
+        ("renderersInScene", n(r.renderers_in_scene)),
+        ("renderersInPlacedPrefabs", n(r.renderers_in_placed_prefabs)),
+        ("worldRenderersShipped", n(r.world_renderers_shipped)),
+        (
+            "renderersInReferencedPrefabs",
+            n(r.renderers_in_referenced_prefabs),
+        ),
+        ("meshRenderers", n(r.mesh_renderers)),
+        ("spriteRenderers", n(r.sprite_renderers)),
+    ];
+    let resolved = ("resolvedArtRefs", n(r.resolved_art_refs));
+    let video = ("videoClipsBound", strings(&r.video_clips_bound));
+    let refs = [
+        ("projectRefs", n(r.project_refs)),
+        ("builtInRefs", n(r.built_in_refs)),
+        ("builtInIds", strings(&r.built_in_ids)),
+        ("modelsBound", strings(&r.models_bound)),
+    ];
+    let tail = [
+        ("camerasOrthographic", n(r.cameras_orthographic)),
+        ("camerasPerspective", n(r.cameras_perspective)),
+        ("gameObjects", n(r.game_objects)),
+        ("prefabInstances", n(r.prefab_instances)),
+        ("scripts", strings(&r.scripts)),
+        ("audioSources", n(r.audio_sources)),
+        ("audioSourcesBound", n(r.audio_sources_bound)),
+        ("animators", n(r.animators)),
+        ("animatorsBound", n(r.animators_bound)),
+        ("animations", n(r.animations)),
+        ("particleSystems", n(r.particle_systems)),
+    ];
+    let mut properties: Vec<(&str, Value)> = head.into_iter().collect();
+    let [project, built_in, ids, models] = refs;
+    // The literal of a missing scene orders these differently.
+    if r.missing {
+        properties.extend([resolved, video, project, built_in, ids, models]);
+    } else {
+        properties.extend([project, resolved, built_in, ids, models, video]);
+    }
+    properties.extend(tail);
+    record(properties)
+}
+
+/// The report likewise; a `refusal` of `undefined` is left out, as `JSON.stringify` leaves it.
+fn report_json(r: &BuiltAsSpecifiedReport) -> Value {
+    let scenes = |list: &[SceneStructure]| Value::Array(list.iter().map(scene_json).collect());
+    let mut properties = vec![
+        ("scenes", scenes(&r.scenes)),
+        ("shippedScenes", scenes(&r.shipped_scenes)),
+        ("shippedRenderers", n(r.shipped_renderers)),
+        ("shippedWorldRenderers", n(r.shipped_world_renderers)),
+        ("referencedOnlyRenderers", n(r.referenced_only_renderers)),
+        ("shippedProjectRefs", n(r.shipped_project_refs)),
+        ("shippedBuiltInRefs", n(r.shipped_built_in_refs)),
+        ("shippedMeshRenderers", n(r.shipped_mesh_renderers)),
+        ("shippedSpriteRenderers", n(r.shipped_sprite_renderers)),
+        ("shippedAudioSources", n(r.shipped_audio_sources)),
+        ("shippedAudioSourcesBound", n(r.shipped_audio_sources_bound)),
+        ("shippedAnimators", n(r.shipped_animators)),
+        ("shippedAnimatorsBound", n(r.shipped_animators_bound)),
+        ("shippedAnimations", n(r.shipped_animations)),
+        ("shippedParticleSystems", n(r.shipped_particle_systems)),
+        ("reachableAudioClips", n(r.reachable_audio_clips)),
+        ("animatorControllers", n(r.animator_controllers)),
+        ("animationClips", n(r.animation_clips)),
+        ("artInventory", r.art_inventory.to_json()),
+        ("unboundPrefabs", strings(&r.unbound_prefabs)),
+        ("unboundModels", strings(&r.unbound_models)),
+        ("unboundSprites", strings(&r.unbound_sprites)),
+        (
+            "placeholderSpritePaths",
+            strings(&r.placeholder_sprite_paths),
+        ),
+        ("boundPlaceholderSprites", n(r.bound_placeholder_sprites)),
+        ("primitiveScripts", strings(&r.primitive_scripts)),
+        ("primitiveCallSites", n(r.primitive_call_sites)),
+        ("disclosures", strings(&r.disclosures)),
+        ("measured", Value::from(r.measured)),
+        ("incomplete", strings(&r.incomplete)),
+    ];
+    if let Some(refusal) = &r.refusal {
+        properties.push(("refusal", Value::from(refusal.as_str())));
+    }
+    record(properties)
+}
+
 fn full(report: &BuiltAsSpecifiedReport, gdd: Option<&str>) -> Result<Value, sb_js::JsError> {
     Ok(object([
-        ("report", report.to_json()),
+        ("report", report_json(report)),
         (
             "compositions",
             arr(&report.scenes, |scene| {

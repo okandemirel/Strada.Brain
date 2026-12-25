@@ -10,8 +10,8 @@ use sb_replay::TempDir;
 use sb_rt::Owned;
 use sb_security::security::dm_policy::{HistoryKind, history_shell_command};
 use sb_verify::agents::write_judge::{
-    BULK_CHANGED_FILES, Finding, FindingKind, JudgeContext, Judged, Ledger, Operation, TrustKind,
-    TrustSize, VerdictKind, judge_write, rule_on,
+    BULK_CHANGED_FILES, Finding, FindingKind, JudgeContext, Judged, Ledger, Operation, Target,
+    TrustKind, TrustSize, VerdictKind, judge_write, owned_content, rule_on,
 };
 
 fn folder() -> TempDir {
@@ -398,4 +398,26 @@ fn never_covers_what_cannot_be_earned_and_denies_once_a_question_got_no_yes() {
         rule(&judged(DELETE, 1, None), 3, Some("unanswered"), 0),
         VerdictKind::Approve
     );
+}
+
+#[test]
+fn owned_content_lists_paths_as_an_objects_keys() {
+    let root = folder();
+    let root = root.path();
+    let owned = ["b", "10", "2", "__proto__", "a", "b", "gone"]
+        .map(|path| Target {
+            path: path.to_owned(),
+            file: join(&root, path),
+        })
+        .to_vec();
+    for path in ["b", "10", "2", "__proto__", "a"] {
+        put(&root, path, "left by the task\n");
+    }
+    let judged = Judged {
+        owned,
+        ..Judged::default()
+    };
+    let own = sb_rt::run(owned_content(judged)).expect("runtime");
+    let paths: Vec<&str> = own.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(paths, ["2", "10", "b", "a"]);
 }

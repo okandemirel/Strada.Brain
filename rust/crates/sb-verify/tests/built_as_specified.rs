@@ -1405,3 +1405,12 @@ fn refuses_an_idat_that_inflates_far_past_what_the_header_declares() {
     assert!(decode_png_rgba(&bomb).is_none());
     assert!(decode_png_rgba(&png(16, 16, "noise")).is_some());
 }
+
+#[test]
+fn a_script_is_named_by_what_follows_the_last_separator_read_from_the_left() {
+    let root = scene_project(
+        "--- !u!114 &500\nMonoBehaviour:\n  m_EditorClassIdentifier: Asm:::Lamp\n\
+--- !u!114 &501\nMonoBehaviour:\n  m_EditorClassIdentifier: Asm::Yard.Gate\n",
+    );
+    assert_eq!(assess(&root).scenes[0].scripts, [":Lamp", "Gate"]);
+}

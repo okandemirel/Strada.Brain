@@ -39,8 +39,8 @@
 ## Differences of form
 
 - `isChainDispatchTool` is the `Option` a tool's trait gives of `ChainDispatchTool`.
-- `withRunDesignDoc` is `with_run_design_doc` (future) and `run_design_doc_scope` (function) over the
-  `sb_rt` ambient value.
+- `withRunDesignDoc` is `with_run_design_doc` over the `sb_rt` ambient value; it takes a future, as its
+  one caller (`background-executor.ts`) passes an async function.
 - `realTarget` recurses in the original; here a loop climbs and then descends with one await a level.
 - `sb_rt` has no file I/O of its own. In the asynchronous measurement alone, each `fs/promises` call
   does its work at the call and then takes one turn of the loop (`project_walk::io`), so timers and
@@ -83,3 +83,16 @@
   file's bytes reaches a result, never its text.
 - Windows only, not run here: `text::real_path` strips the `\\?\` prefix of `canonicalize`; its test is
   `cfg(windows)`.
+
+## Independent check
+
+Held-out inputs of the checker's own replayed equal after three repairs, each with a test that fails
+without it: a script name after `:::` (`tally.rs`), the key order of `owned_content`
+(`write_judge.rs`), and file times 100 ns apart (`media/png.rs`). The report's `to_json`, which only the
+replay read, moved to `tests/replay.rs`, and `run_design_doc_scope`, which nothing needs, is gone.
+
+## Not done
+
+- Windows: nothing was run there. `write_judge.rs` and `text.rs` use POSIX path rules, and the judge has
+  no file identity outside Unix.
+- macOS: nothing was run there.

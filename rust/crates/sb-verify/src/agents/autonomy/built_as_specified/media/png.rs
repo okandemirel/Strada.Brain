@@ -1,6 +1,7 @@
 //! What a PNG on disk holds: its pixels, or the size of its compressed data.
 
 use std::collections::HashSet;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use flate2::{Decompress, FlushDecompress, Status};
 
@@ -59,13 +60,17 @@ pub(crate) fn newest_first(project_root: &str, rels: &[String]) -> Vec<String> {
 
 /// `statSync(path).mtimeMs`, and 0 where that throws.
 fn modified_ms(path: &str) -> f64 {
-    use std::time::UNIX_EPOCH;
-    let Ok(modified) = std::fs::metadata(path).and_then(|m| m.modified()) else {
-        return 0.0;
-    };
-    match modified.duration_since(UNIX_EPOCH) {
-        Ok(after) => after.as_secs_f64() * 1000.0,
-        Err(before) => -before.duration().as_secs_f64() * 1000.0,
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .map_or(0.0, epoch_ms)
+}
+
+/// Milliseconds since 1970 as Node makes them of a file time's whole seconds and nanoseconds.
+fn epoch_ms(time: SystemTime) -> f64 {
+    let ms = |d: Duration| d.as_secs() as f64 * 1000.0 + f64::from(d.subsec_nanos()) / 1e6;
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => ms(after),
+        Err(before) => -ms(before.duration()),
     }
 }
 
@@ -401,4 +406,16 @@ pub fn classify_png(abs_path: &str) -> PngGrade {
 
 pub fn is_placeholder_grade_png(abs_path: &str) -> bool {
     classify_png(abs_path) == PngGrade::Placeholder
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_times_a_hundred_nanoseconds_apart_keep_their_order() {
+        let at = |nanos| epoch_ms(UNIX_EPOCH + Duration::new(1_700_000_000, nanos));
+        assert!(at(100_000_100) < at(100_000_200));
+        assert!((epoch_ms(UNIX_EPOCH - Duration::from_millis(1500)) + 1500.0).abs() < f64::EPSILON);
+    }
 }

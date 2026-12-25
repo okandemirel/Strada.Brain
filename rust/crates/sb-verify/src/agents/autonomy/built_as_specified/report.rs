@@ -222,70 +222,12 @@ fn count(n: usize) -> Value {
     Value::from(n as f64)
 }
 
-fn texts(items: &[String]) -> Value {
-    Value::Array(items.iter().map(|s| Value::from(s.as_str())).collect())
-}
-
 fn record(properties: Vec<(&str, Value)>) -> Value {
     let mut object = Object::new();
     for (key, value) in properties {
         object.insert(key, value);
     }
     Value::Object(object)
-}
-
-impl SceneStructure {
-    /// The object as the original builds it, in its key order.
-    pub fn to_json(&self) -> Value {
-        let head = [
-            ("scene", Value::from(self.scene.as_str())),
-            ("missing", Value::from(self.missing)),
-            ("scaffolding", Value::from(self.scaffolding)),
-            ("renderersInScene", count(self.renderers_in_scene)),
-            (
-                "renderersInPlacedPrefabs",
-                count(self.renderers_in_placed_prefabs),
-            ),
-            ("worldRenderersShipped", count(self.world_renderers_shipped)),
-            (
-                "renderersInReferencedPrefabs",
-                count(self.renderers_in_referenced_prefabs),
-            ),
-            ("meshRenderers", count(self.mesh_renderers)),
-            ("spriteRenderers", count(self.sprite_renderers)),
-        ];
-        let resolved = ("resolvedArtRefs", count(self.resolved_art_refs));
-        let video = ("videoClipsBound", texts(&self.video_clips_bound));
-        let refs = [
-            ("projectRefs", count(self.project_refs)),
-            ("builtInRefs", count(self.built_in_refs)),
-            ("builtInIds", texts(&self.built_in_ids)),
-            ("modelsBound", texts(&self.models_bound)),
-        ];
-        let tail = [
-            ("camerasOrthographic", count(self.cameras_orthographic)),
-            ("camerasPerspective", count(self.cameras_perspective)),
-            ("gameObjects", count(self.game_objects)),
-            ("prefabInstances", count(self.prefab_instances)),
-            ("scripts", texts(&self.scripts)),
-            ("audioSources", count(self.audio_sources)),
-            ("audioSourcesBound", count(self.audio_sources_bound)),
-            ("animators", count(self.animators)),
-            ("animatorsBound", count(self.animators_bound)),
-            ("animations", count(self.animations)),
-            ("particleSystems", count(self.particle_systems)),
-        ];
-        let mut properties: Vec<(&str, Value)> = head.into_iter().collect();
-        let [project, built_in, ids, models] = refs;
-        // The literal of a missing scene orders these differently.
-        if self.missing {
-            properties.extend([resolved, video, project, built_in, ids, models]);
-        } else {
-            properties.extend([project, resolved, built_in, ids, models, video]);
-        }
-        properties.extend(tail);
-        record(properties)
-    }
 }
 
 impl ArtInventory {
@@ -307,69 +249,6 @@ impl ArtInventory {
             if let Some(n) = value {
                 properties.push((key, count(n)));
             }
-        }
-        record(properties)
-    }
-}
-
-impl BuiltAsSpecifiedReport {
-    /// The object as the original builds it, in its key order; a `refusal` of `undefined` is
-    /// left out, as `JSON.stringify` leaves it.
-    pub fn to_json(&self) -> Value {
-        let scenes = |list: &[SceneStructure]| {
-            Value::Array(list.iter().map(SceneStructure::to_json).collect())
-        };
-        let mut properties = vec![
-            ("scenes", scenes(&self.scenes)),
-            ("shippedScenes", scenes(&self.shipped_scenes)),
-            ("shippedRenderers", count(self.shipped_renderers)),
-            ("shippedWorldRenderers", count(self.shipped_world_renderers)),
-            (
-                "referencedOnlyRenderers",
-                count(self.referenced_only_renderers),
-            ),
-            ("shippedProjectRefs", count(self.shipped_project_refs)),
-            ("shippedBuiltInRefs", count(self.shipped_built_in_refs)),
-            ("shippedMeshRenderers", count(self.shipped_mesh_renderers)),
-            (
-                "shippedSpriteRenderers",
-                count(self.shipped_sprite_renderers),
-            ),
-            ("shippedAudioSources", count(self.shipped_audio_sources)),
-            (
-                "shippedAudioSourcesBound",
-                count(self.shipped_audio_sources_bound),
-            ),
-            ("shippedAnimators", count(self.shipped_animators)),
-            ("shippedAnimatorsBound", count(self.shipped_animators_bound)),
-            ("shippedAnimations", count(self.shipped_animations)),
-            (
-                "shippedParticleSystems",
-                count(self.shipped_particle_systems),
-            ),
-            ("reachableAudioClips", count(self.reachable_audio_clips)),
-            ("animatorControllers", count(self.animator_controllers)),
-            ("animationClips", count(self.animation_clips)),
-            ("artInventory", self.art_inventory.to_json()),
-            ("unboundPrefabs", texts(&self.unbound_prefabs)),
-            ("unboundModels", texts(&self.unbound_models)),
-            ("unboundSprites", texts(&self.unbound_sprites)),
-            (
-                "placeholderSpritePaths",
-                texts(&self.placeholder_sprite_paths),
-            ),
-            (
-                "boundPlaceholderSprites",
-                count(self.bound_placeholder_sprites),
-            ),
-            ("primitiveScripts", texts(&self.primitive_scripts)),
-            ("primitiveCallSites", count(self.primitive_call_sites)),
-            ("disclosures", texts(&self.disclosures)),
-            ("measured", Value::from(self.measured)),
-            ("incomplete", texts(&self.incomplete)),
-        ];
-        if let Some(refusal) = &self.refusal {
-            properties.push(("refusal", Value::from(refusal.as_str())));
         }
         record(properties)
     }
