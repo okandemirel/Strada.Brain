@@ -78,6 +78,12 @@ impl From<&str> for JsString {
     }
 }
 
+impl From<&JsString> for JsString {
+    fn from(s: &JsString) -> Self {
+        s.clone()
+    }
+}
+
 impl From<String> for JsString {
     fn from(s: String) -> Self {
         Self::from(s.as_str())
