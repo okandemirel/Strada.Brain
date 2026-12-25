@@ -229,3 +229,23 @@ fn document_frequency_for_constructor_survives_serialize_deserialize_as_a_number
     let tfidf = restored.compute_tfidf(&terms(&["constructor", "player"]));
     assert!(at(&tfidf, "constructor").is_finite() && at(&tfidf, "player").is_finite());
 }
+
+/// The weights the original gives, to the last bit: other logarithms round these two otherwise.
+#[test]
+fn weighs_a_term_to_the_last_bit() {
+    let mut index = TextIndex::new();
+    for i in 0..13 {
+        index.add_document(&terms(&[if i < 10 { "common" } else { "other" }]));
+    }
+    for (term, bits) in [
+        ("absent", 0x400d_1cca_16d7_bba7_u64),
+        ("common", 0x3ff3_dbcc_beb1_08b7),
+    ] {
+        for weights in [
+            index.compute_tfidf(&terms(&[term])),
+            index.compute_tfidf_by_length(&terms(&[term])),
+        ] {
+            assert_eq!(at(&weights, term).to_bits(), bits, "{term}");
+        }
+    }
+}
