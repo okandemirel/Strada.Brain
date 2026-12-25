@@ -89,6 +89,8 @@ Every `async` function of the originals, in the original's order. A line number 
   an object matches nothing where the original throws; `summarizeWithLLM` gets `""` for a content
   that is no text; an id list in `consolidation_log` that nests an array restores under the
   inner id; the vector entry's `filePath` is well-formed text.
+- Seen by reading only, not run: a `created_at` that is no number, a NULL profile `language`, and
+  ids that are no text in the histogram-merge listing may come out differently.
 - Not replayed: a re-embed pause above zero (the recording's clock does not move, the replay's
   does; `tests/agentdb_vector_test.rs` covers the pause).
 
