@@ -224,6 +224,15 @@ struct State {
     messages_today: f64,
 }
 
+/// `Math.max` of a counter and a finite amount: a counter that is NaN stays NaN.
+fn math_max(counted: f64, seeded: f64) -> f64 {
+    if counted.is_nan() || counted > seeded {
+        counted
+    } else {
+        seeded
+    }
+}
+
 const DAY_MS: f64 = 86_400_000.0;
 
 fn start_of_day_utc(now: f64) -> f64 {
@@ -389,10 +398,10 @@ impl RateLimiter {
         };
         let mut state = self.state.borrow_mut();
         if daily.is_finite() && daily > 0.0 {
-            state.daily_cost = state.daily_cost.max(daily);
+            state.daily_cost = math_max(state.daily_cost, daily);
         }
         if monthly.is_finite() && monthly > 0.0 {
-            state.monthly_cost = state.monthly_cost.max(monthly);
+            state.monthly_cost = math_max(state.monthly_cost, monthly);
         }
         Ok(())
     }

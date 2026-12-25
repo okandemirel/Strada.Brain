@@ -1207,7 +1207,6 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-values",
- "serde_json",
  "thiserror",
  "url",
 ]
