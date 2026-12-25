@@ -6,7 +6,8 @@ use sb_contracts::AppError;
 use sb_contracts::intelligence::strada_analyzer::StradaProjectAnalysis;
 use sb_contracts::memory::memory_interface::MemoryResult;
 use sb_js::json::{self, Object, Value};
-use sb_rt::common::atomic_file::{AtomicWriteOptions, write_file_atomic};
+use sb_rt::common::atomic_file::{AtomicFileError, AtomicWriteOptions, write_file_atomic};
+use sb_rt::start;
 
 use super::FileMemoryManager;
 use super::flush::iso;
@@ -14,6 +15,14 @@ use crate::memory::js_values::date_time;
 use crate::memory::node_files;
 use crate::memory::unified::agentdb_memory::analysis_json::{analysis_from_value, analysis_value};
 use crate::memory::unified::memory_store::js_thrown;
+
+/// The failure of an atomic write as the caller gets it.
+pub(super) fn write_error(error: AtomicFileError) -> AppError {
+    AppError {
+        code: error.code().map(str::to_owned),
+        ..AppError::new(error.to_string())
+    }
+}
 
 const DEFAULT_ANALYSIS_MAX_AGE_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 
@@ -76,16 +85,13 @@ impl FileMemoryManager {
         persisted.insert("analysis", Value::Object(stored));
         let text = json::stringify_pretty(&Value::Object(persisted), "  ").map_err(js_thrown)?;
 
-        write_file_atomic(
-            &node_files::join(&self.0.db_path, "analysis.json"),
-            text.as_bytes(),
-            AtomicWriteOptions::default(),
-        )
-        .await
-        .map_err(|e| AppError {
-            code: e.code().map(str::to_owned),
-            ..AppError::new(e.to_string())
+        let path = node_files::join(&self.0.db_path, "analysis.json");
+        start(async move {
+            write_file_atomic(&path, text.as_bytes(), AtomicWriteOptions::default())
+                .await
+                .map_err(write_error)
         })
+        .await
     }
 
     pub(super) fn cached(

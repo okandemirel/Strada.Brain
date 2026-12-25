@@ -8,6 +8,7 @@ use sb_rt::common::atomic_file::{AtomicWriteOptions, write_file_atomic};
 use sb_rt::{Task, set_timeout, start, yield_now};
 
 use super::FileMemoryManager;
+use super::analysis_cache::write_error;
 use super::entry::get;
 use crate::memory::node_files;
 use crate::memory::unified::agentdb_sqlite::{numeric, truthy};
@@ -155,12 +156,14 @@ impl FileMemoryManager {
         // again.
         self.0.dirty.set(false);
         let written = match text.map_err(js_thrown) {
-            Ok(text) => write_file_atomic(&path, text.as_bytes(), AtomicWriteOptions::default())
+            Ok(text) => {
+                start(async move {
+                    write_file_atomic(&path, text.as_bytes(), AtomicWriteOptions::default())
+                        .await
+                        .map_err(write_error)
+                })
                 .await
-                .map_err(|e| AppError {
-                    code: e.code().map(str::to_owned),
-                    ..AppError::new(e.to_string())
-                }),
+            }
             Err(error) => Err(error),
         };
         if let Err(error) = written {

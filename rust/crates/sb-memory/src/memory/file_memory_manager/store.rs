@@ -11,7 +11,7 @@ use sb_js::json::{self, Object, Value};
 use sb_log::log;
 use sb_log::secret_patterns::sanitize_secrets;
 use sb_rt::common::atomic_file::move_aside_corrupt_file;
-use sb_rt::start;
+use sb_rt::{start, yield_now};
 
 use super::FileMemoryManager;
 use super::entry::{content_of, id_of, loaded};
@@ -81,15 +81,24 @@ impl FileMemoryManager {
             },
         };
         let this = self.clone();
-        start(async move { this.quarantine(path, cause).await }).await?;
+        let quarantined = start(async move { this.quarantine(path, cause).await });
+        // Returned from an `async` function: its promise is taken over.
+        yield_now().await;
+        quarantined.await?;
         Ok(None)
     }
 
     async fn quarantine(&self, path: String, cause: String) -> Result<(), AppError> {
-        let aside = move_aside_corrupt_file(&path).await.map_err(|e| AppError {
-            name: "RangeError".to_owned(),
-            ..AppError::new(e.to_string())
-        })?;
+        let target = path.clone();
+        let moved = start(async move {
+            move_aside_corrupt_file(&target)
+                .await
+                .map_err(|e| AppError {
+                    name: "RangeError".to_owned(),
+                    ..AppError::new(e.to_string())
+                })
+        });
+        let aside = moved.await?;
         let (name, what) = match aside {
             Some(aside) => ("preservedAs", aside),
             None => {

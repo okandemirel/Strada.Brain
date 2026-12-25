@@ -1,5 +1,6 @@
 //! `memory/unified/agentdb-adapter.ts`: the AgentDB memory seen as the orchestrator's memory
-//! manager.
+//! manager. It is the backend the bootstrap wires; the file store serves only when this one
+//! fails to start.
 //!
 //! The members of [`IMemoryManager`] that nothing calls are not ported; they panic (see the
 //! port record). The original has no `getDecayStats`, so the trait's `None` stands.

@@ -209,8 +209,10 @@ fn names(text: &str) -> String {
             out.push_str("corrupt-<at>");
             rest = after.trim_start_matches(|c: char| c.is_ascii_digit() || "TZ.-".contains(c));
         } else if let Some(after) = rest.strip_prefix("backup/")
-            && after.len() >= 13
-            && after.bytes().take(13).all(|b| b.is_ascii_digit())
+            && after
+                .as_bytes()
+                .get(..13)
+                .is_some_and(|d| d.iter().all(u8::is_ascii_digit))
         {
             out.push_str("backup/<at>");
             rest = &after[13..];

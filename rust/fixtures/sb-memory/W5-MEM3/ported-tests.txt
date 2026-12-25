@@ -1,0 +1,113 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row that says `left` names why there is none.
+
+# src/memory/file-memory-manager.test.ts
+creates db directory on initialize	file_memory_manager_test::creates_the_db_directory_on_initialize
+starts with empty state	file_memory_manager_test::starts_with_empty_state
+persists and restores entries across restarts	file_memory_manager_test::persists_and_restores_entries_across_restarts	(a note stands in memory.json)
+stores and retrieves conversation entries	file_memory_manager_test::stores_and_retrieves_conversation_entries	(re-pointed: getChatHistory is left out, retrieve in chat mode)
+limits chat history results	file_memory_manager_test::limits_chat_results	(re-pointed: getChatHistory is left out, retrieve in chat mode)
+stores notes with tags	file_memory_manager_test::stores_entries_with_tags	(re-pointed: storeNote is left out, a tagged conversation)
+finds relevant entries by query	file_memory_manager_test::finds_relevant_entries_by_query
+filters by type	file_memory_manager_test::filters_by_type	(a note stands in memory.json)
+filters by chatId	file_memory_manager_test::filters_by_chat_id
+respects limit	file_memory_manager_test::respects_limit
+returns empty for unrelated query	file_memory_manager_test::returns_empty_for_an_unrelated_query
+returns empty for empty query	file_memory_manager_test::returns_empty_for_an_empty_query
+invalidates cached entry vectors when the corpus grows	file_memory_manager_test::invalidates_cached_entry_vectors_when_the_corpus_grows
+invalidates cached entry vectors when an entry is deleted	file_memory_manager_test::invalidates_cached_entry_vectors_when_an_entry_is_removed
+returns identical results on repeated queries without corpus change	file_memory_manager_test::returns_identical_results_on_repeated_queries_without_corpus_change	(re-pointed: deleteEntry is left out, eviction removes the document)
+caches and retrieves analysis	file_memory_manager_test::caches_and_retrieves_analysis
+returns none for different project path	file_memory_manager_test::returns_none_for_a_different_project_path
+returns none when cache is expired	file_memory_manager_test::returns_none_when_the_cache_is_expired
+persists analysis cache to disk	file_memory_manager_test::persists_the_analysis_cache_to_disk
+restores analysis cache across restarts	file_memory_manager_test::restores_the_analysis_cache_across_restarts
+evicts oldest entries when exceeding capacity	file_memory_manager_test::evicts_the_oldest_entries_when_exceeding_capacity
+keeps a high-importance entry over older low-importance ones	file_memory_manager_test::keeps_a_high_importance_entry_over_older_low_importance_ones
+evicts an archived entry before a live one (even if the live one is older)	file_memory_manager_test::evicts_an_archived_entry_before_a_live_one	(the archived entry stands in memory.json)
+retrieve is consistent across calls and reflects newly stored content (no stale cache)	file_memory_manager_test::retrieve_is_consistent_and_reflects_newly_stored_content
+a note stored with { chatId: 'A' } is recalled in A's scope, not in B's, and survives a reload	file_memory_manager_test::a_note_of_one_chat_is_recalled_in_its_scope_only_and_survives_a_reload	(the notes stand in memory.json)
+a note stored shared: true is recalled by every chat, and the flag survives a reload	file_memory_manager_test::a_shared_note_is_recalled_by_every_chat_and_the_flag_survives_a_reload	(the note stands in memory.json)
+a conversation stored with a userId is recalled by that person from another chat, by no one else, and survives a reload	file_memory_manager_test::a_conversation_with_a_user_is_recalled_by_that_person_from_another_chat_only
+moves an unparseable memory.json aside instead of overwriting it on the next save	file_memory_manager_test::moves_an_unparseable_memory_json_aside
+moves a memory.json of an unknown format aside too	file_memory_manager_test::moves_a_memory_json_of_an_unknown_format_aside_too
+serializes overlapping saves and leaves no temp files behind	file_memory_manager_test::serializes_overlapping_saves_and_leaves_no_temp_files_behind
+
+# src/memory/unified/agentdb-adapter.persist.test.ts
+resolveError persists the resolution (redacted) across a restart	left: storeError and resolveError are left out (W5-03)
+updateEntry and archiveOldEntries persist their changes	left: storeNote, updateEntry and archiveOldEntries are left out (W5-03)
+storeNote, storeConversation and cacheAnalysis never hand a raw secret to the embedding provider	agentdb_adapter_test::the_store_wrappers_embed_redacted_text	(storeConversation and cacheAnalysis; storeNote is left out)
+
+# src/memory/unified/agentdb-adapter.test.ts
+delegates to agentdb.initialize() and returns its Result	agentdb_adapter_test::initialize_delegates_and_returns_the_result
+delegates to agentdb.shutdown() and returns its Result	agentdb_adapter_test::shutdown_delegates_and_returns_the_result
+routes text-mode query to agentdb.retrieveSemantic() instead of agentdb.retrieve()	agentdb_adapter_test::routes_a_text_query_to_retrieve_semantic
+routes semantic-mode query to agentdb.retrieveSemantic()	agentdb_adapter_test::routes_a_semantic_query_to_retrieve_semantic
+routes hybrid-mode query to agentdb.retrieveHybrid()	agentdb_adapter_test::routes_a_hybrid_query_to_retrieve_hybrid
+forwards a type filter on a text query and drops other types on the hybrid path	agentdb_adapter_test::forwards_a_type_filter_and_drops_other_types_on_the_hybrid_path
+falls back to agentdb.retrieve() when query is empty	agentdb_adapter_test::falls_back_to_retrieve_when_the_query_is_empty
+returns recent chat entries for chat mode without a query	agentdb_adapter_test::returns_recent_chat_entries_for_chat_mode_without_a_query
+keeps existing TF-IDF behavior for type mode	agentdb_adapter_test::keeps_the_tfidf_path_for_type_mode
+returns err() when agentdb.retrieveSemantic throws	agentdb_adapter_test::returns_err_when_retrieve_semantic_throws
+returns err() when chat-mode history lookup fails	agentdb_adapter_test::returns_err_when_the_chat_history_lookup_fails
+delegates to agentdb.retrieveSemantic() and returns results wrapped in ok()	agentdb_adapter_test::semantic_results_come_back_wrapped_in_ok	(re-pointed: retrieveSemantic is left out, retrieve in semantic mode)
+returns err() when agentdb.retrieveSemantic() throws	agentdb_adapter_test::a_semantic_search_that_throws_is_err	(re-pointed: retrieve in semantic mode)
+returns ok(some(analysis)) when agentdb returns analysis	agentdb_adapter_test::returns_the_analysis_the_memory_has
+returns ok(none()) when agentdb returns null	agentdb_adapter_test::returns_none_when_the_memory_has_no_analysis
+passes maxAgeMs to agentdb	agentdb_adapter_test::passes_the_max_age_on
+stores conversation metadata through agentdb.storeEntry() and wraps entry.id in ok()	agentdb_adapter_test::stores_conversation_metadata_through_store_entry
+handles missing options	agentdb_adapter_test::handles_missing_options
+returns err() when storeEntry throws	agentdb_adapter_test::returns_err_when_store_entry_throws
+delegates to agentdb.cacheAnalysis and wraps in ok()	agentdb_adapter_test::delegates_cache_analysis
+ignores options.ttl parameter	agentdb_adapter_test::ignores_the_ttl_option
+returns agentdb.getStats() directly (UnifiedMemoryStats extends MemoryStats)	agentdb_adapter_test::get_stats_returns_the_memorys_statistics
+synthesizes MemoryHealth from agentdb.getStats() and agentdb.getIndexHealth()	agentdb_adapter_test::synthesizes_health_from_statistics_and_index_health
+reports unhealthy when index has issues	agentdb_adapter_test::reports_unhealthy_when_the_index_has_issues
+reports capacity warning when near limits	agentdb_adapter_test::reports_a_capacity_warning_near_the_limit
+collects conversation entries across tiers and maps them to ConversationMemoryEntry	agentdb_adapter_test::collects_conversation_entries_across_the_tiers	(re-pointed: getChatHistory is left out, retrieveFromChat without a query)
+filters out non-conversation entries	agentdb_adapter_test::filters_out_entries_that_are_no_conversations	(re-pointed: getChatHistory is left out, retrieveFromChat without a query)
+returns empty array when no entries exist	agentdb_adapter_test::an_empty_chat_has_no_entries	(re-pointed: getChatHistory is left out, retrieveFromChat without a query)
+returns err() when tier retrieval throws	agentdb_adapter_test::returns_err_when_the_tier_retrieval_throws	(re-pointed: getChatHistory is left out, retrieveFromChat without a query)
+stores note metadata through agentdb.storeEntry() and returns entry.id wrapped in ok()	left: storeNote is left out (W5-03)
+passes undefined tags when options is omitted	left: storeNote is left out (W5-03)
+returns err() when storeEntry throws	left: storeNote is left out (W5-03); storeConversation's own case above covers a storeEntry that throws
+wraps non-Error throws in Error	left: storeNote is left out, and a thrown non-Error has no counterpart: errors are typed
+delegates to agentdb.retrieve() with chat mode and filters conversation entries	agentdb_adapter_test::retrieve_from_chat_asks_in_chat_mode_and_keeps_conversations
+returns most recent chat entries when no query option is provided	agentdb_adapter_test::returns_the_most_recent_chat_entries_without_a_query
+returns err() when retrieve throws	agentdb_adapter_test::returns_err_when_retrieve_throws
+storeError persists structured error metadata via storeEntry	left: storeError is left out (W5-03)
+resolveError marks persisted error entries as resolved	left: resolveError is left out (W5-03)
+retrievePaginated slices processed retrieval results	left: retrievePaginated is left out (W5-03)
+archives old entries and persists the archive flag	left: archiveOldEntries is left out (W5-03)
+archiveOldEntries commits in a single transaction and archives only matching entries	left: archiveOldEntries is left out (W5-03)
+deleteEntry delegates to agentdb.delete()	left: deleteEntry is left out (W5-03)
+invalidateAnalysis clears matching cached analysis state	left: invalidateAnalysis is left out (W5-03)
+compact delegates to agentdb.compact()	left: compact is left out (W5-03)
+passes chatId / userId / projectId / shared through to storeEntry	agentdb_adapter_test::passes_the_owner_through_to_store_entry	(re-pointed: storeNote is left out, the owner storeConversation hands on)
+writes no ownership keys when none is given (unknown ownership, not shared)	agentdb_adapter_test::writes_no_owner_when_none_is_given	(re-pointed: storeNote is left out, the owner storeConversation hands on)
+accepts type 'project' and preserves projectId	left: import is left out (W5-03)
+export → import round-trips a project entry with its projectId	left: export and import are left out (W5-03)
+still drops an entry of unknown type	left: import is left out (W5-03)
+
+# src/memory/unified/migration.test.ts
+should detect when migration is needed	migration_test::detects_when_migration_is_needed
+should detect when migration is not needed	migration_test::detects_when_migration_is_not_needed
+should provide migration preview	migration_test::provides_a_migration_preview
+should migrate entries successfully	migration_test::migrates_entries_successfully
+should respect dry run mode	left: dryRun is an option nothing sets (W5-17b)
+should assign tiers based on age	migration_test::assigns_tiers_based_on_age
+should create backup before migration	migration_test::creates_a_backup
+never puts a migrated entry on the Ephemeral TTL	migration_test::never_puts_a_migrated_entry_on_the_ephemeral_ttl
+carries archived, importance, createdAt and ownership over	migration_test::carries_archived_importance_time_and_ownership_over
+imports what the file store wrote after a clean migration, and only that	migration_test::imports_what_the_file_store_wrote_after_a_clean_migration_and_only_that
+reads a marker written before ids were recorded as covering what existed then	migration_test::reads_a_marker_without_ids_as_covering_what_existed_then
+should skip if no legacy memory exists	migration_test::skips_when_no_legacy_memory_exists
+should run migration when legacy memory exists	migration_test::runs_migration_when_legacy_memory_exists
+should provide fallback search	left: BackwardCompatibleMemory is left out (W5-17)
+should write migration-complete marker file after successful migration	migration_test::writes_a_marker_file_after_a_successful_migration
+should return false from isMigrationNeeded when marker exists	migration_test::needs_no_migration_when_the_marker_exists
+should not duplicate entries when migration is run twice (idempotency via runAutomaticMigration)	migration_test::does_not_duplicate_entries_when_run_twice
+should validate that entriesMigrated + entriesFailed equals source entryCount	migration_test::counts_every_source_entry_as_migrated_or_failed
+should log each failed entry with its ID and error message	migration_test::logs_each_failed_entry_with_its_id
+should cap migration at maxEntries when source exceeds capacity	migration_test::caps_migration_at_max_entries
+counts an err Result as failed, writes no marker, and the retry imports only what failed	migration_test::counts_an_err_result_as_failed_and_retries_only_what_failed
