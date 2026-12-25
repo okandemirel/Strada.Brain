@@ -169,9 +169,16 @@ impl IAIProvider for FallbackChainProvider {
     fn health_check(&self) -> Option<LocalFuture<'_, Result<bool, AppError>>> {
         Some(Box::pin(async move {
             for provider in &self.0.providers {
-                let Some(check) = provider.health_check() else {
+                if provider.health_check().is_none() {
                     return Ok(true);
-                };
+                }
+                let asked = provider.clone();
+                let check = start(async move {
+                    match asked.health_check() {
+                        Some(check) => check.await,
+                        None => Ok(true),
+                    }
+                });
                 // A member that fails to answer: try the next.
                 if let Ok(true) = check.await {
                     return Ok(true);
@@ -184,9 +191,16 @@ impl IAIProvider for FallbackChainProvider {
     fn list_models(&self) -> Option<LocalFuture<'_, Result<Vec<String>, AppError>>> {
         Some(Box::pin(async move {
             for provider in &self.0.providers {
-                let Some(listing) = provider.list_models() else {
+                if provider.list_models().is_none() {
                     continue;
-                };
+                }
+                let asked = provider.clone();
+                let listing = start(async move {
+                    match asked.list_models() {
+                        Some(listing) => listing.await,
+                        None => Ok(Vec::new()),
+                    }
+                });
                 if let Ok(models) = listing.await
                     && !models.is_empty()
                 {

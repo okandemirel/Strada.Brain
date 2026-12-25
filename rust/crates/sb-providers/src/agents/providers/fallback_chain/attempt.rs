@@ -139,11 +139,17 @@ impl Call {
             }),
         };
         // `attempt.catch(..)`
+        // A rejection passes through the handler's own rejected promise: two more turns.
         start(async move {
-            attempt.await.map_err(|error| AttemptError {
-                error,
-                mid_stream: emitted.get(),
-            })
+            match attempt.await {
+                Ok(response) => Ok(response),
+                Err(error) => {
+                    let mid_stream = emitted.get();
+                    yield_now().await;
+                    yield_now().await;
+                    Err(AttemptError { error, mid_stream })
+                }
+            }
         })
     }
 }

@@ -527,17 +527,18 @@ impl Inner {
             }
         }
 
-        let said = sanitized(&message)?;
-        let failure = |key: &'static str| {
-            let mut line = meta(&[(key, &name)]);
-            line.insert("error", said.clone());
-            line
+        // Sanitized at each site that says it, as the original calls it.
+        let failure = || -> Result<Meta, AppError> {
+            let mut line = meta(&[("provider", &name)]);
+            line.insert("error", sanitized(&message)?);
+            Ok(line)
         };
+        let shown = || Ok::<_, AppError>(sanitized(&message)?.to_string_lossy());
         // A stream that delivered output does not fail over.
         if mid_stream {
             let _ = logger.error(
                 format!("Mid-stream failure after partial output ({label}), not trying fallbacks"),
-                Some(failure("provider")),
+                Some(failure()?),
             );
             return Err(error);
         }
@@ -545,7 +546,7 @@ impl Inner {
         if is_credential_rejection(&error)? {
             let _ = logger.error(
                 format!("Provider credential rejected; benched for this session ({label})"),
-                Some(failure("provider")),
+                Some(failure()?),
             );
             return Ok(());
         }
@@ -553,7 +554,7 @@ impl Inner {
         if is_non_retryable_request_error(&error)? {
             let _ = logger.error(
                 format!("Non-retryable provider error ({label}), not trying fallbacks"),
-                Some(failure("provider")),
+                Some(failure()?),
             );
             return Err(run.with_lost(error));
         }
@@ -570,21 +571,21 @@ impl Inner {
             return Err(run.with_lost(error));
         }
 
-        let shown = said.to_string_lossy();
         if quota_hard_stop {
             let Some(next) = next else {
-                let mut line = failure("provider");
+                let mut line = failure()?;
                 line.insert("totalProviders", self.providers.len() as f64);
                 let _ = logger.error(
                     format!("Provider usage quota exhausted, no available provider ({label})"),
                     Some(line),
                 );
                 return Err(AppError::new(format!(
-                    "Provider \"{name}\": {shown} — no available provider"
+                    "Provider \"{name}\": {} — no available provider",
+                    shown()?
                 )));
             };
             let mut line = meta(&[("failedProvider", &name), ("nextProvider", next)]);
-            line.insert("error", said.clone());
+            line.insert("error", sanitized(&message)?);
             let _ = logger.warn(
                 format!("Provider usage quota exhausted, failing over ({label})"),
                 Some(line),
@@ -603,7 +604,7 @@ impl Inner {
                         ""
                     }
                 );
-                let mut line = failure("provider");
+                let mut line = failure()?;
                 line.insert("hint", hint.as_str());
                 line.insert("thinkingDisabled", disabled);
                 let _ = logger.error(
@@ -611,14 +612,16 @@ impl Inner {
                     Some(line),
                 );
                 return Err(AppError::new(format!(
-                    "Provider \"{name}\" timed out during reasoning with no fallback available. {hint} Original error: {shown}"
+                    "Provider \"{name}\" timed out during reasoning with no fallback available. {hint} Original error: {}",
+                    shown()?
                 )));
             }
-            let mut line = failure("provider");
+            let mut line = failure()?;
             line.insert("totalProviders", self.providers.len() as f64);
             let _ = logger.error(format!("All providers failed ({label})"), Some(line));
             return Err(run.with_lost(AppError::new(format!(
-                "All providers failed. Last error: {shown}"
+                "All providers failed. Last error: {}",
+                shown()?
             ))));
         };
 
