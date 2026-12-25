@@ -105,7 +105,8 @@ of a lower crate changed. New dependency of this crate: `notify`.
 
 ## Not covered
 
-- macOS: nothing here was built or run there.
+- macOS with FSEvents delivering normally: the original's native events were not measured in
+  that state.
 - The repair for a directory whose watch is refused (`EACCES`) has no permanent test: it needs a
   process without root's file rights. It was checked once by hand.
 
@@ -156,5 +157,23 @@ because it uses the real file system where the original mocks it.
 - `cargo test --workspace` (Node 26.15.0 on PATH; fake `claude`, `codex`, `gh`, `npm` first, the
   `npm` one answering only `--version`): 3771 passed, 0 failed, 4 ignored.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+## macOS
+
+- Events: `watcher/kqueue.rs` holds one `kqueue` watch per tracked directory and file, as
+  `fs.watch` does, and replaces `notify`'s FSEvents watcher there. It raises the process's
+  descriptor limit, as Node does (checked by hand: 5000 files from a soft limit of 256). The
+  first difference in the list above, about writes that give no event under the watched name,
+  holds on Linux only.
+- A notice of a watched file looks at that file alone. A name whose letter case changed reports
+  `change` under the old name too.
+- `a_touched_file_that_became_unreadable_changes_and_goes` has its own macOS expectation: the
+  file stays tracked. The last three cases of `vault_watcher_test.rs` run on macOS only.
+- Measured with Node 26.15.0 and `chokidar` 5.0.0 on a loaded machine whose FSEvents delivered
+  notices of a folder seconds late or not at all. What the original does on a file's own events
+  was measured there; what depends on a folder's notice is expected from the tests and from the
+  original's polling.
+- Gates on macOS: `cargo fmt --all --check`, `cargo clippy -p sb-retrieval --all-targets
+  -- -D warnings` and `cargo test -p sb-retrieval` are clean.
 
 - End: Fri Dec 25 12:18:40 UTC 2026
