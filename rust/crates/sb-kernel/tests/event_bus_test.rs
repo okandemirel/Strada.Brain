@@ -145,11 +145,7 @@ fn the_bus_owns_the_envelope() {
     bus.emit(heartbeat());
     let log = bus.log();
     assert_eq!(
-        (
-            log[0].base.seq,
-            log[0].base.ts,
-            log[0].base.run_id.as_str()
-        ),
+        (log[0].base.seq, log[0].base.ts, log[0].base.run_id.as_str()),
         (1.0, 42.0, "run-x")
     );
 }
@@ -254,14 +250,7 @@ fn guarded_sleep_emits_the_heartbeat_before_the_timer_fires() {
 fn guarded_sleep_of_0_ms_still_emits_the_heartbeat() {
     run(async {
         let (clock, bus) = plain_bus();
-        guarded_sleep(
-            bus.clone(),
-            Rc::new(clock),
-            0.0,
-            model_keepalive(),
-            None,
-        )
-        .await;
+        guarded_sleep(bus.clone(), Rc::new(clock), 0.0, model_keepalive(), None).await;
         assert_eq!(bus.log().len(), 1);
         assert_eq!(bus.log()[0].body.event_type(), "heartbeat");
     });

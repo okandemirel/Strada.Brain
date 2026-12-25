@@ -36,11 +36,7 @@ fn near(actual: f64, expected: f64, digits: i32) {
 fn a_million_cache_read_tokens_cost_a_tenth_of_a_million_plain_ones() {
     let rates = resolve_cost_rates("claude", None);
     assert!(rates.input > 0.0);
-    let plain = cost(
-        &usage(1_000_000.0, 0.0, None),
-        "claude",
-        "claude-sonnet-5",
-    );
+    let plain = cost(&usage(1_000_000.0, 0.0, None), "claude", "claude-sonnet-5");
     let cached = cost(
         &usage(1_000_000.0, 0.0, Some(1_000_000.0)),
         "claude",
