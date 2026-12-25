@@ -45,13 +45,22 @@ The generated `goals_types` and `daemon_daemon_types` are gone; `traits.rs`, `ta
 - Text of a model, a tool or a user is `sb_js::JsString`, plan ids and chain step ids included.
 - `GoalTree.nodes` is `GoalNodes`, which has the order and overwrite rule of `Map`.
 - An event map is an enum (`LearningEvent`, `DaemonEvent`, `WorkspaceEvent`) whose
-  `sb_rt::Event::name` is the key. A name outside the map cannot be emitted through it.
+  `sb_rt::Event::name` is the key. A name outside the map cannot be emitted through it; the unit
+  that ports such an emitter adds the variant.
 - `typed_event_bus` adds what `sb_rt::Bus` leaves to its owner: the "TypedEventBus: listener
-  error" line, warn or debug. The original writes it after a dynamic import of the logger, the
-  port at the report. The thrown text is a `String` there (`sb_rt::Thrown`).
-- `computeChainWaves` fails as Node does on chains too deep or too wide. Node's depth is not one
-  number (the reviewer saw 2318 to over 3000); the port stops at 2343. Synthesized chains hold at
-  most 10 steps.
+  error" line, warn or debug (see the differences below).
+- `computeChainWaves` fails as Node does on chains too deep or too wide.
+
+## Differences from the original
+
+- The listener-error line: the original writes it after a dynamic import of the logger, so never
+  inside `emit`; the port writes it at the report. The replay settles after each emit and does
+  not see this.
+- In that line a lone surrogate of the thrown text is U+FFFD (`sb_rt::Thrown` holds a `String`).
+- The depth at which `computeChainWaves` stops is not one number in Node (2318 to over 3000 were
+  seen); the port stops at 2343. Synthesized chains hold at most 10 steps.
+- The limit on values spread into `Math.max` is lower in Node inside a deep recursion; the port
+  does not model that.
 
 ## Exported names
 
@@ -85,8 +94,7 @@ literal union, event name and regular expression compared with the source.
 Repaired: very wide chains (more than about 125,160 steps, or dependencies of one step) throw as
 `Math.max(...)` does (chain_dag_spread_test).
 
-Not repaired: the exact depth above; the spread limit inside a deep recursion, which is lower
-in Node and is not modelled.
+Not repaired: the last two of the differences above.
 
 ## Gates, after merging feat/rust-port
 
@@ -95,3 +103,7 @@ Linux, rustc from rust-toolchain.toml, Node 26.15.0.
 - `cargo fmt --all --check`: passes.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passes.
 - `cargo test --workspace --no-fail-fast`: 925 pass, 0 fail.
+- Workspace check: the whole workspace compiles and tests against the hand-written types; the
+  generated `goals_types` and `daemon_daemon_types` are gone.
+
+- End: Fri Dec 25 01:35:26 UTC 2026
