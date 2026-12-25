@@ -262,13 +262,13 @@ pub trait IMemoryManager {
     async fn import(&self, data: Object) -> Result<MemoryResult<f64>, AppError>;
 }
 
-/// The numeric value of a level, for comparison; `NaN` for a text that is none.
-pub fn get_importance_value(importance: &MemoryImportance) -> f64 {
+/// The numeric value of a level, for comparison; `None` (`undefined`) for a text that is none.
+pub fn get_importance_value(importance: &MemoryImportance) -> Option<f64> {
     match importance {
-        MemoryImportance::Low => 1.0,
-        MemoryImportance::Medium => 2.0,
-        MemoryImportance::High => 3.0,
-        MemoryImportance::Critical => 4.0,
-        MemoryImportance::Other(_) => f64::NAN,
+        MemoryImportance::Low => Some(1.0),
+        MemoryImportance::Medium => Some(2.0),
+        MemoryImportance::High => Some(3.0),
+        MemoryImportance::Critical => Some(4.0),
+        MemoryImportance::Other(_) => None,
     }
 }

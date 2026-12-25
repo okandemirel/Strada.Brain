@@ -1,0 +1,84 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/learning/chains/chain-types.test.ts
+should validate a valid step mapping	chain_types_test::should_validate_a_valid_step_mapping
+should accept optional sourceKey and defaultValue	chain_types_test::should_accept_optional_source_key_and_default_value
+should reject negative stepIndex	chain_types_test::should_reject_negative_step_index
+should reject non-integer stepIndex	chain_types_test::should_reject_non_integer_step_index
+should reject invalid source enum value	chain_types_test::should_reject_invalid_source_enum_value
+should validate a valid chain metadata	chain_types_test::should_validate_a_valid_chain_metadata
+should accept optional sourceTrajectoryIds	chain_types_test::should_accept_optional_source_trajectory_ids
+should reject toolSequence with fewer than 2 tools	chain_types_test::should_reject_tool_sequence_with_fewer_than_2_tools
+should reject toolSequence with more than 10 tools	chain_types_test::should_reject_tool_sequence_with_more_than_10_tools
+should reject successRate outside 0-1 range	chain_types_test::should_reject_success_rate_outside_0_1_range
+should reject occurrences less than 1	chain_types_test::should_reject_occurrences_less_than_1
+should validate a valid LLM output	chain_types_test::should_validate_a_valid_llm_output
+should accept optional inputSchema	chain_types_test::should_accept_optional_input_schema
+should reject name shorter than 3 chars	chain_types_test::should_reject_name_shorter_than_3_chars
+should reject name longer than 50 chars	chain_types_test::should_reject_name_longer_than_50_chars
+should reject name not matching snake_case pattern	chain_types_test::should_reject_name_not_matching_snake_case_pattern
+should reject description shorter than 10 chars	chain_types_test::should_reject_description_shorter_than_10_chars
+should reject description longer than 300 chars	chain_types_test::should_reject_description_longer_than_300_chars
+should have the correct shape	chain_types_test::candidate_chain_should_have_the_correct_shape
+should have all 10 fields	chain_types_test::should_have_all_10_fields
+should accept 'tool_chain' as a valid InstinctType	chain_types_test::should_accept_tool_chain_as_a_valid_instinct_type
+should include chain:detected event type	chain_types_test::should_include_chain_detected_event_type
+should include chain:executed event type	chain_types_test::should_include_chain_executed_event_type
+should include chain:invalidated event type	chain_types_test::should_include_chain_invalidated_event_type
+should have COMPOSITE category	chain_types_test::should_have_composite_category
+should accept 'composite' as ToolCategory	chain_types_test::should_accept_composite_as_tool_category
+should validate a valid compensating action	chain_types_test::should_validate_a_valid_compensating_action
+should accept empty inputMappings	chain_types_test::should_accept_empty_input_mappings
+should reject missing toolName	chain_types_test::compensating_action_should_reject_missing_tool_name
+should validate a minimal step node with defaults	chain_types_test::should_validate_a_minimal_step_node_with_defaults
+should validate a fully specified step node	chain_types_test::should_validate_a_fully_specified_step_node
+should reject missing stepId	chain_types_test::should_reject_missing_step_id
+should reject missing toolName	chain_types_test::step_node_should_reject_missing_tool_name
+should validate valid V2 metadata	chain_types_test::should_validate_valid_v2_metadata
+should reject V1 metadata (missing version:2)	chain_types_test::should_reject_v1_metadata_missing_version_2
+should reject version:1	chain_types_test::should_reject_version_1
+should reject fewer than 2 steps	chain_types_test::should_reject_fewer_than_2_steps
+should reject more than 10 steps	chain_types_test::should_reject_more_than_10_steps
+should accept optional sourceTrajectoryIds	chain_types_test::v2_should_accept_optional_source_trajectory_ids
+should validate a valid V2 LLM output	chain_types_test::should_validate_a_valid_v2_llm_output
+should reject missing steps array	chain_types_test::should_reject_missing_steps_array
+should reject missing isFullyReversible	chain_types_test::should_reject_missing_is_fully_reversible
+should convert V1 metadata to valid V2 with sequential steps	chain_types_test::should_convert_v1_metadata_to_valid_v2_with_sequential_steps
+should produce V2 that passes ChainMetadataV2Schema validation	chain_types_test::should_produce_v2_that_passes_the_v2_schema
+should preserve sourceTrajectoryIds from V1	chain_types_test::should_preserve_source_trajectory_ids_from_v1
+should have the correct shape	chain_types_test::rollback_report_should_have_the_correct_shape
+should support rollbackFailed state	chain_types_test::should_support_rollback_failed_state
+should have all 4 fields	chain_types_test::should_have_all_4_fields
+should have resilience sub-object	chain_types_test::should_have_resilience_sub_object
+should include chain:rollback event type	chain_types_test::should_include_chain_rollback_event_type
+should accept optional parallelBranches and rollbackReport	chain_types_test::should_accept_optional_parallel_branches_and_rollback_report
+
+# src/learning/error-signature.test.ts
+keeps a valid code, a relative file and a line	error_signature_test::keeps_a_valid_code_a_relative_file_and_a_line
+drops the message and every field outside the schema	error_signature_test::drops_the_message_and_every_field_outside_the_schema
+reads a category outside the closed enum as unknown	error_signature_test::reads_a_category_outside_the_closed_enum_as_unknown
+drops a code that is not a strict diagnostic code	error_signature_test::drops_a_code_that_is_not_a_strict_diagnostic_code
+drops a line that is not a positive integer	error_signature_test::drops_a_line_that_is_not_a_positive_integer
+is undefined for a non-object	error_signature_test::is_undefined_for_a_non_object
+normalizes backslashes and redundant segments	error_signature_test::normalizes_backslashes_and_redundant_segments
+drops traversal	error_signature_test::drops_traversal
+drops absolute, Windows drive and UNC paths	error_signature_test::drops_absolute_windows_drive_and_unc_paths
+drops a path that could carry text or break a stored pattern	error_signature_test::drops_a_path_that_could_carry_text_or_break_a_stored_pattern
+makes a path inside the project root relative, and drops one outside it	error_signature_test::makes_a_path_inside_the_project_root_relative_and_drops_one_outside_it
+replaces the message with a template built from category and code	error_signature_test::replaces_the_message_with_a_template_built_from_category_and_code
+
+# src/learning/types.test.ts
+should have correct threshold values	learning_types_test::should_have_correct_threshold_values
+should have thresholds in logical order	learning_types_test::should_have_thresholds_in_logical_order
+should have reasonable default values	learning_types_test::should_have_reasonable_default_values
+should have positive time intervals	learning_types_test::should_have_positive_time_intervals
+should allow creating a valid instinct object	learning_types_test::should_allow_creating_a_valid_instinct_object
+should allow creating a valid trajectory object	learning_types_test::should_allow_creating_a_valid_trajectory_object
+should allow creating different observation types	learning_types_test::should_allow_creating_different_observation_types
+should allow creating a valid error pattern	learning_types_test::should_allow_creating_a_valid_error_pattern
+
+# src/learning/instinct-provenance.test.ts
+records the run that learned it and the campaign it served	left: runs LearningPipeline.createInstinct with run provenance into LearningStorage, all of a later unit; this unit's part is the Instinct type
+records the run alone when the run serves no campaign	left: runs LearningPipeline.createInstinct with run provenance into LearningStorage, all of a later unit; this unit's part is the Instinct type
+records no origin at all outside a run, rather than inventing one	left: runs LearningPipeline.createInstinct with run provenance into LearningStorage, all of a later unit; this unit's part is the Instinct type
