@@ -265,3 +265,16 @@ fn the_runner_keeps_the_token_exchange_and_the_hub_config() {
         assert!(source.contains(marker), "{marker}");
     }
 }
+
+#[test]
+fn a_cut_token_error_keeps_half_a_pair() {
+    let bench = Bench::new();
+    let mut options = bench.options();
+    // The 200th unit is the first half of the emoji.
+    options.fetch = Some(Net::new(|_| {
+        (500, format!("{}\u{1f600}", "x".repeat(199)).into_bytes())
+    }));
+    let result = block(async move { Rc::new(run_unity_link(options).await) });
+    let detail = &result.as_ref().as_ref().unwrap().detail;
+    assert_eq!(detail.units().last(), Some(&0xd83d));
+}

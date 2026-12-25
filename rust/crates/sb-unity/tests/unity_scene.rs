@@ -549,8 +549,24 @@ fn reads_the_sprite_table() {
     );
     let error = resolve_sprite_file_id(&p.dir.join("Assets/Art/sheet.png.meta"), None).unwrap_err();
     assert!(
-        error.message.contains("sprite SHEET with 3 sprites"),
-        "{}",
-        error.message
+        error.to_string().contains("sprite SHEET with 3 sprites"),
+        "{error}"
     );
+}
+
+#[test]
+fn a_name_that_is_not_found_is_quoted_unit_for_unit() {
+    let p = sheet_project();
+    for key in ["spriteName", "objectName"] {
+        let asked = if key == "objectName" {
+            r#""spriteName":"windmill_turn_a","#
+        } else {
+            ""
+        };
+        let r = p.bind(&format!(
+            r#"{{"target":"{WINDMILL}","sprite":"Assets/Art/windmill.png",{asked}"{key}":"a\ud800"}}"#
+        ));
+        assert!(failed(&r), "{key}");
+        assert!(r.content.units().contains(&0xd800), "{key}: {}", said(&r));
+    }
 }

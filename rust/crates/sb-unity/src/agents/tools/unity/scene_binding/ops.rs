@@ -10,7 +10,7 @@ use super::super::unity_yaml::document::{
     write_atomic, yaml_string,
 };
 use super::super::unity_yaml::sprite_meta::{SINGLE_SPRITE_FILE_ID, sprite_ref};
-use super::super::unity_yaml::{replace, test};
+use super::super::unity_yaml::{Said, replace, said, test, units as utf16};
 
 /// A Unity 6000.3 `SpriteRenderer` as the Editor serializes a freshly added one.
 #[must_use]
@@ -73,7 +73,7 @@ pub fn bind_sprite(
     target_path: &str,
     sprite_guid: &str,
     opts: &BindOptions,
-) -> Result<BindSpriteResult, AppError> {
+) -> Result<BindSpriteResult, Said> {
     let sprite_file_id = opts
         .sprite_file_id
         .clone()
@@ -85,7 +85,7 @@ pub fn bind_sprite(
         .filter(|&i| docs[i].class_id == 1.0 && !docs[i].stripped)
         .collect();
     let Some(&first) = game_objects.first() else {
-        return Err(AppError::new(format!("{target_path} holds no GameObject")));
+        return Err(AppError::new(format!("{target_path} holds no GameObject")).into());
     };
     let go = if let Some(wanted) = opts.object_name.as_ref().filter(|n| !n.units().is_empty()) {
         let mut found = None;
@@ -98,15 +98,16 @@ pub fn bind_sprite(
         let Some(found) = found else {
             let mut names = Vec::new();
             for &i in &game_objects {
-                names.push(
-                    field(&docs[i], "m_Name")?.map_or_else(String::new, |n| n.to_string_lossy()),
-                );
+                names
+                    .push(field(&docs[i], "m_Name")?.map_or_else(Vec::new, |n| n.units().to_vec()));
             }
-            return Err(AppError::new(format!(
-                "no GameObject named \"{}\" in {target_path} (have: {})",
-                wanted.to_string_lossy(),
-                names.join(", ")
-            )));
+            return Err(said(&[
+                &utf16("no GameObject named \""),
+                wanted.units(),
+                &utf16(&format!("\" in {target_path} (have: ")),
+                &names.join(utf16(", ").as_slice()),
+                &utf16(")"),
+            ]));
         };
         found
     } else {
@@ -137,7 +138,8 @@ pub fn bind_sprite(
         if !test(r"^  m_Sprite: .*$", "m", docs[i].text.units())? {
             return Err(AppError::new(format!(
                 "SpriteRenderer &{renderer_file_id} has no m_Sprite line"
-            )));
+            ))
+            .into());
         }
         // A reference the Editor wrapped onto continuation lines is replaced whole.
         edited(
@@ -155,14 +157,16 @@ pub fn bind_sprite(
         if opts.add_renderer == Some(false) {
             return Err(AppError::new(format!(
                 "GameObject \"{go_name_text}\" has no SpriteRenderer and addRenderer is false"
-            )));
+            ))
+            .into());
         }
         let taken: HashSet<String> = docs.iter().map(|d| d.file_id.clone()).collect();
         renderer_file_id = fresh_file_id(&taken);
         if !test(r"^  m_Component:\r?\n", "m", docs[go].text.units())? {
             return Err(AppError::new(format!(
                 "GameObject \"{go_name_text}\" has no m_Component list"
-            )));
+            ))
+            .into());
         }
         // Register the component on the GameObject, after its existing components.
         let eol = if includes(&docs[go].text, "\r\n") {
@@ -195,9 +199,9 @@ pub fn bind_sprite(
     let expected = format!("m_Sprite: {}", sprite_ref(sprite_guid, &sprite_file_id));
     if !bound.is_some_and(|d| includes(&d.text, &expected)) {
         write_atomic(target_path, &original)?;
-        return Err(AppError::new(
-            "verification failed after write — the file was restored",
-        ));
+        return Err(
+            AppError::new("verification failed after write — the file was restored").into(),
+        );
     }
     Ok(BindSpriteResult {
         game_object: go_name,

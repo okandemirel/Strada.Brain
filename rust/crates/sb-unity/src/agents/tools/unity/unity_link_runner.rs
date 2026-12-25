@@ -14,7 +14,7 @@ use sb_js::jsre::RegExp;
 use sb_js::zod::{self, Schema};
 use sb_js::{JsString, path};
 use sb_log::{Meta, get_logger_safe};
-use sb_net::net::{Client, Fetch, RequestInit};
+use sb_net::net::{Client, Fetch, RequestInit, Thrown};
 use sb_proc::host::{ErrorCode, ExecError, ExecFileOptions, ProcError, SystemHost, exec_file};
 use sb_rt::{Task, date_now, sleep, start};
 use sb_security::security::browser_security::FetchBody;
@@ -87,18 +87,20 @@ fn read_hub_cloud_config() -> Option<HubCloudConfig> {
     })
 }
 
+/// The message of a fetch that threw.
+fn failure(thrown: Thrown) -> JsString {
+    js(&AppError::from(thrown).message)
+}
+
 /// Exchanges the authorization code for tokens (plain HTTPS, no editor); the answer is the
-/// link record.
+/// link record, or the message of what it threw.
 async fn exchange_code(
     fetch: Rc<dyn Fetch>,
     code: JsString,
     config: HubCloudConfig,
-) -> Result<Object, AppError> {
+) -> Result<Object, JsString> {
     let component = |value: &JsString| {
-        sb_js::uri::encode_uri_component(value).map_err(|error| AppError {
-            name: "URIError".to_owned(),
-            ..AppError::new(error.to_string())
-        })
+        sb_js::uri::encode_uri_component(value).map_err(|error| js(&error.to_string()))
     };
     let body = format!(
         "grant_type=authorization_code&code={}&client_id=packman&client_secret={}",
@@ -115,21 +117,27 @@ async fn exchange_code(
         body: Some(FetchBody::Text(body)),
         ..RequestInit::default()
     };
-    let response = fetch.fetch(&url, init).await.map_err(AppError::from)?;
+    let response = fetch.fetch(&url, init).await.map_err(failure)?;
     if !response.ok() {
-        let text = response.text().await.map_err(AppError::from)?;
-        return Err(AppError::new(format!(
-            "token exchange failed (HTTP {}): {}",
-            sb_js::number::number_to_string(response.status),
-            sb_js::slice16(&text, 0, Some(200))
-        )));
+        let text = response.text().await.map_err(failure)?;
+        let mut detail: Vec<u16> = format!(
+            "token exchange failed (HTTP {}): ",
+            sb_js::number::number_to_string(response.status)
+        )
+        .encode_utf16()
+        .collect();
+        detail.extend(text.encode_utf16().take(200));
+        return Err(JsString::from_units(detail));
     }
-    let data = response.text().await.map_err(AppError::from)?;
-    let data = json::parse(&data).map_err(thrown)?;
-    let refresh_token = match property(Some(&data), "refresh_token")? {
-        Some(Value::String(token)) if token.units().len() >= 10 => token.clone(),
-        _ => return Err(AppError::new("token exchange returned no refresh_token")),
-    };
+    let data = response.text().await.map_err(failure)?;
+    let data = json::parse(&data)
+        .map_err(thrown)
+        .map_err(|error| js(&error.message))?;
+    let refresh_token =
+        match property(Some(&data), "refresh_token").map_err(|error| js(&error.message))? {
+            Some(Value::String(token)) if token.units().len() >= 10 => token.clone(),
+            _ => return Err(js("token exchange returned no refresh_token")),
+        };
     let mut link = Object::new();
     for (key, value) in [
         ("refreshToken", refresh_token),
@@ -468,7 +476,13 @@ async fn link(options: &UnityLinkRunnerOptions, run: &Run) -> Result<UnityLinkRe
         .unwrap_or_else(|| Rc::new(Client::global()));
     let record = match start(exchange_code(fetch, code.clone(), config)).await {
         Ok(record) => record,
-        Err(error) => return Ok(refused(error.message)),
+        Err(detail) => {
+            return Ok(UnityLinkResult {
+                ok: false,
+                detail,
+                link_file: None,
+            });
+        }
     };
     let parsed = match link_schema().safe_parse(Value::Object(record)) {
         Ok(parsed) => parsed,

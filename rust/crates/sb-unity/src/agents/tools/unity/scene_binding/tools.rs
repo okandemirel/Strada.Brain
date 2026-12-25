@@ -14,7 +14,7 @@ use sb_security::security::path_guard::ValidatePathOptions;
 use super::super::tool_input::{failed, joined, js, nullish, number_of, said, text_or, validate};
 use super::super::unity_yaml::document::{meta_guid, read_units};
 use super::super::unity_yaml::sprite_meta::{ensure_sprite_importer, resolve_sprite_file_id};
-use super::super::unity_yaml::test;
+use super::super::unity_yaml::{Said, test};
 use super::ops::{BindOptions, PlaceOptions, bind_sprite, place_prefab, prefab_root};
 use crate::fsx::exists;
 
@@ -63,8 +63,8 @@ fn schema(text: &str) -> Object {
 }
 
 /// `{ content: \`Error: ${message}\`, isError: true }`, the `catch` of both tools.
-fn caught(result: Result<ToolExecutionResult, AppError>) -> ToolExecutionResult {
-    result.unwrap_or_else(|error| failed(format!("Error: {}", error.message).as_str()))
+fn caught(result: Result<ToolExecutionResult, Said>) -> ToolExecutionResult {
+    result.unwrap_or_else(|error| failed(joined(&[&js("Error: "), &error.0])))
 }
 
 macro_rules! early {
@@ -87,7 +87,7 @@ fn bound(
     sprite_rel: &JsString,
     meta_path: &str,
     guid: &str,
-) -> Result<ToolExecutionResult, AppError> {
+) -> Result<ToolExecutionResult, Said> {
     let importer_fixed = ensure_sprite_importer(meta_path)?;
     let sprite_name = string_of(input, "spriteName").filter(|n| !n.units().is_empty());
     // Re-read the meta every call: a re-slice renumbers the sub-asset ids.
@@ -235,7 +235,7 @@ fn placed(
     scene_rel: &JsString,
     prefab_rel: &JsString,
     guid: &str,
-) -> Result<ToolExecutionResult, AppError> {
+) -> Result<ToolExecutionResult, Said> {
     let root = prefab_root(&read_units(prefab)?)?;
     let name = string_of(input, "name").cloned();
     let position = position_of(input.get("position"))?;

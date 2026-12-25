@@ -4,9 +4,31 @@ pub mod document;
 pub mod sprite_meta;
 
 use sb_contracts::AppError;
+use sb_js::JsString;
 use sb_js::jsre::RegExp;
 
 use super::tool_input::thrown;
+
+/// An error whose message quotes a caller's text, which may hold half a surrogate pair.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+#[error("{}", .0.to_string_lossy())]
+pub struct Said(pub JsString);
+
+impl From<AppError> for Said {
+    fn from(error: AppError) -> Self {
+        Said(error.message.as_str().into())
+    }
+}
+
+/// The strings one after another.
+pub(crate) fn said(parts: &[&[u16]]) -> Said {
+    Said(JsString::from_units(parts.concat()))
+}
+
+/// A literal, as units.
+pub(crate) fn units(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
+}
 
 /// A `RegExp` literal of the original.
 fn re(source: &str, flags: &str) -> Result<RegExp, AppError> {

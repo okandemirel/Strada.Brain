@@ -4,7 +4,7 @@ use sb_contracts::AppError;
 use sb_js::JsString;
 
 use super::document::{read_units, write_atomic, yaml_scalar};
-use super::{group, replace, test};
+use super::{Said, group, replace, said, test, units};
 
 /// The `fileID` Unity gives the single Sprite of a Single-mode texture.
 pub const SINGLE_SPRITE_FILE_ID: &str = "21300000";
@@ -86,16 +86,20 @@ fn listed(table: &[SpriteTableEntry]) -> JsString {
 pub fn resolve_sprite_file_id(
     meta_path: &str,
     sprite_name: Option<&JsString>,
-) -> Result<String, AppError> {
+) -> Result<String, Said> {
     let table = sprite_name_table(&read_units(meta_path)?)?;
-    let names = listed(&table).to_string_lossy();
+    let names = listed(&table);
     let Some(wanted) = sprite_name else {
         if table.len() > 1 {
-            return Err(AppError::new(format!(
-                "{meta_path} is a sprite SHEET with {} sprites — name one with spriteName (have: {names}); \
-                 binding without a name would point at the wrong sprite",
+            let head = format!(
+                "{meta_path} is a sprite SHEET with {} sprites — name one with spriteName (have: ",
                 table.len()
-            )));
+            );
+            return Err(said(&[
+                &units(&head),
+                names.units(),
+                &units("); binding without a name would point at the wrong sprite"),
+            ]));
         }
         return Ok(table
             .first()
@@ -104,16 +108,21 @@ pub fn resolve_sprite_file_id(
     if let Some(hit) = table.iter().find(|e| e.name == *wanted) {
         return Ok(hit.file_id.clone());
     }
-    let wanted = wanted.to_string_lossy();
+    let head = units("no sprite named \"");
     if table.is_empty() {
-        return Err(AppError::new(format!(
-            "no sprite named \"{wanted}\": {meta_path} records no named sprites (its internalIDToNameTable is empty — \
+        let tail = format!(
+            "\": {meta_path} records no named sprites (its internalIDToNameTable is empty — \
              the texture is imported as a single sprite, so omit spriteName, or re-slice it as a sheet)"
-        )));
+        );
+        return Err(said(&[&head, wanted.units(), &units(&tail)]));
     }
-    Err(AppError::new(format!(
-        "no sprite named \"{wanted}\" in {meta_path} (have: {names})"
-    )))
+    Err(said(&[
+        &head,
+        wanted.units(),
+        &units(&format!("\" in {meta_path} (have: ")),
+        names.units(),
+        &units(")"),
+    ]))
 }
 
 /// Makes a texture's `.meta` import as a Sprite. Returns whether the meta was changed.
