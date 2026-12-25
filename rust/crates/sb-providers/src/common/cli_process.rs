@@ -1,9 +1,14 @@
 //! `spawnSync` and `spawn` of `node:child_process`, as far as the CLI logins call them: the seams
 //! the originals take as `spawnSyncFn` and `spawnFn`, and the machine behind them.
 
-use std::io::Read;
-use std::process::{Command, Stdio};
+use std::io::{self, Read};
+#[cfg(unix)]
+use std::net::Shutdown;
+#[cfg(unix)]
+use std::os::{fd::OwnedFd, unix::net::UnixStream};
+use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
+use std::sync::mpsc::{Receiver, TryRecvError, sync_channel};
 use std::time::{Duration, Instant};
 
 use sb_contracts::AppError;
@@ -75,7 +80,7 @@ pub trait SpawnSync {
 }
 
 /// `maxBuffer`.
-const MAX_BUFFER: u64 = 1024 * 1024;
+const MAX_BUFFER: usize = 1024 * 1024;
 
 /// The machine's `spawnSync`.
 pub struct SystemSpawnSync;
@@ -108,6 +113,101 @@ fn sync_failure(file: &str, code: &str) -> SyncError {
     }
 }
 
+/// One captured stream: read on a thread of its own, so that a talkative child never waits for us.
+struct Capture {
+    heard: Receiver<Vec<u8>>,
+    bytes: Vec<u8>,
+    ended: bool,
+    #[cfg(unix)]
+    end: UnixStream,
+}
+
+impl Capture {
+    /// The capture, and what the child writes into.
+    #[cfg(unix)]
+    fn open() -> io::Result<(Self, Stdio)> {
+        let (end, theirs) = UnixStream::pair()?;
+        let capture = Self {
+            heard: drain(end.try_clone()?),
+            bytes: Vec::new(),
+            ended: false,
+            end,
+        };
+        Ok((capture, OwnedFd::from(theirs).into()))
+    }
+
+    #[cfg(not(unix))]
+    fn open() -> io::Result<(Self, Stdio)> {
+        let (end, theirs) = io::pipe()?;
+        let capture = Self {
+            heard: drain(end),
+            bytes: Vec::new(),
+            ended: false,
+        };
+        Ok((capture, theirs.into()))
+    }
+
+    fn is_over(&self) -> bool {
+        self.bytes.len() > MAX_BUFFER
+    }
+
+    /// Takes in what has arrived.
+    fn hear(&mut self) {
+        while !self.ended && !self.is_over() {
+            match self.heard.try_recv() {
+                Ok(chunk) => self.bytes.extend(chunk),
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => self.ended = true,
+            }
+        }
+    }
+
+    /// Nothing more is read: who still writes gets a broken pipe.
+    fn close(&mut self) {
+        self.ended = true;
+        #[cfg(unix)]
+        let _ = self.end.shutdown(Shutdown::Both);
+    }
+}
+
+fn drain(mut pipe: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
+    // One chunk waits: a child that prints without end is held until it is stopped.
+    let (sent, heard) = sync_channel(1);
+    std::thread::spawn(move || {
+        let mut buffer = [0; 65536];
+        while let Ok(n) = pipe.read(&mut buffer)
+            && let Some(chunk) = buffer.get(..n).filter(|chunk| !chunk.is_empty())
+            && sent.send(chunk.to_vec()).is_ok()
+        {}
+    });
+    heard
+}
+
+/// The child, and its stdout and stderr when they are captured.
+fn launch(file: &str, args: &[String], piped: bool) -> io::Result<(Child, Vec<Capture>)> {
+    let mut command = Command::new(file);
+    command.args(args).stdin(Stdio::null());
+    // Named, `PATH` makes the standard library run the program by `execvp`, as libuv does: a
+    // script without a `#!` line is then run by `sh`.
+    #[cfg(target_os = "linux")]
+    match std::env::var_os("PATH") {
+        Some(path) => command.env("PATH", path),
+        None => command.env_remove("PATH"),
+    };
+    let mut captures = Vec::new();
+    if piped {
+        let (stdout, theirs) = Capture::open()?;
+        command.stdout(theirs);
+        let (stderr, theirs) = Capture::open()?;
+        command.stderr(theirs);
+        captures = vec![stdout, stderr];
+    } else {
+        command.stdout(Stdio::null()).stderr(Stdio::null());
+    }
+    // `command` holds the child's ends of the pipes, and goes with this call.
+    Ok((command.spawn()?, captures))
+}
+
 impl SpawnSync for SystemSpawnSync {
     fn spawn_sync(
         &self,
@@ -116,13 +216,9 @@ impl SpawnSync for SystemSpawnSync {
         options: SyncOptions,
     ) -> Result<SyncResult, AppError> {
         let (file, args) = invocation(command, args, options.shell == Some(true));
-        let mut child = Command::new(&file);
-        child.args(&args);
         let piped = options.stdio != SyncStdio::Ignore;
-        let out = || if piped { Stdio::piped() } else { Stdio::null() };
-        child.stdin(Stdio::null()).stdout(out()).stderr(out());
-        let mut child = match child.spawn() {
-            Ok(child) => child,
+        let (mut child, mut captures) = match launch(&file, &args, piped) {
+            Ok(launched) => launched,
             Err(error) => {
                 let reason = node_fs::reason(&error);
                 let code = reason.split(':').next().unwrap_or("UNKNOWN");
@@ -132,72 +228,35 @@ impl SpawnSync for SystemSpawnSync {
                 });
             }
         };
-        // Drained on threads of their own, so that a talkative child never waits for us.
-        let drain = |pipe: Option<Box<dyn Read + Send>>| {
-            let pipe = pipe?;
-            let (sent, heard) = std::sync::mpsc::channel();
-            std::thread::spawn(move || {
-                let mut bytes = Vec::new();
-                let _ = pipe.take(MAX_BUFFER + 1).read_to_end(&mut bytes);
-                let _ = sent.send(bytes);
-            });
-            Some(heard)
-        };
-        let boxed = |pipe| Box::new(pipe) as Box<dyn Read + Send>;
-        let stdout = drain(child.stdout.take().map(boxed));
-        let stderr = drain(
-            child
-                .stderr
-                .take()
-                .map(|p| Box::new(p) as Box<dyn Read + Send>),
-        );
         let started = Instant::now();
         let deadline = Duration::from_millis(sb_js::number::round(options.timeout) as u64);
         let mut failure = None;
-        let mut captured = Vec::new();
-        let (mut out_done, mut err_done) = (stdout.is_none(), stderr.is_none());
         let status = loop {
             let status = child.try_wait().ok().flatten();
-            if let Some(heard) = &stdout
-                && !out_done
-                && let Ok(bytes) = heard.try_recv()
+            captures.iter_mut().for_each(Capture::hear);
+            if captures.iter().any(Capture::is_over) {
+                failure = Some(sync_failure(&file, "ENOBUFS"));
+            } else if let Some(status) = status
+                && captures.iter().all(|capture| capture.ended)
             {
-                captured = bytes;
-                out_done = true;
-            }
-            if let Some(heard) = &stderr
-                && !err_done
-                && let Ok(bytes) = heard.try_recv()
-            {
-                err_done = true;
-                if bytes.len() as u64 > MAX_BUFFER {
-                    failure.get_or_insert_with(|| sync_failure(&file, "ENOBUFS"));
-                }
-            }
-            if captured.len() as u64 > MAX_BUFFER {
-                failure.get_or_insert_with(|| sync_failure(&file, "ENOBUFS"));
-            }
-            // The call ends when the child has exited and nothing holds its pipes open.
-            if let Some(status) = status
-                && (failure.is_some() || (out_done && err_done))
-            {
+                // The child has exited and nothing holds its pipes open.
                 break status.code();
+            } else if options.timeout > 0.0 && started.elapsed() >= deadline {
+                failure = Some(sync_failure(&file, "ETIMEDOUT"));
             }
-            let late = options.timeout > 0.0 && started.elapsed() >= deadline;
-            if late || failure.is_some() {
-                if late {
-                    failure.get_or_insert_with(|| sync_failure(&file, "ETIMEDOUT"));
-                }
+            if failure.is_some() {
                 if status.is_none() {
                     SystemHost::default().kill(f64::from(child.id()), "SIGTERM");
                 }
+                captures.iter_mut().for_each(Capture::close);
                 break child.wait().ok().and_then(|s| s.code());
             }
             std::thread::sleep(Duration::from_millis(2));
         };
+        let stdout = captures.first();
         Ok(SyncResult {
             status,
-            stdout: piped.then(|| String::from_utf8_lossy(&captured).into_owned()),
+            stdout: stdout.map(|out| String::from_utf8_lossy(&out.bytes).into_owned()),
             error: failure,
         })
     }

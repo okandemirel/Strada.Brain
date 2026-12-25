@@ -57,6 +57,64 @@ fn spawn_sync_ends_a_program_that_outlasts_its_timeout() {
 }
 
 #[test]
+fn spawn_sync_keeps_what_was_printed_before_the_timeout_and_then_closes_the_pipes() {
+    let printed = "trap 'echo bye; exit 0' TERM; echo early; while :; do sleep 0.05; done";
+    let result = SystemSpawnSync
+        .spawn_sync("sh", &["-c", printed], options(SyncStdio::Output, 1_000.0))
+        .unwrap();
+    assert_eq!(result.stdout.as_deref(), Some("early\n"));
+    assert_eq!(result.error.unwrap().code.as_deref(), Some("ETIMEDOUT"));
+    // The farewell meets a broken pipe, which ends the shell before its `exit 0`.
+    assert_ne!(result.status, Some(0));
+}
+
+#[test]
+fn spawn_sync_stops_a_program_that_prints_more_than_the_buffer_holds() {
+    let endless = "while :; do echo 0123456789012345678901234567890123456789; done";
+    let result = SystemSpawnSync
+        .spawn_sync("sh", &["-c", endless], options(SyncStdio::Output, 60_000.0))
+        .unwrap();
+    assert_eq!(result.status, None);
+    assert_eq!(result.error.unwrap().code.as_deref(), Some("ENOBUFS"));
+}
+
+/// libuv runs a program by `execvp` on Linux, which hands such a script to `sh`.
+#[cfg(target_os = "linux")]
+#[test]
+fn spawn_sync_runs_a_script_without_an_interpreter_line() {
+    use std::os::unix::fs::PermissionsExt;
+    const NAME: &str = "strada-test-plain-script";
+    if std::env::var_os("SB_PLAIN_SCRIPT").is_some() {
+        let result = SystemSpawnSync
+            .spawn_sync(NAME, &["a"], options(SyncStdio::Output, 10_000.0))
+            .unwrap();
+        assert_eq!(result.stdout.as_deref(), Some("plain a\n"));
+        assert_eq!(result.status, Some(0));
+        return;
+    }
+    // The script is found along `PATH`, which only a process of its own can have changed.
+    let dir = sb_replay::TempDir::new().unwrap();
+    let script = dir.join(NAME);
+    std::fs::write(&script, "echo plain \"$1\"\n").unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", dir.path(), std::env::var("PATH").unwrap());
+    let again = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "spawn_sync_runs_a_script_without_an_interpreter_line",
+        ])
+        .env("PATH", path)
+        .env("SB_PLAIN_SCRIPT", "1")
+        .output()
+        .unwrap();
+    assert!(
+        again.status.success(),
+        "{}",
+        String::from_utf8_lossy(&again.stdout)
+    );
+}
+
+#[test]
 fn login_spawn_reports_both_streams_and_the_exit_code() {
     let events: std::sync::Arc<std::sync::Mutex<Vec<LoginEvent>>> = Default::default();
     let seen = events.clone();
