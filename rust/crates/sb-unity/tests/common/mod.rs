@@ -4,6 +4,10 @@
 
 use std::path::Path;
 
+use sb_contracts::AppError;
+use sb_contracts::agents::tools::tool_core_interface::{
+    IToolBase, ToolContext, ToolExecutionResult,
+};
 use sb_js::cmp16;
 
 pub mod core;
@@ -52,4 +56,37 @@ pub fn link(root: &str, at: &str, to: &str) {
     let target = Path::new(root).join(at);
     std::fs::create_dir_all(target.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(to, target).unwrap();
+}
+
+/// `tool.execute(input, context)` on a fresh runtime, the input given as JSON text.
+pub fn execute(
+    tool: impl IToolBase + 'static,
+    input: &str,
+    context: ToolContext,
+) -> Result<ToolExecutionResult, AppError> {
+    let input = sb_js::json::parse(input)
+        .unwrap()
+        .as_object()
+        .cloned()
+        .unwrap();
+    sb_rt::run(async move { tool.execute(input, context).await }).unwrap()
+}
+
+/// `createToolContext({ projectPath })`.
+pub fn context(project: &str) -> ToolContext {
+    ToolContext {
+        project_path: project.to_owned(),
+        working_directory: project.to_owned(),
+        ..ToolContext::default()
+    }
+}
+
+/// The result's text.
+pub fn content(result: &ToolExecutionResult) -> String {
+    result.content.to_string_lossy()
+}
+
+/// A file of the project, as text.
+pub fn read(project: &str, rel: &str) -> String {
+    std::fs::read_to_string(Path::new(project).join(rel)).unwrap()
 }
