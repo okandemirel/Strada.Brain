@@ -1273,16 +1273,21 @@ dependencies = [
 name = "sb-security"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.3.4",
  "hashlink 0.12.3",
  "libc",
  "sb-config",
+ "sb-contracts",
  "sb-js",
  "sb-log",
  "sb-replay",
  "sb-rt",
  "sb-security",
+ "sb-sqlite",
  "sb-values",
+ "sha2",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]

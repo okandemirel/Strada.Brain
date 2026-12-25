@@ -245,7 +245,7 @@ fn percent_decoded(text: &str) -> Option<String> {
 /// A host the `url` crate refuses and Node takes: ASCII, with a label that only looks like
 /// punycode (`xn--a`), written so or reached through an escape. Given lower-cased, as
 /// `url.hostname` gives it.
-fn lookalike_host(written: &str) -> Option<String> {
+pub(crate) fn lookalike_host(written: &str) -> Option<String> {
     let name = percent_decoded(written)?.to_ascii_lowercase();
     // A `%` left over would be read as one more escape, and a host may not hold one.
     if !name.is_ascii() || !name.contains("xn--") || name.contains('%') {
@@ -423,13 +423,13 @@ fn parses_but_for_its_host(url: &str) -> Option<bool> {
     Some(url::Url::parse(&format!("{before}h{after}")).is_ok())
 }
 
-fn is_special(scheme: &str) -> bool {
+pub(crate) fn is_special(scheme: &str) -> bool {
     matches!(scheme, "http" | "https" | "ws" | "wss" | "ftp" | "file")
 }
 
 /// What stands between the slashes after the scheme and the path. A special scheme reads `\`
 /// as `/` and needs no slashes at all.
-fn authority(url: &str, special: bool) -> &str {
+pub(crate) fn authority(url: &str, special: bool) -> &str {
     let slash = move |c: char| c == '/' || (special && c == '\\');
     let Some((_, rest)) = url.split_once(':') else {
         return "";
