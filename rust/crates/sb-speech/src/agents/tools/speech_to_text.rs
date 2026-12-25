@@ -151,10 +151,26 @@ pub(crate) fn trim_value(value: &Value, expression: &str) -> Result<JsString, Sp
 }
 
 /// `String(value)`.
-fn string_of(value: &Value) -> Result<JsString, SpeechError> {
+fn string_of(value: &Value) -> Result<JsString, JsError> {
+    string_at(value, &mut DepthGuard::new(3_000))
+}
+
+fn string_at(value: &Value, depth: &mut DepthGuard) -> Result<JsString, JsError> {
     match value {
         Value::String(text) => Ok(text.clone()),
-        other => Ok(template_string(other, &mut DepthGuard::new(3_000))?.into()),
+        Value::Array(items) => depth.enter(|depth| {
+            let mut out = JsString::new();
+            for (at, item) in items.iter().enumerate() {
+                if at > 0 {
+                    out.push_str(",");
+                }
+                if !matches!(item, Value::Undefined | Value::Null) {
+                    out.push(&string_at(item, depth)?);
+                }
+            }
+            Ok(out)
+        })?,
+        other => Ok(template_string(other, depth)?.into()),
     }
 }
 
@@ -183,8 +199,12 @@ fn held(text: &JsString) -> String {
         .collect()
 }
 
-/// [`held`] undone, each surrogate as `write` gives it.
-fn released(text: &str, write: impl Fn(u16) -> JsString) -> JsString {
+/// [`held`] undone in what was made of `url`, each surrogate as `write` gives it.
+fn released(text: &str, url: &JsString, write: impl Fn(u16) -> JsString) -> JsString {
+    // Without an unpaired surrogate the private characters are the text's own.
+    if url.to_utf8().is_some() {
+        return text.into();
+    }
     let mut out = JsString::new();
     for c in text.chars() {
         match u32::from(c).checked_sub(HELD).map(u16::try_from) {
@@ -444,7 +464,7 @@ impl SpeechToTextTool {
             "flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "wav", "webm",
         ];
         if !ALLOWED.contains(&ext.as_str()) {
-            let ext = released(&ext, |unit| JsString::from_units(vec![unit]));
+            let ext = released(&ext, url, |unit| JsString::from_units(vec![unit]));
             return Err(SpeechError::UnsupportedFormat(ext));
         }
 
@@ -452,10 +472,10 @@ impl SpeechToTextTool {
         if resolved.contains('\0') {
             yield_now().await;
             let message = null_byte_path("path", &resolved);
-            let message = released(&message, |unit| format!("\\u{unit:x}").into());
+            let message = released(&message, url, |unit| format!("\\u{unit:x}").into());
             return Err(SpeechError::type_error(message));
         }
-        let resolved = released(&resolved, |unit| JsString::from_units(vec![unit]));
+        let resolved = released(&resolved, url, |unit| JsString::from_units(vec![unit]));
         let resolved = resolved.to_string_lossy();
         let fs_error = |error: std::io::Error, call: &str| {
             SpeechError::thrown("Error", format!("{}, {call}", reason(&error)))

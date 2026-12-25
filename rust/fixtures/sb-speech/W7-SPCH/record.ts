@@ -513,7 +513,8 @@ for (const [i, url] of [undefined, null, "", 0, 5, false, [], ["a.ogg"], {}, { t
   await tool(`tool: audio_url value ${i}`, { args: key, input: url === undefined ? {} : { audio_url: url }, fetch: [say({ text: "v" })] });
 }
 for (const url of ["sub/b.MP3", "./sub/../a.ogg", "../outside.ogg", "/etc/hosts", ".", "noext", "c.txt", "missing.ogg", "folder.ogg", "huge.flac", "empty.wav", "a.ogg/", "a\u0000.ogg", "x.ogg\u0000", "HTTP://cdn.example.com/v.ogg", "a.ogg/b.ogg", "missing.İ"]) {
-  await tool(`tool: path ${JSON.stringify(url)}`, file(url));
+  // How a path with a NUL is shown depends on its length: a folder of the same length everywhere.
+  await tool(`tool: path ${JSON.stringify(url)}`, file(url, undefined, url.includes("\0") ? { projectPath: "/invented/proj" } : {}));
 }
 await tool("tool: root project", file("a.ogg", [], { projectPath: "/" }));
 await tool("tool: the project itself", file(".", [say({ text: "self" })], { projectPath: "<home>/proj/a.ogg" }));

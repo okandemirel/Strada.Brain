@@ -95,10 +95,11 @@ export async function record({ local, incoming, tool, ticks, noLogger, wav, b64 
     " a.ogg", "a.ogg ", "sub//b.MP3", "c.txt/../a.ogg", "sub/..", "..", "../proj/a.ogg", "../proj2/a.ogg", "../PROJ/x.txt", "file:///a.ogg", "ftp://h/x.ogg", "https:/x.ogg", "http:x.mp3", "a\\b.ogg",
     "x.ΑΣ", "x.Σ", "x.ＭＰ３", "x.", ".ogg", "x.ogg.", "x.mp3\n", "x. ogg", `${"n".repeat(300)}.ogg`, "~/a.ogg", "%61.ogg",
     "x.\ud800", "x.O\ud800GG", "\ud800.ogg", "a\ud800\u0000.ogg", "it's\u0000.ogg", "\"it's\"\u0000.ogg", "a\nb\u0000.ogg",
+    `a\n${"l".repeat(50)}\u0000.ogg`, `a\n${"l".repeat(80)}\u0000.ogg`, `${"l".repeat(140)}\u0000.ogg`, `${"m\n".repeat(70)}\u0000.ogg`, "x.\udbf6\udc00", "x\udbf6\udc00\u0000.ogg",
   ].entries()) {
-    await tool(`held tool: path ${i} ${JSON.stringify(url).slice(0, 30)}`, file(url));
+    await tool(`held tool: path ${i} ${JSON.stringify(url).slice(0, 30)}`, file(url, undefined, url.includes("\0") ? { projectPath: "/invented/proj" } : {}));
   }
-  for (const [i, url] of [1e21, 0.1, true, [["a.ogg"]], ["a", ".ogg"], [null], [null, "x.ogg"], "null", { audio: "a.ogg" }, [{}]].entries()) {
+  for (const [i, url] of [1e21, 0.1, true, [["a.ogg"]], ["a", ".ogg"], [null], [null, "x.ogg"], ["a", ["x.\ud800"]], "null", { audio: "a.ogg" }, [{}]].entries()) {
     await tool(`held tool: url value ${i}`, file(url));
   }
   for (const [i, language] of ["\u0000", " ", 1e21, -1, [[]], [[], []], "ü\"q\"", "\r\r\n\n", "\ud83d\ude00\ude00", { valueOf: 1 }].entries()) {
