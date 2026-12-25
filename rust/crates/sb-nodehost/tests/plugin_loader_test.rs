@@ -307,7 +307,7 @@ fn imports_each_plugin_once_per_reload_not_twice_prv_19() {
             entry("hello", "d", "ok")
         );
         let plugins = write_plugin(&temp, "counted", "counted", &code);
-        let imports = || fs::read_to_string(&counter).unwrap().len();
+        let imports = || sb_js::len16(&fs::read_to_string(&counter).unwrap());
         let loader = loader(&plugins);
         loader.load_all().await.unwrap();
         assert_eq!(imports(), 1);

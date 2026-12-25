@@ -14,7 +14,7 @@ use sb_rt::{Task, race, start};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{ChildStdin, ChildStdout, Command};
 
-use super::{CONNECTION_CLOSED, SUPPORTED_PROTOCOL_VERSIONS, mcp_error};
+use super::{CONNECTION_CLOSED, SUPPORTED_PROTOCOL_VERSIONS, mcp_error, result_schemas};
 
 #[cfg(not(windows))]
 const DEFAULT_INHERITED_ENV_VARS: [&str; 6] = ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
@@ -222,8 +222,10 @@ fn outgoing(item: &TxJsonRpcMessage<RoleClient>) -> Option<Vec<u8>> {
         }
     }
     // The SDK writes `{ ...request, jsonrpc, id }`: the same bytes go to the server.
+    // The cancellation alone is written `jsonrpc` first.
+    let cancel = method.as_deref() == Some("notifications/cancelled");
     let members = message.as_object_mut()?;
-    for key in ["jsonrpc", "id"] {
+    for key in ["jsonrpc", "id"].into_iter().filter(|_| !cancel) {
         if let Some(value) = members.shift_remove(key) {
             members.insert(key.to_owned(), value);
         }
@@ -241,7 +243,13 @@ impl Wire {
             serde_json::Value::String(s) => s.clone(),
             other => other.to_string(),
         });
-        // A result that is no object is no message to the SDK either.
+        // A result that is no object, or has a `_meta` it cannot have, is no message to the SDK.
+        if message
+            .get("result")
+            .is_some_and(|r| !r.is_object() || !result_schemas::is_response(r))
+        {
+            return None;
+        }
         if let (Some(id), Some(result)) = (id, message.get_mut("result").filter(|r| r.is_object()))
         {
             let mut shared = lock(&self.shared);

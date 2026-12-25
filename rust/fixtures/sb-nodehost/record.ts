@@ -13,7 +13,12 @@ import {
 import * as loader from "../../../src/core/strada-mcp-tool-loader.js";
 import { PluginLoader } from "../../../src/agents/plugins/plugin-loader.js";
 import { createLogger, getLogRingBuffer } from "../../../src/utils/logger.js";
-import { adapter, allowedPaths, alternatives, coercions, names, plugins, servers } from "./scenarios.mjs";
+import * as listed from "./scenarios.mjs";
+import { drawn } from "./heldout.mjs";
+
+const seed = process.env["SB_SEED"];
+const { adapter, allowedPaths, alternatives, coercions, names, plugins, servers } =
+  seed === undefined ? listed : drawn(Number(seed));
 
 const record = recorder("sb-nodehost/cases");
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "sb-nodehost-")));

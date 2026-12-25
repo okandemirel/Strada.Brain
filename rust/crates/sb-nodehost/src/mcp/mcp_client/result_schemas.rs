@@ -214,3 +214,8 @@ pub(super) fn check_call_result(result: &serde_json::Value) -> Result<(), String
 pub(super) fn check_list_result(result: &serde_json::Value) -> Result<(), String> {
     check(&list_tools_result(), result)
 }
+
+/// Whether the SDK takes the message at all: a result whose `_meta` is wrong is no response.
+pub(super) fn is_response(result: &serde_json::Value) -> bool {
+    check(&loose_object([("_meta", result_meta())]), result).is_ok()
+}

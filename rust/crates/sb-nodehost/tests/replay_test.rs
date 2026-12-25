@@ -10,6 +10,7 @@ mod tool;
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use common::{TempDir, helper};
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
@@ -146,16 +147,16 @@ fn registered(metadata: &RegisteredMetadata) -> Value {
 
 /// The answer of the recorded tool.
 fn behaviour(behave: &Value) -> Result<McpToolResult, McpThrown> {
-    if text(member(&behave, "kind")) == "throw" {
+    if text(member(behave, "kind")) == "throw" {
         return Err(McpThrown {
-            message: member(&behave, "message").as_str().unwrap().clone(),
+            message: member(behave, "message").as_str().unwrap().clone(),
             issues: behave.get("issues").cloned(),
         });
     }
-    let result = member(&behave, "result");
-    let metadata = member(&result, "metadata");
+    let result = member(behave, "result");
+    let metadata = member(result, "metadata");
     Ok(McpToolResult {
-        content: member(&result, "content").clone(),
+        content: member(result, "content").clone(),
         is_error: match result.get("isError") {
             Some(Value::Bool(b)) => Some(*b),
             _ => None,
@@ -211,7 +212,7 @@ async fn adapter(input: Value) -> Value {
         return object([("result", result), ("metadata", Value::Null)]);
     };
     let context = member(&input, "context");
-    let project = text(member(&context, "projectPath"));
+    let project = text(member(context, "projectPath"));
     let context = ToolContext {
         project_path: project.clone(),
         source_project_path: context.get("sourceProjectPath").map(text),
@@ -317,7 +318,7 @@ async fn invoked(connection: &McpConnection, script: &Value) -> Value {
         .get("list")
         .and_then(|l| l.get("result"))
         .and_then(|r| r.get("tools"))
-        .map(|t| items(t).iter().map(|t| text(member(&t, "name"))).collect())
+        .map(|t| items(t).iter().map(|t| text(member(t, "name"))).collect())
         .unwrap_or_default();
     let names = namespaced_tool_names("fake", &remote);
     let mut results = Vec::new();
@@ -433,6 +434,9 @@ fn run_case(case: &Case, temp: Rc<TempDir>, number: usize) -> Value {
 }
 
 fn replay(file: &str) {
+    // The log buffer is the process's: one replay at a time.
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
     let temp = Rc::new(TempDir::new("replay"));
     create_logger("debug", &temp.at("log")).unwrap();
     let number = Cell::new(0);
@@ -445,4 +449,9 @@ fn replay(file: &str) {
 #[test]
 fn replays_the_recorded_cases() {
     replay("cases.json");
+}
+
+#[test]
+fn replays_the_held_out_cases() {
+    replay("heldout.json");
 }
