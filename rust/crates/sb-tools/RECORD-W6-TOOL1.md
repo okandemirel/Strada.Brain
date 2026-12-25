@@ -127,3 +127,5 @@ where it awaits an `async` function.
 | isGitInternalsPath | canonical twice | same |
 | RAGIndexTool.execute, indexSingleFile, indexProject | validatePath; readFile; rag.indexFile; rag.indexProject | same |
 | MemorySearchTool.execute | memory.retrieve | same |
+
+- End: Fri Dec 25 15:41:01 UTC 2026
