@@ -1,0 +1,36 @@
+[package]
+name = "sb-prompt"
+description = "Prompt text: the static prompts, the context layers, the phase prompts and the personality files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What only tests need.
+test-hooks = []
+
+[dependencies]
+sb-config.workspace = true
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-learning = { path = "../sb-learning" }
+sb-log.workspace = true
+sb-memory = { path = "../sb-memory" }
+sb-records = { path = "../sb-records" }
+sb-rt.workspace = true
+sb-security.workspace = true
+sb-values.workspace = true
+sb-verify = { path = "../sb-verify" }
+
+async-trait = "0.1"
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-prompt = { path = ".", features = ["test-hooks"] }
+sb-learning = { path = "../sb-learning", features = ["test-hooks"] }
+sb-replay.workspace = true
+
+[lints]
+workspace = true
