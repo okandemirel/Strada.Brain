@@ -1,5 +1,6 @@
 //! `vault/fts-query.ts`: a user's query made into a safe FTS5 `MATCH` expression.
 
+use sb_contracts::AppError;
 use sb_js::{JsString, is_js_space};
 
 /// `VaultQueryError`: an invalid query, which a route answers with 400.
@@ -18,6 +19,15 @@ impl VaultQueryError {
             message: message.into(),
             code: code.into(),
         }
+    }
+}
+
+impl From<VaultQueryError> for AppError {
+    fn from(error: VaultQueryError) -> Self {
+        let mut out = AppError::new(error.message);
+        out.name = VaultQueryError::NAME.to_owned();
+        out.code = Some(error.code);
+        out
     }
 }
 

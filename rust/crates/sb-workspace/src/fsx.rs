@@ -68,12 +68,100 @@ pub(crate) fn error2(e: &io::Error, call: &str, from: &str, to: &str) -> FsError
 
 /// `mtimeMs` of a stat.
 pub(crate) fn mtime_ms(stat: &fs::Metadata) -> f64 {
-    stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6
+    coarse_ms(stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6)
+}
+
+/// A file time as the file system keeps it; a test may make its clock tick more coarsely.
+#[cfg(not(any(test, feature = "test-hooks")))]
+pub(crate) fn coarse_ms(ms: f64) -> f64 {
+    ms
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub(crate) use coarse_clock::coarse_ms;
+
+/// The stand-in for a file system whose clock ticks coarsely, and for a slow seed.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod coarse_clock {
+    use std::cell::{Cell, RefCell};
+
+    type Hook = (String, Box<dyn FnOnce()>);
+
+    thread_local! {
+        static TICK_MS: Cell<Option<f64>> = const { Cell::new(None) };
+        static AHEAD_MS: Cell<f64> = const { Cell::new(0.0) };
+        static BEFORE_STAT: RefCell<Option<Hook>> = RefCell::default();
+    }
+
+    /// Every file time is rounded down to a multiple of `ms` from here on.
+    pub fn tick_every(ms: f64) {
+        TICK_MS.set(Some(ms));
+    }
+
+    /// Runs once, right before the seed's first stat of a path under `prefix`.
+    pub fn before_stat_under(prefix: &str, run: impl FnOnce() + 'static) {
+        BEFORE_STAT.set(Some((prefix.to_owned(), Box::new(run))));
+    }
+
+    /// The seed's `Date.now()` is `ms` ahead from here on.
+    pub fn run_ahead(ms: f64) {
+        AHEAD_MS.set(ms);
+    }
+
+    pub(crate) fn coarse_ms(ms: f64) -> f64 {
+        TICK_MS.get().map_or(ms, |tick| (ms / tick).floor() * tick)
+    }
+
+    pub(crate) fn stat_called(file: &str) {
+        let hook = BEFORE_STAT
+            .with_borrow_mut(|slot| slot.take_if(|(prefix, _)| file.starts_with(prefix.as_str())));
+        if let Some((_, run)) = hook {
+            run();
+        }
+    }
+
+    pub(crate) fn ahead_ms() -> f64 {
+        AHEAD_MS.get()
+    }
+}
+
+/// The tests' stand-in for a file system that refuses a call.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod faults {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// The error number for a call named as Node names it, on one file or from one to another.
+    type Refusal = Rc<dyn Fn(&str, &str, &str) -> Option<i32>>;
+
+    thread_local! {
+        static REFUSAL: RefCell<Option<Refusal>> = const { RefCell::new(None) };
+    }
+
+    pub fn refuse(refusal: Option<Refusal>) {
+        REFUSAL.set(refusal);
+    }
+
+    pub(super) fn of(call: &str, from: &str, to: &str) -> std::io::Result<()> {
+        let refusal = REFUSAL.with_borrow(Clone::clone);
+        match refusal.and_then(|refusal| refusal(call, from, to)) {
+            Some(code) => Err(std::io::Error::from_raw_os_error(code)),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Whether the call may go ahead: always, but for a test's fault.
+pub(crate) fn allowed(_call: &str, _from: &str, _to: &str) -> io::Result<()> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    faults::of(_call, _from, _to)?;
+    Ok(())
 }
 
 /// `readFile` of either interface: a folder opens and fails at the read, which names no file.
 pub(crate) fn read(file: &str) -> Result<Vec<u8>, FsError> {
-    let mut source = File::open(file).map_err(|e| error(&e, "open", file))?;
+    let opened = allowed("open", file, "").and_then(|()| File::open(file));
+    let mut source = opened.map_err(|e| error(&e, "open", file))?;
     let mut bytes = Vec::new();
     match source.read_to_end(&mut bytes) {
         Ok(_) => Ok(bytes),
@@ -90,8 +178,11 @@ pub(crate) fn write(file: &str, bytes: &[u8]) -> Result<(), FsError> {
 }
 
 /// `fsp.copyFile(from, to)`: a copy that fails once the target is open takes the target away.
+/// The target gets the source's times before its bytes, so an empty copy keeps them, and the
+/// source's owner and group where the system allows it.
 pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), FsError> {
     let copied = || -> io::Result<()> {
+        allowed("copyfile", from, to)?;
         let mut source = File::open(from)?;
         let found = source.metadata()?;
         let mut target = fs::OpenOptions::new()
@@ -106,7 +197,14 @@ pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), FsError> {
         }
         let filled = target
             .set_len(0)
-            .and_then(|()| target.set_permissions(found.permissions()))
+            .and_then(|()| {
+                let _ = found.accessed().and_then(|accessed| {
+                    let times = fs::FileTimes::new().set_accessed(accessed);
+                    target.set_times(times.set_modified(found.modified()?))
+                });
+                let _ = std::os::unix::fs::fchown(&target, Some(found.uid()), Some(found.gid()));
+                target.set_permissions(found.permissions())
+            })
             .and_then(|()| match cfg!(target_os = "macos") && found.is_dir() {
                 // The copyfile(3) that libuv calls there says this of a folder.
                 true => Err(io::Error::from_raw_os_error(libc::ENOTSUP)),

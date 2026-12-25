@@ -19,6 +19,8 @@ sb-contracts.workspace = true
 sb-codeintel = { path = "../sb-codeintel" }
 sb-budget = { path = "../sb-budget" }
 sb-security = { path = "../sb-security" }
+sb-config = { path = "../sb-config" }
+sb-net = { path = "../sb-net" }
 sb-sqlite.workspace = true
 
 async-trait = "0.1"

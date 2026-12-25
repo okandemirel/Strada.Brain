@@ -1,5 +1,5 @@
-//! What this crate names of `agents/multi/workspace-lease-manager.ts`; the manager itself is a
-//! later unit's.
+//! `agents/multi/workspace-lease-manager.ts`: a run's own copy of the project, seeded as a git
+//! worktree or a temporary copy, and published back into the project.
 
 use std::rc::Rc;
 
@@ -36,3 +36,29 @@ pub struct WorkspaceCommandResult {
 pub type WorkspaceCommandFuture = LocalFuture<'static, Result<WorkspaceCommandResult, AppError>>;
 
 pub type WorkspaceCommandRunner = Rc<dyn Fn(WorkspaceCommandParams) -> WorkspaceCommandFuture>;
+
+mod commit;
+mod lease_handle;
+mod manager;
+mod ownership;
+mod path_filter;
+mod replay;
+mod salvage;
+mod seed_snapshot;
+mod seeding;
+
+pub use super::derived_build_output::is_derived_build_output;
+pub use super::lease_commit_ledger::{LeaseCommitLedger, read_commit_ledger};
+pub use super::lease_seed_sidecar::{
+    PersistedLeaseSeed, SeedStamp, read_lease_seed, write_lease_seed,
+};
+pub use super::workspace_commit_result::WorkspaceCommitResult;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use crate::fsx::{coarse_clock, faults};
+pub use manager::{WorkspaceLeaseManager, WorkspaceLeaseManagerOptions, WorkspaceLeaseRequest};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use manager::{forget_salvaged_lease_roots, set_salvage_stand_in};
+pub use path_filter::is_already_gone;
+pub use seed_snapshot::{existed_at_seed, reconcile_seed_baseline, stamp_unchanged};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use seeding::temp_copy::set_after_copy;
