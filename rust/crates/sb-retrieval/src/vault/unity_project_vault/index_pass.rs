@@ -136,11 +136,11 @@ pub(crate) async fn delete_locked(
 }
 
 pub(super) async fn full_index(vault: UnityProjectVault) -> Result<(), AppError> {
-    start(pass(vault, Caller::FullIndex)).await.map(|_| ())
+    pass(vault, Caller::FullIndex).await.map(|_| ())
 }
 
 pub(super) async fn reindex_changed(vault: UnityProjectVault) -> Result<Pass, AppError> {
-    let done = start(pass(vault, Caller::ReindexChanged)).await?;
+    let done = pass(vault, Caller::ReindexChanged).await?;
     Ok(done.unwrap_or(Pass {
         changed: Vec::new(),
         failed: 0,

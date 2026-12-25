@@ -31,3 +31,85 @@
 - `IVault` takes `String`, so a lone surrogate cannot arrive through query text or paths.
 - The Obsidian client's TLS is rustls: the plugin's self-signed certificate is accepted when it is
   the configured one and names the host.
+
+## Files and lines
+| original | lines | Rust (under `src/vault/`) | lines |
+| --- | --- | --- | --- |
+| `unity-project-vault.ts` | 713 | `unity_project_vault/` (8 modules and `mod.rs`) | 1312 |
+| `obsidian-vault.ts` | 898 | `obsidian_vault/` (6 modules) | 900 |
+| (shared by the two, W4-03) | | `vault_core.rs` | 183 |
+| `obsidian-client.ts` | 244 | `obsidian_client.rs` | 343 |
+| `self-vault.ts` | 295 | `self_vault.rs` | 342 |
+| `dev-knowledge-vault.ts` | 22 | `dev_knowledge_vault.rs` | 16 |
+| `dev-knowledge-writer.ts` | 294 | `dev_knowledge_writer.rs` | 446 |
+| `framework-vault-targets.ts` | 103 | `framework_vault_targets.rs` | 161 |
+
+## Awaits, original beside the port
+`await f()` of an async function is `start(f()).await`; a plain `.await` of a Rust helper that is
+not a function of the original adds nothing. A `?` marks a conditional await.
+
+| function | original | port |
+| --- | --- | --- |
+| Unity `init` | joined run, or `initOnce` | the same |
+| Unity `initOnce` | mkdir, fullIndex | make_dirs (in `prepare`), full_index |
+| Unity `waitForInit` | initInFlight (also when null) | running, or `ready` |
+| Unity `sync` | waitForInit, reindexChanged | wait_for_init, reindex_changed |
+| Unity `query` | adapter.search? | the same |
+| Unity `stats` | stat | stat |
+| `readFile` | resolve, readFile | the same |
+| `writeFile` (Unity) | prepare, writeFile | the same |
+| Unity `startWatch` | import (folded, W4-33), watcher.start | watcher start |
+| `stopWatch` | watcher.stop? | the same |
+| `stop` | dispose | dispose |
+| Unity `dispose` | waitForInit, stopWatch | the same |
+| `reindexFile` | writeLock.run | the same |
+| Unity `reindexFileInternal` | fileInfo, readFile, extract?, upsertBatch? | the same |
+| `listBacklinks` | findCallers per symbol | the same |
+| `regenerateCanvas` (Unity) | canvasLock.run, writeFileAtomic? | the same |
+| `readCanvas` | readFile | readFile |
+| Unity `fullIndex`, `reindexChanged` | scanFiles, reindexFile per file, writeLock.run per deletion, regenerateCanvas | the same |
+| Unity `scanFiles` | scanIndexableFiles | the same |
+| watcher batch | reindexFile per path, regenerateCanvas? | the same |
+| Obsidian `init` | joined run, or `initOnce` | the same |
+| Obsidian `initOnce` | mkdir, healthCheck?, fullIndex? | the same |
+| Obsidian `sync` | writeLock.run { reindexChangedInternal, resolveWikilinks?, regenerate? } | the same |
+| Obsidian `fullIndex` | writeLock.run { runIndexPass, resolveWikilinks, regenerate } | the same |
+| Obsidian `reindexChangedInternal` | returns runIndexPass's promise | index_pass |
+| Obsidian `runIndexPass` | scan, reindexFileInternal per file | the same |
+| Obsidian `reindexFileInternal` | fileInfo, readFile, extract?, upsertBatch? | the same |
+| Obsidian `writeFile` | putNote, prepare?, writeFile? | the same |
+| Obsidian `appendNote`, `appendToHeading` | client call, returns reindexAfterWrite | the same |
+| `reindexAfterWrite` | reindexFile | the same |
+| Obsidian `dispose` | initInFlight, client.close | wait_for_init, close |
+| Obsidian `regenerateCanvas` | regenerateCanvasWithStatus (canvasLock.run) | the same |
+| client `close` | dispatcher.close, or `await undefined` | close, or `ready` |
+| client `request` | send, text? / text? / json? | the same |
+| client `putNote`, `appendNote`, `appendToHeading`, `search`, `healthCheck` | request | the same |
+| SelfVault `startWatch` | import, lstat per root, watcher.start | yield, lstat per root, watcher start |
+| SelfVault `sync` | waitForInit, discoverFiles, processFiles | the same |
+| SelfVault `initOnce` | import, mkdir, discoverFiles, processFiles? | yield, make_dirs, discover, process |
+| SelfVault `walk` | readdir, walk per folder, lstat per file | the same |
+| SelfVault `discoverFiles` | lstat per root, walk per folder | the same |
+| SelfVault `processFiles` | reindexFile per file, writeLock.run per deletion, regenerateCanvas | the same |
+| SelfVault `reindexFileInternal` | returns the base's promise? | reindex_as_unity? |
+| `fireDevKnowledgeCompletionNote` | not awaited; writeNote? | detached; the same |
+| `writeNote` (knowledge writer) | writeFile, reindexFile? | the same |
+
+`findCallers`, `findSymbolsByName` and `resolveWikilinks` are async and await nothing.
+
+## Tests
+`rust/fixtures/sb-retrieval/W4-RET4/ported-tests.txt` lists every case by name. Left: the six
+`dev-knowledge-bridge` cases (the learning pipeline is not on this base), the two
+`framework-vault-targets` cases that read `bootstrap.ts` as text, and the rows that call only
+left-out methods. The `listFiles` candidates are kept: `listFiles` of a vault is live.
+
+- A SQL write that fails is made by a trigger on the index, where the original spies on the store.
+- Extractor errors: the extractors cannot be replaced, so neither the rethrow of the Obsidian vault
+  nor the warning of the Unity vault is exercised by a case or a recording.
+- The `test-hooks` feature gives the tests the spy on `reindexFile` and the `searchFts` limits.
+
+## For the macOS run
+- SelfVault starts and stops one watcher per root in the order the system gives their events; the
+  world replay sorts consecutive watch and close events by path.
+- Cases that lock a file with `chmod` return early where permissions do not bind (root).
+- No Obsidian application was used; the API is scripted.

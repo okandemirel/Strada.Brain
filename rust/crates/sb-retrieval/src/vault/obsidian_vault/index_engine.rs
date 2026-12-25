@@ -240,7 +240,7 @@ async fn full_index_locked(vault: ObsidianVault) -> Result<(), AppError> {
     if core.disposed.get() {
         return Ok(());
     }
-    resolve_wikilinks(core)?;
+    start(ready(resolve_wikilinks(core))).await?;
     let canvas = start(canvas_writer::regenerate(vault.clone())).await?;
     vault.0.canvas_dirty.set(!canvas.ok);
     if !pass.paths.is_empty() {
@@ -268,7 +268,7 @@ async fn sync_locked(vault: ObsidianVault) -> Result<VaultSyncResult, AppError> 
     let mut canvas = None;
     // Also when a canvas write failed before, so that it heals without an edit.
     if count > 0 || vault.0.canvas_dirty.get() {
-        resolve_wikilinks(core)?;
+        start(ready(resolve_wikilinks(core))).await?;
         let status = start(canvas_writer::regenerate(vault.clone())).await?;
         if status.ok {
             vault.0.canvas_dirty.set(false);

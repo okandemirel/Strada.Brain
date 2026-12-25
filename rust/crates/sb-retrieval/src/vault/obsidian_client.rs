@@ -1,6 +1,6 @@
 //! `vault/obsidian-client.ts`: the Obsidian Local REST API.
 
-use std::future::Future;
+use std::future::{Future, ready};
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -162,8 +162,10 @@ impl ObsidianApiClient {
     pub fn close(&self) -> impl Future<Output = ()> + 'static {
         let closed = self.0.dispatcher.as_ref().map(|d| d.close());
         async move {
-            if let Some(closed) = closed {
-                closed.await;
+            match closed {
+                Some(closed) => closed.await,
+                // `await undefined`
+                None => ready(()).await,
             }
         }
     }
