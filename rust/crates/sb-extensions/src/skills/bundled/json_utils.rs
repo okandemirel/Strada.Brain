@@ -112,8 +112,8 @@ fn compact(value: Js<'_>) -> Result<JsString, AppError> {
 }
 
 /// Parses, or gives the message of the refusal.
-fn safe_parse(raw: &JsString) -> Result<Value, String> {
-    json::parse_js(raw).map_err(|e| format!("Invalid JSON: {}", e.message))
+fn safe_parse(raw: &JsString) -> Result<Value, JsString> {
+    json::parse_js_worded(raw).map_err(|message| concat(&[&"Invalid JSON: ".into(), &message]))
 }
 
 enum Segment {
@@ -368,7 +368,7 @@ impl IToolBase for Format {
         }
         let parsed = match safe_parse(&raw) {
             Ok(value) => value,
-            Err(error) => return Ok(fail(format!("Error: {error}"))),
+            Err(error) => return Ok(fail(concat(&[&"Error: ".into(), &error]))),
         };
         let formatted = if matches!(input.get("minify"), Some(Value::Bool(true))) {
             json::stringify(&parsed)
@@ -404,7 +404,7 @@ impl IToolBase for Query {
         }
         let parsed = match safe_parse(&raw) {
             Ok(value) => value,
-            Err(error) => return Ok(fail(format!("Error: {error}"))),
+            Err(error) => return Ok(fail(concat(&[&"Error: ".into(), &error]))),
         };
         let value = match traverse_path(&parsed, &parse_path(&path)) {
             Ok(value) => value,
@@ -455,11 +455,11 @@ impl IToolBase for Diff {
         }
         let a = match safe_parse(&raw_a) {
             Ok(value) => value,
-            Err(error) => return Ok(fail(format!("Error in a: {error}"))),
+            Err(error) => return Ok(fail(concat(&[&"Error in a: ".into(), &error]))),
         };
         let b = match safe_parse(&raw_b) {
             Ok(value) => value,
-            Err(error) => return Ok(fail(format!("Error in b: {error}"))),
+            Err(error) => return Ok(fail(concat(&[&"Error in b: ".into(), &error]))),
         };
 
         let mut walk = DiffWalk::default();

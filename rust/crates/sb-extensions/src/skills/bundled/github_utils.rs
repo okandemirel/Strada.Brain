@@ -18,10 +18,19 @@ use super::common::{concat, fail, ok, tool_declaration};
 /// `execFileNoThrow(command, args, timeoutMs, undefined, { cwd })`.
 pub type ExecFile = Rc<dyn Fn(&str, &[String], f64, Option<&str>) -> Task<Outcome>>;
 
-/// [`ExecFile`] on a machine.
+/// [`ExecFile`] on a machine, whose `env` is `process.env`.
 pub fn exec_on(host: Rc<dyn Host>) -> ExecFile {
     Rc::new(move |command, args, timeout_ms, cwd| {
-        exec_file_no_throw_with(host.clone(), command, args, Some(timeout_ms), None, cwd)
+        // No extra variables, but named: without them a child inherits the operating system's
+        // environment and not `process.env`.
+        exec_file_no_throw_with(
+            host.clone(),
+            command,
+            args,
+            Some(timeout_ms),
+            Some(&[]),
+            cwd,
+        )
     })
 }
 

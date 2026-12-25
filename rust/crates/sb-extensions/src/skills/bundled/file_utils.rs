@@ -10,8 +10,9 @@ use sb_contracts::agents::tools::tool_core_interface::{
 };
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::json::{Object, Value};
+use sb_js::jsre::RegExp;
 use sb_js::number::{number_to_string, to_fixed};
-use sb_js::{JsString, Regex, is_js_space, len16};
+use sb_js::{JsString, is_js_space, len16};
 use sb_rt::start;
 
 use super::common::{concat, fail, join_with, ok, rejected, string_input, tool_declaration};
@@ -311,9 +312,8 @@ impl IToolBase for FileLineSearch {
                 "Error: pattern too long (max {MAX_SEARCH_PATTERN_LENGTH} characters)"
             )));
         }
-        let source = without_lone_surrogates(&pattern);
         // Compiling is safe on this thread; only matching can run away.
-        if let Err(e) = Regex::new(&source, "") {
+        if let Err(e) = RegExp::new(pattern.units(), "") {
             return Ok(fail(format!("Error: Invalid regex: {}", e.message)));
         }
 
@@ -333,11 +333,17 @@ impl IToolBase for FileLineSearch {
             walk,
         } = searchable;
         let searched = files.len();
-        let matches =
-            match search_lines_in_worker(source, files, f64::from(max_results), None).await {
-                Ok(matches) => matches,
-                Err(e) => return Ok(fail(format!("Error: search failed: {e}"))),
-            };
+        let matches = match search_lines_in_worker(
+            without_lone_surrogates(&pattern),
+            files,
+            f64::from(max_results),
+            None,
+        )
+        .await
+        {
+            Ok(matches) => matches,
+            Err(e) => return Ok(fail(format!("Error: search failed: {e}"))),
+        };
         let Some(matches) = matches else {
             return Ok(fail(
                 "Error: the pattern took too long to evaluate and was stopped; simplify the regex.",

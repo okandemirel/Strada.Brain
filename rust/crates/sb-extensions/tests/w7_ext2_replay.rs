@@ -1,0 +1,209 @@
+//! The bundled skills and `create_skill` against cases recorded from the original.
+
+// Test code may unwrap.
+#![allow(clippy::unwrap_used)]
+
+mod ext2;
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use ext2::{Folder, object, text};
+use sb_contracts::agents::tools::tool_core_interface::ToolContext;
+use sb_extensions::skills::bundled::system_info::Machine;
+use sb_extensions::skills::bundled::{github_utils, system_info};
+use sb_js::json::Value;
+use sb_replay::{Case, Outcome, load_here, replay};
+
+fn list(items: impl IntoIterator<Item = Value>) -> Value {
+    Value::Array(items.into_iter().collect())
+}
+
+fn words(items: &[String]) -> Value {
+    list(items.iter().map(|w| w.as_str().into()))
+}
+
+/// The lines of a search and the names of its skipped files stand in the file system's order:
+/// both sides are compared with each block sorted.
+fn unordered(value: &Value) -> Value {
+    let Some(content) = value.get("content").and_then(Value::as_str) else {
+        return value.clone();
+    };
+    let content = content.to_string_lossy();
+    if !content.starts_with("Found ") || !content.contains(" match(es) for ") {
+        return value.clone();
+    }
+    let blocks: Vec<String> = content
+        .split("\n\n")
+        .map(|block| {
+            let mut lines: Vec<&str> = block.split('\n').collect();
+            if let Some(body) = lines.get_mut(1..) {
+                body.sort_unstable();
+            }
+            lines.join("\n")
+        })
+        .collect();
+    let mut out = value.as_object().unwrap().clone();
+    out.insert("content", Value::from(blocks.join("\n\n").as_str()));
+    Value::Object(out)
+}
+
+fn run(case: &Case) -> Outcome {
+    let input = case.input.clone();
+    let op = case.op.clone();
+    let out = sb_rt::run(async move {
+        // Only the web tools' timers are a matter of the case: the others wait for processes and
+        // threads of their own.
+        if op == "web" {
+            sb_rt::use_virtual_time();
+        }
+        play(&op, &input).await
+    })
+    .unwrap();
+    Outcome::Ok(out)
+}
+
+async fn play(op: &str, case: &Value) -> Value {
+    let none = list([]);
+    const NULL: &Value = &Value::Null;
+    let get = |key| match case.get(key) {
+        Some(value) => value,
+        None => NULL,
+    };
+    let files = case.get("files").unwrap_or(&none);
+    let tool = case.get("tool").map(text).unwrap_or_default();
+    let input = ext2::members(get("input"));
+    match op {
+        "declarations" => ext2::declarations(&Folder::new(files)),
+        "plain" => ext2::execute(ext2::plain_tool(&tool), input, ToolContext::default()).await,
+        "files" => {
+            let folder = Folder::new(files);
+            let context = ToolContext {
+                project_path: case
+                    .get("project")
+                    .map_or_else(|| folder.path("project"), |p| folder.fill(&text(p))),
+                working_directory: folder.t.clone(),
+                ..ToolContext::default()
+            };
+            let input = ext2::members(&folder.placed(get("input")));
+            let result = ext2::execute(ext2::file_tool(&tool), input, context).await;
+            folder.mask(&result)
+        }
+        "gh" => {
+            let folder = Folder::new(files);
+            let (exec, _) = folder.fake("gh", get("gh"));
+            let context = ToolContext {
+                project_path: match get("project") {
+                    Value::Null => String::new(),
+                    project => folder.fill(&text(project)),
+                },
+                ..ToolContext::default()
+            };
+            let tool = ext2::named(github_utils::tools(&exec), &tool);
+            let result = ext2::execute(tool, input, context).await;
+            folder.mask(&object(vec![
+                ("result", result),
+                ("calls", list(folder.runs().iter().map(|run| words(run)))),
+            ]))
+        }
+        "system" => {
+            let folder = Folder::new(files);
+            let (exec, _) = folder.fake("df", get("df"));
+            let machine: Rc<dyn Machine> = Rc::new(ext2::Facts(get("facts").clone()));
+            let tool = ext2::named(system_info::tools(&machine, &exec), &tool);
+            let result = ext2::execute(tool, input, ToolContext::default()).await;
+            object(vec![
+                ("result", result),
+                (
+                    "calls",
+                    list(
+                        folder
+                            .runs()
+                            .iter()
+                            .map(|run| words(run.get(1..).unwrap_or_default())),
+                    ),
+                ),
+            ])
+        }
+        "web" => {
+            let web = ext2::Web::new(case);
+            let tool = ext2::named(web.tools.clone(), &tool);
+            let result = ext2::execute(tool, input, ToolContext::default()).await;
+            object(vec![("result", result), ("trace", list(web.trace()))])
+        }
+        "create" => {
+            let folder = Folder::new(files);
+            let calls: Rc<RefCell<Vec<String>>> = Rc::default();
+            let context = ToolContext {
+                project_path: case
+                    .get("project")
+                    .map_or_else(|| folder.path("project"), |p| folder.fill(&text(p))),
+                read_only: matches!(get("readOnly"), Value::Bool(true)),
+                on_skill_created: match get("hot") {
+                    Value::Null => None,
+                    hot => Some(ext2::hot_load(folder.placed(hot), calls.clone())),
+                },
+                ..ToolContext::default()
+            };
+            let result = ext2::execute(ext2::create_tool(&folder), input, context).await;
+            let read = case
+                .get("read")
+                .and_then(Value::as_array)
+                .unwrap_or_default();
+            let written = read.iter().map(|path| {
+                std::fs::read(folder.path(&text(path))).map_or(Value::Null, |bytes| {
+                    String::from_utf8_lossy(&bytes).as_ref().into()
+                })
+            });
+            folder.mask(&object(vec![
+                ("result", result),
+                ("calls", words(&calls.borrow())),
+                ("files", list(written)),
+            ]))
+        }
+        other => panic!("no operation {other}"),
+    }
+}
+
+/// A case with the order the file system decides taken out of both sides.
+fn normalised(case: Case) -> Case {
+    let expect = match &case.expect {
+        Outcome::Ok(value) if case.op == "files" => Outcome::Ok(unordered(value)),
+        other => other.clone(),
+    };
+    Case { expect, ..case }
+}
+
+#[test]
+fn every_recorded_case_plays_the_same() {
+    // Another fixture, for inputs made after the port was written.
+    let other = std::env::var_os("SB_W7EXT2_FIXTURE").map(PathBuf::from);
+    let recorded =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-extensions/W7-EXT2");
+    let log = sb_replay::TempDir::new().unwrap();
+    sb_log::logger::create_logger("error", &log.join("log")).unwrap();
+    let fixtures = other.map_or_else(
+        || {
+            ["cases.json", "heldout.json", "checker.json"]
+                .map(|f| recorded.join(f))
+                .to_vec()
+        },
+        |other| vec![other],
+    );
+    let only = std::env::var("SB_CASE").ok();
+    for fixture in fixtures.iter().filter(|f| f.exists()) {
+        let cases: Vec<Case> = load_here(fixture)
+            .unwrap()
+            .into_iter()
+            .filter(|c| only.as_ref().is_none_or(|o| c.name.starts_with(o)))
+            .map(normalised)
+            .collect();
+        assert!(only.is_some() || !cases.is_empty());
+        let report = replay(&cases, |case| match run(case) {
+            Outcome::Ok(value) if case.op == "files" => Outcome::Ok(unordered(&value)),
+            outcome => outcome,
+        });
+        assert!(report.failed == 0, "{}: {report}", fixture.display());
+    }
+}
