@@ -1201,6 +1201,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-kernel"
+version = "0.1.0"
+dependencies = [
+ "sb-contracts",
+ "sb-js",
+ "sb-kernel",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-values",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-launcher"
 version = "0.1.0"
 dependencies = [
