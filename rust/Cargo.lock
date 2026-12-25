@@ -1371,9 +1371,14 @@ checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
 name = "sb-acceptance"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
  "sb-js",
  "sb-log",
  "sb-replay",
+ "sb-rt",
  "sb-values",
  "sb-verify",
  "sha2",

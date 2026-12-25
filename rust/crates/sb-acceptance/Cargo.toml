@@ -8,11 +8,16 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+sb-budget = { path = "../sb-budget" }
+sb-config.workspace = true
+sb-contracts.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true
+sb-rt.workspace = true
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
 
+async-trait = "0.1"
 sha2.workspace = true
 thiserror.workspace = true
 
