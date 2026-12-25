@@ -447,6 +447,25 @@ impl LearningPipeline {
     }
 }
 
+/// What the pipeline's tests reach into.
+#[cfg(any(test, feature = "test-hooks"))]
+impl LearningPipeline {
+    /// The matcher the pipeline built.
+    pub fn matcher(&self) -> &PatternMatcher {
+        &self.inner.matcher
+    }
+
+    /// How many failures wait for their repair.
+    pub fn pending_resolution_count(&self) -> usize {
+        self.inner.pending_resolutions.borrow().len()
+    }
+
+    /// One pass of the periodic extraction, its outcome not isolated.
+    pub fn periodic_extraction(&self) -> impl Future<Output = Result<()>> + 'static {
+        self.run_periodic_extraction()
+    }
+}
+
 /// The confidence system config used when none is provided.
 fn default_bayesian_config() -> BayesianConfig {
     BayesianConfig {
