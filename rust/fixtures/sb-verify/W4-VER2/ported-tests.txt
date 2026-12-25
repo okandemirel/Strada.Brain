@@ -1,0 +1,356 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+An `it.each` has one row for each of its rows.
+`reset()` is not ported: its case asserts the live half only (the failing run arms the gate, the prompt says TESTS FAILING).
+The redundant-verification case is asserted on the Rust sources, there being no reflection.
+
+# src/agents/autonomy/strada-conformance.test.ts
+does not trigger conformance review for generic system wording alone	conformance_rules::strada_conformance::does_not_trigger_conformance_review_for_generic_system_wording_alone
+does not block pure Strada analysis prompts without framework code changes	conformance_rules::strada_conformance::does_not_block_pure_strada_analysis_prompts_without_framework_code_changes
+requires a successful authoritative-source check before clearing framework code changes	conformance_rules::strada_conformance::requires_a_successful_authoritative_source_check_before_clearing_framework_code_changes
+inspects successful nested batch operations for conformance evidence	conformance_rules::strada_conformance::inspects_successful_nested_batch_operations_for_conformance_evidence
+accepts successful Strada generators as built-in conformance-aware paths	conformance_rules::strada_conformance::accepts_successful_strada_generators_as_built_in_conformance_aware_paths
+returns false when enabled=false regardless of state	conformance_rules::strada_conformance::returns_false_when_enabled_false_regardless_of_state
+does not trigger for game project .cs files when frameworkPathsOnly is default	conformance_rules::strada_conformance::does_not_trigger_for_game_project_cs_files_when_framework_paths_only_is_default
+triggers for files inside Strada package directory	conformance_rules::strada_conformance::triggers_for_files_inside_strada_package_directory
+asks after game code written against Strada.Core, until a framework source was consulted	conformance_rules::strada_conformance::asks_after_game_code_written_against_strada_core_until_a_framework_source_was_consulted
+an edit counts by the file it leaves, not only by the text it inserted	conformance_rules::strada_conformance::an_edit_counts_by_the_file_it_leaves_not_only_by_the_text_it_inserted
+the framework vault the prompt points at counts as consulting the source	conformance_rules::strada_conformance::the_framework_vault_the_prompt_points_at_counts_as_consulting_the_source
+a search that only found the game's own code does not count (guard)	conformance_rules::strada_conformance::a_search_that_only_found_the_games_own_code_does_not_count_guard
+game code that does not use the framework, and a framework write that was refused, do not ask (guard)	conformance_rules::strada_conformance::game_code_that_does_not_use_the_framework_and_a_framework_write_that_was_refused_do_not_ask_guard
+fails at 14 distinct frames of 60 and names the ratio	conformance_delivery::strada_conformance::fails_at_14_distinct_frames_of_60_and_names_the_ratio
+passes at 15 distinct frames of 60, the quarter itself	conformance_delivery::strada_conformance::passes_at_15_distinct_frames_of_60_the_quarter_itself
+asks for the play the design describes without assuming it has levels	conformance_delivery::strada_conformance::asks_for_the_play_the_design_describes_without_assuming_it_has_levels
+asks for a camera without claiming the prefabs carry renderers	conformance_delivery::strada_conformance::asks_for_a_camera_without_claiming_the_prefabs_carry_renderers
+
+# src/agents/autonomy/conformance-assets-gate.test.ts
+is stopped, and the gate names the files it made	conformance_assets::conformance_assets_gate::is_stopped_and_the_gate_names_the_files_it_made
+counts every art file, and does not list them all	conformance_assets::conformance_assets_gate::counts_every_art_file_and_does_not_list_them_all
+catches meshes and audio, not only sprites	conformance_assets::conformance_assets_gate::catches_meshes_and_audio_not_only_sprites
+says nothing when no art was originated	conformance_assets::conformance_assets_gate::says_nothing_when_no_art_was_originated
+leaves prefabs and materials alone — those compose art that exists	conformance_assets::conformance_assets_gate::leaves_prefabs_and_materials_alone_those_compose_art_that_exists
+ignores art written outside the Unity project	conformance_assets::conformance_assets_gate::ignores_art_written_outside_the_unity_project
+ignores a write that failed — nothing was originated	conformance_assets::conformance_assets_gate::ignores_a_write_that_failed_nothing_was_originated
+is cleared by asking, whatever the answer was	conformance_assets::conformance_assets_gate::is_cleared_by_asking_whatever_the_answer_was
+is cleared by a lookup made before the art, not only after	conformance_assets::conformance_assets_gate::is_cleared_by_a_lookup_made_before_the_art_not_only_after
+gives up after two asks rather than looping forever	conformance_assets::conformance_assets_gate::gives_up_after_two_asks_rather_than_looping_forever
+spends its budget per turn of work, not per question asked	conformance_assets::conformance_assets_gate::spends_its_budget_per_turn_of_work_not_per_question_asked
+is stopped, and the gate names the cause rather than the symptom	conformance_assets::conformance_assets_gate::is_stopped_and_the_gate_names_the_cause_rather_than_the_symptom
+says nothing once the project has art of any kind	conformance_assets::conformance_assets_gate::says_nothing_once_the_project_has_art_of_any_kind
+counts a prefab as something to draw, via the gate that then takes over	conformance_assets::conformance_assets_gate::counts_a_prefab_as_something_to_draw_via_the_gate_that_then_takes_over
+does not count art that belongs to the framework packages	conformance_assets::conformance_assets_gate::does_not_count_art_that_belongs_to_the_framework_packages
+says nothing before the game has ever been run	conformance_assets::conformance_assets_gate::says_nothing_before_the_game_has_ever_been_run
+says nothing to a run that wrote no game code	conformance_assets::conformance_assets_gate::says_nothing_to_a_run_that_wrote_no_game_code
+is cleared by looking, exactly as the other reason is	conformance_assets::conformance_assets_gate::is_cleared_by_looking_exactly_as_the_other_reason_is
+
+# src/agents/autonomy/conformance-census.test.ts
+reads each .asset once per draft, not once per config it judges	conformance_assets::conformance_census::reads_each_asset_once_per_draft_not_once_per_config_it_judges
+measures nothing again until a tool has run	conformance_assets::conformance_census::measures_nothing_again_until_a_tool_has_run
+does the reading in prepare(), off the event loop, and getPrompt() then reads no sidecar or asset	conformance_assets::conformance_census::does_the_reading_in_prepare_off_the_event_loop_and_get_prompt_then_reads_no_sidecar_or_asset
+
+# src/agents/autonomy/conformance-disabled.test.ts
+guard: the same edit with the guard on does raise gates	conformance_rules::conformance_disabled::guard_the_same_edit_with_the_guard_on_does_raise_gates
+raises no gate, on any call	conformance_rules::conformance_disabled::raises_no_gate_on_any_call
+claims no unmet delivery condition	conformance_rules::conformance_disabled::claims_no_unmet_delivery_condition
+
+# src/agents/autonomy/conformance-scene-gate.test.ts
+is blocked, naming the missing scene and the missing asset	conformance_game_gates::conformance_scene_gate::is_blocked_naming_the_missing_scene_and_the_missing_asset
+clears once a scene holds a bootstrapper pointing at the config asset	conformance_game_gates::conformance_scene_gate::clears_once_a_scene_holds_a_bootstrapper_pointing_at_the_config_asset
+still blocks when the scene exists but the reference is null	conformance_game_gates::conformance_scene_gate::still_blocks_when_the_scene_exists_but_the_reference_is_null
+says nothing about scenes when the run only read	conformance_game_gates::conformance_scene_gate::says_nothing_about_scenes_when_the_run_only_read
+says nothing when the guard is disabled	conformance_game_gates::conformance_scene_gate::says_nothing_when_the_guard_is_disabled
+says nothing when there is no project path to read	conformance_game_gates::conformance_scene_gate::says_nothing_when_there_is_no_project_path_to_read
+
+# src/agents/autonomy/conformance-spec-scope-wording.test.ts
+names the missing elements and adds nothing the document did not say	conformance_rules::conformance_spec_scope_wording::names_the_missing_elements_and_adds_nothing_the_document_did_not_say
+names the campaign's GDD file when one holds the document	conformance_rules::conformance_spec_scope_wording::names_the_campaigns_gdd_file_when_one_holds_the_document
+never sends a text-only campaign's run to look for a design file (review gdd-W10)	conformance_rules::conformance_spec_scope_wording::never_sends_a_text_only_campaigns_run_to_look_for_a_design_file_review_gdd_w10
+
+# src/agents/autonomy/conformance-view-gate.test.ts
+is blocked, counting the prefabs nothing can drive	conformance_game_gates::conformance_view_gate::is_blocked_counting_the_prefabs_nothing_can_drive
+comes before the reimplementation gate, and names it	conformance_game_gates::conformance_view_gate::comes_before_the_reimplementation_gate_and_names_it
+clears once something derives from MonoBehaviour	conformance_game_gates::conformance_view_gate::clears_once_something_derives_from_mono_behaviour
+says nothing to a run that wrote no project code	conformance_game_gates::conformance_view_gate::says_nothing_to_a_run_that_wrote_no_project_code
+puts a missing camera ahead of the missing views	conformance_game_gates::conformance_view_gate::puts_a_missing_camera_ahead_of_the_missing_views
+says a cameraless scene draws nothing without claiming the prefabs carry renderers	conformance_game_gates::conformance_view_gate::says_a_cameraless_scene_draws_nothing_without_claiming_the_prefabs_carry_renderers
+
+# src/agents/autonomy/conformance-workspace-path.test.ts
+reads the lease when the run has one, because that is where the writes go	conformance_rules::conformance_workspace_path::reads_the_lease_when_the_run_has_one_because_that_is_where_the_writes_go
+reads the project when there is no lease	conformance_rules::conformance_workspace_path::reads_the_project_when_there_is_no_lease
+has nothing to read when neither is known	conformance_rules::conformance_workspace_path::has_nothing_to_read_when_neither_is_known
+
+# src/agents/autonomy/dangling-asset-reference.test.ts
+objects when a config references a guid no asset has	conformance_assets::dangling_asset_reference::objects_when_a_config_references_a_guid_no_asset_has
+stays quiet when the reference resolves	conformance_assets::dangling_asset_reference::stays_quiet_when_the_reference_resolves
+ignores Unity's built-in guids	conformance_assets::dangling_asset_reference::ignores_unitys_built_in_guids
+is not fooled by an imported asset pack larger than the walk budget	conformance_assets::dangling_asset_reference::is_not_fooled_by_an_imported_asset_pack_larger_than_the_walk_budget
+says what the dangling reference costs	conformance_assets::dangling_asset_reference::says_what_the_dangling_reference_costs
+
+# src/agents/autonomy/duplicate-assembly.test.ts
+reports both locations of the clashing name	conformance_rules::duplicate_assembly::reports_both_locations_of_the_clashing_name
+takes precedence over the test-coverage advice	conformance_rules::duplicate_assembly::takes_precedence_over_the_test_coverage_advice
+stays quiet when every assembly name is distinct	conformance_rules::duplicate_assembly::stays_quiet_when_every_assembly_name_is_distinct
+does not confuse same-named files in different modules	conformance_rules::duplicate_assembly::does_not_confuse_same_named_files_in_different_modules
+
+# src/agents/autonomy/element-asset-coverage.test.ts
+fires when scheduled elements have no art at all, naming them	conformance_assets::element_asset_coverage::fires_when_scheduled_elements_have_no_art_at_all_naming_them
+names elements whose art exists but is bound to nothing	conformance_assets::element_asset_coverage::names_elements_whose_art_exists_but_is_bound_to_nothing
+stays silent when every element has art bound into a prefab	conformance_assets::element_asset_coverage::stays_silent_when_every_element_has_art_bound_into_a_prefab
+stays silent before the game has ever been run	conformance_assets::element_asset_coverage::stays_silent_before_the_game_has_ever_been_run
+stays silent when the design document schedules nothing	conformance_assets::element_asset_coverage::stays_silent_when_the_design_document_schedules_nothing
+
+# src/agents/autonomy/empty-test-assembly.test.ts
+is caught when the directory holds no source at all	conformance_game_gates::empty_test_assembly::is_caught_when_the_directory_holds_no_source_at_all
+is caught when the sources declare no test	conformance_game_gates::empty_test_assembly::is_caught_when_the_sources_declare_no_test
+stays quiet for an assembly that declares a test	conformance_game_gates::empty_test_assembly::stays_quiet_for_an_assembly_that_declares_a_test
+accepts a UnityTest, which is what a play-mode check declares	conformance_game_gates::empty_test_assembly::accepts_a_unity_test_which_is_what_a_play_mode_check_declares
+accepts a parameterised test	conformance_game_gates::empty_test_assembly::accepts_a_parameterised_test
+says nothing about a non-test assembly with no tests in it	conformance_game_gates::empty_test_assembly::says_nothing_about_a_non_test_assembly_with_no_tests_in_it
+
+# src/agents/autonomy/framework-bypass.test.ts
+names hand-rolled events when the bus went untouched	conformance_framework::framework_bypass::names_hand_rolled_events_when_the_bus_went_untouched
+says nothing once the project actually uses the bus	conformance_framework::framework_bypass::says_nothing_once_the_project_actually_uses_the_bus
+names Debug.Log only when StradaLog is nowhere	conformance_framework::framework_bypass::names_debug_log_only_when_strada_log_is_nowhere
+names a service-locator fallback standing beside [Inject]	conformance_framework::framework_bypass::names_a_service_locator_fallback_standing_beside_inject
+lets a single locator lookup pass, which is not a pattern	conformance_framework::framework_bypass::lets_a_single_locator_lookup_pass_which_is_not_a_pattern
+ignores a handful, which is not a pattern	conformance_framework::framework_bypass::ignores_a_handful_which_is_not_a_pattern
+does not count tests, which may legitimately log and stub	conformance_framework::framework_bypass::does_not_count_tests_which_may_legitimately_log_and_stub
+names the rendering problem too, instead of hiding it behind this one	conformance_framework::framework_bypass::names_the_rendering_problem_too_instead_of_hiding_it_behind_this_one
+blocks a run that reimplemented a subsystem, counting what it wrote	conformance_framework::framework_bypass::blocks_a_run_that_reimplemented_a_subsystem_counting_what_it_wrote
+says nothing to a run that wrote no project code	conformance_framework::framework_bypass::says_nothing_to_a_run_that_wrote_no_project_code
+
+# src/agents/autonomy/gate-blind-spots.test.ts
+is still held to producing a game	conformance_game_gates::gate_blind_spots::is_still_held_to_producing_a_game
+says nothing for a run that wrote no project code	conformance_game_gates::gate_blind_spots::says_nothing_for_a_run_that_wrote_no_project_code
+sees two modules declaring the same assembly name	conformance_game_gates::gate_blind_spots::sees_two_modules_declaring_the_same_assembly_name
+does not call two differently-named assemblies a duplicate	conformance_game_gates::gate_blind_spots::does_not_call_two_differently_named_assemblies_a_duplicate
+does not credit an empty test assembly with a nested one's tests	conformance_game_gates::gate_blind_spots::does_not_credit_an_empty_test_assembly_with_a_nested_ones_tests
+still accepts an assembly whose own folder holds the test	conformance_game_gates::gate_blind_spots::still_accepts_an_assembly_whose_own_folder_holds_the_test
+
+# src/agents/autonomy/gate-false-accusations.test.ts
+is not reported as incomplete	conformance_game_gates::gate_false_accusations::is_not_reported_as_incomplete
+still reports a module that exists and is genuinely incomplete	conformance_game_gates::gate_false_accusations::still_reports_a_module_that_exists_and_is_genuinely_incomplete
+ignores a test double under Tests/	conformance_game_gates::gate_false_accusations::ignores_a_test_double_under_tests
+ignores an abstract base class	conformance_game_gates::gate_false_accusations::ignores_an_abstract_base_class
+still demands an asset for a real module config	conformance_game_gates::gate_false_accusations::still_demands_an_asset_for_a_real_module_config
+is subject to the same rules as one written by hand	conformance_game_gates::gate_false_accusations::is_subject_to_the_same_rules_as_one_written_by_hand
+says nothing when the generator failed	conformance_game_gates::gate_false_accusations::says_nothing_when_the_generator_failed
+
+# src/agents/autonomy/gate-names-the-spec.test.ts
+names the tool	conformance_game_gates::gate_names_the_spec::names_the_tool
+names the three pieces a spec needs, since naming the tool was not enough	conformance_game_gates::gate_names_the_spec::names_the_three_pieces_a_spec_needs_since_naming_the_tool_was_not_enough
+says where a runtime-spawned object goes	conformance_game_gates::gate_names_the_spec::says_where_a_runtime_spawned_object_goes
+
+# src/agents/autonomy/gate-scope-and-budget.test.ts
+finds a test in an attribute list and not in a comment or a string	exercises csharp-source (sb-codeintel) only
+ends interpolated and verbatim strings where C# ends them	exercises csharp-source (sb-codeintel) only
+treats Assets/Plugins and packages as vendor code, and nothing else under Assets	exercises csharp-source (sb-codeintel) only
+a test declared beside another attribute is a test; a commented-out one is not	conformance_game_gates::gate_scope_and_budget::a_test_declared_beside_another_attribute_is_a_test_a_commented_out_one_is_not
+a vendor plugin's logging is not the run's reimplementation	conformance_game_gates::gate_scope_and_budget::a_vendor_plugins_logging_is_not_the_runs_reimplementation
+an untouched legacy file's logging is not the run's reimplementation either	conformance_game_gates::gate_scope_and_budget::an_untouched_legacy_files_logging_is_not_the_runs_reimplementation_either
+a comment naming StradaLog does not excuse logging the run wrote	conformance_game_gates::gate_scope_and_budget::a_comment_naming_strada_log_does_not_excuse_logging_the_run_wrote
+an untouched long file is not named; a long file the run wrote is	conformance_game_gates::gate_scope_and_budget::an_untouched_long_file_is_not_named_a_long_file_the_run_wrote_is
+a long TEST file is not named: this gate's advice cannot be followed by one	conformance_game_gates::gate_scope_and_budget::a_long_test_file_is_not_named_this_gates_advice_cannot_be_followed_by_one
+a vendor path shaped like a module is not an incomplete module	conformance_game_gates::gate_scope_and_budget::a_vendor_path_shaped_like_a_module_is_not_an_incomplete_module
+a reference into an uncached registry package is not called dangling	conformance_game_gates::gate_scope_and_budget::a_reference_into_an_uncached_registry_package_is_not_called_dangling
+a scene whose camera is a prefab instance has a camera	conformance_game_gates::gate_scope_and_budget::a_scene_whose_camera_is_a_prefab_instance_has_a_camera
+asks three times across turns, says the last is the last, then lets the run end	conformance_game_gates::gate_scope_and_budget::asks_three_times_across_turns_says_the_last_is_the_last_then_lets_the_run_end
+
+# src/agents/autonomy/module-assembly-tests.test.ts
+names every assembly that nothing tests	conformance_rules::module_assembly_tests::names_every_assembly_that_nothing_tests
+stays quiet when each assembly has its own tests	conformance_rules::module_assembly_tests::stays_quiet_when_each_assembly_has_its_own_tests
+accepts an edit-mode-only test assembly	conformance_rules::module_assembly_tests::accepts_an_edit_mode_only_test_assembly
+is satisfied by the module's own test pair when there is one assembly	conformance_rules::module_assembly_tests::is_satisfied_by_the_modules_own_test_pair_when_there_is_one_assembly
+says nothing about a module with no assemblies yet	conformance_rules::module_assembly_tests::says_nothing_about_a_module_with_no_assemblies_yet
+
+# src/agents/autonomy/never-run-gate.test.ts
+is blocked	conformance_game_gates::never_run_gate::is_blocked
+clears once play mode has been run	conformance_game_gates::never_run_gate::clears_once_play_mode_has_been_run
+clears even when the run failed	conformance_game_gates::never_run_gate::clears_even_when_the_run_failed
+says nothing while the game is not assembled yet	conformance_game_gates::never_run_gate::says_nothing_while_the_game_is_not_assembled_yet
+says nothing when the run wrote no module code	conformance_game_gates::never_run_gate::says_nothing_when_the_run_wrote_no_module_code
+gives up after three askings instead of looping forever	conformance_game_gates::never_run_gate::gives_up_after_three_askings_instead_of_looping_forever
+says on the last asking how to finish honestly	conformance_game_gates::never_run_gate::says_on_the_last_asking_how_to_finish_honestly
+does not spend an asking once the game has been run	conformance_game_gates::never_run_gate::does_not_spend_an_asking_once_the_game_has_been_run
+does not spend one on a repeated question in the same turn	conformance_game_gates::never_run_gate::does_not_spend_one_on_a_repeated_question_in_the_same_turn
+
+# src/agents/autonomy/nothing-drawn.test.ts
+objects when every captured frame is identical	conformance_delivery::nothing_drawn::objects_when_every_captured_frame_is_identical
+asks for the play the design describes, naming no level structure of its own	conformance_delivery::nothing_drawn::asks_for_the_play_the_design_describes_naming_no_level_structure_of_its_own
+finds this run's frames behind thousands of older ones	conformance_delivery::nothing_drawn::finds_this_runs_frames_behind_thousands_of_older_ones
+objects when no frame was ever captured	conformance_delivery::nothing_drawn::objects_when_no_frame_was_ever_captured
+objects when frame variety is below the distinctiveness bar	conformance_delivery::nothing_drawn::objects_when_frame_variety_is_below_the_distinctiveness_bar
+stays quiet when frames differ substantively from a sparse scene	conformance_delivery::nothing_drawn::stays_quiet_when_frames_differ_substantively_from_a_sparse_scene
+names the tool and the option that produce a capture	conformance_delivery::nothing_drawn::names_the_tool_and_the_option_that_produce_a_capture
+says what a green suite does not prove	conformance_delivery::nothing_drawn::says_what_a_green_suite_does_not_prove
+stays quiet until someone has tried to run the game	conformance_delivery::nothing_drawn::stays_quiet_until_someone_has_tried_to_run_the_game
+is held to the drawing gate for the sprite and scene it wrote	conformance_delivery::nothing_drawn::is_held_to_the_drawing_gate_for_the_sprite_and_scene_it_wrote
+stays quiet for a run that wrote nothing renderable and no game code	conformance_delivery::nothing_drawn::stays_quiet_for_a_run_that_wrote_nothing_renderable_and_no_game_code
+the scene census reports zero renderers for a scene that holds only a bootstrapper	conformance_delivery::nothing_drawn::the_scene_census_reports_zero_renderers_for_a_scene_that_holds_only_a_bootstrapper
+counts both sprite and mesh renderers in a scene that does hold content	conformance_delivery::nothing_drawn::counts_both_sprite_and_mesh_renderers_in_a_scene_that_does_hold_content
+
+# src/agents/autonomy/source-length.test.ts
+is named, with its length	conformance_game_gates::source_length::is_named_with_its_length
+is told where the framework already puts that work	conformance_game_gates::source_length::is_told_where_the_framework_already_puts_that_work
+says nothing about a file within the limit	conformance_game_gates::source_length::says_nothing_about_a_file_within_the_limit
+says nothing at the boundary itself	conformance_game_gates::source_length::says_nothing_at_the_boundary_itself
+
+# src/agents/autonomy/unbound-prefabs.test.ts
+objects when nothing references the script	conformance_assets::unbound_prefabs::objects_when_nothing_references_the_script
+stays quiet once an asset points at it	conformance_assets::unbound_prefabs::stays_quiet_once_an_asset_points_at_it
+still sees the binding asset behind an imported pack larger than the walk budget	conformance_assets::unbound_prefabs::still_sees_the_binding_asset_behind_an_imported_pack_larger_than_the_walk_budget
+ignores a config that holds no prefabs	conformance_assets::unbound_prefabs::ignores_a_config_that_holds_no_prefabs
+says what the missing asset costs	conformance_assets::unbound_prefabs::says_what_the_missing_asset_costs
+names the tool that can fix it	conformance_assets::unbound_prefabs::names_the_tool_that_can_fix_it
+does not ask the same thing forever	conformance_assets::unbound_prefabs::does_not_ask_the_same_thing_forever
+does not demand an .asset for a MonoBehaviour's prefab field (AUT-18)	conformance_assets::unbound_prefabs::does_not_demand_an_asset_for_a_mono_behaviours_prefab_field_aut_18
+ignores prefab fields that are commented out of a ScriptableObject config (AUT-18)	conformance_assets::unbound_prefabs::ignores_prefab_fields_that_are_commented_out_of_a_scriptable_object_config_aut_18
+still asks for a config deriving from a Strada config base	conformance_assets::unbound_prefabs::still_asks_for_a_config_deriving_from_a_strada_config_base
+
+# src/agents/autonomy/unmet-delivery.test.ts
+reports identical frames as undelivered	conformance_delivery::unmet_delivery::reports_identical_frames_as_undelivered
+reports a game that was played but captured nothing	conformance_delivery::unmet_delivery::reports_a_game_that_was_played_but_captured_nothing
+says nothing once the frames actually differ AND the scene holds renderers	conformance_delivery::unmet_delivery::says_nothing_once_the_frames_actually_differ_and_the_scene_holds_renderers
+still objects when frame variety is overlay-level	conformance_delivery::unmet_delivery::still_objects_when_frame_variety_is_overlay_level
+does not blame the picture for a run that never played the game	conformance_delivery::unmet_delivery::does_not_blame_the_picture_for_a_run_that_never_played_the_game
+stays silent for a run that wrote no game code at all	conformance_delivery::unmet_delivery::stays_silent_for_a_run_that_wrote_no_game_code_at_all
+still reports after the gate has spent every ask	conformance_delivery::unmet_delivery::still_reports_after_the_gate_has_spent_every_ask
+does not count as delivered	conformance_delivery::unmet_delivery::does_not_count_as_delivered
+still reports after the never-run gate has spent every ask	conformance_delivery::unmet_delivery::still_reports_after_the_never_run_gate_has_spent_every_ask
+delivers a sprint that built and ran its own work, though the GDD schedules more	conformance_delivery::unmet_delivery::delivers_a_sprint_that_built_and_ran_its_own_work_though_the_gdd_schedules_more
+
+# src/agents/autonomy/unregistered-service.test.ts
+names a service no file registers	conformance_framework::unregistered_service::names_a_service_no_file_registers
+says nothing about a service a ModuleConfig registers, by interface or alone	conformance_framework::unregistered_service::says_nothing_about_a_service_a_module_config_registers_by_interface_or_alone
+takes an [AutoRegister] attribute as the registration it is	conformance_framework::unregistered_service::takes_an_auto_register_attribute_as_the_registration_it_is
+does not ask an abstract service to be registered	conformance_framework::unregistered_service::does_not_ask_an_abstract_service_to_be_registered
+reads a test for the registration it holds, but never judges one as a declaration	conformance_framework::unregistered_service::reads_a_test_for_the_registration_it_holds_but_never_judges_one_as_a_declaration
+judges only what the agent authored	conformance_framework::unregistered_service::judges_only_what_the_agent_authored
+stays silent when a file it cannot read might hold the registration	conformance_framework::unregistered_service::stays_silent_when_a_file_it_cannot_read_might_hold_the_registration
+does not take a comment or a string for a registration	conformance_framework::unregistered_service::does_not_take_a_comment_or_a_string_for_a_registration
+says nothing when the project has no Assets folder	conformance_framework::unregistered_service::says_nothing_when_the_project_has_no_assets_folder
+names the service, its file and the line that registers it	conformance_framework::unregistered_service::names_the_service_its_file_and_the_line_that_registers_it
+says nothing once the module config registers it	conformance_framework::unregistered_service::says_nothing_once_the_module_config_registers_it
+says nothing to a run that wrote no project code	conformance_framework::unregistered_service::says_nothing_to_a_run_that_wrote_no_project_code
+is written with forward slashes, whatever the platform separates with	conformance_framework::unregistered_service::is_written_with_forward_slashes_whatever_the_platform_separates_with
+accuses nobody when the listing hit its budget	conformance_framework::unregistered_service::accuses_nobody_when_the_listing_hit_its_budget
+
+# src/agents/autonomy/conformance-design-doc.test.ts
+asks for art for the campaign's scheduled elements, not docs/'s	conformance_assets::conformance_design_doc::asks_for_art_for_the_campaigns_scheduled_elements_not_docs_s
+names the campaign's unimplemented elements in the spec-scope ask	conformance_assets::conformance_design_doc::names_the_campaigns_unimplemented_elements_in_the_spec_scope_ask
+holds a campaign with no GDD text to no document at all	conformance_assets::conformance_design_doc::holds_a_campaign_with_no_gdd_text_to_no_document_at_all
+still finds the project's own GDD for a run that serves no campaign	conformance_assets::conformance_design_doc::still_finds_the_projects_own_gdd_for_a_run_that_serves_no_campaign
+reaches the guard through the run's autonomy bundle	exercises createAutonomyBundle of orchestrator-autonomy-tracker
+the engine setup hands the run's design document to the bundle	reads the source of agent-core/engine/setup.ts
+the runtime stage tells the executor where a campaign's GDD is	reads the source of core/bootstrap-stages/stage-runtime.ts
+
+# src/agents/autonomy/module-completeness.test.ts
+flags a module written with neither ModuleConfig nor asmdef	conformance_rules::module_completeness::flags_a_module_written_with_neither_module_config_nor_asmdef
+names only what is actually missing	conformance_rules::module_completeness::names_only_what_is_actually_missing
+stays quiet for a complete module	conformance_rules::module_completeness::stays_quiet_for_a_complete_module
+ignores writes outside a module directory	conformance_rules::module_completeness::ignores_writes_outside_a_module_directory
+ignores non-compilable writes	conformance_rules::module_completeness::ignores_non_compilable_writes
+ignores a failed write	conformance_rules::module_completeness::ignores_a_failed_write
+stays quiet without a project path	conformance_rules::module_completeness::stays_quiet_without_a_project_path
+finds a ModuleConfig wherever strada_create_module finds one	conformance_rules::module_completeness::finds_a_module_config_wherever_strada_create_module_finds_one
+reports every incomplete module it touched	conformance_rules::module_completeness::reports_every_incomplete_module_it_touched
+receives a project path, so it is not inert	exercises createAutonomyBundle of orchestrator-autonomy-tracker
+
+# src/agents/autonomy/self-verification.test.ts
+accepts verification-oriented shell commands as a clean verification signal	self_verification::accepts_verification_oriented_shell_commands_as_a_clean_verification_signal
+treats generic Unity verification tools as valid clean signals	self_verification::treats_generic_unity_verification_tools_as_valid_clean_signals
+a failing test run keeps the gate open after a clean compile (and a red body beats a green flag)	self_verification::a_failing_test_run_keeps_the_gate_open_after_a_clean_compile_and_a_red_body_beats_a_green
+carries no redundant-verification predicate that nothing consumes	self_verification::carries_no_redundant_verification_predicate_that_nothing_consumes
+asks to batch compiles with a rule, not a measurement from some earlier run	self_verification::asks_to_batch_compiles_with_a_rule_not_a_measurement_from_some_earlier_run
+tracks nested batch_execute mutations and verification results	self_verification::tracks_nested_batch_execute_mutations_and_verification_results
+retains touched files across clean verification for completion review	self_verification::retains_touched_files_across_clean_verification_for_completion_review
+says on the tenth ask that it is the last, and keeps the debt visible afterwards	self_verification::says_on_the_tenth_ask_that_it_is_the_last_and_keeps_the_debt_visible_afterwards
+is not exhausted while the gate is still being asked, nor after a clean pass	self_verification::is_not_exhausted_while_the_gate_is_still_being_asked_nor_after_a_clean_pass
+does not clear the gate for: cp Assets/Scripts/Test.cs Assets/Scripts/Test2.cs	self_verification::does_not_clear_the_gate_for_cp_assets_scripts_test_cs_assets_scripts_test2_cs
+does not clear the gate for: mkdir -p build	self_verification::does_not_clear_the_gate_for_mkdir_p_build
+does not clear the gate for: cat GAME_DESIGN.md | grep test	self_verification::does_not_clear_the_gate_for_cat_game_design_md_grep_test
+does not clear the gate for: git commit -m 'add ledger test'	self_verification::does_not_clear_the_gate_for_git_commit_m_add_ledger_test
+does not clear the gate for: rm -rf Library/Bee/build	self_verification::does_not_clear_the_gate_for_rm_rf_library_bee_build
+does not clear the gate for: grep -rn Test Assets/Scripts	self_verification::does_not_clear_the_gate_for_grep_rn_test_assets_scripts
+clears the gate for: npm run typecheck:src	self_verification::clears_the_gate_for_npm_run_typecheck_src
+clears the gate for: cd Assets && npx tsc --noEmit	self_verification::clears_the_gate_for_cd_assets_npx_tsc_noemit
+clears the gate for: dotnet build src/Core/Core.csproj -v q	self_verification::clears_the_gate_for_dotnet_build_src_core_core_csproj_v_q
+clears the gate for: CI=1 npx vitest run src/agents	self_verification::clears_the_gate_for_ci_1_npx_vitest_run_src_agents
+clears the gate for: make test	self_verification::clears_the_gate_for_make_test
+clears the gate for: npm test	self_verification::clears_the_gate_for_npm_test
+re-arms the gate for files a delegated worker wrote	self_verification::re_arms_the_gate_for_files_a_delegated_worker_wrote
+re-arms the gate for a direct edit	self_verification::re_arms_the_gate_for_a_direct_edit
+leaves a non-compilable delegated change alone	self_verification::leaves_a_non_compilable_delegated_change_alone
+tsc exit 2 with ok_exit_codes [0,2] keeps the compile debt (metadata carries the code)	self_verification::tsc_exit_2_with_ok_exit_codes_0_2_keeps_the_compile_debt_metadata_carries_the_code
+a batch child without metadata is judged by the tool's own footer line (Codex on 7cb9d8a3 #1)	self_verification::a_batch_child_without_metadata_is_judged_by_the_tool_s_own_footer_line_codex_on_7cb9d8a3_1
+a test run that exited 1 under ok_exit_codes [0,1] leaves the test gate open	self_verification::a_test_run_that_exited_1_under_ok_exit_codes_0_1_leaves_the_test_gate_open
+a Unity run that died after writing a green results file is not a pass (Codex on 7cb9d8a3 #2)	self_verification::a_unity_run_that_died_after_writing_a_green_results_file_is_not_a_pass_codex_on_7cb9d8a3_2
+guard: an accepted exit 0 still settles the debt	self_verification::guard_an_accepted_exit_0_still_settles_the_debt
+keeps the debt when a tool only ANSWERED A QUESTION	self_verification::keeps_the_debt_when_a_tool_only_answered_a_question
+keeps the debt when the verifier settled nothing	self_verification::keeps_the_debt_when_the_verifier_settled_nothing
+does not accept a build the command SKIPPED	self_verification::does_not_accept_a_build_the_command_skipped
+keeps the debt for the shapes round AF found (Codex 2026-09-13 AF#3)	self_verification::keeps_the_debt_for_the_shapes_round_af_found_codex_2026_09_13_af_3
+reads a BATCH child's own output, not the envelope's (Codex 2026-09-13 AF#3)	self_verification::reads_a_batch_child_s_own_output_not_the_envelope_s_codex_2026_09_13_af_3
+still settles on a conclusive answer	self_verification::still_settles_on_a_conclusive_answer
+# src/agents/autonomy/self-verification-reset.test.ts
+reset() clears a failing test run	self_verification_reset::reset_clears_a_failing_test_run
+"10 errors" does not clear recorded console errors	self_verification_reset::ten_errors_does_not_clear_recorded_console_errors
+# src/agents/autonomy/console-errors-read.test.ts
+unity_console_read	self_verification_console_errors_read::unity_console_read
+unity_console_analyze	self_verification_console_errors_read::unity_console_analyze
+an inconclusive compile status still records the errors it shows	self_verification_console_errors_read::an_inconclusive_compile_status_still_records_the_errors_it_shows
+# src/agents/autonomy/shell-verification-status.test.ts
+a failing run that exits 0 through `dotnet test 2>&1 | tail -5` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_dotnet_test_2_1_pipe_tail_5_keeps_the_gates_open
+a failing run that exits 0 through `dotnet test || true` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_dotnet_test_or_true_keeps_the_gates_open
+a failing run that exits 0 through `dotnet test; echo done` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_dotnet_test_then_echo_done_keeps_the_gates_open
+a failing run that exits 0 through `npx vitest run | tail -3` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_npx_vitest_run_pipe_tail_3_keeps_the_gates_open
+a failing run that exits 0 through `npx jest | tail -4` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_npx_jest_pipe_tail_4_keeps_the_gates_open
+a failing run that exits 0 through `pytest -q || true` keeps the gates open	self_verification_shell_verification_status::a_failing_run_that_exits_0_through_pytest_q_or_true_keeps_the_gates_open
+a masked run with nothing to show for itself settles nothing	self_verification_shell_verification_status::a_masked_run_with_nothing_to_show_for_itself_settles_nothing
+a masked run that printed a passing verdict and no failure still settles the debt	self_verification_shell_verification_status::a_masked_run_that_printed_a_passing_verdict_and_no_failure_still_settles_the_debt
+a verifier whose status IS the line's is still believed on a silent exit 0	self_verification_shell_verification_status::a_verifier_whose_status_is_the_line_s_is_still_believed_on_a_silent_exit_0
+"dotnet test" → ran	self_verification_shell_verification_status::dotnet_test_is_ran
+"cd Game && dotnet test" → ran	self_verification_shell_verification_status::cd_game_and_dotnet_test_is_ran
+"dotnet build && echo ok" → ran	self_verification_shell_verification_status::dotnet_build_and_echo_ok_is_ran
+"cat list | dotnet test" → ran	self_verification_shell_verification_status::cat_list_pipe_dotnet_test_is_ran
+"dotnet build;" → ran	self_verification_shell_verification_status::dotnet_build_semi_is_ran
+"dotnet test | tail -5" → maybe	self_verification_shell_verification_status::dotnet_test_pipe_tail_5_is_maybe
+"dotnet test |& tail -5" → maybe	self_verification_shell_verification_status::dotnet_test_pipe_both_tail_5_is_maybe
+"dotnet test || true" → maybe	self_verification_shell_verification_status::dotnet_test_or_true_is_maybe
+"dotnet test; echo done" → maybe	self_verification_shell_verification_status::dotnet_test_semi_echo_done_is_maybe
+"dotnet test\necho done" → maybe	self_verification_shell_verification_status::dotnet_test_newline_echo_done_is_maybe
+"dotnet test & wait" → maybe	self_verification_shell_verification_status::dotnet_test_amp_wait_is_maybe
+"dotnet build && echo ok || true" → maybe	self_verification_shell_verification_status::dotnet_build_and_echo_ok_or_true_is_maybe
+"(dotnet test) || true" → maybe	self_verification_shell_verification_status::subshell_dotnet_test_or_true_is_maybe
+"false || dotnet build" → maybe	self_verification_shell_verification_status::false_or_dotnet_build_is_maybe
+"dotnet build; dotnet test" → maybe	self_verification_shell_verification_status::dotnet_build_semi_dotnet_test_is_maybe
+"true || dotnet build" → no	self_verification_shell_verification_status::true_or_dotnet_build_is_no
+"false && dotnet build; true" → no	self_verification_shell_verification_status::false_and_dotnet_build_semi_true_is_no
+"echo 'dotnet test | tail'" → no	self_verification_shell_verification_status::echo_quote_dotnet_test_pipe_tail_quote_is_no
+"dotnet test 'unterminated" → no	self_verification_shell_verification_status::dotnet_test_quote_unterminated_is_no
+"python -m unittest" → ran	self_verification_shell_verification_status::python_m_unittest_is_ran
+"python3 manage.py test" → ran	self_verification_shell_verification_status::python3_manage_py_test_is_ran
+"go vet ./..." → ran	self_verification_shell_verification_status::go_vet_is_ran
+"go run main.go" → no	self_verification_shell_verification_status::go_run_main_go_is_no
+"python manage.py runserver" → no	self_verification_shell_verification_status::python_manage_py_runserver_is_no
+"python -m http.server" → no	self_verification_shell_verification_status::python_m_http_server_is_no
+# src/agents/autonomy/tests-not-run.test.ts
+still wants verification after a clean compile of changed test files	self_verification_tests_not_run::still_wants_verification_after_a_clean_compile_of_changed_test_files
+is satisfied once a tool actually runs them	self_verification_tests_not_run::is_satisfied_once_a_tool_actually_runs_them
+does not gate a run that never touched a test file	self_verification_tests_not_run::does_not_gate_a_run_that_never_touched_a_test_file
+stops asking after the run has genuinely tried and failed	self_verification_tests_not_run::stops_asking_after_the_run_has_genuinely_tried_and_failed
+does not claim unverified compilable files once the compile has passed	self_verification_tests_not_run::does_not_claim_unverified_compilable_files_once_the_compile_has_passed
+does not claim unverified compilable files on the failing-tests path either	self_verification_tests_not_run::does_not_claim_unverified_compilable_files_on_the_failing_tests_path_either
+counts a shell test runner as a test run	self_verification_tests_not_run::counts_a_shell_test_runner_as_a_test_run
+recognises the shapes this project uses	self_verification_tests_not_run::recognises_the_shapes_this_project_uses
+still gates a suite that turns red after three green runs	self_verification_tests_not_run::still_gates_a_suite_that_turns_red_after_three_green_runs
+still demands a test written after three green runs	self_verification_tests_not_run::still_demands_a_test_written_after_three_green_runs
+lets a run go after three red runs since the last green one	self_verification_tests_not_run::lets_a_run_go_after_three_red_runs_since_the_last_green_one
+# src/agents/autonomy/other-tree-label.test.ts
+is not counted as a call that verified this run's tree	self_verification_other_tree_label::is_not_counted_as_a_call_that_verified_this_run_s_tree
+is counted when it carries no such label	self_verification_other_tree_label::is_counted_when_it_carries_no_such_label
+# src/agents/autonomy/node-tool-offer.test.ts
+names the tools in the text, keeps their family and the core, withholds the rest	node_tool_offer::names_the_tools_in_the_text_keeps_their_family_and_the_core_withholds_the_rest
+a node that names no tool keeps the whole offer — narrowing on a guess would hide the tool it needed	node_tool_offer::a_node_that_names_no_tool_keeps_the_whole_offer_narrowing_on_a_guess_would_hide_the_tool
+matches whole identifiers only	node_tool_offer::matches_whole_identifiers_only
+the marker decides whether a task is node-scoped	node_tool_offer::the_marker_decides_whether_a_task_is_node_scoped

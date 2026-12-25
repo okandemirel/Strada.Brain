@@ -23,6 +23,18 @@ use crate::unity::rules::wiring::SceneWiringReport;
 pub use project_fs::{conformance_project_path, is_test_source_path};
 pub use rules::assets::{SceneRendererCensus, count_scene_renderers_impl};
 
+/// Test seam for the original's `readFileSync` spy: start (or clear) this thread's record.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn record_reads() {
+    crate::text::record_reads();
+}
+
+/// Test seam: the files read on this thread since [`record_reads`].
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn recorded_reads() -> Vec<String> {
+    crate::text::recorded_reads()
+}
+
 pub(crate) type Views = Option<Rc<ViewLayerAssessment>>;
 pub(crate) type Wiring = Option<Rc<SceneWiringReport>>;
 pub(crate) type Unregistered = Rc<Vec<UnregisteredService>>;

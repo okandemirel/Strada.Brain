@@ -1368,6 +1368,7 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-values",
+ "sb-verify",
  "sha1",
  "sha2",
  "thiserror",

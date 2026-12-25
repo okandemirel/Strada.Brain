@@ -7,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The observers the crate's own tests use. No product build enables it.
+test-hooks = []
 
 [dependencies]
 sb-codeintel = { path = "../sb-codeintel" }
@@ -25,6 +28,7 @@ sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+sb-verify = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]

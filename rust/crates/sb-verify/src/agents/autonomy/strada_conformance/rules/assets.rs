@@ -7,7 +7,7 @@ use sb_codeintel::agents::autonomy::csharp_source::strip_cs_comments;
 use sha1::{Digest, Sha1};
 
 use crate::agents::autonomy::spec_scope::{element_code_tokens, extract_scheduled_elements};
-use crate::text::{exists, join, read_utf8};
+use crate::text::{exists, join, read_bytes, read_utf8};
 
 use super::super::project_fs::{
     WALK_BUDGET, asset_referenced_guids, debug_log, frames_written_since, is_art_source_file,
@@ -106,7 +106,7 @@ impl StradaConformanceGuard {
         let mut digests = HashSet::new();
         for frame in frames.iter().take(60) {
             // An unreadable frame proves nothing either way.
-            if let Ok(bytes) = std::fs::read(frame) {
+            if let Ok(bytes) = read_bytes(frame) {
                 digests.insert(Sha1::digest(&bytes).to_vec());
             }
         }

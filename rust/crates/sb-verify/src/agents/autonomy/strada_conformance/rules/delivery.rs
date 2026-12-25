@@ -10,6 +10,14 @@ use crate::text::{exists, join, read_utf8};
 use super::super::{Error, StradaConformanceGuard};
 
 impl StradaConformanceGuard {
+    /// Test seam for the original's reach into the private rule: the spec-scope ask as it
+    /// stands once this run has written project code.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn spec_scope_prompt_after_a_write(&self) -> Option<String> {
+        self.state.borrow_mut().wrote_project_code = true;
+        self.spec_scope_prompt()
+    }
+
     /// The gate that names the scheduled elements no code implements.
     pub(crate) fn spec_scope_prompt(&self) -> Option<String> {
         // Keyed on whether game code was written at all, not on the Modules/ convention.

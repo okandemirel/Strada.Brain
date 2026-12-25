@@ -17,7 +17,7 @@
 
 Changed outside this unit's files: sb-verify/src/re.rs (`Pattern::split`, additive), the module
 lines in agents/mod.rs and agents/autonomy/mod.rs, sb-verify/Cargo.toml (sb-config, sb-contracts,
-sb-values, thiserror) and Cargo.lock. No lower crate changed. `OTHER_TREE_NOTE_PREFIX` comes from
+sb-values, thiserror; a `test-hooks` feature that only the crate's tests turn on) and Cargo.lock. No lower crate changed. `OTHER_TREE_NOTE_PREFIX` comes from
 sb-values. src/ and scripts/ are unchanged.
 
 ## Left out or folded
@@ -37,6 +37,8 @@ sb-values. src/ and scripts/ are unchanged.
 
 - The guard's methods take `&self` (its state is in cells), so that `prepare` can run on an `Rc`
   while other calls read the guard, as the original's object allows.
+- Behind `test-hooks` only: a record of the synchronous file reads (the census cases spy on
+  readFileSync) and `spec_scope_prompt_after_a_write` (a case calls the private rule).
 - A design document that cannot be read is `None`; every caller of the original treats the error
   as no text.
 
@@ -60,6 +62,9 @@ The other files of this unit have no async function.
 - cases.json: 3250 cases, all equal. heldout.json: 3250 cases of another seed, recorded after the
   port matched, all equal. A copy with one expected value changed per operation fails in exactly
   those cases.
-- ported-tests.txt lists every test of the original's test files with its Rust counterpart.
+- ported-tests.txt: 291 rows over 33 test files (the 31 of the unit, conformance-design-doc and
+  module-completeness). 284 have a Rust counterpart. Left, with the reason on the row: three cases
+  of csharp-source (sb-codeintel), two of createAutonomyBundle, two that read the TypeScript source
+  of setup.ts and stage-runtime.ts.
 
 - Start: Fri Dec 25 08:25:13 UTC 2026
