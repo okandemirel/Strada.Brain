@@ -33,7 +33,8 @@ pub use regex::{Captures, Regex};
 pub use sort::sort_by;
 pub use template::template_string;
 pub use text::{
-    is_js_space, to_locale_lower_case_tr, to_lower_case, trim, trim_end, trim_start, trim_units,
+    is_js_space, to_locale_lower_case_tr, to_lower_case, to_upper_case, trim, trim_end, trim_start,
+    trim_units,
 };
 pub use timer::timer_delay;
 pub use utf16::{

@@ -1099,6 +1099,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-codeintel"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "sb-contracts",
+ "sb-grammars",
+ "sb-js",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "thiserror",
+ "tree-sitter",
+]
+
+[[package]]
 name = "sb-config"
 version = "0.1.0"
 dependencies = [
