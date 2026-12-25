@@ -1,6 +1,6 @@
 //! A command of the lease's runner, and the two text calls its callers make on the output.
 
-use sb_js::{is_js_space, trim};
+use sb_js::{JsString, is_js_space, trim};
 
 use super::workspace_lease_manager::WorkspaceCommandParams;
 
@@ -21,7 +21,7 @@ pub(crate) fn words(text: &str) -> Vec<&str> {
     text.split(is_js_space).filter(|w| !w.is_empty()).collect()
 }
 
-/// `text.trim().slice(0, units)`.
-pub(crate) fn clip(text: &str, units: i64) -> String {
-    sb_js::slice16(trim(text), 0, Some(units)).into_owned()
+/// `text.trim().slice(0, units)`, which may cut a character in half.
+pub(crate) fn clip(text: &str, units: i64) -> JsString {
+    JsString::from(trim(text)).slice(0, Some(units))
 }

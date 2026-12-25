@@ -147,7 +147,10 @@ pub async fn replay_submodule_commits(
                 let place = if kept.exit_code == 0 {
                     format!("kept on {branch}")
                 } else {
-                    format!("could not be kept: {}", clip(&kept.stderr, 160))
+                    format!(
+                        "could not be kept: {}",
+                        clip(&kept.stderr, 160).to_string_lossy()
+                    )
                 };
                 let note =
                     format!("{why} — the lease's submodule commits were not replayed; {place}");
@@ -255,7 +258,7 @@ pub async fn replay_submodule_commits(
             skip(
                 Some(format!(
                     "fetch from the lease's submodule failed: {}",
-                    clip(&fetched.stderr, 160)
+                    clip(&fetched.stderr, 160).to_string_lossy()
                 )),
                 0.0,
             );
@@ -274,7 +277,7 @@ pub async fn replay_submodule_commits(
             skip(
                 Some(format!(
                     "could not move the project's submodule head: {}",
-                    clip(&moved.stderr, 160)
+                    clip(&moved.stderr, 160).to_string_lossy()
                 )),
                 0.0,
             );
