@@ -20,7 +20,8 @@ Original paths are under `src/agents/tools/unity/`, Rust paths under
 | `delivery-measure.ts` (74) | `delivery_measure.rs`, `texts/delivery_measure.*` |
 
 Shared by these: `tool_input.rs` (input reading, path check) and `js_math.rs` (V8's `sin`/`cos`, which
-the system's math library does not give bit for bit).
+the system's math library does not give bit for bit). `unity_yaml::Said` carries the two scene errors that
+quote a caller's text.
 
 The type-only union `MeshShape` has no Rust type: a shape is a string checked against `MESH_SHAPES`.
 
@@ -57,7 +58,7 @@ nothing is not listed.
 | `listPurchases` | `getToken`; fetch; `json` | `token_call`; `send`; `json_of` |
 | `getDownloadInfo` | `getToken`; fetch; `json` | `token_call`; `send`; `json_of` |
 | `downloadPackage` | `getDownloadInfo`; `getToken` (packages host only); fetch; `arrayBuffer`; import | `start(get_download_info)`; `token_call`; `send`; `array_buffer`; `yield_now` |
-| `getToken` | returns the refresh in flight | `token` awaits the one shared task |
+| `getToken` | returns the refresh in flight (`.finally` adds ticks) | `token` awaits the one shared task, which settles on the original's tick |
 | `refreshAccessToken` | lock (syncing only); fetch; `json` | lock task (syncing only); `send`; `json_of` (`refresh_locked`, awaited directly) |
 | `MyAssetsCloudTool.execute` | one of `searchStore`, `listPurchases`, `downloadPackage`, `getDownloadInfo` | the same, each `start(..).await` |
 | `exchangeCode` | fetch; `text` (failure only); `json` | `fetch`; `text`; `text` then parse |
@@ -80,7 +81,19 @@ nothing is not listed.
   a Rust counterpart; 21 of `goals/decomposer-game-rules.test.ts` are left (W6-GOAL, and one that reads
   `bootstrap.ts`). Source-text cases check the Rust source instead.
 
+## Check
+
+An independent check replayed about 12,000 inputs of its own against the original and found four
+differences, all repaired with a test each: half a surrogate pair in three scene and prerender answers,
+the tick a shared token refresh settles on, the `keys` logged for a token reply that is no object, and
+(afterwards) half a surrogate pair in three error messages.
+
 ## Not done
+
+Half a surrogate pair still becomes U+FFFD where a shared type is a `String`: JSON syntax errors
+(`AppError`), paths given to the model runner, the `Authorization` header, and style colours handed
+straight to the resolver (the `style.json` schema rejects such a colour).
+
 
 Real runs wait: no Unity editor, Unity account or local models here. The editor, the Unity CLI, the
 identity and package servers and the model runner are stood in.
