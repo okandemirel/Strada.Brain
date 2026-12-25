@@ -75,7 +75,11 @@ async fn git(root: &str, args: &[&str]) -> Result<String> {
 
 /// The local branches that match the integration pattern, by short name.
 pub async fn list_integration_branches(root: String) -> Result<Vec<String>> {
-    let out = git(&root, &["for-each-ref", "--format=%(refname)", "refs/heads/"]).await?;
+    let out = git(
+        &root,
+        &["for-each-ref", "--format=%(refname)", "refs/heads/"],
+    )
+    .await?;
     let mut branches = Vec::new();
     for line in out.split('\n') {
         let line = trim(line);

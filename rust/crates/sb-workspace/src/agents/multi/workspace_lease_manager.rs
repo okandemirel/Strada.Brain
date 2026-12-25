@@ -6,14 +6,8 @@ use std::rc::Rc;
 use sb_contracts::{AppError, LocalFuture};
 
 /// The directory names a lease leaves out when the environment names none.
-pub const DEFAULT_WORKSPACE_COPY_EXCLUDES: [&str; 6] = [
-    "Library",
-    "Temp",
-    "Logs",
-    "Builds",
-    "obj",
-    "UserSettings",
-];
+pub const DEFAULT_WORKSPACE_COPY_EXCLUDES: [&str; 6] =
+    ["Library", "Temp", "Logs", "Builds", "obj", "UserSettings"];
 
 /// The parameters of one command.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -39,7 +33,6 @@ pub struct WorkspaceCommandResult {
 
 /// The promise a runner returns: the command is already running when the runner is called, and
 /// awaiting this is awaiting that promise. An error is its rejection.
-pub type WorkspaceCommandFuture =
-    LocalFuture<'static, Result<WorkspaceCommandResult, AppError>>;
+pub type WorkspaceCommandFuture = LocalFuture<'static, Result<WorkspaceCommandResult, AppError>>;
 
 pub type WorkspaceCommandRunner = Rc<dyn Fn(WorkspaceCommandParams) -> WorkspaceCommandFuture>;

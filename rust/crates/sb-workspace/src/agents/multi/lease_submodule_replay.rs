@@ -9,9 +9,7 @@ use sb_rt::start;
 use super::git::{clip, params, words};
 use super::lease_head_log::all_made_in;
 use super::workspace_commit_result::SubmoduleReplay;
-use super::workspace_lease_manager::{
-    WorkspaceCommandFuture, WorkspaceCommandRunner,
-};
+use super::workspace_lease_manager::{WorkspaceCommandFuture, WorkspaceCommandRunner};
 use crate::error::Result;
 use crate::fsx;
 use sb_security::security::framework_package_path::is_framework_package_path;
@@ -94,13 +92,18 @@ pub async fn replay_submodule_commits(
         let project_head = trim(&run(&project_sub, &head).await?.stdout).to_owned();
         let recorded = baselines.as_ref().and_then(|b| b.get(sub_path.as_str()));
         let baseline = match recorded {
-            Some(value) => Some(sb_js::template_string(value, &mut sb_js::DepthGuard::new(1000))?),
+            Some(value) => Some(sb_js::template_string(
+                value,
+                &mut sb_js::DepthGuard::new(1000),
+            )?),
             None => None,
         };
         if lease_head.is_empty()
             || project_head.is_empty()
             || lease_head == project_head
-            || recorded.and_then(|v| v.as_str()).is_some_and(|b| *b == sb_js::JsString::from(lease_head.as_str()))
+            || recorded
+                .and_then(|v| v.as_str())
+                .is_some_and(|b| *b == lease_head.as_str())
         {
             continue;
         }
@@ -114,7 +117,9 @@ pub async fn replay_submodule_commits(
         // A framework submodule is upstream's code at a recorded commit.
         if is_framework_package_path(&sub_path)? {
             skip(
-                Some("a Strada framework package — agent commits in it are not replayed".to_owned()),
+                Some(
+                    "a Strada framework package — agent commits in it are not replayed".to_owned(),
+                ),
                 0.0,
             );
             warn(
@@ -178,13 +183,19 @@ pub async fn replay_submodule_commits(
         let range = format!("{project_head}..{lease_head}");
         let ahead = run(&lease_sub, &["rev-list", "--reverse", &range]).await?;
         let shas: Vec<String> = if ahead.exit_code == 0 {
-            words(&ahead.stdout).into_iter().map(str::to_owned).collect()
+            words(&ahead.stdout)
+                .into_iter()
+                .map(str::to_owned)
+                .collect()
         } else {
             Vec::new()
         };
         if shas.is_empty() {
             skip(
-                Some("the lease's submodule head is not ahead of the project's — nothing to replay".to_owned()),
+                Some(
+                    "the lease's submodule head is not ahead of the project's — nothing to replay"
+                        .to_owned(),
+                ),
                 0.0,
             );
             continue;

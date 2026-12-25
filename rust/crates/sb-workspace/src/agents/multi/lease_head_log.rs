@@ -28,7 +28,14 @@ pub async fn read_head_log(
     let log = run(WorkspaceCommandParams {
         max_output: Some(16.0 * 1024.0 * 1024.0),
         ..params(
-            &["-C", &checkout, "log", "-g", "--format=%H%x00%ae%x00%gs", "HEAD"],
+            &[
+                "-C",
+                &checkout,
+                "log",
+                "-g",
+                "--format=%H%x00%ae%x00%gs",
+                "HEAD",
+            ],
             &checkout,
             timeout_ms,
         )
@@ -136,8 +143,8 @@ pub fn reflog_on_env() -> Vec<(String, Option<String>)> {
             )
         })
         .collect();
-    let count = std::env::var_os("GIT_CONFIG_COUNT")
-        .map_or(0.0, |v| to_number(&v.to_string_lossy()));
+    let count =
+        std::env::var_os("GIT_CONFIG_COUNT").map_or(0.0, |v| to_number(&v.to_string_lossy()));
     let at = if count.is_nan() { 0.0 } else { count };
     let mut set = |key: String, value: String| match env.iter_mut().find(|(k, _)| *k == key) {
         Some(entry) => entry.1 = Some(value),

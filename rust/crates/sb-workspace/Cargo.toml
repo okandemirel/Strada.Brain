@@ -12,6 +12,7 @@ publish.workspace = true
 test-hooks = []
 
 [dependencies]
+async-trait = "0.1"
 sb-contracts.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true

@@ -133,7 +133,9 @@ fn to_map(value: Option<&Value>) -> Option<SeedMap> {
             s: number(2).unwrap_or(f64::NAN),
             c: number(3).unwrap_or(f64::NAN),
             absent: false,
-            h: e.get(5).and_then(Value::as_str).map(|h| h.to_string_lossy()),
+            h: e.get(5)
+                .and_then(Value::as_str)
+                .map(|h| h.to_string_lossy()),
         };
         set_stamp(&mut map, &rel, stamp);
     }

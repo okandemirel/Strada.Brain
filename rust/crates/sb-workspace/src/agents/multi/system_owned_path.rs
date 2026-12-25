@@ -6,10 +6,10 @@ use std::io::Write;
 
 use hashlink::LinkedHashSet;
 use sb_js::{path, to_lower_case, trim};
-pub use sb_values::campaign::scope_types::ACCEPTANCE_DIR;
 use sb_security::security::framework_package_path::{
     is_framework_package_path, is_unity_manifest_path, strada_manifest_change_refusal,
 };
+pub use sb_values::campaign::scope_types::ACCEPTANCE_DIR;
 use sb_verify::agents::autonomy::built_as_specified::is_scaffolding_scene;
 
 use super::git::params;
@@ -80,7 +80,11 @@ fixed!(META_SUFFIX, r"\.meta$", "i");
 fixed!(UNITY_SUFFIX, r"\.unity$", "i");
 fixed!(CS_SUFFIX, r"\.cs$", "i");
 fixed!(UNDER_ASSETS, r"^Assets\/", "i");
-fixed!(UNDER_CANONICAL, r"^Assets\/(Modules|Editor|Tests|Plugins)\/", "i");
+fixed!(
+    UNDER_CANONICAL,
+    r"^Assets\/(Modules|Editor|Tests|Plugins)\/",
+    "i"
+);
 
 /// A reason the deletion may be applied, or nothing to leave the file in place.
 pub async fn system_owned_deletion_reason(
@@ -190,7 +194,8 @@ pub fn is_system_owned_check_path(file: &str, project_root: Option<&str>) -> boo
         return false;
     }
     if path::is_absolute(file) {
-        if runs_through_acceptance_dir(file) || runs_through_acceptance_dir(&realpath_of_nearest(file))
+        if runs_through_acceptance_dir(file)
+            || runs_through_acceptance_dir(&realpath_of_nearest(file))
         {
             return true;
         }

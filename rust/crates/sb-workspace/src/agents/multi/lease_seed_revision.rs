@@ -15,7 +15,8 @@ use crate::fsx;
 
 /// An object id of `len` lowercase hex digits.
 fn is_object_id(text: &str, len: std::ops::RangeInclusive<usize>) -> bool {
-    len.contains(&text.len()) && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    len.contains(&sb_js::len16(text))
+        && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// The checkout's HEAD commit, or nothing when it is not a git checkout.

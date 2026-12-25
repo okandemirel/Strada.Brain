@@ -127,7 +127,12 @@ pub async fn preserve_lease_commits(
         match fs::metadata(&dot_git) {
             Ok(stat) if stat.is_file() => {}
             Ok(_) => return Ok(true),
-            Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
                 return Ok(true);
             }
             Err(e) => return Err(fsx::error(&e, "stat", &dot_git).into()),
@@ -162,7 +167,10 @@ pub async fn preserve_lease_commits(
                 [
                     ("branch", MetaValue::from(branch)),
                     ("commits", MetaValue::from(count)),
-                    ("replayedIntoProject", MetaValue::from(replayed.len() as f64)),
+                    (
+                        "replayedIntoProject",
+                        MetaValue::from(replayed.len() as f64),
+                    ),
                 ],
             )?;
             return Ok(true);
@@ -192,11 +200,7 @@ pub async fn preserve_lease_commits(
     })
 }
 
-fn log<const N: usize>(
-    warn: bool,
-    message: &str,
-    fields: [(&str, MetaValue); N],
-) -> Result<()> {
+fn log<const N: usize>(warn: bool, message: &str, fields: [(&str, MetaValue); N]) -> Result<()> {
     let meta: Meta = fields.into_iter().collect();
     let logger = get_logger_safe();
     match warn {
@@ -261,7 +265,11 @@ async fn hash_chunk(
         return Ok(false);
     }
     for (file, sha) in chunk.iter().zip(shas) {
-        set_hash(&out, file, (sb_js::len16(sha) == 40).then(|| sha.to_owned()));
+        set_hash(
+            &out,
+            file,
+            (sb_js::len16(sha) == 40).then(|| sha.to_owned()),
+        );
     }
     Ok(true)
 }
@@ -366,8 +374,7 @@ pub async fn read_commit_diffs(
         }
         let fields: Vec<&str> = raw.stdout.split('\0').collect();
         let mut entries = Vec::new();
-        for pair in fields.chunks_exact(2) {
-            let [head, file] = pair else { continue };
+        for [head, file] in fields.as_chunks::<2>().0 {
             let Some(found) = raw_diff(head)? else {
                 continue;
             };
