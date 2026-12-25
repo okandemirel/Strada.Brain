@@ -63,6 +63,9 @@ of the original that is not listed awaits nothing and is a plain `fn` here.
   gives none back. The project/world fingerprint, cut at 220 units, can end in half a pair; the
   replay context and the insight query hold it as UTF-8, so there the half is U+FFFD.
 - The original asks `typeof memoryManager.retrieve === "function"`; `IMemoryManager` always has it.
+- In the original a logger call that threw inside the `try` of `saveProfile` or `deleteProfile` would
+  be answered as a failed save or delete; here the error goes to the caller. No input found makes the
+  logger throw on those lines.
 - `sb-sqlite` is a dev-dependency (not in the unit's list): the artifact-ownership cases drive a real
   `LearningStorage`.
 - Changed outside the unit's files: `rust/Cargo.lock`.
