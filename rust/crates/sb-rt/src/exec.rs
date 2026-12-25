@@ -155,7 +155,7 @@ impl Exec {
         self.shared.wake_driver();
     }
 
-    fn next_tick(&self, job: Job) {
+    pub(crate) fn next_tick(&self, job: Job) {
         self.next_ticks.borrow_mut().push_back(job);
         self.shared.wake_driver();
     }
@@ -505,7 +505,7 @@ pub fn detach(name: &'static str, future: impl Future<Output = Result<(), Thrown
 }
 
 /// Reports what an event listener threw, as `process.nextTick` would.
-pub(crate) fn uncaught(thrown: Thrown) {
+pub fn uncaught(thrown: Thrown) {
     let Some(exec) = current() else { return };
     let chain = ambient::current();
     exec.next_tick(Box::new(move |exec| {

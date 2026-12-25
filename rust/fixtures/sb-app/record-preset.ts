@@ -134,6 +134,8 @@ async function run(setup: Setup): Promise<unknown> {
       ...command,
     ];
   }
+  // Perl, which holds the full pipe, warns on standard error where the locale is not installed.
+  if (setup.fullStdout || setup.fullStderr) env["PERL_BADLANG"] = "0";
   if (setup.shell !== undefined) env["TSX_DISABLE_CACHE"] = "1";
   const child = spawn(command[0]!, command.slice(1), {
     cwd: install ?? repository,
