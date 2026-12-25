@@ -102,4 +102,7 @@ Other seeds (`SB_SEED` with either recorder) replay through `SB_NET_W2_NET_FIXTU
 `keeps_ipv6_loopback_direct_where_the_cli_posts_its_operator_token` (env_proxy_test.rs) use `::1`;
 where there is none the first returns early and the second checks only that the proxy is not
 asked. The Linux run that made this record had none.
+- macOS, recorded there with the original (`wire*.macos.json`): a refused connection has errno -61, and a
+  connection to port 0 fails with EADDRNOTAVAIL (-49). For port 0 the original also ends the message with
+  ` - Local (0.0.0.0:<a port that changes>)`; the port does not write that, and the three cases leave it out.
 - End: Fri Dec 25 10:49:42 UTC 2026

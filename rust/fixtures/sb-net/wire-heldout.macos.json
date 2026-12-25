@@ -1,0 +1,3 @@
+{"unit":"sb-net/W2-NET wire","cases":[
+{"name":"proxy refused 361","op":"wire","in":{"client":"global","env":{"HTTP_PROXY":"http://127.0.0.1:1"},"servers":{},"steps":[{"url":"http://sink.test/"}]},"ok":{"seen":[],"results":[{"error":{"name":"TypeError","message":"fetch failed","cause":{"name":"Error","message":"connect ECONNREFUSED 127.0.0.1:1","code":"ECONNREFUSED","errno":-61,"syscall":"connect"}}}]}}
+]}
