@@ -31,10 +31,13 @@ pub async fn resolve_shadowed_skills(
 ) -> Vec<DiscoveredSkill> {
     let mut by_name: LinkedHashMap<String, Vec<DiscoveredSkill>> = LinkedHashMap::new();
     for skill in discovered {
-        by_name
-            .entry(skill.manifest.name.clone())
-            .or_insert_with(Vec::new)
-            .push(skill);
+        // As `Map`: a name keeps the place it was first seen at (hashlink's `entry` would move it).
+        match by_name.get_mut(&skill.manifest.name) {
+            Some(group) => group.push(skill),
+            None => {
+                by_name.insert(skill.manifest.name.clone(), vec![skill]);
+            }
+        }
     }
 
     let mut winners = Vec::new();
