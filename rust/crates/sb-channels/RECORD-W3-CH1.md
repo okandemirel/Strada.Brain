@@ -14,12 +14,12 @@
 | hub/hub-channel.ts | 385 | hub/hub_channel.rs | 783 |
 | hub/owner-store.ts | 273 | hub/owner_store.rs | 380 |
 | telegram/bot.ts | 893 | telegram/{channel, inbound, outbound, confirmations, media}.rs | 451, 632, 320, 213, 264 |
-| (grammY 1.41.0, what the channel uses of it) | | telegram/{client, polling}.rs | 295, 303 |
+| (grammY 1.41.0, what the channel uses of it) | | telegram/{client, polling}.rs | 295, 313 |
 
 ## Left out
 
-- A11, `hub/owner-store.ts` 69-84, `HubOwnerStore.load`. Proof checked by search: nothing under
-  `src/channels/hub/` calls `.load()`; the hub calls `prune`, `loadEntries`, `bind` and `close`.
+- A11, `hub/owner-store.ts` 69-84, `HubOwnerStore.load`. Proof checked by search: nothing in `src`
+  calls `load()` on a `HubOwnerStore` (outside `hub/` only its default path is named); the hub calls `prune`, `loadEntries`, `bind` and `close`.
   The `SELECT` that `open()` prepares for it (outside the span) is still prepared: its failure is
   what a store over a foreign table logs ("store another table stands").
 
@@ -38,6 +38,8 @@
 
 ## Seams, and what is not the original's
 
+- Feature `test-hooks`, off in the product build: `MessageQueue::unshift` and
+  `TelegramChannel::handle_callback_query`, for two things the original's tests do directly.
 - Telegram is a thin client on reqwest: `BotApi` stands where grammY's `bot.api` does; `polling.rs`
   is grammY's poller, retries and error handler. Behind `BotApi` it follows node-fetch: no proxy,
   Mozilla's roots plus `NODE_EXTRA_CA_CERTS`.
@@ -107,6 +109,13 @@ promise, one after a pending one).
 - "advertises only commands the daemon handles" runs against a copy of the command list of
   `tasks/command-detector.ts`, a later wave's file. It stays open until that is ported.
 
+## Gates
+
+On the tree with `feat/rust-port` merged (conflict in `rust/Cargo.lock` only): `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` under Node
+26.15.0 (7323 passed, 0 failed, 11 ignored, none of them this crate's; run without incremental
+build or debug symbols, for disk space) and `npx vitest run src/tests/provider-key-literals.test.ts`.
+
 ## Proof
 
 - Recorder: `rust/fixtures/sb-channels/W3-CH1/record.ts` (Node 26.15.0), scenarios in
@@ -120,3 +129,5 @@ promise, one after a pending one).
   input, from the original under Node 26.15.0 (`cli_stdio_test`).
 - The system's own result: `npm_check_cwd_test` removes the working directory (in a child).
 - A real bot account: not tried; it waits.
+
+- End: Fri Dec 25 21:18:45 UTC 2026

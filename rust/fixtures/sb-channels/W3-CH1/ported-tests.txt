@@ -1,5 +1,6 @@
 Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
-A row without `::` names why there is none. Shared stand-ins are tests/common/mod.rs and tests/common/telegram.rs.
+A row without `::` names why there is none; text after a `;` in the second column says which
+assertions are left or differ. Shared stand-ins are tests/common/mod.rs and tests/common/telegram.rs.
 
 # src/channels/chunk-text.test.ts
 returns no chunks for empty input	chunk_text_test::returns_no_chunks_for_empty_input
