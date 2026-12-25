@@ -1,7 +1,7 @@
 //! What JavaScript does with a value read from a file nobody validated.
 
 use sb_js::JsString;
-use sb_js::json::Value;
+use sb_js::json::{Object, Value};
 
 /// `value.key`; `undefined` on anything that is no object.
 pub(crate) fn prop(value: Option<&Value>, key: &str) -> Value {
@@ -62,6 +62,40 @@ pub(crate) fn to_number(value: &Value) -> f64 {
     }
 }
 
+/// The time value of `new Date(value)`: what becomes text is read as a date.
+pub(crate) fn to_date(value: &Value) -> f64 {
+    match value {
+        Value::String(_) | Value::Array(_) | Value::Object(_) => {
+            sb_js::date::parse(&to_text(value).to_string_lossy())
+        }
+        _ => sb_js::date::time_clip(to_number(value)),
+    }
+}
+
+/// `{ ...value }`: an array or a text gives its items by index.
+pub(crate) fn spread(value: &Value) -> Object {
+    match value {
+        Value::Object(fields) => fields.clone(),
+        Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .map(|(at, item)| (at.to_string(), item.clone()))
+            .collect(),
+        Value::String(text) => text
+            .units()
+            .iter()
+            .enumerate()
+            .map(|(at, unit)| {
+                (
+                    at.to_string(),
+                    Value::String(JsString::from_units(vec![*unit])),
+                )
+            })
+            .collect(),
+        _ => Object::new(),
+    }
+}
+
 /// `value + 1`.
 pub(crate) fn plus_one(value: &Value) -> Value {
     match value {
@@ -74,20 +108,13 @@ pub(crate) fn plus_one(value: &Value) -> Value {
     }
 }
 
-/// `a > b`: by code unit when both are strings, else as numbers.
+/// `a > b`: by code unit when both are text or become it, else as numbers.
 pub(crate) fn greater(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::String(a), Value::String(b)) => a.units() > b.units(),
-        _ => to_number(a) > to_number(b),
-    }
-}
-
-/// `a === b`, for what a parsed file or a record holds.
-pub(crate) fn strict_equals(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Number(a), Value::Number(b)) => a == b,
-        (Value::Array(_) | Value::Object(_), _) => false,
-        _ => a == b,
+    let is_text = |v: &Value| matches!(v, Value::String(_) | Value::Array(_) | Value::Object(_));
+    if is_text(a) && is_text(b) {
+        to_text(a).units() > to_text(b).units()
+    } else {
+        to_number(a) > to_number(b)
     }
 }
 

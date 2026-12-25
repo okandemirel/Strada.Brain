@@ -28,6 +28,15 @@ pub(super) struct Listeners {
     next: Cell<u64>,
 }
 
+/// `String(error)`.
+fn thrown_text(error: &AppError) -> String {
+    match (error.name.as_str(), error.message.as_str()) {
+        ("", message) => message.to_owned(),
+        (name, "") => name.to_owned(),
+        (name, message) => format!("{name}: {message}"),
+    }
+}
+
 impl ProviderHealthRegistry {
     /// Hear every seat benched for a refused key. Returns the unsubscribe.
     pub fn on_credential_bench(&self, listener: CredentialBenchListener) -> Box<dyn Fn()> {
@@ -73,7 +82,7 @@ impl ProviderHealthRegistry {
             last = id;
             if let Err(error) = listener(event) {
                 let mut meta = Meta::new();
-                meta.insert("error", format!("{}: {}", error.name, error.message));
+                meta.insert("error", thrown_text(&error));
                 let _ = get_logger_safe().warn("A credential-bench listener threw", Some(meta));
             }
         }

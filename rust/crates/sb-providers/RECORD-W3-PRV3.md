@@ -7,12 +7,12 @@
 |---|---|---|---|
 | providers/provider-registry.ts | 406 | providers/provider_registry.rs | 451 |
 | providers/provider-identity.ts | 124 | providers/provider_identity.rs | 104 |
-| providers/provider-health.ts | 869 | providers/provider_health/ (mod, policy, state_machine, queries, store, seat_identity, events, thinking_suppression, error_classification) | 1191 |
+| providers/provider-health.ts | 869 | providers/provider_health/ (mod, policy, state_machine, queries, store, seat_identity, events, thinking_suppression, error_classification) | 1204 |
 | providers/fallback-chain.ts | 1079 | providers/fallback_chain/ (mod, classify, attempt, probe, failover, report) | 1682 |
 | providers/fallback-chain-vision.ts | 94 | providers/fallback_chain_vision.rs | 167 |
 | providers/provider-call-log.ts | 202 | providers/provider_call_log.rs | 201 |
 | providers/dynamic-behavioral-profiles.ts | 517 | providers/dynamic_behavioral_profiles.rs | 544 |
-| providers/provider-behavioral-profiles.ts | 271 | providers/provider_behavioral_profiles.rs | 235 |
+| providers/provider-behavioral-profiles.ts | 271 | providers/provider_behavioral_profiles.rs | 228 |
 | providers/selection/chain-model-failure.ts | 370 | providers/selection/chain_model_failure.rs | 437 |
 | providers/selection/model-selector.ts | 221 | providers/selection/model_selector.rs | 479 |
 | providers/selection/conversation-hold.ts | 119 | providers/selection/conversation_hold.rs | 186 |
@@ -70,7 +70,7 @@ Earlier units' files in sb-providers: `Cargo.toml` (sb-budget, the `test-hooks` 
 | Async function | Original | Port |
 |---|---|---|
 | chain `chat`, `chatStream` | return `tryWithFallback` (adopted) | `run`: start, yield_now, await |
-| stream attempt `.catch` | a failure takes one more turn | yield_now on failure only |
+| stream attempt `.catch` | a failure takes two more turns | two yield_now, on failure only |
 | chain `healthCheck` | await each member's `healthCheck` | start, await, per member |
 | chain `listModels` | await each member's `listModels` | start, await, per member |
 | `runAttemptWithTimeout`, no budget | return `attempt(..)` (adopted) | yield_now, await |
@@ -109,6 +109,11 @@ function of the unit is synchronous in both.
   `tests/w3_prv3_replay.rs`.
 - `heldout.json`: the same generator with seed 918273, run after the port was written; all equal
   on the first run. `tests/w3_prv3_replay_heldout.rs`.
+- `checker.json` (908 cases, recorded with `checker.ts` by the independent check): two to four
+  overlapping calls of one chain with the microtask turn of every step, shared recovery probes,
+  cancels and stalls, odd budgets; image requests; odd health files with the real environment
+  knobs; providers and chains built from a configuration; the model selector; the call log; bare
+  providers. `tests/w3_prv3_checker_test.rs`.
 - Timelines on the injected clock (the `timeline` cases): the budget armed, extended by a 429
   wait, disarmed by the first chunk; a member benched, probed and restored.
 - The replayer moves absolute times to the recording's epoch, because the virtual clock starts

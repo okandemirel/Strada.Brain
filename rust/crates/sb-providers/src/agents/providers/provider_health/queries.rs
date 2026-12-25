@@ -5,7 +5,7 @@ use sb_js::{JsError, date};
 use sb_rt::date_now;
 
 use super::{ProviderHealthEntry, ProviderHealthRegistry, ProviderHealthStatus, policy};
-use crate::agents::providers::js_value::{max, prop, to_number, to_text, truthy};
+use crate::agents::providers::js_value::{greater, max, prop, to_date, to_number, to_text, truthy};
 
 fn is_healthy(entry: &Value) -> bool {
     prop(Some(entry), "status") == Value::from("healthy")
@@ -120,18 +120,22 @@ impl ProviderHealthRegistry {
         if names.is_empty() {
             return None;
         }
-        let mut soonest = f64::INFINITY;
+        // As the file holds it: a cooldown that is no number is compared, never waited for.
+        let mut soonest = Value::Number(f64::INFINITY);
         for name in &names {
             if self.is_available(name) {
                 return None;
             }
             if let Some(entry) = self.entry_of(&self.norm(name)) {
-                let until = to_number(&prop(Some(&entry), "cooldownUntil"));
-                if until < soonest {
+                let until = prop(Some(&entry), "cooldownUntil");
+                if greater(&soonest, &until) {
                     soonest = until;
                 }
             }
         }
+        let Value::Number(soonest) = soonest else {
+            return None;
+        };
         if !soonest.is_finite() {
             return None;
         }
@@ -148,8 +152,7 @@ impl ProviderHealthRegistry {
             }
             let until = prop(Some(&entry.0), "cooldownUntil");
             let until = if truthy(&until) {
-                let at = date::time_clip(to_number(&until));
-                let text = date::to_iso_string(at).ok_or_else(|| JsError {
+                let text = date::to_iso_string(to_date(&until)).ok_or_else(|| JsError {
                     kind: sb_js::ErrorKind::RangeError,
                     message: "Invalid time value".to_owned(),
                 })?;

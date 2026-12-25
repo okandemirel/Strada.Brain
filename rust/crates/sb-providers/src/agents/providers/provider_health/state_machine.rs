@@ -8,7 +8,7 @@ use sb_rt::date_now;
 
 use super::{ProviderHealthRegistry, policy};
 use crate::agents::providers::js_value::{
-    greater, is_nullish, max, min, plus_one, prop, strict_equals, to_number, to_text,
+    greater, is_nullish, max, min, plus_one, prop, spread, to_number, to_text,
 };
 
 const FAILURE_LOG_LIMIT: usize = 500;
@@ -49,7 +49,7 @@ pub(super) fn kept_error(error: &str) -> Value {
 
 /// `{ ...entry, key: value }`.
 pub(super) fn with(entry: &Value, key: &str, value: Value) -> Value {
-    let mut copy = entry.as_object().cloned().unwrap_or_default();
+    let mut copy = spread(entry);
     copy.insert(key, value);
     Value::Object(copy)
 }
@@ -110,7 +110,8 @@ impl ProviderHealthRegistry {
                 log.drain(..over);
             });
         }
-        let changed = |key| !strict_equals(&prop(previous.as_ref(), key), &prop(Some(&entry), key));
+        // A list or an object in both is the one the new entry took over from the old.
+        let changed = |key| prop(previous.as_ref(), key) != prop(Some(&entry), key);
         if changed("status") || changed("cooldownUntil") {
             self.persist_now();
         }
@@ -123,7 +124,7 @@ impl ProviderHealthRegistry {
         };
         let existing = Some(&existing);
         if existing.is_some_and(|e| !crate::agents::providers::js_value::truthy(e))
-            || strict_equals(&prop(existing, "consecutiveFailures"), &Value::Number(0.0))
+            || prop(existing, "consecutiveFailures") == Value::Number(0.0)
         {
             return;
         }
