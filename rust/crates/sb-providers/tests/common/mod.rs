@@ -1,6 +1,8 @@
 //! Stand-ins for the collaborators the ported tests mock.
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod wire;
+
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::future::Future;
@@ -205,4 +207,13 @@ pub fn jwt(seconds: i64, claims: &str) -> String {
         base64url(br#"{"alg":"none","typ":"JWT"}"#),
         base64url(format!(r#"{{"exp":{exp}{claims}}}"#).as_bytes())
     )
+}
+
+/// As [`isolated`], with the real clock: for tests that talk to a server.
+pub fn isolated_real<F: Future<Output = ()>>(test: impl FnOnce() -> F + Send + 'static) {
+    std::thread::spawn(move || {
+        run(async move { test().await }).unwrap();
+    })
+    .join()
+    .unwrap();
 }
