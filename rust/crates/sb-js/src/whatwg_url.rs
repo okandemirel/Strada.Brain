@@ -17,6 +17,7 @@ pub struct WhatwgUrl {
     pub port: String,
     pub host: String,
     pub origin: String,
+    pub pathname: String,
 }
 
 #[derive(Clone, Default)]
@@ -752,8 +753,13 @@ fn properties(url: &Record) -> WhatwgUrl {
             .map_or_else(|| "null".to_owned(), |inner| inner.origin),
         _ => "null".to_owned(),
     };
+    let pathname = match &url.opaque {
+        Some(opaque) => opaque.clone(),
+        None => url.path.iter().map(|segment| format!("/{segment}")).collect(),
+    };
     WhatwgUrl {
         href: serialize(url),
+        pathname,
         protocol,
         hostname,
         port,

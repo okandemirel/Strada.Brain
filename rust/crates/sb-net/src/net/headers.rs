@@ -72,6 +72,25 @@ impl Headers {
         (!values.is_empty()).then(|| values.join(joint(name)))
     }
 
+    /// What iterating a `Headers` gives: names in lower case and sorted, the values of a name
+    /// joined, each `set-cookie` by itself.
+    pub fn entries(&self) -> Vec<(String, String)> {
+        let mut names: Vec<String> = self.0.iter().map(|(n, _)| n.to_ascii_lowercase()).collect();
+        names.sort();
+        names.dedup();
+        names
+            .into_iter()
+            .flat_map(|name| {
+                let values = if name == "set-cookie" {
+                    self.all(&name).into_iter().map(str::to_owned).collect()
+                } else {
+                    vec![self.all(&name).join(joint(&name))]
+                };
+                values.into_iter().map(move |value| (name.clone(), value))
+            })
+            .collect()
+    }
+
     /// Each value of the name by itself, as `getSetCookie` gives them.
     pub fn all(&self, name: &str) -> Vec<&str> {
         self.0

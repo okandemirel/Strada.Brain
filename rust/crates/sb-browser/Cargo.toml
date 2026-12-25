@@ -1,0 +1,32 @@
+[package]
+name = "sb-browser"
+description = "The browser_automation tool and its network policy, driven through playwright-rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+hashlink.workspace = true
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-net.workspace = true
+sb-rt.workspace = true
+sb-security.workspace = true
+
+async-trait = "0.1"
+base64 = "0.22"
+getrandom.workspace = true
+playwright-rs = { version = "=0.22.0", default-features = false, features = ["ring"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+sb-replay.workspace = true
+sb-security = { workspace = true, features = ["test-hooks"] }
+
+[lints]
+workspace = true
