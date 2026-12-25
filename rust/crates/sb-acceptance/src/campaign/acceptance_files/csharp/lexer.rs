@@ -336,7 +336,7 @@ impl Scanner<'_> {
 }
 
 /// How deep interpolation holes may nest before the walk gives up as V8's stack would.
-const HOLE_DEPTH: usize = 2000;
+const HOLE_DEPTH: usize = 3000;
 
 /// Blank comments and literal text so a check reads only code. Interpolation holes stay code;
 /// `hole_braces: false` also blanks the braces around them, for a reader that counts blocks.
