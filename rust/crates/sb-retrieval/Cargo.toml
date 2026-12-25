@@ -17,10 +17,19 @@ sb-rt.workspace = true
 sb-log.workspace = true
 sb-contracts.workspace = true
 sb-codeintel = { path = "../sb-codeintel" }
+sb-budget = { path = "../sb-budget" }
+sb-security = { path = "../sb-security" }
+sb-sqlite.workspace = true
 
 async-trait = "0.1"
 sha2.workspace = true
 thiserror.workspace = true
+hashlink.workspace = true
+notify = "9"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+nix = { version = "0.32", default-features = false, features = ["event", "resource"] }
 
 [dev-dependencies]
 sb-retrieval = { path = ".", features = ["test-hooks"] }
