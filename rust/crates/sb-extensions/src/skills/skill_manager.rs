@@ -1,7 +1,7 @@
 //! `skills/skill-manager.ts`: the lifecycle of skills around the plugin registry. Discovery,
 //! gating, env injection, trust, tool loading and registration, in that order.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -129,6 +129,22 @@ struct Candidate {
 #[derive(Clone)]
 pub struct SkillManager(Rc<Inner>);
 
+/// The key a hot-loaded name has in the maps of the manager: a text is its own key, a number or
+/// boolean is apart from the text it reads as, and an array or object is never the same twice.
+fn name_key(name: &Value, as_text: &str) -> String {
+    thread_local! {
+        static OBJECTS: Cell<u64> = const { Cell::new(0) };
+    }
+    match name {
+        Value::String(_) => as_text.to_owned(),
+        Value::Array(_) | Value::Object(_) => OBJECTS.with(|n| {
+            n.set(n.get() + 1);
+            format!("\0object {}", n.get())
+        }),
+        _ => format!("\0{as_text}"),
+    }
+}
+
 fn text(value: &str) -> Option<JsString> {
     (!value.is_empty()).then(|| value.into())
 }
@@ -170,12 +186,21 @@ impl SkillManager {
 
     /// Records a skill that will not be registered, and takes its env off.
     fn park(&self, skill: &DiscoveredSkill, status: SkillStatus, reason: Option<&str>) {
+        self.park_as(&skill.manifest.name, skill, status, reason);
+    }
+
+    fn park_as(
+        &self,
+        key: &str,
+        skill: &DiscoveredSkill,
+        status: SkillStatus,
+        reason: Option<&str>,
+    ) {
         let mut state = self.0.state.borrow_mut();
-        let name = &skill.manifest.name;
-        state.injector.restore(name);
+        state.injector.restore(key);
         let mut entry = skill.entry(status);
         entry.gate_reason = reason.and_then(text);
-        state.entries.replace(name.clone(), entry);
+        state.entries.replace(key.to_owned(), entry);
     }
 
     fn park_failed(&self, skill: &DiscoveredSkill, error: &SkillError) {
@@ -281,19 +306,14 @@ impl SkillManager {
             })
             .collect();
         let explained: Vec<(String, String)> = {
-            // The explainer reads the entries as they stand, the ones parked here included.
+            // One explainer: what it said of a skill while explaining another stands. It looks up
+            // entries only of names outside the graph, so parking these first changes nothing.
+            let entries = &inner.state.borrow().entries;
+            let mut explainer =
+                DependencyFailureExplainer::new(&partition.unresolvable, &graph, entries);
             let mut reasons = Vec::new();
-            let mut memo_entries = inner.state.borrow().entries.clone();
             for name in partition.unresolvable.keys() {
-                let reason =
-                    DependencyFailureExplainer::new(&partition.unresolvable, &graph, &memo_entries)
-                        .explain(name)?;
-                if let Some(candidate) = candidates.get(name) {
-                    let mut entry = candidate.skill.entry(SkillStatus::Gated);
-                    entry.gate_reason = text(&reason);
-                    memo_entries.replace(name.clone(), entry);
-                }
-                reasons.push((name.clone(), reason));
+                reasons.push((name.clone(), explainer.explain(name)?));
             }
             reasons
         };
@@ -529,8 +549,12 @@ impl SkillManager {
 
         let front = parse_frontmatter(&raw);
         let as_text = |value: &Value| template_string(value, &mut DepthGuard::new(2000));
-        let name = match front.get("name").filter(|v| truthy(v)) {
-            Some(value) => as_text(value)?,
+        let (name, key) = match front.get("name").filter(|v| truthy(v)) {
+            Some(value) => {
+                let name = as_text(value)?;
+                let key = name_key(value, &name);
+                (name, key)
+            }
             None => {
                 let _ = logger.warn(
                     format!("loadSingle: missing name in {skill_md_path}").as_str(),
@@ -540,7 +564,7 @@ impl SkillManager {
             }
         };
 
-        let existing = inner.state.borrow().entries.get(&name).cloned();
+        let existing = inner.state.borrow().entries.get(&key).cloned();
         if let Some(entry) = existing {
             let _ = logger.debug(
                 format!("loadSingle: skill \"{name}\" already loaded, skipping").as_str(),
@@ -569,20 +593,23 @@ impl SkillManager {
         // is what needs the declared environment.
         let config = inner.modules.read_config().await;
         if let Some(env) = env_overrides(&config, &name) {
-            inner.state.borrow_mut().injector.inject(&name, &env)?;
+            inner.state.borrow_mut().injector.inject(&key, &env)?;
         }
 
         let content = sb_js::trim(&front.content).to_owned();
-        let outcome = self.hot_load(skill_path, manifest, requires, content).await;
+        let outcome = self
+            .hot_load(&key, skill_path, manifest, requires, content)
+            .await;
         if outcome.is_err() {
             // Whatever threw must not leave the environment applied behind it.
-            inner.state.borrow_mut().injector.restore(&name);
+            inner.state.borrow_mut().injector.restore(&key);
         }
         outcome.map(Some)
     }
 
     async fn hot_load(
         &self,
+        key: &str,
         skill_path: String,
         manifest: SkillManifest,
         requires: Option<Value>,
@@ -598,10 +625,10 @@ impl SkillManager {
             body: None,
         };
         let park = |status: SkillStatus, reason: Option<&str>| {
-            self.park(&skill, status, reason);
+            self.park_as(key, &skill, status, reason);
             let mut state = inner.state.borrow_mut();
             state.entries_cache = None;
-            let entry = state.entries.get(&name).cloned();
+            let entry = state.entries.get(key).cloned();
             entry
                 .map(|entry| HotLoaded { entry, tools: None })
                 .ok_or_else(|| SkillError::Refused(format!("Skill \"{name}\" was not recorded")))
@@ -681,7 +708,7 @@ impl SkillManager {
         entry.body = text(&content);
         {
             let mut state = inner.state.borrow_mut();
-            state.entries.replace(name.clone(), entry.clone());
+            state.entries.replace(key.to_owned(), entry.clone());
             state.entries_cache = None;
         }
         if tools.is_empty() {

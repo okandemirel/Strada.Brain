@@ -190,7 +190,7 @@ pub async fn check_gates(
 }
 
 /// The members every plain object inherits: each is there, and none is null.
-const OBJECT_MEMBERS: [&str; 12] = [
+pub(crate) const OBJECT_MEMBERS: [&str; 12] = [
     "__defineGetter__",
     "__defineSetter__",
     "__lookupGetter__",
@@ -205,10 +205,54 @@ const OBJECT_MEMBERS: [&str; 12] = [
     "valueOf",
 ];
 
+/// What an array inherits before that, its own `length` included.
+const ARRAY_MEMBERS: [&str; 38] = [
+    "at",
+    "concat",
+    "copyWithin",
+    "entries",
+    "every",
+    "fill",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flat",
+    "flatMap",
+    "forEach",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "lastIndexOf",
+    "length",
+    "map",
+    "pop",
+    "push",
+    "reduce",
+    "reduceRight",
+    "reverse",
+    "shift",
+    "slice",
+    "some",
+    "sort",
+    "splice",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "unshift",
+    "values",
+    "with",
+    "constructor",
+];
+
 /// What a step down the path landed on.
 enum At<'a> {
     Value(&'a Value),
     Object(&'a Object),
+    ObjectPrototype,
+    ArrayPrototype,
     /// The array's length, an inherited member: something, with nothing below it.
     Leaf,
     Nothing,
@@ -218,19 +262,26 @@ enum At<'a> {
 fn resolve_dot_path(config: &Object, path: &str) -> bool {
     let mut current = At::Object(config);
     for segment in path.split('.') {
-        let inherited = || match OBJECT_MEMBERS.contains(&segment) {
-            true => At::Leaf,
-            false => At::Nothing,
+        let inherited = || match segment {
+            "__proto__" => At::ObjectPrototype,
+            _ if OBJECT_MEMBERS.contains(&segment) => At::Leaf,
+            _ => At::Nothing,
         };
         current = match current {
             At::Object(o) | At::Value(Value::Object(o)) => {
                 o.get(segment).map_or_else(inherited, At::Value)
             }
             At::Value(Value::Array(items)) => match segment.parse::<usize>() {
-                _ if segment == "length" => At::Leaf,
                 Ok(i) if i.to_string() == segment => items.get(i).map_or(At::Nothing, At::Value),
+                _ if segment == "__proto__" => At::ArrayPrototype,
+                _ if ARRAY_MEMBERS.contains(&segment) => At::Leaf,
                 _ => inherited(),
             },
+            At::ArrayPrototype if ARRAY_MEMBERS.contains(&segment) => At::Leaf,
+            At::ArrayPrototype => inherited(),
+            // The end of the chain: its own prototype is null.
+            At::ObjectPrototype if segment == "__proto__" => At::Nothing,
+            At::ObjectPrototype => inherited(),
             _ => return false,
         };
     }

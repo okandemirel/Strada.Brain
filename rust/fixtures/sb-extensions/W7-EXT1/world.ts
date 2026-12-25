@@ -1,8 +1,9 @@
 // Runs one scenario against the original.
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import Database from "better-sqlite3";
 import { createLogger, getLoggerSafe, getLogRingBuffer } from "../../../../src/utils/logger.js";
 import { discoverSkills, loadSkillTools } from "../../../../src/skills/skill-loader.js";
 import { SkillManager } from "../../../../src/skills/skill-manager.js";
@@ -96,9 +97,13 @@ export async function run(scenario: Scenario): Promise<unknown> {
           if (mode === "refuse") throw new Error("registry is full");
           if (mode === "first") return tools.slice(0, 1);
           if (mode === "none") return [];
+          if (typeof mode === "string" && mode.startsWith("fail:") && tools[0]!.name.startsWith(mode.slice(5))) throw new Error("no room");
           return undefined as never;
         },
-        (removed) => { calls.push(`remove ${removed.join(",")}`); },
+        (removed) => {
+          calls.push(`remove ${removed.join(",")}`);
+          if (step.remover === "refuse") throw new Error("registry is closed");
+        },
       );
     }
     return manager;
@@ -126,7 +131,7 @@ export async function run(scenario: Scenario): Promise<unknown> {
         return names(await loadSkillTools(skill));
       }
       case "loadAll": {
-        const entries = await makeManager(s).loadAll(root);
+        const entries = await makeManager(s).loadAll(root, (s.extra as string[] | undefined)?.map(at));
         return entries.filter((e) => e.tier !== "bundled").map(entry);
       }
       case "loadSingle": {
@@ -134,7 +139,7 @@ export async function run(scenario: Scenario): Promise<unknown> {
         return hot && { entry: entry(hot), tools: names((hot as { tools?: { name: string }[] }).tools) };
       }
       case "dispose":
-        await manager!.dispose();
+        await makeManager(s).dispose();
         return manager!.getEntries().length;
       case "env":
         return s.quiet ? null : (process.env[s.key as string] ?? null);
@@ -154,6 +159,18 @@ export async function run(scenario: Scenario): Promise<unknown> {
         return { exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr };
       }
       case "write": writeFileSync(at(s.path as string), s.text as string); return null;
+      case "bytes": {
+        mkdirSync(dirname(at(s.path as string)), { recursive: true });
+        writeFileSync(at(s.path as string), Buffer.from((s.hex as string).repeat((s.times as number | undefined) ?? 1), "hex"));
+        return null;
+      }
+      case "sql": {
+        const db = new Database(at("home/trusted-skills.db"));
+        try { db.exec(s.text as string); } finally { db.close(); }
+        return null;
+      }
+      case "files": return readdirSync(at(s.path as string)).filter((name) => !/-(wal|shm)$/.test(name)).sort();
+      case "entries": return manager!.getEntries().filter((e) => e.tier !== "bundled").map(entry);
       case "rm": rmSync(at(s.path as string), { recursive: true, force: true }); return null;
       case "age": {
         const when = (Date.now() - (s.ms as number)) / 1000;

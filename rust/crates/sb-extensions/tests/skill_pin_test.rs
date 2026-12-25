@@ -74,7 +74,11 @@ fn round_trips_a_written_pin() {
     .unwrap()
     .unwrap();
     assert_eq!(pin.pinned_sha, "abc123def4567890");
-    assert!(!pin.pinned_at_iso.is_empty());
+    assert!(
+        pin.pinned_at_iso
+            .as_str()
+            .is_some_and(|at| !at.to_string_lossy().is_empty())
+    );
 }
 
 #[test]
@@ -100,7 +104,9 @@ fn record_pinned_commit_is_null_for_a_non_git_directory() {
 fn reports_nothing_for_a_never_pinned_directory() {
     let s = sandbox();
     let (world, dir) = (s.world.clone(), dir(&s));
-    let drift = sb_rt::run(describe_pin_drift(world, dir, "my-skill".to_owned())).unwrap();
+    let drift = sb_rt::run(describe_pin_drift(world, dir, "my-skill".to_owned()))
+        .unwrap()
+        .unwrap();
     assert_eq!(drift, None);
 }
 
@@ -114,6 +120,7 @@ fn says_the_pin_cannot_be_verified_when_a_pinned_dir_has_no_readable_git_head() 
             .unwrap();
         describe_pin_drift(world, dir, "my-skill".to_owned()).await
     })
+    .unwrap()
     .unwrap()
     .unwrap();
     assert!(message.contains("abc123def"), "{message}");
@@ -132,12 +139,15 @@ fn is_clean_at_the_pinned_commit_and_unverifiable_once_git_is_removed() {
             .unwrap()
             .unwrap();
         assert_eq!(sha, SHA);
-        let drift = describe_pin_drift(world.clone(), dir.clone(), "my-skill".to_owned()).await;
+        let drift = describe_pin_drift(world.clone(), dir.clone(), "my-skill".to_owned())
+            .await
+            .unwrap();
         assert_eq!(drift, None);
 
         std::fs::remove_dir_all(format!("{dir}/.git")).unwrap();
         let message = describe_pin_drift(world, dir, "my-skill".to_owned())
             .await
+            .unwrap()
             .unwrap();
         assert!(message.contains("cannot be verified"), "{message}");
         assert!(message.contains(&sha.chars().take(9).collect::<String>()));

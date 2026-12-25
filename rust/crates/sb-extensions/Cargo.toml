@@ -16,7 +16,6 @@ sb-rt.workspace = true
 sb-security.workspace = true
 sb-sqlite.workspace = true
 
-async-trait = "0.1"
 getrandom.workspace = true
 hashlink.workspace = true
 sha2.workspace = true
@@ -27,6 +26,7 @@ tokio = { workspace = true, features = ["sync"] }
 libc.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
 sb-config = { path = "../sb-config" }
 sb-replay.workspace = true
 

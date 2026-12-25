@@ -15,11 +15,12 @@ use crate::error::SkillError;
 
 const PIN_FILE: &str = ".strada-skill-pin.json";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SkillPin {
     /// The exact commit this skill's code was pinned at.
     pub pinned_sha: String,
-    pub pinned_at_iso: String,
+    /// As it is in the file: a text, unless something else wrote it.
+    pub pinned_at_iso: Value,
 }
 
 /// The environment of every git command on a skill checkout: git stops at the skill's parent
@@ -107,8 +108,8 @@ pub async fn read_pin(skill_dir: String) -> Option<SkillPin> {
     let parsed = parse(&raw).ok()?;
     let pinned_sha = parsed.get("pinnedSha")?.as_str()?.to_string_lossy();
     let pinned_at_iso = match parsed.get("pinnedAtIso") {
-        None | Some(Value::Null | Value::Undefined) => String::new(),
-        Some(other) => template_string(other, &mut DepthGuard::new(2000)).ok()?,
+        None | Some(Value::Null | Value::Undefined) => "".into(),
+        Some(other) => other.clone(),
     };
     Some(SkillPin {
         pinned_sha,
@@ -118,28 +119,35 @@ pub async fn read_pin(skill_dir: String) -> Option<SkillPin> {
 
 /// The warning for a checkout whose code cannot be shown to be what was pinned; `None` when the
 /// pin was measured and matches, or the skill was never pinned.
-pub async fn describe_pin_drift(world: World, skill_dir: String, name: String) -> Option<String> {
-    let pin = start(read_pin(skill_dir.clone())).await?;
+pub async fn describe_pin_drift(
+    world: World,
+    skill_dir: String,
+    name: String,
+) -> Result<Option<String>, SkillError> {
+    let Some(pin) = start(read_pin(skill_dir.clone())).await else {
+        return Ok(None);
+    };
     let head = start(read_current_git_sha(world, skill_dir.clone())).await;
     let short = |sha: &str| slice16(sha, 0, Some(9)).into_owned();
+    let pinned_at = || template_string(&pin.pinned_at_iso, &mut DepthGuard::new(2000));
     let Some(head) = head else {
-        return Some(format!(
+        return Ok(Some(format!(
             "Skill \"{name}\" was pinned at {} (pinned {}) but its git HEAD could not be read \
              (not a git checkout, or git unavailable/failed) — the code about to execute cannot \
              be verified against its pin. Inspect {skill_dir} or reinstall the skill.",
             short(&pin.pinned_sha),
-            pin.pinned_at_iso
-        ));
+            pinned_at()?
+        )));
     };
     if head == pin.pinned_sha {
-        return None;
+        return Ok(None);
     }
-    Some(format!(
+    Ok(Some(format!(
         "Skill \"{name}\" is checked out at {} but was pinned at {} (pinned {}). Its code changed \
          without a recorded update and will execute with full process privileges — verify the \
          source or run `strada skill update {name}` to re-pin.",
         short(&head),
         short(&pin.pinned_sha),
-        pin.pinned_at_iso
-    ))
+        pinned_at()?
+    )))
 }

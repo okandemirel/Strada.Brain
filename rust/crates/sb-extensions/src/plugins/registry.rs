@@ -10,10 +10,11 @@ use std::rc::Rc;
 
 use hashlink::{LinkedHashMap, LinkedHashSet};
 use sb_js::json::{Value, stringify};
-use sb_js::{DepthGuard, inspect_str, template_string};
+use sb_js::{DepthGuard, template_string};
 use sb_log::{Meta, logger};
 use sb_rt::{Task, start, yield_now};
 
+use super::console::inspect_object;
 use crate::error::SkillError;
 
 /// What `PluginMetadata` carries that the registry reads.
@@ -73,35 +74,6 @@ fn say(level: &str, message: &str, fields: &[(&str, Value)]) {
         println!("{line}");
     } else {
         eprintln!("{line}");
-    }
-}
-
-/// `util.inspect` of an object of strings and string arrays, up to six entries an array.
-fn inspect_object(fields: &[(&str, Value)]) -> String {
-    let shown = |value: &Value| match value {
-        Value::String(s) => inspect_str(&s.to_string_lossy()),
-        Value::Array(items) if items.is_empty() => "[]".to_owned(),
-        Value::Array(items) => {
-            let inner: Vec<String> = items
-                .iter()
-                .map(|i| match i {
-                    Value::String(s) => inspect_str(&s.to_string_lossy()),
-                    other => stringify(other).unwrap_or_default(),
-                })
-                .collect();
-            format!("[ {} ]", inner.join(", "))
-        }
-        other => stringify(other).unwrap_or_default(),
-    };
-    let entries: Vec<String> = fields
-        .iter()
-        .map(|(key, value)| format!("{key}: {}", shown(value)))
-        .collect();
-    let width: usize = entries.iter().map(|e| sb_js::len16(e) + 2).sum();
-    if width + 2 <= 72 {
-        format!("{{ {} }}", entries.join(", "))
-    } else {
-        format!("{{\n  {}\n}}", entries.join(",\n  "))
     }
 }
 

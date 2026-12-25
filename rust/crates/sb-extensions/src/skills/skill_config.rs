@@ -8,7 +8,7 @@ use std::future::ready;
 
 use sb_contracts::skills::types::{SkillConfig, SkillConfigEntry};
 use sb_js::json::{Object, Value, parse, stringify_pretty};
-use sb_js::{JsString, path};
+use sb_js::{ErrorKind, JsError, JsString, path};
 use sb_rt::start;
 
 use super::skill_gating::truthy;
@@ -190,6 +190,45 @@ pub async fn write_skill_config(world: World, config: SkillConfig) -> Result<(),
     Ok(())
 }
 
+/// `{ ...existing, enabled }`.
+fn spread(existing: &Value, enabled: bool) -> Object {
+    let mut object: Object = members(existing).into_iter().collect();
+    object.insert("enabled", enabled);
+    object
+}
+
+/// The longest string V8 makes.
+const MAX_STRING_LENGTH: usize = (1 << 29) - 24;
+
+/// `entries[name] = { ...entries[name], enabled }` where `entries` is an array: only an index is
+/// written, the places before it that were not there as `null`.
+fn set_in_list(items: &mut Vec<Value>, name: &str, enabled: bool) -> Result<(), SkillError> {
+    let range_error = |message: &str| {
+        Err(SkillError::Js(JsError {
+            kind: ErrorKind::RangeError,
+            message: message.to_owned(),
+        }))
+    };
+    if name == "length" {
+        return range_error("Invalid array length");
+    }
+    let index = name.parse::<u32>().ok().filter(|i| i.to_string() == name);
+    let Some(index) = index.filter(|i| *i != u32::MAX).map(|i| i as usize) else {
+        return Ok(());
+    };
+    // Each place takes a line of ten characters.
+    if index.saturating_mul(10) > MAX_STRING_LENGTH {
+        return range_error("Invalid string length");
+    }
+    if items.len() <= index {
+        items.resize(index + 1, Value::Null);
+    }
+    if let Some(item) = items.get_mut(index) {
+        *item = Value::Object(spread(item, enabled));
+    }
+    Ok(())
+}
+
 /// Enables or disables a skill by name, keeping the entry's other fields. Refuses to rewrite a
 /// file it cannot read, which would drop every other entry.
 pub async fn set_skill_enabled(
@@ -215,8 +254,21 @@ pub async fn set_skill_enabled(
     ) {
         config.read_from.insert("entries", Object::new());
     }
+    let listed = config.read_from.get_mut("entries");
+    if let Some(Value::Array(items)) = listed {
+        set_in_list(items, &name, enabled)?;
+        return start(write_skill_config(world, config)).await;
+    }
+    let original = listed.and_then(|entries| entries.get(name.as_str()).cloned());
     match config.entries.iter_mut().find(|(n, _)| *n == name) {
-        Some((_, entry)) => entry.enabled = enabled,
+        Some((_, entry)) => {
+            entry.enabled = enabled;
+            if let Some(array @ Value::Array(_)) = original {
+                entry.read_from = spread(&array, enabled);
+            }
+        }
+        // Assigning it sets the prototype of `entries`, which is not written.
+        None if name == "__proto__" => {}
         None => config.entries.push((
             name,
             SkillConfigEntry {

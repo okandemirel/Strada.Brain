@@ -13,6 +13,7 @@ use common::{Sandbox, entry, names, object, or_null, repo, text};
 use sb_contracts::agents::tools::tool_core_interface::ToolContext;
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_extensions::error::SkillError;
+use sb_extensions::plugins::console::inspect_object;
 use sb_extensions::plugins::registry::{dependency_list_problem, partition_dependency_graph};
 use sb_extensions::skills::project_files::{
     ProjectFiles, ProjectPathResult, ProjectWalk, ProjectWalkLimits, RegularFileRead,
@@ -181,6 +182,22 @@ fn pure(case: &Case) -> Outcome {
         "shape" => ok(list(
             skill_gating::requirement_shape_problems(input.get("requires").unwrap()).unwrap(),
         )),
+        "console" => {
+            let fields: Vec<(String, Value)> = input
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|f| match f {
+                    Value::Array(pair) => (text(&pair[0]), pair[1].clone()),
+                    _ => panic!("no field"),
+                })
+                .collect();
+            let fields: Vec<(&str, Value)> = fields
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.clone()))
+                .collect();
+            ok(inspect_object(&fields).as_str().into())
+        }
         "gates" => gates(input),
         "config" => config(input),
         other => panic!("no operation {other}"),
@@ -239,9 +256,10 @@ fn config(input: &Value) -> Outcome {
     let path = format!("{}/skills.json", sandbox.t);
     std::fs::write(&path, text(input.get("text").unwrap())).unwrap();
     let world = sandbox.world.clone();
+    let name = optional(input, "name").map_or_else(|| "t".to_owned(), text);
     let (read, refused) = sb_rt::run(async move {
         let read = skill_config::read_skill_config(world.clone()).await;
-        let written = skill_config::set_skill_enabled(world, "t".into(), false).await;
+        let written = skill_config::set_skill_enabled(world, name, false).await;
         (read, written.err().map(|e| e.to_string()))
     })
     .unwrap();
@@ -310,6 +328,7 @@ impl Run {
                 .unwrap_or_default();
             let registered = self.sandbox.calls.clone();
             let removed = self.sandbox.calls.clone();
+            let closed = step.get("remover").is_some();
             manager.set_tool_registrar(
                 Rc::new(move |tools: &[Rc<dyn ITool>]| {
                     let names: Vec<String> = tools.iter().map(|t| t.name()).collect();
@@ -320,6 +339,12 @@ impl Run {
                         "refuse" => Err(SkillError::Thrown("registry is full".into())),
                         "first" => Ok(Some(tools[..1].to_vec())),
                         "none" => Ok(Some(Vec::new())),
+                        _ if mode
+                            .strip_prefix("fail:")
+                            .is_some_and(|of| names[0].starts_with(of)) =>
+                        {
+                            Err(SkillError::Thrown("no room".into()))
+                        }
                         _ => Ok(None),
                     }
                 }),
@@ -327,7 +352,10 @@ impl Run {
                     removed
                         .borrow_mut()
                         .push(format!("remove {}", names.join(",")));
-                    Ok(())
+                    match closed {
+                        true => Err(SkillError::Thrown("registry is closed".into())),
+                        false => Ok(()),
+                    }
                 }),
             );
         }
@@ -398,7 +426,9 @@ impl Run {
                 names(Some(&tools))
             }
             "loadAll" => {
-                let entries = self.manager(step).load_all(root, None).await?;
+                let extra = optional(step, "extra")
+                    .map(|e| strings(e).iter().map(|e| format!("{t}/{e}")).collect());
+                let entries = self.manager(step).load_all(root, extra).await?;
                 list(
                     entries
                         .iter()
@@ -545,11 +575,11 @@ impl Run {
             "readPin" => match skill_pin::read_pin(dir).await {
                 Some(pin) => object(vec![
                     ("pinnedSha", pin.pinned_sha.as_str().into()),
-                    ("pinnedAtIso", pin.pinned_at_iso.as_str().into()),
+                    ("pinnedAtIso", pin.pinned_at_iso.clone()),
                 ]),
                 None => Value::Null,
             },
-            "drift" => or_null(skill_pin::describe_pin_drift(world, dir, name).await),
+            "drift" => or_null(skill_pin::describe_pin_drift(world, dir, name).await?),
             "pull" => {
                 let out = skill_pin::pull_skill_checkout(&world, &dir).await?;
                 object(vec![
@@ -561,6 +591,42 @@ impl Run {
             "write" => {
                 std::fs::write(path, text(step.get("text").unwrap())).unwrap();
                 Value::Null
+            }
+            "bytes" => {
+                let hex = text(step.get("hex").unwrap());
+                let once: Vec<u8> = hex
+                    .as_bytes()
+                    .chunks(2)
+                    .map(|two| u8::from_str_radix(std::str::from_utf8(two).unwrap(), 16).unwrap())
+                    .collect();
+                let times = step.get("times").map_or(1.0, to_number) as usize;
+                std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
+                std::fs::write(path, once.repeat(times)).unwrap();
+                Value::Null
+            }
+            "sql" => {
+                let sql = text(step.get("text").unwrap());
+                let db = sb_sqlite::open_database(&format!("{t}/home/trusted-skills.db"))?;
+                sb_sqlite::exec(&db, &sql)?;
+                Value::Null
+            }
+            "files" => {
+                let mut names: Vec<String> = std::fs::read_dir(path)
+                    .unwrap()
+                    .map(|e| e.unwrap().file_name().into_string().unwrap())
+                    .filter(|n| !n.ends_with("-wal") && !n.ends_with("-shm"))
+                    .collect();
+                names.sort_by(|a, b| sb_js::cmp16(a, b));
+                list(names.iter().map(String::as_str))
+            }
+            "entries" => {
+                let entries = self.manager(step).get_entries();
+                list(
+                    entries
+                        .iter()
+                        .filter(|e| e.tier.as_str() != "bundled")
+                        .map(entry),
+                )
             }
             "rm" => {
                 let _ = std::fs::remove_dir_all(&path);
@@ -753,7 +819,11 @@ fn every_recorded_case_plays_the_same() {
     let log = sb_replay::TempDir::new().unwrap();
     sb_log::logger::create_logger("debug", &log.join("log")).unwrap();
     let fixtures = other.map_or_else(
-        || vec![recorded.join("cases.json"), recorded.join("heldout.json")],
+        || {
+            ["cases.json", "heldout.json", "checker.json"]
+                .map(|f| recorded.join(f))
+                .to_vec()
+        },
         |other| vec![other],
     );
     for fixture in fixtures.iter().filter(|f| f.exists()) {

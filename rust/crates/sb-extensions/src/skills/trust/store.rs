@@ -73,6 +73,11 @@ const UPSERT: &str =
        file_count = excluded.file_count,
        approved_at_iso = excluded.approved_at_iso";
 const DELETE_ONE: &str = "DELETE FROM trusted_skills WHERE project_id = ? AND skill_key = ?";
+const LEGACY_INSERT: &str =
+    "INSERT INTO trusted_skills (project_id, skill_key, sha256, file_count, approved_at_iso)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(project_id, skill_key) DO NOTHING";
+const MARK: &str = "INSERT OR IGNORE INTO trust_migrations (name, applied_at) VALUES (?, ?)";
 const MARKER: &str = "SELECT 1 FROM trust_migrations WHERE name = ?";
 
 fn text(row: &Object, column: &str) -> String {
@@ -295,23 +300,20 @@ fn import_legacy_json_once(store: &SkillTrustStore, json_path: &str) -> Result<(
     let rows = legacy_rows(&projects);
     let now = sb_rt::date_now();
     store.db.with(&store.handle, move |c| {
+        // Prepared before the transaction begins: a table they do not fit is named by them.
+        check(c, LEGACY_INSERT)?;
+        check(c, MARK)?;
         immediate(c, || {
             // Another process may have imported while this one waited for the lock.
             if marked(c)? {
                 return Ok(());
             }
             for row in &rows {
-                run(
-                    c,
-                    "INSERT INTO trusted_skills (project_id, skill_key, sha256, file_count, approved_at_iso)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(project_id, skill_key) DO NOTHING",
-                    row,
-                )?;
+                run(c, LEGACY_INSERT, row)?;
             }
             run(
                 c,
-                "INSERT OR IGNORE INTO trust_migrations (name, applied_at) VALUES (?, ?)",
+                MARK,
                 &[Value::from(LEGACY_JSON_IMPORT_MARKER), Value::Number(now)],
             )?;
             Ok(())

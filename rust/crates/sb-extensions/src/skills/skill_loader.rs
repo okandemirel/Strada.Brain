@@ -239,7 +239,7 @@ pub async fn load_skill_tools(
         name.clone(),
     ))
     .await;
-    if let Some(drift) = drift {
+    if let Ok(Some(drift)) = drift {
         let _ = logger.warn(drift.as_str(), None);
     }
 

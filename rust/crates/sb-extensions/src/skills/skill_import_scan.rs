@@ -126,8 +126,10 @@ struct Patterns {
     trailing_dots: RegExp,
 }
 
+/// The original's loop is a plain `+`. The bound keeps one of millions of characters off the
+/// engine's stack, which V8's holds; the callers join matches that touch.
 const IDENTIFIER: &str =
-    r"(?:[\p{ID_Continue}$\u200c\u200d]|\\u[0-9a-fA-F]{4}|\\u\{[0-9a-fA-F]+\})+";
+    r"(?:[\p{ID_Continue}$\u200c\u200d]|\\u[0-9a-fA-F]{4}|\\u\{[0-9a-fA-F]+\}){1,65536}";
 
 fn compile() -> Result<Patterns, JsError> {
     let re = RegExp::from_str;
@@ -425,18 +427,21 @@ fn identifier_name(p: &Patterns, spelled: &[u16]) -> Result<Vec<u16>, JsError> {
     Ok(out)
 }
 
-/// The identifier that starts at `at`, escapes decoded, and where it ends.
+/// The identifier that starts at `at`, escapes decoded (which can leave a lone surrogate), and
+/// where it ends.
 fn identifier_at(
     p: &mut Patterns,
     code: &[u16],
     at: usize,
-) -> Result<Option<(String, usize)>, JsError> {
+) -> Result<Option<(Vec<u16>, usize)>, JsError> {
+    let mut end = at;
     p.identifier_at.last_index = at;
-    let Some(found) = p.identifier_at.try_exec(code)? else {
-        return Ok(None);
-    };
-    let name = identifier_name(p, found.as_slice(code))?;
-    Ok(Some((text(&name), found.end)))
+    while let Some(found) = p.identifier_at.try_exec(code)? {
+        end = found.end;
+    }
+    let spelled = code.get(at..end).filter(|s| !s.is_empty());
+    let name = spelled.map(|s| identifier_name(p, s)).transpose()?;
+    Ok(name.map(|name| (name, end)))
 }
 
 struct Literal {
@@ -596,9 +601,18 @@ pub fn find_outside_imports(
         }
         Ok(())
     };
-    let identifiers = all_matches(&p.identifier, &code)?;
-    for identifier in identifiers {
-        let mut name = text(&identifier_name(&p, identifier.as_slice(&code))?);
+    let mut identifiers: Vec<(usize, usize)> = Vec::new();
+    for found in all_matches(&p.identifier, &code)? {
+        match identifiers.last_mut() {
+            Some((_, end)) if *end == found.index => *end = found.end,
+            _ => identifiers.push((found.index, found.end)),
+        }
+    }
+    for (start, end) in identifiers {
+        let spelled = code.get(start..end).unwrap_or_default();
+        let name = text(&identifier_name(&p, spelled)?);
+        // The function as a finding names it.
+        let mut called = units(&name);
         if name == "dlopen" {
             found.say("dlopen()");
         }
@@ -608,7 +622,6 @@ pub fn find_outside_imports(
         if name != "from" && name != "module" && !LOADING_FUNCTIONS.contains(&name.as_str()) {
             continue;
         }
-        let end = identifier.end;
         let mut at = gaps.skip(&mut p, &code, end)?;
         let unit = |at: usize| code.get(at).copied();
         if name == "module" {
@@ -626,8 +639,8 @@ pub fn find_outside_imports(
                 identifier_at(&mut p, &code, member)?
             };
             match property {
-                Some((property, _)) if !MODULE_PROPERTIES.contains(&property.as_str()) => {
-                    found.say(&format!("module.{property}"));
+                Some((property, _)) if !MODULE_PROPERTIES.contains(&text(&property).as_str()) => {
+                    found.quoted("module.", &property, "");
                 }
                 None if unit(member) == Some(u16::from(b'[')) => found.say("module[…]"),
                 _ => {}
@@ -650,14 +663,15 @@ pub fn find_outside_imports(
                 let Some((phase, phase_end)) = identifier_at(&mut p, &code, after_dot)? else {
                     continue;
                 };
-                if phase == "meta" {
+                if text(&phase) == "meta" {
                     continue;
                 }
-                name = format!("import.{phase}");
+                called = units("import.");
+                called.extend_from_slice(&phase);
                 at = gaps.skip(&mut p, &code, phase_end)?;
             }
         } else if let Some((word, _)) = identifier_at(&mut p, &code, at)?
-            && !EXPRESSION_WORDS.contains(&word.as_str())
+            && !EXPRESSION_WORDS.contains(&text(&word).as_str())
             && !gaps.breaks_line(&p, &code, end, at)?
         {
             continue;
@@ -667,8 +681,8 @@ pub fn find_outside_imports(
         }
         if unit(at) != Some(u16::from(b'(')) {
             // `import` also opens a declaration, checked above.
-            if !name.starts_with("import") {
-                found.say(&format!("{name} used other than as a direct call"));
+            if name != "import" {
+                found.quoted("", &called, " used other than as a direct call");
             }
             continue;
         }
@@ -693,7 +707,7 @@ pub fn find_outside_imports(
             {
                 check(&p, &mut found, &argument.body)?;
             }
-            _ => found.say(&format!("{name}() with a computed specifier")),
+            _ => found.quoted("", &called, "() with a computed specifier"),
         }
     }
     Ok(found.list)

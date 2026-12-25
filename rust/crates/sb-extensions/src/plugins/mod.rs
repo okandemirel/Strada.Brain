@@ -5,4 +5,5 @@
 //! Skills register through this same registry. Hot reload of `PLUGIN_DIRS` and the external
 //! tool plugin loader of the original's notes are separate mechanisms, not ported here.
 
+pub mod console;
 pub mod registry;

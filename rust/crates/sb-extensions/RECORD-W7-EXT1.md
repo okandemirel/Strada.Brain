@@ -8,18 +8,18 @@ Port record of unit W7-EXT1: skills, the trust store and the plugin registry, in
 |---|---|---|---|
 | skills/frontmatter-parser.ts | 154 | skills/frontmatter_parser.rs | 171 |
 | skills/project-files.ts | 241 | skills/project_files.rs | 341 |
-| skills/skill-config.ts | 113 | skills/skill_config.rs | 229 |
+| skills/skill-config.ts | 113 | skills/skill_config.rs | 281 |
 | skills/skill-entry-point.ts | 41 | skills/skill_entry_point.rs | 49 |
 | skills/skill-env-injector.ts | 95 | skills/skill_env_injector.rs | 93 |
-| skills/skill-gating.ts | 157 | skills/skill_gating.rs | 241 |
-| skills/skill-import-scan.ts | 433 | skills/skill_import_scan.rs | 763 |
+| skills/skill-gating.ts | 157 | skills/skill_gating.rs | 292 |
+| skills/skill-import-scan.ts | 433 | skills/skill_import_scan.rs | 777 |
 | skills/skill-installer.ts | 133 | skills/skill_installer.rs | 144 |
 | skills/skill-loader.ts | 290 | skills/skill_loader.rs | 303 |
-| skills/skill-manager.ts | 653 | skills/skill_manager.rs, manager/{shadowing,admission,deps,lifecycle}.rs, manifest.rs | 1219 |
-| skills/skill-pin.ts | 121 | skills/skill_pin.rs | 145 |
+| skills/skill-manager.ts | 653 | skills/skill_manager.rs, manager/{shadowing,admission,deps,lifecycle}.rs, manifest.rs | 1246 |
+| skills/skill-pin.ts | 121 | skills/skill_pin.rs | 153 |
 | skills/skill-registry-client.ts | 134 | skills/skill_registry_client.rs | 231 |
-| skills/skill-trust.ts | 826 | skills/skill_trust.rs, trust/{store,identity,scan,policy,approval}.rs | 1054 |
-| plugins/registry.ts | 494 (file and notes) | plugins/registry.rs | 434 |
+| skills/skill-trust.ts | 826 | skills/skill_trust.rs, trust/{store,identity,scan,policy,approval}.rs | 1049 |
+| plugins/registry.ts | 494 (file and notes) | plugins/registry.rs, plugins/console.rs | 532 |
 | plugins/README.md | | module docs of plugins/mod.rs | |
 
 Also `env.rs`, `error.rs` and `skills/mod.rs` (what reaches the world).
@@ -105,6 +105,12 @@ value, which gives up no turn.
   original: pure functions, gates, configuration files and whole worlds with their order of
   registrar calls, log lines and git commands) and `heldout.json` (1766 cases of seed 7919, drawn
   after the port was written). Recorded with Node 26.15.0.
+- `checker.json` (113 cases, script `checker.ts`), from the independent check of the port: inherited
+  names as variables and config path steps, odd names and lists in `skills.json`, lone surrogates and
+  words of millions of characters in the import scan, shared reasons of dependency cycles, hot-loaded
+  names that are no text, variables the system refuses, pins with odd stamps, trust tables of another
+  shape, and the console lines of a registry without a logger. Every repair of the check has a case
+  here that fails without it.
 - `tests/trust_interop_test.rs`: `trusted-skills.db` and the content hash, original and port, both ways.
 - `fixtures/sb-extensions/W7-EXT1/ported-tests.txt`: the original's test cases by name.
 - The replay found one difference, since repaired: a name found twice moved to the end of the
@@ -134,3 +140,14 @@ case depends on a file system that tells names apart by case.
 
 The port of the cases added `code()` to database errors (`SkillError::Db`), as better-sqlite3's
 errors have one, and `sb-config` as a dev-dependency.
+
+## Known differences
+
+- A trust row whose columns another program filled with a type of its own (a BLOB as the hash, a text
+  as the file count) is listed as an empty text or no count; verdicts are the same.
+- `skills.json` giving a variable an object with a `toString` of its own: both throw, but the original
+  keeps an overlay of that value, which another skill's use of the same variable can meet again.
+- V8 gives up a word of more than about 1.1 million `\u0061` escapes; the scan here reads it.
+- A console line with more than six capabilities is laid out by UTF-16 units, not by the width of wide
+  characters.
+- Error texts hold U+FFFD where the original's string holds a lone surrogate.

@@ -230,7 +230,14 @@ pub fn entry(e: &SkillEntry) -> Value {
     };
     let _ = raw_capabilities;
     object(vec![
-        ("name", m.name.as_str().into()),
+        // A hot-loaded name that is no text is kept as it was read.
+        (
+            "name",
+            m.read_from
+                .get("name")
+                .cloned()
+                .unwrap_or_else(|| m.name.as_str().into()),
+        ),
         ("version", m.version.as_str().into()),
         ("description", m.description.clone().into()),
         ("author", or_null(m.author.clone())),
