@@ -22,21 +22,6 @@ pub struct TokenUsage {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ToolCallMetric {
-    pub name: String,
-    pub duration_ms: f64,
-    pub success: bool,
-    pub timestamp: f64,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct SessionMetric {
-    pub chat_id: String,
-    pub message_count: f64,
-    pub last_activity: f64,
-}
-
-#[derive(Clone, Debug, PartialEq)]
 pub struct ToolError {
     pub message: JsString,
     pub timestamp: f64,
