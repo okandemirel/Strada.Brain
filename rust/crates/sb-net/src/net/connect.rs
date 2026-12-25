@@ -65,6 +65,23 @@ pub(crate) fn other_side_closed() -> Thrown {
 
 /// Node's name for an `errno`, as `node_fs` words it.
 fn errno_name(error: &io::Error) -> String {
+    use io::ErrorKind as Kind;
+    let network = match error.kind() {
+        Kind::ConnectionRefused => Some("ECONNREFUSED"),
+        Kind::ConnectionReset => Some("ECONNRESET"),
+        Kind::ConnectionAborted => Some("ECONNABORTED"),
+        Kind::BrokenPipe => Some("EPIPE"),
+        Kind::TimedOut => Some("ETIMEDOUT"),
+        Kind::NetworkUnreachable => Some("ENETUNREACH"),
+        Kind::HostUnreachable => Some("EHOSTUNREACH"),
+        Kind::NetworkDown => Some("ENETDOWN"),
+        Kind::AddrNotAvailable => Some("EADDRNOTAVAIL"),
+        Kind::AddrInUse => Some("EADDRINUSE"),
+        _ => None,
+    };
+    if let Some(name) = network {
+        return name.to_owned();
+    }
     let reason = sb_log::node_fs::reason(error);
     reason.split(':').next().unwrap_or_default().to_owned()
 }
@@ -127,7 +144,21 @@ fn tls_error(error: &rustls::Error, host: &str) -> Thrown {
 }
 
 fn altname(host: &str, presented: &[String]) -> (String, &'static str) {
-    let names = presented.join(", ");
+    // rustls names them `DnsName("x")` and `IpAddress(y)`.
+    let node = |name: &String| {
+        let dns = name
+            .strip_prefix("DnsName(\"")
+            .and_then(|n| n.strip_suffix("\")"));
+        let ip = name
+            .strip_prefix("IpAddress(")
+            .and_then(|n| n.strip_suffix(')'));
+        match (dns, ip) {
+            (Some(dns), _) => format!("DNS:{dns}"),
+            (_, Some(ip)) => format!("IP Address:{ip}"),
+            _ => name.clone(),
+        }
+    };
+    let names = presented.iter().map(node).collect::<Vec<_>>().join(", ");
     (
         format!(
             "Hostname/IP does not match certificate's altnames: Host: {host}. is not in the \

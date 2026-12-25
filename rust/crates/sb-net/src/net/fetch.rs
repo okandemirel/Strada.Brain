@@ -35,6 +35,82 @@ pub struct RequestInit {
     pub manual_redirect: bool,
 }
 
+fn expects_payload(method: &str) -> bool {
+    matches!(
+        method,
+        "PUT" | "POST" | "PATCH" | "QUERY" | "PROPFIND" | "PROPPATCH"
+    )
+}
+
+fn invalid_argument(message: &str) -> Thrown {
+    Thrown::coded("InvalidArgumentError", message, "UND_ERR_INVALID_ARG")
+}
+
+fn connection_tokens(value: &str) -> impl Iterator<Item = &str> {
+    value.split(',').map(sb_js::trim)
+}
+
+/// Whether the connection is not to be used again, which the request says.
+fn asks_close(hop: &Hop) -> bool {
+    let asked = hop.headers.get("connection").unwrap_or_default();
+    hop.method == "HEAD" || connection_tokens(&asked).any(|t| t.eq_ignore_ascii_case("close"))
+}
+
+/// What undici's `Request` refuses of the headers, in their order.
+fn check_headers(headers: &Headers) -> Result<(), Thrown> {
+    let token = |t: &str| {
+        !t.is_empty()
+            && t.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c))
+    };
+    for (name, value) in headers.iter() {
+        match name.to_ascii_lowercase().as_str() {
+            "content-length" => {
+                if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err(invalid_argument("invalid content-length header"));
+                }
+            }
+            name @ ("transfer-encoding" | "keep-alive" | "upgrade") => {
+                return Err(invalid_argument(&format!("invalid {name} header")));
+            }
+            "connection" => {
+                if !connection_tokens(value).all(token) {
+                    return Err(invalid_argument("invalid connection header"));
+                }
+            }
+            "expect" => {
+                return Err(Thrown::coded(
+                    "NotSupportedError",
+                    "expect header not supported",
+                    "UND_ERR_NOT_SUPPORTED",
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// A stated `Content-Length` that the body does not have.
+fn check_length(hop: &Hop) -> Result<(), Thrown> {
+    let Some(body) = hop.body.as_deref() else {
+        return Ok(());
+    };
+    let Some(stated) = hop.headers.get("content-length") else {
+        return Ok(());
+    };
+    let stated: Option<usize> = stated.parse().ok();
+    // Zero states nothing for a method that carries no payload.
+    if stated == Some(body.len()) || (stated == Some(0) && !expects_payload(&hop.method)) {
+        return Ok(());
+    }
+    Err(Thrown::coded(
+        "RequestContentLengthMismatchError",
+        "Request body length does not match content-length header",
+        "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
+    ))
+}
+
 /// `Math.random()`.
 fn math_random() -> f64 {
     let mut bytes = [0; 8];
@@ -437,12 +513,10 @@ impl Client {
             proxy.filter(|p| url.scheme == "http" && !p.url.scheme.starts_with("socks"));
         let node = matches!(self.0.kind, Kind::Global(_));
 
+        // What fetch itself adds, in its order.
         let mut headers = hop.headers.clone();
         headers.remove("host");
         headers.remove("content-length");
-        let connection = headers
-            .get("connection")
-            .unwrap_or_else(|| "keep-alive".to_owned());
         headers.remove("connection");
         let add = |headers: &mut Headers, name: &str, value: &str| {
             if !headers.has(name) {
@@ -454,16 +528,29 @@ impl Client {
         }
         add(&mut headers, "accept", "*/*");
         add(&mut headers, "accept-language", "*");
-        if trustworthy(url) {
-            add(&mut headers, "sec-fetch-mode", "cors");
+        // npm undici 6 sends it to any URL; Node's only to a potentially trustworthy one.
+        if !node || trustworthy(url) {
+            headers.set("sec-fetch-mode", "cors");
         }
         add(
             &mut headers,
             "user-agent",
             if node { "node" } else { "undici" },
         );
+        // A conditional request is one that is not to be answered from a cache.
+        let conditional = [
+            "if-modified-since",
+            "if-none-match",
+            "if-unmodified-since",
+            "if-match",
+            "if-range",
+        ];
+        if conditional.iter().any(|name| headers.has(name)) {
+            add(&mut headers, "pragma", "no-cache");
+            add(&mut headers, "cache-control", "no-cache");
+        }
         if headers.has("range") {
-            add(&mut headers, "accept-encoding", "identity");
+            headers.append("accept-encoding", "identity");
         }
         let encodings = match (url.scheme.as_str(), node) {
             ("https", true) => "br, gzip, deflate, zstd",
@@ -471,11 +558,21 @@ impl Client {
             _ => "gzip, deflate",
         };
         add(&mut headers, "accept-encoding", encodings);
-
-        let target = match forwarding {
-            Some(_) => format!("{}{}", url.origin(), url.target()),
-            None => url.target(),
+        let connection = if asks_close(hop) {
+            "close"
+        } else {
+            "keep-alive"
         };
+
+        let mut target = url.target();
+        // A `?` with nothing after it is still sent.
+        let before_fragment = url.href.strip_suffix(url.fragment.as_str());
+        if node && url.query.is_empty() && before_fragment.is_some_and(|h| h.ends_with('?')) {
+            target.push('?');
+        }
+        if forwarding.is_some() {
+            target.insert_str(0, &url.origin());
+        }
         let mut text = format!(
             "{} {target} HTTP/1.1\r\nhost: {}\r\nconnection: {connection}\r\n",
             hop.method, url.host
@@ -486,10 +583,9 @@ impl Client {
         for (name, value) in headers.iter() {
             text.push_str(&format!("{name}: {value}\r\n"));
         }
-        let length = match &hop.body {
-            Some(body) => Some(body.len()),
-            None => matches!(hop.method.as_str(), "POST" | "PUT" | "PATCH").then_some(0),
-        };
+        // A method that carries a payload says its length even when there is none.
+        let length = Some(hop.body.as_deref().map_or(0, <[u8]>::len))
+            .filter(|length| *length > 0 || expects_payload(&hop.method));
         if let Some(length) = length {
             text.push_str(&format!("content-length: {length}\r\n"));
         }
@@ -542,6 +638,7 @@ impl Client {
             }
         };
 
+        check_length(hop)?;
         let bytes = self.request_bytes(hop, proxy.as_ref());
         let late = || {
             Thrown::coded(
@@ -565,7 +662,15 @@ impl Client {
                         "UND_ERR_SOCKET",
                     ));
                 }
-                if head.status >= 200.0 || head.status == 101.0 {
+                // Nothing asked for another protocol.
+                if head.status == 101.0 {
+                    return Err(Thrown::coded(
+                        "AssertionError",
+                        "The expression evaluated to a falsy value:\n\n  assert(upgrade)\n",
+                        "ERR_ASSERTION",
+                    ));
+                }
+                if head.status >= 200.0 {
                     break head;
                 }
             };
@@ -625,6 +730,7 @@ impl Client {
             text_body,
         };
         let mut redirects = 0;
+        let mut spare: Option<Idle> = None;
         loop {
             if !matches!(hop.url.scheme.as_str(), "http" | "https") {
                 let said = if redirects == 0 {
@@ -637,6 +743,7 @@ impl Client {
             if BAD_PORTS.contains(&hop.url.port_or_default()) {
                 return Err(fetch_failed(Thrown::error("bad port")));
             }
+            check_headers(&hop.headers).map_err(fetch_failed)?;
             let (head, conn, key) = match self.exchange(&hop, &stop).await {
                 Ok(answered) => answered,
                 Err(error) => {
@@ -663,10 +770,26 @@ impl Client {
                 return Err(fetch_failed(Thrown::error("redirect count exceeded")));
             }
             redirects += 1;
+            // The header's bytes are read as UTF-8 here.
+            let location: Vec<u8> = location.chars().map(|c| c as u8).collect();
+            let location = String::from_utf8_lossy(&location);
             let next = parse_url(trim_value(&location), Some(&hop.url.href))
                 .ok_or_else(|| fetch_failed(invalid_url()))?;
             let next = Parts::of(&next);
+            if next.origin() != hop.url.origin()
+                && !(next.username.is_empty() && next.password.is_empty())
+            {
+                return Err(fetch_failed(Thrown::error(
+                    "cross origin not allowed for request mode \"cors\"",
+                )));
+            }
             let status = head.status;
+            // The connection goes back once the next request has one, so a chain of redirects
+            // alternates between two, as undici's does.
+            if let Some(idle) = spare.take() {
+                self.0.pool.borrow_mut().push(idle);
+            }
+            spare = self.reusable(&head, conn, key, &hop);
             if (status == 303.0 && hop.method != "GET" && hop.method != "HEAD")
                 || ((status == 301.0 || status == 302.0) && hop.method == "POST")
             {
@@ -691,6 +814,28 @@ impl Client {
         }
     }
 
+    /// The connection of a redirect whose whole body has already arrived.
+    fn reusable(&self, head: &Head, mut conn: Conn, key: String, hop: &Hop) -> Option<Idle> {
+        let length = match Framing::of(head, &hop.method) {
+            Ok(Framing::Done) => 0,
+            Ok(Framing::Length(length)) => usize::try_from(length).ok()?,
+            _ => return None,
+        };
+        let closes = head
+            .headers
+            .get("connection")
+            .is_some_and(|c| sb_js::trim(&c).eq_ignore_ascii_case("close"));
+        if closes || head.http10 || asks_close(hop) || conn.buffer.len() != length {
+            return None;
+        }
+        conn.buffer.clear();
+        Some(Idle {
+            key,
+            conn,
+            until: Instant::now() + std::time::Duration::from_millis(KEEP_ALIVE_MS),
+        })
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn respond(
         &self,
@@ -703,8 +848,11 @@ impl Client {
         following: Following,
         active: Active,
     ) -> Result<Response, Thrown> {
+        let node = matches!(self.0.kind, Kind::Global(_));
         let framing = Framing::of(&head, &hop.method).map_err(fetch_failed)?;
+        let framing = if node { framing } else { framing.for_undici6() };
         let connection = head.headers.get("connection").unwrap_or_default();
+        let connection = sb_js::trim(&connection);
         let closes = connection.eq_ignore_ascii_case("close")
             || (head.http10 && !connection.eq_ignore_ascii_case("keep-alive"));
         let keep = head
@@ -719,13 +867,15 @@ impl Client {
             .map_or(KEEP_ALIVE_MS, |seconds| {
                 seconds.saturating_mul(1000).saturating_sub(1000)
             });
-        let pool = (!closes && keep > 0 && !matches!(framing, Framing::UntilClose))
+        // A request that asked to close, or sent a body its method does not carry.
+        let reset = asks_close(hop) || (hop.body.is_some() && !expects_payload(&hop.method));
+        let pool = (!closes && !reset && keep > 0 && !matches!(framing, Framing::UntilClose))
             .then(|| (key, keep.min(600_000)));
 
         let null_body = hop.method == "HEAD" || matches!(head.status as u16, 101 | 204 | 205 | 304);
         let decoder = match head.headers.get("content-encoding") {
-            Some(coding) if !null_body => Decoder::new(&coding)?,
-            _ => Decoder::new("identity")?,
+            Some(coding) if !null_body => Decoder::new(&coding, node)?,
+            _ => Decoder::new("identity", node)?,
         };
         let reading = Reading {
             client: self.clone(),

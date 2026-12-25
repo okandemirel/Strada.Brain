@@ -82,7 +82,7 @@ fn failed(error: io::Error) -> Thrown {
 
 impl Decoder {
     /// One unknown coding leaves the body as it came.
-    pub(crate) fn new(content_encoding: &str) -> Result<Self, Thrown> {
+    pub(crate) fn new(content_encoding: &str, zstd: bool) -> Result<Self, Thrown> {
         let mut codings = Vec::new();
         for name in content_encoding.to_ascii_lowercase().split(',').rev() {
             codings.push(match name.trim() {
@@ -92,7 +92,7 @@ impl Decoder {
                     Vec::new(),
                     4096,
                 ))),
-                "zstd" => Coding::Zstd(Box::new(
+                "zstd" if zstd => Coding::Zstd(Box::new(
                     zstd::stream::write::Decoder::new(Vec::new()).map_err(failed)?,
                 )),
                 _ => return Ok(Self(Vec::new())),

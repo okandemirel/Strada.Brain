@@ -544,12 +544,12 @@ impl EnvProxyAgent {
         let agent = self.clone();
         start(async move {
             let config = trust.config()?;
+            let lookup = resolver.map_or(Lookup::System, Lookup::Injected);
             let conn = if agent.bypasses(&host, port) {
-                let lookup = resolver.map_or(Lookup::System, Lookup::Injected);
                 let addresses = lookup.addresses(&host).await?;
                 connect::tcp(&addresses, port).await?
             } else {
-                open_tunnel(&agent.proxy, &host, port, &trust).await?
+                open_tunnel(&agent.proxy, &host, port, &lookup, &trust).await?
             };
             let io = connect::tls(conn, &host, config).await?.io;
             Ok(Rc::new(RefCell::new(io)))
@@ -562,6 +562,7 @@ async fn open_tunnel(
     proxy: &Parts,
     host: &str,
     port: u16,
+    lookup: &Lookup,
     trust: &TlsTrust,
 ) -> Result<Conn, Thrown> {
     let authority = if is_ipv6(host) {
@@ -579,7 +580,7 @@ async fn open_tunnel(
     }
     request.push_str("Connection: close\r\n\r\n");
     let through = proxy.socket_host();
-    let addresses = Lookup::System.addresses(through).await?;
+    let addresses = lookup.addresses(through).await?;
     let mut conn = connect::tcp(&addresses, proxy.port_or_default()).await?;
     if proxy.scheme == "https" {
         conn = connect::tls(conn, through, trust.config()?).await?;

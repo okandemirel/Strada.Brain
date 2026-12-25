@@ -15,6 +15,14 @@ pub(crate) struct Head {
     pub headers: Headers,
 }
 
+fn length_mismatch() -> Thrown {
+    Thrown::coded(
+        "ResponseContentLengthMismatchError",
+        "Response body length does not match content-length header",
+        "UND_ERR_RES_CONTENT_LENGTH_MISMATCH",
+    )
+}
+
 fn parse_error(reason: &str) -> Thrown {
     Thrown::named(
         "HTTPParserError",
@@ -102,7 +110,8 @@ pub(crate) async fn read_head(conn: &mut Conn) -> Result<Head, Thrown> {
         if name.is_empty() || name.contains(bad) {
             return Err(parse_error("Invalid header token"));
         }
-        headers.push(name, value.trim_matches([' ', '\t']));
+        // Trailing blanks stay, as llhttp keeps them.
+        headers.push(name, value.trim_start_matches([' ', '\t']));
     }
     Ok(Head {
         status,
@@ -118,6 +127,8 @@ pub(crate) enum Framing {
     Chunked {
         /// What is left of the chunk being read.
         left: u64,
+        /// npm undici 6's parser: any two bytes end a chunk, and errors carry llhttp's code.
+        undici6: bool,
     },
     UntilClose,
     Done,
@@ -132,7 +143,10 @@ impl Framing {
         if let Some(encoding) = &encoding {
             let last = encoding.rsplit(',').next().unwrap_or_default().trim();
             return Ok(if last.eq_ignore_ascii_case("chunked") {
-                Framing::Chunked { left: 0 }
+                Framing::Chunked {
+                    left: 0,
+                    undici6: false,
+                }
             } else {
                 Framing::UntilClose
             });
@@ -141,19 +155,32 @@ impl Framing {
         let Some(first) = lengths.first() else {
             return Ok(Framing::UntilClose);
         };
+        let first = first.trim_end_matches([' ', '\t']);
         let digits = !first.is_empty() && first.chars().all(|c| c.is_ascii_digit());
         let length = first.parse().ok().filter(|_| digits);
         let Some(length) = length else {
+            // llhttp has begun on the number: undici then names what the two disagree on.
+            if first.starts_with(|c: char| c.is_ascii_digit()) {
+                return Err(length_mismatch());
+            }
             return Err(parse_error("Invalid character in Content-Length"));
         };
         if lengths.len() > 1 {
-            return Err(parse_error("Duplicate Content-Length"));
+            return Err(length_mismatch());
         }
         Ok(if length == 0 {
             Framing::Done
         } else {
             Framing::Length(length)
         })
+    }
+
+    /// The parser of the pinned transport's undici.
+    pub(crate) fn for_undici6(mut self) -> Self {
+        if let Framing::Chunked { undici6, .. } = &mut self {
+            *undici6 = true;
+        }
+        self
     }
 
     pub(crate) fn done(&self) -> bool {
@@ -190,7 +217,7 @@ impl Framing {
                 }
                 Ok(Some(std::mem::take(&mut conn.buffer)))
             }
-            Framing::Chunked { left } => {
+            Framing::Chunked { left, undici6 } => {
                 if *left == 0 {
                     let text = latin1(&line(conn, &mut size).await?);
                     let digits = text.split(';').next().unwrap_or_default();
@@ -198,7 +225,13 @@ impl Framing {
                     *left = u64::from_str_radix(digits, 16)
                         .ok()
                         .filter(|_| hex)
-                        .ok_or_else(|| parse_error("Invalid character in chunk size"))?;
+                        .ok_or_else(|| {
+                            let mut error = parse_error("Invalid character in chunk size");
+                            if let (true, Thrown::Error(info)) = (*undici6, &mut error) {
+                                info.code = Some("HPE_INVALID_CHUNK_SIZE".into());
+                            }
+                            error
+                        })?;
                     if *left == 0 {
                         // Trailers, up to the empty line.
                         while !line(conn, &mut size).await?.is_empty() {}
@@ -208,8 +241,15 @@ impl Framing {
                 }
                 let data = Self::some(conn, *left).await?;
                 *left -= data.len() as u64;
-                if *left == 0 && !line(conn, &mut size).await?.is_empty() {
-                    return Err(parse_error("Expected LF after chunk data"));
+                if *left == 0 {
+                    if *undici6 {
+                        let mut skipped = 0;
+                        while skipped < 2 {
+                            skipped += Self::some(conn, 2 - skipped).await?.len() as u64;
+                        }
+                    } else if !line(conn, &mut size).await?.is_empty() {
+                        return Err(parse_error("Expected LF after chunk data"));
+                    }
                 }
                 Ok(Some(data))
             }

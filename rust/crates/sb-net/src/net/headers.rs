@@ -74,6 +74,33 @@ impl Headers {
         self.0.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
     }
 
+    /// `headers.set`: in the place of the first of the name.
+    pub(crate) fn set(&mut self, name: &str, value: &str) {
+        match self
+            .0
+            .iter_mut()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        {
+            Some((_, existing)) => value.clone_into(existing),
+            None => self.push(name, value),
+        }
+    }
+
+    /// `headers.append`: joined to the name's first value.
+    pub(crate) fn append(&mut self, name: &str, value: &str) {
+        match self
+            .0
+            .iter_mut()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        {
+            Some((_, existing)) => {
+                existing.push_str(", ");
+                existing.push_str(value);
+            }
+            None => self.push(name, value),
+        }
+    }
+
     pub(crate) fn remove(&mut self, name: &str) {
         self.0.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
     }
