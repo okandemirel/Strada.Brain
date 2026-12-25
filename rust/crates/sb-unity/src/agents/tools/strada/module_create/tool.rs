@@ -171,23 +171,42 @@ impl IToolBase for ModuleCreateTool {
             return Ok(failed(js(format!("Error: {error}"))));
         }
 
-        Ok(create(&request, project, path_check.full_path)
-            .await
-            .unwrap_or_else(|_| failed("Error: could not create module")))
+        let Ok(made) = create(&request, &project, path_check.full_path).await else {
+            return Ok(failed("Error: could not create module"));
+        };
+        // The end of the original's `try`; a refusal wrote nothing and reports to nobody.
+        if let Some(written) = made.written {
+            start(index_run_file_changes(
+                project,
+                written,
+                FILE_TOOL_INDEX_WAIT_MS,
+            ))
+            .await;
+        }
+        Ok(made.result)
     }
 }
 
 impl ITool for ModuleCreateTool {}
 
-/// The body of the original's `try`.
-async fn create(
-    request: &Request,
-    project: String,
-    full_base: String,
-) -> Result<ToolExecutionResult, AppError> {
-    let Framework { layout, templates } = match framework::read(&project)? {
+/// What the call answers, and the files to report to the code index once it has got that far.
+struct Made {
+    result: ToolExecutionResult,
+    written: Option<Vec<String>>,
+}
+
+fn refused(message: impl Into<JsString>) -> Made {
+    Made {
+        result: failed(message),
+        written: None,
+    }
+}
+
+/// The body of the original's `try`, up to the report to the code index.
+async fn create(request: &Request, project: &str, full_base: String) -> Result<Made, AppError> {
+    let Framework { layout, templates } = match framework::read(project)? {
         Ok(framework) => framework,
-        Err(refusal) => return Ok(failed(refusal)),
+        Err(refusal) => return Ok(refused(refusal)),
     };
     let name = request.name.as_str();
     let namespace = request.namespace.as_str();
@@ -244,7 +263,7 @@ async fn create(
             .filter(|o| !templates.options.iter().any(|d| d == o))
             .collect();
         if !undeclared.is_empty() {
-            return Ok(failed(js(format!(
+            return Ok(refused(js(format!(
                 "Error: the installed Strada.Core's module templates \
                  ({TEMPLATE_DECLARATION_FILE}) declare no {} option, so they cannot generate what \
                  was asked for. ModuleTemplateOptions declares: {}. No module was created — leave \
@@ -278,7 +297,7 @@ async fn create(
         .cloned()
         .collect();
     if !unknown.is_empty() {
-        return Ok(failed(text(&[
+        return Ok(refused(text(&[
             &js("Error: not declared as module folders: "),
             &join(&unknown, ", "),
             &js(format!(
@@ -332,7 +351,7 @@ async fn create(
     // Nothing already in the module is replaced, and "already there" is judged by what the
     // module declares, not by the template's own path.
     let existing = start(read_module_sources(full_base.clone())).await?;
-    let mut place = Placement::new(project.clone(), full_base, request.module_path.clone());
+    let mut place = Placement::new(project.to_owned(), full_base, request.module_path.clone());
 
     // 1. Assembly definition.
     let assembly_name = js(format!("Game.Modules.{name}"));
@@ -494,12 +513,6 @@ async fn create(
         include_system,
     });
 
-    start(index_run_file_changes(
-        project,
-        place.written_files.clone(),
-        FILE_TOOL_INDEX_WAIT_MS,
-    ))
-    .await;
     let listed =
         |files: &[JsString]| Value::Array(files.iter().cloned().map(Value::String).collect());
     let mut extra = Object::new();
@@ -513,11 +526,14 @@ async fn create(
             "builtin"
         }),
     );
-    Ok(ToolExecutionResult {
-        metadata: Some(ToolResultMetadata {
-            extra,
-            ..ToolResultMetadata::default()
-        }),
-        ..succeeded(result)
+    Ok(Made {
+        result: ToolExecutionResult {
+            metadata: Some(ToolResultMetadata {
+                extra,
+                ..ToolResultMetadata::default()
+            }),
+            ..succeeded(result)
+        },
+        written: Some(place.written_files),
     })
 }
