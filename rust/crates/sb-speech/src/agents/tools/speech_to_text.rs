@@ -425,7 +425,9 @@ impl SpeechToTextTool {
         ))
         .await?;
 
-        let data = parse(&response.text().await?)?;
+        // `json()` cuts a second byte order mark, which `text()` here has left.
+        let body = response.text().await?;
+        let data = parse(body.strip_prefix('\u{feff}').unwrap_or(&body))?;
         if let Some(error) = no_property(&data, "text") {
             return Err(error);
         }
