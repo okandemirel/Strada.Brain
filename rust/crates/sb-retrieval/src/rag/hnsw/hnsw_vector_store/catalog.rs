@@ -4,7 +4,7 @@ use sb_contracts::rag::types::{Chunk, IndexedFile, VectorEntry, collect_indexed_
 use sb_js::json::{Object, Value};
 use sb_js::number::number_to_string;
 use sb_log::{MetaValue, get_logger_safe};
-use sb_rt::{set_immediate, start};
+use sb_rt::{set_immediate, start, yield_now};
 
 use super::exact_index::ExactVectorIndex;
 use super::js_map::{JsMap, Label};
@@ -109,14 +109,17 @@ impl HnswVectorStore {
             // An id an earlier update of this call dropped is `undefined` there.
             self.drop_index(old.unwrap_or(f64::NAN))?;
             self.add_entry(&entry)?;
-            let index = self.0.state.borrow().next_index - 1.0;
-            let state = &mut *self.0.state.borrow_mut();
-            if let Some(kind) = config::quantization(&state.config)
-                && kind != QuantizationType::None
-            {
+            let index = config::js_number(Some(&self.0.state.borrow().next_index)) - 1.0;
+            if let Some(kind) = self.quantizing() {
+                // Where the original loads its quantizer.
+                quantization_module_loaded().await;
                 let length = copy_length(&kind, entry.vector.len())
                     .map_err(|message| StoreError::Failed(message.to_owned()))?;
-                state.quantized.set(Label::of(index), length);
+                self.0
+                    .state
+                    .borrow_mut()
+                    .quantized
+                    .set(Label::of(index), length);
             }
         }
 
@@ -146,8 +149,8 @@ impl HnswVectorStore {
 
     fn add_point(&self, id: String, chunk: Chunk, vector: Vec<f64>) -> Result<(), StoreError> {
         let state = &mut *self.0.state.borrow_mut();
-        let index = state.next_index;
-        state.next_index += 1.0;
+        let index = config::js_number(Some(&state.next_index));
+        state.next_index = Value::Number(index + 1.0);
         let Some(exact) = state.index.as_mut() else {
             return Err(StoreError::Type(
                 "Cannot read properties of null (reading 'addPoint')".to_owned(),
@@ -163,9 +166,13 @@ impl HnswVectorStore {
     }
 
     /// One row of the older format; a repeated id was appended there, and the last is kept.
-    pub(super) fn add_legacy_entry(&self, chunk: Chunk, vector: &[f64]) -> Result<(), StoreError> {
+    pub(super) fn add_legacy_entry(
+        &self,
+        id: String,
+        chunk: Chunk,
+        vector: &[f64],
+    ) -> Result<(), StoreError> {
         let vector = super::search::normalize_vector(&self.0.state.borrow().config, vector);
-        let id = chunk.base.id.clone();
         let previous = self.0.state.borrow().id_to_index.get(&id).copied();
         if let Some(previous) = previous {
             self.drop_index(previous)?;
@@ -190,11 +197,11 @@ impl HnswVectorStore {
             if entries.is_empty() {
                 return Ok(());
             }
-            let needed = state.next_index + entries.len() as f64;
-            if needed > config::number(&state.config, "maxElements") {
+            let needed = plus(&state.next_index, entries.len());
+            if config::js_number(Some(&needed)) > config::number(&state.config, "maxElements") {
                 return Err(StoreError::Failed(format!(
                     "Index capacity exceeded: {} > {}",
-                    number_to_string(needed),
+                    js_text(&needed),
                     config::shown(&state.config, "maxElements"),
                 )));
             }
@@ -216,16 +223,15 @@ impl HnswVectorStore {
             }
         }
 
-        let state = &mut *self.0.state.borrow_mut();
-        if let Some(kind) = config::quantization(&state.config)
-            && kind != QuantizationType::None
-        {
+        if let Some(kind) = self.quantizing() {
+            quantization_module_loaded().await;
             let lengths: Vec<usize> = entries
                 .iter()
                 .map(|entry| copy_length(&kind, entry.vector.len()))
                 .collect::<Result<_, _>>()
                 .map_err(|message| StoreError::Failed(message.to_owned()))?;
-            let first = state.next_index - entries.len() as f64;
+            let state = &mut *self.0.state.borrow_mut();
+            let first = config::js_number(Some(&state.next_index)) - entries.len() as f64;
             for (i, length) in lengths.into_iter().enumerate() {
                 let label = Label::of(first + i as f64);
                 // A later entry of this batch with the same id already retired it.
@@ -235,6 +241,12 @@ impl HnswVectorStore {
             }
         }
         Ok(())
+    }
+
+    /// The quantization asked for, unless it is "none".
+    pub(super) fn quantizing(&self) -> Option<QuantizationType> {
+        config::quantization(&self.0.state.borrow().config)
+            .filter(|kind| *kind != QuantizationType::None)
     }
 
     /// Replaces the whole index with the entries.
@@ -376,8 +388,8 @@ impl HnswVectorStore {
             .collect()
     }
 
-    pub fn get_hnsw_stats(&self) -> HnswStats {
-        let memory_usage_bytes = self.get_memory_usage();
+    pub fn get_hnsw_stats(&self) -> Result<HnswStats, StoreError> {
+        let memory_usage_bytes = self.get_memory_usage()?;
         let state = self.0.state.borrow();
         let searches = state.search_times.len();
         let avg_search_time_ms = if searches > 0 {
@@ -398,7 +410,7 @@ impl HnswVectorStore {
                 },
             }
         });
-        HnswStats {
+        Ok(HnswStats {
             element_count: state.chunks.len() as f64,
             max_elements: config::number(&state.config, "maxElements"),
             config: state.config.clone(),
@@ -406,7 +418,7 @@ impl HnswVectorStore {
             total_searches: searches as f64,
             memory_usage_bytes,
             quantization,
-        }
+        })
     }
 
     /// A new, empty index of the configured space and size.
@@ -436,6 +448,44 @@ impl HnswVectorStore {
         state.deleted = JsMap::default();
         state.vectors_by_index = JsMap::default();
         state.quantized = JsMap::default();
-        state.next_index = 0.0;
+        state.next_index = Value::Number(0.0);
+    }
+}
+
+/// `String(value)`.
+fn js_text(value: &Value) -> String {
+    match value {
+        Value::Undefined => "undefined".to_owned(),
+        Value::Null => "null".to_owned(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => number_to_string(*n),
+        Value::String(s) => s.to_string_lossy(),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| match item {
+                Value::Undefined | Value::Null => String::new(),
+                item => js_text(item),
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Value::Object(_) => "[object Object]".to_owned(),
+    }
+}
+
+/// `value + count`: a value that is no primitive number is joined as text.
+fn plus(value: &Value, count: usize) -> Value {
+    match value {
+        Value::String(_) | Value::Array(_) | Value::Object(_) => {
+            Value::String(format!("{}{count}", js_text(value)).as_str().into())
+        }
+        value => Value::Number(config::js_number(Some(value)) + count as f64),
+    }
+}
+
+/// Where the original awaits `import("./quantization.js")`: an already loaded module resumes
+/// after 7 microtasks.
+pub(super) async fn quantization_module_loaded() {
+    for _ in 0..7 {
+        yield_now().await;
     }
 }

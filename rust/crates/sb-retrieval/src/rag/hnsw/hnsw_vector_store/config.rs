@@ -64,6 +64,7 @@ pub(super) fn number(config: &Object, key: &str) -> f64 {
 pub(super) fn shown(config: &Object, key: &str) -> String {
     match config.get(key) {
         None | Some(Value::Undefined) => "undefined".to_owned(),
+        Some(Value::Null) => "null".to_owned(),
         Some(Value::Number(n)) => number_to_string(*n),
         Some(Value::String(s)) => s.to_string_lossy(),
         Some(other) => number_to_string(js_number(Some(other))),

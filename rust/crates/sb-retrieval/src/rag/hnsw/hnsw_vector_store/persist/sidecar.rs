@@ -8,10 +8,11 @@ use sb_rt::{Task, start, yield_now};
 use crate::rag::chunk_json::{chunk_from_value, chunk_to_value};
 use crate::rag::error::{StoreError, meta};
 use crate::rag::fsx;
+use crate::rag::hnsw::hnsw_vector_store::catalog::quantization_module_loaded;
 use crate::rag::hnsw::hnsw_vector_store::exact_index::EXACT_INDEX_FORMAT;
 use crate::rag::hnsw::hnsw_vector_store::js_map::{JsMap, Label};
 use crate::rag::hnsw::hnsw_vector_store::{HnswVectorStore, config, logged};
-use crate::rag::hnsw::quantization::{QuantizationType, copy_length};
+use crate::rag::hnsw::quantization::copy_length;
 
 /// Not `vectors.bin`, which is the older format's and triggers its migration.
 const VECTOR_SIDECAR_FILE: &str = "vectors.f64";
@@ -191,11 +192,22 @@ fn label(value: &Value) -> Label {
     Label::of(config::js_number(Some(value)))
 }
 
-fn id_text(value: &Value) -> String {
+pub(super) fn id_text(value: Option<&Value>) -> String {
     match value {
-        Value::String(s) => s.to_string_lossy(),
-        Value::Number(n) => number_to_string(*n),
-        _ => String::new(),
+        Some(Value::String(s)) => s.to_string_lossy(),
+        Some(Value::Number(n)) => number_to_string(*n),
+        _ => NO_ID.to_owned(),
+    }
+}
+
+/// The id of a chunk that named none: written as `null`, and searched as its label.
+pub(in crate::rag::hnsw::hnsw_vector_store) const NO_ID: &str = "\u{0}none";
+
+fn id_value(id: &str) -> Value {
+    if id == NO_ID {
+        Value::Null
+    } else {
+        Value::String(id.into())
     }
 }
 
@@ -264,7 +276,7 @@ impl HnswVectorStore {
         let state = self.0.state.borrow();
         let mut metadata = Object::new();
         metadata.insert("config", Value::Object(state.config.clone()));
-        metadata.insert("nextIndex", Value::Number(state.next_index));
+        metadata.insert("nextIndex", state.next_index.clone());
         let entries = |values: Vec<Value>| Value::Array(values);
         metadata.insert(
             "chunks",
@@ -282,7 +294,7 @@ impl HnswVectorStore {
                 state
                     .id_to_index
                     .iter()
-                    .map(|(id, &i)| pair(Value::String(id.as_str().into()), Value::Number(i)))
+                    .map(|(id, &i)| pair(id_value(id), Value::Number(i)))
                     .collect(),
             ),
         );
@@ -292,9 +304,7 @@ impl HnswVectorStore {
                 state
                     .index_to_id
                     .iter()
-                    .map(|(l, id)| {
-                        pair(Value::Number(l.number()), Value::String(id.as_str().into()))
-                    })
+                    .map(|(l, id)| pair(Value::Number(l.number()), id_value(id)))
                     .collect(),
             ),
         );
@@ -324,7 +334,7 @@ impl HnswVectorStore {
     }
 
     /// Reads the files of `path` into the store.
-    pub fn load_index(&self, path: &str) -> Result<(), StoreError> {
+    pub async fn load_index(&self, path: &str) -> Result<(), StoreError> {
         if self.0.state.borrow().index.is_none() {
             return Err(StoreError::Failed("HNSW index not initialized".to_owned()));
         }
@@ -371,7 +381,9 @@ impl HnswVectorStore {
         {
             let state = &mut *self.0.state.borrow_mut();
             state.config = merged;
-            state.next_index = config::js_number(member(&metadata, "nextIndex"));
+            state.next_index = member(&metadata, "nextIndex")
+                .cloned()
+                .unwrap_or(Value::Undefined);
             let mut chunks = JsMap::default();
             for (key, value) in pairs(member(&metadata, "chunks"))? {
                 chunks.set(label(&key), chunk_from_value(&value));
@@ -379,12 +391,12 @@ impl HnswVectorStore {
             state.chunks = chunks;
             let mut id_to_index = JsMap::default();
             for (key, value) in pairs(member(&metadata, "idToIndex"))? {
-                id_to_index.set(id_text(&key), config::js_number(Some(&value)));
+                id_to_index.set(id_text(Some(&key)), config::js_number(Some(&value)));
             }
             state.id_to_index = id_to_index;
             let mut index_to_id = JsMap::default();
             for (key, value) in pairs(member(&metadata, "indexToId"))? {
-                index_to_id.set(label(&key), id_text(&value));
+                index_to_id.set(label(&key), id_text(Some(&value)));
             }
             state.index_to_id = index_to_id;
 
@@ -411,26 +423,9 @@ impl HnswVectorStore {
                 }
                 state.deleted = set;
             }
-
-            let live: Vec<Label> = state
-                .vectors_by_index
-                .iter()
-                .map(|(l, _)| *l)
-                .filter(|l| state.chunks.contains(l) && !state.deleted.contains(l))
-                .collect();
-
-            state.quantized = JsMap::default();
-            if let Some(kind) = config::quantization(&state.config)
-                && kind != QuantizationType::None
-            {
-                for l in &live {
-                    let length = state.vectors_by_index.get(l).map_or(0, Vec::len);
-                    let length = copy_length(&kind, length)
-                        .map_err(|message| StoreError::Failed(message.to_owned()))?;
-                    state.quantized.set(*l, length);
-                }
-            }
         }
+
+        state_of_copies(self).await?;
 
         // `hnsw.index` holds no vectors this index can read: it is built from them.
         let index = self.create_index();
@@ -451,8 +446,8 @@ impl HnswVectorStore {
         let (stale, next_index, max_elements) = {
             let state = self.0.state.borrow();
             (
-                state.chunks.len() == 0 && state.next_index > 0.0,
-                state.next_index,
+                state.chunks.len() == 0 && config::js_number(Some(&state.next_index)) > 0.0,
+                state.next_index.clone(),
                 config::number(&state.config, "maxElements"),
             )
         };
@@ -476,6 +471,34 @@ impl HnswVectorStore {
             ]),
         ))
     }
+}
+
+/// The copies the statistics count: one for each live vector, re-derived on every load.
+async fn state_of_copies(store: &HnswVectorStore) -> Result<(), StoreError> {
+    store.0.state.borrow_mut().quantized = JsMap::default();
+    let Some(kind) = store.quantizing() else {
+        return Ok(());
+    };
+    let live = {
+        let state = store.0.state.borrow();
+        state
+            .vectors_by_index
+            .iter()
+            .filter(|(l, _)| state.chunks.contains(l) && !state.deleted.contains(l))
+            .map(|(l, v)| (*l, v.len()))
+            .collect::<Vec<_>>()
+    };
+    if live.is_empty() {
+        return Ok(());
+    }
+    quantization_module_loaded().await;
+    let state = &mut *store.0.state.borrow_mut();
+    for (label, length) in live {
+        let length =
+            copy_length(&kind, length).map_err(|message| StoreError::Failed(message.to_owned()))?;
+        state.quantized.set(label, length);
+    }
+    Ok(())
 }
 
 fn truthy(value: &Value) -> bool {

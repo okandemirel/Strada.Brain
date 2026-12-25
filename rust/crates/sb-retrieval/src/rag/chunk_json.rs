@@ -10,6 +10,8 @@ use sb_contracts::rag::types::{
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
+use crate::rag::error::StoreError;
+
 fn string(object: &Object, key: &str) -> Option<JsString> {
     match object.get(key) {
         Some(Value::String(text)) => Some(text.clone()),
@@ -45,9 +47,20 @@ fn strings(object: &Object, key: &str) -> Option<Vec<JsString>> {
     }
 }
 
+/// Under this name `read_from` holds a stored value that is no object, to be written back.
+const NOT_AN_OBJECT: &str = "\u{0}value";
+
 /// The chunk a stored value is. A value that is no object has no members.
 pub fn chunk_from_value(value: &Value) -> Chunk {
-    let object = value.as_object().cloned().unwrap_or_default();
+    let object = value
+        .as_object()
+        .filter(|o| !o.is_empty())
+        .cloned()
+        .unwrap_or_else(|| {
+            let mut held = Object::new();
+            held.insert(NOT_AN_OBJECT, value.clone());
+            held
+        });
     let base = BaseChunk {
         id: text(&object, "id"),
         content: string(&object, "content").unwrap_or_default(),
@@ -188,6 +201,9 @@ fn members(chunk: &Chunk) -> Members {
 
 /// The object `JSON.stringify` writes for a chunk.
 pub fn chunk_to_value(chunk: &Chunk) -> Value {
+    if let Some(value) = chunk.base.read_from.get(NOT_AN_OBJECT) {
+        return value.clone();
+    }
     if chunk.base.read_from.is_empty() {
         let mut object = Object::new();
         for (key, value) in members(chunk) {
@@ -225,5 +241,35 @@ fn same_value(a: Option<&Value>, b: Option<&Value>) -> bool {
     match (a, b) {
         (Some(Value::Number(a)), Some(Value::Number(b))) => a == b || (a.is_nan() && b.is_nan()),
         (a, b) => a == b,
+    }
+}
+
+/// `chunk.<key>.length` of a string member: what was read from a file may hold anything
+/// there. A member that is missing or null throws, another value has no length.
+pub fn length_of(chunk: &Chunk, key: &str) -> Result<f64, StoreError> {
+    let read = &chunk.base.read_from;
+    let undefined = Value::Undefined;
+    let stored = match read.get(NOT_AN_OBJECT) {
+        Some(Value::Null) => {
+            return Err(StoreError::Type(format!(
+                "Cannot read properties of null (reading '{key}')"
+            )));
+        }
+        Some(_) => Some(&undefined),
+        None if read.is_empty() => None,
+        None => Some(read.get(key).unwrap_or(&undefined)),
+    };
+    match stored {
+        Some(Value::Undefined) => Err(StoreError::Type(
+            "Cannot read properties of undefined (reading 'length')".to_owned(),
+        )),
+        Some(Value::Null) => Err(StoreError::Type(
+            "Cannot read properties of null (reading 'length')".to_owned(),
+        )),
+        Some(Value::String(text)) => Ok(text.len() as f64),
+        Some(Value::Array(items)) => Ok(items.len() as f64),
+        Some(_) => Ok(f64::NAN),
+        None if key == "content" => Ok(chunk.base.content.len() as f64),
+        None => Ok(sb_js::len16(&chunk.base.file_path) as f64),
     }
 }

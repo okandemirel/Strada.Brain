@@ -1,4 +1,4 @@
 //! The index on disk.
 
 mod legacy;
-mod sidecar;
+pub(super) mod sidecar;

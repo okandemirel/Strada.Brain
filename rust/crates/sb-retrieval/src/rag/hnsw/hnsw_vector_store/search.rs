@@ -8,6 +8,7 @@ use sb_js::number::number_to_string;
 use sb_log::{MetaValue, get_logger_safe};
 
 use super::js_map::Label;
+use super::persist::sidecar::NO_ID;
 use super::{HnswVectorStore, config, logged};
 use crate::rag::error::{StoreError, meta};
 
@@ -97,6 +98,7 @@ impl HnswVectorStore {
                 id: state
                     .index_to_id
                     .get(&label)
+                    .filter(|id| *id != NO_ID)
                     .cloned()
                     .unwrap_or_else(|| number_to_string(label.number())),
                 chunk: chunk.clone(),

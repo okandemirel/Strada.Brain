@@ -1,5 +1,6 @@
 //! The older format, `vectors.bin` (float32 rows) beside `chunks.json`.
 
+use sb_js::JsString;
 use sb_js::json::{Value, parse};
 use sb_js::number::number_to_string;
 use sb_log::{MetaValue, get_logger_safe};
@@ -8,6 +9,7 @@ use sb_rt::start;
 use crate::rag::chunk_json::chunk_from_value;
 use crate::rag::error::{StoreError, meta};
 use crate::rag::fsx;
+use crate::rag::hnsw::hnsw_vector_store::persist::sidecar::id_text;
 use crate::rag::hnsw::hnsw_vector_store::{HnswVectorStore, config, logged};
 
 fn falsy(value: &Value) -> bool {
@@ -61,14 +63,24 @@ impl HnswVectorStore {
             .collect();
 
         // `chunks.length`, which what is no list does not have.
-        let (items, length) = match &chunks {
-            Value::Array(items) => (items.as_slice(), items.len() as f64),
+        let (items, length): (Vec<Value>, f64) = match &chunks {
+            Value::Array(items) => (items.clone(), items.len() as f64),
+            // A string is read a UTF-16 unit at a time.
+            Value::String(text) => {
+                let units: Vec<Value> = text
+                    .units()
+                    .iter()
+                    .map(|&u| Value::String(JsString::from_units(vec![u])))
+                    .collect();
+                let length = units.len() as f64;
+                (units, length)
+            }
             Value::Null => {
                 return Err(StoreError::Type(
                     "Cannot read properties of null (reading 'length')".to_owned(),
                 ));
             }
-            _ => (&[][..], f64::NAN),
+            _ => (Vec::new(), f64::NAN),
         };
         if length == 0.0 {
             logged(get_logger_safe().info("[HNSWVectorStore] No data to migrate", None))?;
@@ -87,7 +99,7 @@ impl HnswVectorStore {
             state.id_to_index.clear();
             state.index_to_id.clear();
             state.deleted.clear();
-            state.next_index = 0.0;
+            state.next_index = Value::Number(0.0);
             config::number(&state.config, "dimensions")
         };
 
@@ -113,7 +125,8 @@ impl HnswVectorStore {
             };
             let row = vectors.get(at(start_at)..at(end_at)).unwrap_or_default();
             let vector: Vec<f64> = row.iter().map(|&v| f64::from(v)).collect();
-            self.add_legacy_entry(chunk_from_value(item), &vector)?;
+            let id = id_text(item.as_object().and_then(|o| o.get("id")));
+            self.add_legacy_entry(id, chunk_from_value(item), &vector)?;
         }
 
         let store = self.clone();

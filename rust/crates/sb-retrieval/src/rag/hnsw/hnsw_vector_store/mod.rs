@@ -17,9 +17,11 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_contracts::rag::traits::IVectorStore;
 use sb_contracts::rag::types::{Chunk, IndexedFile, VectorEntry, VectorSearchHit};
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
+
+use crate::rag::chunk_json::length_of;
 use sb_log::{MetaValue, get_logger_safe};
-use sb_rt::{Task, start, yield_now};
+use sb_rt::{Task, start};
 
 use self::exact_index::ExactVectorIndex;
 use self::js_map::{JsMap, Label};
@@ -46,7 +48,8 @@ struct State {
     chunks: JsMap<Label, Chunk>,
     id_to_index: JsMap<String, f64>,
     index_to_id: JsMap<Label, String>,
-    next_index: f64,
+    /// Whatever `metadata.json` held until the next add makes it a number.
+    next_index: Value,
     search_times: VecDeque<f64>,
     vectors_by_index: JsMap<Label, Vec<f64>>,
     /// Batches now changing the maps; a batch waits between slices.
@@ -87,7 +90,7 @@ impl HnswVectorStore {
                 chunks: JsMap::default(),
                 id_to_index: JsMap::default(),
                 index_to_id: JsMap::default(),
-                next_index: 0.0,
+                next_index: Value::Number(0.0),
                 search_times: VecDeque::new(),
                 vectors_by_index: JsMap::default(),
                 writes_in_flight: 0,
@@ -141,9 +144,8 @@ impl HnswVectorStore {
         let index_path = fsx::join(&[store_path, "hnsw.index"]);
         let metadata_path = fsx::join(&[store_path, "metadata.json"]);
         if fsx::exists(&index_path) && fsx::exists(&metadata_path) {
-            let loaded = self.load_index(store_path);
-            yield_now().await;
-            loaded?;
+            let store = self.clone();
+            start(async move { store.load_index(&store.0.store_path).await }).await?;
             logged(get_logger_safe().info(
                 "[HNSWVectorStore] Loaded existing index",
                 meta([
@@ -187,28 +189,28 @@ impl HnswVectorStore {
         state.deleted.clear();
         state.vectors_by_index.clear();
         state.quantized.clear();
-        state.next_index = 0.0;
+        state.next_index = Value::Number(0.0);
         state.search_times.clear();
         state.index = None;
         state.initialized = false;
     }
 
     /// An estimate of the bytes held.
-    pub fn get_memory_usage(&self) -> f64 {
+    pub fn get_memory_usage(&self) -> Result<f64, StoreError> {
         let state = self.0.state.borrow();
         let size = state.chunks.len() as f64;
         let mut usage = 0.0;
         usage += size * config::number(&state.config, "dimensions") * 4.0;
         usage += size * config::number(&state.config, "M") * 2.0 * 4.0;
         for (_, chunk) in state.chunks.iter() {
-            usage += (chunk.base.content.len() * 2) as f64;
-            usage += (sb_js::len16(&chunk.base.file_path) * 2) as f64;
+            usage += length_of(chunk, "content")? * 2.0;
+            usage += length_of(chunk, "filePath")? * 2.0;
             usage += 200.0;
         }
         for (_, &length) in state.quantized.iter() {
             usage += length as f64;
         }
-        usage
+        Ok(usage)
     }
 }
 
@@ -226,19 +228,19 @@ pub async fn create_hnsw_vector_store(
 /// `IHNSWVectorStore`.
 #[async_trait::async_trait(?Send)]
 pub trait IHnswVectorStore: IVectorStore {
-    fn get_hnsw_stats(&self) -> HnswStats;
+    fn get_hnsw_stats(&self) -> Result<HnswStats, AppError>;
     async fn upsert_batch(&self, entries: Vec<VectorEntry>) -> Result<(), AppError>;
     async fn replace_all(&self, entries: Vec<VectorEntry>) -> Result<(), AppError>;
-    fn get_memory_usage(&self) -> f64;
+    fn get_memory_usage(&self) -> Result<f64, AppError>;
     async fn save_index(&self, path: &str) -> Result<(), AppError>;
-    fn load_index(&self, path: &str) -> Result<(), AppError>;
+    async fn load_index(&self, path: &str) -> Result<(), AppError>;
     async fn migrate_from_legacy(&self, legacy_path: &str) -> Result<bool, AppError>;
 }
 
 #[async_trait::async_trait(?Send)]
 impl IHnswVectorStore for HnswVectorStore {
-    fn get_hnsw_stats(&self) -> HnswStats {
-        HnswVectorStore::get_hnsw_stats(self)
+    fn get_hnsw_stats(&self) -> Result<HnswStats, AppError> {
+        Ok(HnswVectorStore::get_hnsw_stats(self)?)
     }
 
     async fn upsert_batch(&self, entries: Vec<VectorEntry>) -> Result<(), AppError> {
@@ -249,16 +251,16 @@ impl IHnswVectorStore for HnswVectorStore {
         Ok(HnswVectorStore::replace_all(self, entries).await?)
     }
 
-    fn get_memory_usage(&self) -> f64 {
-        HnswVectorStore::get_memory_usage(self)
+    fn get_memory_usage(&self) -> Result<f64, AppError> {
+        Ok(HnswVectorStore::get_memory_usage(self)?)
     }
 
     async fn save_index(&self, path: &str) -> Result<(), AppError> {
         Ok(HnswVectorStore::save_index(self, path).await?)
     }
 
-    fn load_index(&self, path: &str) -> Result<(), AppError> {
-        Ok(HnswVectorStore::load_index(self, path)?)
+    async fn load_index(&self, path: &str) -> Result<(), AppError> {
+        Ok(HnswVectorStore::load_index(self, path).await?)
     }
 
     async fn migrate_from_legacy(&self, legacy_path: &str) -> Result<bool, AppError> {
