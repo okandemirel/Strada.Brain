@@ -415,7 +415,7 @@ impl Decoder {
 
     /// One unknown coding leaves the body as it came.
     pub(crate) fn new(content_encoding: &str, zstd: bool) -> Result<Self, Thrown> {
-        let named = content_encoding.to_ascii_lowercase();
+        let named = sb_js::to_lower_case(content_encoding);
         let count = named.split(',').count();
         if count > MAX_CODINGS {
             return Err(Thrown::error(format!(

@@ -202,6 +202,10 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(shared: Rc<Shared>, mut io: S,
     loop {
         let Some(end) = whole_request(&buffer) else {
             if !more(&mut io, &mut buffer).await {
+                // A request cut short by the client is noted as far as it came.
+                if !buffer.is_empty() {
+                    shared.note(connection, &buffer);
+                }
                 return;
             }
             continue;

@@ -30,7 +30,7 @@ fn joint(name: &str) -> &'static str {
 }
 
 /// The whitespace `Headers` cuts from the ends of a value.
-pub(crate) fn trim_value(value: &str) -> &str {
+fn trim_value(value: &str) -> &str {
     value.trim_matches(['\t', '\n', '\r', ' '])
 }
 

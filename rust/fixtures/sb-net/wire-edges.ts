@@ -186,7 +186,7 @@ await add("http for https", { client: "global", env: { HTTP_PROXY: "http://127.0
 await add("https only", via({ HTTPS_PROXY: "http://127.0.0.1:{P}" }));
 await add("tunnel twice", { client: "global", env: { HTTPS_PROXY: "http://127.0.0.1:{P}" }, servers: { A: { kind: "https", replies: [answer("200 OK"), answer("200 OK")] }, P: { kind: "connect" } }, steps: [get("https://sink.test:{A}/1"), get("https://sink.test:{A}/2")] });
 await add("tunnel wrong name", { client: "global", env: { HTTPS_PROXY: "http://127.0.0.1:{P}" }, servers: { A: { kind: "wrong-name", replies: [answer("200 OK")] }, P: { kind: "connect" } }, steps: [get("https://sink.test:{A}/1")] });
-for (const client of ["global", "pinned"] as const) for (const size of [0, 1, 16_000, 16_500]) {
+for (const client of ["global", "pinned"] as const) for (const size of [0, 1, 16_000, 16_500, client === "global" ? 16_138 : 16_142, client === "global" ? 16_139 : 16_143]) {
   const short = { url: "https://sink.test:{A}/s", method: "POST", headers: [["content-length", "99999"]] as Array<[string, string]>, body: "a".repeat(size) };
   const serve = (): Record<string, Server> => ({ A: { kind: "https", replies: [answer("200 OK"), answer("200 OK")] } });
   await add(`short tls ${size}`, { client, servers: serve(), steps: [short] });
@@ -225,13 +225,8 @@ for (const method of ["GET", "POST", "DELETE"]) {
       // The second request leaves the first one's bytes time to arrive.
       const steps = (o: string): Step[] => [{ url: o, ...step }, { url: o }];
       await add(`states ${length}`, one([answer("200 OK"), answer("200 OK")], steps("http://127.0.0.1:{A}")));
-      // The pinned client that refuses a body it has written opens one more connection and sends
-      // nothing on it: only what is not refused there is compared.
-      const written = body?.length ?? 0;
-      const stated = parseInt(length, 10);
-      if (body === undefined || stated === 0 || stated < written || stated === written) {
-        await add(`pinned states ${length}`, one([answer("200 OK")], [{ url: "http://sink.test:{A}", ...step }], { client: "pinned" }));
-      }
+      // One request: after a refusal the pinned client opens a connection it sends nothing on.
+      await add(`pinned states ${length}`, one([answer("200 OK")], [{ url: "http://sink.test:{A}", ...step }], { client: "pinned" }));
     }
   }
 }

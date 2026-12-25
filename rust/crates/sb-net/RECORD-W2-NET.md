@@ -17,7 +17,7 @@
 thrown values, and `net/pinned.rs`, the `PinnedTransport` of sb-security over sockets.
 
 5876 lines of source (5070 without blank and comment lines). Tests and stubs: about 4600 lines;
-recorders: 1418 lines. Fixtures: rust/fixtures/sb-net. Recorded with Node 26.15.0. `src/` and
+recorders: 1422 lines. Fixtures: rust/fixtures/sb-net. Recorded with Node 26.15.0. `src/` and
 `scripts/` are unchanged. The crate is not wired into a binary.
 
 ## Changed outside the crate (additive)
@@ -59,7 +59,7 @@ An `await` of a task is one tick, in the port as in the original. Order as in th
   downloads over a stubbed resolver and transport (the differential fuzz of the address policy).
 - `tests/w2_net_wire.rs`: wire.json and wire-heldout.json (370 each): request bytes, responses,
   redirects, decoding, TLS, proxies and the pinned client against local servers. wire-edges.json
-  (1315; `SB_EDGES=1`, cases of wire-edges.ts) holds what no well-behaved peer sends: malformed
+  (1337; `SB_EDGES=1`, cases of wire-edges.ts) holds what no well-behaved peer sends: malformed
   heads, chunks and compressed bodies to both undicis' parsers (Node's own is 8, the pinned
   client's npm undici 6: `Dialect`), odd statuses, stated lengths that do not fit the body, reuse of a
   connection, proxy and SOCKS replies. `SB_BENT` sets how many of them are drawn (80).
@@ -93,7 +93,8 @@ Other seeds (`SB_SEED` with either recorder) replay through `SB_NET_W2_NET_FIXTU
 - Retry events of independent calls are compared by time, then call: how two calls interleave
   inside one millisecond counts the ticks of Node's streams. Logs are compared in full order.
 - Response headers iterate as they arrived, not sorted and combined. Nothing ported iterates them.
-- Two requests with nothing between them may share a connection where undici opens a second.
+- After a pinned request whose body does not fit its stated `content-length`, undici 6 opens one more
+  connection and sends nothing on it. The port does not.
 
 ## On macOS
 

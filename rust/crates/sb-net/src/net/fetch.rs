@@ -77,7 +77,7 @@ fn check_headers(headers: &Headers, node: bool) -> Result<(), Thrown> {
         if value.contains(|c: char| c.is_ascii_control() && c != '\t') {
             return Err(invalid_argument(&format!("invalid {name} header")));
         }
-        match name.to_ascii_lowercase().as_str() {
+        match sb_js::to_lower_case(name).as_str() {
             "content-length" => {
                 let digits = !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
                 let valid = if node {
@@ -96,7 +96,7 @@ fn check_headers(headers: &Headers, node: bool) -> Result<(), Thrown> {
                 let valid = if node {
                     connection_tokens(value).all(token)
                 } else {
-                    matches!(value.to_ascii_lowercase().as_str(), "close" | "keep-alive")
+                    matches!(sb_js::to_lower_case(value).as_str(), "close" | "keep-alive")
                 };
                 if !valid {
                     return Err(invalid_argument("invalid connection header"));
@@ -790,8 +790,8 @@ impl Client {
             // A server may answer and close before it has read everything.
             let short = hop.falls_short();
             // The socket is destroyed at once: what a new TLS connection has not sent by then,
-            // up to one record, is lost.
-            let lost = short && fresh && url.scheme == "https" && bytes.len() <= TLS_RECORD;
+            // less than one record, is lost.
+            let lost = short && fresh && url.scheme == "https" && bytes.len() < TLS_RECORD;
             let written = if lost {
                 Ok(())
             } else {

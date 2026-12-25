@@ -72,7 +72,13 @@ function serve(name: string, spec: Server, seen: Array<[string, number, string]>
   let served = 0;
   const open = new Set<net.Socket>();
   const note = (connection: number, bytes: Buffer) => seen.push([name, connection, bytes.toString("latin1")]);
+  let closing = false;
   const onStream = (socket: net.Socket, connection: number) => {
+    // A request cut short by the client is noted as far as it came.
+    let waiting = spec.kind !== "socks";
+    socket.on("close", () => {
+      if (waiting && !closing && buffer.length > 0) note(connection, buffer);
+    });
     let buffer = Buffer.alloc(0);
     let tunnelled = false;
     let greeted = 0;
@@ -134,6 +140,7 @@ function serve(name: string, spec: Server, seen: Array<[string, number, string]>
         const line = request.toString("latin1").split("\r\n")[0]!;
         const reply = spec.replies?.[served++];
         if (spec.kind === "connect" && line.startsWith("CONNECT ") && reply?.send === undefined) {
+          waiting = false;
           const port = Number(line.split(" ")[1]!.split(":").pop());
           socket.removeListener("data", onData);
           const upstream = net.connect(port, "127.0.0.1", () => {
@@ -145,6 +152,7 @@ function serve(name: string, spec: Server, seen: Array<[string, number, string]>
           open.add(upstream);
           return;
         }
+        waiting = reply !== undefined && !reply.close;
         if (reply === undefined) return void socket.destroy();
         if (reply.send !== undefined) socket.write(Buffer.from(reply.send, "latin1"));
         if (reply.close) return void socket.end();
@@ -167,6 +175,7 @@ function serve(name: string, spec: Server, seen: Array<[string, number, string]>
       resolve({
         port: (server.address() as net.AddressInfo).port,
         close: () => {
+          closing = true;
           server.close();
           for (const socket of open) socket.destroy();
         },
