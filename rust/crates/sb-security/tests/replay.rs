@@ -49,7 +49,7 @@ fn list<T>(items: impl IntoIterator<Item = T>, each: impl Fn(T) -> Value) -> Val
 }
 
 fn strings<T: AsRef<str>>(items: &[T]) -> Value {
-    list(items, |t| s(t))
+    list(items, s)
 }
 
 fn opt<T>(value: Option<T>, each: impl Fn(T) -> Value) -> Value {
@@ -229,7 +229,7 @@ impl Tree {
         Tree { _dir: dir, root }
     }
 
-    fn into_path(&self, text: &str) -> String {
+    fn expand(&self, text: &str) -> String {
         text.replace("$W", &self.root)
     }
 
@@ -790,7 +790,7 @@ impl Replay {
 
     fn in_tree(&mut self, op: &str, input: &Value) -> Result<Value, Outcome> {
         let tree = self.tree();
-        let path_of = |key: &str| tree.into_path(&t(input, key));
+        let path_of = |key: &str| tree.expand(&t(input, key));
         Ok(match op {
             "validate" => {
                 let (root, p) = (path_of("root"), path_of("p"));
@@ -1043,14 +1043,20 @@ fn recorded_cases_replay_equal() {
     // The recorder stands at the repository's root, and a relative path is resolved from there.
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     std::env::set_current_dir(repository).expect("the repository");
+    // Each file was recorded by a process of its own; a thread of its own gives it
+    // the same fresh once-per-process state (which names were already warned about).
+    let fresh = |path: &Path| {
+        std::thread::scope(|scope| {
+            if let Err(panic) = scope.spawn(|| replay(path)).join() {
+                std::panic::resume_unwind(panic);
+            }
+        });
+    };
     if let Some(one) = std::env::var_os("SB_SECURITY_FIXTURE") {
-        replay(Path::new(&one));
+        fresh(Path::new(&one));
         return;
     }
     for name in ["cases.json", "heldout.json"] {
-        let path = fixtures.join(name);
-        if name == "cases.json" || path.exists() {
-            replay(&path);
-        }
+        fresh(&fixtures.join(name));
     }
 }
