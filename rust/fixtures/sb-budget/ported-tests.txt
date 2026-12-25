@@ -1,5 +1,5 @@
 Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
-A row without `::` names why there is none. Shared helpers are in tests/common/.
+A row without `::` names why there is none; a third column says what a counterpart does not cover. Shared helpers are in tests/common/.
 
 # src/agents/providers/billed-call-tripwire.test.ts
 counts a method call	billed_call_tripwire_test::counts_a_method_call
@@ -34,7 +34,7 @@ scans the source tree (a scan that found nothing would pass vacuously)	billed_ca
 no file outside the allowlist calls a provider directly	billed_call_tripwire_test::no_file_outside_the_allowlist_calls_a_provider_directly
 every allowlisted file makes exactly the calls its reason covers	billed_call_tripwire_test::every_allowlisted_file_makes_exactly_the_calls_its_reason_covers
 nobody imports streamOrChatText under another name	billed_call_tripwire_test::nobody_imports_streamorchattext_under_another_name
-no file bills one call twice: through billed-call.ts and through the engine's own billing	billed_call_tripwire_test::no_file_bills_one_call_twice_through_billed_call_ts_and_through_the_engines_own_billing
+no file bills one call twice: through billed-call.ts and through the engine's own billing	billed_call_tripwire_test::no_file_bills_one_call_twice_through_billed_call_ts_and_through_the_engines_own_billing	partial: the TS check that the task-executor call sites are still on billed_call is not here; the units porting those files close it
 the process ledger is installed at boot: bootstrap wires the spend counters	reads core/bootstrap.ts and bootstrap-spend-counters.ts; waits for the unit that ports bootstrap
 
 # src/agents/providers/billed-call.test.ts
@@ -51,7 +51,7 @@ an empty answer the chain fell over from is billed beside the reply that replace
 a call that threw after spending bills what was hung on the error, once, and rethrows it	billed_call_test::a_call_that_threw_after_spending_bills_what_was_hung_on_the_error_once_and_rethrows_it
 a chain that threw with no member answering bills each member's spend under that member, once — never under the chain (task #90)	billed_call_test::a_chain_that_threw_with_no_member_answering_bills_each_members_spend_under_that_member_once_never_under_the_chain_task_90
 a call that threw with nothing recorded is logged as not measured, bills nothing, and rethrows	billed_call_test::a_call_that_threw_with_nothing_recorded_is_logged_as_not_measured_bills_nothing_and_rethrows
-a reply with no usage field is logged as not measured and bills nothing	billed_call_test::a_reply_with_no_usage_field_is_logged_as_not_measured_and_bills_nothing
+a reply with no usage field is logged as not measured and bills nothing	billed_call_test::a_reply_with_no_usage_field_is_logged_as_not_measured_and_bills_nothing	partial: through report_served_usage only, no log line asserted; billed_chat needs ProviderResponse.usage optional (sb-contracts)
 a reply reading 0 in and 0 out is not measured either, and books no ledger row	billed_call_test::a_reply_reading_0_in_and_0_out_is_not_measured_either_and_books_no_ledger_row
 the call still answers, and says its usage was not billed	billed_call_test::the_call_still_answers_and_says_its_usage_was_not_billed
 a reply is booked under the seat and exact model: a free model costs nothing	billed_call_test::a_reply_is_booked_under_the_seat_and_exact_model_a_free_model_costs_nothing
@@ -190,7 +190,7 @@ refuses admission with a storage that cannot persist reservations (guard)	unifie
 plan 6.1 a recorded cost carries the task and campaign that spent it	unified_budget_manager_adversarial_test::plan_6_1_a_recorded_cost_carries_the_task_and_campaign_that_spent_it
 an idle replacement still proves the previous incarnation exited, a month later	unified_budget_manager_adversarial_test::an_idle_replacement_still_proves_the_previous_incarnation_exited_a_month_later
 a stale MATCHING incarnation is unknown, not dead: its headroom stays	unified_budget_manager_adversarial_test::a_stale_matching_incarnation_is_unknown_not_dead_its_headroom_stays
-a registry row from before this column exists migrates, and still keeps its owner's headroom	unified_budget_manager_adversarial_test::a_registry_row_from_before_this_column_exists_migrates_and_still_keeps_its_owners_headroom
+a registry row from before this column exists migrates, and still keeps its owner's headroom	unified_budget_manager_adversarial_test::a_registry_row_from_before_this_column_exists_migrates_and_still_keeps_its_owners_headroom	partial: the migration itself is not run, the row is written as it would leave it; the DaemonStorage unit closes it
 a registration OLDER than the claim names a predecessor, and proves nothing	unified_budget_manager_adversarial_test::a_registration_older_than_the_claim_names_a_predecessor_and_proves_nothing
 #1 a freshly heartbeating PREDECESSOR does not condemn the live owner	unified_budget_manager_adversarial_test::n1_a_freshly_heartbeating_predecessor_does_not_condemn_the_live_owner
 #3 late accounting against a dead owner's reservation does not erase the replacement's proof	unified_budget_manager_adversarial_test::n3_late_accounting_against_a_dead_owners_reservation_does_not_erase_the_replacements_proof
@@ -221,8 +221,8 @@ the configured reservation size is what a run reserves	unified_budget_manager_re
 inside forCampaign the billing carries the campaign; outside it is the base, and that is logged	campaign_billing_test::inside_forcampaign_the_billing_carries_the_campaign_outside_it_is_the_base_and_that_is_logged
 two campaigns working at once each keep their own, across awaits	campaign_billing_test::two_campaigns_working_at_once_each_keep_their_own_across_awaits
 an ownerless call naming a campaign books its row with that campaignId; one naming none books none	campaign_billing_test::an_ownerless_call_naming_a_campaign_books_its_row_with_that_campaignid_one_naming_none_books_none
-a planner call inside forCampaign books its row to that campaign	campaign_billing_test::a_planner_call_inside_forcampaign_books_its_row_to_that_campaign
-a style analysis inside forCampaign books its row to that campaign	campaign_billing_test::a_style_analysis_inside_forcampaign_books_its_row_to_that_campaign
+a planner call inside forCampaign books its row to that campaign	campaign_billing_test::a_planner_call_inside_forcampaign_books_its_row_to_that_campaign	partial: a stand-in makes the call; the campaign-planner unit closes it
+a style analysis inside forCampaign books its row to that campaign	campaign_billing_test::a_style_analysis_inside_forcampaign_books_its_row_to_that_campaign	partial: a stand-in makes the call; the style-analysis unit closes it
 
 # src/daemon/budget/budget-tracker.test.ts
 returns zero usage when no entries exist	budget_tracker_test::returns_zero_usage_when_no_entries_exist

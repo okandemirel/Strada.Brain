@@ -47,6 +47,8 @@
 - `ProviderUsageLedger::record` returns a `Result`, as the original's can throw.
 - `billed_chat` and `billed_stream_or_chat_text` take an `Rc<dyn IAIProvider>` and return the task.
 
+`reservation_count` has no product caller, as in the original; it is kept.
+
 ## Differences
 
 - The error in the log line of a refused admission has no `stack`.
@@ -85,8 +87,13 @@ was merged in:
 
 - Recorded cases: `fixtures/sb-budget/record.ts` runs the original; `cases.json` and `heldout.json`
   (generated after the port, `SB_SEED=553311`) hold 1100 cases each, all equal in `tests/replay.rs`.
-- Test files: `fixtures/sb-budget/ported-tests.txt` lists each case by name, with what was dropped
-  with left-out code and the one left for the bootstrap port.
+- Test files: `fixtures/sb-budget/ported-tests.txt` lists each case by name. 212 of 224 have a
+  counterpart; 11 are dropped with left-out code and 1 (the ledger installed at boot) waits for the
+  bootstrap port. Five of the 212 cover only part of their case, and cannot close here:
+  - tripwire, "no file bills one call twice": the check of the task-executor call sites
+  - adversarial, the registry-row migration: the migration is `DaemonStorage`'s
+  - `billed-call`, "a reply with no usage field": only through `report_served_usage`, no log line
+  - campaign billing, the planner and style-analysis cases: stand-ins make the calls
 - Contention: `tests/contention.rs` runs the original's `DaemonStorage` and manager in Node
   (`fixtures/sb-budget/driver.ts`) and the port on one database: Node holding first, Rust holding
   first, and both admitting at once, which never commits more than the limit.
