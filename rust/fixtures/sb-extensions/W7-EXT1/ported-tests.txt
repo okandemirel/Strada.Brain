@@ -129,9 +129,9 @@ returns null pin when none was recorded	skill_pin_test::returns_null_pin_when_no
 recordPinnedCommit is null for a non-git directory (workspace skills)	skill_pin_test::record_pinned_commit_is_null_for_a_non_git_directory
 reports nothing for a never-pinned directory (workspace skills)	skill_pin_test::reports_nothing_for_a_never_pinned_directory
 says the pin CANNOT be verified when a pinned dir has no readable git HEAD	skill_pin_test::says_the_pin_cannot_be_verified_when_a_pinned_dir_has_no_readable_git_head
-is clean at the pinned commit, and unverifiable once .git is removed out of band	skill_pin_test::is_clean_at_the_pinned_commit_and_unverifiable_once_git_is_removed
-never reads or pulls an enclosing repository for a skill dir without .git	skill_pin_test::never_reads_or_pulls_an_enclosing_repository_for_a_skill_dir_without_git
-updates over https only, as install does	skill_pin_test::updates_over_https_only_as_install_does
+is clean at the pinned commit, and unverifiable once .git is removed out of band	skill_pin_git_test::is_clean_at_the_pinned_commit_and_unverifiable_once_git_is_removed
+never reads or pulls an enclosing repository for a skill dir without .git	skill_pin_git_test::never_reads_or_pulls_an_enclosing_repository_for_a_skill_dir_without_git
+updates over https only, as install does	skill_pin_git_test::updates_over_https_only_as_install_does
 # src/skills/skill-registry-client.test.ts
 should find by name substring	skill_registry_client_test::should_find_by_name_substring
 should find by tag	skill_registry_client_test::should_find_by_tag

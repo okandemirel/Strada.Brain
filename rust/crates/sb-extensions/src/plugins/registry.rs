@@ -24,6 +24,8 @@ pub struct PluginMetadata {
     pub version: String,
     pub description: String,
     pub capabilities: Vec<Value>,
+    /// What the plugin says it will use. Nothing reads it and nothing is restricted by it.
+    pub permissions: Option<Value>,
     /// The declared dependency list, whatever was declared.
     pub dependencies: Option<Value>,
 }

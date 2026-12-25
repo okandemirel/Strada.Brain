@@ -64,6 +64,7 @@ pub(crate) fn create_skill_plugin(
             version: manifest.version.clone(),
             description: manifest.description.to_string_lossy(),
             capabilities: raw_capabilities(manifest),
+            permissions: None,
             dependencies: raw_skill_dependencies(manifest),
         },
         tool_names: tools.iter().map(|t| t.name()).collect(),

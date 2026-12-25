@@ -48,6 +48,7 @@ fn probe(name: &str, on_init: impl Fn() + 'static) -> Probe {
             version: "1.0.0".to_owned(),
             description: format!("test plugin {name}"),
             capabilities: Vec::new(),
+            permissions: None,
             dependencies: None,
         },
         on_init: Box::new(move || {
@@ -120,19 +121,18 @@ fn initializes_a_plugin_that_declares_no_permissions_at_all() {
     assert!(ran.get());
 }
 
-/// The port's metadata carries no permissions at all, so there is nothing to declare: what is
-/// pinned is that a plugin reads the file system as the host does.
 #[test]
 fn does_not_restrict_a_plugin_whose_declared_permissions_contradict_what_it_does() {
     let registry = Rc::new(PluginRegistry::new());
     let read: Rc<Cell<bool>> = Rc::default();
     let record = read.clone();
-    register(
-        &registry,
-        probe("overreaching", move || {
-            record.set(std::fs::metadata(env!("CARGO_MANIFEST_DIR")).is_ok());
-        }),
-    );
+    let mut overreaching = probe("overreaching", move || {
+        record.set(std::fs::metadata(env!("CARGO_MANIFEST_DIR")).is_ok());
+    });
+    // It declares no file system access at all, and reads the file system.
+    overreaching.metadata.permissions =
+        Some(sb_js::json::parse(r#"{"filesystem":[],"network":[]}"#).unwrap());
+    register(&registry, overreaching);
     initialize_all(&registry);
     assert!(read.get());
 }

@@ -40,8 +40,10 @@ has no switches:
 - `process.env`: `env::ProcessEnv`, the overlay children get through `env::EnvHost`. A change the
   injector makes is seen by this crate and its children, not by the OS environment of the process:
   a later unit that reads a skill's variables has to read this value.
-- `import()` of a tool module: `skill_loader::ToolModuleImporter`.
-- `fetch`: `skill_registry_client::RegistryFetch`. No HTTP client is given here.
+- `import()` of a tool module: `skill_loader::ToolModuleImporter`. No product implementation:
+  `sb-nodehost` is not on the base, so no tool module loads until a later unit gives one.
+- `fetch`: `skill_registry_client::RegistryFetch`. No HTTP client is given here
+  (`sb-net` is not among this unit's dependencies): a later unit gives one.
 - the package's `bundled` folder: `LoaderWorld::bundled_dir`.
 - the tool registry: `ToolRegistrar` and `ToolRemover`.
 - the manager's collaborators: `SkillCollaborators`.
@@ -66,38 +68,40 @@ value, which gives up no turn.
 
 | Function | Original | Port |
 |---|---|---|
-| readSkillConfig | readIfPresent | same |
-| writeSkillConfig | mkdir, writeFile, rename, unlink on failure | same, all ready |
-| setSkillEnabled | readSkillConfig, writeSkillConfig | same |
-| readCurrentGitSha | execFile | same |
-| writePin, readPin | one file call | same |
-| recordPinnedCommit | readCurrentGitSha, writePin if a sha | same |
-| describePinDrift | readPin, readCurrentGitSha | same |
-| installSkillFromRepo | git --version, stat, git clone, rm on failure, stat, rm on failure, recordPinnedCommit, setSkillEnabled, rm on failure | same |
-| fetchRegistry | readCache, fetch, response.json, writeCache | same; `json` is read from bytes already held |
-| readCache, writeCache | Promise.all of two file calls; mkdir, writeFile | same, ready |
-| discoverSkills | per dir stat, readdir; per skill lstat or stat, readFile | same, ready |
-| loadSkillTools | resolveEntryPoint, describePinDrift (workspace), import | same |
-| resolveEntryPoint | readdir, stat | same, ready |
-| checkGates | Promise.all of one `which` per binary | `try_all` of one task per binary |
-| initializeAll | the running promise, or doInitializeAll | same |
-| doInitializeAll | initialize per plugin, in order | same |
-| disposeAll | dispose per plugin, in order | same |
-| loadAll | readSkillConfig, discoverSkills, resolveShadowedSkills; per skill checkGates, assessWorkspaceSkillTrust, withheldInjectReason; per ordered name loadSkillTools; initializeAll | same order. The per-skill part is a plain `.await` of an inline function, which gives up no turn of its own |
-| loadSingle | readFile, readSkillConfig, checkGates, assessWorkspaceSkillTrust, withheldInjectReason, loadSkillTools | same |
-| dispose (manager) | registry.disposeAll | same |
-| resolveShadowedSkills | assessWorkspaceSkillTrust per shadowing name | same |
-| withheldInjectReason | assessWorkspaceSkillInjection | same |
-| projectIdentity, skillKey | realpath | same, ready |
-| scanSkillContent | recursive walk; per directory readdir; per file open, read in pieces, close | same; a directory is one awaited `walk` |
-| hashSkillContent | scanSkillContent | same |
-| assessWorkspaceSkillTrust, assessWorkspaceSkillInjection | scan, projectIdentity, skillKey | same |
-| approveWorkspaceSkill(Injection) | scan, declaresInjectAlways, recordBodyOnlyApproval or recordApproval | same |
-| recordApproval, revokeWorkspaceSkill | projectIdentity, skillKey | same |
-| resolveProjectPath | validatePath | same |
-| walkProjectFiles | opendir per directory, one await per entry | same, ready |
-| readRegularFile | open, stat, read, close | same |
-| searchLinesInWorker | promise of the worker's message or the timer | task settled by the thread's answer or the timer |
+| readSkillConfig | readIfPresent | start(read_if_present) |
+| writeSkillConfig | mkdir, writeFile, rename; unlink on failure | ready(make_dirs), ready(write_text), ready(rename); ready(remove_file) on failure |
+| setSkillEnabled | readSkillConfig, writeSkillConfig | start(read_skill_config), start(write_skill_config) |
+| readCurrentGitSha | execFile | the exec task |
+| writePin, readPin | writeFile; readFile | ready(write_text); ready(read_text) |
+| recordPinnedCommit | readCurrentGitSha; writePin if a sha | start(read_current_git_sha); start(write_pin) if a sha |
+| describePinDrift | readPin, readCurrentGitSha | start(read_pin), start(read_current_git_sha) |
+| installSkillFromRepo | git --version; stat; git clone; rm on failure; stat SKILL.md; rm on failure; recordPinnedCommit; setSkillEnabled; rm on failure | exec task; ready(stat); exec task; ready(remove_all); ready(stat); ready(remove_all); start(record_pinned_commit); start(set_skill_enabled); ready(remove_all) |
+| fetchRegistry | readCache; fetch; response.json; writeCache | start(read_cache); the fetch task; (body already held); start(write_cache) |
+| readCache | Promise.all of readFile, stat | one ready of both |
+| writeCache | mkdir, writeFile | ready(make_dirs), ready(write_text) |
+| discoverSkills | per dir stat, readdir; per skill lstat (stat for a link), readFile | the same calls, each ready |
+| loadSkillTools | resolveEntryPoint; describePinDrift (workspace); import | start(resolve_entry_point); start(describe_pin_drift); the importer task |
+| resolveEntryPoint | readdir, stat | ready(read_dir_sorted), ready(metadata) |
+| checkGates | Promise.all of one `which` per binary | try_all of one started task per binary |
+| initializeAll | the running promise; or doInitializeAll | the running task, then two yield_now (the ticks an async function takes to hand on an awaited promise); or start(do_initialize_all) |
+| doInitializeAll | initialize per plugin, in order | the initialize task per plugin, in order |
+| disposeAll | dispose per plugin, in order | the dispose task per plugin, in order |
+| loadAll | readSkillConfig; discoverSkills; resolveShadowedSkills; per skill checkGates, assessWorkspaceSkillTrust, withheldInjectReason; per ordered name loadSkillTools; initializeAll | read_config; discover; start(resolve_shadowed_skills); per skill check_gates, start(assess), start(withheld_inject_reason); load_tools per name; start(initialize_all). The per-skill part is a plain .await of an inline function, which takes no turn of its own |
+| loadSingle | readFile; readSkillConfig; checkGates; assessWorkspaceSkillTrust; withheldInjectReason; loadSkillTools | ready(read_text); read_config; check_gates; start(assess); start(withheld_inject_reason); load_tools |
+| dispose (manager) | registry.disposeAll | start(dispose_all) |
+| resolveShadowedSkills | assessWorkspaceSkillTrust per shadowing name | start(assess) per shadowing name |
+| withheldInjectReason | assessWorkspaceSkillInjection | start(assess_workspace_skill_injection) |
+| projectIdentity, skillKey | realpath | ready(real) |
+| scanSkillContent | walk; per directory readdir, per child walk; per file open, read in pieces, close | start(walk); ready(read_dir_sorted), start(walk) per child; ready open, ready per piece, ready close |
+| hashSkillContent | scanSkillContent | start(scan_skill_content) |
+| assessWorkspaceSkillTrust, assessWorkspaceSkillInjection | scanSkillContent; projectIdentity; skillKey | start(scan), start(project_identity), start(skill_key) |
+| approveWorkspaceSkill | scan; declaresInjectAlways; recordBodyOnlyApproval or recordApproval | start(scan), start(declares_inject_always), start(record_body_only_approval) or start(record_approval) |
+| approveWorkspaceSkillInjection | scan; declaresInjectAlways; recordBodyOnlyApproval | start(scan), start(declares_inject_always), start(record_body_only_approval) |
+| recordApproval, revokeWorkspaceSkill | projectIdentity, skillKey | start(project_identity), start(skill_key) |
+| resolveProjectPath | validatePath | start(validate_path) |
+| walkProjectFiles | opendir per directory; one await per entry | ready(read_dir); ready per entry |
+| readRegularFile | openNoFollow, stat, read in pieces, close | start(open_no_follow), ready(metadata), ready(read), ready close |
+| searchLinesInWorker | a promise of the worker message or the timer | a task settled by the thread answer or the timer |
 
 ## Proof
 
@@ -124,6 +128,9 @@ value, which gives up no turn.
 
 ## Platform
 
+`tests/skill_pin_git_test.rs` runs the system's git on local repositories (init, commit, clone, a
+refused pull) and asserts git's own words; its three cases are the system-dependent ones.
+
 The replay worlds use symbolic links, `chmod` and `/bin/sh` stand-ins for `git` and `which`; no
 case depends on a file system that tells names apart by case.
 
@@ -134,9 +141,7 @@ case depends on a file system that tells names apart by case.
   units.
 - skill-shadowing: `selectSkillKnowledge` (W5-LRN2) is a stand-in in the two `inject: always` cases.
 - plugins/registry: `resolveDependencies` is left out, so its case runs `partitionByDependencies`.
-  `PluginMetadata` carries no `permissions`; the two permission cases check behaviour only.
-- skill-pin, skill-installer, skill-gating: `git` and the command runner are stand-ins (a script or
-  a `Host`), so no case runs the system's git.
+- skill-installer, skill-gating: `git` and the command runner are stand-ins (a script or a `Host`).
 - skill-config, installer, loader, registry-client: where the original fakes EACCES or EPERM, a
   directory at the path gives EISDIR, which fails for root too.
 - skill-loader and the manager: `import()` is a stand-in; bundled tools come from the recording.
@@ -149,10 +154,12 @@ errors have one, and `sb-config` as a dev-dependency.
 
 ## Known differences
 
+Not ported as the original has it:
+
 - A trust row whose columns another program filled with a type of its own (a BLOB as the hash, a text
   as the file count) is listed as an empty text or no count; verdicts are the same.
-- `skills.json` giving a variable an object with a `toString` of its own: both throw, but the original
-  keeps an overlay of that value, which another skill's use of the same variable can meet again.
+- `skills.json` giving a variable an object with a `toString` of its own: both throw; the original
+  keeps that value among the variable's overlays, the port does not.
 - V8 gives up a word of more than about 1.1 million `\u0061` escapes; the scan here reads it.
 - A console line with more than six capabilities is laid out by UTF-16 units, not by the width of wide
   characters.
