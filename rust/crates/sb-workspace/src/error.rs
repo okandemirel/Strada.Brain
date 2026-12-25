@@ -29,6 +29,20 @@ pub enum Error {
     Message(String),
 }
 
+impl Error {
+    /// The `name` of the error the original throws.
+    pub(crate) fn name(&self) -> String {
+        match self {
+            Error::Command(error) => error.name.clone(),
+            Error::Js(error) => format!("{:?}", error.kind),
+            // What `node:fs` refuses itself, rather than the system.
+            Error::Fs(error) if error.code == "ERR_FS_EISDIR" => "SystemError".to_owned(),
+            Error::Fs(error) if error.code == "ERR_INVALID_ARG_VALUE" => "TypeError".to_owned(),
+            _ => "Error".to_owned(),
+        }
+    }
+}
+
 impl From<AppError> for Error {
     fn from(error: AppError) -> Self {
         Error::Command(error)
