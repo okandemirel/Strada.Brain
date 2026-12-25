@@ -25,7 +25,7 @@ byte for byte from a recording). The .cs.txt test data was written by running th
 modules, not copied by hand.
 
 In lines: the originals without the two fixtures are 3382, 2697 without blank and comment
-lines. The port's src/ is 5916, 5176 without blank and comment lines; the C# subset reader
+lines. The port's src/ is 5932, 5188 without blank and comment lines; the C# subset reader
 (2096) and the spelled-out JavaScript coercions account for much of the difference.
 
 | Port file, src/agents/ | lines |
@@ -38,7 +38,7 @@ lines. The port's src/ is 5916, 5176 without blank and comment lines; the C# sub
 | tools/strada/generated_file.rs | 81 |
 | tools/strada/input.rs | 257 |
 | tools/strada/mediator_create.rs | 223 |
-| tools/strada/module_create/{mod,tool,framework,sources,placement,builtin_templates,report}.rs | 10 + 523 + 75 + 133 + 268 + 105 + 183 |
+| tools/strada/module_create/{mod,tool,framework,sources,placement,builtin_templates,report}.rs | 10 + 539 + 75 + 133 + 268 + 105 + 183 |
 | tools/strada/module_folders.rs | 356 |
 | tools/strada/module_templates.rs | 113 |
 | tools/strada/namespaces.rs | 38 |
@@ -106,3 +106,13 @@ surrogate in a kept assembly's name was lost.
 ## Not done
 
 - No Unity editor here: generated C# is compared as bytes; compiling it waits.
+- macOS was not run.
+
+## Gates
+
+On the tree with origin/feat/rust-port merged, Node 26.15.0 first on PATH: cargo fmt --all
+--check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace
+--no-fail-fast (4986 passed, 4 ignored); npx vitest run
+src/tests/provider-key-literals.test.ts (3 passed).
+
+- End: Fri Dec 25 14:33:37 UTC 2026
