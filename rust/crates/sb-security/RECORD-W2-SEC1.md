@@ -1,3 +1,90 @@
 # W2-SEC1 port record
 
 - Start: Fri Dec 25 00:20:33 UTC 2026
+
+## Files
+
+| Original (lines) | Rust, under `src/` (lines) |
+| --- | --- |
+| security/access-policy.ts (71) | security/access_policy.rs (36) |
+| security/auth.ts (219) | security/auth.rs (77) |
+| security/dm-policy.ts (586) | security/dm_policy/{approval_policy (94), shell_risk (536)}.rs |
+| security/framework-package-path.ts (122) | security/framework_package_path.rs (164) |
+| security/open-no-follow.ts (58) | security/open_no_follow.rs (94) |
+| security/path-guard.ts (559) | security/path_guard/{sensitive_paths (64), confinement (396), lease_redirect (92), csharp_names (32), mod (49)}.rs |
+| security/prompt-injection.ts (426) | security/prompt_injection.rs (467) |
+| security/rate-limiter.ts (471) | security/rate_limiter.rs (506) |
+| security/read-only-guard.ts (296) | security/read_only_guard.rs (211) |
+| security/shell-lexer.ts (342) | security/shell_lexer.rs (582) |
+| security/user-authorized-paths.ts (139) | security/user_authorized_paths.rs (139) |
+| agents/tools/file-write.ts: openFileInsideRoot, writeFileInsideRoot | agents/tools/file_write.rs (67) |
+| agents/tools/shell-exec.ts: redirectSourceProjectPath, redirectSourceWorkingDirectory | agents/tools/shell_exec.rs (41) |
+| vault/path-policy.ts: canonicalVaultPath | vault/path_policy.rs (11) |
+
+Change to a lower crate, additive: `sb-js/src/path/win32.rs` gains `normalize`
+(`path.win32.normalize` as Node 26.15.0 has it) and its helper `is_reserved_name`.
+
+## Left out
+
+Each proof was checked by searching `src/` and `scripts/` for importers and callers
+outside tests.
+
+- A1, read-only-guard.ts: `ReadOnlyGuard`, `filterToolsForReadOnly`,
+  `getReadOnlyToolSummary`, `PendingConfirmation`, `READ_ONLY_TIMEOUT_MS`. Product code
+  imports only `checkReadOnlyToolAccess`, `createReadOnlyToolStub`,
+  `getReadOnlySystemPrompt`. The `PendingConfirmation` types in the channels are their
+  own declarations. `WRITE_TOOLS` and `READ_TOOLS` are ported.
+- A2, auth.ts: the Slack checks, options and sets; `hasAllowedDiscordRole`; adding and
+  removing Discord users and roles; `getDiscordAuthStatus`; the five `getAllowed*`.
+  access-policy.ts: `isAllowedByDualAllowlistPolicy`. No product callers.
+  `isDiscordIdAllowed` is ported.
+- A6, A7, dm-policy.ts: the session preference functions, `isApprovalRequired`,
+  `exceedsThreshold`, `cleanupExpiredPrefs`, `isExpired`, `createDMPolicy`,
+  `isDestructiveOperation`, `DESTRUCTIVE_TOOLS`. No product callers
+  (`deps.createDMPolicy` in stage-runtime and `DESTRUCTIVE_TOOLS` in the task classifier
+  are unrelated declarations of the same names).
+- C4, rate-limiter.ts: the re-export of `estimateCost`; it is in `sb_values`.
+- C7: `DMPolicy` keeps `init_from_profile` and `is_autonomous_active`, with three states
+  per key (no entry, off, on) and a separate expiry map.
+
+## Await points
+
+`ready(x).await` stands for one `await` of an `fs/promises` call.
+
+| Function | Original | Rust |
+| --- | --- | --- |
+| openNoFollow | lstat, open, Promise.all(stat, lstat), truncate (if asked), close (error path) | the same five, same order and conditions |
+| openFileInsideRoot | Promise.all(realpath, realpath), then returns openNoFollow | one await, then `start(open_no_follow).await` |
+| writeFileInsideRoot | openFileInsideRoot, writeFile, close | the same three |
+| resolveRealRoot | stat, realpath (on a miss) | the same |
+| deepestExistingAncestor | realpath once per level | the same |
+| validatePath | resolveRealRoot, realpath(path), realpath(parent), deepestExistingAncestor | the same, same conditions |
+| manifestWriteRefusal | readFile, only when no earlier content is given | the same |
+
+No other ported function is `async`.
+
+## Choices a later unit needs to know
+
+- `DMPolicy`, the rate limiter and the caches are single-thread state (`!Send`).
+- `RateLimiter::new` takes the spend ledger as `Option<&dyn SpendLedgerReader>`.
+- `set_retrieval_logger` stands for `globalThis.__strada_logger__`, which only a test sets.
+- A bare `toLocaleString()` in the rate limiter is ported as `en-US`; the original follows
+  the process locale.
+- Wrapper recursion in the shell check stops at a fixed depth (`WRAPPER_DEPTH`) with
+  Node's `RangeError`. Node's own limit varies with how warm the code is, so the recorded
+  depths are 100, 1000 and 10000.
+- The crate is `cfg(unix)`.
+
+## Proof
+
+- Recorder: `rust/fixtures/sb-security/W2-SEC1/record.ts`, Node 26.15.0, clock and ids
+  pinned, no network. `cases.json` (seed 20261225) and `heldout.json` (seed 777001,
+  made after the port) replay through `tests/replay.rs`. A key-shaped test string is
+  stored as `$KEY` and filled in by both sides.
+- Differential fuzz: further seeds recorded and replayed with
+  `SB_SECURITY_FIXTURE=<file> cargo test -p sb-security --test replay`.
+- Existing tests: `rust/fixtures/sb-security/W2-SEC1/ported-tests.txt`.
+
+## Waiting
+
+- Path rules on a case-insensitive file system have to be re-run on a Mac.

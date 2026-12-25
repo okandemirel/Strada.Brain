@@ -15,12 +15,12 @@ sb-rt.workspace = true
 sb-values.workspace = true
 
 thiserror.workspace = true
-url.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
 [dev-dependencies]
+sb-config.workspace = true
 sb-replay.workspace = true
 
 [lints]

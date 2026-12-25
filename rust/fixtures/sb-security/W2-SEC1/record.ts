@@ -253,7 +253,8 @@ const messagePieces = [
   "é", "\n", "/", "..",
 ];
 for (let i = 0; i < count; i++) {
-  const message = draw(messagePieces, 9);
+  // "~/.." would name the home folder's parent, which is as deep as this machine puts it.
+  const message = draw(messagePieces, 9).replaceAll("~/..", "~/.");
   add("userpaths", { message }, () => userPaths.extractUserAuthorizedPaths(message).map(shown));
 }
 add("remember", null, () => {
