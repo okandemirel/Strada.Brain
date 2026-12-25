@@ -23,9 +23,8 @@ async-trait = "0.1"
 base64 = "0.22"
 getrandom.workspace = true
 playwright-rs = { version = "=0.22.0", default-features = false, features = ["ring"] }
-serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "process", "sync"] }
 
 [dev-dependencies]
 # The tests of the tool itself put a session in and call the fallback download.

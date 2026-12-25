@@ -1704,7 +1704,6 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-security",
- "serde_json",
  "thiserror",
  "tokio",
 ]

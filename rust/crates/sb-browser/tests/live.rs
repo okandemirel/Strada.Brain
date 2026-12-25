@@ -10,10 +10,12 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 
-use sb_browser::agents::tools::browser_automation::{BrowserAutomationTool, BrowserToolDeps};
+use sb_browser::agents::tools::browser_automation::{
+    BrowserAutomationTool, BrowserToolDeps, BrowserType, ContextOptions,
+};
 use sb_browser::playwright::PlaywrightChromium;
 use sb_contracts::AppError;
-use sb_contracts::agents::tools::tool_core_interface::ToolContext;
+use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
 use sb_js::json::{self, Object, Value};
 use sb_net::net::{Client, Fetch, RequestInit, SocketTransport};
 use sb_replay::{TempDir, load, object};
@@ -27,6 +29,9 @@ fn fixture(name: &str) -> PathBuf {
         .join("../../fixtures/sb-browser/W6-BRW")
         .join(name)
 }
+
+/// The two tests count and time what they start: one at a time.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 struct Server(Child);
 
@@ -86,6 +91,7 @@ fn mask(text: &str, root: &str) -> String {
 #[test]
 #[ignore = "needs a Chromium (SB_BROWSER_EXECUTABLE) and node"]
 fn a_real_browser_answers_as_the_original_does() {
+    let _alone = ONE_AT_A_TIME.lock();
     let executable = std::env::var("SB_BROWSER_EXECUTABLE").expect("SB_BROWSER_EXECUTABLE");
     let cases = load(&fixture("live.json")).expect("the recording");
     let (server, port) = serve();
@@ -101,49 +107,53 @@ fn a_real_browser_answers_as_the_original_does() {
             format!("--host-resolver-rules=MAP *.example 127.0.0.1:{port}"),
             "--no-proxy-server".to_owned(),
         ];
-        let tool = BrowserAutomationTool::new(BrowserToolDeps {
-            chromium: Rc::new(PlaywrightChromium::with_executable(Some(executable), args)),
-            transport: Rc::new(Local {
-                inner: SocketTransport::default(),
-                port,
-            }),
-            resolver: Some(Rc::new(|_: &str| {
-                let task = Task::pending();
-                task.settle(Ok(vec![ResolvedAddress {
-                    address: "93.184.216.34".to_owned(),
-                    family: 4,
-                }]));
-                task
-            })),
-        })
-        .expect("the tool");
+        let tool = Rc::new(
+            BrowserAutomationTool::new(BrowserToolDeps {
+                chromium: Rc::new(PlaywrightChromium::with_executable(Some(executable), args)),
+                transport: Rc::new(Local {
+                    inner: SocketTransport::default(),
+                    port,
+                }),
+                resolver: Some(Rc::new(|_: &str| {
+                    let task = Task::pending();
+                    task.settle(Ok(vec![ResolvedAddress {
+                        address: "93.184.216.34".to_owned(),
+                        family: 4,
+                    }]));
+                    task
+                })),
+            })
+            .expect("the tool"),
+        );
         let mut differences = Vec::new();
         for case in &cases {
-            let Value::Object(ref input) = case.input else {
-                panic!("an input that is no object");
+            let together = case.input.get("together").and_then(Value::as_array);
+            let calls: Vec<Task<ToolExecutionResult>> = match together {
+                Some(calls) => calls
+                    .iter()
+                    .map(|call| {
+                        let parts = call.as_array().expect("a chat and an input");
+                        let chat = parts[0].as_str().expect("a chat").to_string_lossy();
+                        call_tool(&tool, &parts[1], &chat, &root)
+                    })
+                    .collect(),
+                None => vec![call_tool(&tool, &case.input, "live", &root)],
             };
-            let context = ToolContext {
-                project_path: root.clone(),
-                working_directory: root.clone(),
-                chat_id: Some("live".to_owned()),
-                ..ToolContext::default()
-            };
-            let got = tool.run(input.clone(), context).await;
+            let mut results = Vec::new();
+            for call in calls {
+                results.push(result_value(&call.await));
+            }
             sleep(300.0).await;
             let served = start(async move {
                 let url = format!("http://127.0.0.1:{port}/__log");
                 server_log(&url).await
             })
             .await;
-            let mut result = Object::new();
-            result.insert("content", Value::String(got.content.clone()));
-            if let Some(is_error) = got.is_error {
-                result.insert("isError", Value::Bool(is_error));
-            }
-            if let Some(metadata) = &got.metadata {
-                result.insert("metadata", Value::Object(metadata.extra.clone()));
-            }
-            let actual = object([("result", Value::Object(result)), ("served", served)]);
+            let result = match together {
+                Some(_) => Value::Array(results),
+                None => results.remove(0),
+            };
+            let actual = object([("result", result), ("served", served)]);
             let actual = mask(&json::stringify(&actual).expect("JSON"), &root);
             let sb_replay::Outcome::Ok(expected) = &case.expect else {
                 panic!("a recorded error");
@@ -170,13 +180,106 @@ fn a_real_browser_answers_as_the_original_does() {
     );
 }
 
-/// What the newer driver that playwright-rs speaks to words otherwise than the original's 1.60,
-/// and what the library's JSON reader cannot hold. Both sides are brought to one form in these
-/// cases only.
+/// The driver processes this test started.
+fn drivers() -> Vec<String> {
+    let listed = Command::new("pgrep")
+        .args(["-P", &std::process::id().to_string(), "-f", "run-driver"])
+        .output()
+        .expect("pgrep");
+    let listed = String::from_utf8_lossy(&listed.stdout).into_owned();
+    listed.lines().map(str::to_owned).collect()
+}
+
+#[test]
+#[ignore = "needs a Chromium (SB_BROWSER_EXECUTABLE) and node"]
+fn one_driver_serves_every_launch_and_is_replaced_when_it_goes() {
+    let _alone = ONE_AT_A_TIME.lock();
+    let executable = std::env::var("SB_BROWSER_EXECUTABLE").expect("SB_BROWSER_EXECUTABLE");
+    sb_rt::run(async move {
+        let options = || ContextOptions {
+            viewport: Value::Null,
+            user_agent: "ua".to_owned(),
+            service_workers: "block",
+        };
+        let before = drivers();
+        let own = move || {
+            let mut now = drivers();
+            now.retain(|pid| !before.contains(pid));
+            now
+        };
+        let chromium = PlaywrightChromium::with_executable(Some(executable), Vec::new());
+        let (one, two) = (chromium.launch(true), chromium.launch(true));
+        let one = one.await.unwrap_or_else(|e| panic!("{e}"));
+        let two = two.await.unwrap_or_else(|e| panic!("{e}"));
+        let held = own();
+        assert_eq!(held.len(), 1);
+
+        let context = one.new_context(options()).await;
+        let context = context.unwrap_or_else(|e| panic!("{e}"));
+        let page = context.new_page().await.unwrap_or_else(|e| panic!("{e}"));
+        let waits = page.wait_for_timeout(&Value::Number(60_000.0));
+        sleep(50.0).await;
+        let killed = Command::new("kill").args(["-9", &held[0]]).status();
+        assert!(killed.expect("kill").success());
+        assert_eq!(
+            waits.await.expect_err("the driver has gone").message,
+            "page.waitForTimeout: Target page, context or browser has been closed"
+        );
+        assert!(context.close().await.is_ok());
+        assert!(two.close().await.is_ok());
+
+        let again = chromium
+            .launch(true)
+            .await
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(own().len(), 1);
+        drop((page, context, one, two, again, chromium));
+        for _ in 0..100 {
+            if own().is_empty() {
+                return;
+            }
+            sleep(50.0).await;
+        }
+        panic!("a driver is left running");
+    })
+    .expect("a runtime");
+}
+
+fn call_tool(
+    tool: &Rc<BrowserAutomationTool>,
+    input: &Value,
+    chat: &str,
+    root: &str,
+) -> Task<ToolExecutionResult> {
+    let input = input.as_object().expect("an input").clone();
+    let context = ToolContext {
+        project_path: root.to_owned(),
+        working_directory: root.to_owned(),
+        chat_id: Some(chat.to_owned()),
+        ..ToolContext::default()
+    };
+    let tool = tool.clone();
+    start(async move { tool.run(input, context).await })
+}
+
+fn result_value(got: &ToolExecutionResult) -> Value {
+    let mut result = Object::new();
+    result.insert("content", Value::String(got.content.clone()));
+    if let Some(is_error) = got.is_error {
+        result.insert("isError", Value::Bool(is_error));
+    }
+    if let Some(metadata) = &got.metadata {
+        result.insert("metadata", Value::Object(metadata.extra.clone()));
+    }
+    Value::Object(result)
+}
+
+/// What the newer driver that playwright-rs speaks to words otherwise than the original's 1.60.
+/// Both sides are brought to one form in this case only.
 fn known(name: &str, text: &str) -> String {
     match name {
         // The frames of the driver's own script, and of the function it was given.
-        "10 evaluate" => {
+        "10 evaluate" | "89 evaluate" | "90 evaluate" | "91 evaluate" => {
             let mut parts = text.split(':');
             let mut out = parts.next().unwrap_or_default().to_owned();
             for part in parts {
@@ -186,10 +289,6 @@ fn known(name: &str, text: &str) -> String {
             }
             out
         }
-        // A lone surrogate.
-        "12 evaluate" => text.replace("\\ud800", "\u{fffd}"),
-        // The quoting of a selector in the call log.
-        "22 wait" | "23 wait" => text.replace("locator(\\\"#none\\\")", "locator('#none')"),
         _ => text.to_owned(),
     }
 }

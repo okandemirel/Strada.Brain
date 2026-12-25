@@ -1,5 +1,6 @@
 // Records the tool of `src/agents/tools/browser-automation.ts` driving a real Chromium against
 // `server.mjs`: each input of `steps.json`, what the tool returned and what reached the server.
+// A step `{ together: [[chatId, input], ...] }` is several calls at once.
 // Only the resolver (every host is a public one), the transport's destination (the local
 // server) and the browser's executable and host map are replaced.
 //
@@ -45,24 +46,29 @@ const { createLogger } = await import("../../../../src/utils/logger.js");
 createLogger("error", join(root, "..", `brw-live-${process.pid}.log`));
 const { BrowserAutomationTool } = await import("../../../../src/agents/tools/browser-automation.js");
 const tool = new BrowserAutomationTool();
-const context = { projectPath: root, workingDirectory: root, readOnly: false, chatId: "live" } as never;
 const cases: string[] = [];
 const steps = JSON.parse(readFileSync(new URL("./steps.json", import.meta.url), "utf8"));
 for (const [at, input] of steps.entries()) {
-  const got = await tool.execute(input, context);
+  const calls: [string, any][] = input.together ?? [["live", input]];
+  const all = await Promise.all(calls.map(([chatId, one]) =>
+    tool.execute(one, { projectPath: root, workingDirectory: root, readOnly: false, chatId } as never)));
   await new Promise((r) => setTimeout(r, 300));
   const served = await (await fetch(`http://127.0.0.1:${port}/__log`)).json();
-  // A result `JSON` cannot write (a BigInt, a cycle) is left out of the metadata.
-  const metadata: any = got.metadata && { ...got.metadata };
-  try {
-    JSON.stringify(metadata);
-  } catch {
-    delete metadata.result;
-  }
-  const result = JSON.stringify({ content: got.content, isError: got.isError, metadata })
-    .replaceAll(root, "$P")
-    .replace(/screenshot-\d+/g, "screenshot-$T");
-  cases.push(JSON.stringify({ name: `${at} ${input.action}`, op: "live", in: input, ok: { result: JSON.parse(result), served } }));
+  const results = all.map((got) => {
+    // A result `JSON` cannot write (a BigInt, a cycle) is left out of the metadata.
+    const metadata: any = got.metadata && { ...got.metadata };
+    try {
+      JSON.stringify(metadata);
+    } catch {
+      delete metadata.result;
+    }
+    const result = JSON.stringify({ content: got.content, isError: got.isError, metadata })
+      .replaceAll(root, "$P")
+      .replace(/screenshot-\d+/g, "screenshot-$T");
+    return JSON.parse(result);
+  });
+  const result = input.together ? results : results[0];
+  cases.push(JSON.stringify({ name: `${at} ${input.action ?? "together"}`, op: "live", in: input, ok: { result, served } }));
 }
 await tool.dispose();
 server.close();

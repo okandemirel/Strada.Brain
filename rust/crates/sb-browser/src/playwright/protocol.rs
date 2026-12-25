@@ -3,77 +3,85 @@
 
 use std::collections::HashMap;
 
-use playwright_rs::Error;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use sb_contracts::AppError;
 use sb_js::DepthGuard;
-use sb_js::json::Value;
-use serde_json::{Value as Json, json};
+use sb_js::json::{Object, Value};
 
-use crate::agents::tools::browser_automation::JsValue;
+use super::connection::{CallError, prefixed};
+use crate::agents::tools::browser_automation::{Headers, JsValue, header_entries, set_header};
 
 const MAX_DEPTH: usize = 2_000;
 
-/// What `JSON.stringify` puts on the wire of a protocol message.
-pub(super) fn to_wire(value: &Value) -> Json {
-    sb_js::json::stringify(value)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(Json::Null)
+pub(super) fn object<const N: usize>(entries: [(&str, Value); N]) -> Object {
+    entries.into_iter().collect()
 }
 
-/// `typeof value` as the protocol validator names what it got.
-pub(super) fn type_name(value: &Value) -> &'static str {
-    match value {
-        Value::Undefined => "undefined",
-        Value::Bool(_) => "boolean",
-        Value::Number(_) => "number",
-        Value::String(_) => "string",
-        Value::Null | Value::Array(_) | Value::Object(_) => "object",
-    }
+pub(super) fn text_at(holder: &Value, name: &str) -> Option<String> {
+    Some(holder.get(name)?.as_str()?.to_string_lossy())
+}
+
+/// A buffer on the wire.
+pub(super) fn bytes_at(holder: &Value, name: &str) -> Result<Vec<u8>, AppError> {
+    STANDARD
+        .decode(text_at(holder, name).unwrap_or_default())
+        .map_err(|e| AppError::new(e.to_string()))
+}
+
+pub(super) fn encoded(bytes: &[u8]) -> Value {
+    STANDARD.encode(bytes).into()
 }
 
 /// `{ value, handles }` of `serializeArgument`.
-pub(super) fn argument(value: &Value) -> Json {
-    let mut next = 0;
-    json!({ "value": serialize(value, &mut next, 0), "handles": [] })
+pub(super) fn argument(value: &Value) -> Value {
+    let mut next = 0.0;
+    let handles: Vec<Value> = Vec::new();
+    let value = serialize(value, &mut next, 0);
+    object([("value", value), ("handles", handles.into())]).into()
 }
 
-fn serialize(value: &Value, next: &mut u32, depth: usize) -> Json {
+fn serialize(value: &Value, next: &mut f64, depth: usize) -> Value {
+    let one = |name: &str, value: Value| object([(name, value)]).into();
     match value {
-        Value::Undefined => json!({ "v": "undefined" }),
-        Value::Null => json!({ "v": "null" }),
-        Value::Bool(b) => json!({ "b": b }),
-        Value::Number(n) if n.is_nan() => json!({ "v": "NaN" }),
+        Value::Undefined => one("v", "undefined".into()),
+        Value::Null => one("v", "null".into()),
+        Value::Bool(_) => one("b", value.clone()),
+        Value::Number(n) if n.is_nan() => one("v", "NaN".into()),
         Value::Number(n) if n.is_infinite() => {
-            json!({ "v": if *n > 0.0 { "Infinity" } else { "-Infinity" } })
+            let name = if *n > 0.0 { "Infinity" } else { "-Infinity" };
+            one("v", name.into())
         }
-        Value::Number(n) if *n == 0.0 && n.is_sign_negative() => json!({ "v": "-0" }),
-        Value::Number(n) => json!({ "n": n }),
-        Value::String(s) => json!({ "s": s.to_string_lossy() }),
-        Value::Array(_) | Value::Object(_) if depth >= MAX_DEPTH => json!({ "v": "null" }),
+        Value::Number(n) if *n == 0.0 && n.is_sign_negative() => one("v", "-0".into()),
+        Value::Number(_) => one("n", value.clone()),
+        Value::String(_) => one("s", value.clone()),
+        Value::Array(_) | Value::Object(_) if depth >= MAX_DEPTH => one("v", "null".into()),
         Value::Array(items) => {
-            *next += 1;
+            *next += 1.0;
             let id = *next;
-            let items: Vec<Json> = items
+            let items: Vec<Value> = items
                 .iter()
                 .map(|item| serialize(item, next, depth + 1))
                 .collect();
-            json!({ "a": items, "id": id })
+            object([("a", items.into()), ("id", id.into())]).into()
         }
-        Value::Object(object) => {
-            *next += 1;
+        Value::Object(held) => {
+            *next += 1.0;
             let id = *next;
-            let entries: Vec<Json> = object
+            let entries: Vec<Value> = held
                 .iter()
-                .map(|(k, v)| json!({ "k": k.to_string_lossy(), "v": serialize(v, next, depth + 1) }))
+                .map(|(k, v)| {
+                    let v = serialize(v, next, depth + 1);
+                    object([("k", k.clone().into()), ("v", v)]).into()
+                })
                 .collect();
-            json!({ "o": entries, "id": id })
+            object([("o", entries.into()), ("id", id.into())]).into()
         }
     }
 }
 
 /// `parseSerializedValue`.
-pub(super) fn parse_value(wire: &Json) -> Result<JsValue, AppError> {
+pub(super) fn parse_value(wire: &Value) -> Result<JsValue, AppError> {
     parse(
         wire,
         &mut HashMap::new(),
@@ -139,14 +147,15 @@ fn circle(path: &[Level], id: u64) -> String {
 
 /// `refs` holds each finished array and object by its id; an id still being built is `None`.
 fn parse(
-    wire: &Json,
+    wire: &Value,
     refs: &mut HashMap<u64, Option<JsValue>>,
     path: &mut Vec<Level>,
     guard: &mut DepthGuard,
 ) -> Result<JsValue, AppError> {
-    let text = |name: &str| wire.get(name).and_then(Json::as_str);
+    let text = |name: &str| text_at(wire, name);
+    let id_at = |name: &str| wire.get(name).and_then(Value::as_number).map(|n| n as u64);
     if let Some(special) = text("v") {
-        return Ok(match special {
+        return Ok(match special.as_str() {
             "null" => JsValue::Null,
             "NaN" => JsValue::Number(f64::NAN),
             "Infinity" => JsValue::Number(f64::INFINITY),
@@ -155,43 +164,46 @@ fn parse(
             _ => JsValue::Undefined,
         });
     }
-    if let Some(n) = wire.get("n").and_then(Json::as_f64) {
+    if let Some(n) = wire.get("n").and_then(Value::as_number) {
         return Ok(JsValue::Number(n));
     }
-    if let Some(b) = wire.get("b").and_then(Json::as_bool) {
+    if let Some(b) = wire.get("b").and_then(Value::as_bool) {
         return Ok(JsValue::Bool(b));
     }
-    if let Some(s) = text("s") {
-        return Ok(JsValue::String(s.into()));
+    if let Some(s) = wire.get("s").and_then(Value::as_str) {
+        return Ok(JsValue::String(s.clone()));
     }
     if let Some(d) = text("d") {
-        return Ok(JsValue::Date(Some(d.to_owned())));
+        return Ok(JsValue::Date(Some(d)));
     }
     if let Some(u) = text("u") {
-        return Ok(JsValue::Url(u.to_owned()));
+        return Ok(JsValue::Url(u));
     }
     if let Some(digits) = text("bi") {
-        return Ok(JsValue::BigInt(digits.to_owned()));
+        return Ok(JsValue::BigInt(digits));
     }
     if wire.get("r").is_some() {
         return Ok(JsValue::RegExp);
     }
     if let Some(error) = wire.get("e") {
-        let name = error.get("n").and_then(Json::as_str).unwrap_or_default();
-        return Ok(JsValue::Error(name.to_owned()));
+        return Ok(JsValue::Error(text_at(error, "n").unwrap_or_default()));
     }
-    if let Some(id) = wire.get("ref").and_then(Json::as_u64) {
+    if let Some(typed) = wire.get("ta") {
+        let kind = text_at(typed, "k").unwrap_or_default();
+        return Ok(typed_array(&kind, &bytes_at(typed, "b")?));
+    }
+    if let Some(id) = id_at("ref") {
         return Ok(match refs.get(&id) {
             Some(Some(value)) => value.clone(),
             _ => JsValue::Circular(circle(path, id)),
         });
     }
-    let id = wire.get("id").and_then(Json::as_u64);
+    let id = id_at("id");
     if let Some(id) = id {
         refs.insert(id, None);
     }
     let deep = |e: sb_js::JsError| AppError::new(e.to_string());
-    let built = if let Some(items) = wire.get("a").and_then(Json::as_array) {
+    let built = if let Some(items) = wire.get("a").and_then(Value::as_array) {
         let mut out = Vec::new();
         let level = enter(path, id, "Array");
         for (at, item) in items.iter().enumerate() {
@@ -204,17 +216,23 @@ fn parse(
         }
         path.truncate(level);
         JsValue::Array(out)
-    } else if let Some(entries) = wire.get("o").and_then(Json::as_array) {
+    } else if let Some(entries) = wire.get("o").and_then(Value::as_array) {
         let mut out = Vec::new();
         let level = enter(path, id, "Object");
         for entry in entries {
-            let key = entry.get("k").and_then(Json::as_str).unwrap_or_default();
-            member(path, level, || format!("property '{key}'"));
-            let value = entry.get("v").unwrap_or(&Json::Null);
+            let key = entry.get("k").and_then(Value::as_str);
+            let key = key.cloned().unwrap_or_default();
+            member(path, level, || {
+                format!("property '{}'", key.to_string_lossy())
+            });
+            let value = entry.get("v").cloned().unwrap_or(Value::Undefined);
             let value = guard
-                .enter(|guard| parse(value, refs, path, guard))
+                .enter(|guard| parse(&value, refs, path, guard))
                 .map_err(deep)??;
-            out.push((key.into(), value));
+            // Assigning it sets the prototype.
+            if key.to_string_lossy() != "__proto__" {
+                out.push((key, value));
+            }
         }
         path.truncate(level);
         JsValue::Object(out)
@@ -227,52 +245,78 @@ fn parse(
     Ok(built)
 }
 
-/// The error of a call, as the JS client throws it: `<apiName>: <message><call log>`. The call
-/// log is put into the message by the relay, since the library drops it.
-pub(super) fn api_error(api: &str, error: Error) -> AppError {
-    let (name, message) = match error {
-        Error::Timeout(text) => ("TimeoutError", without_stack(text)),
-        Error::ProtocolError(text) => ("Error", without_stack(text)),
-        Error::BrowserNotInstalled { message, .. } => ("Error", message),
-        other => ("Error", other.to_string()),
+/// A typed array: `JSON.stringify` sees an object of its elements.
+fn typed_array(kind: &str, bytes: &[u8]) -> JsValue {
+    fn elements<const N: usize>(bytes: &[u8], read: impl Fn([u8; N]) -> JsValue) -> Vec<JsValue> {
+        let (items, _) = bytes.as_chunks::<N>();
+        items.iter().map(|item| read(*item)).collect()
+    }
+    let number = |n: f64| JsValue::Number(n);
+    let items = match kind {
+        "i8" => elements(bytes, |b| number(i8::from_le_bytes(b).into())),
+        "ui8" | "ui8c" => elements(bytes, |b| number(u8::from_le_bytes(b).into())),
+        "i16" => elements(bytes, |b| number(i16::from_le_bytes(b).into())),
+        "ui16" => elements(bytes, |b| number(u16::from_le_bytes(b).into())),
+        "i32" => elements(bytes, |b| number(i32::from_le_bytes(b).into())),
+        "ui32" => elements(bytes, |b| number(u32::from_le_bytes(b).into())),
+        "f32" => elements(bytes, |b| number(f32::from_le_bytes(b).into())),
+        "f64" => elements(bytes, |b| number(f64::from_le_bytes(b))),
+        "bi64" => elements(bytes, |b| {
+            JsValue::BigInt(i64::from_le_bytes(b).to_string())
+        }),
+        "bui64" => elements(bytes, |b| {
+            JsValue::BigInt(u64::from_le_bytes(b).to_string())
+        }),
+        _ => Vec::new(),
     };
-    let mut error = AppError::new(format!("{api}: {message}"));
-    error.name = name.to_owned();
-    error
+    let entries = items.into_iter().enumerate();
+    JsValue::Object(
+        entries
+            .map(|(i, v)| (i.to_string().as_str().into(), v))
+            .collect(),
+    )
 }
 
-/// The library appends ` \n <stack>` to what the server said.
-fn without_stack(text: String) -> String {
-    match text.rsplit_once(" \n ") {
-        Some((message, _)) => message.to_owned(),
-        None => text,
+/// `parseError` of what the driver answered, with the name of the API and the call log.
+pub(super) fn call_error(api: &str, error: &Value, log: Option<&Value>) -> CallError {
+    let text = |name: &str| text_at(error.get("error")?, name);
+    let name: String = text("name").unwrap_or_default();
+    let message: String = text("message").unwrap_or_default();
+    let target_closed = name == "TargetClosedError";
+    let mut error = AppError::new(prefixed(api, &(message + &call_log(log))));
+    error.name = if target_closed {
+        "Error".to_owned()
+    } else {
+        name
+    };
+    CallError {
+        error,
+        target_closed,
     }
 }
 
-/// `validator: <name>: expected <what>, got <typeof>`.
-pub(super) fn invalid(api: &str, name: &str, expected: &str, got: &Value) -> AppError {
-    AppError::new(format!(
-        "{api}: {name}: expected {expected}, got {}",
-        type_name(got)
-    ))
-}
-
-/// Appends the call log of an error response to its message, where the client appends it.
-pub(super) fn with_call_log(mut message: Json) -> Json {
-    let log: Vec<&str> = message
-        .get("log")
-        .and_then(Json::as_array)
-        .map(|lines| lines.iter().filter_map(Json::as_str).collect())
-        .unwrap_or_default();
-    if log.iter().all(|line| line.is_empty()) {
-        return message;
+/// `formatCallLog`.
+fn call_log(log: Option<&Value>) -> String {
+    let lines: Vec<String> = log
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|line| Some(line.as_str()?.to_string_lossy()))
+        .collect();
+    if lines.iter().all(String::is_empty) {
+        return String::new();
     }
     let colors = std::env::var_os("FORCE_COLOR").is_none_or(|v| v != "0");
-    let tail = format!("\nCall log:\n{}\n", dim(&log.join("\n"), colors));
-    if let Some(Json::String(text)) = message.pointer_mut("/error/error/message") {
-        text.push_str(&tail);
+    format!("\nCall log:\n{}\n", dim(&lines.join("\n"), colors))
+}
+
+/// `formatLogRecording`, of what a waiter noted.
+pub(super) fn waiter_log(lines: &[String]) -> String {
+    if lines.is_empty() {
+        return String::new();
     }
-    message
+    let (half, whole) = ("=".repeat(27), "=".repeat(60));
+    format!("\n{half} logs {half}\n{}\n{whole}", lines.join("\n"))
 }
 
 /// `colors.dim` of the client's `ansi-colors`: every line is wrapped by itself, and colours are
@@ -296,23 +340,26 @@ fn dim(text: &str, colors: bool) -> String {
 }
 
 /// `request.allHeaders()`: lower-case names, the values of a name joined.
-pub(super) fn all_headers(headers: &[Json]) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
+pub(super) fn all_headers(headers: &[Value]) -> Headers {
+    let mut out = Object::new();
     for header in headers {
-        let field = |name: &str| header.get(name).and_then(Json::as_str).unwrap_or_default();
-        let name = sb_js::to_lower_case(field("name"));
-        let value = field("value");
-        match out.iter_mut().find(|(n, _)| *n == name) {
-            Some((_, held)) => {
-                held.push_str(match name.as_str() {
-                    "cookie" => "; ",
-                    "set-cookie" => "\n",
-                    _ => ", ",
-                });
-                held.push_str(value);
-            }
-            None => out.push((name, value.to_owned())),
-        }
+        let field = |name: &str| text_at(header, name).unwrap_or_default();
+        let name = sb_js::to_lower_case(&field("name"));
+        let separator = if name == "set-cookie" { "\n" } else { ", " };
+        let value = match out.get(name.as_str()).and_then(Value::as_str) {
+            Some(held) => held.to_string_lossy() + separator + &field("value"),
+            None => field("value"),
+        };
+        set_header(&mut out, &name, &value);
     }
-    out
+    header_entries(&out)
+}
+
+/// `headersObjectToArray`.
+pub(super) fn name_values(headers: Headers) -> Value {
+    let items: Vec<Value> = headers
+        .into_iter()
+        .map(|(name, value)| object([("name", name.into()), ("value", value.into())]).into())
+        .collect();
+    items.into()
 }

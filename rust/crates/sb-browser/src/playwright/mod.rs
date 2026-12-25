@@ -1,12 +1,19 @@
 //! `playwright` of the original, over `playwright-rs`: each method sends the protocol message the
 //! JS client sends.
 //!
-//! The library's futures and callbacks live on the runtime's own tasks; what the policy has to
-//! see comes back to the runtime's thread over channels.
+//! The library finds and starts the driver. The client side of the protocol is here, on the
+//! runtime's thread: the library's own keeps no load states, continues a route whose handler
+//! failed, and drops the name of an error.
 
+mod connection;
 mod driver;
 mod objects;
 mod protocol;
+mod routes;
+mod state;
+mod stream;
+#[cfg(test)]
+mod tests;
 
 pub use driver::PlaywrightChromium;
 
