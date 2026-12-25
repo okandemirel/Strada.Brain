@@ -300,8 +300,11 @@ impl Helper {
 
     fn wait_for(&self, id: u64, generation: u64) -> Reply {
         loop {
-            if let Some(Some(reply)) = self.0.waiting.borrow().get(&id) {
-                return reply.clone();
+            let answered = self.0.waiting.borrow().get(&id).cloned().flatten();
+            if let Some(reply) = answered {
+                // What came in the same read has nothing else to wake it.
+                while self.dispatch_one(generation) {}
+                return reply;
             }
             if self.dispatch_one(generation) {
                 continue;
