@@ -64,6 +64,7 @@ impl From<DaemonStorageError> for AppError {
                 DaemonStorageError::Js(_) => None,
             },
             spend: None,
+            class: None,
         }
     }
 }

@@ -1772,6 +1772,7 @@ dependencies = [
  "async-trait",
  "getrandom 0.3.4",
  "hashlink 0.12.3",
+ "sb-budget",
  "sb-config",
  "sb-contracts",
  "sb-js",

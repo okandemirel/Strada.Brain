@@ -16,7 +16,25 @@ pub struct AppError {
     pub code: Option<String>,
     /// The `usage` and `usageBy` a fallback chain hangs on the error it throws.
     pub spend: Option<Box<CarriedUsage>>,
+    /// What the original tells from the error's class or from a property `message` does not hold.
+    pub class: Option<ErrorClass>,
 }
+
+/// The class of a thrown error, where a catcher asks `instanceof` or reads `status`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ErrorClass {
+    /// `QuotaExhaustedError`, with its `retryAfterMs`.
+    QuotaExhausted { retry_after_ms: f64 },
+    /// `FirstResponseTimeoutError`.
+    FirstResponseTimeout,
+    /// `RateLimitedError`.
+    RateLimited,
+    /// An SDK error that carries its HTTP status as a number.
+    ApiStatus(f64),
+}
+
+// Never compared for identity, as with the counts above.
+impl Eq for ErrorClass {}
 
 /// One chain member's share of the spend that did not become the answer (`lost-usage.ts`).
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +60,7 @@ impl AppError {
             message: message.into(),
             code: None,
             spend: None,
+            class: None,
         }
     }
 }
