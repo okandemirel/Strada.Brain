@@ -76,6 +76,8 @@ pub enum RequirementBounds {
         lo_exclusive: Option<bool>,
         hi_exclusive: Option<bool>,
         unit: Option<JsString>,
+        /// The object holds `hi` before `lo`: a claim whose maximum was read first.
+        hi_first: bool,
     },
 }
 
