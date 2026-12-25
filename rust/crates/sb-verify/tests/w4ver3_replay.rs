@@ -766,6 +766,10 @@ fn call(op: &str, input: &[Value]) -> Result<Value, JsError> {
         }
         "pipeline" => pipeline(input)?,
         "crowded" => crowded()?,
+        "constants" => Value::Array(vec![
+            s(CLARIFICATION_REVIEW_SYSTEM_PROMPT),
+            s(VISIBILITY_REVIEW_SYSTEM_PROMPT),
+        ]),
         "offer" => {
             offer_unknown_because(names(a(0)).as_deref(), &text(a(1))).map_or(Value::Null, s)
         }

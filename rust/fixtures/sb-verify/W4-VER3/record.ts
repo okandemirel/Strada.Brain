@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import {
+import { CLARIFICATION_REVIEW_SYSTEM_PROMPT,
   analyzeClarificationDraft, buildClarificationContinuationGate, buildClarificationReviewRequest,
   collectClarificationReviewEvidence, formatClarificationPrompt, parseClarificationReviewDecision,
   sanitizeClarificationReviewDecision, shouldRunClarificationReview,
@@ -26,7 +26,7 @@ import {
   draftClaimsCheckPassed, offerUnknownBecause, takeUnverifiedNotice, withToolsRoot, withUnverifiedNotice,
 } from "../../../../src/agents/autonomy/verifier-pipeline-unverifiable.js";
 import { decideInteractionBoundary } from "../../../../src/agents/autonomy/visibility-boundary.js";
-import {
+import { VISIBILITY_REVIEW_SYSTEM_PROMPT,
   buildVisibilityReviewGate, buildVisibilityReviewRequest, parseVisibilityReviewDecision, sanitizeVisibilityReviewDecision,
   shouldRunVisibilityReview,
 } from "../../../../src/agents/autonomy/visibility-review.js";
@@ -287,6 +287,7 @@ for (let i = 0; i < 600; i++) {
 const memos = [
   "The MainCollection fix is complete and verified. Next steps available: start on the Level Selector implementation or the Asset Inventory integration.",
   "Ready for whichever direction you prefer.", "Should I continue?", "Want me to start on the rest?",
+  "Start on the UI implementation", "Implementation or the store integration",
   "I still need to inspect Assets/Scripts/Gear.cs.", "We should check the console error first.", "Awaiting your decision before implementation.", "Choose between a tween and a coroutine.",
 ];
 for (let i = 0; i < 60; i++) {
@@ -471,6 +472,23 @@ for (let i = 0; i < 130; i++) {
     toolsRoot: unread ? null : pick([null, null, "root", "lease", "bare", "bare", "lease-nop"]),
   }));
   record.case(`pipeline-gap-${i}`, "pipeline", [tree, list], () => runList(tree, list));
+}
+
+record.case("constants", "constants", [], () => [CLARIFICATION_REVIEW_SYSTEM_PROMPT, VISIBILITY_REVIEW_SYSTEM_PROMPT]);
+
+// Runs that claim, or give up, with nothing done: the gates that count their asks.
+for (let i = 0; i < 40; i++) {
+  const said = chance(0.3) ? "Lütfen notes/lantern.txt dosyasını oluştur" : "Implement scoring and win conditions.";
+  const steps = chance(0.5) ? [] : [{ toolName: "file_read", success: true, summary: "Read it", timestamp: 1001 }];
+  const list = Array.from({ length: 4 + int(2) }, () => ({
+    prompt: said, taskDescription: said, steps,
+    draft: pick(["Implemented successfully.", "Done.", "I could not implement it: the file_edit failed. Stopping.", "Scoring works now.", "I could not complete the task."]),
+    verification: { ...verification(), pendingFiles: [], touchedFiles: [], hasCompilableChanges: false, lastVerificationAt: null, unityConsoleErrors: [], buildGateExhausted: false },
+    type: pick(["implementation", "code-generation", "debugging"]),
+    buildGate: null, conformanceGate: null, logs: [], chatId: `nothing-${i}`, startedAt: 1000,
+    buildTools: null, tools: toolSets[0]!, projectPath: "p", toolsRoot: null,
+  }));
+  record.case(`pipeline-nothing-${i}`, "pipeline", [[["file", "README.md", "# p\n"]], list], () => runList([["file", "README.md", "# p\n"]], list));
 }
 
 // The counts are per run, and the 513th run pushes the first one out.
