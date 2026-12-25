@@ -101,9 +101,7 @@ fn apply(db: &Db, path: &str, store: &mut Option<SqliteVaultStore>, op: &[Value]
         }
         "ftsText" => return done(Value::String(fts_text(js(&args[0])))),
         "tail" => {
-            return done(
-                unresolved_tail_name(&arg(0)).map_or(Value::Null, |t| t.as_str().into()),
-            );
+            return done(unresolved_tail_name(&arg(0)).map_or(Value::Null, |t| t.as_str().into()));
         }
         _ => {}
     }
@@ -122,7 +120,9 @@ fn apply(db: &Db, path: &str, store: &mut Option<SqliteVaultStore>, op: &[Value]
                     .map(|l| text(l).as_str().into())
                     .collect()
             });
-            outcome(store.list_files(langs.as_deref()), |f| values(&f, file_value))
+            outcome(store.list_files(langs.as_deref()), |f| {
+                values(&f, file_value)
+            })
         }
         "upsertChunk" => unit(store.upsert_chunk(&chunk(&args[0]))),
         "getChunk" => outcome(store.get_chunk(&arg(0)), |c| {
@@ -157,9 +157,7 @@ fn apply(db: &Db, path: &str, store: &mut Option<SqliteVaultStore>, op: &[Value]
         }
         "upsertFrontmatter" => unit(store.upsert_frontmatter(&arg(0), &arg(1), &arg(2))),
         "deleteFrontmatterByPath" => unit(store.delete_frontmatter_by_path(&arg(0))),
-        "listFrontmatterByPath" => {
-            outcome(store.list_frontmatter_by_path(&arg(0)), Value::Object)
-        }
+        "listFrontmatterByPath" => outcome(store.list_frontmatter_by_path(&arg(0)), Value::Object),
         "upsertTag" => unit(store.upsert_tag(&arg(0), &arg(1))),
         "deleteTagsByPath" => unit(store.delete_tags_by_path(&arg(0))),
         "listTagsByPath" => outcome(store.list_tags_by_path(&arg(0)), texts),
@@ -179,22 +177,16 @@ fn apply(db: &Db, path: &str, store: &mut Option<SqliteVaultStore>, op: &[Value]
         "getMeta" => outcome(store.get_meta(&arg(0)), |m| {
             m.as_deref().map_or(Value::Null, Value::from)
         }),
-        "upsertEmbedding" => unit(store.upsert_embedding(
-            &arg(0),
-            to_number(&args[1]),
-            to_number(&args[2]),
-            &arg(3),
-        )),
+        "upsertEmbedding" => {
+            unit(store.upsert_embedding(&arg(0), to_number(&args[1]), to_number(&args[2]), &arg(3)))
+        }
         "listHnswIdsForPath" => outcome(store.list_hnsw_ids_for_path(&arg(0)), |ids| {
             Value::Array(ids.into_iter().map(number).collect())
         }),
         "deleteFile" => unit(store.delete_file(&arg(0))),
         "runReindexTxn" => done(match store.run_reindex_txn(reindex_input(&args[0])) {
             Ok(()) => object([("ok", Value::Bool(true))]),
-            Err(error) => object([
-                ("ok", Value::Bool(false)),
-                ("error", error.as_str().into()),
-            ]),
+            Err(error) => object([("ok", Value::Bool(false)), ("error", error.as_str().into())]),
         }),
         other => panic!("unknown operation {other}"),
     }
@@ -241,7 +233,10 @@ fn dump(path: &str) -> Value {
                 "vault_frontmatter",
                 "vault_tags",
             ] {
-                if list(&schema).iter().any(|s| text(member(s, "name")) == table) {
+                if list(&schema)
+                    .iter()
+                    .any(|s| text(member(s, "name")) == table)
+                {
                     let sql = format!("SELECT * FROM {table} ORDER BY rowid");
                     tables.insert(table, rows(&sql)?);
                 }
@@ -273,8 +268,8 @@ fn run(case: &Case) -> Outcome {
 
 #[test]
 fn recorded_store_scenarios_replay() {
-    let fixture = std::env::var_os("SB_W4_RET3_STORE")
-        .map_or_else(|| fixture("store.json"), PathBuf::from);
+    let fixture =
+        std::env::var_os("SB_W4_RET3_STORE").map_or_else(|| fixture("store.json"), PathBuf::from);
     sb_replay::assert_replay(&fixture, run);
 }
 
@@ -330,7 +325,11 @@ fn a_database_is_read_and_written_by_both_ways() {
                     part.splice(0..0, [open("open"), open("migrate")]);
                 }
                 let got = if node {
-                    list(member(&node_ops(Path::new(&dir.path()), &path, &part), "results")).to_vec()
+                    list(member(
+                        &node_ops(Path::new(&dir.path()), &path, &part),
+                        "results",
+                    ))
+                    .to_vec()
                 } else {
                     run_ops(&path, &part)
                 };

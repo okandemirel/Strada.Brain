@@ -111,3 +111,14 @@ store 5, 41, 1234; world 3, 77, 500. The test reads another fixture through `SB_
 The fixtures were recorded on Linux. `tests/vault_watcher_test.rs` (real file system events),
 `tests/vault_replay_world.rs` (file and folder cases) and `tests/vault_path_policy_test.rs` are the
 ones whose behaviour can differ there (FSEvents, letter case, links in temporary paths).
+
+## Test counterparts
+
+`rust/fixtures/sb-retrieval/W4-RET3/ported-tests.txt` names one Rust test for each of the 203 cases
+of the listed files. Left: the two cases of `vault-registry.test.ts` that only exercise `query()`
+(another unit). The `vault-registry` case that also calls `hasFactory` keeps its rejection
+assertion, and `discovery.test.ts` calls `scan_indexable_files(..).files`.
+
+Test-only hooks (feature `test-hooks`): a fixed home folder for redaction, a fixed `realpath`
+answer, the watcher's poll variable, a refused watch, and the watcher's private dirty set, drain
+schedule and watched tree.

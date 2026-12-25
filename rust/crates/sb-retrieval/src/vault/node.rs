@@ -106,7 +106,26 @@ pub(crate) fn stat(file: &str) -> Result<fs::Metadata, VaultError> {
     fs::metadata(checked(file)?).map_err(fail(file, "stat"))
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static REALPATHS: std::cell::RefCell<std::collections::BTreeMap<String, String>> =
+        std::cell::RefCell::default();
+}
+
+/// Makes `realpath` of exactly `path` answer `answer` on this thread; `None` takes it back.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_realpath_answer(path: &str, answer: Option<&str>) {
+    REALPATHS.with_borrow_mut(|all| match answer {
+        Some(answer) => all.insert(path.to_owned(), answer.to_owned()),
+        None => all.remove(path),
+    });
+}
+
 pub(crate) fn realpath(file: &str) -> Result<String, VaultError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(answer) = REALPATHS.with_borrow(|all| all.get(file).cloned()) {
+        return Ok(answer);
+    }
     fs::canonicalize(checked(file)?)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(fail(file, "realpath"))

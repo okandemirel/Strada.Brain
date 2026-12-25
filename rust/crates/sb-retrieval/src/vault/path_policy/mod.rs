@@ -6,6 +6,8 @@ mod policy;
 mod redact;
 mod safe_fs;
 
+#[cfg(any(test, feature = "test-hooks"))]
+pub use super::node::set_realpath_answer;
 pub use policy::*;
 pub use redact::redact_paths_in_message;
 #[cfg(any(test, feature = "test-hooks"))]

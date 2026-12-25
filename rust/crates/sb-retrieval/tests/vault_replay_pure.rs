@@ -43,9 +43,11 @@ fn run(case: &Case) -> Outcome {
     let ok = Outcome::Ok;
     match case.op.as_str() {
         "xxhash" => ok(xxhash64_hex(text(at("s")).as_bytes()).as_str().into()),
-        "chunkId" => ok(chunk_id_for(&text(at("path")), to_number(at("offset")), js(at("body")))
-            .as_str()
-            .into()),
+        "chunkId" => ok(
+            chunk_id_for(&text(at("path")), to_number(at("offset")), js(at("body")))
+                .as_str()
+                .into(),
+        ),
         "glob" => match compile_path_glob(js(at("glob"))) {
             Ok(glob) => ok(Value::Array(
                 list(at("paths"))
@@ -124,16 +126,24 @@ fn run(case: &Case) -> Outcome {
             let files: Vec<_> = list(at("files")).iter().map(file).collect();
             let links: Vec<_> = list(at("wikilinks")).iter().map(wikilink).collect();
             let canvas = build_canvas(&symbols, &edges, &files, &links);
-            ok(Value::String(stringify(&canvas.to_value()).unwrap().as_str().into()))
+            ok(Value::String(
+                stringify(&canvas.to_value()).unwrap().as_str().into(),
+            ))
         }
         "env" => {
             let raw = at("raw").as_str().map(JsString::to_string_lossy);
-            ok(number(positive_int_or(raw.as_deref(), to_number(at("fallback")))))
+            ok(number(positive_int_or(
+                raw.as_deref(),
+                to_number(at("fallback")),
+            )))
         }
         "relPath" => {
             let p = text(at("p"));
             ok(object([
-                ("normal", policy::normalize_vault_rel_path(&p).as_str().into()),
+                (
+                    "normal",
+                    policy::normalize_vault_rel_path(&p).as_str().into(),
+                ),
                 ("ignored", Value::Bool(policy::is_ignored_vault_path(&p))),
                 (
                     "lang",
@@ -145,10 +155,16 @@ fn run(case: &Case) -> Outcome {
                     "potential",
                     Value::Bool(policy::is_potentially_indexable_vault_path(&p)),
                 ),
-                ("small", Value::Bool(policy::is_indexable_vault_path(&p, 10.0))),
+                (
+                    "small",
+                    Value::Bool(policy::is_indexable_vault_path(&p, 10.0)),
+                ),
                 (
                     "big",
-                    Value::Bool(policy::is_indexable_vault_path(&p, 2.0 * 1024.0 * 1024.0 + 1.0)),
+                    Value::Bool(policy::is_indexable_vault_path(
+                        &p,
+                        2.0 * 1024.0 * 1024.0 + 1.0,
+                    )),
                 ),
             ]))
         }
@@ -165,13 +181,20 @@ fn run(case: &Case) -> Outcome {
         ))),
         "redact" => {
             let real = at("real").as_str().map(JsString::to_string_lossy);
-            ok(policy::redact_paths_in_message(&text(at("msg")), &text(at("root")), real.as_deref())
-                .as_str()
-                .into())
+            ok(policy::redact_paths_in_message(
+                &text(at("msg")),
+                &text(at("root")),
+                real.as_deref(),
+            )
+            .as_str()
+            .into())
         }
         "unreadable" => {
             let unreadable: Vec<String> = list(at("unreadable")).iter().map(text).collect();
-            ok(Value::Bool(is_under_unreadable(&text(at("p")), &unreadable)))
+            ok(Value::Bool(is_under_unreadable(
+                &text(at("p")),
+                &unreadable,
+            )))
         }
         other => panic!("unknown op {other}"),
     }

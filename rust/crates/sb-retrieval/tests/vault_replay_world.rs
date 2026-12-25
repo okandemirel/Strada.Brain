@@ -24,7 +24,6 @@ use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, parse, stringify};
 use sb_replay::{Case, Outcome, TempDir, number, object, to_number};
-use sb_rt::{Task, set_timeout, sleep, start};
 use sb_retrieval::vault::discovery::{discover_unity_roots, scan_indexable_files};
 use sb_retrieval::vault::embedding_adapter::{
     ChunkToEmbed, EmbeddingAdapter, EmbeddingProvider, VectorHit, VectorStore,
@@ -38,6 +37,7 @@ use sb_retrieval::vault::watcher::{
     WatchOptions, set_poll_variable,
 };
 use sb_retrieval::vault::write_hook::{ReindexingVault, WriteHook};
+use sb_rt::{Task, set_timeout, sleep, start};
 use vault_values::*;
 
 // -- the folders --------------------------------------------------------------------------------
@@ -60,7 +60,7 @@ fn build(top: &str, entries: &Value) -> String {
                     "f" => text(&entry[2]).into_bytes(),
                     "x" => {
                         let hex = text(&entry[2]);
-                        (0..hex.len() / 2)
+                        (0..sb_js::len16(&hex) / 2)
                             .map(|i| u8::from_str_radix(hex.get(i * 2..i * 2 + 2).unwrap(), 16))
                             .collect::<Result<_, _>>()
                             .unwrap()
@@ -156,10 +156,7 @@ fn logs() -> Value {
             object([
                 ("level", e.level.name().into()),
                 ("message", Value::String(e.message.clone())),
-                (
-                    "meta",
-                    e.meta.clone().map_or(Value::Null, Value::Object),
-                ),
+                ("meta", e.meta.clone().map_or(Value::Null, Value::Object)),
             ])
         })
         .collect();
@@ -226,9 +223,7 @@ async fn files_case(op: String, input: Value, top: String) -> Value {
                     .await
                     .map(|p| p.as_str().into()),
             );
-            let ancestor = done(Value::Bool(
-                policy::has_symlink_ancestor(&v, &joined).await,
-            ));
+            let ancestor = done(Value::Bool(policy::has_symlink_ancestor(&v, &joined).await));
             let binary = settled(
                 policy::is_likely_binary_file(&joined)
                     .await
@@ -249,9 +244,7 @@ async fn files_case(op: String, input: Value, top: String) -> Value {
                         ("ok", Value::Bool(true)),
                         ("realPath", real.as_str().into()),
                     ]),
-                    Err(error) => {
-                        object([("ok", Value::Bool(false)), ("error", error.into())])
-                    }
+                    Err(error) => object([("ok", Value::Bool(false)), ("error", error.into())]),
                 })
             } else {
                 let allowed: Vec<String> = list(member(&input, "allowed"))
@@ -780,7 +773,10 @@ async fn registry_case(input: Value, top: String) -> Value {
             "name" => Ok(registry
                 .name(&text(a))
                 .map_or(Value::Null, |n| n.as_str().into())),
-            "resolve" => Ok(which(&numbers, registry.resolve_requested(&text(a)).as_ref())),
+            "resolve" => Ok(which(
+                &numbers,
+                registry.resolve_requested(&text(a)).as_ref(),
+            )),
             "ids" => Ok(Value::Array(
                 registry
                     .registered_ids()
@@ -810,7 +806,10 @@ async fn registry_case(input: Value, top: String) -> Value {
                 let n = offs.len() as f64;
                 let (heard, numbers) = (events.clone(), numbers.clone());
                 offs.push(registry.on_register(Rc::new(move |v| {
-                    event(&heard, ["heard".into(), number(n), which(&numbers, Some(&v))]);
+                    event(
+                        &heard,
+                        ["heard".into(), number(n), which(&numbers, Some(&v))],
+                    );
                     Ok(())
                 })));
                 Ok(Value::Null)

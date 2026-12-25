@@ -6,7 +6,10 @@ use sb_js::number::parse_int;
 /// not positive. A fraction is cut off (`"3.7"` is 3).
 pub fn parse_positive_int_env(name: &str, default: f64) -> f64 {
     let raw = std::env::var_os(name);
-    positive_int_or(raw.as_deref().map(|v| v.to_string_lossy()).as_deref(), default)
+    positive_int_or(
+        raw.as_deref().map(|v| v.to_string_lossy()).as_deref(),
+        default,
+    )
 }
 
 /// The same for the variable's value, `None` when it is unset.
