@@ -1,0 +1,27 @@
+[package]
+name = "sb-net"
+description = "The outbound client, the environment's proxy and media downloads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The switches the crate's own tests use. No product build enables it.
+test-hooks = []
+
+[dependencies]
+sb-contracts.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-rt.workspace = true
+sb-security.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-net = { path = ".", features = ["test-hooks"] }
+sb-replay.workspace = true
+
+[lints]
+workspace = true

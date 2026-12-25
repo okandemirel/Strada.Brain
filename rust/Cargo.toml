@@ -19,6 +19,7 @@ sb-values = { path = "crates/sb-values" }
 sb-contracts = { path = "crates/sb-contracts" }
 sb-config = { path = "crates/sb-config" }
 sb-door = { path = "crates/sb-door" }
+sb-security = { path = "crates/sb-security" }
 
 flate2 = "1"
 getrandom = "0.3"
