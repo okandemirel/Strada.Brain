@@ -347,6 +347,23 @@ fn blocks_directories_with_too_many_files() {
     });
 }
 
+/// Not in the original: a name is read as U+FFFD for each bad byte, and the folder of that name
+/// is then not there. The answer is Node's.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_folder_whose_name_is_not_utf_8_is_a_directory_not_found() {
+    use std::os::unix::ffi::OsStrExt;
+    in_project(|p| async move {
+        let name = std::ffi::OsStr::from_bytes(b"\xff.d");
+        let odd = std::path::Path::new(&p).join("d").join(name);
+        fs::create_dir_all(&odd).unwrap();
+
+        let result = delete_dir(&p, "d").await;
+        assert_eq!(content(&result), "Error: directory not found");
+        assert!(odd.exists());
+    });
+}
+
 // ── force skips the GUID check only on request ─────────────────────────────────
 
 const LOCKED_GUID: &str = "89abcdef89abcdef89abcdef89abcdef";

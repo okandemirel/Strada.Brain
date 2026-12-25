@@ -430,14 +430,14 @@ fn count_files(
     stop_at: usize,
     count: usize,
     walk: Rc<std::cell::RefCell<Walk>>,
-) -> Pin<Box<dyn Future<Output = Result<usize, ()>>>> {
+) -> Pin<Box<dyn Future<Output = Result<usize, FsError>>>> {
     Box::pin(async move {
         // Symlink cycle guard
         if !walk.borrow_mut().visited.insert(js::resolve(&[&dir])) {
             return Ok(count);
         }
 
-        let entries = ready(fsx::read_dir(&dir)).await.map_err(|_| ())?;
+        let entries = ready(fsx::read_dir(&dir)).await?;
         let mut total = count;
         for entry in entries {
             if total >= stop_at {
@@ -539,8 +539,9 @@ impl IToolBase for FileDeleteDirectoryTool {
         };
         let walk = Rc::default();
         let counted = start(count_files(full.to_owned(), limit + 1, 0, Rc::clone(&walk))).await;
-        let Ok(file_count) = counted else {
-            return failed("");
+        let file_count = match counted {
+            Ok(file_count) => file_count,
+            Err(error) => return failed(&error.code),
         };
         if file_count > limit {
             return Ok(fail(

@@ -382,6 +382,19 @@ named("docx cut short", "c.docx", good.slice(0, 80));
 named("odt of a bad block", "d.odt", zip([["content.xml", "<text:p>zzzzzzzzzzzzzzzz</text:p>"]]).replace(/^(.{82}).{8}/, "$1ffffffff"));
 named("docx that is none", "e.docx", hex("plain"));
 
+// ── parts and patterns that name nothing ──
+const rel = (id: string, target: string) => `<Relationship Id="${id}" Type="http://x/slide" Target="${target}"/>`;
+const deck = (targets: string[]) => zip([
+  ["ppt/slides/slide1.xml", "<a:t>one</a:t>"],
+  ["ppt/slides/slide2.xml", "<a:t>two</a:t>"],
+  ["ppt/_rels/presentation.xml.rels", targets.map((t, i) => rel(`r${i}`, t)).join("")],
+  ["ppt/presentation.xml", targets.map((_, i) => `<p:sldId r:id="r${i}"/>`).join("")],
+]);
+doc("pptx of targets that are only a slash", "d.pptx", deck(["/", "/"]));
+doc("pptx of a slash before a slide", "d.pptx", deck(["/", "slides/slide2.xml", "/ppt/slides/slide1.xml"]));
+add("a class glob cannot compile", "glob_search", { pattern: "[[:upper:]]*]]#" }, world);
+add("a class glob cannot compile", "grep_search", { pattern: "a", file_pattern: "[[:upper:]]*]]#" }, world);
+
 /** What only a disk that tells `a` from `A` answers. */
 export const linuxCases: [string, Scenario][] = [
   ["file_read: miss case", { tool: "file_read", files: project, input: { path: "assets/data/NOTES.txt" } }],

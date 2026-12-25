@@ -15,7 +15,7 @@ use sb_js::json::{Object, Value};
 use sb_js::jsre::RegExp;
 use sb_js::number::{number_to_string, round};
 use sb_js::{JsError, JsString, locale_compare, path, to_lower_case};
-use sb_retrieval::rag::file_pattern::{escapes_glob_root, glob_pattern_problem};
+use sb_retrieval::rag::file_pattern::{FilePatternError, escapes_glob_root, glob_pattern_problem};
 use sb_rt::start;
 use sb_security::security::path_guard::ValidatePathOptions;
 
@@ -91,6 +91,14 @@ fn name_some(files: &[String]) -> String {
     }
 }
 
+/// What `globPatternProblem` throws, under its own name.
+fn pattern_error(error: FilePatternError) -> AppError {
+    match error {
+        FilePatternError::Js(error) => js::js_error(error),
+        FilePatternError::Refused(message) => AppError::new(message),
+    }
+}
+
 /// Glob-based file search.
 pub struct GlobSearchTool;
 
@@ -127,8 +135,8 @@ impl IToolBase for GlobSearchTool {
             ));
         }
         // glob matches it with backtracking RegExps on this thread.
-        let problem = glob_pattern_problem(shown.units(), Some("pattern"))
-            .map_err(|e| AppError::new(e.to_string()))?;
+        let problem =
+            glob_pattern_problem(shown.units(), Some("pattern")).map_err(pattern_error)?;
         if let Some(problem) = problem {
             return Ok(fail(format!("Error: {problem}").as_str()));
         }
@@ -406,8 +414,7 @@ impl IToolBase for GrepSearchTool {
             ));
         }
         // glob matches it with backtracking RegExps on this thread.
-        let issue = glob_pattern_problem(file_pattern.units(), None)
-            .map_err(|e| AppError::new(e.to_string()))?;
+        let issue = glob_pattern_problem(file_pattern.units(), None).map_err(pattern_error)?;
         if let Some(issue) = issue {
             return Ok(fail(format!("Error: {issue}").as_str()));
         }

@@ -189,6 +189,9 @@ pub async fn vault_file_read(read: VaultRead) -> Result<Option<ToolExecutionResu
         symbol,
     } = read;
 
+    // An empty name asks for no symbol.
+    let symbol = symbol.filter(|name| !name.is_empty());
+
     let files = vault.list_files()?;
     let Some(indexed) = files.into_iter().find(|f| f.path == vault_rel_path) else {
         return Ok(None);

@@ -357,7 +357,25 @@ returns error for non-existent directory	search_test::returns_error_for_non_exis
 uses forward slashes for a Windows match	search_test::uses_forward_slashes_for_a_windows_match
 leaves a POSIX match alone, backslash in a file name included	search_test::leaves_a_posix_match_alone_backslash_in_a_file_name_included
 
+# tests/vault/file-read-vault-first.test.ts (over a stand-in for the project vault)
+serves a repeat range read from the vault (content marked as vault-cached, hit counter incremented)	file_read_vault_first_test::serves_a_repeat_range_read_from_the_vault
+full-file reads are served from the vault when indexed and fresh	file_read_vault_first_test::full_file_reads_are_served_from_the_vault_when_indexed_and_fresh
+detects stale vault entries when mtime/size drift and falls back to disk	file_read_vault_first_test::detects_stale_vault_entries_when_mtime_size_drift_and_falls_back_to_disk
+reads outside any registered vault go straight to disk (miss counter bumps; no hit, no stale)	file_read_vault_first_test::reads_outside_any_registered_vault_go_straight_to_disk
+range reads beyond file length are served from vault readFile (no silent truncation)	file_read_vault_first_test::range_reads_beyond_file_length_are_served_from_vault_read_file
+reads without a vaultRegistry on ctx never touch counters	file_read_vault_first_test::reads_without_a_vault_registry_never_touch_counters
+
+# tests/vault/vault-hit-miss-telemetry.test.ts (over a stand-in for the project vault)
+resetVaultFileReadStats zeros every field	left: [W6-09a], exercises only left-out code
+counts hits once per successful vault-first read	file_read_vault_first_test::counts_hits_once_per_successful_vault_first_read
+counts a hit when vaultFileRead answers directly, as the interceptor calls it	file_read_vault_first_test::counts_a_hit_when_vault_file_read_answers_directly
+counts misses once per disk-fallback range read when a registry is attached	file_read_vault_first_test::counts_misses_once_per_disk_fallback_range_read_when_a_registry_is_attached
+counts stale reads once per mtime/size drift detection	file_read_vault_first_test::counts_stale_reads_once_per_mtime_size_drift_detection
+leaks nothing between runs after reset — counters start fresh each cycle	file_read_vault_first_test::leaks_nothing_between_runs
+
 # Not in the original
+an empty symbol asks the vault for none	file_read_vault_first_test::an_empty_symbol_asks_the_vault_for_none
+a folder with a name that is not UTF-8 is a directory not found	file_manage_test::a_folder_whose_name_is_not_utf_8_is_a_directory_not_found
 the same matcher works before and after a timeout	search_regex_timeout_test::a_worker_line_matcher_works_before_and_after_a_timeout
 the same grep_search tool works on a later call after a timeout	search_regex_timeout_test::a_grep_search_tool_works_on_a_later_call_after_a_timeout
 

@@ -121,7 +121,8 @@ fn parts_in_document_order(buffer: &[u8], spec: &PackageSpec) -> Result<Vec<Part
             let Some(rel_id) = capture(r#"\br:id="([^"]+)""#, tag)? else {
                 continue;
             };
-            if let Some(part) = target_by_id.get(&rel_id) {
+            // A target of "/" leaves no name, and no part.
+            if let Some(part) = target_by_id.get(&rel_id).filter(|part| !part.is_empty()) {
                 ordered.push(Part {
                     part: part.clone(),
                     name: capture(r#"\bname="([^"]+)""#, tag)?,

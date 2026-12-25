@@ -11,15 +11,15 @@
 | code-quality.ts | 133 | code_quality.rs | 166 |
 | code-search.ts | 131 | code_search.rs | 189 |
 | code-search-paths.ts | 46 | code_search_paths.rs | 112 |
-| search.ts | 429 | search.rs | 507 |
+| search.ts | 429 | search.rs | 532 |
 | regex-line-matcher.ts | 158 | regex_line_matcher.rs | 175 |
 | nearby-names.ts | 84 | nearby_names.rs | 96 |
-| document-text.ts | 355 | document_text.rs | 466 |
+| document-text.ts | 355 | document_text.rs | 467 |
 | docx-text.ts | 132 | docx_text.rs | 199 |
-| file-read.ts | 468 | file_read.rs | 541 |
+| file-read.ts | 468 | file_read.rs | 544 |
 | file-write.ts | 193 | file_write.rs | 249 |
-| file-edit.ts | 216 | file_edit.rs | 350 |
-| file-manage.ts | 466 | file_manage.rs | 577 |
+| file-edit.ts | 216 | file_edit.rs | 366 |
+| file-manage.ts | 466 | file_manage.rs | 578 |
 | git-internals-guard.ts | 51 | git_internals_guard.rs | 54 |
 | rag-index.ts | 176 | rag_index.rs | 201 |
 | memory-search.ts | 123 | memory_search.rs | 193 |
@@ -35,7 +35,8 @@ error texts), `error.rs`.
   themselves and their tests gives a README and two `import type` lines (`security/dm-policy.ts`
   and its test).
 - [W6-09a] `resetVaultFileReadStats` (`file-read.ts` 43-48). Proof:
-  `grep -rnw resetVaultFileReadStats src scripts` gives the definition only.
+  `grep -rnw resetVaultFileReadStats src scripts` gives the definition only. The two
+  `tests/vault` files that call it are ported by what the counters rose by.
 - `openFileInsideRoot` and `writeFileInsideRoot` are in `sb-security`.
 
 ## Changes outside the crate
@@ -51,6 +52,24 @@ error texts), `error.rs`.
 
 - `ConfirmationRequest.details` is text. `ask_user` given an array as `context` hands the channel
   the array's printed form, where the original hands it the array.
+- `SearchOptions.kinds` and `BaseRetrievalOptions.types` hold text. A `kind` of `code_search`, or a
+  `type` of `memory_search`, that is not text is passed on as a name nothing has, where the
+  original passes the value itself. Both only look for it among names, so neither finds any.
+- `grep_search`'s two-second deadline bounds another regex engine. A pattern that runs past it in
+  Node can finish inside it here, and the answer is then the match result, not the timeout text.
+
+## Proof
+
+- `fixtures/sb-tools/W6-TOOL1/scenarios.json` (and `.linux.json`, for a disk that tells `a` from
+  `A`): recorded calls of every tool with the text it answered, what it asked of its
+  collaborators, in order, and the project tree afterwards; names, descriptions and schemas.
+  `heldout.json`: seeded random calls drawn after the port was written.
+- Recorded with Node 26.15.0, `glob` pinned to one thread (its order is the order threads finish
+  in).
+- `ported-tests.txt`: every case of the unit's test files by name.
+- The independent check replayed about 22,000 further calls of its own, not committed, and its
+  four repairs have cases or tests.
+- Not run: Windows paths and macOS case-insensitive names.
 
 ## Await points
 
