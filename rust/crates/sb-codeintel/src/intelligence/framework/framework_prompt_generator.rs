@@ -10,8 +10,7 @@ use sb_js::jsre::RegExp;
 use sb_js::number::{number_to_string, round, to_number};
 use sb_js::{JsError, JsString, locale_compare, sort_by};
 
-use super::framework_drift::{concat, join};
-use super::framework_extractor_csharp::shown;
+use super::framework_drift::{concat, join, or_text};
 use super::framework_store::{FrameworkKnowledgeStore, StoreError};
 use super::framework_types::{FrameworkApiSnapshot, FrameworkSourceBinding};
 
@@ -135,11 +134,11 @@ impl FrameworkPromptGenerator {
             sections.push(core_section(&core, density)?);
         }
         if let Some(modules) = self.snapshot_for("modules")? {
-            sections.push(modules_section(&modules, density));
+            sections.push(modules_section(&modules, density)?);
         }
         let mcp = self.snapshot_for("mcp")?;
         if let Some(mcp) = &mcp {
-            sections.push(mcp_section(mcp, density));
+            sections.push(mcp_section(mcp, density)?);
         }
         if let Some(mcp) = &mcp
             && let Some(directive) = generator_preference(mcp)?
@@ -169,14 +168,17 @@ fn js(text: &str) -> JsString {
     text.into()
 }
 
-fn header(lines: &mut Lines, title: &str, snapshot: &FrameworkApiSnapshot) {
-    lines.text(format!(
-        "## {title} ({} — v{}, {} files)",
-        describe_source(snapshot),
-        shown(&snapshot.version, "unknown"),
-        number_to_string(snapshot.file_count)
-    ));
+fn header(lines: &mut Lines, title: &str, snapshot: &FrameworkApiSnapshot) -> Result<(), JsError> {
+    lines.parts(&[
+        &js(&format!("## {title} ({} — v", describe_source(snapshot))),
+        &or_text(&snapshot.version, "unknown")?,
+        &js(&format!(
+            ", {} files)",
+            number_to_string(snapshot.file_count)
+        )),
+    ]);
     lines.text("");
+    Ok(())
 }
 
 fn namespaces(lines: &mut Lines, snapshot: &FrameworkApiSnapshot, density: f64) {
@@ -199,7 +201,7 @@ fn namespaces(lines: &mut Lines, snapshot: &FrameworkApiSnapshot, density: f64) 
 
 fn core_section(snapshot: &FrameworkApiSnapshot, density: f64) -> Result<JsString, JsError> {
     let mut lines = Lines::default();
-    header(&mut lines, "Strada.Core Framework Knowledge", snapshot);
+    header(&mut lines, "Strada.Core Framework Knowledge", snapshot)?;
     namespaces(&mut lines, snapshot, density);
 
     let abstracts: Vec<_> = snapshot.classes.iter().filter(|c| c.is_abstract).collect();
@@ -313,9 +315,9 @@ fn core_section(snapshot: &FrameworkApiSnapshot, density: f64) -> Result<JsStrin
     Ok(join(&lines.0, "\n"))
 }
 
-fn modules_section(snapshot: &FrameworkApiSnapshot, density: f64) -> JsString {
+fn modules_section(snapshot: &FrameworkApiSnapshot, density: f64) -> Result<JsString, JsError> {
     let mut lines = Lines::default();
-    header(&mut lines, "Strada.Modules Knowledge", snapshot);
+    header(&mut lines, "Strada.Modules Knowledge", snapshot)?;
     namespaces(&mut lines, snapshot, density);
 
     if !snapshot.classes.is_empty() {
@@ -348,12 +350,12 @@ fn modules_section(snapshot: &FrameworkApiSnapshot, density: f64) -> JsString {
         }
         lines.text("");
     }
-    join(&lines.0, "\n")
+    Ok(join(&lines.0, "\n"))
 }
 
-fn mcp_section(snapshot: &FrameworkApiSnapshot, density: f64) -> JsString {
+fn mcp_section(snapshot: &FrameworkApiSnapshot, density: f64) -> Result<JsString, JsError> {
     let mut lines = Lines::default();
-    header(&mut lines, "Strada.MCP Knowledge", snapshot);
+    header(&mut lines, "Strada.MCP Knowledge", snapshot)?;
 
     if !snapshot.tools.is_empty() {
         // Names only: the schemas are in the request.
@@ -402,7 +404,7 @@ fn mcp_section(snapshot: &FrameworkApiSnapshot, density: f64) -> JsString {
         }
         lines.text("");
     }
-    join(&lines.0, "\n")
+    Ok(join(&lines.0, "\n"))
 }
 
 /// How a section may describe its source: "live" means a local one.

@@ -73,7 +73,7 @@ pub fn score_drift(errors: usize, warnings: usize, infos: usize) -> f64 {
 }
 
 /// `${value ?? fallback}`.
-fn or_text(value: &Value, fallback: &str) -> Result<JsString, JsError> {
+pub(crate) fn or_text(value: &Value, fallback: &str) -> Result<JsString, JsError> {
     Ok(match value {
         Value::Null | Value::Undefined => fallback.into(),
         Value::String(s) => s.clone(),

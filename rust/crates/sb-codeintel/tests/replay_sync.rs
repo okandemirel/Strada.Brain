@@ -136,8 +136,10 @@ fn the_sync_command_replays() {
     let _git = fake_git();
     set_env("LOG_LEVEL", Some("error"));
     let logs = TempDir::new().unwrap();
-    let fixture = fixtures().join("sync.json");
+    let files = ["sync.json", "check_sync.json"].map(|f| fixtures().join(f));
     // The command opens its log file in the working directory.
     std::env::set_current_dir(logs.path()).unwrap();
-    assert_replay(&fixture, |case| Outcome::ok(run_world(&case.input)));
+    for file in files {
+        assert_replay(&file, |case| Outcome::ok(run_world(&case.input)));
+    }
 }

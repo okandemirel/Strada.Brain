@@ -28,7 +28,7 @@ const all = { ...core("core"), ...modules("modules"), ...mcp("mcp") };
 const PATHS = { core: "$T/core", modules: "$T/modules", mcp: "$T/mcp" };
 const NONE = { core: null, modules: null, mcp: null };
 
-type World = { name: string; files: Record<string, string>; deps: Record<string, string | null>; config?: Record<string, unknown>; steps: unknown[][] };
+type World = { name: string; files: Record<string, string>; deps: Record<string, string | null>; config?: Record<string, unknown>; noGit?: boolean; steps: unknown[][] };
 const DAY = 86_400_000;
 const worlds: World[] = [
   { name: "boot twice, edit, boot", files: all, deps: PATHS, steps: [["boot"], ["dump"], ["boot"], ["write", "core/Runtime/B.cs", cls("Beta")], ["boot"], ["write", "core/Runtime/A.cs", cls("Alpha", "JobSystemBase")], ["remove", "core/Runtime/B.cs"], ["boot"], ["dump"]] },
@@ -56,6 +56,8 @@ async function world(w: World): Promise<unknown[]> {
   write(real, w.files);
   mkdirSync(join(real, "project"));
   process.env.FAKE_GIT_REPOS = join(real, "repos");
+  const path = process.env.PATH;
+  if (w.noGit) process.env.PATH = join(real, "nothing");
   const mask = (v: unknown): unknown =>
     typeof v === "string" ? v.replaceAll(real, "$T").replaceAll(root, "$T").replace(/\.clone-\d+-\d+/g, ".clone-N").replace(/"(extractedAt)":1[5-9]\d{11}/g, '"$1":"$$NOW"').replace(/fingerprint [0-9a-f]{12}/g, "fingerprint F")
       : typeof v === "number" ? (v > 1.5e12 ? "$NOW" : v)
@@ -117,12 +119,13 @@ async function world(w: World): Promise<unknown[]> {
   }
   await pipeline.stop();
   store.close();
+  process.env.PATH = path;
   rmSync(root, { recursive: true, force: true });
   return seen;
 }
 
-for (const w of worlds) {
-  await record.caseAsync(w.name, "world", { files: w.files, deps: w.deps, config: w.config ?? {}, steps: w.steps }, () => world(w));
+for (const w of (globalThis as any).checkWorlds ?? worlds) {
+  await record.caseAsync(w.name, "world", { files: w.files, deps: w.deps, config: w.config ?? {}, ...(w.noGit ? { noGit: true } : {}), steps: w.steps }, () => world(w));
 }
 record.case("watch ignores", "ignored", ["/a/node_modules/x", "/a/.git", ".git/x", "a\\bin\\b", "/a/bin.cs", "/a/Binding/x", "/a/obj", "obj", "/a/objects", "", "/node_modules"], () =>
   ["/a/node_modules/x", "/a/.git", ".git/x", "a\\bin\\b", "/a/bin.cs", "/a/Binding/x", "/a/obj", "obj", "/a/objects", "", "/node_modules"].map(isFrameworkWatchIgnored));

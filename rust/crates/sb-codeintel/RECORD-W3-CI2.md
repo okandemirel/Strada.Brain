@@ -12,9 +12,9 @@
 | Port, src/intelligence | lines |
 | --- | ---: |
 | framework/ drift, extractor*, package_configs, types, mod | 1345 |
-| framework/ prompt_generator, schema_provider, sync_pipeline | 1322 |
-| framework/ files, process, text (helpers) | 212 |
-| framework/framework_store/ (schema.sql and the migration SQL included) | 1370 |
+| framework/ prompt_generator, schema_provider, sync_pipeline | 1325 |
+| framework/ files, process, text (helpers) | 232 |
+| framework/framework_store/ (schema.sql and the migration SQL included) | 1371 |
 | analyzer/ | 936 |
 | strada_api_sync.rs, strada_drift_validator.rs | 587 |
 
@@ -41,9 +41,18 @@ The database schema is unchanged.
   the pipeline must pass one that watches as chokidar does.
 - `strada-api-sync`'s `process.exitCode = 1` is the `true` that `run_sync_command` returns, and
   `console` is passed in.
-- A stored snapshot JSON holding another type than a field's reads as the empty value of the field.
+- A stored snapshot JSON holding another type than a field's reads as the empty value of the
+  field. Fingerprints then differ (for `namespaces`, `classes`, `interfaces`, `enums`, `tools`,
+  `baseClasses`, a numeric `packageName`), the prompt text differs for `namespaces` that are not a
+  list of texts and for numeric class names, and where the original throws (null or numeric
+  classes, interfaces without `methods`, enums without `values`) the port answers. Only a row
+  that something else wrote holds such JSON.
+- A `file_count` column that is not a number reads as 0.
 - The analysis types of `sb-contracts` hold text: an asmdef `name`, `rootNamespace` or reference
-  that is not a string is converted as a template literal converts it.
+  that is not a string is converted as a template literal converts it, so a `rootNamespace` of
+  `[]` prints no `Namespace:` line where the original prints an empty one. A lone surrogate in an
+  analyzed name becomes U+FFFD (found by reading, not run).
+- A git HEAD cut in the middle of a surrogate pair prints U+FFFD in the line that skips a sync.
 - The stack limit of `${value}` on nested arrays is a fixed depth of 1000.
 - A file system error carries Node's message; its constructor name is not Node's `Error`, and
   nothing prints it.
@@ -55,6 +64,10 @@ Fixtures recorded from the original with Node 26.15.0, under `fixtures/sb-codein
 fingerprints, prompt, schema provider), `upgrade.json` (older databases), `pipeline.json`,
 `analyzer.json`, `sync.json`. git is a fake on PATH. These files have no symbol ids; the goldens
 are the reports and the content fingerprints.
+
+`check_world.json`, `check_pipeline.json`, `check_sync.json` and `check_analyzer.json` hold
+hand-written worlds of the independent check. Each comes from the `.ts` of its name, which hands
+its worlds to the recorder without the prefix.
 
 Held-out inputs, generated after the port was written (`SB_SEED` 9001, 31337, 555, 4242 for
 `drift`, `world` and `analyzer`), replay equal.

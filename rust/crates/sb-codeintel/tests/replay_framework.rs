@@ -5,9 +5,9 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+mod world;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use common::{b, j, s};
@@ -25,29 +25,7 @@ use sb_js::json::{self, Object, Value};
 use sb_log::create_logger;
 use sb_replay::{Outcome, TempDir, assert_replay, object};
 use sb_sqlite::Db;
-
-fn fixtures() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-codeintel/W3-CI2")
-}
-
-fn text(v: &Value) -> String {
-    v.as_str().unwrap().to_string_lossy()
-}
-
-fn optional(v: &Value) -> Option<String> {
-    v.as_str().map(|t| t.to_string_lossy())
-}
-
-fn array(v: &Value) -> &[Value] {
-    match v {
-        Value::Array(items) => items,
-        _ => panic!("not an array: {v:?}"),
-    }
-}
-
-fn list(items: impl IntoIterator<Item = Value>) -> Value {
-    Value::Array(items.into_iter().collect())
-}
+use world::*;
 
 fn number(n: f64) -> Value {
     Value::from(n)
@@ -133,6 +111,8 @@ impl World {
 
     fn mask(&self, v: &Value) -> Value {
         match v {
+            // A text that is not Unicode holds no path and no stamp.
+            Value::String(t) if t.to_utf8().is_none() => v.clone(),
             Value::String(t) => {
                 let t = t
                     .to_string_lossy()
@@ -294,6 +274,25 @@ impl World {
                     .delete_source(&text(&arg(0)), &self.at(&text(&arg(1))))
                     .map_err(|e| fail(&e))? as f64,
             ),
+            "sql" => {
+                let path = format!("{}/db/knowledge.db", self.root);
+                let c = sb_sqlite::open_existing_database(&path, false).unwrap();
+                sb_sqlite::run(&c, &text(&arg(0)), array(&arg(1))).unwrap();
+                Value::Null
+            }
+            "close" => {
+                store.close().map_err(|e| fail(&e))?;
+                Value::Null
+            }
+            "open" => {
+                let path = self.at(&text(&arg(0)));
+                let other = FrameworkKnowledgeStore::new(Db::spawn().unwrap(), &path)
+                    .map_err(|e| fail(&e))?;
+                let made = other.initialize();
+                other.close().unwrap();
+                made.map_err(|e| fail(&e))?;
+                Value::Null
+            }
             "dump" => self.dump(),
             "prompt" => {
                 let max = (arg(0) != Value::Null).then(|| sb_replay::to_number(&arg(0)));
@@ -351,21 +350,10 @@ fn mask_stamps(text: &str) -> String {
     }
 }
 
-fn world(input: &Value) -> Value {
+fn run_world(input: &Value) -> Value {
     let dir = TempDir::new().unwrap();
     let root = dir.path();
-    let Some(Value::Object(files)) = input.get("files") else {
-        panic!("no files");
-    };
-    for (path, content) in files.iter() {
-        let full = PathBuf::from(dir.join(&path.to_string_lossy()));
-        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
-        let content = text(content);
-        match content.strip_prefix("->") {
-            Some(target) => std::os::unix::fs::symlink(target, &full).unwrap(),
-            None => std::fs::write(&full, content).unwrap(),
-        }
-    }
+    write_tree(&root, input.get("files").unwrap());
     let steps = array(input.get("steps").unwrap()).to_vec();
     let real = std::fs::canonicalize(&root)
         .unwrap()
@@ -417,7 +405,9 @@ fn the_framework_replays() {
     assert_replay(&fixtures().join("drift.json"), |case| {
         drift_case(&case.op, &case.input)
     });
-    assert_replay(&fixtures().join("world.json"), |case| {
-        Outcome::ok(world(&case.input))
-    });
+    for file in ["world.json", "check_world.json"] {
+        assert_replay(&fixtures().join(file), |case| {
+            Outcome::ok(run_world(&case.input))
+        });
+    }
 }

@@ -6,9 +6,9 @@ if (process.env.UV_THREADPOOL_SIZE !== "1") {
   const again = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, UV_THREADPOOL_SIZE: "1" } });
   process.exit(again.status ?? 1);
 }
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, join } from "node:path";
 import Database from "better-sqlite3";
 import { createExtractor } from "../../../../src/intelligence/framework/framework-extractor-factory.js";
 import { FrameworkKnowledgeStore, computeSnapshotFingerprint } from "../../../../src/intelligence/framework/framework-knowledge-store.js";
@@ -17,6 +17,7 @@ import { FrameworkPromptGenerator } from "../../../../src/intelligence/framework
 import { FrameworkSchemaProvider } from "../../../../src/intelligence/framework/framework-schema-provider.js";
 import { createLogger } from "../../../../src/utils/logger.js";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { put } from "./fake.js";
 import { worlds } from "./trees.js";
 
 const record = recorder("sb-codeintel/W3-CI2/world");
@@ -44,10 +45,7 @@ async function world(files: Record<string, string>, steps: unknown[][]): Promise
   const real = realpathSync(root);
   const at = (p: string) => p.replaceAll("$T", root);
   for (const [path, content] of Object.entries(files)) {
-    const full = join(root, path);
-    mkdirSync(dirname(full), { recursive: true });
-    if (content.startsWith("->")) symlinkSync(content.slice(2), full);
-    else writeFileSync(full, content);
+    put(join(root, path), content);
   }
   const mask = (v: unknown): unknown =>
     typeof v === "string" ? v.replaceAll(real, "$T").replaceAll(root, "$T").replace(/"extractedAt":1[5-9]\d{11}/g, '"extractedAt":"$NOW"')
@@ -72,7 +70,7 @@ async function world(files: Record<string, string>, steps: unknown[][]): Promise
             return [snapshot.fileCount, snapshot.version, snapshot.gitHash];
           }
           case "stamp": snapshot.extractedAt = new Date(a[0]); return null;
-          case "set": Object.assign(snapshot, { [a[0]]: a[1] }); return null;
+          case "sql": { const db = new Database(dbPath); db.prepare(a[0]).run(...a[1]); db.close(); return null; }
           case "store": store.storeSnapshot(snapshot, a[0] ?? undefined); return computeSnapshotFingerprint(snapshot);
           case "latest": { const s = store.getLatestSnapshot(a[0], a[1] === null ? undefined : at(a[1])); return s && [computeSnapshotFingerprint(s), s.sourcePath, s.sourceOrigin, s.sourceLanguage, s.extractedAt.getTime()]; }
           case "project": { const s = store.getProjectSnapshot(a[0], binding(a[1], a[2])); return s && [computeSnapshotFingerprint(s), s.sourcePath, s.sourceOrigin]; }
@@ -82,6 +80,8 @@ async function world(files: Record<string, string>, steps: unknown[][]): Promise
           case "needs": return store.needsSync(a[0], a[1], a[2], a[3], a[4] === null ? undefined : at(a[4]));
           case "prune": store.pruneHistory(a[0]); return null;
           case "delete": return store.deleteSource(a[0], at(a[1]));
+          case "close": store.close(); return null;
+          case "open": { const other = new FrameworkKnowledgeStore(at(a[0])); try { other.initialize(); return null; } finally { other.close(); } }
           case "dump": return dump(dbPath);
           case "prompt": {
             const [maxChars, project] = a;
@@ -106,7 +106,7 @@ async function world(files: Record<string, string>, steps: unknown[][]): Promise
   return seen;
 }
 
-for (const { name, files, steps } of worlds()) {
+for (const { name, files, steps } of (globalThis as any).checkWorlds ?? worlds()) {
   await record.caseAsync(name, "world", { files, steps }, () => world(files, steps));
 }
 rmSync(bin, { recursive: true, force: true });

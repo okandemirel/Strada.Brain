@@ -158,15 +158,41 @@ impl FrameworkSchemaProvider {
         };
         let mut result = Object::new();
         for namespace in &snapshot.namespaces {
-            let text = namespace.to_string_lossy();
-            let key = to_lower_case(text.rsplit('.').next().unwrap_or(&text));
+            let units = namespace.units();
+            let last = units
+                .rsplit(|&u| u == u16::from(b'.'))
+                .next()
+                .unwrap_or(units);
+            let key = lower_case_units(last);
             // Setting `__proto__` to a text makes no property.
-            if key != "__proto__" {
-                result.insert(key.as_str(), namespace.clone());
+            if key.to_utf8().as_deref() != Some("__proto__") {
+                result.insert(key, namespace.clone());
             }
         }
         Ok(result)
     }
+}
+
+/// `toLowerCase` of a text that may hold lone surrogates: they stay, and the text between them
+/// is lower-cased.
+fn lower_case_units(units: &[u16]) -> JsString {
+    let mut out = Vec::new();
+    let mut run = String::new();
+    let flush = |run: &mut String, out: &mut Vec<u16>| {
+        out.extend(to_lower_case(run).encode_utf16());
+        run.clear();
+    };
+    for decoded in char::decode_utf16(units.iter().copied()) {
+        match decoded {
+            Ok(c) => run.push(c),
+            Err(lone) => {
+                flush(&mut run, &mut out);
+                out.push(lone.unpaired_surrogate());
+            }
+        }
+    }
+    flush(&mut run, &mut out);
+    JsString::from_units(out)
 }
 
 thread_local! {

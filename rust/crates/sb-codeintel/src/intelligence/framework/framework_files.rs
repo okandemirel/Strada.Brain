@@ -1,9 +1,10 @@
 //! The file calls both extractors make: `realpath`, `glob` and `relative`.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
+use sb_js::JsError;
 use sb_js::glob::{Glob, Ignore, glob};
-use sb_js::{ErrorKind, JsError};
 use sb_log::node_fs;
 
 use crate::agents::tools::unity::meta_file_utils::cwd;
@@ -13,14 +14,14 @@ pub(super) fn real_path(source_path: &str) -> Result<String, JsError> {
     let path = sb_js::path::resolve(&[source_path], cwd);
     if path.contains('\0') {
         return Err(JsError {
-            kind: ErrorKind::TypeError,
+            kind: sb_js::ErrorKind::TypeError,
             message: node_fs::null_byte_path("path", &path),
         });
     }
     std::fs::canonicalize(&path)
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(|e| JsError {
-            kind: ErrorKind::TypeError,
+            kind: sb_js::ErrorKind::TypeError,
             message: format!("{}, realpath '{path}'", node_fs::reason(&e)),
         })
 }
@@ -40,22 +41,41 @@ pub(super) fn relative(from: &str, to: &str) -> String {
 
 fn node_error(e: &std::io::Error, call: &str) -> JsError {
     JsError {
-        kind: ErrorKind::TypeError,
+        kind: sb_js::ErrorKind::TypeError,
         message: format!("{}, {call}", node_fs::reason(e)),
     }
 }
 
 /// `rmSync(path, { recursive: true, force: true })`.
 pub(crate) fn remove_dir(path: &str) -> Result<(), JsError> {
-    let found = std::fs::symlink_metadata(path);
-    let removed = match found {
+    let absent =
+        |e: &std::io::Error| matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory);
+    let text = |e: &std::io::Error| {
+        let text = e.to_string();
+        text.split(" (os error")
+            .next()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let failed = |message: String| JsError {
+        kind: sb_js::ErrorKind::TypeError,
+        message,
+    };
+    let removed = match std::fs::symlink_metadata(path) {
         Ok(kind) if kind.is_dir() => std::fs::remove_dir_all(path),
         Ok(_) => std::fs::remove_file(path),
+        // A path below a file is no more there than one that is missing.
+        Err(e) if absent(&e) => return Ok(()),
+        Err(e) if e.kind() != ErrorKind::PermissionDenied => {
+            return Err(failed(format!(", Unknown error: {} '{path}'", text(&e))));
+        }
         Err(e) => Err(e),
     };
     match removed {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            Err(node_error(&e, &format!("rm '{path}'")))
+        Err(e) if e.kind() != ErrorKind::NotFound => {
+            let reason = node_fs::reason(&e);
+            let code = reason.split(':').next().unwrap_or_default();
+            Err(failed(format!("{code}, {}: '{path}'", text(&e))))
         }
         _ => Ok(()),
     }

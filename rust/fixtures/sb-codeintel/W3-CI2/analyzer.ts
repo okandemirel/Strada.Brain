@@ -5,13 +5,14 @@ if (process.env.UV_THREADPOOL_SIZE !== "1") {
   const again = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, UV_THREADPOOL_SIZE: "1" } });
   process.exit(again.status ?? 1);
 }
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { FrameworkKnowledgeStore } from "../../../../src/intelligence/framework/framework-knowledge-store.js";
 import { initializeFrameworkSchemaProvider } from "../../../../src/intelligence/framework/framework-schema-provider.js";
 import { StradaAnalyzer } from "../../../../src/intelligence/strada-analyzer.js";
 import { createLogger, getLogRingBuffer } from "../../../../src/utils/logger.js";
+import { put } from "./fake.js";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const record = recorder("sb-codeintel/W3-CI2/analyzer");
@@ -71,21 +72,22 @@ function world(w: number): Record<string, string> {
   return files;
 }
 
-const camel = (analysis: any) => ({ ...analysis, analyzedAt: "$NOW" });
+/** An asmdef as the port holds it: texts, converted as the report converts them. */
+const text = (v: unknown) => (v === null ? "" : `${v}`);
+const camel = (analysis: any) => ({
+  ...analysis, analyzedAt: "$NOW",
+  asmdefs: analysis.asmdefs.map((a: any) => ({ ...a, name: text(a.name), rootNamespace: a.rootNamespace ? text(a.rootNamespace) : "", references: a.references.map(text) })),
+});
 
-for (let w = 0; w < 20; w++) {
-  const files = world(w);
-  const provider = w >= 14;
+const given: Record<string, string>[] | undefined = (globalThis as any).checkTrees;
+for (let w = 0; w < (given?.length ?? 20); w++) {
+  const files = given ? given[w]! : world(w);
+  const provider = !given && w >= 14;
   const root = mkdtempSync(join(tmpdir(), "a-"));
   const real = realpathSync(root);
   const mask = (s: string) => s.replaceAll(real, "$T").replaceAll(root, "$T").replace(/(Analyzed: )\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/, "$1$$NOW");
   for (const [path, content] of Object.entries(files)) {
-    const full = join(root, "project", path);
-    mkdirSync(dirname(full), { recursive: true });
-    const long = /^\*(\d+)\*([^]*)$/.exec(content);
-    if (long) writeFileSync(full, long[2] + "é".repeat(Number(long[1])));
-    else if (content.startsWith("->")) symlinkSync(content.slice(2), full);
-    else writeFileSync(full, content);
+    put(join(root, "project", path), content);
   }
   mkdirSync(join(root, "project"), { recursive: true });
   if (w === 14) {

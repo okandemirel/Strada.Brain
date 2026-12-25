@@ -1,10 +1,11 @@
 // A git that answers from the disk, for the pipeline and the sync command: `.githash` is HEAD,
-// and a clone copies `$FAKE_GIT_REPOS/<name of the URL>`.
+// and a clone copies `$FAKE_GIT_REPOS/<name of the URL>`. `$FAKE_GIT_REPOS/hook` runs first.
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 
 export const GIT = `#!/bin/sh
+if [ -f "$FAKE_GIT_REPOS/hook" ]; then . "$FAKE_GIT_REPOS/hook"; fi
 if [ "$1" = "-C" ]; then cd "$2" || exit 128; shift 2; fi
 case "$1" in
   rev-parse) if [ -f .githash ]; then cat .githash; exit 0; fi; echo "fatal: not a git repository" >&2; exit 128;;
@@ -22,12 +23,18 @@ export function fakeGit(): void {
   process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
 }
 
+/** A file of a tree: a link (`->`), bytes (`hex:`), a text and many `é` (`*count*`), or text. */
+export function put(full: string, content: string): void {
+  mkdirSync(dirname(full), { recursive: true });
+  const long = /^\*(\d+)\*([^]*)$/.exec(content);
+  if (content.startsWith("->")) symlinkSync(content.slice(2), full);
+  else if (long) writeFileSync(full, long[2] + "é".repeat(Number(long[1])));
+  else writeFileSync(full, content.startsWith("hex:") ? Buffer.from(content.slice(4), "hex") : content);
+}
+
 export function write(root: string, files: Record<string, string>): void {
   for (const [path, content] of Object.entries(files)) {
-    const full = join(root, path);
-    mkdirSync(dirname(full), { recursive: true });
-    if (content.startsWith("->")) symlinkSync(content.slice(2), full);
-    else writeFileSync(full, content);
+    put(join(root, path), content);
   }
 }
 

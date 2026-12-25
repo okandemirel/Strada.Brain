@@ -84,7 +84,26 @@ fn dump(root: &str) -> Value {
     }))
 }
 
+/// `PATH` while a world without git runs.
+fn set_path(path: &str) {
+    // SAFETY: one test in this binary, and no other thread reads the environment here.
+    #[allow(unsafe_code, clippy::disallowed_methods)]
+    unsafe {
+        std::env::set_var("PATH", path);
+    }
+}
+
 fn run_world(input: &Value) -> Value {
+    let path = std::env::var("PATH").unwrap();
+    if input.get("noGit").is_some() {
+        set_path("/nothing");
+    }
+    let seen = run_steps(input);
+    set_path(&path);
+    seen
+}
+
+fn run_steps(input: &Value) -> Value {
     let dir = TempDir::new().unwrap();
     let root = std::fs::canonicalize(dir.path())
         .unwrap()
@@ -113,7 +132,7 @@ fn run_world(input: &Value) -> Value {
         watch_debounce_ms: setting("watchDebounceMs").map_or(100_000.0, sb_replay::to_number),
         git_fallback_enabled: setting("gitFallbackEnabled") == Some(&b(true)),
         git_cache_dir: format!("{root}/cache"),
-        git_cache_max_age_ms: DAY,
+        git_cache_max_age_ms: setting("gitCacheMaxAgeMs").map_or(DAY, sb_replay::to_number),
         max_drift_score: 100.0,
     };
     let steps = array(input.get("steps").unwrap()).to_vec();
@@ -251,14 +270,16 @@ fn the_pipeline_replays() {
     let logs = TempDir::new().unwrap();
     let _git = fake_git();
     create_logger("debug", &logs.join("w3ci2p.log")).unwrap();
-    assert_replay(&fixtures().join("pipeline.json"), |case| {
-        if case.op == "ignored" {
-            return Outcome::ok(list(
-                array(&case.input)
-                    .iter()
-                    .map(|p| b(is_framework_watch_ignored(&text(p)))),
-            ));
-        }
-        Outcome::ok(run_world(&case.input))
-    });
+    for file in ["pipeline.json", "check_pipeline.json"] {
+        assert_replay(&fixtures().join(file), |case| {
+            if case.op == "ignored" {
+                return Outcome::ok(list(
+                    array(&case.input)
+                        .iter()
+                        .map(|p| b(is_framework_watch_ignored(&text(p)))),
+                ));
+            }
+            Outcome::ok(run_world(&case.input))
+        });
+    }
 }

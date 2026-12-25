@@ -279,7 +279,8 @@ pub fn snapshot_from_json(row: &Object) -> Result<FrameworkApiSnapshot, JsError>
             name: text(i.get("name")),
             description: text(i.get("description")),
         }),
-        extracted_at: number("extracted_at"),
+        // A `Date` holds whole milliseconds.
+        extracted_at: number("extracted_at").trunc(),
         source_path: text_of(row, "source_path"),
         source_origin: text_of(row, "source_origin"),
         source_language: text_of(row, "source_language"),

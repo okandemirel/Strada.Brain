@@ -5,8 +5,8 @@
 #![allow(clippy::unwrap_used)]
 
 mod common;
+mod world;
 
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use common::{b, j, s};
@@ -18,13 +18,9 @@ use sb_contracts::intelligence::strada_analyzer::StradaProjectAnalysis;
 use sb_js::json::{Object, Value};
 use sb_js::jsre::RegExp;
 use sb_log::{create_logger, get_logger};
-use sb_replay::{Outcome, TempDir, assert_replay, object};
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
 use sb_sqlite::Db;
-
-fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-codeintel/W3-CI2/analyzer.json")
-}
+use world::{fixtures, write_one};
 
 fn list<T>(items: &[T], each: impl Fn(&T) -> Value) -> Value {
     Value::Array(items.iter().map(each).collect())
@@ -209,17 +205,11 @@ fn mask(value: &Value, roots: &[String]) -> Value {
 fn write(dir: &TempDir, files: &Object) {
     std::fs::create_dir_all(dir.join("project")).unwrap();
     for (path, content) in files.iter() {
-        let full = PathBuf::from(dir.join(&format!("project/{}", path.to_string_lossy())));
-        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
-        let content = content.as_str().unwrap().to_string_lossy();
-        if let Some((count, head)) = content.strip_prefix('*').and_then(|c| c.split_once('*')) {
-            let long = head.to_owned() + &"é".repeat(count.parse().unwrap());
-            std::fs::write(&full, long).unwrap();
-        } else if let Some(target) = content.strip_prefix("->") {
-            std::os::unix::fs::symlink(target, &full).unwrap();
-        } else {
-            std::fs::write(&full, content).unwrap();
-        }
+        write_one(
+            &dir.join("project"),
+            &path.to_string_lossy(),
+            &content.as_str().unwrap().to_string_lossy(),
+        );
     }
 }
 
@@ -293,7 +283,8 @@ fn the_analysis_replays() {
     create_logger("debug", &logs.join("w3ci2a.log")).unwrap();
     let mut with_provider = false;
 
-    assert_replay(&fixture(), |case| {
+    // The check runs first: it has no schema provider, and one stays once it is made.
+    let mut run = |case: &Case| {
         let dir = TempDir::new().unwrap();
         let Some(Value::Object(files)) = case.input.get("files") else {
             panic!("no files");
@@ -336,5 +327,8 @@ fn the_analysis_replays() {
             ]),
             &roots,
         ))
-    });
+    };
+    for file in ["check_analyzer.json", "analyzer.json"] {
+        assert_replay(&fixtures().join(file), &mut run);
+    }
 }

@@ -90,7 +90,7 @@ async function world(w: World): Promise<unknown[]> {
   return seen;
 }
 
-for (const w of worlds) {
+for (const w of (globalThis as any).checkWorlds ?? worlds) {
   await record.caseAsync(w.name, "world", { files: w.files, env: w.env ?? {}, steps: w.steps }, () => world(w));
 }
 record.write();
