@@ -2,6 +2,8 @@
 
 #![allow(dead_code, clippy::unwrap_used, clippy::panic)]
 
+pub mod servers;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::future::Future;
@@ -50,7 +52,7 @@ pub struct Stream {
     ready: RefCell<VecDeque<Vec<u8>>>,
     endless: Option<Vec<u8>>,
     open: Cell<bool>,
-    waiting: RefCell<Option<Task<Result<Option<Vec<u8>>, Thrown>>>>,
+    waiting: RefCell<Option<Read>>,
 }
 
 impl Stream {
@@ -133,6 +135,7 @@ pub fn streaming(body: Rc<Stream>) -> Response {
 
 pub type Answer = Result<Response, Thrown>;
 type Reply = Box<dyn Fn(&str) -> Answer>;
+type Read = Task<Result<Option<Vec<u8>>, Thrown>>;
 
 /// `vi.fn()` standing for `fetch`: the answers queued once, then the standing one.
 #[derive(Default)]
