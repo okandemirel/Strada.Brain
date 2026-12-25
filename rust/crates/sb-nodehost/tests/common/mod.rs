@@ -54,12 +54,16 @@ impl Drop for TempDir {
     }
 }
 
-pub fn helper() -> Helper {
-    Helper::new(HelperSpec {
+pub fn helper_spec() -> HelperSpec {
+    HelperSpec {
         node: "node".to_owned(),
         script: format!("{}/nodehost/host.mjs", env!("CARGO_MANIFEST_DIR")),
         cwd: None,
-    })
+    }
+}
+
+pub fn helper() -> Helper {
+    Helper::new(helper_spec())
 }
 
 pub fn context() -> ToolContext {
