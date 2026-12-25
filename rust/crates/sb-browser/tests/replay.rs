@@ -43,7 +43,7 @@ fn mask(value: &str, prefix: &str, digits: bool, by: &str) -> String {
         let rest = part.trim_start_matches(|c: char| {
             c.is_ascii_digit() || (!digits && c.is_ascii_alphanumeric())
         });
-        if rest.len() == part.len() {
+        if rest == part {
             out.push_str(prefix);
         } else {
             out.push_str(by);

@@ -345,13 +345,15 @@ pub struct Sent {
     pub agent: Rc<Agent>,
 }
 
+type Dispatchers = Vec<(Rc<dyn DispatchAgent>, Rc<Agent>)>;
+
 #[derive(Default)]
 pub struct Net {
     queue: RefCell<VecDeque<Answer>>,
     pub calls: RefCell<Vec<Sent>>,
     pub agents: RefCell<Vec<Rc<Agent>>>,
     /// The dispatchers handed out, to tell which Agent a fetch was given.
-    handles: RefCell<Vec<(Rc<dyn DispatchAgent>, Rc<Agent>)>>,
+    handles: RefCell<Dispatchers>,
 }
 
 impl Net {
