@@ -240,7 +240,7 @@ impl TelegramChannel {
             // Initialized before returning, so that health is right at the boot report and a
             // bad token is refused here.
             if !this.0.bot.is_inited() {
-                start(this.0.bot.init(None)).await?;
+                this.0.bot.init().await?;
             }
             this.start_polling_with_recovery()
         }
@@ -251,20 +251,16 @@ impl TelegramChannel {
         get_logger().map_err(|e| AppError::new(e.to_string()))?;
         self.0.state.borrow_mut().polling_alive = true;
         let weak = Rc::downgrade(&self.0);
-        let started = start(self.0.bot.start(
-            move |username| {
-                let _ = log(
-                    Level::Info,
-                    format!("Telegram bot started: @{username}"),
-                    [],
-                );
-                if let Some(inner) = weak.upgrade() {
-                    inner.state.borrow_mut().retry_ms = 30_000.0;
-                }
-            },
-            // What users sent while the daemon was restarting is kept.
-            false,
-        ));
+        let started = start(self.0.bot.start(move |username| {
+            let _ = log(
+                Level::Info,
+                format!("Telegram bot started: @{username}"),
+                [],
+            );
+            if let Some(inner) = weak.upgrade() {
+                inner.state.borrow_mut().retry_ms = 30_000.0;
+            }
+        }));
         let this = self.clone();
         let _ = start(async move {
             let Err(error) = started.await else { return };

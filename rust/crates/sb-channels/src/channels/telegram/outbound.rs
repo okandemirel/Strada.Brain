@@ -12,7 +12,8 @@ use sb_log::Level;
 use sb_rt::{Task, sleep, start, yield_now};
 
 use super::channel::{Tail, TelegramChannel, log};
-use super::client::ApiError;
+use super::client::{ApiError, readable};
+use super::inbound::text_of;
 use super::polling::object;
 use crate::channels::chunk_text::chunk_text;
 
@@ -110,7 +111,7 @@ impl TelegramChannel {
                     error_code,
                     retry_after,
                     ..
-                }) if error_code == 429.0 && attempt < MAX_ATTEMPTS => {
+                }) if error_code.as_number() == Some(429.0) && attempt < MAX_ATTEMPTS => {
                     let seconds = retry_after.map_or(Value::Number(attempt), |v| *v);
                     let delay = match &seconds {
                         Value::Number(n) => *n,
@@ -223,11 +224,8 @@ impl TelegramChannel {
             ("text", Value::from("...")),
         ]);
         let sent = self.api().call("sendMessage", payload, None).await.ok()?;
-        match sent.get("message_id") {
-            Some(Value::Number(n)) => Some(number_to_string(*n)),
-            Some(Value::String(s)) => Some(s.to_string_lossy()),
-            _ => Some("undefined".to_owned()),
-        }
+        readable(&sent, "message_id").ok()?;
+        Some(text_of(sent.get("message_id").unwrap_or(&Value::Undefined)))
     }
 
     async fn edit(

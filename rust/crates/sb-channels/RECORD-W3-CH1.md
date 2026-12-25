@@ -7,14 +7,14 @@
 | Original (`src/channels/`) | lines | Rust (`src/channels/`) | lines |
 |---|---|---|---|
 | chunk-text.ts | 62 | chunk_text.rs | 74 |
-| npm-check-command.ts | 47 | npm_check_command.rs | 58 |
+| npm-check-command.ts | 47 | npm_check_command.rs | 69 |
 | streaming-buffer.ts | 105 | streaming_buffer.rs | 132 |
-| message-queue.ts | 274 | message_queue.rs | 384 |
-| cli/repl.ts | 364 | cli/repl.rs, cli/stdio.rs | 595, 157 |
+| message-queue.ts | 274 | message_queue.rs | 404 |
+| cli/repl.ts | 364 | cli/repl.rs, cli/stdio.rs | 595, 216 |
 | hub/hub-channel.ts | 385 | hub/hub_channel.rs | 783 |
 | hub/owner-store.ts | 273 | hub/owner_store.rs | 380 |
-| telegram/bot.ts | 893 | telegram/{channel, inbound, outbound, confirmations, media}.rs | 455, 617, 322, 202, 280 |
-| (grammY 1.41.0, what the channel uses of it) | | telegram/{client, polling}.rs | 245, 307 |
+| telegram/bot.ts | 893 | telegram/{channel, inbound, outbound, confirmations, media}.rs | 451, 632, 320, 213, 264 |
+| (grammY 1.41.0, what the channel uses of it) | | telegram/{client, polling}.rs | 295, 303 |
 
 ## Left out
 
@@ -26,6 +26,9 @@
 ## Ported as they are
 
 - `telegram/bot.ts` 455-462 (owner list): as written.
+- `cli/repl.ts`, a question waiting when stdin ends: `readline.prompt()` on the closed interface
+  returns, as on Node 22 (CI, and allowed by `engines`). Node 24 and later raise
+  `ERR_USE_AFTER_CLOSE` there. The recorder's stand-in never raises, so no fixture shows that.
 
 ## Changes outside the unit's files
 
@@ -70,7 +73,7 @@ promise, one after a pending one).
 | startStreamingMessage | return member's or undefined | `returned`, or at once |
 | finalizeStreamingMessage | return member's; else sendMarkdown | `returned`; else `awaited` |
 | broadcastBuildStatus | allSettled | `all` of the started calls |
-| TelegramChannel.connect | setMyCommands, bot.init | the same two |
+| TelegramChannel.connect | setMyCommands, bot.init | the same two; calls at once share one `getMe` |
 | disconnect | none | none |
 | sendChunkWithRetry | sendMessage, sleep | the same two |
 | sendText, sendMarkdown | return enqueueSend; in the job: each chunk | the chain's task; in the job: each chunk |
@@ -87,7 +90,22 @@ promise, one after a pending one).
 | routeMessage | reply (no handler), reply (rate), sendChatAction, handler, reply (error) | the same, in `route_message`, `within_rate`, `deliver` |
 | routeMediaMessage | reply (no handler), reply (rate), getFile, downloadMedia (per kind), reply (refused), sendChatAction, handler, reply (error) | the same, in `route_media`, `fetch`, `deliver` |
 | grammY init, start, loop, fetchUpdates, handlePollingError, handleUpdates, stop, withRetries, sleep | per `node_modules/grammy/out/bot.js` | `polling.rs`, one for one |
-| the same, grammY's `callApi` | fetch, `json()` | `send`, `bytes` in `client.rs` |
+| the same, grammY's `callApi` | fetch, `json()` | `post`, `read_body` in `client.rs`, each abortable |
+
+## Small differences
+
+- A fractional user id is refused as in the original, but the logged number differs
+  (`is_telegram_user_allowed` of `sb-security` takes an `i64`).
+- A lone surrogate in an error message becomes U+FFFD (`AppError.message` is a `String`).
+- A CLI channel connected again in one process can lose its first line to the earlier reader
+  thread (from reading the code; not reproduced).
+- Values of another JSON type than Telegram's are not coerced everywhere as JavaScript would; an
+  array or object `retry_after` of a failed poll counts as no number.
+
+## Open
+
+- "advertises only commands the daemon handles" runs against a copy of the command list of
+  `tasks/command-detector.ts`, a later wave's file. It stays open until that is ported.
 
 ## Proof
 
@@ -95,5 +113,10 @@ promise, one after a pending one).
   `scenarios.ts`; `scenarios.json` holds them. `heldout.ts` draws others from a seed;
   `heldout.json` is seed 918273, drawn after the port was written. Seeds 7, 4242, 31337 and 555001
   were replayed too and are not committed. Test `replay_w3_ch1`.
+- Seed 260101 was replayed against the final source, after the check; not committed.
 - Telegram frames against a server of the test's own: `http_bot_api_test`.
+- What an answer of an odd shape, a broken body or a redirect becomes was taken from grammY and
+  node-fetch 2.7.0 against a local server (`http_bot_api_test`); what the terminal prints for piped
+  input, from the original under Node 26.15.0 (`cli_stdio_test`).
+- The system's own result: `npm_check_cwd_test` removes the working directory (in a child).
 - A real bot account: not tried; it waits.

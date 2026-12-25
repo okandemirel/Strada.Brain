@@ -7,9 +7,10 @@ use std::rc::Rc;
 
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::json::{Object, Value};
-use sb_rt::{AbortController, AbortSignal, abortable, sleep, start};
+use sb_rt::{AbortController, AbortSignal, Task, abortable, sleep, start};
 
-use super::client::{ApiError, BotApi};
+use super::client::{ApiError, BotApi, readable};
+use super::inbound::text_of;
 
 /// Handles one update; what it throws goes to the error handler.
 pub type UpdateHandler = Rc<dyn Fn(Rc<Value>) -> LocalFuture<'static, Result<(), AppError>>>;
@@ -28,6 +29,8 @@ pub fn object<const N: usize>(members: [(&str, Value); N]) -> Object {
 struct Inner {
     api: Rc<dyn BotApi>,
     me: RefCell<Option<Value>>,
+    /// The `getMe` under way, which every caller of `init` waits for.
+    asking: RefCell<Option<Task<Result<Value, ApiError>>>>,
     running: Cell<bool>,
     abort: RefCell<Option<AbortController>>,
     last_update_id: Cell<f64>,
@@ -70,12 +73,16 @@ async fn with_retries<T, F: Future<Output = Result<T, ApiError>>>(
         let mut delay = false;
         match &error {
             ApiError::Network { .. } => delay = true,
-            ApiError::Telegram { error_code, .. } if *error_code >= 500.0 => delay = true,
+            ApiError::Telegram { error_code, .. }
+                if error_code.as_number().is_some_and(|code| code >= 500.0) =>
+            {
+                delay = true;
+            }
             ApiError::Telegram {
                 error_code,
                 retry_after,
                 ..
-            } if *error_code == 429.0 => match retry_after.as_deref() {
+            } if error_code.as_number() == Some(429.0) => match retry_after.as_deref() {
                 Some(Value::Number(seconds)) => {
                     pause(*seconds, signal).await?;
                     last_delay = INITIAL_DELAY;
@@ -98,6 +105,7 @@ impl Bot {
         Self(Rc::new(Inner {
             api,
             me: RefCell::default(),
+            asking: RefCell::default(),
             running: Cell::default(),
             abort: RefCell::default(),
             last_update_id: Cell::new(0.0),
@@ -120,55 +128,43 @@ impl Bot {
     }
 
     /// `botInfo.username`.
-    pub fn username(&self) -> String {
-        match self
-            .0
-            .me
-            .borrow()
-            .as_ref()
-            .and_then(|me| me.get("username"))
-        {
-            Some(Value::String(name)) => name.to_string_lossy(),
-            _ => "undefined".to_owned(),
-        }
+    pub fn username(&self) -> Value {
+        let me = self.0.me.borrow();
+        let name = me.as_ref().and_then(|me| me.get("username"));
+        name.cloned().unwrap_or(Value::Undefined)
     }
 
-    pub fn init(
-        &self,
-        signal: Option<AbortSignal>,
-    ) -> impl Future<Output = Result<(), ApiError>> + use<> {
-        let bot = self.clone();
-        async move {
-            if !bot.is_inited() {
-                let api = bot.0.api.clone();
-                let me = with_retries(
-                    || api.call("getMe", Object::new(), signal.clone()),
-                    signal.as_ref(),
-                )
-                .await?;
-                let mut known = bot.0.me.borrow_mut();
-                if known.is_none() {
-                    *known = Some(me);
-                }
-            }
+    /// Asks who the bot is. `isInited` is asked before.
+    pub fn init(&self) -> Task<Result<(), ApiError>> {
+        let inner = self.0.clone();
+        start(async move {
+            let standing = inner.asking.borrow().clone();
+            let asking = standing.unwrap_or_else(|| {
+                let api = inner.api.clone();
+                let asking = start(async move {
+                    with_retries(|| api.call("getMe", Object::new(), None), None).await
+                });
+                inner.asking.replace(Some(asking.clone()));
+                asking
+            });
+            let me = asking.await;
+            inner.asking.replace(None);
+            let me = me?;
+            readable(&me, "username").map_err(|e| ApiError::Other(Box::new(e)))?;
+            inner.me.borrow_mut().get_or_insert(me);
             Ok(())
-        }
+        })
     }
 
-    /// Starts polling and returns when it stops. `on_start` is told the bot's user name.
+    /// Starts polling and returns when it stops; `init` has succeeded before. `on_start` is told the bot's user name.
     pub fn start<S: FnOnce(String) + 'static>(
         &self,
         on_start: S,
-        drop_pending_updates: bool,
     ) -> impl Future<Output = Result<(), ApiError>> + use<S> {
         let bot = self.clone();
         async move {
             let inner = &bot.0;
-            let init = (!bot.is_inited()).then(|| start(bot.init(None)));
             if inner.running.get() {
-                if let Some(init) = init {
-                    init.await?;
-                }
                 return Ok(());
             }
             inner.running.set(true);
@@ -177,16 +173,14 @@ impl Bot {
             let started = async {
                 let api = inner.api.clone();
                 let signal = controller.signal();
-                let payload = object([("drop_pending_updates", Value::Bool(drop_pending_updates))]);
-                let deleted = with_retries(
+                // What users sent while the daemon was restarting is kept.
+                let payload = object([("drop_pending_updates", Value::Bool(false))]);
+                with_retries(
                     || api.call("deleteWebhook", payload.clone(), Some(signal.clone())),
                     Some(signal),
-                );
-                if let Some(init) = init {
-                    init.await?;
-                }
-                deleted.await?;
-                on_start(bot.username());
+                )
+                .await?;
+                on_start(text_of(&bot.username()));
                 Ok::<_, ApiError>(())
             }
             .await;
@@ -222,6 +216,7 @@ impl Bot {
                     payload.insert("allowed_updates", Value::Array(Vec::new()));
                 }
                 match inner.api.call("getUpdates", payload, self.signal()).await {
+                    Ok(Value::Undefined) => {}
                     Ok(updates) => break Some(updates),
                     Err(error) => self.polling_error(error).await?,
                 }
@@ -247,13 +242,14 @@ impl Bot {
             ..
         } = &error
         {
-            if *error_code == 401.0 || *error_code == 409.0 {
+            let code = error_code.as_number();
+            if code == Some(401.0) || code == Some(409.0) {
                 return Err(error);
             }
-            if *error_code == 429.0
-                && let Some(after) = retry_after.as_deref().and_then(Value::as_number)
+            if code == Some(429.0)
+                && let Some(after) = retry_after.as_deref()
             {
-                seconds = after;
+                seconds = times_as_number(after);
             }
         }
         pause(seconds, None).await
@@ -267,9 +263,9 @@ impl Bot {
             ))));
         };
         for update in updates {
-            if let Some(id) = update.get("update_id").and_then(Value::as_number) {
-                self.0.last_update_id.set(id);
-            }
+            readable(update, "update_id").map_err(|e| ApiError::Other(Box::new(e)))?;
+            let id = update.get("update_id").and_then(Value::as_number);
+            self.0.last_update_id.set(id.unwrap_or(f64::NAN));
             let handler = self.0.on_update.borrow().clone();
             let Some(handler) = handler else { continue };
             if let Err(error) = start(handler(Rc::new(update.clone()))).await {
@@ -303,5 +299,15 @@ impl Bot {
             inner.abort.replace(None);
             confirmed.map(|_| ())
         }
+    }
+}
+
+/// What `1000 * value` reads `value` as. An array or an object counts as no number.
+fn times_as_number(value: &Value) -> f64 {
+    match value {
+        Value::Number(n) => *n,
+        Value::String(text) => sb_js::number::to_number(&text.to_string_lossy()),
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        _ => f64::NAN,
     }
 }

@@ -93,8 +93,8 @@ forgets a binding unused past the TTL while running	hub_channel_test::forgets_a_
 keeps at most 10000 bindings, least recently used dropped first	hub_channel_test::keeps_at_most_10000_bindings_least_recently_used_dropped_first
 
 # src/channels/hub/owner-store.test.ts
-never rewrites a chat it was not asked to change, even from a stale view	hub_owner_store_test::never_rewrites_a_chat_it_was_not_asked_to_change_even_from_a_stale_view
-keeps both bindings when two stores write from the same stale view	hub_owner_store_test::keeps_both_bindings_when_two_stores_write_from_the_same_stale_view
+never rewrites a chat it was not asked to change, even from a stale view	hub_owner_store_test::never_rewrites_a_chat_it_was_not_asked_to_change_even_from_a_stale_view; the spy on load() is left out: the port has no load()
+keeps both bindings when two stores write from the same stale view	hub_owner_store_test::keeps_both_bindings_when_two_stores_write_from_the_same_stale_view; the spy on load() is left out: the port has no load()
 round-trips bindings and lets a rebind replace one without touching the others	hub_owner_store_test::round_trips_bindings_and_lets_a_rebind_replace_one_without_touching_the_others
 imports an existing hub-owners.json once and keeps it as .migrated	hub_owner_store_test::imports_an_existing_hub_owners_json_once_and_keeps_it_as_migrated
 lets a database row win over the legacy file for the same chat	hub_owner_store_test::lets_a_database_row_win_over_the_legacy_file_for_the_same_chat
@@ -128,12 +128,12 @@ routes photo message with attachment to handler	telegram_bot_test::routes_photo_
 routes document message with attachment to handler	telegram_bot_test::routes_document_message_with_attachment_to_handler
 replies not ready when no handler is set	telegram_bot_test::replies_not_ready_when_no_handler_is_set
 tells the user when a download fails and does not forward the caption as if no file was sent (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_download_fails_and_does_not_forward_the_caption_as_if_no_file_was_sent_audited_2026_09_02
-tells the user when a document fails validation, naming the reason, and does not build from the caption alone (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_document_fails_validation_naming_the_reason_and_does_not_build_from_the_caption_alone_audited_2026_09_02
-tells the user when a photo fails the magic-byte check instead of routing a blank message (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_photo_fails_the_magic_byte_check_instead_of_routing_a_blank_message_audited_2026_09_02
+tells the user when a document fails validation, naming the reason, and does not build from the caption alone (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_document_fails_validation_naming_the_reason_and_does_not_build_from_the_caption_alone_audited_2026_09_02; the real validator refuses a bad input, where the original mocks it
+tells the user when a photo fails the magic-byte check instead of routing a blank message (audited 2026-09-02)	telegram_bot_test::tells_the_user_when_a_photo_fails_the_magic_byte_check_instead_of_routing_a_blank_message_audited_2026_09_02; the real validator refuses a bad input, where the original mocks it
 records each sent chunk's message_id, and plain sends not at all	telegram_bot_test::records_each_sent_chunks_message_id_and_plain_sends_not_at_all
 /feedback as a reply names the replied-to message; on its own it names none	telegram_bot_test::feedback_as_a_reply_names_the_replied_to_message_on_its_own_it_names_none
 says there is nothing to judge when the reaction reached no recorded response	telegram_bot_test::says_there_is_nothing_to_judge_when_the_reaction_reached_no_recorded_response
-advertises only commands the daemon handles	telegram_bot_test::advertises_only_commands_the_daemon_handles
+advertises only commands the daemon handles	telegram_bot_test::advertises_only_commands_the_daemon_handles; open: the command list is a copy until tasks/command-detector.ts is ported
 registers that menu with Telegram on connect and forwards /help to the shared command handler	telegram_bot_test::registers_that_menu_with_telegram_on_connect_and_forwards_help_to_the_shared_command_handler
 claims integer chat ids, including negative group ids, and nothing else	telegram_bot_test::claims_integer_chat_ids_including_negative_group_ids_and_nothing_else
 does not claim a Discord snowflake or any integer past what it can address	telegram_bot_test::does_not_claim_a_discord_snowflake_or_any_integer_past_what_it_can_address

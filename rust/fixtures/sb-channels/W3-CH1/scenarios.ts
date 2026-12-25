@@ -173,6 +173,7 @@ const telegram: Case[] = [
   ["delay resets after a start", { responses: { getUpdates: [{ ok: false, error_code: 409, description: "Conflict" }, null, { ok: false, error_code: 409, description: "Conflict" }] }, steps: D(...connect, ["advance", 30_000], ["push", text("a")], ["advance", 30_000], ["advance", 5_000], ["disconnect"]) }],
   ["disconnect while waiting to poll again", { responses: { getUpdates: [{ ok: false, error_code: 409, description: "Conflict" }] }, steps: D(...connect, ["disconnect"], ["advance", 100_000], ["healthy"]) }],
   ["topic message", { steps: D(...connect, ["push", { message: { message_id: 8, date: 1_700_000_100, chat: { id: -100555, type: "supergroup", title: "g", is_forum: true }, from: from(123), message_thread_id: 77, is_topic_message: true, text: "/start", entities: [{ type: "bot_command", offset: 0, length: 6 }] } }], ["push", { message: { message_id: 9, date: 1_700_000_100, chat: { id: -100555, type: "supergroup", title: "g" }, from: from(999), message_thread_id: 77, is_topic_message: true, text: "hi" } }], ["advance", 10], ["disconnect"]) }],
+  ["poll told to wait in text", { responses: { getUpdates: [{ ok: false, error_code: 429, description: "slow", parameters: { retry_after: "30" } }] }, steps: D(...connect, ["advance", 10_000], ["healthy"], ["advance", 30_000], ["disconnect"]) }],
   ["connect and stop", { steps: D(["healthy"], ...connect, ["healthy"], ["disconnect"], ["healthy"]) }],
   ["menu fails", { responses: { setMyCommands: [{ ok: false, error_code: 400, description: "Bad Request: no" }] }, steps: D(...connect, ["disconnect"]) }],
   ["polling conflict recovers", { responses: { getUpdates: [{ ok: false, error_code: 409, description: "Conflict: other" }] }, steps: D(...connect, ["healthy"], ["advance", 30_000], ["healthy"], ["disconnect"]) }],
@@ -255,4 +256,27 @@ const telegram: Case[] = [
   ["disconnect while a turn runs", { steps: D(...connect, ["push", text("slow1")], ["push", text("queued")], ["advance", 10], ["disconnect"], ["release", "slow1"], ["advance", 10]) }],
 ].map(([n, i]) => [`telegram ${n}`, "telegram", i] as Case);
 
-export const scenarios: Case[] = [...chunk, ...npm, ...buffer, ...queue, ...store, ...hub, ...cli, ...telegram];
+// Answers and updates of shapes Telegram does not promise, and calls that run into each other.
+const api = (result: unknown) => ({ ok: true, result });
+const code = (error_code: unknown, more: object = {}) => ({ ok: false, error_code, description: "no", ...more });
+const three = <T>(value: T) => [value, value, value];
+const odd: Case[] = [
+  ["connects together", { steps: [{ do: ["connect"], now: true }, { do: ["connect"], now: true }, ...D(["advance", 10], ["healthy"], ["disconnect"])] }],
+  ["connects together, getMe refused", { responses: { getMe: [code(401)] }, steps: [{ do: ["connect"], now: true }, { do: ["connect"], now: true }, ...D(["advance", 10], ["healthy"])] }],
+  ["connect and disconnect together", { steps: [{ do: ["connect"], now: true }, { do: ["disconnect"], now: true }, ...D(["advance", 10], ["healthy"], ["disconnect"], ["advance", 10])] }],
+  ["getMe without a result", { responses: { getMe: [{ ok: true }] }, steps: D(["connect"], ["healthy"], ["connect"], ["healthy"], ["disconnect"]) }],
+  ["getMe null", { responses: { getMe: [api(null)] }, steps: D(["connect"], ["healthy"]) }],
+  ["bot without a name", { responses: { getMe: [api({ id: 1 })] }, steps: D(...connect, ["push", command("/start")], ["push", command("/start@undefined")], ["advance", 10], ["disconnect"]) }],
+  ["command without text", { steps: D(...connect, ["push", message({ entities: [{ type: "bot_command", offset: 0, length: 6 }], photo: [{ file_id: "q" }] })], ["push", message({ text: null, caption: "/start", entities: [{ type: "bot_command", offset: 0, length: 6 }] })], ["advance", 10], ["disconnect"]) }],
+  ["feedback on a null message", { steps: D(...connect, ["push", message({ text: "/feedback up", entities: [{ type: "bot_command", offset: 0, length: 9 }], reply_to_message: { message_id: null } })], ["advance", 10], ["disconnect"]) }],
+  ["polls without a result", { responses: { getUpdates: [{ ok: true }, { ok: true }, api([]), api(null)] }, steps: D(["connect"], ["advance", 10], ["healthy"], ["disconnect"]) }],
+  ["update without an id", { responses: { getUpdates: [api([text("noid")])] }, steps: D(...connect, ["disconnect"]) }],
+  ["update null", { responses: { getUpdates: [api([null])] }, steps: D(...connect, ["healthy"], ["disconnect"]) }],
+  ["sent messages of any shape", { responses: { sendMessage: [api(null), { ok: true }, api({}), api({ message_id: null }), api({ message_id: "8" }), api(null), api({ message_id: "9" }), api({ message_id: 1.5 })] }, steps: D(...Array.from({ length: 5 }, () => ["start", "1"]), ...three(["sendMarkdown", "1", "a", "run"])) }],
+  ["refusals of any shape", { responses: { sendMessage: [{}, { ok: 0 }, code("429"), code(null, { description: null }), code(400, { description: 5 })] }, steps: D(...Array.from({ length: 5 }, () => ["sendText", "1", "a"])) }],
+  ["file paths null", { files: { null: { data: png, mimeType: "image/png" } }, responses: { getFile: three(api({ file_path: null })) }, steps: D(...connect, ["push", message({ photo: [{ file_id: "x" }] })], ["push", message({ video: { file_id: "x" } })], ["push", message({ document: { file_id: "x" } })], ["advance", 10], ["disconnect"]) }],
+  ["files null", { responses: { getFile: [api(null), { ok: true }] }, steps: D(...connect, ["push", message({ voice: { file_id: "x" } })], ["push", message({ document: { file_id: "x", file_name: "n" }, caption: "c" })], ["advance", 10], ["disconnect"]) }],
+].map(([n, i]) => [`telegram ${n}`, "telegram", i] as Case);
+odd.push(["hub attachments with an address or a size", "hub", { members: [{ name: "a", caps: [], claims: "1" }, { name: "b", caps: [], claims: "2" }], steps: D(["sendAttachment", "1", { type: "image", name: "n", size: 0 }], ["sendAttachment", "2", { type: "image", name: "n", size: 1.5, url: "" }], ["sendAttachment", "1", { type: "file", name: "", url: "http://u", size: 3 }]) }]);
+
+export const scenarios: Case[] = [...chunk, ...npm, ...buffer, ...queue, ...store, ...hub, ...cli, ...telegram, ...odd];

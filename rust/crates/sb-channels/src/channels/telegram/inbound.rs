@@ -18,6 +18,7 @@ use sb_rt::{date_now, start, yield_now};
 use sb_values::utils::error_messages::{Thrown, classify_error_message};
 
 use super::channel::{Tail, TelegramChannel, log};
+use super::client::readable;
 use super::media::MediaKind;
 use super::outbound::{chat_number, string};
 use super::polling::object;
@@ -184,39 +185,53 @@ impl Ctx {
 }
 
 /// Whether the message's entities hold `/name` at its start; returns what follows it.
-fn command(ctx: &Ctx, name: &str, username: &str) -> Option<String> {
+fn command(ctx: &Ctx, name: &str, username: &Value) -> Result<Option<String>, AppError> {
     let msg = ctx
         .message()
-        .or_else(|| present(ctx.update.get("channel_post")))?;
-    let entities = msg.get("entities")?.as_array()?;
-    let text = msg.get("text").or_else(|| msg.get("caption"))?.as_str()?;
-    let units = text.units();
-    let slice = |from: usize, to: usize| {
-        let to = to.min(units.len());
-        String::from_utf16_lossy(units.get(from.min(to)..to).unwrap_or_default())
+        .or_else(|| present(ctx.update.get("channel_post")));
+    let entities = msg
+        .and_then(|m| m.get("entities"))
+        .and_then(Value::as_array);
+    let (Some(msg), Some(entities)) = (msg, entities) else {
+        return Ok(None);
     };
-    entities.iter().find_map(|entity| {
+    let text = present(msg.get("text")).or_else(|| msg.get("caption"));
+    for entity in entities {
         let is_command = entity
             .get("type")
             .and_then(Value::as_str)
             .is_some_and(|t| t.to_string_lossy() == "bot_command");
         if !is_command || entity.get("offset").and_then(Value::as_number) != Some(0.0) {
-            return None;
+            continue;
         }
+        readable(text.unwrap_or(&Value::Undefined), "substring")?;
+        let units = text
+            .and_then(Value::as_str)
+            .map_or(&[][..], JsString::units);
+        let slice = |from: usize, to: usize| {
+            let to = to.min(units.len());
+            String::from_utf16_lossy(units.get(from.min(to)..to).unwrap_or_default())
+        };
         let length = entity
             .get("length")
             .and_then(Value::as_number)
             .unwrap_or(0.0) as usize;
         let typed = slice(1, length);
         let matched = typed == name
-            || typed.split_once('@').is_some_and(|(cmd, target)| {
-                cmd == name && sb_js::to_lower_case(target) == sb_js::to_lower_case(username)
-            });
-        matched.then(|| {
+            || match typed.split_once('@') {
+                Some((cmd, target)) => {
+                    readable(username, "toLowerCase")?;
+                    let username = sb_js::to_lower_case(&text_of(username));
+                    cmd == name && sb_js::to_lower_case(target) == username
+                }
+                None => false,
+            };
+        if matched {
             let after = slice(sb_js::len16(&typed) + 1, units.len());
-            sb_js::trim_start(&after).to_owned()
-        })
-    })
+            return Ok(Some(sb_js::trim_start(&after).to_owned()));
+        }
+    }
+    Ok(None)
 }
 
 impl TelegramChannel {
@@ -347,10 +362,10 @@ impl TelegramChannel {
                 return Ok(());
             }
             let username = this.0.bot.username();
-            if command(&ctx, "start", &username).is_some() {
+            if command(&ctx, "start", &username)?.is_some() {
                 return this.reply(&ctx, WELCOME, Some("Markdown")).await;
             }
-            if command(&ctx, "help", &username).is_some() {
+            if command(&ctx, "help", &username)?.is_some() {
                 let channel = this.clone();
                 this.route_in_chat_order(&ctx.clone(), "help", move || async move {
                     channel.reply(&ctx, HELP, Some("Markdown")).await?;
@@ -363,7 +378,7 @@ impl TelegramChannel {
                 });
                 return Ok(());
             }
-            if let Some(rest) = command(&ctx, "feedback", &username) {
+            if let Some(rest) = command(&ctx, "feedback", &username)? {
                 ctx.matched = Some(rest);
                 return this.feedback(ctx).await;
             }
@@ -419,7 +434,7 @@ impl TelegramChannel {
         let message_ref = ctx
             .message()
             .and_then(|m| m.get("reply_to_message"))
-            .and_then(|r| present(r.get("message_id")))
+            .and_then(|r| r.get("message_id"))
             .map(text_of);
         let thumbs_up = matches!(feedback, ReactionType::ThumbsUp);
         let target = ReactionTarget {

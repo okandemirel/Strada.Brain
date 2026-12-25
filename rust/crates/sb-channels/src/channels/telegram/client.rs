@@ -7,8 +7,9 @@ use rustls_pki_types::CertificateDer;
 use rustls_pki_types::pem::PemObject;
 use sb_contracts::AppError;
 use sb_js::json::{self, Object, Value};
-use sb_js::number::number_to_string;
 use sb_rt::{AbortReason, AbortSignal, abortable, set_timeout};
+
+use super::inbound::text_of;
 
 /// The address grammY calls.
 pub const TELEGRAM_API_ROOT: &str = "https://api.telegram.org";
@@ -21,7 +22,8 @@ pub enum ApiError {
     /// `GrammyError`: the server answered `ok: false`.
     Telegram {
         method: String,
-        error_code: f64,
+        /// What the answer gave; only a number says anything.
+        error_code: Box<Value>,
         description: String,
         /// `parameters.retry_after`, when it is neither absent nor null.
         retry_after: Option<Box<Value>>,
@@ -45,7 +47,7 @@ impl fmt::Display for ApiError {
             } => write!(
                 f,
                 "Call to '{method}' failed! ({}: {description})",
-                number_to_string(*error_code)
+                text_of(error_code)
             ),
             Self::Network { method } => write!(f, "Network request for '{method}' failed!"),
             Self::Timeout { method } => write!(
@@ -85,6 +87,24 @@ pub trait BotApi {
     ) -> Result<Value, ApiError>;
 }
 
+/// A `TypeError` of this message.
+pub(super) fn type_error(message: String) -> AppError {
+    let mut error = AppError::new(message);
+    "TypeError".clone_into(&mut error.name);
+    error
+}
+
+/// What reading `key` of `value` throws, when `value` is `null` or `undefined`.
+pub(super) fn readable(value: &Value, key: &str) -> Result<(), AppError> {
+    match value {
+        Value::Null | Value::Undefined => Err(type_error(format!(
+            "Cannot read properties of {} (reading '{key}')",
+            text_of(value)
+        ))),
+        _ => Ok(()),
+    }
+}
+
 /// The payload without its `null` and `undefined` members, as grammY's replacer writes it.
 fn without_nulls(value: &Value) -> Value {
     match value {
@@ -108,17 +128,23 @@ pub fn request_body(payload: Object) -> Result<String, ApiError> {
         .map_err(|e| ApiError::Other(Box::new(AppError::new(e.message.to_string()))))
 }
 
+/// What node-fetch throws while a body is read.
+fn fetch_error(name: &str, message: String) -> ApiError {
+    let mut error = AppError::new(message);
+    name.clone_into(&mut error.name);
+    ApiError::Other(Box::new(error))
+}
+
 /// What a response body says: the `result`, or the error.
 pub fn read_answer(method: &str, url: &str, body: &[u8]) -> Result<Value, ApiError> {
     let text = String::from_utf8_lossy(body);
-    let answer = json::parse(text.strip_prefix('\u{feff}').unwrap_or(&text)).map_err(|e| {
-        let mut error = AppError::new(format!(
-            "invalid json response body at {url} reason: {}",
-            e.message
-        ));
-        "FetchError".clone_into(&mut error.name);
-        ApiError::Other(Box::new(error))
+    let answer = json::parse(&text).map_err(|e| {
+        fetch_error(
+            "FetchError",
+            format!("invalid json response body at {url} reason: {}", e.message),
+        )
     })?;
+    readable(&answer, "ok").map_err(|e| ApiError::Other(Box::new(e)))?;
     let ok = match answer.get("ok") {
         None | Some(Value::Undefined | Value::Null) => false,
         Some(Value::Bool(b)) => *b,
@@ -135,14 +161,13 @@ pub fn read_answer(method: &str, url: &str, body: &[u8]) -> Result<Value, ApiErr
         .filter(|v| !matches!(v, Value::Null | Value::Undefined));
     Err(ApiError::Telegram {
         method: method.to_owned(),
-        error_code: answer
-            .get("error_code")
-            .and_then(Value::as_number)
-            .unwrap_or(f64::NAN),
-        description: match answer.get("description") {
-            Some(Value::String(s)) => s.to_string_lossy(),
-            _ => "undefined".to_owned(),
-        },
+        error_code: Box::new(
+            answer
+                .get("error_code")
+                .cloned()
+                .unwrap_or(Value::Undefined),
+        ),
+        description: text_of(answer.get("description").unwrap_or(&Value::Undefined)),
         retry_after: retry_after.cloned().map(Box::new),
     })
 }
@@ -174,11 +199,27 @@ fn tls() -> Result<rustls::ClientConfig, AppError> {
         .with_no_client_auth())
 }
 
+/// The body of an answer, as node-fetch reads it: one that breaks off is an error if it was
+/// chunked, and otherwise never ends.
+async fn read_body(response: reqwest::Response, url: &str) -> Result<Vec<u8>, ApiError> {
+    let chunked = response.headers().contains_key("transfer-encoding");
+    match response.bytes().await {
+        Ok(bytes) => Ok(bytes.to_vec()),
+        Err(_) if chunked => Err(fetch_error(
+            "FetchError",
+            format!("Invalid response body while trying to fetch {url}: Premature close"),
+        )),
+        Err(_) => std::future::pending().await,
+    }
+}
+
 impl HttpBotApi {
     pub fn new(token: impl Into<String>, root: impl Into<String>) -> Result<Self, AppError> {
         let client = reqwest::Client::builder()
             .tls_backend_preconfigured(tls()?)
             .no_proxy()
+            // What node-fetch follows.
+            .redirect(reqwest::redirect::Policy::limited(20))
             .user_agent("node-fetch/1.0 (+https://github.com/bitinn/node-fetch)")
             .build()
             .map_err(|e| AppError::new(e.to_string()))?;
@@ -189,12 +230,8 @@ impl HttpBotApi {
         })
     }
 
-    async fn post(&self, method: &str, url: &str, body: String) -> Result<Value, ApiError> {
-        let network = || ApiError::Network {
-            method: method.to_owned(),
-        };
-        let response = self
-            .client
+    async fn post(&self, url: &str, body: String) -> reqwest::Result<reqwest::Response> {
+        self.client
             .post(url)
             .header("content-type", "application/json")
             .header("connection", "keep-alive")
@@ -202,9 +239,6 @@ impl HttpBotApi {
             .body(body)
             .send()
             .await
-            .map_err(|_| network())?;
-        let bytes = response.bytes().await.map_err(|_| network())?;
-        read_answer(method, url, &bytes)
     }
 }
 
@@ -230,16 +264,32 @@ impl BotApi for HttpBotApi {
             .chain([deadline.signal().clone()])
             .collect();
         let either = AbortSignal::any(&signals);
-        let done = abortable(self.post(method, &url, body), &either).await;
+        let done = async {
+            let response = match abortable(self.post(&url, body), &either).await {
+                Ok(Ok(response)) => response,
+                // The client's own deadline is told apart from a caller that gave up.
+                Err(_) if deadline.signal().aborted() => {
+                    return Err(ApiError::Timeout {
+                        method: method.to_owned(),
+                    });
+                }
+                _ => {
+                    return Err(ApiError::Network {
+                        method: method.to_owned(),
+                    });
+                }
+            };
+            abortable(read_body(response, &url), &either)
+                .await
+                .unwrap_or_else(|_| {
+                    Err(fetch_error(
+                        "AbortError",
+                        "The user aborted a request.".to_owned(),
+                    ))
+                })
+        }
+        .await;
         timer.clear();
-        done.unwrap_or_else(|_| {
-            let method = method.to_owned();
-            // The client's own deadline is told apart from a caller that gave up.
-            Err(if deadline.signal().aborted() {
-                ApiError::Timeout { method }
-            } else {
-                ApiError::Network { method }
-            })
-        })
+        read_answer(method, &url, &done?)
     }
 }

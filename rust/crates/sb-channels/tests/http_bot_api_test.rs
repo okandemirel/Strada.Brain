@@ -2,11 +2,14 @@
 //! what arrives there, and what each kind of answer becomes.
 #![allow(clippy::unwrap_used)]
 
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::rc::Rc;
 
 use sb_channels::channels::telegram::channel::{TelegramChannel, TelegramDeps, TelegramRateLimit};
 use sb_channels::channels::telegram::client::{ApiError, BotApi, HttpBotApi};
 use sb_channels::channels::telegram::polling::object;
+use sb_contracts::AppError;
 use sb_contracts::channels::channel_core_interface::IChannelSender;
 use sb_js::JsString;
 use sb_js::json::{self, Value};
@@ -115,23 +118,21 @@ fn a_body_that_is_not_json_is_named_with_its_address() {
     .unwrap();
 }
 
-/// An answer that does not come while the test runs.
-fn late() -> Reply {
-    Reply {
-        status: 200,
-        headers: Vec::new(),
-        body: Body::Paced(vec![(400, br#"{"ok":true,"result":true}"#.to_vec())]),
-    }
+/// A server that takes a connection and says nothing, for as long as it is held.
+fn silent() -> (TcpListener, HttpBotApi) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let root = format!("http://{}", listener.local_addr().unwrap());
+    (listener, HttpBotApi::new("123:T", root).unwrap())
 }
 
 #[test]
 fn an_abort_ends_the_request_as_a_network_failure() {
-    let sink = server(vec![late()]);
+    let (_listener, api) = silent();
     sb_rt::run(async move {
         let controller = AbortController::new();
         let signal = controller.signal().clone();
         let _timer = set_timeout(20.0, move || controller.abort(AbortReason::TimedOut));
-        let error = api(&sink)
+        let error = api
             .call("getUpdates", object([]), Some(signal))
             .await
             .unwrap_err();
@@ -144,15 +145,146 @@ fn an_abort_ends_the_request_as_a_network_failure() {
 }
 
 #[test]
-fn a_call_is_given_up_after_500_seconds() {
-    let sink = server(vec![late()]);
+fn answers_that_are_not_what_telegram_says_are_named_as_javascript_names_them() {
+    let cases = [
+        ("null", "Cannot read properties of null (reading 'ok')"),
+        ("{}", "Call to 'getMe' failed! (undefined: undefined)"),
+        (
+            r#"{"ok":false,"error_code":"429","description":5}"#,
+            "Call to 'getMe' failed! (429: 5)",
+        ),
+        (
+            r#"{"ok":false,"error_code":null,"description":null}"#,
+            "Call to 'getMe' failed! (null: null)",
+        ),
+    ];
+    let sink = server(cases.iter().map(|(body, _)| answer(body)).collect());
     sb_rt::run(async move {
-        // The clock jumps to the deadline while the server says nothing.
-        use_virtual_time();
+        for (body, message) in cases {
+            let error = api(&sink)
+                .call("getMe", object([]), None)
+                .await
+                .unwrap_err();
+            assert_eq!(error.to_string(), message, "{body}");
+        }
+    })
+    .unwrap();
+}
+
+#[test]
+fn as_many_redirects_as_node_fetch_follows_are_followed() {
+    let hop = Reply {
+        status: 307,
+        headers: vec![("location".to_owned(), "/bot123:T/getMe".to_owned())],
+        body: Body::Whole(Vec::new()),
+    };
+    let mut replies = vec![hop.clone(); 20];
+    replies.push(answer(r#"{"ok":true,"result":1}"#));
+    replies.extend(vec![hop; 21]);
+    let sink = server(replies);
+    sb_rt::run(async move {
+        let api = api(&sink);
+        let result = api.call("getMe", object([]), None).await.unwrap();
+        assert_eq!(result, Value::Number(1.0));
+        let error = api.call("getMe", object([]), None).await.unwrap_err();
+        assert_eq!(error.to_string(), "Network request for 'getMe' failed!");
+    })
+    .unwrap();
+}
+
+/// `JSON.parse` takes no byte order mark, and node-fetch leaves it where it is.
+#[test]
+fn a_byte_order_mark_is_not_json() {
+    let sink = server(vec![answer("\u{feff}{\"ok\":true,\"result\":1}")]);
+    sb_rt::run(async move {
         let error = api(&sink)
             .call("getMe", object([]), None)
             .await
             .unwrap_err();
+        assert!(
+            error.to_string().contains(" reason: Unexpected token"),
+            "{error}"
+        );
+    })
+    .unwrap();
+}
+
+fn thrown(error: ApiError) -> (String, String) {
+    let error = AppError::from(error);
+    (error.name, error.message)
+}
+
+/// Not a network failure, which `getMe` would be asked again after.
+#[test]
+fn a_chunked_answer_that_breaks_off_is_a_body_that_could_not_be_read() {
+    let sink = server(vec![Reply {
+        status: 200,
+        headers: Vec::new(),
+        body: Body::Broken(vec![br#"{"ok":"#.to_vec()]),
+    }]);
+    sb_rt::run(async move {
+        let url = format!("{}/bot123:T/getMe", sink.origin());
+        let error = api(&sink)
+            .call("getMe", object([]), None)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            thrown(error),
+            (
+                "FetchError".to_owned(),
+                format!("Invalid response body while trying to fetch {url}: Premature close")
+            )
+        );
+    })
+    .unwrap();
+}
+
+/// As node-fetch does with such an answer.
+#[test]
+fn an_answer_shorter_than_its_length_is_waited_for_until_the_call_is_aborted() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let root = format!("http://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        // `{}` ends the request.
+        let mut request = Vec::new();
+        while !request.ends_with(b"{}") {
+            let mut byte = [0_u8];
+            socket.read_exact(&mut byte).unwrap();
+            request.extend(byte);
+        }
+        socket
+            .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n{\"ok\":")
+            .unwrap();
+    });
+    sb_rt::run(async move {
+        let controller = AbortController::new();
+        let signal = controller.signal().clone();
+        let _timer = set_timeout(2000.0, move || controller.abort(AbortReason::TimedOut));
+        let error = HttpBotApi::new("123:T", root)
+            .unwrap()
+            .call("getMe", object([]), Some(signal))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            thrown(error),
+            (
+                "AbortError".to_owned(),
+                "The user aborted a request.".to_owned()
+            )
+        );
+    })
+    .unwrap();
+    server.join().unwrap();
+}
+
+#[test]
+fn a_call_is_given_up_after_500_seconds() {
+    let (_listener, api) = silent();
+    sb_rt::run(async move {
+        // The clock jumps to the deadline while the server says nothing.
+        use_virtual_time();
+        let error = api.call("getMe", object([]), None).await.unwrap_err();
         assert_eq!(
             error.to_string(),
             "Request to 'getMe' timed out after 500 seconds"

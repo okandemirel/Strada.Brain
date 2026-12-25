@@ -13,6 +13,7 @@ use sb_net::utils::media_processor::{
 use sb_rt::{start, yield_now};
 
 use super::channel::{TelegramChannel, log};
+use super::client::readable;
 use super::inbound::{Ctx, text_of, truthy_text};
 use super::polling::object;
 
@@ -46,18 +47,11 @@ enum Outcome {
     Nothing,
 }
 
-/// The `file_path` of a `getFile` answer, `None` for `undefined`.
-fn file_path(file: &Value) -> Option<String> {
-    match file.get("file_path") {
-        Some(Value::Undefined) | None => None,
-        Some(other) => Some(text_of(other)),
-    }
-}
-
 /// `filePath?.split("/").pop() ?? fallback`.
-fn base_name(path: Option<&str>, fallback: &str) -> String {
-    path.map_or(fallback, |p| p.rsplit('/').next().unwrap_or(p))
-        .to_owned()
+fn base_name(path: &Value, fallback: &str) -> String {
+    truthy_text(path)
+        .and_then(|p| p.rsplit('/').next().map(str::to_owned))
+        .unwrap_or_else(|| fallback.to_owned())
 }
 
 impl TelegramChannel {
@@ -70,11 +64,11 @@ impl TelegramChannel {
             .await?)
     }
 
-    async fn download(&self, path: Option<&str>) -> Result<Option<DownloadedMedia>, AppError> {
+    async fn download(&self, path: &Value) -> Result<Option<DownloadedMedia>, AppError> {
         let url = format!(
             "https://api.telegram.org/file/bot{}/{}",
             self.0.token,
-            path.unwrap_or("undefined")
+            text_of(path)
         );
         start((self.0.download)(url)).await
     }
@@ -124,31 +118,21 @@ impl TelegramChannel {
                 .map_or_else(|| "document".to_owned(), text_of);
         }
         let found = self.get_file(file.get("file_id")).await?;
-        let path = file_path(&found);
+        readable(&found, "file_path")?;
+        let path = found.get("file_path").cloned().unwrap_or(Value::Undefined);
         if kind != MediaKind::Document {
-            *name = base_name(path.as_deref(), fallback);
+            *name = base_name(&path, fallback);
         }
-        let Some(downloaded) = self.download(path.as_deref()).await? else {
+        let Some(downloaded) = self.download(&path).await? else {
             return Ok(Outcome::Refused(DOWNLOAD_FAILED.to_owned()));
         };
         let mime = declared.unwrap_or_else(|| downloaded.mime_type.clone());
-        let checked_as = match kind {
-            MediaKind::Image => "image",
-            MediaKind::Document => "document",
-            MediaKind::Video => "video",
-            MediaKind::Audio => "audio",
-        };
-        let validation = validate_media_attachment(Some(&mime), Some(downloaded.size), checked_as);
+        let validation = validate_media_attachment(Some(&mime), Some(downloaded.size), kind.name());
         if !validation.valid {
-            let what = if kind == MediaKind::Image {
-                "image"
-            } else {
-                checked_as
-            };
             return Ok(Outcome::Refused(
                 validation
                     .reason
-                    .unwrap_or_else(|| format!("invalid {what}")),
+                    .unwrap_or_else(|| format!("invalid {}", kind.name())),
             ));
         }
         if kind == MediaKind::Image

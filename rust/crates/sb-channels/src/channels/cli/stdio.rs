@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::io::{Read, Write};
 use std::rc::Rc;
 
-use sb_rt::start;
+use sb_rt::{date_now, set_immediate, start};
 use tokio::sync::mpsc;
 
 use super::repl::{Readline, ReadlineEvents, Terminal};
@@ -50,34 +50,62 @@ impl Readline for Handle {
     }
 }
 
-/// Splits off the whole lines of `buffer`, ending them where `readline` does. A `\r` that ends
-/// a chunk waits for the `\n` that may follow it.
-pub fn take_lines(buffer: &mut String, at_end: bool) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut from = 0;
-    let mut chars = buffer.char_indices().peekable();
-    while let Some((at, c)) = chars.next() {
-        let end = match c {
-            '\n' | '\u{2028}' | '\u{2029}' => at + c.len_utf8(),
-            '\r' => match chars.peek() {
-                Some(&(next, '\n')) => {
-                    chars.next();
-                    next + 1
+/// `crlfDelay`: how long after a `\r` a `\n` still belongs to it, in milliseconds.
+const CRLF_DELAY: f64 = 100.0;
+
+/// What ends a line, besides `\r\n`.
+const ENDS: [char; 4] = ['\n', '\r', '\u{2028}', '\u{2029}'];
+
+/// The lines of a stream of bytes, ended where `readline` ends them.
+#[derive(Default)]
+struct Lines {
+    /// A character that was cut at the end of a chunk.
+    cut: Vec<u8>,
+    /// The line that has not ended yet.
+    line: String,
+    /// When a chunk last ended with a `\r`.
+    returned_at: Option<f64>,
+}
+
+impl Lines {
+    /// The lines that `chunk`, read at `now`, ends.
+    fn take(&mut self, chunk: &[u8], now: f64) -> Vec<String> {
+        self.cut.extend_from_slice(chunk);
+        let mut text = String::new();
+        let mut rest = Vec::new();
+        for part in self.cut.utf8_chunks() {
+            text.push_str(part.valid());
+            let bad = part.invalid();
+            if std::str::from_utf8(bad).is_err_and(|e| e.error_len().is_none()) {
+                rest = bad.to_vec();
+            } else if !bad.is_empty() {
+                text.push(char::REPLACEMENT_CHARACTER);
+            }
+        }
+        self.cut = rest;
+
+        let mut text = text.as_str();
+        if self.returned_at.is_some_and(|at| now - at <= CRLF_DELAY) {
+            text = text.strip_prefix('\n').unwrap_or(text);
+            self.returned_at = None;
+        }
+        if text.ends_with('\r') {
+            self.returned_at = Some(now);
+        }
+        let mut lines = Vec::new();
+        let mut after_return = false;
+        for part in text.split_inclusive(ENDS) {
+            // The `\n` of a `\r\n`.
+            if !(after_return && part == "\n") {
+                self.line.push_str(part.trim_end_matches(ENDS));
+                if part.ends_with(ENDS) {
+                    lines.push(std::mem::take(&mut self.line));
                 }
-                Some(_) => at + 1,
-                None if at_end => at + 1,
-                None => break,
-            },
-            _ => continue,
-        };
-        lines.push(buffer.get(from..at).unwrap_or_default().to_owned());
-        from = end;
+            }
+            after_return = part.ends_with('\r');
+        }
+        lines
     }
-    buffer.drain(..from);
-    if at_end && !buffer.is_empty() {
-        lines.push(std::mem::take(buffer));
-    }
-    lines
 }
 
 /// Reads standard input on a thread of its own; an empty chunk says it ended.
@@ -122,36 +150,67 @@ impl Terminal for StdTerminal {
         let reading = interface.clone();
         let _ = start(async move {
             let mut input = read_stdin();
-            let mut bytes = Vec::new();
-            let mut text = String::new();
+            let mut lines = Lines::default();
             loop {
                 let chunk = input.recv().await.unwrap_or_default();
                 if reading.closed.get() {
                     return;
                 }
-                let at_end = chunk.is_empty();
-                bytes.extend(chunk);
-                // A character cut at the end of a chunk waits for its rest.
-                let whole = match std::str::from_utf8(&bytes) {
-                    Err(error) if error.error_len().is_none() && !at_end => error.valid_up_to(),
-                    _ => bytes.len(),
-                };
-                text.push_str(&String::from_utf8_lossy(
-                    bytes.get(..whole).unwrap_or_default(),
-                ));
-                bytes.drain(..whole);
-                for line in take_lines(&mut text, at_end) {
-                    if reading.closed.get() {
-                        return;
+                if chunk.is_empty() {
+                    if !lines.line.is_empty() {
+                        (reading.events.line)(std::mem::take(&mut lines.line));
                     }
-                    (reading.events.line)(line);
-                }
-                if at_end {
                     reading.shut();
                     return;
                 }
+                // A line that closes the interface does not hold back the rest of its chunk.
+                for line in lines.take(&chunk, date_now()) {
+                    (reading.events.line)(line);
+                }
+                // The next chunk, or the end, is another turn of the loop.
+                set_immediate().await;
             }
         });
         Rc::new(Handle(interface))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lines of chunks read at the times given, then what is left without an end.
+    fn read(chunks: &[(f64, &[u8])]) -> (Vec<String>, String) {
+        let mut lines = Lines::default();
+        let ended = chunks
+            .iter()
+            .flat_map(|(now, chunk)| lines.take(chunk, *now))
+            .collect();
+        (ended, lines.line)
+    }
+
+    // What Node's `readline` emits for the same chunks over a pipe.
+    #[test]
+    fn a_return_ends_a_line_at_once_and_takes_a_newline_that_follows_soon() {
+        let mut lines = Lines::default();
+        assert_eq!(lines.take(b"a\r", 0.0), ["a"]);
+        assert_eq!(lines.take(b"\nb\r\nc\r", 100.0), ["b", "c"]);
+        assert_eq!(lines.take(b"\nd\n", 201.0), ["", "d"]);
+        assert_eq!(lines.take(b"e\r", 300.0), ["e"]);
+        assert_eq!(lines.take(b"\r\nk\n", 350.0), ["", "k"]);
+    }
+
+    #[test]
+    fn every_line_end_of_readline_ends_a_line() {
+        let (ended, left) = read(&[(0.0, "e\rf\u{2028}g\u{2029}\n\r\rz".as_bytes())]);
+        assert_eq!(ended, ["e", "f", "g", "", "", ""]);
+        assert_eq!(left, "z");
+    }
+
+    #[test]
+    fn a_character_cut_between_chunks_is_whole_and_one_cut_by_the_end_is_dropped() {
+        let (ended, left) = read(&[(0.0, b"q\xff\xe2\x82"), (200.0, b"\xacw\nz\xe2\x82")]);
+        assert_eq!(ended, ["q\u{fffd}\u{20ac}w"]);
+        assert_eq!(left, "z");
     }
 }

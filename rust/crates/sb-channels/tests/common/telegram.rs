@@ -85,7 +85,7 @@ pub fn fail(error: ApiError) -> Answer {
 pub fn refused(method: &str, code: f64, description: &str, retry_after: Option<f64>) -> ApiError {
     ApiError::Telegram {
         method: method.to_owned(),
-        error_code: code,
+        error_code: Box::new(Value::Number(code)),
         description: description.to_owned(),
         retry_after: retry_after.map(|s| Box::new(Value::Number(s))),
     }

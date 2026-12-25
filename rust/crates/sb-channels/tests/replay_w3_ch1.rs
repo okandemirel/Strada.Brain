@@ -723,10 +723,10 @@ async fn hub(input: Value, clock: Clock) {
                 let attachment = Attachment {
                     r#type: AttachmentType::parse(&str_of(file, "type").unwrap()).unwrap(),
                     name: str_of(file, "name").unwrap(),
-                    url: None,
+                    url: str_of(file, "url"),
                     data: None,
                     mime_type: None,
-                    size: None,
+                    size: num_of(file, "size"),
                 };
                 let done = start(async move { channel.send_attachment(&chat, attachment).await });
                 watch(op.clone(), done, unit);
