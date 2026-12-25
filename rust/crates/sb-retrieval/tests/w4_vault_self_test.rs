@@ -14,8 +14,12 @@ use sb_rt::{Task, all, run, start};
 use w4::vaults::*;
 
 fn make(folder: &Folder) -> (UnityProjectVault, Rc<Watched>) {
+    make_as(folder, "self")
+}
+
+fn make_as(folder: &Folder, id: &str) -> (UnityProjectVault, Rc<Watched>) {
     let backend = Rc::new(Watched::default());
-    let mut deps = unity_deps(folder, "self", &Embedding::new(), &Vectors::new(true));
+    let mut deps = unity_deps(folder, id, &Embedding::new(), &Vectors::new(true));
     deps.watch_backend = Some(backend.clone());
     (SelfVault::new(deps).unwrap(), backend)
 }
@@ -77,9 +81,10 @@ fn counted(vault: &UnityProjectVault, entered: Task<()>, gate: Task<()>) -> Rc<C
 
 #[test]
 fn dispose_during_the_initial_index_stops_it_cleanly_and_starts_no_watcher() {
+    keep_warnings();
     let folder = tree(5);
     run(async move {
-        let (vault, backend) = make(&folder);
+        let (vault, backend) = make_as(&folder, "self:bg");
         let (entered, gate) = (Task::pending(), Task::pending());
         let calls = counted(&vault, entered.clone(), gate.clone());
         let held = vault.clone();
@@ -93,7 +98,7 @@ fn dispose_during_the_initial_index_stops_it_cleanly_and_starts_no_watcher() {
         assert_eq!(calls.get(), 1);
         let warned = sb_log::get_log_ring_buffer()
             .iter()
-            .any(|e| e.level.name() == "warn" && e.message.to_string_lossy().contains("self"));
+            .any(|e| e.level.name() == "warn" && e.message.to_string_lossy().contains("self:bg"));
         assert!(!warned);
         vault.clone().watch(Some(10.0)).await.unwrap();
         assert!(backend.roots.borrow().is_empty());

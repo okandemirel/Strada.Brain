@@ -30,15 +30,18 @@
   of the store is the embedding adapter, with `{ chunkId: string }` (`embedding-adapter.ts:147`).
 - `IVault` takes `String`, so a lone surrogate cannot arrive through query text or paths.
 - The Obsidian client's TLS is rustls: the plugin's self-signed certificate is accepted when it is
-  the configured one and names the host.
+  the configured one and names the host. The text and code of a refused certificate in the `cause`
+  of a logged request are `sb-net`'s, which approximates them.
+- A request that times out fails with an `AppError` without a `code`, which holds text only: the
+  original's is the number 23. The log has the number.
 
 ## Files and lines
 | original | lines | Rust (under `src/vault/`) | lines |
 | --- | --- | --- | --- |
 | `unity-project-vault.ts` | 713 | `unity_project_vault/` (8 modules and `mod.rs`) | 1312 |
-| `obsidian-vault.ts` | 898 | `obsidian_vault/` (6 modules) | 900 |
+| `obsidian-vault.ts` | 898 | `obsidian_vault/` (6 modules) | 901 |
 | (shared by the two, W4-03) | | `vault_core.rs` | 183 |
-| `obsidian-client.ts` | 244 | `obsidian_client.rs` | 343 |
+| `obsidian-client.ts` | 244 | `obsidian_client.rs` | 367 |
 | `self-vault.ts` | 295 | `self_vault.rs` | 342 |
 | `dev-knowledge-vault.ts` | 22 | `dev_knowledge_vault.rs` | 16 |
 | `dev-knowledge-writer.ts` | 294 | `dev_knowledge_writer.rs` | 446 |
@@ -106,6 +109,8 @@ left-out methods. The `listFiles` candidates are kept: `listFiles` of a vault is
 - A SQL write that fails is made by a trigger on the index, where the original spies on the store.
 - Extractor errors: the extractors cannot be replaced, so neither the rethrow of the Obsidian vault
   nor the warning of the Unity vault is exercised by a case or a recording.
+- `w4::vaults::keep_warnings` starts the log: without a logger the ring buffer is empty, and a check
+  that nothing was warned of proves nothing.
 - The `test-hooks` feature gives the tests the spy on `reindexFile` and the `searchFts` limits.
 
 ## For the macOS run

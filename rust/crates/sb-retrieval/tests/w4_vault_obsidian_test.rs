@@ -12,7 +12,8 @@ use sb_contracts::AppError;
 use sb_contracts::vault::vault_interface::{IVault, VaultNoteWriteResult, VaultQuery};
 use sb_js::JsString;
 use sb_net::net::{Fetch, RequestInit, Response, Thrown};
-use sb_retrieval::vault::obsidian_vault::ObsidianVault;
+use sb_retrieval::vault::obsidian_client::{NetTransport, ObsidianApiConfig};
+use sb_retrieval::vault::obsidian_vault::{ObsidianVault, ObsidianVaultDeps};
 use sb_retrieval::vault::path_policy::redact_paths_in_message;
 use sb_rt::{Task, all, run, sleep, start};
 use w4::vaults::*;
@@ -410,4 +411,90 @@ fn a_write_whose_reindex_succeeded_says_so() {
         let outcome = append(&vault, None, "- b\n").await.unwrap();
         assert_eq!((outcome.reindexed, outcome.reindex_error), (true, None));
     });
+}
+
+/// An API behind which nobody listens, or one that never answers.
+struct Unanswered {
+    refused: bool,
+}
+
+impl Fetch for Unanswered {
+    fn fetch(&self, _: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
+        let answer = Task::pending();
+        if self.refused {
+            let cause = Thrown::coded("Error", "connect ECONNREFUSED 127.0.0.1:1", "ECONNREFUSED");
+            answer.settle(Err(Thrown::caused("fetch failed", cause)));
+        } else {
+            let aborted = answer.clone();
+            init.signal.expect("a signal").add_listener(move |reason| {
+                aborted.settle(Err(Thrown::from_reason(reason)));
+                Ok(())
+            });
+        }
+        answer
+    }
+}
+
+/// The `err` both warnings of a write the API did not take are logged with.
+fn logged_for_a_failed_write(name: &'static str, refused: bool, timeout_ms: f64) -> Vec<String> {
+    keep_warnings();
+    let folder = Folder::new();
+    run(async move {
+        let vault = ObsidianVault::new(ObsidianVaultDeps {
+            id: name.to_owned(),
+            root_path: folder.root.clone(),
+            embedding: Rc::new(Provider(Embedding::new())),
+            vector_store: Rc::new(Store(Vectors::new(false))),
+            obsidian: ObsidianApiConfig {
+                api_url: "http://127.0.0.1:1".to_owned(),
+                api_key: "test".to_owned(),
+                cert_path: None,
+                request_timeout_ms: Some(timeout_ms),
+            },
+            db: sb_sqlite::Db::spawn().unwrap(),
+            transport: Rc::new(NetTransport(Rc::new(Unanswered { refused }))),
+        })
+        .unwrap();
+        let path = format!("{name}.md");
+        let content = JsString::from("# note");
+        vault.write_file(&path, &content).unwrap().await.unwrap();
+        assert_eq!(folder.read(&path), "# note");
+        vault.dispose().await.unwrap();
+    })
+    .unwrap();
+    let lines = [
+        format!("[obsidian-client] request failed: PUT /vault/{name}.md"),
+        format!("[obsidian-vault {name}] Obsidian API write failed, falling back to FS"),
+    ];
+    let all = sb_log::get_log_ring_buffer();
+    lines
+        .iter()
+        .map(|line| {
+            let entry = all.iter().find(|e| e.message.to_string_lossy() == *line);
+            let meta = entry.unwrap().meta.clone().unwrap();
+            sb_js::json::stringify(meta.get("err").unwrap()).unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn a_failed_write_is_logged_with_the_cause_of_the_failure() {
+    let want = r#"{"name":"TypeError","message":"fetch failed","cause":{"name":"Error","message":"connect ECONNREFUSED 127.0.0.1:1","code":"ECONNREFUSED"}}"#;
+    let logged = logged_for_a_failed_write("refused-write", true, 50.0);
+    assert_eq!(logged, [want, want]);
+}
+
+#[test]
+fn a_failed_write_is_logged_with_the_code_of_a_timeout() {
+    let want =
+        r#"{"name":"TimeoutError","message":"The operation was aborted due to timeout","code":23}"#;
+    let logged = logged_for_a_failed_write("late-write", false, 50.0);
+    assert_eq!(logged, [want, want]);
+}
+
+#[test]
+fn a_failed_write_is_logged_with_the_code_of_a_timeout_that_cannot_be_set() {
+    let want = r#"{"name":"RangeError","message":"The value of \"delay\" is out of range. It must be >= 0 && <= 4294967295. Received -1","code":"ERR_OUT_OF_RANGE"}"#;
+    let logged = logged_for_a_failed_write("untimed-write", false, -1.0);
+    assert_eq!(logged, [want, want]);
 }

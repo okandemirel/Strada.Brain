@@ -8,10 +8,11 @@ use sb_js::JsString;
 use sb_rt::start;
 
 use super::super::node;
+use super::super::obsidian_client::thrown_meta;
 use super::super::path_policy::{
     prepare_safe_vault_write_path, validate_safe_vault_write_rel_path,
 };
-use super::super::vault_core::{error_meta, meta, warn};
+use super::super::vault_core::{meta, warn};
 use super::{ObsidianVault, index_engine};
 
 /// `Buffer.byteLength(content, 'utf8')`.
@@ -28,14 +29,14 @@ pub(super) async fn write_file(
     let bytes = bytes_of(&content);
     let safe = validate_safe_vault_write_rel_path(&rel_path, bytes)?;
     let client = vault.0.client.clone();
-    match start(client.put_note(safe.clone(), content.clone())).await {
+    match start(client.put_note_thrown(safe.clone(), content.clone())).await {
         Ok(()) => return Ok(()),
         Err(error) => warn(
             &format!(
                 "[obsidian-vault {}] Obsidian API write failed, falling back to FS",
                 vault.0.core.id
             ),
-            Some(meta([("err", error_meta(&error))])),
+            Some(meta([("err", thrown_meta(&error))])),
         ),
     }
     let root = vault.0.core.root_path.clone();

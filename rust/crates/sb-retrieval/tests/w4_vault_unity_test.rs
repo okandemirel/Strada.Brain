@@ -508,6 +508,7 @@ fn watched(folder: &Folder) -> (UnityProjectVault, Rc<Watched>) {
 
 #[test]
 fn dispose_during_the_initial_index_stops_it_at_the_next_file_and_starts_no_watcher() {
+    keep_warnings();
     let folder = tree(5);
     run(async move {
         let (vault, backend) = watched(&folder);
@@ -725,6 +726,7 @@ fn sync_reports_no_failure_when_every_file_was_brought_current() {
 
 #[test]
 fn concurrent_regenerations_each_publish_a_whole_canvas_and_leave_no_temp_file() {
+    keep_warnings();
     let folder = Folder::new();
     for i in 0..60 {
         folder.write(

@@ -237,6 +237,17 @@ impl Folder {
     }
 }
 
+/// Starts the log of this test program, once: before that the ring buffer stays empty, and a check
+/// that nothing was warned of would hold whatever happened.
+pub fn keep_warnings() {
+    static LOG: std::sync::OnceLock<TempDir> = std::sync::OnceLock::new();
+    LOG.get_or_init(|| {
+        let dir = TempDir::new().expect("a temporary folder");
+        sb_log::create_logger("warn", &format!("{}/test.log", dir.path())).expect("a logger");
+        dir
+    });
+}
+
 /// Whether permissions stop this process; root reads what they forbid.
 pub fn permissions_bind() -> bool {
     let folder = Folder::new();

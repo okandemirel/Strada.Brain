@@ -82,18 +82,32 @@ fn encode(text: &JsString) -> Result<String, AppError> {
 }
 
 /// The thrown value as the logger reads an `Error`.
-fn thrown_meta(thrown: &Thrown) -> MetaValue {
+pub(super) fn thrown_meta(thrown: &Thrown) -> MetaValue {
+    // A string on Node's errors, a number on the `DOMException` of a timeout.
+    let code = match thrown {
+        Thrown::Error(error) => error.code.clone(),
+        _ => None,
+    };
     sb_log::logger::error_value(
         thrown.name(),
         thrown.message_js(),
         None,
-        thrown.code().map(MetaValue::from),
+        code.map(MetaValue::from),
         thrown.cause().map(thrown_meta),
     )
 }
 
 fn js_thrown(error: JsError) -> Thrown {
     Thrown::named(&format!("{:?}", error.kind), error.message)
+}
+
+/// What `AbortSignal.timeout` throws for a time it does not take.
+fn out_of_range(error: JsError) -> Thrown {
+    Thrown::coded(
+        &format!("{:?}", error.kind),
+        error.message,
+        "ERR_OUT_OF_RANGE",
+    )
 }
 
 /// What a request does with the body of an answer it takes.
@@ -178,7 +192,7 @@ impl ObsidianApiClient {
         body: Option<JsString>,
         extra_headers: Vec<(String, String)>,
         answer: Answer,
-    ) -> Result<Option<Value>, AppError> {
+    ) -> Result<Option<Value>, Thrown> {
         let url = format!("{}{endpoint}", self.0.base_url);
         let mut headers = self.0.headers.to_vec();
         let typed = extra_headers
@@ -195,7 +209,7 @@ impl ObsidianApiClient {
 
         let sent: Result<Option<Value>, Thrown> = async {
             // Every call is bounded by the timeout, and uses the certificate agent when set.
-            let signal = AbortSignal::timeout(self.0.timeout_ms).map_err(js_thrown)?;
+            let signal = AbortSignal::timeout(self.0.timeout_ms).map_err(out_of_range)?;
             let init = RequestInit {
                 method: Some(method.to_owned()),
                 headers,
@@ -231,15 +245,15 @@ impl ObsidianApiClient {
             }
         }
         .await;
-        sent.map_err(|error| {
+        if let Err(error) = &sent {
             let mut meta = Meta::new();
-            meta.insert("err", thrown_meta(&error));
+            meta.insert("err", thrown_meta(error));
             let _ = get_logger_safe().warn(
                 format!("[obsidian-client] request failed: {method} {endpoint}").as_str(),
                 Some(meta),
             );
-            AppError::from(error)
-        })
+        }
+        sent
     }
 
     async fn send_note(
@@ -247,7 +261,7 @@ impl ObsidianApiClient {
         method: &'static str,
         path: String,
         content: JsString,
-    ) -> Result<(), AppError> {
+    ) -> Result<(), Thrown> {
         let encoded = vault_url_path(&path)?;
         let request = self.request(
             method,
@@ -261,13 +275,22 @@ impl ObsidianApiClient {
 
     /// Write or overwrite a note.
     pub async fn put_note(self, path: String, content: JsString) -> Result<(), AppError> {
+        Ok(self.put_note_thrown(path, content).await?)
+    }
+
+    /// `put_note` with the error as it was thrown: an `AppError` holds no `cause`.
+    pub(super) async fn put_note_thrown(
+        self,
+        path: String,
+        content: JsString,
+    ) -> Result<(), Thrown> {
         self.send_note("PUT", path, content).await
     }
 
     /// Append to the end of a note, creating it when missing. `POST`, not `PUT`, which
     /// replaces the whole file.
     pub async fn append_note(self, path: String, content: JsString) -> Result<(), AppError> {
-        self.send_note("POST", path, content).await
+        Ok(self.send_note("POST", path, content).await?)
     }
 
     /// Search notes with Obsidian's own fuzzy search: the answer as it came.
@@ -304,7 +327,8 @@ impl ObsidianApiClient {
             // A patch answers 200 with the patched note as text.
             Answer::Ignored,
         );
-        start(request).await.map(|_| ())
+        start(request).await?;
+        Ok(())
     }
 
     /// Whether the API is reachable.
