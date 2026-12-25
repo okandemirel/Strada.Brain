@@ -6,6 +6,7 @@
 //! working bytes are the ones committed at HEAD), or the task's own content. Anything that cannot
 //! be shown to be one of these is not kept.
 
+use crate::text::real_path;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -214,12 +215,6 @@ fn text(input: &Object, field: &str) -> String {
 
 async fn stat(path: &str) -> Option<fs::Metadata> {
     ready(fs::metadata(path)).await.ok()
-}
-
-fn real_path(path: &str) -> Option<String> {
-    fs::canonicalize(path)
-        .ok()
-        .map(|p| p.to_string_lossy().into_owned())
 }
 
 /// The real path of a file that may not exist yet.

@@ -58,3 +58,18 @@ pub(crate) fn sort_strings(items: &mut [String]) {
 pub(crate) fn plural(n: usize) -> &'static str {
     if n == 1 { "" } else { "s" }
 }
+
+/// `realpath` as Node gives it: without the `\\?\` that `canonicalize` puts before a Windows path.
+pub(crate) fn real_path(p: &str) -> Option<String> {
+    let real = std::fs::canonicalize(p).ok()?;
+    let real = real.to_string_lossy();
+    if cfg!(windows) {
+        if let Some(share) = real.strip_prefix(r"\\?\UNC\") {
+            return Some(format!(r"\\{share}"));
+        }
+        if let Some(plain) = real.strip_prefix(r"\\?\") {
+            return Some(plain.to_owned());
+        }
+    }
+    Some(real.into_owned())
+}

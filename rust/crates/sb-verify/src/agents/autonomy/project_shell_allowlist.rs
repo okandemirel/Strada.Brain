@@ -5,6 +5,7 @@
 //! sees the command as the shared shell lexer reads it, one invocation or a `|` pipeline whose
 //! every stage is checked. A line with anything else in it is not matched.
 
+use crate::text::real_path;
 use sb_js::JsError;
 use sb_js::path::{self, win32};
 use sb_log::runtime_paths::safe_current_working_directory;
@@ -70,13 +71,6 @@ fn paths_for(root: &str) -> Result<PathApi, JsError> {
     } else {
         PathApi::Posix
     })
-}
-
-/// `realpathSync.native`.
-fn real_path(p: &str) -> Option<String> {
-    std::fs::canonicalize(p)
-        .ok()
-        .map(|real| real.to_string_lossy().into_owned())
 }
 
 fn names_for(root: &str) -> Vec<String> {
