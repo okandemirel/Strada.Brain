@@ -284,15 +284,6 @@ pub trait IVault {
         None
     }
 
-    /// `reindexFile?()`: what the vault tools and the write hook look for.
-    fn reindex_file<'a>(
-        &'a self,
-        path: &'a str,
-    ) -> Option<LocalFuture<'a, Result<bool, AppError>>> {
-        let _ = path;
-        None
-    }
-
     /// `startWatch?()`; `None` as the argument is the vault's default debounce.
     fn start_watch(
         &self,

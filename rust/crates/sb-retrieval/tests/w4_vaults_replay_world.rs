@@ -445,7 +445,7 @@ async fn step(
             }
             Value::Object(out)
         }
-        "reindex" => Value::Bool(api.reindex_file(&word(1)).unwrap().await?),
+        "reindex" => Value::Bool(api.reindex_file(word(1)).unwrap().await?),
         "write" => {
             let (path, content) = (word(1), js(2));
             api.write_file(&path, &content).unwrap().await?;

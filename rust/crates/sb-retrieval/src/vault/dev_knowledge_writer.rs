@@ -421,16 +421,8 @@ impl DevKnowledgeNoteWriter for DevKnowledgeNoteWriterImpl {
                 return false;
             }
             // The note is on disk either way, so a failed reindex is not a failed write.
-            if vault.reindex_file(&path).is_some() {
-                let reindexed = {
-                    let (vault, path) = (vault.clone(), path.clone());
-                    start(async move {
-                        match vault.reindex_file(&path) {
-                            Some(reindexed) => reindexed.await.map(|_| ()),
-                            None => Ok(()),
-                        }
-                    })
-                };
+            if let Some(reindexed) = vault.reindex_file(path.clone()) {
+                let reindexed = start(async move { reindexed.await.map(|_| ()) });
                 if let Err(error) = reindexed.await {
                     debug(
                         logger.as_ref(),

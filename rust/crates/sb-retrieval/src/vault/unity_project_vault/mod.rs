@@ -279,13 +279,10 @@ impl IVault for UnityProjectVault {
         Some(Box::pin(self.clone().regenerate()))
     }
 
-    fn reindex_file<'a>(
-        &'a self,
-        path: &'a str,
-    ) -> Option<LocalFuture<'a, Result<bool, AppError>>> {
+    fn reindex_file(&self, path: String) -> Option<LocalFuture<'static, Result<bool, AppError>>> {
         Some(Box::pin(UnityProjectVault::reindex_file(
             self.clone(),
-            path.to_owned(),
+            path,
         )))
     }
 

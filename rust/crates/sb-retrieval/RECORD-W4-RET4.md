@@ -21,8 +21,9 @@
 ## Changes to lower crates
 - sb-contracts `vault_interface.rs`: `VaultSyncResult.canvas` (new field: a struct literal of
   another unit would need it at merge), `VaultCanvasStatus`, `VaultNoteWriteResult`,
-  trait `DevKnowledgeNoteWriter`, optional `IVault` methods `reindex_file`, `start_watch`,
+  trait `DevKnowledgeNoteWriter`, optional `IVault` methods `start_watch`,
   `append_note`, `append_to_heading`, `search_obsidian` (default `None`; the tools duck-type them).
+  `reindex_file` is the one W6-TOOL1 declared on the base; this unit implements it.
 - sb-net: `Client::agent_with_ca`, `Client::close_agent` (test `tests/w4_agent_ca.rs`).
 
 ## Differences
