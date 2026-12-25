@@ -44,7 +44,7 @@ mod host {
         let p = p.trim_end_matches(['/', '\\']);
         let name = p.rsplit(['/', '\\']).next().unwrap_or(p);
         match name.split_once(':') {
-            Some((drive, rest)) if drive.len() == 1 && p.len() == name.len() => rest,
+            Some((drive, rest)) if sb_js::len16(drive) == 1 && p == name => rest,
             _ => name,
         }
     }

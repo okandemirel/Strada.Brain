@@ -21,8 +21,8 @@ use sb_launcher::scripts::source_launcher::{
     roots::{RootsOptions, resolve_runtime_roots, source_checkout_flag_for_child},
     should_run_from_source,
     supervise::{
-        NpmInvocation, NpmOptions, PathFlavour, PortalOptions, build_npm_spawn,
-        is_served_portal_stale, npm_command, resolve_npm_invocation,
+        NpmInvocation, NpmOptions, PortalOptions, build_npm_spawn, is_served_portal_stale,
+        resolve_npm_invocation,
     },
     uninstall_command,
 };
@@ -208,6 +208,9 @@ fn install_windows(launcher: &Launcher, vars: Env, home: &str, updated: bool, ca
     )
     .unwrap();
 }
+
+#[cfg(unix)]
+use sb_launcher::scripts::source_launcher::supervise::{PathFlavour, npm_command};
 
 #[cfg(unix)]
 #[test]

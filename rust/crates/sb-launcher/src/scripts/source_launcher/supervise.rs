@@ -466,6 +466,7 @@ mod wait {
 
     /// Ctrl+C, Ctrl+Break and a closing console reach the child too; this process waits.
     #[cfg(windows)]
+    #[allow(unsafe_code)]
     unsafe extern "system" fn wait_out(_event: u32) -> i32 {
         1
     }
