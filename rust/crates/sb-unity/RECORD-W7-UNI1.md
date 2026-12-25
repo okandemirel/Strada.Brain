@@ -24,6 +24,27 @@ namespaces.rs (the parts of STRADA_API the tools read), texts/ (descriptions and
 byte for byte from a recording). The .cs.txt test data was written by running the two fixture
 modules, not copied by hand.
 
+In lines: the originals without the two fixtures are 3382, 2697 without blank and comment
+lines. The port's src/ is 5916, 5176 without blank and comment lines; the C# subset reader
+(2096) and the spelled-out JavaScript coercions account for much of the difference.
+
+| Port file, src/agents/ | lines |
+| --- | ---: |
+| style/style_analysis.rs | 297 |
+| style/style_profile.rs | 274 |
+| tools/strada/analyze_project.rs | 76 |
+| tools/strada/component_create.rs | 246 |
+| tools/strada/csharp_subset/{mod,lexer,syntax,eval}.rs | 31 + 381 + 866 + 818 |
+| tools/strada/generated_file.rs | 81 |
+| tools/strada/input.rs | 257 |
+| tools/strada/mediator_create.rs | 223 |
+| tools/strada/module_create/{mod,tool,framework,sources,placement,builtin_templates,report}.rs | 10 + 523 + 75 + 133 + 268 + 105 + 183 |
+| tools/strada/module_folders.rs | 356 |
+| tools/strada/module_templates.rs | 113 |
+| tools/strada/namespaces.rs | 38 |
+| tools/strada/system_create.rs | 543 |
+| the other mod.rs files and lib.rs | 19 |
+
 One lower crate was changed: sb-values has first_json_object split out of extract_json_object.
 
 ## Left out or folded

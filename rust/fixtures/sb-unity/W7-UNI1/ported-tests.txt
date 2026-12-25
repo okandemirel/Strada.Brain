@@ -14,6 +14,8 @@ holds a namespace with a wildcard to the namespaces Core declares	tests only the
 accepts the namespace Core's module generator gives game code, and no other	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
 holds a module tree's folders to Core's module layout and its notes to Core's types	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
 holds each piece of a work division to what Core lets a module register	tests only the original test file's own work-division reader over sb-values' text; no product code of this unit
+# Narrower than the original: the preamble and framework-block texts (strada-knowledge.ts, not ported) and the
+# "at least 4 texts" assertion are left out, and without STRADA_CORE_PATH it runs against a stand-in Core.
 holds what a text says about [Inject] to the registrations whose body runs it	strada_core_api_fidelity::holds_inject_claims_to_the_registrations_whose_body_runs_it
 reads when a job system plays back its command buffer from the order of its update	tests only the original test file's own reader, which serves the framework block check (strada-knowledge.ts, not ported)
 is the one copy, in the deps context's item 7	needs buildDepsContext of strada-knowledge.ts, which is not ported
@@ -38,9 +40,11 @@ reads pixel-art docs as pixel, cartoon docs as toon, military as realistic	style
 an unrecognized document gets NO invented style: unspecified family, its own colours, a matching pipeline (Codex 2026-09-11 B#20)	style_profile::an_unrecognized_document_gets_no_invented_style
 never crashes on an empty document — returns a marked fallback	style_profile::never_crashes_on_an_empty_document
 # src/agents/tools/strada/analyze-project.test.ts
+# The analyzer cannot be mocked: the real one runs, and the failure comes from the memory manager behind the same catch.
 returns formatted analysis	analyze_project::returns_formatted_analysis
 returns error when analysis fails	analyze_project::returns_error_when_analysis_fails
 # src/agents/tools/strada/component-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
 creates a valid component with StructLayout attribute	component_create::creates_a_valid_component_with_struct_layout
 includes Unity.Mathematics for math types	component_create::includes_unity_mathematics_for_math_types
 returns error in read-only mode	component_create::returns_error_in_read_only_mode
@@ -83,12 +87,14 @@ strada_create_mediator still refuses a path outside the project	generators_live_
 strada_create_mediator refuses a path without .cs and writes nothing	generators_live_inputs::create_mediator_refuses_a_path_without_cs
 strada_create_mediator: path example	generators_live_inputs::create_mediator_path_example
 # src/agents/tools/strada/mediator-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
 creates mediator with bindings	mediator_create::creates_mediator_with_bindings
 creates mediator without bindings (TODO comment)	mediator_create::creates_mediator_without_bindings
 returns error for invalid binding identifier	mediator_create::returns_error_for_invalid_binding_identifier
 returns error in read-only mode	mediator_create::returns_error_in_read_only_mode
 returns error when required params missing	mediator_create::returns_error_when_required_params_missing
 # src/agents/tools/strada/system-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
 creates a valid SystemBase system with correct namespaces and lifecycle methods	system_create::creates_a_valid_system_base_system
 creates a compile-safe JobSystemBase system scaffold	system_create::creates_a_compile_safe_job_system_base_scaffold
 creates a scheduled JobSystemBase scaffold when query components are provided	system_create::creates_a_scheduled_job_scaffold_for_query_components
@@ -109,6 +115,7 @@ returns error when required fields are missing	system_create::returns_error_when
 returns error for path traversal attempts	system_create::returns_error_for_path_traversal_attempts
 
 # src/agents/tools/strada/module-create.test.ts
+# The original mocks the path guard and the identifier checks; here the real ones run.
 creates full module with system and service	module_create::creates_full_module_with_system_and_service
 creates module without system and service	module_create::creates_module_without_system_and_service
 returns error for lowercase module name	module_create::returns_error_for_lowercase_module_name
