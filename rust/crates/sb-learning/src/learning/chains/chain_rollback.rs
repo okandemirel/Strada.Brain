@@ -59,9 +59,9 @@ pub async fn execute_rollback(
         let step_start = date_now();
 
         let mut input = Object::new();
-        let step_output = step_outputs.get(step_id);
+        let step_output = step_outputs.get(step_id).cloned().unwrap_or_default();
         for (param, source_key) in action.input_mappings.iter() {
-            let found = step_output.and_then(|o| source_key.as_str().and_then(|k| property(o, k)));
+            let found = source_key.as_str().and_then(|k| property(&step_output, k));
             // `input["__proto__"] = ...` sets no property.
             if param != "__proto__" {
                 input.insert(param.clone(), found.unwrap_or(Value::Undefined));

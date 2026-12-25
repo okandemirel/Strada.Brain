@@ -2,7 +2,7 @@
 
 use sb_contracts::learning::chains::chain_types::{ChainMetadataV2, ChainStepNode};
 use sb_js::JsString;
-use sb_js::json::{Object, Value};
+use sb_js::json::Object;
 use sb_verify::agents::autonomy::batch_write_gate::{ChainDispatchTool, PlannedOperation};
 
 use super::mapping::{Resolved, StepInput, map_step_input};
@@ -84,7 +84,7 @@ impl ChainDispatchTool for CompositeTool {
             operations.extend(compensations.map(|action| {
                 PlannedOperation {
                     tool: action.tool_name.to_string_lossy(),
-                    input: Object::from_iter(std::iter::empty::<(JsString, Value)>()),
+                    input: Object::new(),
                     unresolved: action
                         .input_mappings
                         .iter()

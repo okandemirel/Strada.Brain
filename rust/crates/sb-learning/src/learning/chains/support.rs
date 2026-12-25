@@ -63,6 +63,21 @@ pub(super) fn contract_error(error: ContractError) -> AppError {
     }
 }
 
+/// The indices `slice(start, end)` takes of `len` items.
+pub(super) fn slice_range(start: f64, end: f64, len: usize) -> std::ops::Range<usize> {
+    let at = |v: f64| {
+        // The cast makes NaN 0, as the original does.
+        let v = v.trunc();
+        if v < 0.0 {
+            (len as f64 + v).max(0.0) as usize
+        } else {
+            (v as usize).min(len)
+        }
+    };
+    let start = at(start);
+    start..at(end).max(start)
+}
+
 /// `parts.join(separator)` of JavaScript strings.
 pub(super) fn join<'a>(parts: impl IntoIterator<Item = &'a JsString>, separator: &str) -> JsString {
     let mut out = JsString::new();

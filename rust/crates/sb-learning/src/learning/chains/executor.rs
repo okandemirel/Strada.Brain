@@ -11,13 +11,13 @@ use sb_contracts::learning::chains::chain_types::{ChainMetadata, ChainMetadataV2
 use sb_js::JsString;
 use sb_js::json::Object;
 use sb_log::secret_patterns::sanitize_secrets;
-use sb_rt::{all, start, yield_now};
+use sb_rt::{Task, all, start, yield_now};
 
 use super::chain_rollback::execute_rollback;
 use super::events::{Extra, emit_chain_event};
 use super::mapping::{Resolved, StepOutputs, map_step_input, parse_step_output, property};
 use super::plan::{dag_step_index, rolls_back};
-use super::support::{contract_error, join, js_error, js_max, js_min};
+use super::support::{contract_error, join, js_error, js_max, js_min, slice_range};
 use super::tool::{AnyChainMetadata, Chain};
 use crate::host::date_now;
 
@@ -238,8 +238,9 @@ async fn execute_sequential_v2(
 /// What one branch of a batch settles with.
 type Branch = Result<(ToolExecutionResult, ChainStepOutcome), AppError>;
 
-/// The original also hands each wave an abort signal; it is aborted only after a batch has
-/// settled, when no branch of the wave starts or ends any more.
+/// A failure aborts its wave. Only a failed step with the id `""`, no failure to the loops, leaves
+/// a later batch of the wave to see that: its steps are cancelled instead of run. No branch can
+/// be under way when the wave is aborted, since its batch has settled.
 async fn execute_dag(
     chain: Rc<Chain>,
     metadata: Rc<ChainMetadataV2>,
@@ -267,23 +268,23 @@ async fn execute_dag(
         let branch_count = js_min(size, chain.resilience.max_parallel_branches);
         max_parallel = js_max(max_parallel, size);
 
+        let mut aborted = false;
         let mut batch_start = 0.0;
         while batch_start < size {
             if has_failed(&failed_step) {
                 break;
             }
-            let at = |v: f64| {
-                let v = v.trunc();
-                if v < 0.0 {
-                    (size + v).max(0.0) as usize
-                } else {
-                    v.min(size) as usize
-                }
-            };
-            let from = at(batch_start);
-            let to = at(batch_start + branch_count).max(from);
-            let batch = wave.get(from..to).unwrap_or_default();
+            let range = slice_range(batch_start, batch_start + branch_count, wave.len());
+            let batch = wave.get(range).unwrap_or_default();
             batch_start += branch_count;
+
+            if aborted {
+                // Each branch returns at once.
+                let settled: Vec<Task<()>> = batch.iter().map(|_| start(async {})).collect();
+                all(settled).await;
+                cancelled.extend(batch.iter().map(|step| step.step_id.clone()));
+                continue;
+            }
 
             let branches: Vec<_> = batch
                 .iter()
@@ -319,6 +320,7 @@ async fn execute_dag(
                 step_results.push(record);
 
                 if result.is_error == Some(true) {
+                    aborted = true;
                     failed_step = Some(step.step_id.clone());
                     // The rest of this batch counts as cancelled.
                     for other in batch {

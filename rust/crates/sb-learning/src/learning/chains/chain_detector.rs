@@ -11,7 +11,7 @@ use sb_contracts::learning::chains::chain_types::{
 use sb_js::JsString;
 
 use super::storage::ChainStorage;
-use super::support::js_min;
+use super::support::{js_min, slice_range};
 use crate::host::date_now;
 use crate::learning::storage::learning_storage::TrajectoryQuery;
 
@@ -143,18 +143,4 @@ impl Detect for ChainDetector {
     fn detect(&self) -> Result<Vec<CandidateChain>, AppError> {
         ChainDetector::detect(self)
     }
-}
-
-/// The indices `slice(start, end)` takes of `len` items, for the ends the loops above give.
-fn slice_range(start: f64, end: f64, len: usize) -> std::ops::Range<usize> {
-    let at = |v: f64| {
-        let v = v.trunc();
-        if v < 0.0 {
-            (len as f64 + v).max(0.0) as usize
-        } else {
-            v.min(len as f64) as usize
-        }
-    };
-    let start = at(start);
-    start..at(end).max(start)
 }
