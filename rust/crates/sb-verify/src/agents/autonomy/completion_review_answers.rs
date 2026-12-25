@@ -96,11 +96,11 @@ pub fn failure_answered_by(
     if !FILE_CREATING_WRITERS.contains(&step.tool_name.as_str()) {
         return Ok(None);
     }
-    let failed = path_spelling(&target.to_string_lossy());
+    let failed = path_spelling(&distinct(target));
     let spelled = |next: &StepResult| {
         next.target_path
             .as_ref()
-            .map(|p| path_spelling(&p.to_string_lossy()))
+            .map(|p| path_spelling(&distinct(p)))
     };
     if let Some(same_path) = same_tool
         .iter()
@@ -194,6 +194,20 @@ fn task_names_another_unwritten(
         .filter_map(|m| crate::re::group(m, 1))
         .filter(|p| path::basename(&path_spelling(p)) == name)
         .any(|p| !written.iter().any(|w| same_place(root, w, &p))))
+}
+
+/// `path` as text that compares as its units do: a lone surrogate, which `String` cannot hold,
+/// becomes a private-use character of its own rather than the one U+FFFD they would all share.
+/// Only for paths that are compared; the disk is asked with the lossy text, as Node asks it.
+fn distinct(path: &JsString) -> String {
+    char::decode_utf16(path.units().iter().copied())
+        .map(|unit| {
+            unit.unwrap_or_else(|lone| {
+                let own = 0xF_0000 + u32::from(lone.unpaired_surrogate() - 0xD800);
+                char::from_u32(own).unwrap_or(char::REPLACEMENT_CHARACTER)
+            })
+        })
+        .collect()
 }
 
 /// One spelling for a path a tool was given: forward slashes, no "./", no "a/../".
