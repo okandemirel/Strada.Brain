@@ -1,7 +1,7 @@
 //! Statements as better-sqlite3 runs them. A parameter is bound as JavaScript hands it over (a
 //! number is always a double, a lone surrogate becomes U+FFFD), an array is spread and a plain
-//! object holds named parameters; a row is an object of its columns. Only `?` parameters exist
-//! here: no caller has a named one yet.
+//! object holds named parameters; a row is an object of its columns. A statement with named
+//! parameters is run by [`run_named`].
 
 use rusqlite::types::{ToSqlOutput, ValueRef};
 use rusqlite::{Connection, Rows, Statement};
@@ -138,6 +138,28 @@ pub fn run(connection: &Connection, sql: &str, params: &[Value]) -> Result<usize
     let mut statement = connection.prepare_cached(sql)?;
     around(sql, || {
         bind(&mut statement, params)?;
+        Ok(statement.raw_execute()?)
+    })
+}
+
+/// `statement.run(object)` for a statement with named parameters: each takes the property of its
+/// name without the prefix. Properties no parameter names are left alone.
+pub fn run_named(connection: &Connection, sql: &str, params: &Object) -> Result<usize, DbError> {
+    let mut statement = connection.prepare_cached(sql)?;
+    around(sql, || {
+        statement.clear_bindings();
+        for index in 1..=statement.parameter_count() {
+            let name = statement.parameter_name(index).and_then(|n| n.get(1..));
+            let Some(name) = name.map(str::to_owned) else {
+                return Err(DbError::Range(TOO_FEW.to_owned()));
+            };
+            let Some(value) = params.get(name.as_str()) else {
+                return Err(DbError::Range(format!(
+                    "Missing named parameter \"{name}\""
+                )));
+            };
+            bind_one(&mut statement, index, value)?;
+        }
         Ok(statement.raw_execute()?)
     })
 }
