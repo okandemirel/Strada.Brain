@@ -81,17 +81,17 @@ Proof commands, run over `src` without the test files:
   `backoffMs` of a loop action and nothing else; the one importer of the classifier calls
   `shouldForceReplan`; nothing reads the ledger's `health`.
 
-| Left out | Original |
-| --- | --- |
-| `touchTask`, `reArmOnConfigChange`, `reArm`, `taskStartedAt` | run-clock.ts 34, 43-45, 48, 119-131, 205-207, 233-242 |
-| `accumulatedSilentMs` | run-clock.ts 199-203, kept as test-only code |
-| `CallScope.registerInFlight` (the cancel token's stays) | run-clock.ts |
-| `inputTokensSeen` | budget.ts: **not left out**, see below |
-| `FailureLedger.health`; `statusLevel`, `failureRate` of `HealthCore` and its adapter | failure-ledger.ts 30-31, 72, 89-95; iteration-health-core-adapter.ts 84-90 |
-| `getTaskDurationMs` | iteration-health-tracker.ts |
-| `getStatusLevel`, `getBackoffMs` | iteration-health-tracker.ts, kept as test-only code |
-| the verdict notice | verdict-loop-action.ts 40-49, 52 |
-| `errorCode`, `suggestion` | failure-classifier.ts |
+The spans are the unit's entries for W5-23 and W5-31.
+
+| Original | spans | left out |
+| --- | --- | --- |
+| run-clock.ts | 34, 43-45, 48, 119-121, 123-131, 199-203, 205-207, 233-242 | `touchTask`, `accumulatedSilentMs` (kept as test-only code), `reArmOnConfigChange`, `reArm`, `CallScope.registerInFlight` (the cancel token's stays) |
+| budget.ts | 35-36, 59, 81-83, 86 | nothing: `inputTokensSeen` is **ported**, see below |
+| failure-ledger.ts | 30-31, 72, 89-95 | `FailureLedger.health`; `statusLevel`, `failureRate` of `HealthCore` |
+| iteration-health-core-adapter.ts | 84-90 | the adapter's `statusLevel`, `failureRate` |
+| iteration-health-tracker.ts | 55, 57-59, 104-109, 126-130, 132-134 | `getTaskDurationMs` and its `taskStartedAt`; `getStatusLevel`, `getBackoffMs` (both kept as test-only code) |
+| verdict-loop-action.ts | 40-49, 52 | the verdict notice |
+| failure-classifier.ts | 14-15, 21, 28, 33, 38, 43, 48, 52, 59, 62-63, 70-71 | `errorCode`, `suggestion` |
 
 `inputTokensSeen` has no caller, but the `Budget` trait of the lower crate `sb-contracts` declares
 it, and lower crates take additive changes only. It is ported and answers truthfully. A later
@@ -155,6 +155,8 @@ left-out code alone). Changed in the porting:
 - what a case read off the verdict notice is read off the verdict's decision;
 - `errorCode` assertions are gone with the field;
 - the ledger's `health` counters are read off the tracker under the adapter;
+- the left-call-scope case cannot read the task token's private child set; it asserts that a late
+  task cancel reaches none of the left scopes;
 - an `EmittableEvent` has no envelope fields, so "overwrites caller-supplied seq" asserts that the
   bus's envelope is the one that lands;
 - there is no unhandled rejection to catch: a flush answers with a value;
@@ -164,3 +166,4 @@ left-out code alone). Changed in the porting:
 ## Results specific to one system
 
 None.
+- End: Fri Dec 25 10:33:22 UTC 2026

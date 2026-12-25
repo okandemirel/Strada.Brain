@@ -55,6 +55,13 @@ fn heartbeat() -> EmittableEvent {
     }
 }
 
+fn run_started(prompt: &str, mode: &str) -> EmittableEvent {
+    EmittableEvent::RunStarted {
+        prompt: prompt.into(),
+        mode: mode.to_owned(),
+    }
+}
+
 fn epoch(epoch: f64) -> EmittableEvent {
     EmittableEvent::EpochRolled { epoch }
 }
@@ -124,7 +131,7 @@ impl LiveSink for Sink {
 #[test]
 fn stamps_gap_free_seq_run_id_ts_and_parent_run_id_on_emit() {
     let (clock, bus) = bus_at(1000.0, "run-1", Some("parent-1"), None);
-    let s1 = bus.emit(epoch(0.0));
+    let s1 = bus.emit(run_started("hi", "interactive"));
     clock.advance(5.0);
     let s2 = bus.emit(heartbeat());
     assert_eq!((s1, s2), (1.0, 2.0));
@@ -502,7 +509,7 @@ fn maps_only_tool_finished_to_tool_result() {
     let learning = Rc::new(Learned::default());
     let sink = create_learning_bridge_sink("session-9", learning.clone());
     for body in [
-        epoch(0.0),
+        run_started("p", "background"),
         heartbeat(),
         EmittableEvent::ToolFinished {
             tool_name: "edit_file".to_owned(),

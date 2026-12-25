@@ -94,7 +94,9 @@ fn a_health_abort_stop_maps_to_return_for_the_background_empty_site() {
 
 #[test]
 fn a_health_abort_stop_maps_to_break_for_interactive_and_bg_throw_sites() {
-    let action = map_verdict_to_loop_action(&aborting(), AbortControl::Break);
+    let v = aborting();
+    assert_eq!(v.decision(), "stop");
+    let action = map_verdict_to_loop_action(&v, AbortControl::Break);
     assert_eq!(action.control.as_str(), "break");
 }
 
