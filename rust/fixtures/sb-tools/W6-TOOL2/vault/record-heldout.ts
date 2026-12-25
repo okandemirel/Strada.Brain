@@ -37,7 +37,7 @@ const jsId = () => pick<unknown>(["n1", "n2", "n3", "a.cs", "Player.cs", 1, 0, n
 const node = () => drop({ id: maybe(0.9, jsId), file: maybe(0.7, () => pick<unknown>([...PATHS, 5, null])), text: maybe(0.2, () => text()) });
 const edge = () => drop({ id: maybe(0.5, () => text(1)), fromNode: maybe(0.9, jsId), toNode: maybe(0.9, jsId) });
 const canvas = () => failing(0.05) ?? { value: chance(0.1) ? scalar() : drop({ nodes: Array.from({ length: int(6) }, node), edges: maybe(0.85, () => Array.from({ length: int(7) }, edge)) }), ...drop({ delay: delay() }) };
-const ROOTS = ["$T", "$T", "$T/.strada/knowledge", "$T/Packages/Submodules/Strada.Core", "$B/other", "$T/sub", "$B", "/w6-nowhere"];
+const ROOTS = ["$T", "$T", "$T/.strada/knowledge", "$T/Packages/Submodules/Strada.Core", "$B/other", "$T/sub", "$B", "$B/nowhere"];
 const KINDS = ["unity-project", "unity-project", "knowledge", "self", "framework", "obsidian"];
 const searchAnswer = () => failing(0.25) ?? (chance(0.1) ? {} : {
   value: chance(0.1) ? scalar() : Array.from({ length: int(4) }, () => chance(0.05) ? null : drop({
@@ -101,7 +101,7 @@ for (const [tool, input] of Object.entries(inputs)) {
       states: undefined,
       context: maybe(0.6, () => drop({
         readOnly: maybe(0.1, () => true), noRegistry: maybe(0.05, () => true),
-        project: maybe(0.5, () => pick(["$T", "$T/sub", "$B/lease", "", "/w6-nowhere"])), source: maybe(0.35, () => pick(["$T", "$T/sub", "", "/w6-nowhere"])),
+        project: maybe(0.5, () => pick(["$T", "$T/sub", "$B/lease", "", "$B/nowhere"])), source: maybe(0.35, () => pick(["$T", "$T/sub", "", "$B/nowhere"])),
       })),
     });
     if (chance(0.3) && scenario.vaults!.length > 0) {
