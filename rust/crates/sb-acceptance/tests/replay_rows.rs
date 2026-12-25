@@ -4,7 +4,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-mod check;
+mod check_acc2;
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -501,5 +501,5 @@ fn named_held_out_rows_cases() {
 
 #[test]
 fn the_independent_checks_rows_cases() {
-    check::replay("W6-ACC2", "rows ", run_stored);
+    check_acc2::replay("rows ", run_stored);
 }

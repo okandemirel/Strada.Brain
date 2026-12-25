@@ -5,7 +5,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-mod check;
+mod check_acc2;
 
 use std::cell::{Cell, RefCell};
 use std::fs::File;
@@ -1024,5 +1024,5 @@ fn the_held_out_cases_match() {
 
 #[test]
 fn the_independent_checks_view_cases_match() {
-    alone(|| check::replay("W6-ACC2", "view ", run));
+    alone(|| check_acc2::replay("view ", run));
 }

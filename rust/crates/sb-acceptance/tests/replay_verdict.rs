@@ -5,7 +5,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-mod check;
+mod check_acc2;
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -432,6 +432,6 @@ fn recorded_cases_replay_equal() {
 #[test]
 fn the_independent_checks_verdict_cases() {
     std::thread::scope(|scope| {
-        scope.spawn(|| check::replay("W6-ACC2", "verdict ", |case| Outcome::ok(answer(case))));
+        scope.spawn(|| check_acc2::replay("verdict ", |case| Outcome::ok(answer(case))));
     });
 }

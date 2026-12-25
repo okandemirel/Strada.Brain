@@ -77,6 +77,7 @@ Shared type change (additive): RequirementBounds::Range.hi_first: the original's
 
 Shape differences:
 - byMilestone is a Vec<(id, rids)> in the order a JS object would list its keys.
+- GreenInput `results` and `unbound` are ordered lists of pairs, in ledger order, because the judged input is stored as JSON with a sha256 over it.
 - RequirementRow keeps no property order: after assignOwners the original holds `owner`, and a plan's `excludedBecause`, as the last keys. A later unit that writes the ledger as JSON must decide this (the replay reorders in its own converter).
 - requirementLedgerFrom takes ApprovedDocument (From<&Campaign>); CompleteText is an Rc<dyn Fn(&str, JsString) -> LocalFuture>; propose_rows_add_only takes owned arguments so a caller can start it.
 - Exports return Result<_, JsError> (pattern and splitter errors).
@@ -159,4 +160,7 @@ Cases the earlier recordings did not hold:
   that writes the campaign file has to restore it, per path, from the list under "Shape differences".
 - `RunAttribution.tests` is in the order asked; a JS object would list names that are whole numbers first. The system's
   names all start with `Strada.Acceptance.`.
-- The tolerance is `10_f64.powf(n)`; equal to V8 on Linux for the lengths drawn, up to 28 decimals. Not run on macOS.
+- The tolerance is `10_f64.powf(n)`; equal to V8 on Linux for the lengths drawn, up to 28 decimals. Past 22 the power is
+  not exact: 15 `rows` cases of `check.json` reach 26 or 28 decimals. At both, `powf` gives the correctly rounded value
+  on Linux (checked against the parsed literals). Not run on macOS; if one of those cases fails there, look here first.
+- The check's cases are read by `tests/check_acc2/mod.rs`; `tests/check` is W6-ACC1's and is unchanged.

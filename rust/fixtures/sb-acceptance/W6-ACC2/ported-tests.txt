@@ -106,10 +106,10 @@ drops anything the decoder returns that is not a terminal key	scope_verdict::dro
 feeds the judge: a legacy stuck run with no acceptance run is red; a legacy clean one is unmeasurable, never green	scope_verdict::feeds_the_judge_a_legacy_run
 
 # src/campaign/delivery-identity-wiring.test.ts
-refuses a handheld delivery whose project has no identity	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
-lets an identified project past, and says what it measured	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
-adds no line at all when the project has no settings file to read	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
-records the choice the document never made, with what measured it	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9); nothing of this unit is exercised
+refuses a handheld delivery whose project has no identity	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9) and asserts the project-identity lines it returns, which no function of this unit produces
+lets an identified project past, and says what it measured	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9) and asserts the project-identity lines it returns, which no function of this unit produces
+adds no line at all when the project has no settings file to read	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9) and asserts the project-identity lines it returns, which no function of this unit produces
+records the choice the document never made, with what measured it	left: calls CampaignManager.measureDeliveryStructure (campaign-manager.ts, W9) and asserts the project-identity lines it returns, which no function of this unit produces
 
 # src/campaign/find-for-status.test.ts
 prefers the active campaign on the asking chat, then any active one on the project	left: calls CampaignManager.findForStatus / describeStatus (campaign-manager.ts, W9); only the Campaign type is of this unit
