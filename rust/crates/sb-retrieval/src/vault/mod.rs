@@ -16,4 +16,5 @@ pub mod query_pipeline;
 pub mod sqlite_vault_store;
 pub mod symbol_summarizer;
 pub mod vault_registry;
+pub mod watcher;
 pub mod write_hook;

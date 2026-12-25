@@ -25,6 +25,7 @@ async-trait = "0.1"
 sha2.workspace = true
 thiserror.workspace = true
 hashlink.workspace = true
+notify = "9"
 
 [dev-dependencies]
 sb-retrieval = { path = ".", features = ["test-hooks"] }
