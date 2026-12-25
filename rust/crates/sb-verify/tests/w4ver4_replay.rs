@@ -583,6 +583,8 @@ fn recovery(input: &Value) -> Value {
             match string(step, "do").as_str() {
                 "flush" => {
                     engine.flush_learning().await;
+                    // The caller's own `await` of an async function.
+                    sb_rt::yield_now().await;
                     log.push(s("flushed"));
                 }
                 "tick" => sleep(num(step, "ms")).await,
@@ -603,7 +605,9 @@ fn recovery(input: &Value) -> Value {
                 }
                 "resolve" => {
                     let report = resolution_in(step);
-                    match engine.record_resolution(report).await {
+                    let done = engine.record_resolution(report).await;
+                    sb_rt::yield_now().await;
+                    match done {
                         Ok(()) => log.push(s("resolved")),
                         Err(e) => log.push(entry("thrown", s(e.message))),
                     }
@@ -612,6 +616,7 @@ fn recovery(input: &Value) -> Value {
             }
         }
         engine.flush_learning().await;
+        sb_rt::yield_now().await;
         log.push(s("end"));
         log.value()
     })

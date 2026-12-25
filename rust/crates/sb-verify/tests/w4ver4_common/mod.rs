@@ -105,8 +105,11 @@ pub fn in_kernel<T: Clone + 'static>(work: impl Future<Output = T> + 'static) ->
     .unwrap()
 }
 
+/// Moves the virtual clock as the recorder's ticks do; a timer of 0 ms would move it by one.
 pub async fn sleep(ms: f64) {
-    sb_rt::sleep(ms).await;
+    if ms > 0.0 {
+        sb_rt::sleep(ms).await;
+    }
 }
 
 /// The calls of the fakes, in order.

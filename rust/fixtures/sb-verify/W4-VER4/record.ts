@@ -374,10 +374,19 @@ for (let i = 0; i < 300; i++) {
     const pipeline = {
       recordTrajectory(params: Record<string, any>) {
         const { steps: trajectory, outcome, ...rest } = params;
+        // The contract type the port hands on holds these texts as UTF-8: a lone surrogate becomes U+FFFD.
+        const utf8 = (value: unknown) => (value === undefined ? value : JSON.parse(JSON.stringify(value), (_key, v) => (typeof v === "string" ? v.toWellFormed() : v)));
         sunk.push(clean({
-          ...rest, taskRunId: masked(rest.taskRunId),
+          ...rest, taskRunId: masked(rest.taskRunId), taskDescription: utf8(rest.taskDescription),
           steps: trajectory.map((s: Record<string, any>) => ({ ...s, timestamp: s.timestamp - START })),
-          outcome,
+          outcome: outcome.replayContext === undefined ? outcome : {
+            ...outcome,
+            replayContext: {
+              ...outcome.replayContext,
+              projectWorldFingerprint: utf8(outcome.replayContext.projectWorldFingerprint),
+              phaseTelemetry: utf8(outcome.replayContext.phaseTelemetry),
+            },
+          },
         }));
         if (throws) throw new Error("sink down");
       },

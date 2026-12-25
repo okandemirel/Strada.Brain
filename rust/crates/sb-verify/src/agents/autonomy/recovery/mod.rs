@@ -205,8 +205,12 @@ impl ErrorRecoveryEngine {
         let state = Rc::clone(&self.state);
         let work = sb_rt::start(async move {
             earlier.await;
+            let record = sb_rt::start(exposures::record_resolution(state, report));
+            // `then` returning a promise adopts it two ticks on, and `catch` adds one.
+            sb_rt::yield_now().await;
             // Learning is never allowed to break a tool loop.
-            let _ = sb_rt::start(exposures::record_resolution(state, report)).await;
+            let _ = record.await;
+            sb_rt::yield_now().await;
         });
         *self.learning_work.borrow_mut() = work;
         Ok(())
