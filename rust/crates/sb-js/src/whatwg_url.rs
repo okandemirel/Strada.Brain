@@ -1,5 +1,5 @@
 //! `new URL(input, base)`, as far as the callers read it: `protocol`, `hostname`, `port`,
-//! `host`, `origin` and `href`. This is the basic URL parser of the URL standard, with the
+//! `host`, `pathname`, `origin` and `href`. This is the basic URL parser of the URL standard, with the
 //! host parsed as Node parses it. The `url` crate differs from Node in too many places (file
 //! slashes, opaque paths, backslashes after a foreign base, international names) to be used.
 
@@ -16,6 +16,7 @@ pub struct WhatwgUrl {
     pub hostname: String,
     pub port: String,
     pub host: String,
+    pub pathname: String,
     pub origin: String,
 }
 
@@ -752,7 +753,12 @@ fn properties(url: &Record) -> WhatwgUrl {
             .map_or_else(|| "null".to_owned(), |inner| inner.origin),
         _ => "null".to_owned(),
     };
+    let pathname = url
+        .opaque
+        .clone()
+        .unwrap_or_else(|| url.path.iter().map(|s| format!("/{s}")).collect());
     WhatwgUrl {
+        pathname,
         href: serialize(url),
         protocol,
         hostname,
