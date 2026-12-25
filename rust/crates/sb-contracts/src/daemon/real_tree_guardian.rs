@@ -1,5 +1,7 @@
 //! `RealTreeGuardianSnapshot` of `daemon/real-tree-guardian.ts`.
 
+use sb_js::JsString;
+
 use crate::str_union::str_union;
 
 str_union!(TreeVerdict {
@@ -21,7 +23,7 @@ pub struct RealTreeGuardianSnapshot {
     pub last_verdict: TreeVerdict,
     pub last_checked_at: f64,
     pub last_error_count: Option<f64>,
-    pub last_detail: String,
+    pub last_detail: JsString,
     pub fix_task_id: Option<String>,
     pub fix_task_started_at: f64,
     pub fix_attempts: f64,
@@ -32,7 +34,7 @@ pub struct RealTreeGuardianSnapshot {
     pub blind_streak: f64,
     pub next_verify_at: f64,
     pub last_play_verdict: PlayVerdict,
-    pub last_play_detail: String,
+    pub last_play_detail: JsString,
     pub last_played_at: f64,
     pub play_fix_attempts: f64,
 }

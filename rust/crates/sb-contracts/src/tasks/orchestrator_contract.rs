@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use sb_js::JsString;
 use sb_js::json::Value;
 use sb_rt::AbortSignal;
 
@@ -16,7 +17,7 @@ pub struct TaskSummary {
     pub id: String,
     pub status: String,
     pub chat_id: String,
-    pub prompt: String,
+    pub prompt: JsString,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,11 +29,11 @@ pub struct TaskLink {
 /// What the background executor needs from the task manager.
 pub trait ITaskManager {
     fn update_status(&self, id: &str, status: &str) -> Result<(), AppError>;
-    fn complete(&self, id: &str, result: &str) -> Result<(), AppError>;
-    fn fail(&self, id: &str, error: &str) -> Result<(), AppError>;
-    fn block(&self, id: &str, reason: &str) -> Result<(), AppError>;
+    fn complete(&self, id: &str, result: &JsString) -> Result<(), AppError>;
+    fn fail(&self, id: &str, error: &JsString) -> Result<(), AppError>;
+    fn block(&self, id: &str, reason: &JsString) -> Result<(), AppError>;
     /// Appends a notice to a blocked task and announces it again.
-    fn append_task_notice(&self, id: &str, notice: &str) -> Result<(), AppError>;
+    fn append_task_notice(&self, id: &str, notice: &JsString) -> Result<(), AppError>;
 
     /// `announceBlockedOnce?()`: runs `f` (a synchronous block plus notice) and announces the
     /// block once. A manager without it just runs it.
@@ -63,7 +64,7 @@ pub trait ITaskManager {
     fn replan_goal_root(
         &self,
         goal_root_id: &str,
-        failure_reasons: Option<&[String]>,
+        failure_reasons: Option<&[JsString]>,
     ) -> Result<Value, AppError>;
     fn get_status(&self, id: &str) -> Result<Option<TaskLink>, AppError>;
     fn has_active_foreground_tasks(

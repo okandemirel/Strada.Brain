@@ -1,5 +1,7 @@
 //! The diff declarations of `utils/diff-generator.ts`.
 
+use sb_js::JsString;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DiffStats {
     pub additions: f64,
@@ -13,7 +15,7 @@ pub struct DiffStats {
 pub struct FileDiff {
     pub old_path: String,
     pub new_path: String,
-    pub diff: String,
+    pub diff: JsString,
     pub stats: DiffStats,
     pub is_new: bool,
     pub is_deleted: bool,

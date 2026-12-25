@@ -147,7 +147,7 @@ pub struct WorkerRunResult {
     pub verification_results: Vec<WorkerVerificationResult>,
     pub review_findings: Vec<WorkerReviewFinding>,
     pub artifacts: Vec<WorkerArtifactMetadata>,
-    pub reason: Option<String>,
+    pub reason: Option<JsString>,
 }
 
 /// The fields of the snapshot a catalog version is made of.

@@ -1,5 +1,6 @@
 //! The context declarations of `learning/hooks/error-learning-hooks.ts`.
 
+use sb_js::JsString;
 use sb_js::json::Object;
 
 use crate::str_union::str_union;
@@ -13,15 +14,15 @@ str_union!(ResolutionDerivation {
 pub struct ErrorAnalysis {
     pub has_errors: bool,
     pub error_count: f64,
-    pub summary: String,
-    pub recovery_injection: String,
-    pub learned_solutions: Option<String>,
+    pub summary: JsString,
+    pub recovery_injection: JsString,
+    pub learned_solutions: Option<JsString>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ErrorContext {
     pub tool_name: String,
-    pub error_output: String,
+    pub error_output: JsString,
     pub analysis: ErrorAnalysis,
     pub session_id: String,
     pub task_run_id: Option<String>,
@@ -35,7 +36,7 @@ pub struct ErrorContext {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolutionContext {
     pub error_context: ErrorContext,
-    pub action: String,
+    pub action: JsString,
     pub success: bool,
     pub resolution_tool: Option<String>,
     pub resolution_time_ms: Option<f64>,

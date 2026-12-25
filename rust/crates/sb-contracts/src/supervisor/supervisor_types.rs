@@ -38,7 +38,7 @@ pub struct NodeResult {
     pub node_id: String,
     pub status: NodeStatus,
     pub output: JsString,
-    pub blocked_reason: Option<String>,
+    pub blocked_reason: Option<JsString>,
     pub artifacts: Vec<FileChange>,
     pub tool_results: Vec<ToolResult>,
     pub provider: String,

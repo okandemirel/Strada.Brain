@@ -1,5 +1,6 @@
 //! `agent-core/routing/routing-types.ts`.
 
+use sb_js::JsString;
 use sb_js::json::Object;
 
 use crate::str_union::str_union;
@@ -191,7 +192,7 @@ pub struct PhaseOutcome {
     pub phase: ExecutionPhase,
     pub source: ExecutionTraceSource,
     pub status: PhaseOutcomeStatus,
-    pub reason: String,
+    pub reason: JsString,
     pub task: TaskClassification,
     pub timestamp: f64,
     pub identity_key: Option<String>,
@@ -224,13 +225,13 @@ pub struct PhaseScore {
     pub repeated_failure_count: f64,
     pub repeated_world_context_count: f64,
     pub latest_timestamp: f64,
-    pub latest_reason: String,
+    pub latest_reason: JsString,
     pub identity_key: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OriginalOutput {
-    pub text: Option<String>,
+    pub text: Option<JsString>,
     pub tool_calls: Option<Vec<OriginalToolCall>>,
 }
 
@@ -246,7 +247,7 @@ pub struct ConsensusResult {
     pub strategy: ConsensusStrategy,
     pub original_provider: String,
     pub review_provider: Option<String>,
-    pub reasoning: Option<String>,
+    pub reasoning: Option<JsString>,
     /// What the reviewer's own calls consumed, one entry per call.
     pub usages: Option<Vec<ConsensusUsageEntry>>,
     /// Set when no verdict came back: the reviewer's call threw or timed out.

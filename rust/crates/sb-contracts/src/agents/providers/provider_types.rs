@@ -1,5 +1,7 @@
 //! `agents/providers/provider-types.ts`.
 
+use sb_js::JsString;
+
 use super::provider_core_interface::ProviderCapabilities;
 use super::provider_health::ProviderHealthStatus;
 use super::provider_preferences::ProviderSelectionMode;
@@ -29,7 +31,7 @@ pub struct ProviderActiveInfo {
     pub execution_policy_note: String,
     /// Attached only when the selected provider is not healthy.
     pub health_status: Option<ProviderHealthStatus>,
-    pub health_error: Option<String>,
+    pub health_error: Option<JsString>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
