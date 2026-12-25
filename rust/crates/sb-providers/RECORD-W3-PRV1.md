@@ -120,3 +120,14 @@ Not compared on macOS or Windows.
 
 A live sign-in and a live token refresh (a real account; some credential stores are macOS's).
 The crate is not wired into the binary.
+
+## Gates
+
+With origin/feat/rust-port merged at 58c2dda, Node 26.15.0:
+cargo fmt --all --check and cargo clippy --workspace --all-targets -- -D warnings are clean;
+cargo test --workspace: 2166 passed, 0 failed. After that run only two tests of this crate changed
+(cargo test -p sb-providers: 97 passed).
+
+On an earlier run, at the first merge, one case of sb-proc's scenario_replay ("scripted run:
+cancel twice as long, no close", a count of 4 for 5) differed; it passed alone and in the next
+full run. sb-proc is as on the base.
