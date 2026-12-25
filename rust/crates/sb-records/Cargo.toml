@@ -18,6 +18,8 @@ sb-js.workspace = true
 sb-log.workspace = true
 sb-rt.workspace = true
 sb-sqlite.workspace = true
+sb-values.workspace = true
+sb-verify = { path = "../sb-verify" }
 sha2.workspace = true
 thiserror.workspace = true
 

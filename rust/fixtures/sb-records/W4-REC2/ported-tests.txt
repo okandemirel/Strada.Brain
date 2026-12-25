@@ -1,0 +1,138 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/learning/learning-metrics.test.ts
+singleton returns the same instance	learning_metrics_test::singleton_returns_the_same_instance
+reset() clears counters and creates a new instance	learning_metrics_test::reset_clears_counters_and_creates_a_new_instance
+records done and override correctly	learning_metrics_test::records_done_and_override_correctly
+overrideRate is 0 when no reflections done (no divide-by-zero)	learning_metrics_test::override_rate_is_0_when_no_reflections_done
+tracks agreement rate	learning_metrics_test::tracks_agreement_rate
+caps disagreements at 50	learning_metrics_test::caps_disagreements_at_50
+returns 0 agreement rate when no verifications	learning_metrics_test::returns_0_agreement_rate_when_no_verifications
+disagreements array is a copy (not a reference)	learning_metrics_test::disagreements_array_is_a_copy
+calculates successRate correctly	learning_metrics_test::calculates_success_rate_correctly
+returns 0 success rate when no outcomes tracked	learning_metrics_test::returns_0_success_rate_when_no_outcomes_tracked
+# src/metrics/metrics-recorder.test.ts
+# TaskEnd has no iterationBudgetReached, continuedAfterBudget or epochCount: the recorder never reads them.
+should return a unique metric ID	metrics_recorder_test::should_return_a_unique_metric_id
+should accept optional instinctIds	metrics_recorder_test::should_accept_optional_instinct_ids
+should accept optional parentTaskId	metrics_recorder_test::should_accept_optional_parent_task_id
+should map AgentPhase.COMPLETE to success	metrics_recorder_test::should_map_agent_phase_complete_to_success
+should map AgentPhase.FAILED to failure	metrics_recorder_test::should_map_agent_phase_failed_to_failure
+should map terminatedByIterationBudget=true to partial	metrics_recorder_test::should_map_terminated_by_iteration_budget_to_partial
+should write metric with correct iterations and tool count	metrics_recorder_test::should_write_metric_with_correct_iterations_and_tool_count
+should pass instinctIds from startTask to the recorded metric	metrics_recorder_test::should_pass_instinct_ids_from_start_task_to_the_recorded_metric
+should pass parentTaskId from startTask to the recorded metric	metrics_recorder_test::should_pass_parent_task_id_from_start_task_to_the_recorded_metric
+should compute durationMs from start to end	metrics_recorder_test::should_compute_duration_ms_from_start_to_end
+should be safe to call endTask twice (no-op on second call)	metrics_recorder_test::should_be_safe_to_call_end_task_twice
+should be safe to call endTask with unknown ID	metrics_recorder_test::should_be_safe_to_call_end_task_with_unknown_id
+persists every retrieval field and leaves the task aggregates untouched	metrics_recorder_test::persists_every_retrieval_field_and_leaves_the_task_aggregates_untouched
+logs a warning (once) when the write fails instead of silently discarding it	metrics_recorder_test::logs_a_warning_once_when_the_write_fails
+does not throw into the caller, logs once, and settles the pending entry	metrics_recorder_test::does_not_throw_into_the_caller_logs_once_and_settles_the_pending_entry
+# src/metrics/metrics-storage.test.ts
+should create task_metrics table in the database	metrics_storage_test::should_create_task_metrics_table_in_the_database
+should insert a metric row	metrics_storage_test::should_insert_a_metric_row
+should be idempotent on duplicate ID (INSERT OR REPLACE)	metrics_storage_test::should_be_idempotent_on_duplicate_id
+should store instinct_ids as JSON array	metrics_storage_test::should_store_instinct_ids_as_json_array
+should store parent_task_id for subtasks	metrics_storage_test::should_store_parent_task_id_for_subtasks
+should return all rows with empty filter	metrics_storage_test::should_return_all_rows_with_empty_filter
+should filter by sessionId	metrics_storage_test::should_filter_by_session_id
+should filter by taskType	metrics_storage_test::should_filter_by_task_type
+should filter by completionStatus	metrics_storage_test::should_filter_by_completion_status
+should filter by since timestamp	metrics_storage_test::should_filter_by_since_timestamp
+should filter by until timestamp	metrics_storage_test::should_filter_by_until_timestamp
+should respect limit	metrics_storage_test::should_respect_limit
+should return correct totals across all metrics	metrics_storage_test::should_return_correct_totals_across_all_metrics
+should compute completion rate correctly	metrics_storage_test::should_compute_completion_rate_correctly
+should compute average iterations and tool calls	metrics_storage_test::should_compute_average_iterations_and_tool_calls
+should compute instinct reuse metrics	metrics_storage_test::should_compute_instinct_reuse_metrics
+should filter by sessionId correctly	metrics_storage_test::should_filter_aggregation_by_session_id_correctly
+should filter by taskType (excludes background/subtask)	metrics_storage_test::should_filter_by_task_type_excluding_background_and_subtask
+counts a delegated subtask apart from the top-level tasks, not inside their totals	metrics_storage_test::counts_a_delegated_subtask_apart_from_the_top_level_tasks
+should return zeroes for empty result set	metrics_storage_test::should_return_zeroes_for_empty_result_set
+should return instinct IDs ranked by usage count	metrics_storage_test::should_return_instinct_ids_ranked_by_usage_count
+should compute success rate per instinct	metrics_storage_test::should_compute_success_rate_per_instinct
+should respect limit parameter	metrics_storage_test::should_respect_limit_parameter
+should close the database connection without error	metrics_storage_test::should_close_the_database_connection_without_error
+prunes raw rows older than 90 days at initialize	metrics_storage_test::prunes_raw_rows_older_than_90_days_at_initialize
+keeps all-time aggregates exact across the pruned rows	metrics_storage_test::keeps_all_time_aggregates_exact_across_the_pruned_rows
+keeps a pruned subtask out of the top-level totals and counts it when asked	metrics_storage_test::keeps_a_pruned_subtask_out_of_the_top_level_totals_and_counts_it_when_asked
+does not count a pruned row twice when retention runs again	metrics_storage_test::does_not_count_a_pruned_row_twice_when_retention_runs_again
+keeps the candidates and the matches apart, in the row and after retention	metrics_storage_test::keeps_the_candidates_and_the_matches_apart_in_the_row_and_after_retention
+adds the column to a store written before it existed, instead of failing every insert	metrics_storage_test::adds_the_column_to_a_store_written_before_it_existed
+# src/metrics/parse-duration.test.ts
+returns now minus the duration for the supported units	parse_duration_test::returns_now_minus_the_duration_for_the_supported_units
+returns null — never a timestamp — for a token it cannot parse	parse_duration_test::returns_null_never_a_timestamp_for_a_token_it_cannot_parse
+returns null for a duration that overflows instead of a negative timestamp that matches every row	parse_duration_test::returns_null_for_a_duration_that_overflows
+clamps a window that reaches past the epoch instead of calling it unreadable	parse_duration_test::clamps_a_window_that_reaches_past_the_epoch
+publishes the accepted grammar for error messages	parse_duration_test::publishes_the_accepted_grammar_for_error_messages
+# src/tasks/asset-sourcing-blind.test.ts
+reads the tool's own sentence off the result	asset_sourcing_blind_test::reads_the_tools_own_sentence_off_the_result
+is undefined when no tool said so	asset_sourcing_blind_test::is_undefined_when_no_tool_said_so
+rides the verdict even when no test ran	asset_sourcing_blind_test::rides_the_verdict_even_when_no_test_ran
+does not disturb a real test verdict	asset_sourcing_blind_test::does_not_disturb_a_real_test_verdict
+# src/tasks/cancel-blocked.test.ts
+cancels a BLOCKED task so its continuations stop	left: tests only the branching of TaskManager.cancel over a hand-written stub storage; tasks/task-manager.ts is a later unit
+still refuses a task that already finished	left: tests only the branching of TaskManager.cancel over a hand-written stub storage; tasks/task-manager.ts is a later unit
+is not turned back into a blocked task by a block written afterwards	cancel_blocked_test::a_cancelled_task_is_not_turned_back_into_a_blocked_task_by_a_block
+is not turned back into a blocked task by a notice written afterwards	cancel_blocked_test::a_cancelled_task_is_not_turned_back_into_a_blocked_task_by_a_notice
+# src/tasks/task-storage.test.ts
+walks retry lineages: latest descendant, containment, stable root	task_storage_test::walks_retry_lineages_latest_descendant_containment_stable_root
+persists workspacePolicy so a replayed run-against-the-root fix task does not silently take a lease	task_storage_test::persists_workspace_policy_and_supervisor_mode
+persists the campaign a task serves, so a reload still attributes its spend (round 11 #4)	task_storage_test::persists_the_campaign_a_task_serves
+a stored test verdict comes back WHOLE through load and findLatestDescendant	task_storage_test::a_stored_test_verdict_comes_back_whole_through_load_and_find_latest_descendant
+the run's integrity comes back through findLatestDescendant, where the campaign reads the tip	task_storage_test::the_runs_integrity_comes_back_through_find_latest_descendant
+markCancelled persists the reason its descendants read; a plain cancel leaves none	task_storage_test::mark_cancelled_persists_the_reason_a_plain_cancel_leaves_none
+touch() bumps updated_at without adding a progress row (reaper liveness)	task_storage_test::touch_bumps_updated_at_without_adding_a_progress_row
+includes waiting_for_input tasks in active task queries	task_storage_test::includes_waiting_for_input_tasks_in_active_task_queries
+recovers waiting_for_input tasks as incomplete on startup	task_storage_test::recovers_waiting_for_input_tasks_as_incomplete_on_startup
+treats blocked tasks as terminal for active queries	task_storage_test::treats_blocked_tasks_as_terminal_for_active_queries
+bumps updatedAt when progress is added	task_storage_test::bumps_updated_at_when_progress_is_added
+migrates legacy task tables before saving new metadata fields	task_storage_test::migrates_legacy_task_tables_before_saving_new_metadata_fields
+returns every unfinished descendant at any depth, and nothing finished	task_storage_test::returns_every_unfinished_descendant_at_any_depth_and_nothing_finished
+prunes only whole finished lineages past the cutoff, keeping campaign work	task_storage_test::prunes_only_whole_finished_lineages_past_the_cutoff_keeping_campaign_work
+keeps only the newest progress rows of a task	task_storage_test::keeps_only_the_newest_progress_rows_of_a_task
+lists incomplete tasks without their progress when asked	task_storage_test::lists_incomplete_tasks_without_their_progress_when_asked
+names the goal roots goal-tree retention must keep	task_storage_test::names_the_goal_roots_goal_tree_retention_must_keep
+# src/tasks/test-verdict-scope.test.ts
+reads unfiltered off the winning line	test_verdict_scope_test::reads_unfiltered_off_the_winning_line
+marks a filtered green as filtered	test_verdict_scope_test::marks_a_filtered_green_as_filtered
+leaves the scope undefined when the line says neither	test_verdict_scope_test::leaves_the_scope_undefined_when_the_line_says_neither
+names the failing tests from the red line itself	test_verdict_scope_test::names_the_failing_tests_from_the_red_line_itself
+never names a test from a line that is not the red one	test_verdict_scope_test::never_names_a_test_from_a_line_that_is_not_the_red_one
+bounds the list and counts the rest	test_verdict_scope_test::bounds_the_list_and_counts_the_rest
+names nothing on a green run	test_verdict_scope_test::names_nothing_on_a_green_run
+takes the scope from the LAST observation, not the body	test_verdict_scope_test::takes_the_scope_from_the_last_observation_not_the_body
+# src/tasks/test-verdict.test.ts
+the output of a tool that cannot run tests is not a test run, whatever it says (Codex 2026-09-11 B#6)	test_verdict_test::the_output_of_a_tool_that_cannot_run_tests_is_not_a_test_run
+no test-run evidence → undefined verdict	test_verdict_test::no_test_run_evidence_gives_an_undefined_verdict
+a red PlayMode body is red even with a green error flag	test_verdict_test::a_red_play_mode_body_is_red_even_with_a_green_error_flag
+the LAST run wins: red then green is green	test_verdict_test::the_last_run_wins_red_then_green_is_green
+green then red is red	test_verdict_test::green_then_red_is_red
+an errored run of a passing-shaped body is red (tool-level failure)	test_verdict_test::an_errored_run_of_a_passing_shaped_body_is_red
+the MCP's 'tests all passed, but the game threw' run is red, so an earlier green does not stand	test_verdict_test::the_tests_all_passed_but_the_game_threw_run_is_red
+returns EVERY test-run line, not only the first	test_verdict_test::returns_every_test_run_line_not_only_the_first
+returns [] for text holding no test-run observation	test_verdict_test::returns_empty_for_text_holding_no_test_run_observation
+a head that passed and a tail that FAILED is red, and the detail is the RED line	test_verdict_test::a_head_that_passed_and_a_tail_that_failed_is_red_with_the_red_line
+an all-green body names the LAST green observation	test_verdict_test::an_all_green_body_names_the_last_green_observation
+a red line anywhere in ONE result stays red even when a green section follows it	test_verdict_test::a_red_line_anywhere_in_one_result_stays_red
+a tool-level error on a green-shaped body says so in the detail	test_verdict_test::a_tool_level_error_on_a_green_shaped_body_says_so_in_the_detail
+ignores a MULTILINE echoed command (Codex 2026-09-13 AF#4)	test_verdict_test::ignores_a_multiline_echoed_command
+ignores the echoed command, however it is dressed up	test_verdict_test::ignores_the_echoed_command_however_it_is_dressed_up
+still reads what the command actually PRINTED	test_verdict_test::still_reads_what_the_command_actually_printed
+leaves a real test tool's output alone	test_verdict_test::leaves_a_real_test_tools_output_alone
+# src/tasks/task-checkpoint-store.test.ts
+legacy save/load without userId persists NULL user_id and is retrievable	checkpoint_store_test::legacy_save_and_load_without_user_id_persists_null_user_id_and_is_retrievable
+save(userId=A) + loadLatest(chatId) without userId still returns the row (back-compat)	checkpoint_store_test::save_for_a_user_and_load_latest_without_user_id_still_returns_the_row
+save(userId=A) + loadLatest(chatId, A) returns match	checkpoint_store_test::save_for_a_user_and_load_latest_for_that_user_returns_match
+save(userId=A) + loadLatest(chatId, B) falls back to NULL-userId legacy rows only	checkpoint_store_test::load_latest_for_another_user_falls_back_to_null_user_id_legacy_rows_only
+save(userId=A) + loadLatestForUser(chatId, B) returns null (strict isolation, CWE-639)	checkpoint_store_test::load_latest_for_user_of_another_users_checkpoint_returns_nothing
+save(A) + save(B) in shared chat: loadLatestForUser returns only the caller's checkpoint	checkpoint_store_test::in_a_shared_chat_load_latest_for_user_returns_only_the_callers_checkpoint
+loadLatestForUser rejects empty-string userId (defensive input check)	checkpoint_store_test::load_latest_for_user_rejects_empty_string_user_id
+listRecent(chatId, limit, userId) OR-filters to caller + legacy rows	checkpoint_store_test::list_recent_with_a_user_id_filters_to_the_caller_and_legacy_rows
+migrate() is idempotent: second initialize on same path keeps user_id column	checkpoint_store_test::migrate_is_idempotent_a_second_initialize_keeps_the_user_id_column
+legacy NULL-userId rows are surfaced by chatId-only loadLatest and hidden from strict loadLatestForUser	checkpoint_store_test::legacy_null_user_id_rows_are_seen_by_chat_and_hidden_from_the_strict_lookup
+concurrent save() for same taskId — later write wins via ON CONFLICT	checkpoint_store_test::concurrent_save_for_the_same_task_id_later_write_wins
+round-trips the owner's channel and conversation, which the resume replays the request on	checkpoint_store_test::round_trips_the_owners_channel_and_conversation
+clamps the channel and conversation like every other caller-supplied string	checkpoint_store_test::clamps_the_channel_and_conversation_like_every_other_caller_supplied_string
+round-trips the change review id through save/loadLatest/loadByTaskId/listRecent	checkpoint_store_test::round_trips_the_change_review_id_through_every_load
+a checkpoint without one stays without one, and an empty id is not stored	checkpoint_store_test::a_checkpoint_without_a_review_id_stays_without_one_and_an_empty_id_is_not_stored
+clamps an oversized id like every other caller-supplied string	checkpoint_store_test::clamps_an_oversized_review_id_like_every_other_caller_supplied_string
