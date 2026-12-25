@@ -8,7 +8,8 @@ use sb_js::{JsString, date};
 use sb_log::log;
 
 use super::super::memory_store::js_thrown;
-use super::legacy_format::{MIGRATION_MARKER, MIGRATION_PROGRESS, date_parse, member, read_json};
+use super::legacy_format::{MIGRATION_MARKER, MIGRATION_PROGRESS, read_json};
+use crate::memory::js_values::{date_parse, member};
 use crate::memory::node_files;
 
 /// What a `Set` compares ids by. An object or a list is the one of its entry.

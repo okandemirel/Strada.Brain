@@ -12,7 +12,7 @@ use super::super::agentdb_adapter::{importance_to_score, is_memory_importance};
 use super::super::agentdb_retrieval::js_max;
 use super::super::memory_store::js_thrown;
 use super::TierAssignment;
-use super::legacy_format::{date_parse, date_time, member, type_error};
+use crate::memory::js_values::{date_parse, date_time, member, template, type_error};
 use crate::memory::text_index::{TermRecord, TextIndex, TextIndexData, extract_terms};
 
 /// `x + 1` of a value read from JSON.
@@ -23,7 +23,7 @@ fn add_one(value: &Value) -> Result<f64, AppError> {
         Value::Null => 1.0,
         Value::Undefined => f64::NAN,
         Value::String(_) | Value::Array(_) | Value::Object(_) => {
-            sb_js::number::to_number(&format!("{}1", super::legacy_format::template(value)?))
+            sb_js::number::to_number(&format!("{}1", template(value)?))
         }
     })
 }

@@ -13,13 +13,12 @@ use sb_rt::{start, yield_now};
 
 use super::super::agentdb_retrieval::slice_to;
 use super::entry_mapper::{analysis_entry, legacy_entry, text_index};
-use super::legacy_format::{
-    MIGRATION_MARKER, MIGRATION_PROGRESS, date_time, member, read_json, template, type_error,
-};
+use super::legacy_format::{MIGRATION_MARKER, MIGRATION_PROGRESS, read_json};
 use super::migration_ledger::{
     Marker, ids_covered_by_marker, read_migrated_ids, write_marker_file, write_migrated_ids,
 };
 use super::{DEFAULT_MAX_ENTRIES, MigrationConfig};
+use crate::memory::js_values::{date_time, member, template, type_error};
 use crate::memory::node_files;
 use crate::memory::text_index::TextIndex;
 

@@ -66,6 +66,19 @@ impl FilterableEntry {
             Some(Value::String(text)) => {
                 tag.is_empty() || text.units().windows(tag.len()).any(|w| w == tag.units())
             }
+            Some(absent @ (Value::Undefined | Value::Null)) => {
+                let what = if *absent == Value::Null {
+                    "null"
+                } else {
+                    "undefined"
+                };
+                return Err(AppError {
+                    name: "TypeError".to_owned(),
+                    ..AppError::new(format!(
+                        "Cannot read properties of {what} (reading 'includes')"
+                    ))
+                });
+            }
             Some(_) => {
                 return Err(AppError {
                     name: "TypeError".to_owned(),

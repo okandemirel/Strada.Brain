@@ -1,6 +1,7 @@
 //! `memory/text-index.ts`: term extraction and TF-IDF scoring.
 
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 
 use sb_js::json::{Object, Value};
 
@@ -217,6 +218,10 @@ pub struct TextIndex {
     /// Document frequency of each term.
     df: Object,
     doc_count: f64,
+    /// Counts the changes to the corpus, each of which changes every IDF.
+    idf_version: u64,
+    /// The IDF of a term under the present corpus.
+    idf_cache: RefCell<HashMap<String, f64>>,
 }
 
 fn unique(terms: &[String]) -> impl Iterator<Item = &String> {
@@ -239,6 +244,7 @@ impl TextIndex {
             self.df.insert(term.as_str(), Value::Number(count + 1.0));
         }
         self.doc_count += 1.0;
+        self.corpus_changed();
     }
 
     pub fn remove_document(&mut self, terms: &[String]) {
@@ -252,6 +258,48 @@ impl TextIndex {
             }
         }
         self.doc_count = f64::max(0.0, self.doc_count - 1.0);
+        self.corpus_changed();
+    }
+
+    fn corpus_changed(&mut self) {
+        self.idf_cache.get_mut().clear();
+        self.idf_version += 1;
+    }
+
+    /// A vector computed at one version stays right while the version is that one.
+    pub fn idf_version(&self) -> u64 {
+        self.idf_version
+    }
+
+    fn idf(&self, term: &str) -> f64 {
+        if let Some(cached) = self.idf_cache.borrow().get(term) {
+            return *cached;
+        }
+        let doc_freq = self.doc_freq(term).unwrap_or(0.0);
+        let idf = libm::log((self.doc_count + 1.0) / (doc_freq + 1.0)) + 1.0;
+        self.idf_cache.borrow_mut().insert(term.to_owned(), idf);
+        idf
+    }
+
+    /// The file store's `computeTFIDFOptimized`: the term frequency is divided by the number of
+    /// terms, not by the largest count. A cosine of two such vectors differs from one of
+    /// [`Self::compute_tfidf`] in the last bits only.
+    pub fn compute_tfidf_by_length(&self, terms: &[String]) -> TermRecord {
+        let mut order: Vec<&str> = Vec::new();
+        let mut counts: HashMap<&str, f64> = HashMap::new();
+        for term in terms {
+            *counts.entry(term.as_str()).or_insert_with(|| {
+                order.push(term);
+                0.0
+            }) += 1.0;
+        }
+        let length = terms.len() as f64;
+        let mut tfidf = Object::new();
+        for term in order {
+            let tf = counts.get(term).copied().unwrap_or_default() / length;
+            tfidf.insert(term, Value::Number(tf * self.idf(term)));
+        }
+        tfidf
     }
 
     pub fn compute_tfidf(&self, terms: &[String]) -> TermRecord {
@@ -276,6 +324,7 @@ impl TextIndex {
         TextIndex {
             df: data.df.clone(),
             doc_count: data.doc_count,
+            ..TextIndex::default()
         }
     }
 }
