@@ -8,7 +8,7 @@ The `comparator` module of the proposed split does not exist: no function belong
 No file of the unit throws an error of its own except `producer-failure.ts`; a pattern that runs
 out of stack comes back as `sb_js::JsError`.
 
-Lower crates: no change.
+Lower crates: `sb-js` gained `impl From<&JsString> for JsString` (independent check).
 
 "Verdict and gate corpora" is read as the recorded cases of the functions that judge and refuse
 (claim assessment, comparison and platform readers, evidence admission, requirement
@@ -76,14 +76,15 @@ None in the original file, none in the port: no await points.
   members) answers with a function; the port answers with that function's text, which is what the fingerprint
   joins and hashes.
 - `/[^s]s$/u` does not match behind an astral character in V8; the port matches that (found by held-out cases).
-- Requirement texts are `&str`: nothing in this file cuts inside a surrogate pair. A lone surrogate cannot be
-  passed in.
+- Requirement texts are `JsString`: the audit cuts what a model wrote at 300 units, and JSON may hold half a
+  pair. The fingerprints, `normalize_wording`, `content_tokens` and `measured_content` take `&str`: half a pair
+  and U+FFFD give them the same answer. The fields of the identity tail are minted here and stay `String`.
 - Regex failures (backtracking) come back as `Result<_, JsError>`.
 - `ReconcileInput.previous` / `proven` default to empty instead of being optional; `identifyRequirements`
   returns the struct `Identified`.
 
 ### Lower crates
-No additions. `src/re.rs` is unchanged.
+See the top of this record. `src/re.rs` is unchanged.
 
 ## W6-ACC1, writer C: producer evidence, how-to-run and the small campaign files
 
@@ -118,3 +119,36 @@ Where the shape differs, with the same behaviour:
 Recorded: `record-c.ts` to `cases-c.json`, and `heldout-c.json` with `SB_SEED=90417`, replayed
 by `tests/replay_c.rs`. The `disk-*` and `git-*` cases build their worlds with symbolic links
 and need no `.git` above the temporary folder.
+
+## Independent check
+
+Read: every original against its port, line by line. Compared by running both, Node 26.15.0:
+
+- A generator of the checker's own (not the writers' scripts): strings drawn from the patterns' own
+  sources, documents put together from bounds in five languages, half surrogate pairs, unusual
+  whitespace, Turkish casing, `constructor` and `__proto__`, records with raw half pairs and with
+  bytes put in or taken out. About 750,000 cases over several seeds, and the writers' scripts with
+  a new seed.
+- Every code point from U+0080 to U+20010 outside the CJK and Hangul syllable blocks through the
+  wording, the headings and the lower-casing; 30,000 random combining sequences.
+- Records nested 400,000 deep, and texts of 60,000 equal characters.
+- `ported-tests.txt` against every `it` of the twelve test files, by title and by body.
+- The two things left out: `isCosmeticRewording` has no caller outside the two test files;
+  `reconcileDeferred` is declared in `types.ts` and read nowhere, and a tail with unknown keys reads.
+
+`check.ts` writes `check.json` (seed 7207, 1,648 cases), a small part of the above; each of the three
+replay tests reads its share.
+
+Repaired:
+
+- Text from outside was `String`, so half a surrogate pair became U+FFFD in what is returned and
+  stored. Now `JsString`: requirement texts and encoded requirements, claim texts and platform
+  evidence, headings, a playthrough record's strings, the built target, and a producer's bytes.
+  Entry points take `impl Into<JsString>`.
+- `normalize_wording` applied compatibility forms of Unicode 18 (the tables of `icu_normalizer`
+  2.4), which Node 26.15 (Unicode 17) does not have. Code points Node does not assign now stay.
+- Six rows of `ported-tests.txt` were left whole to W9; what they assert of this unit is now ported
+  (three tests in `requirement_identity_closure.rs`).
+
+`how_to_run`, `artifact_run_command` and the readers that answer with a platform or a yes/no keep
+`&str`: their answer, or the file they are written to, is the same for half a pair and U+FFFD.

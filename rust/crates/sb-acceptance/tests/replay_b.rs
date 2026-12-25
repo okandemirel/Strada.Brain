@@ -4,6 +4,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod check;
+
 use std::path::PathBuf;
 
 use sb_acceptance::campaign::requirement_identity::*;
@@ -161,6 +163,13 @@ fn fixture(name: &str) -> PathBuf {
 
 fn replay(name: &str) {
     assert_replay(&fixture(name), |case| {
+        run(case).map_or_else(Outcome::from, Outcome::ok)
+    });
+}
+
+#[test]
+fn requirement_identity_check_cases() {
+    check::replay("b-", |case| {
         run(case).map_or_else(Outcome::from, Outcome::ok)
     });
 }

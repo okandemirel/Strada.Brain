@@ -4,6 +4,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod check;
+
 use std::path::Path;
 
 use sb_acceptance::campaign::comparison_reader::{Bound, read_bound};
@@ -472,6 +474,14 @@ fn report_extras() -> (usize, Vec<f64>) {
 fn replay(path: &Path) {
     sb_replay::assert_replay(path, |case| {
         CASE.with_borrow_mut(|n| n.clone_from(&case.name));
+        run(case)
+    });
+}
+
+#[test]
+fn check_cases_replay_equal() {
+    check::replay("a-", |case| {
+        CASE.with_borrow_mut(|n| *n = case.name.replacen("a-", "", 1));
         run(case)
     });
 }

@@ -4,6 +4,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod check;
+
 use std::path::Path;
 
 use sb_acceptance::campaign::artifact_run_command::artifact_run_command;
@@ -309,6 +311,11 @@ fn run(case: &Case) -> Outcome {
         }
         other => panic!("unknown operation {other}"),
     })
+}
+
+#[test]
+fn the_check_cases_replay_equal() {
+    check::replay("c-", run);
 }
 
 #[test]

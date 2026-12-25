@@ -183,7 +183,7 @@ every row is a pair of distinct wordings (the table cannot pass by accident)	req
 a proven requirement's evidence is never inherited by a different short-token ask	requirement_identity_closure::a_proven_requirements_evidence_is_never_inherited_by_a_different_short_token_ask
 …and an operator flip REOPENS the requirement instead of inheriting its proof	requirement_identity_closure::an_operator_flip_reopens_the_requirement_instead_of_inheriting_its_proof
 …and a version digit does the same: WebGL1's proof is not WebGL2's	requirement_identity_closure::a_version_digit_does_the_same; the requirementKey assertion is left (W9)
-a reopened requirement does not share its closed predecessor's key	later unit W9 (campaign-manager.ts is not on the base); asserts requirementKey
+a reopened requirement does not share its closed predecessor's key	requirement_identity_closure::a_reopened_requirement_keeps_its_lineage_and_not_its_content; the requirementKey assertion is left (W9)
 a COSMETIC rewording still shares the key, so the repair budget survives it	later unit W9 (campaign-manager.ts is not on the base); asserts requirementKey
 the resolver is asked for the campaign: its calls are booked to that campaign (task #73)	later unit W9 (campaign-manager.ts is not on the base); asserts openRequirements / buildCoverageRemediation / restoreLegacyWordings
 closure asks about the wording the document asks for NOW, and closes only that one	later unit W9 (campaign-manager.ts is not on the base); asserts openRequirements / buildCoverageRemediation / restoreLegacyWordings
@@ -191,11 +191,11 @@ asks with the NEWEST wording when one requirement has several sprints	later unit
 tells the resolver WHICH tree it is judging, so carried evidence can be held against it	later unit W9 (campaign-manager.ts is not on the base); asserts openRequirements / buildCoverageRemediation / restoreLegacyWordings
 an unchanged requirement closed on this tree is never re-asked (the opposite direction)	later unit W9 (campaign-manager.ts is not on the base); asserts openRequirements / buildCoverageRemediation / restoreLegacyWordings
 the audit's re-listing of a running legacy gap is not a second sprint	later unit W9 (campaign-manager.ts is not on the base); asserts openRequirements / buildCoverageRemediation / restoreLegacyWordings
-the QUEUE is held to the same rule as the milestones, in the same pass	later unit W9 (campaign-manager.ts is not on the base); asserts openRequirements / buildCoverageRemediation / restoreLegacyWordings
-a historical commit note does not close it on a tree it was not measured on	later unit W9 (campaign-planner.ts is not on the base); asserts the planner's output
+the QUEUE is held to the same rule as the milestones, in the same pass	requirement_identity_closure::a_stamped_requirement_carries_its_id_in_the_encoded_string; the restoreLegacyWordings and requirementKey assertions are left (W9)
+a historical commit note does not close it on a tree it was not measured on	requirement_identity_closure::a_cosmetic_rewording_of_a_proven_requirement_carries_its_evidence; the planner assertion is left (W9)
 carriage with no tree bound to it closes nothing	later unit W9 (campaign-planner.ts is not on the base); asserts the planner's output
-closes on the SAME tree, so a cosmetic rewording never re-proves what stands	later unit W9 (campaign-planner.ts is not on the base); asserts the planner's output
-…and never when the measured line that proved it has left the record	later unit W9 (campaign-planner.ts is not on the base); asserts the planner's output
+closes on the SAME tree, so a cosmetic rewording never re-proves what stands	requirement_identity_closure::a_cosmetic_rewording_of_a_proven_requirement_carries_its_evidence; the planner assertion is left (W9)
+…and never when the measured line that proved it has left the record	requirement_identity_closure::a_cosmetic_rewording_of_a_proven_requirement_carries_its_evidence; the planner assertion is left (W9)
 the audit only carries evidence from a closure that holds on the tree it audits	later unit W9 (campaign-planner.ts is not on the base); asserts the planner's output
 a proven requirement whose sign flipped is REOPENED, never carried	requirement_identity_closure::a_proven_requirement_whose_sign_flipped_is_reopened_never_carried; the requirementKey assertion is left (W9)
 …while a cosmetic rewording of the SAME signed ask still inherits its closure	requirement_identity_closure::a_cosmetic_rewording_of_the_same_signed_ask_still_carries_its_evidence; the planner assertion is left (W9)
@@ -207,7 +207,7 @@ a requirement that names no version is judged exactly as before	later unit W9 (c
 
 # src/campaign/requirement-identity-wiring.test.ts
 keys scheduling and the repair budget on the id, not the wording	later unit W9 (campaign-manager.ts is not on the base); asserts requirementKey and the manager's gapSprint
-never shows the id to a worker or a person	later unit W9 (campaign-manager.ts is not on the base); asserts requirementKey and the manager's gapSprint
+never shows the id to a worker or a person	requirement_identity_closure::a_stamped_requirement_carries_its_id_in_the_encoded_string; the gapSprint assertions are left (W9)
 a legacy plain requirement is shown and stored exactly as it was	later unit W9 (campaign-manager.ts is not on the base); asserts requirementKey and the manager's gapSprint
 keys on the lineage AND this wording's content, deterministically (guard)	later unit W9 (campaign-manager.ts is not on the base); asserts requirementKey and the manager's gapSprint
 

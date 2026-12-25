@@ -142,7 +142,7 @@ fn gdd(sha: char, revision: f64) -> Option<GddRevision> {
 
 fn before(text: &str) -> Vec<RequirementIdentity> {
     reconcile_requirements(&ReconcileInput {
-        texts: vec![text.to_string()],
+        texts: vec![text.into()],
         gdd: gdd('c', 1.0),
         ..ReconcileInput::default()
     })
@@ -150,11 +150,38 @@ fn before(text: &str) -> Vec<RequirementIdentity> {
     .identities
 }
 
+/// The proven "13 levels" and the "20 levels" that revision 2 reopened it as.
+#[test]
+fn a_reopened_requirement_keeps_its_lineage_and_not_its_content() {
+    let closed = before("Level count: 13 levels");
+    let reopened = after(&closed, "Level count: 20 levels", None);
+    assert_eq!(reopened.reopened, Some(true));
+    assert_eq!(reopened.lineage, closed[0].lineage);
+}
+
+#[test]
+fn a_stamped_requirement_carries_its_id_in_the_encoded_string() {
+    for text in ["Shop: absent", "The player can win a session"] {
+        let encoded = encode_requirement(&before(text)[0]).unwrap();
+        assert!(encoded.to_string_lossy().contains("rid:"));
+    }
+}
+
+#[test]
+fn a_cosmetic_rewording_of_a_proven_requirement_carries_its_evidence() {
+    let got = after(
+        &before("Save progress across restarts: absent"),
+        "Saving progress across restarts",
+        Some(REV_PROVEN),
+    );
+    assert_eq!(got.evidence_carried, Some(true));
+}
+
 /// `text` at revision 2, against `before` with its requirement proven.
 fn after(before: &[RequirementIdentity], text: &str, at: Option<&str>) -> RequirementIdentity {
     identify_requirements(&ReconcileInput {
         previous: before.to_vec(),
-        texts: vec![text.to_string()],
+        texts: vec![text.into()],
         gdd: gdd('d', 2.0),
         proven: HashSet::from([before[0].id.clone()]),
         proven_at_revision: at.map(str::to_string),
