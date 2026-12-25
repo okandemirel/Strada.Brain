@@ -98,7 +98,10 @@ for (let i = 0; i < 150; i++) {
   const out: { partial?: boolean } = {};
   record.case(`sched-${i}`, "schedule", [doc], () => [extractScheduledElements(doc, out), out.partial ?? false, scheduleLooksPresent(doc)]);
   const corpus = soup(["class IceBlock {}", "// TNT", "\"Rope Bridge\"", "SpringPad", "enum E { Portal, Cannon }", "fire_wall", "wind", "LaserGate"], 4, "\n");
-  record.case(`scope-text-${i}`, "scopeText", [doc, corpus], () => assessSpecScopeOfText("/nope", doc, null, () => ["/nope/Assets/A.cs"], () => corpus));
+  record.case(`scope-text-${i}`, "scopeText", [doc, corpus], () => assessSpecScopeOfText("/nope", doc, null, () => ["/nope/Assets/A.cs"], () => {
+    if (corpus === "") throw new Error("unreadable");
+    return corpus;
+  }));
 }
 for (const name of ["Ice Block", "TNT", "Rope-Bridge (blue)", "`Spring` pad", "Buz Küpü", "İnce Ağ", "a b c d", "", "x", "The Wall of Fire", ...Array.from({ length: 30 }, () => soup(["Ice", "of", "TNT", "-", "2", "Gate", "the", "ß", "block", "+", "/"], 5))]) {
   record.case(`tokens-${int(1e9)}`, "tokens", [name], () => elementCodeTokens(name));
@@ -150,6 +153,22 @@ const png = () => {
 for (let i = 0; i < 300; i++) {
   const bytes = png();
   record.case(`png-${i}`, "png", [b64(bytes)], () => {
+    const decoded = decodePngRgba(bytes);
+    return [readPngDimensions(bytes), decoded && { width: decoded.width, height: decoded.height, rgba: b64(decoded.rgba) }, measurePngContent(bytes), pngChunksFit(bytes), classifyPngBytes(bytes)];
+  });
+}
+for (let i = 0; i < 60; i++) {
+  const head = Buffer.alloc(13);
+  const dim = () => pick([0, 1, 2, 4095, 4096, 4097, 65_536, 0x7fffffff, 0xffffffff]);
+  head.writeUInt32BE(dim(), 0);
+  head.writeUInt32BE(dim(), 4);
+  head[8] = pick([8, 16, 0]);
+  head[9] = pick([6, 2, 0, 3, 7]);
+  const bytes = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head),
+    chunk("IDAT", deflateSync(Buffer.alloc(pick([0, 5, 4097 * 4 + 1])))), chunk("IEND", Buffer.alloc(0)),
+  ]);
+  record.case(`png-size-${i}`, "png", [b64(bytes)], () => {
     const decoded = decodePngRgba(bytes);
     return [readPngDimensions(bytes), decoded && { width: decoded.width, height: decoded.height, rgba: b64(decoded.rgba) }, measurePngContent(bytes), pngChunksFit(bytes), classifyPngBytes(bytes)];
   });
@@ -227,12 +246,17 @@ async function world(name: string, build: Step[], calls: Call[]): Promise<void> 
       else if (op === "link") { mkdirSync(dirname(join(root, q!)), { recursive: true }); symlinkSync(at(p!), join(root, q!)); }
       else execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...(a as string[])], { cwd: root, stdio: "ignore" });
     }
+    let bad: string | undefined;
     for (const [op, ...a] of calls) {
+      if (op === "fail") {
+        bad = a[0] as string;
+        continue;
+      }
       const log: unknown[] = [];
       const io = {
         ...defaultBuiltAsSpecifiedIo,
         listFiles: (dir: string, match?: (f: string) => boolean) => { log.push(["list", dir]); return defaultBuiltAsSpecifiedIo.listFiles(dir, match); },
-        readFile: (path: string) => { log.push(["read", path]); return defaultBuiltAsSpecifiedIo.readFile(path); },
+        readFile: (path: string) => { log.push(["read", path]); if (bad !== undefined && path.includes(bad)) throw new Error("unreadable"); return defaultBuiltAsSpecifiedIo.readFile(path); },
         exists: (path: string) => { log.push(["exists", path]); return defaultBuiltAsSpecifiedIo.exists(path); },
       };
       const [x, y] = a as [never, never];
@@ -280,6 +304,7 @@ const documents = () => [
   `--- !u!212 &${30 + int(9)}\nSpriteRenderer:\n  m_GameObject: {fileID: ${int(9)}}\n  m_Enabled: ${pick([1, 1, 0])}\n  m_Sprite: ${pick([ref(20), ref(21), "{fileID: 0}", `{fileID: 10, guid: ${builtin}, type: 0}`, ref(99)])}\n  m_Color: {r: 1, g: 1, b: 1, a: ${pick([1, 0])}}\n`,
   `--- !u!33 &${40 + int(9)}\nMeshFilter:\n  m_GameObject: {fileID: ${int(9)}}\n  m_Mesh: ${pick([ref(22, 4300000), ref(23, 4300000), `{fileID: 10202, guid: ${builtin}, type: 0}`])}\n`,
   `--- !u!23 &${50 + int(9)}\nMeshRenderer:\n  m_GameObject: {fileID: ${int(9)}}\n  m_Enabled: ${pick([1, 0])}\n  m_Materials:\n  - ${pick([ref(24, 2100000), `{fileID: 10303, guid: ${builtin}, type: 0}`])}\n`,
+  `--- !u!114 &81\nMonoBehaviour:\n  _gameConfig: ${pick(["{fileID: 0}", ref(32, 11400000)])}\n`,
   `--- !u!82 &${60 + int(9)}\nAudioSource:\n  m_Enabled: 1\n  m_audioClip: ${pick([ref(25), ref(26), "{fileID: 0}"])}\n  m_PlayOnAwake: ${int(2)}\n  Loop: ${int(2)}\n`,
   `--- !u!224 &${70 + int(9)}\nRectTransform:\n  m_GameObject: {fileID: ${int(9)}}\n--- !u!114 &80\nMonoBehaviour:\n  m_Script: {fileID: 11500000, guid: ${pick(["fe87c0e1cc204ed48ad3b37840f39efc", guid(30)])}, type: 3}\n  m_Sprite: ${ref(pick([20, 27]))}\n  _clip: ${ref(25)}\n`,
   `--- !u!${pick([95, 111, 198, 120, 96, 137, 328])} &${90 + int(9)}\n${pick(["Animator", "Animation", "ParticleSystem", "LineRenderer", "TrailRenderer", "SkinnedMeshRenderer", "VideoPlayer"])}:\n  m_Enabled: 1\n`,
@@ -291,6 +316,7 @@ const scripts = [
   "public class BoardModuleConfig : ModuleConfig { protected override void Configure(IModuleBuilder b) { b.RegisterService<IScoreService, ScoreService>(); } }",
   "public class V : EntityView { void Update(){ var x = FindObjectOfType<Camera>(); Instantiate(x); PlayerPrefs.SetInt(\"a\",1); } }",
   "static class S { public static S Instance; void F(){ new GameObject(\"q\").AddComponent<SpriteRenderer>(); Sprite.Create(null, default, default); var t = new Texture2D(1,1); } }",
+  "public abstract class BaseModuleConfig : ModuleConfig {}",
   "class LevelService : ILevelService { void F(){ Resources.Load<Sprite>(\"x\"); SceneManager.LoadScene(1); StartCoroutine(G()); } }",
 ];
 const smallPng = () => b64(png());
@@ -320,8 +346,9 @@ for (let w = 0; w < 40; w++) {
   if (has()) asset("Assets/Settings/Roster.asset", "file", `${HEADER}--- !u!114 &11400000\nMonoBehaviour:\n  a: ${ref(10 + int(4))}\n  b: ${ref(20)}\n`, 30);
   if (has()) asset("Assets/Modules/Board/BoardModuleConfig.asset", "file", `${HEADER}--- !u!114 &11400000\nMonoBehaviour:\n  m_Script: ${ref(31)}\n`, 32);
   if (has(5)) asset("Assets/Video/v.mp4", "file", "v", 33);
-  for (let n = 0; n < 6; n++) if (has(3)) asset(`Assets/${pick(["Scripts", "Modules/Board", "Editor", "Tests", "Plugins"])}/${["A", "ScoreService", "BoardModuleConfig", "V", "S", "LevelService"][n]}.cs`, "file", scripts[n]!, n === 2 ? 31 : 50 + n);
+  for (let n = 0; n < 6; n++) if (has(3)) asset(`Assets/${pick(["Scripts", "Modules/Board", "Editor", "Tests", "Plugins"])}/${["A", "ScoreService", "BoardModuleConfig", "V", "S", "LevelService"][n]}.cs`, "file", scripts[n === 5 ? 6 : n]!, n === 2 ? 31 : 50 + n);
   if (has()) build.push(["file", pick(["GDD.md", "Docs/design.md", "Assets/Docs/GameDesign.md", "README.md"]), `# Game\n${soup(media, 30)}\n${soup(rows, 8, "\n")}\n`]);
+  if (has()) asset(`Assets/${pick(["Modules/Base", "Tests"])}/BaseModuleConfig.cs`, "file", scripts[5]!, 60);
   if (has(10)) build.push(["link", "$T/Assets/Art", "Assets/Linked"]);
   const gdd = pick([undefined, "", soup(media, 40)]);
   const runtime = pick([undefined, { worldRenderers: int(3), spriteRenderers: int(2), meshRenderers: int(2), sprites: some(["a", "Knob"], 2), meshes: some(["Cube", "m"], 2), primitiveMeshes: int(2), audioSources: int(2), audioPlaying: int(2) }]);
@@ -329,8 +356,15 @@ for (let w = 0; w < 40; w++) {
   await world(`world-${w}`, build, [
     ["built", opts, gdd ?? null], ["builtDefault", opts, gdd ?? null], ["builtAsync", opts, gdd ?? null],
     ["wiring"], ["view"], ["services"], ["bypass"], ["inventory"], ["findDoc"], ["specScope", null], ["specScope", pick(["$T/GDD.md", "$T/nope.md", "$T/Docs/design.md"])],
+    ["fail", pick([".meta", ".prefab", ".unity", ".cs", ".asset", "EditorBuildSettings.asset"])],
+    ["built", opts, gdd ?? null], ["wiring"], ["view"], ["services"], ["bypass"], ["inventory"],
   ]);
 }
+await world("world-wired", [
+  ["file", "Assets/Scenes/Main.unity", `${HEADER}${documents()[0]}--- !u!114 &81\nMonoBehaviour:\n  _gameConfig: ${ref(32, 11400000)}\n`],
+  ["file", "Assets/Modules/Board/BoardModuleConfig.cs", scripts[2]!], ["file", "Assets/Modules/Board/BoardModuleConfig.cs.meta", meta(31)],
+  ["file", "Assets/Modules/Board/Board.asset", `${HEADER}--- !u!114 &11400000\nMonoBehaviour:\n  m_Script: ${ref(31)}\n`],
+], [["wiring"], ["view"], ["inventory"]]);
 await world("world-empty", [], [["built", {}, null], ["builtAsync", {}, null], ["wiring"], ["view"], ["services"], ["bypass"], ["inventory"], ["findDoc"], ["specScope", null]]);
 
 const judgeTools = ["file_write", "file_edit", "file_delete", "file_rename", "file_delete_directory", "vault_write_note", "git_push", "git_reset", "git_stash", "git_branch", "git_commit", "shell_exec", "browser_automation", "unity_delete_asset", "unity_x", "other_tool", "x_publish", "create_skill", "batch_execute"];

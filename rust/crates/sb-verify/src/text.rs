@@ -73,3 +73,12 @@ pub(crate) fn real_path(p: &str) -> Option<String> {
     }
     Some(real.into_owned())
 }
+
+#[cfg(all(test, windows))]
+mod tests {
+    #[test]
+    fn real_path_has_no_verbatim_prefix() {
+        let real = super::real_path(&std::env::temp_dir().to_string_lossy()).unwrap_or_default();
+        assert!(!real.is_empty() && !real.starts_with(r"\\?\"), "{real}");
+    }
+}

@@ -267,6 +267,8 @@ fn ledger_in(v: &Value) -> Ledger {
 #[derive(Default)]
 struct LogIo {
     log: RefCell<Vec<Value>>,
+    /// Reads of a path holding this throw.
+    bad: Option<String>,
 }
 impl LogIo {
     fn note(&self, call: &str, path: &str) {
@@ -282,6 +284,9 @@ impl SceneWiringIo for LogIo {
     }
     fn read_file(&self, path: &str) -> std::io::Result<String> {
         self.note("read", path);
+        if self.bad.as_deref().is_some_and(|bad| path.contains(bad)) {
+            return Err(std::io::Error::other("unreadable"));
+        }
         DefaultBuiltAsSpecifiedIo.read_file(path)
     }
     fn exists(&self, path: &str) -> bool {
@@ -505,9 +510,18 @@ fn world(input: &[Value]) -> Value {
     let root: PathBuf = std::fs::canonicalize(dir.path()).unwrap();
     build(&root, list(&input[0]));
     let root = root.to_str().unwrap();
-    arr(list(&input[1]), |c| {
+    let mut bad = None;
+    let mut seen = Vec::new();
+    for c in list(&input[1]) {
         let c = list(c);
-        let io = LogIo::default();
+        if text(&c[0]) == "fail" {
+            bad = Some(text(&c[1]));
+            continue;
+        }
+        let io = LogIo {
+            bad: bad.clone(),
+            ..LogIo::default()
+        };
         let outcome = call(root, &text(&c[0]), &c[1..], &io);
         let log = Value::Array(io.log.borrow().clone());
         let value = match outcome {
@@ -520,8 +534,9 @@ fn world(input: &[Value]) -> Value {
                 ("log", log),
             ]),
         };
-        mask(&value, root)
-    })
+        seen.push(mask(&value, root));
+    }
+    Value::Array(seen)
 }
 
 // ---- cases -----------------------------------------------------------------------------------------
@@ -610,7 +625,10 @@ fn answer(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
         "scopeText" => {
             let corpus = text(&a[1]);
             let files = |_: &str| vec!["/nope/Assets/A.cs".to_owned()];
-            let read = |_: &str| Ok(corpus.clone());
+            let read = |_: &str| match corpus.as_str() {
+                "" => Err(std::io::Error::other("unreadable")),
+                _ => Ok(corpus.clone()),
+            };
             coverage(&assess_spec_scope_of_text(
                 "/nope",
                 &text(&a[0]),
