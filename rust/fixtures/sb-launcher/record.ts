@@ -11,6 +11,9 @@ import { random, recorder } from "../../crates/sb-replay/node/recorder.mjs";
 
 const seed = process.env["SB_SEED"];
 const record = recorder("sb-launcher");
+// record-system.ts: only the cases whose answer holds the system's own words.
+const SYSTEM = (globalThis as any).SB_SYSTEM === true;
+const pure: Pick<typeof record, "case"> = SYSTEM ? { case: () => {} } : record;
 const next = random(Number(seed ?? 2026));
 const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
 const some = <T>(max: number, make: () => T): T[] => Array.from({ length: Math.floor(next() * max) }, make);
@@ -26,14 +29,14 @@ const winPath = () => some(5, () => pick(bits)).join(pick([";", ";", ";;", " ; "
 for (let i = 0; i < 200; i++) {
   const existing = i === 0 ? null : winPath();
   const dir = pick(bits);
-  record.case(`merge-${i}`, "merge", [existing, dir], () => original.mergeWindowsUserPath(existing ?? undefined, dir));
-  record.case(`remove-${i}`, "remove", [existing, dir], () => original.removeWindowsUserPath(existing ?? undefined, dir));
+  pure.case(`merge-${i}`, "merge", [existing, dir], () => original.mergeWindowsUserPath(existing ?? undefined, dir));
+  pure.case(`remove-${i}`, "remove", [existing, dir], () => original.removeWindowsUserPath(existing ?? undefined, dir));
 }
 
 const words = ["start", "cli", "setup", "doctor", "update", "version-info", "kill", "stop", "restart", "status", "--help", "-h", "--version", "-V", "--web", "--terminal", "--channel", "web", "", "preset", "install-command", "Start", "--web=1"];
 for (let i = 0; i < 500; i++) {
   const args = i === 0 ? [] : some(5, () => pick(words));
-  record.case(`prepared-${i}`, "prepared", [args], () => [original.shouldRunFromSource(args), original.requiresPreparedSourceCheckout(args)]);
+  pure.case(`prepared-${i}`, "prepared", [args], () => [original.shouldRunFromSource(args), original.requiresPreparedSourceCheckout(args)]);
 }
 
 const flags = [null, "", " ", "true", "TRUE", " yes ", "1", "false", "False", " FALSE\t", "0", "no", "NO", "off", "maybe", "\u00a0no\u00a0", "\uFEFFfalse", "yeſ", "tRuE\u2028"];
@@ -55,7 +58,7 @@ for (let i = 0; i < 500; i++) {
     sourceCheckout: chance(0.15) ? chance(0.5) : undefined,
   };
   const given = JSON.parse(JSON.stringify(options));
-  record.case(`roots-${i}`, "roots", [given], () => {
+  pure.case(`roots-${i}`, "roots", [given], () => {
     const roots = original.resolveRuntimeRoots(given);
     // A relative folder is resolved against the folder the process stands in.
     const here = (s: string) => s.split(repository).join("$CWD");
@@ -72,7 +75,7 @@ for (let i = 0; i < 300; i++) {
   const rate = pick([0, 0.3, 0.6, 1]);
   const answers = Array.from({ length: 8 }, () => chance(rate));
   const args = some(3, () => pick(["install", "--version", "a b", ""]));
-  record.case(`npm-${i}`, "npm", [platform, env, execPath, answers, args], () => {
+  pure.case(`npm-${i}`, "npm", [platform, env, execPath, answers, args], () => {
     const asked: string[] = [];
     const [command, full, options] = original.buildNpmSpawn(args, { cwd: "/repo" }, {
       platform, env, execPath,
@@ -198,7 +201,7 @@ async function world(name: string, spec: Spec) {
       }
     }
     const out = { events: JSON.parse(JSON.stringify(events).split(t).join("$T")), tree: tree(t) };
-    record.case(name, "world", JSON.parse(JSON.stringify(spec)), () => out);
+    if (JSON.stringify(out).includes("git said:") === SYSTEM) record.case(name, "world", JSON.parse(JSON.stringify(spec)), () => out);
   } finally {
     process.env["PATH"] = savedPath;
     if (savedCeiling === undefined) delete process.env["GIT_CEILING_DIRECTORIES"];

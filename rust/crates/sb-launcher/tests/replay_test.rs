@@ -458,10 +458,9 @@ fn world(spec: &Value) -> Value {
     object([("events", events), ("tree", tree(&t))])
 }
 
-#[test]
-fn recorded_functions() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-launcher/functions.json");
-    let report = assert_replay(&path, |case| {
+fn replay_file(name: &str) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-launcher");
+    let report = assert_replay(&path.join(name), |case| {
         if case.op == "world" {
             Outcome::Ok(world(&case.input))
         } else {
@@ -469,4 +468,15 @@ fn recorded_functions() {
         }
     });
     println!("{report}");
+}
+
+#[test]
+fn recorded_functions() {
+    replay_file("functions.json");
+}
+
+/// What git says when it cannot answer is in these: another git may word it otherwise.
+#[test]
+fn recorded_functions_with_gits_words() {
+    replay_file("functions-git.json");
 }

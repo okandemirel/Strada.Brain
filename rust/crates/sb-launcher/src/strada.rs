@@ -105,12 +105,17 @@ fn exec_path(node: &str, search: Option<&OsString>) -> String {
         .into_owned()
 }
 
-/// The program that stands where `strada` stands.
+/// The program that stands where `strada` or `strada.js` stands, told apart by its name.
 pub fn program() -> i32 {
     node_signals();
     let mut args = std::env::args_os().map(|a| a.to_string_lossy().into_owned());
     let script = args.next().unwrap_or_default();
-    strada(&script, &args.collect::<Vec<_>>())
+    let args: Vec<String> = args.collect();
+    if script.ends_with(".js") {
+        let search = std::env::var_os("PATH");
+        return strada_js(&script, &exec_path("node", search.as_ref()), &args);
+    }
+    strada(&script, &args)
 }
 
 /// Node sets every signal back to its default when it starts, and ignores two.
