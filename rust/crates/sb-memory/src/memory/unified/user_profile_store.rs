@@ -2,7 +2,7 @@
 
 use sb_contracts::LocalFuture;
 use sb_js::json::{self, Object, Value};
-use sb_rt::start;
+use sb_rt::{start, yield_now};
 use sb_sqlite::{Db, Handle};
 
 use super::StoreError;
@@ -113,7 +113,11 @@ pub async fn resolve_autonomous_mode_with_default(
             start(set).await?;
         }
     }
-    start(store.is_autonomous_mode(chat_id)).await
+    // `return store.isAutonomousMode(...)`: the call now, then the two ticks in which an async
+    // function takes over the promise it returns.
+    let pending = start(store.is_autonomous_mode(chat_id));
+    yield_now().await;
+    pending.await
 }
 
 const USER_PROFILES_SCHEMA: &str = "

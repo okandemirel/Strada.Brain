@@ -14,7 +14,7 @@ use sb_js::json::{Object, Value};
 use sb_log::log;
 use sb_retrieval::rag::hnsw::hnsw_vector_store::{HnswVectorStore, create_hnsw_vector_store};
 use sb_rt::memory::unified::hnsw_write_mutex::HnswWriteMutex;
-use sb_rt::start;
+use sb_rt::{start, yield_now};
 
 use super::{can_enter_index, embed_with_provenance, index_provenance};
 use crate::memory::unified::agentdb_sqlite::{
@@ -30,8 +30,7 @@ pub struct SearchHit {
 
 pub type StoreFuture<T> = LocalFuture<'static, Result<T, AppError>>;
 
-/// What the memory asks of its vector store. A call starts the work, as calling an async
-/// method does.
+/// What the memory asks of its vector store. The callers `start` each future at the call.
 pub trait MemoryVectorStore {
     fn has(&self, id: &str) -> bool;
     fn upsert(&self, entries: Vec<VectorEntry>) -> StoreFuture<()>;
@@ -44,13 +43,6 @@ pub trait MemoryVectorStore {
     fn set_write_serializer(&self, mutex: Rc<HnswWriteMutex>);
 }
 
-fn started<T: Clone + 'static>(
-    future: impl Future<Output = Result<T, AppError>> + 'static,
-) -> StoreFuture<T> {
-    let task = start(future);
-    Box::pin(async move { task.await })
-}
-
 impl MemoryVectorStore for HnswVectorStore {
     fn has(&self, id: &str) -> bool {
         HnswVectorStore::has(self, id)
@@ -58,12 +50,12 @@ impl MemoryVectorStore for HnswVectorStore {
 
     fn upsert(&self, entries: Vec<VectorEntry>) -> StoreFuture<()> {
         let store = self.clone();
-        started(async move { Ok(HnswVectorStore::upsert(&store, entries).await?) })
+        Box::pin(async move { Ok(HnswVectorStore::upsert(&store, entries).await?) })
     }
 
     fn remove(&self, ids: Vec<String>) -> StoreFuture<()> {
         let store = self.clone();
-        started(async move { Ok(HnswVectorStore::remove(&store, ids).await?) })
+        Box::pin(async move { Ok(HnswVectorStore::remove(&store, ids).await?) })
     }
 
     fn search(&self, query: &[f64], top_k: f64) -> StoreFuture<Vec<SearchHit>> {
@@ -77,7 +69,7 @@ impl MemoryVectorStore for HnswVectorStore {
                     .collect::<Vec<_>>()
             })
             .map_err(AppError::from);
-        started(std::future::ready(found))
+        Box::pin(std::future::ready(found))
     }
 
     fn can_reset_dimensions(&self) -> bool {
@@ -121,13 +113,7 @@ pub trait AgentDbVectorContext {
 }
 
 async fn create(path: String, config: Object) -> Result<Rc<dyn MemoryVectorStore>, AppError> {
-    let store = start(async move {
-        create_hnsw_vector_store(&path, &config)
-            .await
-            .map_err(AppError::from)
-    })
-    .await?;
-    Ok(Rc::new(store))
+    Ok(Rc::new(create_hnsw_vector_store(&path, &config).await?))
 }
 
 /// The chunk and entry of one memory in the index.
@@ -208,18 +194,38 @@ pub fn agent_db_hnsw_config(config: &UnifiedMemoryConfig) -> Object {
     out
 }
 
+/// `rmSync(path, { recursive: true, force: true })`.
 fn remove_tree(path: &str) -> Result<(), AppError> {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
     let removed = match std::fs::symlink_metadata(path) {
         Ok(found) if found.is_dir() => std::fs::remove_dir_all(path),
         Ok(_) => std::fs::remove_file(path),
+        // A parent that is a file holds nothing to remove.
+        Err(error) if error.kind() == NotADirectory => Ok(()),
         Err(error) => Err(error),
     };
     match removed {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            Err(AppError::new(sb_log::node_fs::reason(&error)))
-        }
+        Err(error) if error.kind() != NotFound => Err(AppError::new(not_removed(&error, path))),
         _ => Ok(()),
     }
+}
+
+/// What `rmSync` says of a path it could not remove: its own words, not those of `node:fs`.
+fn not_removed(error: &std::io::Error, path: &str) -> String {
+    let reason = sb_log::node_fs::reason(error);
+    let code = reason.split(':').next().unwrap_or_default();
+    let why = match code {
+        "EPERM" => "Operation not permitted:",
+        "EACCES" => "Permission denied:",
+        "ENOTDIR" => "Not a directory:",
+        "ENOTEMPTY" => "Directory not empty:",
+        _ => {
+            let text = error.to_string();
+            let text = text.split(" (os error").next().unwrap_or_default();
+            return format!(", Unknown error: {text} '{path}'");
+        }
+    };
+    format!("{code}, {why} '{path}'")
 }
 
 /// Opens the store at `<db_path>/hnsw`. The saved index is only a cache of SQLite: one that
@@ -254,12 +260,15 @@ pub async fn open_agent_db_hnsw_store(
         "error" => thrown(&error.name, &error.message)
     );
     remove_tree(&path)?;
-    start(async move {
+    // `return createHNSWVectorStore(...)`: the call now, then the two ticks in which an async
+    // function takes over the promise it returns.
+    let pending = start(async move {
         create_hnsw_vector_store(&path, &hnsw_config)
             .await
             .map_err(AppError::from)
-    })
-    .await
+    });
+    yield_now().await;
+    pending.await
 }
 
 /// Rebuilds the index from scratch at the current size, embedding what needs it.
@@ -320,7 +329,7 @@ async fn rebuild(ctx: &Rc<dyn AgentDbVectorContext>) -> Result<(), AppError> {
         }
         None => {
             let config = agent_db_hnsw_config(ctx.config());
-            let store = ctx.create_store(path, config).await?;
+            let store = start(ctx.create_store(path, config)).await?;
             store.set_write_serializer(ctx.write_mutex());
             ctx.set_hnsw_store(store);
         }
@@ -469,4 +478,36 @@ async fn rebuild_one(
     upsert_locked(ctx, store, entry, embedded.embedding).await?;
     persist(ctx, entry)?;
     Ok(Rebuilt::Embedded)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::remove_tree;
+
+    #[test]
+    fn says_what_rm_sync_says_of_a_path_it_cannot_remove() {
+        let dir = sb_replay::TempDir::new().unwrap();
+        let path = |name: &str| format!("{}/{name}", dir.path());
+        std::os::unix::fs::symlink("loop", path("loop")).unwrap();
+        std::fs::write(path("file"), "").unwrap();
+        std::fs::create_dir_all(path("tree/inner")).unwrap();
+
+        for held in ["tree", "none", "none/x", "file/x", "file"] {
+            assert_eq!(remove_tree(&path(held)).map_err(|e| e.message), Ok(()));
+            assert!(!std::path::Path::new(&path(held)).exists());
+        }
+        for (name, why) in [
+            ("loop/x".to_owned(), "Too many levels of symbolic links"),
+            ("n".repeat(300), "File name too long"),
+        ] {
+            let path = path(&name);
+            let error = remove_tree(&path).unwrap_err();
+            assert_eq!(error.message, format!(", Unknown error: {why} '{path}'"));
+        }
+        let denied = std::io::Error::from_raw_os_error(13);
+        assert_eq!(
+            super::not_removed(&denied, "/a"),
+            "EACCES, Permission denied: '/a'"
+        );
+    }
 }
