@@ -102,3 +102,4 @@ Other seeds (`SB_SEED` with either recorder) replay through `SB_NET_W2_NET_FIXTU
 `keeps_ipv6_loopback_direct_where_the_cli_posts_its_operator_token` (env_proxy_test.rs) use `::1`;
 where there is none the first returns early and the second checks only that the proxy is not
 asked. The Linux run that made this record had none.
+- End: Fri Dec 25 10:49:42 UTC 2026
