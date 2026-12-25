@@ -3,10 +3,10 @@ Text after a `;` in the second column says which assertions are left or what sta
 
 # src/campaign/scope-settle.test.ts
 is true only for a complete list of acceptance names under the cap	scope_settle::is_true_only_for_a_complete_list_of_acceptance_names_under_the_cap
-the whole-suite line names nothing: the attempt's record of the same run decides	scope_settle::the_whole_suite_line_names_nothing_the_attempts_record_of_the_same_run_decides; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
-a red line with no counts is tied to no record, so no record of an acceptance-only run waives it	scope_settle::a_red_line_with_no_counts_is_tied_to_no_record_so_no_record_waives_it; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
-a line that names its tests decides by them; a name of any other test fails the sprint whatever the record says	scope_settle::a_line_that_names_its_tests_decides_by_them; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
-a line that names only acceptance tests and leaves some out: the record names the rest	scope_settle::a_line_that_names_only_acceptance_tests_and_leaves_some_out_the_record_names_the_rest; deriveTestVerdict (another unit) stands as its recorded verdicts (`derive` cases)
+the whole-suite line names nothing: the attempt's record of the same run decides	scope_settle::the_whole_suite_line_names_nothing_the_attempts_record_of_the_same_run_decides; left: `failedTests` undefined is checked on the original's recorded verdict, not on Rust `derive_test_verdict` (sb-records)
+a red line with no counts is tied to no record, so no record of an acceptance-only run waives it	scope_settle::a_red_line_with_no_counts_is_tied_to_no_record_so_no_record_waives_it; left: `testsGreen` false is checked on the recorded verdict, not on Rust `derive_test_verdict`
+a line that names its tests decides by them; a name of any other test fails the sprint whatever the record says	scope_settle::a_line_that_names_its_tests_decides_by_them; the verdicts it reads are recorded from the original
+a line that names only acceptance tests and leaves some out: the record names the rest	scope_settle::a_line_that_names_only_acceptance_tests_and_leaves_some_out_the_record_names_the_rest; left: `failedTestsOmitted` 1 is checked on the recorded verdict, not on Rust `derive_test_verdict`
 recordFailsOnlyOnAcceptance: every failure named, each an acceptance test, and nothing else red	scope_settle::record_fails_only_on_acceptance_every_failure_named_and_nothing_else_red
 an error the node bridge threw is the machinery's; one of the worker's own, or a red key beside it, is not	scope_settle::an_error_the_node_bridge_threw_is_the_machinerys_one_of_the_workers_own_is_not
 a lost publication counts as the machinery's (the executor's own stamp)	scope_settle::a_lost_publication_counts_as_the_machinerys
@@ -21,7 +21,7 @@ a check fault that survived its repair parks; an outage takes the outage path	sc
 unmeasurable: an unbound row's round is free and does not spend the resubmit; a machine reason resubmits once, then parks	scope_settle::unmeasurable_an_unbound_round_is_free_a_machine_reason_resubmits_once
 green advances	scope_settle::green_advances
 names each failing row, its test and what the check said, and how to dispute; one block per prompt	scope_settle::names_each_failing_row_its_test_and_what_the_check_said_and_how_to_dispute
-names the failing rows, the check faults and a refused run, in words the delivery budget can classify	scope_settle::names_the_failing_rows_the_check_faults_and_a_refused_run; UNMEASURABLE_PROOF_RE (campaign-manager, not ported) stands as a copy in the test
+names the failing rows, the check faults and a refused run, in words the delivery budget can classify	scope_settle::names_the_failing_rows_the_check_faults_and_a_refused_run; left: the three UNMEASURABLE_PROOF_RE assertions run on a copy of the pattern until campaign-manager is ported
 a green final milestone holds nothing back but the check faults left elsewhere	scope_settle::a_green_final_milestone_holds_nothing_back_but_the_check_faults_left_elsewhere
 a restored system file and a worker's file outside the folder are two findings with two instructions	scope_settle::a_restored_system_file_and_a_workers_file_outside_are_two_findings_with_two_instructions
 only a worker's file: no sentence claims anything was restored	scope_settle::only_a_workers_file_no_sentence_claims_anything_was_restored

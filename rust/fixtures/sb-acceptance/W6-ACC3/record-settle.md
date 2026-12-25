@@ -7,7 +7,7 @@
 | `campaign/playmode-run.ts` | 282 | `playmode_run` | 383 |
 
 Proof: `record-settle.ts` → `cases-settle.json` and, with `SB_SEED=90210`, `heldout-settle.json`
-(3420 cases each), replayed by `tests/replay_settle.rs`. The 40 tests of the two TypeScript test
+(3420 cases each; 8 `derive` cases of each are inputs for the ported tests, not replayed), replayed by `tests/replay_settle.rs`. The 40 tests of the two TypeScript test
 files are listed in `ported-settle.txt`; `acceptance-prompt.ts` has no test file of its own and is
 covered by the recorded cases.
 
@@ -43,6 +43,6 @@ None on either side: all three originals are synchronous.
 None.
 
 ### Not done
-- `UNMEASURABLE_PROOF_RE` belongs to `campaign-manager`; one test holds a copy of it until that is
-  ported. `deriveTestVerdict` is in `sb-records`, not a dependency here; four tests read its
+- `UNMEASURABLE_PROOF_RE` belongs to `campaign-manager`; one test holds a copy of it, which the
+  port of that file must replace with its own. `deriveTestVerdict` is in `sb-records`, not a dependency here; four tests read its
   verdicts from the recorded `derive` cases.

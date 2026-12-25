@@ -211,11 +211,9 @@ fn absent_and_stale_are_not_evidence() {
 fn a_record_one_kernel_tick_before_the_attempt_is_fresh_and_one_past_the_allowance_is_stale() {
     let root = Root::new();
     root.write(r#"{"total":42,"passed":42,"failed":0,"skipped":0,"unfiltered":true}"#);
-    let attempt_start = now();
-    root.touch(NOW - 10);
-    assert_found_green(&root.read(attempt_start), true);
-    root.touch(NOW - FILE_MTIME_TOLERANCE_MS as u64 - 20);
-    assert_stale(&root.read(attempt_start));
+    // The attempt began 10 ms after the file's mtime, then past the allowance.
+    assert_found_green(&root.read(now() + 10.0), true);
+    assert_stale(&root.read(now() + FILE_MTIME_TOLERANCE_MS + 20.0));
 }
 
 #[test]

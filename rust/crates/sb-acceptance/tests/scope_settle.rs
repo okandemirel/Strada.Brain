@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use sb_acceptance::campaign::playmode_run::PlaymodeRunEvidence;
 use sb_acceptance::campaign::scope_settle::*;
 use sb_acceptance::campaign::scope_types::*;
 use sb_acceptance::campaign::scope_verdict::judge_milestone;
@@ -234,6 +235,15 @@ fn record_fails_only_on_acceptance_every_failure_named_and_nothing_else_red() {
     assert!(!only(worker_record(|r| r.found = false)));
     assert!(!only(worker_record(|r| r.failed = Some(2.0))));
     assert!(!record_fails_only_on_acceptance(None));
+    // A record as `read_playmode_run` gives it.
+    let run = PlaymodeRunEvidence {
+        found: true,
+        red_only_by_failures: Some(true),
+        failed: Some(1.0),
+        failed_names: Some(vec![js(A1)]),
+        ..Default::default()
+    };
+    assert!(only(WorkerRunRecord::from(&run)));
 }
 
 // ---- how the run ended ------------------------------------------------------------------------------
