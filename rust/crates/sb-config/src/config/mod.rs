@@ -11,3 +11,4 @@ pub mod model_selection_settings;
 pub mod package_checkout;
 pub mod retired_settings;
 pub mod scope_gate_mode;
+pub mod strada_deps;
