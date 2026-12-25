@@ -90,3 +90,4 @@ and `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test -
 2991 passed, 0 failed, 4 ignored. Further seeds of `record.ts` (5150, 80808) and of
 `record-edges.ts` (4242, 777001) replay equal. Not run on macOS. The constructor's default paths
 (`new`, with `STRADA_HOME`) were compared by reading only.
+- End: Fri Dec 25 09:13:45 UTC 2026
