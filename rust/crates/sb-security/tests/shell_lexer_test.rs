@@ -99,6 +99,27 @@ fn records_expansions_globs_tildes_and_redirections() {
     assert!(sh("awk '{print $1}'").commands[0][1].expands.is_empty());
 }
 
+/// Not a case of the original file.
+#[test]
+fn names_a_special_parameter_in_braces_without_the_braces() {
+    for (command, name) in [
+        ("echo ${?}", "?"),
+        ("echo ${@}", "@"),
+        ("echo ${*}", "*"),
+        ("echo ${#}", "#"),
+        ("echo ${$}", "$"),
+        ("echo ${!}", "!"),
+        ("echo ${-}", "-"),
+        ("echo ${12}", "12"),
+        ("echo ${A_1}", "A_1"),
+        ("echo ${??}", "${??}"),
+        ("echo ${}", "${}"),
+        ("echo ${1a}", "${1a}"),
+    ] {
+        assert_eq!(sh(command).commands[0][1].expands, [name], "{command}");
+    }
+}
+
 #[test]
 fn names_grouping_comments_ansi_quoting_and_unclosed_quotes() {
     assert!(argv(&sh("f(){ rm -rf x; }")).contains(&vec!["rm", "-rf", "x"]));

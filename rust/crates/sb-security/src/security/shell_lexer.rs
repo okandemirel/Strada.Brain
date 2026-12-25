@@ -308,8 +308,10 @@ impl Lexer<'_> {
                 return Ok(());
             };
             let inner = part(command, i + 2, end);
-            let simple = name_len(inner) == inner.len() && !inner.is_empty()
-                || !inner.is_empty() && inner.bytes().all(|c| c.is_ascii_digit());
+            let simple = !inner.is_empty()
+                && (name_len(inner) == inner.len()
+                    || inner.bytes().all(|c| c.is_ascii_digit())
+                    || matches!(inner, "@" | "*" | "#" | "?" | "$" | "!" | "-"));
             self.word().expands.push(if simple {
                 inner.to_owned()
             } else {
