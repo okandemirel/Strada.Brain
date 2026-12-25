@@ -1207,6 +1207,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-kernel"
+version = "0.1.0"
+dependencies = [
+ "sb-contracts",
+ "sb-js",
+ "sb-kernel",
+ "sb-log",
+ "sb-replay",
+ "sb-rt",
+ "sb-values",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-launcher"
 version = "0.1.0"
 dependencies = [
@@ -1394,14 +1408,19 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "sb-codeintel",
+ "sb-config",
+ "sb-contracts",
  "sb-js",
  "sb-log",
  "sb-proc",
  "sb-replay",
  "sb-rt",
  "sb-security",
+ "sb-values",
+ "sb-verify",
  "sha1",
  "sha2",
+ "thiserror",
 ]
 
 [[package]]

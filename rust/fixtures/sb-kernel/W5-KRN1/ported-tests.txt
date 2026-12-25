@@ -1,0 +1,199 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/agent-core/control/capability-bindings.test.ts
+requiresBridge → mcp:strada (regardless of category)	capability_bindings_test::requires_bridge_binds_to_mcp_strada_regardless_of_category
+DOTNET → dotnet-cli; BROWSER → network (case-insensitive)	capability_bindings_test::dotnet_binds_to_dotnet_cli_and_browser_to_network_case_insensitively
+everything else (file/search/git/unknown/absent) → in-process	capability_bindings_test::everything_else_binds_to_in_process
+in-process and network always seed live (network has no probe → must never be withheld)	capability_bindings_test::in_process_and_network_always_seed_live
+mcp:strada seeds live when the bridge is connected, unknown when not	capability_bindings_test::mcp_strada_seeds_live_when_the_bridge_is_connected_unknown_when_not
+mcp:strada is NEVER seeded down (down is the escalated-failure state, not at-rest disconnected)	capability_bindings_test::mcp_strada_is_never_seeded_down
+dotnet-cli seeds live optimistically (absence is handled by the existing ToolMetadata.available gate)	capability_bindings_test::dotnet_cli_seeds_live_optimistically
+# src/agent-core/control/capability-guard.test.ts
+a substrate CancelReason (provider-stall / hard-timeout) → capability-failure	capability_guard_test::a_substrate_cancel_reason_is_a_capability_failure
+a transport/connection signature → capability-failure	capability_guard_test::a_transport_signature_is_a_capability_failure
+a plain tool error / non-substrate cancel reason → tool-logic (never cools a healthy cap)	capability_guard_test::a_plain_tool_error_or_non_substrate_reason_is_tool_logic
+a benign CancelReason is authoritative — NEVER capability-failure, even if the abort text looks transport-y	capability_guard_test::a_benign_cancel_reason_is_authoritative_over_transport_looking_text
+a live capability runs directly (no revive) and a real success heals to live	capability_guard_test::a_live_capability_runs_directly_and_a_real_success_heals_to_live
+a tool that RETURNS an error (not thrown) is tool-logic: ok result + the substrate heals to live	capability_guard_test::a_tool_that_returns_an_error_is_an_ok_result_and_heals_to_live
+revive succeeds → degraded → run proceeds; heartbeat emitted around revive	capability_guard_test::revive_succeeds_and_the_run_proceeds_with_a_heartbeat_around_it
+revive fails → BLOCKED(needs:cap); heartbeat still emitted	capability_guard_test::revive_fails_and_the_call_is_blocked_with_a_heartbeat
+no adapter on a down capability → BLOCKED (cannot revive)	capability_guard_test::no_adapter_on_a_down_capability_is_blocked
+a capability-failure that knocks the substrate down → BLOCKED	capability_guard_test::a_capability_failure_that_knocks_the_substrate_down_is_blocked
+a tool-logic error rethrows and leaves capability health UNCHANGED	capability_guard_test::a_tool_logic_error_rethrows_and_leaves_health_unchanged
+a transient capability blip below the down threshold rethrows (not yet BLOCKED)	capability_guard_test::a_transient_blip_below_the_down_threshold_rethrows
+# src/agent-core/control/capability-registry.test.ts
+defaults to unknown; in-process capabilities register live; re-register is idempotent	capability_registry_test::defaults_to_unknown_in_process_registers_live_re_register_is_idempotent
+an unregistered capability is effectively unknown / not advertisable	capability_registry_test::an_unregistered_capability_is_unknown_and_not_advertisable
+a real success heals fully to live and clears escalation	capability_registry_test::a_real_success_heals_fully_to_live_and_clears_escalation
+a probe success heals only to degraded and KEEPS downEpisodes (not proof of health)	capability_registry_test::a_probe_success_heals_only_to_degraded_and_keeps_down_episodes
+a probe never downgrades an already-live capability	capability_registry_test::a_probe_never_downgrades_an_already_live_capability
+a probe-healed capability is advertisable (degraded+warn), NOT silently withheld	capability_registry_test::a_probe_healed_capability_is_advertisable_not_silently_withheld
+escalates unknown → degraded (at degradedThreshold) → down (at downThreshold)	capability_registry_test::escalates_unknown_to_degraded_to_down
+a sub-threshold failure does not degrade a live capability	capability_registry_test::a_sub_threshold_failure_does_not_degrade_a_live_capability
+the down cooldown doubles per down episode (escalating, capped)	capability_registry_test::the_down_cooldown_doubles_per_down_episode
+a down capability auto-recovers to unknown after its cooldown elapses	capability_registry_test::a_down_capability_auto_recovers_to_unknown_after_its_cooldown
+live → advertise; degraded → advertise+warn; down/unknown → withhold	capability_registry_test::live_advertises_degraded_warns_down_and_unknown_are_withheld
+canAttempt is false only for a still-cooling down capability	capability_registry_test::can_attempt_is_false_only_for_a_still_cooling_down_capability
+buildBlocked + formatBlocked produce the stable parseable wire shape	capability_registry_test::build_blocked_and_format_blocked_produce_the_stable_wire_shape
+DEFAULT_CAPABILITY_CONFIG mirrors the ProviderHealthRegistry thresholds	capability_registry_test::the_default_config_mirrors_the_provider_health_thresholds
+# src/agent-core/control/control-plane.test.ts
+isBenign: control-plane kinds are benign, genuine kinds are not	cancel_token_test::is_benign_control_plane_kinds_are_benign_genuine_kinds_are_not
+isBenign: parent-cancelled inherits the root cause's benignity	cancel_token_test::is_benign_parent_cancelled_inherits_the_root_causes_benignity
+describeCancelReason produces a stable label	cancel_token_test::describe_cancel_reason_produces_a_stable_label
+fans out cancel to children, in-flight ops, and listeners; sets reason	cancel_token_test::fans_out_cancel_to_children_in_flight_ops_and_listeners_sets_reason
+is first-writer-wins on reason	cancel_token_test::is_first_writer_wins_on_reason
+a child created after the parent is cancelled is born cancelled	cancel_token_test::a_child_created_after_the_parent_is_cancelled_is_born_cancelled
+registerInFlight aborts immediately if already cancelled; dispose unregisters	cancel_token_test::register_in_flight_aborts_immediately_if_already_cancelled_dispose_unregisters
+signal.aborted integrates with AbortSignal	cancel_token_test::signal_aborted_integrates_with_abort_signal
+fires timers in chronological order on advance	control_plane_test::fires_timers_in_chronological_order_on_advance
+clearTimer cancels a pending timer	control_plane_test::clear_timer_cancels_a_pending_timer
+fires timers scheduled by a callback within the same window	control_plane_test::fires_timers_scheduled_by_a_callback_within_the_same_window
+debits output + cost; input is tracked but never gates	control_plane_test::debits_output_and_cost_input_is_tracked_but_never_gates
+carveChild returns a deterministic fractional slice	control_plane_test::carve_child_returns_a_deterministic_fractional_slice
+raiseOutputCap adds only the delta to the live remaining (mid-task /token raise)	control_plane_test::raise_output_cap_adds_only_the_delta_to_the_live_remaining
+raiseOutputCap is raise-only — a lower/equal cap is ignored (no mid-run strand)	control_plane_test::raise_output_cap_is_raise_only_a_lower_or_equal_cap_is_ignored
+a child's debits propagate up to its parent	control_plane_test::a_childs_debits_propagate_up_to_its_parent
+gates on its slice, not the whole headroom, and debits its spend to the parent	control_plane_test::gates_on_its_slice_not_the_whole_headroom_and_debits_its_spend_to_the_parent
+two concurrent children against $1 of headroom spend about $1, not $1 each	control_plane_test::two_concurrent_children_against_one_dollar_of_headroom_spend_about_one_dollar
+never outlives its parent's task ceiling	control_plane_test::never_outlives_its_parents_task_ceiling
+a top-level run is still seeded from the policy alone	control_plane_test::a_top_level_run_is_still_seeded_from_the_policy_alone
+children open at once never hold more than the parent has	control_plane_test::children_open_at_once_never_hold_more_than_the_parent_has
+carveChild alone would promise a running sibling's money twice; the pool does not	control_plane_test::carve_child_alone_would_promise_a_running_siblings_money_twice_the_pool_does_not
+a closed child's unspent remainder returns to the pool; its spend stays debited	control_plane_test::a_closed_childs_unspent_remainder_returns_to_the_pool_its_spend_stays_debited
+an unbounded parent hands out unbounded slices (no cost limit configured)	control_plane_test::an_unbounded_parent_hands_out_unbounded_slices
+maps seed → policy; the silence ceiling is raised to 3× the call hard ceiling and says so	control_plane_test::maps_seed_to_policy_the_silence_ceiling_is_raised_and_says_so
+raises taskInactivity to 3× the first-response allowance — a slow-but-answering provider is not an inactive task	control_plane_test::raises_task_inactivity_to_three_times_the_first_response_allowance
+clamps taskInactivity below 2×callStall and warns (the one surviving ratio, one place)	control_plane_test::clamps_task_inactivity_below_twice_call_stall_and_warns
+carves call hard limit subtractively from task remaining (min)	control_plane_test::carves_call_hard_limit_subtractively_from_task_remaining
+call first-response timer fires provider-stall when no token arrives	control_plane_test::call_first_response_timer_fires_provider_stall_when_no_token_arrives
+firstTokenSeen flips to the shorter stall window; touch re-arms it	control_plane_test::first_token_seen_flips_to_the_shorter_stall_window_touch_re_arms_it
+silence accumulator sums silent ms across FRESH calls (the livelock fix)	control_plane_test::silence_accumulator_sums_silent_ms_across_fresh_calls
+a left call scope is unlinked from the task token (no per-call token accumulates for the run's life)	control_plane_test::a_left_call_scope_is_unlinked_from_the_task_token
+a productive call (steady touches) contributes ~0 silent ms	control_plane_test::a_productive_call_contributes_no_silent_ms
+task hard timer aborts the task token; dispose winds down cleanly	control_plane_test::task_hard_timer_aborts_the_task_token_dispose_winds_down_cleanly
+1. benign cancel → stop graceful	control_plane_test::rule_1_benign_cancel_stops_gracefully
+2. hard timeout → stop graceful, and OVERRIDES a model-proposed-done extend	control_plane_test::rule_2_hard_timeout_stops_and_overrides_a_model_proposed_done_extend
+3. resource exhausted → stop graceful	control_plane_test::rule_3_resource_exhausted_stops_gracefully
+4. task-inactivity ceiling → stop graceful	control_plane_test::rule_4_task_inactivity_ceiling_stops_gracefully
+5. health abort → stop hard	control_plane_test::rule_5_health_abort_stops_hard
+7. health ask_user / retry	control_plane_test::rule_7_health_ask_user_or_retry
+8. reflection arbitration: loopDetectionBlocked honors DONE (no extend) — runaway guard	control_plane_test::rule_8_loop_detection_blocked_honors_done
+8. reflection arbitration: override may extend a healthy in-budget run	control_plane_test::rule_8_override_may_extend_a_healthy_in_budget_run
+9. default → continue	control_plane_test::rule_9_default_continues
+benign recordFailure never poisons health; probe success does not reset task failures	control_plane_test::benign_record_failure_never_poisons_health_a_probe_success_resets_nothing
+3h27m runaway cannot recur: hard-timeout (rule 2) + loopDetectionBlocked (rule 8)	control_plane_test::the_3h27m_runaway_cannot_recur
+~70min stall / delegation livelock cannot recur: accumulator across fresh calls → stop	control_plane_test::the_70min_stall_livelock_cannot_recur
+HIGH-1: a non-benign task-token abort is authoritative even if the mirror boolean lags	control_plane_test::a_non_benign_task_token_abort_is_authoritative_even_if_the_mirror_boolean_lags
+MEDIUM: a stale single failure does not preempt a model-proposed DONE	control_plane_test::a_stale_single_failure_does_not_preempt_a_model_proposed_done
+LOW: policy clamps callStallMs above callHardMs and warns	control_plane_test::policy_clamps_call_stall_ms_above_call_hard_ms_and_warns
+F1: a non-finite call window arms no timer (no bogus stall under a real clock)	control_plane_test::a_non_finite_call_window_arms_no_timer
+F2: entering a fresh call flushes an abandoned prior call's silent contribution	control_plane_test::entering_a_fresh_call_flushes_an_abandoned_prior_calls_silent_contribution
+# src/agent-core/control/failure-ledger.incident-regression.test.ts
+crosses to ask_user at the 3rd and hard-aborts at the 5th consecutive empty failure	failure_ledger_incident_regression_test::crosses_to_ask_user_at_the_3rd_and_hard_aborts_at_the_5th_consecutive_empty_failure
+applies the bounded exponential backoff schedule and a loop awaiting it stays time-bounded	failure_ledger_incident_regression_test::applies_the_bounded_backoff_schedule_and_a_loop_awaiting_it_stays_time_bounded
+a health-abort stop maps to RETURN for the background EMPTY site	failure_ledger_incident_regression_test::a_health_abort_stop_maps_to_return_for_the_background_empty_site
+a health-abort stop maps to BREAK for interactive / bg THROW sites	failure_ledger_incident_regression_test::a_health_abort_stop_maps_to_break_for_interactive_and_bg_throw_sites
+retry/ask_user always map to CONTINUE (informational, no real pause in 1a)	failure_ledger_incident_regression_test::retry_and_ask_user_always_map_to_continue
+the gate tick after F,F,S,F,S continues (the window rate alone must not ask)	failure_ledger_incident_regression_test::the_gate_tick_after_a_mixed_run_continues
+a gate tick after three failures and a recovery neither asks nor replays the stale backoff	failure_ledger_incident_regression_test::a_gate_tick_after_a_recovery_neither_asks_nor_replays_the_stale_backoff
+the gate tick right after a failure-site retry does not retry (and back off) again	failure_ledger_incident_regression_test::the_gate_tick_right_after_a_failure_site_retry_does_not_retry_again
+the failure-site verdict still asks on the window rate (v1 parity)	failure_ledger_incident_regression_test::the_failure_site_verdict_still_asks_on_the_window_rate
+# src/agent-core/control/failure-ledger.verdict.phase1a.test.ts
+shouldAbort() → stop{verdict-stop,health,hard}	failure_ledger_verdict_phase1a_test::should_abort_stops_hard
+shouldAskUser() (and not abort) → ask_user with the served backoff	failure_ledger_verdict_phase1a_test::should_ask_user_asks_with_the_served_backoff
+consecutive>0 (no abort/ask, modelProposedDone=false) → retry with the served backoff	failure_ledger_verdict_phase1a_test::consecutive_failures_retry_with_the_served_backoff
+consecutive=0, all inert → continue	failure_ledger_verdict_phase1a_test::all_inert_continues
+PROVES rules 1–4 are dead in 1a: inert terminator inputs never drive the verdict	failure_ledger_verdict_phase1a_test::inert_terminator_inputs_never_drive_the_verdict
+"real" success resets the core; "probe" success does NOT	failure_ledger_verdict_phase1a_test::a_real_success_resets_the_core_a_probe_success_does_not
+benign failures never poison health	failure_ledger_verdict_phase1a_test::benign_failures_never_poison_health
+# src/agent-core/control/failure-ledger.verdict.phase1d.test.ts
+rule 1: a BENIGN task abort (task-winddown) → stop/graceful and NEVER a health failure	failure_ledger_verdict_phase1d_test::rule_1_a_benign_task_abort_stops_gracefully_and_is_never_a_health_failure
+rule 1: user-cancel and first-success-satisfied are also benign stop/graceful	failure_ledger_verdict_phase1d_test::rule_1_user_cancel_and_first_success_satisfied_are_also_benign_stops
+rule 1b: a non-benign task abort (hard-timeout/task) → AUTHORITATIVE stop/graceful	failure_ledger_verdict_phase1d_test::rule_1b_a_non_benign_task_abort_is_an_authoritative_graceful_stop
+rule 1b short-circuits AHEAD of the re-derived booleans (rules 2–4 not yet caught up)	failure_ledger_verdict_phase1d_test::rule_1b_short_circuits_ahead_of_the_re_derived_booleans
+rule 1b: a budget-exhausted task reason stops authoritatively too	failure_ledger_verdict_phase1d_test::rule_1b_a_budget_exhausted_task_reason_stops_authoritatively_too
+rule 1 wins over the health terminators: a benign cancel + health-abort still stops GRACEFULLY	failure_ledger_verdict_phase1d_test::rule_1_wins_over_the_health_terminators
+null taskCancelReason → verdict collapses to the 1c surface (continue when healthy)	failure_ledger_verdict_phase1d_test::a_null_task_cancel_reason_collapses_to_the_1c_surface
+with the field null, a benign-looking concurrent state is governed by the OTHER rules only	failure_ledger_verdict_phase1d_test::with_the_field_null_the_stop_comes_from_the_other_rules
+flag ON + aborted task token → feeds the token's typed reason; rule 1b stop	failure_ledger_verdict_phase1d_test::flag_on_and_an_aborted_task_token_feeds_the_typed_reason
+flag ON + benign winddown token (dispose) → rule 1 stop/graceful	failure_ledger_verdict_phase1d_test::flag_on_and_a_benign_winddown_token_stops_gracefully
+flag OFF + SAME aborted task token → feeds null; verdict stays inert (1b/1c preserved)	failure_ledger_verdict_phase1d_test::flag_off_and_the_same_aborted_token_feeds_null
+the gate truth table is total: ON↔reason passthrough, OFF↔null, null token↔null	failure_ledger_verdict_phase1d_test::the_gate_truth_table_is_total
+# src/agent-core/control/iteration-health-core-adapter.backoff.test.ts
+adapter.backoffMs() over the PRE-abort failures == v1's applied (pre-increment) schedule	iteration_health_core_adapter_backoff_test::backoff_over_the_pre_abort_failures_is_the_applied_schedule
+serves 0 backoff on the aborting (5th) failure — v1 applies NO backoff on abort	iteration_health_core_adapter_backoff_test::serves_0_backoff_on_the_aborting_failure
+PINS the delta the NAIVE bind would introduce (getBackoffMs is one rung too high)	iteration_health_core_adapter_backoff_test::pins_the_delta_the_naive_bind_would_introduce
+recordSuccess resets the served backoff to 0 (mirrors tracker backoffIndex reset)	iteration_health_core_adapter_backoff_test::record_success_resets_the_served_backoff_to_0
+backoffMs() is 0 before any failure (no stale read)	iteration_health_core_adapter_backoff_test::backoff_is_0_before_any_failure
+# src/agent-core/control/iteration-health-core-adapter.equivalence.test.ts
+produces the same action class AND backoff at each step of a mixed sequence	iteration_health_core_adapter_equivalence_test::same_action_class_and_backoff_at_each_step_of_a_mixed_sequence
+crosses to ask_user at the 3rd consecutive failure in both arms	iteration_health_core_adapter_equivalence_test::crosses_to_ask_user_at_the_3rd_consecutive_failure_in_both_arms
+all-throw all-fail: both v1 (consecutive>=5) and ledger (rate>=0.8) abort at the 5th	iteration_health_core_adapter_equivalence_test::all_throw_all_fail_both_abort_at_the_5th
+mixed: 3 successes then 5 consecutive fails → ledger does NOT abort (rate 0.5), v1 WOULD	iteration_health_core_adapter_equivalence_test::mixed_3_successes_then_5_fails_the_ledger_asks_and_does_not_abort
+# src/agent-core/control/run-clock.phase1b.test.ts
+silence accumulator reaches the resolved ceiling (3× the 600 s call ceiling since 2026-09-08) and stops	run_clock_phase1b_test::the_silence_accumulator_reaches_the_resolved_ceiling_and_stops
+a call that keeps producing tokens still dies at its hard ceiling (probe for calls measured running past it)	run_clock_phase1b_test::a_call_that_keeps_producing_tokens_still_dies_at_its_hard_ceiling
+re-entering a call (silentStream enters its own scope after the runner's) keeps a hard ceiling armed	run_clock_phase1b_test::re_entering_a_call_keeps_a_hard_ceiling_armed
+a single stalled call aborts at exactly streamInitialTimeoutMs (== v1 AbortSignal.timeout bound)	run_clock_phase1b_test::a_single_stalled_call_aborts_at_exactly_the_stream_initial_timeout
+an explicit taskHardMs aborts the task token and rule 2 overrides extend	run_clock_phase1b_test::an_explicit_task_hard_ms_aborts_the_task_token_and_rule_2_overrides_extend
+resolveRunBudgetPolicy clamps taskInactivity below ratio×stall and warns (1b seed)	run_clock_phase1b_test::clamps_task_inactivity_below_ratio_times_stall_and_warns
+resolveRunBudgetPolicy clamps callStall above callHard and warns	run_clock_phase1b_test::clamps_call_stall_above_call_hard_and_warns
+the default 1b seed produces no CLAMP warning — only the 3×callHardMs raise	run_clock_phase1b_test::the_default_seed_produces_no_clamp_warning_only_the_raise
+flaky provider × N fresh calls each UNDER the per-call limit → rule-4 stop (accumulator is the sole cause)	run_clock_phase1b_test::flaky_provider_with_every_call_under_its_limit_stops_by_rule_4
+simulated v1 per-call-reset NEVER trips on the identical call sequence (the livelock contrast)	run_clock_phase1b_test::a_per_call_reset_never_trips_on_the_identical_call_sequence
+a single PRODUCTIVE call (steady touches) does NOT trip the accumulator → continue	run_clock_phase1b_test::a_single_productive_call_does_not_trip_the_accumulator
+flag-OFF semantics: silenceCeilingExceeded() true but gate passes false → verdict stays inert (1b behavior preserved)	run_clock_phase1b_test::flag_off_the_ceiling_is_exceeded_but_the_verdict_stays_inert
+# src/agent-core/engine/phase-write-access.test.ts
+keeps the model's order, runs what the phase allows and answers each refused call	phase_write_access_test::keeps_the_models_order_runs_what_the_phase_allows_and_answers_each_refused_call
+refuses nothing in a phase that writes, and allCallsRun refuses nothing at all	phase_write_access_test::refuses_nothing_in_a_phase_that_writes_and_all_calls_run_refuses_nothing
+names the tools that run now: the offered list read as 'what can run in this phase'	phase_write_access_test::names_the_tools_that_run_now
+nothing but the session and the daemon log reads what the model made or what was refused	left: reads the TypeScript sources of v2-agent-runner, tool-turn and orchestrator-loop-shared, which are later units
+the spine reads a turn's raw call list only to split it and to tell a truncated turn	left: reads the TypeScript sources of v2-agent-runner, tool-turn and orchestrator-loop-shared, which are later units
+the tool turn takes its calls from the split, and everything after reads the calls that run	left: reads the TypeScript sources of v2-agent-runner, tool-turn and orchestrator-loop-shared, which are later units
+# src/agent-core/events/event-bus.test.ts
+stamps gap-free seq, runId, ts and parentRunId on emit	event_bus_test::stamps_gap_free_seq_run_id_ts_and_parent_run_id_on_emit
+overwrites any caller-supplied seq/ts/runId (bus owns the envelope)	event_bus_test::the_bus_owns_the_envelope
+drops emits after close()	event_bus_test::drops_emits_after_close
+fans out to live sinks and a throwing sink never breaks emit	event_bus_test::fans_out_to_live_sinks_and_a_throwing_sink_never_breaks_emit
+unsubscribe stops delivery to that sink	event_bus_test::unsubscribe_stops_delivery_to_that_sink
+evicts oldest beyond capacity (FIFO) while seq keeps climbing	event_bus_test::evicts_the_oldest_beyond_capacity_while_seq_keeps_climbing
+since(cursor) returns only events after the cursor and flags truncation	event_bus_test::since_returns_only_events_after_the_cursor_and_flags_truncation
+guardedSleep emits the heartbeat BEFORE the timer fires (append-then-sleep)	event_bus_test::guarded_sleep_emits_the_heartbeat_before_the_timer_fires
+guardedSleep with ms<=0 still emits the heartbeat (no silent fast-path)	event_bus_test::guarded_sleep_of_0_ms_still_emits_the_heartbeat
+guardedSleep with a cancel token wakes when it aborts and leaves no timer behind	event_bus_test::guarded_sleep_with_a_cancel_token_wakes_on_abort_and_leaves_no_timer
+assertEmittedSince throws when the head did NOT advance across a wait-point	event_bus_test::assert_emitted_since_throws_when_the_head_did_not_advance
+assertEmittedSince passes once an event was emitted	event_bus_test::assert_emitted_since_passes_once_an_event_was_emitted
+coalesces model.delta lossy-newest per channel while a slow flush is in flight	event_bus_test::coalesces_model_delta_per_channel_while_a_slow_flush_is_in_flight
+does NOT coalesce deltas across different channels (no reorder)	event_bus_test::does_not_coalesce_deltas_across_different_channels
+drops non-delta events past the hard ceiling (bounded-lossless), never deltas	event_bus_test::drops_non_delta_events_past_the_hard_ceiling_never_deltas
+close() flushes any remaining queued batch	event_bus_test::close_flushes_any_remaining_queued_batch
+a throwing flush drops its batch without an unhandled rejection; later batches still flow	event_bus_test::a_throwing_flush_drops_its_batch_and_later_batches_still_flow
+bus.close() awaits sink.close()	event_bus_test::bus_close_awaits_sink_close
+maps ONLY tool.finished → tool:result; ignores all other variants	event_bus_test::maps_only_tool_finished_to_tool_result
+is true ONLY for model.delta channel:answer	event_bus_test::is_visible_content_only_for_model_delta_on_the_answer_channel
+# src/agent-core/runner/budget-usage.test.ts
+a million cache-read tokens cost a tenth of a million plain ones	budget_usage_test::a_million_cache_read_tokens_cost_a_tenth_of_a_million_plain_ones
+a free-tier model still prices at zero, and a plain prompt is unchanged (guard)	budget_usage_test::a_free_tier_model_prices_at_zero_and_a_plain_prompt_is_unchanged
+# src/agents/failure-classifier.test.ts
+should classify CS errors as COMPILATION with error code extracted	failure_classifier_test::classifies_cs_errors_as_compilation
+should classify MSB errors as COMPILATION	failure_classifier_test::classifies_msb_errors_as_compilation
+should classify test failures as TEST	failure_classifier_test::classifies_test_failures_as_test
+should classify Assert failures as TEST	failure_classifier_test::classifies_assert_failures_as_test
+should classify ENOENT as ENVIRONMENT	failure_classifier_test::classifies_enoent_as_environment
+should classify EACCES as ENVIRONMENT	failure_classifier_test::classifies_eacces_as_environment
+should classify NullReferenceException as RUNTIME	failure_classifier_test::classifies_null_reference_exception_as_runtime
+should classify StackOverflowException as RUNTIME	failure_classifier_test::classifies_stack_overflow_as_runtime
+should classify unknown errors as UNKNOWN	failure_classifier_test::classifies_unknown_errors_as_unknown
+should return true after 3 consecutive same-type failures	failure_classifier_test::replans_after_3_consecutive_same_type_failures
+should return false for mixed failure types	failure_classifier_test::does_not_replan_for_mixed_failure_types
+should return false for fewer than 3 failures	failure_classifier_test::does_not_replan_for_fewer_than_3_failures
+should only consider the last 3 steps	failure_classifier_test::only_considers_the_last_3_steps
+# src/agents/iteration-health-tracker.test.ts
+starts with ok status and zero backoff	iteration_health_tracker_test::starts_with_ok_status_and_zero_backoff
+returns retry action with escalating backoff on failures	iteration_health_tracker_test::returns_retry_with_escalating_backoff_on_failures
+resets backoff and consecutive count on success	iteration_health_tracker_test::resets_backoff_and_consecutive_count_on_success
+returns abort when failure rate exceeds threshold with consecutive failures	iteration_health_tracker_test::aborts_when_the_failure_rate_is_exceeded_with_consecutive_failures
+tracks status levels: ok -> degraded -> critical	iteration_health_tracker_test::tracks_status_levels
+getFailureRate returns correct sliding window rate	iteration_health_tracker_test::get_failure_rate_returns_the_sliding_window_rate
+ask_user triggers at 3 consecutive failures	iteration_health_tracker_test::ask_user_triggers_at_3_consecutive_failures
+backoff caps at max value (120s)	iteration_health_tracker_test::backoff_caps_at_its_max_value
+getTaskDurationMs returns positive elapsed time	left: exercises only getTaskDurationMs, which has no caller and is left out (W5-23)
