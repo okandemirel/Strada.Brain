@@ -302,9 +302,9 @@ impl Servers {
                     for reply in &mut server.replies {
                         if let Some(bytes) = &mut reply.send {
                             for (name, port) in &ports {
-                                let from = format!("{{{name}}}");
+                                let from = format!("{{{name}}}").into_bytes();
                                 while let Some(at) =
-                                    bytes.windows(from.len()).position(|w| w == from.as_bytes())
+                                    bytes.windows(from.len()).position(|w| w == from)
                                 {
                                     bytes.splice(at..at + from.len(), port.to_string().bytes());
                                 }
