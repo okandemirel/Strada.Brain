@@ -262,10 +262,22 @@ fn loads(name: &'static str, action: String) {
     });
 }
 
-/// Nothing is registered or handed over.
-fn assert_nothing_loaded(deps: &Deps) {
+/// Whether the manager holds a chain called `name`: only an active one is taken away with a tool
+/// it runs.
+fn is_active(deps: &Deps, manager: &ChainManager, name: &str) -> bool {
+    deps.registry
+        .tools
+        .borrow_mut()
+        .insert(name.to_owned(), composite(name, &["probe"]));
+    let before = deps.host.removed.borrow().len();
+    take_away(deps, manager, "probe").len() > before
+}
+
+/// The one stored chain `name` is not registered, not handed over and not active.
+fn assert_nothing_loaded(deps: &Deps, manager: &ChainManager, name: &str) {
     assert!(deps.registry.registered.borrow().is_empty());
     assert!(deps.host.added.borrow().is_empty());
+    assert!(!is_active(deps, manager, name));
 }
 
 mod chain_manager {
@@ -287,7 +299,7 @@ mod chain_manager {
                 manager.start().unwrap();
 
                 assert_eq!(deps.storage.instincts_asked.get(), 0);
-                assert_nothing_loaded(&deps);
+                assert_nothing_loaded(&deps, &manager, "read_and_write");
                 manager.stop();
             });
         }
@@ -304,7 +316,7 @@ mod chain_manager {
 
                 manager.start().unwrap();
 
-                assert_nothing_loaded(&deps);
+                assert_nothing_loaded(&deps, &manager, "broken_chain");
                 manager.stop();
             });
         }
@@ -319,9 +331,11 @@ mod chain_manager {
                 let deps = Deps::with(None);
                 deps.finds("file_read,grep_search", "read_and_grep");
                 let new_tool = deps.synthesizer.makes.borrow()[0].clone();
+                let manager = deps.manager();
 
-                cycle(&deps.manager()).await;
+                cycle(&manager).await;
 
+                assert!(is_active(&deps, &manager, "read_and_grep"));
                 assert_eq!(deps.detector.calls.get(), 1);
                 assert_eq!(
                     *deps.synthesizer.asked.borrow(),
@@ -513,6 +527,7 @@ mod chain_manager {
 
                 assert_eq!(deps.added_names(), ["read_and_grep"]);
                 assert_eq!(deps.host.added.borrow()[0].1, None);
+                assert!(is_active(&deps, &manager, "read_and_grep"));
             });
         }
 
@@ -556,6 +571,7 @@ mod chain_manager {
 
                 assert_eq!(*deps.registry.unregistered.borrow(), ["read_and_write"]);
                 assert_eq!(*deps.host.removed.borrow(), ["read_and_write"]);
+                assert!(!is_active(&deps, &manager, "read_and_write"));
             });
         }
 
@@ -612,7 +628,7 @@ mod chain_manager {
             run(async move {
                 let (deps, manager) = started(name, &action).await;
 
-                assert_nothing_loaded(&deps);
+                assert_nothing_loaded(&deps, &manager, name);
                 manager.stop();
             });
         }
