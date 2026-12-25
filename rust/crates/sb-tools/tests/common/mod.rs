@@ -2,7 +2,7 @@
 //! one tool with mocked collaborators, and what it answered, asked of them and left on disk.
 
 // Test code may unwrap, and not every test file uses every helper.
-#![allow(clippy::unwrap_used, dead_code)]
+#![allow(clippy::unwrap_used, clippy::unimplemented, dead_code)]
 
 use std::cell::RefCell;
 use std::fs;
@@ -436,8 +436,8 @@ impl IMemoryManager for Memory {
         let base = options.base;
         let scope = optional(base.scope, |s| {
             object(vec![
-                ("chatId", optional(s.chat_id, |c| text(c.to_string()))),
-                ("userId", optional(s.user_id, |u| text(u.to_string()))),
+                ("chatId", optional(s.chat_id, |c| text(c))),
+                ("userId", optional(s.user_id, |u| text(u))),
             ])
         });
         let asked = object(vec![
