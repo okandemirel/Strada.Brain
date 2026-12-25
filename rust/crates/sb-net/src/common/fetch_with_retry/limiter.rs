@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use sb_log::{Meta, get_logger};
-use sb_rt::{AbortReason, AbortSignal, Task, date_now, sleep, yield_now};
+use sb_rt::{AbortReason, AbortSignal, Task, date_now, sleep};
 
 use crate::net::Thrown;
 
@@ -196,8 +196,6 @@ pub(super) async fn pace_provider_start(name: String) {
     });
     if next > now {
         sleep(next - now).await;
-    } else {
-        yield_now().await;
     }
 }
 
