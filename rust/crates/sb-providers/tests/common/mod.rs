@@ -1,6 +1,7 @@
 //! Stand-ins for the collaborators the ported tests mock.
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod chain;
 pub mod wire;
 
 use std::cell::RefCell;

@@ -166,7 +166,7 @@ pub struct CapabilityCell {
     refused: Cell<bool>,
 }
 
-type Live = Rc<dyn Fn(&ProviderCapabilities) -> Result<ProviderCapabilities, AppError>>;
+pub(crate) type Live = Rc<dyn Fn(&ProviderCapabilities) -> Result<ProviderCapabilities, AppError>>;
 
 impl CapabilityCell {
     pub fn new(declared: ProviderCapabilities) -> Self {
@@ -195,7 +195,7 @@ impl CapabilityCell {
     }
 
     /// `liveCapabilities`: compute on each read from what reads now.
-    fn make_live(&self, read: Live) -> Result<(), AppError> {
+    pub(crate) fn make_live(&self, read: Live) -> Result<(), AppError> {
         let base = self.read()?;
         *self.base.borrow_mut() = base;
         *self.live.borrow_mut() = Some(read);

@@ -80,6 +80,7 @@ impl From<LearningStorageError> for AppError {
                 _ => None,
             },
             spend: None,
+            class: None,
         }
     }
 }

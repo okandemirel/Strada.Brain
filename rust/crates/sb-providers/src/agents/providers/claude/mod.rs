@@ -25,6 +25,7 @@ use sha2::{Digest, Sha256};
 use super::claude_model_catalog::{CLAUDE_NONSTREAMING_MAX_TOKENS, claude_max_output_tokens};
 use super::http::Http;
 use super::jsv::{self, prop};
+use super::selection::model_shape::CapabilityCell;
 use super::selection::served_list::claude_served_model;
 use super::tool_pairing::repair_conversation_tool_pairing;
 use sdk::{Credential, Linked, Sdk, parsed_body};
@@ -98,10 +99,41 @@ pub struct ClaudeProvider(Rc<Inner>);
 struct Inner {
     sdk: Sdk,
     model: String,
-    max_tokens: f64,
+    /// Live: what is known of the model narrows it.
+    capabilities: CapabilityCell,
+}
+
+fn base_capabilities(max_tokens: f64) -> ProviderCapabilities {
+    ProviderCapabilities {
+        max_tokens,
+        streaming: true,
+        structured_streaming: false,
+        tool_calling: true,
+        vision: true,
+        system_prompt: true,
+        context_window: Some(1_000_000.0),
+        thinking_supported: Some(true),
+        structured_output: Some(true),
+        special_features: Some(
+            [
+                "prompt_caching",
+                "adaptive_thinking",
+                "vision",
+                "pdf_input",
+                "structured_output",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        ),
+        ..ProviderCapabilities::default()
+    }
 }
 
 impl ClaudeProvider {
+    pub fn capability_cell(&self) -> &CapabilityCell {
+        &self.0.capabilities
+    }
+
     /// `model`: [`DEFAULT_CLAUDE_MODEL`] when the caller passes none.
     pub fn new(auth: ClaudeAuth, model: Option<&str>, http: Http, env: &Env) -> Self {
         let credential = match auth {
@@ -113,7 +145,7 @@ impl ClaudeProvider {
         ClaudeProvider(Rc::new(Inner {
             sdk: Sdk::new(credential, env, http),
             model,
-            max_tokens,
+            capabilities: CapabilityCell::new(base_capabilities(max_tokens)),
         }))
     }
 }
@@ -221,7 +253,8 @@ impl Inner {
         tools: &[ToolDefinition],
         schema: Option<&ResponseSchema>,
         max_tokens: Option<f64>,
-    ) -> Request {
+    ) -> Result<Request, AppError> {
+        let capabilities = self.capabilities.read()?;
         let wire_tools: Vec<Value> = tools
             .iter()
             .enumerate()
@@ -238,8 +271,8 @@ impl Inner {
             })
             .collect();
         let max_tokens = match max_tokens {
-            Some(n) if n > 0.0 => n.floor().min(self.max_tokens),
-            _ => self.max_tokens,
+            Some(n) if n > 0.0 => n.floor().min(capabilities.max_tokens),
+            _ => capabilities.max_tokens,
         };
         let messages = build_messages(messages);
         let message_count = messages.len();
@@ -257,19 +290,21 @@ impl Inner {
         if !wire_tools.is_empty() {
             body.insert("tools", Value::Array(wire_tools));
         }
-        if let Some(schema) = schema {
+        if let Some(schema) = schema
+            && capabilities.structured_output == Some(true)
+        {
             let format = jsv::value([
                 ("type", "json_schema".into()),
                 ("schema", schema.schema.clone().into()),
             ]);
             body.insert("output_config", jsv::value([("format", format)]));
         }
-        Request {
+        Ok(Request {
             body,
             message_count,
             tool_count,
             max_tokens,
-        }
+        })
     }
 
     fn log_call(&self, label: &str, count: usize, tools: Option<usize>) -> Result<(), AppError> {
@@ -506,29 +541,7 @@ impl IAIProvider for ClaudeProvider {
     }
 
     fn capabilities(&self) -> ProviderCapabilities {
-        ProviderCapabilities {
-            max_tokens: self.0.max_tokens,
-            streaming: true,
-            structured_streaming: false,
-            tool_calling: true,
-            vision: true,
-            system_prompt: true,
-            context_window: Some(1_000_000.0),
-            thinking_supported: Some(true),
-            structured_output: Some(true),
-            special_features: Some(
-                [
-                    "prompt_caching",
-                    "adaptive_thinking",
-                    "vision",
-                    "pdf_input",
-                    "structured_output",
-                ]
-                .map(str::to_owned)
-                .to_vec(),
-            ),
-            ..ProviderCapabilities::default()
-        }
+        self.0.capabilities.read().unwrap_or_default()
     }
 
     async fn chat(
@@ -546,7 +559,7 @@ impl IAIProvider for ClaudeProvider {
             &tools,
             options.response_schema.as_ref(),
             options.max_tokens,
-        );
+        )?;
         request.max_tokens = request.max_tokens.min(CLAUDE_NONSTREAMING_MAX_TOKENS);
         request.body.insert("max_tokens", request.max_tokens);
         inner.log_call(
@@ -608,7 +621,7 @@ impl IStreamingProvider for ClaudeProvider {
             &tools,
             options.response_schema.as_ref(),
             options.max_tokens,
-        );
+        )?;
         inner.log_call("Claude streaming API call", request.message_count, None)?;
         let response = start(inner.clone().stream(request, on_chunk, options)).await?;
         parse_response(&response)

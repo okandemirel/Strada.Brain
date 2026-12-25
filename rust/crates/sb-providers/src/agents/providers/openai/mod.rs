@@ -260,6 +260,10 @@ impl IAIProvider for OpenAiProvider {
         self.0.capabilities.read().unwrap_or_default()
     }
 
+    fn set_disable_thinking(&self, on: bool) {
+        self.0.disable_thinking.set(on);
+    }
+
     async fn chat(
         &self,
         system_prompt: &JsString,
