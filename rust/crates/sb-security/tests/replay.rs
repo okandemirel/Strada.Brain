@@ -11,7 +11,7 @@ use std::rc::Rc;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
 use sb_log::runtime_paths::home_dir;
-use sb_replay::{Case, Outcome, TempDir, assert_replay, object, to_number};
+use sb_replay::{Case, Outcome, TempDir, load, object, to_number};
 use sb_security::Error;
 use sb_security::agents::tools::{file_write, shell_exec};
 use sb_security::security::access_policy::{
@@ -254,11 +254,15 @@ impl Tree {
     }
 }
 
-/// `$HOME` and `$CWD` as the recorder writes them.
+/// `$CWD`, `$UP`, `$UP2` and `$HOME` as the recorder writes them, the innermost folder first.
 fn shown(path: &str) -> String {
     let cwd = std::env::current_dir().expect("a folder");
-    path.replace(&home_dir(), "$HOME")
-        .replace(&*cwd.to_string_lossy(), "$CWD")
+    let up = cwd.parent().expect("a checkout has a parent");
+    let up2 = up.parent().expect("and that has one");
+    path.replace(&*cwd.to_string_lossy(), "$CWD")
+        .replace(&*up.to_string_lossy(), "$UP")
+        .replace(&*up2.to_string_lossy(), "$UP2")
+        .replace(&home_dir(), "$HOME")
 }
 
 // ── Limits ─────────────────────────────────────────────────────────────────
@@ -1030,8 +1034,19 @@ fn remember() -> Value {
 }
 
 fn replay(path: &Path) {
+    let mut cases = load(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    assert!(!cases.is_empty(), "{}: no cases", path.display());
+    // Letter case and `link/file/..` are the file system's: the original recorded on macOS.
+    let own = path.with_extension("macos.json");
+    if cfg!(target_os = "macos") && own.exists() {
+        for own in load(&own).expect("the cases of macOS") {
+            let case = cases.iter_mut().find(|case| case.name == own.name);
+            *case.expect("a case of that name") = own;
+        }
+    }
     let mut replay = Replay::default();
-    assert_replay(path, |case| replay.run(case));
+    let report = sb_replay::replay(&cases, |case| replay.run(case));
+    assert!(report.failed == 0, "{}: {report}", path.display());
 }
 
 #[test]

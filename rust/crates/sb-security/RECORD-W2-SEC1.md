@@ -81,6 +81,10 @@ No other ported function is `async`.
   pinned, no network. `cases.json` (seed 20261225) and `heldout.json` (seed 777001,
   made after the port) replay through `tests/replay.rs`. A key-shaped test string is
   stored as `$KEY` and filled in by both sides.
+- macOS: the original recorded there with both seeds differs in 9 of 24,474 cases, all in
+  `canonicalVaultPath`: a name takes the letter case it has on disk, and `link/file/..` is
+  resolved. They are in `cases.macos.json` and `heldout.macos.json`. The folders above the
+  checkout are written as `$UP` and `$UP2`; 27 results held the recording machine's.
 - Differential fuzz: seeds 2001-2030 (12237 cases each) recorded and replayed with
   `SB_SECURITY_FIXTURE=<file> cargo test -p sb-security --test replay`, all equal. The
   checking pass below added about 1.4 million cases of its own.

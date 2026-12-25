@@ -5,7 +5,9 @@
 //     rust/fixtures/sb-security/W2-SEC1/cases.json
 //
 // SB_SEED draws other random inputs: `heldout.json` was made with one after the port.
-// Paths are written as `$W` (the built tree), `$HOME` and `$CWD`.
+// Paths are written as `$W` (the built tree), `$CWD` (the checkout), `$UP` and `$UP2` (the two
+// folders above it) and `$HOME`. `cases.macos.json` and `heldout.macos.json` hold the cases whose
+// result is the file system's (letter case, `link/file/..`), recorded on macOS.
 import fs from "node:fs";
 import path from "node:path";
 import { homedir, tmpdir } from "node:os";
@@ -246,7 +248,10 @@ for (let i = 0; i < 400; i++) {
 }
 
 // ── Paths the person named ─────────────────────────────────────────────────
-const shown = (s: string): string => s.split(homedir()).join("$HOME").split(process.cwd()).join("$CWD");
+const up = path.dirname(process.cwd());
+const shown = (s: string): string =>
+  [[process.cwd(), "$CWD"], [up, "$UP"], [path.dirname(up), "$UP2"], [homedir(), "$HOME"]]
+    .reduce((t, [from, to]) => t.split(from!).join(to!), s);
 const messagePieces = [
   "read ", "please ", "/srv/a", "/b.md", "~/", "~bob/", "Design", "\\ ", "\\", " ", '"', "'", "`", "(", ")", "<", ">", "|", ".", ",", ";", ":",
   "!", "?", "]", "}", "C:\\x\\y", "D:/z", "file://", "file:///srv/%20a", "FILE:///x", "file://host/a", "file:///a%2Fb", "file:///%ZZ",
