@@ -61,7 +61,7 @@ fn find(shell: &dyn WindowsShell) -> Option<String> {
     if let Some(node) = shell.var("STRADA_NODE_PATH").filter(|v| !v.is_empty()) {
         return Some(node);
     }
-    if let Some(node) = shell.find_node() {
+    if let Some(node) = shell.find_node(false) {
         return Some(node);
     }
     let portable = win32_join(&[&local_folder(shell), "Strada\\node\\node.exe"]);
@@ -109,7 +109,7 @@ fn install(shell: &mut dyn WindowsShell) -> Result<String, i32> {
     if shell.exists(&portable) {
         return Ok(portable);
     }
-    let arch = architecture(shell);
+    let arch = architecture(shell, str::eq_ignore_ascii_case);
     let zip = format!("node-{NODE_VERSION}-win-{arch}.zip");
 
     shell.line("");
@@ -275,7 +275,13 @@ pub fn strada_ps1(shell: &mut dyn WindowsShell, script: &str, args: &[String]) -
 
     let root = win32_dirname(script);
     shell.set_var("STRADA_NODE_PATH", &node);
-    let dir = win32_dirname(&node);
+    // `Split-Path -Parent`, which has nothing to say of a bare name.
+    let named = node.replace('/', "\\");
+    let dir = if named.contains('\\') {
+        win32_dirname(&named)
+    } else {
+        String::new()
+    };
     let path = shell.var("PATH").unwrap_or_default();
     let fold = |text: &str| sb_js::to_lower_case(text).chars().collect::<Vec<_>>();
     if !like(&fold(&path), &fold(&format!("*{dir}*"))) {

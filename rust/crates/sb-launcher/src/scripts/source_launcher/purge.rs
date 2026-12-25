@@ -233,8 +233,7 @@ fn git_tracks_path(launcher: &Launcher, repo_root: &str, target: &str) -> Tracke
 /// `storedPath`: the path spelled as the file system stores its last name.
 fn stored_path(target: &str) -> String {
     let stored = || -> io::Result<String> {
-        let parent = fs::canonicalize(path::dirname(target))?;
-        let parent = parent.to_string_lossy().into_owned();
+        let parent = path::real(&path::dirname(target))?;
         let name = path::basename(target);
         let names = read_names(&parent)?;
         let stored = if names.iter().any(|n| n == name) {
@@ -252,7 +251,7 @@ fn stored_path(target: &str) -> String {
 }
 
 fn real_directory(dir: &str) -> String {
-    fs::canonicalize(dir).map_or_else(|_| dir.to_owned(), |p| p.to_string_lossy().into_owned())
+    path::real(dir).unwrap_or_else(|_| dir.to_owned())
 }
 
 fn is_directory_entry(target: &str) -> bool {

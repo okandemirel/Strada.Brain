@@ -8,6 +8,7 @@
 
 mod common;
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -16,10 +17,11 @@ use std::rc::Rc;
 use common::{Said, env, launcher};
 use sb_js::Regex;
 use sb_launcher::scripts::source_launcher::bindings::windows::CMD_NODE_DOWNLOAD_POWERSHELL;
+use sb_launcher::scripts::source_launcher::path::without_verbatim_prefix;
 use sb_launcher::scripts::source_launcher::{
     InstallOptions, install_command, path_env::PathUpdate,
 };
-use sb_launcher::strada::{WindowsShell, strada_cmd};
+use sb_launcher::strada::{SystemShell, WindowsShell, strada_cmd};
 use sb_launcher::strada_ps1::{DOWNLOAD_POWERSHELL, strada_ps1};
 use sb_log::runtime_paths::Platform;
 use sb_replay::TempDir;
@@ -264,6 +266,8 @@ struct Machine {
     files: HashSet<String>,
     folders: HashSet<String>,
     node_on_path: bool,
+    /// Whether each search for Node began in the current folder.
+    looked_here: RefCell<Vec<bool>>,
     answer: Option<String>,
     download_fails: bool,
     version: Option<Result<Vec<String>, String>>,
@@ -301,7 +305,8 @@ impl WindowsShell for Machine {
         self.folders.contains(path)
     }
 
-    fn find_node(&self) -> Option<String> {
+    fn find_node(&self, here: bool) -> Option<String> {
+        self.looked_here.borrow_mut().push(here);
         self.node_on_path.then(|| "C:\\node\\node.exe".to_owned())
     }
 
@@ -565,6 +570,108 @@ fn strada_ps1_downloads_unless_told_no() {
     failing.download_fails = true;
     assert_eq!(strada_ps1(&mut failing, "C:\\repo\\strada.ps1", &[]), 1);
     assert!(failing.launched.is_empty());
+}
+
+#[test]
+fn a_bare_node_or_forward_slashes_in_strada_ps1() {
+    // `Split-Path -Parent` of `node` is empty, and `PATH` is like `**`.
+    let mut bare = Machine::with(&[("STRADA_NODE_PATH", "node"), ("PATH", "C:\\w")]);
+    strada_ps1(&mut bare, "C:\\repo\\strada.ps1", &[]);
+    assert_eq!(bare.variables["PATH"], "C:\\w");
+    let mut slashes = Machine::with(&[("STRADA_NODE_PATH", "D:/n/node.exe"), ("PATH", "C:\\w")]);
+    strada_ps1(&mut slashes, "C:\\repo\\strada.ps1", &[]);
+    assert_eq!(slashes.variables["PATH"], "D:\\n;C:\\w");
+}
+
+/// `-eq` has no case, `==` has.
+#[test]
+fn the_two_scripts_read_the_architecture_each_its_own_way() {
+    let machine = || Machine::with(&[("LOCALAPPDATA", LOCAL), ("PROCESSOR_ARCHITECTURE", "arm64")]);
+    let (mut ps1, mut cmd) = (machine(), machine());
+    strada_ps1(&mut ps1, "C:\\repo\\strada.ps1", &[]);
+    strada_cmd(&mut cmd, "C:\\repo\\strada.cmd", &[]);
+    let downloading = |machine: &Machine, arch: &str| {
+        let line = format!("Downloading Node.js v22.18.0 ({arch})...");
+        machine.said.contains(&line)
+    };
+    assert!(downloading(&ps1, "arm64"));
+    assert!(downloading(&cmd, "x64"));
+}
+
+/// `where` begins in the current folder and `Get-Command` does not.
+#[test]
+fn only_strada_cmd_looks_for_node_in_the_current_folder() {
+    let mut machine = Machine::with(&[]);
+    machine.node_on_path = true;
+    strada_cmd(&mut machine, "C:\\repo\\strada.cmd", &[]);
+    strada_ps1(&mut machine, "C:\\repo\\strada.ps1", &[]);
+    // The second run finds the name the first one set.
+    machine.variables.remove("STRADA_NODE_PATH");
+    strada_ps1(&mut machine, "C:\\repo\\strada.ps1", &[]);
+    assert_eq!(*machine.looked_here.borrow(), [true, false]);
+}
+
+#[test]
+fn strada_cmd_at_the_top_of_a_drive() {
+    let mut machine = Machine::with(&[]);
+    machine.node_on_path = true;
+    strada_cmd(&mut machine, "D:\\strada.cmd", &[]);
+    assert_eq!(machine.launched[0].0, "D:\\");
+    assert_eq!(
+        machine.variables["SOURCE_LAUNCHER"],
+        "D:\\scripts\\source-launcher.mjs"
+    );
+}
+
+#[test]
+fn a_real_path_is_named_as_node_names_it() {
+    for (real, named) in [
+        (r"\\?\C:\repo", r"C:\repo"),
+        (r"\\?\UNC\server\share\repo", r"\\server\share\repo"),
+        ("/repo", "/repo"),
+    ] {
+        assert_eq!(without_verbatim_prefix(real), named);
+    }
+}
+
+/// A `node` that is a `.cmd` is found by the endings of `PATHEXT`.
+#[test]
+fn finds_node_by_the_endings_of_pathext() {
+    let temp = TempDir::new().unwrap();
+    let file = Path::new(&temp.path()).join("node.CMD");
+    fs::write(&file, "").unwrap();
+    let mut shell = SystemShell::default();
+    shell.set_var("PATH", &temp.path());
+    shell.set_var("PATHEXT", ".EXE;.CMD");
+    assert_eq!(shell.find_node(false), Some(file.to_str().unwrap().into()));
+    shell.set_var("PATHEXT", ".EXE");
+    assert_eq!(shell.find_node(false), None);
+}
+
+/// The app is told the Node that runs, not the script that started it, and the checkout's
+/// real folder. The scripts are the Windows ones; the machine is this one.
+#[cfg(unix)]
+#[test]
+fn the_app_is_told_the_node_that_runs_and_the_real_checkout() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let temp = TempDir::new().unwrap();
+    let (root, link, shim) = (temp.join("repo"), temp.join("link"), temp.join("shim"));
+    fs::create_dir_all(format!("{root}/dist")).unwrap();
+    fs::create_dir_all(format!("{root}/node_modules")).unwrap();
+    fs::write(format!("{root}/package.json"), "{}").unwrap();
+    fs::write(
+        format!("{root}/dist/index.js"),
+        "require('fs').writeFileSync('told', [process.env.STRADA_NODE_PATH === process.execPath, process.env.STRADA_INSTALL_ROOT].join(' '));",
+    )
+    .unwrap();
+    symlink(&root, &link).unwrap();
+    fs::write(&shim, "#!/bin/sh\nexec node \"$@\"\n").unwrap();
+    fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+    let code = SystemShell::default().launch(&link, &shim, &["other".to_owned()]);
+    assert_eq!(code, 0);
+    let told = fs::read_to_string(format!("{root}/told")).unwrap();
+    assert_eq!(told, format!("true {root}"));
 }
 
 #[test]

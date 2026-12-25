@@ -261,28 +261,15 @@ fn installs_user_local_wrappers_and_updates_the_detected_zsh_profile_idempotentl
     let profile = read(&format!("{home}/.zshrc"));
     assert_eq!(profile.matches("# >>> Strada command >>>").count(), 1);
 
-    // The written wrapper starts `source-launcher.mjs` with Node: in this fixture it is the
-    // repository's, so `--help` is asked of the real app.
+    // The written wrapper starts `source-launcher.mjs` with Node; it is the repository's here,
+    // so `--help` is asked of the real app.
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    mkdir(&format!("{root}/scripts"));
-    fs::copy(
-        repository.join("scripts/source-launcher.mjs"),
-        format!("{root}/scripts/source-launcher.mjs"),
-    )
-    .unwrap();
-    write(&format!("{root}/package.json"), "{\"type\":\"module\"}\n");
-    write(
-        &format!("{root}/src/index.ts"),
-        "process.stdout.write(`Usage: strada ${process.argv.slice(2).join(' ')}\\n`);\n",
-    );
-    symlink(
-        repository.join("node_modules"),
-        format!("{root}/node_modules"),
-    )
-    .unwrap();
+    symlink(repository.join("scripts"), format!("{root}/scripts")).unwrap();
     let path = format!("{bin}:{}", std::env::var("PATH").unwrap());
     let help = run(&format!("{bin}/strada"), &["--help"], Some(path));
-    assert!(help.contains("Usage: strada --help"), "{help}");
+    for expected in ["Usage: strada", "--web", "--terminal"] {
+        assert!(help.contains(expected), "{help}");
+    }
 }
 
 #[test]
@@ -1276,6 +1263,115 @@ say(`child ready ${process.pid}`);
         let mut run = start(&stand_in(&temp, APP));
         assert!(signal(run.child, libc::SIGKILL));
         assert_eq!(ended(&mut run), (None, Some(libc::SIGKILL)));
+    }
+
+    /// What the app finds in its environment, by the names asked for.
+    const TELLS: &str = "import fs from \"node:fs\";
+const env = fs.readFileSync(0, \"utf8\").split(\" \").map((name) => `${name}=${process.env[name]}`);
+process.stdout.write(env.join(\"\\n\"));
+";
+
+    fn told(mut command: Command, names: &str) -> String {
+        use std::io::Write;
+        let mut child = command
+            .env("STRADA_SKIP_STALE_REBUILD", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        input.write_all(names.as_bytes()).unwrap();
+        drop(input);
+        let done = child.wait_with_output().unwrap();
+        assert!(done.status.success(), "{done:?}");
+        String::from_utf8(done.stdout).unwrap()
+    }
+
+    /// `strada` is a shell script, and a shell sets `PWD` right for what it starts.
+    #[test]
+    fn the_app_gets_the_shells_pwd() {
+        let temp = TempDir::new().unwrap();
+        let root = stand_in(&temp, TELLS);
+        let link = temp.join("link");
+        symlink(&root, &link).unwrap();
+        for (given, expected) in [
+            (None, &root),
+            (Some("/no/such/folder"), &root),
+            (Some("."), &root),
+            (Some(link.as_str()), &link),
+        ] {
+            let mut command = Command::new("./strada");
+            command.arg("cli").current_dir(&root).env_remove("PWD");
+            if let Some(given) = given {
+                command.env("PWD", given);
+            }
+            assert_eq!(
+                told(command, "PWD STRADA_LAUNCHER_PATH"),
+                format!("PWD={expected}\nSTRADA_LAUNCHER_PATH={expected}/strada"),
+                "{given:?}"
+            );
+        }
+    }
+
+    /// `process.env` is text: Node hands a byte that is not UTF-8 on replaced. A shell script
+    /// stands for the Node of the app, because Node itself would replace the byte too.
+    #[test]
+    fn the_app_gets_the_environment_as_text() {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp = TempDir::new().unwrap();
+        let root = stand_in(&temp, "");
+        let node = temp.join("node");
+        write(
+            &node,
+            "#!/bin/sh\n[ \"$1\" = -p ] && { echo \"$0\"; exit; }\nprintf %s \"$ODD\" | od -An -tx1\n",
+        );
+        fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).unwrap();
+        let done = Command::new(format!("{root}/strada"))
+            .arg("cli")
+            .env("STRADA_NODE_PATH", &node)
+            .env("ODD", OsStr::from_bytes(b"a\xffb"))
+            .output()
+            .unwrap();
+        let bytes = String::from_utf8_lossy(&done.stdout);
+        assert_eq!(
+            bytes.split_whitespace().collect::<Vec<_>>(),
+            ["61", "ef", "bf", "bd", "62"]
+        );
+    }
+
+    /// A script found on `PATH` is told the whole name it was found by.
+    #[test]
+    fn strada_found_on_path_is_named_as_path_names_it() {
+        let temp = TempDir::new().unwrap();
+        let root = stand_in(&temp, TELLS);
+        let link = temp.join("link");
+        symlink(&root, &link).unwrap();
+        let mut command = Command::new("/bin/sh");
+        command
+            .args(["-c", "PATH=\"$0:$PATH\"; exec strada cli", &link])
+            .current_dir(temp.path());
+        assert_eq!(
+            told(command, "STRADA_LAUNCHER_PATH STRADA_INSTALL_ROOT"),
+            format!("STRADA_LAUNCHER_PATH={link}/strada\nSTRADA_INSTALL_ROOT={root}")
+        );
+    }
+
+    #[test]
+    fn with_no_node_and_nobody_reading_it_still_leaves_with_one() {
+        let temp = TempDir::new().unwrap();
+        let root = stand_in(&temp, TELLS);
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let done = Command::new(format!("{root}/strada"))
+            .env("STRADA_NODE_PATH", "/no/such/node")
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert_eq!(done.status.code(), Some(1));
+        assert!(done.stderr.is_empty(), "{done:?}");
     }
 
     /// The symlinked checkout: what is run and what `dirname $0` gives both go through a link.

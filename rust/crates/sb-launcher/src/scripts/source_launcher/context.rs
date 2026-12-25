@@ -77,10 +77,8 @@ pub struct Launcher {
     pub exec_path: String,
     /// `process.platform`.
     pub platform: Platform,
-    /// `process.env`.
+    /// `process.env`, which is also what every child gets.
     pub env: Env,
-    /// Children get the process's own environment, byte for byte, and not `env`.
-    pub inherit_env: bool,
     /// `os.homedir()`.
     pub home_dir: String,
     pub console: Rc<dyn Console>,
@@ -139,7 +137,6 @@ impl Launcher {
             exec_path,
             platform: Platform::current(),
             env: process_env(),
-            inherit_env: true,
             home_dir: home_dir(),
             console: Rc::new(StdConsole),
         }
@@ -150,12 +147,10 @@ impl Launcher {
         self.env.get(name).map(String::as_str)
     }
 
-    /// A child's `process.env`.
+    /// A child with `process.env`: as text, so a byte that is not UTF-8 arrives replaced.
     pub(crate) fn command(&self, program: &str) -> Command {
         let mut command = Command::new(program);
-        if !self.inherit_env {
-            command.env_clear().envs(&self.env);
-        }
+        command.env_clear().envs(&self.env);
         command
     }
 

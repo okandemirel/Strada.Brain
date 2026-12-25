@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use sb_js::path::win32;
@@ -12,12 +12,12 @@ use sb_log::runtime_paths::Env;
 use sb_proc::host::{win32_dirname, win32_join};
 
 use crate::scripts::source_launcher::bindings::windows::CMD_NODE_DOWNLOAD_POWERSHELL;
-use crate::scripts::source_launcher::{self as launcher, Launcher};
+use crate::scripts::source_launcher::{self as launcher, Launcher, path};
 
 /// `strada`: with no Node, its two lines on standard output; else the launcher of the folder
 /// the script stands in. `script` is `$0`, `args` are the script's.
 pub fn strada(script: &str, args: &[String]) -> i32 {
-    let env = launcher::Launcher::from_process(String::new(), String::new()).env;
+    let env = Launcher::from_process(String::new(), String::new()).env;
     let node = env
         .get("STRADA_NODE_PATH")
         .filter(|v| !v.is_empty())
@@ -25,11 +25,16 @@ pub fn strada(script: &str, args: &[String]) -> i32 {
         .to_owned();
     let search = env.get("PATH").map(OsString::from);
     if sb_door::is_missing_node(node.as_ref(), search.as_deref()) {
-        print!("{}", sb_door::NO_NODE);
+        let _ = io::Write::write_all(&mut io::stdout(), sb_door::NO_NODE.as_bytes());
         return 1;
     }
-    let root = script_folder(script, env.get("PWD").map(String::as_str));
-    let launcher = Launcher::from_process(root.clone(), exec_path(&node, search.as_ref()));
+    let here = shell_folder(env.get("PWD").map(String::as_str));
+    let root = path::resolve(&[&here, &path::dirname(script)]);
+    let mut launcher = Launcher::from_process(real_root(&root), exec_path(&node, search.as_ref()));
+    // The shell names its folder to what it starts, unless that folder is gone.
+    if !here.is_empty() {
+        launcher.env.insert("PWD".to_owned(), here);
+    }
     let mut argv = vec![
         "--wrapper-kind".to_owned(),
         "posix".to_owned(),
@@ -42,30 +47,64 @@ pub fn strada(script: &str, args: &[String]) -> i32 {
 
 /// `strada.js`: `main()` of the launcher beside it, run by the Node at `exec_path`.
 pub fn strada_js(script: &str, exec_path: &str, args: &[String]) -> i32 {
-    let root = script_folder(script, None);
-    let launcher = Launcher::from_process(root, exec_path.to_owned());
+    let launcher = Launcher::from_process(real_root(&js_folder(script)), exec_path.to_owned());
     launcher::main(&launcher, args)
 }
 
-/// `cd -- "$(dirname -- "$0")" && pwd`: the folder as it was named, links kept.
-fn script_folder(script: &str, pwd: Option<&str>) -> String {
-    let here = || {
-        let real = std::env::current_dir().unwrap_or_default();
-        pwd.filter(|pwd| {
-            fs::canonicalize(pwd)
+/// `pwd` of a shell just started: `PWD` when it names the current folder, links kept.
+fn shell_folder(pwd: Option<&str>) -> String {
+    let real = std::env::current_dir().unwrap_or_default();
+    pwd.filter(|pwd| {
+        pwd.starts_with('/')
+            && fs::canonicalize(pwd)
                 .is_ok_and(|named| fs::canonicalize(&real).is_ok_and(|r| r == named))
-        })
-        .map_or_else(|| real.to_string_lossy().into_owned(), str::to_owned)
-    };
-    if script.contains('/') {
-        sb_js::path::resolve(&[&sb_js::path::dirname(script)], here)
-    } else {
-        // A shell gives a script found on `PATH` its whole name; a program may be given less.
-        std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(|p| p.to_string_lossy().into_owned()))
-            .unwrap_or_else(here)
+    })
+    .map_or_else(|| real.to_string_lossy().into_owned(), str::to_owned)
+}
+
+/// The launcher's `ROOT_DIR`: Node runs a module from its real path, whatever links the
+/// folder was named by.
+fn real_root(folder: &str) -> String {
+    let script = path::join(&[folder, "scripts", "source-launcher.mjs"]);
+    path::real(&script)
+        .map(|script| path::dirname(&path::dirname(&script)))
+        .or_else(|_| path::real(folder))
+        .unwrap_or_else(|_| folder.to_owned())
+}
+
+/// The folder of `strada.js`. A link to it is followed as Node follows it, to the file that
+/// stands beside `scripts/`.
+fn js_folder(script: &str) -> String {
+    let mut file = PathBuf::from(script);
+    // As many links as Linux follows.
+    for _ in 0..40 {
+        let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
+        if folder.join("scripts/source-launcher.mjs").exists() {
+            // An empty name is the current folder.
+            return folder.join(".").to_string_lossy().into_owned();
+        }
+        match fs::read_link(&file) {
+            Ok(next) => file = folder.join(next),
+            Err(_) => break,
+        }
     }
+    path::resolve(&[&path::dirname(script)])
+}
+
+/// The script's own name. A shell gives a script found on `PATH` its whole name; a program is
+/// given what was typed.
+fn script_name(typed: String, search: Option<&OsString>) -> String {
+    if typed.contains(std::path::is_separator) {
+        return typed;
+    }
+    search
+        .and_then(|search| {
+            std::env::split_paths(search)
+                .map(|dir| dir.join(&typed))
+                .find(|file| !sb_door::is_missing_node(file.as_os_str(), None) && file.is_file())
+        })
+        .or_else(|| std::env::current_exe().ok())
+        .map_or(typed, |file| file.to_string_lossy().into_owned())
 }
 
 /// What `process.execPath` would be in the Node that `node` names.
@@ -88,16 +127,8 @@ fn exec_path(node: &str, search: Option<&OsString>) -> String {
         .and_then(|mut file| io::Read::read_exact(&mut file, &mut start))
         .is_ok()
         && &start == b"#!";
-    if is_script
-        && let Ok(said) = Command::new(&found)
-            .args(["-p", "process.execPath"])
-            .output()
-        && said.status.success()
-    {
-        let path = String::from_utf8_lossy(&said.stdout).trim_end().to_owned();
-        if !path.is_empty() {
-            return path;
-        }
+    if is_script && let Some(path) = own_exec_path(Command::new(&found)) {
+        return path;
     }
     fs::canonicalize(&found)
         .unwrap_or(found)
@@ -105,14 +136,21 @@ fn exec_path(node: &str, search: Option<&OsString>) -> String {
         .into_owned()
 }
 
+/// `process.execPath`, asked of the Node itself.
+fn own_exec_path(mut node: Command) -> Option<String> {
+    let said = node.args(["-p", "process.execPath"]).output().ok()?;
+    let path = String::from_utf8_lossy(&said.stdout).trim_end().to_owned();
+    (said.status.success() && !path.is_empty()).then_some(path)
+}
+
 /// The program that stands where `strada` or `strada.js` stands, told apart by its name.
 pub fn program() -> i32 {
     node_signals();
     let mut args = std::env::args_os().map(|a| a.to_string_lossy().into_owned());
-    let script = args.next().unwrap_or_default();
+    let search = std::env::var_os("PATH");
+    let script = script_name(args.next().unwrap_or_default(), search.as_ref());
     let args: Vec<String> = args.collect();
     if script.ends_with(".js") {
-        let search = std::env::var_os("PATH");
         return strada_js(&script, &exec_path("node", search.as_ref()), &args);
     }
     strada(&script, &args)
@@ -145,8 +183,9 @@ pub trait WindowsShell {
     /// `if exist` and `Test-Path`.
     fn exists(&self, path: &str) -> bool;
     fn is_folder(&self, path: &str) -> bool;
-    /// `where node` and `(Get-Command node).Source`.
-    fn find_node(&self) -> Option<String>;
+    /// `where node`, which looks in the current folder before `PATH`, and with `here` false
+    /// `(Get-Command node).Source`, which does not.
+    fn find_node(&self, here: bool) -> Option<String>;
     /// `echo` and `Write-Host`: one line.
     fn line(&mut self, text: &str);
     /// The prompt, then one line of input without its ending; `None` at the end of input.
@@ -181,9 +220,9 @@ pub(crate) fn launcher_argv(kind: &str, script: &str, args: &[String]) -> Vec<St
     argv
 }
 
-/// The architecture of the portable Node.
-pub(crate) fn architecture(shell: &dyn WindowsShell) -> &'static str {
-    let arm = |name| shell.var(name).is_some_and(|v| v == "ARM64");
+/// The architecture of the portable Node. `same` is how the script compares text.
+pub(crate) fn architecture(shell: &dyn WindowsShell, same: fn(&str, &str) -> bool) -> &'static str {
+    let arm = |name| shell.var(name).is_some_and(|v| same(&v, "ARM64"));
     if arm("PROCESSOR_ARCHITECTURE") || arm("PROCESSOR_ARCHITEW6432") {
         "arm64"
     } else {
@@ -219,7 +258,9 @@ pub fn strada_cmd(shell: &mut dyn WindowsShell, script: &str, args: &[String]) -
         &format!("{root}\\scripts\\source-launcher.mjs"),
     );
     let argv = launcher_argv("cmd", script, args);
-    shell.launch(root, &node, &argv)
+    // `C:\scripts\..` is `C:\`.
+    let top = if root.ends_with(':') { "\\" } else { "" };
+    shell.launch(&format!("{root}{top}"), &node, &argv)
 }
 
 /// `%NODE_EXE%`, or the code the script leaves with.
@@ -227,7 +268,7 @@ fn cmd_find_node(shell: &mut dyn WindowsShell) -> Result<String, i32> {
     if let Some(node) = shell.var("STRADA_NODE_PATH").filter(|v| !v.is_empty()) {
         return Ok(node);
     }
-    if shell.find_node().is_some() {
+    if shell.find_node(true).is_some() {
         return Ok("node".to_owned());
     }
     let dir = match shell.var("LOCALAPPDATA").filter(|v| !v.is_empty()) {
@@ -267,7 +308,7 @@ fn cmd_find_node(shell: &mut dyn WindowsShell) -> Result<String, i32> {
         return Err(1);
     }
 
-    let arch = architecture(shell);
+    let arch = architecture(shell, |a, b| a == b);
     let zip = format!("node-{NODE_VERSION}-win-{arch}.zip");
     shell.line("");
     shell.line(&format!("Downloading Node.js {NODE_VERSION} ({arch})..."));
@@ -332,6 +373,16 @@ fn cmd_find_node(shell: &mut dyn WindowsShell) -> Result<String, i32> {
     Ok(portable)
 }
 
+/// `ROOT_DIR` on Windows, where only a link makes Node name another folder: the real path of a
+/// mapped drive is its share.
+fn windows_root(root: &str) -> String {
+    if Path::new(root).ancestors().any(Path::is_symlink) {
+        real_root(root)
+    } else {
+        root.to_owned()
+    }
+}
+
 /// The Windows machine itself.
 pub struct SystemShell {
     env: Env,
@@ -394,10 +445,22 @@ impl WindowsShell for SystemShell {
         Path::new(path).is_dir()
     }
 
-    fn find_node(&self) -> Option<String> {
-        let search = self.var("PATH")?;
-        std::env::split_paths(&search)
-            .map(|dir| dir.join("node.exe"))
+    fn find_node(&self, here: bool) -> Option<String> {
+        let search = self.var("PATH").unwrap_or_default();
+        let endings = self
+            .var("PATHEXT")
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".to_owned());
+        here.then(|| PathBuf::from(self.current_folder()))
+            .into_iter()
+            .chain(std::env::split_paths(&search).filter(|dir| !dir.as_os_str().is_empty()))
+            .flat_map(|dir| {
+                endings
+                    .split(';')
+                    .filter(|ending| !ending.is_empty())
+                    .map(|ending| dir.join(format!("node{ending}")))
+                    .collect::<Vec<_>>()
+            })
             .find(|file| file.is_file())
             .map(|file| file.to_string_lossy().into_owned())
     }
@@ -474,14 +537,14 @@ impl WindowsShell for SystemShell {
     }
 
     fn launch(&mut self, root: &str, node: &str, argv: &[String]) -> i32 {
-        let exec = if node.eq_ignore_ascii_case("node") {
-            self.find_node().unwrap_or_else(|| node.to_owned())
+        let named = if node.eq_ignore_ascii_case("node") {
+            self.find_node(true).unwrap_or_else(|| node.to_owned())
         } else {
             node.to_owned()
         };
-        let mut launcher = Launcher::from_process(root.to_owned(), exec);
+        let exec = own_exec_path(self.command(&named)).unwrap_or(named);
+        let mut launcher = Launcher::from_process(windows_root(root), exec);
         launcher.env.clone_from(&self.env);
-        launcher.inherit_env = false;
         launcher::main(&launcher, argv)
     }
 }

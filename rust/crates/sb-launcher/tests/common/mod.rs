@@ -78,7 +78,6 @@ pub fn launcher(root: &str, said: &Rc<Said>) -> Launcher {
     let mut launcher = Launcher::from_process(root.to_owned(), "node".to_owned());
     let path = std::env::var("PATH").unwrap();
     launcher.env = env(&[("PATH", &path), ("HOME", &format!("{root}/no-home"))]);
-    launcher.inherit_env = false;
     launcher.home_dir = format!("{root}/no-home");
     launcher.platform = Platform::Posix;
     launcher.console = said.clone();

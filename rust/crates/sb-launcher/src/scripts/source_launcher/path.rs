@@ -52,6 +52,19 @@ mod host {
 
 pub use host::*;
 
+/// `realpathSync.native`.
+pub fn real(p: &str) -> std::io::Result<String> {
+    std::fs::canonicalize(p).map(|real| without_verbatim_prefix(&real.to_string_lossy()))
+}
+
+/// Windows names a real path `\\?\C:\x` or `\\?\UNC\server\share`; Node takes the prefix off.
+pub fn without_verbatim_prefix(real: &str) -> String {
+    if let Some(share) = real.strip_prefix("\\\\?\\UNC\\") {
+        return format!("\\\\{share}");
+    }
+    real.strip_prefix("\\\\?\\").unwrap_or(real).to_owned()
+}
+
 /// `process.cwd()`.
 fn cwd() -> String {
     safe_current_working_directory("/")
