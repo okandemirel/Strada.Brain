@@ -237,6 +237,20 @@ fn rejects_non_prefabs_and_missing_prefabs() {
     }
 }
 
+/// The path as it was given, half of a surrogate pair included.
+#[test]
+fn a_missing_prefab_is_quoted_unit_for_unit() {
+    let r = render(
+        &Project::new(),
+        "/none",
+        r#"{"prefab":"Assets/\ud800.prefab"}"#,
+    );
+    let mut expected: Vec<u16> = "Error: prefab not found: Assets/".encode_utf16().collect();
+    expected.push(0xd800);
+    expected.extend(".prefab".encode_utf16());
+    assert_eq!(r.content.units(), expected);
+}
+
 // it: looks for the Unity CLI under the current user's home, not a hardcoded one
 #[test]
 fn the_cli_is_looked_for_under_the_users_home() {
@@ -310,6 +324,26 @@ fn a_nonzero_wrapper_exit_keeps_waiting_for_frames() {
     let r = render(&project, &cli, r#"{"prefab":"Assets/Cactus.prefab"}"#);
     assert_eq!(r.is_error, None, "{}", said(&r));
     assert!(said(&r).contains("2 frames rendered"));
+}
+
+/// The folder is named after the prefab as it was given, half of a surrogate pair included.
+#[test]
+fn the_default_folder_keeps_the_prefabs_units() {
+    // On the disk a lone surrogate is U+FFFD.
+    let project = with_prefab("Assets/x\u{fffd}.prefab");
+    let dir = TempDir::new().unwrap();
+    let cli = fake_cli(&dir, 0, ["frame_000.png", "frame_045.png"], 0);
+    let r = render(&project, &cli, r#"{"prefab":"Assets/x\ud800.prefab"}"#);
+    let mut folder: Vec<u16> = "Assets/Art/Prerendered/x".encode_utf16().collect();
+    folder.push(0xd800);
+    assert!(
+        r.content
+            .units()
+            .windows(folder.len())
+            .any(|at| at == folder),
+        "{}",
+        said(&r)
+    );
 }
 
 // it: a frame meta with PPU 16, a custom pivot and two slices survives a re-render; a wrong-importer one is replaced

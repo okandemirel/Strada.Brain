@@ -11,7 +11,7 @@ use sb_js::json::{self, Object, Value};
 use sb_rt::start;
 use sb_security::security::path_guard::ValidatePathOptions;
 
-use super::super::tool_input::{failed, nullish, number_of, said, text_or, validate};
+use super::super::tool_input::{failed, joined, js, nullish, number_of, said, text_or, validate};
 use super::super::unity_yaml::document::{meta_guid, read_units};
 use super::super::unity_yaml::sprite_meta::{ensure_sprite_importer, resolve_sprite_file_id};
 use super::super::unity_yaml::test;
@@ -178,9 +178,8 @@ impl IToolBase for BindSpriteTool {
         }
         let target = early!(start(checked(context.clone(), target_rel.clone(), true)).await?);
         let sprite = early!(start(checked(context.clone(), sprite_rel.clone(), true)).await?);
-        let missing = |rel: &JsString| {
-            failed(format!("Error: {} does not exist", rel.to_string_lossy()).as_str())
-        };
+        let missing =
+            |rel: &JsString| failed(joined(&[&js("Error: "), rel, &js(" does not exist")]));
         if !exists(&target) {
             return Ok(missing(&target_rel));
         }
@@ -189,13 +188,13 @@ impl IToolBase for BindSpriteTool {
         }
         let meta_path = format!("{sprite}.meta");
         let Some(guid) = meta_guid(&meta_path) else {
-            return Ok(failed(
-                format!(
-                    "Error: {} has no .meta with a guid — Unity has not imported it. Write it through unity_generate_sprite or unity_import_asset_package, which produce the .meta.",
-                    sprite_rel.to_string_lossy()
-                )
-                .as_str(),
-            ));
+            return Ok(failed(joined(&[
+                &js("Error: "),
+                &sprite_rel,
+                &js(
+                    " has no .meta with a guid — Unity has not imported it. Write it through unity_generate_sprite or unity_import_asset_package, which produce the .meta.",
+                ),
+            ])));
         };
         Ok(caught(bound(
             &input,
@@ -294,9 +293,8 @@ impl IToolBase for PlacePrefabTool {
         }
         let scene = early!(start(checked(context.clone(), scene_rel.clone(), true)).await?);
         let prefab = early!(start(checked(context.clone(), prefab_rel.clone(), false)).await?);
-        let missing = |rel: &JsString| {
-            failed(format!("Error: {} does not exist", rel.to_string_lossy()).as_str())
-        };
+        let missing =
+            |rel: &JsString| failed(joined(&[&js("Error: "), rel, &js(" does not exist")]));
         if !exists(&scene) {
             return Ok(missing(&scene_rel));
         }
@@ -304,13 +302,11 @@ impl IToolBase for PlacePrefabTool {
             return Ok(missing(&prefab_rel));
         }
         let Some(guid) = meta_guid(&format!("{prefab}.meta")) else {
-            return Ok(failed(
-                format!(
-                    "Error: {} has no .meta with a guid",
-                    prefab_rel.to_string_lossy()
-                )
-                .as_str(),
-            ));
+            return Ok(failed(joined(&[
+                &js("Error: "),
+                &prefab_rel,
+                &js(" has no .meta with a guid"),
+            ])));
         };
         Ok(caught(placed(
             &input,

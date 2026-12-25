@@ -24,7 +24,8 @@ use super::script::{StyleDefaults, StyleInput, build_render_script, resolve_prer
 use crate::agents::style::style_profile::{family_defaults, load_style_profile};
 use crate::agents::tools::unity::sprite_generate::sprite_meta;
 use crate::agents::tools::unity::tool_input::{
-    MISSING_PARENTS, failed, fs_thrown, js, number_of, said, text_or, thrown, validate,
+    MISSING_PARENTS, failed, fs_thrown, joined, js, number_of, said, text_of, text_or, thrown,
+    validate,
 };
 use crate::agents::tools::unity::unity_cli_path::{resolve_unity_cli_path, unity_cli_missing_help};
 use crate::agents::tools::unity::unity_link_runner::{ExecDone, SpawnImpl};
@@ -388,27 +389,24 @@ impl IToolBase for PrerenderFramesTool {
             return Ok(failed(format!("Error: {error}").as_str()));
         }
         if !fsx::exists(&check.full_path) {
-            return Ok(failed(
-                format!("Error: prefab not found: {}", prefab_rel.to_string_lossy()).as_str(),
-            ));
+            return Ok(failed(joined(&[
+                &js("Error: prefab not found: "),
+                &prefab_rel,
+            ])));
         }
 
         // A directory per prefab, or a second one succeeds at once on the first one's frames.
-        let prefab_path = prefab_rel.to_string_lossy();
-        let base = path::basename(&prefab_path);
-        // `replace(/\.prefab$/i, "")`: the seven units of the extension.
-        let units: Vec<u16> = base.encode_utf16().collect();
-        let base = if matches(r"\.prefab$", "i", base)?.is_some() {
-            String::from_utf16_lossy(
-                units
-                    .get(..units.len().saturating_sub(7))
-                    .unwrap_or_default(),
-            )
-        } else {
-            base.to_owned()
+        let units = prefab_rel.units();
+        let name = units.rsplit(|u| *u == u16::from(b'/')).next();
+        // `replace(/\.prefab$/i, "")`: the path ends with the seven units of the extension.
+        let base = name.and_then(|n| n.get(..n.len().saturating_sub(7)));
+        let out_rel = match input.get("outDir") {
+            None | Some(Value::Undefined | Value::Null) => joined(&[
+                &js("Assets/Art/Prerendered/"),
+                &JsString::from_units(base.unwrap_or_default().to_vec()),
+            ]),
+            Some(given) => text_of(given)?,
         };
-        let fallback = format!("Assets/Art/Prerendered/{base}");
-        let out_rel = text_or(&input, "outDir", &fallback)?;
         let slashed = out_rel.to_string_lossy().replace('\\', "/");
         if matches(r"^Assets([/\\]|$)", "i", &slashed)?.is_none() && out_rel != js("Assets") {
             return Ok(failed("Error: outDir must be under Assets/"));

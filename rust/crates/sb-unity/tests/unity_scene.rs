@@ -235,6 +235,41 @@ fn refuses_a_texture_without_a_meta() {
     assert!(said(&r).contains("no .meta"));
 }
 
+/// The path as it was given, half of a surrogate pair included.
+#[test]
+fn a_refusal_quotes_the_path_unit_for_unit() {
+    let p = Project::new();
+    p.put(WINDMILL, PREFAB_NO_RENDERER, Some(PREFAB_GUID));
+    // On the disk a lone surrogate is U+FFFD.
+    p.put("Assets/x\u{fffd}.png", "png", None);
+    p.put("Assets/x\u{fffd}.prefab", PREFAB_NO_RENDERER, None);
+    p.put("Assets/S.unity", "", None);
+    let bind = |sprite: &str| {
+        p.bind(&format!(
+            r#"{{"target":"Assets/Prefabs/Windmill.prefab","sprite":"{sprite}"}}"#
+        ))
+    };
+    let place = |prefab: &str| {
+        p.place(&format!(
+            r#"{{"scene":"Assets/S.unity","prefab":"{prefab}"}}"#
+        ))
+    };
+    for (r, tail) in [
+        (bind(r"Assets/x\ud800.png"), ".png has no .meta with a guid"),
+        (bind(r"Assets/x\ud800y.png"), "y.png does not exist"),
+        (
+            place(r"Assets/x\ud800.prefab"),
+            ".prefab has no .meta with a guid",
+        ),
+        (place(r"Assets/x\ud800y.prefab"), "y.prefab does not exist"),
+    ] {
+        let mut start = units("Error: Assets/x");
+        start.push(0xd800);
+        start.extend(units(tail));
+        assert!(r.content.units().starts_with(&start), "{}", said(&r));
+    }
+}
+
 // it: places the prefab as a scene root the delivery measurement counts
 #[test]
 fn places_a_prefab_the_delivery_measurement_counts() {
