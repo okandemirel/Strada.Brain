@@ -27,6 +27,7 @@ tokio = { workspace = true, features = ["sync"] }
 libc.workspace = true
 
 [dev-dependencies]
+sb-config = { path = "../sb-config" }
 sb-replay.workspace = true
 
 [lints]

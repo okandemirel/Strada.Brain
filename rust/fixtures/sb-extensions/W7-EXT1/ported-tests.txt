@@ -1,0 +1,292 @@
+Every case of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. What a counterpart checks by a stand-in is named in
+rust/crates/sb-extensions/RECORD-W7-EXT1.md.
+
+# src/skills/frontmatter-parser.test.ts
+parses basic key: value pairs	frontmatter_parser_test::parses_basic_key_value_pairs
+parses JSON-style arrays	frontmatter_parser_test::parses_json_style_arrays
+parses empty arrays	frontmatter_parser_test::parses_empty_arrays
+parses nested objects via 2-space indentation	frontmatter_parser_test::parses_nested_objects_via_2_space_indentation
+parses multiple nested objects	frontmatter_parser_test::parses_multiple_nested_objects
+handles double-quoted strings containing colons	frontmatter_parser_test::handles_double_quoted_strings_containing_colons
+handles double-quoted strings with complex content	frontmatter_parser_test::handles_double_quoted_strings_with_complex_content
+returns empty data when no frontmatter markers exist	frontmatter_parser_test::returns_empty_data_when_no_frontmatter_markers_exist
+returns empty data when first line is not ---	frontmatter_parser_test::returns_empty_data_when_first_line_is_not_a_fence
+returns empty data for empty frontmatter block	frontmatter_parser_test::returns_empty_data_for_empty_frontmatter_block
+preserves content after frontmatter	frontmatter_parser_test::preserves_content_after_frontmatter
+preserves multiline content with blank lines	frontmatter_parser_test::preserves_multiline_content_with_blank_lines
+parses boolean values	frontmatter_parser_test::parses_boolean_values
+parses numeric values	frontmatter_parser_test::parses_numeric_values
+parses full SKILL.md example from spec	frontmatter_parser_test::parses_full_skill_md_example_from_spec
+handles missing closing fence	frontmatter_parser_test::handles_missing_closing_fence
+handles empty string input	frontmatter_parser_test::handles_empty_string_input
+handles nested object followed by top-level key	frontmatter_parser_test::handles_nested_object_followed_by_top_level_key
+skips blank lines inside frontmatter	frontmatter_parser_test::skips_blank_lines_inside_frontmatter
+# src/skills/project-files.test.ts
+resolves relative input against the project root, and refuses what path-guard refuses	project_files_test::resolves_relative_input_against_the_project_root_and_refuses_what_path_guard_refuses
+yields regular files only, never through symlinks, never sensitive entries	project_files_test::yields_regular_files_only_never_through_symlinks_never_sensitive_entries
+stops at the entry and depth limits and says so	project_files_test::stops_at_the_entry_and_depth_limits_and_says_so
+reads a regular file up to the limit and refuses anything else	project_files_test::reads_a_regular_file_up_to_the_limit_and_refuses_anything_else
+returns line matches, capped	project_files_test::returns_line_matches_capped
+abandons a pattern that runs past the timeout, without blocking this thread	project_files_test::abandons_a_pattern_that_runs_past_the_timeout_without_blocking_this_thread
+# src/skills/skill-config.test.ts
+returns default empty config when file does not exist	skill_config_test::returns_default_empty_config_when_file_does_not_exist
+parses and returns valid config from file	skill_config_test::parses_and_returns_valid_config_from_file
+marks a file with invalid JSON unreadable instead of treating it as empty (SEC-15)	skill_config_test::marks_a_file_with_invalid_json_unreadable_instead_of_treating_it_as_empty
+marks a file it cannot read unreadable; only a missing file is empty (SEC-15)	skill_config_test::marks_a_file_it_cannot_read_unreadable_only_a_missing_file_is_empty
+returns default when entries field is missing	skill_config_test::returns_default_when_entries_field_is_missing
+creates directory and writes config file	skill_config_test::creates_directory_and_writes_config_file
+never truncates skills.json in place, and removes its temp file when the rename fails (SEC-15)	skill_config_test::never_truncates_skills_json_in_place_and_removes_its_temp_file_when_the_rename_fails
+does not persist the unreadable marker	skill_config_test::does_not_persist_the_unreadable_marker
+writes pretty-printed JSON with trailing newline	skill_config_test::writes_pretty_printed_json_with_trailing_newline
+creates a new entry when skill does not exist	skill_config_test::creates_a_new_entry_when_skill_does_not_exist
+updates an existing entry, preserving other fields	skill_config_test::updates_an_existing_entry_preserving_other_fields
+refuses to rewrite a skills.json it cannot parse, which would drop the other entries (SEC-15)	skill_config_test::refuses_to_rewrite_a_skills_json_it_cannot_parse_which_would_drop_the_other_entries
+preserves other skills when updating one	skill_config_test::preserves_other_skills_when_updating_one
+reads, writes and names the one file the app-home resolver picks	skill_config_test::reads_writes_and_names_the_one_file_the_app_home_resolver_picks
+refuses a toggle over a file it cannot read, naming that file rather than an empty app home	skill_config_test::refuses_a_toggle_over_a_file_it_cannot_read_naming_that_file_rather_than_an_empty_app_home
+# src/skills/skill-entry-point.test.ts
+prefers the exact names in loader order	skill_entry_point_test::prefers_the_exact_names_in_loader_order
+reports a name that only differs in case as a non-exact entry point	skill_entry_point_test::reports_a_name_that_only_differs_in_case_as_a_non_exact_entry_point
+ignores names that are not an entry point in any case	skill_entry_point_test::ignores_names_that_are_not_an_entry_point_in_any_case
+# src/skills/skill-env-injector.test.ts
+sets environment variables on inject	skill_env_injector_test::sets_environment_variables_on_inject
+overwrites existing env values	skill_env_injector_test::overwrites_existing_env_values
+restores previously undefined keys by deleting them	skill_env_injector_test::restores_previously_undefined_keys_by_deleting_them
+restores previously set keys to their original value	skill_env_injector_test::restores_previously_set_keys_to_their_original_value
+is a no-op when restoring a skill that was never injected	skill_env_injector_test::is_a_no_op_when_restoring_a_skill_that_was_never_injected
+clears the snapshot after restore	skill_env_injector_test::clears_the_snapshot_after_restore
+tracks snapshots independently per skill	skill_env_injector_test::tracks_snapshots_independently_per_skill
+A then B on the same key, remove A → X stays B's; remove B → X returns to the original	skill_env_injector_test::a_then_b_on_the_same_key_remove_a_then_b
+A then B, remove A → B's value; the original was unset → removing B deletes the key	skill_env_injector_test::a_then_b_remove_a_with_the_original_unset
+removing the top owner exposes the next overlay, not the original	skill_env_injector_test::removing_the_top_owner_exposes_the_next_overlay_not_the_original
+re-injecting the same owner replaces its overlay instead of stacking on itself	skill_env_injector_test::re_injecting_the_same_owner_replaces_its_overlay
+# src/skills/skill-gating.test.ts
+gates a malformed requirement {"bins":"gh"} with a clear reason instead of throwing	skill_gating_test::gates_a_malformed_bins_scalar
+gates a malformed requirement {"env":"API_TOKEN"} with a clear reason instead of throwing	skill_gating_test::gates_a_malformed_env_scalar
+gates a malformed requirement {"config":"llm.apiKey"} with a clear reason instead of throwing	skill_gating_test::gates_a_malformed_config_scalar
+gates a malformed requirement {"skills":"other"} with a clear reason instead of throwing	skill_gating_test::gates_a_malformed_skills_scalar
+gates a malformed requirement {"bins":["gh",3]} with a clear reason instead of throwing	skill_gating_test::gates_a_malformed_bins_list_with_non_strings
+returns passed when requirements are undefined	skill_gating_test::returns_passed_when_requirements_are_undefined
+returns passed when requirements object is empty	skill_gating_test::returns_passed_when_requirements_object_is_empty
+passes when all required binaries are found	skill_gating_test::passes_when_all_required_binaries_are_found
+fails with reason when a binary is not found	skill_gating_test::fails_with_reason_when_a_binary_is_not_found
+reports multiple missing binaries	skill_gating_test::reports_multiple_missing_binaries
+passes when required env vars are set	skill_gating_test::passes_when_required_env_vars_are_set
+fails when a required env var is missing	skill_gating_test::fails_when_a_required_env_var_is_missing
+fails when a required env var is empty string	skill_gating_test::fails_when_a_required_env_var_is_empty_string
+passes when required config keys exist	skill_gating_test::passes_when_required_config_keys_exist
+fails when a required config key is missing	skill_gating_test::fails_when_a_required_config_key_is_missing
+reports the config gate as NOT EVALUATED (not failed) when no config object is supplied	skill_gating_test::reports_the_config_gate_as_not_evaluated_when_no_config_object_is_supplied
+does not report anything unevaluated when a config object was supplied	skill_gating_test::does_not_report_anything_unevaluated_when_a_config_object_was_supplied
+handles deeply nested config paths	skill_gating_test::handles_deeply_nested_config_paths
+lists all failures when multiple gate types fail	skill_gating_test::lists_all_failures_when_multiple_gate_types_fail
+passes when all requirement types are satisfied	skill_gating_test::passes_when_all_requirement_types_are_satisfied
+does not block a skill dependency when active skills are not tracked	skill_gating_test::does_not_block_a_skill_dependency_when_active_skills_are_not_tracked
+reports the skill gate as NOT EVALUATED (not passed) when active skills are not tracked	skill_gating_test::reports_the_skill_gate_as_not_evaluated_when_active_skills_are_not_tracked
+reports both gates as unevaluated when neither config nor active skills are supplied	skill_gating_test::reports_both_gates_as_unevaluated_when_neither_config_nor_active_skills_are_supplied
+reports nothing unevaluated once the active-skill set is tracked	skill_gating_test::reports_nothing_unevaluated_once_the_active_skill_set_is_tracked
+evaluates an empty tracked set as a real measurement, not as untracked	skill_gating_test::evaluates_an_empty_tracked_set_as_a_real_measurement_not_as_untracked
+fails a skill dependency only when a tracked active-skill set lacks it	skill_gating_test::fails_a_skill_dependency_only_when_a_tracked_active_skill_set_lacks_it
+passes a skill dependency present in the tracked active-skill set	skill_gating_test::passes_a_skill_dependency_present_in_the_tracked_active_skill_set
+# src/skills/skill-installer.test.ts
+accepts valid alphanumeric names	skill_installer_test::accepts_valid_alphanumeric_names
+rejects empty string	skill_installer_test::rejects_empty_string
+rejects names with special characters	skill_installer_test::rejects_names_with_special_characters
+rejects dot-only names (path traversal)	skill_installer_test::rejects_dot_only_names
+accepts names with dots that are not dot-only	skill_installer_test::accepts_names_with_dots_that_are_not_dot_only
+accepts valid HTTPS URLs	skill_installer_test::accepts_valid_https_urls
+rejects HTTP (non-secure) URLs	skill_installer_test::rejects_http_urls
+rejects SSH URLs	skill_installer_test::rejects_ssh_urls
+rejects git:// protocol	skill_installer_test::rejects_git_protocol
+rejects file:// protocol	skill_installer_test::rejects_file_protocol
+rejects ext:: protocol (command execution)	skill_installer_test::rejects_ext_protocol
+rejects invalid/non-URL strings	skill_installer_test::rejects_invalid_non_url_strings
+rejects invalid skill name	skill_installer_test::rejects_invalid_skill_name
+rejects non-HTTPS repo URL	skill_installer_test::rejects_non_https_repo_url
+returns error when git is not available	skill_installer_test::returns_error_when_git_is_not_available
+returns error when skill directory already exists	skill_installer_test::returns_error_when_skill_directory_already_exists
+returns error and cleans up on git clone failure	skill_installer_test::returns_error_and_cleans_up_on_git_clone_failure
+successfully clones, validates SKILL.md, and enables the skill	skill_installer_test::successfully_clones_validates_skill_md_and_enables_the_skill
+fails, removes the clone and enables nothing when the repo has no SKILL.md	skill_installer_test::fails_removes_the_clone_and_enables_nothing_when_the_repo_has_no_skill_md
+reports failure and removes the clone when the skill cannot be enabled	skill_installer_test::reports_failure_and_removes_the_clone_when_the_skill_cannot_be_enabled
+says the clone is still there when it cannot be removed after the enable failed	skill_installer_test::says_the_clone_is_still_there_when_it_cannot_be_removed_after_the_enable_failed
+passes correct arguments to git clone (shallow, HTTPS-only)	skill_installer_test::passes_correct_arguments_to_git_clone
+does not throw if cleanup after failed clone also fails	skill_installer_test::does_not_throw_if_cleanup_after_failed_clone_also_fails
+# src/skills/skill-loader.test.ts
+discovers a valid skill from a directory	skill_loader_test::discovers_a_valid_skill_from_a_directory
+reads inject and triggers from the frontmatter (how a body earns its place in a prompt)	skill_loader_test::reads_inject_and_triggers_from_the_frontmatter
+skips skills with missing name field	skill_loader_test::skips_skills_with_missing_name_field
+higher tier overrides lower tier for same skill name	skill_loader_test::higher_tier_overrides_lower_tier_for_same_skill_name
+returns empty array when no directories contain skills	skill_loader_test::returns_empty_array_when_no_directories_contain_skills
+namespaces tools correctly with skill_ prefix	skill_loader_test::namespaces_tools_correctly_with_skill_prefix
+returns empty array when no entry point exists	skill_loader_test::returns_empty_array_when_no_entry_point_exists
+refuses an entry point whose exact-case name is not in the listing (simulated case-insensitive filesystem)	skill_loader_test::refuses_an_entry_point_whose_exact_case_name_is_not_in_the_listing
+keeps metadata a class tool declares through getMetadata()	skill_loader_test::keeps_metadata_a_class_tool_declares_through_get_metadata
+# src/skills/skill-pin.test.ts
+round-trips a written pin	skill_pin_test::round_trips_a_written_pin
+returns null pin when none was recorded	skill_pin_test::returns_null_pin_when_none_was_recorded
+recordPinnedCommit is null for a non-git directory (workspace skills)	skill_pin_test::record_pinned_commit_is_null_for_a_non_git_directory
+reports nothing for a never-pinned directory (workspace skills)	skill_pin_test::reports_nothing_for_a_never_pinned_directory
+says the pin CANNOT be verified when a pinned dir has no readable git HEAD	skill_pin_test::says_the_pin_cannot_be_verified_when_a_pinned_dir_has_no_readable_git_head
+is clean at the pinned commit, and unverifiable once .git is removed out of band	skill_pin_test::is_clean_at_the_pinned_commit_and_unverifiable_once_git_is_removed
+never reads or pulls an enclosing repository for a skill dir without .git	skill_pin_test::never_reads_or_pulls_an_enclosing_repository_for_a_skill_dir_without_git
+updates over https only, as install does	skill_pin_test::updates_over_https_only_as_install_does
+# src/skills/skill-registry-client.test.ts
+should find by name substring	skill_registry_client_test::should_find_by_name_substring
+should find by tag	skill_registry_client_test::should_find_by_tag
+should find by description	skill_registry_client_test::should_find_by_description
+should be case-insensitive	skill_registry_client_test::should_be_case_insensitive
+should return empty for no match	skill_registry_client_test::should_return_empty_for_no_match
+should return multiple matches	skill_registry_client_test::should_return_multiple_matches
+should return cached data when cache is fresh	skill_registry_client_test::should_return_cached_data_when_cache_is_fresh
+should return empty registry on network failure with no cache	skill_registry_client_test::should_return_empty_registry_on_network_failure_with_no_cache
+should fallback to stale cache on network failure	skill_registry_client_test::should_fallback_to_stale_cache_on_network_failure
+# src/plugins/registry.test.ts
+runs plugin code on the host's main thread, not in a worker	registry_test::runs_plugin_code_on_the_hosts_main_thread_not_in_a_worker
+initializes a plugin that declares no permissions at all	registry_test::initializes_a_plugin_that_declares_no_permissions_at_all
+does not restrict a plugin whose declared permissions contradict what it does	registry_test::does_not_restrict_a_plugin_whose_declared_permissions_contradict_what_it_does
+initialises what can be initialised and records a reason for the rest	registry_test::initialises_what_can_be_initialised_and_records_a_reason_for_the_rest
+a plugin whose dependency's initialize() threw is not initialised, and says why	registry_test::a_plugin_whose_dependencys_initialize_threw_is_not_initialised_and_says_why
+disposeAll still runs when an unresolvable plugin is registered	registry_test::dispose_all_still_runs_when_an_unresolvable_plugin_is_registered
+resolveDependencies keeps throwing on a missing dependency (explicit single-plugin contract)	registry_test::resolve_dependencies_keeps_throwing_on_a_missing_dependency
+a node whose dependency list is not an array is unresolvable alone, with the reason; the rest is judged normally	registry_test::a_node_whose_dependency_list_is_not_an_array_is_unresolvable_alone
+initializeAll: a plugin with a scalar dependency list is recorded as failed, the others initialise	registry_test::initialize_all_records_a_plugin_with_a_scalar_dependency_list_as_failed
+is order-independent: the same verdicts whichever way the nodes are listed	registry_test::is_order_independent
+# src/common/app-home-state.test.ts
+skills.json	app_home_state_test::skills_json
+installed skills, their approvals, the Unity link and the clone cache	app_home_state_test::installed_skills_their_approvals_the_unity_link_and_the_clone_cache
+a skill disabled in ~/.strada/skills.json stays disabled, and a toggle keeps it (SEC-15)	app_home_state_test::a_skill_disabled_in_the_old_skills_json_stays_disabled_and_a_toggle_keeps_it
+installed skills, their approvals and the Unity link are found where they are	app_home_state_test::installed_skills_their_approvals_and_the_unity_link_are_found_where_they_are
+# src/config/root-readme-contract.test.ts
+workspace skills row names the directory the loader actually scans	root_readme_contract_test::workspace_skills_row_names_the_directory_the_loader_actually_scans
+STRADA_DAEMON_DAILY_BUDGET row says the default is unset and shared, matching loadConfig	root_readme_contract_test::strada_daemon_daily_budget_row_says_the_default_is_unset_and_shared_matching_load_config
+has an honest title: the h1 tagline names Unity 6, not Unity in general	root_readme_contract_test::has_an_honest_title_the_h1_tagline_names_unity_6_not_unity_in_general
+documents the Unity version range and the tested version the code declares	root_readme_contract_test::documents_the_unity_version_range_and_the_tested_version_the_code_declares
+documents every required layout path	root_readme_contract_test::documents_every_required_layout_path
+gives every Strada package a row with the requirement level the code declares	root_readme_contract_test::gives_every_strada_package_a_row_with_the_requirement_level_the_code_declares
+claims no Unity version below the supported floor	root_readme_contract_test::claims_no_unity_version_below_the_supported_floor
+says the second machine is NOT MEASURED rather than supported	root_readme_contract_test::says_the_second_machine_is_not_measured_rather_than_supported
+names Unity 6 and the floor the code declares, and points at the matrix	root_readme_contract_test::names_unity_6_and_the_floor_the_code_declares_and_points_at_the_matrix
+claims no Unity version below the supported floor (guard)	root_readme_contract_test::translations_claim_no_unity_version_below_the_supported_floor
+README.md	root_readme_contract_test::auto_update_rows_readme
+README.de.md	root_readme_contract_test::auto_update_rows_readme_de
+README.es.md	root_readme_contract_test::auto_update_rows_readme_es
+README.fr.md	root_readme_contract_test::auto_update_rows_readme_fr
+README.ja.md	root_readme_contract_test::auto_update_rows_readme_ja
+README.ko.md	root_readme_contract_test::auto_update_rows_readme_ko
+README.tr.md	root_readme_contract_test::auto_update_rows_readme_tr
+README.zh.md	root_readme_contract_test::auto_update_rows_readme_zh
+
+# src/skills/skill-trust.test.ts
+lives under the app home, resolved at call time — never inside the project	skill_trust_test::db_lives_under_the_app_home_never_in_the_project
+covers EVERY regular file under the directory (path + bytes) and counts them; null when there is none	skill_trust_test::covers_every_regular_file_and_counts_them
+excludes only .git/ — node_modules/ is hashed like any other code (round 7 #10)	skill_trust_test::excludes_only_git_and_hashes_node_modules
+distinguishes the same bytes under a different path	skill_trust_test::distinguishes_the_same_bytes_under_a_different_path
+reports symlinks without following them (round 6 #7)	skill_trust_test::reports_symlinks_without_following_them
+no record → untrusted with approval instructions; approve → trusted; edit → untrusted (changed); revoke → untrusted	skill_trust_test::untrusted_then_approved_then_edited_then_revoked
+a trust record placed INSIDE the project is ignored (a checkout cannot approve itself)	skill_trust_test::a_record_inside_the_project_is_ignored
+a skill with no entry point imports nothing and needs no approval	skill_trust_test::a_skill_with_no_entry_point_needs_no_approval
+the record stores the file count and a record whose count does not match is untrusted until re-approved	skill_trust_test::a_record_with_a_mismatched_file_count_is_untrusted
+a pre-round-6 record (no file count) is judged on its hash alone	skill_trust_test::a_record_without_a_file_count_is_judged_on_its_hash
+a symlinked entry point is untrusted and cannot be approved	skill_trust_test::a_symlinked_entry_point_is_untrusted_and_cannot_be_approved
+a symlinked file next to a real entry point makes the skill untrusted even with a matching record; a symlinked directory too	skill_trust_test::a_symlinked_file_or_directory_beats_a_matching_record
+a differently-cased entry point is code: untrusted without approval, and cannot be approved (SEC-1)	skill_trust_test::a_differently_cased_entry_point_is_code_and_cannot_be_approved
+the project identity is the realpath: an approval through a symlinked root applies to the real root	skill_trust_test::the_project_identity_is_the_realpath
+records for different projects with the same skill name do not bleed into each other	skill_trust_test::records_of_different_projects_do_not_bleed
+two writers holding the same stale view both land: every mutation is a keyed upsert, never a whole-document replacement	skill_trust_test::two_writers_with_the_same_stale_view_both_land
+a revocation is not resurrected by a concurrent approval of another skill	skill_trust_test::a_revocation_is_not_resurrected_by_concurrent_approvals
+an exclusive writer is not displaced: a competing write is refused while it is open and lands after the commit	skill_trust_test::an_exclusive_writer_is_not_displaced
+an abandoned transaction leaves no record and no claim: the next writer proceeds at once	skill_trust_test::an_abandoned_transaction_leaves_no_record_and_no_claim
+a SIGKILLed writer blocks nothing — no pid outlives it to look alive (round 9 #8)	skill_trust_test::a_sigkilled_writer_blocks_nothing
+a leftover trusted-skills.json.lock naming a LIVE pid blocks nothing (round 9 #8: pid reuse)	skill_trust_test::a_leftover_lock_naming_a_live_pid_blocks_nothing
+imports an existing trusted-skills.json once, moves it aside, and never lets it resurrect a later revocation	skill_trust_test::imports_the_legacy_json_once_and_never_resurrects_a_revocation
+an unparseable trusted-skills.json imports nothing, is left in place, and does not stop approvals	skill_trust_test::an_unparseable_legacy_json_is_left_in_place
+replacing a dependency under node_modules changes the hash and invalidates the approval	skill_trust_test::replacing_a_dependency_under_node_modules_invalidates_the_approval
+a skill importing a file outside its directory is untrusted and cannot be approved, even with a matching record	skill_trust_test::a_skill_importing_outside_its_directory_cannot_be_approved
+package imports anywhere in the skill's code are refused; built-ins and in-directory relative imports are approvable	skill_trust_test::package_imports_are_refused_and_inside_ones_approvable
+a package.json main that points outside the skill makes it unapprovable, and a matching record is not honoured	skill_trust_test::a_package_main_outside_the_skill_makes_it_unapprovable
+an extensionless file is read as code: CommonJS runs it when required by name	skill_trust_test::an_extensionless_file_is_read_as_code
+a relative specifier that names nothing the scan hashed is refused	skill_trust_test::a_specifier_naming_nothing_hashed_is_refused
+a relative import that climbs out and back in is refused when skills/ is a symlinked directory	skill_trust_test::climbing_out_and_back_is_refused_when_skills_is_a_symlink
+every loading form that reaches code outside the hash is refused: comments between tokens, require aliases, .git/, string continuations, import.source, JSX pragmas	skill_trust_test::every_loading_form_that_reaches_outside_the_hash_is_refused
+a skill whose comments and strings say require in prose is approvable	skill_trust_test::prose_that_says_require_is_approvable
+exposes the defaults as named constants	skill_trust_test::exposes_the_default_limits_as_constants
+a file pushing the total over the byte limit → no hash, untrusted with the limit named, not approvable	skill_trust_test::over_the_byte_limit_there_is_no_hash_and_no_approval
+a file spanning several read chunks streams into the same hash as a whole-buffer digest	skill_trust_test::a_file_of_several_chunks_streams_into_the_same_hash
+too many files → untrusted with the limit named; the count limit is exact	skill_trust_test::too_many_files_is_untrusted_and_the_limit_is_exact
+nesting beyond the depth limit → untrusted with the limit named	skill_trust_test::nesting_beyond_the_depth_limit_is_untrusted
+fails closed even without an entry point, and a matching record does not rescue an over-budget skill	skill_trust_test::over_budget_fails_closed_even_without_entry_point_or_with_a_record
+is not approved without a record, is approved after `strada skill trust`, and an edit revokes it	skill_trust_test::injection_is_approved_by_trust_and_revoked_by_an_edit
+approveWorkspaceSkillInjection records a body-only approval but never approves code	skill_trust_test::approving_injection_never_approves_code
+refuses a skill that does not ask for inject: always, and symlinked content	skill_trust_test::refuses_injection_that_was_not_asked_for_and_symlinked_content
+# src/skills/skill-import-scan.test.ts
+allows node built-ins and relative imports that stay inside the skill directory	skill_import_scan_test::allows_built_ins_and_inside_relative_imports
+reports relative and absolute specifiers that leave the directory, in every loading form	skill_import_scan_test::reports_specifiers_that_leave_in_every_loading_form
+reports package names, import-map entries and non-file URLs (resolved outside the directory)	skill_import_scan_test::reports_package_names_import_maps_and_non_file_urls
+reports loading calls whose specifier is computed, and createRequire	skill_import_scan_test::reports_computed_specifiers_and_create_require
+exempts type-only imports (erased before anything runs), but not inline type modifiers	skill_import_scan_test::exempts_type_only_imports_but_not_inline_modifiers
+never lets text that only looks like a type-only import erase a real loading statement	skill_import_scan_test::lookalike_type_only_text_never_erases_a_real_load
+refuses a relative path that climbs out of the skill directory, even to come back in	skill_import_scan_test::refuses_climbing_out_even_to_come_back_in
+refuses absolute paths, file: URLs and package self-references even when they name the skill itself	skill_import_scan_test::refuses_absolute_file_url_and_self_references
+refuses a file CommonJS would run as JavaScript but the scan never reads	skill_import_scan_test::refuses_files_common_js_runs_but_the_scan_never_reads
+reads a comment between the keyword and the specifier the way V8 does	skill_import_scan_test::reads_comments_between_keyword_and_specifier
+stays linear when keywords sit in comments that look nested	skill_import_scan_test::stays_linear_on_nested_looking_comments
+reads a specifier that holds the other quote character	skill_import_scan_test::reads_specifiers_holding_the_other_quote
+recognises require under every spelling and refuses it as a value	skill_import_scan_test::recognises_require_under_every_spelling_and_refuses_it_as_a_value
+lets require pass in prose only where it cannot be code	skill_import_scan_test::lets_require_pass_in_prose_only_where_it_cannot_be_code
+reads a string that continues over a line break, and refuses its escapes	skill_import_scan_test::reads_strings_continued_over_a_line_break_and_refuses_escapes
+refuses a built-in specifier spelled with an escape or a line break	skill_import_scan_test::refuses_built_ins_spelled_with_an_escape_or_line_break
+checks import.source() and import.defer() like import(), and lets import.meta pass	skill_import_scan_test::checks_import_source_and_defer_and_lets_import_meta_pass
+refuses the JSX pragmas that make tsx import a runtime	skill_import_scan_test::refuses_jsx_pragmas
+refuses the loader's internals and the node:module built-in that hands them out	skill_import_scan_test::refuses_loader_internals_and_node_module
+reads no property of module but exports and require: none leads to the Module object	skill_import_scan_test::reads_no_property_of_module_but_exports_and_require
+refuses a specifier into the directory the hash skips	skill_import_scan_test::refuses_specifiers_into_the_directory_the_hash_skips
+refuses a main that points outside the skill or at a file the scan does not read	skill_import_scan_test::refuses_a_main_outside_the_skill_or_unread
+checks every key spelled main: Node reads the raw key, JSON.parse the unescaped one	skill_import_scan_test::checks_every_key_spelled_main
+fails closed on a package.json that does not parse	skill_import_scan_test::fails_closed_on_a_package_json_that_does_not_parse
+treats the skill directory itself as inside and a prefix-sharing sibling as outside	skill_import_scan_test::the_skill_directory_is_inside_and_a_prefix_sibling_outside
+given the scan's listing, a relative specifier must reach something it hashed	skill_import_scan_test::with_a_listing_a_relative_specifier_must_reach_something_hashed
+checks code files only, never declaration files	skill_import_scan_test::checks_code_files_only_never_declarations
+# src/skills/skill-manager.test.ts
+should load skills and mark them active	skill_manager_test::loads_skills_and_marks_them_active
+should skip disabled skills	skill_manager_test::skips_disabled_skills
+keeps managed skills disabled while skills.json is unreadable, instead of enabling everything (SEC-15)	skill_manager_test::keeps_managed_skills_disabled_while_skills_json_is_unreadable
+should mark gated skills with reasons	skill_manager_test::marks_gated_skills_with_reasons
+threads the app config given via setAppConfig into every gate check	skill_manager_test::threads_the_app_config_into_every_gate_check
+surfaces an unevaluated gate on the active entry instead of hiding it	skill_manager_test::surfaces_an_unevaluated_gate_on_the_active_entry
+should mark error if loadSkillTools throws	skill_manager_test::marks_error_if_loading_tools_throws
+should handle multiple skills with mixed statuses	skill_manager_test::handles_multiple_skills_with_mixed_statuses
+should return all entries after loadAll	skill_manager_test::returns_all_entries_after_load_all
+should clear entries and restore env	skill_manager_test::dispose_clears_entries_and_restores_env
+(a) A requires B → both active, in either discovery order	skill_manager_test::a_requires_b_both_active_in_either_order
+(b) A requires a skill nobody discovered → A gated naming it; independent C active and initialised	skill_manager_test::a_missing_dependency_gates_its_skill_only
+(b') a dependency that is gated/disabled poisons its dependents transitively, with the reason	skill_manager_test::a_gated_or_disabled_dependency_poisons_dependents
+(c) A <-> B cycle → both gated as cyclic, C active	skill_manager_test::a_cycle_is_gated_and_the_rest_active
+(e) a skill whose initialize() throws ends "error" with the reason, never "active"	skill_manager_test::a_throwing_initialize_ends_error_never_active
+does not hand requires.skills to checkGates (the preflight measures it) but keeps the other gates intact	skill_manager_test::does_not_hand_requires_skills_to_the_gates
+(d) a gate that reads an env var configured for that skill passes; a gated skill's env is restored	skill_manager_test::a_gate_reads_the_configured_env_and_a_gated_skill_restores_it
+rolls env back for a skill parked by the dependency preflight and for one whose initialize() failed	skill_manager_test::rolls_env_back_for_parked_and_failed_skills
+(d2) the declared env is in place for the gate AND for the import, and stays for the active skill	skill_manager_test::the_declared_env_is_in_place_for_the_gate_and_the_import
+(d2) every hot-load that does not end active takes its env back off	skill_manager_test::every_hot_load_that_does_not_end_active_takes_its_env_off
+(d2) an untrusted workspace skill's env is gone before its code was ever imported	skill_manager_test::an_untrusted_skills_env_is_gone_before_any_import
+parking A (injected before B) leaves X at B's value; dispose restores the original	skill_manager_test::parking_a_leaves_the_shared_var_at_bs_value
+a manifest whose requires.skills is a scalar is gated alone with the reason; the others load	skill_manager_test::a_scalar_requires_skills_is_gated_alone
+an array holding a non-string entry is malformed too	skill_manager_test::an_array_holding_a_non_string_is_malformed_too
+(f) no record → untrusted and NOT imported; approved → active; code edited → untrusted again; record under HOME; in-project record ignored	skill_manager_test::untrusted_until_approved_and_again_once_edited
+bundled/managed/extra tiers are not subject to the trust record	skill_manager_test::bundled_managed_and_extra_need_no_trust_record
+an untrusted workspace skill's dependents are gated, and it is never registered	skill_manager_test::an_untrusted_skills_dependents_are_gated
+loadSingle applies the same rule to a hot-loaded workspace skill with an entry point	skill_manager_test::load_single_applies_the_trust_rule
+should return null for non-existent path	skill_manager_test::load_single_of_a_missing_path_is_null
+carries the selection metadata (inject, triggers) on hot-load — the boot loader did, this path did not	skill_manager_test::hot_load_carries_inject_and_triggers
+should load a valid SKILL.md and return an entry	skill_manager_test::load_single_loads_a_valid_skill_md
+should return existing entry without re-loading if skill is already loaded	skill_manager_test::load_single_returns_the_existing_entry_without_reloading
+hands back the tools the registrar took, for the run that hot-loaded the skill to hold	skill_manager_test::load_single_hands_back_the_tools_the_registrar_took
+should return null when SKILL.md has no name field	skill_manager_test::load_single_of_a_skill_md_without_a_name_is_null
+should return error entry when loadSkillTools throws	skill_manager_test::load_single_returns_an_error_entry_when_loading_throws
+# src/skills/skill-shadowing.test.ts
+a body-only workspace skill keeps the bundled skill and its tools, and its body is not active	skill_shadowing_test::a_body_only_workspace_skill_keeps_the_bundled_one
+an unapproved workspace skill with code keeps the bundled skill	skill_shadowing_test::an_unapproved_workspace_skill_with_code_keeps_the_bundled_one
+an approved workspace skill may replace it (the user asked for that)	skill_shadowing_test::an_approved_workspace_skill_may_replace_it
+an unapproved body-only skill is active on mention only, and says why	skill_shadowing_test::an_unapproved_body_only_skill_is_active_on_mention_only
+once approved it is injected into every prompt, until its SKILL.md is edited	skill_shadowing_test::once_approved_it_is_injected_until_skill_md_is_edited

@@ -17,8 +17,12 @@ pub enum SkillError {
     Js(JsError),
     #[error("{0}")]
     Proc(ProcError),
-    #[error("{0}")]
-    Db(String),
+    /// A better-sqlite3 error, with its `code` where it has one (`SQLITE_BUSY`).
+    #[error("{message}")]
+    Db {
+        message: String,
+        code: Option<String>,
+    },
     /// What a collaborator (a tool module, a registrar) threw.
     #[error("{0}")]
     Thrown(String),
@@ -35,6 +39,15 @@ impl SkillError {
             },
             SkillError::Proc(e) => e.name(),
             _ => "Error",
+        }
+    }
+
+    /// `error.code`, of a system or database error.
+    pub fn code(&self) -> Option<&str> {
+        match self {
+            SkillError::Fs { code, .. } => Some(code),
+            SkillError::Db { code, .. } => code.as_deref(),
+            _ => None,
         }
     }
 
@@ -64,7 +77,10 @@ impl From<ProcError> for SkillError {
 
 impl From<DbError> for SkillError {
     fn from(e: DbError) -> Self {
-        SkillError::Db(e.to_string())
+        SkillError::Db {
+            code: e.code().map(str::to_owned),
+            message: e.to_string(),
+        }
     }
 }
 

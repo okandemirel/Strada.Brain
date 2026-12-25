@@ -77,9 +77,8 @@ fn a_record_either_side_writes_is_read_by_the_other() {
                 .await
                 .unwrap();
         let id = trust::project_identity(project).await;
-        let store =
-            trust::open_skill_trust_store(&world, trust::SkillTrustStoreOptions::default())
-                .unwrap();
+        let store = trust::open_skill_trust_store(&world, trust::SkillTrustStoreOptions::default())
+            .unwrap();
         let listed: Vec<(String, String)> = store
             .list(&id)
             .unwrap()
