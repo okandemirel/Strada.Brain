@@ -36,7 +36,7 @@ uses the stored hash and revision when the campaign has them, and has no ledger 
 accepts a verbatim quote (whitespace aside) and rejects a paraphrase	requirement_rows::accepts_a_verbatim_quote_and_rejects_a_paraphrase
 rejects a quote that is too short, a duplicate of a row, and a requirement that is not about its quote	requirement_rows::rejects_a_short_quote_a_duplicate_and_a_requirement_that_is_not_about_its_quote
 takes at most ten rows from one chunk, and a failed call removes nothing	requirement_rows::takes_at_most_ten_rows_from_one_chunk_and_a_failed_call_removes_nothing
-gives a row to the milestone that claims its heading or an ancestor; claims go to the final milestone	requirement_rows::gives_a_row_to_the_milestone_that_claims_its_heading_or_an_ancestor
+gives a row to the milestone that claims its heading or an ancestor; claims go to the final milestone	requirement_rows::gives_a_row_to_the_milestone_that_claims_its_heading_or_an_ancestor; that the input is not mutated is in requirement_rows::assign_owners_leaves_its_input_alone
 falls back to the § references of a milestone planned without coveredSections, most specific first	requirement_rows::falls_back_to_the_section_references_of_a_milestone_planned_without_covered_sections
 reads a § RANGE as every section between its ends; a single reference is more specific than a range	requirement_rows::reads_a_section_range_as_every_section_between_its_ends
 gives claims to the last PLANNED milestone: a stored ladder ends with coverage sprints and a final proof, which own nothing by plan	requirement_rows::gives_claims_to_the_last_planned_milestone

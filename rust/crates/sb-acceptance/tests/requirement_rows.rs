@@ -959,11 +959,13 @@ fn add_only(text: &str, ask: &CompleteText, rows: &[RequirementRow]) -> AddOnlyR
         gdd_revision: 1.0,
         ..AddOnlyOptions::default()
     };
-    sb_rt::run(async move { Rc::new(propose_rows_add_only(&text, &ask, &rows, &options).await) })
-        .unwrap()
-        .as_ref()
-        .clone()
-        .unwrap()
+    sb_rt::run(async move {
+        Rc::new(sb_rt::start(propose_rows_add_only(text, ask, rows, options)).await)
+    })
+    .unwrap()
+    .as_ref()
+    .clone()
+    .unwrap()
 }
 
 fn reasons(result: &AddOnlyResult) -> Vec<String> {
@@ -1105,6 +1107,17 @@ fn gives_a_row_to_the_milestone_that_claims_its_heading_or_an_ancestor() {
 }
 
 #[test]
+fn assign_owners_leaves_its_input_alone() {
+    let rows = read(&joined(ENGLISH));
+    let options = AssignOptions {
+        at_ms: 5.0,
+        ..AssignOptions::default()
+    };
+    assign_owners(&rows, &[milestone("m1", &["Orchard Rules"], "")], &options).unwrap();
+    assert!(rows.iter().all(|r| r.owner.is_none()));
+}
+
+#[test]
 fn falls_back_to_the_section_references_of_a_milestone_planned_without_covered_sections() {
     let result = assign(
         &[
@@ -1123,6 +1136,10 @@ fn falls_back_to_the_section_references_of_a_milestone_planned_without_covered_s
     );
     assert_eq!(owned("FR-2").ownership[0].detail, Some(js("§2")));
     assert_eq!(owner(owned("Graft time")), Some("m2"));
+    assert_eq!(
+        owned("Graft time").ownership[0].reason,
+        OwnershipReason::SectionReference
+    );
     assert_eq!(owned("Graft time").ownership[0].detail, Some(js("§2.1")));
     assert_eq!(owner(owned("Main Menu")), None);
 }

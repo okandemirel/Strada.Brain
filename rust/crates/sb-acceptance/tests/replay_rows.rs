@@ -245,13 +245,12 @@ fn add(input: &[Value]) -> Result<Value, JsError> {
         seen.push((system.to_owned(), user));
         Box::pin(async move { answer.ok_or_else(|| AppError::new("provider down")) })
     });
-    let result =
-        sb_rt::run(
-            async move { Rc::new(propose_rows_add_only(&text, &ask, &before, &options).await) },
-        )
-        .unwrap()
-        .as_ref()
-        .clone()?;
+    let result = sb_rt::run(async move {
+        Rc::new(sb_rt::start(propose_rows_add_only(text, ask, before, options)).await)
+    })
+    .unwrap()
+    .as_ref()
+    .clone()?;
     let result = some([
         ("rows", Some(rows(&result.rows))),
         ("added", Some(rows(&result.added))),
