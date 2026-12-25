@@ -370,7 +370,8 @@ async fn load_plugin(
             )));
         }
     };
-    let (root, entry_path) = resolve_entry(&plugin_path, &entry).await?;
+    let root_path = plugin_path.clone();
+    let (root, entry_path) = start(async move { resolve_entry(&root_path, &entry).await }).await?;
 
     inner.import_nonce.set(inner.import_nonce.get() + 1);
     let module = inner
