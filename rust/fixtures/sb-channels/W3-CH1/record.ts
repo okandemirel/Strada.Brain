@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
-import { advance, drain, events, gates, install, json, log, reset, since } from "./world.js";
+import { advance, drain, events, gates, install, json, log, reset, since, turn } from "./world.js";
 import { scenarios } from "./scenarios.js";
 import { heldout } from "./heldout.js";
 
@@ -348,11 +348,14 @@ async function telegram(input: any): Promise<void> {
     log(`api ${method} ${init.body}`);
     if (!url.startsWith("https://api.telegram.org/bot123:T/")) log(`url ${url}`);
     if (init.headers["content-type"] !== "application/json" || init.method !== "POST") log(`headers ${json(init.headers)}`);
+    // An answer from the network is never ready before the next turn of the loop.
+    await turn();
     const body = await answer(method, JSON.parse(init.body), init.signal);
     return { json: async () => (typeof body === "string" ? JSON.parse(body) : body) };
   };
   globalThis.__download = async (url: string) => {
     log(`download ${url}`);
+    await turn();
     const spec = input.files?.[url.split("/file/bot123:T/")[1]!];
     if (spec === undefined) return null;
     if (spec.fail) throw new Error(spec.fail);
@@ -409,7 +412,7 @@ async function telegram(input: any): Promise<void> {
     else if (op === "start") watch(op, channel.startStreamingMessage(a[0]));
     else if (op === "update") watch(op, channel.updateStreamingMessage(a[0], a[1], text(a[2])));
     else if (op === "finalize") watch(op, channel.finalizeStreamingMessage(a[0], a[1], text(a[2])));
-    for (let i = 0; i < 5; i++) await drain();
+    await drain();
   }
 }
 

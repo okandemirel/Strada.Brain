@@ -16,7 +16,12 @@ const RealDate = Date;
 let ids = 0;
 
 export const since = () => now - START;
-export const drain = () => new Promise<void>((done) => realImmediate(done));
+/** One turn of the loop. */
+export const turn = () => new Promise<void>((done) => realImmediate(done));
+/** Turns enough for everything that is ready, answers from the stand-ins included. */
+export async function drain(): Promise<void> {
+  for (let i = 0; i < 10; i++) await turn();
+}
 
 export function install(): void {
   globalThis.setTimeout = ((fn: () => void, ms?: number) => {

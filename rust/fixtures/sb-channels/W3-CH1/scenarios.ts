@@ -50,7 +50,7 @@ const chunk: Case[] = [
   ["\n\n\nabc", 2],
 ].map(([t, max], i) => [`chunk ${i}`, "chunk", { text: t, max }]);
 
-const npm: Case[] = ["build", "typecheck"].flatMap((type) =>
+const npm: Case[] = ["build", "test"].flatMap((type) =>
   ["linux", "darwin", "win32", "freebsd", ""].map((platform): Case => [`npm ${type} ${platform || "none"}`, "npm", { type, platform }]),
 );
 
@@ -66,24 +66,25 @@ const buffer: Case[] = [
   ["finalize twice", { throttle: 100, finalize: true, steps: [{ finalize: "x" }, { finalize: "y" }] }],
 ].map(([n, i]) => [`buffer ${n}`, "buffer", i] as Case);
 
-const base = { maxRetries: 2, baseDelayMs: 100, maxDelayMs: 250, jitter: false };
+const base = { maxRetries: 2, baseDelayMs: 100, maxDelayMs: 250, jitter: false, batchSize: 1, ordering: "fifo", rateLimitBackoffMs: 1000 };
+const GO = { process: true };
 const queue: Case[] = [
-  ["one item", { options: base, steps: [{ enqueue: "a" }, { advance: 10 }] }],
-  ["priority order", { options: { ...base, ordering: "priority" }, plans: { a: ["hang"] }, steps: [{ enqueue: "a" }, { enqueue: "b", priority: 1 }, { enqueue: "c", priority: 5 }, { enqueue: "d", priority: 5 }, { enqueue: "e" }, { release: "a" }, { advance: 10 }] }],
-  ["retries back off then give up", { options: base, plans: { a: ["x1", "x2", "x3"] }, steps: [{ enqueue: "a" }, { advance: 100 }, { advance: 199 }, { advance: 1 }, { advance: 1000 }] }],
-  ["retry succeeds", { options: base, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { advance: 500 }] }],
-  ["rate limited", { options: { ...base, rateLimitBackoffMs: 700 }, plans: { a: ["rate"], b: ["rate:300"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { advance: 300 }, { advance: 400 }, { advance: 1000 }] }],
-  ["backed off are skipped", { options: { ...base, skipBackedOff: true }, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { process: true }, { advance: 500 }] }],
-  ["backed off block", { options: { ...base, skipBackedOff: false }, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { process: true }, { advance: 500 }] }],
-  ["batches", { options: { ...base, batchSize: 2 }, plans: { a: ["hang"], b: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { enqueue: "c" }, { enqueue: "d" }, { release: "a" }, { advance: 1000 }] }],
-  ["times out while waiting", { options: { ...base, timeoutMs: 50 }, plans: { a: ["hang"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { advance: 100 }, { release: "a" }, { advance: 10 }] }],
-  ["reject all", { options: base, plans: { a: ["hang"], b: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { enqueue: "c" }, { rejectAll: "shutting down" }, { release: "a" }, { advance: 500 }] }],
-  ["reject retry timers", { options: base, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { rejectTimers: "going" }, { advance: 500 }] }],
-  ["disconnected", { options: base, isConnected: true, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { disconnect: true }, { advance: 500 }, { enqueue: "b" }] }],
-  ["defaults", { options: {}, plans: { a: ["x1", "x2", "x3", "x4"] }, steps: [{ enqueue: "a" }, { advance: 120_000 }] }],
-  ["jitter", { options: { maxRetries: 3, baseDelayMs: 100, maxDelayMs: 10_000, jitter: true }, plans: { a: ["x1", "x2"] }, steps: [{ enqueue: "a" }, { advance: 5000 }] }],
-  ["no retries", { options: { maxRetries: 0 }, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }] }],
-  ["failure while others hang", { options: { ...base, batchSize: 3 }, plans: { a: ["x1"], b: ["hang"], c: ["rate"] }, steps: [{ enqueue: "z" }, { enqueue: "a" }, { enqueue: "b" }, { enqueue: "c" }, { advance: 50 }, { release: "b", fail: "late" }, { advance: 5000 }] }],
+  ["one item", { options: base, steps: [{ enqueue: "a" }, GO, { advance: 10 }] }],
+  ["priority order", { options: { ...base, ordering: "priority" }, plans: { a: ["hang"] }, steps: [{ enqueue: "a" }, { enqueue: "b", priority: 1 }, { enqueue: "c", priority: 5 }, { enqueue: "d", priority: 5 }, { enqueue: "e" }, GO, { release: "a" }, GO, { advance: 10 }, GO, GO, GO, GO] }],
+  ["retries back off then give up", { options: base, plans: { a: ["x1", "x2", "x3"] }, steps: [{ enqueue: "a" }, GO, { advance: 100 }, { advance: 199 }, { advance: 1 }, { advance: 1000 }, GO, GO] }],
+  ["retry succeeds", { options: base, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, GO, { advance: 500 }] }],
+  ["rate limited", { options: { ...base, rateLimitBackoffMs: 700 }, plans: { a: ["rate"], b: ["rate:300"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, GO, { advance: 300 }, { advance: 400 }, { advance: 1000 }, GO, GO] }],
+  ["backed off are skipped", { options: { ...base, skipBackedOff: true, ordering: "priority" }, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, GO, GO, { advance: 500 }, GO, GO] }],
+  ["backed off block", { options: { ...base, skipBackedOff: false, ordering: "priority" }, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, GO, GO, { advance: 500 }, GO, GO] }],
+  ["batches", { options: { ...base, batchSize: 2 }, plans: { a: ["hang"], b: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { enqueue: "c" }, { enqueue: "d" }, GO, { release: "a" }, { advance: 1000 }, GO, GO] }],
+  ["times out while waiting", { options: { ...base, timeoutMs: 50 }, plans: { a: ["hang"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, GO, { advance: 100 }, { release: "a" }, GO, { advance: 10 }, GO, GO, GO, GO] }],
+  ["reject all", { options: base, plans: { a: ["hang"], b: ["x1"] }, steps: [{ enqueue: "a" }, { enqueue: "b" }, { enqueue: "c" }, GO, { rejectAll: "shutting down" }, { release: "a" }, { advance: 500 }] }],
+  ["reject retry timers", { options: base, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, GO, { rejectTimers: "going" }, { advance: 500 }] }],
+  ["disconnected", { options: base, isConnected: true, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, GO, { disconnect: true }, { advance: 500 }, { enqueue: "b" }, GO] }],
+  ["defaults", { options: {}, plans: { a: ["x1", "x2", "x3", "x4"] }, steps: [{ enqueue: "a" }, GO, { advance: 120_000 }] }],
+  ["jitter", { options: { ...base, maxRetries: 3, maxDelayMs: 10_000, jitter: true }, plans: { a: ["x1", "x2"] }, steps: [{ enqueue: "a" }, GO, { advance: 5000 }] }],
+  ["no retries", { options: { ...base, maxRetries: 0 }, plans: { a: ["x1"] }, steps: [{ enqueue: "a" }, GO] }],
+  ["failure while others hang", { options: { ...base, batchSize: 3 }, plans: { a: ["x1"], b: ["hang"], c: ["rate"] }, steps: [{ enqueue: "z" }, { enqueue: "a" }, { enqueue: "b" }, { enqueue: "c" }, GO, { advance: 50 }, { release: "b", fail: "late" }, { advance: 5000 }] }],
 ].map(([n, i]) => [`queue ${n}`, "queue", i] as Case);
 
 const store: Case[] = [
