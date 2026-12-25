@@ -2,6 +2,8 @@
 //! the original sits behind [`WatchBackend`]; [`NativeBackend`] is the product's.
 
 mod gate;
+#[cfg(target_os = "macos")]
+mod kqueue;
 mod native;
 
 use std::cell::{Cell, RefCell};

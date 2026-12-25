@@ -10,7 +10,9 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Poll, Waker};
 
-use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+#[cfg(not(target_os = "macos"))]
+use notify::Watcher;
+use notify::{Event, EventKind, RecursiveMode};
 use sb_rt::{Task, set_immediate, set_interval, start};
 
 use super::super::node;
@@ -19,8 +21,28 @@ use super::{EventSink, Ignored, WatchBackend, WatchEvent, WatchHandle, WatchOpti
 
 /// `fs.watchFile`'s interval when none is given.
 const DEFAULT_POLL_MS: f64 = 5007.0;
-/// macOS delivers a whole tree from one watch; elsewhere each directory has its own.
-const RECURSIVE: bool = cfg!(target_os = "macos");
+/// macOS watches each file beside its directory, and a notice names the watched object itself.
+/// Elsewhere the watch of a directory names what happened in it.
+const PER_FILE: bool = cfg!(target_os = "macos");
+
+#[cfg(target_os = "macos")]
+type SystemWatcher = super::kqueue::KqueueWatcher;
+#[cfg(not(target_os = "macos"))]
+type SystemWatcher = notify::RecommendedWatcher;
+
+#[cfg(target_os = "macos")]
+fn system_watcher(
+    handler: impl Fn(notify::Result<Event>) + Send + 'static,
+) -> notify::Result<SystemWatcher> {
+    SystemWatcher::new(handler)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn system_watcher(
+    handler: impl Fn(notify::Result<Event>) + Send + 'static,
+) -> notify::Result<SystemWatcher> {
+    notify::recommended_watcher(handler)
+}
 
 #[derive(Default)]
 pub struct NativeBackend {
@@ -191,7 +213,7 @@ struct Source {
     gate: Rc<Gate>,
     polling: bool,
     refusal: Option<(String, String)>,
-    watcher: RefCell<Option<RecommendedWatcher>>,
+    watcher: RefCell<Option<SystemWatcher>>,
     inbox: SharedInbox,
     /// Directory to entries.
     dirs: RefCell<BTreeMap<String, BTreeMap<String, Entry>>>,
@@ -245,6 +267,26 @@ impl Source {
         }
     }
 
+    fn unwatch(&self, path: &str) {
+        if let Some(watcher) = self.watcher.borrow_mut().as_mut() {
+            // The system may have dropped the watch of a removed path by itself.
+            let _ = watcher.unwatch(Path::new(path));
+        }
+    }
+
+    /// The watch a file has of its own, on whatever its name leads to now.
+    fn watch_file(&self, path: &str) {
+        if PER_FILE && !self.polling {
+            self.watch(path, RecursiveMode::NonRecursive);
+        }
+    }
+
+    fn unwatch_file(&self, path: &str) {
+        if PER_FILE && !self.polling {
+            self.unwatch(path);
+        }
+    }
+
     /// `_handleError`: a path that is gone is no error.
     fn failed(&self, error: &notify::Error, path: &str) {
         let (code, reason) = match &error.kind {
@@ -257,6 +299,10 @@ impl Source {
                 std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory => return,
                 std::io::ErrorKind::PermissionDenied => {
                     (Some("EACCES"), "permission denied".to_owned())
+                }
+                // The same number on Linux and macOS.
+                _ if io.raw_os_error() == Some(24) => {
+                    (Some("EMFILE"), "too many open files".to_owned())
                 }
                 _ => (None, io.to_string()),
             },
@@ -279,12 +325,12 @@ impl Source {
         };
         self.polled.borrow_mut().remove(dir);
         self.refused.borrow_mut().remove(dir);
-        if !RECURSIVE && let Some(watcher) = self.watcher.borrow_mut().as_mut() {
-            // The system drops the watch of a removed directory by itself.
-            let _ = watcher.unwatch(Path::new(dir));
-        }
+        self.unwatch(dir);
         for (name, entry) in entries {
             let path = node::join(&[dir, &name]);
+            if matches!(entry, Entry::File { .. }) {
+                self.unwatch_file(&path);
+            }
             match entry {
                 Entry::Dir => self.forget(&path),
                 _ if self.gate.takes_removal(&path) => self.changed(WatchEvent::Unlink(path)),
@@ -418,13 +464,31 @@ impl Source {
             };
             current.insert(name, entry);
         }
+        for (name, entry) in &current {
+            if matches!(entry, Entry::File { .. }) {
+                self.watch_file(&node::join(&[dir, name]));
+            }
+        }
         let mut gone_dirs = Vec::new();
         for (name, before) in previous {
             let path = node::join(&[dir, &name]);
             let after = current.get(&name);
+            if matches!(before, Entry::File { .. }) && !matches!(after, Some(Entry::File { .. })) {
+                self.unwatch_file(&path);
+            }
             if before == Entry::Dir && after != Some(&Entry::Dir) {
                 gone_dirs.push(path);
             } else if after.is_none() {
+                // The listing lacks the name, yet it can still lead to the file: its letter case
+                // changed. The file's own watch then reports a change. The notice of the folder
+                // can arrive first and end that watch, so the change is reported here.
+                if PER_FILE
+                    && !self.polling
+                    && let Entry::File { stamp: last, .. } = &before
+                    && std::fs::metadata(&path).is_ok_and(|m| stamp(&m).inode == last.inode)
+                {
+                    events.push(WatchEvent::Change(path.clone()));
+                }
                 if self.gate.takes_removal(&path) {
                     events.push(WatchEvent::Unlink(path));
                 } else {
@@ -450,7 +514,7 @@ impl Source {
         if self.polling {
             let now = std::fs::metadata(dir).map_or(Stamp::default(), |m| stamp(&m));
             self.polled.borrow_mut().insert(dir.to_owned(), now);
-        } else if !RECURSIVE {
+        } else {
             self.watch(dir, RecursiveMode::NonRecursive);
         }
         self.scan(dir, &[], found);
@@ -487,6 +551,11 @@ impl Source {
             .map(stamp);
         let before = self.single.replace(now);
         let root = self.root.clone();
+        match now {
+            Some(_) => self.watch_file(&root),
+            None if before.is_some() => self.unwatch_file(&root),
+            None => {}
+        }
         match (before, now) {
             (None, Some(_)) => self.changed(WatchEvent::Add(root)),
             (Some(before), None) => {
@@ -510,10 +579,46 @@ impl Source {
         }
     }
 
+    /// A notice of a watched file that is still the one last read: only the file is looked at,
+    /// and its directory is not read again. Says whether this was such a notice.
+    fn file_notice(&self, path: &str) -> bool {
+        let (dir, name) = (node::dirname(path), node::basename(path));
+        let Some(Entry::File { stamp: before, .. }) = self
+            .dirs
+            .borrow()
+            .get(&dir)
+            .and_then(|entries| entries.get(name))
+            .cloned()
+        else {
+            return false;
+        };
+        let Some((now, change)) = self
+            .look(path, before, true)
+            .filter(|(now, _)| now.inode == before.inode)
+        else {
+            return false;
+        };
+        if let Some(Entry::File { stamp, .. }) = self
+            .dirs
+            .borrow_mut()
+            .get_mut(&dir)
+            .and_then(|entries| entries.get_mut(name))
+        {
+            *stamp = now;
+        }
+        if change {
+            self.changed(WatchEvent::Change(path.to_owned()));
+        }
+        true
+    }
+
     /// The system named these paths.
     fn notice(&self, paths: &[String]) {
         if paths.contains(&self.root) {
             self.refresh_root(true);
+        } else if PER_FILE && paths.contains(&node::dirname(&self.root)) {
+            // The watch of the folder of a root that is a file.
+            self.refresh_root(false);
         }
         if !self.dirs.borrow().contains_key(&self.root) {
             return;
@@ -527,6 +632,18 @@ impl Source {
             jobs.push(job);
         };
         for path in paths {
+            if PER_FILE {
+                if self.dirs.borrow().contains_key(path)
+                    && !self.refused.borrow().contains(path)
+                    && Path::new(path).is_dir()
+                {
+                    again(path.clone(), None);
+                    continue;
+                }
+                if self.file_notice(path) {
+                    continue;
+                }
+            }
             let mut dir = node::dirname(path);
             while !self.dirs.borrow().contains_key(&dir) && Path::new(&dir).starts_with(&self.root)
             {
@@ -710,13 +827,6 @@ impl WatchHandle for Handle {
     }
 }
 
-/// The root as the system will name it, when that differs from how it was given.
-fn resolved_name(root: &str) -> Option<(String, String)> {
-    let real = node::realpath(root).ok()?;
-    let given = node::resolve(&[&node::cwd(), root]);
-    (real != given).then_some((real, given))
-}
-
 impl WatchBackend for NativeBackend {
     fn watch(&self, root: &str, options: WatchOptions, sink: EventSink) -> Rc<dyn WatchHandle> {
         let (polling, interval) = polling_override(&options);
@@ -749,24 +859,7 @@ impl WatchBackend for NativeBackend {
             begin.began.set(is_dir);
             if !polling {
                 let inbox = begin.inbox.clone();
-                let renamed = resolved_name(&begin.root);
-                let made = notify::recommended_watcher(move |notice: notify::Result<Event>| {
-                    let notice = notice.map(|mut event| {
-                        if let Some((real, given)) = &renamed {
-                            for path in &mut event.paths {
-                                if let Ok(rest) = path.strip_prefix(real) {
-                                    *path = if rest.as_os_str().is_empty() {
-                                        given.into()
-                                    } else {
-                                        Path::new(given).join(rest)
-                                    };
-                                }
-                            }
-                        }
-                        event
-                    });
-                    deliver(&inbox, Some(notice));
-                });
+                let made = system_watcher(move |notice| deliver(&inbox, Some(notice)));
                 match made {
                     Ok(watcher) => *begin.watcher.borrow_mut() = Some(watcher),
                     Err(error) => begin.failed(&error, &begin.root),
@@ -774,8 +867,6 @@ impl WatchBackend for NativeBackend {
                 if !is_dir {
                     // A file, or nothing yet: its directory is what can be watched.
                     begin.watch(&node::dirname(&begin.root), RecursiveMode::NonRecursive);
-                } else if RECURSIVE {
-                    begin.watch(&begin.root, RecursiveMode::Recursive);
                 }
             } else {
                 let weak = Rc::downgrade(&begin);

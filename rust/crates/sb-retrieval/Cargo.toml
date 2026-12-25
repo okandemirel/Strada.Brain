@@ -27,6 +27,10 @@ thiserror.workspace = true
 hashlink.workspace = true
 notify = "9"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+nix = { version = "0.32", default-features = false, features = ["event", "resource"] }
+
 [dev-dependencies]
 sb-retrieval = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
