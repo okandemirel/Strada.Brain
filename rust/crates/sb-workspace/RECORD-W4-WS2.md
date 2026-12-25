@@ -103,3 +103,10 @@ Left as a difference: logged errors carry no `stack`.
   Rust crate yet.
 - Nothing was run on macOS: symlinked roots, case-insensitive names and copy behaviour are to be run
   again there.
+
+## Gates, after merging origin/feat/rust-port
+
+With Node 26.15.0: fmt and clippy clean, `cargo test --workspace` 6658 passed, 0 failed; the provider-key
+check passes.
+
+- End: Fri Dec 25 18:26:26 UTC 2026
