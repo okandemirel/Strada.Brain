@@ -50,6 +50,8 @@ sb-learning now depends on sb-budget and sb-verify.
   stored chain's name is replaced there. The synthesizer's schema allows no such name. The same
   holds for a tool's `description`, for `AppError::message` (a DAG error naming step ids) and for
   `PlannedOperation`'s `tool` and `unresolved` in sb-verify.
+- The sb-js object has no prototype: a value assigned to a step input's key `__proto__` is not
+  kept.
 
 ## Await points
 
