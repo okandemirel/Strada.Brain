@@ -119,7 +119,7 @@ struct Capture {
     bytes: Vec<u8>,
     ended: bool,
     #[cfg(unix)]
-    end: UnixStream,
+    end: Option<UnixStream>,
 }
 
 impl Capture {
@@ -131,7 +131,7 @@ impl Capture {
             heard: drain(end.try_clone()?),
             bytes: Vec::new(),
             ended: false,
-            end,
+            end: Some(end),
         };
         Ok((capture, OwnedFd::from(theirs).into()))
     }
@@ -166,7 +166,12 @@ impl Capture {
     fn close(&mut self) {
         self.ended = true;
         #[cfg(unix)]
-        let _ = self.end.shutdown(Shutdown::Both);
+        if let Some(end) = self.end.take() {
+            let _ = end.shutdown(Shutdown::Both);
+            // On macOS a shut down end still takes what is written; only a closed one refuses
+            // it. The reader has the other copy, and lets go of it before its channel.
+            while self.heard.recv().is_ok() {}
+        }
     }
 }
 
@@ -179,6 +184,8 @@ fn drain(mut pipe: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
             && let Some(chunk) = buffer.get(..n).filter(|chunk| !chunk.is_empty())
             && sent.send(chunk.to_vec()).is_ok()
         {}
+        drop(pipe);
+        drop(sent);
     });
     heard
 }
