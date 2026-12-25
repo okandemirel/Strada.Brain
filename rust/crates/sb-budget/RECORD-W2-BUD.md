@@ -71,3 +71,27 @@ Nothing else in these files is async or returns a promise.
 `tests/common/daemon_storage.rs` is the budget part of `DaemonStorage` (a later unit) over
 `sb-sqlite`, with the original's SQL; its tables are created in their migrated form. The contention
 proof runs through it, against the original's real `DaemonStorage` in Node.
+
+## Proof
+
+Node 26.15.0, `npm ci` run, toolchain of `rust/rust-toolchain.toml`. After `origin/feat/rust-port`
+was merged in:
+
+| Command (in `rust/`) | Result |
+| --- | --- |
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace --no-fail-fast` | 1507 passed, 0 failed, 0 ignored |
+
+- Recorded cases: `fixtures/sb-budget/record.ts` runs the original; `cases.json` and `heldout.json`
+  (generated after the port, `SB_SEED=553311`) hold 1100 cases each, all equal in `tests/replay.rs`.
+- Test files: `fixtures/sb-budget/ported-tests.txt` lists each case by name, with what was dropped
+  with left-out code and the one left for the bootstrap port.
+- Contention: `tests/contention.rs` runs the original's `DaemonStorage` and manager in Node
+  (`fixtures/sb-budget/driver.ts`) and the port on one database: Node holding first, Rust holding
+  first, and both admitting at once, which never commits more than the limit.
+- Independent check: its own inputs against the original; the two differences it found are
+  repaired, with `tests/storage_errors.rs`.
+
+Not checked: macOS; a rollback that fails inside SQLite itself (injected instead).
+
