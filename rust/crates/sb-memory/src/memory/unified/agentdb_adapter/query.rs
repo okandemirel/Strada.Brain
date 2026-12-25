@@ -131,7 +131,7 @@ impl<M: AdaptedMemory> AgentDbAdapter<M> {
             }
         };
 
-        post_process(results, &PostOptions::from(&options.base))
+        post_process(results, &PostOptions::from(&options.base)).map(|(found, _)| found)
     }
 
     pub(super) async fn chat_results(
@@ -180,7 +180,7 @@ impl<M: AdaptedMemory> AgentDbAdapter<M> {
         ))
         .await?;
 
-        let filtered = post_process(
+        let (filtered, unknown) = post_process(
             results,
             &PostOptions {
                 base: None,
@@ -188,6 +188,10 @@ impl<M: AdaptedMemory> AgentDbAdapter<M> {
                 min_score: options.base.min_score,
             },
         )?;
+        // Reading the type of an `undefined` entry.
+        if unknown {
+            return Err(undefined_entry("type"));
+        }
         let mut kept = Vec::new();
         for result in filtered {
             if let Some(entry) = is_conversation_of(result.entry, &chat_id) {
@@ -229,10 +233,11 @@ impl<M: AdaptedMemory> AgentDbAdapter<M> {
     }
 }
 
+/// The second value says that a result handed on has no entry in the original (`undefined`).
 fn post_process(
     results: Vec<Hit>,
     options: &PostOptions<'_>,
-) -> Result<Vec<RetrievalResult>, AppError> {
+) -> Result<(Vec<RetrievalResult>, bool), AppError> {
     let mut normalized = Vec::new();
     for result in results {
         let entry = normalize_entry(&result.entry.borrow());
@@ -285,7 +290,9 @@ fn post_process(
     }
 
     let end = options.limit.unwrap_or(normalized.len() as f64);
-    Ok(slice_to(normalized, Some(end))
+    let kept = slice_to(normalized, Some(end));
+    let unknown = kept.iter().any(|item| item.entry.is_none());
+    let kept = kept
         .into_iter()
         .map(|item| RetrievalResult {
             // An entry of no known type: the original hands on `undefined`, the port the entry
@@ -297,7 +304,8 @@ fn post_process(
             match_reason: item.result.match_reason,
             matched_terms: item.result.matched_terms,
         })
-        .collect())
+        .collect();
+    Ok((kept, unknown))
 }
 
 fn matches_filters(item: &Normalized, options: &PostOptions<'_>) -> Result<bool, AppError> {

@@ -41,7 +41,13 @@ const realClear = globalThis.clearTimeout;
   if (timer && typeof timer.seq === "number") timers = timers.filter((t) => t !== timer);
   else realClear(timer);
 };
-const settle = () => new Promise((done) => realTimeout(done, 25));
+// Saves under way are waited for by their own promises: how long a disk takes is not recorded.
+let managers: any[] = [];
+const settle = async () => {
+  await new Promise((done) => setImmediate(done));
+  await Promise.all(managers.map((m) => m.flushChain));
+  await new Promise((done) => realTimeout(done, 5));
+};
 async function sleep(ms: number): Promise<void> {
   const end = clock + ms;
   for (;;) {
@@ -144,6 +150,7 @@ async function fileWorld(world: any): Promise<unknown> {
   timers = [];
   plant(dir, world.files);
   let memory = new FileMemoryManager(dir, world.max ?? undefined);
+  managers = [memory];
   for (const [op, ...args] of world.steps as any[]) {
     logged = [];
     let outcome: unknown[];
@@ -152,7 +159,7 @@ async function fileWorld(world: any): Promise<unknown> {
       switch (op) {
         case "init": unwrap(await memory.initialize()); break;
         case "shutdown": unwrap(await memory.shutdown()); break;
-        case "reopen": memory = new FileMemoryManager(dir, world.max ?? undefined); unwrap(await memory.initialize()); break;
+        case "reopen": managers.push((memory = new FileMemoryManager(dir, world.max ?? undefined))); unwrap(await memory.initialize()); break;
         case "store": unwrap(await memory.storeConversation(args[0] as any, args[1], structuredClone(args[2]) ?? undefined)); break;
         case "retrieve": value = unwrap(await memory.retrieve(structuredClone(args[0]))).map(hit); break;
         case "cache": unwrap(await memory.cacheAnalysis({ ...args[1], analyzedAt: new Date(clock + args[2]) }, args[0])); break;
@@ -208,7 +215,8 @@ function configOf(dir: string, c: any) {
   };
 }
 
-const brief = (r: any) => [r.entry.id, r.entry.type ?? null, r.entry.content, r.entry.chatId ?? null, r.entry.importance ?? null, r.entry.createdAt, r.score];
+// The adapter hands out `undefined` for a stored entry of no type it knows.
+const brief = (r: any) => r.entry === undefined ? ["<unknown>", r.score] : [r.entry.id, r.entry.type ?? null, r.entry.content, r.entry.chatId ?? null, r.entry.importance ?? null, r.entry.createdAt, r.score];
 
 function statsOf(stats: any) {
   for (const key of ["performance", "averageQueryTimeMs"]) if (key in stats) stats[key] = "<timings>";
@@ -513,6 +521,49 @@ async function main(): Promise<void> {
       return ["advance", pick([1000, 2 * DAY])];
     };
     await adapter(`${i}`, { provider: chance(0.7), steps: [["init"], ...Array.from({ length: 8 + int(30) }, step), ["stats"], ["health"], ["shutdown"]] });
+  }
+
+  // A stored entry of no type the adapter knows, asked for in every way that reads it.
+  const asked: unknown[][] = [
+    ["retrieve", { mode: "text", query: "cargo delta" }],
+    ["retrieve", { mode: "semantic", query: "cargo delta" }],
+    ["retrieve", { mode: "hybrid", query: "cargo delta" }],
+    ["retrieve", { mode: "text", query: "cargo delta", types: ["note"] }],
+    ["retrieve", { mode: "text", query: "cargo delta", tags: ["echo"] }],
+    ["retrieve", { mode: "text", query: "cargo delta", includeArchived: false }],
+    ["retrieve", { mode: "text", query: "cargo delta", scope: { chatId: "chat-a" } }],
+    ["retrieve", { mode: "text", query: "" }],
+    ["retrieve", { mode: "type", types: ["conversation"] }],
+    ["retrieve", { mode: "chat", chatId: "chat-a", query: "cargo" }],
+    ["from_chat", "chat-a", null],
+    ["from_chat", "chat-a", { query: "cargo" }],
+    ["stats"],
+  ];
+  for (const [i, type] of ["other", "constructor", ""].entries()) {
+    const unknown = { type, content: "cargo delta echo", tier: "working", importance: "low", importanceScore: 0.3, tags: ["echo"], archived: false, metadata: {}, chatId: "chat-a" };
+    await adapter(`unknown ${i}`, { provider: true, steps: [["init"], ["store", "chat-a", "cargo cargo delta", null], ["seed", unknown], ...asked, ["shutdown"]] });
+  }
+
+  // Directories the original and the port each wrote.
+  for (const writer of ["node", "port"]) {
+    // The times of the run that wrote them are replaced: they are on neither side's clock.
+    const read = (name: string) => readFileSync(new URL(`./dirs/${writer}/${name}`, import.meta.url), "utf-8")
+      .replace(/202\d-\d\d-\d\dT[\d:.]+Z/g, "2015-01-01T00:00:00.000Z")
+      .replace(/\b1[78]\d{11}\b/g, "1500000000000");
+    const own = { "memory.json": read("memory.json"), "analysis.json": read("analysis.json") };
+    await file(`directory of ${writer}`, {
+      max: null,
+      files: own,
+      steps: watched([["init"], ["retrieve", { mode: "text", query: "harbor lantern garnet", minScore: 0 }], ["cached", "/p/one", null], ["store", "chat-a", "kettle", null], ["shutdown"], ["files"]]),
+    });
+    for (const marker of ["migration-progress.json", "migration-complete.json"]) {
+      await migration(`directory of ${writer} with ${marker}`, {
+        provider: true,
+        tier: "all-persistent",
+        files: { ...own, [marker]: read(marker) },
+        steps: [["needed"], ["preview"], ["auto"], ["rows"], ["files"]],
+      });
+    }
   }
 
   for (let i = 0; i < 30; i++) {

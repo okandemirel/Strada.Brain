@@ -809,6 +809,23 @@ fn writes_no_owner_when_none_is_given() {
     });
 }
 
+/// `retrievePaginated slices processed retrieval results`: the results it slices.
+#[test]
+fn retrieval_keeps_the_processed_results_in_order() {
+    run(async {
+        let (_, adapter) = with_hits(vec![
+            hit("mem_1", "note", "one", 0.9),
+            hit("mem_2", "note", "two", 0.8),
+            hit("mem_3", "note", "three", 0.7),
+        ]);
+        let found = adapter.retrieve(text("note", Some(10.0))).await;
+        assert_eq!(
+            entry_ids(&found.unwrap().unwrap()),
+            ["mem_1", "mem_2", "mem_3"]
+        );
+    });
+}
+
 /// `agentdb-adapter.persist.test.ts`, MEM-21.
 #[test]
 fn the_store_wrappers_embed_redacted_text() {

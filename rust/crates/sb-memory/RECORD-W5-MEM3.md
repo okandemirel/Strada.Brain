@@ -83,7 +83,8 @@ adoption and awaits.
 Each needs a file or a caller the program does not make.
 
 - An entry whose `type` is none of the eight: the original's adapter turns it into `undefined`
-  and can hand that on in a result; the port hands on the entry as stored.
+  and can hand that on from `retrieve`; the port hands on the entry as stored. Where the original
+  reads a member of it, the port fails with the same `TypeError`.
 - `analysis.json` with members of `analysis` missing: the original hands out the object as read,
   the port's typed analysis has them empty.
 - `entries` of `memory.json` an object with a huge `length`: the migration's error says
@@ -97,22 +98,27 @@ Each needs a file or a caller the program does not make.
 
 ## Recording
 
-`rust/fixtures/sb-memory/W5-MEM3/record.ts`: 134 scripted worlds (file backend, adapter over the
+`rust/fixtures/sb-memory/W5-MEM3/record.ts`: 143 scripted worlds (file backend, adapter over the
 real memory, migration), in `cases.json`; the same count from `SB_SEED=7321` in `heldout.json`,
 recorded after the port. Each trace holds results, error texts, the unit's log lines, the
 migration's `storeEntry` calls, stored rows and file contents.
 
-Both directions of the file formats: the files a world lists are compared byte for byte with the
-original's, and later steps and worlds load files the original wrote. So what the port writes the
-original reads, and the reverse.
+Both directions of the file formats: `dirs/node` is a directory the original wrote (`dirs.ts`),
+`dirs/port` the same written by the port (`SB_WRITE_DIRS=1 cargo test -p sb-memory --test
+w5_mem3_replay writes_the_port_directory`): `memory.json`, `analysis.json` and both migration
+markers. Worlds in both case files start from each, so each side reads the other's files. Every
+world also compares the files it lists byte for byte with the original's.
 
 Fixed so that the two clocks cannot differ in text that is ranked or embedded: the fake embedder
 and the migrated analysis leave digits and times out of account (`record.ts` says where).
 
-`ported-tests.txt` lists every case of the four test files.
+`ported-tests.txt` lists every case of the four test files. One drop goes beyond the brief's
+candidates: `migration.test.ts` "should respect dry run mode", whose option nothing sets (W5-17b).
 
 ## Found while replaying
 
 - The preview of a `memory.json` that is an array said `canMigrate: false`; the original reads
   the array's own `entries` method, of length 0.
-- An `analysis.json` without `analysis` stored an empty entry; the original's store fails on it.
+- An `analysis.json` without `analysis` stored an empty entry; the original's store fails on it,
+  with or without an embedding provider.
+- Chat retrieval over a stored entry of no known type succeeded where the original fails.

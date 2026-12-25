@@ -771,6 +771,10 @@ fn brief<T>(found: &[RetrievalResult<T>], entry: impl Fn(&T) -> Vec<Value>) -> V
         .iter()
         .map(|r| {
             let mut out = entry(&r.entry);
+            // The original hands out `undefined` here, the port the entry as stored.
+            if out.is_empty() {
+                out.push(s("<unknown>"));
+            }
             out.push(n(r.score));
             arr(out)
         })
@@ -778,6 +782,19 @@ fn brief<T>(found: &[RetrievalResult<T>], entry: impl Fn(&T) -> Vec<Value>) -> V
 }
 
 fn brief_entry(e: &MemoryEntry) -> Vec<Value> {
+    const KNOWN: [&str; 8] = [
+        "conversation",
+        "analysis",
+        "note",
+        "insight",
+        "error",
+        "command",
+        "task",
+        "project",
+    ];
+    if !KNOWN.contains(&text(&kind_of(e)).as_str()) {
+        return Vec::new();
+    }
     vec![
         s(&e.base.id),
         kind_of(e),
@@ -1055,5 +1072,89 @@ fn replays_the_recorded_worlds() {
             let report = assert_replay(&fixtures.join(name), run_case);
             eprintln!("{name}: {report}");
         }
+    }
+}
+
+/// Writes `dirs/port`, what `dirs.ts` writes to `dirs/node` with the original:
+/// `SB_WRITE_DIRS=1 cargo test -p sb-memory --test w5_mem3_replay`.
+#[test]
+fn writes_the_port_directory() {
+    if std::env::var_os("SB_WRITE_DIRS").is_none() {
+        return;
+    }
+    logs();
+    sb_rt::run(async {
+        let temp = sb_replay::TempDir::new().unwrap();
+        let work = temp.join("work");
+        let memory = FileMemoryManager::new(&work, None);
+        memory.initialize().await.unwrap().unwrap();
+        let first = StoreConversationOptions {
+            user_id: Some("u-1".to_owned()),
+            tags: Some(vec!["delta".into()]),
+            importance: Some(MemoryImportance::High),
+            turn_number: Some(2.0),
+            ..StoreConversationOptions::default()
+        };
+        for (chat, said, options) in [
+            ("chat-a", "harbor lantern kettle", Some(first)),
+            ("chat-b", "garnet juniper cargo", None),
+        ] {
+            memory
+                .store_conversation(chat, &said.into(), options)
+                .await
+                .unwrap()
+                .unwrap();
+        }
+        let mut analysis = analysis_from_json(
+            &sb_js::json::parse(
+                r#"{"systems":[{"name":"Move","filePath":"Move.cs","namespace":"G","baseClass":"SystemBase","lineNumber":9}],"csFileCount":3,"analyzedFileCount":3}"#,
+            )
+            .unwrap(),
+        );
+        analysis.analyzed_at = 4_100_000_000_000.0;
+        memory
+            .cache_analysis(analysis, "/p/one", None)
+            .await
+            .unwrap()
+            .unwrap();
+        memory.shutdown().await.unwrap().unwrap();
+
+        let out = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/sb-memory/W5-MEM3/dirs/port");
+        std::fs::create_dir_all(&out).unwrap();
+        let failing = Rc::new(Failing(std::cell::Cell::new(true)));
+        let config = || MigrationConfig {
+            source_path: work.clone(),
+            target_memory: failing.clone(),
+            tier_assignment: TierAssignment::AllPersistent,
+            max_entries: None,
+        };
+        MemoryMigrator::new(config()).migrate().await;
+        for name in ["memory.json", "analysis.json", "migration-progress.json"] {
+            std::fs::copy(format!("{work}/{name}"), out.join(name)).unwrap();
+        }
+        failing.0.set(false);
+        MemoryMigrator::new(config()).migrate().await;
+        let marker = "migration-complete.json";
+        std::fs::copy(format!("{work}/{marker}"), out.join(marker)).unwrap();
+    })
+    .unwrap();
+}
+
+/// Refuses one entry while set.
+struct Failing(std::cell::Cell<bool>);
+
+impl MigrationTarget for Failing {
+    fn store_entry(
+        &self,
+        entry: NewUnifiedEntry,
+    ) -> LocalFuture<'static, Result<Result<(), AppError>, AppError>> {
+        let refused = self.0.get() && entry.entry.content.to_string_lossy().contains("garnet");
+        let outcome = if refused {
+            Err(AppError::new("down"))
+        } else {
+            Ok(())
+        };
+        Box::pin(std::future::ready(Ok(outcome)))
     }
 }

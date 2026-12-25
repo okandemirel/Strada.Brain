@@ -35,10 +35,11 @@ impl MigrationTarget for AgentDbMemory {
         &self,
         entry: NewUnifiedEntry,
     ) -> LocalFuture<'static, Result<Result<(), AppError>, AppError>> {
-        // An entry without content (an analysis file with no `analysis`) cannot be embedded.
+        // An entry without content (an analysis file with no `analysis`) cannot be embedded:
+        // the product's embedder refuses `undefined` and so does the fallback for it.
         if entry.entry.read_from.get("content") == Some(&Value::Undefined) {
             let error = crate::memory::js_values::type_error(
-                "Cannot read properties of undefined (reading 'toLowerCase')",
+                "Cannot read properties of undefined (reading 'length')",
             );
             return Box::pin(std::future::ready(Ok(Err(error))));
         }

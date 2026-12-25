@@ -77,7 +77,7 @@ returns most recent chat entries when no query option is provided	agentdb_adapte
 returns err() when retrieve throws	agentdb_adapter_test::returns_err_when_retrieve_throws
 storeError persists structured error metadata via storeEntry	left: storeError is left out (W5-03)
 resolveError marks persisted error entries as resolved	left: resolveError is left out (W5-03)
-retrievePaginated slices processed retrieval results	left: retrievePaginated is left out (W5-03)
+retrievePaginated slices processed retrieval results	agentdb_adapter_test::retrieval_keeps_the_processed_results_in_order	(re-pointed: retrievePaginated is left out, the results it slices)
 archives old entries and persists the archive flag	left: archiveOldEntries is left out (W5-03)
 archiveOldEntries commits in a single transaction and archives only matching entries	left: archiveOldEntries is left out (W5-03)
 deleteEntry delegates to agentdb.delete()	left: deleteEntry is left out (W5-03)
