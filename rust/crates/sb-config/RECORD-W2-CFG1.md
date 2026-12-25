@@ -78,3 +78,5 @@ The cache is one per thread (`ConfigCache`, behind `load_config` and its neighbo
   A3 cases.
 - No case's result is the system's own print. The tests make symbolic links and take the real
   path of their temp folder, so a linked `/tmp` does not change what they compare.
+
+- End: Fri Dec 25 04:09:35 UTC 2026
