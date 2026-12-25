@@ -18,6 +18,9 @@ stacker.workspace = true
 sb-codeintel = { path = "../sb-codeintel" }
 sb-contracts.workspace = true
 sb-js.workspace = true
+sb-learning = { path = "../sb-learning" }
+sb-proc = { path = "../sb-proc" }
+sb-records = { path = "../sb-records" }
 sb-log.workspace = true
 sb-memory = { path = "../sb-memory" }
 sb-retrieval = { path = "../sb-retrieval" }
