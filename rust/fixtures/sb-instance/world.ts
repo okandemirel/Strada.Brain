@@ -18,6 +18,9 @@ import {
 export const DEAD = 134217728;
 export type Step = [string, ...unknown[]];
 
+const word = (text: string) =>
+  new RegExp(`(?<![\\w-])${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "g");
+
 const logs: unknown[] = [];
 const logger = {
   info: (message: string, meta: unknown) => logs.push(["info", message, JSON.parse(JSON.stringify(meta))]),
@@ -68,9 +71,10 @@ export function world() {
     if (ownNs) out = out.replaceAll(ownNs, "$NS");
     return out
       .replaceAll(root, "$T")
-      .replaceAll(String(process.pid), "$PID")
-      .replaceAll(String(live.pid), "$LIVE")
-      .replaceAll(hostname(), "$HOST")
+      // Whole words only: a pid can have the digits of a year.
+      .replace(word(String(process.pid)), "$$PID")
+      .replace(word(String(live.pid)), "$$LIVE")
+      .replace(word(hostname()), "$$HOST")
       .replace(/[0-9a-f]{16}(?=\.(runtime|operator|update))/g, "$KEY")
       .replace(/\$PID\.[0-9a-f]{8}\.tmp/g, "$PID.$HEX.tmp");
   };

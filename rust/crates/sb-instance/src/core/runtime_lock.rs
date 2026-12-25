@@ -404,7 +404,8 @@ fn check_lock_writer(lock: &LockPayload) -> Option<UnidentifiedHolderReason> {
     if let Some(recorded) = &lock.process_boot_start
         && let Some(now) = boot_start_of(lock.pid)
     {
-        return (JsString::from(now.as_str()) != *recorded).then_some(Reason::StartedAtAnotherTime);
+        let same = now.encode_utf16().eq(recorded.units().iter().copied());
+        return (!same).then_some(Reason::StartedAtAnotherTime);
     }
     let Some(recorded) = lock.process_started_at_ms else {
         return Some(Reason::NoStartRecorded);

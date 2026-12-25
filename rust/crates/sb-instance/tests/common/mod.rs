@@ -174,11 +174,23 @@ impl World {
         if let Some(namespace) = self.namespace.get() {
             out = out.replace(namespace, "$NS");
         }
-        out = out
-            .replace(&self.root, "$T")
-            .replace(&std::process::id().to_string(), "$PID")
-            .replace(&self.live_pid(), "$LIVE")
-            .replace(&host_name(), "$HOST");
+        out = out.replace(&self.root, "$T");
+        // Whole words only: a pid can have the digits of a year.
+        let pid = std::process::id().to_string();
+        let host: String = host_name()
+            .chars()
+            .flat_map(|c| {
+                let escape = (!c.is_alphanumeric() && c != '-' && c != '_').then_some('\\');
+                escape.into_iter().chain([c])
+            })
+            .collect();
+        for (text, with) in [
+            (pid, "$$PID"),
+            (self.live_pid(), "$$LIVE"),
+            (host, "$$HOST"),
+        ] {
+            out = replace(out, &format!(r"(?<![\w-]){text}(?![\w-])"), with);
+        }
         out = replace(out, r"[0-9a-f]{16}(?=\.(runtime|operator|update))", "$$KEY");
         replace(out, r"\$PID\.[0-9a-f]{8}\.tmp", "$$PID.$$HEX.tmp")
     }
