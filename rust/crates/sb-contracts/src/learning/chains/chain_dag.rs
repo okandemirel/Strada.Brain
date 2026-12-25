@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use sb_js::{DepthGuard, JsString};
+use sb_js::{DepthGuard, ErrorKind, JsError, JsString};
 
 use crate::ContractError;
 use crate::goals::goal_validator::{DagValidationResult, validate_dag};
@@ -11,6 +11,21 @@ use crate::learning::chains::chain_types::ChainStepNode;
 
 /// The longest chain, listed deepest step first, that Node 26 computes before its stack ends.
 const DEPTH_LIMIT: usize = 2343;
+
+/// The most values Node 26 spreads into `Math.max` here; a few more or less with the stack
+/// already in use.
+const SPREAD_LIMIT: usize = 125_160;
+
+/// What `Math.max(...values)` throws for more values than the stack holds.
+fn check_spread(values: usize) -> Result<(), JsError> {
+    if values > SPREAD_LIMIT {
+        return Err(JsError {
+            kind: ErrorKind::RangeError,
+            message: "Maximum call stack size exceeded".to_owned(),
+        });
+    }
+    Ok(())
+}
 
 /// `ChainDAGValidationResult`.
 pub type ChainDagValidationResult = DagValidationResult;
@@ -53,6 +68,7 @@ pub fn compute_chain_waves(
     for step in steps {
         depth_of(&step.step_id, &by_id, &mut depth, &mut stack)?;
     }
+    check_spread(depth.len())?;
 
     let mut waves: Vec<Vec<ChainStepNode>> = Vec::new();
     if let Some(&max) = depth.values().max() {
@@ -78,9 +94,11 @@ fn depth_of<'a>(
     }
     stack.enter(|stack| {
         let mut d = 0;
-        for dep in by_id.get(id).map_or(&[][..], |s| s.depends_on.as_slice()) {
+        let deps = by_id.get(id).map_or(&[][..], |s| s.depends_on.as_slice());
+        for dep in deps {
             d = d.max(depth_of(dep, by_id, depth, stack)? + 1);
         }
+        check_spread(deps.len())?;
         depth.insert(id, d);
         Ok(d)
     })?
