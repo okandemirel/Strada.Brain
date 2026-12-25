@@ -111,3 +111,5 @@ On the branch with origin/feat/rust-port merged, Linux, Node 26.15.0 for `npm ci
 
 - Start: Fri Dec 25 08:25:13 UTC 2026
 - End: Fri Dec 25 10:02:25 UTC 2026
+- macOS: the original recorded there answers differently in one review case (`review.macos.json`): in a
+  folder link to its own parent macOS follows 32 links, Linux 40. `record-review.ts` records them.
