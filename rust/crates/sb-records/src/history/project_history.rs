@@ -162,7 +162,7 @@ fn trimmed(value: &JsString) -> JsString {
 }
 
 fn is_hex(text: &str, length: usize) -> bool {
-    text.as_bytes().len() == length && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    text.bytes().len() == length && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// True for a well-formed event id: `hist_<kind>_<6 to 12 base-36>_<8 hex>`.
@@ -178,7 +178,7 @@ pub fn is_project_history_event_id(value: &str) -> bool {
         return false;
     };
     PROJECT_HISTORY_KINDS.contains(&kind)
-        && (6..=12).contains(&stamp.as_bytes().len())
+        && (6..=12).contains(&stamp.bytes().len())
         && stamp
             .bytes()
             .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'z'))
@@ -265,7 +265,7 @@ fn normalize_commit_sha(value: &Value) -> Result<Option<JsString>, ProjectHistor
         return Ok(None);
     }
     let sha = value.to_utf8().filter(|s| {
-        (7..=64).contains(&s.as_bytes().len()) && s.bytes().all(|b| b.is_ascii_hexdigit())
+        (7..=64).contains(&s.bytes().len()) && s.bytes().all(|b| b.is_ascii_hexdigit())
     });
     match sha {
         Some(sha) => Ok(Some(sha.to_ascii_lowercase().into())),
@@ -416,7 +416,7 @@ impl ProjectHistoryStore {
             _ => return Err(refused("payload must be an object")),
         };
         let payload_json = json::stringify(&Value::Object(payload.clone()))?;
-        if payload_json.as_bytes().len() > MAX_PAYLOAD_BYTES {
+        if payload_json.bytes().len() > MAX_PAYLOAD_BYTES {
             return Err(refused(format!(
                 "payload is too large (max {MAX_PAYLOAD_BYTES} bytes)"
             )));
