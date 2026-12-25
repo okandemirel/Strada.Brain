@@ -12,8 +12,9 @@ use super::credentials::{OriginCredentials, origin_of, spread};
 use super::error::{BrowserError, CrossOriginRedirectError, SameOriginRedirectError, thrown};
 use super::fetch_body::normalize_url;
 use super::js_value::{or_else, truthy};
-use super::session::{SessionState, check_resolved_target, get_or_create_session, url_text,
-    with_session_lock};
+use super::session::{
+    SessionState, check_resolved_target, get_or_create_session, url_text, with_session_lock,
+};
 use super::tool::{Inner, done, failed, meta, redirected};
 
 /// How many times a navigation restarts at the final URL of a same-origin redirect.
@@ -72,13 +73,7 @@ pub(super) async fn handle_navigate(
     }
 
     start(goto_under_policy(
-        inner,
-        session,
-        session_id,
-        url,
-        timeout,
-        false,
-        true,
+        inner, session, session_id, url, timeout, false, true,
     ))
     .await
 }
@@ -125,10 +120,9 @@ async fn goto_under_policy(
         .await;
         let error = match attempt {
             Ok((url, title)) => {
-                let mut units: Vec<u16> =
-                    format!("Successfully navigated to: {url}\nPage title: ")
-                        .encode_utf16()
-                        .collect();
+                let mut units: Vec<u16> = format!("Successfully navigated to: {url}\nPage title: ")
+                    .encode_utf16()
+                    .collect();
                 units.extend_from_slice(title.units());
                 let metadata = [
                     ("url", Value::String(url.into())),

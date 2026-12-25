@@ -120,7 +120,7 @@ impl Drop for Spool {
 pub(crate) struct DeliverableBody {
     pub body: Option<Rc<[u8]>>,
     pub path: Option<String>,
-    pub spool: Option<Spool>,
+    pub _spool: Option<Spool>,
 }
 
 /// `os.tmpdir()`.
@@ -221,7 +221,7 @@ pub(crate) async fn read_for_delivery(
             DeliverableBody {
                 body: None,
                 path: Some(file_path),
-                spool: Some(directory),
+                _spool: Some(directory),
             }
         }
         None => DeliverableBody {

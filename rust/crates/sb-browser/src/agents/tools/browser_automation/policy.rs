@@ -80,6 +80,8 @@ const REPLAYABLE_SUBRESOURCE_METHODS: [&str; 2] = ["GET", "HEAD"];
 
 pub type OnForbidden = Rc<dyn Fn(String, String) -> Reply<()>>;
 pub type OnBlocked = Rc<dyn Fn(&str, &str)>;
+pub type OnUrl = Rc<dyn Fn(&str)>;
+type ExtraHeaders = Rc<dyn Fn(&str) -> Option<Object>>;
 
 pub struct NetworkPolicyOptions {
     /// What `undici` is to the original.
@@ -103,7 +105,7 @@ pub struct NetworkPolicyOptions {
     /// A response kept by a previous `on_same_origin_redirect` for exactly this URL.
     #[allow(clippy::type_complexity)]
     pub take_vetted_document: Option<Rc<dyn Fn(&str) -> Option<VettedDocument>>>,
-    pub on_blocked_web_socket: Option<Rc<dyn Fn(&str)>>,
+    pub on_blocked_web_socket: Option<OnUrl>,
     /// Bound on one document fetch (all hops).
     pub document_timeout_ms: Option<f64>,
 }
@@ -160,7 +162,7 @@ fn set_header(record: &mut Object, name: &str, value: &str) {
     }
 }
 
-fn header<'a>(record: &'a Object, name: &str) -> Option<String> {
+fn header(record: &Object, name: &str) -> Option<String> {
     match record.get(name)? {
         Value::String(value) => Some(value.to_string_lossy()),
         _ => None,
@@ -174,8 +176,7 @@ fn response_headers(response: &FetchResponse) -> Headers {
             .entries()
             .into_iter()
             .filter(|(name, _)| {
-                !DOCUMENT_RESPONSE_HEADERS_DROPPED
-                    .contains(&sb_js::to_lower_case(name).as_str())
+                !DOCUMENT_RESPONSE_HEADERS_DROPPED.contains(&sb_js::to_lower_case(name).as_str())
             })
             .fold(Vec::new(), |mut record: Headers, (name, value)| {
                 // A record holds one value of a name.
@@ -192,7 +193,7 @@ fn response_headers(response: &FetchResponse) -> Headers {
 fn hop_headers(
     context: Rc<dyn PolicyContext>,
     cookie_context: CookieRequestContext,
-    extra: Rc<dyn Fn(&str) -> Option<Object>>,
+    extra: ExtraHeaders,
 ) -> HopHeaders {
     Rc::new(move |hop_url: &str, hop: Hop| {
         let context = context.clone();
@@ -289,11 +290,9 @@ async fn fulfill_credentialed_subresource(
         }
     }
     let fetch_site = header(&wire_headers, "sec-fetch-site");
-    let Some(scoped) = credential_headers_for_request(
-        Some(&credentials),
-        &requested_url,
-        fetch_site.as_deref(),
-    ) else {
+    let Some(scoped) =
+        credential_headers_for_request(Some(&credentials), &requested_url, fetch_site.as_deref())
+    else {
         return Ok(false);
     };
     let cookie_context = CookieRequestContext {
@@ -388,7 +387,8 @@ async fn fulfill_credentialed_subresource(
         };
         let fulfilled = route.fulfill(fulfillment).await;
         // The spool is removed once fulfil has read it.
-        std::future::ready(drop(delivery)).await;
+        drop(delivery);
+        std::future::ready(()).await;
         fulfilled?;
         Ok(true)
     }
@@ -444,12 +444,9 @@ async fn fulfill_document_under_policy(
     };
     // The credentials are added per HOP, so that a request to any other origin never holds them.
     let credentials = options.credentials();
-    let scoped = credential_headers_for_request(
-        credentials.as_ref(),
-        &requested_url,
-        fetch_site.as_deref(),
-    );
-    let for_hop: Rc<dyn Fn(&str) -> Option<Object>> = Rc::new(move |hop_url| {
+    let scoped =
+        credential_headers_for_request(credentials.as_ref(), &requested_url, fetch_site.as_deref());
+    let for_hop: ExtraHeaders = Rc::new(move |hop_url| {
         let scoped = scoped.as_ref()?;
         (origin_of(hop_url) == credentials.as_ref()?.origin).then(|| scoped.clone())
     });
@@ -548,8 +545,7 @@ async fn handle_route(
                 set_header(&mut wire, &sb_js::to_lower_case(&name), &value);
             }
             let site = header(&wire, "sec-fetch-site");
-            if credential_headers_for_request(Some(&credentials), &url, site.as_deref()).is_some()
-            {
+            if credential_headers_for_request(Some(&credentials), &url, site.as_deref()).is_some() {
                 match start(fulfill_credentialed_subresource(
                     context.clone(),
                     route.clone(),

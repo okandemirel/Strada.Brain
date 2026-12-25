@@ -34,11 +34,23 @@ pub enum BrowserError {
     #[error(transparent)]
     Forbidden(#[from] ForbiddenTargetError),
     #[error(transparent)]
-    CrossOrigin(#[from] CrossOriginRedirectError),
+    CrossOrigin(Box<CrossOriginRedirectError>),
     #[error(transparent)]
-    SameOrigin(#[from] SameOriginRedirectError),
+    SameOrigin(Box<SameOriginRedirectError>),
     #[error("{}", .0.message)]
     Thrown(AppError),
+}
+
+impl From<CrossOriginRedirectError> for BrowserError {
+    fn from(error: CrossOriginRedirectError) -> Self {
+        BrowserError::CrossOrigin(Box::new(error))
+    }
+}
+
+impl From<SameOriginRedirectError> for BrowserError {
+    fn from(error: SameOriginRedirectError) -> Self {
+        BrowserError::SameOrigin(Box::new(error))
+    }
 }
 
 impl From<AppError> for BrowserError {

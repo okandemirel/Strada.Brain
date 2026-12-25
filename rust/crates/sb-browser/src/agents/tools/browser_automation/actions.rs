@@ -147,7 +147,7 @@ pub(super) async fn handle_scroll(inner: Rc<Inner>, input: Rc<Object>, id: Strin
     let direction = or_else(&field(&input, "direction"), Value::String("down".into()));
     let amount = or_else(&field(&input, "amount"), Value::Number(500.0));
 
-    let is = |name: &str| matches!(&direction, Value::String(s) if *s == JsString::from(name));
+    let is = |name: &str| matches!(&direction, Value::String(s) if s == name);
     // `-amount` is a number; `amount` itself is passed on as it came.
     let delta = |back: &str, forth: &str| -> Result<Value, BrowserError> {
         Ok(if is(back) {
@@ -231,9 +231,8 @@ pub(super) async fn handle_screenshot(
 
 /// Defense-in-depth script validation; NOT a security boundary.
 fn validate_script(script: &str) -> Result<Option<String>, BrowserError> {
-    let regex = |source: &str, flags: &str| {
-        Regex::new(source, flags).map_err(|e| thrown(e.to_string()))
-    };
+    let regex =
+        |source: &str, flags: &str| Regex::new(source, flags).map_err(|e| thrown(e.to_string()));
     let strip = |text: String, source: &str, flags: &str, with: &str| {
         regex(source, flags)?
             .replace(&text, with)
@@ -335,11 +334,10 @@ pub(super) async fn handle_evaluate(inner: Rc<Inner>, input: Rc<Object>, id: Str
     };
     let mut arg = Object::new();
     arg.insert("source", Value::String(code.as_str().into()));
-    arg.insert(
-        "asExpression",
-        Value::Bool(looks_like_expression(&code)?),
-    );
-    let evaluation = session.page.evaluate(Script::UserScript, Value::Object(arg));
+    arg.insert("asExpression", Value::Bool(looks_like_expression(&code)?));
+    let evaluation = session
+        .page
+        .evaluate(Script::UserScript, Value::Object(arg));
     let won = race(vec![evaluation, timed_out]).await.value;
     timer.clear();
     let result = match won {
@@ -566,10 +564,7 @@ async fn download_via_browser(
 
         // The site names the file: only its last component, never a path.
         let suggested = download.suggested_filename();
-        let named = suggested
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or_default();
+        let named = suggested.rsplit(['/', '\\']).next().unwrap_or_default();
         let filename = if !named.is_empty() && named != "." && named != ".." {
             named.to_owned()
         } else {
@@ -600,9 +595,13 @@ async fn download_via_browser(
 
         let body = download.create_read_stream().await?;
         make_directory(&path::dirname(&final_path)).await?;
-        let handle = start(open_file_inside_root(root.clone(), final_path.clone(), false))
-            .await
-            .map_err(|e| thrown(e.to_string()))?;
+        let handle = start(open_file_inside_root(
+            root.clone(),
+            final_path.clone(),
+            false,
+        ))
+        .await
+        .map_err(|e| thrown(e.to_string()))?;
         start(pipeline(handle, async move || Ok(body.read().await?))).await?;
 
         let size = std::future::ready(size_of(&final_path)).await?;

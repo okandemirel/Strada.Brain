@@ -147,7 +147,10 @@ pub(super) async fn with_session_lock<T: Clone + 'static>(
     lock.settle(());
     // Clean up if no subsequent lock replaced this one.
     let mut locks = inner.session_locks.borrow_mut();
-    if locks.get(&session_id).is_some_and(|(held, _)| *held == ticket) {
+    if locks
+        .get(&session_id)
+        .is_some_and(|(held, _)| *held == ticket)
+    {
         locks.remove(&session_id);
     }
     outcome
@@ -167,8 +170,15 @@ pub(super) async fn get_or_create_session(
     let headless = std::env::var_os("BROWSER_HEADLESS").is_none_or(|v| v != "false");
     let mut browser = None;
     let mut context = None;
-    let outcome = create_session(&inner, &session_id, viewport, headless, &mut browser, &mut context)
-        .await;
+    let outcome = create_session(
+        &inner,
+        &session_id,
+        viewport,
+        headless,
+        &mut browser,
+        &mut context,
+    )
+    .await;
     if outcome.is_err() {
         if let Some(context) = context {
             let _ = context.close().await;
@@ -240,11 +250,13 @@ async fn create_session(
         .sessions
         .borrow_mut()
         .insert(session_id.to_owned(), session.clone());
-    inner.logger.info(
-        "Created new browser session",
-        Some(meta([("sessionId", session_id.into())])),
-    )
-    .map_err(|e| AppError::new(e.to_string()))?;
+    inner
+        .logger
+        .info(
+            "Created new browser session",
+            Some(meta([("sessionId", session_id.into())])),
+        )
+        .map_err(|e| AppError::new(e.to_string()))?;
     Ok(session)
 }
 
@@ -308,8 +320,7 @@ fn policy_options(
         });
     }));
     let slot = vetted.clone();
-    options.take_vetted_document =
-        Some(Rc::new(move |url| take_vetted_document(&slot, url, None)));
+    options.take_vetted_document = Some(Rc::new(move |url| take_vetted_document(&slot, url, None)));
     let refused = warn("Browser WebSocket refused by network policy");
     options.on_blocked_web_socket = Some(Rc::new(move |url| refused(url, None)));
     options.on_forbidden_redirect = Some(close_on(
@@ -356,12 +367,18 @@ async fn close_session_unsafe(inner: Rc<Inner>, session_id: String) -> Result<()
         let error = error_value(error.name, error.message, None, None, None);
         let _ = inner.logger.error(
             "Error closing browser session",
-            Some(meta([("sessionId", session_id.as_str().into()), ("error", error)])),
+            Some(meta([
+                ("sessionId", session_id.as_str().into()),
+                ("error", error),
+            ])),
         );
     }
 
     inner.sessions.borrow_mut().remove(&session_id);
-    inner.session_manager.borrow_mut().release_session(&session_id);
+    inner
+        .session_manager
+        .borrow_mut()
+        .release_session(&session_id);
     inner.rate_limiter.borrow().reset_session(&session_id);
     Ok(())
 }
@@ -375,7 +392,11 @@ pub(super) fn start_cleanup_interval(inner: &Rc<Inner>) -> sb_rt::TimerHandle {
             let now = date_now();
             let ids: Vec<String> = inner.sessions.borrow().keys().cloned().collect();
             for session_id in ids {
-                let last_used = inner.sessions.borrow().get(&session_id).map(|s| s.last_used.get());
+                let last_used = inner
+                    .sessions
+                    .borrow()
+                    .get(&session_id)
+                    .map(|s| s.last_used.get());
                 if last_used.is_some_and(|at| now - at > SESSION_IDLE_TIMEOUT_MS) {
                     let _ = inner.logger.info(
                         "Closing inactive browser session",

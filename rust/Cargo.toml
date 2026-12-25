@@ -21,7 +21,6 @@ sb-config = { path = "crates/sb-config" }
 sb-door = { path = "crates/sb-door" }
 sb-security = { path = "crates/sb-security" }
 sb-net = { path = "crates/sb-net" }
-sb-browser = { path = "crates/sb-browser" }
 
 flate2 = "1"
 getrandom = "0.3"
