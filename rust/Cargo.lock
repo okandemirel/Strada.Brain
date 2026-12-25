@@ -1872,6 +1872,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-speech"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-net",
+ "sb-proc",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-spike"
 version = "0.1.0"
 dependencies = [
