@@ -124,7 +124,8 @@ const WORDS = ["compile", "error", "CS0246", "namespace", "missing", "Unity", "Ä
 const words = (n = 3): string => Array.from({ length: 1 + int(n) }, () => pick(WORDS)).join(" ");
 const TYPES = ["error_fix", "tool_usage", "correction", "verification", "optimization", "tool_chain", "error_pattern", "workflow_pattern", "user_teaching", "seed"];
 const STATUSES = ["proposed", "active", "deprecated", "evolved", "permanent", "quarantined"];
-const SECRET = "sk-" + "ant-api03-" + "A".repeat(40);
+// A generic shape that the sanitizer redacts: no line here may look like a provider's key.
+const SECRET = "api_key=" + "Q7".repeat(16);
 
 const stats = () => ({
   timesSuggested: int(9),
