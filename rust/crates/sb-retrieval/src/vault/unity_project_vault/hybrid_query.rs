@@ -51,6 +51,8 @@ pub(crate) async fn query(
     let lang_filter_len = q.lang_filter.as_ref().map_or(0, Vec::len);
     let path_glob = q.path_glob.as_ref().filter(|g| !g.is_empty());
     let fetch_k = candidate_fetch_k(top_k, lang_filter_len, path_glob.is_some());
+    #[cfg(feature = "test-hooks")]
+    core.fts_limits.borrow_mut().push(fetch_k);
     let fts: Vec<Ranked> = core
         .store
         .search_fts(&escape_fts_query(&q.text)?, fetch_k)

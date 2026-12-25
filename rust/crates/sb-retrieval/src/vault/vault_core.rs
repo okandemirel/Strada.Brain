@@ -68,6 +68,9 @@ pub(crate) struct VaultCore {
     pub init_in_flight: RefCell<Option<Task<Result<(), AppError>>>>,
     /// Set by `dispose()`: an index pass stops at its next file.
     pub disposed: Cell<bool>,
+    /// The limit of each `searchFts` of a query, as a spy on the store would see it.
+    #[cfg(feature = "test-hooks")]
+    pub fts_limits: RefCell<Vec<f64>>,
 }
 
 pub(crate) struct CoreParts {
@@ -103,6 +106,8 @@ impl VaultCore {
             canvas_lock: AsyncLock::new(),
             init_in_flight: RefCell::new(None),
             disposed: Cell::new(false),
+            #[cfg(feature = "test-hooks")]
+            fts_limits: RefCell::default(),
         })
     }
 

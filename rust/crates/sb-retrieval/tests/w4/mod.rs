@@ -12,6 +12,8 @@ use sb_net::net::{Body, BodyStream, Fetch, Headers, RequestInit, Response, Throw
 use sb_rt::Task;
 use sb_security::security::browser_security::FetchBody;
 
+pub mod vaults;
+
 pub fn object<const N: usize>(properties: [(&str, Value); N]) -> Value {
     let mut out = Object::new();
     for (key, value) in properties {

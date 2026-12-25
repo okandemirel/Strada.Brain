@@ -72,7 +72,13 @@ pub(crate) struct Inner {
     pub watcher: RefCell<Option<Watching>>,
     pub initialized: Cell<bool>,
     last_embed_warn_at_ms: Cell<f64>,
+    #[cfg(feature = "test-hooks")]
+    before_reindex: RefCell<Option<BeforeReindex>>,
 }
+
+/// Run at the start of every `reindexFile`, as a spy on the method would be.
+#[cfg(feature = "test-hooks")]
+pub type BeforeReindex = Rc<dyn Fn(&str) -> sb_rt::Task<()>>;
 
 /// `UnityProjectVault`. Clones are one vault.
 #[derive(Clone)]
@@ -104,7 +110,19 @@ impl UnityProjectVault {
             watcher: RefCell::new(None),
             initialized: Cell::new(false),
             last_embed_warn_at_ms: Cell::new(0.0),
+            #[cfg(feature = "test-hooks")]
+            before_reindex: RefCell::default(),
         })))
+    }
+
+    #[cfg(feature = "test-hooks")]
+    pub fn fts_limits(&self) -> Vec<f64> {
+        self.0.core.fts_limits.borrow().clone()
+    }
+
+    #[cfg(feature = "test-hooks")]
+    pub fn before_reindex_file(&self, hook: BeforeReindex) {
+        *self.0.before_reindex.borrow_mut() = Some(hook);
     }
 
     pub(crate) fn has_watcher(&self) -> bool {
@@ -113,6 +131,13 @@ impl UnityProjectVault {
 
     /// `reindexFile`: says whether anything changed.
     pub async fn reindex_file(self, rel_path: String) -> Result<bool, AppError> {
+        #[cfg(feature = "test-hooks")]
+        {
+            let hook = self.0.before_reindex.borrow().clone();
+            if let Some(hook) = hook {
+                hook(&rel_path).await;
+            }
+        }
         let held = self.clone();
         let run = self.0.core.write_lock.run(move || async move {
             if held.0.variant == Variant::SelfVault {
