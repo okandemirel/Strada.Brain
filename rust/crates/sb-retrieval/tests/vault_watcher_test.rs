@@ -401,12 +401,19 @@ fn a_touched_file_that_became_unreadable_changes_and_goes() {
     run(async {
         let watched = Watched::new(None, |root| fs::write(root.join("a.md"), "a").unwrap()).await;
         mode(&watched.root.join("a.md"), 0o000);
-        assert_eq!(
-            watched.settled().await,
-            ["change a.md", "ready", "unlink a.md"]
-        );
+        let denied = watched.settled().await;
         mode(&watched.root.join("a.md"), 0o644);
-        assert_eq!(watched.settled().await, ["add a.md"]);
+        let allowed = watched.settled().await;
+        // macOS: the file's own watch reports the change and the folder is not read again, so
+        // the file stays tracked. The original sometimes adds `unlink a.md` to the first set,
+        // when a late notice of the folder arrives.
+        if cfg!(target_os = "macos") {
+            assert_eq!(denied, ["change a.md", "ready"]);
+            assert_eq!(allowed, ["change a.md"]);
+        } else {
+            assert_eq!(denied, ["change a.md", "ready", "unlink a.md"]);
+            assert_eq!(allowed, ["add a.md"]);
+        }
     });
 }
 
@@ -476,5 +483,93 @@ fn polling_does_not_wait_for_a_root_that_went_with_its_files() {
         fs::create_dir(watched.root.path()).unwrap();
         watched.write("b.md", "b");
         assert!(watched.settled().await.is_empty());
+    });
+}
+
+// -- macOS --------------------------------------------------------------------------------------
+
+/// The tree of the macOS cases, watched and past its first events.
+#[cfg(target_os = "macos")]
+async fn settled_tree(poll: Option<f64>) -> Watched {
+    let watched = Watched::new(poll, |root| {
+        fs::write(root.join("a.md"), "a").unwrap();
+        fs::create_dir(root.join("dir")).unwrap();
+        fs::write(root.join("dir/b.md"), "b").unwrap();
+    })
+    .await;
+    watched.settled().await;
+    watched
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_write_right_after_ready_is_reported() {
+    run(async {
+        for poll in [None, Some(POLL_MS)] {
+            for _ in 0..10 {
+                let watched = Watched::new(poll, |_| {}).await;
+                watched.write("n.md", "n");
+                assert_eq!(watched.settled().await, ["add n.md", "ready"]);
+            }
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_replaced_file_and_a_folder_filled_at_once() {
+    run(async {
+        for poll in [None, Some(POLL_MS)] {
+            let watched = settled_tree(poll).await;
+            watched.write("a.tmp", "new");
+            fs::rename(watched.root.join("a.tmp"), watched.root.join("a.md")).unwrap();
+            assert_eq!(watched.settled().await, ["change a.md"]);
+            // The new file under the old name is the one followed.
+            watched.write("a.md", "written again");
+            assert_eq!(watched.settled().await, ["change a.md"]);
+
+            fs::create_dir_all(watched.root.join("d/e")).unwrap();
+            watched.write("d/1.md", "1");
+            watched.write("d/e/2.md", "2");
+            assert_eq!(watched.settled().await, ["add d/1.md", "add d/e/2.md"]);
+            watched.write("d/e/2.md", "longer");
+            assert_eq!(watched.settled().await, ["change d/e/2.md"]);
+            fs::remove_dir_all(watched.root.join("d")).unwrap();
+            assert_eq!(
+                watched.settled().await,
+                ["unlink d/1.md", "unlink d/e/2.md"]
+            );
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_name_whose_case_changes_and_a_deleted_root() {
+    run(async {
+        for poll in [None, Some(POLL_MS)] {
+            let watched = settled_tree(poll).await;
+            fs::rename(watched.root.join("a.md"), watched.root.join("A.md")).unwrap();
+            // The old name still leads to the file, so its own watch reports a change too.
+            let renamed = watched.settled().await;
+            if poll.is_none() {
+                assert_eq!(renamed, ["add A.md", "change a.md", "unlink a.md"]);
+            } else {
+                assert_eq!(renamed, ["add A.md", "unlink a.md"]);
+            }
+            watched.write("A.md", "longer");
+            assert_eq!(watched.settled().await, ["change A.md"]);
+            fs::rename(watched.root.join("dir"), watched.root.join("Dir")).unwrap();
+            assert_eq!(watched.settled().await, ["add Dir/b.md", "unlink dir/b.md"]);
+            watched.write("Dir/b.md", "longer");
+            assert_eq!(watched.settled().await, ["change Dir/b.md"]);
+
+            fs::remove_dir_all(watched.root.path()).unwrap();
+            assert_eq!(watched.settled().await, ["unlink A.md", "unlink Dir/b.md"]);
+            // A root that comes back is not watched again.
+            fs::create_dir(watched.root.path()).unwrap();
+            watched.write("c.md", "c");
+            assert!(watched.settled().await.is_empty());
+        }
     });
 }
