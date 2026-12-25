@@ -25,6 +25,7 @@ getrandom = "0.3"
 hashlink = "0.12"
 icu_collator = "2.2"
 icu_normalizer = "2.2"
+icu_properties = "2.2"
 idna = "1"
 libc = "0.2"
 # Pinned to the SQLite that better-sqlite3 12.10.1 bundles (3.53.2): 3.55.0 keeps -0.0 as a

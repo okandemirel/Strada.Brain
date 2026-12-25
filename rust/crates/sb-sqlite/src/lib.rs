@@ -19,6 +19,6 @@ pub use maintenance::{
 pub use observe::on_statement;
 pub use open::{open_backup_destination, open_database, open_existing_database};
 pub use pragmas::{SqliteProfile, configure_sqlite_pragmas, validate_and_repair_sqlite};
-pub use query::{all, check, exec, get, pragma, run};
+pub use query::{Param, all, check, exec, get, pragma, run, run_bound};
 pub use rusqlite::Connection;
 pub use thread::{Conns, Db, Handle};

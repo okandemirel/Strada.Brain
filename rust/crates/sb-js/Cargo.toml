@@ -11,6 +11,7 @@ publish.workspace = true
 hashlink.workspace = true
 icu_collator.workspace = true
 icu_normalizer.workspace = true
+icu_properties.workspace = true
 idna.workspace = true
 ryu-js.workspace = true
 serde.workspace = true

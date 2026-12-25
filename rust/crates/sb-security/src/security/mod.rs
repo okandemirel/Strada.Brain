@@ -1,8 +1,11 @@
 pub mod access_policy;
 pub mod auth;
+pub mod browser_security;
 pub mod dm_policy;
 pub mod framework_package_path;
+pub mod host_validation;
 pub mod open_no_follow;
+pub mod origin_validation;
 pub mod path_guard;
 pub mod prompt_injection;
 pub mod rate_limiter;

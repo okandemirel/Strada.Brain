@@ -1,0 +1,215 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/channels/web/instance-access.test.ts
+names the first identity owner and every other issued identity a guest	w2_sec2_instance_access::names_the_first_identity_owner_and_every_other_issued_identity_a_guest
+names nobody owner on an instance that has recorded no owner	w2_sec2_instance_access::names_nobody_owner_on_an_instance_that_has_recorded_no_owner
+covers setup writes and instance control	w2_sec2_instance_access::covers_setup_writes_and_instance_control
+lets the owner %s and refuses a guest by name	w2_sec2_instance_access::lets_the_owner_act_and_refuses_a_guest_by_name
+refuses an unattributed %s once the instance is shared	w2_sec2_instance_access::refuses_an_unattributed_action_once_the_instance_is_shared
+refuses an unattributed %s once an owner is recorded, shared or not	w2_sec2_instance_access::refuses_an_unattributed_action_once_an_owner_is_recorded_shared_or_not
+still grants an unattributed %s where no owner was ever recorded	w2_sec2_instance_access::still_grants_an_unattributed_action_where_no_owner_was_ever_recorded
+covers boards, chat, confirmations, attachments, canvases and task control	w2_sec2_instance_access::covers_boards_chat_confirmations_attachments_canvases_and_task_control
+lets an identity act on its own %s	w2_sec2_instance_access::lets_an_identity_act_on_its_own
+refuses a guest another identity's %s	w2_sec2_instance_access::refuses_a_guest_another_identitys
+gives the OWNER no power to read a guest's %s	w2_sec2_instance_access::gives_the_owner_no_power_to_read_a_guests
+still carries traffic that belongs to no identity here	w2_sec2_instance_access::still_carries_traffic_that_belongs_to_no_identity_here
+matches on chatId when that is the scope the surface knows	w2_sec2_instance_access::matches_on_chat_id_when_that_is_the_scope_the_surface_knows
+refuses an anonymous request for an owned %s once an owner is recorded	w2_sec2_instance_access::refuses_an_anonymous_request_for_an_owned_resource_once_an_owner_is_recorded
+still serves an anonymous request where no owner was ever recorded — %s	w2_sec2_instance_access::still_serves_an_anonymous_request_where_no_owner_was_ever_recorded
+returns a coded, identity-naming reason for every surface × actor × resource	w2_sec2_instance_access::returns_a_coded_identity_naming_reason_for_every_surface_actor_and_resource
+publishes the model as a table with a row per surface	w2_sec2_instance_access::publishes_the_model_as_a_table_with_a_row_per_surface
+classifies setup/settings writes as owner-only setup writes	w2_sec2_instance_access::classifies_setup_settings_writes_as_owner_only_setup_writes
+classifies daemon lifecycle and autonomous mode as instance control	w2_sec2_instance_access::classifies_daemon_lifecycle_and_autonomous_mode_as_instance_control
+classifies what `strada daemon` changes from a shell as instance control (COR-13)	w2_sec2_instance_access::classifies_what_strada_daemon_changes_from_a_shell_as_instance_control
+leaves per-identity surfaces unclassified so they stay open to guests	w2_sec2_instance_access::leaves_per_identity_surfaces_unclassified_so_they_stay_open_to_guests
+marks only monitor frames as shared-by-all when nothing owns them	w2_sec2_instance_access::marks_only_monitor_frames_as_shared_by_all_when_nothing_owns_them
+refuses an attachment no identity is recorded for on a shared instance	w2_sec2_instance_access::refuses_an_attachment_no_identity_is_recorded_for_on_a_shared_instance
+still serves it on a single-identity instance	w2_sec2_instance_access::still_serves_it_on_a_single_identity_instance
+still broadcasts an unattributed monitor frame on a shared instance	w2_sec2_instance_access::still_broadcasts_an_unattributed_monitor_frame_on_a_shared_instance
+classifies daemon control, provider switch and autonomous mode as instance control	w2_sec2_instance_access::classifies_daemon_control_provider_switch_and_autonomous_mode_as_instance_control
+classifies configuration writes as setup writes	w2_sec2_instance_access::classifies_configuration_writes_as_setup_writes
+leaves reads, and the caller's own traffic, open	w2_sec2_instance_access::leaves_reads_and_the_callers_own_traffic_open
+classifies a campaign waiver, in either language, as instance control and its reads as open	w2_sec2_instance_access::classifies_a_campaign_waiver_in_either_language_as_instance_control_and_its_reads_as_open
+sends a command that NAMES a task to the task-ownership check instead	w2_sec2_instance_access::sends_a_command_that_names_a_task_to_the_task_ownership_check_instead
+classifies every command the product has — a new one cannot slip through unclassified	w2_sec2_instance_access::classifies_every_command_the_product_has
+classifies what the detector actually parses out of a typed line	left: detectCommand (tasks/command-detector.ts) is not ported, so what it parses is not asserted; the classification of its hand-built result is in w2_sec2_instance_access::classifies_what_the_detector_actually_parses_out_of_a_typed_line
+names the daemon's other control routes	w2_sec2_instance_access::names_the_daemons_other_control_routes
+names skill installation a setup write	w2_sec2_instance_access::names_skill_installation_a_setup_write
+leaves a caller's own traffic alone	w2_sec2_instance_access::leaves_a_callers_own_traffic_alone
+sends /goal cancel <task> to the task-ownership check, at the right argument	w2_sec2_instance_access::sends_goal_cancel_task_to_the_task_ownership_check_at_the_right_argument
+sends /status <task> and /detail <task> to the same check	w2_sec2_instance_access::sends_status_task_and_detail_task_to_the_same_check
+classifies every alias of a power identically	w2_sec2_instance_access::classifies_every_alias_of_a_power_identically
+# src/channels/web/instance-authorization.test.ts
+reports `none` for an instance that has issued no web identity	w2_sec2_instance_authorization::reports_none_for_an_instance_that_has_issued_no_web_identity
+reports `store` and lets the model decide once identities exist	w2_sec2_instance_authorization::reports_store_and_lets_the_model_decide_once_identities_exist
+reports `unavailable` — not `none` — when the existing database cannot be opened	w2_sec2_instance_authorization::reports_unavailable_not_none_when_the_existing_database_cannot_be_opened
+does not cache the failure: the very next request is judged again	w2_sec2_instance_authorization::does_not_cache_the_failure_the_very_next_request_is_judged_again
+reports `unavailable` when the identity directory cannot be traversed	w2_sec2_instance_authorization::reports_unavailable_when_the_identity_directory_cannot_be_traversed
+closes the identity database it opened when that store is let go	w2_sec2_instance_authorization::closes_the_identity_database_it_opened_when_that_store_is_let_go
+reports `unavailable` when a store that WAS readable stops being readable	w2_sec2_instance_authorization::reports_unavailable_when_a_store_that_was_readable_stops_being_readable
+is the verified profile, and nothing a caller claims	w2_sec2_instance_authorization::is_the_verified_profile_and_nothing_a_caller_claims
+refuses to name a viewer when the identity state cannot be read	w2_sec2_instance_authorization::refuses_to_name_a_viewer_when_the_identity_state_cannot_be_read
+# src/channels/web/web-identity-store.test.ts
+verifies issued tokens for the same profile	w2_sec2_web_identity_store::verifies_issued_tokens_for_the_same_profile
+persists identities across store restarts	w2_sec2_web_identity_store::persists_identities_across_store_restarts
+releases the file when the database cannot be opened	w2_sec2_web_identity_store::releases_the_file_when_the_database_cannot_be_opened
+adopts the FIRST established identity as owner instead of leaving the seat empty	w2_sec2_web_identity_store::adopts_the_first_established_identity_as_owner
+does not let the next newly issued identity claim the upgraded instance	w2_sec2_web_identity_store::does_not_let_the_next_newly_issued_identity_claim_the_upgraded_instance
+still leaves a never-used instance to its first identity	w2_sec2_web_identity_store::still_leaves_a_never_used_instance_to_its_first_identity
+the old advice — delete the owner row and restart — no longer recovers anything	w2_sec2_web_identity_store::the_old_advice_to_delete_the_owner_row_no_longer_recovers_anything
+reassignOwner hands the instance to the replacement identity, and a restart keeps it	w2_sec2_web_identity_store::reassign_owner_hands_the_instance_to_the_replacement_identity_and_a_restart_keeps_it
+refuses to hand the instance to an identity it never issued	w2_sec2_web_identity_store::refuses_to_hand_the_instance_to_an_identity_it_never_issued
+the SQL the runbook prints has the same effect as the method	w2_sec2_web_identity_store::the_sql_the_runbook_prints_has_the_same_effect_as_the_method
+the SQL the runbook prints REFUSES an id this instance never issued	w2_sec2_web_identity_store::the_sql_the_runbook_prints_refuses_an_id_this_instance_never_issued
+the runbook tells the operator to check that the handover applied	w2_sec2_web_identity_store::the_runbook_tells_the_operator_to_check_that_the_handover_applied
+the runbook tells the operator NOT to delete the owner row	w2_sec2_web_identity_store::the_runbook_tells_the_operator_not_to_delete_the_owner_row
+prunes an abandoned guest at boot, keeping it issued but unusable	w2_sec2_web_identity_store::prunes_an_abandoned_guest_at_boot_keeping_it_issued_but_unusable
+never prunes the owner or an identity that predates activity tracking	w2_sec2_web_identity_store::never_prunes_the_owner_or_an_identity_that_predates_activity_tracking
+# src/security/browser-security.test.ts
+refuses %s (%s)	w2_sec2_browser_security::refuses_each_forbidden_address
+allows public %s	w2_sec2_browser_security::allows_each_public_address
+refuses strings that are not IP literals (they must go through resolution)	w2_sec2_browser_security::refuses_strings_that_are_not_ip_literals
+normalises every IPv4 spelling to a dotted quad	w2_sec2_browser_security::normalises_every_ipv4_spelling_to_a_dotted_quad
+knows which statuses are redirects	w2_sec2_browser_security::knows_which_statuses_are_redirects
+public hostname -> public address passes and returns the vetted addresses	w2_sec2_browser_security::public_hostname_to_public_address_passes_and_returns_the_vetted_addresses
+public-looking hostname that resolves to a private address is refused	w2_sec2_browser_security::public_looking_hostname_that_resolves_to_a_private_address_is_refused
+hostname resolving to %s (%s) is refused	w2_sec2_browser_security::hostname_resolving_to_a_forbidden_address_is_refused
+refuses when ANY of several resolved addresses is forbidden	w2_sec2_browser_security::refuses_when_any_of_several_resolved_addresses_is_forbidden
+DNS rebinding: first lookup public passes, second lookup private is refused on the re-check	w2_sec2_browser_security::dns_rebinding_the_second_private_lookup_is_refused_on_the_re_check
+refuses when the hostname cannot be resolved (fail closed)	w2_sec2_browser_security::refuses_when_the_hostname_cannot_be_resolved
+refuses when the resolver returns no addresses	w2_sec2_browser_security::refuses_when_the_resolver_returns_no_addresses
+IP literal %s is refused without consulting DNS	w2_sec2_browser_security::ip_literal_is_refused_without_consulting_dns
+public IP literals pass without consulting DNS	w2_sec2_browser_security::public_ip_literals_pass_without_consulting_dns
+refuses localhost and *.localhost without consulting DNS	w2_sec2_browser_security::refuses_localhost_and_subdomains_of_localhost_without_consulting_dns
+rejects non-http(s) schemes and malformed URLs	w2_sec2_browser_security::rejects_non_http_schemes_and_malformed_urls
+accepts a URL object and carries url/address on the error	w2_sec2_browser_security::accepts_a_url_object_and_carries_url_and_address_on_the_error
+vets and pins every hop, cancels redirect bodies, reports the final URL	w2_sec2_browser_security::vets_and_pins_every_hop_cancels_redirect_bodies_and_reports_the_final_url
+refuses a hop into the network before fetching it and disposes the agents	w2_sec2_browser_security::refuses_a_hop_into_the_network_before_fetching_it_and_disposes_the_agents
+lets the caller refuse a hop through onHop (block patterns) and bounds the chain	w2_sec2_browser_security::lets_the_caller_refuse_a_hop_through_on_hop_and_bounds_the_chain
+303 (and 301/302 on POST) turn into a body-less GET on the next hop	w2_sec2_browser_security::a_303_and_a_301_or_302_on_post_turn_into_a_body_less_get_on_the_next_hop
+#14 dispose falls back to destroy() when close() would wait on an unread body	w2_sec2_browser_security::dispose_falls_back_to_destroy_when_close_would_wait_on_an_unread_body
+#16 strips Authorization, Proxy-Authorization and Cookie on the cross-origin hop and keeps them on the same-origin hop	w2_sec2_browser_security::strips_credentials_on_the_cross_origin_hop_and_keeps_them_on_the_same_origin_hop
+#16 a port or scheme change is an origin change	w2_sec2_browser_security::a_port_or_scheme_change_is_an_origin_change
+#14 hopHeaders are asked per hop, merged over the carried headers, and never carried to the next hop	w2_sec2_browser_security::hop_headers_are_asked_per_hop_merged_over_the_carried_headers_and_never_carried_on
+#15 onSetCookie receives every Set-Cookie of every hop separately, with the hop's URL, before the next hop	w2_sec2_browser_security::on_set_cookie_receives_every_set_cookie_of_every_hop_before_the_next_hop
+discardBody tolerates a missing, already-consumed or throwing body	w2_sec2_browser_security::discard_body_tolerates_a_missing_already_consumed_or_throwing_body
+blocks %s	w2_sec2_browser_security::blocks_each_literal_of_the_shared_classifier
+does not block an IPv4-mapped public address literal	w2_sec2_browser_security::does_not_block_an_ipv4_mapped_public_address_literal
+should have reasonable defaults	w2_sec2_browser_security::should_have_reasonable_defaults
+should have blocked URL patterns	w2_sec2_browser_security::should_have_blocked_url_patterns
+should allow valid HTTPS URLs	w2_sec2_browser_security::should_allow_valid_https_urls
+should allow valid HTTP URLs	w2_sec2_browser_security::should_allow_valid_http_urls
+should block localhost	w2_sec2_browser_security::should_block_localhost
+should block 127.0.0.1	w2_sec2_browser_security::should_block_127_0_0_1
+should block 0.0.0.0	w2_sec2_browser_security::should_block_0_0_0_0
+should block ::1	w2_sec2_browser_security::should_block_ipv6_loopback
+should block 192.168.x.x	w2_sec2_browser_security::should_block_192_168
+should block 10.x.x.x	w2_sec2_browser_security::should_block_10
+should block 172.16-31.x.x	w2_sec2_browser_security::should_block_172_16_to_31
+should block 172.20.x.x	w2_sec2_browser_security::should_block_172_20
+should block common DNS rebinding domains	w2_sec2_browser_security::should_block_common_dns_rebinding_domains
+should not reject external URLs that merely mention localhost in the query string	w2_sec2_browser_security::should_not_reject_external_urls_that_merely_mention_localhost_in_the_query_string
+should block file:// protocol	w2_sec2_browser_security::should_block_file_protocol
+should block data:// protocol	w2_sec2_browser_security::should_block_data_protocol
+should block javascript:// protocol	w2_sec2_browser_security::should_block_javascript_protocol
+should block admin paths	w2_sec2_browser_security::should_block_admin_paths
+should block wp-admin paths	w2_sec2_browser_security::should_block_wp_admin_paths
+should block .git paths	w2_sec2_browser_security::should_block_git_paths
+should block .env files	w2_sec2_browser_security::should_block_env_files
+should reject invalid URLs	w2_sec2_browser_security::should_reject_invalid_urls
+should allow localhost when configured	w2_sec2_browser_security::should_allow_localhost_when_configured
+should allow file:// when configured	w2_sec2_browser_security::should_allow_file_when_configured
+should respect allowed patterns	w2_sec2_browser_security::should_respect_allowed_patterns
+should reject URLs not matching allowed patterns	w2_sec2_browser_security::should_reject_urls_not_matching_allowed_patterns
+should block patterns take precedence over allowed	w2_sec2_browser_security::should_block_patterns_take_precedence_over_allowed
+should block .localhost subdomains	w2_sec2_browser_security::should_block_localhost_subdomains
+should block .local suffix	w2_sec2_browser_security::should_block_local_suffix
+should block link-local IP 169.254.x.x	w2_sec2_browser_security::should_block_link_local_ip
+should block 172.31.x.x (upper bound of 172.16-31 range)	w2_sec2_browser_security::should_block_172_31
+should allow 172.32.x.x (outside private range)	w2_sec2_browser_security::should_allow_172_32
+should NOT block legitimate domains starting with fc/fd (L10)	w2_sec2_browser_security::should_not_block_legitimate_domains_starting_with_fc_or_fd
+should still block IPv6 unique-local / link-local literals (L10 guard)	w2_sec2_browser_security::should_still_block_ipv6_unique_local_and_link_local_literals
+should block DNS rebinding via sslip.io	w2_sec2_browser_security::should_block_dns_rebinding_via_sslip_io
+should block DNS rebinding via xip.io	w2_sec2_browser_security::should_block_dns_rebinding_via_xip_io
+should block DNS rebinding via localtest.me	w2_sec2_browser_security::should_block_dns_rebinding_via_localtest_me
+should block DNS rebinding via localhost.direct	w2_sec2_browser_security::should_block_dns_rebinding_via_localhost_direct
+should block ftp:// protocol	w2_sec2_browser_security::should_block_ftp_protocol
+should block unknown protocols	w2_sec2_browser_security::should_block_unknown_protocols
+should block /phpmyadmin paths	w2_sec2_browser_security::should_block_phpmyadmin_paths
+should block /server-status paths	w2_sec2_browser_security::should_block_server_status_paths
+should block .ssh paths	w2_sec2_browser_security::should_block_ssh_paths
+should block /etc/ paths	w2_sec2_browser_security::should_block_etc_paths
+should block /proc/ paths	w2_sec2_browser_security::should_block_proc_paths
+should block /sys/ paths	w2_sec2_browser_security::should_block_sys_paths
+should allow data:// when blockDataProtocol is false	w2_sec2_browser_security::should_allow_data_when_block_data_protocol_is_false
+should allow javascript:// when blockJavascriptProtocol is false but still reject non-http	w2_sec2_browser_security::should_allow_javascript_when_not_blocked_but_still_reject_non_http
+should handle URLs with encoded characters	w2_sec2_browser_security::should_handle_urls_with_encoded_characters
+should handle URLs with query parameters	w2_sec2_browser_security::should_handle_urls_with_query_parameters
+should handle URLs with fragments	w2_sec2_browser_security::should_handle_urls_with_fragments
+should handle URLs with authentication in URL (userinfo)	w2_sec2_browser_security::should_handle_urls_with_authentication_in_url
+should handle empty blocked and allowed patterns	w2_sec2_browser_security::should_handle_empty_blocked_and_allowed_patterns
+should gracefully handle invalid regex in blocked patterns	w2_sec2_browser_security::should_gracefully_handle_invalid_regex_in_blocked_patterns
+should gracefully handle invalid regex in allowed patterns	w2_sec2_browser_security::should_gracefully_handle_invalid_regex_in_allowed_patterns
+should allow operations under limit	w2_sec2_browser_security::should_allow_operations_under_limit
+should track operation counts	w2_sec2_browser_security::should_track_operation_counts
+should block operations over limit	w2_sec2_browser_security::should_block_operations_over_limit
+should track sessions independently	w2_sec2_browser_security::should_track_sessions_independently
+should reset session	w2_sec2_browser_security::should_reset_session
+should allow acquiring session under limit	w2_sec2_browser_security::should_allow_acquiring_session_under_limit
+should track active sessions	w2_sec2_browser_security::should_track_active_sessions
+should block acquiring session over limit	w2_sec2_browser_security::should_block_acquiring_session_over_limit
+should allow re-acquiring same session	w2_sec2_browser_security::should_allow_re_acquiring_same_session
+should release sessions	w2_sec2_browser_security::should_release_sessions
+should allow new session after release	w2_sec2_browser_security::should_allow_new_session_after_release
+# src/security/host-validation.test.ts
+serves %s without any configuration	w2_sec2_host_validation::serves_without_any_configuration
+serves a request without a Host header (a non-browser client)	w2_sec2_host_validation::serves_a_request_without_a_host_header
+refuses %j when nothing names it	w2_sec2_host_validation::refuses_when_nothing_names_it
+serves an operator-configured bare hostname on any port	w2_sec2_host_validation::serves_an_operator_configured_bare_hostname_on_any_port
+serves a configured host:port on exactly that port	w2_sec2_host_validation::serves_a_configured_host_port_on_exactly_that_port
+serves the hostname of a configured trusted origin (WEB_TRUSTED_ORIGINS)	w2_sec2_host_validation::serves_the_hostname_of_a_configured_trusted_origin
+accepts a complete origin in allowedHosts as its hostname	w2_sec2_host_validation::accepts_a_complete_origin_in_allowed_hosts_as_its_hostname
+is empty when HTTP_ALLOWED_HOSTS is unset	w2_sec2_host_validation::is_empty_when_http_allowed_hosts_is_unset
+splits, trims and drops malformed entries instead of widening	w2_sec2_host_validation::splits_trims_and_drops_malformed_entries_instead_of_widening
+serves a BIND_HOST hostname — the operator named this machine by it	w2_sec2_host_validation::serves_a_bind_host_hostname
+# src/security/origin-validation.test.ts
+should accept undefined origin	w2_sec2_origin_validation::should_accept_undefined_origin
+should accept undefined origin with custom allowed list	w2_sec2_origin_validation::should_accept_undefined_origin_with_custom_allowed_list
+should reject empty string origin	w2_sec2_origin_validation::should_reject_empty_string_origin
+should reject 'null' string origin	w2_sec2_origin_validation::should_reject_null_string_origin
+should accept every loopback spelling on its own port	w2_sec2_origin_validation::should_accept_every_loopback_spelling_on_its_own_port
+should accept a port-less origin when the scheme's default port IS the server's	w2_sec2_origin_validation::should_accept_a_port_less_origin_when_the_default_port_is_the_servers
+should accept ws:// and wss:// on the server's own port	w2_sec2_origin_validation::should_accept_ws_and_wss_on_the_servers_own_port
+effectiveOriginPort fills in the scheme's default port	w2_sec2_origin_validation::effective_origin_port_fills_in_the_schemes_default_port
+should reject a loopback origin on a different port	w2_sec2_origin_validation::should_reject_a_loopback_origin_on_a_different_port
+should reject a port-less loopback origin when the default port is not the server's	w2_sec2_origin_validation::should_reject_a_port_less_loopback_origin_when_the_default_port_is_not_the_servers
+should reject a loopback WebSocket origin on a different port	w2_sec2_origin_validation::should_reject_a_loopback_websocket_origin_on_a_different_port
+should reject a scheme's default port that merely looks adjacent	w2_sec2_origin_validation::should_reject_a_schemes_default_port_that_merely_looks_adjacent
+should accept a loopback origin on an explicitly trusted extra port	w2_sec2_origin_validation::should_accept_a_loopback_origin_on_an_explicitly_trusted_extra_port
+should still reject a loopback origin on a port nobody named	w2_sec2_origin_validation::should_still_reject_a_loopback_origin_on_a_port_nobody_named
+should not treat an empty extraPorts list as a wildcard	w2_sec2_origin_validation::should_not_treat_an_empty_extra_ports_list_as_a_wildcard
+should reject external HTTPS origin	w2_sec2_origin_validation::should_reject_external_https_origin
+should reject external HTTP origin	w2_sec2_origin_validation::should_reject_external_http_origin
+should reject an external origin even on the server's own port	w2_sec2_origin_validation::should_reject_an_external_origin_even_on_the_servers_own_port
+should reject external origin with path	w2_sec2_origin_validation::should_reject_external_origin_with_path
+should reject IP address that is not loopback	w2_sec2_origin_validation::should_reject_ip_address_that_is_not_loopback
+should reject 0.0.0.0	w2_sec2_origin_validation::should_reject_0_0_0_0
+should reject private network IPs	w2_sec2_origin_validation::should_reject_private_network_ips
+should reject non-URL strings	w2_sec2_origin_validation::should_reject_non_url_strings
+should reject origin with only protocol	w2_sec2_origin_validation::should_reject_origin_with_only_protocol
+should reject origin with spaces	w2_sec2_origin_validation::should_reject_origin_with_spaces
+should reject random garbage	w2_sec2_origin_validation::should_reject_random_garbage
+should accept hostname in allowed list	w2_sec2_origin_validation::should_accept_hostname_in_allowed_list
+should accept host:port in allowed list	w2_sec2_origin_validation::should_accept_host_port_in_allowed_list
+a bare hostname in the list trusts that host on ANY port (the operator said so)	w2_sec2_origin_validation::a_bare_hostname_in_the_list_trusts_that_host_on_any_port
+a host:port entry does NOT trust the same host on another port	w2_sec2_origin_validation::a_host_port_entry_does_not_trust_the_same_host_on_another_port
+should reject origin not in custom allowed list	w2_sec2_origin_validation::should_reject_origin_not_in_custom_allowed_list
+a custom list does not open other loopback ports	w2_sec2_origin_validation::a_custom_list_does_not_open_other_loopback_ports
+the server's own origin stays trusted alongside a custom list	w2_sec2_origin_validation::the_servers_own_origin_stays_trusted_alongside_a_custom_list
+should handle multiple allowed hostnames	w2_sec2_origin_validation::should_handle_multiple_allowed_hostnames
+should handle empty allowed list (falls back to the self-origin rule)	w2_sec2_origin_validation::should_handle_empty_allowed_list
+accepts the configured dev-proxy origin and the bound port	w2_sec2_origin_validation::accepts_the_configured_dev_proxy_origin_and_the_bound_port
+treats an implicit default port as the port the browser sends	w2_sec2_origin_validation::treats_an_implicit_default_port_as_the_port_the_browser_sends
+matches the COMPLETE origin: scheme, host and port all count	w2_sec2_origin_validation::matches_the_complete_origin
+does not turn an unrelated loopback port into a trusted one	w2_sec2_origin_validation::does_not_turn_an_unrelated_loopback_port_into_a_trusted_one
+ignores a malformed entry instead of widening the rule	w2_sec2_origin_validation::ignores_a_malformed_entry_instead_of_widening_the_rule
+normalizeOrigin states the one comparable form, or nothing	w2_sec2_origin_validation::normalize_origin_states_the_one_comparable_form_or_nothing
