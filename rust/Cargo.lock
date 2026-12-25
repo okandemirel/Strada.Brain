@@ -1750,6 +1750,7 @@ dependencies = [
  "sb-security",
  "sb-values",
  "sb-workspace",
+ "sha2",
  "stacker",
  "thiserror",
 ]

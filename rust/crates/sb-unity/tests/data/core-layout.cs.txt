@@ -1,0 +1,107 @@
+
+using System;
+using System.Collections.Generic;
+using Strada.Core.Editor.ModuleGenerator.Models;
+
+namespace Strada.Core.Editor.ModuleGenerator.Config
+{
+    public enum ComponentType
+    {
+        None = 0,
+        ModuleConfig = 1,
+        AssemblyDefinition = 2,
+        ServiceInterface = 3,
+        Service = 4,
+        Controller = 5,
+        // 6 is reserved: Commands. Removed in layout schema 2; never reuse the value.
+        Model = 7,
+        View = 8,
+        EcsSystem = 9,
+        EcsComponent = 10,
+        EntityMediator = 11,
+        ConfigData = 12,
+        ValueObject = 13,
+        Events = 14,
+        Signals = 15,
+        RuntimeTests = 16,
+        EditorTests = 17,
+        EditorScripts = 18
+    }
+
+    [Serializable]
+    public class FolderEntry
+    {
+        public string Path;
+        public bool IsMandatory;
+        public bool IsOptional;
+        public ComponentType RequiredComponent = ComponentType.None;
+
+        public FolderEntry Clone() => new FolderEntry
+        {
+            Path = Path, IsMandatory = IsMandatory, IsOptional = IsOptional, RequiredComponent = RequiredComponent
+        };
+    }
+
+    public static class ModuleLayout
+    {
+        public const int SchemaVersion = 2;
+        public const int ReservedCommandsValue = 6;
+
+        public static List<FolderEntry> DefaultEntries() => new List<FolderEntry>
+        {
+            new FolderEntry { Path = "Scripts", IsMandatory = true },
+            new FolderEntry { Path = "Scripts/Interfaces", RequiredComponent = ComponentType.ServiceInterface },
+            new FolderEntry { Path = "Scripts/Services", RequiredComponent = ComponentType.Service },
+            new FolderEntry { Path = "Scripts/Controllers", RequiredComponent = ComponentType.Controller },
+            new FolderEntry { Path = "Scripts/Models", RequiredComponent = ComponentType.Model },
+            new FolderEntry { Path = "Scripts/Views", RequiredComponent = ComponentType.View },
+            new FolderEntry { Path = "Scripts/Systems", RequiredComponent = ComponentType.EcsSystem },
+            new FolderEntry { Path = "Scripts/Components", RequiredComponent = ComponentType.EcsComponent },
+            // Events and signals are both messages; they share a folder.
+            new FolderEntry { Path = "Scripts/Events", RequiredComponent = ComponentType.Events },
+            new FolderEntry { Path = "Scripts/Data/UnityObjects", RequiredComponent = ComponentType.ConfigData },
+            new FolderEntry { Path = "Scripts/Data/ValueObjects", RequiredComponent = ComponentType.ValueObject },
+            new FolderEntry { Path = "Scripts/Editor", RequiredComponent = ComponentType.EditorScripts },
+
+            new FolderEntry { Path = "Tests/Runtime", RequiredComponent = ComponentType.RuntimeTests },
+            new FolderEntry { Path = "Tests/Editor", RequiredComponent = ComponentType.EditorTests },
+
+            new FolderEntry { Path = "Art/Models", IsOptional = true },
+            new FolderEntry { Path = "Art/Textures", IsOptional = true },
+            new FolderEntry { Path = "Art/Materials", IsOptional = true },
+            new FolderEntry { Path = "Art/Prefabs", IsOptional = true },
+            new FolderEntry { Path = "Prefabs", IsOptional = true },
+            new FolderEntry { Path = "Resources", IsOptional = true },
+            new FolderEntry { Path = "Scriptables", IsOptional = true },
+            new FolderEntry { Path = "Settings", IsOptional = true },
+            new FolderEntry { Path = "Sprites", IsOptional = true },
+            new FolderEntry { Path = "Audio", IsOptional = true },
+            new FolderEntry { Path = "Scenes", IsOptional = true },
+        };
+
+        public static ComponentType FolderOwner(ComponentType type)
+        {
+            switch (type)
+            {
+                case ComponentType.Signals: return ComponentType.Events;
+                case ComponentType.EntityMediator: return ComponentType.View;
+                case ComponentType.ModuleConfig:
+                case ComponentType.AssemblyDefinition:
+                    return ComponentType.None;
+                default: return type;
+            }
+        }
+
+        public static bool IsSelected(ComponentSelection c, ComponentType type)
+        {
+            switch (type)
+            {
+                case ComponentType.ModuleConfig: return c.ModuleConfig;
+                case ComponentType.Service: return c.Service;
+                case ComponentType.Events: return c.Events;
+                case ComponentType.Signals: return c.Signals;
+                default: return false;
+            }
+        }
+    }
+}

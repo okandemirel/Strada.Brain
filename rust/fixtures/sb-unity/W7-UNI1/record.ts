@@ -105,6 +105,8 @@ function tree(root: string): unknown[] {
 function mask<T>(value: T, root: string): T {
   let text = JSON.stringify(value === undefined ? null : value);
   for (const spelled of [realpathSync(root), root]) text = text.replaceAll(spelled, "$T");
+  // The analyzer stamps its report with the wall clock.
+  text = text.replace(/Analyzed: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, "Analyzed: $$NOW");
   return JSON.parse(text) as T;
 }
 
@@ -121,6 +123,13 @@ type Kind = keyof typeof TOOLS;
 async function tool(label: string, kind: Kind, world: Step[], input: unknown, readOnly = false, fail: string | null = null) {
   const root = build(world);
   const calls: unknown[] = [];
+  const memory = {
+    cacheAnalysis: async (analysis: { csFileCount: number }, path: string, options?: unknown) => {
+      calls.push(["cache", path, analysis.csFileCount, options ?? null]);
+      if (fail === "cache-down") throw new Error("memory is down");
+      return { kind: "ok" } as never;
+    },
+  };
   const unregister = registerCheckoutCodeIndex(root, {
     indexFile: async (path: string, content: string) => {
       calls.push(["index", path, sha(content)]);
@@ -133,12 +142,15 @@ async function tool(label: string, kind: Kind, world: Step[], input: unknown, re
   const name = next(label);
   let outcome: { ok: unknown } | { err: unknown };
   try {
-    const result = await TOOLS[kind]().execute(JSON.parse(JSON.stringify(input)) as never, { projectPath: root, workingDirectory: root, readOnly } as never);
+    const made = kind === "analyze" && fail?.startsWith("cache") ? new AnalyzeProjectTool(memory as never) : TOOLS[kind]();
+    const result = await made.execute(JSON.parse(JSON.stringify(input)) as never, { projectPath: root, workingDirectory: root, readOnly } as never);
     outcome = { ok: result };
   } catch (error) {
     outcome = { err: { name: (error as Error).name, message: (error as Error).message } };
   }
   unregister();
+  // A rejected `Promise.all` leaves the other folders still being made: let them land.
+  await new Promise((done) => setTimeout(done, 20));
   const seenBy = { calls, logs: takeLog(), tree: tree(root) };
   record.case(name, "tool", { kind, world, input: input as never, readOnly, fail }, () => mask({ ...outcome, ...seenBy }, root));
   rmSync(root, { recursive: true, force: true });
@@ -284,6 +296,25 @@ for (let i = 0; i < (heldOut ? 250 : 150); i++) {
   await tool("mediator", "mediator", BASE_WORLD, mediatorInput(), chance(0.02));
   await tool("system", "system", BASE_WORLD, systemInput(), chance(0.02));
 }
+
+// analysis
+const SOURCES: Step[] = [
+  { file: "Assets/Modules/AModule/Scripts/AModuleConfig.cs", text: "using Strada.Core.Modules;\nnamespace Game.A { public class AModuleConfig : ModuleConfig { protected override void Configure(IModuleBuilder builder) { builder.RegisterService<IAService, AService>(); } } }" },
+  { file: "Assets/Modules/AModule/Scripts/AService.cs", text: "namespace Game.A { public interface IAService {} public class AService : Service, IAService {} }" },
+  { file: "Assets/Modules/AModule/Scripts/Health.cs", text: "namespace Game.A { public struct Health : IComponent { public float Value; } }" },
+  { file: "Assets/Modules/AModule/Scripts/HealthSystem.cs", text: "namespace Game.A { [StradaSystem] public class HealthSystem : SystemBase { protected override void OnUpdate(float dt) { ForEach<Health>((int e, ref Health h) => {}); } } }" },
+  { file: "Assets/Modules/AModule/Scripts/HudMediator.cs", text: "namespace Game.A { public class HudMediator : EntityMediator<HudView> {} public class HudController : Controller {} }" },
+  { file: "Assets/Modules/AModule/Scripts/Events.cs", text: "namespace Game.A { public struct Died : IEvent {} class B { void C() { EventBus.Publish(new Died()); EventBus.Subscribe<Died>(x => {}); } } }" },
+  { file: "Assets/Modules/AModule/Scripts/Broken.cs", text: "class {{{ \ud83c\udfa8" },
+  { file: "Library/Skipped.cs", text: "class Skipped {}" },
+];
+if (!heldOut) {
+  for (const fail of [null, "cache", "cache-down"]) {
+    await tool(`analysis of nothing ${fail}`, "analyze", [], {}, false, fail);
+    await tool(`analysis ${fail}`, "analyze", SOURCES, {}, false, fail);
+  }
+}
+for (let i = 0; i < (heldOut ? 40 : 15); i++) await tool("analysis", "analyze", SOURCES.filter(() => chance(0.6)), {}, chance(0.2), pick([null, "cache"]));
 
 // modules
 if (!heldOut) {
