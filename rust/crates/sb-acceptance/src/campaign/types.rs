@@ -1,1 +1,89 @@
-//! `campaign/types.ts`.
+//! `campaign/types.ts`, the types this unit's files name. Types only; the unit that ports the
+//! file uses these declarations.
+
+/// The campaign's view of a unity_playthrough verdict (see playthrough-verdict.ts).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlaythroughEvidence {
+    /// A verdict for THIS sprint exists and was readable.
+    pub found: bool,
+    /// The file exists but predates the sprint.
+    pub stale: Option<bool>,
+    pub unreadable: Option<bool>,
+    /// sha256 of the exact bytes this reading parsed.
+    pub bytes_sha256: Option<String>,
+    /// What the batch plan changed about the allowance this run was given.
+    pub allowance_note: Option<String>,
+    pub ok: Option<bool>,
+    pub reasons: Option<Vec<String>>,
+    pub scene: Option<String>,
+    pub session: Option<f64>,
+    /// PlaythroughOutcome name the driver reported: Won, Lost, Ended (None while unfinished).
+    pub outcome: Option<String>,
+    /// IsSessionActive read after boot, before StartSession.
+    pub auto_started: Option<bool>,
+    pub actions: Option<f64>,
+    /// Why the test could not drive at all.
+    pub missing: Option<String>,
+    pub frames: Option<PlaythroughFrames>,
+    /// ISessionCatalog.SessionCount when the game registers one.
+    pub session_count: Option<f64>,
+    /// Every session the run played.
+    pub sessions: Option<Vec<PlaythroughSession>>,
+    /// What was on screen at the end of play.
+    pub runtime: Option<RuntimeSceneDump>,
+    /// Boot time and frame timing of the play-through.
+    pub perf: Option<PlaythroughPerf>,
+    pub measured_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlaythroughFrames {
+    pub count: f64,
+    pub flat: f64,
+    pub max_motion_share: f64,
+}
+
+/// One played session. Absent stays absent: a record that omits a field is not a zero.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlaythroughSession {
+    pub index: Option<f64>,
+    /// Required by the type; the readers of a record also accept one without it.
+    pub outcome: Option<String>,
+    pub actions: Option<f64>,
+    pub seconds: Option<f64>,
+    pub reached_outcome: Option<bool>,
+    /// Whether this session IS the content the run asked for.
+    pub identity_verified: Option<bool>,
+    pub requested_index: Option<f64>,
+    /// WHERE the identity came from.
+    pub identity_source: Option<String>,
+    /// The index the game itself reported as active.
+    pub observed_index: Option<f64>,
+    /// What the RUNNER saw of the loaded content.
+    pub content_fingerprint: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RuntimeSceneDump {
+    pub renderers: f64,
+    pub world_renderers: f64,
+    pub sprite_renderers: f64,
+    pub mesh_renderers: f64,
+    pub canvases: f64,
+    pub particle_systems: f64,
+    pub audio_sources: f64,
+    pub audio_playing: f64,
+    pub sprites: Vec<String>,
+    pub meshes: Vec<String>,
+    pub primitive_meshes: f64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlaythroughPerf {
+    pub medium: String,
+    pub boot_seconds: Option<f64>,
+    pub play_seconds: f64,
+    pub play_frames: f64,
+    pub avg_fps: Option<f64>,
+    pub worst_frame_ms: Option<f64>,
+}

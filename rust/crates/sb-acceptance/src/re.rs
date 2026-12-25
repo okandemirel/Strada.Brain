@@ -65,3 +65,37 @@ impl Pattern {
 pub(crate) fn group(m: &Captures, i: usize) -> Option<String> {
     m.groups.get(i).cloned().flatten()
 }
+
+/// The same calls on UTF-16 text, for readers that cut a text where JavaScript does.
+impl Pattern {
+    fn with<T>(self, f: impl FnOnce(&mut Regex) -> Result<T, JsError>) -> Result<T, JsError> {
+        self.0.with_borrow_mut(|r| {
+            r.set_last_index(0);
+            f(r)
+        })
+    }
+
+    pub(crate) fn test_u(self, input: &[u16]) -> Result<bool, JsError> {
+        self.with(|r| r.engine().try_test(input))
+    }
+
+    pub(crate) fn exec_u(self, input: &[u16]) -> Result<Option<sb_js::jsre::Match>, JsError> {
+        self.with(|r| r.engine().try_exec(input))
+    }
+
+    pub(crate) fn all_u(self, input: &[u16]) -> Result<Vec<sb_js::jsre::Match>, JsError> {
+        self.with(|r| sb_js::jsre::match_all(input, r.engine()))
+    }
+
+    pub(crate) fn replace_u(self, input: &[u16], replacement: &str) -> Result<Vec<u16>, JsError> {
+        let replacement: Vec<u16> = replacement.encode_utf16().collect();
+        self.with(|r| sb_js::jsre::try_replace(input, r.engine(), &replacement))
+    }
+
+    pub(crate) fn split_u(self, input: &[u16]) -> Result<Vec<Vec<u16>>, JsError> {
+        self.with(|r| {
+            let parts = sb_js::jsre::try_split(input, r.engine(), None)?;
+            Ok(parts.into_iter().map(Option::unwrap_or_default).collect())
+        })
+    }
+}
