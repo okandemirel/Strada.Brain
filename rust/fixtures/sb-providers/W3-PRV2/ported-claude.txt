@@ -1,0 +1,90 @@
+# src/agents/providers/claude.test.ts
+returns correct text, empty toolCalls, and end_turn for a simple text response	w3_prv2_claude_test::simple_text_response
+extracts tool calls correctly from a tool_use response	w3_prv2_claude_test::extracts_tool_calls
+passes tools as undefined when the tools array is empty	w3_prv2_claude_test::empty_tools_are_left_out_and_sdk_retries_are_off
+maps stop reasons correctly: end_turn, tool_use, max_tokens	w3_prv2_claude_test::maps_stop_reasons
+tracks usage with inputTokens and outputTokens	w3_prv2_claude_test::tracks_usage
+builds user messages as { role: 'user', content: ... }	w3_prv2_claude_test::builds_user_messages
+builds tool result messages as tool_result blocks	w3_prv2_claude_test::builds_tool_result_blocks
+builds assistant messages with tool_calls as tool_use blocks	w3_prv2_claude_test::builds_assistant_tool_use_blocks
+is in the provider's own offline model list	w3_prv2_claude_test::default_model_is_in_the_offline_list
+is the only Claude id the default-model call sites hardcode	w3_prv2_claude_test::default_call_sites_hardcode_only_listed_ids	partial: scans the TypeScript call sites; they have no Rust port yet
+# src/agents/providers/claude-backoff.test.ts
+chat(): a 429 with Retry-After fires onBackoff once, then the retry succeeds	w3_prv2_claude_test::chat_reports_one_backoff_then_succeeds
+chatStream(): the same, on the streaming path	w3_prv2_claude_test::chat_stream_reports_the_backoff
+no double retry: the SDK's own retries are off, so a persistent 429 makes 1 + 2 attempts	w3_prv2_claude_test::persistent_429_makes_three_attempts	partial: the port's AppError has no APIError class or status field; the status is read from the message
+keeps the SDK's retry rule: a 529 is retried, a 400 is not	w3_prv2_claude_test::retries_529_but_not_400	partial: the port's AppError has no APIError class or status field; the status is read from the message
+# src/agents/providers/claude-output-limit.test.ts
+model %s streams with max_tokens %i	w3_prv2_claude_test::streams_with_the_models_cap
+model %s answers without streaming, asking for %i	w3_prv2_claude_test::answers_without_streaming_under_the_sdk_limit
+a caller's smaller cap is still honoured, streaming or not	w3_prv2_claude_test::a_callers_smaller_cap_is_honoured
+# src/agents/providers/claude-prompt-cache.test.ts
+marks the system prompt as cacheable	w3_prv2_claude_test::system_prompt_is_cacheable
+puts exactly one breakpoint on the last tool, covering the whole block	w3_prv2_claude_test::one_breakpoint_on_the_last_tool
+stays within Anthropic's four-breakpoint budget	w3_prv2_claude_test::stays_within_four_breakpoints
+omits the system field entirely when there is no system prompt	w3_prv2_claude_test::no_system_field_without_a_system_prompt
+omits tools entirely when none are supplied	w3_prv2_claude_test::no_tools_field_without_tools
+applies the same breakpoints on the streaming path	w3_prv2_claude_test::streaming_path_has_the_breakpoints
+# src/agents/providers/claude-vision.test.ts
+declares vision capability	w3_prv2_claude_test::declares_vision
+converts base64 image blocks in buildMessages	w3_prv2_claude_test::converts_base64_image_blocks
+converts URL image blocks	w3_prv2_claude_test::converts_url_image_blocks
+handles mixed text, image, and tool_result blocks	w3_prv2_claude_test::mixed_blocks_put_tool_results_first
+# src/agents/providers/tool-call-ids.test.ts
+maps a Kimi-style id on the tool_use and its tool_result alike	w3_prv2_claude_stream_test::claude_maps_foreign_tool_ids
+maps foreign ids on the call and on the tool message alike	w3_prv2_claude_stream_test::mistral_maps_foreign_tool_ids
+are unique across turns, not restarted per response	w3_prv2_claude_stream_test::ollama_ids_are_unique_across_turns
+# src/agents/providers/reasoning-stream.test.ts
+reads reasoning_content, which DeepSeek and Kimi both send	w3_prv2_claude_stream_test::reads_reasoning_content
+reads the shorter `reasoning` spelling too	w3_prv2_claude_stream_test::reads_the_shorter_spelling
+treats an empty string as no reasoning, not as reasoning	w3_prv2_claude_stream_test::an_empty_string_is_no_reasoning
+says nothing about a delta that carries only content	w3_prv2_claude_stream_test::a_content_only_delta_has_no_reasoning
+survives a chunk with no delta at all	w3_prv2_claude_stream_test::a_chunk_with_no_delta_is_survived
+# src/agents/providers/stream-liveness.test.ts
+a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::claude_slow_tool_arguments_are_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+thinking whose text is withheld is not aborted	w3_prv2_claude_stream_test::claude_withheld_thinking_is_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+a stream that never sends an event is still aborted	w3_prv2_claude_stream_test::claude_silent_stream_is_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+a stream that opens and then only pings is still aborted	w3_prv2_claude_stream_test::claude_pinging_stream_is_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::completions_slow_tool_arguments_are_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
+an opening chunk with an empty tool-call list is not proof of life	w3_prv2_claude_stream_test::completions_empty_tool_call_list_is_not_life	partial: FallbackChainProvider (later unit) is a stand-in in the test
+# src/agents/providers/claude-seat-review.test.ts
+PROVIDER_CHAIN=anthropic strict: no other seat exists, so no cross-provider reviewer is claimed	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+PROVIDER_CHAIN=anthropic,openai (strict=%s): the alternate reviewer is openai	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a reviewer on another seat is kept as the strategy chose it	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+the alternate reviewer: openai fails at call time, and the review fails closed instead of falling over	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+the strategy's reviewer on another seat: the chain resolveSupervisorAssignment built is not what reviews	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a healthy openai reviews on its own and its approval stands	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a benched openai is not picked: a bare reviewer has no chain to step past the bench	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an openai that cannot be built gives no reviewer, not a chain of the seats that remain	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a seat that cannot be built does not end the search while another seat can review	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+%s: its own failure benches it, so the next critical steps do not call it again	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+its outage is reported as no review, not as a second model's objection	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a reviewer that answers is healthy again: an old blip does not count toward a bench	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+%s: benched as long as the executor's chain benches its member, since consensus only runs beside another seat	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+%s is no review, and repeated ones bench the seat as a chain would	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+is not benched for it: the caller's deadline is not the seat's failure	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a seat that refuses inside the budget is still recorded (guard)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a bare reviewer named by its display label is booked under its canonical seat, which the cost table knows	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a chain's servedBy stamp still names the member that answered (guard)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+PROVIDER_CHAIN=anthropic strict: a %s node is reviewed by its own seat and says so	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+PROVIDER_CHAIN=anthropic,openai: a %s node is verified by openai (strict=%s)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an openai that cannot be built bare is not the verifier: the chain of the seats that remain answered under its name	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+the worker's own seat that cannot be built bare does not review under its name	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a verifier that fails at call time is benched, so the next node is not sent to it	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+a verifier that answers with nothing is benched after repeated empties, as a chain benches its member	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an independent verifier's 503 earns the chain's bench; the only seat reviewing itself keeps the short one	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+an openai node on the same chain is verified by the Claude seat	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+# src/config/model-catalog-contract.test.ts
+contains no fabricated date-suffixed Anthropic alias	w3_prv2_claude_stream_test::seed_has_no_date_suffixed_alias
+has at least one Anthropic model so the offline fallback is usable	w3_prv2_claude_stream_test::seed_has_an_anthropic_model
+gives every seed model a sane context window and price	w3_prv2_claude_stream_test::seed_claude_rows_have_sane_window_and_price	partial: Claude rows only; HARDCODED_MODELS (model-intelligence, later unit) is not ported
+%s: providerModels claude id exists in the seed catalog	w3_prv2_claude_stream_test::preset_claude_provider_models_exist
+%s: every delegation tier spec parses	left: its subject is parseTierSpec (delegation tier resolution, later unit)
+%s: claude delegation tiers point at a real model	w3_prv2_claude_stream_test::preset_claude_tiers_point_at_real_models	partial: parseTierSpec (later unit) is a split in the test
+ClaudeProvider's default model exists in the catalog	w3_prv2_claude_stream_test::claude_default_model_is_in_the_catalog
+ClaudeProvider's offline fallback list contains only real ids	w3_prv2_claude_stream_test::claude_offline_fallback_ids_are_real
+lists only Anthropic ids that exist in the seed catalog	w3_prv2_claude_stream_test::offered_claude_options_exist
+offers no date-suffixed Anthropic alias to the user	w3_prv2_claude_stream_test::offered_claude_options_have_no_date_suffix
+# src/tests/integration/mock-kimi-hook-stream.test.ts
+streams a text reply the Kimi provider parses	w3_prv2_claude_stream_test::hook_text_reply_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; the hook itself is not run
+streams a tool call with its arguments	w3_prv2_claude_stream_test::hook_tool_call_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; the hook itself is not run
