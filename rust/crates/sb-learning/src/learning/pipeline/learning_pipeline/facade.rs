@@ -75,6 +75,7 @@ impl From<LearningPipelineError> for AppError {
                 message,
                 code: None,
                 spend: None,
+                class: None,
             },
             LearningPipelineError::Storage(error) => error.into(),
             LearningPipelineError::Js(error) => AppError {
@@ -87,6 +88,7 @@ impl From<LearningPipelineError> for AppError {
                 message: error.message,
                 code: None,
                 spend: None,
+                class: None,
             },
             LearningPipelineError::Collaborator(error) => error,
         }
