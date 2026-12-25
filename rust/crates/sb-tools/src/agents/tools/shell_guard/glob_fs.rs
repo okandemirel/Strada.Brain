@@ -193,7 +193,8 @@ fn segment_regex(segment: &[Part], scope: &Scope<'_>) -> Result<RegExp, JsError>
             let has_class = segment
                 .iter()
                 .any(|p| matches!(p, Part::Wild { cls: Some(_), .. }));
-            // Without a class to widen the original recurses until its stack gives out.
+            // Not reached: without a class the pattern is escaped text and fixed pieces, which
+            // always compile.
             if !has_class {
                 return Err(error);
             }

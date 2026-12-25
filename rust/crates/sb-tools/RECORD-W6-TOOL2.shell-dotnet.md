@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | shell-exec.ts | 477 | shell_exec.rs | 640 |
 | shell-sensitive-paths.ts | 677 | shell_sensitive_paths.rs; shell_guard/{mod,prepare,bindings,expand,glob_fs,judge}.rs | 143 + 1566 |
-| dotnet-tools.ts | 741 | dotnet_tools.rs; dotnet/{mod,runner,ledger,shell,msbuild,trx,verdict,build_tool,test_tool}.rs | 9 + 1450 |
+| dotnet-tools.ts | 741 | dotnet_tools.rs; dotnet/{mod,runner,ledger,shell,msbuild,trx,verdict,build_tool,test_tool}.rs | 9 + 1440 |
 
 The project and configuration code of `dotnet_build` and `dotnet_test` (original lines 345-362 and
 612-629, compared with `diff` of the two `sed -n` extracts: the same) is one function,
@@ -43,9 +43,9 @@ are ported.
   command that holds both a lone surrogate and that same private-use character shows the surrogate in
   both places.
 - Paths are UTF-8: a file name or a working directory with a lone surrogate reaches the disk as the
-  replacement character.
-- A glob segment the regex engine rejects, with no bracket class to widen, returns the engine's error;
-  the original recurses until its stack gives out.
+  replacement character, and the "working directory does not exist" text shows that character where
+  the original shows the surrogate. The recorded case with a missing working directory of that kind
+  therefore names one below a folder that does not exist (`no\ud800/x`) in place of `\ud800`.
 - `path` is the POSIX one, as in the rest of the crate; `tmpdir()` and `mkdtemp` are the machine's
   through `libc`. Windows was not run.
 
@@ -63,8 +63,8 @@ Fixtures in `rust/fixtures/sb-tools/W6-TOOL2/shell-dotnet/`, recorded from the o
   runs (the Rust test asserts no spawn), and random sequences of the three tools.
   `tests/w6t2_shell_heldout.rs`; Linux only (the disk tells case apart).
 - Further seeds of the same recorder (`SB_SEED=<seed>:<lines>:<sequences>`, replayed with
-  `SB_W6T2_HELDOUT`), not committed: seeds 1, 2 and 12 with 60000 lines and 600 sequences, seeds 3
-  and 11 with 60000 lines, all equal.
+  `SB_W6T2_HELDOUT`), not committed: seeds 1 and 11 with 60000 lines and 600 sequences, seed 2 with
+  60000 lines, all equal.
 - Counterparts: `ported-tests.txt`; `tests/w6t2_shell_exec_test.rs`,
   `w6t2_shell_sensitive_paths_test.rs`, `w6t2_dotnet_tools_test.rs`. The one added test there checks
   the two tools' time limits under virtual time.

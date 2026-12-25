@@ -1109,7 +1109,7 @@ fn runs_a_line_that_rebuilds_before_its_no_build_test_and_a_clean_shell_build_cl
 }
 
 #[test]
-fn keeps_a_line_whose_own_build_failed_under_and_an_error_and_says_its_tests_were_not_measured() {
+fn keeps_a_line_whose_own_build_failed_under_an_error_and_says_its_tests_were_not_measured() {
     run(async {
         let disk = broken();
         let result = disk.line("dotnet build && dotnet test --no-build").await;
@@ -1202,7 +1202,7 @@ fn dotnet_build_handles_dotnet_not_installed_gracefully() {
 }
 
 #[test]
-fn takes_a_configuration_name_only_for_build_and_test_alike() {
+fn takes_a_configuration_name_only_for_build_and_test_alike_tls_17() {
     run(async {
         let b = Bench::new();
         for configuration in [r#""-p:Foo=bar""#, r#""Release; x""#, r#""""#, "7"] {

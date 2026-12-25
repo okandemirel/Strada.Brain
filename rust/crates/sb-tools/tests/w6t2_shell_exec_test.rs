@@ -62,7 +62,7 @@ fn blocks_execution_in_read_only_mode() {
 }
 
 #[test]
-fn a_non_zero_exit_code_is_an_error_and_a_zero_exit_is_not() {
+fn a_non_zero_exit_code_is_an_error_and_a_zero_exit_is_not_audit_04_1() {
     run(async {
         let s = Session::new();
         let failed = s.line("exit 7").await;
@@ -76,7 +76,8 @@ fn a_non_zero_exit_code_is_an_error_and_a_zero_exit_is_not() {
 }
 
 #[test]
-fn a_predicate_s_no_is_not_a_failure() {
+fn a_predicate_s_no_is_not_a_failure_grep_with_no_match_git_diff_exit_code_on_a_dirty_tree_codex_2026_09_17()
+ {
     run(async {
         let s = Session::new();
         let no_match = s.line("grep -q __absent_sentinel__ /dev/null").await;
@@ -179,7 +180,7 @@ fn blocked(command: &'static str, reason: &'static str) {
 }
 
 #[test]
-fn blocks_rm_rf_root() {
+fn blocks_rm_rf() {
     blocked("rm -rf /", "blocked");
 }
 
@@ -215,7 +216,7 @@ cases! {
 }
 
 #[test]
-fn a_power_state_word_inside_an_identifier_or_argument_is_not_a_command() {
+fn a_power_state_word_inside_an_identifier_or_argument_is_not_a_command_tls_18() {
     run(async {
         let s = Session::new();
         for command in [
@@ -345,7 +346,8 @@ fn leaves_ordinary_commands_alone() {
 }
 
 #[test]
-fn a_glob_brace_list_variable_or_redirection_that_reaches_a_secret_is_refused_before_it_runs() {
+fn a_glob_brace_list_variable_or_redirection_that_reaches_a_secret_is_refused_before_it_runs_tls_7()
+{
     run(async {
         let s = Session::new();
         s.world.write(".env", "SECRET_TOKEN=do-not-print\n");
@@ -370,7 +372,7 @@ fn a_glob_brace_list_variable_or_redirection_that_reaches_a_secret_is_refused_be
 }
 
 #[test]
-fn judges_globs_by_what_is_on_disk_and_variables_by_the_child_s_real_environment() {
+fn judges_globs_by_what_is_on_disk_and_variables_by_the_child_s_real_environment_tls_7() {
     run(async {
         let s = Session::new();
         s.world.write(".env", "SECRET_TOKEN=do-not-print\n");

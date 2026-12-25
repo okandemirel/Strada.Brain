@@ -5,15 +5,15 @@ An `it.each` has one row per case, unless one counterpart runs every row: then i
 # src/agents/tools/shell-exec.test.ts
 has correct tool metadata	w6t2_shell_exec_test::has_correct_tool_metadata
 blocks execution in read-only mode	w6t2_shell_exec_test::blocks_execution_in_read_only_mode
-a non-zero exit code is an error, and a zero exit is not (audit 04.1)	w6t2_shell_exec_test::a_non_zero_exit_code_is_an_error_and_a_zero_exit_is_not
-a predicate's 'no' is not a failure: grep with no match, git diff --exit-code on a dirty tree (Codex 2026-09-17)	w6t2_shell_exec_test::a_predicate_s_no_is_not_a_failure
+a non-zero exit code is an error, and a zero exit is not (audit 04.1)	w6t2_shell_exec_test::a_non_zero_exit_code_is_an_error_and_a_zero_exit_is_not_audit_04_1
+a predicate's 'no' is not a failure: grep with no match, git diff --exit-code on a dirty tree (Codex 2026-09-17)	w6t2_shell_exec_test::a_predicate_s_no_is_not_a_failure_grep_with_no_match_git_diff_exit_code_on_a_dirty_tree_codex_2026_09_17
 the caller can name the exit codes that mean success	w6t2_shell_exec_test::the_caller_can_name_the_exit_codes_that_mean_success
 a timed-out command is an error even when its exit code is not the caller's	w6t2_shell_exec_test::a_timed_out_command_is_an_error_even_when_its_exit_code_is_not_the_caller_s
 requires a command	w6t2_shell_exec_test::requires_a_command
 executes a simple echo command	w6t2_shell_exec_test::executes_a_simple_echo_command
 captures stderr	w6t2_shell_exec_test::captures_stderr
 reports non-zero exit codes	w6t2_shell_exec_test::reports_non_zero_exit_codes
-blocks rm -rf /	w6t2_shell_exec_test::blocks_rm_rf_root
+blocks rm -rf /	w6t2_shell_exec_test::blocks_rm_rf
 blocks shutdown commands	w6t2_shell_exec_test::blocks_shutdown_commands
 blocks the power-state command doas reboot wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_doas_reboot
 blocks the power-state command nohup halt wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_nohup_halt
@@ -22,7 +22,7 @@ blocks the power-state command echo bye; /sbin/shutdown now wherever it is in co
 blocks the power-state command if true; then reboot; fi wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_after_then
 blocks the power-state command init 0 wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_init_0
 blocks the power-state command systemctl --no-wall poweroff wherever it is in command position (TLS-18)	w6t2_shell_exec_test::blocks_power_state_systemctl
-a power-state word inside an identifier or argument is not a command (TLS-18)	w6t2_shell_exec_test::a_power_state_word_inside_an_identifier_or_argument_is_not_a_command
+a power-state word inside an identifier or argument is not a command (TLS-18)	w6t2_shell_exec_test::a_power_state_word_inside_an_identifier_or_argument_is_not_a_command_tls_18
 blocks dangerous pipe patterns	w6t2_shell_exec_test::blocks_dangerous_pipe_patterns
 blocks working directory outside project	w6t2_shell_exec_test::blocks_working_directory_outside_project
 handles command timeout	w6t2_shell_exec_test::handles_command_timeout
@@ -31,18 +31,18 @@ handles commands that don't exist	w6t2_shell_exec_test::handles_commands_that_do
 allows safe git commands	w6t2_shell_exec_test::allows_safe_git_commands
 allows dotnet-like commands	w6t2_shell_exec_test::allows_dotnet_like_commands
 includes duration in output	w6t2_shell_exec_test::includes_duration_in_output
-blocks awk system()	w6t2_shell_exec_test::blocks_awk_system
-blocks find -exec	w6t2_shell_exec_test::blocks_find_exec
-blocks find -exec (-execdir)	w6t2_shell_exec_test::blocks_find_execdir
-blocks xargs invoking a shell	w6t2_shell_exec_test::blocks_xargs_invoking_a_shell
-blocks env launching a shell	w6t2_shell_exec_test::blocks_env_launching_a_shell
-blocks git core.fsmonitor injection	w6t2_shell_exec_test::blocks_git_core_fsmonitor_injection
-blocks privilege escalation via sudo	w6t2_shell_exec_test::blocks_privilege_escalation_via_sudo
+blocks awk 'BEGIN { system("touch /tmp/pwned") }' /etc/passwd	w6t2_shell_exec_test::blocks_awk_system
+blocks find . -name '*.cs' -exec rm {} +	w6t2_shell_exec_test::blocks_find_exec
+blocks find . -execdir sh -c ';' \;	w6t2_shell_exec_test::blocks_find_execdir
+blocks cat list | xargs sh -c	w6t2_shell_exec_test::blocks_xargs_invoking_a_shell
+blocks env FOO=bar sh -c 'id'	w6t2_shell_exec_test::blocks_env_launching_a_shell
+blocks git -c core.fsmonitor=/tmp/evil.sh status	w6t2_shell_exec_test::blocks_git_core_fsmonitor_injection
+blocks sudo cat /etc/shadow	w6t2_shell_exec_test::blocks_privilege_escalation_via_sudo
 blocks nested sh -c invocation	w6t2_shell_exec_test::blocks_nested_sh_c_invocation
 refuses a command that names a secret, by the name it used	w6t2_shell_exec_test::refuses_a_command_that_names_a_secret_by_the_name_it_used
 leaves ordinary commands alone	w6t2_shell_exec_test::leaves_ordinary_commands_alone
-a glob, brace list, variable or redirection that reaches a secret is refused before it runs (TLS-7)	w6t2_shell_exec_test::a_glob_brace_list_variable_or_redirection_that_reaches_a_secret_is_refused_before_it_runs
-judges globs by what is on disk and variables by the child's real environment (TLS-7)	w6t2_shell_exec_test::judges_globs_by_what_is_on_disk_and_variables_by_the_child_s_real_environment
+a glob, brace list, variable or redirection that reaches a secret is refused before it runs (TLS-7)	w6t2_shell_exec_test::a_glob_brace_list_variable_or_redirection_that_reaches_a_secret_is_refused_before_it_runs_tls_7
+judges globs by what is on disk and variables by the child's real environment (TLS-7)	w6t2_shell_exec_test::judges_globs_by_what_is_on_disk_and_variables_by_the_child_s_real_environment_tls_7
 the tool refuses the command before running it	w6t2_shell_exec_test::the_tool_refuses_the_command_before_running_it
 does not leave the command running: shell_exec is handed the run's signal	w6t2_shell_exec_test::does_not_leave_the_command_running_shell_exec_is_handed_the_run_s_signal
 
@@ -113,14 +113,14 @@ does not read the non-zero exit of a line whose tests failed (a hidden build tha
 does not read the non-zero exit of a line whose tests failed (a hidden build that compiled, then a hidden no-build test) as a failed build	w6t2_dotnet_tools_test::a_line_whose_tests_failed_a_hidden_build_that_compiled_then_a_hidden_no_build_test
 says NOT MEASURED when the line's own build failed before its no-build test ran	w6t2_dotnet_tools_test::says_not_measured_when_the_line_s_own_build_failed_before_its_no_build_test_ran
 runs a line that rebuilds before its no-build test, and a clean shell build clears the failure for dotnet_test too	w6t2_dotnet_tools_test::runs_a_line_that_rebuilds_before_its_no_build_test_and_a_clean_shell_build_clears_the_failure_for_dotnet_test_too
-keeps a line whose own build failed under && an error, and says its tests were not measured	w6t2_dotnet_tools_test::keeps_a_line_whose_own_build_failed_under_and_an_error_and_says_its_tests_were_not_measured
+keeps a line whose own build failed under && an error, and says its tests were not measured	w6t2_dotnet_tools_test::keeps_a_line_whose_own_build_failed_under_an_error_and_says_its_tests_were_not_measured
 does not read a shell `dotnet test` whose TESTS failed as a failed build	w6t2_dotnet_tools_test::does_not_read_a_shell_dotnet_test_whose_tests_failed_as_a_failed_build
 keeps the written tests owed after a run of zero tests	w6t2_dotnet_tools_test::keeps_the_written_tests_owed_after_a_run_of_zero_tests
 still clears them after a run that passed	w6t2_dotnet_tools_test::still_clears_them_after_a_run_that_passed
 dotnet_build: has correct metadata	w6t2_dotnet_tools_test::dotnet_build_has_correct_metadata
 dotnet_build: blocks in read-only mode	w6t2_dotnet_tools_test::dotnet_build_blocks_in_read_only_mode
 dotnet_build: handles dotnet not installed gracefully	w6t2_dotnet_tools_test::dotnet_build_handles_dotnet_not_installed_gracefully
-takes a configuration NAME only, for build and test alike (TLS-17)	w6t2_dotnet_tools_test::takes_a_configuration_name_only_for_build_and_test_alike
+takes a configuration NAME only, for build and test alike (TLS-17)	w6t2_dotnet_tools_test::takes_a_configuration_name_only_for_build_and_test_alike_tls_17
 dotnet_test: has correct metadata	w6t2_dotnet_tools_test::dotnet_test_has_correct_metadata
 dotnet_test: blocks in read-only mode	w6t2_dotnet_tools_test::dotnet_test_blocks_in_read_only_mode
 dotnet_test: handles dotnet not installed gracefully	w6t2_dotnet_tools_test::dotnet_test_handles_dotnet_not_installed_gracefully

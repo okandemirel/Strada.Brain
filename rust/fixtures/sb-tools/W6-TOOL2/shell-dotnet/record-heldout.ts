@@ -20,7 +20,7 @@ const [seed, lines, sequences] = (process.env.SB_SEED ?? "20261225:1500:60").spl
 const next = random(seed!);
 const pick = <T>(all: readonly T[]): T => all[Math.floor(next() * all.length)]!;
 
-// No piece begins with "/" or holds "..": a glob stays inside the case's own folders.
+// No word begins with "/" and none holds "..": a glob stays inside the case's own folders.
 const WORDS = [
   "cat", "ls", "grep", "echo", "sudo", "rm", "sh", "bash", "zsh", "python3", "node", "perl", "find", "xargs", "env", "awk",
   "git", "kill", "chmod", "chown", "dd", "mkfs", "shutdown", "reboot", "init", "systemctl", "poweroff", "nohup", "timeout",
@@ -32,7 +32,7 @@ const PATHS = [
   ".env", ".e", "nv", "*", "**", "?", "[e]", "[", "]", "[!a]", "[^a-c]", "[z-a]", "[[:alpha:]]", "[[:nope:]]", "[[:constructor:]]",
   "{", "}", ",", "{1..3}", "{a..e}", "{-2..2}", "{1..99}", "Keys", "Keys/", ".git/", "config", "c*g", ".ssh/", "id_rsa", "*.pem",
   "server.pem", "sub/", "linked/", "README.md", "x", "a", "key", ".local", "@", "~", "~/", "~root", "secrets.json", ".npmrc", "é",
-  "😀", "\ud800", "\udc00", "\u00a0", "\ufeff", "\ue000", "\ue001", "\ue002", "\ue010", "\ue003", "\ue004",
+  "😀", "\ud800", "\udc00", "\udfff", "\udb7f", "\u00a0", "\ufeff", "\ue000", "\ue001", "\ue002", "\ue010", "\ue003", "\ue004",
 ];
 const SYNTAX = [
   "$", "${", "}", "$HOME", "$PWD", "$KEY", "$WORDS", "$GLOB", "$EMPTY", "$1", "$@", "$?", "$f", "$x", "$constructor", ":-", ":+", ":=",
@@ -57,9 +57,11 @@ const PIECES = [
 ];
 const globLine = (): string => {
   const word = () => {
-    let out = pick(["", "", "", "./", "~/", "$PWD/", "-f", "--in=", "@"]);
+    let out = pick(["", "", "", "./", "~/", "-f", "--in=", "@"]);
     const count = 1 + Math.floor(next() * 6);
-    for (let i = 0; i < count; i += 1) out += i === 0 && out === "" ? pick(PIECES.filter((p) => p !== "/")) : pick(PIECES);
+    // A "/" never starts the word or follows a flag: the walk stays inside the folders.
+    const rooted = (s: string) => !s.endsWith("./") && !s.endsWith("~/");
+    for (let i = 0; i < count; i += 1) out += i === 0 && rooted(out) ? pick(PIECES.filter((p) => p !== "/")) : pick(PIECES);
     return out;
   };
   const before = pick(["", "", "", "shopt -s dotglob; ", "shopt -s globstar\n", "shopt -s nocaseglob; ", "shopt -s extglob\n", "cd sub && "]);

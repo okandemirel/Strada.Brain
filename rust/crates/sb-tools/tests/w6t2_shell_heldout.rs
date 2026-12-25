@@ -57,7 +57,7 @@ fn carried(command: &JsString) -> (String, Vec<u16>) {
     let text = char::decode_utf16(command.units().iter().copied())
         .map(|r| match r {
             Ok(c) => c,
-            Err(e) => char::from_u32(0xF700 + u32::from(e.unpaired_surrogate() - 0xD800)).unwrap(),
+            Err(e) => char::from_u32(0xE800 + u32::from(e.unpaired_surrogate() - 0xD800)).unwrap(),
         })
         .collect();
     (text, lone)
@@ -69,7 +69,7 @@ fn restore(text: &str, lone: &[u16]) -> JsString {
             .map(|u| {
                 lone.iter()
                     .copied()
-                    .find(|&l| u32::from(u) == 0xF700 + u32::from(l - 0xD800))
+                    .find(|&l| u32::from(u) == 0xE800 + u32::from(l - 0xD800))
                     .unwrap_or(u)
             })
             .collect(),
