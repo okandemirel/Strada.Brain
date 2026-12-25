@@ -1,7 +1,7 @@
 Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
 A row without `::` names why there is none.
 An `it.each` has one row for each of its rows; the one Rust test loops over them.
-No case of these files has a counterpart in an earlier unit's list.
+None of these titles is in the W4-VER1, W4-VER2 or W4-VER3 list.
 
 Cases that stand a later wave's code in (the assertions on this unit's files are ported):
 - completion-review-shell-check: the run loop's step recording (W7) is made by the test's `recorded`,
@@ -16,6 +16,10 @@ Cases that stand a later wave's code in (the assertions on this unit's files are
   given; the recorded trajectory is read there.
 
 Assertions without a counterpart:
+- completion-review-shell-check, "... is not a check": that the loop recorded the command (`node app.js`):
+  the test's `recorded` sets it itself.
+- "should disable learning" (error-recovery): `disableLearning` is not ported; learning is turned off
+  by `enable_learning: Some(false)` and the engine says it is off.
 - "should enable learning", "should disable learning" (task-planner): `enableLearning` and
   `disableLearning` are not ported; the pipeline is attached by `start_task` and both assert that a
   tracked call tells it nothing.
@@ -143,7 +147,7 @@ should categorize CS8600 as null_safety	w4ver4_error_recovery::should_categorize
 should include recovery steps in analysis	w4ver4_error_recovery::should_include_recovery_steps_in_analysis
 should start with learning disabled	w4ver4_error_recovery::should_start_with_learning_disabled
 should enable learning	w4ver4_error_recovery::should_enable_learning
-should disable learning	exercises only disableLearning, which is not ported
+should disable learning	w4ver4_error_recovery::should_disable_learning
 should record resolution when learning is enabled	w4ver4_error_recovery::should_record_resolution_when_learning_is_enabled
 should include learned solutions when learning is enabled	w4ver4_error_recovery::should_include_learned_solutions_when_learning_is_enabled
 
@@ -224,7 +228,7 @@ should warn about budget when iterations exceed the configured threshold	w4ver4_
 should include multiple warnings when applicable	w4ver4_task_planner::should_include_multiple_warnings_when_applicable
 should record steps during task	w4ver4_task_planner::should_record_steps_during_task
 should not record steps when no task active	w4ver4_task_planner::should_not_record_steps_when_no_task_active
-should record corrections	exercises only recordCorrection, which is not ported
+should record corrections	both assertions are effects of recordCorrection, which is not ported; its other live step, start_task with a pipeline, is "should start task with learning"
 should enable learning	w4ver4_task_planner::should_enable_learning
 should disable learning	w4ver4_task_planner::should_disable_learning
 should no longer call pipeline.observeToolUse from trackToolCall	w4ver4_task_planner::should_no_longer_call_pipeline_observetooluse_from_tracktoolcall

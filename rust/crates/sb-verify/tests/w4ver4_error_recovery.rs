@@ -126,6 +126,24 @@ fn should_enable_learning() {
     assert_eq!(log.entries(), [s("enable")]);
 }
 
+/// `disableLearning` is not ported: what it leaves, learning off, is reached by the
+/// configuration.
+#[test]
+fn should_disable_learning() {
+    let log = Log::default();
+    let engine = learning(&log);
+    engine
+        .enable_learning(
+            lessons(&log),
+            Some(ErrorRecoveryConfig {
+                enable_learning: Some(false),
+                ..ErrorRecoveryConfig::default()
+            }),
+        )
+        .unwrap();
+    assert!(!engine.is_learning_enabled());
+}
+
 #[test]
 fn should_record_resolution_when_learning_is_enabled() {
     in_kernel(async {
