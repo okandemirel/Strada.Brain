@@ -13,7 +13,9 @@ use sb_js::{JsError, JsString, to_lower_case};
 use sb_log::get_logger_safe;
 use sb_log::logger::Meta;
 use sb_values::agents::leaked_reasoning::strip_leaked_reasoning;
-use sb_values::campaign::campaign_planner::{GDD_AUDIT_FULL_CHARS, window_gdd};
+use sb_values::campaign::campaign_planner::{
+    GDD_AUDIT_FULL_CHARS, extract_json_object, window_gdd,
+};
 
 use super::style_profile::{
     DEFAULT_OUTLINE_COLOR, Outline, Proportions, StyleProfile, family_defaults,
@@ -157,37 +159,6 @@ pub fn palette_from_text(text: &JsString) -> Result<Vec<String>, JsError> {
         }
     }
     Ok(out)
-}
-
-/// The outermost balanced `{...}` in the reply.
-fn extract_json_object(text: &JsString) -> Option<JsString> {
-    let units = text.units();
-    let start = units.iter().position(|&u| u == u16::from(b'{'))?;
-    let mut depth = 0_i64;
-    let mut in_string = false;
-    let mut escape = false;
-    for (i, &unit) in units.iter().enumerate().skip(start) {
-        if escape {
-            escape = false;
-            continue;
-        }
-        match u8::try_from(unit).unwrap_or(0) {
-            b'\\' => escape = true,
-            b'"' => in_string = !in_string,
-            _ if in_string => {}
-            b'{' => depth += 1,
-            b'}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return units
-                        .get(start..=i)
-                        .map(|s| JsString::from_units(s.to_vec()));
-                }
-            }
-            _ => {}
-        }
-    }
-    None
 }
 
 /// `StyleAnalysis`.
