@@ -129,3 +129,5 @@ input: "handles null interface values gracefully" gives an interface an empty li
   Node names them from "CPU part" there is unverified. system_machine_test may differ on ARM.
 - json_format of JSON nested some thousands of levels: the port's limit is a fixed depth, the
   original's is what its stack holds.
+
+- End: Fri Dec 25 19:38:06 UTC 2026
