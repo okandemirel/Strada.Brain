@@ -103,6 +103,10 @@ for (let w = 0; w < 20; w++) {
   await record.caseAsync(`analyze ${w}`, "analyze", { files, provider }, async () => {
     const analysis = await new StradaAnalyzer(join(root, "project")).analyze();
     const log = getLogRingBuffer().slice(logged).map((e) => [e.level, e.message, e.meta ?? null]);
+    // The asset scans run side by side, so which of their failures is logged first is the disk's.
+    const places = log.flatMap((e, i) => (String(e[1]).startsWith("Failed to parse") ? [i] : []));
+    const failures = places.map((i) => log[i]!).sort((a, b) => (String(a[1]) < String(b[1]) ? -1 : 1));
+    places.forEach((i, k) => (log[i] = failures[k]!));
     return JSON.parse(mask(JSON.stringify({ analysis: camel(analysis), text: StradaAnalyzer.formatAnalysis(analysis).split("\n"), log })));
   });
   rmSync(root, { recursive: true, force: true });

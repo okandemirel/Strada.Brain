@@ -267,6 +267,26 @@ fn start_provider(path: &str) {
     initialize_framework_schema_provider(Rc::new(store), None);
 }
 
+/// The asset scans run side by side, so which of their failures is logged first is the disk's.
+fn sort_scan_failures(log: &mut [Value]) {
+    let message = |e: &Value| match e {
+        Value::Array(entry) => entry
+            .get(1)
+            .and_then(Value::as_str)
+            .map(|m| m.to_string_lossy())
+            .unwrap_or_default(),
+        _ => String::new(),
+    };
+    let places: Vec<usize> = (0..log.len())
+        .filter(|&i| message(&log[i]).starts_with("Failed to parse"))
+        .collect();
+    let mut failures: Vec<Value> = places.iter().map(|&i| log[i].clone()).collect();
+    failures.sort_by_key(message);
+    for (i, entry) in places.into_iter().zip(failures) {
+        log[i] = entry;
+    }
+}
+
 #[test]
 fn the_analysis_replays() {
     let logs = TempDir::new().unwrap();
@@ -295,7 +315,7 @@ fn the_analysis_replays() {
             .unwrap()
             .unwrap();
 
-        let log: Vec<Value> = get_logger().unwrap().ring_buffer()[logged..]
+        let mut log: Vec<Value> = get_logger().unwrap().ring_buffer()[logged..]
             .iter()
             .map(|e| {
                 Value::Array(vec![
@@ -305,6 +325,7 @@ fn the_analysis_replays() {
                 ])
             })
             .collect();
+        sort_scan_failures(&mut log);
         let text = format_analysis(&analysis);
         let lines: Vec<Value> = text.split('\n').map(s).collect();
         Outcome::ok(mask(
