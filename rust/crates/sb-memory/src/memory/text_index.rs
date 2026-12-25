@@ -5,6 +5,8 @@ use std::collections::{HashMap, HashSet};
 
 use sb_js::json::{Object, Value};
 
+use super::js_math;
+
 const STOP_WORDS: &[&str] = &[
     // English
     "a",
@@ -276,7 +278,7 @@ impl TextIndex {
             return *cached;
         }
         let doc_freq = self.doc_freq(term).unwrap_or(0.0);
-        let idf = libm::log((self.doc_count + 1.0) / (doc_freq + 1.0)) + 1.0;
+        let idf = js_math::log((self.doc_count + 1.0) / (doc_freq + 1.0)) + 1.0;
         self.idf_cache.borrow_mut().insert(term.to_owned(), idf);
         idf
     }
@@ -307,7 +309,7 @@ impl TextIndex {
         let mut tfidf = Object::new();
         for (term, tf_value) in tf.iter() {
             let doc_freq = self.df.get(term.clone()).map_or(0.0, number);
-            let idf = libm::log((self.doc_count + 1.0) / (doc_freq + 1.0)) + 1.0;
+            let idf = js_math::log((self.doc_count + 1.0) / (doc_freq + 1.0)) + 1.0;
             tfidf.insert(term.clone(), Value::Number(number(tf_value) * idf));
         }
         tfidf
