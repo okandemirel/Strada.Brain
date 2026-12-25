@@ -1231,7 +1231,6 @@ dependencies = [
  "sb-sqlite",
  "sb-values",
  "sha2",
- "thiserror",
  "url",
 ]
 

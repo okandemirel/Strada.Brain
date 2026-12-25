@@ -20,7 +20,6 @@ sb-values.workspace = true
 hashlink.workspace = true
 sha2.workspace = true
 url.workspace = true
-thiserror.workspace = true
 
 [dev-dependencies]
 async-trait = "0.1"
