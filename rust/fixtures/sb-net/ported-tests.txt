@@ -24,7 +24,7 @@ starts with a proxy given as host:port rather than crashing at startup	env_proxy
 leaves fetch and the global agents as they were when the proxy value is unusable	env_proxy_test::leaves_fetch_and_the_global_agents_as_they_were_when_the_proxy_value_is_unusable
 installs the usable proxy when the other variable is unusable, and names the one set aside	env_proxy_test::installs_the_usable_proxy_when_the_other_variable_is_unusable_and_names_the_one_set_aside
 installs HTTP_PROXY when HTTPS_PROXY is the unusable one, and https goes through it	env_proxy_test::installs_http_proxy_when_https_proxy_is_the_unusable_one_and_https_goes_through_it
-sets aside a scheme npm undici does not speak, and keeps the proxy it does	env_proxy_test::sets_aside_a_scheme_npm_undici_does_not_speak_and_keeps_the_proxy_it_does
+sets aside a scheme npm undici does not speak, and keeps the proxy it does	left: the refusal is npm undici's, on the route of a Node without setGlobalProxyFromEnv, which is not ported
 reports unrouted when node:http's installer leaves the dispatcher fetch reads as it was	env_proxy_test::reports_unrouted_when_node_http_s_installer_leaves_the_dispatcher_fetch_reads_as_it_was
 hides the proxy variables from node:http's installer for that call only, whether it takes the route or refuses it	env_proxy_test::hides_the_proxy_variables_from_node_http_s_installer_for_that_call_only_whether_it_takes_the_route_or_refuses_it
 routes fetch only: the http and https global agents stay as they were	left: the port has no node:http global agents; every client is handed its agent

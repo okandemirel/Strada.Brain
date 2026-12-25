@@ -121,8 +121,8 @@ fn max_size(attachment_type: &str, mime: &str) -> f64 {
     }
 }
 
-/// Whether the bytes carry the claimed type's signature; true for a type with none. The error
-/// is the `TypeError` of a name the original's table inherits from `Object`.
+/// Whether the bytes carry the claimed type's signature; true for a type with none. The names
+/// `constructor` and `__proto__` are a `TypeError`.
 pub fn validate_magic_bytes(data: &[u8], mime_type: &str) -> Result<bool, Thrown> {
     if data.is_empty() {
         return Ok(false);

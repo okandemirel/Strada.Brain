@@ -63,7 +63,7 @@ An `await` of a task is one tick, in the port as in the original. Order as in th
 - `tests/w2_net_pinned.rs`: the pinned connection goes to the checked address with no second
   lookup; TLS checks the host name; an unknown root and another host are refused.
 - The six test files of the original, by name in rust/fixtures/sb-net/ported-tests.txt
-  (106 cases, one left with its reason).
+  (106 cases, two left with their reasons).
 
 Other seeds (`SB_SEED` with either recorder) replay through `SB_NET_W2_NET_FIXTURE` and
 `SB_NET_W2_NET_WIRE`.
@@ -75,7 +75,8 @@ Other seeds (`SB_SEED` with either recorder) replay through `SB_NET_W2_NET_FIXTU
 - `data:` and `blob:` URLs are not fetched.
 - A body nobody holds gives its permit back when it is dropped, not when a collector finds it.
 - Node's route (`setGlobalProxyFromEnv`) is the only installer; the npm undici route of older Node
-  is not ported. `ProxyInstaller` is the seam.
+  (`new EnvHttpProxyAgent`, which refuses `socks5://`) is not ported. `ProxyInstaller` is the
+  seam, and whether fetch now reads the route is the installer's answer.
 - TLS error texts are approximated; a broken compressed body always says `incorrect header check`.
 - `AppError` has no cause, so an error of the pinned transport keeps name, message and code only.
 - Retry events of independent calls are compared by time, then call: how two calls interleave

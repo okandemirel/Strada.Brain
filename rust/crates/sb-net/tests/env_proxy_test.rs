@@ -5,7 +5,7 @@
 
 mod stub;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_js::json::Value;
@@ -185,7 +185,11 @@ fn reports_a_proxy_value_no_installer_accepts_instead_of_throwing_and_installs_n
             Some("http://[not-an-address")
         );
         // Nothing went in: a name only a proxy could answer for is not answered.
-        assert!(text("http://upstream.example.test/ping").await.is_err());
+        let asked: Rc<RefCell<Vec<String>>> = Rc::default();
+        let direct = direct_only(asked.clone());
+        let got = fetched(&direct, "http://upstream.example.test/ping").await;
+        assert!(got.is_err());
+        assert_eq!(*asked.borrow(), ["upstream.example.test"]);
     });
 }
 
@@ -207,6 +211,16 @@ async fn fetched(client: &Client, url: &str) -> Result<String, Thrown> {
 
 async fn text(url: &str) -> Result<String, Thrown> {
     fetched(&Client::global(), url).await
+}
+
+/// Node's `fetch` over a resolver that knows no name but `localhost`: what it is asked shows
+/// that a request went direct.
+fn direct_only(asked: Rc<RefCell<Vec<String>>>) -> Client {
+    let resolver: TargetResolver = Rc::new(move |host: &str| {
+        asked.borrow_mut().push(host.to_owned());
+        settled(Err(sb_contracts::AppError::new("no such name")))
+    });
+    Client::global_with(TlsTrust::default(), Some(resolver))
 }
 
 fn entries(log: &Log<String>) -> Vec<String> {
@@ -254,7 +268,10 @@ fn reports_installed_exactly_when_node_s_own_fetch_goes_through_the_proxy() {
             } else {
                 install_env_proxy_with(&vars, &Recording::default())
             };
-            let reply = text("http://upstream.example.test/ping").await;
+            let asked: Rc<RefCell<Vec<String>>> = Rc::default();
+            let client = direct_only(asked.clone());
+            let reply = fetched(&client, "http://upstream.example.test/ping").await;
+            assert_eq!(asked.borrow().is_empty(), reads);
             let via_proxy = reply.is_ok_and(|body| body == "via-proxy")
                 && entries(&tunnelled)
                     .join("\n")
@@ -431,18 +448,10 @@ fn reports_unrouted_when_node_http_s_installer_leaves_the_dispatcher_fetch_reads
 #[test]
 fn hides_the_proxy_variables_from_node_http_s_installer_for_that_call_only_whether_it_takes_the_route_or_refuses_it()
  {
-    let reads = Rc::new(Cell::new(0));
-    let vars = {
-        let reads = reads.clone();
-        let vars = env(&[
-            ("HTTPS_PROXY", "http://127.0.0.1:9"),
-            ("HTTP_PROXY", "http://127.0.0.1:8"),
-        ]);
-        move |name: &str| {
-            reads.set(reads.get() + 1);
-            vars(name)
-        }
-    };
+    let vars = env(&[
+        ("HTTPS_PROXY", "http://127.0.0.1:9"),
+        ("HTTP_PROXY", "http://127.0.0.1:8"),
+    ]);
     let takes = Recording::default();
     let first = install_env_proxy_with(&vars, &takes);
     assert!(matches!(first, EnvProxySetup::Unrouted { .. }));
@@ -453,11 +462,17 @@ fn hides_the_proxy_variables_from_node_http_s_installer_for_that_call_only_wheth
     let second = install_env_proxy_with(&vars, &refuses);
     assert!(matches!(second, EnvProxySetup::Invalid { .. }));
     // Once for the route, then the route and each variable alone when refused.
+    let (https, http) = (Some("http://127.0.0.1:9"), Some("http://127.0.0.1:8"));
+    let both = route(https, http, &no_proxy_default());
+    assert_eq!(*takes.routes.borrow(), [both.clone()]);
     assert_eq!(
-        takes.routes.borrow().len() + refuses.routes.borrow().len(),
-        4
+        *refuses.routes.borrow(),
+        [
+            both,
+            route(https, None, &no_proxy_default()),
+            route(None, http, &no_proxy_default()),
+        ]
     );
-    assert!(vars("HTTPS_PROXY").is_some() && vars("HTTP_PROXY").is_some());
 }
 
 // ── envProxyAgent ──────────────────────────────────────────────────────────
