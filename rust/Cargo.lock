@@ -1372,6 +1372,7 @@ name = "sb-acceptance"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "sb-budget",
  "sb-config",
  "sb-contracts",
