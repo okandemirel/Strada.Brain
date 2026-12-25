@@ -997,3 +997,21 @@ fn the_same_check_with_different_input_or_with_no_result_reported_is_not_counted
     }
     assert_eq!(t.read_only_stall(), None);
 }
+
+#[test]
+fn rounds_the_minutes_of_a_stall_as_the_engine_does() {
+    let (mut t, clock) = clocked(0.0);
+    for i in 0..ControlLoopTracker::READ_ONLY_TIME_MIN_CALLS {
+        exec(&mut t, "file_read", &format!("file_read:{i}"));
+    }
+    // An odd whole number past 2^52: adding a half would move it to the next one.
+    clock.set(270_215_977_642_229_830_000.0);
+    let stall = t.take_unreported_read_only_stall().unwrap();
+    assert!(
+        stall
+            .reason
+            .starts_with("Agent spent 4503599627370497 minutes on "),
+        "{}",
+        stall.reason
+    );
+}

@@ -227,7 +227,7 @@ pub fn stuck_verdict_contradicted_by(
     }
     // With no mutation ever, the time counts from the task's start.
     if mutation_step_count > 0 && time_since_last_mutation_ms < RECENT_MUTATION_MS {
-        let seconds = (time_since_last_mutation_ms / 1000.0 + 0.5).floor();
+        let seconds = sb_js::number::round(time_since_last_mutation_ms / 1000.0);
         return Some(format!("last mutation {}s ago", number_to_string(seconds)));
     }
     None

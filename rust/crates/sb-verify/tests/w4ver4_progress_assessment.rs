@@ -465,3 +465,16 @@ fn does_not_count_a_failed_edit_as_progress() {
 fn a_young_task_that_never_edited_is_not_recently_edited() {
     assert_eq!(stuck_verdict_contradicted_by(5_000.0, 0, &[]), None);
 }
+
+#[test]
+fn rounds_the_age_of_the_last_mutation_as_the_engine_does() {
+    // Adding a half and taking the floor would say 1.
+    assert_eq!(
+        stuck_verdict_contradicted_by(499.999_999_999_999_94, 1, &SIX_READS).unwrap(),
+        "last mutation 0s ago"
+    );
+    assert_eq!(
+        stuck_verdict_contradicted_by(500.0, 1, &SIX_READS).unwrap(),
+        "last mutation 1s ago"
+    );
+}

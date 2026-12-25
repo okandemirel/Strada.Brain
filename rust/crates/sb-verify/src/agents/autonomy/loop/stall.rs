@@ -127,7 +127,7 @@ impl ControlLoopTracker {
         if calls >= Self::READ_ONLY_TIME_MIN_CALLS
             && (self.now)() - since >= Self::READ_ONLY_STALL_MS
         {
-            let minutes = (((self.now)() - since) / 60_000.0 + 0.5).floor();
+            let minutes = sb_js::number::round(((self.now)() - since) / 60_000.0);
             return Some(ReadOnlyStall {
                 calls,
                 reason: format!(
