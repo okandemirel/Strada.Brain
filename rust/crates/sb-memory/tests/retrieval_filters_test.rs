@@ -57,11 +57,11 @@ fn in_scope(e: &FilterableEntry, c: Option<&str>, u: Option<&str>, p: Option<&st
 }
 
 fn passes(e: &FilterableEntry, filters: RetrievalFilters) -> bool {
-    matches_retrieval_filters(e, &filters, None)
+    matches_retrieval_filters(e, &filters, None).unwrap()
 }
 
 fn passes_at(e: &FilterableEntry, filters: RetrievalFilters, now: f64) -> bool {
-    matches_retrieval_filters(e, &filters, Some(now))
+    matches_retrieval_filters(e, &filters, Some(now)).unwrap()
 }
 
 fn scoped(c: Option<&str>, u: Option<&str>, p: Option<&str>) -> RetrievalFilters {

@@ -8,7 +8,7 @@ use sb_contracts::memory::unified::unified_memory_interface::{
 };
 use sb_js::json::{Object, Value};
 
-use super::super::agentdb_sqlite::{has_tier, importance_score, kept, truthy};
+use super::super::agentdb_sqlite::{EntryRef, average_score, has_tier, kept, truthy};
 use super::AgentDbMemory;
 
 impl AgentDbMemory {
@@ -45,15 +45,15 @@ impl AgentDbMemory {
             .zip(&by_tier)
             .zip(max_of)
             .map(|((tier, (_, entry_count)), max_entries)| {
-                let scores: Vec<f64> = entries
+                let held: Vec<EntryRef> = entries
                     .iter()
                     .filter(|e| has_tier(&e.borrow(), tier))
-                    .map(|e| importance_score(&e.borrow()))
+                    .cloned()
                     .collect();
-                let average_importance = if scores.is_empty() {
+                let average_importance = if held.is_empty() {
                     0.5
                 } else {
-                    scores.iter().fold(0.0, |a, b| a + b) / scores.len() as f64
+                    average_score(&held)
                 };
                 (
                     tier.clone(),

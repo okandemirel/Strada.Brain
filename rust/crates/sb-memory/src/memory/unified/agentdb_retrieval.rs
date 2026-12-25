@@ -18,10 +18,12 @@ use sb_js::JsString;
 use sb_js::json::Value;
 use sb_js::sort_by;
 use sb_log::log;
-use sb_rt::{start, try_all};
+use sb_rt::{Thrown, detach, start, try_all};
 use sb_security::security::prompt_injection::sanitize_retrieval_content;
 
-use super::agentdb_sqlite::{EntryRef, SharedEntries, entry_ref, kept, numeric, provenance_of};
+use super::agentdb_sqlite::{
+    EntryRef, SharedEntries, entry_ref, kept, numeric, provenance_of, thrown,
+};
 use super::agentdb_time::get_now;
 use super::agentdb_vector::{embed_with_provenance, index_provenance};
 use super::memory_store::AgentStore;
@@ -189,7 +191,7 @@ pub fn retrieve_tfidf(
             continue;
         }
         let filterable = FilterableEntry::from(&*held);
-        if !matches_retrieval_filters(&filterable, &options.filters, Some(now)) {
+        if !matches_retrieval_filters(&filterable, &options.filters, Some(now))? {
             continue;
         }
         let entry_vector = text_index.borrow().compute_tfidf(&terms_of(&held)?);
@@ -442,7 +444,7 @@ pub async fn retrieve_semantic(
                     continue;
                 }
                 let filterable = FilterableEntry::from(&*held);
-                if !matches_retrieval_filters(&filterable, &filters, Some(now)) {
+                if !matches_retrieval_filters(&filterable, &filters, Some(now))? {
                     continue;
                 }
             }
@@ -526,7 +528,7 @@ pub async fn retrieve_hybrid(
             log!(
                 Error,
                 "[AgentDBMemory] Hybrid retrieval failed",
-                "error" => super::agentdb_sqlite::thrown(&error.name, &error.message)
+                "error" => thrown(&error.name, &error.message)
             );
             Vec::new()
         }
@@ -548,8 +550,7 @@ async fn hybrid(
     shared.base.scope = options.scope.clone();
 
     let semantic = start(retrieve_semantic(ctx.clone(), query.clone(), shared, false));
-    let text = sb_rt::Task::pending();
-    text.settle(Ok(retrieve_tfidf(
+    let found = retrieve_tfidf(
         &*ctx,
         &query,
         &TfidfOptions {
@@ -558,7 +559,20 @@ async fn hybrid(
             min_score: None,
         },
         None,
-    )?));
+    );
+    let text = sb_rt::Task::pending();
+    match found {
+        Ok(found) => text.settle(Ok(found)),
+        Err(error) => {
+            // Nobody waits for the other half now.
+            detach("retrieveHybrid", async move {
+                let left = semantic.await;
+                left.map(drop)
+                    .map_err(|e| Thrown(thrown(&e.name, &e.message)))
+            });
+            return Err(error);
+        }
+    }
     let both = try_all(vec![semantic, text]).await?;
     let mut both = both.into_iter();
     let (semantic_results, text_results) = (

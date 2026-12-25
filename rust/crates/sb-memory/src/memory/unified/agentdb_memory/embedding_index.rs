@@ -81,6 +81,8 @@ impl AgentDbMemory {
             // `.catch(..)` settles, then `.finally(..)` runs.
             yield_now().await;
             *this.0.size_rebuild.borrow_mut() = None;
+            // The promise of `.finally(..)` settles two ticks after its callback.
+            yield_now().await;
             yield_now().await;
             chain.settle(());
         });

@@ -8,8 +8,8 @@ Crate `sb-memory`. Node 26.15.0 for every recording.
 
 | TypeScript (lines) | Rust, under `src/memory/unified/` (lines without blanks) |
 |---|---|
-| `agentdb-memory.ts` (1838) | `agentdb_memory/` (mod 276, entry_store 352, write_pipeline 388, analysis_json 163, embedding_index 210, maintenance 474, retrieval 47, stats 159) |
-| `agentdb-retrieval.ts` (637) | `agentdb_retrieval.rs` (629) |
+| `agentdb-memory.ts` (1838) | `agentdb_memory/` (mod 272, entry_store 355, write_pipeline 389, analysis_json 163, embedding_index 212, maintenance 474, retrieval 47, stats 159) |
+| `agentdb-retrieval.ts` (637) | `agentdb_retrieval.rs` (643) |
 | `agentdb-tiering.ts` (272) | `agentdb_tiering.rs` (345) |
 | `session-summarizer.ts` (225) | `session_summarizer.rs` (317) |
 
@@ -32,8 +32,8 @@ with the same result.
 | W5-06 | the spans of `agentdb-memory.ts` the task lists (`ownershipFields`, `storeConversation`, `storeNote`, `storeEntries`, `retrieveByEmbedding`, `getChatHistory`, `getById`, `updateImportance`, `persistEntry`, `touch`, `compact`, `delete`, `getMigrationStatus`, `optimizeIndex`, `storePattern`, `getPatterns`, `createAgentDBMemory`, `isHashBasedEmbedding`, the second import block 125-132), `calculateImportanceScore` | the task's grep finds only the definitions, same-named methods of other classes, and `agentdb-adapter.ts`. |
 
 The adapter's uses are `getById` (450, 927) and `persistEntry` (749, 754, 943): all inside
-`resolveError`, `archiveOldEntries`, `getRawEntry` and `persistMutableEntry`, which W5-03 removes
-(unit W5-MEM3). Its `delete` and `compact` calls are in `deleteEntry` and `compact`, also W5-03,
+`getEntry`, `archiveOldEntries`, `getRawEntry` and `persistMutableEntry` (the last two serve
+`resolveError` and `updateEntry` alone), which W5-03 removes (unit W5-MEM3). Its `delete` and `compact` calls are in `deleteEntry` and `compact`, also W5-03,
 with no caller. `invalidateAnalysis`, which writes `cachedAnalysis` through a cast, is W5-03 too,
 so no accessor for it is given. `migrationStatus` is only read by the left-out getter.
 
@@ -74,6 +74,7 @@ ready value, or an `async` block run with `start` where the caller awaits it.
 | `autoTieringSweep` (helper) | `promoteEntry`, `demoteEntry`, `enforce` | the same three |
 | `summarize` | `billedChat` | the same |
 | `summarizeAndUpdateProfile` | `summarize` | the same |
+| `adoptEmbeddingSize`, whose promise `shutdown` awaits | `rebuildHnswIndex(..).catch(..).finally(..)`: the member is cleared one tick after `.catch` settles, the promise settles two ticks later | the same |
 
 The timer callbacks (`void this.autoTieringSweep(...)`, decay with `cleanupExpired`) start their
 work and do not wait, in both.
@@ -92,3 +93,23 @@ Recorded with hnswlib-node hidden (`_simulateMissingHnswForTests`), so that both
 exactly. Not compared: the vector store's own log lines, its estimate of its memory
 (`memoryUsedBytes` and the two figures computed from it) and the measured search time. Those are
 unit W4-RET1's, or the clock's.
+
+`check.ts` and `check.json` are a second recording, by the checker of this port, replayed by
+`tests/agentdb_memory_check_replay.rs`: calls that run at once with the tick of every line, a store
+and an embedder that fail or take their time, timers, starts that fail, stored rows of odd shapes,
+odd limits, the index's files after a shutdown, 60 drawn worlds (300 with an `SB_SEED`) and the
+summarizer. Left out of it: the empty `quantizedVectors` of `metadata.json` (unit W4-RET1), and a
+limit of `NaN` together with a tier filter.
+
+## Repaired after the check
+
+- The index entry of `storeEntry` takes the chat the caller named, else `memory`; not `default`.
+- The chunks of `metadata.json` keep the member order of the original.
+- `rebuildIndex` with an entry that has no vector gets as far as the original, with its error.
+- Stored content, chat, tags and scores of another type than declared: the vector made at load, the
+  chunk, the filters' `TypeError`, the averages of `getStats` and `getDecayStats`, and the re-embed
+  pass (single and array form) follow the original.
+  The port's provider takes texts only, so the refusal of the wired one (`EmbeddingCache` hashes the
+  text; `agentDbEmbeddingConfig` awaits it: two ticks) is made in `agentdb_vector/`, not called.
+- `retrieveHybrid`: when the text half throws, a failure of the other half is an unhandled rejection.
+- The promise of a size rebuild settles two ticks after its `.finally` callback, not one.

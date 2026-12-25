@@ -21,8 +21,8 @@ use super::super::agentdb_sqlite::{
     has_tier, importance_score, persist_entry, provenance_of, save_all_entries, thrown,
 };
 use super::super::agentdb_vector::{
-    MemoryVectorStore, can_enter_index, embed_with_provenance, index_provenance, infer_provenance,
-    to_vector_entry,
+    MemoryVectorStore, can_enter_index, embed_entry, index_provenance, infer_provenance,
+    vector_entry_of,
 };
 use super::super::kind_name;
 use super::super::memory_store::{AgentStore, as_vector_store};
@@ -39,19 +39,6 @@ pub struct ConsolidationInternals {
     pub text_index: Rc<RefCell<TextIndex>>,
 }
 
-/// The index's entry of a held one, when its vector may enter.
-fn vector_of(entry: &EntryRef, embedding: Vec<f64>) -> VectorEntry {
-    let entry = entry.borrow();
-    to_vector_entry(
-        &entry.base.id,
-        &entry.base.content,
-        entry.base.chat_id.as_deref(),
-        embedding,
-        entry.base.created_at,
-        entry.base.access_count,
-    )
-}
-
 /// The vectors of a set of entries that may enter the index, and how many may not.
 struct Indexable {
     vectors: Vec<VectorEntry>,
@@ -60,7 +47,13 @@ struct Indexable {
 }
 
 impl AgentDbMemory {
-    fn indexable(&self, entries: &[EntryRef], vectors: Vec<VectorEntry>) -> Indexable {
+    /// `with_missing` lets an entry that has no vector through, with an empty one.
+    fn indexable(
+        &self,
+        entries: &[EntryRef],
+        vectors: Vec<VectorEntry>,
+        with_missing: bool,
+    ) -> Indexable {
         let dimensions = self.config().dimensions;
         let mut out = Indexable {
             vectors,
@@ -73,6 +66,10 @@ impl AgentDbMemory {
                 (held.base.embedding.clone(), provenance_of(&held))
             };
             let Some(embedding) = embedding else {
+                if with_missing {
+                    let vector = vector_entry_of(&entry.borrow(), Vec::new());
+                    out.vectors.push(vector);
+                }
                 continue;
             };
             if embedding.len() as f64 != dimensions {
@@ -87,7 +84,8 @@ impl AgentDbMemory {
                 out.foreign += 1;
                 continue;
             }
-            out.vectors.push(vector_of(entry, embedding));
+            out.vectors
+                .push(vector_entry_of(&entry.borrow(), embedding));
         }
         out
     }
@@ -114,14 +112,8 @@ impl AgentDbMemory {
         );
 
         let entries = self.0.sqlite.entries.borrow().values();
-        // An entry with no vector at all goes to the store as it is, which refuses it.
-        if entries.iter().any(|e| e.borrow().base.embedding.is_none()) {
-            return Err(AppError {
-                name: "TypeError".to_owned(),
-                ..AppError::new("Cannot read properties of null (reading 'length')")
-            });
-        }
-        let found = self.indexable(&entries, pending);
+        // An entry with no vector at all goes to the store too, which stops at it.
+        let found = self.indexable(&entries, pending, true);
         if found.wrong_size > 0 {
             log!(
                 Warn,
@@ -144,7 +136,18 @@ impl AgentDbMemory {
         }
 
         let count = found.vectors.len();
-        start(self.replace_all(store, found.vectors)).await?;
+        start(self.replace_all(store, found.vectors))
+            .await
+            .map_err(|error| {
+                if error.message.starts_with("Invalid vector size: 0 ") {
+                    AppError {
+                        name: "TypeError".to_owned(),
+                        ..AppError::new("Cannot read properties of null (reading 'reduce')")
+                    }
+                } else {
+                    error
+                }
+            })?;
 
         log!(
             Info,
@@ -183,10 +186,10 @@ impl AgentDbMemory {
 
     /// Loads every row, embedding the ones that have no vector, and builds the index.
     pub(super) async fn load_entries(&self) {
-        let Some(handle) = self.0.sqlite.connection() else {
+        if self.0.sqlite.connection().is_none() {
             return;
-        };
-        if let Err(error) = self.load_from(handle).await {
+        }
+        if let Err(error) = self.load_rows().await {
             log!(
                 Error,
                 "[AgentDBMemory] Failed to load entries from SQLite",
@@ -195,7 +198,7 @@ impl AgentDbMemory {
         }
     }
 
-    async fn load_from(&self, _handle: Handle) -> Result<(), AppError> {
+    async fn load_rows(&self) -> Result<(), AppError> {
         let Some((handle, sql)) = self.0.sqlite.statement("getAllMemories") else {
             return Ok(());
         };
@@ -235,13 +238,12 @@ impl AgentDbMemory {
             let inferred = infer_provenance(entry.base.embedding.as_deref());
             default_provenance(&mut entry, inferred);
             let embedding_missing = entry.base.embedding.is_none();
-            let content = entry.base.content.clone();
             let id = entry.base.id.clone();
             let entry = entry_ref(entry);
             self.0.sqlite.entries.borrow_mut().set(&id, entry.clone());
 
             if embedding_missing {
-                match start(embed_with_provenance(self.config().clone(), content)).await {
+                match start(embed_entry(self.config().clone(), entry.clone())).await {
                     Ok(embedded) => {
                         {
                             let mut held = entry.borrow_mut();
@@ -273,7 +275,7 @@ impl AgentDbMemory {
 
         if let Some(store) = self.store() {
             let entries = self.0.sqlite.entries.borrow().values();
-            let found = self.indexable(&entries, Vec::new());
+            let found = self.indexable(&entries, Vec::new(), false);
             if found.wrong_size > 0 {
                 log!(
                     Warn,

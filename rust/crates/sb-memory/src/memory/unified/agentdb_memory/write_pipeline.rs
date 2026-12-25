@@ -180,6 +180,8 @@ impl AgentDbMemory {
             None => 0.0,
         };
         let entry_type = entry.body.entry_type().map(|t| t.as_str().to_owned());
+        // The index is given the chat the caller named, not the `default` the entry gets.
+        let chat_id = entry.chat_id.clone();
         let unified = build_entry(
             entry,
             state,
@@ -194,7 +196,6 @@ impl AgentDbMemory {
             },
         );
         let content = unified.base.content.clone();
-        let chat_id = unified.base.chat_id.clone();
         let unified = entry_ref(unified);
 
         // Only a vector of the index's provenance enters it; a histogram made during a

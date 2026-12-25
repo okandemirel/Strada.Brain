@@ -16,8 +16,8 @@ use sb_rt::{set_interval, start, yield_now};
 
 use super::super::agentdb_retrieval::{AgentDbRetrievalContext, VectorSource, js_max, terms_of};
 use super::super::agentdb_sqlite::{
-    AgentDbSqliteContext, EntryRef, SharedEntries, importance_score, kept, numeric, persist_entry,
-    remove_persisted_entry, truthy,
+    AgentDbSqliteContext, EntryRef, SharedEntries, average_score, importance_score, kept, numeric,
+    persist_entry, remove_persisted_entry, truthy,
 };
 use super::super::agentdb_tiering::{
     AgentDbTieringContext, auto_tiering_sweep, decay_sweep, enforce_tier_limits,
@@ -69,11 +69,11 @@ impl AgentDbMemory {
                 ((*name).to_owned(), stats)
             })
             .collect();
-        let mut total_scores = [0.0_f64; 3];
+        let mut counted: [Vec<EntryRef>; 3] = Default::default();
         let mut total_exempt = 0.0;
 
-        for entry in self.0.sqlite.entries.borrow().values() {
-            let entry = entry.borrow();
+        for held in self.0.sqlite.entries.borrow().values() {
+            let entry = held.borrow();
             if entry
                 .state
                 .domain
@@ -90,17 +90,17 @@ impl AgentDbMemory {
                 continue;
             };
             let score = importance_score(&entry);
-            if let (Some((_, stats)), Some(total)) = (tiers.get_mut(at), total_scores.get_mut(at)) {
+            if let (Some((_, stats)), Some(counted)) = (tiers.get_mut(at), counted.get_mut(at)) {
                 stats.entries += 1.0;
-                *total += score;
+                counted.push(held.clone());
                 if score <= 0.01 {
                     stats.at_floor += 1.0;
                 }
             }
         }
-        for ((_, stats), total) in tiers.iter_mut().zip(total_scores) {
-            if stats.entries > 0.0 {
-                stats.avg_score = total / stats.entries;
+        for ((_, stats), counted) in tiers.iter_mut().zip(&counted) {
+            if !counted.is_empty() {
+                stats.avg_score = average_score(counted);
             }
         }
 
