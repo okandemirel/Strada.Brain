@@ -46,7 +46,7 @@ pub struct ServedReply<'a> {
 impl<'a> From<&'a ProviderResponse> for ServedReply<'a> {
     fn from(r: &'a ProviderResponse) -> Self {
         Self {
-            usage: Some(&r.usage),
+            usage: r.usage.as_ref(),
             served_by: r.served_by.as_ref(),
             auxiliary_usage: r.auxiliary_usage.as_ref(),
         }

@@ -51,7 +51,7 @@ an empty answer the chain fell over from is billed beside the reply that replace
 a call that threw after spending bills what was hung on the error, once, and rethrows it	billed_call_test::a_call_that_threw_after_spending_bills_what_was_hung_on_the_error_once_and_rethrows_it
 a chain that threw with no member answering bills each member's spend under that member, once — never under the chain (task #90)	billed_call_test::a_chain_that_threw_with_no_member_answering_bills_each_members_spend_under_that_member_once_never_under_the_chain_task_90
 a call that threw with nothing recorded is logged as not measured, bills nothing, and rethrows	billed_call_test::a_call_that_threw_with_nothing_recorded_is_logged_as_not_measured_bills_nothing_and_rethrows
-a reply with no usage field is logged as not measured and bills nothing	billed_call_test::a_reply_with_no_usage_field_is_logged_as_not_measured_and_bills_nothing	partial: through report_served_usage only, no log line asserted; billed_chat needs ProviderResponse.usage optional (sb-contracts)
+a reply with no usage field is logged as not measured and bills nothing	billed_call_test::a_reply_with_no_usage_field_is_logged_as_not_measured_and_bills_nothing
 a reply reading 0 in and 0 out is not measured either, and books no ledger row	billed_call_test::a_reply_reading_0_in_and_0_out_is_not_measured_either_and_books_no_ledger_row
 the call still answers, and says its usage was not billed	billed_call_test::the_call_still_answers_and_says_its_usage_was_not_billed
 a reply is booked under the seat and exact model: a free model costs nothing	billed_call_test::a_reply_is_booked_under_the_seat_and_exact_model_a_free_model_costs_nothing
