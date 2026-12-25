@@ -2,7 +2,7 @@
 // the world's folder, and every file gets its own modification time. SB_SEED draws held-out inputs.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -218,6 +218,13 @@ for (let i = 0; i < 200; i++) {
 }
 
 // ---- worlds --------------------------------------------------------------------------------------
+// A `git` on PATH that writes down where and how it was called, then does the real work.
+const bin = realpathSync(mkdtempSync(join(tmpdir(), "bin-")));
+const gitLog = join(bin, "log");
+const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+writeFileSync(join(bin, "git"), `#!/bin/sh\nprintf '%s|%s\\n' "$(pwd -P)" "$*" >> "\${0%/*}/log"\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+process.env.PATH = `${bin}:${process.env.PATH}`;
+
 type Step = [string, ...unknown[]];
 type Call = [string, ...unknown[]];
 
@@ -277,8 +284,10 @@ async function world(name: string, build: Step[], calls: Call[]): Promise<void> 
         else if (op === "specScope") out = assessSpecScope(root, x === null ? undefined : at(x));
         else if (op === "judge") {
           const [operations, context, ledger] = JSON.parse(at(JSON.stringify(a))) as [never, never, Ledger];
+          writeFileSync(gitLog, "");
           const judged = await judgeWrite(operations, context, ledger);
           out = [judged, await ownedContent(judged)];
+          log.push(...readFileSync(gitLog, "utf8").split("\n").filter(Boolean));
         } else throw new Error(op);
         seen.push(mask({ ok: out ?? null, log }));
       } catch (error) {
@@ -392,4 +401,5 @@ for (let w = 0; w < 60; w++) {
   await world(`judge-${w}`, build, calls);
 }
 
+rmSync(bin, { recursive: true, force: true });
 record.write();

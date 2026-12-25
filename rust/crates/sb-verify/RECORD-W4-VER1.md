@@ -72,15 +72,18 @@
 
 - `fixtures/sb-verify/W4-VER1/record.ts` records the original (Node 26.15.0) at its public surface into
   `cases.json`; `tests/replay.rs` replays it. Worlds record the order of the injected reader's calls.
-- Held-out: the same script under `SB_SEED` 6023, 314159 and 2718, replayed with `SB_HELD_OUT`, all equal.
+- Held-out: `heldout.json`, the same script under `SB_SEED=730041`, recorded after the port matched and
+  replayed by the same test; all equal. Another seed replays with `SB_HELD_OUT`. The checker's own
+  scripts were scratch work and are not kept; what they found is under "Independent check".
 - `fixtures/sb-verify/W4-VER1/ported-tests.txt` lists every case of the original's test files. Left: five
   cases of `write-judge.test.ts` that call only `chat-work-store.ts` or `task-storage.ts` (W4-REC2).
   In `asset-provenance.test.ts` the files the two generators (another unit) would write are built by the
   test itself, so the one assertion on a generator's own answer (its helper's `isError` is false) has no
   counterpart; every assertion on this unit's code is kept.
   Two cases that read a left-out field (W4-34) now assert the live count it was made from.
-- The worlds hold symbolic links, and the judge worlds run the system's `git`; only whether it holds a
-  file's bytes reaches a result, never its text.
+- The worlds hold symbolic links, and the judge worlds run the system's `git` behind a stand-in on PATH
+  that writes down each call's folder and arguments, so the order of git calls is compared; none of git's
+  own text reaches a result.
 - Windows only, not run here: `text::real_path` strips the `\\?\` prefix of `canonicalize`; its test is
   `cfg(windows)`.
 
@@ -96,3 +99,9 @@ replay read, moved to `tests/replay.rs`, and `run_design_doc_scope`, which nothi
 - Windows: nothing was run there. `write_judge.rs` and `text.rs` use POSIX path rules, and the judge has
   no file identity outside Unix.
 - macOS: nothing was run there.
+
+## Gates
+
+Linux, Node 26.15.0, after merging `origin/feat/rust-port`: `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass.
+

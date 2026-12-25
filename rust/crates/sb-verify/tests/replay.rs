@@ -1,5 +1,5 @@
-//! Cases recorded from the original (`fixtures/sb-verify/W4-VER1/record.ts`). `SB_HELD_OUT` names a
-//! fixture recorded with another seed to replay as well.
+//! Cases recorded from the original (`fixtures/sb-verify/W4-VER1/record.ts`): `cases.json`, and
+//! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
 
 #![allow(clippy::unwrap_used)]
 
@@ -568,6 +568,8 @@ fn call(root: &str, op: &str, a: &[Value], io: &LogIo) -> Result<Value, sb_js::J
             coverage(&assess_spec_scope(root, doc.as_deref(), None, None)?)
         }
         "judge" => {
+            let git_log = PathBuf::from(std::env::var(FAKE_GIT).unwrap()).join("log");
+            std::fs::write(&git_log, "").unwrap();
             let a: Vec<Value> = a.iter().map(|v| substitute(v, "$T", root)).collect();
             let operations = list(&a[0])
                 .iter()
@@ -595,6 +597,8 @@ fn call(root: &str, op: &str, a: &[Value], io: &LogIo) -> Result<Value, sb_js::J
                 .iter()
                 .map(|(k, v)| (JsString::from(k.as_str()), s(v)))
                 .collect();
+            let calls = std::fs::read_to_string(&git_log).unwrap();
+            io.log.borrow_mut().extend(calls.lines().map(s));
             Value::Array(vec![judged(&result?), Value::Object(own)])
         }
         other => panic!("call {other}"),
@@ -794,12 +798,52 @@ fn answer(op: &str, a: &[Value]) -> Result<Value, sb_js::JsError> {
     })
 }
 
+const FAKE_GIT: &str = "SB_VERIFY_FAKE_GIT";
+
+/// The recording put a `git` on PATH that writes its calls down. PATH is the process's, so the test
+/// runs itself again with the same stand-in in front of it.
+fn with_fake_git() {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = TempDir::new().unwrap();
+    let dir = std::fs::canonicalize(bin.path()).unwrap();
+    let path = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|d| d.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let script = dir.join("git");
+    let body = format!(
+        "#!/bin/sh\nprintf '%s|%s\\n' \"$(pwd -P)\" \"$*\" >> \"${{0%/*}}/log\"\nexec \"{}\" \"$@\"\n",
+        real.display()
+    );
+    std::fs::write(&script, body).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path =
+        std::env::join_paths(std::iter::once(dir.clone()).chain(std::env::split_paths(&path)))
+            .unwrap();
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["recorded_cases_replay", "--exact", "--nocapture"])
+        .env("PATH", path)
+        .env(FAKE_GIT, &dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 #[test]
 fn recorded_cases_replay() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER1/cases.json");
-    sb_replay::assert_replay(&path, run);
-    if let Ok(held_out) = std::env::var("SB_HELD_OUT") {
-        sb_replay::assert_replay(Path::new(&held_out), run);
+    if std::env::var_os(FAKE_GIT).is_none() {
+        return with_fake_git();
+    }
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER1");
+    sb_replay::assert_replay(&fixtures.join("cases.json"), run);
+    sb_replay::assert_replay(&fixtures.join("heldout.json"), run);
+    if let Ok(more) = std::env::var("SB_HELD_OUT") {
+        sb_replay::assert_replay(Path::new(&more), run);
     }
 }
