@@ -119,3 +119,5 @@ symbolic links or run the fake git need a Unix shell and Unix links.
 | `runSyncCommand` | runMultiPackageSync, stat, extract | `start`, `ready`, `start` |
 | `runMultiPackageSync` | gitFallbackClone, createExtractor, extract, `import()` for Core | `start`, `start`, `start`, `yield_now` |
 | `gitFallbackClone` of `sync` | mkdir | `ready` |
+
+- End: Fri Dec 25 11:31:54 UTC 2026
