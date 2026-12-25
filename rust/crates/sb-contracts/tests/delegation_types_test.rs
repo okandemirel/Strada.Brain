@@ -83,13 +83,10 @@ fn has_required_fields_name_tier_timeout_ms_max_iterations() {
 #[test]
 fn accepts_optional_system_prompt() {
     let config = DelegationTypeConfig {
-        system_prompt: Some("You are a code reviewer".to_owned()),
+        system_prompt: Some("You are a code reviewer".into()),
         ..built_in("code_review").clone()
     };
-    assert_eq!(
-        config.system_prompt.as_deref(),
-        Some("You are a code reviewer")
-    );
+    assert_eq!(config.system_prompt, Some("You are a code reviewer".into()));
 }
 
 #[test]

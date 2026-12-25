@@ -1196,7 +1196,7 @@ async fn billing_case(input: Value, trace: Rc<Trace>) -> Value {
             text: "answer".into(),
             tool_calls: Vec::new(),
             stop_reason: StopReason::EndTurn,
-            usage: tokens(reply.get("usage").unwrap()),
+            usage: get(reply, "usage").map(tokens),
             served_by: get(reply, "servedBy").map(|s| ProviderServedBy {
                 provider: text(s, "provider").unwrap(),
                 model: text(s, "model"),
