@@ -15,7 +15,7 @@ use super::types::DynamicSkillSpec;
 use crate::skills::bundled::common::{concat, fail, join_with, ok, schema, thrown};
 use crate::skills::skill_import_scan::cwd;
 use crate::skills::trust::approval::approve_workspace_skill_injection;
-use crate::skills::{World, make_dirs, write_text};
+use crate::skills::{World, make_dirs_async, write_text};
 
 /// How deep an array may nest before JavaScript's stack gives out in `String()`.
 const MAX_DEPTH: usize = 3126;
@@ -315,7 +315,7 @@ impl IToolBase for CreateSkillTool {
             )));
         }
 
-        let written = match ready(make_dirs(&skills_dir)).await {
+        let written = match ready(make_dirs_async(&skills_dir)).await {
             Ok(()) => ready(write_text(&file_path, &skill_md.to_string_lossy())).await,
             Err(error) => Err(error),
         };

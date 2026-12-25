@@ -203,31 +203,7 @@ pub(crate) fn make_dirs_async(dir: &str) -> Result<(), FsError> {
     if let Some(refused) = null_byte("path", dir) {
         return Err(refused);
     }
-    let mut pending = vec![dir];
-    while let Some(next) = pending.pop() {
-        let Err(e) = fs::create_dir(next) else {
-            continue;
-        };
-        let stopped = |code: i32| Err(error(&io::Error::from_raw_os_error(code), "mkdir", next));
-        let code = e.raw_os_error().unwrap_or_default();
-        match code {
-            libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM => return stopped(code),
-            libc::ENOENT => {
-                if let Some((up, _)) = next.rsplit_once('/') {
-                    pending.extend([next, up]);
-                }
-                continue;
-            }
-            _ => {}
-        }
-        match fs::metadata(next) {
-            Ok(found) if found.is_dir() => {}
-            _ if code == libc::EEXIST && !pending.is_empty() => return stopped(libc::ENOTDIR),
-            Ok(_) => return stopped(libc::EEXIST),
-            Err(e) => return stopped(e.raw_os_error().unwrap_or_default()),
-        }
-    }
-    Ok(())
+    node_fs::make_dirs_async(dir).map_err(|(e, stopped)| error(&e, "mkdir", stopped))
 }
 
 /// Failures no recorded world can hold, each with what Node 26 gave.
