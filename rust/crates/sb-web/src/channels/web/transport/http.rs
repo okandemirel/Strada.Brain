@@ -924,6 +924,80 @@ mod tests {
     }
 
     #[test]
+    fn a_body_nobody_reads_stops_the_socket_from_being_read() {
+        const SIZE: usize = 4 * 1024 * 1024;
+        sb_rt::run(async {
+            let kept: Rc<RefCell<Option<Exchange>>> = Rc::default();
+            let keep = kept.clone();
+            let on_request: OnRequest =
+                Rc::new(move |exchange| *keep.borrow_mut() = Some(exchange));
+            let on_upgrade: OnUpgrade = Rc::new(|_, _, _, _| {});
+            let server = Server::listen(0, "127.0.0.1", on_request, on_upgrade).unwrap();
+            let port = server.port();
+            let sending = start(async move {
+                let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+                let head = format!("POST / HTTP/1.1\r\nHost: a\r\nContent-Length: {SIZE}\r\n\r\n");
+                stream.write_all(head.as_bytes()).await.unwrap();
+                stream.write_all(&vec![b'x'; SIZE]).await.unwrap();
+                Rc::new(stream)
+            });
+            sleep(300.0).await;
+            let exchange = kept.borrow_mut().take().unwrap();
+            let held = exchange.body.0.buffered.get();
+            assert!((HIGH_WATER_MARK..SIZE / 2).contains(&held), "{held}");
+            // Read, all of it comes.
+            let mut read = 0;
+            while let BodyEvent::Data(bytes) = exchange.body.next().await {
+                read += bytes.len();
+            }
+            assert_eq!(read, SIZE);
+            drop(sending.await);
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn a_request_that_takes_too_long_is_refused() {
+        const PARTIAL_HEAD: &str = "GET /";
+        const PARTIAL_BODY: &str = "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\n\r\nab";
+        sb_rt::run(async {
+            let on_request: OnRequest = Rc::new(|_| {});
+            let on_upgrade: OnUpgrade = Rc::new(|_, _, _, _| {});
+            for (sent, limit) in [
+                ("", HEADERS_TIMEOUT_MS),
+                (PARTIAL_HEAD, HEADERS_TIMEOUT_MS),
+                (PARTIAL_BODY, REQUEST_TIMEOUT_MS),
+            ] {
+                let server =
+                    Server::listen(0, "127.0.0.1", on_request.clone(), on_upgrade.clone()).unwrap();
+                let mut stream = TcpStream::connect(("127.0.0.1", server.port()))
+                    .await
+                    .unwrap();
+                stream.write_all(sent.as_bytes()).await.unwrap();
+                sleep(100.0).await;
+                let connection = server.0.connections().pop().unwrap();
+                // As if it had begun that long ago, less a while and then not.
+                connection
+                    .message_start
+                    .set(Some(date_now() - limit + 50_000.0));
+                connection.check_time();
+                assert!(!connection.sock.is_destroyed(), "{sent:?}");
+                connection.message_start.set(Some(date_now() - limit - 1.0));
+                connection.check_time();
+                let mut answer = String::new();
+                // Ends the reading below when the refusal does not.
+                let sock = connection.sock.clone();
+                let late = set_timeout(5000.0, move || sock.destroy());
+                stream.read_to_string(&mut answer).await.unwrap();
+                late.clear();
+                let expected = "HTTP/1.1 408 Request Timeout\r\nConnection: close\r\n\r\n";
+                assert_eq!(answer, expected, "{sent:?}");
+            }
+        })
+        .unwrap();
+    }
+
+    #[test]
     fn close_ends_idle_connections_and_leaves_the_others_their_idle_time() {
         sb_rt::run(async {
             let on_request: OnRequest = Rc::new(|exchange| {

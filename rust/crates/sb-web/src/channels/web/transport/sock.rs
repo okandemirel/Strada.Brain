@@ -30,8 +30,9 @@ pub struct Sock(Rc<Inner>);
 
 impl Sock {
     pub fn new(stream: TcpStream) -> io::Result<Self> {
-        // As `net.Server` hands sockets to `http`: small writes do not wait for each other.
-        stream.set_nodelay(true)?;
+        // As `net.Server` hands sockets to `http`: small writes do not wait for each other. Its
+        // result is not looked at: a socket the peer has reset is still a connection.
+        let _ = stream.set_nodelay(true);
         let stream = stream.into_std()?;
         let control = stream.try_clone()?;
         let sock = Self(Rc::new(Inner {

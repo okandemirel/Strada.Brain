@@ -44,14 +44,25 @@ impl IdentityIssueLimiter {
                 count: 0.0,
             },
         };
-        let taken = window.count < self.limit;
-        if taken {
+        let spent = window.count >= self.limit;
+        if !spent {
             window.count += 1.0;
         }
         self.windows.insert(address.to_owned(), window);
         while self.windows.len() > MAX_TRACKED_ADDRESSES {
             self.windows.pop_front();
         }
-        taken
+        !spent
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_limit_that_is_no_number_is_never_reached() {
+        let mut limiter = IdentityIssueLimiter::new(f64::NAN, 10.0);
+        assert!((0..30).all(|_| limiter.try_take("a", 0.0)));
     }
 }
