@@ -1,6 +1,7 @@
-Every test of this half unit's test files and its Rust counterpart (`it` title, then test binary::function).
-A row without `::` names why there is none. The helpers of the counterparts are tests/w6t2_shell_support/.
-An `it.each` has one row per case, unless one counterpart runs every row: then its row says so.
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. An `it.each` or a loop of cases has one row per case,
+unless one counterpart runs every row: then its row says so. The helpers of the counterparts are the
+tests/w6t2_*_support/ folders.
 
 # src/agents/tools/shell-exec.test.ts
 has correct tool metadata	w6t2_shell_exec_test::has_correct_tool_metadata
@@ -133,22 +134,23 @@ dotnet_build hands the run's signal to the process	w6t2_dotnet_tools_test::dotne
 dotnet_test hands the run's signal to the process	w6t2_dotnet_tools_test::dotnet_test_hands_the_run_s_signal_to_the_process
 
 # src/agents/multi/workspace-lease-switched.test.ts
-switched to %s	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
-keeps the commits made before the switch on a salvage branch	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
-refuses work committed on a branch made from an older one	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
-still publishes after %s	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
-git_branch refuses the checkout in a lease, before any file moves	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
-git_branch still checks out in the project itself	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
-publishes nothing	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
-still publishes a commit made on top of the recorded one	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+git_branch refuses the checkout in a lease, before any file moves	w6t2_git_lease_test::git_branch_refuses_the_checkout_in_a_lease_before_any_file_moves
+git_branch still checks out in the project itself	w6t2_git_lease_test::git_branch_still_checks_out_in_the_project_itself
+switched to an older branch, over uncommitted work	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, switched_to_an_older_branch_over_uncommitted_work
+switched to a branch ahead, with a clean project	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, switched_to_a_branch_ahead_with_a_clean_project
+switched to the commit before the one it started from	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, switched_to_the_commit_before_the_one_it_started_from
+keeps the commits made before the switch on a salvage branch	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, keeps_the_commits_made_before_the_switch_on_a_salvage_branch
+refuses work committed on a branch made from an older one	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, refuses_work_committed_on_a_branch_made_from_an_older_one
+still publishes after a branch of its own	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_a_branch_of_its_own
+still publishes after an amended commit	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_an_amended_commit
+still publishes after a reset and a stash that keep it where it was	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_a_reset_and_a_stash_that_keep_it_where_it_was
+still publishes after a look at another branch and back	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_a_look_at_another_branch_and_back
+publishes nothing	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, a_submodule_switched_inside_a_lease_publishes_nothing
+still publishes a commit made on top of the recorded one	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, a_submodule_still_publishes_a_commit_made_on_top_of_the_recorded_one
 
 # src/security/path-guard-credential-stores.test.ts (the two cases of the shell scan; the rest: sb-security, W2-SEC1)
 refuses a command that names one, however the home directory is written	w6t2_shell_credential_stores_test::refuses_a_command_that_names_one_however_the_home_directory_is_written
 refuses a glob into one, whether it is expanded against the disk or judged conservatively	w6t2_shell_credential_stores_test::refuses_a_glob_into_one_whether_expanded_against_the_disk_or_judged_conservatively
-
-Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
-A row without `::` names why there is none. An `it.each` or a loop of cases has one row per case.
-
 
 # src/agents/soul/persona-flow.test.ts
 creates a profile, switches the active persona, and reads both back	w6t2_report_personality_test::creates_a_profile_switches_the_active_persona_and_reads_both_back
@@ -318,25 +320,6 @@ skips userProfileStore persistence when chatId is absent	w6t2_report_personality
 returns error when profile is not in available list	w6t2_report_personality_test::returns_error_when_profile_is_not_in_available_list
 returns error for empty profile name	w6t2_report_personality_test::returns_error_for_empty_profile_name
 
-# src/agents/multi/workspace-lease-switched.test.ts
-git_branch refuses the checkout in a lease, before any file moves	w6t2_git_lease_test::git_branch_refuses_the_checkout_in_a_lease_before_any_file_moves
-git_branch still checks out in the project itself	w6t2_git_lease_test::git_branch_still_checks_out_in_the_project_itself
-switched to an older branch, over uncommitted work	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, switched_to_an_older_branch_over_uncommitted_work
-switched to a branch ahead, with a clean project	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, switched_to_a_branch_ahead_with_a_clean_project
-switched to the commit before the one it started from	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, switched_to_the_commit_before_the_one_it_started_from
-keeps the commits made before the switch on a salvage branch	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, keeps_the_commits_made_before_the_switch_on_a_salvage_branch
-refuses work committed on a branch made from an older one	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, refuses_work_committed_on_a_branch_made_from_an_older_one
-still publishes after a branch of its own	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_a_branch_of_its_own
-still publishes after an amended commit	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_an_amended_commit
-still publishes after a reset and a stash that keep it where it was	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_a_reset_and_a_stash_that_keep_it_where_it_was
-still publishes after a look at another branch and back	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, still_publishes_after_a_look_at_another_branch_and_back
-publishes nothing	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, a_submodule_switched_inside_a_lease_publishes_nothing
-still publishes a commit made on top of the recorded one	left: runs no git tool, it is the lease manager's (agents/multi/workspace-lease-manager.ts); ported in crates/sb-workspace/tests/lease_switched.rs, a_submodule_still_publishes_a_commit_made_on_top_of_the_recorded_one
-
-Every test of these test files and its Rust counterpart (`it` title, then test binary::function).
-A row without `::` names why there is none. The helpers of the counterparts are
-tests/w6t2_vault_support/mod.rs. An `it.each` has one row per case.
-
 # src/agents/tools/vault-graph-explore-tool.test.ts
 returns subgraph when hits match canvas nodes	w6t2_vault_tools_named_test::returns_subgraph_when_hits_match_canvas_nodes
 returns no graph context when canvas is empty	w6t2_vault_tools_named_test::returns_no_graph_context_when_canvas_is_empty
@@ -436,21 +419,6 @@ names the ids that would have worked	w6t2_vault_tools_named_test::names_the_ids_
 says so plainly when there is nothing to offer	w6t2_vault_tools_named_test::says_so_plainly_when_there_is_nothing_to_offer
 resolves the id rather than demanding an exact match	w6t2_vault_tools_named_test::resolves_the_id_rather_than_demanding_an_exact_match
 names the ids that would have worked	w6t2_vault_tools_named_test::every_vault_tool_names_the_ids_that_would_have_worked
-
-# src/agents/multi/workspace-lease-switched.test.ts
-switched to an older branch, over uncommitted work	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-switched to a branch ahead, with a clean project	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-switched to the commit before the one it started from	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-keeps the commits made before the switch on a salvage branch	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-refuses work committed on a branch made from an older one	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-still publishes after a branch of its own	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-still publishes after an amended commit	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-still publishes after a reset and a stash that keep it where it was	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-still publishes after a look at another branch and back	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-git_branch refuses the checkout in a lease, before any file moves	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-git_branch still checks out in the project itself	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-publishes nothing	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
-still publishes a commit made on top of the recorded one	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
 
 # tests/vault/vault-search-tool.test.ts
 rejects empty query	w6t2_vault_tools_outer_test::rejects_empty_query

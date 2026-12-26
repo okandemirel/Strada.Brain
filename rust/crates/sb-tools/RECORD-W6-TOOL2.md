@@ -7,7 +7,6 @@ the whole unit is `fixtures/sb-tools/W6-TOOL2/ported-tests.txt`.
 
 ## W6-TOOL2, shell and dotnet half: shell_exec, its path guard, dotnet_build, dotnet_test
 
-
 ### Files and lines
 
 | Original | Lines | Port (`src/agents/tools/`) | Lines |
@@ -221,7 +220,10 @@ future.
   `diff <(sed -n 319,326p vault-search-tool.ts) <(sed -n 330,337p vault-search-tool.ts)` is
   empty; they differ in the first line.
 - `resolve_untyped` (in `vault_status_tool.rs`) is what `registry.resolve` does with a `vaultId`
-  that is not text; status and sync, which check no type, share it.
+  that is not text; status and sync share it.
+
+The spans the unit was given were dotnet-tools 612-629, obsidian-search 41-53 and vault-search
+116-129 and 328-335; the line numbers above are those `diff` matched.
 
 Nothing is left out. `vault-search-tool.ts`'s trailing type re-exports have no counterpart.
 
