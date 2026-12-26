@@ -27,6 +27,10 @@ split would have held.
 decision: &JsString, summary)`. The old method delegates to it. The original passes the decision
 text through unchecked, which the old method's signature could not carry.
 
+`sb-verify`, `verifier_pipeline/evidence.rs`: `VerifierPipelineResult.summary` is a `JsString`.
+The visibility review's reason becomes the summary, and it is cut at 220 units: a pair split
+there stays split in the journal, the phase outcome and the recovery.
+
 ## Left out or folded
 
 - **ports, sink (and a separate types module for the pipeline)**: no function of their own.
@@ -93,14 +97,18 @@ shows as a differing number.
 
 ## Proof
 
-- `fixtures/sb-turn/W7-TURN2/handlers.ts` / `handlers.json` (1500 worlds): both loops' end-turn
+- `fixtures/sb-turn/W7-TURN2/handlers.ts` / `handlers.json` (1755 worlds): both loops' end-turn
   and reflection handlers, the intervention chain and loop recovery, over scripted providers. A
   trace is every call into a collaborator in order (provider requests, tool calls, gate
   messages), stamped with its microtask turn, then the result, the session, the journal and the
   collector. These are the unit's scripted-provider turns. Replayed by `tests/replay_handlers.rs`.
+  The worlds from 1500 on go round after round through the recovery, ask for a plan, and break
+  each collaborator in turn; they also record the options each tool run gets.
+- `loops.ts` / `loops.json` (480 cases): `executeAndTrackTools`, `refreshMemoryIfNeeded` and
+  `runConsensusIfAvailable`, traced the same way. Replayed by `tests/replay_loops.rs`.
 - `surfaces.ts` / `surfaces.json` (4407 cases): the exported clarification, delegation and
   shared-loop helpers. Replayed by `tests/replay_surfaces.rs`.
-- Held out: both recorders with another `SB_SEED`, generated after the port, replayed with
+- Held out: the recorders with another `SB_SEED`, generated after the port, replayed with
   `SB_HELD_OUT_TURN2=<folder>`; all equal.
 - Tests: `fixtures/sb-turn/W7-TURN2/ported-tests.txt`, 132 cases. Two are left (W7-16). Some
   `parent-run` assertions need units not yet ported (delegation manager, metrics storage) and are
