@@ -95,7 +95,7 @@ of the two indexers take a turn of the loop because calls made meanwhile go ahea
 ## Replay
 
 `fixtures/sb-retrieval/W4-RET2/record.ts` records the original with Node 26.15.0;
-`tests/w4_ret2_replay.rs` replays `cases.json`, 462 cases over 14 operations, with the order of
+`tests/w4_ret2_replay.rs` replays `cases.json`, 463 cases over 14 operations, with the order of
 embed, store, fetch and log calls. Seven held-out seeds (101 to 707, 1,480 cases each) match;
 `SB_W4_RET2_CASES` names such a recording. Providers answer from a scripted `fetch` that records the
 request bytes; there was no live provider and no local Ollama.
@@ -103,19 +103,18 @@ request bytes; there was no live provider and no local Ollama.
 Checked afterwards with inputs of another hand, eight seeds of 6,450 cases: odd names, folders and
 links among the files, stores that throw, calls that run at once, damaged and odd cache files, and
 providers asked through the cache. The original ran with one file system thread
-(`UV_THREADPOOL_SIZE=1`): with more, the order its glob lists several folders in varies from run to
-run. Repaired, each with a recorded case: an answer without a vector or without `embeddings` behind
+(`UV_THREADPOOL_SIZE=1`). Repaired, each with a recorded case: an answer without a vector or without `embeddings` behind
 the cache (`openai-cached-*`, `ollama-cached-*`), a legacy cache entry without a key, which keeps its
 place (`cache-legacy-no-key`), and which entry a refused save names
-(`cache-legacy-short-row-first`).
+(`cache-legacy-short-row-first`). The size a cache with negative dimensions is refused for was
+repaired after that (`encode-negative-size`).
 
 Not compared in the recordings:
 
 - The lines of `[HNSWVectorStore]`, and scores beyond six decimals: the store is unit W4-RET1's,
   whose index is exact where the original's is the HNSW library.
 - Vectors with elements that are no numbers, which the port holds as the numbers they stand for.
-- Which of two walks running at once reads a file first: it depends on the disk in the original.
-  The random scenarios ask for at most one walk at a time.
+- The order between two walks running at once: the random scenarios ask for at most one at a time.
 
 ## Differences that remain
 
@@ -129,3 +128,4 @@ Not compared in the recordings:
 - `frameworkOnly` and `projectOnly` reach the composite pipeline through `search_framework` only:
   the trait's `SearchOptions` cannot carry them, and no caller in `src` sets them.
 - An OpenAI batch size of zero or less ends the list. No configuration sets one.
+- End: Sat Dec 26 02:27:10 UTC 2026

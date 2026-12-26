@@ -80,6 +80,7 @@ export function fixedPure(): Case[] {
   const out: Case[] = [
     ["encode-empty", "encodeCache", { providerName: "p", dimensions: 3, entries: [] }],
     ["encode-short-row", "encodeCache", { providerName: "p", dimensions: 3, entries: [{ key: "k", embedding: [1, 2] }] }],
+    ["encode-negative-size", "encodeCache", { providerName: "p", dimensions: -100, entries: [{ key: "k", embedding: [] }] }],
     ["decode-short", "decodeCache", { hex: "3142" }],
     ["decode-magic", "decodeCache", { hex: "00".repeat(20) }],
     ["decode-version", "decodeCache", { hex: "31424345" + le(2) + le(1) + le(0) + le(0) }],

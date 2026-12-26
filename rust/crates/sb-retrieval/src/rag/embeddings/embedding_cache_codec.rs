@@ -37,6 +37,11 @@ pub enum CodecError {
         "The value of \"value\" is out of range. It must be >= 0 and <= 4294967295. Received {0}"
     )]
     OutOfRange(String),
+    /// What `Buffer.allocUnsafe` throws for a size that is none.
+    #[error(
+        "The value of \"size\" is out of range. It must be >= 0 && <= 9007199254740991. Received {0}"
+    )]
+    Size(String),
 }
 
 /// `buffer.writeUInt32LE(value, …)`: NaN is written as zero and a fraction is cut.
@@ -65,6 +70,17 @@ pub fn encode_embedding_cache(payload: &EmbeddingCachePayload) -> Result<Vec<u8>
         dimensions,
         entries,
     } = payload;
+    // The whole file is sized from the header before anything is written.
+    let name: &[u8] = provider_name.as_bytes();
+    let size = entries
+        .iter()
+        .fold((HEADER_BYTES + name.len()) as f64, |size, entry| {
+            let key: &[u8] = entry.key.as_bytes();
+            size + (4 + key.len()) as f64 + dimensions * 8.0
+        });
+    if !(0.0..=9_007_199_254_740_991.0).contains(&size) {
+        return Err(CodecError::Size(number_to_string(size)));
+    }
     let mut out = Vec::new();
     out.extend(MAGIC.to_le_bytes());
     out.extend(VERSION.to_le_bytes());

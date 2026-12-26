@@ -224,7 +224,9 @@ pub fn pure(op: &str, input: &Value) -> Option<Outcome> {
     match op {
         "encodeCache" => Some(match encode_embedding_cache(&payload(input)) {
             Ok(bytes) => Outcome::Ok(text(&hex(&bytes))),
-            Err(e @ CodecError::OutOfRange(_)) => error("RangeError", &e.to_string()),
+            Err(e @ (CodecError::OutOfRange(_) | CodecError::Size(_))) => {
+                error("RangeError", &e.to_string())
+            }
             Err(e) => error("Error", &e.to_string()),
         }),
         "decodeCache" => {

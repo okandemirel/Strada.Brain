@@ -1,6 +1,7 @@
 {"unit":"W4-RET2","cases":[
 {"name":"s-encode-empty","op":"encodeCache","in":{"providerName":"p","dimensions":3,"entries":[]},"ok":"314243450100000003000000000000000100000070"},
 {"name":"s-encode-short-row","op":"encodeCache","in":{"providerName":"p","dimensions":3,"entries":[{"key":"k","embedding":[1,2]}]},"err":{"name":"Error","message":"Embedding for key k has 2 dimensions, expected 3"}},
+{"name":"s-encode-negative-size","op":"encodeCache","in":{"providerName":"p","dimensions":-100,"entries":[{"key":"k","embedding":[]}]},"err":{"name":"RangeError","message":"The value of \"size\" is out of range. It must be >= 0 && <= 9007199254740991. Received -774"}},
 {"name":"s-decode-short","op":"decodeCache","in":{"hex":"3142"},"ok":null},
 {"name":"s-decode-magic","op":"decodeCache","in":{"hex":"0000000000000000000000000000000000000000"},"ok":null},
 {"name":"s-decode-version","op":"decodeCache","in":{"hex":"3142434502000000010000000000000000000000"},"ok":null},
