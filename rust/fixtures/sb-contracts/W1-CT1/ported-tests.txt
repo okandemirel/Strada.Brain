@@ -106,41 +106,41 @@ fitText never exceeds the limit or splits a surrogate pair	confirmation_payload_
 fits a 6600-character question and an entity-heavy details text	sb-channels/tests/slack_confirmation_blocks_test.rs::fits_a_6600_character_question_and_an_entity_heavy_details_text
 
 # src/learning/feedback/reaction-evidence.test.ts
-fifty thumbs-up from one person move alpha by at most one reaction's worth	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-repeated thumbs-down from one person count once	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a reaction nobody can be named for moves nothing, and a second person still counts	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-the de-duplication survives a restart	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+fifty thumbs-up from one person move alpha by at most one reaction's worth	sb-learning/tests/ported_pipeline_evidence_test.rs::fifty_thumbs_up_from_one_person_move_alpha_by_at_most_one_reactions_worth
+repeated thumbs-down from one person count once	sb-learning/tests/ported_pipeline_evidence_test.rs::repeated_thumbs_down_from_one_person_count_once
+a reaction nobody can be named for moves nothing, and a second person still counts	sb-learning/tests/ported_pipeline_evidence_test.rs::a_reaction_nobody_can_be_named_for_moves_nothing_and_a_second_person_still_counts
+the de-duplication survives a restart	sb-learning/tests/ported_pipeline_evidence_test.rs::the_de_duplication_survives_a_restart
 
 # src/learning/history-retention.test.ts
-the periodic pass deletes rows older than each table's window and keeps the rest	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a trajectory not yet learned from is kept whatever its age	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+the periodic pass deletes rows older than each table's window and keeps the rest	sb-learning/tests/ported_pipeline_evidence_test.rs::the_periodic_pass_deletes_rows_older_than_each_tables_window_and_keeps_the_rest
+a trajectory not yet learned from is kept whatever its age	sb-learning/tests/ported_pipeline_evidence_test.rs::a_trajectory_not_yet_learned_from_is_kept_whatever_its_age
 
 # src/learning/pipeline/default-creation-gate.test.ts
-a pipeline built with the defaults creates an auto-derived instinct	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a gate no instinct could pass is refused at construction	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a pipeline built with the defaults creates an auto-derived instinct	sb-learning/tests/ported_pipeline_evidence_test.rs::a_pipeline_built_with_the_defaults_creates_an_auto_derived_instinct
+a gate no instinct could pass is refused at construction	sb-learning/tests/ported_pipeline_evidence_test.rs::a_gate_no_instinct_could_pass_is_refused_at_construction
 
 # src/learning/pipeline/max-instincts-eviction.test.ts
-never evicts the instinct that was just created	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a storage error during eviction does not escape as an unhandled rejection	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+never evicts the instinct that was just created	sb-learning/tests/ported_pipeline_evidence_test.rs::never_evicts_the_instinct_that_was_just_created
+a storage error during eviction does not escape as an unhandled rejection	sb-learning/tests/ported_pipeline_evidence_test.rs::a_storage_error_during_eviction_does_not_escape_as_an_unhandled_rejection	the original makes countInstincts throw; here a trigger makes the eviction delete fail
 
 # src/learning/storage/instinct-ownership.test.ts
-a private row whose owner was never recorded is quarantined, not broadcast	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a private row keeps its owner when the owner is recoverable from another scope row	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-an ownerless private row is not returned even before the quarantine sweep runs	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a bookkeeping (session_hit) row does not admit another owner's instinct	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-GUARD: project and global learning stays reachable for every caller	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-GUARD: the quarantine sweep leaves an owned private instinct alone	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a private row whose owner was never recorded is quarantined, not broadcast	sb-learning/tests/ported_storage_ownership_test.rs::a_private_row_whose_owner_was_never_recorded_is_quarantined_not_broadcast
+a private row keeps its owner when the owner is recoverable from another scope row	sb-learning/tests/ported_storage_ownership_test.rs::a_private_row_keeps_its_owner_when_the_owner_is_recoverable_from_another_scope_row
+an ownerless private row is not returned even before the quarantine sweep runs	sb-learning/tests/ported_storage_ownership_test.rs::an_ownerless_private_row_is_not_returned_even_before_the_quarantine_sweep_runs
+a bookkeeping (session_hit) row does not admit another owner's instinct	sb-learning/tests/ported_storage_ownership_test.rs::a_bookkeeping_session_hit_row_does_not_admit_another_owners_instinct
+GUARD: project and global learning stays reachable for every caller	sb-learning/tests/ported_storage_ownership_test.rs::guard_project_and_global_learning_stays_reachable_for_every_caller
+GUARD: the quarantine sweep leaves an owned private instinct alone	sb-learning/tests/ported_storage_ownership_test.rs::guard_the_quarantine_sweep_leaves_an_owned_private_instinct_alone
 
 # src/learning/storage/legacy-owner-recovery.test.ts
-PROOF: two private owners are quarantined as ambiguous, not adopted by one of them	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-PROOF (reversed insertion and project-path order): the answer does not depend on row order	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-PROOF: a project row carrying a user id does not establish private ownership	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-an ambiguously-owned private rule reaches nobody even before the sweep runs	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a bookkeeping-only instinct has no recoverable owner and is quarantined	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-GUARD: a single recorded owner is still recovered and the rule keeps working for her	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-GUARD: shared project and global learning is untouched by the sweep	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+PROOF: two private owners are quarantined as ambiguous, not adopted by one of them	sb-learning/tests/ported_storage_ownership_test.rs::proof_two_private_owners_are_quarantined_as_ambiguous_not_adopted_by_one_of_them
+PROOF (reversed insertion and project-path order): the answer does not depend on row order	sb-learning/tests/ported_storage_ownership_test.rs::proof_reversed_insertion_and_project_path_order_the_answer_does_not_depend_on_row_order
+PROOF: a project row carrying a user id does not establish private ownership	sb-learning/tests/ported_storage_ownership_test.rs::proof_a_project_row_carrying_a_user_id_does_not_establish_private_ownership
+an ambiguously-owned private rule reaches nobody even before the sweep runs	sb-learning/tests/ported_storage_ownership_test.rs::an_ambiguously_owned_private_rule_reaches_nobody_even_before_the_sweep_runs
+a bookkeeping-only instinct has no recoverable owner and is quarantined	sb-learning/tests/ported_storage_ownership_test.rs::a_bookkeeping_only_instinct_has_no_recoverable_owner_and_is_quarantined
+GUARD: a single recorded owner is still recovered and the rule keeps working for her	sb-learning/tests/ported_storage_ownership_test.rs::guard_a_single_recorded_owner_is_still_recovered_and_the_rule_keeps_working_for_her
+GUARD: shared project and global learning is untouched by the sweep	sb-learning/tests/ported_storage_ownership_test.rs::guard_shared_project_and_global_learning_is_untouched_by_the_sweep
 
 # src/learning/storage/retrieval-age.test.ts
-a seed convention from 100 days ago is still retrievable	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-a rule created 100 days ago and used yesterday is retrievable; one untouched for 100 days is not	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
-learning an aged-out rule again brings it back instead of being refused as a duplicate	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
+a seed convention from 100 days ago is still retrievable	sb-learning/tests/ported_storage_ownership_test.rs::a_seed_convention_from_100_days_ago_is_still_retrievable
+a rule created 100 days ago and used yesterday is retrievable; one untouched for 100 days is not	sb-learning/tests/ported_storage_ownership_test.rs::a_rule_created_100_days_ago_and_used_yesterday_is_retrievable_one_untouched_for_100_days_is_not
+learning an aged-out rule again brings it back instead of being refused as a duplicate	sb-learning/tests/ported_storage_ownership_test.rs::learning_an_aged_out_rule_again_brings_it_back_instead_of_being_refused_as_a_duplicate

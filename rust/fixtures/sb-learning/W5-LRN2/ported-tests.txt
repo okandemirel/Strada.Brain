@@ -184,8 +184,8 @@ should store a correction feedback record	lrn2_feedback_handler_test::should_sto
 leaves text within the cap untouched	lrn2_learned_text_test::leaves_text_within_the_cap_untouched
 cuts longer text to the cap and says it was cut	lrn2_learned_text_test::cuts_longer_text_to_the_cap_and_says_it_was_cut
 never leaves half of a surrogate pair at the cut	lrn2_learned_text_test::never_leaves_half_of_a_surrogate_pair_at_the_cut
-stores a long teaching as a capped action	left: LearningPipeline (teachExplicit, recordCorrection) is not ported; cap_learned_text itself is covered above
-stores a long correction as a capped action and a capped feedback row	left: LearningPipeline (teachExplicit, recordCorrection) is not ported; cap_learned_text itself is covered above
+stores a long teaching as a capped action	ported_pipeline_evidence_test::stores_a_long_teaching_as_a_capped_action
+stores a long correction as a capped action and a capped feedback row	ported_pipeline_evidence_test::stores_a_long_correction_as_a_capped_action_and_a_capped_feedback_row
 
 # src/learning/feedback/response-attribution.test.ts
 is empty when no warning fired, and names each rule that did	lrn2_response_attribution_test::the_learned_warning_footer::is_empty_when_no_warning_fired_and_names_each_rule_that_did
