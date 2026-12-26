@@ -1,0 +1,55 @@
+The cases of the `engine/*.test.ts` files of cluster 1. Source-inspecting tripwires read the Rust
+crates' `src` instead of `src/`. The two marked `left` read code that is not on the base: the
+delegation manager and the orchestrator (the Budget producers' evidence) and the callers of the
+funnels across the orchestrator. The background mapper case calls `Orchestrator.prototype` (W8).
+
+# src/agent-core/engine/accounting.run-budget.test.ts
+a model turn, a reviewer and a consensus reviewer are each debited once	ported_eng2::a_model_turn_a_reviewer_and_a_consensus_reviewer_are_each_debited_once
+a paid reviewer's cost comes out of the run's cost headroom, priced like the model that served it	ported_eng2::a_paid_reviewers_cost_comes_out_of_the_runs_cost_headroom
+outside a run nothing is debited and nothing throws	ported_eng2::outside_a_run_nothing_is_debited_and_nothing_throws
+a call recorded after an await debits its own run, and concurrent runs keep their own counts	ported_eng2::a_call_recorded_after_an_await_debits_its_own_run
+a delegated child's spend reaches its parent once, through the child Budget's parent link	ported_eng2::a_delegated_childs_spend_reaches_its_parent_once
+a reply with no usage debits nothing	ported_eng2::a_reply_with_no_usage_debits_nothing
+a run-billed call inside a run's scope is debited once, priced like the model that served it	ported_eng2::the_direct_call_ledger_debits_a_call_its_run_pays_for_and_only_that
+an ownerless call inside a run's scope debits no run, is not logged unscoped, and is booked to its source	ported_eng2::the_direct_call_ledger_debits_a_call_its_run_pays_for_and_only_that
+a run-billed call with no run's Budget in scope says so	ported_eng2::the_direct_call_ledger_debits_a_call_its_run_pays_for_and_only_that
+only the two funnels and the shared recorder they call write the metrics and rate-limiter token counters	ported_eng2::only_the_two_funnels_and_the_shared_recorder_write_the_token_counters
+the shared recorder is imported by accounting.ts alone and called once, by the funnel that debits first	ported_eng2::the_shared_recorder_is_imported_by_accounting_alone_and_called_once
+every place that creates a run Budget is pinned with the scope or parent link its spend arrives through	left
+a new caller fails until it names the scope its call is debited in	left
+
+# src/agent-core/engine/auxiliary-usage.test.ts
+a -free reviewer costs nothing and does not trip the dollar budget	ported_eng2::a_free_reviewer_costs_nothing_and_does_not_trip_the_dollar_budget
+still bills a paid model	ported_eng2::still_bills_a_paid_model
+prices the cached share of the prompt as cached, like a model turn	ported_eng2::prices_the_cached_share_of_the_prompt_as_cached
+hands the sink the model and the cache split	ported_eng2::hands_the_sink_the_model_and_the_cache_split
+progress assessment bills the reviewer's model	ported_eng2::progress_assessment_bills_the_reviewers_model
+loop-recovery review bills the chain member that served, not the one assigned	sb-turn w7t2_intervention::loop_recovery_review_bills_the_chain_member_that_served
+
+# src/agent-core/engine/consensus-usage-sink.test.ts
+feeds the rate limiter and the metrics, and forwards to the task's onUsage	ported_eng2::the_consensus_sink_feeds_the_limiter_and_metrics_and_forwards
+an interactive run (no onUsage) still reaches the limiter and metrics	ported_eng2::an_interactive_run_still_reaches_the_limiter_and_metrics
+
+# src/agent-core/engine/render.final-response.test.ts
+passes the run's footer and attribution with the answer	ported_eng2::passes_the_runs_footer_and_attribution_with_the_answer
+sends the answer bare without a runResponse dep, and nothing for an empty answer	ported_eng2::sends_the_answer_bare_without_a_run_response_and_nothing_for_an_empty_one
+
+# src/agent-core/engine/render.run-ending-cause.test.ts
+a reflection that settled as failed already rendered its report: no provider notice	ported_eng2::a_reflection_that_settled_as_failed_gets_no_provider_notice
+a write the self-managed review refused already said why: no provider notice	ported_eng2::a_write_the_review_refused_gets_no_provider_notice
+the cost cap says it is the spending limit, in the user's language	ported_eng2::the_cost_cap_says_it_is_the_spending_limit_in_the_users_language
+a cancel the user or the daemon asked for is not blamed on the provider	ported_eng2::a_cancel_that_was_asked_for_is_not_blamed_on_the_provider
+a loop stop says the run got stuck, as the background path does	ported_eng2::a_loop_stop_says_the_run_got_stuck
+a background run stopped by the cost cap reports the spending limit too, and still as unfinished	left
+a provider cause still says the provider failed	ported_eng2::a_provider_cause_still_says_the_provider_failed
+
+# src/agent-core/engine/synthesis-trace.test.ts
+projects the tool's result text into WorkerToolTrace.summary	ported_eng2::projects_the_tools_result_text_into_the_trace_summary
+carries the provider's real tool-call id onto the trace row	ported_eng2::carries_the_providers_tool_call_id_onto_the_trace_row
+
+# src/agent-core/engine/prepare-iteration.test.ts
+is absent while no failure has occurred	ported_eng2::health_awareness_is_absent_while_no_failure_has_occurred
+states the live count and rate, names the reflection-prompt signal, and never points at a message nothing injects	ported_eng2::health_awareness_states_the_count_and_rate
+sends the same system prompt and tools on consecutive EXECUTING steps, and moves what changed into the turn context	ported_eng2::consecutive_executing_steps_send_the_same_system_prompt_and_tools
+keeps the system prompt and the tool list across every phase change: only the turn context follows the phase	ported_eng2::the_system_prompt_and_tool_list_hold_across_every_phase_change
+says in the turn context of a phase that does not write that a write is refused, and nowhere else	ported_eng2::a_phase_that_does_not_write_says_that_a_write_is_refused
