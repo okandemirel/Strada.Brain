@@ -30,11 +30,11 @@ sb-session = { path = "../sb-session" }
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
 thiserror.workspace = true
+async-trait = "0.1"
 
 [dev-dependencies]
 sb-turn = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
-async-trait = "0.1"
 serde_json.workspace = true
 
 [lints]
