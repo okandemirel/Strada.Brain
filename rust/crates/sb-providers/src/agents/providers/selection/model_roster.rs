@@ -2,6 +2,7 @@
 //! model). It holds no model list of its own: only results, attempts, retry times and the
 //! verdicts on the work each did.
 
+use sb_js::number::js_max;
 use std::cell::RefCell;
 
 use sb_contracts::AppError;
@@ -591,15 +592,6 @@ impl ModelRosterStore {
         )?;
         self.rows.borrow_mut().set(key(&row.seat, &row.model), row);
         Ok(())
-    }
-}
-
-/// `Math.max`, which keeps a NaN.
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
     }
 }
 

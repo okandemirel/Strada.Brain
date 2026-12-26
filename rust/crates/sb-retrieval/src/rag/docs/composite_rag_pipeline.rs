@@ -1,6 +1,7 @@
 //! `rag/docs/composite-rag-pipeline.ts`: the code index and the documentation index behind one
 //! [`IRAGPipeline`], merged with framework-aware reranking.
 
+use sb_js::number::js_min;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -40,11 +41,6 @@ fn source_of(result: &SearchResult) -> ContextSource {
     } else {
         ContextSource::Code
     }
-}
-
-/// `Math.min(a, b)`, which keeps a NaN.
-fn js_min(a: f64, b: f64) -> f64 {
-    -js_max(-a, -b)
 }
 
 /// One merged hit as it appears in the prompt.

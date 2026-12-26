@@ -2,6 +2,7 @@
 //! other members a caller or a stored index gave it.
 
 use sb_js::json::{Object, Value};
+pub(super) use sb_js::number::js_max;
 use sb_js::number::{number_to_string, to_number};
 
 use crate::rag::hnsw::quantization::QuantizationType;
@@ -44,15 +45,6 @@ pub(super) fn js_number(value: Option<&Value>) -> f64 {
             _ => f64::NAN,
         },
         Some(Value::Object(_)) => f64::NAN,
-    }
-}
-
-/// `Math.max`: NaN wins.
-pub(super) fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
     }
 }
 

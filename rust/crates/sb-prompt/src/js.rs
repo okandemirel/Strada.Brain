@@ -1,5 +1,6 @@
 //! The string operations of the original, over UTF-16 units.
 
+pub(crate) use sb_js::js_join as join;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -104,19 +105,6 @@ pub(crate) fn split_first(re: &RegExp, input: &JsString) -> Result<JsString, JsE
 
 pub(crate) fn trim(input: &JsString) -> JsString {
     JsString::from_units(sb_js::trim_units(input.units()).to_vec())
-}
-
-/// `parts.join(separator)`.
-pub(crate) fn join(parts: &[JsString], separator: &str) -> JsString {
-    let separator = units(separator);
-    let mut out = Vec::new();
-    for (i, part) in parts.iter().enumerate() {
-        if i > 0 {
-            out.extend_from_slice(&separator);
-        }
-        out.extend_from_slice(part.units());
-    }
-    JsString::from_units(out)
 }
 
 /// A template string: the pieces, one after the other.

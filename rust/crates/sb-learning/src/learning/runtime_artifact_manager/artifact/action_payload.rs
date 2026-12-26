@@ -1,6 +1,7 @@
 //! What an instinct's `action` says: a JSON payload, or plain text.
 
 use sb_js::JsString;
+use sb_js::js_join as join;
 use sb_js::json::{self, Value};
 
 use crate::text::{lower, trimmed};
@@ -16,17 +17,6 @@ fn non_blank(items: &[Value]) -> impl Iterator<Item = &JsString> {
         .iter()
         .filter_map(Value::as_str)
         .filter(|s| !trimmed(s).is_empty())
-}
-
-fn join(parts: &[JsString], separator: &str) -> JsString {
-    let mut out = JsString::new();
-    for (i, part) in parts.iter().enumerate() {
-        if i > 0 {
-            out.push_str(separator);
-        }
-        out.push(part);
-    }
-    out
 }
 
 /// The action's own words. A step that is `null` makes reading it throw, which gives the raw

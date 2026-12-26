@@ -2,6 +2,7 @@
 //! `splitGddSections` and `extractJsonObject` of `campaign/campaign-planner.ts`.
 
 use sb_js::json::Value;
+use sb_js::number::js_max as max;
 use sb_js::number::number_to_string;
 use sb_js::{ErrorKind, JsError, JsString, number, trim_units};
 use sb_log::{Meta, get_logger_safe};
@@ -44,15 +45,6 @@ js_regex!(NOT_WORD_RE, r"[^\p{L}\p{N}]+", "u");
 fn integer(n: f64) -> i64 {
     // NaN casts to 0 and the infinities saturate.
     n.trunc() as i64
-}
-
-/// `Math.max` of two numbers.
-fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
 }
 
 fn joined(parts: &[Vec<u16>], separator: &str) -> Vec<u16> {

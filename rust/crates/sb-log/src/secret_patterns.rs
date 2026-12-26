@@ -3,6 +3,7 @@
 //! Every function can return the `RangeError` V8 throws when a pattern runs out of
 //! backtracking stack, which multi-megabyte text does.
 
+use sb_js::jsre::fixed as regexp;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use sb_js::json::{self, Object, Value};
@@ -99,18 +100,6 @@ impl SanitizeResult {
 // ─── The table ───────────────────────────────────────────────────────────────
 
 const MIN_KEY_LENGTH: u32 = 20;
-
-/// A source and flags of the table. The table is fixed text: `every_pattern_of_the_table_compiles`
-/// fails if one is wrong.
-fn regexp(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a pattern of the table does not compile: {source}: {}",
-            e.message
-        ),
-    }
-}
 
 fn key_pattern(prefix: &str, suffix: &str) -> RegExp {
     regexp(

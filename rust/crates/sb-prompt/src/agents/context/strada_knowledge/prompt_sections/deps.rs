@@ -3,7 +3,7 @@
 use sb_config::config::strada_deps::{
     FrameworkKind, StradaDepsStatus, describe_framework_checkout,
 };
-use sb_js::json::Value;
+use sb_js::json::truthy;
 use sb_js::{DepthGuard, JsString, path, template_string};
 use sb_values::agents::context::strada_work_division::STRADA_WORK_DIVISION;
 
@@ -66,16 +66,6 @@ fn given(text: Option<&str>) -> Option<&str> {
 /// `"" + value` of a `string | null`.
 fn shown(text: Option<&JsString>) -> String {
     text.map_or_else(|| "null".to_owned(), JsString::to_string_lossy)
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Undefined => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
-    }
 }
 
 fn package(installed: bool, at: Option<&JsString>) -> String {

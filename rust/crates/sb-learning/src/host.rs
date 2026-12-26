@@ -37,19 +37,7 @@ pub(crate) fn random_hex<const N: usize>() -> String {
 
 /// `randomUUID()`.
 pub(crate) fn random_uuid() -> String {
-    let mut bytes = random::<16>();
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let hex = hex(&bytes);
-    let part = |from, to| hex.get(from..to).unwrap_or_default();
-    format!(
-        "{}-{}-{}-{}-{}",
-        part(0, 8),
-        part(8, 12),
-        part(12, 16),
-        part(16, 20),
-        part(20, 32)
-    )
+    sb_js::uuid_v4(random::<16>())
 }
 
 #[cfg(any(test, feature = "test-hooks"))]

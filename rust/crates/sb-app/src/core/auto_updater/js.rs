@@ -19,13 +19,7 @@ pub(crate) fn read_text(file: &str) -> std::io::Result<String> {
 }
 
 pub(crate) fn truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Undefined | Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => *n != 0.0 && !n.is_nan(),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(_) => true,
-    }
+    value.is_some_and(sb_js::json::truthy)
 }
 
 /// `value ?? …` keeps it: it is there and not `null`.

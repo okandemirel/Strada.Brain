@@ -480,19 +480,7 @@ async fn acquire_lease(
 pub(super) fn random_uuid() -> Result<String> {
     let mut bytes = [0_u8; 16];
     getrandom::fill(&mut bytes).map_err(|e| Error::Message(e.to_string()))?;
-    let mut text = String::with_capacity(36);
-    for (i, byte) in bytes.iter_mut().enumerate() {
-        *byte = match i {
-            6 => (*byte & 0x0f) | 0x40,
-            8 => (*byte & 0x3f) | 0x80,
-            _ => *byte,
-        };
-        if matches!(i, 4 | 6 | 8 | 10) {
-            text.push('-');
-        }
-        text.push_str(&format!("{byte:02x}"));
-    }
-    Ok(text)
+    Ok(sb_js::uuid_v4(bytes))
 }
 
 /// Commit and release one lease at shutdown; it is kept when its work has not been published.

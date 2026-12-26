@@ -3,7 +3,7 @@
 
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use sb_js::path;
@@ -177,45 +177,11 @@ pub(crate) fn write(file: &str, bytes: &[u8]) -> Result<(), FsError> {
         .map_err(|e| FsError::new(&e, "write"))
 }
 
-/// `fsp.copyFile(from, to)`: a copy that fails once the target is open takes the target away.
-/// The target gets the source's times before its bytes, so an empty copy keeps them, and the
-/// source's owner and group where the system allows it.
+/// `fsp.copyFile(from, to)`.
 pub(crate) fn copy_file(from: &str, to: &str) -> Result<(), FsError> {
-    let copied = || -> io::Result<()> {
-        allowed("copyfile", from, to)?;
-        let mut source = File::open(from)?;
-        let found = source.metadata()?;
-        let mut target = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(found.mode())
-            .open(to)?;
-        let there = target.metadata()?;
-        if (found.dev(), found.ino()) == (there.dev(), there.ino()) {
-            return Ok(());
-        }
-        let filled = target
-            .set_len(0)
-            .and_then(|()| {
-                let _ = found.accessed().and_then(|accessed| {
-                    let times = fs::FileTimes::new().set_accessed(accessed);
-                    target.set_times(times.set_modified(found.modified()?))
-                });
-                let _ = std::os::unix::fs::fchown(&target, Some(found.uid()), Some(found.gid()));
-                target.set_permissions(found.permissions())
-            })
-            .and_then(|()| match cfg!(target_os = "macos") && found.is_dir() {
-                // The copyfile(3) that libuv calls there says this of a folder.
-                true => Err(io::Error::from_raw_os_error(libc::ENOTSUP)),
-                false => io::copy(&mut source, &mut target),
-            });
-        if filled.is_err() {
-            let _ = fs::remove_file(to);
-        }
-        filled.map(drop)
-    };
-    copied().map_err(|e| error2(&e, "copyfile", from, to))
+    allowed("copyfile", from, to)
+        .and_then(|()| node_fs::copy_file(from, to))
+        .map_err(|e| error2(&e, "copyfile", from, to))
 }
 
 /// `rmSync(target, { recursive: true, force: true })`, which words its failures its own way.
@@ -301,31 +267,7 @@ pub(crate) fn make_dirs_async(dir: &str) -> Result<(), FsError> {
     if let Some(refused) = null_byte("path", dir) {
         return Err(refused);
     }
-    let mut pending = vec![dir];
-    while let Some(next) = pending.pop() {
-        let Err(e) = fs::create_dir(next) else {
-            continue;
-        };
-        let stopped = |code: i32| Err(error(&io::Error::from_raw_os_error(code), "mkdir", next));
-        let code = e.raw_os_error().unwrap_or_default();
-        match code {
-            libc::EACCES | libc::ENOSPC | libc::ENOTDIR | libc::EPERM => return stopped(code),
-            libc::ENOENT => {
-                if let Some((up, _)) = next.rsplit_once('/') {
-                    pending.extend([next, up]);
-                }
-                continue;
-            }
-            _ => {}
-        }
-        match fs::metadata(next) {
-            Ok(found) if found.is_dir() => {}
-            _ if code == libc::EEXIST && !pending.is_empty() => return stopped(libc::ENOTDIR),
-            Ok(_) => return stopped(libc::EEXIST),
-            Err(e) => return stopped(e.raw_os_error().unwrap_or_default()),
-        }
-    }
-    Ok(())
+    node_fs::make_dirs_promised(dir, 0o777).map_err(|(e, at)| error(&e, "mkdir", &at))
 }
 
 /// Failures no recorded world can hold, each with what Node 26 gave.

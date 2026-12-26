@@ -503,11 +503,7 @@ impl<'a> Parser<'a> {
             // A long chain nests to the left, which evaluating it walks down.
             links += 1;
             if links > CHAIN {
-                return Err(sb_js::jsre::JsError {
-                    kind: sb_js::ErrorKind::RangeError,
-                    message: "Maximum call stack size exceeded".to_owned(),
-                }
-                .into());
+                return fail("Maximum call stack size exceeded");
             }
             self.i += 1;
             l = Expr::Bin {
@@ -564,11 +560,7 @@ impl<'a> Parser<'a> {
         loop {
             links += 1;
             if links > CHAIN {
-                return Err(sb_js::jsre::JsError {
-                    kind: sb_js::ErrorKind::RangeError,
-                    message: "Maximum call stack size exceeded".to_owned(),
-                }
-                .into());
+                return fail("Maximum call stack size exceeded");
             }
             if self.is_p(".", 0) {
                 self.i += 1;

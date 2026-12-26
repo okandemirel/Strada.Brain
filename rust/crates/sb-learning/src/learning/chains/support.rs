@@ -2,6 +2,7 @@
 
 use sb_contracts::{AppError, ContractError};
 use sb_js::json::Value;
+pub(super) use sb_js::number::{js_max, js_min};
 use sb_js::{ErrorKind, JsError, JsString};
 use sb_log::Meta;
 use sb_log::logger::{Logger, get_logger};
@@ -25,24 +26,6 @@ pub(super) fn text(s: impl Into<JsString>) -> Value {
 
 pub(super) fn texts<T: AsRef<str>>(items: &[T]) -> Value {
     Value::Array(items.iter().map(|i| text(i.as_ref())).collect())
-}
-
-/// `Math.max(a, b)`: NaN when either is.
-pub(super) fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
-}
-
-/// `Math.min(a, b)`.
-pub(super) fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
 }
 
 pub(super) fn js_error(error: JsError) -> AppError {

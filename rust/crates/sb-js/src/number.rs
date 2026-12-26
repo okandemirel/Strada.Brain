@@ -123,6 +123,24 @@ pub fn to_radix_string(n: i64, radix: u32) -> Result<String, JsError> {
     Ok(digits.iter().rev().collect())
 }
 
+/// `Math.max(a, b)`: NaN wins, and `0` is above `-0`.
+#[must_use]
+pub fn js_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a > b || (a == b && a.is_sign_positive()) {
+        a
+    } else {
+        b
+    }
+}
+
+/// `Math.min(a, b)`: NaN wins, and `-0` is below `0`.
+#[must_use]
+pub fn js_min(a: f64, b: f64) -> f64 {
+    -js_max(-a, -b)
+}
+
 /// `Math.round`: halves toward positive infinity, `-0` for negatives that round to zero.
 pub fn round(n: f64) -> f64 {
     if !n.is_finite() {

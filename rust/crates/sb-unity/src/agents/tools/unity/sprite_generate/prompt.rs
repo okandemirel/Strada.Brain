@@ -1,5 +1,6 @@
 //! What a local model is asked for.
 
+use sb_js::jsre::fixed;
 use std::sync::LazyLock;
 
 use sb_js::JsString;
@@ -7,16 +8,6 @@ use sb_js::jsre::RegExp;
 use sb_rt::yield_now;
 
 use crate::agents::style::style_profile::load_style_profile;
-
-fn fixed(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
-    }
-}
 
 static REPORT_CUES: LazyLock<[RegExp; 6]> = LazyLock::new(|| {
     [

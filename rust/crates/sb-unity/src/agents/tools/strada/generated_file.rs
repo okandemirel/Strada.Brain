@@ -2,10 +2,18 @@
 
 use std::future::ready;
 
+use sb_contracts::AppError;
+use sb_contracts::agents::tools::tool_core_interface::ToolExecutionResult;
 use sb_js::{JsString, path};
 use sb_rt::start;
 use sb_security::Error;
 use sb_security::agents::tools::file_write::write_file_inside_root;
+use sb_security::security::path_guard::{ValidatePathOptions, validate_path};
+use sb_workspace::agents::multi::lease_code_index::{
+    FILE_TOOL_INDEX_WAIT_MS, index_run_file_changes,
+};
+
+use super::input::{failed, js, thrown};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -39,6 +47,59 @@ pub async fn create_generated_file(
         Err(e) if e.code() == Some("EEXIST") => Ok(Outcome::Kept),
         Err(e) => Err(e),
     }
+}
+
+/// What a single-file generator does once its input holds: it proves where the file goes, writes
+/// `code` there unless the path is taken, and reports the file to the code index. The answer is
+/// the refusal, or nothing where the file was created.
+///
+/// # Errors
+///
+/// What the path check or `code` throws.
+pub(super) async fn generate_file(
+    kind: &str,
+    project: String,
+    rel_path: &JsString,
+    code: impl FnOnce() -> Result<JsString, AppError>,
+) -> Result<Option<ToolExecutionResult>, AppError> {
+    // Missing parents are accepted: the write lays down its own folder chain.
+    let path_check = {
+        let (project, asked) = (project.clone(), rel_path.to_string_lossy());
+        start(async move {
+            let options = ValidatePathOptions {
+                write: true,
+                allow_missing_parents: true,
+            };
+            validate_path(&project, &asked, options).await
+        })
+        .await
+        .map_err(thrown)?
+    };
+    if !path_check.valid {
+        let error = path_check.error.unwrap_or_default();
+        return Ok(Some(failed(js(format!("Error: {error}")))));
+    }
+    let code = code()?.to_string_lossy();
+    let full_path = path_check.full_path;
+    let written = start(create_generated_file(
+        project.clone(),
+        full_path.clone(),
+        code,
+    ))
+    .await;
+    Ok(match written {
+        Ok(Outcome::Kept) => Some(failed(already_exists(kind, rel_path))),
+        Err(_) => Some(failed(js(format!("Error: could not create {kind}")))),
+        Ok(Outcome::Created) => {
+            start(index_run_file_changes(
+                project,
+                vec![full_path],
+                FILE_TOOL_INDEX_WAIT_MS,
+            ))
+            .await;
+            None
+        }
+    })
 }
 
 /// The refusal a single-file generator gives for a path that is not a `.cs` file.

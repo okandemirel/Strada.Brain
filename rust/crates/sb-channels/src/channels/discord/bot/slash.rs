@@ -1,5 +1,6 @@
 //! Interactions: the slash commands, their deferred replies and their registration.
 
+use sb_js::json::truthy;
 use std::future::IntoFuture as _;
 use std::rc::Rc;
 
@@ -492,16 +493,5 @@ impl DiscordChannel {
                 [("error", error.message.into())],
             ),
         }
-    }
-}
-
-/// JavaScript truthiness of an option's value.
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }

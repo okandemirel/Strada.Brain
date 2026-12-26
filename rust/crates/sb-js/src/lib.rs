@@ -23,6 +23,7 @@ mod timer;
 pub mod unicode;
 pub mod uri;
 mod utf16;
+mod uuid;
 pub mod whatwg_url;
 pub mod zod;
 
@@ -30,7 +31,7 @@ pub use collate::locale_compare;
 pub use depth::DepthGuard;
 pub use error::{ErrorKind, JsError};
 pub use inspect::{inspect_js, inspect_str};
-pub use js_string::JsString;
+pub use js_string::{JsString, js_concat, js_join};
 pub use log10::log10;
 pub use regex::{Captures, Regex};
 pub use sort::sort_by;
@@ -44,3 +45,4 @@ pub use utf16::{
     char_code_at, cmp16, index_of16, last_index_of_units, last_index_of16, len16, slice16,
     substring16,
 };
+pub use uuid::uuid_v4;

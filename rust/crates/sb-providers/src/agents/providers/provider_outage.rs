@@ -3,6 +3,7 @@
 //! The declared chain members are module state, kept per thread. The health registry is passed in
 //! where the original asks for the process's one.
 
+use sb_js::number::js_min;
 use std::cell::RefCell;
 
 use sb_js::number::{number_to_string, round, to_fixed};
@@ -97,15 +98,6 @@ pub fn all_providers_cooling_down_ms(registry: &ProviderHealthRegistry) -> f64 {
 /// `Math.max(0, x)`, which keeps a NaN.
 fn at_least_zero(x: f64) -> f64 {
     if x.is_nan() { x } else { x.max(0.0) }
-}
-
-/// `Math.min`, which keeps a NaN.
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
 }
 
 /// How many provider failures were recorded at or after `since`.

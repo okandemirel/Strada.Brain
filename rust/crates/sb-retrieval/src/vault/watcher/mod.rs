@@ -6,6 +6,7 @@ mod gate;
 mod kqueue;
 mod native;
 
+use sb_js::number::{js_max as math_max, js_min as math_min};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::future::Future;
@@ -108,23 +109,6 @@ fn default_poll_interval_ms() -> f64 {
         parsed
     } else {
         0.0
-    }
-}
-
-/// `Math.max` and `Math.min`: NaN wins.
-fn math_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
-}
-
-fn math_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
     }
 }
 

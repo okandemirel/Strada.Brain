@@ -2,6 +2,7 @@
 //! that lifecycle, ranking and intervention decisions read.
 
 use sb_contracts::learning::types::{Instinct, InstinctStatus};
+use sb_js::number::{js_max as max, js_min as min};
 
 use crate::host::date_now;
 
@@ -60,23 +61,6 @@ pub struct ConfidenceScorer {
 struct Posterior {
     alpha: f64,
     beta: f64,
-}
-
-/// `Math.min` and `Math.max`, which keep `NaN`.
-fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
-}
-
-fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
 }
 
 impl Default for ConfidenceScorer {

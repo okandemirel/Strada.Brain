@@ -1,5 +1,6 @@
 //! The hard caps of text-only gates, and what a read-only stall says.
 
+use sb_js::number::js_max as max;
 use sb_js::number::number_to_string;
 
 use super::ReadOnlyStall;
@@ -18,15 +19,6 @@ pub struct AdaptiveCapContext<'a> {
 pub struct HardCap {
     pub replan: f64,
     pub block: f64,
-}
-
-/// `Math.max`: NaN wins.
-fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
 }
 
 /// The configured values are the floor; headroom is added for what the agent is doing.

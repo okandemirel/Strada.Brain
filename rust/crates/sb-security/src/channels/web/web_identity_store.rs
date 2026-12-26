@@ -81,15 +81,7 @@ fn random<const N: usize>() -> Result<[u8; N], DbError> {
 
 impl IdentitySource for SystemRandom {
     fn random_uuid(&self) -> Result<String, DbError> {
-        let mut b = random::<16>()?;
-        b[6] = (b[6] & 0x0f) | 0x40;
-        b[8] = (b[8] & 0x3f) | 0x80;
-        let hex: String = b.iter().map(|b| format!("{b:02x}")).collect();
-        Ok([0..8, 8..12, 12..16, 16..20, 20..32]
-            .into_iter()
-            .filter_map(|r| hex.get(r))
-            .collect::<Vec<_>>()
-            .join("-"))
+        Ok(sb_js::uuid_v4(random::<16>()?))
     }
 
     fn random_token_bytes(&self) -> Result<[u8; 32], DbError> {

@@ -27,7 +27,7 @@ fn failed(error: &io::Error, rest: &str) -> AppError {
 
 fn make_dirs(dir: &str) -> Ready<Result<(), AppError>> {
     ready(
-        node_fs::make_dirs_async(dir)
+        node_fs::make_dirs_promised(dir, 0o777)
             .map_err(|(error, at)| failed(&error, &format!("mkdir '{at}'"))),
     )
 }

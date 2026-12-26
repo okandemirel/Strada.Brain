@@ -2,6 +2,7 @@
 
 use sb_contracts::learning::types::{TrajectoryReplayCandidate, TrajectoryReplayContext};
 use sb_js::JsString;
+use sb_js::js_concat as line;
 use sb_js::number::number_to_string;
 use sb_records::learning::trajectory_replay_match::{
     TrajectoryReplayMatchOptions, build_trajectory_replay_match, normalize_trajectory_replay_text,
@@ -217,14 +218,6 @@ fn parts(candidate: &Candidate, otherwise: String) -> (&'static str, JsString, J
         None => otherwise.into(),
     };
     (scope, branch, verifier)
-}
-
-fn line(pieces: &[&JsString]) -> JsString {
-    let mut out = JsString::new();
-    for piece in pieces {
-        out.push(piece);
-    }
-    out
 }
 
 fn success_insight(candidate: &Candidate) -> JsString {

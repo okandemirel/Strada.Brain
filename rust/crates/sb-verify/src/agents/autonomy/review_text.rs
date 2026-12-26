@@ -1,6 +1,7 @@
 //! String calls of the original made on UTF-16 text. Patterns are tried on the lossy form, which
 //! keeps every unit's position, so a match found there is cut out of the text itself.
 
+pub(crate) use sb_js::js_join as join;
 use sb_js::{JsString, is_js_space, trim_units};
 
 fn is_space_unit(unit: u16) -> bool {
@@ -62,18 +63,6 @@ pub(crate) fn lower(text: &JsString) -> JsString {
         }
     }
     out.push_str(&sb_js::to_lower_case(&run));
-    out
-}
-
-/// `parts.join(separator)`.
-pub(crate) fn join(parts: &[JsString], separator: &str) -> JsString {
-    let mut out = JsString::new();
-    for (at, part) in parts.iter().enumerate() {
-        if at > 0 {
-            out.push_str(separator);
-        }
-        out.push(part);
-    }
     out
 }
 

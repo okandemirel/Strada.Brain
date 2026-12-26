@@ -1,5 +1,6 @@
 //! Merging a cluster into its summary, and undoing a merge.
 
+use sb_js::number::js_max;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -597,15 +598,6 @@ fn key_of(id: &Value) -> String {
             .as_str()
             .map(|s| s.to_string_lossy())
             .unwrap_or_default(),
-    }
-}
-
-/// `Math.max` of two numbers.
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
     }
 }
 

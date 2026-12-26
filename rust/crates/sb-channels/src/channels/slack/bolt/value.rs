@@ -2,20 +2,10 @@
 //! errors they throw.
 
 use sb_js::json::Value;
+pub use sb_js::json::truthy as is_truthy;
 use sb_js::number::number_to_string;
 
 use super::{SlackError, member};
-
-/// JavaScript's truthiness.
-pub fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
-    }
-}
 
 /// `typeof value`.
 pub fn type_of(value: &Value) -> &'static str {

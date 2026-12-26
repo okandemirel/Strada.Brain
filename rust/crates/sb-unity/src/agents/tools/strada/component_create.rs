@@ -11,13 +11,8 @@ use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::jsre::RegExp;
-use sb_rt::start;
-use sb_security::security::path_guard::{ValidatePathOptions, validate_path};
-use sb_workspace::agents::multi::lease_code_index::{
-    FILE_TOOL_INDEX_WAIT_MS, index_run_file_changes,
-};
 
-use super::generated_file::{Outcome, already_exists, create_generated_file, not_cs_file};
+use super::generated_file::{generate_file, not_cs_file};
 use super::input::{
     array, failed, given, is_identifier, is_type, iterate, join, js, matches, name_value, property,
     schema, string_of, string_or_empty, succeeded, text, thrown, truthy, type_error,
@@ -120,116 +115,84 @@ impl IToolBase for ComponentCreateTool {
             }
         }
 
-        let project = context.project_path.clone();
-        let asked = rel_path.to_string_lossy();
-        let path_check = {
-            let project = project.clone();
-            start(async move {
-                let options = ValidatePathOptions {
-                    write: true,
-                    allow_missing_parents: true,
-                };
-                validate_path(&project, &asked, options).await
-            })
-            .await
-            .map_err(thrown)?
-        };
-        if !path_check.valid {
-            let error = path_check.error.unwrap_or_default();
-            return Ok(failed(js(format!("Error: {error}"))));
-        }
-
-        // Determine if we need Unity.Mathematics.
-        let mut needs_math = false;
-        for field in array(&fields, "fields", "some")? {
-            let found = property(field, "type")?;
-            let Value::String(field_type) = &found else {
-                return Err(type_error("f.type.toLowerCase is not a function"));
-            };
-            let lower = sb_js::to_lower_case(&field_type.to_string_lossy());
-            if MATH_TYPES.contains(&lower.as_str()) {
-                needs_math = true;
-                break;
-            }
-        }
-
-        // Generate component code.
-        let mut field_lines = Vec::new();
         let mut listed = Vec::new();
-        for field in array(&fields, "fields", "map")? {
-            let default = property(field, "default_value")?;
-            let default = if truthy(&default) {
-                text(&[&js(" = "), &string_of(&default)?])
-            } else {
-                JsString::new()
-            };
-            let field_type = string_of(&property(field, "type")?)?;
-            let field_name = string_of(&property(field, "name")?)?;
-            field_lines.push(text(&[
-                &js("        public "),
-                &field_type,
-                &js(" "),
-                &field_name,
-                &default,
-                &js(";"),
-            ]));
-            listed.push(text(&[&js("  "), &field_type, &js(" "), &field_name]));
-        }
-
-        let ecs = namespace_of("ecs")?;
-        let mut usings = vec![
-            "using System.Runtime.InteropServices;".to_owned(),
-            format!("using {ecs};"),
-        ];
-        if needs_math {
-            usings.push("using Unity.Mathematics;".to_owned());
-        }
-
-        let code = text(&[
-            &js(usings.join("\n")),
-            &js("\n\nnamespace "),
-            &namespace,
-            &js("\n{\n    [StructLayout(LayoutKind.Sequential)]\n    public struct "),
-            &name,
-            &js(" : IComponent\n    {\n"),
-            &join(&field_lines, "\n"),
-            &js("\n    }\n}\n"),
-        ]);
-
-        let full_path = path_check.full_path;
-        let written = start(create_generated_file(
-            project.clone(),
-            full_path.clone(),
-            code.to_string_lossy(),
-        ))
-        .await;
-        Ok(match written {
-            Ok(Outcome::Kept) => failed(already_exists("component", &rel_path)),
-            Err(_) => failed("Error: could not create component"),
-            Ok(Outcome::Created) => {
-                start(index_run_file_changes(
-                    project,
-                    vec![full_path],
-                    FILE_TOOL_INDEX_WAIT_MS,
-                ))
-                .await;
-                let mut lines = vec![
-                    text(&[&js("Component '"), &name, &js("' created at: "), &rel_path]),
-                    js(""),
-                    js("Fields:"),
-                ];
-                lines.extend(listed);
-                lines.push(js(""));
-                lines.push(text(&[
-                    &js("Next: Add to entities via EntityManager.AddComponent<"),
-                    &name,
-                    &js(">(entity, new "),
-                    &name,
-                    &js(" { ... })"),
-                ]));
-                succeeded(join(&lines, "\n"))
+        let code = || {
+            // Determine if we need Unity.Mathematics.
+            let mut needs_math = false;
+            for field in array(&fields, "fields", "some")? {
+                let found = property(field, "type")?;
+                let Value::String(field_type) = &found else {
+                    return Err(type_error("f.type.toLowerCase is not a function"));
+                };
+                let lower = sb_js::to_lower_case(&field_type.to_string_lossy());
+                if MATH_TYPES.contains(&lower.as_str()) {
+                    needs_math = true;
+                    break;
+                }
             }
-        })
+
+            // Generate component code.
+            let mut field_lines = Vec::new();
+            for field in array(&fields, "fields", "map")? {
+                let default = property(field, "default_value")?;
+                let default = if truthy(&default) {
+                    text(&[&js(" = "), &string_of(&default)?])
+                } else {
+                    JsString::new()
+                };
+                let field_type = string_of(&property(field, "type")?)?;
+                let field_name = string_of(&property(field, "name")?)?;
+                field_lines.push(text(&[
+                    &js("        public "),
+                    &field_type,
+                    &js(" "),
+                    &field_name,
+                    &default,
+                    &js(";"),
+                ]));
+                listed.push(text(&[&js("  "), &field_type, &js(" "), &field_name]));
+            }
+
+            let ecs = namespace_of("ecs")?;
+            let mut usings = vec![
+                "using System.Runtime.InteropServices;".to_owned(),
+                format!("using {ecs};"),
+            ];
+            if needs_math {
+                usings.push("using Unity.Mathematics;".to_owned());
+            }
+
+            Ok(text(&[
+                &js(usings.join("\n")),
+                &js("\n\nnamespace "),
+                &namespace,
+                &js("\n{\n    [StructLayout(LayoutKind.Sequential)]\n    public struct "),
+                &name,
+                &js(" : IComponent\n    {\n"),
+                &join(&field_lines, "\n"),
+                &js("\n    }\n}\n"),
+            ]))
+        };
+        if let Some(refusal) =
+            generate_file("component", context.project_path, &rel_path, code).await?
+        {
+            return Ok(refusal);
+        }
+        let mut lines = vec![
+            text(&[&js("Component '"), &name, &js("' created at: "), &rel_path]),
+            js(""),
+            js("Fields:"),
+        ];
+        lines.extend(listed);
+        lines.push(js(""));
+        lines.push(text(&[
+            &js("Next: Add to entities via EntityManager.AddComponent<"),
+            &name,
+            &js(">(entity, new "),
+            &name,
+            &js(" { ... })"),
+        ]));
+        Ok(succeeded(join(&lines, "\n")))
     }
 }
 

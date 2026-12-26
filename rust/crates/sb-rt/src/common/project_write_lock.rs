@@ -63,18 +63,7 @@ fn random_uuid() -> String {
     // Without a random source Node does not start.
     #[allow(clippy::expect_used)]
     getrandom::fill(&mut bytes).expect("the system gives no random bytes");
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    let part = |from, to| hex.get(from..to).unwrap_or_default();
-    format!(
-        "{}-{}-{}-{}-{}",
-        part(0, 8),
-        part(8, 12),
-        part(12, 16),
-        part(16, 20),
-        part(20, 32)
-    )
+    sb_js::uuid_v4(bytes)
 }
 
 /// The owner file, when it is an object with a text `token`.

@@ -1,5 +1,6 @@
 //! The complete system prompt, shared by the interactive and the background route.
 
+use sb_js::number::js_min;
 use std::rc::Rc;
 
 use sb_contracts::rag::types::{
@@ -89,15 +90,6 @@ pub struct SystemPrompt {
     pub initial_content_hashes: Vec<JsString>,
     pub project_world_summary: Option<String>,
     pub project_world_fingerprint: Option<JsString>,
-}
-
-/// `Math.min`, where `NaN` stays.
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
 }
 
 /// `log.split(/\n(?=## )/)`, the head and length of each part, twelve at most.

@@ -1,7 +1,9 @@
 //! What JavaScript does with a value read from a file nobody validated.
 
 use sb_js::JsString;
+pub(crate) use sb_js::json::truthy;
 use sb_js::json::{Object, Value};
+pub(crate) use sb_js::number::{js_max as max, js_min as min};
 
 /// `value.key`; `undefined` on anything that is no object.
 pub(crate) fn prop(value: Option<&Value>, key: &str) -> Value {
@@ -13,16 +15,6 @@ pub(crate) fn prop(value: Option<&Value>, key: &str) -> Value {
 
 pub(crate) fn is_nullish(value: &Value) -> bool {
     matches!(value, Value::Undefined | Value::Null)
-}
-
-pub(crate) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }
 
 /// `String(value)`.
@@ -115,27 +107,5 @@ pub(crate) fn greater(a: &Value, b: &Value) -> bool {
         to_text(a).units() > to_text(b).units()
     } else {
         to_number(a) > to_number(b)
-    }
-}
-
-/// `Math.max(a, b)`: NaN wins.
-pub(crate) fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a > b || (a == 0.0 && b == 0.0 && b.is_sign_negative()) {
-        a
-    } else {
-        b
-    }
-}
-
-/// `Math.min(a, b)`: NaN wins.
-pub(crate) fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b || (a == 0.0 && b == 0.0 && a.is_sign_negative()) {
-        a
-    } else {
-        b
     }
 }

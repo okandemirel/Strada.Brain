@@ -1,5 +1,6 @@
 //! `agents/tools/speech-to-text.ts`: transcription through the Whisper API.
 
+use sb_js::json::truthy;
 use std::fs::File;
 use std::io::Read;
 use std::rc::Rc;
@@ -171,16 +172,6 @@ fn string_at(value: &Value, depth: &mut DepthGuard) -> Result<JsString, JsError>
             Ok(out)
         })?,
         other => Ok(template_string(other, depth)?.into()),
-    }
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.units().is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }
 

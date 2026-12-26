@@ -1,5 +1,6 @@
 //! `StradaMcpToolAdapter`: a Strada.MCP tool as a tool of this program.
 
+pub(crate) use sb_js::json::truthy;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -227,16 +228,6 @@ fn format_zod_brief(issues: Option<&Value>) -> Result<String, AppError> {
         String::new()
     };
     Ok(format!("{}{more}", shown.join("; ")))
-}
-
-pub(crate) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }
 
 /// `truncateJsonForError(value, label)`.

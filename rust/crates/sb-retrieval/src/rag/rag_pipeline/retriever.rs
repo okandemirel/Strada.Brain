@@ -3,6 +3,7 @@
 use sb_contracts::AppError;
 use sb_contracts::rag::types::{SearchOptions, SearchResult};
 use sb_js::JsString;
+pub(crate) use sb_js::number::js_max;
 use sb_rt::start;
 
 use super::RAGPipeline;
@@ -15,15 +16,6 @@ use crate::rag::reranker::{Candidate, rerank_results};
 const DEFAULT_TOP_K: f64 = 8.0;
 const DEFAULT_MIN_SCORE: f64 = 0.15;
 const DEFAULT_CANDIDATE_MULTIPLIER: f64 = 3.0;
-
-/// `Math.max(a, b)`, which keeps a NaN.
-pub(crate) fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
-}
 
 /// `list.slice(0, end)`.
 pub(crate) fn head<T>(mut list: Vec<T>, end: f64) -> Vec<T> {

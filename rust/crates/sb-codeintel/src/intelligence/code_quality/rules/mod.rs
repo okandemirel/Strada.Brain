@@ -5,6 +5,7 @@ mod size;
 mod strada;
 mod style;
 
+pub(super) use sb_js::js_concat as text;
 use sb_js::{JsError, JsString};
 
 use super::report::{IssueCategory, IssueSeverity, QualityIssue};
@@ -42,15 +43,6 @@ impl Checked<'_> {
             suggestion,
         });
     }
-}
-
-/// A text with the names of the source in it.
-pub(super) fn text(parts: &[&JsString]) -> JsString {
-    let mut out = JsString::new();
-    for part in parts {
-        out.push(part);
-    }
-    out
 }
 
 macro_rules! say {

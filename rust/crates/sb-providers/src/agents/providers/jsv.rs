@@ -64,13 +64,7 @@ pub(crate) fn present(value: Option<&Value>) -> Option<&Value> {
 }
 
 pub(crate) fn truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Undefined | Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => *n != 0.0 && !n.is_nan(),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Array(_) | Value::Object(_)) => true,
-    }
+    value.is_some_and(sb_js::json::truthy)
 }
 
 /// `String(value)` for text built from a value.

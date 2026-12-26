@@ -1,6 +1,7 @@
 //! `security/api-key-redaction.ts`: one expression for the key prefixes that most often reach
 //! text the model reads.
 
+use sb_js::jsre::fixed as regex;
 use std::sync::LazyLock;
 
 use sb_js::jsre::{self, RegExp};
@@ -12,17 +13,6 @@ const API_KEY_PATTERN: &str = r"(?<![A-Za-z0-9])(?:sk-|key-|token-|api[_-]?key[=
 const WORD_LIKE_SECRET_PREFIX: &str = r"^(?:sk-|key-|token-|api[_-]?key[=: ]+|Bearer\s+)";
 /// What a generated key has and a word-joined identifier does not.
 const SECRET_SHAPED_RUN: &str = r"[A-Za-z0-9]{24,}|(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}";
-
-/// The expressions are fixed text: the tests fail if one is wrong.
-fn regex(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
-    }
-}
 
 static KEY: LazyLock<RegExp> = LazyLock::new(|| regex(API_KEY_PATTERN, "gi"));
 static PREFIX: LazyLock<RegExp> = LazyLock::new(|| regex(WORD_LIKE_SECRET_PREFIX, "i"));

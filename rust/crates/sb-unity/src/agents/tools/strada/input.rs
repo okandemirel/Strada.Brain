@@ -1,6 +1,9 @@
 //! What JavaScript makes of the unchecked input of the tools: the casts of the original check
 //! nothing, so a value of another kind is coerced or throws.
 
+pub(super) use sb_js::json::truthy;
+use sb_js::jsre::fixed;
+pub(super) use sb_js::{js_concat as text, js_join as join};
 use std::sync::LazyLock;
 
 use sb_contracts::AppError;
@@ -45,16 +48,6 @@ pub(super) fn given<'a>(input: &'a Object, key: &str) -> Option<&'a Value> {
 /// `String(input[key] ?? "")`.
 pub(super) fn string_or_empty(input: &Object, key: &str) -> Result<JsString, AppError> {
     given(input, key).map_or_else(|| Ok(JsString::new()), string_of)
-}
-
-pub(super) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Undefined => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
-    }
 }
 
 /// `value.length`, where it has one.
@@ -148,16 +141,6 @@ pub(super) fn property(item: &Value, key: &str) -> Result<Value, AppError> {
     }
 }
 
-fn fixed(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
-    }
-}
-
 pub(super) fn matches(re: &RegExp, text: &JsString) -> Result<bool, AppError> {
     re.clone().try_test(text.units()).map_err(thrown)
 }
@@ -208,29 +191,8 @@ pub(super) fn name_value(name: &JsString) -> Value {
     Value::String(name.clone())
 }
 
-/// Text made of pieces, some of which may hold a lone surrogate.
-pub(super) fn text(parts: &[&JsString]) -> JsString {
-    let mut out = JsString::new();
-    for part in parts {
-        out.push(part);
-    }
-    out
-}
-
 pub(super) fn js(s: impl AsRef<str>) -> JsString {
     JsString::from(s.as_ref())
-}
-
-/// `parts.join(separator)`.
-pub(super) fn join(parts: &[JsString], separator: &str) -> JsString {
-    let separator = js(separator);
-    JsString::from_units(
-        parts
-            .iter()
-            .map(|p| p.units().to_vec())
-            .collect::<Vec<_>>()
-            .join(separator.units()),
-    )
 }
 
 pub(super) fn succeeded(content: impl Into<JsString>) -> ToolExecutionResult {

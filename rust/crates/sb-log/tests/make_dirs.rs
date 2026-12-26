@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use sb_log::node_fs::{make_dirs_async, make_dirs_with_mode, reason};
+use sb_log::node_fs::{make_dirs_promised, make_dirs_with_mode, reason};
 
 fn code(path: &str) -> String {
     match make_dirs_with_mode(Path::new(path), 0o700) {
@@ -68,9 +68,9 @@ fn the_asynchronous_call_names_where_it_stopped() {
         ("x/y/z", None),
     ] {
         let path = at(path);
-        let stopped = make_dirs_async(&path).err().map(|(e, stopped)| {
+        let stopped = make_dirs_promised(&path, 0o777).err().map(|(e, stopped)| {
             let code = reason(&e).split(':').next().unwrap_or_default().to_owned();
-            (code, stopped.to_owned())
+            (code, stopped)
         });
         let refused = refused.map(|(code, stopped)| (code.to_owned(), at(stopped)));
         assert_eq!(stopped, refused);
@@ -82,7 +82,7 @@ fn the_asynchronous_call_names_where_it_stopped() {
 #[test]
 fn the_asynchronous_call_ends_under_proc() {
     for path in ["/proc/nope", "/proc/nope/x/y"] {
-        let (e, stopped) = make_dirs_async(path).expect_err("refused");
+        let (e, stopped) = make_dirs_promised(path, 0o777).expect_err("refused");
         assert_eq!(reason(&e), "ENOENT: no such file or directory");
         assert_eq!(stopped, "/proc/nope");
     }

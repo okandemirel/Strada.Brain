@@ -3,6 +3,7 @@
 //! to `embedding-cache.bin`; the older `embedding-cache.json` is still read once, and left in
 //! place.
 
+use sb_js::json::truthy;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::future::ready;
@@ -460,15 +461,6 @@ fn received(value: Option<&Value>) -> String {
         Some(Value::Number(n)) => format!("type number ({})", sb_js::number::number_to_string(*n)),
         Some(Value::Bool(b)) => format!("type boolean ({b})"),
         Some(_) => "an instance of Object".to_owned(),
-    }
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null | Value::Bool(false) => false,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
     }
 }
 

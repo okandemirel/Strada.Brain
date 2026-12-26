@@ -1,11 +1,13 @@
 //! Cases recorded from the original (`fixtures/sb-unity/W7-UNI2/record.ts`): `cases.json`, and
 //! `heldout.json` of another seed, recorded after the port matched. `SB_HELD_OUT` names one more.
+//! A PNG the call wrote is compared by what it holds, not by its compressed bytes (`picture`).
 
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::io::Read as _;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::rc::Rc;
@@ -20,6 +22,7 @@ use sb_rt::{Task, start};
 use sb_unity::agents::tools::unity::generated_asset_guard::{
     outside_assets_error, unusable_sprite_reason,
 };
+use sb_unity::agents::tools::unity::png_chunk::png_chunk;
 use sb_unity::agents::tools::unity::procedural_overwrite::{kept_art_refusal, stamp_procedural};
 use sb_unity::agents::tools::unity::sprite_generate::{
     GeneratorOptions, LocalRunnerLike, SpecFor, SpriteGenerateTool, default_negative, is_png_named,
@@ -41,6 +44,7 @@ use sb_unity::assets_local::weights_lock::{
 use sb_unity::core::assets_local_setup::{
     AssetsLocalSetupOptions, SetupConsole, SetupWorld, run_assets_local_setup,
 };
+use sha2::{Digest as _, Sha256};
 
 // ---- values ----------------------------------------------------------------------------------------
 fn s(v: &str) -> Value {
@@ -981,6 +985,85 @@ fn run(case: &Case, blobs: &Rc<HashMap<String, Vec<u8>>>) -> Outcome {
     Outcome::Ok(out)
 }
 
+// ---- written pictures ------------------------------------------------------------------------------
+
+/// A PNG with its `IDAT` data inflated (filter bytes and every pixel) and its procedural stamp
+/// held against its own `IDAT`; every other chunk byte for byte. `None` for anything that is not
+/// a whole PNG with sound CRCs, which is then compared as it is.
+fn picture(png: &[u8]) -> Option<String> {
+    let mut rest = png.strip_prefix(b"\x89PNG\r\n\x1a\n")?;
+    let mut drawn = Sha256::new();
+    let mut out = String::new();
+    while !rest.is_empty() {
+        let length = u32::from_be_bytes(rest.get(..4)?.try_into().ok()?) as usize;
+        let chunk = rest.get(..length.checked_add(12)?)?;
+        let kind = std::str::from_utf8(&chunk[4..8]).ok()?;
+        let data = &chunk[8..8 + length];
+        if png_chunk(kind, data) != chunk {
+            return None;
+        }
+        let content = match kind {
+            "IDAT" => {
+                drawn.update(data);
+                let mut stream = flate2::read::ZlibDecoder::new(data);
+                let mut raw = Vec::new();
+                stream.read_to_end(&mut raw).ok()?;
+                (stream.total_in() == data.len() as u64).then(|| hexed(&raw))?
+            }
+            "tEXt" if data.starts_with(b"strada-procedural\0") => {
+                let own = hexed(&drawn.clone().finalize());
+                let stamped = data[b"strada-procedural\0".len()..] == *own.as_bytes();
+                format!("procedural stamp of its own IDAT: {stamped}")
+            }
+            _ => hexed(data),
+        };
+        out.push_str(&format!("{kind} {content};"));
+        rest = &rest[chunk.len()..];
+    }
+    Some(out)
+}
+
+/// A case's value with each PNG of its file tree read by [`picture`]. One that the case itself
+/// handed in stays as bytes: a file the call left alone is compared byte for byte.
+fn pictures(v: &Value, given: &HashSet<String>) -> Value {
+    match v {
+        Value::Array(list) => match list.as_slice() {
+            [Value::String(name), Value::String(how), Value::String(hex)]
+                if how.to_string_lossy() == "hex"
+                    && name.to_string_lossy().ends_with(".png")
+                    && !given.contains(&hex.to_string_lossy()) =>
+            {
+                match picture(&unhex(&hex.to_string_lossy())) {
+                    Some(read) => a([list[0].clone(), s("png"), s(&read)]),
+                    None => v.clone(),
+                }
+            }
+            _ => a(list.iter().map(|x| pictures(x, given))),
+        },
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, x)| (k.clone(), pictures(x, given)))
+                .collect::<Object>(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// Every string of a case's input that is a PNG in hex.
+fn handed_in(v: &Value, out: &mut HashSet<String>) {
+    match v {
+        Value::String(t) => {
+            let t = t.to_string_lossy();
+            if t.starts_with("89504e47") {
+                out.insert(t);
+            }
+        }
+        Value::Array(list) => list.iter().for_each(|x| handed_in(x, out)),
+        Value::Object(o) => o.iter().for_each(|(_, x)| handed_in(x, out)),
+        _ => {}
+    }
+}
+
 #[test]
 fn recorded_cases_replay() {
     let logs = TempDir::new().unwrap();
@@ -1005,6 +1088,22 @@ fn recorded_cases_replay() {
             })
             .unwrap();
         let blobs = Rc::new(blobs);
-        sb_replay::assert_replay(&file, |case| run(case, &blobs));
+        let inputs = |case: &Case| {
+            let mut given: HashSet<String> = blobs.values().map(|b| hexed(b)).collect();
+            handed_in(&case.input, &mut given);
+            given
+        };
+        let read = |outcome: Outcome, given: &HashSet<String>| match outcome {
+            Outcome::Ok(value) => Outcome::Ok(pictures(&value, given)),
+            thrown => thrown,
+        };
+        let mut cases = sb_replay::load_here(&file).unwrap();
+        for case in &mut cases {
+            let expect = read(case.expect.clone(), &inputs(case));
+            case.expect = expect;
+        }
+        assert!(!cases.is_empty(), "{}: no cases", file.display());
+        let report = sb_replay::replay(&cases, |case| read(run(case, &blobs), &inputs(case)));
+        assert!(report.failed == 0, "{}: {report}", file.display());
     }
 }

@@ -1,5 +1,6 @@
 //! What the vault holds: the usage hint and the vault-derived project context.
 
+use sb_js::number::js_max;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -196,15 +197,6 @@ pub fn focus_files_from_message(text: &JsString) -> Result<Vec<String>, PromptEr
     }
     found.truncate(8);
     Ok(found)
-}
-
-/// `Math.max`, where `NaN` stays.
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
 }
 
 /// The vault-derived project context. A vault whose query fails is left out.

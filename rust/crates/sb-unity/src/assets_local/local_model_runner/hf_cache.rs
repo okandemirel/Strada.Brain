@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use sb_js::jsre::RegExp;
+use sb_js::jsre::{RegExp, fixed};
 use sb_js::{JsString, path};
 
 use super::layout::{self, hf_weights_dir, snapshot_holds_weights, snapshot_names};
@@ -100,11 +100,7 @@ pub(super) fn revision_args(revision: Option<&str>) -> Vec<String> {
         .collect()
 }
 
-static SERVED: LazyLock<RegExp> =
-    LazyLock::new(|| match RegExp::from_str(r"^REVISION (\S+)\s*$", "gmu") {
-        Ok(re) => re,
-        Err(e) => panic!("a fixed expression does not compile: {}", e.message),
-    });
+static SERVED: LazyLock<RegExp> = LazyLock::new(|| fixed(r"^REVISION (\S+)\s*$", "gmu"));
 
 /// The one commit a weights fetch reports it was served (`REVISION <sha>` lines), nothing when
 /// it reported none, or why its files cannot be trusted.

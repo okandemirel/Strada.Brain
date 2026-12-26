@@ -1,6 +1,7 @@
 //! `style-analysis.ts`: the LLM pass that derives a game's style profile from its design
 //! document, with a keyword fallback.
 
+use sb_js::jsre::fixed as compile;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
@@ -43,16 +44,6 @@ impl Source {
 pub struct Analysis {
     pub profile: StyleProfile,
     pub source: Source,
-}
-
-fn compile(source: &str, flags: &str) -> RegExp {
-    match RegExp::from_str(source, flags) {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
-    }
 }
 
 macro_rules! regex {

@@ -2,6 +2,7 @@
 //! hold every member of it, the marks and unknown ones included, in the order they were set, and
 //! "the same message" means the same object. So it is an ordered JSON object behind a handle.
 
+pub use sb_js::json::truthy;
 use std::rc::Rc;
 
 use sb_contracts::agents::providers::provider_core_interface::{
@@ -112,17 +113,6 @@ pub fn has_length(value: &Value) -> bool {
             .get("length")
             .and_then(Value::as_number)
             .is_some_and(|n| n > 0.0),
-    }
-}
-
-/// JavaScript truthiness.
-pub fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }
 

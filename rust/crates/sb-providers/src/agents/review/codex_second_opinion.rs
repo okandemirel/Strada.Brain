@@ -2,6 +2,7 @@
 //! (`codex exec`, read-only sandbox, ephemeral). A review that did not happen is reported as
 //! such, never blended into a pass.
 
+use sb_js::js_join as joined;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -547,17 +548,6 @@ fn cat(parts: &[&[u16]]) -> JsString {
 
 fn units(text: &str) -> Vec<u16> {
     re::units(text)
-}
-
-fn joined(lines: &[JsString], separator: &str) -> JsString {
-    let mut out = JsString::default();
-    for (i, line) in lines.iter().enumerate() {
-        if i > 0 {
-            out.push_str(separator);
-        }
-        out.push(line);
-    }
-    out
 }
 
 fn texts(lines: &[&str]) -> Vec<JsString> {
