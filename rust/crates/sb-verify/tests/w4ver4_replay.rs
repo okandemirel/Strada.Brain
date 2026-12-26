@@ -633,6 +633,8 @@ fn assert_file(path: &Path) {
 fn replays_the_recorded_cases() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-verify/W4-VER4");
     assert_file(&dir.join("cases.json"));
+    // Cases of other seeds that once differed (recovery: the ticks of the learning chain).
+    assert_file(&dir.join("regressions.json"));
     if dir.join("heldout.json").exists() {
         assert_file(&dir.join("heldout.json"));
     }
