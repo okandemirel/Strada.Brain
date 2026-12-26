@@ -20,7 +20,11 @@ fn a_folder_that_cannot_be_made_is_worded_as_the_original_words_it() {
     ))
     .unwrap();
     for case in cases.as_array().unwrap() {
-        let text = |key| case.get(key).and_then(Value::as_str).map(|s| s.to_string_lossy());
+        let text = |key| {
+            case.get(key)
+                .and_then(Value::as_str)
+                .map(|s| s.to_string_lossy())
+        };
         let home = text("home").unwrap();
         let wanted = text("error");
         let s = Sandbox::new(&json::parse("[]").unwrap());

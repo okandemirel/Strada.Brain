@@ -12,10 +12,7 @@ use sb_rt::{AbortSignal, idle, set_timeout, use_virtual_time};
 
 #[test]
 fn a_timeout_signal_alone_does_not_keep_the_run_waiting() {
-    let cases = json::parse(include_str!(
-        "../../../fixtures/sb-rt/F1-DIFF/timeout.json"
-    ))
-    .unwrap();
+    let cases = json::parse(include_str!("../../../fixtures/sb-rt/F1-DIFF/timeout.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let number = |key| case.get(key).and_then(Value::as_number);
         let (delay, timer) = (number("signal").unwrap(), number("timer"));
@@ -39,7 +36,15 @@ fn a_timeout_signal_alone_does_not_keep_the_run_waiting() {
             signal.aborted()
         })
         .unwrap();
-        assert_eq!(Some(&Value::Array(log.take())), case.get("log"), "{delay} {timer:?}");
-        assert_eq!(Some(&Value::Bool(aborted)), case.get("aborted"), "{delay} {timer:?}");
+        assert_eq!(
+            Some(&Value::Array(log.take())),
+            case.get("log"),
+            "{delay} {timer:?}"
+        );
+        assert_eq!(
+            Some(&Value::Bool(aborted)),
+            case.get("aborted"),
+            "{delay} {timer:?}"
+        );
     }
 }
