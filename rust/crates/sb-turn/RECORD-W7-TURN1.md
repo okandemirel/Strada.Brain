@@ -103,7 +103,7 @@ Node 26.15.0 (`npm ci` under it). Fixtures in `rust/fixtures/sb-turn/W7-TURN1/`:
 | extras.ts | replay_extras | 1900 |
 | routing.ts | replay_routing | 410 |
 | flows.ts | replay_flows | 320 |
-| gate.ts (gate-world.ts) | replay_gate | 83 |
+| gate.ts (gate-world.ts) | replay_gate | 84 |
 | turns.ts (scripted-provider turns) | replay_turns | 80 |
 
 Record a set, then escape the key-shaped invented strings before committing:
@@ -119,4 +119,32 @@ Ported tests: `rust/fixtures/sb-turn/W7-TURN1/ported-tests.txt`. Gates:
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo test --workspace`, `npx vitest run src/tests/provider-key-literals.test.ts`.
 
-- End: Sat Dec 26 13:17:35 UTC 2026
+## Gate worlds and the speed of the machine
+
+Both drivers waited 3 s for a state and let 150 ms or 20 ms of real time pass between steps. On a
+slow or busy machine calls still waiting for `git` or a file read were given up on, or met the
+next step early. Now:
+
+- every step waits up to 60 s;
+- a world goes on only from rest: no child process, no file request and no new trace line, several
+  looks in a row (`rest` in `gate-world.ts` and `tests/common/world.rs`, which asks `ps`). The
+  steps that paused for a time wait for this too, and so does each answer and abort.
+
+Recorded with the earlier driver (only the patience raised), three times idle and five times with
+16 busy processes on 4 cores and a `git` that sleeps first, three cases differed: "side by side
+Yes Yes Yes", "side by side Yes No" and "eight nodes deleting at once".
+
+Against the earlier recording, 78 cases are unchanged. In the four "side by side" cases the same
+lines stand in another order: the third call is judged before the first answer. "booked while
+open" now books the small batch while the big question is open; the order it recorded before (the
+big one granted, not yet booked, when the small one is judged) is the added world "granted, not yet
+booked". No world keeps an answer racing a judgement still under way.
+
+Ten recordings and ten replays idle, and ten of each under that load, were all equal to the
+committed file. `SB_SEED=4711` recorded idle and under load gives one file, which replays. With
+two neighbouring lines of case 20 swapped the replay fails at that case. The longest single wait of
+the port under load was 29 s. turns, flows, extras, routing and pure start no process and wait for
+no length of real time: each recorded three times under the load equals its file, and each replays
+under it.
+
+- End: Sat Dec 26 19:49:49 UTC 2026
