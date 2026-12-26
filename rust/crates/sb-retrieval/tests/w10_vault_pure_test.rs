@@ -2,10 +2,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod w10;
 mod w4;
 
 use std::cell::RefCell;
-use std::process::Command;
 use std::rc::Rc;
 
 use sb_contracts::vault::vault_interface::{EdgeKind, SymbolKind, VaultEdge, VaultSymbol};
@@ -19,6 +19,7 @@ use sb_retrieval::vault::ppr::{PprOptions, run_ppr};
 use sb_retrieval::vault::query_pipeline::{Ranked, pack_by_budget, rrf_fuse};
 use sb_retrieval::vault::write_hook::{ReindexingVault, WriteHook};
 use sb_rt::{run, sleep};
+use w10::with_env;
 use w4::vaults::Folder;
 
 fn unity_mini() -> String {
@@ -87,25 +88,8 @@ fn handles_crlf_line_endings_consistently() {
 
 // -- chunker.cap.test.ts --------------------------------------------------------------------------
 
-/// The cap is read from the process's own environment, so these cases run in a child of this test
-/// program whose environment is its own.
-fn with_cap(name: &str, cap: Option<&str>, body: impl FnOnce()) {
-    const CHILD: &str = "W10_VLT1_CHUNK_CAP";
-    if std::env::var_os(CHILD).is_some() {
-        body();
-        return;
-    }
-    let mut command = Command::new(std::env::current_exe().unwrap());
-    command.args(["--exact", name]).env(CHILD, "1");
-    match cap {
-        Some(cap) => command.env("VAULT_MAX_CHUNKS_PER_FILE", cap),
-        None => command.env_remove("VAULT_MAX_CHUNKS_PER_FILE"),
-    };
-    let output = command.output().unwrap();
-    let said = String::from_utf8_lossy(&output.stdout);
-    assert!(output.status.success(), "{said}");
-    assert!(said.contains("1 passed"), "{said}");
-}
+/// The cap is read from the process's own environment.
+const CAP: &str = "VAULT_MAX_CHUNKS_PER_FILE";
 
 fn huge_count() -> usize {
     chunk("huge.json", &"x".repeat(2 * 1024 * 1024), "json").len()
@@ -113,21 +97,21 @@ fn huge_count() -> usize {
 
 #[test]
 fn caps_a_pathological_large_file_to_the_default() {
-    with_cap("caps_a_pathological_large_file_to_the_default", None, || {
+    with_env("caps_a_pathological_large_file_to_the_default", CAP, None, || {
         assert_eq!(huge_count(), 200);
     });
 }
 
 #[test]
 fn respects_the_chunk_cap_override() {
-    with_cap("respects_the_chunk_cap_override", Some("10"), || {
+    with_env("respects_the_chunk_cap_override", CAP, Some("10"), || {
         assert_eq!(huge_count(), 10);
     });
 }
 
 #[test]
 fn does_not_cap_small_files() {
-    with_cap("does_not_cap_small_files", None, || {
+    with_env("does_not_cap_small_files", CAP, None, || {
         assert!(chunk("tiny.cs", &lines(5), "csharp").len() < 10);
     });
 }
