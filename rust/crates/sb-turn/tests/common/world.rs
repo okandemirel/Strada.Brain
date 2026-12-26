@@ -25,6 +25,26 @@ use sb_verify::agents::autonomy::batch_write_gate::{BatchOperation, BatchParse};
 
 use crate::common::{Logs, decode, flag, list, object_of, s, text, texts};
 
+/// How long a step waits for the state it asks for.
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Whether a child process of this one (a `git` of the judge) is still there. The `ps` that looks
+/// is one itself.
+fn has_children() -> bool {
+    let ps = std::process::Command::new("ps")
+        .args(["-A", "-o", "ppid=", "-o", "pid="])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let (me, looking) = (std::process::id().to_string(), ps.id().to_string());
+    let out = ps.wait_with_output().unwrap();
+    assert!(out.status.success(), "ps failed");
+    String::from_utf8_lossy(&out.stdout).lines().any(|line| {
+        let mut ids = line.split_whitespace();
+        ids.next() == Some(me.as_str()) && ids.next() != Some(looking.as_str())
+    })
+}
+
 type Out = Result<Option<ChatWriteRuling>, AppError>;
 
 type Pending = std::pin::Pin<Box<dyn Future<Output = Out>>>;
@@ -372,6 +392,7 @@ impl World {
     }
 
     async fn answer(&self, index: usize, answer: Result<JsString, AppError>) {
+        self.rest().await;
         let before = self.shared.finished.get();
         let question = Rc::clone(&self.shared.questions.borrow()[index]);
         question.open.set(false);
@@ -384,15 +405,38 @@ impl World {
             self.shared.trace.borrow_mut().push("t".to_owned());
             yield_now().await;
         }
+        self.rest().await;
     }
 
-    async fn until(&self, what: &str, ready: impl Fn() -> bool) {
-        let mut i = 0;
+    async fn until(&self, what: &str, mut ready: impl FnMut() -> bool) {
+        let since = std::time::Instant::now();
         while !ready() {
-            assert!(i <= 1000, "never {what}: {:#?}", self.shared.trace.borrow());
-            i += 1;
+            assert!(
+                since.elapsed() <= PATIENCE,
+                "never {what}: {:#?}",
+                self.shared.trace.borrow()
+            );
             sb_rt::sleep(3.0).await;
         }
+    }
+
+    /// Waits until nothing moves without the script: no child process and no new line of the
+    /// trace, three looks in a row. What is left waits for an answer or for another call. The
+    /// port reads files at the call, so none is ever under way here.
+    async fn rest(&self) {
+        let mut quiet = 0;
+        let mut seen = usize::MAX;
+        self.until("at rest", || {
+            let traced = self.shared.trace.borrow().len();
+            quiet = if traced != seen || has_children() {
+                0
+            } else {
+                quiet + 1
+            };
+            seen = traced;
+            quiet > 3
+        })
+        .await;
     }
 
     fn done(&self, name: &str) -> bool {
@@ -600,6 +644,7 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
                 world
                     .until(&format!("done {name}"), || world.done(&name))
                     .await;
+                world.rest().await;
             }
             "asked" => {
                 let n = to_number(&a[0]) as usize;
@@ -608,6 +653,7 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
                         shared.questions.borrow().len() >= n
                     })
                     .await;
+                world.rest().await;
             }
             "answer" => {
                 let answer = a[1].as_str().unwrap().clone();
@@ -626,7 +672,11 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
                     .collect();
                 let answers = a[1].as_array().unwrap();
                 let mut used = 0;
-                while !names.iter().all(|n| world.done(n)) {
+                loop {
+                    world.rest().await;
+                    if names.iter().all(|n| world.done(n)) {
+                        break;
+                    }
                     let open = shared.questions.borrow().iter().position(|q| q.open.get());
                     let Some(open) = open else {
                         world
@@ -646,9 +696,10 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
                     world.answer(open, Ok(answer)).await;
                 }
             }
-            "pause" => sb_rt::sleep(150.0).await,
+            "rest" => world.rest().await,
             "abort" => {
                 let name = word(0).unwrap();
+                world.rest().await;
                 shared.push(format!("abort {name}"));
                 world.abort_of(&name).abort(AbortReason::Aborted);
             }
@@ -656,7 +707,7 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
                 let ms = to_number(&a[0]);
                 shared.push(format!("advance {ms}"));
                 sb_rt::sleep(ms).await;
-                sb_rt::sleep(20.0).await;
+                world.rest().await;
             }
             "ran" => {
                 let name = word(0).unwrap();
@@ -671,6 +722,7 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
                 if let Some(ran) = ran {
                     ran(ok).await.unwrap();
                 }
+                world.rest().await;
             }
             "put" => write(&root, &word(0).unwrap(), &word(1).unwrap()),
             "rm" => {
@@ -752,6 +804,7 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
                 assert!(start(world.wrapped(wrappers, leaf)).await.is_ok());
                 let from = from.unwrap_or_else(|| "null".to_owned());
                 shared.push(format!("inherit {from} {to}"));
+                world.rest().await;
             }
             "dump" => {
                 for table in [
@@ -779,23 +832,22 @@ pub async fn run_world(spec: Value, log_dir: String) -> Value {
     shared.push("end");
     // Nothing may stay in the gate's queue for the next world.
     let traced = shared.trace.borrow().len();
-    let mut i = 0;
-    while !world.calls.borrow().values().all(|c| c.done.get()) {
-        let open: Vec<Rc<Question>> = shared
-            .questions
-            .borrow()
-            .iter()
-            .filter(|q| q.open.get())
-            .cloned()
-            .collect();
-        for q in open {
-            q.open.set(false);
-            q.answer.settle(Ok(JsString::from("No")));
-        }
-        assert!(i <= 1000, "a call never ended");
-        i += 1;
-        sb_rt::sleep(3.0).await;
-    }
+    world
+        .until("the end of every call", || {
+            let open: Vec<Rc<Question>> = shared
+                .questions
+                .borrow()
+                .iter()
+                .filter(|q| q.open.get())
+                .cloned()
+                .collect();
+            for q in open {
+                q.open.set(false);
+                q.answer.settle(Ok(JsString::from("No")));
+            }
+            world.calls.borrow().values().all(|c| c.done.get())
+        })
+        .await;
     shared.trace.borrow_mut().truncate(traced);
     let trace = shared
         .trace
