@@ -280,6 +280,11 @@ fn should_escape_ampersand() {
 }
 
 #[test]
+fn should_escape_special_characters() {
+    assert_eq!(escaped("<test>"), "&lt;test&gt;");
+}
+
+#[test]
 fn should_handle_plain_text() {
     assert_eq!(escaped("Hello world"), "Hello world");
 }
@@ -297,7 +302,8 @@ fn truncate_for_slack_cuts_at_a_paragraph_boundary_and_appends_the_marker() {
     let result = truncated(&oversized);
     assert!(result.starts_with("The quick brown fox "));
     assert!(result.ends_with("jumps over the lazy dog.\n\n...(truncated)"));
-    assert!(result.len() <= 40000);
+    // What the original gives for this input, as 916 was for its own.
+    assert_eq!(result.encode_utf16().count(), 39702);
 }
 
 #[test]
@@ -306,7 +312,8 @@ fn truncates_multi_byte_text_by_utf_16_length() {
     let result = truncate_for_slack(&unit.repeat(6000).as_str().into());
     let kept = result.to_string_lossy();
     let kept = kept.strip_suffix("\n\n...(truncated)").unwrap();
-    assert!(kept.encode_utf16().count() < 40000);
+    // As in the original, the whole limit is used, the marker included.
+    assert_eq!(result.len(), 40000);
     assert!(unit.repeat(6000).starts_with(kept));
 }
 

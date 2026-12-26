@@ -51,7 +51,7 @@ should truncate long text	ported_w3_ch3::should_truncate_long_text
 should escape angle brackets	ported_w3_ch3::should_escape_angle_brackets
 should escape ampersand	ported_w3_ch3::should_escape_ampersand
 should handle plain text	ported_w3_ch3::should_handle_plain_text
-should escape special characters	left out (A1: the function is left out)
+should escape special characters	ported_w3_ch3::should_escape_special_characters; escapeSlackMrkdwn (A1) returns escapeSlackText, which is called here
 should format short path	left out (A1: the function is left out)
 should truncate long path	left out (A1: the function is left out)
 should format code without language	left out (A1: the function is left out)
@@ -83,7 +83,7 @@ should format gigabytes	left out (A1: the function is left out)
 should format milliseconds	left out (A1: the function is left out)
 should format seconds	left out (A1: the function is left out)
 should format minutes	left out (A1: the function is left out)
-truncateForSlack cuts at a paragraph boundary and appends the marker	ported_w3_ch3::truncate_for_slack_cuts_at_a_paragraph_boundary_and_appends_the_marker; the limit argument is gone, so the input is longer and the length 916 is not asserted here (the recorded cases compare the cut)
+truncateForSlack cuts at a paragraph boundary and appends the marker	ported_w3_ch3::truncate_for_slack_cuts_at_a_paragraph_boundary_and_appends_the_marker; the limit argument is gone, so the input is longer and the length asserted is the original's for it (the recorded cases compare the cut)
 splitIntoBlocks chunks >3000-char input at a paragraph break past 50%	left out (A1: splitIntoBlocks is left out)
 formatCodeBlock NEUTRALIZES inner fences, adds surrounding newlines, no trim	left out (A1: formatCodeBlock is left out)
 truncates multi-byte text by UTF-16 length	ported_w3_ch3::truncates_multi_byte_text_by_utf_16_length; at the channel limit instead of 100
