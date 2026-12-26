@@ -196,9 +196,8 @@ pub fn keep_recalls(history: &[Message], compacted: &mut Vec<Message>) -> Result
     let mut recalls: Vec<Recall> = Vec::new();
     for message in history {
         let text = texts_of(std::slice::from_ref(message))?;
-        let found = MARKED_RECALL.with_borrow_mut(|re| {
-            sb_js::jsre::match_all(text.units(), re.engine())
-        })?;
+        let found = MARKED_RECALL
+            .with_borrow_mut(|re| sb_js::jsre::match_all(text.units(), re.engine()))?;
         for found in found {
             let group = |i| found.group(text.units(), i).map(<[u16]>::to_vec);
             let (Some(whole), Some(key)) = (group(0), group(1)) else {
@@ -209,7 +208,10 @@ pub fn keep_recalls(history: &[Message], compacted: &mut Vec<Message>) -> Result
             end.push(&key);
             end.push_str(CLOSE);
             // A recall an earlier compaction cut is closed again.
-            let from = whole.iter().position(|&u| u != u16::from(b'\n')).unwrap_or(whole.len());
+            let from = whole
+                .iter()
+                .position(|&u| u != u16::from(b'\n'))
+                .unwrap_or(whole.len());
             let mut block = JsString::from_units(whole.get(from..).unwrap_or_default().to_vec());
             if !block.units().ends_with(end.units()) {
                 block.push_str("\n");
@@ -229,9 +231,8 @@ fn strip_recalls(text: &JsString) -> Result<JsString, JsError> {
     if text.index_of(&START.into(), 0).is_none() {
         return Ok(text.clone());
     }
-    let out = MARKED_RECALL.with_borrow_mut(|re| {
-        sb_js::jsre::try_replace(text.units(), re.engine(), &[])
-    })?;
+    let out = MARKED_RECALL
+        .with_borrow_mut(|re| sb_js::jsre::try_replace(text.units(), re.engine(), &[]))?;
     Ok(JsString::from_units(out))
 }
 
@@ -269,11 +270,18 @@ pub fn without_recalled_memory(messages: &[Message]) -> Result<Vec<Message>, JsE
                     continue;
                 };
                 let Some(text) = property(block, "text").as_str() else {
-                    return Err(super::message::cannot_read(property(block, "text"), "includes"));
+                    return Err(super::message::cannot_read(
+                        property(block, "text"),
+                        "includes",
+                    ));
                 };
                 let stripped = strip_recalls(text)?;
                 if trimmed_len(&stripped) > 0 {
-                    kept.push(Value::Object(spread(object, "text", Value::String(stripped))));
+                    kept.push(Value::Object(spread(
+                        object,
+                        "text",
+                        Value::String(stripped),
+                    )));
                 }
             }
             Ok(Rc::new(spread(message, "content", Value::Array(kept))))

@@ -113,7 +113,11 @@ impl Replacing {
                     .iter()
                     .map(|b| self.visit(b))
                     .collect::<Result<Vec<_>, _>>()?;
-                return Ok(Value::Object(spread(held, "content", Value::Array(replaced))));
+                return Ok(Value::Object(spread(
+                    held,
+                    "content",
+                    Value::Array(replaced),
+                )));
             }
         }
         Ok(block.clone())

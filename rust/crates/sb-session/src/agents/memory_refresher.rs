@@ -218,7 +218,8 @@ impl MemoryRefresher {
         }
 
         if self.0.state.borrow().retrieval_count >= config.max_re_retrievals {
-            let logged = std::mem::replace(&mut self.0.state.borrow_mut().budget_exhausted_logged, true);
+            let logged =
+                std::mem::replace(&mut self.0.state.borrow_mut().budget_exhausted_logged, true);
             if !logged {
                 // Keep newlines and escapes out of the log.
                 let safe = session_id.replace(['\n', '\r', '\u{1b}'], "");
@@ -320,9 +321,8 @@ impl MemoryRefresher {
                     SessionError::Collaborator(error) => error.message.clone(),
                     other => other.to_string(),
                 };
-                log::warn(&format!("Re-retrieval failed: {message}"), []).map(|()| {
-                    RefreshResult::skipped(date_now() - started, retrieval_number)
-                })
+                log::warn(&format!("Re-retrieval failed: {message}"), [])
+                    .map(|()| RefreshResult::skipped(date_now() - started, retrieval_number))
             }
         };
         timer.clear();
@@ -414,11 +414,9 @@ impl MemoryRefresher {
         };
         let insights = {
             // The run's user, so their own teaching is retrievable and nobody else's is.
-            let user_id = instinct_user_id_of(
-                deps.user_id.as_deref(),
-                deps.instinct_owner.as_ref(),
-            )
-            .map(str::to_owned);
+            let user_id =
+                instinct_user_id_of(deps.user_id.as_deref(), deps.instinct_owner.as_ref())
+                    .map(str::to_owned);
             let found = deps
                 .instinct_retriever
                 .as_ref()
@@ -467,7 +465,9 @@ impl MemoryRefresher {
                         results
                             .into_iter()
                             .filter(|r| {
-                                !state.injected.contains(&compute_content_hash(&r.chunk.base.content))
+                                !state
+                                    .injected
+                                    .contains(&compute_content_hash(&r.chunk.base.content))
                             })
                             .collect()
                     };
@@ -535,18 +535,19 @@ impl MemoryRefresher {
                 timestamp: date_now(),
             }));
             if shifted {
-                bus.emit(&LearningEvent::MemoryTopicShifted(MemoryTopicShiftedEvent {
-                    session_id,
-                    cosine_distance: cosine_distance.unwrap_or(config.topic_shift_threshold),
-                    threshold: config.topic_shift_threshold,
-                    previous_topic: query.clone(),
-                    current_topic: query,
-                    timestamp: date_now(),
-                }));
+                bus.emit(&LearningEvent::MemoryTopicShifted(
+                    MemoryTopicShiftedEvent {
+                        session_id,
+                        cosine_distance: cosine_distance.unwrap_or(config.topic_shift_threshold),
+                        threshold: config.topic_shift_threshold,
+                        previous_topic: query.clone(),
+                        current_topic: query,
+                        timestamp: date_now(),
+                    },
+                ));
             }
         }
 
         Ok(out)
     }
 }
-

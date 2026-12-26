@@ -43,10 +43,8 @@ pub(in super::super) fn hard_truncation(
     messages: &[Message],
     max_tokens: f64,
 ) -> Result<Vec<Message>, JsError> {
-    let (mut sys, rest): (Vec<Message>, Vec<Message>) = messages
-        .iter()
-        .cloned()
-        .partition(|m| role_is(m, "system"));
+    let (mut sys, rest): (Vec<Message>, Vec<Message>) =
+        messages.iter().cloned().partition(|m| role_is(m, "system"));
 
     // Whole groups, newest first, so a tool call is never kept without its result. The newest
     // user turn and the newest group are always kept, shortened if they have to be.

@@ -8,9 +8,9 @@ use std::rc::Rc;
 use sb_js::json::Value;
 use sb_js::{JsError, JsString};
 
-use super::message::{type_error, 
+use super::message::{
     Message, cannot_read, content, interpolated, is, member, nullish, object, property, role_is,
-    same_value, spread, text_block, trimmed_len, truthy,
+    same_value, spread, text_block, trimmed_len, truthy, type_error,
 };
 use super::orchestrator_session_manager_task_turn::{is_system_turn, is_task_turn};
 
@@ -114,11 +114,11 @@ fn answers_calls(message: Option<&Message>, calls: &Value) -> Result<bool, JsErr
     if results.len() != ids.len() {
         return Ok(false);
     }
-    let leading = blocks.iter().take(ids.len()).all(|b| {
-        is(b, "type", "tool_result") && holds(&ids, property(b, "tool_use_id"))
-    });
-    Ok(leading
-        && distinct(results.iter().map(|b| property(b, "tool_use_id"))).len() == ids.len())
+    let leading = blocks
+        .iter()
+        .take(ids.len())
+        .all(|b| is(b, "type", "tool_result") && holds(&ids, property(b, "tool_use_id")));
+    Ok(leading && distinct(results.iter().map(|b| property(b, "tool_use_id"))).len() == ids.len())
 }
 
 /// A user message outside a tool exchange must carry no `tool_result` blocks.

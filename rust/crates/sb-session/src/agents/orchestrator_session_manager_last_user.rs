@@ -5,7 +5,7 @@ use sb_js::json::Value;
 use sb_js::{JsError, JsString};
 
 use super::conversation_normalizer::INTERRUPTED_TOOL_RESULT;
-use super::message::{type_error, Message, content, is, property, role_is, spread, trimmed_len};
+use super::message::{Message, content, is, property, role_is, spread, trimmed_len, type_error};
 use super::orchestrator_session_manager_task_turn::is_system_turn;
 use super::recall_ledger::without_recalled_memory;
 
@@ -15,9 +15,9 @@ pub fn is_system_tool_result_turn(message: &Message) -> bool {
         return false;
     };
     role_is(message, "user")
-        && blocks.iter().any(|b| {
-            is(b, "type", "tool_result") && !is(b, "content", INTERRUPTED_TOOL_RESULT)
-        })
+        && blocks
+            .iter()
+            .any(|b| is(b, "type", "tool_result") && !is(b, "content", INTERRUPTED_TOOL_RESULT))
 }
 
 /// The person's part of a user turn, or `None` when the turn holds nothing of theirs. A turn that
@@ -29,15 +29,15 @@ pub fn persons_content(message: &Message) -> Result<Option<Value>, JsError> {
     let raw = content(message);
     // `own` is a new array only when a result was taken out of it.
     let own = match raw {
-        Value::Array(blocks) if blocks.iter().any(|b| is(b, "type", "tool_result")) => Some(
-            Value::Array(
+        Value::Array(blocks) if blocks.iter().any(|b| is(b, "type", "tool_result")) => {
+            Some(Value::Array(
                 blocks
                     .iter()
                     .filter(|b| !is(b, "type", "tool_result"))
                     .cloned()
                     .collect(),
-            ),
-        ),
+            ))
+        }
         _ => None,
     };
     let narrowed = own.is_some();
