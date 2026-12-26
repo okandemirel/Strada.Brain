@@ -6,10 +6,10 @@
 
 | Original (`src/agents/providers/`) | Lines | Port (`rust/crates/sb-providers/src/agents/providers/`) | Lines |
 | --- | ---: | --- | ---: |
-| `model-intelligence.ts` | 995 | `model_intelligence/{mod,static_catalog,fetch,merge,repository,snapshots,service}.rs` | 1217 |
+| `model-intelligence.ts` | 995 | `model_intelligence/{mod,static_catalog,fetch,merge,repository,snapshots,service}.rs` | 1213 |
 | `provider-knowledge.ts` | 549 | `provider_knowledge.rs` | 715 |
-| `provider-model-catalog.ts` | 278 | `provider_model_catalog.rs` | 398 |
-| `provider-model-catalog-store.ts` | 71 | `provider_model_catalog_store.rs` | 117 |
+| `provider-model-catalog.ts` | 278 | `provider_model_catalog.rs` | 397 |
+| `provider-model-catalog-store.ts` | 71 | `provider_model_catalog_store.rs` | 113 |
 | `provider-source-registry.ts` | 296 | `provider_source_registry.rs` | 448 |
 | `provider-sources.json` | 107 | `provider-sources.json` (same bytes), `provider_sources.rs` | 4 |
 | `dynamic-profile-persistence.ts` | 94 | `dynamic_profile_persistence.rs` | 160 |
@@ -20,6 +20,10 @@ changed.
 
 There is no `provider_names` module: `model-intelligence.ts` has no provider-name code of its
 own; `feedProviderKey` is in `model-feeds.ts` and is ported there.
+
+Signatures that differ: the HTTP client, the database thread and the abort signal are passed in
+(`ModelIntelligenceServiceOptions`, `fetch_litellm`, `fetch_models_dev`, `safe_text_parse`);
+`start_auto_refresh` takes `&Rc<Self>`, as the timer keeps the catalog.
 
 ## Left out or folded
 
@@ -94,6 +98,13 @@ The profile persistence is synchronous in the original; its trait methods answer
 - The comparison sorts object keys except where their order is behaviour (log meta, registry
   providers, catalog snapshot): the port's answers are structs. The persisted files and database
   rows are compared as they are.
+- Cases whose expected text is the system's own, to watch on macOS: `store
+  parent-is-a-file`, `store target-is-a-folder`, `store tmp-is-a-folder` and `registry folder`.
+  The checks were run on Linux only.
+- The 10-second fetch timeout and its message are not exercised: the recorder replaces
+  `AbortSignal.timeout`.
+- The real LiteLLM file, fetched once and not committed, was replayed the same way (feeds with
+  the merge, and the service's first run and restart with its database): equal.
 - The recorded feeds are invented, in the shape of the real ones. A live fetch of LiteLLM and
-  models.dev waits.
+  models.dev by the port waits.
 - `ported-tests.txt`: the 78 `it`s of the six test files, each with its counterpart.

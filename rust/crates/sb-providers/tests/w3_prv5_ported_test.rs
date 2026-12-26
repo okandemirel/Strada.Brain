@@ -487,12 +487,12 @@ impl Timer {
         (timer, set)
     }
 
-    /// One tick, and the turns a settled refresh takes.
+    /// One tick, and the two turns the original waits.
     async fn fire(&self) {
         if let Some(tick) = self.tick.borrow_mut().as_mut() {
             tick();
         }
-        for _ in 0..10 {
+        for _ in 0..2 {
             yield_now().await;
         }
     }
@@ -548,7 +548,7 @@ fn skips_a_tick_when_a_refresh_is_still_in_flight_no_overlap() {
 
         let first = pending.borrow_mut().take().unwrap();
         first.settle(Ok(loaded()));
-        for _ in 0..10 {
+        for _ in 0..2 {
             yield_now().await;
         }
 

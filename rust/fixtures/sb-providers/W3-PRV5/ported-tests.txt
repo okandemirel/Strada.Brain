@@ -1,5 +1,6 @@
-# W3-PRV5: every `it` of the unit's test files and the Rust test that carries it.
-# title<TAB>binary::function
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none; a third column says what a counterpart does not cover. Shared helpers are in tests/common/.
+(`it.each` is one row per value or one for all its values.)
 
 # src/agents/providers/dynamic-profile-persistence.test.ts
 persists accumulators across store instances (survives restart)	w3_prv5_ported_test::persists_accumulators_across_store_instances_survives_restart
@@ -12,7 +13,7 @@ upgrades a database created before the observations column existed	w3_prv5_porte
 has all 25 default model entries	w3_prv5_ported_test::has_all_25_default_model_entries
 every entry has valid contextWindow > 0 and maxOutputTokens > 0	w3_prv5_ported_test::every_entry_has_valid_context_window_and_max_output_tokens
 each entry has the expected provider name	w3_prv5_ported_test::each_entry_has_the_expected_provider_name
-ModelInfo from HARDCODED_MODELS has all required fields	w3_prv5_ported_test::model_info_from_hardcoded_models_has_all_required_fields
+ModelInfo from HARDCODED_MODELS has all required fields	w3_prv5_ported_test::model_info_from_hardcoded_models_has_all_required_fields	partial: the field types are the struct's; the two optional prices are asserted
 RefreshResult has expected shape	w3_prv5_ported_test::refresh_result_has_expected_shape
 initialize creates DB tables without error	w3_prv5_ported_test::initialize_creates_db_tables_without_error
 getModelInfo returns undefined for unknown model	w3_prv5_ported_test::get_model_info_returns_undefined_for_unknown_model
@@ -59,10 +60,10 @@ derives feature tags from provider capabilities and live model intelligence	w3_p
 builds generic strengths, limitations, and hints without provider-specific tables	w3_prv5_ported_test::builds_generic_strengths_limitations_and_hints_without_provider_specific_tables
 derives workload scores from generic capabilities	w3_prv5_ported_test::derives_workload_scores_from_generic_capabilities
 renders a provider intelligence block from runtime snapshots	w3_prv5_ported_test::renders_a_provider_intelligence_block_from_runtime_snapshots
-pins workload scores for known provider "${provider}"	w3_prv5_ported_test::pins_workload_scores_for_known_provider
+pins workload scores for known provider "${provider}"	w3_prv5_ported_test::pins_workload_scores_for_known_provider	one function for the twelve providers of the loop
 pins pure feature-flag scores for an unknown provider	w3_prv5_ported_test::pins_pure_feature_flag_scores_for_an_unknown_provider
 keeps every workload score within [0, 1]	w3_prv5_ported_test::keeps_every_workload_score_within_0_1
-uses the behavioral composite for known providers on mapped workloads	w3_prv5_ported_test::uses_the_behavioral_composite_for_known_providers_on_mapped_workloads
+uses the behavioral composite for known providers on mapped workloads	w3_prv5_ported_test::uses_the_behavioral_composite_for_known_providers_on_mapped_workloads	the composite is computed from the weights and baseline; rankProvidersForWorkload is not ported (W3-PRV3)
 keeps the feature-flag score for known providers on unmapped workloads	w3_prv5_ported_test::keeps_the_feature_flag_score_for_known_providers_on_unmapped_workloads
 uses pure feature-flag scores for unknown providers	w3_prv5_ported_test::uses_pure_feature_flag_scores_for_unknown_providers
 uses live context windows when available	w3_prv5_ported_test::uses_live_context_windows_when_available
@@ -85,8 +86,8 @@ ticks call refresh() and the timer is unref'd; stop clears it	w3_prv5_ported_tes
 skips a tick when a refresh is still in flight (no overlap)	w3_prv5_ported_test::skips_a_tick_when_a_refresh_is_still_in_flight_no_overlap
 
 # src/agents/providers/provider-source-registry.test.ts
-ships the registry file beside the module	w3_prv5_ported_test::ships_the_registry_file_beside_the_module
-loads the registry when cwd is NOT the repo root	w3_prv5_ported_test::loads_the_registry_when_cwd_is_not_the_repo_root
-treats the legacy repo-relative default as 'use the shipped file'	w3_prv5_ported_test::treats_the_legacy_repo_relative_default_as_use_the_shipped_file
+ships the registry file beside the module	w3_prv5_ported_test::ships_the_registry_file_beside_the_module	partial: the port holds the file in the program; its text is checked, not a path
+loads the registry when cwd is NOT the repo root	w3_prv5_ported_test::loads_the_registry_when_cwd_is_not_the_repo_root	partial: runs in the crate folder without changing it
+treats the legacy repo-relative default as 'use the shipped file'	w3_prv5_ported_test::treats_the_legacy_repo_relative_default_as_use_the_shipped_file	partial: runs in the crate folder without changing it
 still honors an explicit path relative to cwd	w3_prv5_ported_test::still_honors_an_explicit_path_relative_to_cwd
 extracts MiniMax model ids and feature lines from official source text	w3_prv5_ported_test::extracts_minimax_model_ids_and_feature_lines_from_official_source_text
