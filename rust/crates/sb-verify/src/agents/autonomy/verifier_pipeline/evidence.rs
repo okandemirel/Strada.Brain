@@ -153,7 +153,7 @@ pub struct VerifierPipelinePlan {
 pub struct VerifierPipelineResult {
     pub decision: VerifierPipelineDecision,
     pub gate: Option<JsString>,
-    pub summary: String,
+    pub summary: JsString,
     pub checks: Vec<VerifierCheck>,
     pub evidence: VerifierPipelineEvidence,
     pub review_decision: Option<CompletionReviewDecision>,

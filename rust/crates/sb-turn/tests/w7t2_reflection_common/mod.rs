@@ -497,7 +497,7 @@ pub fn verifier(
         result: VerifierPipelineResult {
             decision,
             gate: gate.map(js),
-            summary: summary.to_owned(),
+            summary: summary.into(),
             checks: Vec::new(),
             evidence: empty_evidence(),
             review_decision: None,

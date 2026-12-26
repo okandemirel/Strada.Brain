@@ -126,7 +126,7 @@ fn result_of(
     plan: &VerifierPipelinePlan,
     decision: VerifierPipelineDecision,
     gate: Option<JsString>,
-    summary: String,
+    summary: JsString,
 ) -> VerifierPipelineResult {
     VerifierPipelineResult {
         decision,
@@ -211,20 +211,16 @@ impl VisibilityGate {
             }
 
             let gate = build_visibility_review_gate(decision, &plan.evidence);
-            let reason = decision.and_then(|d| d.reason.clone());
+            let summary = decision
+                .and_then(|d| d.reason.clone())
+                .unwrap_or_else(|| "Visibility review kept the draft internal.".into());
             deps.record_runtime_artifact_evaluation(&RuntimeArtifactEvaluation {
                 chat_id: &params.chat_id,
                 task_run_id: deps.get_task_run_id(),
                 decision: "continue",
-                summary: reason
-                    .clone()
-                    .unwrap_or_else(|| "Visibility review kept the draft internal.".into()),
+                summary: summary.clone(),
                 failure_reason: params.draft.clone(),
             })?;
-            let summary = reason.map_or_else(
-                || "Visibility review kept the draft internal.".to_owned(),
-                |r| r.to_string_lossy(),
-            );
             Ok(Some(VerifierIntervention {
                 kind: VerifierInterventionKind::Continue,
                 gate: Some(gate.clone()),
@@ -352,24 +348,20 @@ pub async fn resolve_verifier_intervention(
         &plan,
         verification_state.has_compilable_changes,
     )? {
-        let summary = "The current draft still deflects execution back to the user.";
+        let summary =
+            JsString::from("The current draft still deflects execution back to the user.");
         deps.record_runtime_artifact_evaluation(&RuntimeArtifactEvaluation {
             chat_id: &params.chat_id,
             task_run_id: deps.get_task_run_id(),
             decision: "continue",
-            summary: summary.into(),
+            summary: summary.clone(),
             failure_reason: params.draft.clone(),
         })?;
         let gate = Some(JsString::from(gate));
         return Ok(VerifierIntervention {
             kind: VerifierInterventionKind::Continue,
             gate: gate.clone(),
-            result: result_of(
-                &plan,
-                VerifierPipelineDecision::Continue,
-                gate,
-                summary.to_owned(),
-            ),
+            result: result_of(&plan, VerifierPipelineDecision::Continue, gate, summary),
         });
     }
 
@@ -387,11 +379,12 @@ pub async fn resolve_verifier_intervention(
             return Ok(intervention);
         }
     }
+    let summary = JsString::from(plan.summary.as_str());
     deps.record_runtime_artifact_evaluation(&RuntimeArtifactEvaluation {
         chat_id: &params.chat_id,
         task_run_id: deps.get_task_run_id(),
         decision: plan.initial_decision.as_str(),
-        summary: plan.summary.as_str().into(),
+        summary: summary.clone(),
         failure_reason: params.draft.clone(),
     })?;
     Ok(VerifierIntervention {
@@ -401,11 +394,6 @@ pub async fn resolve_verifier_intervention(
             VerifierPipelineDecision::Approve => VerifierInterventionKind::Approve,
         },
         gate: plan.gate.clone(),
-        result: result_of(
-            &plan,
-            plan.initial_decision,
-            plan.gate.clone(),
-            plan.summary.clone(),
-        ),
+        result: result_of(&plan, plan.initial_decision, plan.gate.clone(), summary),
     })
 }

@@ -193,7 +193,7 @@ impl ExecutionJournal {
     }
 
     pub fn record_verifier_result(&mut self, result: &VerifierPipelineResult) {
-        let summary = JsString::from(result.summary.as_str());
+        let summary = result.summary.clone();
         self.last_verifier_summary = Some(summary.clone());
         self.last_required_actions = extract_required_actions(result.gate.as_ref());
         if result.decision == VerifierPipelineDecision::Approve {

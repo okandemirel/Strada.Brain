@@ -211,7 +211,7 @@ pub(crate) async fn evaluate_bg_completion(
         .borrow_mut()
         .record_verifier_result(&verifier.result);
 
-    let summary = JsString::from(verifier.result.summary.as_str());
+    let summary = verifier.result.summary.clone();
     let verifier_gate = non_empty(verifier.gate.as_ref());
     if verifier.kind == VerifierInterventionKind::Continue
         && let Some(gate) = verifier_gate

@@ -72,7 +72,9 @@ export async function runWorld(world: any): Promise<string[]> {
   logs();
   uuids = 0;
   const replies: string[] = [...(world.replies ?? [])];
-  const thrown = (who: string) => { if (world.fail === who) throw new Error(`${who} broke`); };
+  let failures = 0;
+  // `failAt` lets the first calls through.
+  const thrown = (who: string) => { if (world.fail === who && ++failures > (world.failAt ?? 0)) throw new Error(`${who} broke`); };
 
   const provider = {
     name: "scripted",
@@ -81,7 +83,7 @@ export async function runWorld(world: any): Promise<string[]> {
       const reply = replies.shift() ?? "{}";
       push(`chat ${J([system.slice(0, 60), messages.map((m) => [m.role, String(m.content).length]), tools.length])}`);
       if (reply === "THROW") throw new Error("provider broke");
-      return { text: reply, toolCalls: [], stopReason: "end_turn", usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 } };
+      return { text: reply, toolCalls: [], stopReason: "end_turn", usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 }, servedBy: world.served };
     },
   };
   const assignment = (role: string) => ({ role, providerName: `p-${role}`, modelId: `m-${role}`, provider, reason: "because" });
@@ -115,20 +117,20 @@ export async function runWorld(world: any): Promise<string[]> {
     return world.synth ?? `final: ${params.draft}`;
   };
   const deps: any = {
-    getReviewerAssignment: (identityKey: string) => { push(`getReviewerAssignment ${identityKey}`); return strategy.reviewer; },
+    getReviewerAssignment: (identityKey: string) => { push(`getReviewerAssignment ${identityKey}`); thrown("reviewer"); return strategy.reviewer; },
     classifyTask: (prompt: string) => { push(`classifyTask ${J(prompt)}`); return strategy.task; },
-    buildSupervisorRolePrompt: (_s: any, a: any) => `role:${a.role}`,
+    buildSupervisorRolePrompt: (_s: any, a: any) => { thrown("role"); return `role:${a.role}`; },
     systemPrompt: "SYSTEM",
     clarificationContext,
     stripInternalDecisionMarkers: (text: any) => String(text ?? "").replace(/\*\*[A-Z_]+\*\*/g, "").trim(),
-    interactionPolicy: { requirePlanReview: (...args: any[]) => push(`requirePlanReview ${J(args)}`) },
-    isAutonomousActive: (chatId: string) => { push(`isAutonomousActive ${chatId}`); return !!world.autonomous; },
+    interactionPolicy: { requirePlanReview: (...args: any[]) => { push(`requirePlanReview ${J(args)}`); thrown("plan"); } },
+    isAutonomousActive: (chatId: string) => { push(`isAutonomousActive ${chatId}`); thrown("autonomous"); return !!world.autonomous; },
     formatPlanReviewMessage: (draft: string) => `PLAN:\n${draft}`,
-    recordExecutionTrace: (p: any) => push(`trace ${J([p.phase, p.source, p.assignment.role])}`),
-    recordAuxiliaryUsage: (name: string, usage: any, _h: any, model?: string) => push(`usage ${J([name, usage?.totalTokens, model])}`),
-    recordPhaseOutcome: (p: any) => push(`outcome ${J([p.phase, p.source, p.status, p.reason, p.telemetry])}`),
-    buildPhaseOutcomeTelemetry: (p: any) => ({ verifierDecision: p.verifierDecision }),
-    recordRuntimeArtifactEvaluation: (p: any) => push(`artifact ${J([p.taskRunId, p.decision, p.summary, p.failureReason])}`),
+    recordExecutionTrace: (p: any) => { push(`trace ${J([p.phase, p.source, p.assignment.role])}`); thrown("trace"); },
+    recordAuxiliaryUsage: (name: string, usage: any, _h: any, model?: string) => { push(`usage ${J([name, usage?.totalTokens, model])}`); thrown("usage"); },
+    recordPhaseOutcome: (p: any) => { push(`outcome ${J([p.phase, p.source, p.status, p.reason, p.telemetry])}`); thrown("outcome"); },
+    buildPhaseOutcomeTelemetry: (p: any) => { thrown("depsTelemetry"); return { verifierDecision: p.verifierDecision }; },
+    recordRuntimeArtifactEvaluation: (p: any) => { push(`artifact ${J([p.taskRunId, p.decision, p.summary, p.failureReason])}`); thrown("artifact"); },
     getTaskRunId: () => "run-1",
     synthesizeUserFacingResponse: synthesize,
     runVisibilityReview: async (p: any) => {
@@ -138,19 +140,23 @@ export async function runWorld(world: any): Promise<string[]> {
     },
     executeToolCalls: async (chatId: string, calls: any[], options: any) => {
       push(`execute ${J([chatId, calls, options.mode, options.identityKey, options.touchedFiles])}`);
+      if (world.armed) push(`options ${J([options.taskPrompt, options.sessionMessages.length, options.agentState.phase, options.strategy.reviewer.role, options.workspaceLease?.id])}`);
       thrown("execute");
-      return calls.map((c) => ({ toolCallId: c.id, content: world.delegate?.content ?? "delegate says: check the loader", isError: !!world.delegate?.isError }));
+      if (world.delegate?.none) return [];
+      return calls.map((c) => ({ toolCallId: c.id, content: world.delegate?.content ?? "delegate says: check the loader", isError: !!world.delegate?.isError, metadata: world.delegate?.worker && { workerResult: world.delegate.worker } }));
     },
     phaseRefuses: () => !!world.phaseRefuses,
     getLogRingBuffer: () => [],
     buildStructuredProgressSignal: (prompt: string, title: string, signal: any, language?: string) => {
       push(`depsSignal ${J([prompt, title, language])}`);
+      thrown("depsSignal");
       return { ...signal, userSummary: `d:${signal.message}` };
     },
   };
 
   const tracker = new ControlLoopTracker(world.trackerConfig ?? {});
   for (let i = 0; i < (world.preGates ?? 0); i++) tracker.recordGate({ kind: world.preKind ?? "verifier_continue", reason: "earlier", gate: "earlier gate", iteration: i });
+  if (world.intervened !== undefined) tracker.noteIntervention(Date.now() - world.intervened);
 
   const core = {
     chatId: "chat-1",
@@ -172,38 +178,42 @@ export async function runWorld(world: any): Promise<string[]> {
       push(`record ${J([p.chatId, p.identityKey, p.assignment.role, p.phase, p.status, p.reason, p.awaitsOwner, p.telemetry])}`);
       thrown("record");
     },
-    buildPhaseOutcomeTelemetry: (p: any) => ({ verifierDecision: p.verifierDecision, retryCount: p.state?.reflectionCount, failureFingerprint: p.failureReason ?? undefined, inputTokens: p.usage?.inputTokens }),
+    buildPhaseOutcomeTelemetry: (p: any) => {
+      thrown("telemetry");
+      return { verifierDecision: p.verifierDecision, retryCount: p.state?.reflectionCount, failureFingerprint: p.failureReason?.toWellFormed(), inputTokens: p.usage?.inputTokens };
+    },
     usageHandler: undefined,
   };
   const bg = {
     progressAssessmentEnabled: world.assessment,
     controlLoopTracker: tracker,
     workerCollector: world.collector ? { toolTrace: [], childWorkerResults: [], verifierResult: undefined } : undefined,
-    progressTitle: "Title",
+    progressTitle: world.title ?? "Title",
     progressLanguage: world.language ?? "en",
     iteration: world.iteration ?? 3,
-    workspaceLease: undefined,
+    workspaceLease: world.lease ? { id: "lease-1" } : undefined,
     systemPrompt: "SYSTEM",
-    emitProgress: (m: any) => push(`progress ${J([m.kind, m.message, m.userSummary, m.files, m.delegationType])}`),
+    emitProgress: (m: any) => { push(`progress ${J([m.kind, m.message, m.userSummary, m.files, m.delegationType])}`); thrown("progress"); },
     buildStructuredProgressSignal: (prompt: string, title: string, signal: any, language?: string) => {
       push(`signal ${J([prompt, title, language])}`);
+      thrown("signal");
       return { ...signal, userSummary: `s:${signal.message}` };
     },
-    getClarificationContext: () => clarificationContext,
-    formatBoundaryVisibleText: (d: any) => (world.format === "empty" ? "" : world.format === "absent" ? undefined : `[${d.kind}] ${d.visibleText}`),
-    appendVisibleAssistantMessage: (s: any, content: string) => { push(`append ${J(content)}`); s.messages.push({ role: "assistant", content }); },
+    getClarificationContext: () => { thrown("context"); return clarificationContext; },
+    formatBoundaryVisibleText: (d: any) => (thrown("format"), world.format === "empty" ? "" : world.format === "absent" ? undefined : `[${d.kind}] ${d.visibleText}`),
+    appendVisibleAssistantMessage: (s: any, content: string) => { push(`append ${J(content)}`); thrown("append"); s.messages.push({ role: "assistant", content }); },
     synthesizeUserFacingResponse: synthesize,
     persistSessionToMemory: async (chatId: string, messages: any[], force: boolean) => { push(`persist ${J([chatId, messages.length, force])}`); thrown("persist"); },
-    getVisibleTranscript: (s: any) => [...s.messages],
+    getVisibleTranscript: (s: any) => { thrown("transcript"); return [...s.messages]; },
   };
   const interactive = { systemPrompt: "SYSTEM", progressAssessmentEnabled: world.assessment, controlLoopTracker: world.noTracker ? undefined : tracker };
 
   const executing = createInitialState(world.prompt);
-  const state: any = {
+  let state: any = {
     ...executing,
     phase: world.phase ?? AgentPhase.EXECUTING,
     iteration: world.iteration ?? 0,
-    stepResults: Array.from({ length: world.steps ?? 0 }, (_, i) => ({ toolName: "file_read", success: i % 3 !== 0, summary: `step ${i}`, timestamp: 1 })),
+    stepResults: world.log?.map((step: any) => ({ toolName: step.tool, success: step.ok, summary: step.summary, timestamp: Date.now() - step.age })) ?? Array.from({ length: world.steps ?? 0 }, (_, i) => ({ toolName: "file_read", success: i % 3 !== 0, summary: `step ${i}`, timestamp: 1 })),
     consecutiveErrors: 1,
   };
 
@@ -221,27 +231,39 @@ export async function runWorld(world: any): Promise<string[]> {
   await turn();
   running = true;
   queueMicrotask(spin);
-  let result: string;
-  try {
-    const action: any = await entries[world.entry]!();
-    const s = action.newState;
-    result = J(clean({
-      flow: action.flow,
-      visibleText: action.visibleText,
-      status: action.status,
-      awaitsAnswer: action.awaitsAnswer,
-      state: s && [s.phase, s.reflectionCount, s.lastReflection, s.consecutiveErrors, s.failedApproaches],
-    }));
-  } catch (error: any) {
-    result = `threw ${error.message}`;
+  // Each round goes on from the state the one before left.
+  for (let round = 0; round < (world.rounds ?? 1); round++) {
+    let result: string;
+    let next: any;
+    try {
+      const action: any = await entries[world.entry]!();
+      const s = action.newState;
+      result = J(clean({
+        flow: action.flow,
+        visibleText: action.visibleText,
+        status: action.status,
+        awaitsAnswer: action.awaitsAnswer,
+        state: s && [s.phase, s.reflectionCount, s.lastReflection, s.consecutiveErrors, s.failedApproaches],
+      }));
+      if (action.flow === "continue") next = s;
+    } catch (error: any) {
+      result = `threw ${error.message}`;
+    }
+    push(`result ${result}`);
+    if (!next) break;
+    state = { ...next, phase: state.phase };
   }
-  push(`result ${result}`);
   running = false;
   await turn();
   for (const entry of logs()) trace.push(`log ${entry}`);
   trace.push(`session ${J(session.messages)}`);
   trace.push(`journal ${J(journal.buildPromptSection(AgentPhase.EXECUTING))}`);
   if (bg.workerCollector) trace.push(`collector ${J(bg.workerCollector.verifierResult?.summary)}`);
+  if (world.armed) {
+    trace.push(`interventions ${J([tracker.lastInterventionAt() && Date.now() - tracker.lastInterventionAt(), tracker.getConsecutiveTextOnlyGates(), journal.getLearnedInsights()])}`);
+    trace.push(`verified ${J([[...verification.getState().touchedFiles], [...verification.getState().pendingFiles], verification.getState().hasCompilableChanges])}`);
+    if (bg.workerCollector) trace.push(`delegated ${J([bg.workerCollector.toolTrace.map((t: any) => ({ ...t, timestamp: Date.now() - t.timestamp })), bg.workerCollector.childWorkerResults.map((w: any) => [w.finalSummary, w.touchedFiles])])}`);
+  }
   return trace.map((line) => line.split(project).join("<root>").split(kiln).join("<kiln>"));
 }
 
@@ -341,15 +363,171 @@ function focused(entry: string): any {
   });
 }
 
-const count = Number(process.env.SB_COUNT ?? 800);
+// Worlds that reach the recovery's arms: an assessor and a reviewer that answer in their own
+// formats, a step log with edits in it, a delegate with a worker's result, several rounds.
+const LONG = (at: number) => "b".repeat(at - 1) + "😀 and the rest of it";
+const VERDICTS = [
+  { verdict: "stuck", confidence: "high", directive: "Write Spawner.cs now" },
+  { verdict: "stuck", confidence: "medium" },
+  { verdict: "stuck", confidence: "high", directive: "   " },
+  { verdict: "stuck", confidence: "high", directive: LONG(500) },
+  { verdict: "stuck", confidence: "high", directive: LONG(145) },
+  { verdict: "stuck", confidence: "low", directive: "Look again" },
+  { verdict: "progressing", confidence: "high" },
+  { verdict: "progressing", confidence: "low" },
+];
+const REVIEWS = [
+  { decision: "continue_local", reason: "go on", recommendedNextAction: "Read the loader's test" },
+  { decision: "continue_local", recommendedNextAction: "  " },
+  { decision: "continue_local", reason: LONG(220), recommendedNextAction: LONG(220) },
+  { decision: "replan_local", reason: "", summary: "short" },
+  { decision: "delegate_analysis", reason: "a second opinion", delegationTask: "Find the loop", recommendedNextAction: "analyze" },
+  { decision: "delegate_analysis" },
+  { decision: "delegate_code_review", delegationTask: "", summary: "look at it" },
+  { decision: "blocked", reason: "The provider quota is used up.", summary: "quota" },
+  { decision: "blocked", reason: "Nothing moves." },
+  { decision: "blocked" },
+  { decision: 7, reason: "a number" },
+  { decision: ["a", "b"] },
+  { decision: null },
+  { reason: 3 },
+  { decision: "internal_continue", reason: LONG(220), recommendedNextAction: "Read the file" },
+  { decision: "ask_user", blockingType: "credential_or_access", question: "Which account?", options: ["A", " ", "B"], recommendedOption: "A" },
+];
+const FAILS = ["synthesize", "persist", "record", "execute", "visibility", "reviewer", "role", "plan", "autonomous", "trace", "usage", "outcome", "depsTelemetry", "artifact", "depsSignal", "telemetry", "progress", "signal", "context", "format", "append", "transcript"];
+const STEPS = ["file_read", "file_read", "grep_search", "file_edit", "file_write", "shell_exec", "dotnet_build"];
+
+function armed(entry: string): any {
+  const base = chance(0.5) ? draw(entry) : focused(entry);
+  const text = () => pick([...VERDICTS, ...REVIEWS, ...REVIEWS]);
+  const inspecting = chance(0.25);
+  return clean({
+    ...base,
+    armed: true,
+    notDelivered: maybe(0.05, () => true),
+    prompt: chance(0.2) ? pick([LONG(80), LONG(200), "   ", "\ud83d lone"]) : base.prompt,
+    response: chance(0.15) ? pick([LONG(200), LONG(220) + "?", " \n", "**DONE**", "x".repeat(1999), "x".repeat(2000), "\ud83d lone"]) : chance(0.3) ? RESPONSES[1] : base.response,
+    title: maybe(0.2, () => pick(["", LONG(80)])),
+    log: maybe(0.7, () => inspecting
+      ? Array.from({ length: 7 + int(4) }, (_, i) => ({ tool: "file_read", ok: true, summary: `read ${i}`, age: 1000 * (20 - i) }))
+      : Array.from({ length: 1 + int(8) }, (_, i) => ({ tool: pick(STEPS), ok: chance(0.8), summary: pick([`step ${i}`, LONG(120)]), age: pick([0, 1, 1000, 299_999, 300_000, 900_000]) }))),
+    intervened: maybe(0.4, () => pick([0, 1, 1000, 600_000])),
+    tools: maybe(0.4, () => pick([[], ["file_read"], ["file_read", "delegate_analysis"], ["delegate_code_review", "file_read"], ["shell_exec", "dotnet_build"]])),
+    replies: Array.from({ length: 2 + int(6) }, () => (chance(0.1) ? pick(REPLIES) : chance(0.1) ? `\`\`\`json\n${J(text())}\n\`\`\`` : J(text()))),
+    assessment: maybe(0.25, () => false),
+    trackerConfig: maybe(0.6, () => clean({ sameFingerprintThreshold: pick([1, 2, 3]), hardCapReplan: maybe(0.7, () => pick([2, 4, 9])), hardCapBlock: maybe(0.7, () => pick([3, 6, 12])), maxRecoveryEpisodes: maybe(0.3, () => pick([1, 3])), gateDensityThreshold: maybe(0.4, () => pick([1, 3])), staleAnalysisThreshold: maybe(0.6, () => pick([1, 2, 3])) })),
+    preGates: pick([0, 1, 2, 3, 5]),
+    preKind: pick(["verifier_continue", "reflection_continue", "visibility_internal_continue", "clarification_internal_continue", "verifier_replan"]),
+    delegate: maybe(0.6, () => clean({
+      none: maybe(0.2, () => true),
+      content: pick(["use the object pool", "", LONG(200), LONG(220)]),
+      isError: chance(0.3),
+      worker: maybe(0.6, () => ({ status: "completed", finalSummary: pick(["The pool is missing.", "", LONG(220)]), visibleResponse: "", provider: "w", catalogVersion: "1", assignmentVersion: 1, touchedFiles: pick([[], ["Assets/Scripts/Pool.cs"]]), toolTrace: [], verificationResults: [], reviewFindings: [], artifacts: [] })),
+    })),
+    visibility: maybe(0.6, () => pick([{ decision: "internal_continue", reason: LONG(220).slice(0, 220) }, { decision: "internal_continue" }, { decision: "allow" }, {}])),
+    collector: maybe(0.6, () => true),
+    lease: maybe(0.3, () => true),
+    served: maybe(0.3, () => pick([{ provider: "p-reviewer" }, { provider: "sibling" }, { provider: "sibling", model: "s-1" }])),
+    rounds: maybe(0.6, () => pick([2, 3, 6])),
+    fail: maybe(0.3, () => pick(FAILS)),
+    failAt: maybe(0.3, () => pick([1, 2])),
+  });
+}
+
+// The same, sent straight into the recovery: a reflection that says nothing, or a question the
+// reviewer keeps inside, round after round.
+function looping(entry: string): any {
+  const base = armed(entry);
+  const quiet = entry.endsWith("Continue");
+  const assessed = chance(0.55);
+  const answer = () => J(pick(assessed ? (chance(0.8) ? VERDICTS : REVIEWS) : REVIEWS));
+  const kept = J({ decision: "internal_continue", reason: "it can be inspected" });
+  const edits = chance(0.3);
+  return clean({
+    ...base,
+    prompt: "Fix the enemy spawner in Assets/Scripts/Spawner.cs",
+    response: quiet ? pick(["", "**DONE**", undefined]) : RESPONSES[1],
+    writes: maybe(0.5, () => ["Assets/Scripts/Spawner.cs"]),
+    notDelivered: undefined,
+    log: Array.from({ length: pick([0, 3, 9]) }, (_, i) => ({ tool: edits && i < 4 ? "file_edit" : "file_read", ok: true, summary: `step ${i}`, age: pick([0, 1000, 299_999, 300_000]) })),
+    intervened: maybe(0.3, () => pick([0, 1000, 600_000])),
+    // One reply a round to the clarification review, one or two to the recovery.
+    replies: Array.from({ length: 14 }, (_, i) => (!quiet && i % 2 === 0 ? kept : chance(0.08) ? pick(["THROW", "not json at all"]) : answer())),
+    assessment: assessed ? undefined : false,
+    trackerConfig: clean({ sameFingerprintThreshold: pick([1, 2, 9]), hardCapReplan: pick([3, 6, 40]), hardCapBlock: pick([4, 8, 40]), staleAnalysisThreshold: pick([2, 3, 40, 40]), gateDensityThreshold: pick([1, 40]) }),
+    preGates: pick([0, 1, 2, 3]),
+    preKind: "reflection_continue",
+    rounds: pick([1, 3, 6, 9]),
+    tools: maybe(0.6, () => pick([[], ["file_read"], ["file_read", "delegate_analysis"], ["delegate_code_review", "file_read"]])),
+    phaseRefuses: maybe(0.1, () => true),
+    fail: maybe(0.25, () => pick(FAILS)),
+  });
+}
+
+// A person who asked for the plan first, and a run that says it could not do the work.
+function asking(entry: string): any {
+  const plan = chance(0.65);
+  return clean({
+    ...focused(entry),
+    armed: true,
+    prompt: plan ? pick(["Show me your plan before you change anything", "Önce planı göster: planı önce paylaş", "Before you edit, outline your steps"]) : pick(["build the game", "derle ve bitir lütfen", "Fix the enemy spawner"]),
+    response: plan ? pick(["Plan:\n1. file_read Assets/Scripts/Spawner.cs\n2. file_write the timer change\n3. dotnet_build, then dotnet_test", "## Plan\n1. Read Spawner.cs\n2. Change the timer", "OK", "**DONE**"]) : pick(["I could not compile this: the Unity license is not activated. I cannot proceed.", "I was unable to fix the spawner. The build still fails.", "Task is blocked: I cannot continue without the asset.", ""]),
+    task: { type: pick(["planning", "analysis", "conversational", "code-generation", "debugging"]), complexity: "simple", criticality: "low" },
+    writes: undefined,
+    built: undefined,
+    notDelivered: undefined,
+    autonomous: maybe(0.35, () => true),
+    synth: maybe(0.4, () => pick(["", "  ", "I could not finish this. Please sign in to your account first.", "Which option do you want, A or B?", "All set."])),
+    trackerConfig: maybe(0.5, () => ({ hardCapBlock: pick([1, 2]), sameFingerprintThreshold: 1 })),
+    stopReason: undefined,
+    rounds: maybe(0.3, () => 2),
+  });
+}
+
+// What a trace line says of the collaborators a world reached, by the name `fail` knows them by.
+const REACHED: [RegExp, string[]][] = [
+  [/ synthesize /, ["synthesize"]], [/ persist /, ["persist", "transcript"]], [/ record /, ["record", "telemetry"]], [/ execute /, ["execute"]],
+  [/ visibilityReview /, ["visibility"]], [/ getReviewerAssignment /, ["reviewer", "role"]], [/ requirePlanReview /, ["plan"]], [/ isAutonomousActive /, ["autonomous"]],
+  [/ trace /, ["trace"]], [/ usage /, ["usage"]], [/ outcome /, ["outcome", "depsTelemetry"]], [/ artifact /, ["artifact"]], [/ depsSignal /, ["depsSignal"]],
+  [/ progress /, ["progress"]], [/ signal /, ["signal"]], [/ append /, ["append"]], [/ append "\[/, ["format"]], [/ signal | append /, ["context"]],
+];
+const seen = new Map<string, any[]>(FAILS.map((name) => [name, []]));
+let drawn = 0;
+async function play(label: string, drawing: any): Promise<void> {
+  const world = { ...drawing, seq: drawn++ };
+  await rec.caseAsync(label, "world", world, async () => {
+    const trace = await runWorld(JSON.parse(JSON.stringify(world)));
+    for (const [line, names] of REACHED) if (!world.fail && trace.some((t) => /^(\d+|-) /.test(t) && line.test(t))) for (const name of names) seen.get(name)!.push(world);
+    return trace;
+  });
+}
+
 // Turn stamps are off where the conformance sweep reads the disk: how many turns a read takes is
 // the system's.
-for (let i = 0; i < count; i++) {
-  const world = { ...draw(ENTRIES[i % ENTRIES.length]!), seq: i };
-  await rec.caseAsync(`${world.entry} ${i}`, "world", world, () => runWorld(JSON.parse(JSON.stringify(world))));
+for (let i = 0; i < 800; i++) {
+  const entry = ENTRIES[i % ENTRIES.length]!;
+  await play(`${entry} ${i}`, draw(entry));
 }
-for (let i = 0; i < Number(process.env.SB_FOCUSED ?? 700); i++) {
-  const world = { ...focused(ENTRIES[i % ENTRIES.length]!), seq: count + i };
-  await rec.caseAsync(`focused ${world.entry} ${i}`, "world", world, () => runWorld(JSON.parse(JSON.stringify(world))));
+for (let i = 0; i < 700; i++) {
+  const entry = ENTRIES[i % ENTRIES.length]!;
+  await play(`focused ${entry} ${i}`, focused(entry));
+}
+for (let i = 0; i < 160; i++) {
+  const entry = ENTRIES[i % ENTRIES.length]!;
+  const world = i % 3 === 0 ? armed(entry) : looping(i % 2 ? entry : pick(["bgContinue", "bgContinue", "ixContinue", "bgEnd"]));
+  await play(`armed ${world.entry} ${i}`, world);
+}
+for (let i = 0; i < 48; i++) {
+  const entry = ["bgEnd", "ixEnd", "bgDone", "ixDone", "bgContinue", "ixContinue", "ixContinue", "ixEnd"][i % 8]!;
+  await play(`asking ${entry} ${i}`, asking(entry));
+}
+// Every collaborator breaks once in worlds that are known to call it.
+for (const name of FAILS) for (let i = 0; i < 2 && seen.get(name)!.length > 0; i++) await play(`${name} breaks ${i}`, { ...pick(seen.get(name)!), fail: name, failAt: maybe(0.25, () => 1) });
+// A visibility review that keeps the draft for a reason cut inside a pair, once an entry.
+const reviewed = [...seen.get("visibility")!];
+const CUT = `a${"😀".repeat(109)}\ud83d`;
+for (const entry of ENTRIES) {
+  const world = reviewed.find((w) => w.entry === entry);
+  if (world) await play(`cut reason ${entry}`, { ...world, visibility: { decision: "internal_continue", reason: CUT } });
 }
 rec.write();

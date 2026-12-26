@@ -13,6 +13,8 @@ use sb_config::config::config_types::types::tasks::{
 use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_contracts::agent_core::routing::routing_types::*;
 use sb_contracts::agents::agent_state::{AgentPhase, AgentState, StepResult, create_initial_state};
+use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
+use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
 use sb_contracts::agents::providers::provider_core_interface::*;
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_contracts::tasks::types::{TaskProgressSignal, TaskProgressUpdate};
@@ -245,6 +247,7 @@ pub struct World {
     pub trace: Rc<Trace>,
     replies: RefCell<Vec<JsString>>,
     uuids: Cell<u32>,
+    failures: Cell<u32>,
 }
 
 impl World {
@@ -258,11 +261,17 @@ impl World {
             trace,
             replies: RefCell::new(replies),
             uuids: Cell::new(0),
+            failures: Cell::new(0),
         })
     }
 
     fn thrown(&self, who: &str) -> Result<(), AppError> {
-        if lossy(&self.spec, "fail").as_deref() == Some(who) {
+        if lossy(&self.spec, "fail").as_deref() != Some(who) {
+            return Ok(());
+        }
+        // `failAt` lets the first calls through.
+        self.failures.set(self.failures.get() + 1);
+        if f64::from(self.failures.get()) > number(&self.spec, "failAt").unwrap_or(0.0) {
             return Err(AppError::new(format!("{who} broke")));
         }
         Ok(())
@@ -332,10 +341,49 @@ impl IAIProvider for Scripted {
                 total_tokens: 5.0,
                 ..TokenUsage::default()
             }),
-            served_by: None,
+            served_by: self.0.spec.get("served").map(|v| ProviderServedBy {
+                provider: lossy(v, "provider").unwrap_or_default(),
+                model: lossy(v, "model"),
+            }),
             meta: None,
             auxiliary_usage: None,
         })
+    }
+}
+
+struct Lease;
+
+#[async_trait::async_trait(?Send)]
+impl WorkspaceLease for Lease {
+    fn id(&self) -> String {
+        "lease-1".to_owned()
+    }
+    fn kind(&self) -> WorkspaceLeaseKind {
+        unreachable!()
+    }
+    fn source_root(&self) -> String {
+        unreachable!()
+    }
+    fn lease_root(&self) -> String {
+        unreachable!()
+    }
+    fn path(&self) -> String {
+        unreachable!()
+    }
+    fn label(&self) -> Option<String> {
+        unreachable!()
+    }
+    fn worker_id(&self) -> Option<String> {
+        unreachable!()
+    }
+    fn created_at(&self) -> f64 {
+        unreachable!()
+    }
+    async fn commit(&self) -> Result<WorkspaceCommitResult, AppError> {
+        unreachable!()
+    }
+    async fn release(&self) -> Result<(), AppError> {
+        unreachable!()
     }
 }
 
@@ -369,6 +417,7 @@ fn classification(v: Option<&Value>) -> TaskClassification {
             Some("simple-question") => TaskType::SimpleQuestion,
             Some("analysis") => TaskType::Analysis,
             Some("planning") => TaskType::Planning,
+            Some("debugging") => TaskType::Debugging,
             _ => TaskType::CodeGeneration,
         },
         complexity: match lossy(v, "complexity").as_deref() {
@@ -448,6 +497,7 @@ impl InterventionDeps for World {
     ) -> Result<SupervisorAssignment, AppError> {
         self.trace
             .push(&format!("getReviewerAssignment {identity_key}"));
+        self.thrown("reviewer")?;
         strategy
             .map(|s| s.reviewer.clone())
             .ok_or_else(|| AppError::new("no strategy"))
@@ -464,6 +514,7 @@ impl InterventionDeps for World {
         _strategy: &SupervisorExecutionStrategy,
         assignment: &SupervisorAssignment,
     ) -> Result<JsString, AppError> {
+        self.thrown("role")?;
         Ok(format!("role:{}", assignment.role.as_str()).as_str().into())
     }
 
@@ -502,11 +553,12 @@ impl InterventionDeps for World {
                 s(requested_by)
             ]))
         ));
-        Ok(())
+        self.thrown("plan")
     }
 
     fn is_autonomous_active(&self, chat_id: &str) -> Result<bool, AppError> {
         self.trace.push(&format!("isAutonomousActive {chat_id}"));
+        self.thrown("autonomous")?;
         Ok(truthy(&self.spec, "autonomous"))
     }
 
@@ -525,7 +577,7 @@ impl InterventionDeps for World {
                 s(record.assignment.role.as_str())
             ]))
         ));
-        Ok(())
+        self.thrown("trace")
     }
 
     fn record_auxiliary_usage(
@@ -543,7 +595,7 @@ impl InterventionDeps for World {
                 model_id.map_or(Value::Undefined, s),
             ]))
         ));
-        Ok(())
+        self.thrown("usage")
     }
 
     fn record_phase_outcome(&self, params: &PhaseOutcomeCallParams<'_>) -> Result<(), AppError> {
@@ -557,13 +609,14 @@ impl InterventionDeps for World {
                 telemetry_value(params.telemetry.as_ref()),
             ]))
         ));
-        Ok(())
+        self.thrown("outcome")
     }
 
     fn build_phase_outcome_telemetry(
         &self,
         params: &PhaseTelemetryRequest<'_>,
     ) -> Result<Option<PhaseOutcomeTelemetry>, AppError> {
+        self.thrown("depsTelemetry")?;
         Ok(Some(PhaseOutcomeTelemetry {
             verifier_decision: params.verifier_decision,
             ..PhaseOutcomeTelemetry::default()
@@ -583,7 +636,7 @@ impl InterventionDeps for World {
                 opt_s(params.failure_reason.as_ref()),
             ]))
         ));
-        Ok(())
+        self.thrown("artifact")
     }
 
     fn get_task_run_id(&self) -> Option<String> {
@@ -658,20 +711,48 @@ impl InterventionDeps for World {
                     .map_or(Value::Undefined, |f| list(f.iter().map(|p| s(p.as_str())))),
             ]))
         ));
+        if truthy(&self.spec, "armed") {
+            self.trace.push(&format!(
+                "options {}",
+                json(&list([
+                    opt_s(options.task_prompt.as_ref()),
+                    Value::Number(
+                        options
+                            .session_messages
+                            .as_ref()
+                            .map_or(0, |m| m.borrow().messages.len())
+                            as f64
+                    ),
+                    s(options.agent_state.as_ref().unwrap().phase.as_str()),
+                    s(options.strategy.as_ref().unwrap().reviewer.role.as_str()),
+                    options
+                        .workspace_lease
+                        .as_ref()
+                        .map_or(Value::Undefined, |l| s(l.id().as_str())),
+                ]))
+            ));
+        }
         let thrown = self.thrown("execute");
         let delegate = self.spec.get("delegate").cloned().unwrap_or(Value::Null);
         let content =
             text(&delegate, "content").unwrap_or_else(|| "delegate says: check the loader".into());
         let is_error = truthy(&delegate, "isError");
+        let none = truthy(&delegate, "none");
+        let metadata: Option<Object> = delegate
+            .get("worker")
+            .map(|w| [("workerResult", w.clone())].into_iter().collect());
         Box::pin(async move {
             thrown?;
+            if none {
+                return Ok(Vec::new());
+            }
             Ok(tool_calls
                 .iter()
                 .map(|c| ToolResult {
                     tool_call_id: c.id.clone(),
                     content: content.clone(),
                     is_error: Some(is_error),
-                    metadata: None,
+                    metadata: metadata.clone(),
                 })
                 .collect())
         })
@@ -705,6 +786,7 @@ impl InterventionDeps for World {
                 language_value(language)
             ]))
         ));
+        self.thrown("depsSignal")?;
         Ok(signed("d:", signal))
     }
 }
@@ -758,18 +840,40 @@ fn state_of(spec: &Value, prompt: &JsString) -> AgentState {
     let mut state = create_initial_state(prompt.clone());
     state.phase = phase_of(&lossy(spec, "phase").unwrap_or_default());
     state.iteration = number(spec, "iteration").unwrap_or(0.0);
-    state.step_results = (0..number(spec, "steps").unwrap_or(0.0) as usize)
-        .map(|i| StepResult {
-            tool_name: "file_read".to_owned(),
-            success: i % 3 != 0,
-            summary: format!("step {i}").as_str().into(),
-            timestamp: 1.0,
-            error_category: None,
-            input_signature: None,
-            target_path: None,
-            command: None,
-        })
-        .collect();
+    let step = |tool: String, success: bool, summary: JsString, timestamp: f64| StepResult {
+        tool_name: tool,
+        success,
+        summary,
+        timestamp,
+        error_category: None,
+        input_signature: None,
+        target_path: None,
+        command: None,
+    };
+    state.step_results = if spec.get("log").is_some() {
+        items(spec, "log")
+            .into_iter()
+            .map(|v| {
+                step(
+                    lossy(v, "tool").unwrap(),
+                    truthy(v, "ok"),
+                    text(v, "summary").unwrap(),
+                    sb_rt::date_now() - number(v, "age").unwrap(),
+                )
+            })
+            .collect()
+    } else {
+        (0..number(spec, "steps").unwrap_or(0.0) as usize)
+            .map(|i| {
+                step(
+                    "file_read".to_owned(),
+                    i % 3 != 0,
+                    format!("step {i}").as_str().into(),
+                    1.0,
+                )
+            })
+            .collect()
+    };
     state.consecutive_errors = 1.0;
     state
 }
@@ -958,6 +1062,7 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         hard_cap_block: number(&tracker_config, "hardCapBlock"),
         max_recovery_episodes: number(&tracker_config, "maxRecoveryEpisodes"),
         gate_density_threshold: number(&tracker_config, "gateDensityThreshold"),
+        stale_analysis_threshold: number(&tracker_config, "staleAnalysisThreshold"),
         ..ControlLoopConfig::default()
     })));
     for i in 0..number(&spec, "preGates").unwrap_or(0.0) as usize {
@@ -970,6 +1075,12 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
                 iteration: i as f64,
             })
             .unwrap();
+    }
+
+    if let Some(ago) = number(&spec, "intervened") {
+        tracker
+            .borrow_mut()
+            .note_intervention(Some(sb_rt::date_now() - ago));
     }
 
     let record_trace = Rc::clone(&trace);
@@ -990,7 +1101,9 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         ));
         record_world.thrown("record")
     });
-    let build_telemetry = Rc::new(|p: BuildPhaseOutcomeTelemetryParams<'_>| {
+    let telemetry_world = Rc::clone(&world);
+    let build_telemetry = Rc::new(move |p: BuildPhaseOutcomeTelemetryParams<'_>| {
+        telemetry_world.thrown("telemetry")?;
         Ok(Some(PhaseOutcomeTelemetry {
             verifier_decision: p.verifier_decision,
             retry_count: p.state.map(|s| s.reflection_count),
@@ -1012,7 +1125,7 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         }),
         execution_strategy: Rc::new(strategy),
         execution_journal: Rc::clone(&journal),
-        self_verification: verification,
+        self_verification: Rc::clone(&verification),
         strada_conformance: conformance,
         task_started_at_ms: sb_rt::date_now()
             - 1_000_000.0
@@ -1035,6 +1148,9 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         _ => ProgressLanguage::En,
     };
     let emit_trace = Rc::clone(&trace);
+    let hand = || Rc::clone(&world);
+    let (emit_world, signal_world, context_world) = (hand(), hand(), hand());
+    let (format_world, append_world, transcript_world) = (hand(), hand(), hand());
     let signal_trace = Rc::clone(&trace);
     let format = lossy(&spec, "format");
     let append_trace = Rc::clone(&trace);
@@ -1045,10 +1161,10 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         progress_assessment_enabled: spec.get("assessment").and_then(Value::as_bool),
         control_loop_tracker: Rc::clone(&tracker),
         worker_collector: collector.clone(),
-        progress_title: "Title".into(),
+        progress_title: text(&spec, "title").unwrap_or_else(|| "Title".into()),
         progress_language: language,
         iteration: number(&spec, "iteration").unwrap_or(3.0),
-        workspace_lease: None,
+        workspace_lease: truthy(&spec, "lease").then(|| Rc::new(Lease) as Rc<dyn WorkspaceLease>),
         system_prompt: "SYSTEM".into(),
         emit_progress: Rc::new(move |m: TaskProgressUpdate| {
             let line = match &m {
@@ -1064,7 +1180,7 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
                 TaskProgressUpdate::Text(t) => s(t.clone()),
             };
             emit_trace.push(&format!("progress {}", json(&line)));
-            Ok(())
+            emit_world.thrown("progress")
         }),
         build_structured_progress_signal: Rc::new(
             move |prompt: &JsString,
@@ -1079,11 +1195,16 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
                         language_value(language)
                     ]))
                 ));
+                signal_world.thrown("signal")?;
                 Ok(signed("s:", signal))
             },
         ),
-        get_clarification_context: Rc::new(|| Ok(clarification_context())),
+        get_clarification_context: Rc::new(move || {
+            context_world.thrown("context")?;
+            Ok(clarification_context())
+        }),
         format_boundary_visible_text: Rc::new(move |d: &InteractionBoundaryDecision| {
+            format_world.thrown("format")?;
             Ok(match format.as_deref() {
                 Some("empty") => Some(JsString::default()),
                 Some("absent") => None,
@@ -1098,6 +1219,7 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         append_visible_assistant_message: Rc::new(
             move |session: &SessionRef, content: &JsString| {
                 append_trace.push(&format!("append {}", json(&s(content.clone()))));
+                append_world.thrown("append")?;
                 session.borrow_mut().messages.push(Rc::new(object([
                     ("role", "assistant".into()),
                     ("content", Value::String(content.clone())),
@@ -1120,7 +1242,8 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
                 Box::pin(async move { thrown })
             },
         ),
-        get_visible_transcript: Rc::new(|session: &SessionRef| {
+        get_visible_transcript: Rc::new(move |session: &SessionRef| {
+            transcript_world.thrown("transcript")?;
             Ok(session.borrow().messages.clone())
         }),
     };
@@ -1130,7 +1253,7 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         control_loop_tracker: (!truthy(&spec, "noTracker")).then(|| Rc::clone(&tracker)),
     };
 
-    let state = state_of(&spec, &prompt);
+    let mut state = state_of(&spec, &prompt);
     let entry = lossy(&spec, "entry").unwrap_or_default();
     let task_classification = spec.get("classification").map(|v| classification(Some(v)));
     let daemon_mode = spec.get("daemon").and_then(Value::as_bool);
@@ -1149,103 +1272,131 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
         }
     });
 
-    let result: Result<LoopAction, String> = match entry.as_str() {
-        "bgEnd" => {
-            flatten(handle_bg_end_turn(
-                state,
-                BgEndTurnContext {
-                    core,
-                    bg,
-                    task_classification,
-                    daemon_mode,
-                },
-            ))
-            .await
-        }
-        "ixEnd" => {
-            flatten(handle_interactive_end_turn(
-                state,
-                InteractiveEndTurnContext {
-                    core,
-                    interactive,
-                    default_language: lossy(&spec, "defaultLanguage")
-                        .unwrap_or_else(|| "en".to_owned()),
-                    profile_language: lossy(&spec, "profileLanguage"),
-                },
-            ))
-            .await
-        }
-        "bgDone" => {
-            flatten(handle_bg_reflection_done(
-                state,
-                BgReflectionContext { core, bg },
-            ))
-            .await
-        }
-        "bgReplan" => {
-            let out = sync_result(handle_bg_reflection_replan(
-                &state,
-                &BgReflectionContext { core, bg },
-            ));
-            // A synchronous handler's throw leaves nothing to await.
-            if out.is_ok() {
-                sb_rt::yield_now().await;
+    // Each round goes on from the state the one before left.
+    for _ in 0..number(&spec, "rounds").unwrap_or(1.0) as usize {
+        let result: Result<LoopAction, String> = match entry.as_str() {
+            "bgEnd" => {
+                flatten(handle_bg_end_turn(
+                    state.clone(),
+                    BgEndTurnContext {
+                        core: core.clone(),
+                        bg: bg.clone(),
+                        task_classification,
+                        daemon_mode,
+                    },
+                ))
+                .await
             }
-            out
-        }
-        "bgContinue" => {
-            flatten(handle_bg_reflection_continue(
-                state,
-                BgReflectionContext { core, bg },
-            ))
-            .await
-        }
-        "ixDone" => {
-            flatten(handle_interactive_reflection_done(
-                state,
-                InteractiveReflectionContext { core, interactive },
-            ))
-            .await
-        }
-        "ixReplan" => {
-            let out = sync_result(handle_interactive_reflection_replan(
-                &state,
-                &InteractiveReflectionContext { core, interactive },
-            ));
-            // A synchronous handler's throw leaves nothing to await.
-            if out.is_ok() {
-                sb_rt::yield_now().await;
+            "ixEnd" => {
+                flatten(handle_interactive_end_turn(
+                    state.clone(),
+                    InteractiveEndTurnContext {
+                        core: core.clone(),
+                        interactive: interactive.clone(),
+                        default_language: lossy(&spec, "defaultLanguage")
+                            .unwrap_or_else(|| "en".to_owned()),
+                        profile_language: lossy(&spec, "profileLanguage"),
+                    },
+                ))
+                .await
             }
-            out
-        }
-        "ixContinue" => {
-            let response = ProviderResponse {
-                text: text(&spec, "response").unwrap_or_default(),
-                tool_calls: Vec::new(),
-                stop_reason: match lossy(&spec, "stopReason").as_deref() {
-                    Some("max_tokens") => StopReason::MaxTokens,
-                    Some("tool_use") => StopReason::ToolUse,
-                    _ => StopReason::EndTurn,
-                },
-                usage: None,
-                served_by: None,
-                meta: None,
-                auxiliary_usage: None,
-            };
-            flatten(handle_interactive_reflection_continue(
-                state,
-                InteractiveReflectionContext { core, interactive },
-                response,
-            ))
-            .await
-        }
-        other => panic!("unknown entry {other}"),
-    };
-    let line = match &result {
-        Ok(action) => format!("result {}", json(&action_value(action))),
-        Err(message) => format!("result threw {message}"),
-    };
-    trace.push(&line);
+            "bgDone" => {
+                flatten(handle_bg_reflection_done(
+                    state.clone(),
+                    BgReflectionContext {
+                        core: core.clone(),
+                        bg: bg.clone(),
+                    },
+                ))
+                .await
+            }
+            "bgReplan" => {
+                let out = sync_result(handle_bg_reflection_replan(
+                    &state,
+                    &BgReflectionContext {
+                        core: core.clone(),
+                        bg: bg.clone(),
+                    },
+                ));
+                // A synchronous handler's throw leaves nothing to await.
+                if out.is_ok() {
+                    sb_rt::yield_now().await;
+                }
+                out
+            }
+            "bgContinue" => {
+                flatten(handle_bg_reflection_continue(
+                    state.clone(),
+                    BgReflectionContext {
+                        core: core.clone(),
+                        bg: bg.clone(),
+                    },
+                ))
+                .await
+            }
+            "ixDone" => {
+                flatten(handle_interactive_reflection_done(
+                    state.clone(),
+                    InteractiveReflectionContext {
+                        core: core.clone(),
+                        interactive: interactive.clone(),
+                    },
+                ))
+                .await
+            }
+            "ixReplan" => {
+                let out = sync_result(handle_interactive_reflection_replan(
+                    &state,
+                    &InteractiveReflectionContext {
+                        core: core.clone(),
+                        interactive: interactive.clone(),
+                    },
+                ));
+                // A synchronous handler's throw leaves nothing to await.
+                if out.is_ok() {
+                    sb_rt::yield_now().await;
+                }
+                out
+            }
+            "ixContinue" => {
+                let response = ProviderResponse {
+                    text: text(&spec, "response").unwrap_or_default(),
+                    tool_calls: Vec::new(),
+                    stop_reason: match lossy(&spec, "stopReason").as_deref() {
+                        Some("max_tokens") => StopReason::MaxTokens,
+                        Some("tool_use") => StopReason::ToolUse,
+                        _ => StopReason::EndTurn,
+                    },
+                    usage: None,
+                    served_by: None,
+                    meta: None,
+                    auxiliary_usage: None,
+                };
+                flatten(handle_interactive_reflection_continue(
+                    state.clone(),
+                    InteractiveReflectionContext {
+                        core: core.clone(),
+                        interactive: interactive.clone(),
+                    },
+                    response,
+                ))
+                .await
+            }
+            other => panic!("unknown entry {other}"),
+        };
+        let line = match &result {
+            Ok(action) => format!("result {}", json(&action_value(action))),
+            Err(message) => format!("result threw {message}"),
+        };
+        trace.push(&line);
+        let Ok(LoopAction::Continue { new_state }) = result else {
+            break;
+        };
+        state = AgentState {
+            phase: state.phase,
+            ..new_state
+        };
+    }
     running.set(false);
     spinner.await;
     for entry in trace.logs() {
@@ -1270,13 +1421,65 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
             .borrow()
             .verifier_result
             .as_ref()
-            .map_or(Value::Undefined, |r| s(r.summary.as_str()));
+            .map_or(Value::Undefined, |r| s(r.summary.clone()));
         // `collector ${JSON.stringify(undefined)}`.
         let line = match summary {
             Value::Undefined => "undefined".to_owned(),
             v => json(&v),
         };
         trace.raw(&format!("collector {line}"));
+    }
+    if truthy(&spec, "armed") {
+        let words = |all: &[String]| list(all.iter().map(|w| s(w.as_str())));
+        let insights = journal.borrow().get_learned_insights();
+        let at = tracker.borrow().last_intervention_at();
+        let since = if at == 0.0 {
+            0.0
+        } else {
+            sb_rt::date_now() - at
+        };
+        trace.raw(&format!(
+            "interventions {}",
+            json(&list([
+                Value::Number(since),
+                Value::Number(f64::from(
+                    tracker.borrow().get_consecutive_text_only_gates()
+                )),
+                list(insights.into_iter().map(Value::String)),
+            ]))
+        ));
+        let verified = verification.borrow().get_state();
+        trace.raw(&format!(
+            "verified {}",
+            json(&list([
+                words(&verified.touched_files),
+                words(&verified.pending_files),
+                Value::Bool(verified.has_compilable_changes),
+            ]))
+        ));
+        if let Some(collector) = &collector {
+            let collector = collector.borrow();
+            let tools = collector.tool_trace.iter().map(|t| {
+                obj([
+                    ("toolName", s(t.tool_name.as_str())),
+                    ("success", Value::Bool(t.success)),
+                    ("summary", s(t.summary.clone())),
+                    ("timestamp", Value::Number(sb_rt::date_now() - t.timestamp)),
+                    (
+                        "workspaceId",
+                        t.workspace_id.as_deref().map_or(Value::Undefined, s),
+                    ),
+                ])
+            });
+            let children = collector
+                .child_worker_results
+                .iter()
+                .map(|w| list([s(w.final_summary.clone()), words(&w.touched_files)]));
+            trace.raw(&format!(
+                "delegated {}",
+                json(&list([list(tools), list(children)]))
+            ));
+        }
     }
     trace.take()
 }

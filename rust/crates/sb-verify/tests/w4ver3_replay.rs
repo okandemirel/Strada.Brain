@@ -456,7 +456,7 @@ fn pipeline(input: &[Value]) -> Result<Value, JsError> {
         let result = VerifierPipelineResult {
             decision: plan.initial_decision,
             gate: plan.gate.clone(),
-            summary: plan.summary.clone(),
+            summary: plan.summary.as_str().into(),
             checks: plan.checks.clone(),
             evidence: plan.evidence.clone(),
             review_decision: None,
