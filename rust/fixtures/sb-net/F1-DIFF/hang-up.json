@@ -1,0 +1,26 @@
+[
+  {
+    "mode": "one write",
+    "message": "socket hang up"
+  },
+  {
+    "mode": "end call",
+    "message": "socket hang up"
+  },
+  {
+    "mode": "a tick later",
+    "message": "socket hang up"
+  },
+  {
+    "mode": "10ms later",
+    "message": "Client network socket disconnected before secure TLS connection was established"
+  },
+  {
+    "mode": "after the hello",
+    "message": "Client network socket disconnected before secure TLS connection was established"
+  },
+  {
+    "mode": "destroy at once",
+    "message": "socket hang up"
+  }
+]

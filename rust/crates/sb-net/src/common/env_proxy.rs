@@ -8,13 +8,16 @@ use sb_js::number::number_to_string;
 use sb_js::whatwg_url::parse_url;
 use sb_js::{Regex, to_lower_case, trim};
 use sb_log::{Logger, Meta};
-use sb_rt::{Task, start};
+use sb_rt::{Task, sleep, start};
 use sb_security::security::browser_security::{TargetResolver, ip_family};
 
 use crate::net::connect::{self, Conn, Lookup};
 use crate::net::http1::Dialect;
 use crate::net::url::{Parts, basic};
 use crate::net::{IoStream, Thrown, TlsTrust};
+
+/// How long after the CONNECT reply an end still counts as having come with it.
+const TUNNEL_END_MS: f64 = 2.0;
 
 /// Always reached directly, whatever `NO_PROXY` says.
 pub const LOOPBACK_NO_PROXY: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
@@ -559,7 +562,14 @@ impl EnvProxyAgent {
                 let addresses = lookup.addresses(&host).await?;
                 connect::tcp(&addresses, port).await?
             } else {
-                open_tunnel(&agent.proxy, &host, named, &lookup, &trust).await?
+                let mut conn = open_tunnel(&agent.proxy, &host, named, &lookup, &trust).await?;
+                // Node words an end that it sees as it gets the socket otherwise than one
+                // that reaches the handshake.
+                sleep(TUNNEL_END_MS).await;
+                if conn.at_end() {
+                    return Err(Thrown::coded("Error", "socket hang up", "ECONNRESET"));
+                }
+                conn
             };
             let io = connect::tls(conn, &host, config).await?.io;
             Ok(Rc::new(RefCell::new(io)))
