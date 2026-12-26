@@ -107,7 +107,8 @@ impl WebChannel {
     pub(super) async fn serve_static(&self, res: &Response, url: &str) -> Handled {
         const HTML: &str = "text/html; charset=utf-8";
         let segment = url.split('?').next().unwrap_or_default();
-        let static_dir = self.0.static_dir.as_str();
+        let static_dir = self.0.static_dir.borrow().clone();
+        let static_dir = static_dir.as_str();
         let cwd = || {
             std::env::current_dir()
                 .map(|dir| dir.to_string_lossy().into_owned())

@@ -190,7 +190,7 @@ struct Inner {
     stream_sent_texts: RefCell<LinkedHashMap<String, JsString>>,
     /// streamId → chatId.
     stream_chat_ids: RefCell<LinkedHashMap<String, String>>,
-    static_dir: String,
+    static_dir: RefCell<String>,
     packaged_static_dir: Option<String>,
     identity_store: WebIdentityStore,
     identity_issue_limiter: RefCell<IdentityIssueLimiter>,
@@ -351,7 +351,7 @@ impl WebChannel {
             feedback_port: RefCell::default(),
             stream_sent_texts: RefCell::default(),
             stream_chat_ids: RefCell::default(),
-            static_dir,
+            static_dir: RefCell::new(static_dir),
             packaged_static_dir: static_candidates.first().cloned(),
             identity_store,
             identity_issue_limiter: RefCell::default(),
@@ -372,6 +372,12 @@ impl WebChannel {
             reconnect_cleanup: RefCell::default(),
             heartbeat: RefCell::default(),
         })))
+    }
+
+    /// The original's tests assign the private `staticDir`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn set_static_dir(&self, dir: String) {
+        *self.0.static_dir.borrow_mut() = dir;
     }
 
     /// Push the current build status to every connected client.

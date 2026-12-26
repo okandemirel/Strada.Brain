@@ -14,15 +14,23 @@ pub(super) type Frames = Vec<String>;
 const MAX_MONITOR_SNAPSHOT_MESSAGES: usize = 200;
 const DEFAULT_MONITOR_ROOT: &str = "__default__";
 
-const CACHEABLE_MONITOR_TYPES: [&str; 8] = [
+const CACHEABLE_MONITOR_TYPES: [&str; 15] = [
     "monitor:task_update",
     "monitor:substep",
     "monitor:agent_activity",
-    "monitor:gate_request",
-    "monitor:task_narrative",
-    "canvas:shapes_add",
-    "canvas:shapes_update",
-    "canvas:shapes_remove",
+    "progress:narrative",
+    "supervisor:activated",
+    "supervisor:plan_ready",
+    "supervisor:wave_start",
+    "supervisor:node_start",
+    "supervisor:node_complete",
+    "supervisor:complete",
+    // Terminal and negative frames: a replayed board is never greener than the live one.
+    "supervisor:node_failed",
+    "supervisor:wave_done",
+    "supervisor:verify_start",
+    "supervisor:verify_done",
+    "supervisor:aborted",
 ];
 
 // Held for the owner's decision (W10-14): forwarded, never sent.

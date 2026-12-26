@@ -36,6 +36,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 
 [dev-dependencies]
+sb-web = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 serde_json.workspace = true
 

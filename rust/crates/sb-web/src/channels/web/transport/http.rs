@@ -323,6 +323,8 @@ struct Writer {
     /// `writeHead` was called and its bytes are not out yet.
     head: RefCell<Option<Head>>,
     headers_sent: Cell<bool>,
+    /// `res.statusMessage`, which the first `writeHead` sets even when it then throws.
+    reason: Cell<Option<&'static str>>,
     chunked: Cell<bool>,
     ended: Cell<bool>,
     finished: Task<()>,
@@ -349,6 +351,9 @@ impl Response {
         status: u16,
         headers: &[(String, String)],
     ) -> Result<(), InvalidHeader> {
+        if self.0.reason.get().is_none() {
+            self.0.reason.set(Some(status_text(status)));
+        }
         for (name, value) in headers {
             let valid = value
                 .chars()
@@ -370,7 +375,8 @@ impl Response {
         let Some(head) = self.0.head.borrow_mut().take() else {
             return Vec::new();
         };
-        let mut out = format!("HTTP/1.1 {} {}\r\n", head.status, status_text(head.status));
+        let reason = self.0.reason.get().unwrap_or_default();
+        let mut out = format!("HTTP/1.1 {} {reason}\r\n", head.status);
         let (mut connection, mut length, mut dated) = (false, false, false);
         for (name, value) in &head.headers {
             if name.eq_ignore_ascii_case("connection") {
@@ -782,6 +788,7 @@ async fn connection(
             keep_alive: Cell::new(keep_alive),
             head: RefCell::default(),
             headers_sent: Cell::new(false),
+            reason: Cell::default(),
             chunked: Cell::new(false),
             ended: Cell::new(false),
             finished: Task::pending(),

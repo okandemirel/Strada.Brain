@@ -180,7 +180,7 @@ export const scenarios = [
       send("a", { type: "feedback", feedbackType: "thumbs_down", messageId: "m1", instinctIds: ["i"] }),
       send("a", { type: "feedback", feedbackType: "love", messageId: "m1" }),
       send("a", { type: "feedback", feedbackType: "thumbs_up" }),
-      call("sendMarkdown", "{{a.chatId}}", "final", { responseAttribution: { instinctIds: ["i1"], toolNames: [], warnedRules: [] } }),
+      call("sendMarkdown", "{{a.chatId}}", "final", { responseAttribution: { instinctIds: ["i1"], warnedRules: [] } }),
       send("a", { type: "canvas:user_shapes", snapshot: "{shapes}" }),
       send("a", { type: "canvas:user_shapes" }),
       send("a", { type: "canvas:user_shapes", snapshot: "{{rep:s:256001}}" }),

@@ -2717,6 +2717,7 @@ dependencies = [
  "sb-security",
  "sb-sqlite",
  "sb-values",
+ "sb-web",
  "serde_json",
  "sha1",
  "sha2",

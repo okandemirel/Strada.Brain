@@ -422,8 +422,8 @@ function mask(transcript: unknown[], vars: Record<string, string>): unknown[] {
     value
       .split(vars["root"]!).join("<ROOT>")
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, uuid)
-      .replace(/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, secret)
-      .replace(/(?<=\/attachments\/)[A-Za-z0-9_-]{24}/g, file)
+      .replace(/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?=x?(?![A-Za-z0-9_-]))/g, secret)
+      .replace(/(?<=\/attachments\/|attachment \\?")[A-Za-z0-9_-]{24}/g, file)
       .replace(new RegExp(`(?<=:|port=|Port":)${vars["port"]}(?![0-9])`, "g"), "<PORT>")
       .replace(new RegExp(`(?<=:|Port":)${vars["dashboardPort"]}(?![0-9])`, "g"), "<DASHBOARD>")
       .replace(/Date: [^\r\n]*GMT/g, "Date: <DATE>")
