@@ -67,7 +67,7 @@ pub(crate) async fn review_strategy(
     } else {
         let mut described = js("Tool calls: ");
         for (i, call) in calls.iter().enumerate() {
-            // `JSON.stringify(undefined)` is no text, and the original slices it.
+            // Without arguments there is no text to show, and the review fails.
             if call.input == Value::Undefined {
                 return Err(AppError::new(
                     "Cannot read properties of undefined (reading 'slice')",

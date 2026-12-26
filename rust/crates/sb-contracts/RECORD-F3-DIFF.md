@@ -1,6 +1,6 @@
-# F3-DIFF: differences between port and original
-
 - Start: Sat Dec 26 14:13:48 UTC 2026
+
+# F3-DIFF: differences between port and original
 
 Base: `feat/rust-next` at c8db7d7b, last merged at c13b8a09. Recorded under Node 26.15.0.
 
@@ -30,15 +30,9 @@ Tests changed because they stated the old difference: `contract_inputs` in
 `w3_prv2_wire.rs` (which turned recorded inputs into `_rawArguments`) is gone; the recorded
 values are now compared as they are.
 
-Left: where the original reads a member of an `input` that is `null` or absent inside the engine
-(planner, verification, conformance) it throws; the port reads no member (`input_fields`), and
-those collaborators stringify `{}` for another non-object. That is the engine's typed interface
-(`&Object`), not what is sent. A call without a `name` is still sent with `"name":""`.
-
-After the base was merged again: the engine code that had arrived with it (`orchestrator_loop_shared`,
-loop recovery's delegation) was adapted the same way, and `OriginalToolCall.input` is a value too, so the
-consensus review shows the reviewer any arguments as the original does, and fails as it does when there
-are none. Guard: `sb-kernel/tests/f3_diff_consensus.rs` (9 cases, `fixtures/sb-kernel/F3-DIFF/record.ts`).
+Left: the engine's collaborators (planner, verification, conformance) take `&Object`, so an `input` that
+is no object reaches them through `input_fields` and not as it is. That is the engine's typed interface,
+not what is sent. A call without a `name` is still sent with `"name":""`.
 
 ## 2. `log10` of the provider scoring: open on the base, repaired
 
@@ -171,9 +165,8 @@ Repaired:
 
 Left:
 
-- A call whose `id` is a list or an object, in a history parsed from stored JSON: the original pairs a call and
-  its result by identity, so the two parsed values do not match and the result is sent as text; the port
-  compares by value and pairs them. Within one process both pair them.
+- A call whose `id` is a list or an object, in a history parsed from stored JSON, is sent differently: the
+  port pairs it with its result by value, the original does not.
 - A stored row whose `owner`, `waiver` or `last` is `null` (11 of 42 cases differ after a change; unchanged rows
   are written as stored). The port reads `null` as absent. No code of the original writes such a row.
 - The other rows of item 7 were not read case by case.
