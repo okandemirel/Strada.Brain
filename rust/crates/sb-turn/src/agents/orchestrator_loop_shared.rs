@@ -10,7 +10,7 @@ use sb_contracts::agent_core::routing::routing_types::{
 use sb_contracts::agent_core::routing::routing_types::{OriginalOutput, OriginalToolCall};
 use sb_contracts::agents::agent_state::AgentState;
 use sb_contracts::agents::providers::provider_core_interface::{
-    ProviderCapabilities, TokenUsage, ToolCall, ToolResult,
+    ProviderCapabilities, TokenUsage, ToolCall, ToolResult, input_fields,
 };
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
@@ -55,9 +55,9 @@ pub fn first_clause(prompt: &JsString) -> JsString {
 /// A call as the session's assistant turn holds it.
 pub fn tool_call_value(call: &ToolCall) -> Value {
     let mut out = object([
-        ("id", call.id.as_str().into()),
+        ("id", call.id.clone()),
         ("name", call.name.as_str().into()),
-        ("input", Value::Object(call.input.clone())),
+        ("input", call.input.clone()),
     ]);
     if let Some(metadata) = &call.provider_metadata {
         out.insert("providerMetadata", Value::Object(metadata.clone()));
@@ -65,10 +65,10 @@ pub fn tool_call_value(call: &ToolCall) -> Value {
     Value::Object(out)
 }
 
-fn tool_result_block(id: &str, content: JsString, is_error: Option<bool>) -> Value {
+fn tool_result_block(id: &Value, content: JsString, is_error: Option<bool>) -> Value {
     Value::Object(object([
         ("type", "tool_result".into()),
-        ("tool_use_id", id.into()),
+        ("tool_use_id", id.clone()),
         ("content", Value::String(content)),
         ("is_error", is_error.map_or(Value::Undefined, Value::Bool)),
     ]))
@@ -442,7 +442,7 @@ fn critical_tool_turn_class(ctx: &ConsensusContext) -> Option<TaskClassification
     ctx.tool_calls.iter().find_map(|call| {
         let class = ctx
             .task_classifier
-            .classify_tool_call(&call.name, &call.input);
+            .classify_tool_call(&call.name, &input_fields(&call.input));
         (class.criticality == TaskCriticality::Critical
             || class.r#type == TaskType::DestructiveOperation)
             .then_some(class)

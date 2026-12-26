@@ -67,8 +67,13 @@ pub(crate) async fn review_strategy(
     } else {
         let mut described = js("Tool calls: ");
         for (i, call) in calls.iter().enumerate() {
-            let input = stringify(&Value::Object(call.input.clone()))
-                .map_err(|error| AppError::new(error.message))?;
+            // `JSON.stringify(undefined)` is no text, and the original slices it.
+            if call.input == Value::Undefined {
+                return Err(AppError::new(
+                    "Cannot read properties of undefined (reading 'slice')",
+                ));
+            }
+            let input = stringify(&call.input).map_err(|error| AppError::new(error.message))?;
             if i > 0 {
                 described.push_str(", ");
             }

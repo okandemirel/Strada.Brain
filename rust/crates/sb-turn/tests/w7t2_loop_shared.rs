@@ -48,9 +48,9 @@ fn run<F: std::future::Future<Output = ()> + 'static>(work: F) {
 
 fn call(id: &str, name: &str, path: Option<&str>) -> ToolCall {
     ToolCall {
-        id: id.to_owned(),
+        id: id.to_owned().into(),
         name: name.to_owned(),
-        input: path.into_iter().map(|p| ("path", Value::from(p))).collect(),
+        input: Value::Object(path.into_iter().map(|p| ("path", Value::from(p))).collect()),
         provider_metadata: None,
     }
 }
@@ -61,7 +61,7 @@ fn read_call() -> ToolCall {
 
 fn contents(id: &str, is_error: Option<bool>) -> ToolResult {
     ToolResult {
-        tool_call_id: id.to_owned(),
+        tool_call_id: id.to_owned().into(),
         content: "file contents".into(),
         is_error,
         metadata: None,
@@ -824,7 +824,9 @@ fn turn(
 fn a_destructive_call_is_reviewed_as_one_whatever_the_prompt_says() {
     run(async {
         let mut shell = call("tc-1", "shell_exec", None);
-        shell.input.insert("command", "ls tide-logs");
+        let mut input = sb_js::json::Object::new();
+        input.insert("command", "ls tide-logs");
+        shell.input = Value::Object(input);
         let (mocks, ctx) = turn(
             ConsensusMode::Always,
             vec![shell],

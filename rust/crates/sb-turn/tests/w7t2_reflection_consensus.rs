@@ -77,9 +77,9 @@ impl Estimating for Lowest {
 fn call(id: &str, name: &str, key: &str, value: &str) -> ToolCall {
     let input: Object = [(key, Value::from(value))].into_iter().collect();
     ToolCall {
-        id: id.to_owned(),
+        id: id.to_owned().into(),
         name: name.to_owned(),
-        input,
+        input: Value::Object(input),
         provider_metadata: None,
     }
 }

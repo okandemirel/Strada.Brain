@@ -300,7 +300,7 @@ async fn tool_turn(session: &SessionRef, call: ToolCall, content: &str, is_error
                 is_error,
             } => obj([
                 ("type", s("tool_result")),
-                ("tool_use_id", s(&tool_use_id)),
+                ("tool_use_id", tool_use_id),
                 ("content", Value::String(content)),
                 ("is_error", is_error.map_or(Value::Undefined, Value::Bool)),
             ]),
@@ -316,9 +316,9 @@ async fn tool_turn(session: &SessionRef, call: ToolCall, content: &str, is_error
 fn is_resolved_in_a_session_the_runs_own_tool_turns_built() {
     run_world(async {
         let call = |id: &str, name: &str, input: &str| ToolCall {
-            id: id.to_owned(),
+            id: id.to_owned().into(),
             name: name.to_owned(),
-            input: json::parse(input).unwrap().as_object().unwrap().clone(),
+            input: json::parse(input).unwrap(),
             provider_metadata: None,
         };
         let session = holding(Vec::new());

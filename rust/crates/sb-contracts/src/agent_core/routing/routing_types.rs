@@ -1,7 +1,6 @@
 //! `agent-core/routing/routing-types.ts`.
 
 use sb_js::JsString;
-use sb_js::json::Object;
 
 use crate::str_union::str_union;
 
@@ -238,7 +237,8 @@ pub struct OriginalOutput {
 #[derive(Clone, Debug, PartialEq)]
 pub struct OriginalToolCall {
     pub name: String,
-    pub input: Object,
+    /// Whatever the provider answered as the arguments.
+    pub input: sb_js::json::Value,
 }
 
 #[derive(Clone, Debug, PartialEq)]

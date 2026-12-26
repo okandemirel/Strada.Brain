@@ -976,7 +976,7 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
     let journal = Rc::new(RefCell::new(ExecutionJournal::new(&prompt)));
     let verification = Rc::new(RefCell::new(SelfVerification::new()));
     let tool_result = |id: &str, content: &str| ToolResult {
-        tool_call_id: id.to_owned(),
+        tool_call_id: id.to_owned().into(),
         content: content.into(),
         is_error: Some(false),
         metadata: None,

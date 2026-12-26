@@ -453,7 +453,7 @@ fn original(v: &Value) -> OriginalOutput {
                 .iter()
                 .map(|call| OriginalToolCall {
                     name: text(call, "name"),
-                    input: at(call, "input").as_object().cloned().unwrap_or_default(),
+                    input: at(call, "input").clone(),
                 })
                 .collect()
         }),
