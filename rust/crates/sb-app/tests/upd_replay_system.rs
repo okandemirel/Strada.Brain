@@ -318,7 +318,7 @@ fn boot(input: &Value) -> Value {
     }
     fs::write(
         root.join("install/package.json"),
-        json::stringify(&object(package)).unwrap().to_string(),
+        json::stringify(&object(package)).unwrap(),
     )
     .unwrap();
     let mut env = Env::new();

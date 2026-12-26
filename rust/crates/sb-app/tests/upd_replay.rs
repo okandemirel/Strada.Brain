@@ -10,8 +10,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use sb_app::core::auto_updater::{
-    AutoUpdateConfig, AutoUpdater, AutoUpdaterOptions, BackgroundExecutorLike, Machine,
-    UpdateError,
+    AutoUpdateConfig, AutoUpdater, AutoUpdaterOptions, BackgroundExecutorLike, Machine, UpdateError,
 };
 use sb_app::core::channel_activity_registry::ChannelActivityRegistry;
 use sb_config::config::config_types::UpdateChannel;
@@ -31,7 +30,10 @@ impl BackgroundExecutorLike for Idle {
 }
 
 fn text(value: &Value) -> String {
-    value.as_str().map(|s| s.to_string_lossy()).unwrap_or_default()
+    value
+        .as_str()
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_default()
 }
 
 fn get<'a>(value: &'a Value, key: &str) -> &'a Value {
@@ -41,7 +43,10 @@ fn get<'a>(value: &'a Value, key: &str) -> &'a Value {
 
 fn entries(value: &Value) -> Vec<(String, Value)> {
     match value {
-        Value::Object(o) => o.iter().map(|(k, v)| (k.to_string_lossy(), v.clone())).collect(),
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, v)| (k.to_string_lossy(), v.clone()))
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -151,12 +156,19 @@ fn mask(text: &str, root: &str, t0: f64) -> String {
 
 fn walk(dir: &Path, base: &str, out: &mut Vec<(String, String)>) {
     let mut names: Vec<String> = fs::read_dir(dir)
-        .map(|d| d.map(|e| e.unwrap().file_name().into_string().unwrap()).collect())
+        .map(|d| {
+            d.map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect()
+        })
         .unwrap_or_default();
     names.sort();
     for name in names {
         let full = dir.join(&name);
-        let rel = if base.is_empty() { name } else { format!("{base}/{name}") };
+        let rel = if base.is_empty() {
+            name
+        } else {
+            format!("{base}/{name}")
+        };
         if full.is_dir() {
             walk(&full, &rel, out);
         } else {
@@ -208,7 +220,11 @@ fn config_of(value: &Value) -> AutoUpdateConfig {
 }
 
 fn strings(list: &[String]) -> Value {
-    Value::from(list.iter().map(|s| Value::from(s.as_str())).collect::<Vec<_>>())
+    Value::from(
+        list.iter()
+            .map(|s| Value::from(s.as_str()))
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn object(pairs: Vec<(String, Value)>) -> Value {
@@ -243,7 +259,9 @@ async fn run(scenario: Value) -> Value {
         get(&scenario, "answers").as_array().unwrap().to_vec(),
     ));
     let fail_at = get(&scenario, "failAt").as_number();
-    let health = get(&scenario, "health").as_str().map(|s| s.to_string_lossy());
+    let health = get(&scenario, "health")
+        .as_str()
+        .map(|s| s.to_string_lossy());
 
     let runner = {
         let (calls, locks, answers) = (calls.clone(), locks.clone(), answers.clone());
@@ -260,7 +278,9 @@ async fn run(scenario: Value) -> Value {
             for (rel, content) in held {
                 let rel = keyed(&rel);
                 if rel.contains("update.lock") && !locks.borrow().iter().any(|(r, _)| *r == rel) {
-                    locks.borrow_mut().push((rel, mask(&content, &root_text, t0)));
+                    locks
+                        .borrow_mut()
+                        .push((rel, mask(&content, &root_text, t0)));
                 }
             }
             let count = calls.borrow().len();
@@ -313,12 +333,8 @@ async fn run(scenario: Value) -> Value {
             cwd: get(r, "cwd").as_str().map(|c| c.to_string_lossy()),
         })
         .collect();
-    let global_root = (layout == "global").then(|| {
-        root.join("g/lib/node_modules")
-            .to_str()
-            .unwrap()
-            .to_owned()
-    });
+    let global_root =
+        (layout == "global").then(|| root.join("g/lib/node_modules").to_str().unwrap().to_owned());
     let updater = AutoUpdater::new(
         config_of(get(&scenario, "config")),
         registry,
@@ -348,9 +364,7 @@ async fn run(scenario: Value) -> Value {
                 move || {
                     calls.borrow_mut().push("<health check>".to_owned());
                     let health = health.clone();
-                    sb_rt::start(async move {
-                        health.map_or(Ok(()), |m| Err(UpdateError::new(m)))
-                    })
+                    sb_rt::start(async move { health.map_or(Ok(()), |m| Err(UpdateError::new(m))) })
                 }
             })),
             runtime_inspector: Some(Rc::new(move || {
@@ -440,8 +454,8 @@ async fn run(scenario: Value) -> Value {
 
 #[test]
 fn the_recorded_updater_runs_replay_equal() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-app/W10-UPD1/updater.json");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-app/W10-UPD1/updater.json");
     let report = assert_replay(&fixture, |case: &Case| {
         Outcome::ok(sb_rt::run(run(case.input.clone())).unwrap())
     });
