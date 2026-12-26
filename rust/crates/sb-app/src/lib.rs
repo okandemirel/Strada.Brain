@@ -7,6 +7,8 @@ use sb_config::dotenv::{EncryptedVault, check_vault};
 use sb_js::trim;
 use sb_log::runtime_paths::{self, Env, RuntimePathOptions, RuntimePaths, RuntimePathsError};
 
+pub mod core;
+pub mod gateway;
 #[cfg(unix)]
 pub mod node_stdio;
 
