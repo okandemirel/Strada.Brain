@@ -337,10 +337,7 @@ impl SlackChannel {
 
     async fn refresh_bot_user_id(self) {
         let Some(app) = self.app() else { return };
-        let result = app
-            .client()
-            .call("auth.test", Value::Object(sb_js::json::Object::new()))
-            .await;
+        let result = app.client().call("auth.test", Value::Undefined).await;
         let id = result.ok().and_then(|result| {
             member(&result, "user_id")
                 .as_str()
@@ -369,9 +366,7 @@ impl SlackChannel {
     /// Keeps probing while unhealthy, so that one blip does not last for the life of the process.
     async fn health_check(self) {
         if let Some(app) = self.app() {
-            let probe = app
-                .client()
-                .call("auth.test", Value::Object(sb_js::json::Object::new()));
+            let probe = app.client().call("auth.test", Value::Undefined);
             match probe.await {
                 Ok(_) => {
                     let mut state = self.0.state.borrow_mut();

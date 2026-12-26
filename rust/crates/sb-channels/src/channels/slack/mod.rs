@@ -14,14 +14,6 @@ use std::task::Poll;
 
 use sb_rt::yield_now;
 
-/// `return await promise` or a body that ends with `await`, seen from the `async` function's
-/// caller: one tick more.
-pub(crate) async fn awaited<T>(promise: impl Future<Output = T>) -> T {
-    let value = promise.await;
-    yield_now().await;
-    value
-}
-
 /// `return promise` from an `async` function: a promise that has already settled is adopted two
 /// ticks later, one that is pending settles the function's one tick after itself.
 pub(crate) async fn returned<T>(promise: impl std::future::IntoFuture<Output = T>) -> T {
@@ -39,6 +31,6 @@ pub(crate) async fn returned<T>(promise: impl std::future::IntoFuture<Output = T
             yield_now().await;
             value
         }
-        None => awaited(promise).await,
+        None => promise.await,
     }
 }
