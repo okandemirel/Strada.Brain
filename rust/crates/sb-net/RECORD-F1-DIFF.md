@@ -16,9 +16,9 @@ Test paths are under `rust/crates/`, fixtures under `rust/fixtures/<crate>/F1-DI
 | 3 abort after the body arrived | open | closed | `sb-net/tests/f1_diff_abort.rs` |
 | 4 tool call without `id`, arguments not an object | open | **left**, see below | none |
 | 5 learning queue after a failure | open | closed | `sb-learning/tests/f1_diff_queue_order.rs` |
-| 6 `AbortSignal::timeout` | open | closed | `sb-rt/tests/f1_diff_timeout.rs` |
+| 6 `AbortSignal::timeout` | open | closed, but see below | `sb-rt/tests/f1_diff_timeout.rs` |
 | 7 `make_dirs` loop | closed | unchanged | `sb-log/tests/make_dirs.rs` |
-| 8 numeric `version` | open | closed | `sb-app/tests/upd_replay.rs`, `a_remote_version_is_handed_out_as_the_manifest_holds_it` |
+| 8 numeric `version` | open | closed, but see below | `sb-app/tests/upd_replay.rs`, `a_remote_version_is_handed_out_as_the_manifest_holds_it` |
 | 9 Discord: answers that are no JSON | open | closed | `sb-channels/tests/discord_rest_f1_diff.rs` |
 | 9 Discord: reset connection | open | closed | `sb-channels/tests/discord_rest_f1_diff.rs` |
 | 9 Discord: no gateway hello | open | closed | `sb-channels/tests/wire_w3_ch2.rs`, the hello scripts |
@@ -29,6 +29,24 @@ Test paths are under `rust/crates/`, fixtures under `rust/fixtures/<crate>/F1-DI
 | 10 Slack: `respond` redirects | open | closed | `sb-channels/tests/slack_http_f1_diff.rs` |
 | 10 Slack: refused connection | open | closed, but for mixed failures | `sb-channels/tests/slack_http_f1_diff.rs` |
 | 11 folder error of `skill_config.rs` | open | closed | `sb-extensions/tests/f1_diff_skill_config.rs` |
+
+## What was changed
+
+- 1: `fetch` reads the proxy variables as Node does at its start (`common/env_proxy.rs`).
+- 2, deflate: zlib's words, from `zlib-rs` used directly (`net/decode.rs`); `flate2` keeps its
+  backend, since another one changes what every crate compresses to.
+- 2, hang-up: a proxy's end that comes with its 200 is found before TLS starts, and a reset during
+  the handshake is worded as a reset (`net/connect.rs`, `common/env_proxy.rs`).
+- 2, surrogates: `syscall` and `hostname` of a thrown error are UTF-16 text (`net/thrown.rs`).
+- 2, codes: a `DOMException` of the pinned transport keeps its number.
+- 2, connection: after it destroys a connection, the pinned client opens one anew (`net/fetch.rs`).
+- 2, test: the wire cases run eight at a time.
+- 3: a body counts as following the abort signal until its end has been read (`net/fetch.rs`).
+- 5: the queue lets six more async turns pass after a failed item (`learning_queue.rs`).
+- 6: the timer of `AbortSignal::timeout` is unreferenced (`sb-rt/src/abort.rs`).
+- 8: the remote version is handed on as the JSON value it is (`auto_updater`).
+- 9 and 10: see below (`sb-channels`, `discord/twilight/` and `slack/bolt/`).
+- 11: the folder is made as `fs/promises` makes it (`skill_config.rs`).
 
 ## Item 1: what wins
 
@@ -94,8 +112,13 @@ The records of W4-REC1 and W2-LAUNCH still describe the old loop.
 
 - `sb-contracts`: `ErrorClass::DomException { code }` (item 2); `latest_version` is a JSON value
   (item 8).
+- `rust/Cargo.toml`: `zlib-rs` is a workspace dependency (item 2).
+- The older recorded Slack redirect cases gained `authorization: null`; their other values are
+  unchanged.
 
 ## System-specific
 
 - `sb-log/tests/make_dirs.rs`: the `/proc` tests are Linux only.
 - `sb-channels/tests/slack_http_f1_diff.rs`: the case with two addresses is Linux only.
+- `sb-net` reads the real process environment at the first `fetch`: a test run started with
+  `NODE_USE_ENV_PROXY=1` and a proxy set sends the local fakes through it, as Node would.

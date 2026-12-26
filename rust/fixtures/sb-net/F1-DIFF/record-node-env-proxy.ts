@@ -123,7 +123,7 @@ for (const [env, url] of given) {
   seen = [];
   const filled = Object.fromEntries(Object.entries(env).map(([name, value]) => [name, fill(value)]));
   const answered = await run(filled, fill(url));
-  cases.push({ env, url, kind: answered.kind, result: answered.result.startsWith("failed") ? answered.result : mask(answered.result), seen: seen.map(mask) });
+  cases.push({ env, url, kind: answered.kind, result: mask(answered.result), seen: seen.map(mask) });
 }
 writeFileSync(process.argv[2]!, `${JSON.stringify(cases, null, 1)}\n`);
 process.exit(0);
