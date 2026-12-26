@@ -3,7 +3,6 @@
 
 #![allow(clippy::unwrap_used)]
 
-#[allow(dead_code)]
 mod w5_krn2_core_common;
 
 use std::rc::Rc;
