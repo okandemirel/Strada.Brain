@@ -20,6 +20,29 @@ pub enum Error {
     /// `getLogger()` before there is one.
     #[error("{0}")]
     Logger(String),
+    /// `requireSecret` of `JwtManager`.
+    #[error("JWT secret is required. Configure system authentication before using authentication.")]
+    JwtSecretRequired,
+    /// `getAuthManager` without a secret.
+    #[error(
+        "JWT secret is required. Configure system authentication before starting the application."
+    )]
+    JwtSecretRequiredAtStart,
+    /// A `RangeError` of Node's.
+    #[error("{0}")]
+    Range(String),
+    /// A `TypeError` of the engine's.
+    #[error("{0}")]
+    TypeError(String),
+    /// `getHttpsOptions` could not read the certificate or its key.
+    #[error("Failed to load TLS certificates")]
+    TlsCertificates,
+    /// `validateCertificateChain` was given bytes that are no certificate.
+    #[error("{0} is not a valid X.509 certificate")]
+    NotACertificate(String),
+    /// What `authTokenValidator` threw.
+    #[error("{0}")]
+    Thrown(String),
     /// What OpenSSL itself refused.
     #[error("{0}")]
     Crypto(String),

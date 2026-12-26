@@ -2,6 +2,7 @@ pub mod access_policy;
 pub mod auth;
 pub mod auth_hardened;
 pub mod browser_security;
+mod bytes;
 pub mod communication;
 pub mod dm_policy;
 pub mod entropy;
