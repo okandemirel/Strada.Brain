@@ -1,7 +1,7 @@
 //! `agents/orchestrator-intervention-pipeline.ts`: the clarification, visibility, verifier and
 //! loop-recovery chain both loops run through.
 
-mod deps;
+pub mod deps;
 pub mod loop_recovery;
 pub mod review;
 
