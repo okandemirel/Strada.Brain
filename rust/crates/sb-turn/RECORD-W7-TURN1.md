@@ -37,10 +37,13 @@ isEmptyProviderResponse, recordBareProviderOutcome, resolveServedIdentity (sb-pr
 
 `getPinnedToolTurnAssignment` is on the owner list and is ported as it is.
 
-## Lower-crate change (additive)
+## Changes outside the crate (additive)
 
-`sb-contracts`, `IAIProvider::as_structured_streaming`: a default method returning `None`, so a
-holder of `Rc<dyn IAIProvider>` can reach `chatStreamStructured`.
+- `sb-contracts`, `IAIProvider::as_structured_streaming`: a default method returning `None`, so
+  a holder of `Rc<dyn IAIProvider>` can reach `chatStreamStructured`.
+- `sb-budget/tests/billed_call_tripwire_test.rs`: one allowlist entry for
+  `chosen_provider.rs` (five pass-through calls), as the original's tripwire has for
+  `chosen-provider.ts`.
 
 ## Await points (TypeScript -> Rust, equal in number and order)
 
@@ -54,7 +57,7 @@ holder of `Rc<dyn IAIProvider>` can reach `chatStreamStructured`.
 | oneAtATime | `mine` (`then(work, work)`) | previous or one tick, `start(work)`+`yield_now`, await |
 | answerOrNone | `Promise.resolve().then(question).then(settle, ..)` | `yield_now`, `start(question)`+`yield_now`+await, `yield_now` |
 | `ran` of a ruling | ownedContent | `start(owned_content)` |
-| canonical | `realpath` | ready value (below) |
+| canonical | `realpath` | one `set_immediate` (below) |
 | isAutonomousSender | resolveAutonomousModeWithDefault, isAutonomousMode | the same two |
 | requestWriteConfirmation | answerOrNone | the same |
 
@@ -70,8 +73,48 @@ The other ported functions await nothing.
   depend on sb-sqlite), `random_uuid` and `can_request_confirmation` (the hub's per-chat answer);
   its channel is `Rc<dyn Channel>`.
 - `note_waiting_person` takes the task's fields and returns nothing; the caller keeps the task.
-- `realpath` is read at the call and returns a ready value, as sb-verify's write judge does.
+- Node's `realpath` and file reads finish on a later turn of the event loop; the port reads at
+  the call. `canonical` and each `judge` of the gate take one `set_immediate` for that, so a
+  call queued behind another is judged in the original's order.
+- `processReflectionPreamble` rejects with `LoopError` and `announceSupervisorFallback` with
+  `SupervisorFallbackError`, so that a missing logger is reported.
 - `metadata.workerResult` is read into the typed `WorkerRunResult`. Where the original passes
   whatever object is there, a missing or foreign field reads as empty here.
 - Collaborators the tests stand in for are traits (`PlanTracking`, `Verifying`, `Conforming`,
   `Recovering`, `BatchJournal`, `Consulting`, `AutonomyPolicy`, the routing traits).
+
+## Where the port is not equal
+
+- A lone surrogate in a written path is stored in the ledger as U+FFFD (paths are `String` in
+  the lower crates); the original keeps the surrogate.
+- `with_chat_work` nested directly in `with_chat_work` or `in_chat_lineage` takes one more
+  microtask per layer. No TypeScript caller nests them directly.
+- The order of two judgements that both read files depends on I/O timing in the original; the
+  recorded worlds overlap only calls that read none.
+- Phase telemetry records are structs here; their recorded cases compare with keys sorted.
+
+## Proof
+
+Node 26.15.0 (`npm ci` under it). Fixtures in `rust/fixtures/sb-turn/W7-TURN1/`:
+
+| script | replay test | cases |
+|---|---|---|
+| pure.ts | replay_pure | 2141 |
+| extras.ts | replay_extras | 1900 |
+| routing.ts | replay_routing | 410 |
+| flows.ts | replay_flows | 320 |
+| gate.ts (gate-world.ts) | replay_gate | 83 |
+| turns.ts (scripted-provider turns) | replay_turns | 80 |
+
+Record a set, then escape the key-shaped invented strings before committing:
+
+    node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-turn/W7-TURN1/<name>.ts rust/fixtures/sb-turn/W7-TURN1/<name>.json
+    sed -i 's/sk-p/sk-\\u0070/g' rust/fixtures/sb-turn/W7-TURN1/*.json
+
+(On macOS `sed -i ''`.) Held-out inputs: record with `SB_SEED` into a folder and replay with
+`SB_HELD_OUT_TURN1=<folder>`. The independent check replayed all 4934 cases equal for each of
+the seeds 777, 4242 and 90210.
+
+Ported tests: `rust/fixtures/sb-turn/W7-TURN1/ported-tests.txt`. Gates:
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+`cargo test --workspace`, `npx vitest run src/tests/provider-key-literals.test.ts`.
