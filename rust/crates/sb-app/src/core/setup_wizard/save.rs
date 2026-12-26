@@ -16,12 +16,14 @@ use sb_values::common::setup_contract::PostSetupBootstrap;
 use super::SetupWizard;
 use super::env_lines::{
     build_setup_env_lines, chosen_unlimited_budget, has_configured_embedding_candidate, matches,
-    read_existing_daemon_setting, setup_owned_env_keys_for, validate_provider_model_selection,
+    read_existing_daemon_setting,
 };
+use super::env_schema::setup_owned_env_keys_for;
 use super::env_schema::*;
 use super::handoff::{Detail, bootstrap_value, provider_failures_value};
 use super::js::{Thrown, is, member, number_of, string_of, text, trimmed, truthy};
 use super::project::{TRAVERSAL, validate_project_path};
+use super::providers::validate_provider_model_selection;
 use super::server::{Answer, InternalError, RequestBody};
 use crate::core::chain_readiness::{
     ChainReadinessState, ChainReadinessVerdict, evaluate_chain_readiness,

@@ -7,14 +7,14 @@
 | Rust | Lines | Original |
 |---|---|---|
 | `setup_wizard/mod.rs` (state, dependencies) | 224 | `setup-wizard.ts` (1857) |
-| `setup_wizard/env_schema.rs` | 185 | |
-| `setup_wizard/env_lines.rs` | 484 | |
-| `setup_wizard/save.rs` | 483 | |
+| `setup_wizard/env_schema.rs` | 201 | |
+| `setup_wizard/env_lines.rs` | 377 | |
+| `setup_wizard/save.rs` | 485 | |
 | `setup_wizard/handoff.rs` | 265 | |
 | `setup_wizard/server.rs` | 572 | |
 | `setup_wizard/static_pages.rs` | 110 | |
 | `setup_wizard/project.rs` | 361 | |
-| `setup_wizard/providers.rs` | 254 | |
+| `setup_wizard/providers.rs` | 356 | |
 | `setup_wizard/js.rs` (reading a JSON value as JavaScript does) | 71 | |
 | `setup_doctor.rs` | 842 | `setup-doctor.ts` (480) |
 | `status_report.rs` | 558 | `status-report.ts` (224) |

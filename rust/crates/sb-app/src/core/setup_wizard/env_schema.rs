@@ -1,5 +1,10 @@
 //! The names the wizard knows: languages, providers, channels and the keys of `.env`.
 
+use sb_js::json::Object;
+
+use super::env_lines::chosen_unlimited_budget;
+use super::js::{Thrown, member};
+
 pub(super) const KNOWN_LANGUAGES: [&str; 8] = ["en", "tr", "ja", "ko", "zh", "de", "es", "fr"];
 
 pub(super) const KNOWN_PROVIDERS: [&str; 13] = [
@@ -183,3 +188,14 @@ pub const SETUP_DEFAULT_ENV_KEYS: [&str; 9] = [
     "WEB_CHANNEL_PORT",
     "DASHBOARD_PORT",
 ];
+
+/// The keys the wizard is the authority for in this request: a budget it does not state stays
+/// as the file has it.
+pub fn setup_owned_env_keys_for(config: &Object) -> Result<Vec<&'static str>, Thrown> {
+    let states_a_budget =
+        chosen_unlimited_budget(config)? || member(config, "STRADA_BUDGET_DAILY_USD").is_some();
+    Ok(SETUP_OWNED_ENV_KEYS
+        .into_iter()
+        .filter(|key| states_a_budget || *key != "STRADA_BUDGET_DAILY_USD")
+        .collect())
+}

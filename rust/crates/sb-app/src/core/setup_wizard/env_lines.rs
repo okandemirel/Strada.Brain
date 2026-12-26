@@ -2,15 +2,14 @@
 
 use sb_config::dotenv;
 use sb_config::env_file::format_env_value;
-use sb_config::presets::{PROVIDER_MODEL_OPTIONS, get_preset};
 use sb_js::json::{Object, Value};
 use sb_js::number::{number_to_string, to_number};
 use sb_js::{Regex, to_lower_case, to_upper_case, trim};
 use sb_log::runtime_paths::{self, Env, RuntimePathOptions};
-use sb_providers::agents::providers::provider_registry::provider_preset;
 
 use super::env_schema::*;
 use super::js::{Thrown, is, member, number_of, string_of, text, trimmed, truthy};
+use super::providers::provider_model_defaults;
 
 /// Where the `.env` is: the two things `resolveDotenvPath` reads besides its own module.
 #[derive(Clone, Debug, Default)]
@@ -81,23 +80,12 @@ pub(super) fn chosen_unlimited_budget(config: &Object) -> Result<bool, Thrown> {
     Ok(BUDGET_UNLIMITED_MARKERS.contains(&to_lower_case(trim(&stated)).as_str()))
 }
 
-/// The keys the wizard is the authority for in this request: a budget it does not state stays
-/// as the file has it.
-pub fn setup_owned_env_keys_for(config: &Object) -> Result<Vec<&'static str>, Thrown> {
-    let states_a_budget =
-        chosen_unlimited_budget(config)? || member(config, "STRADA_BUDGET_DAILY_USD").is_some();
-    Ok(SETUP_OWNED_ENV_KEYS
-        .into_iter()
-        .filter(|key| states_a_budget || *key != "STRADA_BUDGET_DAILY_USD")
-        .collect())
-}
-
 fn configured(config: &Object, key: &str) -> bool {
     text(member(config, key)).is_some_and(|v| !trim(&v).is_empty())
 }
 
 /// `config.PROVIDER_CHAIN.split(",")`, trimmed and lowercased, where it is a text.
-fn chain_of(config: &Object) -> Vec<String> {
+pub(super) fn chain_of(config: &Object) -> Vec<String> {
     text(member(config, "PROVIDER_CHAIN")).map_or_else(Vec::new, |chain| {
         chain
             .split(',')
@@ -136,104 +124,9 @@ pub fn has_configured_embedding_candidate(config: &Object) -> bool {
         .any(|key| configured(config, key))
 }
 
-/// Each provider that has a model, in `KNOWN_PROVIDER_MODEL_ORDER`: the preset's, what the
-/// request names over it, then the default of each provider of the chain.
-fn provider_model_defaults(config: &Object) -> Result<Vec<(&'static str, String)>, Thrown> {
-    let mut resolved: Vec<(String, String)> = Vec::new();
-    let set = |resolved: &mut Vec<(String, String)>, provider: &str, model: String| match resolved
-        .iter_mut()
-        .find(|(p, _)| p == provider)
-    {
-        Some(entry) => entry.1 = model,
-        None => resolved.push((provider.to_owned(), model)),
-    };
-    let preset_name = member(config, "SYSTEM_PRESET");
-    if truthy(preset_name)
-        && let Some(preset) = get_preset(&string_of(preset_name)?)
-    {
-        for (provider, model) in preset.provider_models {
-            set(&mut resolved, provider, (*model).to_owned());
-        }
-    }
-
-    for provider in KNOWN_PROVIDER_MODEL_ORDER {
-        let explicit = member(config, &format!("{}_MODEL", to_upper_case(provider)));
-        if truthy(explicit) {
-            let Some(explicit) = text(explicit) else {
-                return Err(Thrown("explicit.trim is not a function".to_owned()));
-            };
-            if !trim(&explicit).is_empty() {
-                set(&mut resolved, provider, trim(&explicit).to_owned());
-            }
-        }
-    }
-
-    for provider in chain_of(config) {
-        if resolved.iter().any(|(p, _)| *p == provider) {
-            continue;
-        }
-        let fallback = provider_preset(&provider)
-            .map(|p| p.default_model)
-            .or_else(|| default_provider_model(&provider));
-        if let Some(fallback) = fallback {
-            set(&mut resolved, &provider, fallback.to_owned());
-        }
-    }
-
-    Ok(KNOWN_PROVIDER_MODEL_ORDER
-        .into_iter()
-        .filter_map(|provider| {
-            resolved
-                .iter()
-                .find(|(p, model)| p == provider && !model.is_empty())
-                .map(|(_, model)| (provider, model.clone()))
-        })
-        .collect())
-}
-
 pub(super) fn matches(source: &str, value: &str) -> bool {
     // Neither pattern can run out of backtracking stack: neither has a choice to remember.
     Regex::new(source, "").is_ok_and(|mut re| re.test(value).unwrap_or(false))
-}
-
-fn is_known_provider_model(provider: &str, model: &str) -> bool {
-    PROVIDER_MODEL_OPTIONS
-        .iter()
-        .find(|(p, _)| *p == provider)
-        .is_some_and(|(_, models)| models.iter().any(|option| option.model == model))
-}
-
-/// Model ids this wizard served from a live listing, per provider.
-pub type LiveModelIds = std::collections::HashMap<String, std::collections::HashSet<String>>;
-
-/// Why the `<PROVIDER>_MODEL` of the request is refused, or nothing: a model is valid when it is
-/// on the curated catalog or on a live listing this wizard served.
-pub fn validate_provider_model_selection(
-    config: &Object,
-    provider: &str,
-    live_model_ids: Option<&LiveModelIds>,
-) -> Result<Option<String>, Thrown> {
-    let key = format!("{}_MODEL", to_upper_case(provider));
-    let model = trimmed(member(config, &key), "config[modelKey]?.trim")?;
-    let Some(model) = model.filter(|m| !m.is_empty()) else {
-        return Ok(None);
-    };
-    if !matches(MODEL_NAME_RE, &model) {
-        return Ok(Some(format!("Invalid {key} value")));
-    }
-    if live_model_ids
-        .and_then(|ids| ids.get(provider))
-        .is_some_and(|ids| ids.contains(&model))
-    {
-        return Ok(None);
-    }
-    let has_catalog = PROVIDER_MODEL_OPTIONS
-        .iter()
-        .any(|(p, models)| *p == provider && !models.is_empty());
-    if has_catalog && !is_known_provider_model(provider, &model) {
-        return Ok(Some(format!("Unsupported {key} selection")));
-    }
-    Ok(None)
 }
 
 /// `formatEnvValue(config[key])`: what is no text is stored as an empty one.

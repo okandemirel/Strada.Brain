@@ -1,9 +1,12 @@
 //! The provider routes: the live model lists and the two subscription sign-ins.
 
+use sb_config::presets::{PROVIDER_MODEL_OPTIONS, get_preset};
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_js::json::{self, Object, Value};
-use sb_js::{to_lower_case, trim};
-use sb_providers::agents::providers::provider_registry::{ProviderConfig, ProviderCredential};
+use sb_js::{to_lower_case, to_upper_case, trim};
+use sb_providers::agents::providers::provider_registry::{
+    ProviderConfig, ProviderCredential, provider_preset,
+};
 use sb_providers::common::claude_cli_login::{get_claude_install_hint, is_claude_cli_available};
 use sb_providers::common::claude_subscription_auth::{
     InspectClaudeSubscriptionAuthOptions, inspect_claude_subscription_auth,
@@ -15,7 +18,9 @@ use sb_providers::common::openai_subscription_auth::{
 use sb_rt::{Task, all, race, set_timeout, start};
 
 use super::SetupWizard;
-use super::env_schema::{KNOWN_PROVIDERS, PROVIDER_ID_TO_ENV_KEY};
+use super::env_lines::{chain_of, matches};
+use super::env_schema::*;
+use super::js::{Thrown, member, string_of, text, trimmed, truthy};
 use super::server::{Answer, InternalError, RequestBody};
 
 const PROBE_TIMEOUT_MS: f64 = 8_000.0;
@@ -251,4 +256,101 @@ async fn list_models(provider: &dyn IAIProvider) -> Vec<String> {
         Some(listing) => listing.await.unwrap_or_default(),
         None => Vec::new(),
     }
+}
+
+/// Each provider that has a model, in `KNOWN_PROVIDER_MODEL_ORDER`: the preset's, what the
+/// request names over it, then the default of each provider of the chain.
+pub(super) fn provider_model_defaults(
+    config: &Object,
+) -> Result<Vec<(&'static str, String)>, Thrown> {
+    let mut resolved: Vec<(String, String)> = Vec::new();
+    let set = |resolved: &mut Vec<(String, String)>, provider: &str, model: String| match resolved
+        .iter_mut()
+        .find(|(p, _)| p == provider)
+    {
+        Some(entry) => entry.1 = model,
+        None => resolved.push((provider.to_owned(), model)),
+    };
+    let preset_name = member(config, "SYSTEM_PRESET");
+    if truthy(preset_name)
+        && let Some(preset) = get_preset(&string_of(preset_name)?)
+    {
+        for (provider, model) in preset.provider_models {
+            set(&mut resolved, provider, (*model).to_owned());
+        }
+    }
+
+    for provider in KNOWN_PROVIDER_MODEL_ORDER {
+        let explicit = member(config, &format!("{}_MODEL", to_upper_case(provider)));
+        if truthy(explicit) {
+            let Some(explicit) = text(explicit) else {
+                return Err(Thrown("explicit.trim is not a function".to_owned()));
+            };
+            if !trim(&explicit).is_empty() {
+                set(&mut resolved, provider, trim(&explicit).to_owned());
+            }
+        }
+    }
+
+    for provider in chain_of(config) {
+        if resolved.iter().any(|(p, _)| *p == provider) {
+            continue;
+        }
+        let fallback = provider_preset(&provider)
+            .map(|p| p.default_model)
+            .or_else(|| default_provider_model(&provider));
+        if let Some(fallback) = fallback {
+            set(&mut resolved, &provider, fallback.to_owned());
+        }
+    }
+
+    Ok(KNOWN_PROVIDER_MODEL_ORDER
+        .into_iter()
+        .filter_map(|provider| {
+            resolved
+                .iter()
+                .find(|(p, model)| p == provider && !model.is_empty())
+                .map(|(_, model)| (provider, model.clone()))
+        })
+        .collect())
+}
+
+fn is_known_provider_model(provider: &str, model: &str) -> bool {
+    PROVIDER_MODEL_OPTIONS
+        .iter()
+        .find(|(p, _)| *p == provider)
+        .is_some_and(|(_, models)| models.iter().any(|option| option.model == model))
+}
+
+/// Model ids this wizard served from a live listing, per provider.
+pub type LiveModelIds = std::collections::HashMap<String, std::collections::HashSet<String>>;
+
+/// Why the `<PROVIDER>_MODEL` of the request is refused, or nothing: a model is valid when it is
+/// on the curated catalog or on a live listing this wizard served.
+pub fn validate_provider_model_selection(
+    config: &Object,
+    provider: &str,
+    live_model_ids: Option<&LiveModelIds>,
+) -> Result<Option<String>, Thrown> {
+    let key = format!("{}_MODEL", to_upper_case(provider));
+    let model = trimmed(member(config, &key), "config[modelKey]?.trim")?;
+    let Some(model) = model.filter(|m| !m.is_empty()) else {
+        return Ok(None);
+    };
+    if !matches(MODEL_NAME_RE, &model) {
+        return Ok(Some(format!("Invalid {key} value")));
+    }
+    if live_model_ids
+        .and_then(|ids| ids.get(provider))
+        .is_some_and(|ids| ids.contains(&model))
+    {
+        return Ok(None);
+    }
+    let has_catalog = PROVIDER_MODEL_OPTIONS
+        .iter()
+        .any(|(p, models)| *p == provider && !models.is_empty());
+    if has_catalog && !is_known_provider_model(provider, &model) {
+        return Ok(Some(format!("Unsupported {key} selection")));
+    }
+    Ok(None)
 }

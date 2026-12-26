@@ -38,12 +38,12 @@ use sb_security::security::host_validation::resolve_allowed_hosts;
 use sb_values::common::setup_contract::SetupStatusResponse;
 
 pub use env_lines::{
-    DotenvPlace, LiveModelIds, build_setup_env_lines, has_configured_embedding_candidate,
-    read_existing_budget_setting, read_existing_daemon_setting, setup_owned_env_keys_for,
-    validate_provider_model_selection,
+    DotenvPlace, build_setup_env_lines, has_configured_embedding_candidate,
+    read_existing_budget_setting, read_existing_daemon_setting,
 };
-pub use env_schema::{SETUP_DEFAULT_ENV_KEYS, SETUP_OWNED_ENV_KEYS};
+pub use env_schema::{SETUP_DEFAULT_ENV_KEYS, SETUP_OWNED_ENV_KEYS, setup_owned_env_keys_for};
 pub use js::Thrown;
+pub use providers::{LiveModelIds, validate_provider_model_selection};
 pub use static_pages::inject_setup_mode_marker;
 
 use super::response_provider_preflight::{Preflight, PreflightDeps, preflight_with};
