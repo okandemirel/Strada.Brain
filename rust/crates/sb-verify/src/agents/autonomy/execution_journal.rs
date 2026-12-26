@@ -308,11 +308,26 @@ impl ExecutionJournal {
         decision: LoopRecoveryDecisionKind,
         summary: &JsString,
     ) {
+        self.record_loop_recovery_episode_as(
+            fingerprint,
+            &JsString::from(decision.as_str()),
+            summary,
+        );
+    }
+
+    /// The same record for a decision no kind names: the reviewer's reply is not checked, and
+    /// whatever it held is written as the original writes it.
+    pub fn record_loop_recovery_episode_as(
+        &mut self,
+        fingerprint: &JsString,
+        decision: &JsString,
+        summary: &JsString,
+    ) {
         let mut text = summarize_text(Some(summary), 200);
         if text.is_empty() {
             text = fingerprint.clone();
         }
-        let line = js!("[", decision.as_str(), "] ", text);
+        let line = js!("[", decision, "] ", text);
         self.recent_recovery_notes.push(line.clone());
         keep_last(&mut self.recent_recovery_notes, 4);
         self.learned_insights

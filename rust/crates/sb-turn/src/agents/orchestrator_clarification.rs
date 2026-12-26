@@ -102,6 +102,7 @@ pub struct ClarificationContext {
 }
 
 /// `{ decision, evidence }` of a clarification review.
+#[derive(Clone)]
 pub struct ClarificationReviewResult {
     pub decision: Option<ClarificationReviewDecision>,
     pub evidence: ClarificationReviewEvidence,
@@ -183,12 +184,8 @@ pub fn decide_user_visible_boundary(
         params.self_verification,
         params.task_started_at_ms,
     )?;
-    let can_inspect = can_inspect_locally(
-        ctx,
-        params.prompt,
-        params.task,
-        params.available_tool_names,
-    )?;
+    let can_inspect =
+        can_inspect_locally(ctx, params.prompt, params.task, params.available_tool_names)?;
     let empty = JsString::default();
     decide_interaction_boundary(&InteractionBoundaryInput {
         prompt: params.prompt,
@@ -481,9 +478,11 @@ pub fn resolve_ask_user_clarification_intervention(
         .map(trim)
         .filter(|q| !q.is_empty())
         .unwrap_or(question);
-    let approved_options = decision.and_then(|d| d.options.as_ref()).map_or(options, |o| {
-        o.iter().filter(|o| !trim(o).is_empty()).cloned().collect()
-    });
+    let approved_options = decision
+        .and_then(|d| d.options.as_ref())
+        .map_or(options, |o| {
+            o.iter().filter(|o| !trim(o).is_empty()).cloned().collect()
+        });
     let approved_recommended = decision
         .and_then(|d| d.recommended_option.as_ref())
         .map(trim)

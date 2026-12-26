@@ -54,9 +54,9 @@ impl Piece for str {
     }
 }
 
-impl Piece for &str {
+impl<T: Piece + ?Sized> Piece for &T {
     fn piece(&self) -> Vec<u16> {
-        units(self)
+        (**self).piece()
     }
 }
 
@@ -66,8 +66,20 @@ impl Piece for String {
     }
 }
 
-impl<T: Piece + ?Sized> Piece for &&T {
-    fn piece(&self) -> Vec<u16> {
-        (***self).piece()
+/// `text.toLowerCase()`, a lone surrogate kept.
+pub(crate) fn lower(text: &JsString) -> JsString {
+    let mut out = JsString::new();
+    let mut run = String::new();
+    for unit in char::decode_utf16(text.units().iter().copied()) {
+        match unit {
+            Ok(c) => run.push(c),
+            Err(lone) => {
+                out.push_str(&sb_js::to_lower_case(&run));
+                run.clear();
+                out.push(&JsString::from_units(vec![lone.unpaired_surrogate()]));
+            }
+        }
     }
+    out.push_str(&sb_js::to_lower_case(&run));
+    out
 }

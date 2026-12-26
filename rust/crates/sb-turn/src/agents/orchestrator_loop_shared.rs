@@ -2,23 +2,23 @@
 
 use std::rc::Rc;
 
+use sb_config::config::config_types::ConsensusMode;
 use sb_contracts::agent_core::routing::routing_types::{
-    ExecutionPhase, PhaseOutcomeStatus, PhaseOutcomeTelemetry, TaskClassification,
-    TaskCriticality, TaskType, VerifierDecision,
+    ExecutionPhase, PhaseOutcomeStatus, PhaseOutcomeTelemetry, TaskClassification, TaskCriticality,
+    TaskType, VerifierDecision,
 };
+use sb_contracts::agent_core::routing::routing_types::{OriginalOutput, OriginalToolCall};
 use sb_contracts::agents::agent_state::AgentState;
 use sb_contracts::agents::providers::provider_core_interface::{
     ProviderCapabilities, TokenUsage, ToolCall, ToolResult,
 };
 use sb_contracts::{AppError, LocalFuture};
-use sb_js::json::{Object, Value};
 use sb_js::JsString;
+use sb_js::json::{Object, Value};
 use sb_kernel::agent_core::engine::phase_write_access::PhaseCallSplit;
 use sb_kernel::agent_core::routing::confidence_estimator::{
     AgentStateRef, ConfidenceEstimator, EstimateContext,
 };
-use sb_config::config::config_types::ConsensusMode;
-use sb_contracts::agent_core::routing::routing_types::{OriginalOutput, OriginalToolCall};
 use sb_kernel::agent_core::routing::task_classifier::TaskClassifier;
 use sb_log::{Meta, get_logger_safe};
 use sb_session::agents::memory_refresher::{
@@ -43,7 +43,7 @@ pub fn first_clause(prompt: &JsString) -> JsString {
     let trimmed = sb_js::trim_units(prompt.units());
     let cut = trimmed
         .iter()
-        .position(|&u| [b'.', b'!', b'?', b'\n'].iter().any(|&c| u == u16::from(c)));
+        .position(|&u| b".!?\n".iter().any(|&c| u == u16::from(c)));
     let clause = sb_js::trim_units(cut.map_or(trimmed, |at| &trimmed[..at]));
     if clause.is_empty() {
         "Working on your request.".into()
@@ -70,10 +70,7 @@ fn tool_result_block(id: &str, content: JsString, is_error: Option<bool>) -> Val
         ("type", "tool_result".into()),
         ("tool_use_id", id.into()),
         ("content", Value::String(content)),
-        (
-            "is_error",
-            is_error.map_or(Value::Undefined, Value::Bool),
-        ),
+        ("is_error", is_error.map_or(Value::Undefined, Value::Bool)),
     ]))
 }
 
@@ -90,11 +87,9 @@ fn tool_results_or_failure(
                 Some(result) => {
                     tool_result_block(&call.id, result.content.clone(), result.is_error)
                 }
-                None => tool_result_block(
-                    &call.id,
-                    js!("Tool execution failed: ", reason),
-                    Some(true),
-                ),
+                None => {
+                    tool_result_block(&call.id, js!("Tool execution failed: ", reason), Some(true))
+                }
             },
         )
         .collect()
@@ -106,8 +101,9 @@ pub type TrackToolResults =
     Box<dyn FnOnce(&str, &[ToolCall], &mut [ToolResult]) -> Result<(), AppError>>;
 
 /// `executeToolCalls`, bound to the caller's options.
-pub type RunToolCalls =
-    Box<dyn FnOnce(String, Vec<ToolCall>) -> LocalFuture<'static, Result<Vec<ToolResult>, AppError>>>;
+pub type RunToolCalls = Box<
+    dyn FnOnce(String, Vec<ToolCall>) -> LocalFuture<'static, Result<Vec<ToolResult>, AppError>>,
+>;
 
 pub struct ExecuteAndTrackToolsParams {
     pub chat_id: String,
@@ -153,10 +149,9 @@ pub async fn execute_and_track_tools(
     // A turn whose every call was refused runs and tracks nothing.
     let outcome = async {
         let results: &mut Vec<ToolResult> = tool_results.insert(if tool_calls.is_empty() {
-            // `await []`.
             Vec::new()
         } else {
-            execute_tool_calls(chat_id.clone(), tool_calls.clone()).await?
+            sb_rt::start(execute_tool_calls(chat_id.clone(), tool_calls.clone())).await?
         });
         if !tool_calls.is_empty() {
             track(&chat_id, &tool_calls, results)?;
@@ -240,6 +235,9 @@ impl Refreshing for Rc<MemoryRefresher> {
     }
 }
 
+/// What the caller does with newly injected instinct ids.
+pub type NewInstinctIds = Box<dyn FnOnce(&[String]) -> Result<(), AppError>>;
+
 pub struct RefreshMemoryParams {
     pub memory_refresher: Option<Rc<dyn Refreshing>>,
     pub iteration: f64,
@@ -248,7 +246,7 @@ pub struct RefreshMemoryParams {
     pub chat_id: String,
     pub agent_state: AgentState,
     /// Interactive only: told the instinct ids a re-retrieval brought.
-    pub on_new_instinct_ids: Option<Box<dyn FnOnce(&[String]) -> Result<(), AppError>>>,
+    pub on_new_instinct_ids: Option<NewInstinctIds>,
 }
 
 pub struct RefreshMemoryResult {
@@ -481,7 +479,7 @@ pub async fn run_consensus_if_available(ctx: ConsensusContext) -> Option<Consens
             &ctx.current_assignment,
             &ctx.identity_key,
         )?;
-        let verdict = sb_rt::start(run_consensus_verification(ConsensusVerificationParams {
+        sb_rt::start(run_consensus_verification(ConsensusVerificationParams {
             consensus_manager: manager,
             available_provider_count,
             task_class,
@@ -508,8 +506,7 @@ pub async fn run_consensus_if_available(ctx: ConsensusContext) -> Option<Consens
             record_execution_trace: Rc::clone(&ctx.record_execution_trace),
             record_phase_outcome: Rc::clone(&ctx.record_phase_outcome),
         }))
-        .await;
-        Ok(verdict?)
+        .await
     }
     .await;
 
@@ -566,4 +563,3 @@ pub fn push_continuation_messages(
     }
     push_system_turn(messages, Value::String(gate.clone()));
 }
-
