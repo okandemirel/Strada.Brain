@@ -267,7 +267,31 @@ for (const [name, life] of Object.entries(JSON.parse(JSON.stringify(lives)) as R
           },
         )
         .then(() => null, failure);
-    const context = { projectPath: project, workingDirectory: project, readOnly: false } as never;
+    const controller = new AbortController();
+    const context = { projectPath: project, workingDirectory: project, readOnly: false, chatId: "c1", sessionId: "s1", lookupTool: () => undefined, signal: controller.signal } as never;
+    /** A tool that does what `does` says. */
+    const own = (name: string, does: any = {}): any => ({
+      name,
+      description: "mine",
+      inputSchema: { type: "object", properties: {} },
+      ...(does.metadata ? { metadata: does.metadata } : {}),
+      execute: async (_: unknown, given: any) => {
+        if (does.wait) await new Promise((done) => setTimeout(done, does.wait));
+        if (does.throws) throw Object.assign(new Error(does.throws.message), does.throws);
+        if (does.unregisters) registry.unregister(does.unregisters);
+        if (does.registers) registry.register(own(does.registers), { readOnly: true });
+        if (does.answer === "abort") {
+          const before = given.signal.aborted;
+          controller.abort();
+          return { content: JSON.stringify([before, given.signal.aborted]) };
+        }
+        if (does.answer === "context") {
+          const { projectPath, workingDirectory, readOnly, chatId, sessionId, userAuthorizedPaths, lookupTool, signal } = given;
+          return { content: JSON.stringify([projectPath, workingDirectory, readOnly, chatId ?? null, sessionId ?? null, userAuthorizedPaths ?? null, typeof lookupTool, signal !== undefined]) };
+        }
+        return does.result ?? { content: "mine" };
+      },
+    });
     const play = async ([op, ...rest]: any[]) => {
       try {
         if (op === "init") return await initialize(rest[0]);
@@ -284,10 +308,8 @@ for (const [name, life] of Object.entries(JSON.parse(JSON.stringify(lives)) as R
           for (; !done; ticks++) await null;
           return ticks;
         }
-        if (op === "register") {
-          const tool = { name: rest[0], description: "mine", inputSchema: { type: "object", properties: {} }, execute: async () => ({ content: "mine" }) };
-          return registry.register(tool, rest[1] ?? undefined) ?? null;
-        }
+        if (op === "register") return registry.register(own(rest[0], rest[2]), rest[1] ?? undefined) ?? null;
+        if (op === "update") return registry.registerOrUpdate(own(rest[0], rest[2]), rest[1] ?? undefined) ?? null;
         if (op === "unregister") return registry.unregister(rest[0]);
         if (op === "execute") {
           const result = await registry.execute(rest[0], rest[1], context);

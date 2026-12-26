@@ -4,6 +4,7 @@
 
 pub mod memory;
 pub mod rag;
+pub mod strada_mcp;
 
 use std::cell::RefCell;
 use std::fs;

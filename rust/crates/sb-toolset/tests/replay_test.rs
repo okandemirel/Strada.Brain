@@ -8,15 +8,18 @@
 mod common;
 
 use std::cell::{Cell, RefCell};
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use common::memory::Memory;
 use common::rag::Rag;
+use common::strada_mcp::install;
 use common::{Choice, Mock, TempDir, config, declares, helper, host};
 use sb_contracts::AppError;
-use sb_contracts::agents::tools::tool_core_interface::ToolContext;
+use sb_contracts::agents::tools::tool_core_interface::{
+    IToolBase, ToolCategory as IntrinsicCategory, ToolContext, ToolExecutionResult,
+    ToolMetadata as IntrinsicMetadata, ToolResultMetadata,
+};
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::core::tool_registry_types::{ToolCategory, ToolInventoryEntry, ToolMetadata};
 use sb_contracts::daemon::daemon_types::{DaemonBudgetUsage, DaemonStatusSnapshot};
@@ -29,6 +32,7 @@ use sb_records::identity::identity_state::IdentityState;
 use sb_records::metrics::metrics_types::MetricsAggregation;
 use sb_replay::{Case, Outcome, assert_replay};
 use sb_retrieval::vault::vault_registry::VaultRegistry;
+use sb_rt::{AbortController, AbortReason};
 use sb_tools::agents::tools::agent_status::SnapshotSource;
 use sb_tools::agents::tools::learning_stats::{AggregationSource, LearningStatsSource};
 use sb_toolset::core::tool_registry::{
@@ -260,41 +264,6 @@ fn logged(root: &str, temp: &str) -> Value {
 }
 
 // ── Scenarios ───────────────────────────────────────────────────────────────
-
-fn copy(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy(&entry.path(), &target);
-        } else {
-            fs::copy(entry.path(), target).unwrap();
-        }
-    }
-}
-
-/// Strada.MCP's stand-in at `package`, playing `mcp`.
-fn install(package: &str, mcp: &Value, root: &str) {
-    copy(
-        &fixtures().join("../../sb-nodehost/strada-mcp"),
-        Path::new(package),
-    );
-    let write = |file: &str, text: &str| fs::write(format!("{package}/{file}"), text).unwrap();
-    fs::rename(format!("{package}/lib"), format!("{package}/dist")).unwrap();
-    write(
-        "scenario.json",
-        &stringify(mcp).unwrap().replace("<root>", root),
-    );
-    write("trace", "");
-    write(
-        "package.json",
-        r#"{"name":"strada-mcp","type":"module","version":"9.0.0"}"#,
-    );
-    for file in items(member(mcp, "without")) {
-        fs::remove_file(format!("{package}/{}", text(&file))).unwrap();
-    }
-}
 
 struct Stand {
     scenarios: Cell<usize>,
@@ -662,6 +631,122 @@ fn life_options(on: &Value, notices: &Rc<RefCell<Vec<Value>>>) -> ToolRegistryOp
     }
 }
 
+/// A tool that does what `does` says.
+struct Own {
+    name: String,
+    does: Value,
+    registry: ToolRegistry,
+    controller: AbortController,
+}
+
+#[async_trait::async_trait(?Send)]
+impl IToolBase for Own {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+
+    fn description(&self) -> String {
+        "mine".to_owned()
+    }
+
+    fn input_schema(&self) -> Object {
+        let schema = parse(r#"{"type":"object","properties":{}}"#).unwrap();
+        schema.as_object().unwrap().clone()
+    }
+
+    async fn execute(&self, _: Object, context: ToolContext) -> ToolReply {
+        let does = &self.does;
+        if let Some(ms) = member(does, "wait").as_number() {
+            sb_rt::sleep(ms).await;
+        }
+        let throws = member(does, "throws");
+        if throws.as_object().is_some() {
+            return Err(AppError {
+                name: text(member(throws, "name")),
+                code: Some(text(member(throws, "code"))),
+                ..AppError::new(text(member(throws, "message")))
+            });
+        }
+        if let Some(name) = member(does, "unregisters").as_str() {
+            self.registry.unregister(&name.to_string_lossy());
+        }
+        if let Some(name) = member(does, "registers").as_str() {
+            let grown = Own {
+                name: name.to_string_lossy(),
+                does: Value::Null,
+                registry: self.registry.clone(),
+                controller: self.controller.clone(),
+            };
+            let read = partial_of(&parse(r#"{"readOnly":true}"#).unwrap());
+            self.registry.register(Rc::new(grown), read).unwrap();
+        }
+        let result = member(does, "result");
+        let answer = match member(does, "answer").as_str().map(|a| a.to_string_lossy()) {
+            Some(answer) if answer == "abort" => {
+                let signal = context.signal.unwrap();
+                let before = signal.aborted();
+                self.controller.abort(AbortReason::Aborted);
+                stringify(&vec![Value::from(before), signal.aborted().into()].into()).unwrap()
+            }
+            Some(_) => stringify(
+                &vec![
+                    Value::from(context.project_path.as_str()),
+                    context.working_directory.as_str().into(),
+                    context.read_only.into(),
+                    or_null(context.chat_id.as_deref()),
+                    or_null(context.session_id.as_deref()),
+                    context.user_authorized_paths.map_or(Value::Null, strings),
+                    if context.lookup_tool.is_some() {
+                        "function".into()
+                    } else {
+                        "undefined".into()
+                    },
+                    context.signal.is_some().into(),
+                ]
+                .into(),
+            )
+            .unwrap(),
+            None if result.as_object().is_some() => {
+                let metadata = member(result, "metadata").as_object().map(|members| {
+                    let mut extra = members.clone();
+                    let items_affected = extra.remove("itemsAffected");
+                    ToolResultMetadata {
+                        items_affected: items_affected.and_then(|n| n.as_number()),
+                        extra,
+                        ..ToolResultMetadata::default()
+                    }
+                });
+                return Ok(ToolExecutionResult {
+                    content: member(result, "content").as_str().unwrap().clone(),
+                    is_error: flag(result, "isError"),
+                    metadata,
+                });
+            }
+            None => "mine".to_owned(),
+        };
+        Ok(ToolExecutionResult {
+            content: answer.as_str().into(),
+            ..ToolExecutionResult::default()
+        })
+    }
+}
+
+type ToolReply = Result<ToolExecutionResult, AppError>;
+
+impl ITool for Own {
+    fn metadata(&self) -> Option<IntrinsicMetadata> {
+        let declared = member(&self.does, "metadata");
+        declared.as_object()?;
+        Some(IntrinsicMetadata {
+            name: text(member(declared, "name")),
+            description: text(member(declared, "description")),
+            category: IntrinsicCategory::File,
+            tags: Some(items(member(declared, "tags")).iter().map(text).collect()),
+            ..declares(true)
+        })
+    }
+}
+
 async fn life(spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>) -> Value {
     stand.scenarios.set(stand.scenarios.get() + 1);
     let at = format!("l{}", stand.scenarios.get());
@@ -707,10 +792,23 @@ async fn life(spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>) -> Value {
         Ok(()) => Value::Null,
         Err(error) => failure(&error),
     };
+    let controller = AbortController::new();
     let context = ToolContext {
         project_path: project.clone(),
         working_directory: project.clone(),
+        chat_id: Some("c1".to_owned()),
+        session_id: Some("s1".to_owned()),
+        lookup_tool: Some(Rc::new(|_| None)),
+        signal: Some(controller.signal().clone()),
         ..ToolContext::default()
+    };
+    let own = |step: &[Value]| {
+        Rc::new(Own {
+            name: text(&step[1]),
+            does: step.get(3).cloned().unwrap_or(Value::Null),
+            registry: registry.clone(),
+            controller: controller.clone(),
+        })
     };
     let mut out = Vec::new();
     for step in items(member(&spec, "steps")) {
@@ -746,16 +844,16 @@ async fn life(spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>) -> Value {
                 }
                 f64::from(ticks).into()
             }
-            "register" => {
-                let mut tool = Mock::new(&text(&step[1]));
-                tool.description = "mine".to_owned();
-                tool.answer = "mine".to_owned();
-                outcome(
-                    registry
-                        .register(Rc::new(tool), partial_of(&step[2]))
-                        .map_err(AppError::from),
-                )
-            }
+            "register" => outcome(
+                registry
+                    .register(own(&step), partial_of(&step[2]))
+                    .map_err(AppError::from),
+            ),
+            "update" => outcome(
+                registry
+                    .register_or_update(own(&step), partial_of(&step[2]))
+                    .map_err(AppError::from),
+            ),
             "unregister" => registry.unregister(&text(&step[1])).into(),
             "execute" => {
                 let input = step[2].as_object().unwrap().clone();

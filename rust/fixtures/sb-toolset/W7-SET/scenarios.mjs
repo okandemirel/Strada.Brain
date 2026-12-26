@@ -87,6 +87,22 @@ export const scenarios = {
   "mcp with no bridge": { mcp: { without: [...noRouter, ...noManager], tools: MCP_TOOLS } },
   "mcp status throws": { mcp: { tools: MCP_TOOLS, world: { statusThrows: "gone" } } },
   "mcp bootstrap throws": { mcp: { bootstrapThrows: "Cannot find package 'zod'" } },
+  "plugins that declare oddly": { plugins: {
+    "odd/plugin.json": manifest("odd"),
+    "odd/index.js": index(
+      plugin("save_a_list", { extra: "metadata: []," }),
+      plugin("a_function", { extra: "metadata: () => ({ isReadOnly: false })," }),
+      plugin("save_null", { extra: "metadata: null," }),
+      plugin("zero_then_method", { extra: "metadata: 0, getMetadata() { return { isReadOnly: false }; }," }),
+      plugin("own_before_method", { extra: "metadata: { isReadOnly: true }, getMetadata() { return { isReadOnly: false }; }," }),
+      plugin("a_getter", { extra: "get metadata() { return { isReadOnly: false }; }," }),
+      plugin("undefined_flag", { extra: "metadata: { isReadOnly: undefined, requiresConfirmation: true }," }),
+      plugin("no_properties", { schema: '{ type: "object", properties: null }' }),
+      plugin("Target_and_text", { schema: '{ type: "object", properties: { FileName: {}, TEXT: {} } }' }),
+      plugin("prewrite", { schema: '{ type: "object", properties: { file: {}, patches: {} } }' }),
+      plugin("RUN", {}),
+    ),
+  } },
   "mcp refused in the project": { mcp: { tools: MCP_TOOLS }, inProject: true },
 };
 
@@ -99,6 +115,15 @@ const good = { without: noRouter, autoConnect: false, tools: [
   { name: "unity_writes", metadata: MCP_META({ dangerous: true, readOnly: false }) },
 ] };
 const broken = { bootstrapThrows: "Cannot find package 'zod'" };
+const batch = (...operations) => ["execute", "batch_execute", { operations }];
+const op = (tool, input, more) => ({ tool, input, ...more });
+const batching = (over = {}) => ({ without: noRouter, autoConnect: false, ...over, tools: [
+  { name: "file_write", metadata: MCP_META({ dangerous: true, readOnly: false }) },
+  { name: "batch_execute", batch: true, metadata: MCP_META({ dangerous: true, readOnly: false }) },
+  { name: "unity_offline", description: "from the files", metadata: MCP_META(), returns: { content: "offline", metadata: { executionTimeMs: 3, filesAffected: ["a.cs"], itemsAffected: 1 } } },
+  { name: "unity_live", metadata: MCP_META({ requiresBridge: true }) },
+  { name: "last", metadata: MCP_META() },
+] });
 const said = (...sections) => sections.map((section) => ["execute", "agent_status", { section }]);
 const full_options = { vault: true, memory: true, rag: true, metrics: true, stores: true, identity: true, daemon: true };
 
@@ -129,6 +154,27 @@ export const lives = {
     ...["FILE_WRITE", " git_push ", "x:shell_exec", "a:b:file_edit", "file_write:", "tools:File_Rename", "\ufeffgit_stash", "x: dotnet_new"].flatMap((name) => [["register", name, { readOnly: true }], ["execute", name, {}]]),
     ["list"],
   ] },
+  "a batch runs the registry's tools": { mcps: { batching: batching() }, key: "test-key", steps: [
+    ["init", { mcp: "batching" }], ["wait"],
+    batch(op("file_write", { path: "Assets/a.txt", content: "one\ntwo" }), op("file_read", { path: "Assets/a.txt" }), op("nothing_here"), op("file_read", {})),
+    batch(op("file_write", {}, { look: true }), op("file_read", {}, { look: true }), op("speech_to_text", {}, { look: true })),
+    batch(op("unity_offline"), op("unity_live"), op("last", { steps: [] }), op("batch_execute", { operations: [op("unity_offline"), op("nothing_here")] })),
+    ["register", "said", { readOnly: true }, { answer: "context" }],
+    batch(op("said"), op("said", {}, { over: { projectPath: "/else", readOnly: true, chatId: null, userAuthorizedPaths: ["/a", "/b"] } })),
+    ["register", "own", { readOnly: true }, { metadata: { name: "own", description: "o", category: "file", riskLevel: "safe", isReadOnly: true, requiresConfirmation: false, tags: ["t"] }, result: { content: "é \ud83d\ude00 \ud800", isError: false, metadata: { itemsAffected: 2, exitCode: 7, nested: { a: [null] } } } }],
+    batch(op("own", {}, { look: true }), op("own")),
+    ["register", "throws", { readOnly: true }, { throws: { name: "RangeError", message: "too far", code: "E_FAR" } }],
+    batch(op("throws"), op("said")),
+    ["register", "grows", { readOnly: true }, { registers: "grown", unregisters: "said" }],
+    batch(op("grown"), op("grows"), op("grown"), op("said")),
+    ["update", "grown", { readOnly: true }, { result: { content: "replaced" } }], batch(op("grown")),
+    ["unregister", "file_read"], batch(op("file_read", { path: "Assets/a.txt" })),
+    ["register", "aborts", { readOnly: true }, { answer: "abort" }], batch(op("aborts"), op("aborts")),
+    ["shutdown"], batch(op("grown")), ["clear"],
+  ] },
+  "a batch before a slow answer": { mcps: { batching: batching() }, steps: [["init", { mcp: "batching" }], ["register", "slow", { readOnly: true }, { wait: 60, result: { content: "late" } }], batch(op("slow"), op("slow"))] },
+  "a batch read only": { mcps: { batching: batching() }, steps: [["init", { mcp: "batching", readOnly: true }], ["list"], batch(op("file_write"))] },
+  "a resolver that is refused": { mcps: { refusing: batching({ world: { resolverThrows: "no resolver wanted" } }) }, steps: [["init", { mcp: "refusing" }], ["wait"], ["list"], batch(op("file_write"), op("file_read")), ["execute", "unity_offline", {}]] },
   "ticks of the wait": { key: "test-key", steps: [["init", {}], ["settle"], ["ticks"], ["ticks"], ["clear"], ["init", {}], ["clear"], ["init", {}], ["clear"], ["init", {}], ["settle"], ["ticks"]] },
 };
 

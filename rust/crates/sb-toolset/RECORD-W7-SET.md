@@ -10,7 +10,7 @@
 | --- | ---: | --- |
 | mod.rs | 18 | exports |
 | host.rs | 82 | what the original reaches by `import` and through the process |
-| registry.rs | 653 | constructor, initialize, register, registerOrUpdate, unregister, get, has, count, execute, waitForRegistrations, clear, shutdown, the `ToolCatalog` impl |
+| registry.rs | 679 | constructor, initialize, register, registerOrUpdate, unregister, get, has, count, execute, waitForRegistrations, clear, shutdown, the `ToolCatalog` impl |
 | builtin_catalog.rs | 492 | registerBuiltinTools, isDotnetCliAvailable |
 | policy.rs | 84 | classifyRuntimeToolMetadata, getMetadata, getMetadataMap, getAvailableToolNames |
 | sources.rs | 86 | getAllTools, getToolInventory, getStradaMcpRuntimeStatus, getStradaMcpLoadFailure, tryStradaMcpReconnect |
@@ -42,7 +42,7 @@ Seven cases of `tool-registry.test.ts` exercise nothing but these and are not po
 | --- | --- | --- |
 | initialize | `await import` (207), `await load…` (208), `await loadAll()` (276) | `yield_now`, `start(load).await`, `load_all().await`, the same order; the first two sit in `load_strada_mcp`, the `try` block |
 | execute | none; returns `tool.execute(…)` | `tool.execute(…).await` as the tail |
-| waitForRegistrations | `await Promise.allSettled` | each queued task awaited in turn, then one `yield_now` |
+| waitForRegistrations | `await Promise.allSettled` | `all(tasks).await`: as many ticks as the original's, whatever the number of tasks |
 | tryStradaMcpReconnect | one `await` | `try_lazy_reconnect(..).await`, or `yield_now` with no runtime |
 | browser registration | `await import` | `yield_now` |
 | speech registration | `await import` | `yield_now` |
@@ -58,14 +58,27 @@ tools register before the Strada.MCP and plugin tools. The port keeps that order
   `isReadOnly`, which the typed metadata cannot express.
 - sb-nodehost `helper/plugins.rs`: sets that flag for plugin tools.
 - sb-nodehost `core/strada_mcp_tool_loader/types.rs`: `McpRawTool::set_tool_resolver`, default
-  `Ok(false)`, and the `ToolResolver` trait.
+  `Ok(false)`, and the traits `ToolResolver` and `ToolWatcher`.
+- sb-nodehost `helper/brain.rs` (new), `helper/strada.rs`, `helper/client.rs` and
+  `nodehost/host.mjs`: `setToolResolver` for a tool that runs in the Node helper (below).
+- sb-rt `ambient.rs`: `Ambient::snapshot` and `Ambient::run` (`AsyncLocalStorage.snapshot()`).
+- `fixtures/sb-nodehost/strada-mcp/lib/bootstrap.js`: a tool marked `batch`.
+
+## The batch resolver
+
+`get(name)` answers at once, in the helper, so the helper keeps a copy of the registry's tools by
+name. The registry tells of each change when it makes it, on the one ordered pipe: what a batch
+does after a change sees it. `execute` of such a tool is a request back into Rust, where the tool
+of the registry runs with the context of the batch call: its data as the helper passed them, its
+function and object members, signal and `AsyncLocalStorage` chain from the call itself. The
+result or the error goes back. A helper that is started anew is given the tools again.
 
 ## Where the port differs, or cannot follow
 
-- `setToolResolver` does not reach a tool that runs in the Node helper: the helper protocol has
-  no request from Node back into Rust. The registry offers its resolver and logs the debug line
-  for a tool that accepts it, but the helper's tools do not, so their `batch_execute` runs
-  Strada.MCP's own tools. No test covers a tool that accepts it.
+- The copy a batch resolves with has a tool's `name`, `description`, `inputSchema`, `metadata`,
+  `isPlugin` and `execute`, no other member. A tool that was unregistered no longer runs through
+  a copy a module kept from before. A module cannot take a function member out of the context it
+  passes on.
 - A deferred registration that fails is an unhandled rejection when nothing has called
   `waitForRegistrations` by the next turn of the loop; the original's rule is the runtime's own.
 - The closures given to `AgentStatusTool` hold the registry weakly, to avoid a cycle.
@@ -73,10 +86,15 @@ tools register before the Strada.MCP and plugin tools. The port keeps that order
 
 ## Proof
 
-- `fixtures/sb-toolset/W7-SET/record.ts` records 93 cases from the original (Node 26.15.0):
-  32 configurations of the registry, 60 random call sequences and the tool definitions (names,
-  order, descriptions, schemas, metadata, byte for byte). `tests/replay_test.rs` replays them.
+- `fixtures/sb-toolset/W7-SET/record.ts` records 110 cases from the original (Node 26.15.0):
+  33 configurations of the registry, 60 random call sequences, the tool definitions (names,
+  order, descriptions, schemas, metadata, byte for byte) and 16 "lives": several calls on one
+  registry, with a second `initialize`, two at once, the introspection tools' answers, batches
+  through the resolver and the ticks of `waitForRegistrations`. `tests/replay_test.rs` replays them.
 - Held out after the port: the recorder run again with `SB_SEED=7919` and `SB_SEED=424242`,
   replayed with `SB_CASES`; all cases equal.
 - The 56 cases of the four test files: 49 ported by name, 7 left out as above.
+- `tests/batch_resolver_test.rs`: the resolver under `AsyncLocalStorage`, after a lost helper,
+  after the registry is dropped, and the case of `strada-mcp-lease-bridge.test.ts` that goes
+  through a registry.
 - Not run on macOS.
