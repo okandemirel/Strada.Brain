@@ -8,7 +8,10 @@ use std::task::{Context, Waker};
 use rustls_pki_types::CertificateDer;
 use sb_js::json::Value;
 use sb_js::whatwg_url::parse_url;
-use sb_rt::{AbortController, AbortReason, AbortSignal, Task, abortable, set_timeout, start};
+use sb_rt::{
+    AbortController, AbortReason, AbortSignal, Task, abortable, next_tick, set_timeout, start,
+    yield_now,
+};
 use sb_security::security::browser_security::{FetchBody, PinnedLookup, TargetResolver};
 use tokio::io::{AsyncRead, ReadBuf};
 use tokio::time::Instant;
@@ -1074,10 +1077,10 @@ impl Client {
                 framing,
                 decoder,
                 pool: keep.map(|keep| (key, keep)),
-                _following: following,
                 _active: active,
             })),
             stop,
+            following: RefCell::new(Some(following)),
             last: RefCell::default(),
             cancelled: Cell::new(false),
         };
@@ -1165,7 +1168,6 @@ struct State {
     decoder: Decoder,
     /// Where the connection goes back to, and for how many milliseconds.
     pool: Option<(String, f64)>,
-    _following: Following,
     _active: Active,
 }
 
@@ -1174,6 +1176,9 @@ struct Reading {
     /// `None` while a read holds it, and once the body has ended.
     state: RefCell<Option<State>>,
     stop: Stop,
+    /// Follows the caller's signal until the body's end has been read: an abort before that
+    /// fails the body, whole as it may have arrived.
+    following: RefCell<Option<Following>>,
     last: RefCell<Option<Task<Chunk>>>,
     cancelled: Cell<bool>,
 }
@@ -1210,12 +1215,11 @@ impl Reading {
             if self.cancelled.get() {
                 return Ok(None);
             }
+            if let Some(why) = self.stop.why() {
+                return Err(why);
+            }
             let Some(mut state) = self.state.take() else {
-                // Ended: by its framing, or by the failure the signal holds.
-                return match self.stop.why() {
-                    Some(why) => Err(why),
-                    None => Ok(None),
-                };
+                return self.end().await;
             };
             let late = || {
                 Thrown::coded(
@@ -1239,7 +1243,7 @@ impl Reading {
                     match piece {
                         Some(piece) if piece.is_empty() => {}
                         Some(piece) => return Ok(Some(piece)),
-                        None => return self.stop.why().map_or(Ok(None), Err),
+                        None => return self.end().await,
                     }
                 }
                 Err(_) if self.cancelled.get() => return Ok(None),
@@ -1255,6 +1259,23 @@ impl Reading {
                 }
             }
         }
+    }
+}
+
+impl Reading {
+    /// The end of the body, which Node's streams tell on a later tick.
+    async fn end(&self) -> Chunk {
+        if self.following.borrow().is_some() {
+            // From a microtask, so that the tick comes once no microtask is left.
+            yield_now().await;
+            next_tick().await;
+            if let Some(why) = self.stop.why() {
+                return Err(why);
+            }
+            let following = self.following.take();
+            drop(following);
+        }
+        Ok(None)
     }
 }
 
