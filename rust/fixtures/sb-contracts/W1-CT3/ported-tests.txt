@@ -68,9 +68,9 @@ extracts JSON from text with surrounding prose	goal_types_test::extracts_json_fr
 extracts code block from text with surrounding prose (non-anchored)	goal_types_test::extracts_code_block_from_text_with_surrounding_prose
 returns null for invalid JSON	goal_types_test::returns_null_for_text_without_json
 returns null for JSON that fails schema validation	goal_types_test::returns_null_for_json_that_fails_schema_validation
-plan_summary column exists after migration	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
-upsertTree stores and retrieves planSummary	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
-upsertTree stores null planSummary for trees without it	left: tests goals/goal-storage.ts (a later unit); no trait of it is here to stand a mock behind
+plan_summary column exists after migration	sb-goals/tests/goal_storage_test.rs::plan_summary_column_exists_after_migration
+upsertTree stores and retrieves planSummary	sb-goals/tests/goal_storage_test.rs::upsert_tree_stores_and_retrieves_plan_summary
+upsertTree stores null planSummary for trees without it	sb-goals/tests/goal_storage_test.rs::upsert_tree_stores_null_plan_summary_for_trees_without_it
 exports no review-gate helper that nothing enforces	goal_types_test::exports_no_review_gate_helper_that_nothing_enforces
 
 # src/learning/chains/chain-dag.test.ts

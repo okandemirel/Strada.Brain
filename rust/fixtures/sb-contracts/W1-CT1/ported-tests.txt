@@ -74,15 +74,15 @@ DelegationStartedEvent has required fields	delegation_types_test::delegation_sta
 DelegationCompletedEvent has required fields	delegation_types_test::delegation_completed_event_has_required_fields
 DelegationFailedEvent has required fields	delegation_types_test::delegation_failed_event_has_required_fields
 DelegationFailedEvent supports optional originalTier	delegation_types_test::delegation_failed_event_supports_optional_original_tier
-validates taskDelegationEnabled defaults to false	left: it tests the schema of config/config.ts, a later unit
-validates agentMaxDelegationDepth defaults to 2	left: it tests the schema of config/config.ts, a later unit
-validates agentMaxConcurrentDelegations defaults to 3	left: it tests the schema of config/config.ts, a later unit
-defaults all 4 tiers to empty so they are derived from the live catalog	left: it tests the schema of config/config.ts, a later unit
-still accepts an explicit provider:model pin for each tier	left: it tests the schema of config/config.ts, a later unit
-validates delegationVerbosity defaults to normal	left: it tests the schema of config/config.ts, a later unit
-rejects invalid delegationVerbosity	left: it tests the schema of config/config.ts, a later unit
-validates agentMaxDelegationDepth rejects out of range	left: it tests the schema of config/config.ts, a later unit
-validates delegationTypes as optional JSON string	left: it tests the schema of config/config.ts, a later unit
+validates taskDelegationEnabled defaults to false	sb-config/tests/delegation_schema_test.rs::validates_task_delegation_enabled_defaults_to_false
+validates agentMaxDelegationDepth defaults to 2	sb-config/tests/delegation_schema_test.rs::validates_agent_max_delegation_depth_defaults_to_2
+validates agentMaxConcurrentDelegations defaults to 3	sb-config/tests/delegation_schema_test.rs::validates_agent_max_concurrent_delegations_defaults_to_3
+defaults all 4 tiers to empty so they are derived from the live catalog	sb-config/tests/delegation_schema_test.rs::defaults_all_4_tiers_to_empty_so_they_are_derived_from_the_live_catalog
+still accepts an explicit provider:model pin for each tier	sb-config/tests/delegation_schema_test.rs::still_accepts_an_explicit_provider_model_pin_for_each_tier
+validates delegationVerbosity defaults to normal	sb-config/tests/delegation_schema_test.rs::validates_delegation_verbosity_defaults_to_normal
+rejects invalid delegationVerbosity	sb-config/tests/delegation_schema_test.rs::rejects_invalid_delegation_verbosity
+validates agentMaxDelegationDepth rejects out of range	sb-config/tests/delegation_schema_test.rs::validates_agent_max_delegation_depth_rejects_out_of_range
+validates delegationTypes as optional JSON string	sb-config/tests/delegation_schema_test.rs::validates_delegation_types_as_optional_json_string
 
 # src/agents/providers/provider.interface.test.ts
 streams when the provider can and nothing turned streaming off	provider_interface_test::streams_when_the_provider_can_and_nothing_turned_streaming_off
@@ -103,7 +103,7 @@ keeps a complete surrogate pair that ends exactly at the kept length	channel_mes
 fits Telegram's 64-byte callback_data and Discord's 100-char customId for any option	confirmation_payload_test::fits_telegrams_64_byte_callback_data_and_discords_100_char_custom_id_for_any_option
 maps an index back to its option and refuses anything else	confirmation_payload_test::maps_an_index_back_to_its_option_and_refuses_anything_else
 fitText never exceeds the limit or splits a surrogate pair	confirmation_payload_test::fit_text_never_exceeds_the_limit_or_splits_a_surrogate_pair
-fits a 6600-character question and an entity-heavy details text	left: it tests createConfirmationBlocks (channels/slack/blocks.ts), a later unit
+fits a 6600-character question and an entity-heavy details text	sb-channels/tests/slack_confirmation_blocks_test.rs::fits_a_6600_character_question_and_an_entity_heavy_details_text
 
 # src/learning/feedback/reaction-evidence.test.ts
 fifty thumbs-up from one person move alpha by at most one reaction's worth	left: it tests LearningStorage and LearningPipeline, a later unit; of this unit it only imports type aliases
