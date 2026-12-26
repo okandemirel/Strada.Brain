@@ -176,36 +176,11 @@ impl IEmbeddingProvider for Embedder {
 }
 
 fn entry(content: &str) -> RetrievalResult {
-    RetrievalResult {
-        entry: MemoryEntry {
-            base: MemoryEntryBase {
-                id: format!("mem-{content}"),
-                content: js(content),
-                created_at: sb_rt::date_now(),
-                last_accessed_at: None,
-                access_count: 1.0,
-                tags: Vec::new(),
-                importance: MemoryImportance::Medium,
-                archived: false,
-                embedding: None,
-                metadata: Object::new(),
-                chat_id: None,
-                user_id: None,
-                project_id: None,
-                shared: None,
-                unified: None,
-                read_from: Object::new(),
-            },
-            body: MemoryEntryBody::Note(NoteFields {
-                kind: NoteKind::Note,
-                title: Some(js(content)),
-                source: js("test"),
-            }),
-        },
-        score: 0.8,
-        match_reason: None,
-        matched_terms: None,
-    }
+    support::found::entry(&js(content))
+}
+
+fn chunk(content: &str) -> SearchResult {
+    support::found::chunk(&js(content))
 }
 
 fn ready(found: Found) -> LocalFuture<'static, Found> {
@@ -224,31 +199,6 @@ fn memory(
 fn memory_holding(contents: &[&str]) -> Rc<Memory> {
     let results: Vec<RetrievalResult> = contents.iter().map(|c| entry(c)).collect();
     memory(move |_| ready(Ok(MemoryResult::Ok(results.clone()))))
-}
-
-fn chunk(content: &str) -> SearchResult {
-    SearchResult {
-        chunk: Chunk {
-            base: BaseChunk {
-                id: format!("chunk-{content}"),
-                content: js(content),
-                content_hash: String::new(),
-                file_content_hash: None,
-                file_path: "/test/file.ts".to_owned(),
-                indexed_at: 0.0,
-                embedding: None,
-                read_from: Object::new(),
-            },
-            body: ChunkBody::Generic(GenericFields {
-                metadata: Object::new(),
-            }),
-        },
-        vector_score: 0.8,
-        rerank_score: None,
-        final_score: 0.8,
-        matched_keywords: None,
-        match_explanation: None,
-    }
 }
 
 fn contents(results: &[SearchResult]) -> JsString {

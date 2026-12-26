@@ -4,7 +4,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use hashlink::{LinkedHashMap, LinkedHashSet};
 use sb_js::json::Value;
 use sb_rt::{Task, Thrown, date_now, set_interval, start, uncaught};
 
@@ -50,8 +49,7 @@ impl SessionManager {
             sessions: RefCell::default(),
             session_locks: RefCell::default(),
             last_persist_time: RefCell::default(),
-            pending_writes: RefCell::new(LinkedHashSet::new()),
-            writes: RefCell::new(LinkedHashMap::new()),
+            writes: RefCell::default(),
             next_write: Cell::new(0),
             deps,
             cleanup_timer: RefCell::default(),
@@ -197,10 +195,8 @@ impl SessionManager {
             .collect();
         for (chat_id, session) in held {
             // A locked session is being processed now.
-            if now - session.borrow().last_activity <= max_age_ms
-                || session.borrow().last_activity.is_nan()
-                || self.session_locks.borrow().contains_key(&chat_id)
-            {
+            let idle = now - session.borrow().last_activity > max_age_ms;
+            if !idle || self.session_locks.borrow().contains_key(&chat_id) {
                 continue;
             }
 
@@ -222,13 +218,13 @@ impl SessionManager {
             }
             // Persist before the session goes (forced).
             let last = visible.len().saturating_sub(10);
-            let _ = self.persist_session_to_memory(
+            self.persist_session_to_memory(
                 &chat_id,
                 visible.get(last..).unwrap_or_default(),
                 true,
                 Some(session.clone()),
                 None,
-            );
+            )?;
             self.last_persist_time.borrow_mut().remove(&chat_id);
             self.sessions.borrow_mut().remove(&chat_id);
             if let Some(scope) = goal_key(&session.borrow(), &chat_id) {

@@ -45,6 +45,15 @@ The per-session `reflectionOverrideCount` is ported as it is.
   through `session.borrow_mut().visible_messages`.
 - `send_visible_assistant_notice` keeps the original's unused session argument.
 - A session is a shared handle, `Rc<RefCell<Session>>`.
+- `persist_session_to_memory` returns `Result<Write, _>`: the original can throw before it returns a
+  promise, and `cleanupSessions` passes that on.
+
+## Known difference
+
+- A tool call whose `id` is an object or a list, in a session file that is restored and then written
+  by the same process. The answer the normalizer puts in on restore shares that `id` with its call;
+  the original knows it again by identity, while `sb_js::json::Value` has none, so the port's second
+  pass adds another answer and turns the first into text. String ids are not affected.
 
 ## Await points
 
@@ -63,8 +72,9 @@ A collaborator call is `start(..).await`, so that it yields as the original's `a
 | `doRefresh` | `allSettled` of memory, RAG, insights | `all` of the same three |
 
 `sendVisibleAssistantMarkdown`, `sendVisibleAssistantNotice` go through a private `send_markdown`,
-which adds one `async fn` frame between the method and the call; the recorded scenarios include
-both sends.
+which adds one `async fn` frame between the method and the call and no microtask. `life.ts` records
+how many microtasks the sends, `persistSessionToMemory`, `dispose`, `shouldRefresh` and `refresh`
+take to settle, all without a sessions folder: with one, the disk decides.
 
 ## Proof
 
@@ -73,7 +83,14 @@ both sends.
   inference), replayed by `tests/replay_pure.rs`.
 - `scenarios.ts` → `scenarios.json` (240 cases: collaborator calls, log lines and session files in
   order), replayed by `tests/replay_scenarios.rs`.
-- Both recorded with Node 26.15.0; `SB_SEED` draws other inputs and `SB_FIXTURE` replays them.
+- `odd.ts` → `odd.json` (369 cases: what a session file can bring back, members of any JSON type,
+  recalls cut inside a list of blocks, surrogate pairs where texts are cut), replayed by
+  `tests/replay_pure.rs`.
+- `life.ts` → `life.json` (141 cases: resume trees, goal trees and locks around eviction and
+  cleanup, collaborators that throw, folders that cannot be written, retrieval with entries and a
+  timeout, topic shifts, microtask counts), replayed by `tests/replay_life.rs`.
+- All recorded with Node 26.15.0; `SB_SEED` draws other inputs and `SB_FIXTURE`, `SB_ODD_FIXTURE`
+  and `SB_LIFE_FIXTURE` replay them.
 - `ported-tests.txt`: each test of the unit's test
   files with its Rust counterpart, or why it has none.
 

@@ -2,6 +2,9 @@
 
 #![allow(dead_code)]
 
+pub mod found;
+pub mod journal;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

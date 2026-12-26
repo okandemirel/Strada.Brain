@@ -15,7 +15,7 @@ mod write_rejection;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use hashlink::{LinkedHashMap, LinkedHashSet};
+use hashlink::LinkedHashMap;
 use sb_config::config::config_types::types::memory::ReRetrievalConfig;
 use sb_contracts::agents::providers::provider_core_interface::ConversationMessage;
 use sb_contracts::channels::channel_core_interface::IChannelSender;
@@ -156,7 +156,6 @@ pub struct SessionManager {
     pub session_locks: RefCell<LinkedHashMap<String, Task<()>>>,
     last_persist_time: RefCell<LinkedHashMap<String, f64>>,
     /// Session writes not yet settled.
-    pending_writes: RefCell<LinkedHashSet<u64>>,
     writes: RefCell<LinkedHashMap<u64, Write>>,
     next_write: Cell<u64>,
     deps: SessionManagerDeps,

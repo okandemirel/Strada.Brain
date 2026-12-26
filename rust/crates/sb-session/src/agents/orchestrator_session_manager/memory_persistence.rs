@@ -5,11 +5,12 @@ use std::rc::Rc;
 use hashlink::LinkedHashMap;
 use hashlink::linked_hash_map::RawEntryMut;
 
+use sb_contracts::AppError;
 use sb_contracts::goals::types::GoalTree;
 use sb_contracts::memory::manager::StoreConversationOptions;
 use sb_js::JsString;
 use sb_log::api_key_redaction::redact_sensitive_text_js;
-use sb_rt::{Task, date_now, start};
+use sb_rt::{date_now, start};
 use sb_verify::agents::autonomy::execution_journal::ExecutionJournal;
 
 use crate::SessionError;
@@ -31,6 +32,15 @@ fn set_keeping_place<V>(map: &mut LinkedHashMap<String, V>, key: &str, value: V)
     }
 }
 
+/// `String(error)`.
+fn error_text(error: &AppError) -> String {
+    match (error.name.as_str(), error.message.as_str()) {
+        ("", message) => message.to_owned(),
+        (name, "") => name.to_owned(),
+        (name, message) => format!("{name}: {message}"),
+    }
+}
+
 /// Minimum interval between debounced memory writes of a chat.
 const PERSIST_DEBOUNCE_MS: f64 = 5_000.0;
 
@@ -39,7 +49,8 @@ impl SessionManager {
     ///
     /// `session` is the one written to disk, resolved now; `None` is the chat's. `owner` is who
     /// the stored conversation belongs to when the caller decides it; `None` is the session's
-    /// owner. The write is tracked whether or not the caller awaits it.
+    /// owner. The write is tracked whether or not the caller awaits it; messages the recalls
+    /// cannot be taken out of throw at the call.
     pub fn persist_session_to_memory(
         self: &Rc<Self>,
         chat_id: &str,
@@ -47,7 +58,7 @@ impl SessionManager {
         force: bool,
         session: Option<SessionRef>,
         owner: Option<Option<String>>,
-    ) -> Write {
+    ) -> Result<Write, SessionError> {
         let session = session.or_else(|| self.sessions.borrow().get(chat_id).cloned());
         let owner = owner.unwrap_or_else(|| {
             session
@@ -55,14 +66,7 @@ impl SessionManager {
                 .and_then(|s| s.borrow().memory_owner_id.clone())
         });
         // Recalled memory is not conversation; storing it again would echo it back.
-        let messages = match without_recalled_memory(messages) {
-            Ok(messages) => messages,
-            Err(error) => {
-                let failed = Task::pending();
-                failed.settle(Err(error.into()));
-                return failed;
-            }
-        };
+        let messages = without_recalled_memory(messages)?;
         let stored = start(self.clone().store_session_in_memory(
             chat_id.to_owned(),
             messages,
@@ -70,7 +74,7 @@ impl SessionManager {
             session,
             owner,
         ));
-        self.track_write(stored)
+        Ok(self.track_write(stored))
     }
 
     async fn store_session_in_memory(
@@ -130,7 +134,7 @@ impl SessionManager {
                     "Memory storeConversation failed",
                     [
                         field("chatId", chat_id.as_str()),
-                        field("error", format!("{}: {}", error.name, error.message)),
+                        field("error", error_text(&error)),
                     ],
                 )?;
             }

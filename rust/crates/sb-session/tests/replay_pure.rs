@@ -317,6 +317,15 @@ fn call(manager: &SessionManager, op: &str, input: &Value) -> Result<Value, Outc
                 ("cut", Some(listed(&without_recalled_memory(&cut)?))),
             ])
         }
+        "keep" => {
+            let mut compacted = messages(field(input, "compacted"));
+            let kept = keep_recalls(&held(), &mut compacted)?;
+            object(vec![
+                ("kept", Some(n(kept as f64))),
+                ("compacted", Some(listed(&compacted))),
+            ])
+        }
+        "without" => listed(&without_recalled_memory(&held())?),
         "notice" => {
             let mut session = Session {
                 messages: vec![message(&parse(r#"{"role":"user","content":"hi"}"#))],
@@ -329,6 +338,16 @@ fn call(manager: &SessionManager, op: &str, input: &Value) -> Result<Value, Outc
         "file" => restored(SessionManager::deserialize_session(
             &string(field(input, "file")).to_string_lossy(),
         )),
+        "again" => {
+            let file = string(field(input, "file")).to_string_lossy();
+            match SessionManager::deserialize_session(&file) {
+                Some(session) => SessionManager::serialize_session(&session)
+                    .map_err(thrown)?
+                    .as_str()
+                    .into(),
+                None => Value::Null,
+            }
+        }
         "session" => {
             let present = |key: &str| input.get(key).cloned();
             let session = Session {
@@ -383,15 +402,7 @@ fn call(manager: &SessionManager, op: &str, input: &Value) -> Result<Value, Outc
     })
 }
 
-#[test]
-fn the_recorded_cases_replay() {
-    let path = std::env::var_os("SB_FIXTURE").map_or_else(
-        || {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../fixtures/sb-session/W6-SESS/pure.json")
-        },
-        PathBuf::from,
-    );
+fn replay(path: PathBuf) {
     let ran = sb_rt::run(async move {
         let manager = support::manager(support::deps());
         assert_replay(&path, |case: &Case| {
@@ -406,4 +417,20 @@ fn the_recorded_cases_replay() {
         });
     });
     ran.expect("the run");
+}
+
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-session/W6-SESS")
+        .join(name)
+}
+
+/// The recorded cases, then what a session file can bring back (`odd.ts`): one test, as the logger
+/// is the process's and one of the first cases runs before there is any. `SB_FIXTURE` and
+/// `SB_ODD_FIXTURE` replay other recordings.
+#[test]
+fn the_recorded_cases_replay() {
+    let path = |name, file| std::env::var_os(name).map_or_else(|| fixture(file), PathBuf::from);
+    replay(path("SB_FIXTURE", "pure.json"));
+    replay(path("SB_ODD_FIXTURE", "odd.json"));
 }

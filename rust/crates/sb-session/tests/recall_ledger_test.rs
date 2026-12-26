@@ -354,6 +354,7 @@ fn is_what_persist_session_to_memory_hands_to_memory() {
         history.push(assistant("Batch fired."));
 
         sm.persist_session_to_memory("chat-kiln", &history, true, None, None)
+            .expect("the call")
             .await
             .unwrap();
 

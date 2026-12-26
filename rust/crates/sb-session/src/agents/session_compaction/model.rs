@@ -5,22 +5,25 @@ use sb_js::{JsError, JsString};
 use sb_values::common::token_estimator::TokenBuckets;
 
 use crate::agents::message::{
-    Message, cannot_read, content, interpolated, is, member, nullish, property, role_is, type_error,
+    Message, cannot_read, content, has_length, interpolated, is, member, nullish, property,
+    role_is, type_error,
 };
 
 /// The deepest a value may nest where the original recurses over it.
 pub(super) const DEPTH: usize = 5_000;
 
-/// `msg.tool_calls ?? []` of an assistant message.
+/// `msg.tool_calls` of an assistant message, `None` for the empty list the original takes when
+/// there are none. A restored file can hold any value here.
+fn raw_calls(message: &Message) -> Option<&Value> {
+    Some(member(message, "tool_calls")).filter(|c| role_is(message, "assistant") && !nullish(c))
+}
+
+/// The calls a stage maps over; none where the original finds no length.
 pub(super) fn tool_calls_of(message: &Message) -> Result<&[Value], JsError> {
-    if !role_is(message, "assistant") {
-        return Ok(&[]);
-    }
-    match member(message, "tool_calls") {
-        Value::Array(calls) => Ok(calls),
-        Value::Undefined | Value::Null => Ok(&[]),
-        Value::String(s) if s.is_empty() => Ok(&[]),
-        _ => Err(type_error("toolCallsOf(...).map is not a function")),
+    match raw_calls(message) {
+        Some(Value::Array(calls)) => Ok(calls),
+        Some(other) if has_length(other) => Err(type_error("calls.map is not a function")),
+        _ => Ok(&[]),
     }
 }
 
@@ -48,6 +51,7 @@ fn add_text(value: &Value, buckets: &mut TokenBuckets) -> Result<(), JsError> {
     match value {
         Value::String(text) => buckets.add_text(&text.to_string_lossy()),
         other if nullish(other) => return Err(cannot_read(other, "length")),
+        other if has_length(other) => return Err(type_error("text.charCodeAt is not a function")),
         _ => {}
     }
     Ok(())
@@ -105,7 +109,23 @@ fn message_into_buckets(message: &Message, buckets: &mut TokenBuckets) -> Result
         _ => return Err(type_error("msg.content is not iterable")),
     }
     // A file_write's whole file body is in its call's input.
-    for call in tool_calls_of(message)? {
+    let calls = match raw_calls(message) {
+        None => &[],
+        Some(Value::Array(calls)) => calls.as_slice(),
+        Some(Value::String(text)) => {
+            // A character has neither a name nor an input.
+            for _ in text.to_string_lossy().chars() {
+                buckets.add_text("undefined{}");
+            }
+            &[]
+        }
+        Some(_) => {
+            return Err(type_error(
+                "toolCallsOf is not a function or its return value is not iterable",
+            ));
+        }
+    };
+    for call in calls {
         if nullish(call) {
             return Err(cannot_read(call, "name"));
         }
@@ -136,7 +156,7 @@ pub fn estimate_tokens(messages: &[Message], system_prompt_chars: f64) -> Result
 }
 
 fn has_tool_use(message: &Message) -> Result<bool, JsError> {
-    if !tool_calls_of(message)?.is_empty() {
+    if raw_calls(message).is_some_and(has_length) {
         return Ok(true);
     }
     if matches!(content(message), Value::String(_)) {

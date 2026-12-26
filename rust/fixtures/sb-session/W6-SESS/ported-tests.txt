@@ -258,3 +258,25 @@ keeps every earlier request a prefix of the next: only the context moves	turn_co
 adds the text to the stored history at the turn about to be sent	turn_context_test::adds_the_text_to_the_stored_history_at_the_turn_about_to_be_sent
 appends to a text turn as text	turn_context_test::appends_to_a_text_turn_as_text
 changes nothing when the history does not end on a user turn, or the text is empty	turn_context_test::changes_nothing_when_the_history_does_not_end_on_a_user_turn
+# src/agents/write-rejection-report.test.ts
+reports it once	write_rejection_test::reports_it_once
+tells the run what it can do instead of naming a machine that does not exist	write_rejection_test::tells_the_run_what_it_can_do
+says nothing when the turn produced real work	write_rejection_test::says_nothing_when_the_turn_produced_real_work
+is resolved by a later successful write — the safer bounded replacement the review asked for (Codex 2026-09-17)	write_rejection_test::a_later_successful_write_resolves_it
+is resolved in a session the run's own tool turns built (orchestrator#2: resolution never ran in production)	left: builds its session through executeAndTrackTools (orchestrator-loop-shared.ts, a later unit); the same stored shape is covered by write_rejection_test
+…but a later READ does not resolve it, and neither does a failed write	write_rejection_test::a_later_read_or_a_failed_write_does_not
+uses the caller's tool metadata when given (a tool named like a read can still write)	write_rejection_test::uses_the_callers_tool_metadata
+an INSPECTION through a write-capable tool is not the replacement (Codex 2026-09-17 #3)	write_rejection_test::an_inspection_through_a_write_capable_tool_is_not_the_replacement
+only POSITIVE mutation evidence resolves it; unknown and inspecting commands do not (Codex 2026-09-17 #4/#5)	write_rejection_test::only_positive_mutation_evidence_resolves_it
+counts only the shell segments that PROVABLY ran, and reads inline interpreter bodies (Codex wave 0-A review 2026-09-17 finding #5)	write_rejection_test::counts_only_the_segments_that_provably_ran
+infers only what exit 0 proves: the last statement, the succeeded segments, the flat grammar (Codex 2026-09-17 on 2df6170e #3-#7)	write_rejection_test::infers_only_what_exit_0_proves
+reads comments, background, wrapper arguments, option operands and the || tail as the shell does (Codex 2026-09-17 round 3 #10-#15)	write_rejection_test::reads_comments_background_wrappers_and_the_or_tail, write_rejection_test::an_answer_that_is_no_error_is_not_exit_0
+strips the exact (trimmed) command echo before reading the footer, refuses a mismatched echo, and reads $'…', tee's redirections and command/exec options (Codex 2026-09-17 round 4 #3, #6, #8, #9; round 5 #5)	write_rejection_test::strips_the_exact_trimmed_echo_before_reading_the_footer, write_rejection_test::reads_quoting_redirections_and_wrapper_options
+the metadata-less default treats an unknown name as NOT a writer (Codex 2026-09-17 #4)	write_rejection_test::an_unknown_name_is_not_a_writer
+says nothing for an empty draft, which is a boundary and not an acknowledgement	write_rejection_test::says_nothing_for_an_empty_draft
+reports the same refusal text in each session that got it (ORC-15)	write_rejection_test::reports_the_same_refusal_in_each_session_that_got_it
+a restored session does not re-report a refusal it already reported (ORC-15)	write_rejection_test::a_restored_session_does_not_report_again
+keeps the per-session report marker bounded (ORC-15)	write_rejection_test::keeps_the_marker_bounded
+# src/agents/provider-failure-notice.test.ts
+repeated failures leave one redacted, bounded notice on the session	left: drives Orchestrator.silentStreamFallback (orchestrator.ts, a later unit)
+the notice is not taken for the user's last message	write_rejection_test::a_failure_notice_is_not_the_users_last_message

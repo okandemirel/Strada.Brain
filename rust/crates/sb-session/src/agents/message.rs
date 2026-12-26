@@ -68,6 +68,28 @@ pub fn spread(message: &Object, key: &str, value: impl Into<Value>) -> Object {
     out
 }
 
+/// `{ ...value }`: the members of an object, the items of a list and the units of a string.
+pub fn members_of(value: &Value) -> Object {
+    match value {
+        Value::Object(object) => object.clone(),
+        Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| (index.to_string(), item.clone()))
+            .collect(),
+        Value::String(text) => text
+            .units()
+            .iter()
+            .enumerate()
+            .map(|(index, unit)| {
+                let unit = Value::String(JsString::from_units(vec![*unit]));
+                (index.to_string(), unit)
+            })
+            .collect(),
+        _ => Object::new(),
+    }
+}
+
 /// `{ type: "text", text }`.
 pub fn text_block(text: impl Into<JsString>) -> Value {
     Value::Object(object([
@@ -79,6 +101,18 @@ pub fn text_block(text: impl Into<JsString>) -> Value {
 /// `value ?? …`: whether the value is `null` or `undefined`.
 pub fn nullish(value: &Value) -> bool {
     matches!(value, Value::Null | Value::Undefined)
+}
+
+/// `value.length > 0`.
+pub fn has_length(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => !items.is_empty(),
+        Value::String(text) => !text.is_empty(),
+        other => other
+            .get("length")
+            .and_then(Value::as_number)
+            .is_some_and(|n| n > 0.0),
+    }
 }
 
 /// JavaScript truthiness.
@@ -111,6 +145,16 @@ pub fn interpolated(value: &Value) -> Result<JsString, JsError> {
 /// `text.trim().length`.
 pub fn trimmed_len(text: &JsString) -> usize {
     sb_js::trim_units(text.units()).len()
+}
+
+/// V8's words for calling a method the value of `name` does not have: a nullish value has no
+/// members at all.
+pub fn no_method(value: &Value, name: &str, method: &str) -> JsError {
+    if nullish(value) {
+        cannot_read(value, method)
+    } else {
+        type_error(format!("{name}.{method} is not a function"))
+    }
 }
 
 /// V8's words when recursion runs out of stack.

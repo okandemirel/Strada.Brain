@@ -12,7 +12,7 @@ use hashlink::LinkedHashMap;
 use sb_js::json::Value;
 use sb_log::node_fs;
 use sb_rt::common::atomic_file::{AtomicWriteOptions, write_file_atomic};
-use sb_rt::{Task, date_now, start};
+use sb_rt::{date_now, start};
 
 use crate::SessionError;
 use crate::agents::log::{self, field};
@@ -43,19 +43,7 @@ impl SessionManager {
     pub(super) async fn flush_pending_writes(&self) {
         // A settling memory store starts the disk write, so loop until nothing new was added.
         loop {
-            let waiting: Vec<Task<()>> = {
-                let writes = self.writes.borrow();
-                self.pending_writes
-                    .borrow()
-                    .iter()
-                    .filter_map(|id| writes.get(id).cloned())
-                    .map(|write| {
-                        start(async move {
-                            let _ = write.await;
-                        })
-                    })
-                    .collect()
-            };
+            let waiting: Vec<Write> = self.writes.borrow().values().cloned().collect();
             if waiting.is_empty() {
                 return;
             }
@@ -66,12 +54,10 @@ impl SessionManager {
     pub(super) fn track_write(self: &Rc<Self>, write: Write) -> Write {
         let id = self.next_write.get();
         self.next_write.set(id + 1);
-        self.pending_writes.borrow_mut().insert(id);
         self.writes.borrow_mut().insert(id, write.clone());
         let manager = Rc::downgrade(self);
         write.react(move |_| {
             if let Some(manager) = manager.upgrade() {
-                manager.pending_writes.borrow_mut().remove(&id);
                 manager.writes.borrow_mut().remove(&id);
             }
         });

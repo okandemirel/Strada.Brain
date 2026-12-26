@@ -61,6 +61,7 @@ async fn until(mut done: impl FnMut() -> bool) {
 
 async fn persist(sm: &Rc<SessionManager>, chat: &str, messages: Vec<Message>) {
     sm.persist_session_to_memory(chat, &messages, true, None, None)
+        .expect("the call")
         .await
         .unwrap();
 }

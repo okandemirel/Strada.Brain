@@ -7,8 +7,8 @@ use sb_js::{JsError, trim_units};
 
 use crate::agents::conversation_normalizer::distinct;
 use crate::agents::message::{
-    Message, content, interpolated, is, member, nullish, property, role_is, same_value, spread,
-    truthy, type_error, user,
+    Message, cannot_read, content, interpolated, is, member, nullish, property, role_is,
+    same_value, spread, truthy, type_error, user,
 };
 
 /// `msg.tool_calls` where it is truthy, as a list.
@@ -16,6 +16,8 @@ fn calls_of(message: &Message) -> Result<&[Value], JsError> {
     match member(message, "tool_calls") {
         Value::Array(calls) => Ok(calls),
         other if !truthy(other) => Ok(&[]),
+        // Its characters have no id; what filters them refuses it.
+        Value::String(_) => Ok(&[]),
         _ => Err(type_error("calls is not iterable")),
     }
 }
@@ -43,7 +45,12 @@ pub fn drop_orphan_tool_messages(messages: &[Message]) -> Result<Vec<Message>, J
     // The call ids that survive.
     let mut calls: Vec<&Value> = Vec::new();
     for message in messages.iter().filter(|m| role_is(m, "assistant")) {
-        calls.extend(calls_of(message)?.iter().map(|c| property(c, "id")));
+        for call in calls_of(message)? {
+            if nullish(call) {
+                return Err(cannot_read(call, "id"));
+            }
+            calls.push(property(call, "id"));
+        }
     }
     let calls = distinct(calls);
     let held = |set: &[&Value], id: &Value| set.iter().any(|seen| same_value(seen, id));
@@ -51,6 +58,9 @@ pub fn drop_orphan_tool_messages(messages: &[Message]) -> Result<Vec<Message>, J
     let mut repaired = Vec::with_capacity(messages.len());
     for message in messages {
         if role_is(message, "assistant") {
+            if matches!(member(message, "tool_calls"), Value::String(s) if !s.is_empty()) {
+                return Err(type_error("calls.filter is not a function"));
+            }
             let own = calls_of(message)?;
             if own.is_empty() {
                 repaired.push(message.clone());

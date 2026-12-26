@@ -5,7 +5,9 @@ use std::rc::Rc;
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, JsString, len16};
 
-use crate::agents::message::{Message, cannot_read, content, is, nullish, property, spread};
+use crate::agents::message::{
+    Message, cannot_read, content, is, members_of, nullish, property, spread,
+};
 
 use super::super::model::{
     MessageGroup, MessageGroupKind, blocks, string_of, stringified, tool_calls_of,
@@ -45,6 +47,10 @@ pub(in super::super) fn compact_tool_input(input: &Value) -> Result<Value, JsErr
             }
             other => other.clone(),
         };
+        // Assigned, not defined: this key sets the prototype and is no member.
+        if key == "__proto__" {
+            continue;
+        }
         out.insert(key.clone(), shortened);
     }
     Ok(Value::Object(out))
@@ -63,8 +69,7 @@ pub(in super::super) fn with_call_inputs(
         .iter()
         .map(|call| {
             let input = change(property(call, "input"))?;
-            let held = call.as_object().cloned().unwrap_or_default();
-            Ok(Value::Object(spread(&held, "input", input)))
+            Ok(Value::Object(spread(&members_of(call), "input", input)))
         })
         .collect::<Result<Vec<_>, JsError>>()?;
     Ok(Rc::new(spread(message, "tool_calls", Value::Array(calls))))

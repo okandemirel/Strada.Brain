@@ -1347,3 +1347,14 @@ fn skips_oversized_session_files() {
         assert!(history(&chat(&sm, "big-chat")).is_empty());
     });
 }
+
+/// `now - last > NaN` is false for every session.
+#[test]
+fn cleanup_with_an_age_that_is_no_number_expires_nothing() {
+    world(async {
+        let sm = manager(deps());
+        sm.get_or_create_session("chat-1").unwrap();
+        assert!(sm.cleanup_sessions(Some(f64::NAN)).unwrap().is_empty());
+        assert!(sm.sessions.borrow().contains_key("chat-1"));
+    });
+}

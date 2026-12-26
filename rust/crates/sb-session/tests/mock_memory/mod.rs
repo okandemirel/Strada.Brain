@@ -16,8 +16,13 @@ use sb_js::json::Object;
 pub type Found = Result<MemoryResult<Vec<RetrievalResult>>, AppError>;
 type Retrieve = Box<dyn Fn(&RetrievalOptions) -> LocalFuture<'static, Found>>;
 
+type Stored = Result<MemoryResult<String>, AppError>;
+type Store = Box<dyn Fn(&str, &JsString, &StoreConversationOptions) -> Stored>;
+
 #[derive(Default)]
 pub struct Memory {
+    /// `storeConversation`; absent, it stores.
+    pub store: Option<Store>,
     /// `retrieve`; absent, the test does not expect the call.
     pub answer: Option<Retrieve>,
     /// The options of each `retrieve`.
@@ -38,7 +43,10 @@ impl IMemoryManager for Memory {
         chat_id: &str,
         summary: &JsString,
         options: Option<StoreConversationOptions>,
-    ) -> Result<MemoryResult<String>, AppError> {
+    ) -> Stored {
+        if let Some(store) = &self.store {
+            return store(chat_id, summary, &options.unwrap_or_default());
+        }
         self.stored
             .borrow_mut()
             .push((chat_id.to_owned(), summary.clone(), options));

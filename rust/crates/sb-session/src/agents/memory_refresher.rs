@@ -421,7 +421,7 @@ impl MemoryRefresher {
             let found = deps
                 .instinct_retriever
                 .as_ref()
-                .map(|r| start(r.get_insights_for_task(query.clone(), user_id)));
+                .map(|r| r.get_insights_for_task(query.clone(), user_id));
             start(async move {
                 Retrieved::Insights(match found {
                     Some(found) => Some(found.await),

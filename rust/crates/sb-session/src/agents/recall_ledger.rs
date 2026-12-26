@@ -7,7 +7,8 @@ use sb_js::json::Value;
 use sb_js::{JsError, JsString, Regex};
 
 use super::message::{
-    Message, content, interpolated, is, member, property, role_is, spread, trimmed_len, user,
+    Message, cannot_read, content, has_length, interpolated, is, member, no_method, nullish,
+    property, role_is, spread, trimmed_len, type_error, user,
 };
 use super::turn_context::append_to_last_user_turn;
 
@@ -36,33 +37,22 @@ struct Recall {
     block: JsString,
 }
 
-/// Every text the model reads in `messages`: string contents and text blocks, joined by newlines.
-fn texts_of(messages: &[Message]) -> Result<JsString, JsError> {
-    let mut texts: Vec<JsString> = Vec::new();
-    for message in messages {
-        match content(message) {
-            Value::String(text) => texts.push(text.clone()),
-            Value::Array(blocks) => {
-                for block in blocks.iter().filter(|b| is(b, "type", "text")) {
-                    let text = property(block, "text");
-                    texts.push(if super::message::nullish(text) {
-                        JsString::new()
-                    } else {
-                        interpolated(text)?
-                    });
-                }
-            }
-            _ => {}
-        }
-    }
-    let mut out = JsString::new();
-    for (index, text) in texts.iter().enumerate() {
-        if index > 0 {
-            out.push_str("\n");
-        }
-        out.push(text);
-    }
-    Ok(out)
+/// Every text the model reads in `messages`: string contents and text blocks.
+fn texts_of(messages: &[Message]) -> impl Iterator<Item = &Value> {
+    messages.iter().flat_map(|message| {
+        let held = content(message);
+        let (alone, blocks) = match held {
+            Value::String(_) => (Some(held), &[][..]),
+            Value::Array(blocks) => (None, blocks.as_slice()),
+            _ => (None, &[][..]),
+        };
+        alone.into_iter().chain(
+            blocks
+                .iter()
+                .filter(|b| is(b, "type", "text"))
+                .map(|b| property(b, "text")),
+        )
+    })
 }
 
 /// Put `text` at the end of the history: on its last user turn, or as a user turn of its own when
@@ -74,8 +64,13 @@ fn append_to_history(messages: &mut Vec<Message>, text: &JsString) -> Result<boo
     }
     if let Some(last) = messages.last() {
         let calls = member(last, "tool_calls");
-        let calls = calls.as_array().is_some_and(|c| !c.is_empty());
-        if !role_is(last, "assistant") || calls {
+        if !role_is(last, "assistant") {
+            return Ok(false);
+        }
+        if matches!(calls, Value::Null) {
+            return Err(cannot_read(calls, "length"));
+        }
+        if has_length(calls) {
             return Ok(false);
         }
     }
@@ -89,7 +84,15 @@ fn append_missing(messages: &mut Vec<Message>, recalls: &[Recall]) -> Result<usi
     if recalls.is_empty() {
         return Ok(0);
     }
-    let held = texts_of(messages)?;
+    let mut held = JsString::new();
+    for (index, text) in texts_of(messages).enumerate() {
+        if index > 0 {
+            held.push_str("\n");
+        }
+        if !nullish(text) {
+            held.push(&interpolated(text)?);
+        }
+    }
     let missing: Vec<&Recall> = recalls
         .iter()
         .filter(|r| {
@@ -194,8 +197,14 @@ impl RecallLedger {
 pub fn keep_recalls(history: &[Message], compacted: &mut Vec<Message>) -> Result<usize, JsError> {
     // A `Map`: a key seen again keeps its place and takes the newer block.
     let mut recalls: Vec<Recall> = Vec::new();
-    for message in history {
-        let text = texts_of(std::slice::from_ref(message))?;
+    for text in texts_of(history) {
+        let Value::String(text) = text else {
+            return Err(if nullish(text) {
+                cannot_read(text, "matchAll")
+            } else {
+                type_error("text.matchAll is not a function or its return value is not iterable")
+            });
+        };
         let found = MARKED_RECALL
             .with_borrow_mut(|re| sb_js::jsre::match_all(text.units(), re.engine()))?;
         for found in found {
@@ -226,6 +235,17 @@ pub fn keep_recalls(history: &[Message], compacted: &mut Vec<Message>) -> Result
     append_missing(compacted, &recalls)
 }
 
+/// `text.includes(START)`, where `name` is what the original calls the value.
+fn includes_start(text: &Value, name: &str) -> Result<bool, JsError> {
+    match text {
+        Value::String(text) => Ok(text.index_of(&START.into(), 0).is_some()),
+        Value::Array(items) => Ok(items
+            .iter()
+            .any(|item| item.as_str().is_some_and(|s| s == START))),
+        other => Err(no_method(other, name, "includes")),
+    }
+}
+
 /// `text` without its marked recalls.
 fn strip_recalls(text: &JsString) -> Result<JsString, JsError> {
     if text.index_of(&START.into(), 0).is_none() {
@@ -254,26 +274,31 @@ pub fn without_recalled_memory(messages: &[Message]) -> Result<Vec<Message>, JsE
                 Value::Array(blocks) => blocks,
                 _ => return Ok(message.clone()),
             };
-            let marked = blocks.iter().any(|b| {
-                is(b, "type", "text")
-                    && property(b, "text")
-                        .as_str()
-                        .is_some_and(|t| t.index_of(&START.into(), 0).is_some())
-            });
+            let mut marked = false;
+            for block in blocks.iter().filter(|b| is(b, "type", "text")) {
+                if includes_start(property(block, "text"), "b.text")? {
+                    marked = true;
+                    break;
+                }
+            }
             if !marked {
                 return Ok(message.clone());
             }
             let mut kept = Vec::with_capacity(blocks.len());
+            let mut listed = false;
             for block in blocks {
                 let Some(object) = block.as_object().filter(|_| is(block, "type", "text")) else {
                     kept.push(block.clone());
                     continue;
                 };
-                let Some(text) = property(block, "text").as_str() else {
-                    return Err(super::message::cannot_read(
-                        property(block, "text"),
-                        "includes",
-                    ));
+                let held = property(block, "text");
+                let Value::String(text) = held else {
+                    // A list gets this far: it has `includes`, and none of what is called next.
+                    if includes_start(held, "text")? {
+                        return Err(type_error("text.replace is not a function"));
+                    }
+                    listed = true;
+                    continue;
                 };
                 let stripped = strip_recalls(text)?;
                 if trimmed_len(&stripped) > 0 {
@@ -283,6 +308,10 @@ pub fn without_recalled_memory(messages: &[Message]) -> Result<Vec<Message>, JsE
                         Value::String(stripped),
                     )));
                 }
+            }
+            // The original cuts every text before it looks for the empty ones.
+            if listed {
+                return Err(type_error("b.text.trim is not a function"));
             }
             Ok(Rc::new(spread(message, "content", Value::Array(kept))))
         })

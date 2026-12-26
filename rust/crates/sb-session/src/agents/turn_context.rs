@@ -6,9 +6,7 @@ use std::rc::Rc;
 use sb_js::json::Value;
 use sb_js::{JsError, JsString};
 
-use super::message::{
-    Message, content, interpolated, role_is, spread, text_block, type_error, user,
-};
+use super::message::{Message, content, role_is, spread, text_block, type_error, user};
 
 /// The first line of every turn context, so the model does not read it as the user's words.
 pub const TURN_CONTEXT_HEADER: &str = "[Turn context from Strada Brain, rebuilt for this call: the current phase, plan, role and run state. It is not a message from the user.]";
@@ -50,10 +48,7 @@ fn append_text(content: &Value, text: &JsString) -> Result<Value, JsError> {
             blocks.push(text_block(text.clone()));
             Ok(Value::Array(blocks))
         }
-        other => Err(type_error(format!(
-            "{} is not iterable",
-            interpolated(other)?
-        ))),
+        _ => Err(type_error("content is not iterable")),
     }
 }
 

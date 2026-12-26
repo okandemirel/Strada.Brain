@@ -50,6 +50,7 @@ fn writes_no_session_file_and_says_so_once_at_startup() {
         sm.append_visible_assistant_message(&session, &JsString::from("understood"));
         let messages = session.borrow().messages.clone();
         sm.persist_session_to_memory("chat-private", &messages, true, None, None)
+            .expect("the call")
             .await
             .unwrap();
         sb_rt::sleep(20.0).await; // the disk write is fire-and-forget
