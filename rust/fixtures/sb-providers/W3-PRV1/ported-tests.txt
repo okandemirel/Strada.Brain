@@ -3,10 +3,10 @@ A row without `::` names why there is none; a third column says what a counterpa
 (`it.each` is one row for all its values.)
 
 # src/agents/providers/chat-scope.test.ts
-one chat sends the same session id on every call, and two chats send different ones	chat_scope_test::one_chat_sends_the_same_session_id_on_every_call_and_two_chats_send_different_ones	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's
-the chat keeps its session on another account and after a restart, and the raw chat id is not sent	chat_scope_test::the_chat_keeps_its_session_on_another_account_and_the_raw_chat_id_is_not_sent	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's
-a call outside any chat keeps the provider's own id: stable per instance, different across instances	chat_scope_test::a_call_outside_any_chat_keeps_the_providers_own_id	partial: stand-in provider reads the chat as opencode.ts does; the header on a request is that unit's; the id is the stand-in's
-the orchestrator's task scope names its chat to the provider, and a nested scope's chat wins inside it	chat_scope_test::the_task_scope_names_its_chat_and_a_nested_scopes_chat_wins_inside_it	partial: a task context in ChatScopedStorage stands for Orchestrator.withTaskExecutionContext (agents/orchestrator.ts)
+one chat sends the same session id on every call, and two chats send different ones	chat_scope_test::one_chat_sends_the_same_session_id_on_every_call_and_two_chats_send_different_ones
+the chat keeps its session on another account and after a restart, and the raw chat id is not sent	chat_scope_test::the_chat_keeps_its_session_on_another_account_and_the_raw_chat_id_is_not_sent
+a call outside any chat keeps the provider's own id: stable per instance, different across instances	chat_scope_test::a_call_outside_any_chat_keeps_the_providers_own_id
+the orchestrator's task scope names its chat to the provider, and a nested scope's chat wins inside it	chat_scope_test::the_task_scope_names_its_chat_and_a_nested_scopes_chat_wins_inside_it	partial: a task context in ChatScopedStorage stands for Orchestrator.withTaskExecutionContext (the engine, sb-turn)
 
 # src/agents/providers/claude-subscription-auth.test.ts
 carry the OAuth beta header and only the bearer credential	w3_prv2_claude_test::carry_the_oauth_beta_header_and_only_the_bearer_credential
@@ -33,31 +33,31 @@ omits the field when the only value named is one we cannot express	reasoning_eff
 %s can be the first module loaded	left: loads ES modules of later units to catch an import cycle; a Rust crate has no load order
 
 # src/agents/providers/selection/model-shape.test.ts
-narrows what an OpenCode seat sends, and never adds a field from a feed row	model_shape_test::narrows_what_a_seat_sends_and_never_adds_a_field_from_a_feed_row	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
-raises none of an OpenCode seat's measured limits, and leaves an unlisted model alone	model_shape_test::raises_none_of_a_seats_measured_limits_and_leaves_an_unlisted_model_alone	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
-gives a Claude model the catalogue does not list its stated output cap	model_shape_test::gives_a_model_with_a_guessed_cap_its_stated_output_cap	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
-keeps the effort a seat sends when the listing names no effort values	model_shape_test::keeps_the_effort_a_seat_sends_when_the_listing_names_no_effort_values	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
-only lowers the cap of a Claude model the catalogue lists	model_shape_test::only_lowers_a_catalogued_cap	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read
-a chain built before the feeds reports its members' narrowed limits	model_shape_test::a_chain_built_before_the_feeds_reports_its_members_narrowed_limits	partial: a capability cell stands for the provider and an installed lookup for the loaded feeds; no request body is read; chain_capabilities stands for buildProviderChain
+narrows what an OpenCode seat sends, and never adds a field from a feed row	model_shape_test::narrows_what_a_seat_sends_and_never_adds_a_field_from_a_feed_row
+raises none of an OpenCode seat's measured limits, and leaves an unlisted model alone	model_shape_test::raises_none_of_a_seats_measured_limits_and_leaves_an_unlisted_model_alone
+gives a Claude model the catalogue does not list its stated output cap	model_shape_test::gives_a_model_with_a_guessed_cap_its_stated_output_cap
+keeps the effort a seat sends when the listing names no effort values	model_shape_test::keeps_the_effort_a_seat_sends_when_the_listing_names_no_effort_values
+only lowers the cap of a Claude model the catalogue lists	model_shape_test::only_lowers_a_catalogued_cap
+a chain built before the feeds reports its members' narrowed limits	model_shape_test::a_chain_built_before_the_feeds_reports_its_members_narrowed_limits
 a fact can switch structured output off and cannot switch it on	model_shape_test::a_fact_can_switch_structured_output_off_and_cannot_switch_it_on
 
 # src/agents/providers/selection/served-list.test.ts
-changes nothing for a seat whose list fails or is empty, and drops a model a good list no longer names	served_list_test::leaves_out_a_seat_whose_list_fails_or_is_empty_and_answers_a_good_list_as_it_is	partial: what the loader answers; keeping the previous entry is the catalog (later unit)
-reloads on the tick only the entries older than 6 h, and every one when asked	served_list_test::loads_only_the_seats_that_are_due	partial: the loader asks only due seats; the 6 h clock is the catalog (later unit)
+changes nothing for a seat whose list fails or is empty, and drops a model a good list no longer names	served_list_test::changes_nothing_for_a_seat_whose_list_fails_or_is_empty_and_drops_a_model_no_longer_named
+reloads on the tick only the entries older than 6 h, and every one when asked	served_list_test::reloads_on_the_tick_only_the_entries_older_than_6_h_and_every_one_when_asked
 discards an unmarked snapshot, which mixed in names no account listed	served_list_test::discards_an_unmarked_snapshot_which_mixed_in_names_no_account_listed
 keeps what a list said about a model across a restart	served_list_test::keeps_what_a_list_said_about_a_model_across_a_restart
 answers with exactly what the account lists	served_list_test::answers_with_exactly_what_the_account_lists
-%s is a failure, never the configured model	served_list_test::a_body_with_no_list_or_entries_with_no_id_is_a_failure	partial: the two body cases; the refused request and listModels are openai.ts
+%s is a failure, never the configured model	served_list_test::a_refused_request_or_a_body_with_no_list_is_a_failure_never_the_configured_model
 reads a bare array too	served_list_test::reads_a_bare_array_too
-a subscription models cache that is %s throws	served_list_test::a_subscription_models_cache_that_is_missing_broken_or_names_no_model_throws	partial: read_codex_cache_models, not through OpenAIProvider
-a good subscription cache is the account's list, without the configured model	served_list_test::a_good_subscription_cache_is_the_accounts_list	partial: read_codex_cache_models, not through OpenAIProvider
-reads every page of the Claude list, and treats zeros and the epoch as not stated	served_list_test::reads_a_claude_row_and_treats_zeros_and_the_epoch_as_not_stated	partial: the rows; paging is claude.ts
+a subscription models cache that is %s throws	served_list_test::a_subscription_seat_with_a_missing_broken_or_empty_models_cache_throws
+a good subscription cache is the account's list, without the configured model	served_list_test::a_subscription_seat_lists_its_good_cache_without_the_configured_model
+reads every page of the Claude list, and treats zeros and the epoch as not stated	served_list_test::reads_every_page_of_the_claude_list_and_treats_zeros_and_the_epoch_as_not_stated
 gives Gemini ids without the models/ prefix	served_list_test::gives_gemini_ids_without_the_models_prefix
 
 # src/agents/providers/subscription-credential.test.ts
-a ChatGPT/Codex re-login (new token in the auth file) is a new seat identity	subscription_credential_test::a_chatgpt_re_login_is_a_new_seat_identity	partial: compares the secret; the seat identity made of it (ProviderHealthRegistry.seatIdentity) is a later unit
-an unchanged token keeps the identity, so a real bench survives a restart	subscription_credential_test::an_unchanged_token_keeps_the_identity	partial: compares the secret; the seat identity made of it (ProviderHealthRegistry.seatIdentity) is a later unit
-a Claude subscription is fingerprinted by its bearer token	subscription_credential_test::a_claude_subscription_is_fingerprinted_by_its_bearer_token	partial: compares the secret; the seat identity made of it (ProviderHealthRegistry.seatIdentity) is a later unit
+a ChatGPT/Codex re-login (new token in the auth file) is a new seat identity	subscription_credential_test::a_chatgpt_re_login_is_a_new_seat_identity
+an unchanged token keeps the identity, so a real bench survives a restart	subscription_credential_test::an_unchanged_token_keeps_the_identity
+a Claude subscription is fingerprinted by its bearer token	subscription_credential_test::a_claude_subscription_is_fingerprinted_by_its_bearer_token
 an API-key seat is still fingerprinted by its key	subscription_credential_test::an_api_key_seat_is_still_fingerprinted_by_its_key
 a subscription with no readable token falls back to no fingerprint	subscription_credential_test::a_subscription_with_no_readable_token_falls_back_to_no_fingerprint
 

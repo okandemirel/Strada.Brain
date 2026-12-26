@@ -1,7 +1,7 @@
 //! `src/campaign/campaign-billing.test.ts`. The process ledger is the stand-in of
-//! `common/ledger.rs`. `CampaignPlanner` and `StyleAnalysis` are later units: a stand-in caller
+//! `common/ledger.rs`. `CampaignPlanner` is a later unit and `StyleAnalysis` is above this crate: a stand-in caller
 //! makes the one call each makes, billed the way each bills it. That the real callers do bill so
-//! is theirs to show.
+//! is theirs to show (`StyleAnalysis`: `sb-unity/tests/style_analysis_usage.rs`).
 
 #![allow(clippy::unwrap_used)]
 

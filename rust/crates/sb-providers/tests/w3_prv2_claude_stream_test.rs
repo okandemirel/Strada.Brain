@@ -21,12 +21,18 @@ use sb_log::runtime_paths::Env;
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
 use sb_providers::agents::multi::delegation::tier_resolution::parse_tier_spec;
 use sb_providers::agents::providers::claude::{ClaudeAuth, ClaudeProvider};
-use sb_providers::agents::providers::claude_model_catalog::CLAUDE_MODEL_CATALOG;
+use sb_providers::agents::providers::fallback_chain::{
+    ChainAttemptMeta, FallbackChainOptions, FallbackChainProvider,
+};
 use sb_providers::agents::providers::http::Http;
+use sb_providers::agents::providers::model_intelligence::hardcoded_models;
 use sb_providers::agents::providers::ollama::OllamaProvider;
 use sb_providers::agents::providers::openai::{OpenAiProvider, ProviderDeps};
+use sb_providers::agents::providers::provider_health::{
+    PartialHealthConfig, ProviderHealthRegistry,
+};
 use sb_providers::agents::providers::{gemini, kimi, mistral};
-use sb_rt::{AbortController, AbortReason, Task, set_timeout, sleep, start, use_virtual_time};
+use sb_rt::{Task, sleep, start, use_virtual_time};
 
 fn claude(http: Http, base: Option<String>) -> ClaudeProvider {
     let env: Env = base
@@ -406,71 +412,92 @@ struct Asked {
     unresponsive: Rc<Cell<u32>>,
 }
 
-/// A stand-in for `FallbackChainProvider` (a later unit) over `primary` and a backup that answers
-/// "backup": the first stream callback clears the budget timer for good; a timer that fires aborts
-/// the attempt, reports the model unresponsive and asks the backup, as a failed attempt does too.
-fn ask(primary: Rc<dyn IStreamingProvider>) -> Asked {
-    let answer: Task<Result<ProviderResponse, AppError>> = Task::pending();
-    let controller = Rc::new(AbortController::new());
+/// The member after the adapter under test, so an abort is visible as a failover.
+struct Backup {
+    capabilities: ProviderCapabilities,
+    calls: Rc<Cell<u32>>,
+}
+
+#[async_trait::async_trait(?Send)]
+impl IAIProvider for Backup {
+    fn name(&self) -> String {
+        "backup".to_owned()
+    }
+
+    fn capabilities(&self) -> ProviderCapabilities {
+        self.capabilities.clone()
+    }
+
+    async fn chat(
+        &self,
+        _: &JsString,
+        _: Vec<ConversationMessage>,
+        _: Vec<ToolDefinition>,
+        _: Option<ProviderCallOptions>,
+    ) -> Result<ProviderResponse, AppError> {
+        self.calls.set(self.calls.get() + 1);
+        Ok(ProviderResponse {
+            text: "backup".into(),
+            tool_calls: vec![],
+            stop_reason: StopReason::EndTurn,
+            usage: Some(TokenUsage {
+                input_tokens: 1.0,
+                output_tokens: 1.0,
+                total_tokens: 2.0,
+                ..TokenUsage::default()
+            }),
+            served_by: None,
+            meta: None,
+            auxiliary_usage: None,
+        })
+    }
+}
+
+/// `chainOf(primary)` and `ask(chain)`: a real chain over `primary` and the backup.
+fn ask(primary: Rc<dyn IAIProvider>) -> Asked {
     let chunks = Rc::new(RefCell::new(String::new()));
     let backup_calls = Rc::new(Cell::new(0));
     let unresponsive = Rc::new(Cell::new(0));
-    let fail_over = {
-        let (answer, backup_calls) = (answer.clone(), backup_calls.clone());
-        move || {
-            backup_calls.set(backup_calls.get() + 1);
-            answer.settle(Ok(ProviderResponse {
-                text: "backup".into(),
-                tool_calls: vec![],
-                stop_reason: StopReason::EndTurn,
-                usage: None,
-                served_by: None,
-                meta: None,
-                auxiliary_usage: None,
-            }));
-        }
+    let backup = Rc::new(Backup {
+        capabilities: primary.capabilities(),
+        calls: backup_calls.clone(),
+    });
+    let meta = |provider: String, model: &str| ChainAttemptMeta {
+        provider,
+        model: model.to_owned(),
+        newcomer: None,
     };
-    let timer = {
-        let (answer, controller) = (answer.clone(), controller.clone());
-        let (unresponsive, fail_over) = (unresponsive.clone(), fail_over.clone());
-        Rc::new(set_timeout(BUDGET_MS, move || {
-            if !answer.is_settled() {
-                unresponsive.set(unresponsive.get() + 1);
-                fail_over();
-                controller.abort(AbortReason::Aborted);
-            }
-        }))
-    };
+    let seen = unresponsive.clone();
+    let health = ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default());
+    let chain = FallbackChainProvider::new(
+        vec![primary.clone(), backup],
+        FallbackChainOptions {
+            attempt_timeout_ms: Some(BUDGET_MS),
+            attempt_meta: vec![meta(primary.name(), "m"), meta("backup".to_owned(), "m")],
+            on_model_unresponsive: Some(Rc::new(move |_: &str, _: &str| {
+                seen.set(seen.get() + 1);
+                Ok(())
+            })),
+            ..FallbackChainOptions::default()
+        },
+        &health,
+    )
+    .unwrap();
     let on_chunk: StreamCallback = {
-        let (chunks, timer) = (chunks.clone(), timer.clone());
-        Rc::new(move |c: JsString| {
-            timer.clear();
-            chunks.borrow_mut().push_str(&c.to_string_lossy());
-        })
+        let chunks = chunks.clone();
+        Rc::new(move |c: JsString| chunks.borrow_mut().push_str(&c.to_string_lossy()))
     };
-    let settle = answer.clone();
-    drop(start(async move {
-        let options = ProviderCallOptions {
-            signal: Some(controller.signal().clone()),
-            ..ProviderCallOptions::default()
-        };
-        let result = primary
+    let answer = start(async move {
+        chain
             .chat_stream(
                 &JsString::from("sys"),
                 vec![user("hi")],
                 vec![],
                 on_chunk,
-                Some(options),
+                None,
             )
-            .await;
-        if !settle.is_settled() {
-            timer.clear();
-            match result {
-                Ok(response) => settle.settle(Ok(response)),
-                Err(_) => fail_over(),
-            }
-        }
-    }));
+            .await
+    });
     Asked {
         answer,
         chunks,
@@ -518,7 +545,7 @@ fn block_start(block: &str) -> String {
     ))
 }
 
-fn live_claude(pipe: &Rc<Pipe>) -> Rc<dyn IStreamingProvider> {
+fn live_claude(pipe: &Rc<Pipe>) -> Rc<dyn IAIProvider> {
     Rc::new(claude(Rc::new(Live(pipe.clone())), None))
 }
 
@@ -739,10 +766,9 @@ fn completions_empty_tool_call_list_is_not_life() {
 
 // ─── model-catalog-contract.test.ts ──────────────────────────────────────────
 
-// The seed catalog's `claude-` ids are exactly the rows of `CLAUDE_MODEL_CATALOG`, which
-// `model-intelligence.ts` spreads into it.
-fn seed_ids() -> Vec<&'static str> {
-    CLAUDE_MODEL_CATALOG.iter().map(|row| row.id).collect()
+/// `SEED_IDS`.
+fn seed_ids() -> Vec<String> {
+    hardcoded_models().keys().cloned().collect()
 }
 
 /// `/-\d{8}$/`
@@ -753,7 +779,7 @@ fn date_suffixed(id: &str) -> bool {
 
 #[test]
 fn seed_has_no_date_suffixed_alias() {
-    let offenders: Vec<&str> = seed_ids()
+    let offenders: Vec<String> = seed_ids()
         .into_iter()
         .filter(|id| id.starts_with("claude-") && date_suffixed(id))
         .collect();
@@ -767,19 +793,20 @@ fn seed_has_an_anthropic_model() {
 
 #[test]
 fn seed_claude_rows_have_sane_window_and_price() {
-    for row in CLAUDE_MODEL_CATALOG {
-        assert!(row.context_window > 0.0, "{} contextWindow", row.id);
-        assert!(row.max_output_tokens > 0.0, "{} maxOutputTokens", row.id);
-        assert!(row.input_price_per_million >= 0.0, "{} inputPrice", row.id);
+    for (id, row) in hardcoded_models().iter() {
+        assert!(row.context_window > 0.0, "{id} contextWindow");
+        assert!(row.max_output_tokens > 0.0, "{id} maxOutputTokens");
         assert!(
-            row.output_price_per_million >= 0.0,
-            "{} outputPrice",
-            row.id
+            row.input_price_per_million.unwrap() >= 0.0,
+            "{id} inputPrice"
+        );
+        assert!(
+            row.output_price_per_million.unwrap() >= 0.0,
+            "{id} outputPrice"
         );
         assert!(
             row.max_output_tokens <= row.context_window,
-            "{} output <= context",
-            row.id
+            "{id} output <= context"
         );
     }
 }
@@ -789,7 +816,11 @@ fn preset_claude_provider_models_exist() {
     for preset in SYSTEM_PRESETS {
         let model = preset.provider_models.iter().find(|(p, _)| *p == "claude");
         if let Some((_, model)) = model {
-            assert!(seed_ids().contains(model), "{}: {model}", preset.name);
+            assert!(
+                seed_ids().contains(&model.to_string()),
+                "{}: {model}",
+                preset.name
+            );
         }
     }
 }
@@ -820,7 +851,7 @@ fn preset_claude_tiers_point_at_real_models() {
         for spec in tiers(preset) {
             let parsed = parse_tier_spec(spec).unwrap();
             if parsed.provider == "claude" {
-                assert!(seed_ids().contains(&parsed.model.as_str()), "{spec}");
+                assert!(seed_ids().contains(&parsed.model.to_string()), "{spec}");
             }
         }
     }
@@ -838,7 +869,7 @@ fn claude_default_model_is_in_the_catalog() {
             .await
             .unwrap();
         let model = str_of(server.bodies()[0].get("model").unwrap());
-        assert!(seed_ids().contains(&model.as_str()), "{model}");
+        assert!(seed_ids().contains(&model.to_string()), "{model}");
         assert!(!date_suffixed(&model), "{model} has a date suffix");
     });
 }
@@ -851,7 +882,7 @@ fn claude_offline_fallback_ids_are_real() {
         let fallbacks = provider.list_models().unwrap().await.unwrap();
         assert!(!fallbacks.is_empty());
         for id in fallbacks {
-            assert!(seed_ids().contains(&id.as_str()), "fallback {id}");
+            assert!(seed_ids().contains(&id.to_string()), "fallback {id}");
             assert!(!date_suffixed(&id), "{id} has a date suffix");
         }
     });
@@ -870,7 +901,10 @@ fn offered_claude_options_exist() {
     let offered = claude_options();
     assert!(!offered.is_empty());
     for model in offered {
-        assert!(seed_ids().contains(&model), "offered model {model}");
+        assert!(
+            seed_ids().contains(&model.to_string()),
+            "offered model {model}"
+        );
     }
 }
 

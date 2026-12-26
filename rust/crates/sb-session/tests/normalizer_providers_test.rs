@@ -7,6 +7,7 @@ mod support;
 
 use std::rc::Rc;
 
+use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::ConversationMessage;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_js::JsString;
@@ -16,6 +17,7 @@ use sb_providers::agents::providers::claude::{ClaudeAuth, ClaudeProvider};
 use sb_providers::agents::providers::gemini;
 use sb_providers::agents::providers::http::Http;
 use sb_providers::agents::providers::openai::{OpenAiProvider, ProviderDeps};
+use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use sb_replay::sink::{Reply, Sink};
 use sb_rt::Task;
 use sb_session::agents::conversation_normalizer::normalize_conversation;
@@ -59,6 +61,20 @@ fn said(messages: &[Message]) -> String {
 
 struct Net;
 
+/// No adapter here runs a program.
+struct NoSpawn;
+
+impl SpawnSync for NoSpawn {
+    fn spawn_sync(
+        &self,
+        command: &str,
+        _: &[&str],
+        _: SyncOptions,
+    ) -> Result<SyncResult, AppError> {
+        Err(AppError::new(format!("no program is run: {command}")))
+    }
+}
+
 impl Fetch for Net {
     fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
         Client::global().fetch(url, init)
@@ -79,8 +95,9 @@ fn wire<F: Future<Output = ()> + 'static>(
     }))
     .unwrap();
     let origin = sink.origin();
-    let log = sb_replay::TempDir::new().unwrap();
-    sb_log::create_logger("error", &log.join("test.log")).unwrap();
+    static LOGS: std::sync::OnceLock<sb_replay::TempDir> = std::sync::OnceLock::new();
+    let logs = LOGS.get_or_init(|| sb_replay::TempDir::new().unwrap());
+    sb_log::create_logger("error", &logs.join("test.log")).unwrap();
     std::thread::spawn(move || {
         sb_rt::run(async move {
             let session = session();
@@ -137,7 +154,7 @@ fn openai_compatible(gemini_adapter: bool) {
             let deps = ProviderDeps {
                 http,
                 env: Default::default(),
-                ..ProviderDeps::default()
+                spawn_sync: Rc::new(NoSpawn),
             };
             let provider = if gemini_adapter {
                 gemini::new("test-key", "gemini-3-flash-preview", &origin, deps).unwrap()

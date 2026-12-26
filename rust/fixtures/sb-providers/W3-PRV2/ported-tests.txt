@@ -154,12 +154,12 @@ treats an empty string as no reasoning, not as reasoning	w3_prv2_claude_stream_t
 says nothing about a delta that carries only content	w3_prv2_claude_stream_test::a_content_only_delta_has_no_reasoning
 survives a chunk with no delta at all	w3_prv2_claude_stream_test::a_chunk_with_no_delta_is_survived
 # src/agents/providers/stream-liveness.test.ts
-a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::claude_slow_tool_arguments_are_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
-thinking whose text is withheld is not aborted	w3_prv2_claude_stream_test::claude_withheld_thinking_is_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
-a stream that never sends an event is still aborted	w3_prv2_claude_stream_test::claude_silent_stream_is_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
-a stream that opens and then only pings is still aborted	w3_prv2_claude_stream_test::claude_pinging_stream_is_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
-a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::completions_slow_tool_arguments_are_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
-an opening chunk with an empty tool-call list is not proof of life	w3_prv2_claude_stream_test::completions_empty_tool_call_list_is_not_life	partial: FallbackChainProvider (later unit) is a stand-in in the test
+a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::claude_slow_tool_arguments_are_not_aborted
+thinking whose text is withheld is not aborted	w3_prv2_claude_stream_test::claude_withheld_thinking_is_not_aborted
+a stream that never sends an event is still aborted	w3_prv2_claude_stream_test::claude_silent_stream_is_aborted
+a stream that opens and then only pings is still aborted	w3_prv2_claude_stream_test::claude_pinging_stream_is_aborted
+a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::completions_slow_tool_arguments_are_not_aborted
+an opening chunk with an empty tool-call list is not proof of life	w3_prv2_claude_stream_test::completions_empty_tool_call_list_is_not_life
 # src/agents/providers/claude-seat-review.test.ts
 PROVIDER_CHAIN=anthropic strict: no other seat exists, so no cross-provider reviewer is claimed	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
 PROVIDER_CHAIN=anthropic,openai (strict=%s): the alternate reviewer is openai	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
@@ -190,7 +190,7 @@ an openai node on the same chain is verified by the Claude seat	left: drives Pro
 # src/config/model-catalog-contract.test.ts
 contains no fabricated date-suffixed Anthropic alias	w3_prv2_claude_stream_test::seed_has_no_date_suffixed_alias
 has at least one Anthropic model so the offline fallback is usable	w3_prv2_claude_stream_test::seed_has_an_anthropic_model
-gives every seed model a sane context window and price	w3_prv2_claude_stream_test::seed_claude_rows_have_sane_window_and_price	partial: Claude rows only; HARDCODED_MODELS (model-intelligence, later unit) is not ported
+gives every seed model a sane context window and price	w3_prv2_claude_stream_test::seed_claude_rows_have_sane_window_and_price
 %s: providerModels claude id exists in the seed catalog	w3_prv2_claude_stream_test::preset_claude_provider_models_exist
 %s: every delegation tier spec parses	w3_prv2_claude_stream_test::every_delegation_tier_spec_parses
 %s: claude delegation tiers point at a real model	w3_prv2_claude_stream_test::preset_claude_tiers_point_at_real_models

@@ -10,10 +10,12 @@ use sb_codeintel::intelligence::framework::framework_types::{
     FrameworkPackageConfig, InterfaceInfo,
 };
 use sb_replay::TempDir;
+use std::sync::OnceLock;
 
 /// The interfaces the extractor lists for a folder holding `source` alone.
 fn interfaces(source: &str, check: impl FnOnce(Vec<InterfaceInfo>) + 'static) {
-    let _git = install_git(NO_GIT);
+    static GIT: OnceLock<TempDir> = OnceLock::new();
+    GIT.get_or_init(|| install_git(NO_GIT));
     let dir = TempDir::new().unwrap();
     std::fs::write(dir.join("Cellar.cs"), source).unwrap();
     let config = FrameworkPackageConfig {

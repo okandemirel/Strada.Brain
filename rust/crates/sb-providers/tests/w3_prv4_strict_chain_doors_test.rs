@@ -196,6 +196,8 @@ fn a_row_stored_under_a_label_keeps_its_model_in_the_pool() {
                 .store()
                 .set("chat-1", "Anthropic Claude", Some("claude-x"), mode)
                 .unwrap();
+            let row = setup.store().get("chat-1").unwrap().unwrap();
+            assert_eq!(row.provider_name, "Anthropic Claude");
             let m = claude_manager(&setup, &["anthropic"], true);
             let pool: Vec<(String, String)> = m
                 .list_execution_candidates(Some("chat-1"))

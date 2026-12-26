@@ -355,14 +355,14 @@ is what the manager says the seat runs	w3_prv4_strict_chain_doors_test::a_model_
 keeps a request for one of a seat's pins, and leaves other seats alone	w3_prv3_registry_test::keeps_a_request_for_one_of_a_seat_s_pins_and_leaves_other_seats_alone
 
 # src/agents/providers/selection/seat-price.test.ts
-a gateway seat takes its own feed provider's row, a direct seat the maker's	w3_prv3_registry_price_test::a_gateway_seat_takes_its_own_feed_provider_s_row_a_direct_seat_the_maker_s	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-an OpenCode seat on the Go endpoint takes the opencode-go row	w3_prv3_registry_price_test::an_opencode_seat_on_the_go_endpoint_takes_the_opencode_go_row	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a provider built without a base URL does not move a Go seat back to Zen	w3_prv3_registry_price_test::a_provider_built_without_a_base_url_does_not_move_a_go_seat_back_to_zen	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-with no row for the gateway the price is unknown, not the maker's	w3_prv3_registry_price_test::with_no_row_for_the_gateway_the_price_is_unknown_not_the_maker_s	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a seat the feed spells differently still finds its rows	w3_prv3_registry_price_test::a_seat_the_feed_spells_differently_still_finds_its_rows	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a free id is free on any seat, and a declared model no feed lists keeps its hand-written price	w3_prv3_registry_price_test::a_free_id_is_free_on_any_seat_and_a_declared_model_no_feed_lists_keeps_its_hand_written_price	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-the lookup goes with the service	w3_prv3_registry_price_test::the_lookup_goes_with_the_service	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
-a flat-fee account costs nothing whatever its model lists at, under its label too	w3_prv3_registry_price_test::a_flat_fee_account_costs_nothing_whatever_its_model_lists_at_under_its_label_too	partial: the model intelligence service (a later unit) is stood in for by seat_price over the feed rows
+a gateway seat takes its own feed provider's row, a direct seat the maker's	w3_prv3_registry_price_test::a_gateway_seat_takes_its_own_feed_provider_s_row_a_direct_seat_the_maker_s
+an OpenCode seat on the Go endpoint takes the opencode-go row	w3_prv3_registry_price_test::an_opencode_seat_on_the_go_endpoint_takes_the_opencode_go_row
+a provider built without a base URL does not move a Go seat back to Zen	w3_prv3_registry_price_test::a_provider_built_without_a_base_url_does_not_move_a_go_seat_back_to_zen
+with no row for the gateway the price is unknown, not the maker's	w3_prv3_registry_price_test::with_no_row_for_the_gateway_the_price_is_unknown_not_the_maker_s
+a seat the feed spells differently still finds its rows	w3_prv3_registry_price_test::a_seat_the_feed_spells_differently_still_finds_its_rows
+a free id is free on any seat, and a declared model no feed lists keeps its hand-written price	w3_prv3_registry_price_test::a_free_id_is_free_on_any_seat_and_a_declared_model_no_feed_lists_keeps_its_hand_written_price
+the lookup goes with the service	w3_prv3_registry_price_test::the_lookup_goes_with_the_service
+a flat-fee account costs nothing whatever its model lists at, under its label too	w3_prv3_registry_price_test::a_flat_fee_account_costs_nothing_whatever_its_model_lists_at_under_its_label_too
 
 # src/tests/unit/live-verify-providers.test.ts
 without OPENCODE_API_KEY reports NOT RUN with a warning, exits 0, and never says pass	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported

@@ -2683,6 +2683,7 @@ dependencies = [
  "sb-log",
  "sb-net",
  "sb-proc",
+ "sb-prompt",
  "sb-replay",
  "sb-rt",
  "sb-security",

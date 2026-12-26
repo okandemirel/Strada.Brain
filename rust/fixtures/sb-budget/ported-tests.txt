@@ -222,7 +222,7 @@ inside forCampaign the billing carries the campaign; outside it is the base, and
 two campaigns working at once each keep their own, across awaits	campaign_billing_test::two_campaigns_working_at_once_each_keep_their_own_across_awaits
 an ownerless call naming a campaign books its row with that campaignId; one naming none books none	campaign_billing_test::an_ownerless_call_naming_a_campaign_books_its_row_with_that_campaignid_one_naming_none_books_none
 a planner call inside forCampaign books its row to that campaign	campaign_billing_test::a_planner_call_inside_forcampaign_books_its_row_to_that_campaign	partial: a stand-in makes the call; the campaign-planner unit closes it
-a style analysis inside forCampaign books its row to that campaign	campaign_billing_test::a_style_analysis_inside_forcampaign_books_its_row_to_that_campaign	partial: a stand-in makes the call; the style-analysis unit closes it
+a style analysis inside forCampaign books its row to that campaign	sb-unity/tests/style_analysis_usage.rs::a_style_analysis_inside_forcampaign_books_its_row_to_that_campaign
 
 # src/daemon/budget/budget-tracker.test.ts
 returns zero usage when no entries exist	budget_tracker_test::returns_zero_usage_when_no_entries_exist

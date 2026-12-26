@@ -82,10 +82,7 @@ fn a_store_that_wants_no_file_created_asks_before_it_opens() {
     let _held = acquire_maintenance_exclusion(&f.home, "restore").unwrap();
     sb_rt::run(async move {
         let refused = storage(&f).initialize().unwrap_err().to_string();
-        assert!(
-            refused.to_lowercase().contains("maintenance operation"),
-            "{refused}"
-        );
+        assert!(refused.contains("maintenance operation"), "{refused}");
         assert!(!Path::new(&f.file).exists());
     })
     .unwrap();

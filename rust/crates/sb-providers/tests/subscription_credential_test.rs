@@ -1,11 +1,10 @@
-//! `src/agents/providers/subscription-credential.test.ts`. The identity the original derives
-//! from the secret (`ProviderHealthRegistry.seatIdentity`) is a later unit's: the secrets
-//! themselves are compared.
+//! `src/agents/providers/subscription-credential.test.ts`.
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
 
 use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenAiAuthMode};
+use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
 use sb_providers::agents::providers::subscription_credential::*;
 use sb_replay::TempDir;
 
@@ -33,24 +32,33 @@ fn secret(
         .map(|s| s.to_string_lossy())
 }
 
+const URL: &str = "https://chatgpt.com/backend-api/codex";
+
+fn identity_for(secret: Option<String>) -> String {
+    ProviderHealthRegistry::seat_identity(Some(URL), Some("gpt-5.4"), secret.as_deref())
+}
+
 #[test]
 fn a_chatgpt_re_login_is_a_new_seat_identity() {
     let dir = TempDir::new().unwrap();
     let credential = codex(&dir, "token-before");
-    let before = secret("openai", &credential, None);
+    let before = identity_for(secret("openai", &credential, None));
     codex(&dir, "token-after");
-    let after = secret("openai", &credential, None);
-    assert!(before.is_some());
+    let after = identity_for(secret("openai", &credential, None));
+    assert!(!before.ends_with("|nokey"), "{before}");
     assert_ne!(after, before);
+    // The file only ever holds a fingerprint, never token material.
+    assert!(!after.contains("token-after"));
 }
 
 #[test]
 fn an_unchanged_token_keeps_the_identity() {
     let dir = TempDir::new().unwrap();
     let credential = codex(&dir, "same-token");
-    let first = secret("openai", &credential, None);
-    assert!(first.is_some());
-    assert_eq!(secret("openai", &credential, None), first);
+    assert_eq!(
+        identity_for(secret("openai", &credential, None)),
+        identity_for(secret("openai", &credential, None))
+    );
 }
 
 #[test]
@@ -64,7 +72,7 @@ fn a_claude_subscription_is_fingerprinted_by_its_bearer_token() {
         secret("claude", &fields, None)
     };
     assert!(claude("tok-a").is_some());
-    assert_ne!(claude("tok-a"), claude("tok-b"));
+    assert_ne!(identity_for(claude("tok-a")), identity_for(claude("tok-b")));
 }
 
 #[test]

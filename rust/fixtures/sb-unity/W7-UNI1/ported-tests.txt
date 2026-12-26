@@ -14,8 +14,6 @@ holds a namespace with a wildcard to the namespaces Core declares	tests only the
 accepts the namespace Core's module generator gives game code, and no other	tests only the original test file's own reader of prompt blocks (test code); no product code
 holds a module tree's folders to Core's module layout and its notes to Core's types	tests only the original test file's own reader of prompt blocks (test code); no product code
 holds each piece of a work division to what Core lets a module register	tests only the original test file's own work-division reader over sb-values' text; no product code of this unit
-# Narrower than the original: the preamble and framework-block texts (sb-prompt, not this unit) and the
-# "at least 4 texts" assertion are left out, and without STRADA_CORE_PATH it runs against a stand-in Core.
 holds what a text says about [Inject] to the registrations whose body runs it	strada_core_api_fidelity::holds_inject_claims_to_the_registrations_whose_body_runs_it
 reads when a job system plays back its command buffer from the order of its update	tests only the original test file's own reader (test code); no product code
 is the one copy, in the deps context's item 7	sb-prompt/tests/ported.rs::knowledge::build_deps_context::the_work_division_is_the_one_copy_in_the_deps_contexts_item_7
