@@ -3,6 +3,7 @@
 use sb_security::channels::web::web_identity_store::WebIdentityStore;
 
 use super::super::transport::http::Server;
+use super::super::web_attachment_store::WebAttachmentStore;
 use super::WebChannel;
 
 /// A second listener that serves a channel without moving its configured or bound port.
@@ -27,6 +28,33 @@ impl WebChannel {
     /// `clients.has(chatId)`.
     pub fn test_has_client(&self, chat_id: &str) -> bool {
         self.0.clients.borrow().contains_key(chat_id)
+    }
+
+    /// `attachmentStore`.
+    pub fn test_attachment_store(&self) -> &WebAttachmentStore {
+        &self.0.attachment_store
+    }
+
+    /// `clients.set(id, client)` with the entry of the live chat `chat_id`.
+    pub fn test_rename_client(&self, chat_id: &str, id: &str) {
+        let client = self.0.clients.borrow_mut().remove(chat_id);
+        if let Some(client) = client {
+            self.0.clients.borrow_mut().insert(id.to_owned(), client);
+        }
+    }
+
+    /// `recentlyDisconnected.set(chatId, …)`.
+    pub fn test_add_recently_disconnected(&self, chat_id: &str) {
+        self.0.recently_disconnected.borrow_mut().insert(
+            chat_id.to_owned(),
+            super::RecentlyDisconnected {
+                disconnected_at: sb_rt::date_now(),
+                reconnect_token: String::new(),
+                profile_id: String::new(),
+                msg_count: 0.0,
+                window_start: 0.0,
+            },
+        );
     }
 
     /// `wsHeartbeatTick()`.

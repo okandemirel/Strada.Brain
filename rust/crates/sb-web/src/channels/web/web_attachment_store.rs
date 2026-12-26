@@ -209,6 +209,8 @@ struct Inner {
     /// Runs between a copy being staged and the row that claims it being inserted.
     #[cfg(any(test, feature = "test-hooks"))]
     before_insert: RefCell<Option<Box<dyn Fn()>>>,
+    #[cfg(any(test, feature = "test-hooks"))]
+    after_open: RefCell<Option<Box<dyn Fn(&str)>>>,
 }
 
 /// `WebAttachmentStore`. Clones are the same store.
@@ -352,6 +354,8 @@ impl WebAttachmentStore {
             sweeps: Cell::new(0),
             #[cfg(any(test, feature = "test-hooks"))]
             before_insert: RefCell::default(),
+            #[cfg(any(test, feature = "test-hooks"))]
+            after_open: RefCell::default(),
         }));
         // Expiry before the orphan sweep, and both at startup.
         store.purge_expired(date_now())?;
@@ -390,6 +394,12 @@ impl WebAttachmentStore {
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn idle_sweeps(&self) -> u32 {
         self.0.sweeps.get()
+    }
+
+    /// The original's test wraps `openStoredFile` and `verifyStoredFile`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn set_after_open(&self, hook: Option<Box<dyn Fn(&str)>>) {
+        *self.0.after_open.borrow_mut() = hook;
     }
 
     /// The original's test wraps the private insert statement.
@@ -772,6 +782,11 @@ impl WebAttachmentStore {
             || hash_descriptor(&file).ok()? != checksum
         {
             return None;
+        }
+        // The original's test replaces the file once the store has vouched for it.
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(hook) = self.0.after_open.borrow().as_ref() {
+            hook(path);
         }
         Some(OpenStoredFile { file, size_bytes })
     }
