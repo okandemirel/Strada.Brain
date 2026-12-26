@@ -1,0 +1,265 @@
+# W10-VLT1. Every case of the 36 files, in the original's order: case<TAB>Rust test, or left with the reason.
+# Paths are under rust/crates/. Run on Linux only; the watcher cases are listed per platform at the end.
+
+# tests/vault/acceptance.test.ts
+buildProjectContext (flag on) returns vault-backed results	left: the object form of buildProjectContext has no production caller and is not ported [W6-04]; its assertion on the live build_vault_project_context: sb-prompt/tests/w10_vault_context_test.rs::the_vault_context_holds_vault_backed_results
+buildProjectContext (flag off) uses legacy	left: the object form of buildProjectContext has no production caller and is not ported [W6-04]; the flag and the legacy fallback exist only there
+a file added after startWatch is picked up	left: the object form of buildProjectContext has no production caller and is not ported [W6-04]; its assertion on the live build_vault_project_context: sb-prompt/tests/w10_vault_context_test.rs::a_file_added_after_start_watch_is_picked_up
+
+# tests/vault/canvas-generator.test.ts
+emits JSON Canvas 1.0 with a node per top-level symbol and an edge per call	sb-retrieval/tests/w10_vault_pure_test.rs::emits_json_canvas_with_a_node_per_symbol_and_an_edge_per_call
+skips edges whose endpoints are missing (unresolved externs)	sb-retrieval/tests/w10_vault_pure_test.rs::skips_edges_whose_endpoints_are_missing
+
+# tests/vault/chunker.cap.test.ts
+caps a pathological large file to MAX_CHUNKS_PER_FILE (default 200)	sb-retrieval/tests/w10_vault_pure_test.rs::caps_a_pathological_large_file_to_the_default
+respects VAULT_MAX_CHUNKS_PER_FILE override	sb-retrieval/tests/w10_vault_pure_test.rs::respects_the_chunk_cap_override
+does not affect small files	sb-retrieval/tests/w10_vault_pure_test.rs::does_not_cap_small_files
+
+# tests/vault/chunker.test.ts
+splits markdown by H2 headings	sb-retrieval/tests/w10_vault_pure_test.rs::splits_markdown_by_h2_headings
+falls back to fixed windows for code	sb-retrieval/tests/w10_vault_pure_test.rs::falls_back_to_fixed_windows_for_code
+produces deterministic IDs	sb-retrieval/tests/w10_vault_pure_test.rs::produces_deterministic_ids
+hard-splits a single line longer than MAX_CHARS	sb-retrieval/tests/w10_vault_pure_test.rs::hard_splits_a_single_line_longer_than_max_chars
+handles CRLF line endings consistently across markdown and code paths	sb-retrieval/tests/w10_vault_pure_test.rs::handles_crlf_line_endings_consistently
+
+# tests/vault/config.test.ts
+exposes vault.enabled defaulting to false	sb-config/tests/w10_vault_config_test.rs::exposes_vault_enabled_defaulting_to_false
+parses vault.enabled=true from env	sb-config/tests/w10_vault_config_test.rs::parses_vault_enabled_true_from_the_environment
+defaults writeHookBudgetMs to 200 and debounceMs to 800	sb-config/tests/w10_vault_config_test.rs::defaults_the_write_hook_budget_and_the_debounce
+enables SelfVault by default and supports explicit opt-out	sb-config/tests/w10_vault_config_test.rs::enables_the_self_vault_by_default_and_lets_it_be_turned_off
+
+# tests/vault/discovery.test.ts
+detects Unity project by sentinels	sb-retrieval/tests/w10_vault_pure_test.rs::detects_a_unity_project_by_its_sentinels
+returns null for non-Unity dirs	sb-retrieval/tests/w10_vault_pure_test.rs::finds_no_unity_roots_in_other_folders
+lists .cs files under Assets/	sb-retrieval/tests/w10_vault_pure_test.rs::lists_cs_files_under_assets
+ignores Library/Temp/obj/bin	sb-retrieval/tests/w10_vault_pure_test.rs::ignores_library_temp_obj_and_bin
+does not list oversized files	sb-retrieval/tests/w10_vault_pure_test.rs::does_not_list_oversized_files
+
+# tests/vault/embedding-adapter.batch.test.ts
+splits a large input into multiple provider.embed() calls	sb-retrieval/tests/w10_vault_adapter_test.rs::splits_a_large_input_into_several_embed_calls
+honours VAULT_EMBED_BATCH_SIZE when no explicit batchSize is given	sb-retrieval/tests/w10_vault_adapter_test.rs::honours_the_batch_size_variable
+throws EmbeddingBatchMismatchError when provider returns fewer vectors than inputs	sb-retrieval/tests/w10_vault_adapter_test.rs::throws_a_mismatch_error_for_fewer_vectors_than_inputs
+does not commit earlier batches when a later sub-batch mismatches	sb-retrieval/tests/w10_vault_adapter_test.rs::does_not_commit_earlier_batches_when_a_later_one_mismatches
+returns an empty map for an empty input without calling the provider	sb-retrieval/tests/w10_vault_adapter_test.rs::returns_an_empty_map_for_an_empty_input_without_calling_the_provider
+
+# tests/vault/embedding-adapter.test.ts
+upsertBatch embeds and returns hnsw ids	sb-retrieval/tests/w10_vault_adapter_test.rs::upsert_batch_embeds_and_returns_hnsw_ids
+remove deletes from vector store	sb-retrieval/tests/w10_vault_adapter_test.rs::remove_deletes_from_the_vector_store
+search returns hits with chunkId payload preserved	sb-retrieval/tests/w10_vault_adapter_test.rs::search_returns_hits_with_the_chunk_id_payload
+
+# tests/vault/file-read-vault-first.test.ts
+serves a repeat range read from the vault (content marked as vault-cached, hit counter incremented)	sb-tools/tests/w10_vault_file_read_test.rs::serves_a_repeat_range_read_from_the_vault
+full-file reads are served from the vault when indexed and fresh	sb-tools/tests/w10_vault_file_read_test.rs::full_file_reads_are_served_from_the_vault_when_indexed_and_fresh
+detects stale vault entries when mtime/size drift and falls back to disk	sb-tools/tests/w10_vault_file_read_test.rs::detects_stale_vault_entries_when_mtime_size_drift_and_falls_back_to_disk
+reads outside any registered vault go straight to disk (miss counter bumps; no hit, no stale)	sb-tools/tests/w10_vault_file_read_test.rs::reads_outside_any_registered_vault_go_straight_to_disk
+range reads beyond file length are served from vault readFile (no silent truncation)	sb-tools/tests/w10_vault_file_read_test.rs::range_reads_beyond_file_length_are_served_from_vault_read_file
+reads without a vaultRegistry on ctx never touch counters	sb-tools/tests/w10_vault_file_read_test.rs::reads_without_a_vault_registry_never_touch_counters
+
+# tests/vault/framework-types-compat.test.ts
+accepts arbitrary string	sb-codeintel/tests/w10_vault_extractors_test.rs::a_package_id_is_any_string
+legacy union assignable to general type	left: types only; the port has no LegacyFrameworkPackageId type to assign from
+
+# tests/vault/hash.test.ts
+xxhash64Hex is deterministic and 16 hex chars	sb-retrieval/tests/vault_hash_test.rs::xxhash64_hex_is_deterministic_for_the_same_input + xxhash64_hex_returns_exactly_16_lowercase_hex_characters (earlier unit)
+xxhash64Hex differs for different inputs	sb-retrieval/tests/vault_hash_test.rs::xxhash64_hex_differs_for_different_inputs (earlier unit)
+chunkIdFor is deterministic and path-sensitive	sb-retrieval/tests/vault_hash_test.rs::chunk_id_for_is_stable_across_calls + chunk_id_for_differs_when_path_offset_or_body_differs (earlier unit)
+
+# tests/vault/obsidian-vault.hardening.test.ts
+5 concurrent sync() calls yield no orphan HNSW IDs and deterministic edge counts	sb-retrieval/tests/w10_vault_obsidian_test.rs::concurrent_syncs_leave_no_orphan_vectors
+[[note]] resolves to Note.md (different case) and backlinks return same set from both casings	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_wikilink_of_another_case_resolves_to_the_stored_case
+redactPathsInMessage rewrites the vault root to <vault>	sb-retrieval/tests/w10_vault_obsidian_test.rs::redact_rewrites_the_vault_root
+the vault redactError helper scrubs the absolute path from a write error	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_write_error_is_scrubbed_of_the_absolute_path
+runReindexTxn rollback on bad chunk leaves chunks/files tables untouched	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_reindex_that_breaks_a_constraint_leaves_the_tables_untouched
+index file A with [[B]], add B in the same sync — edge A→B exists after sync	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_link_to_a_note_added_later_resolves_in_that_sync
+writeFile failure (tmp path is a directory) preserves the previous .canvas and returns { ok: false }	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_failed_canvas_write_keeps_the_previous_file
+self-heals on a later no-change sync once the tmp path is unblocked (canvasDirty latch)	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_later_sync_without_changes_writes_the_stale_canvas
+moves [[B]] from B.md to sub/B.md after the target is relocated	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_link_follows_its_target_to_another_folder
+sync() prune: a deleted caller is no longer reported by findCallers	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_deleted_caller_is_no_longer_reported
+the retry leaves exactly the new vectors; nothing from before the failure survives	sb-retrieval/tests/w10_vault_obsidian_test.rs::a_failed_embed_leaves_none_of_the_old_vectors
+drops the deleted note and its vectors immediately, and a later sync finds nothing to prune	left: ObsidianVault.deleteNote is a writer with no production caller and is not ported [W4-11]
+redactPathsInMessage replaces vault root + home dir with placeholders	sb-retrieval/tests/w10_vault_obsidian_test.rs::redact_replaces_the_root_and_the_home_folder
+sync() canvas.error after a real failure has no absolute paths	sb-retrieval/tests/w10_vault_obsidian_test.rs::the_canvas_error_of_a_sync_has_no_absolute_path
+whitespace-only text throws VaultQueryError with code=empty_query	sb-retrieval/tests/w10_vault_obsidian_test.rs::blank_text_throws_a_vault_query_error_with_code_empty_query
+
+# tests/vault/obsidian-vault.test.ts
+indexes nested note paths relative to the vault root	sb-retrieval/tests/w10_vault_obsidian_test.rs::indexes_nested_note_paths_relative_to_the_root
+does not index Obsidian metadata or secret-like JSON files	sb-retrieval/tests/w10_vault_obsidian_test.rs::does_not_index_metadata_or_secret_like_json
+enforces the shared vault path policy for reads and writes	sb-retrieval/tests/w10_vault_obsidian_test.rs::enforces_the_path_policy_for_reads_and_writes
+rejects symlink reads and fallback writes	sb-retrieval/tests/w10_vault_obsidian_test.rs::rejects_link_reads_and_fallback_writes
+
+# tests/vault/path-policy.binary.test.ts
+flags files containing a NUL byte as binary	sb-retrieval/tests/w10_vault_policy_test.rs::flags_a_nul_byte_as_binary
+flags arbitrary non-UTF-8 byte noise as binary	sb-retrieval/tests/w10_vault_policy_test.rs::flags_non_utf8_noise_as_binary
+does not flag normal ASCII text	sb-retrieval/tests/w10_vault_policy_test.rs::does_not_flag_ascii_text
+does not flag UTF-8 Turkish markdown as binary	sb-retrieval/tests/w10_vault_policy_test.rs::does_not_flag_turkish_markdown
+does not flag UTF-8 Japanese markdown as binary	sb-retrieval/tests/w10_vault_policy_test.rs::does_not_flag_japanese_markdown
+does not flag UTF-8 Chinese markdown as binary	sb-retrieval/tests/w10_vault_policy_test.rs::does_not_flag_chinese_markdown
+does not flag a small text sample with a few high bytes as binary	sb-retrieval/tests/w10_vault_policy_test.rs::does_not_flag_a_few_high_bytes
+getIndexableFileInfo returns binary-content for a binary file	sb-retrieval/tests/w10_vault_policy_test.rs::indexable_info_says_binary_content_for_a_binary_file
+hasSymlinkAncestor detects a symlinked intermediate directory	sb-retrieval/tests/w10_vault_policy_test.rs::detects_a_symlinked_intermediate_directory
+hasSymlinkAncestor returns false for a normal nested path	sb-retrieval/tests/w10_vault_policy_test.rs::a_normal_nested_path_has_no_symlink_ancestor
+getIndexableFileInfo refuses files under a symlinked directory	sb-retrieval/tests/w10_vault_policy_test.rs::indexable_info_refuses_files_under_a_symlinked_directory
+
+# tests/vault/phase2.acceptance.test.ts
+find callers of Player.Move returns Controller.Update	sb-retrieval/tests/w10_vault_unity_test.rs::find_callers_of_player_move_returns_controller_update
+graph.canvas is valid JSON Canvas 1.0 with Player + Controller nodes	sb-retrieval/tests/w10_vault_unity_test.rs::graph_canvas_is_json_canvas_with_player_and_controller
+buildCanvas on 1000 synthetic nodes runs under 1000 ms	sb-retrieval/tests/w10_vault_unity_test.rs::build_canvas_on_a_thousand_nodes_takes_under_a_second
+
+# tests/vault/ppr.test.ts
+single-seed converges, seed dominates	sb-retrieval/tests/w10_vault_pure_test.rs::single_seed_converges_and_the_seed_dominates
+returns empty map if no seed matches any symbol	sb-retrieval/tests/w10_vault_pure_test.rs::returns_nothing_if_no_seed_matches_a_symbol
+handles disconnected subgraphs without blowing up	sb-retrieval/tests/w10_vault_pure_test.rs::handles_disconnected_subgraphs
+scores sum to 1 even when graph contains dangling nodes (phase2-review I5 regression)	sb-retrieval/tests/w10_vault_pure_test.rs::scores_sum_to_one_with_dangling_nodes
+
+# tests/vault/query-pipeline.test.ts
+combines two ranked lists with RRF	sb-retrieval/tests/w10_vault_pure_test.rs::combines_two_ranked_lists_with_rrf
+handles empty inputs	sb-retrieval/tests/w10_vault_pure_test.rs::rrf_of_empty_inputs_is_empty
+greedily picks chunks up to budget	sb-retrieval/tests/w10_vault_pure_test.rs::greedily_picks_chunks_up_to_the_budget
+
+# tests/vault/self-vault.test.ts
+indexes src/**/*.ts but not dist/	sb-retrieval/tests/w10_vault_unity_test.rs::self_vault_indexes_src_but_not_dist
+kind is "self"	sb-retrieval/tests/w10_vault_unity_test.rs::self_vault_kind_is_self
+preserves include-root prefixes for watched files	sb-retrieval/tests/w10_vault_unity_test.rs::self_vault_keeps_include_root_prefixes_for_watched_files
+reindexes watched file roots like AGENTS.md	sb-retrieval/tests/w10_vault_unity_test.rs::self_vault_reindexes_watched_file_roots
+removes files deleted while the vault was offline	sb-retrieval/tests/w10_vault_unity_test.rs::self_vault_removes_files_deleted_while_offline
+is idempotent while a watcher is live: a second init() does not re-walk the tree	sb-retrieval/tests/w10_vault_unity_test.rs::self_vault_second_init_with_a_live_watcher_does_not_walk
+still reconciles on a second init() when no watcher owns freshness	sb-retrieval/tests/w10_vault_unity_test.rs::self_vault_second_init_without_a_watcher_reconciles
+
+# tests/vault/sqlite-vault-store.symbols.test.ts
+creates vault_symbols, vault_edges, vault_wikilinks tables	sb-retrieval/tests/vault_store_test.rs::migrate_creates_the_expected_tables (earlier unit)
+records indexer_version in vault_meta	sb-retrieval/tests/vault_store_test.rs::migrate_seeds_vault_meta_with_indexer_version (earlier unit)
+upserts & lists symbols, cascades on file delete	sb-retrieval/tests/vault_store_test.rs::symbol_and_list_symbols_for_path_round_trip_all_fields + delete_file_removes_symbols_belonging_to_the_file (earlier unit)
+upserts & lists edges; findCallers returns incoming edges	sb-retrieval/tests/vault_store_test.rs::edge_write_and_find_callers_of_returns_the_edge (earlier unit)
+listSymbolsForPath returns inserted rows; findSymbolsByName matches by short name	sb-retrieval/tests/vault_store_test.rs::find_symbols_by_name_finds_the_symbol_by_exact_name + find_symbols_by_name_returns_nothing_when_no_symbol_matches (earlier unit)
+wikilinks upsert + resolve flag toggle	left: markWikilinkResolved has no production caller and is not ported [W4-11]
+updateWikilinkTarget changes target, marks resolved, and preserves the original token	sb-retrieval/tests/vault_store_test.rs::update_wikilink_target_re_keys_the_row_and_stores_the_original_token (earlier unit)
+updateWikilinkTarget re-resolves to a new path while keeping the original token	sb-retrieval/tests/w10_vault_store_test.rs::update_wikilink_target_re_resolves_and_keeps_the_original_token
+
+# tests/vault/sqlite-vault-store.test.ts
+upsertFile + getFile round-trips	sb-retrieval/tests/vault_store_test.rs::upsert_file_and_get_file_round_trip_all_fields (earlier unit)
+deleteFile cascades to chunks	sb-retrieval/tests/vault_store_test.rs::delete_file_removes_the_chunk + delete_file_removes_the_file_row (earlier unit)
+listFiles filters by lang	sb-retrieval/tests/vault_store_test.rs::list_files_filters_by_lang_correctly (earlier unit)
+searchFts returns BM25 hits	sb-retrieval/tests/w10_vault_store_test.rs::search_fts_returns_every_chunk_with_the_word
+chunkCount reports current total	sb-retrieval/tests/vault_store_test.rs::chunk_count_reflects_the_number_of_stored_chunks (earlier unit)
+migrate is idempotent (safe to call twice)	sb-retrieval/tests/vault_store_test.rs::migrate_is_idempotent_on_the_same_instance (earlier unit)
+
+# tests/vault/strada-knowledge-vault-path.test.ts
+uses vault.query when enabled	left: the object form of buildProjectContext has no production caller and is not ported [W6-04]; its assertion on the live build_vault_project_context: sb-prompt/tests/w10_vault_context_test.rs::the_vault_context_asks_the_vault
+falls back when disabled	left: the object form of buildProjectContext has no production caller and is not ported [W6-04]; the flag and the legacy fallback exist only there
+legacy string overload still works (back-compat)	sb-prompt/tests/w10_vault_context_test.rs::the_string_form_names_the_project_path
+
+# tests/vault/symbol-extractor.csharp.test.ts
+extracts namespace, class, method symbols for Player.cs	sb-codeintel/tests/w10_vault_extractors_test.rs::extracts_namespace_class_and_method_symbols_of_player
+extracts the Controller → Player.Move call edge	sb-codeintel/tests/w10_vault_extractors_test.rs::extracts_the_controller_to_player_move_call
+extracts inheritance edge Controller → MonoBehaviour	sb-codeintel/tests/w10_vault_extractors_test.rs::extracts_the_inheritance_of_controller
+
+# tests/vault/symbol-extractor.loader.test.ts
+loads the typescript grammar and parses a trivial source	sb-codeintel/tests/w10_vault_extractors_test.rs::loads_the_typescript_grammar
+loads the csharp grammar and parses a trivial source	sb-codeintel/tests/w10_vault_extractors_test.rs::loads_the_csharp_grammar
+returns a FRESH parser per call (concurrency safety)	sb-codeintel/tests/w10_vault_extractors_test.rs::each_parse_has_a_parser_of_its_own
+
+# tests/vault/symbol-extractor.markdown.test.ts
+creates a note symbol + extracts wikilinks	sb-codeintel/tests/w10_vault_extractors_test.rs::creates_a_note_symbol_and_extracts_wikilinks
+ignores code-fenced wikilinks	sb-codeintel/tests/w10_vault_extractors_test.rs::ignores_code_fenced_wikilinks
+extracts YAML frontmatter	sb-codeintel/tests/w10_vault_extractors_test.rs::extracts_yaml_frontmatter
+extracts inline tags	sb-codeintel/tests/w10_vault_extractors_test.rs::extracts_inline_tags
+ignores tags inside code fences	sb-codeintel/tests/w10_vault_extractors_test.rs::ignores_tags_inside_code_fences
+returns the right extractor per language	sb-codeintel/tests/w10_vault_extractors_test.rs::get_extractor_for_gives_one_per_language
+
+# tests/vault/symbol-extractor.typescript.test.ts
+extracts classes, methods, functions from a.ts	sb-codeintel/tests/w10_vault_extractors_test.rs::extracts_classes_methods_and_functions_of_a
+extracts import + call edges from b.ts	sb-codeintel/tests/w10_vault_extractors_test.rs::extracts_import_and_call_edges_of_b
+
+# tests/vault/unity-project-vault.integration.test.ts
+init indexes fixture files	sb-retrieval/tests/w10_vault_unity_test.rs::init_indexes_the_fixture_files
+query finds chunks by keyword via FTS	sb-retrieval/tests/w10_vault_unity_test.rs::query_finds_chunks_by_keyword_through_fts
+query respects langFilter	sb-retrieval/tests/w10_vault_unity_test.rs::query_respects_the_language_filter
+query sets truncated=true when budget drops results	sb-retrieval/tests/w10_vault_unity_test.rs::query_says_truncated_when_the_budget_drops_results
+sync with no changes reports 0 changed	sb-retrieval/tests/w10_vault_unity_test.rs::sync_with_no_changes_reports_none
+init reconciles files deleted while the vault was offline	sb-retrieval/tests/w10_vault_unity_test.rs::init_reconciles_files_deleted_while_offline
+init skips the full re-index while a watcher maintains freshness	sb-retrieval/tests/w10_vault_unity_test.rs::init_skips_the_full_index_while_a_watcher_is_live
+reindexes files added after startWatch	sb-retrieval/tests/w10_vault_unity_test.rs::reindexes_files_added_after_start_watch
+does not index unsupported or secret-like files reported by watcher hooks	sb-retrieval/tests/w10_vault_unity_test.rs::does_not_index_unsupported_or_secret_like_files
+rejects reads through symlinks that escape the vault root	sb-retrieval/tests/w10_vault_unity_test.rs::rejects_reads_through_links_that_leave_the_root
+rejects writes through existing symlinks	sb-retrieval/tests/w10_vault_unity_test.rs::rejects_writes_through_existing_links
+rejects absolute read and write paths instead of treating them as relative	sb-retrieval/tests/w10_vault_unity_test.rs::rejects_absolute_read_and_write_paths
+
+# tests/vault/unity-project-vault.phase2.test.ts
+populates vault_symbols for Player.cs after init	sb-retrieval/tests/w10_vault_unity_test.rs::populates_symbols_for_player_after_init
+findCallers resolves Controller → Player.Move by name tail	sb-retrieval/tests/w10_vault_unity_test.rs::find_callers_resolves_controller_to_player_move
+writes graph.canvas containing at least one node per file	sb-retrieval/tests/w10_vault_unity_test.rs::writes_a_graph_canvas_with_a_node_per_file
+
+# tests/vault/unity-project-vault.ppr.test.ts
+focusFiles boosts chunks from Controller.cs when seeded on Controller	sb-retrieval/tests/w10_vault_unity_test.rs::focus_files_boost_chunks_of_the_seeded_file
+no focusFiles means Phase 1 path still works	sb-retrieval/tests/w10_vault_unity_test.rs::a_query_without_focus_files_still_finds
+
+# tests/vault/vault-hit-miss-telemetry.test.ts
+resetVaultFileReadStats zeros every field	left: resetVaultFileReadStats has no production caller and is not ported [W6-09a]
+counts hits once per successful vault-first read	sb-tools/tests/w10_vault_file_read_test.rs::counts_hits_once_per_successful_vault_first_read
+counts a hit when vaultFileRead answers directly, as the interceptor calls it	sb-tools/tests/w10_vault_file_read_test.rs::counts_a_hit_when_vault_file_read_answers_directly
+counts misses once per disk-fallback range read when a registry is attached	sb-tools/tests/w10_vault_file_read_test.rs::counts_misses_once_per_disk_fallback_range_read_when_a_registry_is_attached
+counts stale reads once per mtime/size drift detection	sb-tools/tests/w10_vault_file_read_test.rs::counts_stale_reads_once_per_mtime_size_drift_detection
+leaks nothing between runs after reset — counters start fresh each cycle	sb-tools/tests/w10_vault_file_read_test.rs::leaks_nothing_between_runs
+
+# tests/vault/vault-registry.test.ts
+registers and lists vaults	sb-retrieval/tests/vault_registry_test.rs::register_get_list_unregister_round_trips_and_listeners (earlier unit)
+query fans out and sorts by RRF	left: VaultRegistry.query has no production caller (vault_search asks each vault itself) and is not ported [W4-11]
+disposeAll closes everything	sb-retrieval/tests/vault_registry_test.rs::dispose_all_disposes_every_vault_even_when_one_fails (earlier unit)
+validates runtime-created vault roots against explicit allowed roots	sb-retrieval/tests/w10_vault_registry_test.rs::validates_runtime_created_vault_roots_against_the_allowed_roots
+
+# tests/vault/vault-search-tool.scoping.test.ts
+(a) no vaultId + project vault exists → queries ONLY the project vault	sb-tools/tests/w6t2_vault_tools_outer_test.rs::a_no_vault_id_and_a_project_vault_queries_only_the_project_vault (earlier unit)
+(b) explicit vaultId 'self' → queries ONLY the self vault (crosses roots)	sb-tools/tests/w6t2_vault_tools_outer_test.rs::b_explicit_vault_id_self_queries_only_the_self_vault (earlier unit)
+(c) no vaultId + projectPath has no indexed vault → falls back to all vaults and emits a hint	sb-tools/tests/w6t2_vault_tools_outer_test.rs::c_a_project_without_an_indexed_vault_falls_back_to_all_vaults_and_emits_a_hint (earlier unit)
+(d) no projectPath on context → falls back to all vaults (legacy behavior)	sb-tools/tests/w6t2_vault_tools_outer_test.rs::d_no_project_path_on_context_falls_back_to_all_vaults (earlier unit)
+
+# tests/vault/vault-search-tool.test.ts
+rejects empty query	sb-tools/tests/w6t2_vault_tools_outer_test.rs::rejects_empty_query (earlier unit)
+rejects query shorter than minimum length	sb-tools/tests/w6t2_vault_tools_outer_test.rs::rejects_query_shorter_than_minimum_length (earlier unit)
+accepts valid query of exactly minimum length	sb-tools/tests/w6t2_vault_tools_outer_test.rs::accepts_valid_query_of_exactly_minimum_length (earlier unit)
+coerces unknown mode values to hybrid	sb-tools/tests/w6t2_vault_tools_outer_test.rs::coerces_unknown_mode_values_to_hybrid (earlier unit)
+passes documented search filters through to the vault query	sb-tools/tests/w6t2_vault_tools_outer_test.rs::passes_documented_search_filters_through_to_the_vault_query (earlier unit)
+returns top-K hits with file:start-end citation format and itemsAffected metadata	sb-tools/tests/w6t2_vault_tools_outer_test.rs::returns_top_k_hits_with_the_citation_format_and_items_affected_metadata (earlier unit)
+fts mode drops hits with no FTS score	sb-tools/tests/w6t2_vault_tools_outer_test.rs::fts_mode_drops_hits_with_no_fts_score (earlier unit)
+semantic mode drops hits with no HNSW score	sb-tools/tests/w6t2_vault_tools_outer_test.rs::semantic_mode_drops_hits_with_no_hnsw_score (earlier unit)
+hybrid mode fuses everything via RRF	sb-tools/tests/w6t2_vault_tools_outer_test.rs::hybrid_mode_fuses_everything_via_rrf (earlier unit)
+returns a graceful (non-throwing) result when no vault registry on ctx and no fallback	sb-tools/tests/w6t2_vault_tools_outer_test.rs::returns_a_graceful_result_when_there_is_no_vault_registry_on_the_context (earlier unit)
+reports no vaults registered when registry is empty	sb-tools/tests/w6t2_vault_tools_outer_test.rs::reports_no_vaults_registered_when_registry_is_empty (earlier unit)
+reports vault not found when vaultId targets a missing vault	sb-tools/tests/w6t2_vault_tools_outer_test.rs::reports_vault_not_found_when_vault_id_targets_a_missing_vault (earlier unit)
+queries only the targeted vault when vaultId is provided	sb-tools/tests/w6t2_vault_tools_outer_test.rs::queries_only_the_targeted_vault_when_vault_id_is_provided (earlier unit)
+queries all registered vaults when vaultId is omitted	sb-tools/tests/w6t2_vault_tools_outer_test.rs::queries_all_registered_vaults_when_vault_id_is_omitted (earlier unit)
+
+# tests/vault/vault-tools.test.ts
+VaultInitTool reports initialization	sb-tools/tests/w6t2_vault_tools_outer_test.rs::vault_init_tool_reports_initialization (earlier unit)
+VaultInitTool registers and initializes a vault from rootPath	sb-tools/tests/w6t2_vault_tools_outer_test.rs::vault_init_tool_registers_and_initializes_a_vault_from_root_path (earlier unit)
+VaultSyncTool shows changed-count	sb-tools/tests/w6t2_vault_tools_outer_test.rs::vault_sync_tool_shows_changed_count (earlier unit)
+VaultStatusTool shows stats	sb-tools/tests/w6t2_vault_tools_outer_test.rs::vault_status_tool_shows_stats (earlier unit)
+
+# tests/vault/watcher.integration.test.ts
+sees a file written the instant start() resolves	sb-retrieval/tests/w10_vault_watcher_test.rs::sees_a_file_written_the_instant_start_resolves
+debounces multiple writes into one batch	sb-retrieval/tests/w10_vault_watcher_test.rs::debounces_several_writes_into_one_batch
+ignores Library/	sb-retrieval/tests/w10_vault_watcher_test.rs::ignores_library
+
+# tests/vault/watcher.symlink.test.ts
+skips files under a symlinked directory inside the vault	sb-retrieval/tests/w10_vault_watcher_test.rs::skips_files_under_a_symlinked_directory
+
+# tests/vault/write-hook.test.ts
+reindexes within budget	sb-retrieval/tests/w10_vault_pure_test.rs::write_hook_reindexes_within_budget
+returns stale warning when budget exceeded	sb-retrieval/tests/w10_vault_pure_test.rs::write_hook_warns_when_the_budget_is_exceeded
+no-ops for paths outside vault root	sb-retrieval/tests/w10_vault_pure_test.rs::write_hook_leaves_paths_outside_the_vault_alone
+
+# src/vault/vault-registry.test.ts, left by W4-RET3 as another unit's: closed here as left for good
+query() survives a vault whose query rejects	left: VaultRegistry.query has no production caller and is not ported [W4-11]
+query() keeps the merged result within budgetTokens across vaults (MEM-14)	left: VaultRegistry.query has no production caller and is not ported [W4-11]
+
+# Cases that run a real file watcher, per platform
+watcher.integration :: sees a file written the instant start() resolves	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+watcher.integration :: debounces multiple writes into one batch	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+watcher.integration :: ignores Library/	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+watcher.symlink :: skips files under a symlinked directory inside the vault	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+acceptance :: a file added after startWatch is picked up	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+unity-project-vault.integration :: init skips the full re-index while a watcher maintains freshness	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+unity-project-vault.integration :: reindexes files added after startWatch	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+self-vault :: preserves include-root prefixes for watched files	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+self-vault :: reindexes watched file roots like AGENTS.md	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)
+self-vault :: is idempotent while a watcher is live: a second init() does not re-walk the tree	linux: passed; macos: not run; windows: not run (the test files are cfg(unix) or use unix links)

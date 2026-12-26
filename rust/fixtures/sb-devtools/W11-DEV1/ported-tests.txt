@@ -1,0 +1,46 @@
+# W11-DEV1: every original case, `name<TAB>Rust test<TAB>note`. Also closes the cases left for these
+# scripts in sb-providers/W3-PRV3, sb-unity/W7-UNI2 and sb-launcher ported-tests.txt.
+
+# src/tests/unit/live-verify-providers.test.ts
+without OPENCODE_API_KEY reports NOT RUN with a warning, exits 0, and never says pass	live_verify_providers_test::without_opencode_api_key_reports_not_run_with_a_warning_exits_0_and_never_says_pass
+passes only when all three checks passed	live_verify_providers_test::passes_only_when_all_three_checks_passed
+fails the job when a configured check failed, and names it	live_verify_providers_test::fails_the_job_when_a_configured_check_failed_and_names_it
+never exits 0 when a secret was set and a check did not run	live_verify_providers_test::never_exits_0_when_a_secret_was_set_and_a_check_did_not_run
+redacts a thrown provider error that contains the key before it is stored or printed	live_verify_providers_test::redacts_a_thrown_provider_error_that_contains_the_key_before_it_is_stored_or_printed
+redacts a key that surfaces while the provider is being built	live_verify_providers_test::redacts_a_key_that_surfaces_while_the_provider_is_being_built
+removes the value raw and URL-encoded, and any authorization header or key parameter	live_verify_providers_test::removes_the_value_raw_and_url_encoded_and_any_authorization_header_or_key_parameter
+filters every write to the process streams, strings and buffers alike	live_verify_providers_test::filters_every_write_to_the_process_streams_strings_and_buffers_alike	a Rust stream takes bytes only: the string and the Buffer write are one call
+covers OpenCode only, with the variable names .env.example documents, and never an Anthropic key	live_verify_providers_test::covers_opencode_only_with_the_variable_names_env_example_documents_and_never_an_anthropic_key	the script text the original reads is the module's source here
+runs on the cheapest OpenCode model the project's catalog prices, sent bare	live_verify_providers_test::runs_on_the_cheapest_opencode_model_the_project_s_catalog_prices_sent_bare
+honours OPENCODE_DEFAULT_MODEL, and falls back to the preset default without a priced model	live_verify_providers_test::honours_opencode_default_model_and_falls_back_to_the_preset_default_without_a_priced_model
+targets OpenCode Zen by default and refuses to send the key over plain http to a remote host	live_verify_providers_test::targets_opencode_zen_by_default_and_refuses_to_send_the_key_over_plain_http_to_a_remote_host
+passes all three checks through the compiled OpenCode provider, with the cap and the key it was given	live_verify_providers_test::passes_all_three_checks_through_the_compiled_opencode_provider_with_the_cap_and_the_key_it_was_given
+fails with exit 1 when the endpoint rejects the key, and never prints the key it echoed	live_verify_providers_test::fails_with_exit_1_when_the_endpoint_rejects_the_key_and_never_prints_the_key_it_echoed
+without the secret sends nothing, warns NOT RUN and exits 0	live_verify_providers_test::without_the_secret_sends_nothing_warns_not_run_and_exits_0
+
+# src/tests/unit/live-verify-weights.test.ts
+picks the catalog model that costs least to fetch	live_verify_weights_test::picks_the_catalog_model_that_costs_least_to_fetch
+installs only what the runner's fetch imports, never the inference stack	live_verify_weights_test::installs_only_what_the_runner_s_fetch_imports_never_the_inference_stack
+parses its flags, and refuses what it does not know	live_verify_weights_test::parses_its_flags_and_refuses_what_it_does_not_know
+accepts a download pin only as a full commit, from a download, for this repo	live_verify_weights_test::accepts_a_download_pin_only_as_a_full_commit_from_a_download_for_this_repo
+accepts adoption only as the same commit, from disk, with no network or process attempt	live_verify_weights_test::accepts_adoption_only_as_the_same_commit_from_disk_with_no_network_or_process_attempt
+passes only when all six checks passed	live_verify_weights_test::passes_only_when_all_six_checks_passed
+fails on a failed check and names the checks that never ran after it	live_verify_weights_test::fails_on_a_failed_check_and_names_the_checks_that_never_ran_after_it
+never reports an unrun check as a pass, even with no failure	live_verify_weights_test::never_reports_an_unrun_check_as_a_pass_even_with_no_failure
+keeps a detail with a pipe from breaking the summary table	live_verify_weights_test::keeps_a_detail_with_a_pipe_from_breaking_the_summary_table
+blocks and records every network and process route, including an ESM import of child_process	live_verify_weights_test::blocks_and_records_every_network_and_process_route_including_an_esm_import_of_child_process	the guard is the system's (seccomp on Linux, the sandbox on macOS), so the names recorded are system calls; Linux checks the list, macOS records none
+re-pins the cached commit from disk under HF_HUB_OFFLINE=1, with no network or process attempt	live_verify_weights_test::re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or_process_attempt
+reaches the runner's private fetch by names that still exist on the class	left	the command calls LocalModelRunner::fetch_weights_only: a missing method does not compile
+
+# src/team-memory.test.ts
+every entry is valid and both derived files match what the entries produce	memory_index_test::every_entry_is_valid_and_both_derived_files_match_what_the_entries_produce
+CORE.md stays within 40 lines	memory_index_test::core_md_stays_within_40_lines
+AGENTS.md tells every agent to read CORE.md and points at the policy	memory_index_test::agents_md_tells_every_agent_to_read_core_md_and_points_at_the_policy
+accepts a well-formed entry	memory_index_test::accepts_a_well_formed_entry
+refuses an entry whose rejected alternatives are empty — that section is the point	memory_index_test::refuses_an_entry_whose_rejected_alternatives_are_empty_that_section_is_the_point
+refuses an unregistered topic, a tier-0 entry with no reason, and a misnamed file	memory_index_test::refuses_an_unregistered_topic_a_tier_0_entry_with_no_reason_and_a_misnamed_file
+refuses a contradiction recorded on one side only — no silent conflicts	memory_index_test::refuses_a_contradiction_recorded_on_one_side_only_no_silent_conflicts
+
+# src/tests/integration/entry-guard-symlink.test.ts
+scripts/ci/live-verify-weights.mjs runs when started by a symlinked path	live_verify_weights_test::scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path	unix; the direct-execution check itself is left out (W11-09)
+scripts/ci/live-verify-providers.mjs runs when started by a symlinked path	live_verify_providers_test::scripts_ci_live_verify_providers_mjs_runs_when_started_by_a_symlinked_path	unix; the direct-execution check itself is left out (W11-09)

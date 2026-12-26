@@ -3,13 +3,15 @@
 use std::process::ExitCode;
 use std::rc::Rc;
 
-use sb_devtools::scripts::audit_env_coverage;
-use sb_devtools::scripts::ci::{boot_smoke, release_acceptance};
+use sb_devtools::scripts::bench::{make_corpus, retrieval_quality};
+use sb_devtools::scripts::ci::{
+    boot_smoke, live_verify_providers, live_verify_weights, release_acceptance,
+};
 use sb_devtools::scripts::release::cli_release_smoke;
+use sb_devtools::scripts::{audit_env_coverage, memory_index};
 use sb_log::runtime_paths::{self, Env};
 
-const USAGE: &str =
-    "usage: strada-dev <release-acceptance|cli-release-smoke|boot-smoke|audit-env> [args]";
+const USAGE: &str = "usage: strada-dev <release-acceptance|cli-release-smoke|boot-smoke|audit-env|make-corpus|retrieval-quality|memory-index|live-verify-providers|live-verify-weights> [args]";
 
 /// The checkout the tool belongs to: the one `STRADA_DEV_REPO_ROOT` names, or else the
 /// nearest folder above the program whose `package.json` names this package.
@@ -78,6 +80,22 @@ fn main() -> ExitCode {
             release_acceptance::main(rest, &tools, &mut out, &mut err)
         }
         "cli-release-smoke" => cli_release_smoke::main(&env, &root, &binary, &mut out, &mut err),
+        "make-corpus" => make_corpus::main(rest, &env, &root, &cwd, &mut out, &mut err),
+        "retrieval-quality" => retrieval_quality::main(rest, &env, &root, &cwd, &mut out, &mut err),
+        "memory-index" => memory_index::main(rest, &root, &mut out, &mut err),
+        "live-verify-providers" => {
+            live_verify_providers::main(rest, &env, &root, &mut out, &mut err)
+        }
+        "live-verify-weights" => {
+            let adopt = [program, "live-verify-weights".to_owned()];
+            let world = live_verify_weights::World {
+                env: &env,
+                root: &root,
+                cwd: &cwd,
+                adopt_command: &adopt,
+            };
+            live_verify_weights::main(rest, &world, &mut out, &mut err)
+        }
         _ => {
             err(USAGE);
             2

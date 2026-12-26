@@ -28,6 +28,7 @@ async-trait = "0.1"
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-retrieval = { path = "../sb-retrieval" }
 sb-sqlite.workspace = true
 sb-prompt = { path = ".", features = ["test-hooks"] }
 sb-learning = { path = "../sb-learning", features = ["test-hooks"] }
