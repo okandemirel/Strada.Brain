@@ -2200,6 +2200,7 @@ dependencies = [
 name = "sb-engine"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "getrandom 0.3.4",
  "sb-budget",
  "sb-config",
@@ -2215,6 +2216,7 @@ dependencies = [
  "sb-turn",
  "sb-verify",
  "serde_json",
+ "tempfile",
  "thiserror",
 ]
 

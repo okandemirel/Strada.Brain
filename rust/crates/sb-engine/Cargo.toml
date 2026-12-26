@@ -28,8 +28,10 @@ getrandom.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
 sb-replay.workspace = true
 serde_json.workspace = true
+tempfile = "3"
 
 [lints]
 workspace = true

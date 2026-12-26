@@ -165,12 +165,12 @@ pub(super) async fn run_loop(run: &mut Loop) -> Result<AgentRunResult, AppError>
             || (!is_interactive(mode) && !port.can_auto_continue_background_epoch(epoch + 1.0)?)
         {
             // The end-of-epoch side effects run on the stop path too, once.
-            start(port.on_epoch_rollover(false, epoch, run.state.clone())).await?;
+            start(port.on_epoch_rollover(false, epoch, run.state.clone())?).await?;
             run.terminal_status = TerminalStatus::Blocked;
             run.end("epoch-budget-exhausted".to_owned());
             break;
         }
-        start(port.on_epoch_rollover(true, epoch, run.state.clone())).await?;
+        start(port.on_epoch_rollover(true, epoch, run.state.clone())?).await?;
         // A process death mid-epoch then loses at most one epoch.
         let checkpoint = rolling_checkpoint(&run.request, &run.state, epoch)
             .map_err(|e| AppError::new(e.message))?;

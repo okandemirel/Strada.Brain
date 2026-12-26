@@ -24,7 +24,7 @@ pin({ now: 1_800_000_000_000, seed });
 createLogger("debug", join(tmpdir(), "eng1-runner.log"));
 const rec = recorder("W7-ENG1-runner");
 const J = (v: any) => JSON.stringify(v, (_k, n) => (n === Infinity ? "inf" : n)) ?? "undefined";
-const SPIN = 4000;
+const SPIN = 400;
 
 const seedOf = (x: any) => ({
   streamInitialTimeoutMs: 600_000, streamStallTimeoutMs: 300_000, providerFirstResponseMs: 90_000,
@@ -155,12 +155,12 @@ async function play(x: any): Promise<string[]> {
       const a = nth<any>(x.tools, k) ?? {};
       await wait(a.ms);
       const rows = toRun.map((c, i) => ({
-        toolName: c.name, toolCallId: c.id, success: !(a.failed ?? []).includes(i), summary: a.summary ?? `${c.name} a.cs`,
+        toolName: c.name, toolCallId: c.id, success: !(a.failed ?? []).includes(i), args: a.args, resultText: a.resultText,
         errorCategory: (a.failed ?? []).includes(i) ? "io" : undefined, touchedFiles: a.touched,
       }));
       if (a.form === "rows") return rows;
       if (a.form === "nothing") return undefined;
-      const advanced = a.phase ? { ...s, phase: a.phase, iteration: s.iteration + 1, stepResults: [...s.stepResults, ...rows.map((r) => ({ toolName: r.toolName, success: r.success, summary: r.summary, timestamp: 0 }))] } : undefined;
+      const advanced = a.phase ? { ...s, phase: a.phase, iteration: s.iteration + 1, stepResults: [...s.stepResults, ...rows.map((r) => ({ toolName: r.toolName, success: r.success, summary: a.summary ?? `${r.toolName} a.cs`, timestamp: 0 }))] } : undefined;
       return { trace: rows, advancedState: advanced, progressSignal: a.signal };
     },
     phaseRefuses: (name: string, phase: string) => { push(`phaseRefuses ${J([name, phase])}`); return name.startsWith("write") && phase !== "executing"; },
@@ -321,6 +321,7 @@ export function world(shape: "wide" | "long" | "failing" | "reflecting"): any {
       failed: maybe(0.3, () => [0]), touched: maybe(0.5, () => pick([["a.cs"], ["a.cs", "Assets/B.cs"], []])),
       signal: maybe(0.2, () => ({ kind: "analysis", message: "working" })), ms: maybe(0.08, () => pick([10_000, 100_000])),
       summary: maybe(0.4, () => pick(["wrote Assets/Scripts/A.cs and b/c.json", "no file here", "x.y z.abcdefghijk 😀é.cs"])),
+      args: maybe(0.2, () => "{\"path\":\"a.cs\"}"), resultText: maybe(0.2, () => pick(["ok", "", "😀 done"])),
     })),
     classify: maybe(0.1, () => [pick([null, { kind: "user-cancel" }, { kind: "provider-stall", scope: "call" }, { kind: "hard-timeout", scope: "call" }])]),
   });

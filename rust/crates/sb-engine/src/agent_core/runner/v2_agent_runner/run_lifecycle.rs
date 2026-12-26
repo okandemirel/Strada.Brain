@@ -1,5 +1,6 @@
 //! A run's prologue and its epilogue: what is opened once and closed on every exit.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use sb_contracts::agent_core::control::budget::Budget;
@@ -68,13 +69,21 @@ async fn run(
     // The task-execution scope wraps the whole run, so that deep readers see it.
     let input = setup_input_of(&request, io.mode());
     let port = deps.port.clone();
+    let opened_run = Rc::new(Cell::new(false));
+    let prologue_done = Rc::clone(&opened_run);
     let body = Box::pin(async move {
         let (policy, opened) = open_run(&deps, &request, io.mode())?;
+        prologue_done.set(true);
         // Every provider call the run records debits the Budget of this run.
         let budget = opened.budget.clone();
         with_run_budget_async(Some(budget), run_inner(deps, request, io, policy, opened)).await
     });
-    start(port.with_run_task_context(input, body)).await
+    let task = start(port.with_run_task_context(input, body));
+    // A prologue that threw did so at the call: no await comes before its error.
+    match task.peek() {
+        Some(result) if !opened_run.get() => result,
+        _ => task.await,
+    }
 }
 
 /// The run's policy, and the clock, ledger and Budget the control plane opens for it.

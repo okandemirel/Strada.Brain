@@ -25,13 +25,14 @@ pub trait LimitPort {
     ) -> Result<bool, AppError>;
 
     /// The end-of-epoch side effects, once per boundary; `continued` says whether the next
-    /// epoch starts.
+    /// epoch starts. The outer error is a throw at the call, which no await comes before; a
+    /// port whose side effects are synchronous answers a ready future.
     fn on_epoch_rollover(
         &self,
         continued: bool,
         epoch: f64,
         agent_state: AgentState,
-    ) -> LocalFuture<'static, Result<(), AppError>>;
+    ) -> Result<LocalFuture<'static, Result<(), AppError>>, AppError>;
 
     fn get_live_interactive_token_budget(&self) -> Result<f64, AppError>;
     /// The live output-token cap with -1 read as infinity.
