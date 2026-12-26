@@ -240,7 +240,7 @@ asks for art for the campaign's scheduled elements, not docs/'s	conformance_asse
 names the campaign's unimplemented elements in the spec-scope ask	conformance_assets::conformance_design_doc::names_the_campaigns_unimplemented_elements_in_the_spec_scope_ask
 holds a campaign with no GDD text to no document at all	conformance_assets::conformance_design_doc::holds_a_campaign_with_no_gdd_text_to_no_document_at_all
 still finds the project's own GDD for a run that serves no campaign	conformance_assets::conformance_design_doc::still_finds_the_projects_own_gdd_for_a_run_that_serves_no_campaign
-reaches the guard through the run's autonomy bundle	exercises createAutonomyBundle of orchestrator-autonomy-tracker
+reaches the guard through the run's autonomy bundle	sb-turn/tests/b_conformance_design_doc.rs::a_campaign_runs_conformance_guard_reads_the_campaigns_gdd::reaches_the_guard_through_the_runs_autonomy_bundle
 the engine setup hands the run's design document to the bundle	reads the source of agent-core/engine/setup.ts
 the runtime stage tells the executor where a campaign's GDD is	reads the source of core/bootstrap-stages/stage-runtime.ts
 
@@ -254,7 +254,7 @@ ignores a failed write	conformance_rules::module_completeness::ignores_a_failed_
 stays quiet without a project path	conformance_rules::module_completeness::stays_quiet_without_a_project_path
 finds a ModuleConfig wherever strada_create_module finds one	conformance_rules::module_completeness::finds_a_module_config_wherever_strada_create_module_finds_one
 reports every incomplete module it touched	conformance_rules::module_completeness::reports_every_incomplete_module_it_touched
-receives a project path, so it is not inert	exercises createAutonomyBundle of orchestrator-autonomy-tracker
+receives a project path, so it is not inert	sb-turn/tests/b_module_completeness.rs::the_gate_is_reachable_from_the_autonomy_bundle::receives_a_project_path_so_it_is_not_inert
 
 # src/agents/autonomy/self-verification.test.ts
 accepts verification-oriented shell commands as a clean verification signal	self_verification::accepts_verification_oriented_shell_commands_as_a_clean_verification_signal

@@ -115,3 +115,48 @@ fn skips_files_under_a_symlinked_directory() {
     })
     .unwrap();
 }
+
+// `src/vault/watch-inside-dot-dir.test.ts`. The original reads the source of `watcher.ts`
+// for these two; here the watcher is run on a vault that lives inside `.strada`.
+
+/// What a watcher rooted at `<project>/.strada/knowledge` hands on for these writes.
+fn seen_inside_dot_strada(names: &'static [&'static str]) -> Vec<String> {
+    let folder = Folder::new();
+    let root = format!("{}/.strada/knowledge", folder.root);
+    fs::create_dir_all(&root).unwrap();
+    for name in names {
+        if let Some((dir, _)) = name.rsplit_once('/') {
+            fs::create_dir_all(format!("{root}/{dir}")).unwrap();
+        }
+    }
+    let found = Rc::new(RefCell::new(Vec::new()));
+    let kept = found.clone();
+    run(async move {
+        let (watcher, batches) = started(&root, 100.0).await;
+        for name in names {
+            fs::write(format!("{root}/{name}"), "x").unwrap();
+        }
+        sleep(1200.0).await;
+        watcher.stop().await;
+        *kept.borrow_mut() = seen(&batches);
+    })
+    .unwrap();
+    found.take()
+}
+
+#[test]
+fn judges_a_path_by_where_it_sits_in_the_vault_not_by_the_vaults_own_address() {
+    assert_eq!(seen_inside_dot_strada(&["note.md"]), ["note.md"]);
+}
+
+#[test]
+fn still_ignores_the_directories_it_is_meant_to_ignore() {
+    let seen = seen_inside_dot_strada(&[
+        "Library/junk.md",
+        "node_modules/junk.md",
+        ".git/junk.md",
+        ".strada/junk.md",
+        "note.md",
+    ]);
+    assert_eq!(seen, ["note.md"]);
+}

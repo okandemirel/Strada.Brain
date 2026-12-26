@@ -237,34 +237,34 @@ seed-utils seeds (MCP) are returned under the default project+universal scope fi
 re-seeding repairs seeds that an older build registered under project_path ''	lrn2_strada_core_seeds_test::re_seeding_repairs_seeds_that_an_older_build_registered_under_project_path
 
 # src/intelligence/framework/framework-provider.test.ts
-getSystemBaseClasses: returns static when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getSystemBaseClasses: returns live data when snapshot available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getBurstSystemVariants: returns static when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getBurstSystemVariants: returns live data when snapshot available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getPatternBaseClasses: returns static fallback	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getComponentInterface: returns 'IComponent'	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getComponentInterface: returns IComponent from live data	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getNamespaces: returns static when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getNamespaces: returns live namespaces when snapshot available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+getSystemBaseClasses: returns static when store empty	sb-codeintel/tests/provider_test.rs::get_system_base_classes_returns_static_when_store_empty
+getSystemBaseClasses: returns live data when snapshot available	sb-codeintel/tests/provider_test.rs::get_system_base_classes_returns_live_data_when_snapshot_available
+getBurstSystemVariants: returns static when store empty	sb-codeintel/tests/provider_test.rs::get_burst_system_variants_returns_static_when_store_empty
+getBurstSystemVariants: returns live data when snapshot available	sb-codeintel/tests/provider_test.rs::get_burst_system_variants_returns_live_data_when_snapshot_available
+getPatternBaseClasses: returns static fallback	sb-codeintel/tests/provider_test.rs::get_pattern_base_classes_returns_static_fallback
+getComponentInterface: returns 'IComponent'	sb-codeintel/tests/provider_test.rs::get_component_interface_returns_i_component
+getComponentInterface: returns IComponent from live data	sb-codeintel/tests/provider_test.rs::get_component_interface_returns_i_component_from_live_data
+getNamespaces: returns static when store empty	sb-codeintel/tests/provider_test.rs::get_namespaces_returns_static_when_store_empty
+getNamespaces: returns live namespaces when snapshot available	sb-codeintel/tests/provider_test.rs::get_namespaces_returns_live_namespaces_when_snapshot_available
 getUpdatePhases: returns static values	left: schema provider of sb-codeintel, left out with getUpdatePhases (read by nobody) (W3-CI2)
 getStaticAPI: returns STRADA_API	left: schema provider of sb-codeintel, left out with getStaticAPI (read by nobody) (W3-CI2)
-invalidateCache: forces re-read from store	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-getFrameworkSchemaProvider returns null before init	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-initializeFrameworkSchemaProvider sets provider	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-buildFrameworkKnowledgeSection: returns null when store empty	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-buildFrameworkKnowledgeSection: includes Core section when available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-buildFrameworkKnowledgeSection: includes Modules section when available	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-buildFrameworkKnowledgeSection: includes MCP section with tools	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-buildFrameworkKnowledgeSection: caches result	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-invalidateCache: forces regeneration	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-Core section includes namespaces and base classes	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-Core section includes interfaces with methods	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-Core section includes enums with values	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-Core section includes structs	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-MCP section lists tool NAMES only — descriptions and params live in the tool schemas	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-MCP section includes resources	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-MCP section includes prompts	left: covered by sb-codeintel provider_test (W3-CI2), same case title
-combines all three package sections	left: covered by sb-codeintel provider_test (W3-CI2), same case title
+invalidateCache: forces re-read from store	sb-codeintel/tests/provider_test.rs::invalidate_cache_forces_re_read_from_store
+getFrameworkSchemaProvider returns null before init	sb-codeintel/tests/provider_test.rs::get_framework_schema_provider_returns_null_before_init
+initializeFrameworkSchemaProvider sets provider	sb-codeintel/tests/provider_test.rs::initialize_framework_schema_provider_sets_provider
+buildFrameworkKnowledgeSection: returns null when store empty	sb-codeintel/tests/provider_test.rs::build_framework_knowledge_section_returns_null_when_store_empty
+buildFrameworkKnowledgeSection: includes Core section when available	sb-codeintel/tests/provider_test.rs::build_framework_knowledge_section_includes_core_section_when_available
+buildFrameworkKnowledgeSection: includes Modules section when available	sb-codeintel/tests/provider_test.rs::build_framework_knowledge_section_includes_modules_section_when_available
+buildFrameworkKnowledgeSection: includes MCP section with tools	sb-codeintel/tests/provider_test.rs::build_framework_knowledge_section_includes_mcp_section_with_tools
+buildFrameworkKnowledgeSection: caches result	sb-codeintel/tests/provider_test.rs::build_framework_knowledge_section_caches_result
+invalidateCache: forces regeneration	sb-codeintel/tests/provider_test.rs::invalidate_cache_forces_regeneration
+Core section includes namespaces and base classes	sb-codeintel/tests/provider_test.rs::core_section_includes_namespaces_and_base_classes
+Core section includes interfaces with methods	sb-codeintel/tests/provider_test.rs::core_section_includes_interfaces_with_methods
+Core section includes enums with values	sb-codeintel/tests/provider_test.rs::core_section_includes_enums_with_values
+Core section includes structs	sb-codeintel/tests/provider_test.rs::core_section_includes_structs
+MCP section lists tool NAMES only — descriptions and params live in the tool schemas	sb-codeintel/tests/provider_test.rs::mcp_section_lists_tool_names_only_descriptions_and_params_live_in_the_tool_schemas
+MCP section includes resources	sb-codeintel/tests/provider_test.rs::mcp_section_includes_resources
+MCP section includes prompts	sb-codeintel/tests/provider_test.rs::mcp_section_includes_prompts
+combines all three package sections	sb-codeintel/tests/provider_test.rs::combines_all_three_package_sections
 STRADA_MODULES_SEEDS has 3 entries	lrn2_framework_provider_test::strada_modules_seeds::strada_modules_seeds_has_3_entries
 all seeds have confidence 0.60	lrn2_framework_provider_test::strada_modules_seeds::all_seeds_have_confidence_0_60
 all seeds have correct structure	lrn2_framework_provider_test::strada_modules_seeds::all_seeds_have_correct_structure

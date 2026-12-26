@@ -71,10 +71,10 @@ does not list merges made on provider vectors	agentdb_gate_test::does_not_list_m
 lists a merge whose unstamped source rows hold histogram vectors	agentdb_gate_test::lists_a_merge_whose_unstamped_sources_hold_histogram_vectors
 does not list a merge whose unstamped source rows hold provider vectors	agentdb_gate_test::does_not_list_a_merge_whose_unstamped_sources_hold_provider_vectors
 # src/rag/hnsw/hnsw-exact-fallback.test.ts
-still refuses to open without the opt-in, and names no deprecated installer	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
-answers searches exactly with the opt-in	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
-reopens from its own saved files	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
-an index saved by the fallback reopens under hnswlib	left: unit W4-RET1 (see rust/fixtures/sb-retrieval/W4-RET1/ported-tests.txt)
+still refuses to open without the opt-in, and names no deprecated installer	left: the exact index is the only one here; there is no library to miss and no refusal
+answers searches exactly with the opt-in	sb-retrieval/tests/hnsw_exact_fallback_test.rs::answers_searches_exactly_with_the_opt_in
+reopens from its own saved files	sb-retrieval/tests/hnsw_exact_fallback_test.rs::reopens_from_its_own_saved_files
+an index saved by the fallback reopens under hnswlib	sb-retrieval/tests/interop.rs::a_store_the_port_wrote_opens_in_the_original_with_hnswlib
 AgentDB memory initializes and indexes vectors without hnswlib-node	agentdb_gate_test::agentdb_memory_initializes_and_indexes_vectors_without_hnswlib
 
 # src/memory/unified/agentdb-memory.test.ts

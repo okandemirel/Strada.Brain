@@ -144,25 +144,25 @@ carries the proven packman flow markers (code step only — exchange lives in No
 keeps the token exchange in the Node runner with the Hub's config	unity_link::the_runner_keeps_the_token_exchange_and_the_hub_config
 
 # src/goals/decomposer-game-rules.test.ts
-plans the play-through driver the delivery gate resolves, with the work it drives	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-says a handheld design's build is installed and watched at delivery	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-plans a requirement a ready module already covers as a use of that module	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-plans the registration with the service, and forbids finding things by name	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-carries what the project already holds into the plan, when there is something to carry	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-says nothing about an inventory it has none of	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-treats a design document plus 'build it' as a complete instruction	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-never makes a measurement, check or commit its own goal, even when the task lists it as a step (measured 2026-09-09: whole 60-minute node budgets on 'Run unity_delivery_measure')	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-requires the plan to reach something playable, not something that compiles	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-has the plan decide which modules render, before planning them	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-asks for art for everything the design names, with or without a schedule section	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-says nothing renders by itself, and names the framework's bridge	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-asks for the framework to be used, without demanding every subsystem	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-does not let a plan end at writing code	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-knows a prefab nothing references is invisible	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-refuses to call a scene holding only a bootstrapper a scene	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-plans levels as work when the design has levels	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-does not accept a green suite as proof that anything was drawn	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-plans against the framework as it actually is, not as remembered	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
-says nothing extra when no snapshot has been taken yet	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+plans the play-through driver the delivery gate resolves, with the work it drives	sb-goals/tests/decomposer_game_rules_test.rs::plans_the_play_through_driver_the_delivery_gate_resolves_with_the_work_it_drives
+says a handheld design's build is installed and watched at delivery	sb-goals/tests/decomposer_game_rules_test.rs::says_a_handheld_design_s_build_is_installed_and_watched_at_delivery
+plans a requirement a ready module already covers as a use of that module	sb-goals/tests/decomposer_game_rules_test.rs::plans_a_requirement_a_ready_module_already_covers_as_a_use_of_that_module
+plans the registration with the service, and forbids finding things by name	sb-goals/tests/decomposer_game_rules_test.rs::plans_the_registration_with_the_service_and_forbids_finding_things_by_name
+carries what the project already holds into the plan, when there is something to carry	sb-goals/tests/decomposer_game_rules_test.rs::carries_what_the_project_already_holds_into_the_plan_when_there_is_something_to_carry
+says nothing about an inventory it has none of	sb-goals/tests/decomposer_game_rules_test.rs::says_nothing_about_an_inventory_it_has_none_of
+treats a design document plus 'build it' as a complete instruction	sb-goals/tests/decomposer_game_rules_test.rs::treats_a_design_document_plus_build_it_as_a_complete_instruction
+never makes a measurement, check or commit its own goal, even when the task lists it as a step (measured 2026-09-09: whole 60-minute node budgets on 'Run unity_delivery_measure')	sb-goals/tests/decomposer_game_rules_test.rs::never_makes_a_measurement_check_or_commit_its_own_goal_even_when_the_task_lists_it_as_a_step_measured_2026_09_09_
+requires the plan to reach something playable, not something that compiles	sb-goals/tests/decomposer_game_rules_test.rs::requires_the_plan_to_reach_something_playable_not_something_that_compiles
+has the plan decide which modules render, before planning them	sb-goals/tests/decomposer_game_rules_test.rs::has_the_plan_decide_which_modules_render_before_planning_them
+asks for art for everything the design names, with or without a schedule section	sb-goals/tests/decomposer_game_rules_test.rs::asks_for_art_for_everything_the_design_names_with_or_without_a_schedule_section
+says nothing renders by itself, and names the framework's bridge	sb-goals/tests/decomposer_game_rules_test.rs::says_nothing_renders_by_itself_and_names_the_framework_s_bridge
+asks for the framework to be used, without demanding every subsystem	sb-goals/tests/decomposer_game_rules_test.rs::asks_for_the_framework_to_be_used_without_demanding_every_subsystem
+does not let a plan end at writing code	sb-goals/tests/decomposer_game_rules_test.rs::does_not_let_a_plan_end_at_writing_code
+knows a prefab nothing references is invisible	sb-goals/tests/decomposer_game_rules_test.rs::knows_a_prefab_nothing_references_is_invisible
+refuses to call a scene holding only a bootstrapper a scene	sb-goals/tests/decomposer_game_rules_test.rs::refuses_to_call_a_scene_holding_only_a_bootstrapper_a_scene
+plans levels as work when the design has levels	sb-goals/tests/decomposer_game_rules_test.rs::plans_levels_as_work_when_the_design_has_levels
+does not accept a green suite as proof that anything was drawn	sb-goals/tests/decomposer_game_rules_test.rs::does_not_accept_a_green_suite_as_proof_that_anything_was_drawn
+plans against the framework as it actually is, not as remembered	sb-goals/tests/decomposer_game_rules_test.rs::plans_against_the_framework_as_it_actually_is_not_as_remembered
+says nothing extra when no snapshot has been taken yet	sb-goals/tests/decomposer_game_rules_test.rs::says_nothing_extra_when_no_snapshot_has_been_taken_yet
 is what bootstrap actually supplies	left: reads src/core/bootstrap.ts, the boot wiring, which is not on this base
 the mesh tool says a project of primitives is refused at delivery	unity_mesh::the_mesh_tool_says_primitives_are_refused_at_delivery

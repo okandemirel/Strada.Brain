@@ -173,8 +173,8 @@ symbol-summarizer-usage.test.ts :: summarizeSymbol bills the summary call (task 
 symbol-summarizer-usage.test.ts :: summarizeSymbol bills the summary call (task #71) > a reply from a free model is counted but books no cost row -> vault_symbol_summarizer_test.rs::a_reply_from_a_free_model_is_counted_but_books_no_row
 symbol-summarizer-usage.test.ts :: summarizeSymbol bills the summary call (task #71) > a reply without usage books nothing, counts nothing, and says so -> vault_symbol_summarizer_test.rs::a_reply_without_usage_books_nothing_and_says_so
 vault-registry.test.ts :: VaultRegistry > supports register/get/list/unregister round-trips and onRegister listeners -> vault_registry_test.rs::register_get_list_unregister_round_trips_and_listeners
-vault-registry.test.ts :: VaultRegistry > query() survives a vault whose query rejects -> left: only exercises VaultRegistry.query, not ported (another unit)
-vault-registry.test.ts :: VaultRegistry > query() keeps the merged result within budgetTokens across vaults (MEM-14) -> left: only exercises VaultRegistry.query, not ported (another unit)
+vault-registry.test.ts :: VaultRegistry > query() survives a vault whose query rejects -> left: only exercises VaultRegistry.query, which has no production caller and is not ported [W4-11]
+vault-registry.test.ts :: VaultRegistry > query() keeps the merged result within budgetTokens across vaults (MEM-14) -> left: only exercises VaultRegistry.query, which has no production caller and is not ported [W4-11]
 vault-registry.test.ts :: VaultRegistry > resolveVaultForPath picks the longest matching root -> vault_registry_test.rs::resolve_vault_for_path_picks_the_longest_matching_root
 vault-registry.test.ts :: VaultRegistry > createAndRegister enforces the factory allow-list -> vault_registry_test.rs::create_and_register_enforces_the_allow_list
 vault-registry.test.ts :: VaultRegistry > createAndRegister rejects everything when the allow-list is empty -> vault_registry_test.rs::create_and_register_rejects_everything_when_the_allow_list_is_empty
