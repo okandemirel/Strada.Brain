@@ -1,1 +1,84 @@
 - Start: Sat Dec 26 03:55:52 UTC 2026
+
+# W10-VLT1: the 36 files under `tests/vault`
+
+A unit of tests. It ports the cases to the crates that hold the code under test and runs them on
+the merged crates. No porting error showed.
+
+## Files
+
+| File under `crates/` | Lines | Originals |
+|---|---|---|
+| `sb-retrieval/tests/w10_vault_pure_test.rs` | 414 | chunker, chunker.cap, canvas-generator, ppr, query-pipeline, write-hook, discovery |
+| `sb-retrieval/tests/w10_vault_adapter_test.rs` | 215 | embedding-adapter, embedding-adapter.batch |
+| `sb-retrieval/tests/w10_vault_store_test.rs` | 96 | two sqlite-vault-store cases |
+| `sb-retrieval/tests/w10_vault_policy_test.rs` | 136 | path-policy.binary |
+| `sb-retrieval/tests/w10_vault_watcher_test.rs` | 117 | watcher.integration, watcher.symlink |
+| `sb-retrieval/tests/w10_vault_registry_test.rs` | 72 | one vault-registry case |
+| `sb-retrieval/tests/w10_vault_unity_test.rs` | 594 | unity-project-vault.*, self-vault, phase2.acceptance |
+| `sb-retrieval/tests/w10_vault_obsidian_test.rs` | 520 | obsidian-vault, obsidian-vault.hardening |
+| `sb-retrieval/tests/w10/mod.rs` | 26 | a child process with its own environment |
+| `sb-config/tests/w10_vault_config_test.rs` | 34 | config |
+| `sb-codeintel/tests/w10_vault_extractors_test.rs` | 235 | symbol-extractor.*, framework-types-compat |
+| `sb-prompt/tests/w10_vault_context_test.rs` | 230 | acceptance, strada-knowledge-vault-path |
+| `sb-tools/tests/w10_vault_file_read_test.rs` | 315 | file-read-vault-first, vault-hit-miss-telemetry |
+
+`fixtures/sb-retrieval/W10-VLT1/`: `ported-tests.txt` (175 cases) and copies of
+`tests/fixtures/{ts-mini,unity-mini}`.
+
+## Changes outside tests, all additive
+
+- `sb-retrieval`, `unity_project_vault/canvas_projection.rs` (+18) and `mod.rs` (+2):
+  `fail_canvas_writes`, under `test-hooks` only. The original mocks `writeFileAtomic`; three
+  hardening cases need the next canvas write to fail while the old file stays.
+- `sb-prompt/Cargo.toml` (+1): `sb-retrieval` as a dev-dependency, so that the context cases run
+  over a real project vault.
+
+## Covered by earlier units
+
+The vault tool cases (`vault-search-tool`, `.scoping`, `vault-tools`; the originals use fake
+vaults) are in `sb-tools/tests/w6t2_vault_tools_outer_test.rs`. `hash` and most
+`sqlite-vault-store` cases are in the W4-RET3 tests. W6-TOOL1 had run the file-read and telemetry
+cases over a stand-in vault; they now also run over the real one.
+
+## Left, with proof (10 cases here, 2 from W4-RET3)
+
+| Code | Cases | Proof: `grep -rnE <x> src scripts web-portal/src`, tests excluded |
+|---|---|---|
+| object form of `buildProjectContext` [W6-04] | 5 | `buildProjectContext\(`: one caller, `orchestrator.ts:2054`, with a string |
+| `VaultRegistry.query` [W4-11] | 1 + 2 | `(registry\|Registry)[!?]*\.query\(`: no hit |
+| `markWikilinkResolved` [W4-11] | 1 | the definition only |
+| `ObsidianVault.deleteNote` [W4-11] | 1 | `\.deleteNote\(`: only its own call of the client |
+| `resetVaultFileReadStats` [W6-09a] | 1 | the definition only |
+| `LegacyFrameworkPackageId` | 1 | a type-only case; the port has no such type |
+
+For three of the five `buildProjectContext` cases (the flag on, a file added after `startWatch`,
+and "asks the vault") the same assertion also runs on the live `build_vault_project_context`. The
+other two test the `vault.enabled` flag and the legacy fallback, which exist only in the left form.
+
+## Test counterparts that differ in method
+
+- Parser loader: the port makes and drops its parser inside `sb_grammars::parse`, so "a fresh
+  parser per call" is three parses, one of them of broken text, that do not disturb each other.
+- `redactError`: private in both; reached through a write the file system refuses.
+- Spies on `fullIndex` and `reindexFile`: the existing `before_reindex_file` hook.
+- `listSymbolsForTest`: `find_symbols_by_name`.
+- `VAULT_MAX_CHUNKS_PER_FILE`, `VAULT_EMBED_BATCH_SIZE`: read from the process environment by the
+  port, so those cases run in a child process.
+
+## Recordings and held-out inputs
+
+No new recording: the unit asks for nothing beyond what a case needs, and every case states its
+own expected values.
+
+## Await points
+
+No async function was added or changed in product code. `publish` gained a branch under
+`test-hooks` that returns before its one await, `write_file_atomic`.
+
+## To run again elsewhere
+
+Run on Linux only. To run on macOS: `w10_vault_watcher_test`, `w10_vault_unity_test`,
+`w10_vault_context_test`, and the other `w10_*` files (links and temporary paths). Windows: the
+watcher cases wait; the files that use links are `cfg(unix)`. `ported-tests.txt` lists the watcher
+cases per platform.
