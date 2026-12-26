@@ -2215,7 +2215,6 @@ dependencies = [
  "sb-session",
  "sb-turn",
  "sb-verify",
- "serde_json",
  "tempfile",
  "thiserror",
 ]

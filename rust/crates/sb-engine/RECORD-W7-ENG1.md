@@ -109,3 +109,9 @@ Fixtures in `rust/fixtures/sb-engine/W7-ENG1/`, recorded with Node 26.15.0.
 - `surfaces.ts` / `surfaces.json`: budget and limit functions (with the manager calls, in order,
   and the warning), supervisor run budget, flag ids, the factory's refusal.
 - `ported-tests.txt`: the existing tests, by name.
+- `tests/budget_manager_view.rs`: the limits read through the real `UnifiedBudgetManager`, and a
+  storage error passing through with its name and code.
+- `SB_HELD_OUT_ENG1=<folder>` replays further recordings. The test support also reads the inputs
+  a checking recording adds: the request parts setup hands on, a task token cancelled for any
+  reason, named errors, a rejecting rollover, a throwing channel, and `exact`, for a recording
+  whose original folds the acknowledgement race too and so keeps every turn number.

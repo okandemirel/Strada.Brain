@@ -3,7 +3,8 @@
 
 use std::rc::Rc;
 
-use sb_budget::budget::unified_budget_manager::UnifiedBudgetManager;
+use sb_budget::budget::budget_config_store::ConfigError;
+use sb_budget::budget::unified_budget_manager::{BudgetError, UnifiedBudgetManager};
 use sb_config::config::config_types::defaults::{
     DEFAULT_LLM_PROVIDER_FIRST_RESPONSE_TIMEOUT_MS, DEFAULT_TASK_INACTIVITY_TIMEOUT_MS,
 };
@@ -53,18 +54,21 @@ pub trait BudgetManagerView {
     }
 }
 
+/// What the manager threw: a storage error keeps its name and code.
+fn thrown(error: BudgetError) -> AppError {
+    match error {
+        BudgetError::Storage(e) | BudgetError::Config(ConfigError::Storage(e)) => e,
+        other => AppError::new(other.to_string()),
+    }
+}
+
 impl BudgetManagerView for UnifiedBudgetManager {
     fn interactive_token_budget(&self) -> Result<Option<f64>, AppError> {
-        Ok(self
-            .get_config()
-            .map_err(|e| AppError::new(e.to_string()))?
-            .interactive_token_budget)
+        Ok(self.get_config().map_err(thrown)?.interactive_token_budget)
     }
 
     fn snapshot(&self) -> Result<Option<BudgetSnapshotLike>, AppError> {
-        let snapshot = self
-            .get_snapshot()
-            .map_err(|e| AppError::new(e.to_string()))?;
+        let snapshot = self.get_snapshot().map_err(thrown)?;
         let window = |used_usd, limit_usd| UsageWindow {
             used_usd,
             limit_usd,

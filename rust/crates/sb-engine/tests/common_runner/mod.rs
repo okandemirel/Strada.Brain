@@ -12,17 +12,27 @@ use sb_contracts::agent_core::routing::routing_types::{
     TaskClassification, TaskComplexity, TaskCriticality, TaskType,
 };
 use sb_contracts::agents::agent_state::{AgentPhase, AgentState, StepResult};
+use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
+use sb_contracts::agents::multi::workspace_lease_manager::{WorkspaceLease, WorkspaceLeaseKind};
 use sb_contracts::agents::providers::provider_core_interface::{
-    ConversationMessage, ProviderCapabilities, ProviderResponse, ProviderServedBy, StopReason,
-    TokenUsage as ProviderUsage, ToolCall, ToolDefinition,
+    ConversationMessage, MessageContent, ProviderCapabilities, ProviderResponse, ProviderServedBy,
+    StopReason, TokenUsage as ProviderUsage, ToolCall, ToolDefinition, UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
-use sb_contracts::agents::supervisor::supervisor_types::{ToolTraceRow, WorkerToolTrace};
-use sb_contracts::tasks::types::{TaskProgressKind, TaskProgressSignal};
+use sb_contracts::agents::supervisor::supervisor_types::{
+    ArtifactKind, ReviewSeverity, ReviewSource, ToolTraceRow, VerificationStatus,
+    WorkerArtifactMetadata, WorkerReviewFinding, WorkerToolTrace, WorkerUsageEvent,
+    WorkerVerificationResult,
+};
+use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
+use sb_contracts::tasks::types::{
+    GoalContext, TaskProgressKind, TaskProgressSignal, TaskWorkspacePolicy,
+};
 use sb_contracts::traits::ParentRun;
 use sb_contracts::{AppError, CarriedUsage, LocalFuture, LostUsagePart};
 use sb_engine::agent_core::runner::agent_runner::{
-    AgentRunRequest, AgentRunResult, AgentRunner, IOStrategy, RunnerMode,
+    AgentRunRequest, AgentRunResult, AgentRunner, IOStrategy, RunnerMode, VisibleChunk,
+    to_worker_run_result,
 };
 use sb_engine::agent_core::runner::orchestrator_port::*;
 use sb_engine::agent_core::runner::v2_agent_runner::{V2AgentRunner, V2RunnerDeps};
@@ -38,7 +48,10 @@ use sb_kernel::agent_core::runner::v2_agent_runner::{ControlPlane, OpenRunResult
 use sb_kernel::agents::iteration_health_tracker::IterationHealthTracker;
 use sb_log::get_log_ring_buffer;
 use sb_rt::agent_core::control::clock::{Clock, FakeClock};
-use sb_rt::{AbortController, AbortReason, AbortSignal, Task, Thrown};
+use sb_rt::{
+    AbortController, AbortReason, AbortSignal, CancelReason, CancelToken, ScopeLevel, Task, Thrown,
+    TokenResource, VerdictCause,
+};
 use sb_session::agents::orchestrator_session_manager::{Session, SessionRef};
 use sb_turn::agents::orchestrator_supervisor_routing::{
     SupervisorAssignment, SupervisorExecutionStrategy, SupervisorRole,
@@ -143,6 +156,46 @@ fn phase_of(name: &str) -> AgentPhase {
     }
 }
 
+fn reason_of(v: &Value) -> CancelReason {
+    let scope = match lossy(v, "scope").as_deref() {
+        Some("task") => ScopeLevel::Task,
+        _ => ScopeLevel::Call,
+    };
+    match lossy(v, "kind").unwrap().as_str() {
+        "user-cancel" => CancelReason::UserCancel,
+        "task-winddown" => CancelReason::TaskWinddown,
+        "first-success-satisfied" => CancelReason::FirstSuccessSatisfied,
+        "parent-cancelled" => CancelReason::ParentCancelled {
+            root_cause: Rc::new(reason_of(get(v, "rootCause").unwrap())),
+        },
+        "provider-stall" => CancelReason::ProviderStall { scope },
+        "hard-timeout" => CancelReason::HardTimeout { scope },
+        "task-inactivity" => CancelReason::TaskInactivity,
+        "budget-exhausted" => CancelReason::BudgetExhausted {
+            resource: match lossy(v, "resource").as_deref() {
+                Some("cost") => TokenResource::Cost,
+                _ => TokenResource::Tokens,
+            },
+        },
+        "verdict-stop" => CancelReason::VerdictStop {
+            cause: match lossy(v, "cause").as_deref() {
+                Some("health") => VerdictCause::Health,
+                _ => VerdictCause::LoopDetected,
+            },
+        },
+        other => panic!("cancel reason {other}"),
+    }
+}
+
+/// An error of the class `of.name` names.
+fn named(message: String, of: &Value) -> AppError {
+    let mut error = AppError::new(message);
+    if let Some(name) = lossy(of, "name").filter(|name| !name.is_empty()) {
+        error.name = name;
+    }
+    error
+}
+
 // ── the world ───────────────────────────────────────────────────────────────────────────────
 
 struct World {
@@ -158,6 +211,8 @@ struct World {
     tracker: Rc<IterationHealthTracker>,
     session: SessionRef,
     budget: RefCell<Option<Rc<dyn Budget>>>,
+    token: RefCell<Option<CancelToken>>,
+    heard: RefCell<Vec<String>>,
     listener: RefCell<Option<BudgetListener>>,
     acked: Cell<bool>,
     dropped: Cell<f64>,
@@ -183,11 +238,19 @@ impl World {
         if number(&self.x, "abortAt") == Some(self.calls.get()) {
             self.abort.abort(AbortReason::Aborted);
         }
+        // The task token cancelled for a reason of its own, not through the caller's signal.
+        if let Some(cancel) = get(&self.x, "cancelTask")
+            && number(cancel, "at") == Some(self.calls.get())
+            && let Some(token) = self.token.borrow().as_ref()
+        {
+            token.cancel(reason_of(get(cancel, "reason").unwrap()));
+        }
         if let Some(fail) = get(&self.x, "fail")
             && lossy(fail, "method").as_deref() == Some(method)
             && number(fail, "nth") == Some(k as f64)
         {
-            return Err(AppError::new(format!("{method} broke")));
+            let message = lossy(fail, "message").unwrap_or_else(|| format!("{method} broke"));
+            return Err(named(message, fail));
         }
         Ok(k)
     }
@@ -266,6 +329,8 @@ impl IAIProvider for Provider {
 }
 
 struct Io {
+    world: Rc<World>,
+    acked: Cell<bool>,
     mode: RunnerMode,
     signal: AbortSignal,
 }
@@ -274,8 +339,43 @@ impl IOStrategy for Io {
     fn mode(&self) -> RunnerMode {
         self.mode
     }
-    fn on_event(&self, _event: ProgressInput) -> Result<(), Thrown> {
+    /// What the channel hears, without the beat of the acknowledgement's sleep.
+    fn on_event(&self, event: ProgressInput) -> Result<(), Thrown> {
+        let ProgressInput::Event(event) = event else {
+            panic!("the run hands its events on as they are");
+        };
+        match &event.body {
+            EmittableEvent::Heartbeat { source }
+                if source.as_str() == "loop-yield" && !self.acked.get() =>
+            {
+                return Ok(());
+            }
+            EmittableEvent::IntentAck { .. } => self.acked.set(true),
+            _ => {}
+        }
+        let line = list([
+            s(event.body.event_type()),
+            Value::Bool(event.base.parent_run_id.is_some()),
+            match &event.body {
+                EmittableEvent::ModelCallStarted { .. } => Value::Null,
+                other => body(other),
+            },
+        ]);
+        let heard = {
+            let mut heard = self.world.heard.borrow_mut();
+            heard.push(json(&line));
+            heard.len()
+        };
+        if number(&self.world.x, "ioThrowAt") == Some(heard as f64) {
+            return Err(Thrown("io broke".to_owned()));
+        }
         Ok(())
+    }
+    fn visible_sink(&self) -> Option<Rc<dyn Fn(VisibleChunk)>> {
+        let world = self.world.clone();
+        Some(Rc::new(move |_| {
+            world.push("the run wrote to the token sink")
+        }))
     }
     fn deliver_final(&self, _text: &JsString, _state: &AgentState) -> Result<(), Thrown> {
         Ok(())
@@ -295,6 +395,14 @@ fn body(event: &EmittableEvent) -> Value {
             ("inputTokens", num(u.input_tokens)),
             ("outputTokens", num(u.output_tokens)),
             ("totalTokens", num(u.total_tokens)),
+            (
+                "cacheCreationInputTokens",
+                u.cache_creation_input_tokens.map_or(Value::Undefined, num),
+            ),
+            (
+                "cacheReadInputTokens",
+                u.cache_read_input_tokens.map_or(Value::Undefined, num),
+            ),
         ])
     };
     match event {
@@ -416,6 +524,7 @@ impl LiveSink for Recorded {
 
 struct Plane {
     world: Rc<World>,
+    made_id: bool,
     plane: Rc<dyn ControlPlane>,
 }
 
@@ -434,6 +543,7 @@ impl ControlPlane for Plane {
         self.world.push(&format!("openRun {}", json(&args)));
         let opened = self.plane.open_run(mode, parent_clock_view, child_budget);
         *self.world.budget.borrow_mut() = Some(opened.budget.clone());
+        *self.world.token.borrow_mut() = Some(opened.clock.task_token());
         opened
     }
 
@@ -443,7 +553,14 @@ impl ControlPlane for Plane {
         io: Rc<dyn IOStrategy>,
         parent_run_id: Option<&str>,
     ) -> Rc<dyn AgentRunEventBus> {
-        let args = list([s(run_id), opt(parent_run_id)]);
+        // The time and the random part of an id the run made for itself are left off.
+        let named = |id: &str| {
+            if self.made_id && id.starts_with("run-") && sb_js::len16(id) == 19 {
+                return "run-*".to_owned();
+            }
+            id.to_owned()
+        };
+        let args = list([s(&named(run_id)), opt(parent_run_id.map(named).as_deref())]);
         self.world.push(&format!("openBus {}", json(&args)));
         let bus = self.plane.open_bus(run_id, io, parent_run_id);
         let _ = bus.add_sink(Rc::new(Recorded(self.world.clone())));
@@ -492,6 +609,40 @@ fn next(phase: Option<String>, from: AgentState) -> AgentState {
     }
 }
 
+/// The parts of the request that setup only hands on.
+fn passed_on(i: &AgentRunSetupInput) -> Value {
+    let attachments = i.attachments.as_ref().map_or(Value::Null, |all| {
+        list(all.iter().map(|a| {
+            obj([
+                ("type", s(a.r#type.as_str())),
+                ("name", s(&a.name)),
+                ("url", undef(a.url.as_deref())),
+                ("mimeType", undef(a.mime_type.as_deref())),
+                ("size", a.size.map_or(Value::Undefined, num)),
+            ])
+        }))
+    });
+    let content = match &i.user_content {
+        None => s("absent"),
+        Some(None) => Value::Null,
+        Some(Some(UserContent::Text(text))) => js(text),
+        Some(Some(UserContent::Blocks(blocks))) => list(blocks.iter().map(|b| match b {
+            MessageContent::Text { text } => obj([("type", s("text")), ("text", js(text))]),
+            other => panic!("block {other:?}"),
+        })),
+    };
+    list([
+        attachments,
+        content,
+        i.goal_context.as_ref().map_or(Value::Null, |g| {
+            obj([("rootId", s(&g.root_id)), ("nodeId", s(&g.node_id))])
+        }),
+        opt(i.workspace_lease.as_ref().map(|l| l.id()).as_deref()),
+        i.workspace_lease_retained.map_or(Value::Null, Value::Bool),
+        opt(i.workspace_policy.map(TaskWorkspacePolicy::as_str)),
+    ])
+}
+
 impl SetupPort for Port {
     fn setup_run(&self, i: AgentRunSetupInput) -> LocalFuture<'static, Result<RunSetup, AppError>> {
         let w = self.0.clone();
@@ -515,6 +666,18 @@ impl SetupPort for Port {
                     opt(i.monitor_scope.as_deref()),
                 ]),
             )?;
+            if flag(&w.x, "ext") == Some(true) {
+                w.push(&format!("setupInput {}", json(&passed_on(&i))));
+                if let Some(on_usage) = &i.on_usage {
+                    on_usage(WorkerUsageEvent {
+                        provider: "aux".into(),
+                        input_tokens: 1.0,
+                        output_tokens: 2.0,
+                        cache_creation_input_tokens: None,
+                        cache_read_input_tokens: None,
+                    });
+                }
+            }
             w.wait(number(&w.x, "setupMs")).await;
             Ok(RunSetup {
                 system_prompt: "sys".into(),
@@ -1006,6 +1169,9 @@ impl ToolPort for Port {
                         let mut advanced = p.state.clone();
                         advanced.phase = phase_of(&phase);
                         advanced.iteration += 1.0;
+                        if let Some(blocked) = flag(&a, "loop") {
+                            advanced.loop_detection_blocked = blocked;
+                        }
                         advanced
                             .step_results
                             .extend(rows.iter().map(|r| StepResult {
@@ -1076,9 +1242,14 @@ impl LimitPort for Port {
             "onEpochRollover",
             list([Value::Bool(continued), num(epoch), state(&agent_state)]),
         )?;
+        let settled = if number(&self.0.x, "rolloverReject") == Some(epoch) {
+            Err(AppError::new("rollover rejected"))
+        } else {
+            Ok(())
+        };
         Ok(
             match number(&self.0.x, "rolloverMs").filter(|ms| *ms != 0.0) {
-                None => ready(Ok(())),
+                None => ready(settled),
                 Some(ms) => {
                     let timer = Task::pending();
                     let done = timer.clone();
@@ -1087,7 +1258,7 @@ impl LimitPort for Port {
                         .set_timer(ms, Box::new(move || done.settle(())));
                     Box::pin(async move {
                         timer.await;
-                        Ok(())
+                        settled
                     })
                 }
             },
@@ -1179,12 +1350,14 @@ impl TerminalPort for Port {
             "buildResultProjection",
             list([js(&p.r#final.text), trace, strs(&p.touched_files)]),
         )?;
+        let projection = get(&self.0.x, "projection").cloned().unwrap_or(Value::Null);
+        let rows = |key: &str| array(&projection, key).unwrap_or_default();
         Ok(AgentRunResultProjection {
             provider: lossy(&self.0.x, "projected").unwrap(),
-            model: Some("pm".into()),
+            model: (flag(&projection, "noModel") != Some(true)).then(|| "pm".into()),
             catalog_version: "c1".into(),
             assignment_version: 2.0,
-            workspace_id: None,
+            workspace_id: lossy(&projection, "workspaceId"),
             touched_files: p.touched_files,
             tool_trace: p
                 .tool_trace
@@ -1199,9 +1372,30 @@ impl TerminalPort for Port {
                     args: None,
                 })
                 .collect(),
-            verification_results: Vec::new(),
-            review_findings: Vec::new(),
-            artifacts: Vec::new(),
+            verification_results: rows("verificationResults")
+                .iter()
+                .map(|v| WorkerVerificationResult {
+                    name: lossy(v, "name").unwrap(),
+                    status: VerificationStatus::parse(&lossy(v, "status").unwrap()).unwrap(),
+                    summary: text(v, "summary").unwrap(),
+                })
+                .collect(),
+            review_findings: rows("reviewFindings")
+                .iter()
+                .map(|v| WorkerReviewFinding {
+                    source: ReviewSource::parse(&lossy(v, "source").unwrap()).unwrap(),
+                    severity: ReviewSeverity::parse(&lossy(v, "severity").unwrap()).unwrap(),
+                    message: text(v, "message").unwrap(),
+                })
+                .collect(),
+            artifacts: rows("artifacts")
+                .iter()
+                .map(|v| WorkerArtifactMetadata {
+                    kind: ArtifactKind::parse(&lossy(v, "kind").unwrap()).unwrap(),
+                    summary: text(v, "summary").unwrap(),
+                    path: lossy(v, "path"),
+                })
+                .collect(),
         })
     }
 }
@@ -1254,8 +1448,8 @@ fn usage_of(v: &Value) -> ProviderUsage {
         input_tokens: number(v, "inputTokens").unwrap(),
         output_tokens: number(v, "outputTokens").unwrap(),
         total_tokens: number(v, "totalTokens").unwrap(),
-        cache_creation_input_tokens: None,
-        cache_read_input_tokens: None,
+        cache_creation_input_tokens: number(v, "cacheCreationInputTokens"),
+        cache_read_input_tokens: number(v, "cacheReadInputTokens"),
         cache_read_field: None,
     }
 }
@@ -1300,6 +1494,7 @@ async fn stream_step(
     signal: Option<AbortSignal>,
     tools: usize,
     turn_context: Option<JsString>,
+    live: Option<Rc<dyn Fn()>>,
 ) -> Result<ProviderResponse, AppError> {
     w.call(
         "stream",
@@ -1321,6 +1516,11 @@ async fn stream_step(
             listener()?;
         }
     }
+    for _ in 0..number(&step, "live").unwrap_or(0.0) as u32 {
+        if let Some(live) = &live {
+            live();
+        }
+    }
     if let Some(ms) = number(&step, "ms").filter(|ms| *ms != 0.0) {
         let done: Task<Result<(), AppError>> = Task::pending();
         let timed = done.clone();
@@ -1336,7 +1536,7 @@ async fn stream_step(
         done.await?;
     }
     if let Some(message) = lossy(&step, "throws") {
-        let mut error = AppError::new(message);
+        let mut error = named(message, &step);
         let usage = get(&step, "usage").map(usage_of);
         let usage_by: Vec<LostUsagePart> = array(&step, "usageBy")
             .unwrap_or_default()
@@ -1355,6 +1555,42 @@ async fn stream_step(
     Ok(response_of(get(&step, "response").unwrap()))
 }
 
+struct Lease(String);
+
+#[async_trait::async_trait(?Send)]
+impl WorkspaceLease for Lease {
+    fn id(&self) -> String {
+        self.0.clone()
+    }
+    fn kind(&self) -> WorkspaceLeaseKind {
+        WorkspaceLeaseKind::GitWorktree
+    }
+    fn source_root(&self) -> String {
+        "/src".into()
+    }
+    fn lease_root(&self) -> String {
+        "/leases".into()
+    }
+    fn path(&self) -> String {
+        "/leases/ws".into()
+    }
+    fn label(&self) -> Option<String> {
+        None
+    }
+    fn worker_id(&self) -> Option<String> {
+        None
+    }
+    fn created_at(&self) -> f64 {
+        0.0
+    }
+    async fn commit(&self) -> Result<WorkspaceCommitResult, AppError> {
+        Err(AppError::new("not called"))
+    }
+    async fn release(&self) -> Result<(), AppError> {
+        panic!("the run released the caller's lease")
+    }
+}
+
 fn request_of(w: &Rc<World>) -> AgentRunRequest {
     let r = get(&w.x, "request").unwrap();
     AgentRunRequest {
@@ -1367,19 +1603,50 @@ fn request_of(w: &Rc<World>) -> AgentRunRequest {
             user_id: lossy(o, "userId"),
         }),
         task_run_id: lossy(r, "taskRunId"),
-        attachments: None,
-        user_content: None,
+        attachments: array(r, "attachments").map(|all| {
+            let all = all.iter().map(|a| Attachment {
+                r#type: AttachmentType::parse(&lossy(a, "type").unwrap()).unwrap(),
+                name: lossy(a, "name").unwrap(),
+                url: lossy(a, "url"),
+                data: None,
+                mime_type: lossy(a, "mimeType"),
+                size: number(a, "size"),
+            });
+            all.collect()
+        }),
+        user_content: get(r, "userContent").map(|content| match content {
+            Value::Null => None,
+            Value::String(typed) => Some(UserContent::Text(typed.clone())),
+            _ => {
+                let blocks = array(r, "userContent").unwrap();
+                let blocks = blocks.iter().map(|b| MessageContent::Text {
+                    text: text(b, "text").unwrap(),
+                });
+                Some(UserContent::Blocks(blocks.collect()))
+            }
+        }),
         assigned_provider: lossy(r, "assignedProvider"),
         assigned_model: lossy(r, "assignedModel"),
         parent_metric_id: lossy(r, "parentMetricId"),
-        workspace_lease: None,
-        workspace_lease_retained: None,
-        workspace_policy: None,
+        workspace_lease: lossy(&w.x, "lease")
+            .map(|id| Rc::new(Lease(id)) as Rc<dyn WorkspaceLease>),
+        workspace_lease_retained: flag(r, "workspaceLeaseRetained"),
+        workspace_policy: lossy(r, "workspacePolicy")
+            .map(|p| TaskWorkspacePolicy::parse(&p).unwrap()),
         supervisor_mode: None,
-        goal_context: None,
+        goal_context: get(r, "goalContext").map(|g| GoalContext {
+            root_id: lossy(g, "rootId").unwrap(),
+            node_id: lossy(g, "nodeId").unwrap(),
+        }),
         monitor_scope: lossy(r, "monitorScope"),
         worker_mode: None,
-        on_usage: None,
+        on_usage: flag(&w.x, "onUsage").map(|_| {
+            let w = w.clone();
+            Rc::new(move |u: WorkerUsageEvent| {
+                let args = list([s(&u.provider), num(u.input_tokens), num(u.output_tokens)]);
+                w.push(&format!("onUsage {}", json(&args)));
+            }) as Rc<dyn Fn(WorkerUsageEvent)>
+        }),
         interactive_session: None,
         max_epochs: number(r, "maxEpochs"),
         parent_clock_view: number(&w.x, "parentClock")
@@ -1432,6 +1699,62 @@ fn result_line(r: &AgentRunResult) -> Value {
     ])
 }
 
+/// `toWorkerRunResult(result)` as JSON.
+fn worker_line(r: &AgentRunResult) -> Value {
+    let w = to_worker_run_result(r);
+    let row = |t: &WorkerToolTrace| {
+        obj([
+            ("toolName", s(&t.tool_name)),
+            ("success", Value::Bool(t.success)),
+            ("summary", js(&t.summary)),
+            ("timestamp", num(t.timestamp)),
+        ])
+    };
+    obj([
+        ("status", s(w.status.as_str())),
+        ("finalSummary", js(&w.final_summary)),
+        ("visibleResponse", js(&w.visible_response)),
+        ("provider", s(&w.provider)),
+        ("model", undef(w.model.as_deref())),
+        ("catalogVersion", s(&w.catalog_version)),
+        ("assignmentVersion", num(w.assignment_version)),
+        ("workspaceId", undef(w.workspace_id.as_deref())),
+        ("touchedFiles", strs(&w.touched_files)),
+        ("toolTrace", list(w.tool_trace.iter().map(row))),
+        (
+            "verificationResults",
+            list(w.verification_results.iter().map(|v| {
+                obj([
+                    ("name", s(&v.name)),
+                    ("status", s(v.status.as_str())),
+                    ("summary", js(&v.summary)),
+                ])
+            })),
+        ),
+        (
+            "reviewFindings",
+            list(w.review_findings.iter().map(|v| {
+                obj([
+                    ("source", s(v.source.as_str())),
+                    ("severity", s(v.severity.as_str())),
+                    ("message", js(&v.message)),
+                ])
+            })),
+        ),
+        (
+            "artifacts",
+            list(w.artifacts.iter().map(|v| {
+                obj([
+                    ("kind", s(v.kind.as_str())),
+                    ("summary", js(&v.summary)),
+                    ("path", undef(v.path.as_deref())),
+                ])
+            })),
+        ),
+        ("reason", w.reason.as_ref().map_or(Value::Undefined, js)),
+    ])
+}
+
 fn spin(world: &Rc<World>) {
     let w = world.clone();
     sb_rt::start(async move {
@@ -1458,6 +1781,7 @@ fn logs(mark: &str) -> Vec<String> {
         .filter_map(|e| {
             let message = e.message.to_string_lossy();
             (message.starts_with("[v2")
+                || message.starts_with("[agent-core]")
                 || message.starts_with("max_tokens")
                 || message.starts_with("Phase write"))
             .then(|| {
@@ -1486,6 +1810,8 @@ pub async fn play(x: Value, mark: String) -> Value {
         tracker: Rc::new(IterationHealthTracker::new()),
         session: Rc::new(RefCell::new(Session::default())),
         budget: RefCell::default(),
+        token: RefCell::default(),
+        heard: RefCell::default(),
         listener: RefCell::default(),
         acked: Cell::new(false),
         dropped: Cell::new(0.0),
@@ -1512,18 +1838,22 @@ pub async fn play(x: Value, mark: String) -> Value {
             args.external_signal,
             args.tool_definitions.len(),
             args.turn_context,
+            args.on_liveness,
         )
     }));
     let runner = V2AgentRunner::new(V2RunnerDeps {
         control_plane: Rc::new(Plane {
             world: world.clone(),
             plane,
+            made_id: get(&world.x, "request").is_some_and(|r| get(r, "taskRunId").is_none()),
         }),
         gateway: Rc::new(gateway),
         port: Rc::new(Port(world.clone())),
         clock,
     });
     let io = Rc::new(Io {
+        world: world.clone(),
+        acked: Cell::new(false),
         mode: match lossy(&world.x, "mode").unwrap().as_str() {
             "interactive" => RunnerMode::Interactive,
             "background" => RunnerMode::Background,
@@ -1540,14 +1870,21 @@ pub async fn play(x: Value, mark: String) -> Value {
     sb_rt::set_immediate().await;
     let _ = sb_log::get_logger_safe().debug(mark.as_str(), None);
     let done = Rc::new(Cell::new(false));
+    let ext = flag(&world.x, "ext") == Some(true);
     spin(&world);
     let run = sb_rt::start(runner.run(request, io));
     let (finished, w) = (done.clone(), world.clone());
     run.react(move |result| {
         finished.set(true);
         match result {
-            Ok(r) => w.push(&format!("result {}", json(&result_line(r)))),
-            Err(e) => w.push(&format!("threw {}", e.message)),
+            Ok(r) => {
+                if ext {
+                    w.push(&format!("worker {}", json(&worker_line(r))));
+                }
+                w.push(&format!("result {}", json(&result_line(r))));
+            }
+            Err(e) if e.name == "Error" => w.push(&format!("threw {}", e.message)),
+            Err(e) => w.push(&format!("threw {} as {}", e.message, e.name)),
         }
     });
     loop {
@@ -1573,7 +1910,8 @@ pub async fn play(x: Value, mark: String) -> Value {
     let persist_fails = get(&world.x, "fail")
         .and_then(|fail| lossy(fail, "method"))
         .is_some_and(|method| method == "persistTerminal");
-    if persist_fails {
+    // A recording whose original folds the race too keeps every turn.
+    if persist_fails && flag(&world.x, "exact") != Some(true) {
         for line in &mut lines {
             if let Some((stamp, rest)) = line.split_once(' ')
                 && (rest.starts_with("result ") || rest.starts_with("threw "))
@@ -1583,6 +1921,10 @@ pub async fn play(x: Value, mark: String) -> Value {
                 break;
             }
         }
+    }
+    if ext {
+        lines.extend(world.heard.take().iter().map(|l| format!("io {l}")));
+        lines.push("visible 0".to_owned());
     }
     let session = world.session.borrow();
     let messages = list(
