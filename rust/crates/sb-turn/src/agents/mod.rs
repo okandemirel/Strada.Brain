@@ -6,4 +6,6 @@ pub mod orchestrator_loop_utils;
 pub mod orchestrator_phase_telemetry;
 pub mod orchestrator_runtime_utils;
 pub mod orchestrator_supervisor_fallback;
+pub mod orchestrator_supervisor_routing;
+pub mod providers;
 pub mod tool_args_record;
