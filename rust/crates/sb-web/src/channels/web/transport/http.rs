@@ -564,7 +564,8 @@ impl Server {
         };
         let listener = std::net::TcpListener::bind(address).map_err(failed)?;
         listener.set_nonblocking(true).map_err(failed)?;
-        let port = listener.local_addr().map_err(failed)?.port();
+        let bound = listener.local_addr().map_err(failed)?;
+        let port = bound.port();
         let listener = tokio::net::TcpListener::from_std(listener).map_err(failed)?;
         let state = Rc::new(State {
             closing: AbortController::new(),
@@ -572,7 +573,7 @@ impl Server {
             closed: RefCell::default(),
             port,
             #[cfg(any(test, feature = "test-hooks"))]
-            address: address.ip(),
+            address: bound.ip(),
         });
         let accepting = state.clone();
         drop(start(async move {
