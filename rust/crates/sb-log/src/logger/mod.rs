@@ -266,6 +266,16 @@ static LOGGER: OnceLock<Logger> = OnceLock::new();
 /// `createLogger`: the first call makes the process's logger, every later one returns it. A
 /// relative `log_file` is under the configuration root.
 pub fn create_logger(level: &str, log_file: &str) -> Result<&'static Logger, LoggerError> {
+    create_logger_with_console(level, log_file, Box::new(io::stdout()))
+}
+
+/// [`create_logger`] with `console` where the process's stdout would be, for a program that
+/// filters every write to its streams.
+pub fn create_logger_with_console(
+    level: &str,
+    log_file: &str,
+    console: Box<dyn Write + Send>,
+) -> Result<&'static Logger, LoggerError> {
     static MAKING: Mutex<()> = Mutex::new(());
     let _making = MAKING.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(logger) = LOGGER.get() {
@@ -275,7 +285,9 @@ pub fn create_logger(level: &str, log_file: &str) -> Result<&'static Logger, Log
     let file = path::resolve(&[&root, log_file], || {
         runtime_paths::safe_current_working_directory("/")
     });
-    let made = Logger::new(LoggerConfig::new(level, file.into()))?;
+    let mut config = LoggerConfig::new(level, file.into());
+    config.console = console;
+    let made = Logger::new(config)?;
     Ok(LOGGER.get_or_init(|| made))
 }
 

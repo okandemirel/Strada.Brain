@@ -1,0 +1,35 @@
+#!/bin/sh
+# Stands in for python3 and for the venv's python3: no package is installed and nothing is
+# downloaded. A fetch lays the cache out as huggingface_hub does. __MODE__ picks a failure.
+MODE=__MODE__
+SHA=0123456789abcdef0123456789abcdef01234567
+OTHER=89abcdef0123456789abcdef0123456789abcdef
+case "$1" in
+  --version) echo "Python 3.11.9" ;;
+  -m)
+    if [ "$2" = venv ]; then
+      if [ "$MODE" = venv-fails ]; then echo "No module named venv" >&2; exit 1; fi
+      mkdir -p "$3/bin" && cp "$0" "$3/bin/python3"
+    elif [ "$MODE" = pip-fails ]; then
+      echo "ERROR: could not find a version that satisfies the requirement" >&2; exit 2
+    fi ;;
+  -c)
+    if [ "$MODE" = hub-fails ]; then echo "ModuleNotFoundError: huggingface_hub" >&2; exit 1; fi
+    echo "0.36.2" ;;
+  *)
+    if [ "$MODE" = fetch-fails ]; then echo "HTTPError: 503 from the hub" >&2; exit 1; fi
+    model=$3
+    files=unet/diffusion_pytorch_model.safetensors,model_index.json
+    if [ "$4" = --files ]; then files=$5; fi
+    repo="$HF_HOME/hub/models--$(printf %s "$model" | sed 's|/|--|g')"
+    if [ "$MODE" != no-snapshot ]; then
+      for name in $(printf %s "$files" | tr , ' '); do
+        mkdir -p "$(dirname "$repo/snapshots/$SHA/$name")"
+        printf 'weights\n' > "$repo/snapshots/$SHA/$name"
+      done
+    fi
+    mkdir -p "$repo/refs"
+    if [ "$MODE" = refs-differ ]; then printf %s "$OTHER" > "$repo/refs/main"; else printf %s "$SHA" > "$repo/refs/main"; fi
+    echo "FETCHED $repo"
+    if [ "$MODE" != no-revision ]; then echo "REVISION $SHA"; fi ;;
+esac

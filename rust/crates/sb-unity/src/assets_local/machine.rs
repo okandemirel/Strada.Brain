@@ -1,19 +1,17 @@
 //! What these files read of the process and the machine.
 
-#[cfg(any(test, feature = "test-hooks"))]
 thread_local! {
     static VARS: std::cell::RefCell<Option<Vec<(String, String)>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// For tests: `vars` is this thread's `process.env`.
-#[cfg(any(test, feature = "test-hooks"))]
+/// `vars` is this thread's `process.env` from here on; `None` is the process's own again. For
+/// a program that writes to `process.env` before it uses the runner, and for tests.
 pub fn set_env(vars: Option<Vec<(String, String)>>) {
     VARS.set(vars);
 }
 
 /// `process.env`, in its order.
 pub(crate) fn env() -> Vec<(String, String)> {
-    #[cfg(any(test, feature = "test-hooks"))]
     if let Some(vars) = VARS.with_borrow(Clone::clone) {
         return vars;
     }
