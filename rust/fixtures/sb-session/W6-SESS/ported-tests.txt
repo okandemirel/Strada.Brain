@@ -155,10 +155,10 @@ stale-session cleanup also removes an interrupted write's temp file	manager_disk
 writes no session file and says so once at startup	manager_persistence_off_notice_test::writes_no_session_file_and_says_so_once_at_startup
 with memory enabled there is no such notice	manager_persistence_off_notice_test::with_memory_enabled_there_is_no_such_notice
 # src/agents/automatic-recall-identity-scope.test.ts
-the per-turn context build recalls the current user's memory, not the other user's	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
-the per-turn context build names the identity scope in the retrieve call	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
-project knowledge and an explicitly shared note still reach the prompt	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
-project knowledge crossing chats is still not a way past the user or the project	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
+the per-turn context build recalls the current user's memory, not the other user's	sb-prompt/tests/recall_identity_scope_test.rs::the_per_turn_context_build_recalls_the_current_users_memory_not_the_other_users
+the per-turn context build names the identity scope in the retrieve call	sb-prompt/tests/recall_identity_scope_test.rs::the_per_turn_context_build_names_the_identity_scope_in_the_retrieve_call
+project knowledge and an explicitly shared note still reach the prompt	sb-prompt/tests/recall_identity_scope_test.rs::project_knowledge_and_an_explicitly_shared_note_still_reach_the_prompt
+project knowledge crossing chats is still not a way past the user or the project	sb-prompt/tests/recall_identity_scope_test.rs::project_knowledge_crossing_chats_is_still_not_a_way_past_the_user_or_the_project
 the in-run refresher recalls the current user's memory, not the other user's	manager_identity_test::the_in_run_refresher_recalls_the_current_users_memory
 the session manager hands the run's identity to the refresher it builds	manager_identity_test::the_session_manager_hands_the_runs_identity_to_its_refresher
 a refresher with no identity still recalls the chat's shared memory	manager_identity_test::a_refresher_with_no_identity_still_recalls_shared_memory
@@ -190,9 +190,9 @@ holds for 2 000 seeded random sessions	normalizer_test::holds_for_2000_seeded_ra
 holds for 2 000 seeded random sessions with person turns anywhere, and keeps each one as it was	normalizer_test::holds_for_2000_seeded_random_sessions_with_person_turns_anywhere
 # src/agents/conversation-normalizer.providers.test.ts
 the session holds the answer and then the person's turn	normalizer_test::the_session_holds_the_answer_and_then_the_persons_turn
-Anthropic: the result turn and the person's turn go out as two user messages; the session is untouched	needs a private request builder of an adapter in sb-providers, which is not a dependency of this crate
-OpenAI-compatible: the tool message, the gate note and the person's text are three messages; the session is untouched	needs a private request builder of an adapter in sb-providers, which is not a dependency of this crate
-Gemini: the tool message, the gate note and the person's text are three messages; the session is untouched	needs a private request builder of an adapter in sb-providers, which is not a dependency of this crate
+Anthropic: the result turn and the person's turn go out as two user messages; the session is untouched	normalizer_providers_test::anthropic_the_result_turn_and_the_persons_turn_go_out_as_two_user_messages
+OpenAI-compatible: the tool message, the gate note and the person's text are three messages; the session is untouched	normalizer_providers_test::openai_compatible_the_tool_message_the_gate_note_and_the_persons_text_are_three_messages
+Gemini: the tool message, the gate note and the person's text are three messages; the session is untouched	normalizer_providers_test::gemini_the_tool_message_the_gate_note_and_the_persons_text_are_three_messages
 # src/agents/memory-refresher.test.ts
 parses defaults from env	refresher_test::parses_defaults_from_env
 overrides via env vars	refresher_test::overrides_via_env_vars
