@@ -1052,6 +1052,11 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 #[test]
+fn heldout_cases_replay() {
+    replay_file(fixture("heldout.json"));
+}
+
+#[test]
 fn recorded_cases_replay() {
     replay_file(fixture("cases.json"));
     if let Some(more) = std::env::var_os("SB_SECURITY_FIXTURE") {
