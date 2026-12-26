@@ -614,7 +614,27 @@ fn read(router: &ProviderRouter, n: f64, key: Option<&str>) -> Value {
         .done()
 }
 
-fn run_step(router: &ProviderRouter, op: &Value) -> Value {
+fn catalog_decision_out(d: &ProviderRoutingDecision) -> Value {
+    out()
+        .set("provider", d.provider.as_str())
+        .set("model", d.model.as_str())
+        .set("reason", d.reason.as_str())
+        .set("timestamp", d.timestamp)
+        .set("assignmentVersion", d.assignment_version)
+        .set(
+            "catalog",
+            out()
+                .set("stale", d.catalog.stale)
+                .set("degraded", d.catalog.degraded)
+                .set("freshnessScore", d.catalog.freshness_score)
+                .set("alignmentScore", d.catalog.alignment_score)
+                .opt("updatedAt", d.catalog.updated_at)
+                .done(),
+        )
+        .done()
+}
+
+pub fn run_step(router: &ProviderRouter, op: &Value) -> Value {
     let what = text(op, "op");
     let options = at(op, "options");
     let identity_key = opt_text(options, "identityKey");
@@ -639,25 +659,7 @@ fn run_step(router: &ProviderRouter, op: &Value) -> Value {
             }),
         "catalog" => router
             .resolve_with_catalog(task(at(op, "task")), phase, &resolve_options)
-            .map_or_else(thrown, |d| {
-                out()
-                    .set("provider", d.provider.as_str())
-                    .set("model", d.model.as_str())
-                    .set("reason", d.reason.as_str())
-                    .set("timestamp", d.timestamp)
-                    .set("assignmentVersion", d.assignment_version)
-                    .set(
-                        "catalog",
-                        out()
-                            .set("stale", d.catalog.stale)
-                            .set("degraded", d.catalog.degraded)
-                            .set("freshnessScore", d.catalog.freshness_score)
-                            .set("alignmentScore", d.catalog.alignment_score)
-                            .opt("updatedAt", d.catalog.updated_at)
-                            .done(),
-                    )
-                    .done()
-            }),
+            .map_or_else(thrown, |d| catalog_decision_out(&d)),
         "outcome" => {
             router.record_phase_outcome(outcome_in(at(op, "outcome")));
             Value::Null

@@ -8,20 +8,13 @@
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
-import { ModelGateway } from "../../../../src/agent-core/model/model-gateway.js";
-import { createAgentRunEventBus } from "../../../../src/agent-core/events/event-bus.js";
-import { FakeClock } from "../../../../src/agent-core/control/clock.js";
 import { ConfidenceEstimator } from "../../../../src/agent-core/routing/confidence-estimator.js";
 import { ConsensusManager } from "../../../../src/agent-core/routing/consensus-manager.js";
 import { derivePhaseVerdict, scorePhaseVerdictFallback } from "../../../../src/agent-core/routing/phase-verdict.js";
-import { ProviderRouter } from "../../../../src/agent-core/routing/provider-router.js";
 import { ROUTING_PRESETS } from "../../../../src/agent-core/routing/routing-presets.js";
 import { TaskClassifier } from "../../../../src/agent-core/routing/task-classifier.js";
-import { TrajectoryPhaseSignalRetriever } from "../../../../src/agent-core/routing/trajectory-phase-signal-retriever.js";
-import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
-import { DynamicBehavioralProfileStore } from "../../../../src/agents/providers/dynamic-behavioral-profiles.js";
-import { LearningMetrics } from "../../../../src/learning/learning-metrics.js";
-import { createLogger, getLogRingBuffer } from "../../../../src/utils/logger.js";
+import { createLogger } from "../../../../src/utils/logger.js";
+import { clean, retrieverFor, runConsensus, runGateway, runRouter, signalOf } from "./harness.js";
 
 const seed = Number(process.env.SB_SEED ?? 20260502);
 const next = random(seed);
@@ -33,23 +26,7 @@ const some = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length:
 const NOW = 1_800_000_000_000;
 pin({ now: NOW, seed });
 createLogger("debug", join(tmpdir(), "krn2.log"));
-let logged = getLogRingBuffer().length;
-/** The log lines since the last call. */
-function logs(): string[] {
-  const all = getLogRingBuffer();
-  const fresh = all.slice(logged);
-  logged = all.length;
-  return fresh.map((e) => `${e.level}|${e.message}|${JSON.stringify(e.meta ?? {})}`);
-}
-
 const rec = recorder("W5-KRN2");
-
-/** Without the members that are `undefined`, the order kept. */
-function clean(value: any): any {
-  if (Array.isArray(value)) return value.map(clean);
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) => [k, clean(v)]));
-}
 
 const TYPES = ["planning", "code-generation", "code-review", "simple-question", "conversational", "analysis", "refactoring", "destructive-operation", "debugging"] as const;
 const COMPLEXITIES = ["trivial", "simple", "moderate", "complex"] as const;
@@ -119,15 +96,6 @@ for (let i = 0; i < 150; i++) {
 }
 
 // ─── the gateway ─────────────────────────────────────────────────────────────
-/** Pushes `t` at every microtask until `done`, so that the trace shows where each step falls. */
-function ticker(trace: string[], done: () => boolean): void {
-  void (async () => {
-    for (let i = 0; i < 40 && !done(); i++) {
-      trace.push("t");
-      await null;
-    }
-  })();
-}
 const TEXTS = ["", "  ", "hello", "done 😀", "<think>x</think>", "\n"];
 const usage = () => ({ inputTokens: int(500), outputTokens: int(300), totalTokens: int(900), ...(chance(0.3) ? { cacheReadInputTokens: int(100) } : {}), ...(chance(0.3) ? { cacheCreationInputTokens: int(100) } : {}) });
 for (let i = 0; i < 40; i++) {
@@ -141,35 +109,7 @@ for (let i = 0; i < 40; i++) {
     error: chance(0.15) ? "stream broke" : null,
     response: { text: pick(TEXTS), toolCalls: chance(0.3) ? [{ id: "c1", name: "file_read", input: { path: "a" } }] : [], stopReason: pick(["end_turn", "max_tokens", "tool_use"]), usage: usage(), ...(chance(0.15) ? { meta: { empty: true } } : {}) },
   };
-  const trace: string[] = [];
-  let finished = false;
-  await rec.caseAsync(`gateway ${i}`, "gateway", input, async () => {
-    const bus = createAgentRunEventBus({ runId: "run", clock: new FakeClock(5) });
-    bus.addSink({ id: "trace", deliver: (e: any) => { const { runId, seq, ts, ...body } = e; trace.push(`event ${seq} ${JSON.stringify(clean(body))}`); } });
-    const provider: any = { name: input.name, capabilities: { streaming: input.streaming }, chat: async () => null, ...(input.hasStream ? { chatStream: async () => null } : {}), ...(input.model === null ? {} : { model: input.model }) };
-    const session = { s: 1 };
-    const clock = { c: 1 };
-    const external = new AbortController().signal;
-    const gateway = new ModelGateway(async (chatId, system, s, p, tools, signal, onLiveness, runClock, turnContext) => {
-      trace.push(`stream ${chatId} ${system} ${s === session} ${p === provider} ${tools.length} ${signal === external} ${runClock === clock} ${turnContext ?? "-"}`);
-      for (let b = 0; b < input.beats; b++) onLiveness!();
-      await null;
-      trace.push("stream resumes");
-      if (input.error) throw new Error(input.error);
-      return input.response as any;
-    });
-    const call = gateway.call({ chatId: "chat-1", systemPrompt: "sys", session, provider, toolDefinitions: [{ name: "t", description: "d", input_schema: {} }], externalSignal: external, runClock: clock, ...(input.turnContext ? { turnContext: input.turnContext } : {}) }, bus);
-    trace.push("returned");
-    ticker(trace, () => finished);
-    try {
-      const result = await call;
-      finished = true;
-      return { empty: result.empty, text: result.response.text, trace: [...trace] };
-    } catch (error) {
-      finished = true;
-      return { thrown: (error as Error).message, trace: [...trace] };
-    }
-  });
+  await rec.caseAsync(`gateway ${i}`, "gateway", input, () => runGateway(input));
 }
 
 // ─── the signal retriever ────────────────────────────────────────────────────
@@ -199,20 +139,6 @@ function trajectory(i: number) {
     },
   };
 }
-function retrieverFor(spec: any, trace: string[]) {
-  const storage: any = {
-    getTrajectories: ({ limit }: { limit: number }) => {
-      trace.push(`trajectories ${limit}`);
-      if (spec.failing) throw new Error("storage is closed");
-      return spec.trajectories;
-    },
-    getLatestTrajectoryVerdictScores: (ids: string[]) => {
-      trace.push(`verdicts ${ids.join(",")}`);
-      return new Map(spec.verdicts.map(([id, score]: [string, number]) => [id, { score, createdAt: 1 }]));
-    },
-  };
-  return new TrajectoryPhaseSignalRetriever(storage, spec.limit === null ? undefined : { maxTrajectories: spec.limit });
-}
 const retrieverSpec = () => {
   const trajectories = some(int(9), trajectory);
   return {
@@ -222,7 +148,6 @@ const retrieverSpec = () => {
     failing: chance(0.05),
   };
 };
-const signalOf = ({ successCount, failureCount, ...kept }: any) => kept;
 for (let i = 0; i < 120; i++) {
   const input = { ...retrieverSpec(), taskDescription: pick(TASKS), phase: pick(["planning", "executing", "synthesis", "completion-review"] as const), world: pick(WORLDS) ?? null };
   rec.case(`signals ${i}`, "signals", input, () => {
@@ -319,71 +244,6 @@ function routerOps(names: string[]) {
     return call(what);
   });
 }
-async function runRouter(spec: any, ops: any[]) {
-  const trace: string[] = [];
-  const listed = () => spec.entries.map((e: any) => ({ ...e }));
-  const manager: any = {
-    listAvailable: () => (trace.push("list"), listed()),
-    getProviderCapabilities: (name: string, model?: string) => {
-      trace.push(`capabilities ${name} ${model}`);
-      return spec.capabilities.find(([n]: [string]) => n === name)?.[1] ?? undefined;
-    },
-    isAvailable: () => true,
-    ...(spec.mode === "candidates" ? { listExecutionCandidates: (key?: string) => (trace.push(`candidates ${key ?? "-"}`), listed()) } : {}),
-    ...(spec.mode === "describe" ? { describeAvailable: () => (trace.push("describe"), listed()) } : {}),
-    ...(spec.catalog ? { getCatalogSnapshot: (key?: string) => (trace.push(`catalog ${key ?? "-"}`), spec.catalog) } : {}),
-  };
-  const intelligence: any = spec.intelligence
-    ? {
-        getModelInfo: (id: string) => (trace.push(`info ${id}`), spec.intelligence.models.find(([m]: [string]) => m === id)?.[1]),
-        ...(spec.intelligence.seatPrices
-          ? { getSeatPrice: (seat: string, id: string) => {
-              trace.push(`price ${seat} ${id}`);
-              const found = spec.intelligence.seatPrices.find(([m]: [string]) => m === id);
-              return found ? { input: found[1], output: found[2] } : undefined;
-            } }
-          : {}),
-      }
-    : undefined;
-  const retriever = spec.retriever ? retrieverFor(spec.retriever, trace) : undefined;
-  const router = new ProviderRouter(manager, spec.preset, {
-    ...(intelligence ? { modelIntelligence: intelligence } : {}),
-    ...(retriever ? { trajectoryPhaseSignalRetriever: retriever } : {}),
-    ...(spec.dynamic ? { dynamicProfiles: new DynamicBehavioralProfileStore() } : {}),
-    ...(spec.phaseSwitching === null ? {} : { phaseSwitching: spec.phaseSwitching }),
-    ...(spec.cooling ? { providerHealth: { isAvailable: (name: string) => (trace.push(`health ${name}`), !spec.cooling.includes(name)) } } : {}),
-  });
-  const read = (n: number, key: string | undefined) => ({
-    decisions: router.getRecentDecisions(n, key),
-    traces: router.getRecentExecutionTraces(n, key),
-    outcomes: router.getRecentPhaseOutcomes(n, key).map((o) => `${o.provider} ${o.status} ${o.identityKey ?? "-"}`),
-    scoreboard: router.getPhaseScoreboard(n, key),
-    preset: router.getPreset(),
-    weights: router.getWeights(),
-    profiles: router.getDynamicProfileSnapshots().map((s) => `${s.key} ${s.observationCount}`),
-    rankings: router.getDynamicModelRankings("implementation").map((r) => `${r.key} ${r.score}`),
-  });
-  const steps = ops.map((op) => {
-    let got: unknown;
-    try {
-      switch (op.op) {
-        case "resolve": got = router.resolve(op.task, op.phase ?? undefined, op.options); break;
-        case "ranked": got = router.resolveRanked(op.task, op.phase ?? undefined, op.options); break;
-        case "catalog": got = router.resolveWithCatalog(op.task, op.phase ?? undefined, op.options); break;
-        case "outcome": router.recordPhaseOutcome(op.outcome); got = null; break;
-        case "decision": router.recordDecision(op.decision); got = null; break;
-        case "trace": router.recordExecutionTrace(op.trace); got = null; break;
-        case "read": got = read(op.n, op.identityKey ?? undefined); break;
-        case "preset": router.setPreset(op.preset); got = router.getPreset(); break;
-      }
-    } catch (error) {
-      got = { thrown: (error as Error).message };
-    }
-    return { got: clean(got), trace: trace.splice(0) };
-  });
-  steps.push({ got: clean(read(100, undefined)), trace: [] });
-  return { steps, logs: logs() };
-}
 for (let i = 0; i < 260; i++) {
   const spec = clean(routerSpec());
   const names = spec.entries.map((e: any) => e.name);
@@ -413,7 +273,6 @@ function behaviour() {
   if (kind === "throwUsage") return { kind, message: "no answer twice", usage: { inputTokens: pick([0, 7]), outputTokens: pick([0, 3]), totalTokens: 10 } };
   return { kind, message: pick(["502 bad gateway", "401 unauthorized", "insufficient_quota: billing cycle limit reached", "overloaded 529"]) };
 }
-let healthBefore = "";
 for (let i = 0; i < 220; i++) {
   const input = {
     config: { mode: pick(["auto", "auto", "always", "critical-only", "disabled"]), threshold: pick([0.5, 0.9]), reviewTimeoutMs: pick([0, 25, 25, 60000]) },
@@ -430,49 +289,7 @@ for (let i = 0; i < 220; i++) {
   if (input.config.reviewTimeoutMs === 0 || input.config.reviewTimeoutMs === 60000) {
     for (const b of input.behaviours) if (b.kind === "hang" || b.kind === "rejectOnAbort") b.kind = "throw";
   }
-  await rec.caseAsync(`consensus ${i}`, "consensus", input, async () => {
-    ProviderHealthRegistry.resetInstance();
-    LearningMetrics.reset();
-    const trace: string[] = [];
-    let finished = false;
-    let calls = 0;
-    const provider: any = {
-      name: input.reviewer,
-      capabilities: {},
-      chat: (system: string, messages: any[], tools: unknown[], options: any) => {
-        const b: any = input.behaviours[calls++]!;
-        const { signal, ...rest } = options;
-        trace.push(`chat ${system} ${JSON.stringify(messages)} ${tools.length} ${JSON.stringify(rest)} ${signal ? "signal" : "-"}`);
-        signal?.addEventListener("abort", () => trace.push("aborted"));
-        return (async () => {
-          switch (b.kind) {
-            case "answer": return b.response;
-            case "late": await new Promise((r) => setTimeout(r, 5)); return b.response;
-            case "throw": throw new Error(b.message);
-            case "throwUsage": throw Object.assign(new Error(b.message), { usage: b.usage });
-            case "hang": return new Promise(() => {});
-            default: return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(new Error(b.message))));
-          }
-        })();
-      },
-    };
-    const manager = new ConsensusManager(input.config as any);
-    const pending = manager.verify({ originalOutput: input.original as any, originalProvider: "orig", task: input.task, confidence: input.confidence, reviewProvider: provider, prompt: input.prompt });
-    trace.push("returned");
-    ticker(trace, () => finished);
-    const result = await pending;
-    finished = true;
-    const health = ProviderHealthRegistry.getInstance().getEntry(input.reviewer);
-    const stats = LearningMetrics.getInstance().getConsensusStats();
-    return {
-      result: clean(result),
-      mode: manager.mode,
-      trace,
-      health: health ? `${health.status} ${health.consecutiveFailures} ${health.lastError ?? "-"}` : null,
-      metrics: [stats.totalVerifications, stats.agreementRate, ...stats.disagreements.map((d) => `${d.strategy} ${d.reasoning}`)],
-      logs: logs(),
-    };
-  });
+  await rec.caseAsync(`consensus ${i}`, "consensus", input, () => runConsensus(input));
 }
 
 rec.write();

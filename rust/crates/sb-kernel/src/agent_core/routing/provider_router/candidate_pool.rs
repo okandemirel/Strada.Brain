@@ -3,6 +3,7 @@
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::ProviderCapabilities;
 use sb_contracts::agents::providers::provider_types::ProviderExecutionCandidate;
+use sb_js::log10;
 use sb_providers::agent_core::routing::free_seats_first::Seat;
 use sb_providers::agents::providers::provider_catalog::ProviderCatalogSnapshot;
 use sb_providers::agents::providers::provider_health::ProviderHealthRegistry;
@@ -241,5 +242,35 @@ impl ProviderRouter {
 }
 
 pub(super) fn normalize_context_window(tokens: f64) -> f64 {
-    js_min(js_max(tokens, 4_000.0).log10() / 1_000_000f64.log10(), 1.0)
+    js_min(log10(js_max(tokens, 4_000.0)) / log10(1_000_000.0), 1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_context_window;
+
+    /// `Math.min(Math.log10(Math.max(tokens, 4_000)) / Math.log10(1_000_000), 1.0)` in Node
+    /// 26.15.0.
+    #[test]
+    fn a_context_window_weighs_what_node_makes_of_it() {
+        for (tokens, weight) in [
+            (0.0, 0.6003433318879937),
+            (4000.0, 0.6003433318879937),
+            (4001.0, 0.6003614252298329),
+            (4720.0, 0.6123236664390147),
+            (5427.0, 0.6224266369299127),
+            (7101.0, 0.6418865854414576),
+            (8192.0, 0.6522316572719592),
+            (32768.0, 0.752574989159953),
+            (128000.0, 0.8512016616079782),
+            (131072.0, 0.8529183210479467),
+            (200000.0, 0.8835049992773302),
+            (262144.0, 0.9030899869919436),
+            (1048576.0, 1.0),
+            (f64::INFINITY, 1.0),
+        ] {
+            assert_eq!(normalize_context_window(tokens), weight, "{tokens}");
+        }
+        assert!(normalize_context_window(f64::NAN).is_nan());
+    }
 }

@@ -39,6 +39,7 @@ private methods.
 - `sb-contracts`: `IAIProvider::model()`, default `None`.
 - `sb-providers`: the OpenAI, Claude and Ollama providers override it.
 - `sb-log`: `NotInitialized` is re-exported.
+- `sb-js`: `log10`, `Math.log10` as V8 computes it; the router's context-window score uses it.
 - `sb-kernel/Cargo.toml`: `sb-config`, `sb-providers`, `sb-records`; dev `sb-records/test-hooks`,
   `sb-sqlite`, `async-trait`.
 
@@ -69,6 +70,9 @@ Equal in number and order.
 
 - `tests/replay_w5_krn2.rs` replays `rust/fixtures/sb-kernel/W5-KRN2/cases.json` (1124 cases) and
   `heldout.json` (another seed, drawn after the port), recorded with Node 26.15.0 by `record.ts`.
+- `edges.json` (341 cases, by `edges.ts`) covers what those do not draw: odd text and numbers, full
+  buffers, deadlines out of range, replies that settle early or late, and the router over the real
+  `ProviderManager` and `ProviderHealthRegistry`. Both scripts share `harness.ts`.
 - `rust/fixtures/sb-kernel/W5-KRN2/ported-tests.txt` lists the counterpart of every existing test.
 
 ## Open

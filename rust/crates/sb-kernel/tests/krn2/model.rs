@@ -145,10 +145,13 @@ impl IAIProvider for Mock {
                 Ok::<(), Thrown>(())
             });
         }
+        for _ in 0..opt_num(&behaviour, "ticks").unwrap_or(0.0) as usize {
+            yield_now().await;
+        }
         match text(&behaviour, "kind").as_str() {
             "answer" => Ok(response(at(&behaviour, "response"))),
             "late" => {
-                sb_rt::sleep(5.0).await;
+                sb_rt::sleep(opt_num(&behaviour, "ms").unwrap_or(5.0)).await;
                 Ok(response(at(&behaviour, "response")))
             }
             "throw" => Err(AppError::new(message)),
@@ -233,12 +236,13 @@ fn event(body: &EmittableEvent, recorded_usage: &Value) -> Value {
             usage: told,
         } => {
             // The usage object itself goes on, so its members keep the recorded order.
-            assert_eq!(told.as_ref(), Some(&usage(recorded_usage)));
+            let recorded = Some(recorded_usage).filter(|v| !matches!(v, Value::Undefined));
+            assert_eq!(told, &recorded.map(usage));
             out()
                 .set("type", "model.call.finished")
                 .set("stopReason", stop_reason.as_str())
                 .set("empty", *empty)
-                .set("usage", recorded_usage.clone())
+                .opt("usage", recorded.cloned())
                 .done()
         }
         other => panic!("unexpected event {other:?}"),
@@ -301,7 +305,7 @@ pub async fn gateway(input: Value) -> Value {
         let owner = owner.clone();
         let input = input.clone();
         silent_stream_port(move |args: SilentStreamArgs| {
-            let mut line = format!(
+            let line = format!(
                 "stream {} {} {} {} {} {} {} ",
                 args.chat_id,
                 args.system_prompt,
@@ -317,19 +321,19 @@ pub async fn gateway(input: Value) -> Value {
                     .as_ref()
                     .is_some_and(|c| Rc::ptr_eq(c, &clock)),
             );
-            line.push_str(
-                &args
-                    .turn_context
-                    .map_or_else(|| "-".to_owned(), |t| t.to_string_lossy()),
-            );
+            let mut line = JsString::from(line);
+            line.push(&args.turn_context.unwrap_or_else(|| "-".into()));
             let (trace, input) = (trace.clone(), input.clone());
             let on_liveness = args.on_liveness.unwrap();
             async move {
-                say(&trace, line.as_str());
+                say(&trace, line);
                 for _ in 0..num(&input, "beats") as usize {
                     on_liveness();
                 }
                 yield_now().await;
+                for _ in 0..opt_num(&input, "ticks").unwrap_or(0.0) as usize {
+                    yield_now().await;
+                }
                 say(&trace, "stream resumes");
                 match opt_text(&input, "error") {
                     Some(error) => Err(AppError::new(error)),

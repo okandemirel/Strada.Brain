@@ -121,7 +121,9 @@ fn usage_entry_of(
     if parts.is_empty() {
         return None;
     }
-    let total = |values: Vec<f64>| values.into_iter().reduce(|a, b| a + b);
+    // `undefined` for no part, else the sum counted from 0.
+    let total =
+        |values: Vec<f64>| (!values.is_empty()).then(|| values.into_iter().fold(0.0, |a, b| a + b));
     let served = response.served_by.as_ref();
     Some(ConsensusUsageEntry {
         provider: Some(served.map_or(fallback_provider, |by| by.provider.clone())),
