@@ -67,6 +67,7 @@ fn every_measurement_matches_the_original() {
 #[test]
 fn a_run_record_that_cannot_be_removed_matches_the_original() {
     replay("cases-author.json", system_text);
+    replay("heldout-author.json", system_text);
 }
 
 #[test]
@@ -76,5 +77,5 @@ fn every_checkout_restore_matches_the_original() {
 
 #[test]
 fn held_out_inputs_match_the_original() {
-    replay("heldout-author.json", |_| true);
+    replay("heldout-author.json", |c| !system_text(c));
 }

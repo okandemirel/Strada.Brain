@@ -1,0 +1,59 @@
+Every test of acceptance-author-paths.test.ts, acceptance-author-usage.test.ts, acceptance-author.test.ts and acceptance-gate.test.ts and its Rust counterpart (`it` title, then test binary::function).
+Text after a `;` in the second column says which assertions are left or what stands in.
+
+# src/campaign/acceptance-author-paths.test.ts
+an error reported with %s is the file's, for the repair as for the judge	acceptance_author_paths::an_error_in_any_spelling_of_the_files_path_is_the_files_for_the_repair_as_for_the_judge
+
+# src/campaign/acceptance-author-usage.test.ts
+a batch books its tokens once on the streaming path: counters and one cost row, source chat, trigger acceptance-author	acceptance_author_usage::a_batch_books_its_tokens_once_on_the_streaming_path; a stand-in books what the process ledger (a later unit) books
+a batch written for a campaign books its row to that campaign (task #73)	acceptance_author_usage::a_batch_written_for_a_campaign_books_its_row_to_that_campaign; a stand-in books what the process ledger (a later unit) books
+with streaming off the chat() path bills the same way	acceptance_author_usage::with_streaming_off_the_chat_path_bills_the_same_way; a stand-in books what the process ledger (a later unit) books
+a request over several batches bills one row per provider call, each at its own reply's cost	acceptance_author_usage::a_request_over_several_batches_bills_one_row_per_provider_call; a stand-in books what the process ledger (a later unit) books
+a reply with no usage books nothing, counts nothing, and says it was not measured	acceptance_author_usage::a_reply_with_no_usage_books_nothing_and_says_it_was_not_measured; a stand-in books what the process ledger (a later unit) books
+
+# src/campaign/acceptance-author.test.ts
+carries each row's own words, section, line, kind and bounds, the harness and the surface — and nothing a worker wrote	acceptance_author::carries_each_rows_own_words_and_nothing_a_worker_wrote; the worker report, tests and code planted on the context have no field in `AcceptanceWriteContext`, so only what a row can carry is planted
+reads a project on disk through its public signatures only: no method body, no test file	acceptance_author::reads_a_project_on_disk_through_its_public_signatures_only
+asks about at most ${WRITER_BATCH_ROWS} rows per call	acceptance_author::asks_about_at_most_fifteen_rows_per_call
+reads the object, alone or in one json fence	acceptance_author::reads_the_object_alone_or_in_one_json_fence
+rejects prose, prose around the object, and every key the contract does not name	acceptance_author::rejects_prose_and_every_key_the_contract_does_not_name
+asks once more after a reply it cannot read, then reports the rows as unparseable — never a third call	acceptance_author::asks_once_more_after_a_reply_it_cannot_read_and_never_a_third_time
+an extra key costs a regeneration, and the corrected reply is taken	acceptance_author::an_extra_key_costs_a_regeneration_and_the_corrected_reply_is_taken
+returns only checks the lint accepts; a refused one is regenerated once with its problems	acceptance_author::a_refused_check_is_regenerated_once_with_its_problems
+a check still refused after its regeneration is a fault with the lint's problems, not a third call	acceptance_author::a_check_still_refused_after_its_regeneration_is_a_fault_not_a_third_call
+a row the reply leaves out is asked again, then reported missing	acceptance_author::a_row_the_reply_leaves_out_is_asked_again_then_reported_missing
+the checks it returns render into the system's file	acceptance_author::the_checks_it_returns_render_into_the_systems_file
+pass through with what would make them observable, and cost no regeneration	acceptance_author::unbound_rows_pass_through_and_cost_no_regeneration
+takes the configured writer when its model did not work on the milestone	acceptance_author::takes_the_configured_writer_when_its_model_did_not_work_on_the_milestone
+passes over a configured writer whose model is the worker's, and takes the next healthy candidate	acceptance_author::passes_over_a_configured_writer_whose_model_is_the_workers
+skips a candidate that is cooling down or outside the operator's chain	acceptance_author::skips_a_candidate_that_is_cooling_down_or_outside_the_operators_chain
+with only the worker's model healthy, writes with it as same-model and says so	acceptance_author::with_only_the_workers_model_healthy_writes_with_it_as_same_model_and_says_so
+when the milestone's models were not recorded, no writer can be shown independent: same-model	acceptance_author::when_the_milestones_models_were_not_recorded_no_writer_can_be_shown_independent
+with no healthy model, calls nothing and faults every row as no-writer	acceptance_author::with_no_healthy_model_calls_nothing_and_faults_every_row_as_no_writer
+a reply served by a worker's model is recorded as same-model, whatever was picked	acceptance_author::a_reply_served_by_a_workers_model_is_recorded_as_same_model
+takes the production provider manager as its source	left: a type check against `ProviderManager`, which no Rust crate declares yet (`grep -rn "struct ProviderManager\b" rust/crates/*/src` finds nothing); the trait it must fit is `WriterProviderSource`
+describe() names the configured writer, or auto	acceptance_author::describe_names_the_configured_writer_or_auto
+never spends more calls than the caller's budget; rows past it are faulted as budget	acceptance_author::never_spends_more_calls_than_the_callers_budget
+an unreadable budget spends nothing	acceptance_author::an_unreadable_budget_spends_nothing
+never spends more than ${MAX_WRITER_CALLS} calls in one request, and caps every call's output	acceptance_author::never_spends_more_than_ten_calls_in_one_request_and_caps_every_calls_output
+regenerate asks once for one row, with the problems it was given	acceptance_author::regenerate_asks_once_for_one_row_with_the_problems_it_was_given
+rebind writes against the new surface it is given, from the old check	acceptance_author::rebind_writes_against_the_new_surface_it_is_given_from_the_old_check
+revise shows the dispute as the worker's claim, clipped, beside the run's failure	acceptance_author::revise_shows_the_dispute_as_the_workers_claim_clipped_beside_the_runs_failure
+repairCompile asks only about the check a compile error sits in, and faults a test whose row it was not given	acceptance_author::repair_compile_asks_only_about_the_check_an_error_sits_in_and_faults_a_test_without_a_row
+
+# src/campaign/acceptance-gate.test.ts
+admits this run's record of exactly the tests asked for: every test passes	acceptance_gate::admits_this_runs_record_of_exactly_the_tests_asked_for
+refuses %s, and reads no pass from it	acceptance_gate::refuses_a_record_that_is_not_the_run_asked_for_and_reads_no_pass_from_it
+refuses a run the campaign did not bind to its ticket, and a record that is not there	acceptance_gate::refuses_a_run_not_bound_to_its_ticket_and_a_record_that_is_not_there
+no runner, no assembly, a tree no revision binds: never a pass, and nothing is run	acceptance_gate::no_runner_no_assembly_an_unbound_tree_never_a_pass_and_nothing_is_run
+a revision that moved while the run ran measured nothing	acceptance_gate::a_revision_that_moved_while_the_run_ran_measured_nothing
+attributes 60 failures past the 50-name cap by running the rest in chunks	acceptance_gate::attributes_sixty_failures_past_the_name_cap_by_running_the_rest_in_chunks
+a failure past the cap that no chunk names is never read as a pass	acceptance_gate::a_failure_past_the_cap_that_no_chunk_names_is_never_read_as_a_pass
+a failure that passes on its one re-run is flaky, not a fail and not a pass	acceptance_gate::a_failure_that_passes_on_its_one_rerun_is_flaky
+an acceptance file that does not compile: never compiled is a check fault, compiled before is a fail	acceptance_gate::a_file_that_does_not_compile_is_a_check_fault_unless_it_compiled_before
+restores before the run (tamper travels with the result) and takes ephemeral checks back out	acceptance_gate::restores_before_the_run_and_takes_ephemeral_checks_back_out
+committed checks stay; a runner that throws is a refusal, and ephemeral checks are still removed	acceptance_gate::committed_checks_stay_and_a_runner_that_throws_is_a_refusal
+what the run wrote is handed on after the lock is let go, and after ephemeral checks are removed (the code index, board #143)	acceptance_gate::what_the_run_wrote_is_handed_on_after_the_lock_is_let_go
+a lock nobody could take runs nothing	acceptance_gate::a_lock_nobody_could_take_runs_nothing
+failure messages under 'Failed:' and compile errors naming the acceptance folder	acceptance_gate::reads_failure_messages_and_compile_errors_naming_the_acceptance_folder
+an admitted receipt binds the record only when it states the counts and the very filter asked for	acceptance_gate::an_admitted_receipt_binds_the_record_only_with_the_counts_and_the_very_filter
