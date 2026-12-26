@@ -1,0 +1,1564 @@
+{
+ "now": 1800000000000,
+ "cases": [
+  {
+   "name": "provider-health.json []",
+   "files": {
+    "provider-health.json": "[]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json [[\"a\",{}]]",
+   "files": {
+    "provider-health.json": "[[\"a\",{}]]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json null",
+   "files": {
+    "provider-health.json": "null"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json 7",
+   "files": {
+    "provider-health.json": "7"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json true",
+   "files": {
+    "provider-health.json": "true"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json \"text\"",
+   "files": {
+    "provider-health.json": "\"text\""
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json ",
+   "files": {
+    "provider-health.json": ""
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json ﻿{}",
+   "files": {
+    "provider-health.json": "﻿{}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {} x",
+   "files": {
+    "provider-health.json": "{} x"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":null}",
+   "files": {
+    "provider-health.json": "{\"entries\":null}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":false}",
+   "files": {
+    "provider-health.json": "{\"entries\":false}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":0}",
+   "files": {
+    "provider-health.json": "{\"entries\":0}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":\"\"}",
+   "files": {
+    "provider-health.json": "{\"entries\":\"\"}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":\"ab\"}",
+   "files": {
+    "provider-health.json": "{\"entries\":\"ab\"}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":{}}",
+   "files": {
+    "provider-health.json": "{\"entries\":{}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":{\"length\":1}}",
+   "files": {
+    "provider-health.json": "{\"entries\":{\"length\":1}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[null]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[null]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[7]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[7]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[{}]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[{}]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\"]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\"]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",null]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",null]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[\"ab\"]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[\"ab\"]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (1 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[\"a\"]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[\"a\"]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[\"\"]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[\"\"]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[\"😀b\"]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[\"😀b\"]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (1 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",7]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",7]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (1 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",\"text\"]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",\"text\"]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (1 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",[]]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",[]]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (1 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",false]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",false]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (1 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[7,{\"status\":\"down\",\"cooldownUntil\":1800000000001}],[null,{\"status\":\"down\",\"co",
+   "files": {
+    "provider-health.json": "{\"entries\":[[7,{\"status\":\"down\",\"cooldownUntil\":1800000000001}],[null,{\"status\":\"down\",\"cooldownUntil\":1800000000002}],[true,{\"status\":\"down\",\"cooldownUntil\":1800000000003}],[[\"x\",[\"y\",null]],{\"status\":\"down\",\"cooldownUntil\":1800000000004}],[{},{\"status\":\"down\",\"cooldownUntil\":1800000000005}],[\"\",{\"status\":\"down\",\"cooldownUntil\":1800000000006}],[\"n\",{\"status\":\"down\",\"cooldownUntil\":1800000000000}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (6 of 7):",
+    "- : down, 0 failures, retry in 0 s",
+    "- [object Object]: down, 0 failures, retry in 0 s",
+    "- x,y,: down, 0 failures, retry in 0 s",
+    "- true: down, 0 failures, retry in 0 s",
+    "- null: down, 0 failures, retry in 0 s",
+    "- 7: down, 0 failures, retry in 0 s",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000060000}],[\"b\",{\"status\":\"down\",\"c",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000060000}],[\"b\",{\"status\":\"down\",\"cooldownUntil\":1800000060000}],[\"c\",{\"status\":\"down\",\"cooldownUntil\":1800000120000}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (3 of 3):",
+    "- c: down, 0 failures, retry in 2 min",
+    "- a: down, 0 failures, retry in 1 min",
+    "- b: down, 0 failures, retry in 1 min",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[{\"toString\":1,\"valueOf\":2},{\"status\":\"down\",\"cooldownUntil\":1800000000001}]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[{\"toString\":1,\"valueOf\":2},{\"status\":\"down\",\"cooldownUntil\":1800000000001}]]}"
+   },
+   "health": {},
+   "error": "Cannot convert object to primitive value"
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":1e999}]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":1e999}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: unknown, 0 failures, retry at an unknown time",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":1e999}],[\"b\",{\"cooldownUntil\":1e999}],[\"c\",{\"status\":\"do",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":1e999}],[\"b\",{\"cooldownUntil\":1e999}],[\"c\",{\"status\":\"down\",\"cooldownUntil\":1800000000009}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (3 of 3):",
+    "- a: unknown, 0 failures, retry at an unknown time",
+    "- b: unknown, 0 failures, retry at an unknown time",
+    "- c: down, 0 failures, retry in 0 s",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":8.64e15}]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":8.64e15}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: unknown, 0 failures, retry in 99979166 d 16 h",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":8.7e15}]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":8.7e15}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: unknown, 0 failures, retry in 100673611 d 2 h",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":\"1800000000005\"}]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":\"1800000000005\"}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (1 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":1800000000000.5,\"consecutiveFailures\":-1.5,\"status\":\"\",\"",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":1800000000000.5,\"consecutiveFailures\":-1.5,\"status\":\"\",\"lastError\":\"  \\u00a0 \\ufeff x \\n\\n y\"}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: , -1.5 failures, retry in 0 s —  x y",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":1800000059999,\"consecutiveFailures\":1e21,\"status\":\"healt",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":1800000059999,\"consecutiveFailures\":1e21,\"status\":\"healthy\",\"lastError\":\" \"}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: healthy, 1e+21 failures, retry in 1 min —  ",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":1800003599999,\"consecutiveFailures\":1.0,\"status\":\"\\ud800",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":1800003599999,\"consecutiveFailures\":1.0,\"status\":\"\\ud800\",\"lastError\":\"e\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\te\\t\"}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: \ud800, 1 failure, retry in 1 h — e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e e ",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"cooldownUntil\":1834560000000}]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"cooldownUntil\":1834560000000}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: unknown, 0 failures, retry in 400 d 0 h",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[],\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000000005}]]}",
+   "files": {
+    "provider-health.json": "{\"entries\":[],\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000000005}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 1):",
+    "- a: down, 0 failures, retry in 0 s",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"__proto__\":{\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000000005}]]}}",
+   "files": {
+    "provider-health.json": "{\"__proto__\":{\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000000005}]]}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "provider-health.json {\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000000005},\"more\"],[\"b\",{\"__proto__\"",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"a\",{\"status\":\"down\",\"cooldownUntil\":1800000000005},\"more\"],[\"b\",{\"__proto__\":{\"status\":\"down\",\"cooldownUntil\":1800000000005}}]]}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers benched (1 of 2):",
+    "- a: down, 0 failures, retry in 0 s",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "folders in the place of the files",
+   "files": {},
+   "dirs": [
+    "provider-health.json",
+    "context-ceilings.json",
+    "campaigns.db",
+    "auto-update.json",
+    "auto-update-hold.json"
+   ],
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json null",
+   "files": {
+    "context-ceilings.json": "null"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json []",
+   "files": {
+    "context-ceilings.json": "[]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json [{\"ceiling\":1}]",
+   "files": {
+    "context-ceilings.json": "[{\"ceiling\":1}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: 0 answers below 1 tokens — planning at 1 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json 7",
+   "files": {
+    "context-ceilings.json": "7"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json \"x\"",
+   "files": {
+    "context-ceilings.json": "\"x\""
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":null}",
+   "files": {
+    "context-ceilings.json": "{\"a\":null}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":7}",
+   "files": {
+    "context-ceilings.json": "{\"a\":7}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":1}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":1}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below 1 tokens — planning at 1 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":0}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":0}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below 0 tokens — planning at 0 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":-1,\"observedTokens\":2}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":-1,\"observedTokens\":2}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below 2 tokens — planning at -1 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":1e999}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":1e999}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below Infinity tokens — planning at Infinity (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":5,\"observedTokens\":null,\"learnedAt\":null}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":5,\"observedTokens\":null,\"learnedAt\":null}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below 5 tokens — planning at 5 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":5,\"observedTokens\":\"9\",\"learnedAt\":\"9\"}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":5,\"observedTokens\":\"9\",\"learnedAt\":\"9\"}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below 9 tokens — planning at 5 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":5,\"observedTokens\":[1,[2]],\"learnedAt\":[3]}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":5,\"observedTokens\":[1,[2]],\"learnedAt\":[3]}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below 1,2 tokens — planning at 5 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":5,\"observedTokens\":{},\"learnedAt\":{}}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":5,\"observedTokens\":{},\"learnedAt\":{}}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below [object Object] tokens — planning at 5 (at an unknown time)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":5,\"learnedAt\":true}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":5,\"learnedAt\":true}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: a answers below 5 tokens — planning at 5 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"b\":{\"ceiling\":1,\"learnedAt\":1800000000000},\"10\":{\"ceiling\":2,\"learnedAt\":1799999999999},",
+   "files": {
+    "context-ceilings.json": "{\"b\":{\"ceiling\":1,\"learnedAt\":1800000000000},\"10\":{\"ceiling\":2,\"learnedAt\":1799999999999},\"2\":{\"ceiling\":3,\"learnedAt\":1799913600000},\"\":{\"ceiling\":4},\"__proto__\":{\"ceiling\":5}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Context ceiling learned: 2 answers below 3 tokens — planning at 3 (1 d 0 h ago)",
+    "Context ceiling learned: 10 answers below 2 tokens — planning at 2 (0 s ago)",
+    "Context ceiling learned: b answers below 1 tokens — planning at 1 (0 s ago)",
+    "Context ceiling learned:  answers below 4 tokens — planning at 4 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":5,\"observedTokens\":{\"toString\":1,\"valueOf\":2}}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":5,\"observedTokens\":{\"toString\":1,\"valueOf\":2}}}"
+   },
+   "health": {},
+   "error": "Cannot convert object to primitive value"
+  },
+  {
+   "name": "context-ceilings.json {\"a\":{\"ceiling\":5,\"learnedAt\":{\"toString\":1,\"valueOf\":2}}}",
+   "files": {
+    "context-ceilings.json": "{\"a\":{\"ceiling\":5,\"learnedAt\":{\"toString\":1,\"valueOf\":2}}}"
+   },
+   "health": {},
+   "error": "Cannot convert object to primitive value"
+  },
+  {
+   "name": "auto-update.json null",
+   "files": {
+    "auto-update.json": "null"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json 7",
+   "files": {
+    "auto-update.json": "7"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json \"x\"",
+   "files": {
+    "auto-update.json": "\"x\""
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json []",
+   "files": {
+    "auto-update.json": "[]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [null]",
+   "files": {
+    "auto-update.json": "[null]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [7]",
+   "files": {
+    "auto-update.json": "[7]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [[]]",
+   "files": {
+    "auto-update.json": "[[]]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{}]",
+   "files": {
+    "auto-update.json": "[{}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{\"kind\":\"installed\"}]",
+   "files": {
+    "auto-update.json": "[{\"kind\":\"installed\"}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{\"kind\":\"installed\",\"at\":1},null]",
+   "files": {
+    "auto-update.json": "[{\"kind\":\"installed\",\"at\":1},null]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{\"at\":1799999999000,\"kind\":\"rolled_back\",\"from\":\"1\",\"to\":\"2\"}]",
+   "files": {
+    "auto-update.json": "[{\"at\":1799999999000,\"kind\":\"rolled_back\",\"from\":\"1\",\"to\":\"2\"}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{\"at\":1799999999000,\"kind\":\"failed\",\"from\":null,\"to\":{},\"detail\":7}]",
+   "files": {
+    "auto-update.json": "[{\"at\":1799999999000,\"kind\":\"failed\",\"from\":null,\"to\":{},\"detail\":7}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{\"at\":1799999999000,\"kind\":\"held\",\"from\":\"1\",\"to\":\"2\",\"detail\":\"ddddddddddddddddddddddddd",
+   "files": {
+    "auto-update.json": "[{\"at\":1799999999000,\"kind\":\"held\",\"from\":\"1\",\"to\":\"2\",\"detail\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{\"at\":\"x\",\"kind\":\"installed\",\"from\":\"1\",\"to\":\"2\"}]",
+   "files": {
+    "auto-update.json": "[{\"at\":\"x\",\"kind\":\"installed\",\"from\":\"1\",\"to\":\"2\"}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json [{\"at\":1800000001000,\"kind\":\"nonsense\",\"from\":\"1\",\"to\":\"2\",\"detail\":\"\"}]",
+   "files": {
+    "auto-update.json": "[{\"at\":1800000001000,\"kind\":\"nonsense\",\"from\":\"1\",\"to\":\"2\",\"detail\":\"\"}]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update.json {\"length\":1,\"0\":{\"kind\":\"installed\"}}",
+   "files": {
+    "auto-update.json": "{\"length\":1,\"0\":{\"kind\":\"installed\"}}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json null",
+   "files": {
+    "auto-update-hold.json": "null"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json 7",
+   "files": {
+    "auto-update-hold.json": "7"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json \"x\"",
+   "files": {
+    "auto-update-hold.json": "\"x\""
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json []",
+   "files": {
+    "auto-update-hold.json": "[]"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json {}",
+   "files": {
+    "auto-update-hold.json": "{}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json {\"version\":\"1\"}",
+   "files": {
+    "auto-update-hold.json": "{\"version\":\"1\"}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json {\"version\":7,\"reason\":8,\"at\":9,\"until\":10}",
+   "files": {
+    "auto-update-hold.json": "{\"version\":7,\"reason\":8,\"at\":9,\"until\":10}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json {\"version\":\"1\",\"reason\":\"r\",\"at\":1800000000000,\"until\":1799999999999}",
+   "files": {
+    "auto-update-hold.json": "{\"version\":\"1\",\"reason\":\"r\",\"at\":1800000000000,\"until\":1799999999999}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json {\"version\":\"1\",\"reason\":\"r\",\"at\":1800000000000,\"until\":1800000000001}",
+   "files": {
+    "auto-update-hold.json": "{\"version\":\"1\",\"reason\":\"r\",\"at\":1800000000000,\"until\":1800000000001}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json {\"version\":\"1\",\"reason\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+   "files": {
+    "auto-update-hold.json": "{\"version\":\"1\",\"reason\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"at\":1800000000000,\"until\":1e999}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "auto-update-hold.json {\"version\":\"1\",\"reason\":null,\"at\":null,\"until\":1800000000001}",
+   "files": {
+    "auto-update-hold.json": "{\"version\":\"1\",\"reason\":null,\"at\":null,\"until\":1800000000001}"
+   },
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 null",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "null"
+   },
+   "lines": [
+    "Health: unreachable — Cannot read properties of null (reading 'status')",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 7",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "7"
+   },
+   "lines": [
+    "Health: unknown",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 []",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "[]"
+   },
+   "lines": [
+    "Health: unknown",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 \"x\"",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "\"x\""
+   },
+   "lines": [
+    "Health: unknown",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 ",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": ""
+   },
+   "lines": [
+    "Health: unreachable — Unexpected end of JSON input",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 ﻿{\"status\":\"ok\"}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "﻿{\"status\":\"ok\"}"
+   },
+   "lines": [
+    "Health: ok",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":null,\"uptime\":null}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":null,\"uptime\":null}"
+   },
+   "lines": [
+    "Health: unknown",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":\"\",\"uptime\":0}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":\"\",\"uptime\":0}"
+   },
+   "lines": [
+    "Health:  (up 0 s)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":0,\"uptime\":\"5\"}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":0,\"uptime\":\"5\"}"
+   },
+   "lines": [
+    "Health: 0",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":false,\"uptime\":-5}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":false,\"uptime\":-5}"
+   },
+   "lines": [
+    "Health: false (up 0 s)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":[\"a\",null,[1]],\"uptime\":1e999}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":[\"a\",null,[1]],\"uptime\":1e999}"
+   },
+   "lines": [
+    "Health: a,,1 (up Infinity d NaN h)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":{},\"uptime\":59.999}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":{},\"uptime\":59.999}"
+   },
+   "lines": [
+    "Health: [object Object] (up 1 min)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":{\"toString\":1,\"valueOf\":2}}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":{\"toString\":1,\"valueOf\":2}}"
+   },
+   "error": "Cannot convert object to primitive value"
+  },
+  {
+   "name": "health 200 {\"status\":\"ok\",\"uptime\":3599.9995}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":\"ok\",\"uptime\":3599.9995}"
+   },
+   "lines": [
+    "Health: ok (up 1 h)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":\"ok\",\"uptime\":86400}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":\"ok\",\"uptime\":86400}"
+   },
+   "lines": [
+    "Health: ok (up 1 d 0 h)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":\"a\\nb\",\"uptime\":1e12}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":\"a\\nb\",\"uptime\":1e12}"
+   },
+   "lines": [
+    "Health: a\nb (up 11574074 d 1 h)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":\"ok\"} x",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":\"ok\"} x"
+   },
+   "lines": [
+    "Health: unreachable — Unexpected non-whitespace character after JSON at position 16 (line 1 column 17)",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 200 {\"status\":\"sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":\"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss\"}"
+   },
+   "lines": [
+    "Health: ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 299 {}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 299,
+    "body": "{}"
+   },
+   "lines": [
+    "Health: unknown",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health 404 {}",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 404,
+    "body": "{}"
+   },
+   "lines": [
+    "Health: unreachable — HTTP 404",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "an address of nothing",
+   "files": {},
+   "health": {
+    "url": "",
+    "status": 200,
+    "body": "{}"
+   },
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "refused without a word",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "refuse": ""
+   },
+   "lines": [
+    "Health: unreachable",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "refused on a cut pair",
+   "files": {},
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "refuse": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀"
+   },
+   "lines": [
+    "Health: unreachable — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  }
+ ]
+}

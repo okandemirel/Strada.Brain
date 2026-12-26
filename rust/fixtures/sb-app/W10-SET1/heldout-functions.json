@@ -1,0 +1,1621 @@
+{
+ "names": [
+  {
+   "chain": "",
+   "names": []
+  },
+  {
+   "chain": ",",
+   "names": []
+  },
+  {
+   "chain": " , ",
+   "names": []
+  },
+  {
+   "chain": "kimi",
+   "names": [
+    "kimi"
+   ]
+  },
+  {
+   "chain": " KIMI ,kimi",
+   "names": [
+    "kimi"
+   ]
+  },
+  {
+   "chain": "Claude,claude,CLAUDE",
+   "names": [
+    "claude"
+   ]
+  },
+  {
+   "chain": "İ,i̇",
+   "names": [
+    "i̇"
+   ]
+  },
+  {
+   "chain": "﻿kimi , kimi",
+   "names": [
+    "kimi"
+   ]
+  },
+  {
+   "chain": "a\nb,A\nB",
+   "names": [
+    "a\nb"
+   ]
+  },
+  {
+   "chain": "kimi;claude",
+   "names": [
+    "kimi;claude"
+   ]
+  },
+  {
+   "chain": "ΣΣ,σς",
+   "names": [
+    "σς"
+   ]
+  },
+  {
+   "chain": "constructor,toString,__proto__",
+   "names": [
+    "constructor",
+    "tostring",
+    "__proto__"
+   ]
+  },
+  {
+   "chain": " x᠎",
+   "names": [
+    "x᠎"
+   ]
+  },
+  {
+   "chain": "K,k",
+   "names": [
+    "k"
+   ]
+  }
+ ],
+ "keys": [
+  {
+   "keys": {},
+   "detected": [],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": false
+    },
+    {
+     "name": "anthropic",
+     "usable": false
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "claude": ""
+   },
+   "detected": [],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": false
+    },
+    {
+     "name": "anthropic",
+     "usable": false
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "anthropic": "a"
+   },
+   "detected": [
+    "claude"
+   ],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": true
+    },
+    {
+     "name": "anthropic",
+     "usable": true
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "claude": "c",
+    "anthropic": ""
+   },
+   "detected": [
+    "claude"
+   ],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": true
+    },
+    {
+     "name": "anthropic",
+     "usable": true
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "openrouter": "o",
+    "kimi": "k",
+    "openai": "p"
+   },
+   "detected": [
+    "openai",
+    "kimi",
+    "openrouter"
+   ],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": false
+    },
+    {
+     "name": "anthropic",
+     "usable": false
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": true
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "opencode": "z",
+    "opencode2": "",
+    "opencode3": "y"
+   },
+   "detected": [
+    "opencode",
+    "opencode3"
+   ],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": false
+    },
+    {
+     "name": "anthropic",
+     "usable": false
+    },
+    {
+     "name": "opencode",
+     "usable": true
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "Kimi": "k",
+    "unknown": "u"
+   },
+   "detected": [],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": false
+    },
+    {
+     "name": "anthropic",
+     "usable": false
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": true
+    },
+    {
+     "name": "unknown",
+     "usable": true
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "gemini": " "
+   },
+   "detected": [
+    "gemini"
+   ],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": false
+    },
+    {
+     "name": "anthropic",
+     "usable": false
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": true
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  },
+  {
+   "keys": {
+    "ollama": ""
+   },
+   "detected": [],
+   "usable": [
+    {
+     "name": "ollama",
+     "usable": true
+    },
+    {
+     "name": "claude",
+     "usable": false
+    },
+    {
+     "name": "anthropic",
+     "usable": false
+    },
+    {
+     "name": "opencode",
+     "usable": false
+    },
+    {
+     "name": "opencode2",
+     "usable": false
+    },
+    {
+     "name": "kimi",
+     "usable": false
+    },
+    {
+     "name": "Kimi",
+     "usable": false
+    },
+    {
+     "name": "unknown",
+     "usable": false
+    },
+    {
+     "name": "",
+     "usable": false
+    },
+    {
+     "name": "constructor",
+     "usable": true
+    },
+    {
+     "name": "__proto__",
+     "usable": true
+    },
+    {
+     "name": "hasOwnProperty",
+     "usable": true
+    },
+    {
+     "name": "gemini",
+     "usable": false
+    },
+    {
+     "name": "OLLAMA",
+     "usable": false
+    }
+   ]
+  }
+ ],
+ "verdicts": [
+  {
+   "passed": [],
+   "failures": [],
+   "requested": [],
+   "text": "",
+   "verdict": {
+    "state": "unavailable",
+    "healthyProviderIds": [],
+    "failedProviderIds": [],
+    "primaryProviderId": null,
+    "primaryFailed": false,
+    "activeProviderId": null,
+    "warning": null,
+    "error": "Configured AI providers failed preflight."
+   }
+  },
+  {
+   "passed": [],
+   "failures": [],
+   "requested": [
+    "kimi"
+   ],
+   "text": "",
+   "verdict": {
+    "state": "unavailable",
+    "healthyProviderIds": [],
+    "failedProviderIds": [],
+    "primaryProviderId": "kimi",
+    "primaryFailed": true,
+    "activeProviderId": null,
+    "warning": null,
+    "error": "Configured AI providers failed preflight."
+   }
+  },
+  {
+   "passed": [],
+   "failures": [
+    {
+     "providerId": "kimi",
+     "providerName": "KIMI",
+     "detail": " two  spaces "
+    },
+    {
+     "providerId": "kimi",
+     "providerName": "KIMI",
+     "detail": ""
+    }
+   ],
+   "requested": [],
+   "text": "KIMI:  two  spaces  KIMI: ",
+   "verdict": {
+    "state": "unavailable",
+    "healthyProviderIds": [],
+    "failedProviderIds": [
+     "kimi"
+    ],
+    "primaryProviderId": "kimi",
+    "primaryFailed": true,
+    "activeProviderId": null,
+    "warning": null,
+    "error": "Configured AI providers failed preflight. KIMI:  two  spaces  KIMI:"
+   }
+  },
+  {
+   "passed": [
+    "kimi"
+   ],
+   "failures": [],
+   "requested": [
+    "claude"
+   ],
+   "text": "",
+   "verdict": {
+    "state": "ready",
+    "healthyProviderIds": [
+     "kimi"
+    ],
+    "failedProviderIds": [],
+    "primaryProviderId": "claude",
+    "primaryFailed": false,
+    "activeProviderId": "kimi",
+    "warning": null,
+    "error": null
+   }
+  },
+  {
+   "passed": [
+    " Kimi ",
+    "kimi",
+    ""
+   ],
+   "failures": [
+    {
+     "providerId": " KIMI",
+     "providerName": " KIMI",
+     "detail": "it failed."
+    },
+    {
+     "providerId": "",
+     "providerName": "",
+     "detail": "it failed."
+    }
+   ],
+   "requested": [
+    "",
+    "  ",
+    "kimi"
+   ],
+   "text": " KIMI: it failed. : it failed.",
+   "verdict": {
+    "state": "degraded",
+    "healthyProviderIds": [
+     "kimi"
+    ],
+    "failedProviderIds": [
+     "kimi"
+    ],
+    "primaryProviderId": "kimi",
+    "primaryFailed": false,
+    "activeProviderId": "kimi",
+    "warning": "Some configured AI providers failed preflight and were skipped:  KIMI: it failed. : it failed.",
+    "error": null
+   }
+  },
+  {
+   "passed": [
+    "kimi",
+    "groq"
+   ],
+   "failures": [
+    {
+     "providerId": "claude",
+     "providerName": "CLAUDE",
+     "detail": "it failed."
+    },
+    {
+     "providerId": "openai",
+     "providerName": "OPENAI",
+     "detail": "it failed."
+    }
+   ],
+   "requested": [
+    " Claude",
+    "openai",
+    "kimi",
+    "groq"
+   ],
+   "text": "CLAUDE: it failed. OPENAI: it failed.",
+   "verdict": {
+    "state": "degraded",
+    "healthyProviderIds": [
+     "kimi",
+     "groq"
+    ],
+    "failedProviderIds": [
+     "claude",
+     "openai"
+    ],
+    "primaryProviderId": "claude",
+    "primaryFailed": true,
+    "activeProviderId": "kimi",
+    "warning": "Primary AI provider \"claude\" failed preflight; running on \"kimi\" instead. CLAUDE: it failed. OPENAI: it failed.",
+    "error": null
+   }
+  },
+  {
+   "passed": [
+    "kimi"
+   ],
+   "failures": [
+    {
+     "providerId": "claude",
+     "providerName": "CLAUDE",
+     "detail": "it failed."
+    }
+   ],
+   "requested": [
+    "kimi",
+    "claude"
+   ],
+   "text": "CLAUDE: it failed.",
+   "verdict": {
+    "state": "degraded",
+    "healthyProviderIds": [
+     "kimi"
+    ],
+    "failedProviderIds": [
+     "claude"
+    ],
+    "primaryProviderId": "kimi",
+    "primaryFailed": false,
+    "activeProviderId": "kimi",
+    "warning": "Some configured AI providers failed preflight and were skipped: CLAUDE: it failed.",
+    "error": null
+   }
+  },
+  {
+   "passed": [
+    "kimi"
+   ],
+   "failures": [
+    {
+     "providerId": "claude",
+     "providerName": "CLAUDE",
+     "detail": "it failed."
+    }
+   ],
+   "requested": [],
+   "text": "CLAUDE: it failed.",
+   "verdict": {
+    "state": "degraded",
+    "healthyProviderIds": [
+     "kimi"
+    ],
+    "failedProviderIds": [
+     "claude"
+    ],
+    "primaryProviderId": "kimi",
+    "primaryFailed": false,
+    "activeProviderId": "kimi",
+    "warning": "Some configured AI providers failed preflight and were skipped: CLAUDE: it failed.",
+    "error": null
+   }
+  },
+  {
+   "passed": [
+    "kimi"
+   ],
+   "failures": [
+    {
+     "providerId": "",
+     "providerName": "",
+     "detail": "nobody."
+    }
+   ],
+   "requested": [
+    "claude"
+   ],
+   "text": ": nobody.",
+   "verdict": {
+    "state": "ready",
+    "healthyProviderIds": [
+     "kimi"
+    ],
+    "failedProviderIds": [],
+    "primaryProviderId": "claude",
+    "primaryFailed": false,
+    "activeProviderId": "kimi",
+    "warning": null,
+    "error": null
+   }
+  },
+  {
+   "passed": [
+    "",
+    " "
+   ],
+   "failures": [],
+   "requested": [
+    "kimi"
+   ],
+   "text": "",
+   "verdict": {
+    "state": "unavailable",
+    "healthyProviderIds": [],
+    "failedProviderIds": [],
+    "primaryProviderId": "kimi",
+    "primaryFailed": true,
+    "activeProviderId": null,
+    "warning": null,
+    "error": "Configured AI providers failed preflight."
+   }
+  },
+  {
+   "passed": [
+    "a\"b"
+   ],
+   "failures": [
+    {
+     "providerId": "c\"d",
+     "providerName": "C\"D",
+     "detail": " "
+    }
+   ],
+   "requested": [
+    "c\"d"
+   ],
+   "text": "C\"D:  ",
+   "verdict": {
+    "state": "degraded",
+    "healthyProviderIds": [
+     "a\"b"
+    ],
+    "failedProviderIds": [
+     "c\"d"
+    ],
+    "primaryProviderId": "c\"d",
+    "primaryFailed": true,
+    "activeProviderId": "a\"b",
+    "warning": "Primary AI provider \"c\"d\" failed preflight; running on \"a\"b\" instead. C\"D:  ",
+    "error": null
+   }
+  }
+ ],
+ "preflights": [
+  {
+   "names": [],
+   "credentials": {},
+   "result": {
+    "passedProviderIds": [],
+    "failures": []
+   },
+   "called": []
+  },
+  {
+   "names": [
+    "",
+    "  "
+   ],
+   "credentials": {},
+   "result": {
+    "passedProviderIds": [],
+    "failures": []
+   },
+   "called": []
+  },
+  {
+   "names": [
+    " KIMI",
+    "kimi",
+    "Kimi "
+   ],
+   "credentials": {
+    "kimi": {
+     "apiKey": "k1"
+    }
+   },
+   "result": {
+    "passedProviderIds": [
+     "kimi"
+    ],
+    "failures": []
+   },
+   "called": [
+    [
+     "https://api.kimi.com/coding/v1/models",
+     "GET",
+     "Bearer k1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "kimi"
+   ],
+   "credentials": {
+    "KIMI": {
+     "apiKey": "k1"
+    }
+   },
+   "result": {
+    "passedProviderIds": [],
+    "failures": [
+     {
+      "providerId": "kimi",
+      "providerName": "Kimi (Moonshot)",
+      "detail": "Kimi (Moonshot) health check failed. Verify the credential and network access."
+     }
+    ]
+   },
+   "called": []
+  },
+  {
+   "names": [
+    "kimi",
+    "deepseek",
+    "groq",
+    "mistral",
+    "together"
+   ],
+   "credentials": {
+    "kimi": {
+     "apiKey": "k1"
+    },
+    "deepseek": {
+     "apiKey": "d1"
+    },
+    "groq": {
+     "apiKey": "g1"
+    },
+    "mistral": {
+     "apiKey": "m1"
+    },
+    "together": {
+     "apiKey": ""
+    }
+   },
+   "result": {
+    "passedProviderIds": [
+     "kimi",
+     "mistral"
+    ],
+    "failures": [
+     {
+      "providerId": "deepseek",
+      "providerName": "DeepSeek",
+      "detail": "DeepSeek health check failed. Verify the credential and network access."
+     },
+     {
+      "providerId": "groq",
+      "providerName": "Groq",
+      "detail": "Groq health check failed. Verify the credential and network access."
+     },
+     {
+      "providerId": "together",
+      "providerName": "Together AI",
+      "detail": "Together AI health check failed. Verify the credential and network access."
+     }
+    ]
+   },
+   "called": [
+    [
+     "https://api.kimi.com/coding/v1/models",
+     "GET",
+     "Bearer k1"
+    ],
+    [
+     "https://api.deepseek.com/v1/models",
+     "GET",
+     "Bearer d1"
+    ],
+    [
+     "https://api.groq.com/openai/v1/models",
+     "GET",
+     "Bearer g1"
+    ],
+    [
+     "https://api.mistral.ai/v1/models",
+     "GET",
+     "Bearer m1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "nonsense",
+    "constructor",
+    "__proto__"
+   ],
+   "credentials": {
+    "nonsense": {
+     "apiKey": "n1"
+    }
+   },
+   "baseUrls": {
+    "nonsense": "https://none.example/v1"
+   },
+   "result": {
+    "passedProviderIds": [
+     "nonsense"
+    ],
+    "failures": [
+     {
+      "providerId": "constructor",
+      "providerName": "constructor",
+      "detail": "constructor health check failed. Verify the credential and network access."
+     },
+     {
+      "providerId": "__proto__",
+      "providerName": "__proto__",
+      "detail": "__proto__ health check failed. Verify the credential and network access."
+     }
+    ]
+   },
+   "called": [
+    [
+     "https://none.example/v1/models",
+     "GET",
+     "Bearer n1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "nonsense"
+   ],
+   "credentials": {
+    "nonsense": {
+     "apiKey": "n1"
+    }
+   },
+   "models": {
+    "nonsense": "m"
+   },
+   "result": {
+    "passedProviderIds": [],
+    "failures": [
+     {
+      "providerId": "nonsense",
+      "providerName": "nonsense",
+      "detail": "nonsense health check failed. Verify the credential and network access."
+     }
+    ]
+   },
+   "called": []
+  },
+  {
+   "names": [
+    "kimi",
+    "opencode"
+   ],
+   "credentials": {
+    "kimi": {
+     "apiKey": "k1"
+    },
+    "opencode": {
+     "apiKey": "o1"
+    }
+   },
+   "models": {
+    "kimi": "",
+    "opencode": "a b"
+   },
+   "baseUrls": {
+    "kimi": "https://zen.example/v1/",
+    "opencode": ""
+   },
+   "result": {
+    "passedProviderIds": [
+     "kimi"
+    ],
+    "failures": [
+     {
+      "providerId": "opencode",
+      "providerName": "OpenCode (Zen/Go)",
+      "detail": "OpenCode (Zen/Go) health check failed. Verify the credential and network access."
+     }
+    ]
+   },
+   "called": [
+    [
+     "https://zen.example/v1//models",
+     "GET",
+     "Bearer k1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "claude",
+    "anthropic"
+   ],
+   "credentials": {
+    "claude": {
+     "apiKey": "c1"
+    },
+    "anthropic": {}
+   },
+   "result": {
+    "passedProviderIds": [
+     "claude"
+    ],
+    "failures": [
+     {
+      "providerId": "anthropic",
+      "providerName": "Claude",
+      "detail": "Claude health check failed. Verify the API key or Claude auth token and network access."
+     }
+    ]
+   },
+   "called": [
+    [
+     "https://api.anthropic.com/v1/models?limit=1",
+     "GET",
+     "c1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "claude",
+    "anthropic"
+   ],
+   "credentials": {
+    "claude": {
+     "anthropicAuthMode": "claude-subscription"
+    },
+    "anthropic": {
+     "anthropicAuthMode": "claude-subscription",
+     "anthropicAuthToken": "t1",
+     "apiKey": "c1"
+    }
+   },
+   "result": {
+    "passedProviderIds": [
+     "anthropic"
+    ],
+    "failures": [
+     {
+      "providerId": "claude",
+      "providerName": "Claude",
+      "detail": "Claude health check failed. Verify the API key or Claude auth token and network access."
+     }
+    ]
+   },
+   "called": [
+    [
+     "https://api.anthropic.com/v1/models?limit=1",
+     "GET",
+     "Bearer t1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "claude"
+   ],
+   "credentials": {
+    "claude": {
+     "anthropicAuthMode": "api-key",
+     "anthropicAuthToken": "t1",
+     "apiKey": "c1"
+    }
+   },
+   "result": {
+    "passedProviderIds": [
+     "claude"
+    ],
+    "failures": []
+   },
+   "called": [
+    [
+     "https://api.anthropic.com/v1/models?limit=1",
+     "GET",
+     "c1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "claude"
+   ],
+   "credentials": {
+    "claude": {
+     "anthropicAuthToken": "t1"
+    }
+   },
+   "result": {
+    "passedProviderIds": [],
+    "failures": [
+     {
+      "providerId": "claude",
+      "providerName": "Claude",
+      "detail": "Claude health check failed. Verify the API key or Claude auth token and network access."
+     }
+    ]
+   },
+   "called": []
+  },
+  {
+   "names": [
+    "openai"
+   ],
+   "credentials": {
+    "openai": {
+     "openaiAuthMode": "api-key",
+     "apiKey": "p1"
+    }
+   },
+   "result": {
+    "passedProviderIds": [
+     "openai"
+    ],
+    "failures": []
+   },
+   "called": [
+    [
+     "https://api.openai.com/v1/models",
+     "GET",
+     "Bearer p1"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "openai"
+   ],
+   "credentials": {
+    "openai": {
+     "openaiAuthMode": "chatgpt-subscription",
+     "apiKey": "p1",
+     "openaiChatgptAuthFile": "/nowhere/auth.json"
+    }
+   },
+   "result": {
+    "passedProviderIds": [],
+    "failures": [
+     {
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "detail": "ChatGPT/Codex subscription auth file was not found at /nowhere/auth.json. Sign in again on this machine or switch OpenAI to API-key mode."
+     }
+    ]
+   },
+   "called": []
+  },
+  {
+   "names": [
+    "openai"
+   ],
+   "credentials": {
+    "openai": {
+     "openaiAuthMode": "api-key",
+     "apiKey": "p1",
+     "openaiChatgptAuthFile": "/nowhere/auth.json"
+    }
+   },
+   "result": {
+    "passedProviderIds": [],
+    "failures": [
+     {
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "detail": "ChatGPT/Codex subscription auth file was not found at /nowhere/auth.json. Sign in again on this machine or switch OpenAI to API-key mode."
+     }
+    ]
+   },
+   "called": []
+  },
+  {
+   "names": [
+    "openai"
+   ],
+   "credentials": {
+    "openai": {
+     "openaiSubscriptionAccessToken": "opaque",
+     "openaiSubscriptionAccountId": "acc"
+    }
+   },
+   "result": {
+    "passedProviderIds": [
+     "openai"
+    ],
+    "failures": []
+   },
+   "called": [
+    [
+     "https://chatgpt.com/backend-api/codex/responses",
+     "POST",
+     "Bearer opaque"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "openai"
+   ],
+   "credentials": {
+    "openai": {
+     "openaiSubscriptionAccessToken": "opaque"
+    }
+   },
+   "result": {
+    "passedProviderIds": [],
+    "failures": [
+     {
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "detail": "OpenAI health check failed. Verify the configured API key or subscription session."
+     }
+    ]
+   },
+   "called": []
+  },
+  {
+   "names": [
+    "ollama",
+    "gemini",
+    "qwen",
+    "minimax",
+    "fireworks",
+    "openrouter",
+    "opencode2",
+    "opencode3"
+   ],
+   "credentials": {
+    "gemini": {
+     "apiKey": "gemini-1"
+    },
+    "qwen": {
+     "apiKey": "qwen-1"
+    },
+    "minimax": {
+     "apiKey": "minimax-1"
+    },
+    "fireworks": {
+     "apiKey": "fireworks-1"
+    },
+    "openrouter": {
+     "apiKey": "openrouter-1"
+    },
+    "opencode2": {
+     "apiKey": "opencode2-1"
+    },
+    "opencode3": {
+     "apiKey": "opencode3-1"
+    }
+   },
+   "result": {
+    "passedProviderIds": [
+     "ollama",
+     "gemini",
+     "qwen",
+     "minimax",
+     "fireworks",
+     "openrouter",
+     "opencode2",
+     "opencode3"
+    ],
+    "failures": []
+   },
+   "called": [
+    [
+     "http://localhost:11434/api/tags",
+     "GET",
+     ""
+    ],
+    [
+     "https://generativelanguage.googleapis.com/v1beta/openai/models",
+     "GET",
+     "Bearer gemini-1"
+    ],
+    [
+     "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
+     "GET",
+     "Bearer qwen-1"
+    ],
+    [
+     "https://api.minimax.io/v1/chat/completions",
+     "POST",
+     "Bearer minimax-1"
+    ],
+    [
+     "https://api.fireworks.ai/inference/v1/models",
+     "GET",
+     "Bearer fireworks-1"
+    ],
+    [
+     "https://openrouter.ai/api/v1/models",
+     "GET",
+     "Bearer openrouter-1"
+    ],
+    [
+     "https://opencode.ai/zen/v1/models",
+     "GET",
+     "Bearer opencode2-1"
+    ],
+    [
+     "https://opencode.ai/zen/v1/models",
+     "GET",
+     "Bearer opencode3-1"
+    ]
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "html": "",
+   "marked": ""
+  },
+  {
+   "html": "<html></html>",
+   "marked": "<html></html>"
+  },
+  {
+   "html": "<HTML><HEAD></HEAD></HTML>",
+   "marked": "<HTML><HEAD></HEAD></HTML>"
+  },
+  {
+   "html": "<head></head><head></head>",
+   "marked": "<head>    <meta name=\"strada-setup\" content=\"1\" data-strada-setup=\"1\" />\n  </head><head></head>"
+  },
+  {
+   "html": "</head>",
+   "marked": "    <meta name=\"strada-setup\" content=\"1\" data-strada-setup=\"1\" />\n  </head>"
+  },
+  {
+   "html": "<div id=\"root\"></div>",
+   "marked": "<div id=\"root\" data-strada-setup=\"1\"></div>"
+  },
+  {
+   "html": "<div id=\"root\" class=\"x\"></div><div id=\"root\"></div>",
+   "marked": "<div id=\"root\" class=\"x\"></div><div id=\"root\" data-strada-setup=\"1\"></div>"
+  },
+  {
+   "html": "<div id='root'></div>",
+   "marked": "<div id='root'></div>"
+  },
+  {
+   "html": "<html><head></head><body><div id=\"root\"></div></body></html>",
+   "marked": "<html><head></head><body><div id=\"root\" data-strada-setup=\"1\"></div></body></html>"
+  },
+  {
+   "html": "<html><head></head><body><div class=\"a\" id=\"root\"></div></body></html>",
+   "marked": "<html><head>    <meta name=\"strada-setup\" content=\"1\" data-strada-setup=\"1\" />\n  </head><body><div class=\"a\" id=\"root\"></div></body></html>"
+  },
+  {
+   "html": "<div  id=\"root\"></div>",
+   "marked": "<div  id=\"root\"></div>"
+  },
+  {
+   "html": "<head>$&$1$$</head>",
+   "marked": "<head>$&$1$$    <meta name=\"strada-setup\" content=\"1\" data-strada-setup=\"1\" />\n  </head>"
+  }
+ ],
+ "urls": [
+  {
+   "port": 1,
+   "bust": 0,
+   "ready": "http://127.0.0.1:1/",
+   "access": "http://127.0.0.1:1/?strada-setup=1&t=0"
+  },
+  {
+   "port": 65535,
+   "bust": 1.5,
+   "ready": "http://127.0.0.1:65535/",
+   "access": "http://127.0.0.1:65535/?strada-setup=1&t=1.5"
+  },
+  {
+   "port": 3000,
+   "bust": 1e+21,
+   "ready": "http://127.0.0.1:3000/",
+   "access": "http://127.0.0.1:3000/?strada-setup=1&t=1e%2B21"
+  },
+  {
+   "port": 80,
+   "bust": -1,
+   "ready": "http://127.0.0.1:80/",
+   "access": "http://127.0.0.1:80/?strada-setup=1&t=-1"
+  }
+ ]
+}

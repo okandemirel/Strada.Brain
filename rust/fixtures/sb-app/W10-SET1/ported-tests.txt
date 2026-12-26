@@ -1,0 +1,114 @@
+# W10-SET1. Every case of the 5 files, in the original's order: case<TAB>Rust test (a note after it says how the arrangement differs).
+# Paths are under rust/crates/. Ports of 0 and 3001 in the originals are the port the test listens on. Run on Linux only.
+
+# src/core/response-provider-preflight.test.ts
+passes OpenAI-compatible provider preflight without an initialized logger	sb-app/tests/w10_set1_cases_preflight.rs::passes_openai_compatible_provider_preflight_without_an_initialized_logger
+passes Claude preflight without an initialized logger	sb-app/tests/w10_set1_cases_preflight.rs::passes_claude_preflight_without_an_initialized_logger
+passes Claude subscription-token preflight without an initialized logger	sb-app/tests/w10_set1_cases_preflight.rs::passes_claude_subscription_token_preflight_without_an_initialized_logger
+passes Ollama preflight without an initialized logger	sb-app/tests/w10_set1_cases_preflight.rs::passes_ollama_preflight_without_an_initialized_logger
+
+# src/core/setup-doctor.test.ts
+fails when built artifacts are missing	sb-app/tests/w10_set1_cases_doctor.rs::fails_when_built_artifacts_are_missing
+warns instead of failing when dist is missing for a prepared git checkout	sb-app/tests/w10_set1_cases_doctor.rs::warns_instead_of_failing_when_dist_is_missing_for_a_prepared_git_checkout
+fails when config is invalid	sb-app/tests/w10_set1_cases_doctor.rs::fails_when_config_is_invalid
+emits Windows-specific setup guidance when config is missing on Windows	sb-app/tests/w10_set1_cases_doctor.rs::emits_windows_specific_setup_guidance_when_config_is_missing_on_windows
+passes when config and embeddings resolve cleanly	sb-app/tests/w10_set1_cases_doctor.rs::passes_when_config_and_embeddings_resolve_cleanly
+does not report an enabled Supervisor Brain as a truthfulness gap (audited 2026-09-02)	sb-app/tests/w10_set1_cases_doctor.rs::does_not_report_an_enabled_supervisor_brain_as_a_truthfulness_gap_audited_2026_09_02 [the original's numeric complexityThreshold has no counterpart in the port's type]
+warns when deployment is enabled without runtime wiring	sb-app/tests/w10_set1_cases_doctor.rs::warns_when_deployment_is_enabled_without_runtime_wiring
+fails when the only OpenAI subscription worker has an expired local auth session	sb-app/tests/w10_set1_cases_doctor.rs::fails_when_the_only_openai_subscription_worker_has_an_expired_local_auth_session
+preflights response workers with the configured OpenCode model and base URL (audit 10.4 / D28)	sb-app/tests/w10_set1_cases_doctor.rs::preflights_response_workers_with_the_configured_opencode_model_and_base_url_audit_10_4_d28
+fails and names the unsupported Unity version instead of failing vaguely	sb-app/tests/w10_set1_cases_doctor.rs::fails_and_names_the_unsupported_unity_version_instead_of_failing_vaguely
+fails and names the missing layout paths when the project path is not a Unity project	sb-app/tests/w10_set1_cases_doctor.rs::fails_and_names_the_missing_layout_paths_when_the_project_path_is_not_a_unity_project
+warns rather than passing when the Unity version could not be determined	sb-app/tests/w10_set1_cases_doctor.rs::warns_rather_than_passing_when_the_unity_version_could_not_be_determined
+always carries the not-measured second-machine row, which is the item's own measure	sb-app/tests/w10_set1_cases_doctor.rs::always_carries_the_not_measured_second_machine_row_which_is_the_item_s_own_measure
+reports the Unity editor binary as not determined when no path is configured	sb-app/tests/w10_set1_cases_doctor.rs::reports_the_unity_editor_binary_as_not_determined_when_no_path_is_configured [the injected environment names no editor]
+passes no base URLs to preflight when the config declares none (guard)	sb-app/tests/w10_set1_cases_doctor.rs::passes_no_base_urls_to_preflight_when_the_config_declares_none_guard [undefined base URLs are an empty list in the port]
+reports the validation failure instead of crashing, whichever spelling the failure carries	sb-app/tests/w10_set1_cases_doctor.rs::reports_the_validation_failure_instead_of_crashing_whichever_spelling_the_failure_carries [the port's result is a Result: both spellings are one Err]
+
+# src/core/setup-wizard.host-header.test.ts
+refuses the CSRF token and the save route for a foreign Host	sb-app/tests/w10_set1_cases_host.rs::refuses_the_csrf_token_and_the_save_route_for_a_foreign_host
+still serves the local browser	sb-app/tests/w10_set1_cases_host.rs::still_serves_the_local_browser
+serves an operator-configured host	sb-app/tests/w10_set1_cases_host.rs::serves_an_operator_configured_host
+
+# src/core/setup-wizard.test.ts
+re-validates the project path during save using the resolved home-directory path	sb-app/tests/w10_set1_cases_wizard_save.rs::re_validates_the_project_path_during_save_using_the_resolved_home_directory_path [the original calls a private method: asserted through the effective config of a save]
+accepts project paths outside the home directory at save time	sb-app/tests/w10_set1_cases_wizard_save.rs::accepts_project_paths_outside_the_home_directory_at_save_time [the original calls a private method with /tmp: a save of another temporary folder]
+detects when RAG lacks an embedding-capable provider	sb-app/tests/w10_set1_cases_wizard_env.rs::detects_when_rag_lacks_an_embedding_capable_provider
+injects setup mode into the shared portal html	sb-app/tests/w10_set1_cases_wizard_env.rs::injects_setup_mode_into_the_shared_portal_html
+prefers a DOM marker on the root element when one exists	sb-app/tests/w10_set1_cases_wizard_env.rs::prefers_a_dom_marker_on_the_root_element_when_one_exists
+builds a cache-busted setup access url that explicitly enables setup mode	sb-app/tests/w10_set1_cases_wizard_env.rs::builds_a_cache_busted_setup_access_url_that_explicitly_enables_setup_mode
+builds a canonical ready url for the target web app	sb-app/tests/w10_set1_cases_wizard_env.rs::builds_a_canonical_ready_url_for_the_target_web_app
+serves an absolute cross-port ready url when the web channel runs on a different port than the wizard	sb-app/tests/w10_set1_cases_wizard_routes.rs::serves_an_absolute_cross_port_ready_url_when_the_web_channel_runs_on_a_different_port_than_the_wizard
+writes EMBEDDING_MODEL when provided with explicit provider	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_embedding_model_when_provided_with_explicit_provider
+writes STRADA_DAEMON_ENABLED=true explicitly when the key is untouched or true (audit 10.1 / 10.6 / D25)	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_strada_daemon_enabled_true_explicitly_when_the_key_is_untouched_or_true_audit_10_1_10_6_d25
+writes STRADA_MCP_ALLOW_PROJECT_LOCAL only when the save states it (COR-12)	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_strada_mcp_allow_project_local_only_when_the_save_states_it_cor_12
+writes STRADA_DAEMON_ENABLED=false for an explicit opt-out (guard)	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_strada_daemon_enabled_false_for_an_explicit_opt_out_guard
+omits EMBEDDING_MODEL when provider is auto	sb-app/tests/w10_set1_cases_wizard_env.rs::omits_embedding_model_when_provider_is_auto
+writes values dotenv reads back unchanged: Windows paths, quotes, # (COR-1)	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_values_dotenv_reads_back_unchanged_windows_paths_quotes_cor_1
+persists OPENCODE_BASE_URL and OPENCODE_DEFAULT_MODEL alongside the API key	sb-app/tests/w10_set1_cases_wizard_env.rs::persists_opencode_base_url_and_opencode_default_model_alongside_the_api_key
+omits OPENCODE_DEFAULT_MODEL when the value contains unsafe characters	sb-app/tests/w10_set1_cases_wizard_env.rs::omits_opencode_default_model_when_the_value_contains_unsafe_characters
+enables the Codebase Memory Vault by default during setup	sb-app/tests/w10_set1_cases_wizard_env.rs::enables_the_codebase_memory_vault_by_default_during_setup
+writes autonomy defaults only when setup enabled autonomy	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_autonomy_defaults_only_when_setup_enabled_autonomy
+writes provider model defaults from presets and explicit overrides	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_provider_model_defaults_from_presets_and_explicit_overrides
+writes Claude subscription env lines when setup selects bearer auth	sb-app/tests/w10_set1_cases_wizard_env.rs::writes_claude_subscription_env_lines_when_setup_selects_bearer_auth
+rejects unsupported curated model selections during setup save	sb-app/tests/w10_set1_cases_wizard_save.rs::rejects_unsupported_curated_model_selections_during_setup_save
+rejects EMBEDDING_MODEL values with unsafe characters during setup save	sb-app/tests/w10_set1_cases_wizard_save.rs::rejects_embedding_model_values_with_unsafe_characters_during_setup_save
+rejects repeated setup API calls and serves a handoff page once configuration has been saved	sb-app/tests/w10_set1_cases_wizard_routes.rs::rejects_repeated_setup_api_calls_and_serves_a_handoff_page_once_configuration_has_been_saved
+requires CSRF for setup path validation reads	sb-app/tests/w10_set1_cases_wizard_routes.rs::requires_csrf_for_setup_path_validation_reads
+requires CSRF for setup directory browsing reads	sb-app/tests/w10_set1_cases_wizard_routes.rs::requires_csrf_for_setup_directory_browsing_reads
+exposes explicit setup bootstrap status and allows retry after failure	sb-app/tests/w10_set1_cases_wizard_routes.rs::exposes_explicit_setup_bootstrap_status_and_allows_retry_after_failure
+saves configuration with provider warnings and exposes post-setup bootstrap data	sb-app/tests/w10_set1_cases_wizard_save.rs::saves_configuration_with_provider_warnings_and_exposes_post_setup_bootstrap_data
+preflights OpenCode with the saved OPENCODE_DEFAULT_MODEL and OPENCODE_BASE_URL (audit 10.4 / D28)	sb-app/tests/w10_set1_cases_wizard_save.rs::preflights_opencode_with_the_saved_opencode_default_model_and_opencode_base_url_audit_10_4_d28
+passes no OpenCode endpoint to preflight when OpenCode is not configured (guard)	sb-app/tests/w10_set1_cases_wizard_save.rs::passes_no_opencode_endpoint_to_preflight_when_opencode_is_not_configured_guard
+carries an existing STRADA_DAEMON_ENABLED=false over when the client omits the key, and reports it on /api/setup/existing (Codex review of 0-A.25)	sb-app/tests/w10_set1_cases_wizard_save.rs::carries_an_existing_strada_daemon_enabled_false_over_when_the_client_omits_the_key_and_reports_it_on_api_setup_existing_codex_review_of_0_a_25
+reports null on /api/setup/existing and writes the default (on) when nothing set the key (guard)	sb-app/tests/w10_set1_cases_wizard_save.rs::reports_null_on_api_setup_existing_and_writes_the_default_on_when_nothing_set_the_key_guard
+reports a configured zero budget on /api/setup/existing and keeps it across a save (Codex 2026-09-17 round 8 #12)	sb-app/tests/w10_set1_cases_wizard_save.rs::reports_a_configured_zero_budget_on_api_setup_existing_and_keeps_it_across_a_save_codex_2026_09_17_round_8_12
+reports an unlimited budget as null, whether the key says -1 or is absent (guard)	sb-app/tests/w10_set1_cases_wizard_save.rs::reports_an_unlimited_budget_as_null_whether_the_key_says_1_or_is_absent_guard
+blocks saving when the only response provider fails preflight (no false success)	sb-app/tests/w10_set1_cases_wizard_save.rs::blocks_saving_when_the_only_response_provider_fails_preflight_no_false_success
+a credential the save removed is gone from the handed-off runtime's env too (COR-14)	sb-app/tests/w10_set1_cases_wizard_save.rs::a_credential_the_save_removed_is_gone_from_the_handed_off_runtime_s_env_too_cor_14
+keeps a key a person added by hand when Save merges into the existing .env (2.1 / D29)	sb-app/tests/w10_set1_cases_wizard_save.rs::keeps_a_key_a_person_added_by_hand_when_save_merges_into_the_existing_env_2_1_d29
+keeps configured web and dashboard ports when Save re-runs on another port (COR-2, web path)	sb-app/tests/w10_set1_cases_wizard_save.rs::keeps_configured_web_and_dashboard_ports_when_save_re_runs_on_another_port_cor_2_web_path
+writes the wizard's port and the default dashboard port on a first save	sb-app/tests/w10_set1_cases_wizard_save.rs::writes_the_wizard_s_port_and_the_default_dashboard_port_on_a_first_save
+writes a submitted daemon budget and Obsidian fields and reads them back (2.1 / D24)	sb-app/tests/w10_set1_cases_wizard_save.rs::writes_a_submitted_daemon_budget_and_obsidian_fields_and_reads_them_back_2_1_d24
+writes a global budget of 0 as zero and shows it as zero unless unlimited was chosen (2.1 / D30)	sb-app/tests/w10_set1_cases_wizard_save.rs::writes_a_global_budget_of_0_as_zero_and_shows_it_as_zero_unless_unlimited_was_chosen_2_1_d30
+refuses an unusable budget instead of silently dropping it (2.1 guard)	sb-app/tests/w10_set1_cases_wizard_save.rs::refuses_an_unusable_budget_instead_of_silently_dropping_it_2_1_guard
+accepts a model id that came from the same live listing the wizard offered (2.3)	sb-app/tests/w10_set1_cases_wizard_save.rs::accepts_a_model_id_that_came_from_the_same_live_listing_the_wizard_offered_2_3
+resolves setup completion even when waiting starts after save	sb-app/tests/w10_set1_cases_wizard_save.rs::resolves_setup_completion_even_when_waiting_starts_after_save
+resolves all setup waiters before and after save	sb-app/tests/w10_set1_cases_wizard_save.rs::resolves_all_setup_waiters_before_and_after_save
+after a failed start, completion waits for the NEXT save (COR-7)	sb-app/tests/w10_set1_cases_wizard_save.rs::after_a_failed_start_completion_waits_for_the_next_save_cor_7
+preserves provider warnings across setup bootstrap status transitions	sb-app/tests/w10_set1_cases_wizard_save.rs::preserves_provider_warnings_across_setup_bootstrap_status_transitions
+installs Strada.MCP through the setup API for a Unity project	sb-app/tests/w10_set1_cases_wizard_routes.rs::installs_strada_mcp_through_the_setup_api_for_a_unity_project [the real installer over fake git and npm, in place of the mocked one]
+records consent for a Strada.MCP the operator installed through the wizard (COR-12)	sb-app/tests/w10_set1_cases_wizard_routes.rs::records_consent_for_a_strada_mcp_the_operator_installed_through_the_wizard_cor_12 [the real installer over fake git and npm; a manifest.json is added, which it needs]
+installs Strada Core through the setup install-dep API	sb-app/tests/w10_set1_cases_wizard_routes.rs::installs_strada_core_through_the_setup_install_dep_api [the real installer over a fake git, in place of the mocked one]
+rejects install-dep with invalid package name	sb-app/tests/w10_set1_cases_wizard_routes.rs::rejects_install_dep_with_invalid_package_name
+returns 200 with an empty providers array when no key is configured (never 503)	sb-app/tests/w10_set1_cases_wizard_routes.rs::returns_200_with_an_empty_providers_array_when_no_key_is_configured_never_503
+still returns 503 for other /api/providers/* GET routes during setup	sb-app/tests/w10_set1_cases_wizard_routes.rs::still_returns_503_for_other_api_providers_get_routes_during_setup
+IGNORES a key passed via the query param and never probes (key-in-URL is deprecated)	sb-app/tests/w10_set1_cases_wizard_routes.rs::ignores_a_key_passed_via_the_query_param_and_never_probes_key_in_url_is_deprecated
+warms live models from a provider key already present in the environment	sb-app/tests/w10_set1_cases_wizard_routes.rs::warms_live_models_from_a_provider_key_already_present_in_the_environment
+probes live models when a key is supplied in the JSON body	sb-app/tests/w10_set1_cases_wizard_routes.rs::probes_live_models_when_a_key_is_supplied_in_the_json_body
+threads a baseUrl from the body to the probe (OpenCode Zen/Go)	sb-app/tests/w10_set1_cases_wizard_routes.rs::threads_a_baseurl_from_the_body_to_the_probe_opencode_zen_go
+returns 200 empty for a missing key	sb-app/tests/w10_set1_cases_wizard_routes.rs::returns_200_empty_for_a_missing_key
+returns 200 empty for an unknown provider	sb-app/tests/w10_set1_cases_wizard_routes.rs::returns_200_empty_for_an_unknown_provider
+returns 200 empty when the probe throws (never crashes setup)	sb-app/tests/w10_set1_cases_wizard_routes.rs::returns_200_empty_when_the_probe_throws_never_crashes_setup
+returns 200 empty for malformed/empty JSON (never crashes setup)	sb-app/tests/w10_set1_cases_wizard_routes.rs::returns_200_empty_for_malformed_empty_json_never_crashes_setup
+GET /api/setup/claude/status reports ok via inspectClaudeSubscriptionAuth + CLI availability, never echoing the token	sb-app/tests/w10_set1_cases_wizard_routes.rs::get_api_setup_claude_status_reports_ok_via_inspectclaudesubscriptionauth_cli_availability_never_echoing_the_token
+GET /api/setup/claude/status reports not-ok when no auth token is present	sb-app/tests/w10_set1_cases_wizard_routes.rs::get_api_setup_claude_status_reports_not_ok_when_no_auth_token_is_present
+GET /api/setup/claude/status requires the CSRF token	sb-app/tests/w10_set1_cases_wizard_routes.rs::get_api_setup_claude_status_requires_the_csrf_token
+POST /api/setup/claude/signin starts `claude auth login` and returns the auth URL	sb-app/tests/w10_set1_cases_wizard_routes.rs::post_api_setup_claude_signin_starts_claude_auth_login_and_returns_the_auth_url
+POST /api/setup/claude/signin returns an install hint when the CLI is missing	sb-app/tests/w10_set1_cases_wizard_routes.rs::post_api_setup_claude_signin_returns_an_install_hint_when_the_cli_is_missing
+POST /api/setup/claude/signin requires the CSRF token	sb-app/tests/w10_set1_cases_wizard_routes.rs::post_api_setup_claude_signin_requires_the_csrf_token
+drops the budget key from the owned set when the request states no budget	sb-app/tests/w10_set1_cases_wizard_env.rs::drops_the_budget_key_from_the_owned_set_when_the_request_states_no_budget
+keeps owning the budget key when the request states one (guard)	sb-app/tests/w10_set1_cases_wizard_env.rs::keeps_owning_the_budget_key_when_the_request_states_one_guard
+keeps an existing zero budget through a save that never mentions it	sb-app/tests/w10_set1_cases_wizard_env.rs::keeps_an_existing_zero_budget_through_a_save_that_never_mentions_it
+still removes the budget key when the person chose unlimited (guard)	sb-app/tests/w10_set1_cases_wizard_env.rs::still_removes_the_budget_key_when_the_person_chose_unlimited_guard
+
+# src/core/status-report.test.ts
+lists only providers whose cooldown is still ahead, newest bench first	sb-app/tests/w10_set1_cases_status.rs::lists_only_providers_whose_cooldown_is_still_ahead_newest_bench_first
+says when the health file is missing instead of pretending all is healthy	sb-app/tests/w10_set1_cases_status.rs::says_when_the_health_file_is_missing_instead_of_pretending_all_is_healthy
+reads the live campaign, the revive appointment and the last terminal one from the database	sb-app/tests/w10_set1_cases_status.rs::reads_the_live_campaign_the_revive_appointment_and_the_last_terminal_one_from_the_database
+reads the campaign database without migrating it	sb-app/tests/w10_set1_cases_status.rs::reads_the_campaign_database_without_migrating_it
+falls back to the last terminal campaign when nothing is active	sb-app/tests/w10_set1_cases_status.rs::falls_back_to_the_last_terminal_campaign_when_nothing_is_active
+a health endpoint that sends headers and then never finishes its body does not hang status (Codex 2026-09-11 #13)	sb-app/tests/w10_set1_cases_status.rs::a_health_endpoint_that_sends_headers_and_then_never_finishes_its_body_does_not_hang_status_codex_2026_09_11_13
+update history: appends, caps at the limit, and the last event is what status prints	sb-app/tests/w10_set1_cases_status.rs::update_history_appends_caps_at_the_limit_and_the_last_event_is_what_status_prints
+says when the auto-updater is holding back after a failed update, and why	sb-app/tests/w10_set1_cases_status.rs::says_when_the_auto_updater_is_holding_back_after_a_failed_update_and_why
+update history: a corrupt file reads as empty and is overwritten, never thrown	sb-app/tests/w10_set1_cases_status.rs::update_history_a_corrupt_file_reads_as_empty_and_is_overwritten_never_thrown

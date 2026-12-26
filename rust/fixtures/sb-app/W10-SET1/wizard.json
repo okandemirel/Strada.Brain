@@ -1,0 +1,350 @@
+{
+ "existing": "# kept by hand\nMY_OWN_KEY='a # b'\nKIMI_API_KEY=\"old\"\nOPENAI_API_KEY=stale\nSTRADA_DAEMON_ENABLED=false\nSTRADA_BUDGET_DAILY_USD=0\nexport OTHER=1\nDASHBOARD_PORT=4545\n",
+ "env": "# kept by hand\nMY_OWN_KEY='a # b'\nKIMI_API_KEY='sk-kimi-invented'\nSTRADA_DAEMON_ENABLED=false\nSTRADA_BUDGET_DAILY_USD=0\nexport OTHER=1\nDASHBOARD_PORT=4545\n\n# Added by Strada.Brain Setup Wizard\nUNITY_PROJECT_PATH='<HOME>/proj'\nDEEPSEEK_API_KEY='sk-deep'\nPROVIDER_CHAIN='kimi,deepseek'\nDEEPSEEK_MODEL='deepseek-chat'\nKIMI_MODEL='kimi-for-coding'\nRAG_ENABLED=false\nLANGUAGE_PREFERENCE='tr'\nWEB_CHANNEL_PORT=3999\nAUTONOMOUS_DEFAULT_ENABLED=false\nAUTO_UPDATE_ENABLED=true\nAUTO_UPDATE_CHANNEL=latest\nSTREAMING_ENABLED=true\nREQUIRE_EDIT_CONFIRMATION=true\nDASHBOARD_ENABLED=true\nMULTI_AGENT_ENABLED=true\nTASK_DELEGATION_ENABLED=true\nLOG_LEVEL=info\nSTRADA_VAULT_ENABLED=true\n",
+ "sink": [
+  {
+   "url": "https://api.openai.com/v1/models",
+   "method": "GET"
+  },
+  {
+   "url": "https://api.kimi.com/coding/v1/models",
+   "method": "GET"
+  },
+  {
+   "url": "https://api.deepseek.com/v1/models",
+   "method": "GET"
+  },
+  {
+   "url": "https://api.kimi.com/coding/v1/models",
+   "method": "GET"
+  },
+  {
+   "url": "https://api.deepseek.com/v1/models",
+   "method": "GET"
+  }
+ ],
+ "printed": [
+  "Setup wizard running at http://127.0.0.1:3999",
+  "[setup] config_saved {\n  envPath: '<HOME>/.strada/.env',\n  port: 3999,\n  readyUrl: 'http://127.0.0.1:3999/',\n  providerWarnings: 1,\n  readiness: 'degraded',\n  preservedKeys: 4\n}"
+ ],
+ "exchanges": [
+  {
+   "name": "foreign host",
+   "request": "GET /api/setup/csrf HTTP/1.1\r\nHost: evil.example\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 403 Forbidden\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n87\r\n{\"error\":\"Host not allowed\",\"hint\":\"This server does not answer for that hostname. If it is legitimate, add it to HTTP_ALLOWED_HOSTS.\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "no host",
+   "request": "GET /health HTTP/1.1\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+   "closed": true
+  },
+  {
+   "name": "csrf",
+   "request": "GET /api/setup/csrf HTTP/1.1\r\nHost: 127.0.0.1:3999\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n30\r\n{\"token\":\"11111111-2222-4333-8444-555555555555\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "health",
+   "request": "GET /health HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 503 Service Unavailable\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n2c\r\n{\"status\":\"setup\",\"setupState\":\"collecting\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "status",
+   "request": "GET /api/setup/status HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n16\r\n{\"state\":\"collecting\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "existing without token",
+   "request": "GET /api/setup/existing HTTP/1.1\r\nHost: 127.0.0.1:3999\r\n\r\n",
+   "response": "HTTP/1.1 403 Forbidden\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n2e\r\n{\"success\":false,\"error\":\"Invalid CSRF token\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "existing with wrong token",
+   "request": "GET /api/setup/existing HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: nope\r\n\r\n",
+   "response": "HTTP/1.1 403 Forbidden\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n2e\r\n{\"success\":false,\"error\":\"Invalid CSRF token\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "existing",
+   "request": "GET /api/setup/existing HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n2d\r\n{\"daemonEnabled\":false,\"globalDailyBudget\":0}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "providers unavailable",
+   "request": "GET /api/providers/available HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 503 Service Unavailable\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n50\r\n{\"error\":\"Provider API unavailable during setup\",\"hint\":\"Use static model list\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "models from environment",
+   "request": "GET /api/providers/models HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n8f\r\n{\"providers\":[{\"name\":\"openai\",\"models\":[\"kimi-for-coding\",\"live-only-model\"]},{\"name\":\"kimi\",\"models\":[\"kimi-for-coding\",\"live-only-model\"]}]}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "models probe",
+   "request": "POST /api/providers/models HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 47\r\n\r\n{\"provider\":\"kimi\",\"apiKey\":\"sk-kimi-invented\"}",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"providers\":[]}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "models probe without key",
+   "request": "POST /api/providers/models HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 19\r\n\r\n{\"provider\":\"kimi\"}",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"providers\":[]}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "models probe unknown",
+   "request": "POST /api/providers/models HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 34\r\n\r\n{\"provider\":\"nobody\",\"apiKey\":\"x\"}",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"providers\":[]}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "models probe bad json",
+   "request": "POST /api/providers/models HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 1\r\n\r\n{",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"providers\":[]}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "models probe null",
+   "request": "POST /api/providers/models HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 4\r\n\r\nnull",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"providers\":[]}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate a project",
+   "request": "GET /api/setup/validate-path?path=<HOME_IN_URL>%2Fproj HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n732\r\n{\"valid\":true,\"isUnityProject\":true,\"stradaDeps\":{\"coreInstalled\":false,\"corePath\":null,\"coreVersion\":null,\"coreSource\":null,\"coreIncomplete\":null,\"modulesInstalled\":false,\"modulesPath\":null,\"modulesVersion\":null,\"modulesSource\":null,\"modulesIncomplete\":null,\"coreUnreferenced\":null,\"modulesUnreferenced\":null,\"coreCheckout\":null,\"modulesCheckout\":null,\"mcpInstalled\":false,\"mcpPath\":null,\"mcpVersion\":null,\"mcpSource\":null,\"mcpRefused\":null,\"warnings\":[\"Strada.Core not found. Searched: strada.core, com.strada.core, Strada.Core, Submodules/Strada.Core in Packages/ and manifest.json\",\"Strada.Modules not installed (optional). Module-specific APIs will not be available.\"]},\"dependencyWarnings\":[\"Strada.Core not found. Searched: strada.core, com.strada.core, Strada.Core, Submodules/Strada.Core in Packages/ and manifest.json\",\"Strada.Modules not installed (optional). Module-specific APIs will not be available.\"],\"mcpRecommendation\":{\"recommended\":true,\"reason\":\"Strada.MCP is not installed. Installing it unlocks the live Unity runtime surface inside Strada.Brain.\",\"featureList\":[\"Live Unity console reading and error analysis\",\"Unity editor command execution and menu actions\",\"Scene, prefab, GameObject, and component operations\",\"Project, player, quality, build settings, and editor preferences control\",\"Unity Package Manager operations across registry, git, local, and supported asset imports\",\"Multi-platform Unity builds for Android, iOS, WebGL, and standalone targets\"],\"discoveryHint\":\"Brain will auto-detect a sibling ../Strada.MCP checkout or honor STRADA_MCP_PATH when provided.\",\"installHint\":\"Install Strada.MCP as a git submodule, wire com.strada.mcp into Packages/manifest.json, and bootstrap the checkout with npm install. A copy inside the project is loaded into Brain only with STRADA_MCP_ALLOW_PROJECT_LOCAL=true.\"}}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate a plain folder",
+   "request": "GET /api/setup/validate-path?path=<HOME_IN_URL>%2Fplain HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n25\r\n{\"valid\":true,\"isUnityProject\":false}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate a file",
+   "request": "GET /api/setup/validate-path?path=<HOME_IN_URL>%2Fplain%2Ffile.txt HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n31\r\n{\"valid\":false,\"error\":\"Path is not a directory\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate a missing folder",
+   "request": "GET /api/setup/validate-path?path=<HOME_IN_URL>%2Fnowhere HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n2d\r\n{\"valid\":false,\"error\":\"Path does not exist\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate traversal",
+   "request": "GET /api/setup/validate-path?path=<HOME_IN_URL>%2Fplain%2F..%2Fproj HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n47\r\n{\"valid\":false,\"error\":\"Invalid path: directory traversal not allowed\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate relative",
+   "request": "GET /api/setup/validate-path?path=proj HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n3a\r\n{\"valid\":false,\"error\":\"Only absolute paths are accepted\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate empty",
+   "request": "GET /api/setup/validate-path?path= HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n3a\r\n{\"valid\":false,\"error\":\"Only absolute paths are accepted\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "validate without parameter",
+   "request": "GET /api/setup/validate-path HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n3a\r\n{\"valid\":false,\"error\":\"Only absolute paths are accepted\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "browse a folder",
+   "request": "GET /api/setup/browse?path=<HOME_IN_URL>%2Fplain HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n6a\r\n{\"path\":\"<HOME>/plain\",\"entries\":[{\"name\":\"alpha\"},{\"name\":\"Beta\"}],\"isUnityProject\":false}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "browse a file",
+   "request": "GET /api/setup/browse?path=<HOME_IN_URL>%2Fplain%2Ffile.txt HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n23\r\n{\"error\":\"Path is not a directory\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "browse traversal",
+   "request": "GET /api/setup/browse?path=..%2Fx HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n39\r\n{\"error\":\"Invalid path: directory traversal not allowed\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "openai status",
+   "request": "GET /api/setup/openai/status HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\ned\r\n{\"ok\":false,\"issue\":\"missing-auth-file\",\"detail\":\"ChatGPT/Codex subscription auth file was not found at <HOME>/.codex/auth.json.\",\"expiresAt\":null,\"authFile\":\"<HOME>/.codex/auth.json\",\"codexAvailable\":false}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "claude status",
+   "request": "GET /api/setup/claude/status HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n103\r\n{\"ok\":false,\"issue\":\"invalid-auth-status\",\"detail\":\"Claude CLI auth status could not be read. Run `claude auth login --claudeai`, then `claude setup-token`, paste the generated token, or switch Claude to API-key mode.\",\"loggedIn\":null,\"claudeAvailable\":false}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "unknown api",
+   "request": "GET /api/nothing HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n64d\r\n<!doctype html>\n<html lang=\"en\" data-theme=\"dark\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>Strada.Brain</title>\n    <style>\n      :root { color-scheme: dark; }\n      body {\n        margin: 0;\n        min-height: 100vh;\n        display: flex;\n        align-items: center;\n        justify-content: center;\n        font-family: system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n        background: #0d1117;\n        color: #f0f6fc;\n      }\n      main {\n        max-width: 560px;\n        padding: 32px 28px;\n        text-align: center;\n        border: 1px solid rgba(240, 246, 252, 0.12);\n        border-radius: 18px;\n        background: rgba(22, 27, 34, 0.96);\n      }\n      h1 { margin: 0 0 12px; font-size: 26px; line-height: 1.2; }\n      p { margin: 0; color: #8b949e; line-height: 1.6; font-size: 15px; }\n      code { color: #58a6ff; }\n    </style>\n  </head>\n  <body>\n    <!--\n      Placeholder fallback served only when the web portal has not been built.\n      When the portal is built, the servers resolve the real bundle from\n      dist/channels/web/static (see src/common/web-static-dir.ts), so this file\n      is intentionally self-contained and references no hashed /assets/* chunks.\n    -->\n    <main>\n      <h1>Strada.Brain</h1>\n      <p>\n        The web portal has not been built yet. Run <code>npm run build</code>\n        (or restart <code>./strada</code>, which builds automatically) and reload this page.\n      </p>\n    </main>\n    <div id=\"root\" data-strada-setup=\"1\"></div>\n  </body>\n</html>\n\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "unknown method",
+   "request": "DELETE /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 405 Method Not Allowed\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n12\r\nMethod Not Allowed\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "install dep bad package",
+   "request": "POST /api/setup/install-dep HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 65\r\n\r\n{\"package\":\"left-pad\",\"projectPath\":\"<HOME>/proj\"}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n48\r\n{\"success\":false,\"error\":\"Invalid package: must be 'core' or 'modules'\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "install mcp bad target",
+   "request": "POST /api/setup/install-mcp HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 65\r\n\r\n{\"target\":\"elsewhere\",\"projectPath\":\"<HOME>/proj\"}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n36\r\n{\"success\":false,\"error\":\"Invalid MCP install target\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "install dep null body",
+   "request": "POST /api/setup/install-dep HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 4\r\n\r\nnull",
+   "response": "HTTP/1.1 500 Internal Server Error\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n21\r\n{\"error\":\"Internal server error\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save bad json",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 1\r\n\r\n{",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n28\r\n{\"success\":false,\"error\":\"Invalid JSON\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save null",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 4\r\n\r\nnull",
+   "response": "HTTP/1.1 500 Internal Server Error\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n21\r\n{\"error\":\"Internal server error\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save string",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 6\r\n\r\n\"text\"",
+   "response": "HTTP/1.1 500 Internal Server Error\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n21\r\n{\"error\":\"Internal server error\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save array",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 3\r\n\r\n[1]",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n3a\r\n{\"success\":false,\"error\":\"UNITY_PROJECT_PATH is required\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save without project",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n3a\r\n{\"success\":false,\"error\":\"UNITY_PROJECT_PATH is required\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save numeric project",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 24\r\n\r\n{\"UNITY_PROJECT_PATH\":5}",
+   "response": "HTTP/1.1 500 Internal Server Error\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n21\r\n{\"error\":\"Internal server error\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save without provider",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 51\r\n\r\n{\"UNITY_PROJECT_PATH\":\"<HOME>/proj\"}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n44\r\n{\"success\":false,\"error\":\"At least one AI provider key is required\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save numeric chain",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 70\r\n\r\n{\"UNITY_PROJECT_PATH\":\"<HOME>/proj\",\"PROVIDER_CHAIN\":5}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n44\r\n{\"success\":false,\"error\":\"At least one AI provider key is required\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save unusable budget",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 162\r\n\r\n{\"UNITY_PROJECT_PATH\":\"<HOME>/proj\",\"PROVIDER_CHAIN\":\"kimi\",\"KIMI_API_KEY\":\"sk-kimi-invented\",\"RAG_ENABLED\":\"false\",\"STRADA_BUDGET_DAILY_USD\":\"0x\"}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n60\r\n{\"success\":false,\"error\":\"Invalid STRADA_BUDGET_DAILY_USD value (0-10000, or choose unlimited)\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save unsupported model",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 151\r\n\r\n{\"UNITY_PROJECT_PATH\":\"<HOME>/proj\",\"PROVIDER_CHAIN\":\"kimi\",\"KIMI_API_KEY\":\"sk-kimi-invented\",\"RAG_ENABLED\":\"false\",\"KIMI_MODEL\":\"nope\"}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n3c\r\n{\"success\":false,\"error\":\"Unsupported KIMI_MODEL selection\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save all fail",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 130\r\n\r\n{\"UNITY_PROJECT_PATH\":\"<HOME>/proj\",\"PROVIDER_CHAIN\":\"deepseek\",\"DEEPSEEK_API_KEY\":\"sk-deep\",\"RAG_ENABLED\":\"false\"}",
+   "response": "HTTP/1.1 400 Bad Request\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n1c6\r\n{\"success\":false,\"error\":\"Provider preflight failed. DeepSeek: DeepSeek health check failed. Verify the credential and network access.\",\"readiness\":{\"state\":\"unavailable\",\"healthyProviderIds\":[],\"failedProviderIds\":[\"deepseek\"],\"primaryProviderId\":\"deepseek\",\"primaryFailed\":true,\"activeProviderId\":null,\"warning\":null,\"error\":\"Configured AI providers failed preflight. DeepSeek: DeepSeek health check failed. Verify the credential and network access.\"}}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 235\r\n\r\n{\"UNITY_PROJECT_PATH\":\"<HOME>/proj\",\"PROVIDER_CHAIN\":\"kimi,deepseek\",\"KIMI_API_KEY\":\"sk-kimi-invented\",\"RAG_ENABLED\":\"false\",\"DEEPSEEK_API_KEY\":\"sk-deep\",\"KIMI_DEFAULT_MODEL\":\"live-only-model\",\"LANGUAGE_PREFERENCE\":\"tr\"}",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n5ac\r\n{\"success\":true,\"readyUrl\":\"http://127.0.0.1:3999/\",\"providerWarnings\":[{\"providerId\":\"deepseek\",\"providerName\":\"DeepSeek\",\"detail\":\"DeepSeek health check failed. Verify the credential and network access.\"}],\"postSetupBootstrap\":{\"language\":\"tr\"},\"readiness\":{\"state\":\"degraded\",\"healthyProviderIds\":[\"kimi\"],\"failedProviderIds\":[\"deepseek\"],\"primaryProviderId\":\"kimi\",\"primaryFailed\":false,\"activeProviderId\":\"kimi\",\"warning\":\"Some configured AI providers failed preflight and were skipped: DeepSeek: DeepSeek health check failed. Verify the credential and network access.\",\"error\":null},\"effectiveConfig\":{\"MY_OWN_KEY\":\"<set>\",\"KIMI_API_KEY\":\"<set>\",\"STRADA_DAEMON_ENABLED\":\"false\",\"STRADA_BUDGET_DAILY_USD\":\"0\",\"OTHER\":\"<set>\",\"DASHBOARD_PORT\":\"4545\",\"UNITY_PROJECT_PATH\":\"<HOME>/proj\",\"DEEPSEEK_API_KEY\":\"<set>\",\"PROVIDER_CHAIN\":\"kimi,deepseek\",\"DEEPSEEK_MODEL\":\"deepseek-chat\",\"KIMI_MODEL\":\"kimi-for-coding\",\"RAG_ENABLED\":\"false\",\"LANGUAGE_PREFERENCE\":\"tr\",\"WEB_CHANNEL_PORT\":\"3999\",\"AUTONOMOUS_DEFAULT_ENABLED\":\"false\",\"AUTO_UPDATE_ENABLED\":\"true\",\"AUTO_UPDATE_CHANNEL\":\"latest\",\"STREAMING_ENABLED\":\"true\",\"REQUIRE_EDIT_CONFIRMATION\":\"true\",\"DASHBOARD_ENABLED\":\"true\",\"MULTI_AGENT_ENABLED\":\"true\",\"TASK_DELEGATION_ENABLED\":\"true\",\"LOG_LEVEL\":\"info\",\"STRADA_VAULT_ENABLED\":\"true\"},\"effectiveBudget\":{\"dailyUsd\":0,\"unlimited\":false,\"display\":\"$0.00\"},\"preservedKeys\":[\"MY_OWN_KEY\",\"STRADA_BUDGET_DAILY_USD\",\"OTHER\",\"DASHBOARD_PORT\"]}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "save again",
+   "request": "POST /api/setup HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nContent-Type: application/json\r\nContent-Length: 131\r\n\r\n{\"UNITY_PROJECT_PATH\":\"<HOME>/proj\",\"PROVIDER_CHAIN\":\"kimi\",\"KIMI_API_KEY\":\"sk-kimi-invented\",\"RAG_ENABLED\":\"false\"}",
+   "response": "HTTP/1.1 409 Conflict\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n93\r\n{\"success\":false,\"handoff\":true,\"readyUrl\":\"http://127.0.0.1:3999/\",\"error\":\"Configuration was already saved. Wait for Strada to finish starting.\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "csrf after save",
+   "request": "GET /api/setup/csrf HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 409 Conflict\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n90\r\n{\"success\":false,\"handoff\":true,\"readyUrl\":\"http://127.0.0.1:3999/\",\"error\":\"Configuration already saved. Strada is starting the main web app.\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "status after save",
+   "request": "GET /api/setup/status HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n13d\r\n{\"state\":\"saved\",\"detail\":\"Configuration accepted. Starting Strada on this same URL.\",\"readyUrl\":\"http://127.0.0.1:3999/\",\"providerWarnings\":[{\"providerId\":\"deepseek\",\"providerName\":\"DeepSeek\",\"detail\":\"DeepSeek health check failed. Verify the credential and network access.\"}],\"postSetupBootstrap\":{\"language\":\"tr\"}}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "health after save",
+   "request": "GET /health HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 503 Service Unavailable\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n2a\r\n{\"status\":\"starting\",\"setupState\":\"saved\"}\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "page after save",
+   "request": "GET / HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 200 OK\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n\r\n460\r\n<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <meta http-equiv=\"refresh\" content=\"1;url=http://127.0.0.1:3999/\" />\n    <title>Starting Strada</title>\n  </head>\n  <body style=\"margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0d1117;color:#f0f6fc;display:flex;min-height:100vh;align-items:center;justify-content:center;\">\n    <main style=\"max-width:620px;padding:32px 28px;border:1px solid rgba(240,246,252,0.12);border-radius:18px;background:rgba(22,27,34,0.96);box-shadow:0 24px 80px rgba(0,0,0,0.35);\">\n      <h1 style=\"margin:0 0 12px;font-size:30px;line-height:1.2;\">Configuration saved</h1>\n      <p style=\"margin:0 0 12px;font-size:16px;line-height:1.6;color:#c9d1d9;\">\n        Configuration accepted. Starting Strada on this same URL.\n      </p>\n      <p style=\"margin:0;font-size:14px;line-height:1.6;color:#8b949e;\">\n        This page refreshes automatically until the main app is ready. Do not run setup again.\n      </p>\n      \n    </main>\n  </body>\n</html>\r\n0\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "head",
+   "request": "HEAD /health HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\n\r\n",
+   "response": "HTTP/1.1 405 Method Not Allowed\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\n\r\n",
+   "closed": false
+  },
+  {
+   "name": "asked to close",
+   "request": "GET /health HTTP/1.1\r\nHost: 127.0.0.1:3999\r\nX-CSRF-Token: 11111111-2222-4333-8444-555555555555\r\nConnection: close\r\n\r\n",
+   "response": "HTTP/1.1 503 Service Unavailable\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n2a\r\n{\"status\":\"starting\",\"setupState\":\"saved\"}\r\n0\r\n\r\n",
+   "closed": true
+  },
+  {
+   "name": "an old client",
+   "request": "GET /health HTTP/1.0\r\nHost: 127.0.0.1:3999\r\n\r\n",
+   "response": "HTTP/1.1 503 Service Unavailable\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"status\":\"starting\",\"setupState\":\"saved\"}",
+   "closed": true
+  }
+ ]
+}
