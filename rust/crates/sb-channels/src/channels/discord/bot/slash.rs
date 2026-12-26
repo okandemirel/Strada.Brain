@@ -1,5 +1,6 @@
 //! Interactions: the slash commands, their deferred replies and their registration.
 
+use std::future::IntoFuture as _;
 use std::rc::Rc;
 
 use sb_contracts::channels::channel_messages_interface::{
@@ -230,7 +231,10 @@ impl DiscordChannel {
         let actions = interaction.actions.clone();
         let callback: ReplyCallback = Rc::new(move |response| {
             let actions = actions.clone();
-            Box::pin(async move { start(async move { actions.edit_reply(response).await }).await })
+            // The callback is an `async` function of its own, whose promise is awaited in turn.
+            let answered =
+                async move { start(async move { actions.edit_reply(response).await }).await };
+            Box::pin(start(answered).into_future())
         });
         start(self.clone().route_message(message, callback)).await
     }

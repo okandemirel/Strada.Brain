@@ -15,6 +15,7 @@ let seq = 0;
 const timers = new Map<number, { at: number; order: number; fn: () => void; every?: number }>();
 const RealDate = Date;
 let ids = 0;
+let queued = 0;
 
 export const since = () => now - START;
 /** One turn of the loop. */
@@ -51,11 +52,11 @@ export function install(): void {
       return now;
     }
   } as DateConstructor;
-  // The queue names each of its entries too (message-queue.ts). The Rust queue keeps no such
-  // name and nothing shows it, so those draws do not move the count.
+  // The queue names each of its entries too (message-queue.ts) and finds them by it. The Rust
+  // queue counts its own and nothing shows them, so those draws have a count of their own.
   crypto.randomUUID = (() => {
     const unseen = new Error().stack!.includes("message-queue.");
-    return `${String(unseen ? 0 : ++ids).padStart(8, "0")}-0000-4000-8000-000000000000`;
+    return `${unseen ? `f${String(++queued).padStart(7, "0")}` : String(++ids).padStart(8, "0")}-0000-4000-8000-000000000000`;
   }) as never;
   process.uptime = () => 0;
   syncBuiltinESMExports();
@@ -68,6 +69,7 @@ export function reset(): void {
   events = [];
   now = START;
   ids = 0;
+  queued = 0;
   timers.clear();
 }
 

@@ -177,6 +177,7 @@ export function scenarios(): Case[] {
   add("edit fails", { plans: { "iedit:i1": ["expired"] }, steps: S(slash("ask", [["question", 3, "q"]])) });
   add("slash without a handler", { noHandler: true, steps: S(slash("ask", [["question", 3, "q"]])) });
   add("slash handler throws", { handler: ["throw:boom"], steps: S(slash("ask", [["question", 3, "q"]])) });
+  add("slash handler throws while a stream starts", { handler: ["throw:boom"], steps: [...S(["connect"], adv(100)), { do: ["startStream", "c1"], now: true }, ...S(slash("ask", [["question", 3, "q"]]))] });
   add("slash handler throws and the answer fails", { handler: ["throw:boom"], plans: { "iedit:i1": ["expired"] }, steps: S(slash("ask", [["question", 3, "q"]])) });
   add("reply while handled", { handler: ["send:Direct answer"], steps: S(slash("ask", [["question", 3, "q"]]), adv(200), adv(200)) });
   add("long markdown reply while handled", { handler: ["markdown:" + "b ".repeat(1600)], steps: S(slash("ask", [["question", 3, "q"]]), adv(200), adv(1000)) });

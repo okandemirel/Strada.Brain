@@ -152,7 +152,13 @@ impl World {
             match step {
                 Some(Step::Fail(error)) => Err(error),
                 Some(Step::Hang) => match held {
-                    Some(held) => held.await.map_err(AppError::new),
+                    Some(held) => {
+                        let released = held.await;
+                        // The stand-in returns the wait: its own promise settles from it, and
+                        // is then awaited.
+                        yield_now().await;
+                        released.map_err(AppError::new)
+                    }
                     None => Ok(()),
                 },
                 _ => Ok(()),
