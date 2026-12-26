@@ -10,7 +10,7 @@ mod assumption_log;
 pub mod codec;
 mod judgement_log;
 mod records;
-mod repo;
+pub(crate) mod repo;
 mod row;
 mod schema;
 

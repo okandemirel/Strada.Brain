@@ -52,7 +52,7 @@ fn list<T: Clone + Into<Value>>(items: &[T]) -> Value {
     Value::Array(items.iter().cloned().map(Into::into).collect())
 }
 
-fn plan_coverage_value(p: &PlanCoverage) -> Value {
+pub(crate) fn plan_coverage_value(p: &PlanCoverage) -> Value {
     Value::Object(object([
         ("covered", p.covered.into()),
         ("total", p.total.into()),
@@ -63,7 +63,7 @@ fn plan_coverage_value(p: &PlanCoverage) -> Value {
     ]))
 }
 
-fn independent_review_value(r: &IndependentReview) -> Value {
+pub(crate) fn independent_review_value(r: &IndependentReview) -> Value {
     let gate = r.gate.as_ref().map(|g| {
         Value::Object(object([
             ("reopened", list(&g.reopened)),
