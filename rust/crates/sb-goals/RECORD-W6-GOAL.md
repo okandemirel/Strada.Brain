@@ -155,10 +155,16 @@ It did not test a locked database.
 
 Merged origin/feat/rust-port at 0e4b1f7e1. The workspace runs with `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0` (the debug build does not fit the session's disk), with fake `claude`, `codex` and `gh` first on PATH.
 
-Results are filled in when the workspace run ends.
+| command | result |
+| --- | --- |
+| `cargo fmt --all --check` | exit 0 |
+| `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 |
+| `cargo test -q --workspace --no-fail-fast` | exit 0: 11179 passed, 0 failed, 12 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
 
 ## Not done
 
 - No run on macOS.
 - The Rust-written goals.db was read by the original once by hand, not by a test.
 - The W8 and W10 rows above.
+- End: Sat Dec 26 08:53:57 UTC 2026
