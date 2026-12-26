@@ -296,7 +296,8 @@ impl AbortSignal {
         }
         let signal = AbortSignal::live();
         let fire = signal.clone();
-        set_timeout(ms, move || fire.abort(AbortReason::TimedOut));
+        // Node's timer is `unref`ed: `idle` does not wait for it.
+        set_timeout(ms, move || fire.abort(AbortReason::TimedOut)).unref();
         Ok(signal)
     }
 }

@@ -42,7 +42,11 @@ fn describe(thrown: &Thrown, depth: u8) -> JsString {
             parts.extend(e.code.as_ref().and_then(|c| field("code", c)));
             parts.extend(e.errno.and_then(|n| field("errno", &Value::Number(n))));
             for (key, value) in [("syscall", &e.syscall), ("hostname", &e.hostname)] {
-                parts.extend(value.as_ref().map(|v| format!("{key}={v}").into()));
+                parts.extend(value.as_ref().map(|v| {
+                    let mut said: JsString = format!("{key}=").into();
+                    said.push(v);
+                    said
+                }));
             }
             cause.clone_from(&e.cause);
         }

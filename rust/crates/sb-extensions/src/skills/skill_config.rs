@@ -12,7 +12,7 @@ use sb_js::{ErrorKind, JsError, JsString, path};
 use sb_rt::start;
 
 use super::skill_gating::truthy;
-use super::{World, make_dirs, read_text, write_text};
+use super::{World, make_dirs_async, read_text, write_text};
 use crate::error::SkillError;
 
 fn skills_json_path(world: &World) -> String {
@@ -169,7 +169,7 @@ fn persisted(config: &SkillConfig) -> Value {
 pub async fn write_skill_config(world: World, config: SkillConfig) -> Result<(), SkillError> {
     let value = persisted(&config);
     let target = skills_json_path(&world);
-    ready(make_dirs(&path::dirname(&target))).await?;
+    ready(make_dirs_async(&path::dirname(&target))).await?;
     let mut random = [0_u8; 4];
     getrandom::fill(&mut random).map_err(|e| SkillError::Refused(e.to_string()))?;
     let hex: String = random.iter().map(|b| format!("{b:02x}")).collect();

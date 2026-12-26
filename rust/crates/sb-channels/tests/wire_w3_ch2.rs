@@ -23,6 +23,7 @@ use hyper::{Request, Response};
 use hyper_util::rt::TokioIo;
 use sb_channels::channels::discord::bot::{DiscordChannel, DiscordDeps, DiscordOptions};
 use sb_channels::channels::discord::commands::get_default_slash_commands;
+use sb_channels::channels::discord::twilight::{HELLO_WAIT_MS, set_hello_wait};
 use sb_contracts::channels::channel_core_interface::{
     ConfirmationRequest, IChannelCore, IChannelInteractive, IChannelSender, IChannelStreaming,
     SendMarkdownOptions,
@@ -53,6 +54,9 @@ struct Fake {
     refused: RefCell<VecDeque<u16>>,
     last_interaction: Cell<u64>,
     socket: RefCell<Option<UnboundedSender<Down>>>,
+    /// Upgrades taken so far.
+    connections: Cell<u64>,
+    exact_codes: Cell<bool>,
     gateway_url: RefCell<String>,
     sequence: Cell<u64>,
     message_id: Cell<u64>,
@@ -65,6 +69,10 @@ type Heard = Rc<Fake>;
 enum Down {
     Frame(Message),
     Drop,
+    /// Ends the connection with a reset.
+    Reset,
+    /// Bytes that are no frame.
+    Raw(&'static [u8]),
 }
 
 fn thrown(error: impl std::fmt::Display) -> Thrown {
@@ -376,12 +384,18 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
             });
             continue;
         }
+        // The same connection, for what goes past the websocket.
+        let stream = stream.into_std().map_err(thrown)?;
+        let bare = stream.try_clone().map_err(thrown)?;
+        let bare = TcpStream::from_std(bare).map_err(thrown)?;
+        let stream = TcpStream::from_std(stream).map_err(thrown)?;
         // A connection that is given up before its upgrade is none.
         let Ok(socket) = tokio_tungstenite::accept_async(stream).await else {
             continue;
         };
         let (mut sink, mut frames) = socket.split();
         let (sender, mut outgoing) = unbounded_channel::<Down>();
+        let end = sender.clone();
         *fake.socket.borrow_mut() = Some(sender);
         let dropped: Task<()> = Task::pending();
         let drop_it = dropped.clone();
@@ -393,6 +407,15 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
                             break;
                         }
                     }
+                    Down::Raw(bytes) => {
+                        bare.writable().await.map_err(thrown)?;
+                        bare.try_write(bytes).map_err(thrown)?;
+                    }
+                    Down::Reset => {
+                        bare.set_zero_linger().map_err(thrown)?;
+                        drop_it.settle(());
+                        break;
+                    }
                     Down::Drop => {
                         drop_it.settle(());
                         break;
@@ -401,9 +424,22 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
             }
             Ok(())
         });
-        fake.send(Message::text(
-            json!({ "op": 10, "d": { "heartbeat_interval": 45_000 } }).to_string(),
-        ));
+        // A script may name connections, counted from 0, that are told no hello or have no
+        // heartbeat answered.
+        let at = fake.connections.replace(fake.connections.get() + 1);
+        let named = |key: &str| {
+            let list = fake.script[key].as_array();
+            list.is_some_and(|list| list.iter().any(|n| n.as_u64() == Some(at)))
+        };
+        if named("mute") {
+            fake.log("no hello");
+        } else {
+            let interval = fake.script["heartbeat"].as_u64().unwrap_or(45_000);
+            fake.send(Message::text(
+                json!({ "op": 10, "d": { "heartbeat_interval": interval } }).to_string(),
+            ));
+        }
+        let acks = !named("noAck");
         let fake = fake.clone();
         detach("gateway reader", async move {
             let mut dropped = Box::pin(dropped.into_future());
@@ -417,24 +453,30 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
                     if let Some(close) = close
                         && closes
                     {
-                        fake.log(format!("closed {}", u16::from(close.code)));
+                        let mut code = u16::from(close.code);
+                        if code == 4200 && !fake.exact_codes.get() {
+                            code = 4000;
+                        }
+                        fake.log(format!("closed {code}"));
                     }
                     continue;
                 }
-                heard_frame(&fake, &frame);
+                heard_frame(&fake, &frame, acks);
             }
+            // The writer may have ended before.
+            let _ = end.send(Down::Drop);
             Ok(())
         });
     }
 }
 
-fn heard_frame(fake: &Heard, frame: &Message) {
+fn heard_frame(fake: &Heard, frame: &Message, acks: bool) {
     let Ok(text) = frame.to_text() else { return };
     let Ok(payload) = serde_json::from_str::<Value>(text) else {
         return;
     };
     match payload["op"].as_u64() {
-        Some(1) => fake.send(Message::text(json!({ "op": 11, "d": null }).to_string())),
+        Some(1) if acks => fake.send(Message::text(json!({ "op": 11, "d": null }).to_string())),
         Some(2) => {
             fake.log(format!("identify {}", payload["d"]["intents"]));
             let plan = fake.identifies.borrow_mut().pop_front().unwrap_or_default();
@@ -592,10 +634,20 @@ async fn step(fake: &Heard, bot: &DiscordChannel, step: &Value) {
             fake.answers.borrow_mut().push(answer);
         }
         "health" => fake.log(format!("health {}", bot.is_healthy())),
-        "wait" => sleep(step[1].as_f64().unwrap()).await,
+        // A third member is what the port waits, where the recording had to wait out the library.
+        "wait" => sleep(step[2].as_f64().or(step[1].as_f64()).unwrap()).await,
         "drop" | "dropping" => {
             fake.drop_connection();
             sleep(if kind == "drop" { 6000.0 } else { 30.0 }).await;
+        }
+        "reset" | "broken" => {
+            let down = if kind == "reset" {
+                Down::Reset
+            } else {
+                Down::Raw(&[0xff, 0x00])
+            };
+            let _ = fake.socket.borrow().as_ref().unwrap().send(down);
+            sleep(6000.0).await;
         }
         "close" => {
             fake.send(close(step[1].as_u64().unwrap()));
@@ -758,12 +810,23 @@ scripts! {
     disconnect_before_ready "midlogin"
     disconnect_between_two_connections "backoff"
     ready_does_not_come "timeout"
+    a_hello_does_not_come "../F1-DIFF/hello"
+    a_hello_does_not_come_before_a_resume "../F1-DIFF/hello-on-resume"
+    disconnect_before_the_hello "../F1-DIFF/hello-destroy"
+    told_to_reconnect_the_close_code_says_resume "../F1-DIFF/reconnect"
+    a_heartbeat_without_an_answer_is_resumed "../F1-DIFF/zombie"
+    a_close_with_the_library_s_own_code_is_noticed_by_the_heartbeat "../F1-DIFF/close-4200"
+    a_reset_connection_is_resumed "../F1-DIFF/reset"
+    a_broken_frame_closes_the_connection "../F1-DIFF/broken"
     a_guild_does_not_come "guilds"
     a_guild_comes_with_ready "together"
     what_is_kept_of_the_dispatches "cache"
     a_direct_channel_is_asked_for_until_its_last_message_is_known "echo"
     what_a_failed_request_says "errors"
 }
+
+/// How long the plays of the F1 recordings wait for a hello.
+const HELLO_MS: f64 = 7000.0;
 
 fn play(name: &str) {
     let folder = concat!(
@@ -795,6 +858,11 @@ fn play(name: &str) {
     });
     fake.last_interaction.set(3000);
     fake.message_id.set(7000);
+    fake.exact_codes.set(name.starts_with("../F1-DIFF/"));
+    // The library waits a minute for a hello; here it is not waited out.
+    if name.starts_with("../F1-DIFF/") {
+        set_hello_wait(HELLO_MS);
+    }
     for (id, status) in [("997", 429), ("996", 500)] {
         fake.failures
             .borrow_mut()
@@ -852,4 +920,10 @@ fn play(name: &str) {
         assert_eq!(got, want, "line {i}\n{shown}");
     }
     assert_eq!(lines.len(), expected.len(), "{shown}");
+}
+
+#[test]
+fn a_hello_is_waited_for_as_long_as_the_library_waits() {
+    // `helloTimeout` of `@discordjs/ws`, 60 s.
+    assert_eq!(HELLO_WAIT_MS.to_bits(), 60_000f64.to_bits());
 }

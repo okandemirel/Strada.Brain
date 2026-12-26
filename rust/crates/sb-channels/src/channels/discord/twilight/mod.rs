@@ -1,11 +1,13 @@
-//! The process's `discord.js`: the client the channel asks for, over `twilight-gateway` and
-//! `twilight-http`. What the channel cannot tell apart from `discord.js` is not built.
+//! The process's `discord.js`: the client the channel asks for, over `tokio-tungstenite` and
+//! sb-net's client. What the channel cannot tell apart from `discord.js` is not built.
 
 mod cache;
 mod gateway;
+mod limits;
 mod objects;
 mod raw;
 mod rest;
+mod socket;
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -14,8 +16,12 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_js::json::Value;
 use sb_rt::{Task, TimerHandle, date_now, detach};
-use twilight_gateway::queue::InMemoryQueue;
-use twilight_http::request::Method;
+
+pub use self::gateway::HELLO_WAIT_MS;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use self::gateway::set_hello_wait;
+#[cfg(any(test, feature = "test-hooks"))]
+use sb_security::security::browser_security::TargetResolver;
 
 use self::cache::Cache;
 use self::gateway::{Run, Session};
@@ -60,8 +66,9 @@ struct Shared {
     /// The connection of the last login. `destroy` takes it away.
     run: RefCell<Option<Rc<Run>>>,
     /// One identify in five seconds, whichever connection it is on.
-    queue: RefCell<Option<InMemoryQueue>>,
     next_identify: Cell<f64>,
+    /// Set once the identify throttler is there, which is made for the first identify.
+    throttled: Cell<bool>,
     /// Guilds `READY` named that have not come, while the shard waits for them.
     awaited_guilds: RefCell<Option<Vec<String>>>,
     guild_timer: RefCell<Option<TimerHandle>>,
@@ -100,6 +107,48 @@ impl Shared {
     }
 }
 
+/// `fetchGatewayInformation`.
+async fn address(shared: &Shared) -> Result<Address, AppError> {
+    let kept = shared.address.borrow().clone();
+    if let Some(kept) = kept.filter(|a| a.expires_at > date_now()) {
+        return Ok(kept);
+    }
+    let rest = shared.rest()?;
+    let found = rest.request("GET", "gateway/bot".to_owned(), None, Auth::Token);
+    let found = found.await.map_err(|error| {
+        if matches!(
+            error.class,
+            Some(sb_contracts::ErrorClass::HttpStatus { status, .. }) if status == 401.0
+        ) {
+            AppError::new(INVALID_TOKEN)
+        } else {
+            error
+        }
+    })?;
+    let Some(url) = text(&found, "url") else {
+        return Err(AppError::new("Invalid URL"));
+    };
+    let limit = |key| {
+        found
+            .get("session_start_limit")
+            .and_then(|l| number(l, key))
+    };
+    let reset_after = limit("reset_after").unwrap_or_default();
+    let kept_for = if reset_after == 0.0 {
+        GATEWAY_KEPT_MS
+    } else {
+        reset_after
+    };
+    let address = Address {
+        url,
+        remaining: limit("remaining").unwrap_or(1.0),
+        reset_after,
+        expires_at: date_now() + kept_for,
+    };
+    shared.address.replace(Some(address.clone()));
+    Ok(address)
+}
+
 /// `token.replace(/^(Bot|Bearer)\s*/i, '')`.
 fn bare(token: &str) -> &str {
     let lower = sb_js::to_lower_case(token);
@@ -127,8 +176,8 @@ impl TwilightClient {
             session: RefCell::default(),
             sequence_at_hello: Cell::new(0.0),
             run: RefCell::default(),
-            queue: RefCell::default(),
             next_identify: Cell::new(0.0),
+            throttled: Cell::new(false),
             awaited_guilds: RefCell::default(),
             guild_timer: RefCell::default(),
             held: RefCell::default(),
@@ -157,7 +206,7 @@ impl TwilightClient {
     /// `ws.connect()`.
     async fn open(&self, token: &str) -> Result<(), AppError> {
         let shared = &self.0;
-        let address = self.address().await?;
+        let address = address(shared).await?;
         let last = shared.run.take();
         if let Some(last) = last {
             gateway::stop(shared, &last).await;
@@ -175,49 +224,6 @@ impl TwilightClient {
         shared.run.replace(Some(run.clone()));
         detach("discord gateway", gateway::run(shared.clone(), run));
         logged_in.await
-    }
-
-    /// `fetchGatewayInformation`.
-    async fn address(&self) -> Result<Address, AppError> {
-        let shared = &self.0;
-        let kept = shared.address.borrow().clone();
-        if let Some(kept) = kept.filter(|a| a.expires_at > date_now()) {
-            return Ok(kept);
-        }
-        let rest = shared.rest()?;
-        let found = rest.request(Method::Get, "gateway/bot".to_owned(), None, Auth::Token);
-        let found = found.await.map_err(|error| {
-            if matches!(
-                error.class,
-                Some(sb_contracts::ErrorClass::HttpStatus { status, .. }) if status == 401.0
-            ) {
-                AppError::new(INVALID_TOKEN)
-            } else {
-                error
-            }
-        })?;
-        let Some(url) = text(&found, "url") else {
-            return Err(AppError::new("Invalid URL"));
-        };
-        let limit = |key| {
-            found
-                .get("session_start_limit")
-                .and_then(|l| number(l, key))
-        };
-        let reset_after = limit("reset_after").unwrap_or_default();
-        let kept_for = if reset_after == 0.0 {
-            GATEWAY_KEPT_MS
-        } else {
-            reset_after
-        };
-        let address = Address {
-            url,
-            remaining: limit("remaining").unwrap_or(1.0),
-            reset_after,
-            expires_at: date_now() + kept_for,
-        };
-        shared.address.replace(Some(address.clone()));
-        Ok(address)
     }
 
     async fn disconnect(&self) {
@@ -284,9 +290,43 @@ impl DiscordClient for TwilightClient {
                 }
                 None => format!("applications/{application_id}/commands"),
             };
-            rest.request(Method::Put, path, Some(&body), Auth::Token)
-                .await?;
+            rest.request("PUT", path, Some(&body), Auth::Token).await?;
             Ok(())
         })
+    }
+}
+
+/// A `REST` by itself, against a stand-in for `discord.com`.
+#[cfg(any(test, feature = "test-hooks"))]
+pub struct RestUnderTest(Rest);
+
+#[cfg(any(test, feature = "test-hooks"))]
+impl RestUnderTest {
+    pub fn new(token: &str, host: &str) -> Self {
+        Self(Rest::new(token, Some(host)))
+    }
+
+    /// With the API at `base`, and names resolved by `resolver`.
+    pub fn at(token: &str, base: &str, resolver: TargetResolver) -> Self {
+        Self(Rest::at(token, base, Some(resolver)))
+    }
+
+    /// `rest[method](path, { body, auth })`.
+    pub async fn request(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        with_token: bool,
+    ) -> Result<Value, AppError> {
+        let method = match method {
+            "POST" => "POST",
+            "PUT" => "PUT",
+            "PATCH" => "PATCH",
+            _ => "GET",
+        };
+        let auth = if with_token { Auth::Token } else { Auth::Open };
+        let path = path.trim_start_matches('/').to_owned();
+        self.0.request(method, path, body.as_ref(), auth).await
     }
 }

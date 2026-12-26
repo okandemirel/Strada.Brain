@@ -12,6 +12,8 @@ mod support;
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sb_contracts::AppError;
 use sb_js::json::{Object, Value};
@@ -122,10 +124,10 @@ fn error_value(error: &Thrown, depth: u8) -> Value {
         o.insert("errno", errno);
     }
     if let Some(syscall) = &info.syscall {
-        o.insert("syscall", syscall.as_str());
+        o.insert("syscall", syscall.clone());
     }
     if let Some(hostname) = &info.hostname {
-        o.insert("hostname", hostname.as_str());
+        o.insert("hostname", hostname.clone());
     }
     if let Some(cause) = info.cause.as_ref().filter(|_| depth < 4) {
         o.insert("cause", error_value(cause, depth + 1));
@@ -415,6 +417,34 @@ fn replay_case(certificates: &Certificates, spec: &Value) -> Value {
     )
 }
 
+/// How many cases run at once. A case spends its time waiting for its own servers, on its own
+/// thread, ports and dispatchers.
+const AT_ONCE: usize = 8;
+
+/// What each case of the fixture gives, in the fixture's order.
+fn replay_side_by_side(certificates: &Certificates, file: &Path) -> Vec<Value> {
+    let cases = sb_replay::load_here(file).expect("the fixture");
+    let next = AtomicUsize::new(0);
+    let answers: Vec<OnceLock<Value>> = cases.iter().map(|_| OnceLock::new()).collect();
+    std::thread::scope(|scope| {
+        for _ in 0..AT_ONCE {
+            scope.spawn(|| {
+                loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((case, answer)) = cases.get(at).zip(answers.get(at)) else {
+                        break;
+                    };
+                    let _ = answer.set(replay_case(certificates, &case.input));
+                }
+            });
+        }
+    });
+    answers
+        .into_iter()
+        .map(|answer| answer.into_inner().expect("an answer"))
+        .collect()
+}
+
 #[test]
 fn replays_the_recorded_wire_cases() {
     let certificates = Certificates::new();
@@ -433,8 +463,9 @@ fn replays_the_recorded_wire_cases() {
         if !file.exists() {
             continue;
         }
-        sb_replay::assert_replay(&file, |case: &Case| {
-            Outcome::Ok(replay_case(&certificates, &case.input))
+        let mut answers = replay_side_by_side(&certificates, &file).into_iter();
+        sb_replay::assert_replay(&file, |_: &Case| {
+            Outcome::Ok(answers.next().expect("one answer a case"))
         });
     }
 }

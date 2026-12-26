@@ -1,0 +1,6 @@
+{
+  "logs": true,
+  "heartbeat": 1000,
+  "noAck": [0],
+  "steps": [["connect"], ["wait", 6000], ["health"], ["disconnect"]]
+}

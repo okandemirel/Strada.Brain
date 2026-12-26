@@ -1,0 +1,42 @@
+[
+  {
+    "fields": {
+      "message": "getaddrinfo ENOTFOUND",
+      "code": "ENOTFOUND",
+      "syscall": "get\ud800addr",
+      "hostname": "a\udfffb.test"
+    },
+    "said": "getaddrinfo ENOTFOUND code=ENOTFOUND syscall=get\ud800addr hostname=a\udfffb.test"
+  },
+  {
+    "fields": {
+      "message": "",
+      "syscall": "\ud800",
+      "hostname": "\udc00"
+    },
+    "said": "syscall=\ud800 hostname=\udc00"
+  },
+  {
+    "fields": {
+      "message": "m",
+      "hostname": "😀\ud83d"
+    },
+    "said": "m hostname=😀\ud83d"
+  },
+  {
+    "fields": {
+      "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "syscall": "\ud800\ud800",
+      "hostname": "h"
+    },
+    "said": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx syscall=\ud800"
+  },
+  {
+    "fields": {
+      "message": "plain",
+      "syscall": "connect",
+      "hostname": "example.test"
+    },
+    "said": "plain syscall=connect hostname=example.test"
+  }
+]

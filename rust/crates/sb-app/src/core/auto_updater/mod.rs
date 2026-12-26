@@ -166,7 +166,8 @@ impl Check {
         UpdateCheckResult {
             available: self.available,
             current_version: js::text(&self.current_version).to_string_lossy(),
-            latest_version: text(&self.latest_version),
+            latest_version: (!matches!(self.latest_version, Value::Null))
+                .then(|| self.latest_version.clone()),
             latest_revision: self.latest_revision.as_ref().map(text),
             held_back: held_back.map(|h| h.to_string_lossy()),
             error: self.error.as_ref().map(JsString::to_string_lossy),

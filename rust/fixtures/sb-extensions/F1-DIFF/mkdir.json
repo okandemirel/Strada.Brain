@@ -1,0 +1,46 @@
+[
+  {
+    "home": "file",
+    "error": "EEXIST: file already exists, mkdir '<T>/file'"
+  },
+  {
+    "home": "file/sub",
+    "error": "ENOTDIR: not a directory, mkdir '<T>/file/sub'"
+  },
+  {
+    "home": "file/a/b",
+    "error": "ENOTDIR: not a directory, mkdir '<T>/file/a/b'"
+  },
+  {
+    "home": "dangle",
+    "error": "ENOENT: no such file or directory, mkdir '<T>/dangle'"
+  },
+  {
+    "home": "dangle/sub",
+    "error": "ENOTDIR: not a directory, mkdir '<T>/dangle'"
+  },
+  {
+    "home": "dangle/a/b",
+    "error": "ENOTDIR: not a directory, mkdir '<T>/dangle'"
+  },
+  {
+    "home": "loop",
+    "error": "ELOOP: too many symbolic links encountered, mkdir '<T>/loop'"
+  },
+  {
+    "home": "loop/sub",
+    "error": "ELOOP: too many symbolic links encountered, mkdir '<T>/loop/sub'"
+  },
+  {
+    "home": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "error": "ENAMETOOLONG: name too long, mkdir '<T>/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
+  },
+  {
+    "home": "ok/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/b",
+    "error": "ENAMETOOLONG: name too long, mkdir '<T>/ok/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/b'"
+  },
+  {
+    "home": "made/a/b",
+    "error": null
+  }
+]

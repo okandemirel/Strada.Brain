@@ -1,0 +1,5 @@
+{
+  "logs": true,
+  "heartbeat": 1000,
+  "steps": [["connect"], ["close", 4200], ["health"], ["disconnect"]]
+}

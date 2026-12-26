@@ -3,6 +3,9 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
+use std::net::IpAddr;
+#[cfg(any(test, feature = "test-hooks"))]
+use std::net::SocketAddr;
 use std::rc::Rc;
 
 use sb_js::json::{self, Object, Value};
@@ -58,12 +61,24 @@ pub trait Transport {
         headers: Vec<(String, String)>,
         body: Vec<u8>,
     ) -> Task<Result<Answer, String>>;
+
+    /// The POST of `respond`, which goes where its answers send it.
+    fn post_following(
+        &self,
+        url: String,
+        headers: Vec<(String, String)>,
+        body: Vec<u8>,
+    ) -> Task<Result<Answer, String>> {
+        self.post(url, headers, body)
+    }
 }
 
 /// reqwest over TLS with Mozilla's roots plus `NODE_EXTRA_CA_CERTS`, through the environment's
 /// proxy where there is one.
 pub struct HttpTransport {
     client: reqwest::Client,
+    names: Names,
+    proxied: bool,
 }
 
 /// What Node says of a request that got no answer.
@@ -96,12 +111,58 @@ fn node_message(error: &reqwest::Error, url: &str) -> String {
     "socket hang up".to_owned()
 }
 
+/// The addresses of host names: the system's, or those a test gives.
+#[derive(Clone, Default)]
+struct Names(std::sync::Arc<HashMap<String, Vec<IpAddr>>>);
+
+impl Names {
+    async fn resolve(self, host: String) -> std::io::Result<Vec<IpAddr>> {
+        if let Some(given) = self.0.get(&host) {
+            return Ok(given.clone());
+        }
+        let found = tokio::net::lookup_host((host.as_str(), 0)).await?;
+        Ok(found.map(|address| address.ip()).collect())
+    }
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+impl reqwest::dns::Resolve for Names {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let found = self.clone().resolve(name.as_str().to_owned());
+        Box::pin(async move {
+            let found = found.await?.into_iter();
+            let found: reqwest::dns::Addrs = Box::new(found.map(|ip| SocketAddr::new(ip, 0)));
+            Ok(found)
+        })
+    }
+}
+
+fn builder() -> Result<reqwest::ClientBuilder, SlackError> {
+    Ok(reqwest::Client::builder()
+        .tls_backend_preconfigured(super::tls::client_config()?)
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none()))
+}
+
 impl HttpTransport {
     pub fn new(agent: Option<EnvProxyAgent>) -> Result<Self, SlackError> {
-        let mut builder = reqwest::Client::builder()
-            .tls_backend_preconfigured(super::tls::client_config()?)
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none());
+        Self::built(builder()?, agent, Names::default())
+    }
+
+    /// A transport that takes the addresses of the names in `names` from there.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn resolving(names: HashMap<String, Vec<IpAddr>>) -> Result<Self, SlackError> {
+        let names = Names(std::sync::Arc::new(names));
+        let builder = builder()?.dns_resolver(names.clone());
+        Self::built(builder, None, names)
+    }
+
+    fn built(
+        mut builder: reqwest::ClientBuilder,
+        agent: Option<EnvProxyAgent>,
+        names: Names,
+    ) -> Result<Self, SlackError> {
+        let proxied = agent.is_some();
         if let Some(agent) = agent {
             let proxy = reqwest::Url::parse(agent.proxy_href())
                 .map_err(|e| SlackError::new(e.to_string()))?;
@@ -115,7 +176,127 @@ impl HttpTransport {
             client: builder
                 .build()
                 .map_err(|e| SlackError::new(e.to_string()))?,
+            names,
+            proxied,
         })
+    }
+}
+
+/// `maxRedirects` of `follow-redirects`.
+const MAX_REDIRECTS: u32 = 21;
+
+/// What a request is sent with.
+struct Exchange {
+    client: reqwest::Client,
+    names: Names,
+    proxied: bool,
+}
+
+impl Exchange {
+    /// One request, up to the head of its answer.
+    async fn send(
+        &self,
+        method: reqwest::Method,
+        url: &str,
+        headers: &[(String, String)],
+        body: Vec<u8>,
+    ) -> Result<reqwest::Response, String> {
+        let mut request = self.client.request(method, url).body(body);
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        match request.send().await {
+            Ok(response) => Ok(response),
+            Err(error) => Err(self.no_answer(&error, url).await),
+        }
+    }
+
+    async fn no_answer(&self, error: &reqwest::Error, url: &str) -> String {
+        let message = node_message(error, url);
+        if self.proxied || !message.starts_with("connect ECONNREFUSED ") {
+            return message;
+        }
+        self.refused(url).await.unwrap_or(message)
+    }
+
+    /// Node names each address it was refused at, and axios joins them.
+    async fn refused(&self, url: &str) -> Option<String> {
+        let url = reqwest::Url::parse(url).ok()?;
+        let port = url.port_or_known_default()?;
+        let host = url.host_str()?.trim_matches(['[', ']']).to_owned();
+        let found = match host.parse() {
+            Ok(address) => vec![address],
+            Err(_) => self.names.clone().resolve(host).await.ok()?,
+        };
+        let refused: Vec<String> = in_node_s_order(found)
+            .iter()
+            .map(|address| format!("connect ECONNREFUSED {address}:{port}"))
+            .collect();
+        (!refused.is_empty()).then(|| refused.join("; "))
+    }
+}
+
+/// The whole answer to a request sent to `url`.
+async fn answer(response: reqwest::Response, url: &str) -> Result<Answer, String> {
+    let retry_after = response.headers().get("retry-after");
+    let retry_after = retry_after.and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let status = response.status().as_u16();
+    let body = response.bytes().await;
+    let body = body.map_err(|e| match node_message(&e, url) {
+        // An answer that ends early, in axios's words.
+        ended if ended == "socket hang up" => "stream has been aborted".to_owned(),
+        other => other,
+    })?;
+    Ok(Answer {
+        status,
+        retry_after,
+        body: body.to_vec(),
+    })
+}
+
+/// Where a 3xx sends its request on to, if anywhere.
+fn location(response: &reqwest::Response) -> Option<String> {
+    let location = response.headers().get("location")?;
+    // Node reads a header's bytes as characters.
+    let location: String = location
+        .as_bytes()
+        .iter()
+        .copied()
+        .map(char::from)
+        .collect();
+    (response.status().is_redirection() && !location.is_empty()).then_some(location)
+}
+
+/// The order Node tries the addresses of a name in: each once, the families in turns, beginning
+/// with that of the first.
+fn in_node_s_order(mut found: Vec<IpAddr>) -> Vec<IpAddr> {
+    let mut seen = Vec::new();
+    found.retain(|address| {
+        let new = !seen.contains(address);
+        seen.push(*address);
+        new
+    });
+    let Some(first) = found.first().copied() else {
+        return found;
+    };
+    let (mut same, mut other): (VecDeque<IpAddr>, VecDeque<IpAddr>) = found
+        .into_iter()
+        .partition(|address| address.is_ipv4() == first.is_ipv4());
+    let mut ordered = Vec::new();
+    while !same.is_empty() || !other.is_empty() {
+        ordered.extend(same.pop_front());
+        ordered.extend(other.pop_front());
+    }
+    ordered
+}
+
+impl HttpTransport {
+    fn exchange(&self) -> Exchange {
+        Exchange {
+            client: self.client.clone(),
+            names: self.names.clone(),
+            proxied: self.proxied,
+        }
     }
 }
 
@@ -126,36 +307,55 @@ impl Transport for HttpTransport {
         headers: Vec<(String, String)>,
         body: Vec<u8>,
     ) -> Task<Result<Answer, String>> {
-        let client = self.client.clone();
+        let exchange = self.exchange();
         start(async move {
-            let mut request = client.post(&url).body(body);
-            for (name, value) in headers {
-                request = request.header(name, value);
+            let sent = exchange.send(reqwest::Method::POST, &url, &headers, body);
+            answer(sent.await?, &url).await
+        })
+    }
+
+    /// As `follow-redirects`, which axios sends through: any 3xx that names a place is gone to,
+    /// with a `GET` without a body after a 301, 302 or 303 to a `POST`.
+    fn post_following(
+        &self,
+        mut url: String,
+        mut headers: Vec<(String, String)>,
+        mut body: Vec<u8>,
+    ) -> Task<Result<Answer, String>> {
+        let exchange = self.exchange();
+        start(async move {
+            let mut method = reqwest::Method::POST;
+            let mut redirects = 0;
+            loop {
+                let sent = exchange.send(method.clone(), &url, &headers, body.clone());
+                let response = sent.await?;
+                let Some(location) = location(&response) else {
+                    return answer(response, &url).await;
+                };
+                let status = response.status().as_u16();
+                // What is left of the answer is not waited for.
+                drop(response);
+                redirects += 1;
+                if redirects > MAX_REDIRECTS {
+                    return Err("Maximum number of redirects exceeded".to_owned());
+                }
+                if method == reqwest::Method::POST && matches!(status, 301..=303) {
+                    method = reqwest::Method::GET;
+                    body = Vec::new();
+                    headers.retain(|(name, _)| !name.starts_with("content-"));
+                }
+                let failed = |why: String| format!("Redirected request failed: {why}");
+                let mut next = reqwest::Url::parse(&url)
+                    .and_then(|base| base.join(&location))
+                    .map_err(|_| failed("Invalid URL".to_owned()))?;
+                if !matches!(next.scheme(), "http" | "https") {
+                    return Err(failed(format!("Unsupported protocol {}:", next.scheme())));
+                }
+                // The library passes no name or password on.
+                let _ = next.set_username("");
+                let _ = next.set_password(None);
+                url = next.into();
             }
-            let response = request.send().await.map_err(|e| node_message(&e, &url))?;
-            let header = |name: &str| {
-                response
-                    .headers()
-                    .get(name)
-                    .and_then(|v| v.to_str().ok())
-                    .map(str::to_owned)
-            };
-            let status = response.status().as_u16();
-            let retry_after = header("retry-after");
-            let body = response
-                .bytes()
-                .await
-                .map_err(|e| match node_message(&e, &url) {
-                    // An answer that ends early, in axios's words.
-                    ended if ended == "socket hang up" => "stream has been aborted".to_owned(),
-                    other => other,
-                })?
-                .to_vec();
-            Ok(Answer {
-                status,
-                retry_after,
-                body,
-            })
         })
     }
 }

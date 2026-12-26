@@ -1,0 +1,496 @@
+[
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://target.test/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "0",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "true",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "yes",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": " 1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1 ",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "installed",
+  "result": "A",
+  "seen": [
+   "A GET http://target.test/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "01",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1"
+  },
+  "url": "http://target.test/x",
+  "kind": "none",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "http_proxy": "http://127.0.0.1:{B}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "B",
+  "seen": [
+   "B GET http://target.test/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "http_proxy": ""
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "http_proxy": "http://127.0.0.1:{B}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "B",
+  "seen": [
+   "B GET http://target.test/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTPS_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "https://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": [
+   "A CONNECT target.test:443 HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTPS_PROXY": "http://127.0.0.1:{A}",
+   "https_proxy": "http://127.0.0.1:{B}"
+  },
+  "url": "https://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": [
+   "B CONNECT target.test:443 HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "HTTPS_PROXY": "http://127.0.0.1:{B}"
+  },
+  "url": "https://target.test:8443/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": [
+   "B CONNECT target.test:8443 HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "exit",
+  "result": "Error: Invalid URL",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "  "
+  },
+  "url": "http://target.test/x",
+  "kind": "exit",
+  "result": "Error: Invalid URL",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": " http://127.0.0.1:{A} "
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://target.test/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://us%65r:p%40@127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://target.test/x HTTP/1.1 auth=Basic dXNlcjpwQA=="
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://127.0.0.1:{D}/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://127.0.0.1:{D}/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://localhost:{D}/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://localhost:{D}/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://127.0.0.1:{D}/x",
+  "kind": "installed",
+  "result": "D",
+  "seen": [
+   "D GET /x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "0",
+   "HTTP_PROXY": "http://127.0.0.1:{A}"
+  },
+  "url": "http://127.0.0.1:{D}/x",
+  "kind": "node",
+  "result": "D",
+  "seen": [
+   "D GET /x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "ftp://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "exit",
+  "result": "Error: Invalid URL protocol: the URL must start with `http:` or `https:`.",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://["
+  },
+  "url": "http://target.test/x",
+  "kind": "exit",
+  "result": "Error [ERR_PROXY_INVALID_CONFIG]: Invalid proxy URL: http://[",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "HTTPS_PROXY": "http://["
+  },
+  "url": "http://target.test/x",
+  "kind": "exit",
+  "result": "Error: Invalid URL",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "socks5://127.0.0.1:{A}"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": [
+   "A \u0005\u0001\u0000"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}/path"
+  },
+  "url": "http://target.test/x",
+  "kind": "exit",
+  "result": "Error: invalid url",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "target.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "no_proxy": "target.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": ".test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "*.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "*"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "other.test, target.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "other.test target.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "target.test:80"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "target.test:81"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://target.test/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "TARGET.TEST"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "target.test."
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "et.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://target.test/x HTTP/1.1"
+  ]
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "other.test",
+   "no_proxy": "target.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "failed",
+  "seen": []
+ },
+ {
+  "env": {
+   "NODE_USE_ENV_PROXY": "1",
+   "HTTP_PROXY": "http://127.0.0.1:{A}",
+   "NO_PROXY": "target.test",
+   "no_proxy": "other.test"
+  },
+  "url": "http://target.test/x",
+  "kind": "node",
+  "result": "A",
+  "seen": [
+   "A GET http://target.test/x HTTP/1.1"
+  ]
+ }
+]

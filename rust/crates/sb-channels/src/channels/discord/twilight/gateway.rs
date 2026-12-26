@@ -1,24 +1,19 @@
-//! The connection to the gateway: what `discord.js` makes of each dispatch, and what
-//! `@discordjs/ws` does when a connection ends.
+//! The connection to the gateway, as `@discordjs/ws` keeps it, and what `discord.js` makes of each
+//! dispatch.
 
 use std::cell::{Cell, RefCell};
-use std::error::Error as _;
-use std::future::{Future as _, IntoFuture as _, poll_fn};
-use std::io::ErrorKind;
+use std::future::{Future, IntoFuture as _, poll_fn};
 use std::pin::Pin;
 use std::rc::Rc;
-use std::task::Poll;
+use std::task::{Context, Poll};
 
-use futures_util::StreamExt as _;
+use futures_util::{SinkExt as _, StreamExt as _};
 use sb_contracts::AppError;
-use sb_js::json::{Value, parse};
+use sb_js::json::{Value, parse, stringify};
 use sb_rt::{Sleep, Task, Thrown, date_now, detach, set_immediate, set_timeout, sleep};
-use tokio_websockets::{Error as SocketError, upgrade::Error as UpgradeError};
-use twilight_gateway::error::{ReceiveMessageError, ReceiveMessageErrorType};
-use twilight_gateway::{CloseFrame, ConfigBuilder, Intents, Message, MessageSender, ShardState};
-use twilight_gateway::{Session as Resumed, Shard, ShardId};
 
-use super::raw::{list, number, text};
+use super::raw::{list, number, object, string, text};
+use super::socket::{self, ConnectError, Message, Socket, SocketError};
 use super::{Shared, objects};
 use crate::channels::discord::bot::client::ClientEvent;
 
@@ -30,6 +25,14 @@ const READY_WAIT_MS: f64 = 15_000.0;
 const IDENTIFY_MS: f64 = 5000.0;
 /// How long a connection that ended waits before the next.
 const RECONNECT_MS: f64 = 500.0;
+/// `handshakeTimeout`.
+const HANDSHAKE_WAIT_MS: f64 = 30_000.0;
+/// `large_threshold` of `discord.js`.
+const LARGE_THRESHOLD: f64 = 50.0;
+/// What the identify says of the library.
+const LIBRARY: &str = "@discordjs/ws 1.2.3";
+/// `CloseCodes.Resuming` of `@discordjs/ws`.
+const RESUMING: u16 = 4200;
 /// How long `ws` waits for the other side to close.
 const CLOSE_WAIT_MS: f64 = 30_000.0;
 /// The dispatches `discord.js` takes before it is ready.
@@ -68,13 +71,21 @@ pub(super) struct Session {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Next {
     Resume,
-    /// Told to resume: the original does so on the same connection.
-    ResumeInSilence,
     /// A new session.
     Identify,
-    /// The connection that waits for its `READY` is given up without a word of it.
+    /// The connection that waits for its hello or its `READY` is given up without a word of it.
     IdentifyInSilence,
     Stop,
+}
+
+impl Next {
+    /// The code this side closes with: `Resuming` where the session is kept, else `Normal`.
+    fn close_code(self) -> u16 {
+        match self {
+            Next::Resume => RESUMING,
+            _ => 1000,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -82,9 +93,22 @@ enum Phase {
     /// Between two connections, or after the last.
     Idle,
     Connecting,
-    /// Identified, with no `READY` yet.
+    /// Connected, with no hello yet, or identified with no `READY` yet.
     Identifying,
     Open,
+}
+
+/// `helloTimeout`: how long a connection waits for its hello.
+pub const HELLO_WAIT_MS: f64 = 60_000.0;
+
+thread_local! {
+    static HELLO_WAIT: Cell<f64> = const { Cell::new(HELLO_WAIT_MS) };
+}
+
+/// A shorter wait, for a test that plays in real time.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn set_hello_wait(ms: f64) {
+    HELLO_WAIT.set(ms);
 }
 
 /// The connections of one login.
@@ -95,9 +119,8 @@ pub(super) struct Run {
     phase: Cell<Phase>,
     /// Set when this side closes: what to do once the other side has closed too.
     closing: Cell<Option<Next>>,
-    /// Whether the connection takes the place of one the original keeps.
-    in_silence: Cell<bool>,
-    sender: RefCell<Option<MessageSender>>,
+    /// Settled when `closing` is set from outside the connection.
+    asked: RefCell<Task<()>>,
     /// Settled to drop the connection as it is.
     dropped: Task<()>,
     /// Settled when a connection that was told to stop has closed.
@@ -112,19 +135,16 @@ impl Run {
             logged_in,
             phase: Cell::new(Phase::Idle),
             closing: Cell::new(None),
-            in_silence: Cell::new(false),
-            sender: RefCell::default(),
+            asked: RefCell::new(Task::pending()),
             dropped: Task::pending(),
             stopped: Task::pending(),
         }
     }
 
-    /// Asks for the connection to be closed. A connection that is gone has nothing to close.
+    /// Asks for the connection to be closed.
     fn close(&self, next: Next) {
         self.closing.set(Some(next));
-        if let Some(sender) = &*self.sender.borrow() {
-            let _ = sender.close(CloseFrame::NORMAL);
-        }
+        self.asked.borrow().settle(());
     }
 }
 
@@ -134,7 +154,8 @@ pub(super) async fn stop(shared: &Shared, run: &Run) {
         // Not taken back: a shard that waits to connect again still does.
         Phase::Idle => return,
         Phase::Connecting => run.dropped.settle(()),
-        // The wait for `READY` ends too, and connects again; the first close is never told.
+        // The wait for hello or `READY` ends too, and connects again; the first close is never
+        // told.
         Phase::Identifying => {
             shared.session.take();
             run.close(Next::IdentifyInSilence);
@@ -152,125 +173,269 @@ pub(super) async fn stop(shared: &Shared, run: &Run) {
 }
 
 pub(super) async fn run(shared: Rc<Shared>, run: Rc<Run>) -> Result<(), Thrown> {
-    let mut shard = connect(&shared, &run);
     let mut dropped = Box::pin(run.dropped.clone().into_future());
-    let mut late: Option<Pin<Box<Sleep>>> = None;
     loop {
-        let item = poll_fn(|cx| {
-            if dropped.as_mut().poll(cx).is_ready() {
-                return Poll::Ready(Got::Dropped);
-            }
-            if late
-                .as_mut()
-                .is_some_and(|l| l.as_mut().poll(cx).is_ready())
-            {
-                return Poll::Ready(Got::Late);
-            }
-            let item = shard.poll_next_unpin(cx).map(Got::Item);
-            // A connection that ends without a close is not told: the shard is already on the
-            // next one.
-            let connected = matches!(run.phase.get(), Phase::Identifying | Phase::Open);
-            let lost = matches!(shard.state(), ShardState::Disconnected { .. });
-            if item.is_pending() && connected && lost && run.closing.get().is_none() {
-                return Poll::Ready(Got::Lost);
-            }
-            item
-        });
-        let item = item.await;
-        if let Some(latency) = shard.latency().recent().first() {
-            shared.ping.set(latency.as_millis() as f64);
-        }
-        let gone = !matches!(item, Got::Item(Some(Ok(Message::Close(_)))));
-        let next = match item {
-            Got::Dropped => {
-                if run.closing.get() == Some(Next::Stop) {
-                    shared.emit(ClientEvent::ShardReconnecting { shard_id: 0.0 });
-                }
-                break;
-            }
-            Got::Late if run.closing.get().is_none() => {
-                shared.session.take();
-                run.close(Next::Identify);
-                late = Some(Box::pin(sleep(CLOSE_WAIT_MS)));
-                continue;
-            }
-            Got::Late | Got::Lost => ended(&shared, &run, 1006),
-            Got::Item(Some(Ok(Message::Text(json)))) => {
-                if run.closing.get().is_none() {
-                    take(&shared, &run, &json, &mut late);
-                    continue;
-                }
-                // What still comes is not heard, but a hello is of the next connection.
-                if !hello(&json) {
-                    continue;
-                }
-                ended(&shared, &run, 1006)
-            }
-            Got::Item(Some(Ok(Message::Close(frame)))) => {
-                ended(&shared, &run, frame.map_or(1005, |f| f.code))
-            }
-            Got::Item(Some(Err(error))) => match error.kind() {
-                ReceiveMessageErrorType::Reconnect => refused(&shared, &run, &error),
-                _ => continue,
-            },
-            Got::Item(None) => break,
-        };
+        let next = connection(&shared, &run, &mut dropped).await;
         run.phase.set(Phase::Idle);
-        late = None;
-        // The answer to a close of the other side goes out with the next poll.
-        let told = run.closing.take().is_some();
-        if next == Next::Stop {
-            if !told {
-                let _ = shard.next().await;
-            }
-            break;
+        run.closing.take();
+        match next {
+            Some(Next::Stop) | None => break,
+            Some(_) => sleep(RECONNECT_MS).await,
         }
-        run.in_silence.set(next == Next::ResumeInSilence);
-        if next != Next::ResumeInSilence {
-            sleep(RECONNECT_MS).await;
-        }
-        // The shard goes on by itself with the session it has. Where that is not the session the
-        // original goes on with, another shard takes its place.
-        let resumes = shared.session.borrow().is_some();
-        if !gone && shard.session().is_some() == resumes {
-            run.phase.set(Phase::Connecting);
-            continue;
-        }
-        if !gone && !told {
-            let _ = poll_fn(|cx| Poll::Ready(shard.poll_next_unpin(cx).is_ready())).await;
-        }
-        shard = connect(&shared, &run);
     }
-    run.phase.set(Phase::Idle);
     run.stopped.settle(());
     Ok(())
 }
 
+type Timer = Option<Pin<Box<Sleep>>>;
+
+fn timer(ms: f64) -> Timer {
+    Some(Box::pin(sleep(ms)))
+}
+
+fn due(timer: &mut Timer, cx: &mut Context<'_>) -> bool {
+    timer
+        .as_mut()
+        .is_some_and(|t| t.as_mut().poll(cx).is_ready())
+}
+
+/// The timers and counts of one connection.
+#[derive(Default)]
+struct Link {
+    /// The wait for hello, for `READY`, or for the other side to close.
+    late: Timer,
+    beat: Timer,
+    interval: f64,
+    beat_at: f64,
+    acked: bool,
+    /// Ends when the identify may be sent.
+    identify: Timer,
+    /// Set once this side has sent its close.
+    closed: bool,
+}
+
 enum Got {
-    Item(Option<Result<Message, ReceiveMessageError>>),
-    /// The connection ended without a close.
-    Lost,
+    Item(Option<Result<Message, SocketError>>),
     /// The time to wait for something is over.
     Late,
+    Beat,
+    Identify,
+    Asked,
     Dropped,
 }
 
-fn connect(shared: &Shared, run: &Run) -> Shard {
-    let intents = Intents::from_bits_truncate(shared.options.intents);
-    let queue = shared.queue.borrow_mut().get_or_insert_default().clone();
-    let mut config = ConfigBuilder::new(run.token.clone(), intents)
-        .queue(queue)
-        .proxy_url(run.url.clone());
-    if let Some(session) = &*shared.session.borrow() {
-        config = config.session(Resumed::new(session.sequence as u64, session.id.clone()));
-        if let Some(url) = &session.resume_url {
-            config = config.resume_url(url.clone());
+/// One connection, from its start to what comes after it; `None` where nothing does.
+async fn connection(
+    shared: &Rc<Shared>,
+    run: &Run,
+    dropped: &mut Pin<Box<<Task<()> as std::future::IntoFuture>::IntoFuture>>,
+) -> Option<Next> {
+    let asked = Task::pending();
+    run.asked.replace(asked.clone());
+    run.phase.set(Phase::Connecting);
+    let mut asked = Box::pin(asked.into_future());
+    let url = {
+        let session = shared.session.borrow();
+        let resume = session.as_ref().and_then(|s| s.resume_url.as_deref());
+        format!("{}?v=10&encoding=json", resume.unwrap_or(&run.url))
+    };
+    let mut link = Link {
+        late: timer(HELLO_WAIT.get()),
+        acked: true,
+        ..Link::default()
+    };
+    let mut socket = {
+        let mut connecting = Box::pin(socket::connect(url));
+        let mut handshake = timer(HANDSHAKE_WAIT_MS);
+        let opened = poll_fn(|cx| {
+            if dropped.as_mut().poll(cx).is_ready() {
+                return Poll::Ready(None);
+            }
+            if due(&mut handshake, cx) {
+                return Poll::Ready(Some(Err(ConnectError::Timeout)));
+            }
+            connecting.as_mut().poll(cx).map(Some)
+        });
+        match opened.await? {
+            Ok(socket) => socket,
+            Err(error) => return Some(refused(shared, run, &error)),
+        }
+    };
+    run.phase.set(Phase::Identifying);
+    loop {
+        let got = poll_fn(|cx| {
+            if dropped.as_mut().poll(cx).is_ready() {
+                return Poll::Ready(Got::Dropped);
+            }
+            if !link.closed && asked.as_mut().poll(cx).is_ready() {
+                return Poll::Ready(Got::Asked);
+            }
+            if due(&mut link.late, cx) {
+                return Poll::Ready(Got::Late);
+            }
+            if due(&mut link.beat, cx) {
+                return Poll::Ready(Got::Beat);
+            }
+            if due(&mut link.identify, cx) {
+                return Poll::Ready(Got::Identify);
+            }
+            socket.poll_next_unpin(cx).map(Got::Item)
+        });
+        match got.await {
+            Got::Dropped => {
+                if run.closing.get() == Some(Next::Stop) {
+                    shared.emit(ClientEvent::ShardReconnecting { shard_id: 0.0 });
+                }
+                return None;
+            }
+            Got::Asked => close(&mut socket, run, &mut link).await,
+            Got::Late if !link.closed => {
+                shared.session.take();
+                run.closing.set(Some(Next::Identify));
+                close(&mut socket, run, &mut link).await;
+            }
+            Got::Late => return Some(ended(shared, run, 1006)),
+            Got::Beat => {
+                if link.acked {
+                    link.acked = false;
+                    link.beat_at = date_now();
+                    link.beat = timer(link.interval);
+                    heartbeat(&mut socket, shared).await;
+                } else {
+                    run.closing.set(Some(Next::Resume));
+                    close(&mut socket, run, &mut link).await;
+                }
+            }
+            Got::Identify => {
+                link.identify = None;
+                link.late = timer(READY_WAIT_MS);
+                send(&mut socket, 2.0, identify(shared, run)).await;
+            }
+            Got::Item(Some(Ok(Message::Text(json)))) => {
+                // What comes after this side's close is not heard.
+                if !link.closed {
+                    take(shared, run, &mut socket, &mut link, &json).await;
+                }
+            }
+            Got::Item(Some(Ok(Message::Close(frame)))) => {
+                // The answer to a close of the other side goes out now.
+                let _ = socket.flush().await;
+                let code = frame.map_or(1005, |f| u16::from(f.code));
+                let next = ended(shared, run, code);
+                if code == RESUMING && !link.closed {
+                    return unnoticed(run, link, asked, dropped).await;
+                }
+                return Some(next);
+            }
+            Got::Item(Some(Ok(_))) => {}
+            Got::Item(Some(Err(error))) if !link.closed && socket::refusal(&error).is_some() => {
+                let code = socket::refusal(&error).unwrap_or(1002);
+                let mut late = timer(CLOSE_WAIT_MS);
+                let mut over = Box::pin(socket::give_up(&mut socket, code));
+                poll_fn(
+                    |cx| match due(&mut late, cx) || dropped.as_mut().poll(cx).is_ready() {
+                        true => Poll::Ready(()),
+                        false => over.as_mut().poll(cx),
+                    },
+                )
+                .await;
+                return Some(ended(shared, run, 1006));
+            }
+            Got::Item(Some(Err(_)) | None) => return Some(ended(shared, run, 1006)),
         }
     }
-    let shard = Shard::with_config(ShardId::ONE, config.build());
-    run.sender.replace(Some(shard.sender()));
-    run.phase.set(Phase::Connecting);
-    shard
+}
+
+/// The connection ended with the library's own code, which it takes for its own doing: only a
+/// heartbeat that is not answered brings it back.
+async fn unnoticed(
+    run: &Run,
+    mut link: Link,
+    mut asked: Pin<Box<impl Future<Output = ()>>>,
+    dropped: &mut Pin<Box<impl Future<Output = ()>>>,
+) -> Option<Next> {
+    run.phase.set(Phase::Open);
+    poll_fn(|cx| {
+        if dropped.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(None);
+        }
+        if asked.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Some(Next::Stop));
+        }
+        while due(&mut link.beat, cx) {
+            if !link.acked {
+                return Poll::Ready(Some(Next::Resume));
+            }
+            link.acked = false;
+            link.beat = timer(link.interval);
+        }
+        Poll::Pending
+    })
+    .await
+}
+
+/// Sends this side's close and waits for the other's.
+async fn close(socket: &mut Socket, run: &Run, link: &mut Link) {
+    let next = run.closing.get().unwrap_or(Next::Stop);
+    link.closed = true;
+    link.beat = None;
+    link.identify = None;
+    link.late = timer(CLOSE_WAIT_MS);
+    // A connection that is gone takes none, and its end is read next.
+    let _ = socket.send(socket::close(next.close_code())).await;
+}
+
+async fn send(socket: &mut Socket, op: f64, data: Value) {
+    let frame = object([("op", Value::Number(op)), ("d", data)]);
+    if let Ok(json) = stringify(&frame) {
+        // As above: a failed send is seen by the next read.
+        let _ = socket.send(Message::text(json.to_string())).await;
+    }
+}
+
+async fn heartbeat(socket: &mut Socket, shared: &Shared) {
+    let sequence = shared.session.borrow().as_ref().map(|s| s.sequence);
+    send(socket, 1.0, sequence.map_or(Value::Null, Value::Number)).await;
+}
+
+fn identify(shared: &Shared, run: &Run) -> Value {
+    let properties = object([
+        ("os", string(os_name())),
+        ("browser", string(LIBRARY)),
+        ("device", string(LIBRARY)),
+    ]);
+    object([
+        ("token", string(&run.token)),
+        ("properties", properties),
+        ("intents", Value::Number(shared.options.intents as f64)),
+        ("compress", Value::Bool(false)),
+        (
+            "shard",
+            Value::Array(vec![Value::Number(0.0), Value::Number(1.0)]),
+        ),
+        ("large_threshold", Value::Number(LARGE_THRESHOLD)),
+    ])
+}
+
+/// `process.platform`.
+fn os_name() -> &'static str {
+    match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    }
+}
+
+async fn resume(socket: &mut Socket, shared: &Shared, run: &Run) {
+    let Some(session) = shared.session.borrow().clone() else {
+        return;
+    };
+    let data = object([
+        ("token", string(&run.token)),
+        ("seq", Value::Number(session.sequence)),
+        ("session_id", string(&session.id)),
+    ]);
+    send(socket, 6.0, data).await;
 }
 
 /// The connection closed.
@@ -278,11 +443,8 @@ fn ended(shared: &Shared, run: &Run, code: u16) -> Next {
     // The shard waits for no guild until it has connected again; its timer runs on.
     shared.awaited_guilds.take();
     let closing = run.closing.get();
-    if matches!(
-        closing,
-        Some(Next::IdentifyInSilence | Next::ResumeInSilence)
-    ) {
-        return closing.unwrap_or(Next::Resume);
+    if closing == Some(Next::IdentifyInSilence) {
+        return Next::IdentifyInSilence;
     }
     if closing.is_none()
         && let Some(message) = fatal(code)
@@ -307,78 +469,95 @@ fn ended(shared: &Shared, run: &Run, code: u16) -> Next {
 }
 
 /// The connection was not made.
-fn refused(shared: &Shared, run: &Run, error: &ReceiveMessageError) -> Next {
+fn refused(shared: &Shared, run: &Run, error: &ConnectError) -> Next {
     shared.emit(ClientEvent::ShardReconnecting { shard_id: 0.0 });
-    let source = error.source();
-    let socket = source.and_then(|s| s.downcast_ref::<SocketError>());
-    let message = match socket {
-        // `KnownNetworkErrorCodes`.
-        Some(SocketError::Io(error))
-            if [
-                ErrorKind::ConnectionRefused,
-                ErrorKind::ConnectionReset,
-                ErrorKind::TimedOut,
-            ]
-            .contains(&error.kind()) =>
-        {
-            shared.session.take();
-            return Next::Identify;
-        }
-        Some(SocketError::Upgrade(UpgradeError::DidNotSwitchProtocols(status))) => {
-            format!("Unexpected server response: {status}")
-        }
-        Some(error) => error.to_string(),
-        None => "Opening handshake has timed out".to_owned(),
-    };
-    run.logged_in.settle(Err(AppError::new(message)));
+    if error.is_network() {
+        shared.session.take();
+        return Next::Identify;
+    }
+    run.logged_in.settle(Err(AppError::new(error.to_string())));
     Next::Resume
 }
 
-fn hello(json: &str) -> bool {
-    parse(json).is_ok_and(|frame| number(&frame, "op") == Some(10.0))
-}
-
-fn take(shared: &Rc<Shared>, run: &Run, json: &str, late: &mut Option<Pin<Box<Sleep>>>) {
+async fn take(shared: &Rc<Shared>, run: &Run, socket: &mut Socket, link: &mut Link, json: &str) {
     let Ok(frame) = parse(json) else {
         return;
     };
+    let data = frame.get("d");
     match number(&frame, "op") {
-        Some(0.0) => dispatched(shared, run, &frame, late),
+        Some(0.0) => dispatched(shared, run, &frame, &mut link.late),
+        Some(1.0) => {
+            link.acked = false;
+            link.beat_at = date_now();
+            heartbeat(socket, shared).await;
+        }
         Some(10.0) => {
-            if let Some(session) = &*shared.session.borrow() {
-                // The original gets no hello where it resumes on the same connection.
-                if !run.in_silence.take() {
-                    shared.sequence_at_hello.set(session.sequence);
-                }
+            link.interval = data
+                .and_then(|d| number(d, "heartbeat_interval"))
+                .unwrap_or_default();
+            link.beat = timer((link.interval * jitter()).floor());
+            let sequence = shared.session.borrow().as_ref().map(|s| s.sequence);
+            if let Some(sequence) = sequence {
+                shared.sequence_at_hello.set(sequence);
                 run.phase.set(Phase::Open);
+                link.late = None;
+                resume(socket, shared, run).await;
                 return;
             }
             run.phase.set(Phase::Identifying);
-            let at = shared.next_identify.get().max(date_now());
-            shared.next_identify.set(at + IDENTIFY_MS);
-            let wait = at - date_now() + READY_WAIT_MS;
-            *late = Some(Box::pin(sleep(wait)));
+            // The throttler is made of the gateway's information, which may have to be asked
+            // for again.
+            if !shared.throttled.replace(true) {
+                let _ = super::address(shared).await;
+            }
+            let wait = identify_wait(shared.next_identify.get() - date_now(), jitter());
+            shared.next_identify.set(date_now() + wait + IDENTIFY_MS);
+            link.late = None;
+            link.identify = timer(wait);
         }
-        // The shard closes the connection by itself.
+        Some(11.0) => {
+            link.acked = true;
+            shared.ping.set(date_now() - link.beat_at);
+        }
         Some(7.0) => {
             run.closing.set(Some(Next::Resume));
-            *late = Some(Box::pin(sleep(CLOSE_WAIT_MS)));
+            close(socket, run, link).await;
         }
         Some(9.0) => {
-            let resumes = frame.get("d").and_then(Value::as_bool) == Some(true)
-                && shared.session.borrow().is_some();
-            run.closing.set(Some(if resumes {
-                Next::ResumeInSilence
+            let resumes =
+                data.and_then(Value::as_bool) == Some(true) && shared.session.borrow().is_some();
+            if resumes {
+                // On the connection there is.
+                resume(socket, shared, run).await;
             } else {
-                Next::Identify
-            }));
-            *late = Some(Box::pin(sleep(CLOSE_WAIT_MS)));
+                run.closing.set(Some(Next::Identify));
+                close(socket, run, link).await;
+            }
         }
         _ => {}
     }
 }
 
-fn dispatched(shared: &Rc<Shared>, run: &Run, frame: &Value, late: &mut Option<Pin<Box<Sleep>>>) {
+/// `waitForIdentify`: what is left until the next identify, and up to 1.5 s more.
+fn identify_wait(left: f64, random: f64) -> f64 {
+    if left > 0.0 {
+        left + random * 1500.0
+    } else {
+        0.0
+    }
+}
+
+/// `Math.random()`.
+fn jitter() -> f64 {
+    let mut bytes = [0_u8; 4];
+    // Without random bytes the first heartbeat waits half the interval.
+    match getrandom::fill(&mut bytes) {
+        Ok(()) => f64::from(u32::from_le_bytes(bytes)) / 4_294_967_296.0,
+        Err(_) => 0.5,
+    }
+}
+
+fn dispatched(shared: &Rc<Shared>, run: &Run, frame: &Value, late: &mut Timer) {
     let (Some(name), Some(data)) = (text(frame, "t"), frame.get("d")) else {
         return;
     };
@@ -515,5 +694,16 @@ pub(super) fn created_at(id: &str) -> f64 {
     match id.parse::<u64>() {
         Ok(id) => ((id >> 22) + 1_420_070_400_000) as f64,
         Err(_) => date_now(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::identify_wait;
+
+    #[test]
+    fn an_identify_that_waits_waits_a_little_longer() {
+        assert_eq!(identify_wait(-1.0, 0.5).to_bits(), 0f64.to_bits());
+        assert_eq!(identify_wait(4000.0, 0.5).to_bits(), 4750f64.to_bits());
     }
 }

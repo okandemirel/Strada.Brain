@@ -1,0 +1,42 @@
+[
+  {
+    "signal": 60000,
+    "timer": null,
+    "listened": false,
+    "log": [],
+    "aborted": false
+  },
+  {
+    "signal": 60000,
+    "timer": null,
+    "listened": true,
+    "log": [],
+    "aborted": false
+  },
+  {
+    "signal": 20,
+    "timer": null,
+    "listened": true,
+    "log": [],
+    "aborted": false
+  },
+  {
+    "signal": 20,
+    "timer": 120,
+    "listened": true,
+    "log": [
+      "abort",
+      "timer"
+    ],
+    "aborted": true
+  },
+  {
+    "signal": 60000,
+    "timer": 20,
+    "listened": true,
+    "log": [
+      "timer"
+    ],
+    "aborted": false
+  }
+]

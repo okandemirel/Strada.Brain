@@ -31,6 +31,8 @@ pub enum ErrorClass {
     RateLimited,
     /// An SDK error that carries its HTTP status as a number.
     ApiStatus(f64),
+    /// A `DOMException`, whose `code` is a number where [`AppError::code`] holds a string.
+    DomException { code: f64 },
     /// A REST error a catcher reads `status` and `retryAfter` from.
     HttpStatus {
         status: f64,

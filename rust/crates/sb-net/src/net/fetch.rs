@@ -8,7 +8,10 @@ use std::task::{Context, Waker};
 use rustls_pki_types::CertificateDer;
 use sb_js::json::Value;
 use sb_js::whatwg_url::parse_url;
-use sb_rt::{AbortController, AbortReason, AbortSignal, Task, abortable, set_timeout, start};
+use sb_rt::{
+    AbortController, AbortReason, AbortSignal, Task, abortable, next_tick, set_timeout, start,
+    yield_now,
+};
 use sb_security::security::browser_security::{FetchBody, PinnedLookup, TargetResolver};
 use tokio::io::{AsyncRead, ReadBuf};
 use tokio::time::Instant;
@@ -194,6 +197,9 @@ fn headers_timeout() -> Thrown {
     )
 }
 
+/// How long the pinned client's unused connection waits for a request: its undici sets no limit.
+const SPARE_KEEP_MS: f64 = 600_000.0;
+
 /// The ports `fetch` refuses.
 const BAD_PORTS: &[u16] = &[
     1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102,
@@ -256,7 +262,7 @@ impl Stop {
 }
 
 /// Follows the caller's signal with `stop`, until dropped.
-struct Following(Option<(AbortSignal, u64)>);
+struct Following(Option<(AbortSignal, Vec<u64>)>);
 
 impl Following {
     fn new(signal: Option<&AbortSignal>, stop: &Stop) -> Self {
@@ -269,15 +275,27 @@ impl Following {
                 stop.raise(Thrown::from_reason(reason));
                 Ok(())
             });
-            (signal.clone(), id)
+            (signal.clone(), vec![id])
         }))
+    }
+
+    /// What else the caller's abort does, after it has stopped the request.
+    fn then(&mut self, also: impl FnOnce() + 'static) {
+        if let Some((signal, ids)) = &mut self.0 {
+            ids.push(signal.add_listener(move |_| {
+                also();
+                Ok(())
+            }));
+        }
     }
 }
 
 impl Drop for Following {
     fn drop(&mut self) {
-        if let Some((signal, id)) = &self.0 {
-            signal.remove_listener(*id);
+        if let Some((signal, ids)) = &self.0 {
+            for id in ids {
+                signal.remove_listener(*id);
+            }
         }
     }
 }
@@ -417,6 +435,8 @@ struct Hop {
     method: String,
     headers: Headers,
     body: Option<Rc<[u8]>>,
+    /// Sent by `undici.request`, which adds no header of its own.
+    plain: bool,
     /// A string body brings its `content-type`.
     text_body: bool,
 }
@@ -532,6 +552,26 @@ impl Client {
             Kind::Pinned(pinned) => Lookup::Pinned(pinned.clone()),
             Kind::Agent(_) => Lookup::System,
         }
+    }
+
+    /// The pinned client's undici connects anew at once when it has destroyed a connection
+    /// itself, sends nothing on the new one and gives it to the next request. Node's does not.
+    fn spare(&self, url: &Parts) {
+        let inner = &self.0;
+        if matches!(inner.kind, Kind::Global(_)) || inner.closed.get() || inner.destroyed.get() {
+            return;
+        }
+        let (client, url) = (self.clone(), url.clone());
+        start(async move {
+            if let Ok(conn) = client.open(&url, None).await
+                && !client.0.closed.get()
+                && !client.0.destroyed.get()
+            {
+                let key = format!("{} ", url.origin());
+                let idle = Idle::new(key, conn, SPARE_KEEP_MS);
+                client.0.pool.borrow_mut().push(idle);
+            }
+        });
     }
 
     fn idle(&self, key: &str) -> Option<Conn> {
@@ -662,6 +702,9 @@ impl Client {
                 headers.push(name, value);
             }
         };
+        if hop.plain {
+            return self.framed(hop, headers, forwarding);
+        }
         if hop.text_body {
             add(&mut headers, "content-type", "text/plain;charset=UTF-8");
         }
@@ -697,6 +740,13 @@ impl Client {
             _ => "gzip, deflate",
         };
         add(&mut headers, "accept-encoding", encodings);
+        self.framed(hop, headers, forwarding)
+    }
+
+    /// The request with these headers, in the bytes that go out.
+    fn framed(&self, hop: &Hop, mut headers: Headers, forwarding: Option<&ProxyTarget>) -> Vec<u8> {
+        let url = &hop.url;
+        let node = matches!(self.0.kind, Kind::Global(_));
         let connection = if asks_close(hop) {
             "close"
         } else {
@@ -769,6 +819,9 @@ impl Client {
         }
         let url = &hop.url;
         let node = matches!(self.0.kind, Kind::Global(_));
+        if node && global_dispatcher().is_some_and(|d| d.unusable) {
+            return Err(invalid_argument("Invalid URL"));
+        }
         let proxy = self.proxy_for(url);
         if proxy.is_some() && hop.headers.has("proxy-authorization") {
             return Err(invalid_argument(
@@ -803,7 +856,9 @@ impl Client {
         };
 
         if hop.stalls() {
-            return Err(stop.stopped().await);
+            let why = stop.stopped().await;
+            self.spare(url);
+            return Err(why);
         }
         let bytes = self.request_bytes(hop, proxy.as_ref());
         let answered = async {
@@ -856,7 +911,13 @@ impl Client {
         };
         let (head, conn) = stop
             .run(HEADERS_TIMEOUT_MS, headers_timeout, answered)
-            .await?;
+            .await
+            .inspect_err(|_| {
+                // Given up by this side: stopped, or refused as too short.
+                if stop.why().is_some() || hop.falls_short() {
+                    self.spare(url);
+                }
+            })?;
         if head.status == 407.0 && proxy.is_some() && url.scheme == "http" {
             return Err(Thrown::coded(
                 "InvalidArgumentError",
@@ -865,6 +926,49 @@ impl Client {
             ));
         }
         Ok((head, conn, key))
+    }
+
+    /// npm undici's `request` over the dispatcher `fetch` uses: one request with the headers given
+    /// and no others, its answer as it came, and an error as it was thrown.
+    pub async fn request(&self, url: &str, init: RequestInit) -> Result<Response, Thrown> {
+        let url = Parts::of(&parse_url(url, None).ok_or_else(invalid_url)?);
+        let method = method_of(init.method.as_deref())?;
+        let headers = Headers::from_init(&init.headers)?;
+        let body = init.body.map(|body| match body {
+            FetchBody::Bytes(bytes) => bytes,
+            FetchBody::Text(text) => Rc::from(text.into_bytes()),
+        });
+        if let Some(reason) = init.signal.as_ref().and_then(AbortSignal::reason) {
+            return Err(Thrown::from_reason(&reason));
+        }
+        let stop = Stop::new();
+        let following = Following::new(init.signal.as_ref(), &stop);
+        let active = self.track(&stop);
+        let hop = Hop {
+            url,
+            method,
+            headers,
+            body,
+            plain: true,
+            text_body: false,
+        };
+        let (head, conn, key) = self.exchange(&hop, &stop).await.map_err(|error| {
+            // `fetch` alone words a tunnel that was refused as a request that was cancelled.
+            match error.cause() {
+                Some(refused) if refused.code().as_deref() == Some("UND_ERR_ABORTED") => {
+                    refused.clone()
+                }
+                _ => error,
+            }
+        })?;
+        let answer = Answer {
+            keep: self.keep(&head, &hop),
+            head,
+            conn,
+            key,
+            decoder: Decoder::none(),
+        };
+        Ok(self.respond(answer, &hop, false, false, stop, following, active))
     }
 
     async fn run(self, input: String, init: RequestInit) -> Result<Response, Thrown> {
@@ -912,6 +1016,7 @@ impl Client {
             method,
             headers,
             body,
+            plain: false,
             text_body,
         };
         let mut redirects = 0;
@@ -1056,11 +1161,13 @@ impl Client {
     ) -> Response {
         let Answer {
             head,
-            conn,
+            mut conn,
             key,
             decoder,
             keep,
         } = answer;
+        // undici takes a reset for the end where the answer is its connection's last.
+        conn.reset_ends = !head.keep_alive;
         let framing = Framing::of(&head, &hop.method);
         if cut && framing.arrived(&conn).is_none() {
             let aborted = Thrown::dom("AbortError", "The operation was aborted.", 20.0);
@@ -1074,16 +1181,28 @@ impl Client {
                 framing,
                 decoder,
                 pool: keep.map(|keep| (key, keep)),
-                _following: following,
                 _active: active,
             })),
             stop,
+            url: hop.url.clone(),
+            plain: hop.plain,
+            over: Cell::new(false),
+            following: RefCell::new(Some(following)),
             last: RefCell::default(),
             cancelled: Cell::new(false),
         };
         reading.finish_if_done();
+        let reading = Rc::new(reading);
+        let abandoned = Rc::downgrade(&reading);
+        if let Some(following) = reading.following.borrow_mut().as_mut() {
+            following.then(move || {
+                if let Some(reading) = abandoned.upgrade() {
+                    reading.abandon();
+                }
+            });
+        }
         let body: Option<Rc<dyn BodyStream>> = (!no_body).then(|| {
-            let body: Rc<dyn BodyStream> = Rc::new(NetBody(Rc::new(reading)));
+            let body: Rc<dyn BodyStream> = Rc::new(NetBody(reading));
             body
         });
         let mut response = Response::new(head.status, head.headers, body);
@@ -1165,7 +1284,6 @@ struct State {
     decoder: Decoder,
     /// Where the connection goes back to, and for how many milliseconds.
     pool: Option<(String, f64)>,
-    _following: Following,
     _active: Active,
 }
 
@@ -1174,6 +1292,14 @@ struct Reading {
     /// `None` while a read holds it, and once the body has ended.
     state: RefCell<Option<State>>,
     stop: Stop,
+    url: Parts,
+    /// The body fails with its error as it is, as that of `undici.request` does.
+    plain: bool,
+    /// The connection has been dealt with: the body ended, failed or was given up.
+    over: Cell<bool>,
+    /// Follows the caller's signal until the body's end has been read: an abort before that
+    /// fails the body, whole as it may have arrived.
+    following: RefCell<Option<Following>>,
     last: RefCell<Option<Task<Chunk>>>,
     cancelled: Cell<bool>,
 }
@@ -1189,6 +1315,7 @@ impl Reading {
             .as_ref()
             .is_some_and(|s| s.framing.done());
         if done && let Some(state) = self.state.take() {
+            self.over.set(true);
             let inner = &self.client.0;
             if let Some((key, keep)) = state.pool
                 && !inner.closed.get()
@@ -1205,17 +1332,45 @@ impl Reading {
         }
     }
 
+    /// Given up before its end. A body that has all arrived leaves its connection to the next
+    /// request; any other is destroyed.
+    fn abandon(&self) {
+        let state = self.state.take();
+        if self.over.replace(true) {
+            return;
+        }
+        let arrived = state.as_ref().is_some_and(|state| {
+            let rest = state.framing.arrived(&state.conn);
+            rest.is_some_and(|rest| rest.is_empty())
+        });
+        match state {
+            Some(mut state) if arrived => {
+                if let Some((key, keep)) = state.pool.take()
+                    && !self.client.0.closed.get()
+                    && !self.client.0.destroyed.get()
+                {
+                    state.conn.buffer.clear();
+                    let idle = Idle::new(key, state.conn, keep);
+                    self.client.0.pool.borrow_mut().push(idle);
+                }
+            }
+            state => {
+                drop(state);
+                self.client.spare(&self.url);
+            }
+        }
+    }
+
     async fn next(self: Rc<Self>) -> Chunk {
         loop {
             if self.cancelled.get() {
                 return Ok(None);
             }
+            if let Some(why) = self.stop.why() {
+                return Err(why);
+            }
             let Some(mut state) = self.state.take() else {
-                // Ended: by its framing, or by the failure the signal holds.
-                return match self.stop.why() {
-                    Some(why) => Err(why),
-                    None => Ok(None),
-                };
+                return self.end().await;
             };
             let late = || {
                 Thrown::coded(
@@ -1239,7 +1394,7 @@ impl Reading {
                     match piece {
                         Some(piece) if piece.is_empty() => {}
                         Some(piece) => return Ok(Some(piece)),
-                        None => return self.stop.why().map_or(Ok(None), Err),
+                        None => return self.end().await,
                     }
                 }
                 Err(_) if self.cancelled.get() => return Ok(None),
@@ -1247,14 +1402,36 @@ impl Reading {
                     // The signal's reason as it is; anything else ends a body as `terminated`.
                     let error = match (&error, self.stop.why()) {
                         (_, Some(why)) => why,
-                        (e, None) if e.name() == "TypeError" => error,
+                        (e, None) if self.plain || e.name() == "TypeError" => error,
                         (_, None) => Thrown::caused("terminated", error),
                     };
+                    if error.name() == "BodyTimeoutError" {
+                        self.abandon();
+                    }
+                    // Failed by the other side, unless it was given up above.
+                    self.over.set(true);
                     self.stop.raise(error.clone());
                     return Err(error);
                 }
             }
         }
+    }
+}
+
+impl Reading {
+    /// The end of the body, which Node's streams tell on a later tick.
+    async fn end(&self) -> Chunk {
+        if self.following.borrow().is_some() {
+            // From a microtask, so that the tick comes once no microtask is left.
+            yield_now().await;
+            next_tick().await;
+            if let Some(why) = self.stop.why() {
+                return Err(why);
+            }
+            let following = self.following.take();
+            drop(following);
+        }
+        Ok(None)
     }
 }
 
@@ -1281,8 +1458,7 @@ impl BodyStream for NetBody {
     fn cancel(&self) -> Task<Result<(), Thrown>> {
         self.0.cancelled.set(true);
         self.0.stop.raise(Thrown::abort_error());
-        let dropped = self.0.state.take();
-        drop(dropped);
+        self.0.abandon();
         let done = Task::pending();
         done.settle(Ok(()));
         done

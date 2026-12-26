@@ -1,0 +1,20 @@
+[
+  {
+    "stopped": "abort",
+    "name": "AbortError",
+    "message": "This operation was aborted",
+    "code": 20
+  },
+  {
+    "stopped": "aborted before",
+    "name": "AbortError",
+    "message": "This operation was aborted",
+    "code": 20
+  },
+  {
+    "stopped": "timeout",
+    "name": "TimeoutError",
+    "message": "The operation was aborted due to timeout",
+    "code": 23
+  }
+]

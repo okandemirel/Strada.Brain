@@ -1,0 +1,4 @@
+{
+  "logs": true,
+  "steps": [["connect"], ["broken"], ["health"], ["disconnect"]]
+}

@@ -8,13 +8,16 @@ use sb_js::number::number_to_string;
 use sb_js::whatwg_url::parse_url;
 use sb_js::{Regex, to_lower_case, trim};
 use sb_log::{Logger, Meta};
-use sb_rt::{Task, start};
+use sb_rt::{Task, sleep, start};
 use sb_security::security::browser_security::{TargetResolver, ip_family};
 
 use crate::net::connect::{self, Conn, Lookup};
 use crate::net::http1::Dialect;
 use crate::net::url::{Parts, basic};
 use crate::net::{IoStream, Thrown, TlsTrust};
+
+/// How long after the CONNECT reply an end still counts as having come with it.
+const TUNNEL_END_MS: f64 = 2.0;
 
 /// Always reached directly, whatever `NO_PROXY` says.
 pub const LOOPBACK_NO_PROXY: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
@@ -145,6 +148,8 @@ pub(crate) struct Dispatcher {
     http: Option<ProxyTarget>,
     https: Option<ProxyTarget>,
     no_proxy: Vec<NoProxy>,
+    /// Node's own startup refused the values.
+    pub(crate) unusable: bool,
 }
 
 /// One `NO_PROXY` entry as undici reads it.
@@ -157,17 +162,50 @@ struct NoProxy {
 }
 
 thread_local! {
-    static GLOBAL: RefCell<Option<Rc<Dispatcher>>> = const { RefCell::new(None) };
+    /// Unset until something reads or sets it: what Node itself did at the start decides then.
+    static GLOBAL: RefCell<Option<Option<Rc<Dispatcher>>>> = const { RefCell::new(None) };
 }
 
 pub(crate) fn global_dispatcher() -> Option<Rc<Dispatcher>> {
-    GLOBAL.with_borrow(Clone::clone)
+    if let Some(set) = GLOBAL.with_borrow(Clone::clone) {
+        return set;
+    }
+    use_node_env_proxy(&|name| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned()));
+    GLOBAL.with_borrow(|global| global.clone().flatten())
+}
+
+/// What Node does when it starts with `NODE_USE_ENV_PROXY=1` (that value only): `fetch` reads the
+/// proxy variables of `env`. A lower-case name wins over the upper-case one, even when empty, and
+/// loopback is not exempt. Node does not start at all with a value it cannot use: here no request
+/// is then sent.
+pub fn use_node_env_proxy(env: &impl Fn(&str) -> Option<String>) {
+    let named = |lower: &str, upper: &str| {
+        env(lower)
+            .or_else(|| env(upper))
+            .filter(|value| !value.is_empty())
+    };
+    let route = EnvProxyRoute {
+        https_proxy: named("https_proxy", "HTTPS_PROXY"),
+        http_proxy: named("http_proxy", "HTTP_PROXY"),
+        no_proxy: named("no_proxy", "NO_PROXY").unwrap_or_default(),
+    };
+    let on = env("NODE_USE_ENV_PROXY").as_deref() == Some("1")
+        && (route.http_proxy.is_some() || route.https_proxy.is_some());
+    let dispatcher = on.then(|| {
+        let mut dispatcher = Dispatcher::new(None, None, &route.no_proxy);
+        match proxy_targets(&route) {
+            Ok((http, https)) => (dispatcher.http, dispatcher.https) = (http, https),
+            Err(_) => dispatcher.unusable = true,
+        }
+        Rc::new(dispatcher)
+    });
+    GLOBAL.with_borrow_mut(|global| *global = Some(dispatcher));
 }
 
 /// Puts `fetch` back to connecting directly.
 #[cfg(any(test, feature = "test-hooks"))]
 pub fn reset_global_dispatcher() {
-    GLOBAL.with_borrow_mut(|global| *global = None);
+    GLOBAL.with_borrow_mut(|global| *global = Some(None));
 }
 
 /// `^(.+):(\d+)$`: a host and the digits after its last colon.
@@ -225,6 +263,7 @@ impl Dispatcher {
             http,
             https,
             no_proxy: parse_dispatcher_no_proxy(no_proxy),
+            unusable: false,
         }
     }
 
@@ -311,7 +350,7 @@ impl ProxyInstaller for NodeInstaller {
     fn install(&self, route: &EnvProxyRoute) -> Result<bool, String> {
         let (http, https) = proxy_targets(route).map_err(str::to_owned)?;
         let dispatcher = Rc::new(Dispatcher::new(http, https, &route.no_proxy));
-        GLOBAL.with_borrow_mut(|global| *global = Some(dispatcher));
+        GLOBAL.with_borrow_mut(|global| *global = Some(Some(dispatcher)));
         Ok(true)
     }
 }
@@ -559,7 +598,14 @@ impl EnvProxyAgent {
                 let addresses = lookup.addresses(&host).await?;
                 connect::tcp(&addresses, port).await?
             } else {
-                open_tunnel(&agent.proxy, &host, named, &lookup, &trust).await?
+                let mut conn = open_tunnel(&agent.proxy, &host, named, &lookup, &trust).await?;
+                // Node words an end that it sees as it gets the socket otherwise than one
+                // that reaches the handshake.
+                sleep(TUNNEL_END_MS).await;
+                if conn.at_end() {
+                    return Err(Thrown::coded("Error", "socket hang up", "ECONNRESET"));
+                }
+                conn
             };
             let io = connect::tls(conn, &host, config).await?.io;
             Ok(Rc::new(RefCell::new(io)))

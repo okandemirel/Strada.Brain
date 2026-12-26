@@ -8,7 +8,9 @@ use rustls::{DigitallySignedStruct, SignatureScheme};
 use rustls_pki_types::UnixTime;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
 
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, ServerName};
@@ -17,7 +19,7 @@ use sb_rt::{AbortController, AbortReason, abortable, set_timeout, start};
 use sb_security::security::browser_security::{
     LookupAnswer, LookupOptions, PinnedLookup, ResolvedAddress, ip_family, lookup_all,
 };
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
@@ -31,6 +33,8 @@ impl<T: AsyncRead + AsyncWrite + Unpin> IoStream for T {}
 pub(crate) struct Conn {
     pub io: Box<dyn IoStream>,
     pub buffer: Vec<u8>,
+    /// A reset of the connection counts as its end.
+    pub reset_ends: bool,
 }
 
 impl Conn {
@@ -38,13 +42,33 @@ impl Conn {
         Self {
             io: Box::new(io),
             buffer: Vec::new(),
+            reset_ends: false,
+        }
+    }
+
+    /// Whether the end of the stream is here now; what else is here stays in the buffer.
+    pub(crate) fn at_end(&mut self) -> bool {
+        let mut probe = [0; 512];
+        let mut read = ReadBuf::new(&mut probe);
+        let mut context = Context::from_waker(Waker::noop());
+        match Pin::new(&mut self.io).poll_read(&mut context, &mut read) {
+            Poll::Ready(Ok(())) if read.filled().is_empty() => true,
+            Poll::Ready(Ok(())) => {
+                self.buffer.extend_from_slice(read.filled());
+                false
+            }
+            Poll::Ready(Err(_)) => true,
+            Poll::Pending => false,
         }
     }
 
     /// Reads more into the buffer; `false` at the end of the stream.
     pub(crate) async fn fill(&mut self) -> Result<bool, Thrown> {
         let mut chunk = vec![0; 64 * 1024];
-        let read = self.io.read(&mut chunk).await.map_err(socket_error)?;
+        let read = match self.io.read(&mut chunk).await {
+            Err(e) if self.reset_ends && e.kind() == io::ErrorKind::ConnectionReset => 0,
+            read => read.map_err(socket_error)?,
+        };
         self.buffer.extend(chunk.into_iter().take(read));
         Ok(read > 0)
     }
@@ -104,7 +128,7 @@ fn system_error(error: &io::Error, syscall: &str, message: String) -> Thrown {
         message: message.into(),
         code: Some(Value::from(errno_name(error))),
         errno: error.raw_os_error().map(|n| -f64::from(n)),
-        syscall: Some(syscall.to_owned()),
+        syscall: Some(syscall.into()),
         ..ErrorInfo::default()
     })
 }
@@ -336,6 +360,7 @@ pub(crate) async fn tls(
                 .and_then(|inner| inner.downcast_ref::<rustls::Error>())
             {
                 Some(tls) => tls_error(tls, host),
+                None if error.kind() != io::ErrorKind::UnexpectedEof => socket_error(error),
                 None => Thrown::coded(
                     "Error",
                     "Client network socket disconnected before secure TLS connection was \
@@ -370,8 +395,8 @@ fn lookup_failure(error: sb_contracts::AppError, host: &str) -> Thrown {
         message: error.message.into(),
         code: error.code.map(Value::from),
         errno,
-        syscall: from_system.then(|| "getaddrinfo".to_owned()),
-        hostname: from_system.then(|| host.to_owned()),
+        syscall: from_system.then(|| "getaddrinfo".into()),
+        hostname: from_system.then(|| host.into()),
         ..ErrorInfo::default()
     })
 }

@@ -1,0 +1,5 @@
+{
+  "logs": true,
+  "mute": [1],
+  "steps": [["connect"], ["drop"], ["wait", 62000, 4000], ["health"], ["disconnect"]]
+}

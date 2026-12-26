@@ -244,8 +244,11 @@ impl LearningQueue {
                 break;
             };
             if let Err(error) = (item.work)().await {
-                // `await import("../../utils/logger.js")`.
-                yield_now().await;
+                // The catch block's `await import()` of the logger: the original goes on seven
+                // turns after the item failed, one of them the await of the item itself.
+                for _ in 0..6 {
+                    yield_now().await;
+                }
                 let mut meta = Meta::new();
                 meta.insert("error", error.message.as_str());
                 let _ =

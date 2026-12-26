@@ -534,7 +534,7 @@ impl App {
                     ("content-type".to_owned(), "application/json".to_owned()),
                 ];
                 let answer = transport
-                    .post(to_text(&url), headers, body.into_bytes())
+                    .post_following(to_text(&url), headers, body.into_bytes())
                     .await
                     .map_err(SlackError::new)?;
                 if !(200..300).contains(&answer.status) {

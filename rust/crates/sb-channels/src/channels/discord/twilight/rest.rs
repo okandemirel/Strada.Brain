@@ -1,24 +1,23 @@
-//! `discord.js`'s `REST`, over `twilight-http`: the same requests, the same retries of a server
-//! error and the same error texts. `twilight-http` keeps the rate limits of each route and sends a
-//! request again after a 429, as `discord.js` does.
+//! `discord.js`'s `REST`, over sb-net's copy of the undici it asks through: the same requests, the
+//! same retries, the same error texts and the same waits.
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::time::Duration;
 
 use sb_contracts::{AppError, ErrorClass};
 use sb_js::json::{Value, parse, stringify};
-use twilight_http::error::ErrorType;
-use twilight_http::request::{Method, Request};
-use twilight_http::response::marker::EmptyBody;
+use sb_net::net::{Client, RequestInit, Response, Thrown};
+use sb_rt::{AbortController, AbortReason, set_timeout, start};
+use sb_security::security::browser_security::{FetchBody, TargetResolver};
 
+use super::limits::{Limits, Route, Told};
 use super::raw::text;
 
 /// `retries` of `@discordjs/rest`.
 const RETRIES: u32 = 3;
-/// `timeout` of `@discordjs/rest`.
-const TIMEOUT: Duration = Duration::from_secs(15);
+/// `timeout` of `@discordjs/rest`: how long the head of an answer may take.
+const TIMEOUT_MS: f64 = 15_000.0;
+const AGENT: &str = "DiscordBot (https://discord.js.org, 2.6.3)";
 
 /// Whether a request carries the bot's token.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -30,23 +29,43 @@ pub(super) enum Auth {
 
 #[derive(Clone)]
 pub(super) struct Rest {
-    client: Arc<twilight_http::Client>,
+    client: Client,
+    /// Scheme, host and version.
+    base: Rc<str>,
+    authorization: Rc<str>,
+    limits: Rc<Limits>,
     /// `setToken(null)` clears it.
     has_token: Rc<Cell<bool>>,
+}
+
+/// Shared, as a task hands it out.
+type Answer = Rc<Response>;
+
+/// One request, as it goes out each time.
+struct Asked {
+    method: &'static str,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+    with_token: bool,
 }
 
 impl Rest {
     /// `host` stands in for `discord.com`, over plain HTTP.
     pub(super) fn new(token: &str, host: Option<&str>) -> Self {
-        let mut builder = twilight_http::Client::builder()
-            .token(token.to_owned())
-            .timeout(TIMEOUT)
-            .remember_invalid_token(false);
-        if let Some(host) = host {
-            builder = builder.proxy(host.to_owned(), true);
-        }
+        let base = match host {
+            Some(host) => format!("http://{host}/api/v10"),
+            None => "https://discord.com/api/v10".to_owned(),
+        };
+        Self::at(token, &base, None)
+    }
+
+    pub(super) fn at(token: &str, base: &str, resolver: Option<TargetResolver>) -> Self {
         Self {
-            client: Arc::new(builder.build()),
+            client: Client::global_with(Default::default(), resolver),
+            base: base.into(),
+            authorization: format!("Bot {token}").into(),
+            limits: Rc::default(),
             has_token: Rc::new(Cell::new(!token.is_empty())),
         }
     }
@@ -56,65 +75,142 @@ impl Rest {
         self.has_token.set(false);
     }
 
-    /// The answer's body, `null` where there is none.
+    /// The answer's body, `null` where it is no JSON.
     pub(super) async fn request(
         &self,
-        method: Method,
+        method: &'static str,
         path: String,
         body: Option<&Value>,
         auth: Auth,
     ) -> Result<Value, AppError> {
-        if auth == Auth::Token && !self.has_token.get() {
-            return Err(no_token());
-        }
+        let route = Route::of(method, &format!("/{path}"));
+        let handler = route.queued().then(|| self.limits.handler(&route));
+        let mut headers = Vec::new();
+        let mut header =
+            |name: &str, value: &str| headers.push((name.to_owned(), value.to_owned()));
         let body = match body {
-            Some(value) => Some(
-                stringify(value)
-                    .map_err(|e| AppError::new(e.to_string()))?
-                    .into_bytes(),
-            ),
+            Some(value) => {
+                header("Content-Type", "application/json");
+                let json = stringify(value).map_err(|e| AppError::new(e.to_string()))?;
+                Some(json.to_string())
+            }
             None => None,
         };
+        header("User-Agent", AGENT);
+        if auth == Auth::Token {
+            if !self.has_token.get() {
+                return Err(no_token());
+            }
+            header("Authorization", &self.authorization);
+        }
+        let asked = Asked {
+            method,
+            url: format!("{}/{path}", self.base),
+            headers,
+            body,
+            with_token: auth == Auth::Token,
+        };
+        let rest = self.clone();
+        // A request under way goes on when nobody waits for it any more.
+        let answered = start(async move {
+            let limits = &rest.limits;
+            match handler {
+                Some(handler) => {
+                    let turn = handler.turn(&route).await;
+                    let answer = rest.run(&asked, Some((&handler, &route))).await;
+                    handler.done(turn);
+                    limits.sweep();
+                    answer
+                }
+                None => rest.run(&asked, None).await,
+            }
+        });
+        let answer: Answer = answered.await?;
+        json(&answer).await
+    }
+
+    /// `runRequest` of the handler of a route, or of the one that keeps no limits.
+    async fn run(
+        &self,
+        asked: &Asked,
+        queued: Option<(&super::limits::Handler, &Route)>,
+    ) -> Result<Answer, AppError> {
         let mut retries = 0;
         loop {
-            let mut request = twilight_http::request::RequestBuilder::raw(method, path.clone())
-                .use_authorization_token(auth == Auth::Token);
-            if let Some(body) = &body {
-                request = request.body(body.clone());
+            if let Some((handler, _)) = queued {
+                self.limits.pass(handler).await;
             }
-            let request: Request = request.build().map_err(|e| AppError::new(e.to_string()))?;
-            let error = match self.client.request::<EmptyBody>(request).await {
-                Ok(response) => {
-                    let bytes = response.bytes().await;
-                    let bytes = bytes.map_err(|e| AppError::new(e.to_string()))?;
-                    let json = std::str::from_utf8(&bytes).ok();
-                    return Ok(json.and_then(|t| parse(t).ok()).unwrap_or(Value::Null));
+            let response = match self.send(asked).await {
+                Ok(response) => response,
+                Err(error) => {
+                    let again = error.name() == "AbortError"
+                        || error.code().as_deref() == Some("ECONNRESET")
+                        || error.message_js().to_string().contains("ECONNRESET");
+                    if again && retries != RETRIES {
+                        retries += 1;
+                        continue;
+                    }
+                    return Err(error.into());
                 }
-                Err(error) => error,
             };
-            let failure = match error.kind() {
-                ErrorType::Response { body, status, .. } => {
-                    let status = status.get();
-                    if status == 401 && auth == Auth::Token {
+            let told = Told::of(&response.headers);
+            if let Some((handler, route)) = queued {
+                self.limits.learn(handler, route, &told);
+            }
+            let status = response.status as u16;
+            match status {
+                200..=299 => return Ok(Rc::new(response)),
+                429 => match queued {
+                    Some((handler, _)) => self.limits.told_to_wait(handler, &told).await,
+                    None => told.wait().await,
+                },
+                500..=599 if retries != RETRIES => retries += 1,
+                500..=599 => return Err(server_error(status)),
+                400..=499 => {
+                    if status == 401 && asked.with_token {
                         self.clear_token();
                     }
-                    if status < 500 {
-                        return Err(api_error(body, f64::from(status)));
-                    }
-                    server_error(f64::from(status))
+                    return Err(client_error(&response, status).await);
                 }
-                // A body that is no JSON object, which is what a gateway's own error page is.
-                // Its status is not told.
-                ErrorType::Parsing { .. } => server_error(500.0),
-                ErrorType::RequestTimedOut => AppError::new("This operation was aborted"),
-                _ => return Err(AppError::new(error.to_string())),
-            };
-            if retries == RETRIES {
-                return Err(failure);
+                _ => return Ok(Rc::new(response)),
             }
-            retries += 1;
         }
     }
+
+    async fn send(&self, asked: &Asked) -> Result<Response, Thrown> {
+        let controller = AbortController::new();
+        let init = RequestInit {
+            method: Some(asked.method.to_owned()),
+            headers: asked.headers.clone(),
+            body: asked.body.clone().map(FetchBody::Text),
+            signal: Some(controller.signal().clone()),
+            ..RequestInit::default()
+        };
+        let timeout = set_timeout(TIMEOUT_MS, move || controller.abort(AbortReason::Aborted));
+        let answered = self.client.request(&asked.url, init).await;
+        timeout.clear();
+        answered
+    }
+}
+
+/// Whether the library reads the body as JSON; any other is bytes to it, which have no members.
+fn is_json(response: &Response) -> bool {
+    let kind = response.headers.get("content-type");
+    kind.is_some_and(|kind| kind.starts_with("application/json"))
+}
+
+/// `parseResponse`.
+async fn json(response: &Response) -> Result<Value, AppError> {
+    if !is_json(response) {
+        response.array_buffer().await?;
+        return Ok(Value::Null);
+    }
+    let text = response.text().await?;
+    parse(&text).map_err(|error| {
+        let mut thrown = AppError::new(error.message.to_string());
+        "SyntaxError".clone_into(&mut thrown.name);
+        thrown
+    })
 }
 
 /// What a request with the token says once there is none.
@@ -122,32 +218,58 @@ pub(super) fn no_token() -> AppError {
     AppError::new("Expected token to be set for this request, but none was present")
 }
 
-fn with_status(message: String, name: &str, status: f64) -> AppError {
+fn with_status(message: String, name: &str, status: u16) -> AppError {
     let mut error = AppError::new(message);
     name.clone_into(&mut error.name);
     error.class = Some(ErrorClass::HttpStatus {
-        status,
+        status: f64::from(status),
         retry_after_ms: None,
     });
     error
 }
 
-/// `HTTPError`, whose message is the status's text.
-fn server_error(status: f64) -> AppError {
-    let message = match status as u16 {
+/// `HTTPError`, whose message is the status's text in Node's `STATUS_CODES`.
+fn server_error(status: u16) -> AppError {
+    let message = match status {
+        500 => "Internal Server Error",
         501 => "Not Implemented",
         502 => "Bad Gateway",
         503 => "Service Unavailable",
         504 => "Gateway Timeout",
-        _ => "Internal Server Error",
+        505 => "HTTP Version Not Supported",
+        506 => "Variant Also Negotiates",
+        507 => "Insufficient Storage",
+        508 => "Loop Detected",
+        509 => "Bandwidth Limit Exceeded",
+        510 => "Not Extended",
+        511 => "Network Authentication Required",
+        _ => "",
     };
     with_status(message.to_owned(), "HTTPError", status)
 }
 
+/// What `handleErrors` throws of a 4xx.
+async fn client_error(response: &Response, status: u16) -> AppError {
+    let body = match json(response).await {
+        Ok(body) => body,
+        Err(error) => return error,
+    };
+    if !is_json(response) || matches!(body, Value::Object(_) | Value::Array(_)) {
+        return api_error(&body, status);
+    }
+    let shown = match &body {
+        Value::Null => "null".to_owned(),
+        other => shown(Some(other)),
+    };
+    let mut thrown = AppError::new(format!(
+        "Cannot use 'in' operator to search for 'code' in {shown}"
+    ));
+    "TypeError".clone_into(&mut thrown.name);
+    thrown
+}
+
 /// `DiscordAPIError`: the body's `message`, then a line for each error of `errors`.
-fn api_error(body: &[u8], status: f64) -> AppError {
-    let body = std::str::from_utf8(body).ok().and_then(|t| parse(t).ok());
-    let body = body.unwrap_or(Value::Null);
+fn api_error(body: &Value, status: u16) -> AppError {
     let code = body.get("code").or_else(|| body.get("error"));
     let name = format!("DiscordAPIError[{}]", shown(code));
     let message = if body.get("code").is_some() {
@@ -155,7 +277,7 @@ fn api_error(body: &[u8], status: f64) -> AppError {
         if let Some(errors) = body.get("errors") {
             flatten(errors, "", &mut lines, 0);
         }
-        let message = text(&body, "message").unwrap_or_default();
+        let message = text(body, "message").unwrap_or_default();
         lines.insert(0, message);
         lines.retain(|line| !line.is_empty());
         if lines.is_empty() {
@@ -164,7 +286,7 @@ fn api_error(body: &[u8], status: f64) -> AppError {
             lines.join("\n")
         }
     } else {
-        text(&body, "error_description").unwrap_or_else(|| "No Description".to_owned())
+        text(body, "error_description").unwrap_or_else(|| "No Description".to_owned())
     };
     with_status(message, &name, status)
 }

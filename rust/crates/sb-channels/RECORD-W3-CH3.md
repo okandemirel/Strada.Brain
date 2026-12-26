@@ -82,9 +82,10 @@ point of its own.
 
 - The console lines the Slack libraries print themselves are not printed.
 - The `User-Agent` of the Web API names no Node version or operating system.
-- A request to a host name that refuses the connection names the host, where Node names each
-  address the name resolved to.
-- `respond` follows no redirect.
+- A refused connection is named by its addresses as Node names them (F1-DIFF) where every address
+  refuses; where they fail in different ways, each is still called refused. Through a
+  proxy, where the request's host is named. Socket Mode's own socket still names the host, in a text
+  that only the library's console line would show.
 - A request leaves in the turn it is made in; the original's leaves some ticks later. The order
   of the requests is the same.
 - A command's listener is given no `client`: no command here uses one.
