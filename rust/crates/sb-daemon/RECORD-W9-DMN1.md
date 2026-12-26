@@ -121,7 +121,9 @@ file watcher (the three Linux cases).
 
 ## Gates
 
-On Linux, after merging origin/feat/rust-next: `cargo fmt --check`, `cargo clippy --all-targets
--- -D warnings` and the provider-key-literals test pass. `cargo test --no-fail-fast` has one
-failure outside this unit, `sb-turn --test replay_gate` ("eight nodes deleting at once"), which
-fails the same with the base's `sb-contracts`.
+On Linux with Node 26.15.0, after the last merge of origin/feat/rust-next: `cargo fmt --check`,
+`cargo clippy --all-targets -- -D warnings`, `cargo test --no-fail-fast` (12771 passed, 0 failed)
+and the provider-key-literals test pass. Before that merge `sb-turn --test replay_gate` failed in
+this session ("eight nodes deleting at once"), also with the base's `sb-contracts` of the time.
+
+Run with `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0` to fit the machine's disk.
