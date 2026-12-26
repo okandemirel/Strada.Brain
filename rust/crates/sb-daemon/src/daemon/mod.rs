@@ -2,6 +2,8 @@ pub mod dedup;
 pub mod error;
 pub mod heartbeat_loop;
 pub mod heartbeat_parser;
+pub mod real_tree_guardian;
+pub mod reporting;
 pub mod resilience;
 pub mod security;
 pub mod trigger_registry;
