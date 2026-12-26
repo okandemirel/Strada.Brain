@@ -57,14 +57,14 @@ is the run's own context, with no runtime	tool_adapter_test::is_the_run_s_own_co
 
 # src/core/strada-mcp-lease-bridge.test.ts
 does not send a write to the Editor	lease_bridge_test::does_not_send_a_write_to_the_editor
-does not run the tests of another tree, and that refusal is no failed test run	lease_bridge_test::does_not_run_the_tests_of_another_tree (the refusal; what SelfVerification makes of it is left: agents/autonomy/self-verification.ts is a later wave)
-answers a read through the Editor and says whose tree it describes	lease_bridge_test::answers_a_read_through_the_editor_and_says_whose_tree_it_describes (the answer; what SelfVerification makes of it is left: agents/autonomy/self-verification.ts is a later wave)
+does not run the tests of another tree, and that refusal is no failed test run	lease_bridge_test::does_not_run_the_tests_of_another_tree
+answers a read through the Editor and says whose tree it describes	lease_bridge_test::answers_a_read_through_the_editor_and_says_whose_tree_it_describes
 answers a file-readable question from the leased copy	lease_bridge_test::answers_a_file_readable_question_from_the_leased_copy
 holds the same for an operation inside a batch, as the host's registry loads the tools	sb-toolset batch_resolver_test::holds_the_same_for_an_operation_inside_a_batch_as_the_hosts_registry_loads_the_tools
 changes nothing for an Editor open on the lease, or for a run with no lease	lease_bridge_test::changes_nothing_for_an_editor_open_on_the_lease_or_for_a_run_with_no_lease
-does not fail a node for a tool it was refused this way	left: core/bootstrap.ts is a later wave
-still leads with its label once sanitized, alone and inside a batch	left: agents/orchestrator-runtime-utils.ts is a later wave
-is no verification to the planner and no verdict to the campaign	left: agents/autonomy/task-planner.ts and tasks/test-verdict.ts are later waves
+does not fail a node for a tool it was refused this way	left: core/bootstrap.ts, the boot wiring
+still leads with its label once sanitized, alone and inside a batch	left: sanitizeToolResult and modelFacingResult of agents/orchestrator-runtime-utils.ts are the engine's (sb-turn)
+is no verification to the planner and no verdict to the campaign	lease_bridge_test::is_no_verification_to_the_planner_and_no_verdict_to_the_campaign
 names a tool that does measure the run's copy, and leaves a tool that picks its own tree alone	lease_bridge_test::names_a_tool_that_does_measure_the_run_s_copy_and_leaves_a_tool_that_picks_its_own_tree_alone
 
 # src/core/strada-mcp-router-watch.test.ts

@@ -91,7 +91,7 @@ refuses a case-aliased pair whose destination does not exist yet	restore_test::r
 stages each destination under its own name	restore_test::stages_each_destination_under_its_own_name
 refuses to configure a database while a LIVE maintenance holder is swapping	maintenance_test::refuses_to_configure_a_database_while_a_live_maintenance_holder_is_swapping
 a refused open deletes nothing, because it cannot vouch for the pathname	maintenance_test::a_refused_open_deletes_nothing_because_it_cannot_vouch_for_the_pathname
-a store that wants no file created asks BEFORE it opens	drives LearningStorage; belongs to the learning unit
+a store that wants no file created asks BEFORE it opens	sb-learning/tests/ported_maintenance_exclusion_test.rs::a_store_that_wants_no_file_created_asks_before_it_opens
 a refused open never removes a database that has content (guard)	maintenance_test::a_refused_open_never_removes_a_database_that_has_content
 a lock left by a DEAD holder never keeps the daemon out of its own store (guard)	maintenance_test::a_lock_left_by_a_dead_holder_never_keeps_the_daemon_out_of_its_own_store
 # src/tests/unit/restore-script.test.ts
@@ -130,8 +130,8 @@ reads MEMORY_DB_PATH from the config root's .env, whatever directory it runs fro
 resolves a relative MEMORY_DB_PATH against the config root, not the caller's directory	runs scripts/backup.sh; waits for the step that ports the script
 takes STRADA_HOME from a source checkout's .env for both roots	runs scripts/backup.sh; waits for the step that ports the script
 # src/learning/storage/maintenance-exclusion.test.ts
-refuses to open, names the holder, and opens again once it is released	out of scope: tests how another unit's store opens under the exclusion
-opens through a lock whose holder is gone, rather than wedging the daemon	out of scope: tests how another unit's store opens under the exclusion
+refuses to open, names the holder, and opens again once it is released	sb-learning/tests/ported_maintenance_exclusion_test.rs::refuses_to_open_names_the_holder_and_opens_again_once_it_is_released
+opens through a lock whose holder is gone, rather than wedging the daemon	sb-learning/tests/ported_maintenance_exclusion_test.rs::opens_through_a_lock_whose_holder_is_gone_rather_than_wedging_the_daemon
 # src/memory/unified/agentdb-maintenance-exclusion.test.ts
-does not open (or create) memory.db while a restore holds the exclusion	out of scope: tests how another unit's store opens under the exclusion
-closes the file handle before falling back to an in-memory database	out of scope: tests how another unit's store opens under the exclusion
+does not open (or create) memory.db while a restore holds the exclusion	sb-memory/tests/agentdb_maintenance_exclusion_test.rs::does_not_open_memory_db_while_a_restore_holds_the_exclusion
+closes the file handle before falling back to an in-memory database	sb-memory/tests/agentdb_maintenance_exclusion_test.rs::closes_the_file_handle_before_falling_back_to_an_in_memory_database

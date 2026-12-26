@@ -31,6 +31,8 @@ tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "sync
 [dev-dependencies]
 sb-nodehost = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+sb-records = { path = "../sb-records" }
+sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
 
 [lints]
 workspace = true
