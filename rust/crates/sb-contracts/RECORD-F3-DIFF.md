@@ -184,3 +184,5 @@ Linux, Node 26.15.0, `npm ci`, on the merged base:
 
 `sb-turn --test replay_gate the_recorded_worlds_replay_equal` passed in this run, but it was seen to fail
 now and then on the untouched base (3 of 5 runs). Nothing was run on macOS.
+
+- End: Sat Dec 26 19:52:55 UTC 2026
