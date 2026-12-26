@@ -1,10 +1,13 @@
 //! The HTTP server: Node's `http.createServer` as the wizard uses it, and the routes.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::pin::Pin;
 use std::rc::Rc;
+use std::task::{Context, Poll};
 
-use http_body_util::{BodyExt, Full};
-use hyper::body::{Bytes, Incoming};
+use http_body_util::BodyExt;
+use hyper::body::{Body, Bytes, Frame, Incoming};
+use hyper::header::HeaderValue;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode, Version};
@@ -13,7 +16,10 @@ use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_js::number::number_to_string;
 use sb_js::uri::SearchParams;
-use sb_rt::{AbortController, AbortReason, Task, abortable, date_now, set_timeout, start};
+use sb_rt::{
+    AbortController, AbortReason, AbortSignal, Task, TimerHandle, abortable, date_now, set_timeout,
+    start,
+};
 use sb_security::security::host_validation::{
     HostCheckOptions, HostRefusalResponse, is_allowed_host_header, reject_disallowed_host,
 };
@@ -116,17 +122,52 @@ impl Answer {
         Self::json(status, &Value::Object(out))
     }
 
-    fn response(self) -> Response<Full<Bytes>> {
-        let mut response = Response::new(Full::new(Bytes::from(self.body)));
+    fn response(self) -> Response<Chunked> {
+        let mut response = Response::new(Chunked::of(self.body));
         *response.status_mut() =
             StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         let headers = response.headers_mut();
         for (name, value) in SECURITY_HEADERS.into_iter().chain(self.headers) {
-            headers.insert(name, hyper::header::HeaderValue::from_static(value));
+            headers.insert(name, HeaderValue::from_static(value));
         }
         response
     }
 }
+
+/// A body of no stated length, which Node sends in chunks: the headers are written before the
+/// handler ends the response.
+struct Chunked(Option<Bytes>);
+
+impl Chunked {
+    fn of(body: Vec<u8>) -> Self {
+        Self((!body.is_empty()).then(|| Bytes::from(body)))
+    }
+}
+
+impl Body for Chunked {
+    type Data = Bytes;
+    type Error = std::convert::Infallible;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+        Poll::Ready(self.0.take().map(|data| Ok(Frame::data(data))))
+    }
+}
+
+/// What Node says about a connection it keeps.
+fn keep_alive(response: &mut Response<Chunked>) {
+    let headers = response.headers_mut();
+    headers.insert(
+        hyper::header::CONNECTION,
+        HeaderValue::from_static("keep-alive"),
+    );
+    headers.insert("keep-alive", HeaderValue::from_static("timeout=5"));
+}
+
+/// Node's `keepAliveTimeout` and the margin it adds to it.
+const IDLE_MS: f64 = 6_000.0;
 
 /// The refusal of a foreign `Host`, as `rejectDisallowedHost` writes it.
 #[derive(Default)]
@@ -284,14 +325,24 @@ impl SetupWizard {
 
     async fn serve(&self, server: &Server, stream: tokio::net::TcpStream) {
         let busy = Rc::new(Cell::new(false));
+        // A connection with no next request is closed.
+        let idle = AbortController::new();
+        let timer = Rc::new(RefCell::new(None::<TimerHandle>));
         let wizard = self.clone();
-        let handling = busy.clone();
+        let (handling, waiting, expire) = (busy.clone(), timer.clone(), idle.clone());
         let service = service_fn(move |request| {
             let (wizard, busy) = (wizard.clone(), handling.clone());
+            let (timer, expire) = (waiting.clone(), expire.clone());
             async move {
                 busy.set(true);
+                if let Some(pending) = timer.borrow_mut().take() {
+                    pending.clear();
+                }
                 let response = wizard.respond(request).await;
                 busy.set(false);
+                let armed = set_timeout(IDLE_MS, move || expire.abort(AbortReason::TimedOut));
+                armed.unref();
+                *timer.borrow_mut() = Some(armed);
                 response
             }
         });
@@ -300,10 +351,10 @@ impl SetupWizard {
                 .title_case_headers(true)
                 .serve_connection(TokioIo::new(stream), service)
         );
-        let signal = server.closing.signal();
+        let either = AbortSignal::any(&[server.closing.signal().clone(), idle.signal().clone()]);
         // A connection that is being answered when the server stops is cut; an idle one is
         // closed once what it has been given is written.
-        if abortable(connection.as_mut(), signal).await.is_err() && !busy.get() {
+        if abortable(connection.as_mut(), &either).await.is_err() && !busy.get() {
             connection.as_mut().graceful_shutdown();
             // A request the browser never finished sending does not hold the server open.
             let limit = AbortController::new();
@@ -312,12 +363,28 @@ impl SetupWizard {
             let _ = abortable(connection.as_mut(), limit.signal()).await;
             timer.clear();
         }
+        if let Some(pending) = timer.borrow_mut().take() {
+            pending.clear();
+        }
     }
 
-    async fn respond(
-        &self,
-        request: Request<Incoming>,
-    ) -> Result<Response<Full<Bytes>>, Destroyed> {
+    async fn respond(&self, request: Request<Incoming>) -> Result<Response<Chunked>, Destroyed> {
+        let kept = request.version() == Version::HTTP_11
+            && !request
+                .headers()
+                .get_all(hyper::header::CONNECTION)
+                .iter()
+                .any(|v| latin1(v.as_bytes()).to_ascii_lowercase().contains("close"));
+        let bad = request.version() == Version::HTTP_11
+            && !request.headers().contains_key(hyper::header::HOST);
+        let mut response = self.answer(request).await?;
+        if kept && !bad {
+            keep_alive(&mut response);
+        }
+        Ok(response)
+    }
+
+    async fn answer(&self, request: Request<Incoming>) -> Result<Response<Chunked>, Destroyed> {
         let version = request.version();
         // Node answers an HTTP/1.1 request without a `Host` itself.
         let host = request
@@ -325,12 +392,11 @@ impl SetupWizard {
             .get(hyper::header::HOST)
             .map(|v| latin1(v.as_bytes()));
         if host.is_none() && version == Version::HTTP_11 {
-            let mut response = Response::new(Full::default());
+            let mut response = Response::new(Chunked(None));
             *response.status_mut() = StatusCode::BAD_REQUEST;
-            response.headers_mut().insert(
-                hyper::header::CONNECTION,
-                hyper::header::HeaderValue::from_static("close"),
-            );
+            response
+                .headers_mut()
+                .insert(hyper::header::CONNECTION, HeaderValue::from_static("close"));
             return Ok(response);
         }
         let options = HostCheckOptions {

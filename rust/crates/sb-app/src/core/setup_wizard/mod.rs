@@ -47,7 +47,7 @@ pub use js::Thrown;
 pub use static_pages::inject_setup_mode_marker;
 
 use super::response_provider_preflight::{Preflight, PreflightDeps, preflight_with};
-pub use server::{build_setup_access_url, build_setup_ready_url};
+pub use server::{ListenError, build_setup_access_url, build_setup_ready_url};
 
 /// `createProvider` as the model probe calls it.
 pub type ProbeFactory = Rc<dyn Fn(&ProviderConfig) -> Result<Rc<dyn IAIProvider>, AppError>>;
@@ -80,6 +80,21 @@ pub struct WizardDeps {
 }
 
 impl WizardDeps {
+    /// Has the preflight and the model probe call providers through `http`.
+    #[cfg(feature = "test-hooks")]
+    pub fn use_providers(&mut self, http: Http) {
+        let (env, spawn_sync) = (self.env.clone(), self.spawn_sync.clone());
+        let deps = move || ProviderDeps {
+            http: http.clone(),
+            env: env.clone(),
+            spawn_sync: spawn_sync.clone(),
+        };
+        self.preflight = preflight_with(Rc::new(PreflightDeps::new(deps())));
+        self.auth_fetch = Rc::new(AuthFetch(deps().http));
+        let probe = deps();
+        self.probe_factory = Rc::new(move |config| create_provider(config, &probe));
+    }
+
     pub fn process(env: Env, module_dir: String) -> Self {
         let platform = sb_values::common::launcher_guidance::process_platform().to_owned();
         let spawn_sync: Rc<dyn SpawnSync> = Rc::new(SystemSpawnSync);
