@@ -1,5 +1,6 @@
 //! `SecureWebSocketManager`: who may connect, how much may be sent and when a connection dies.
 
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
@@ -334,8 +335,9 @@ impl SecureWebSocketManager {
         let stale_after = self.connection_timeout() * 2.0;
         let before = self.connections.len();
 
-        self.connections
-            .retain(|_, c| !(now - c.last_activity > stale_after));
+        self.connections.retain(|_, c| {
+            (now - c.last_activity).partial_cmp(&stale_after) != Some(Ordering::Greater)
+        });
         let removed = before - self.connections.len();
 
         if removed > 0 {

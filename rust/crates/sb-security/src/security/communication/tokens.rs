@@ -25,7 +25,7 @@ pub fn generate_secure_token(length: Option<f64>) -> Result<String, Error> {
 /// How `ERR_OUT_OF_RANGE` writes the number it refuses: an integer past 2^32 in groups.
 fn received(value: f64) -> String {
     let text = number_to_string(value);
-    if value.fract() != 0.0 || value.abs() <= 4_294_967_296.0 || text.contains('e') {
+    if value.fract() != 0.0 || value.abs() <= 4_294_967_296.0 {
         return text;
     }
     let (sign, digits) = match text.strip_prefix('-') {
