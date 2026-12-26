@@ -1,11 +1,12 @@
-//! The process's `discord.js`: the client the channel asks for, over `twilight-gateway` and
-//! `reqwest`. What the channel cannot tell apart from `discord.js` is not built.
+//! The process's `discord.js`: the client the channel asks for, over `tokio-tungstenite` and
+//! `reqwest`, with `twilight-http-ratelimiting` for the limits of each route. What the channel cannot tell apart from `discord.js` is not built.
 
 mod cache;
 mod gateway;
 mod objects;
 mod raw;
 mod rest;
+mod socket;
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -15,7 +16,10 @@ use reqwest::Method;
 use sb_contracts::AppError;
 use sb_js::json::Value;
 use sb_rt::{Task, TimerHandle, date_now, detach};
-use twilight_gateway::queue::InMemoryQueue;
+
+pub use self::gateway::HELLO_WAIT_MS;
+#[cfg(any(test, feature = "test-hooks"))]
+pub use self::gateway::set_hello_wait;
 
 use self::cache::Cache;
 use self::gateway::{Run, Session};
@@ -60,8 +64,9 @@ struct Shared {
     /// The connection of the last login. `destroy` takes it away.
     run: RefCell<Option<Rc<Run>>>,
     /// One identify in five seconds, whichever connection it is on.
-    queue: RefCell<Option<InMemoryQueue>>,
     next_identify: Cell<f64>,
+    /// Set once the identify throttler is there, which is made for the first identify.
+    throttled: Cell<bool>,
     /// Guilds `READY` named that have not come, while the shard waits for them.
     awaited_guilds: RefCell<Option<Vec<String>>>,
     guild_timer: RefCell<Option<TimerHandle>>,
@@ -100,6 +105,48 @@ impl Shared {
     }
 }
 
+/// `fetchGatewayInformation`.
+async fn address(shared: &Shared) -> Result<Address, AppError> {
+    let kept = shared.address.borrow().clone();
+    if let Some(kept) = kept.filter(|a| a.expires_at > date_now()) {
+        return Ok(kept);
+    }
+    let rest = shared.rest()?;
+    let found = rest.request(Method::GET, "gateway/bot".to_owned(), None, Auth::Token);
+    let found = found.await.map_err(|error| {
+        if matches!(
+            error.class,
+            Some(sb_contracts::ErrorClass::HttpStatus { status, .. }) if status == 401.0
+        ) {
+            AppError::new(INVALID_TOKEN)
+        } else {
+            error
+        }
+    })?;
+    let Some(url) = text(&found, "url") else {
+        return Err(AppError::new("Invalid URL"));
+    };
+    let limit = |key| {
+        found
+            .get("session_start_limit")
+            .and_then(|l| number(l, key))
+    };
+    let reset_after = limit("reset_after").unwrap_or_default();
+    let kept_for = if reset_after == 0.0 {
+        GATEWAY_KEPT_MS
+    } else {
+        reset_after
+    };
+    let address = Address {
+        url,
+        remaining: limit("remaining").unwrap_or(1.0),
+        reset_after,
+        expires_at: date_now() + kept_for,
+    };
+    shared.address.replace(Some(address.clone()));
+    Ok(address)
+}
+
 /// `token.replace(/^(Bot|Bearer)\s*/i, '')`.
 fn bare(token: &str) -> &str {
     let lower = sb_js::to_lower_case(token);
@@ -127,8 +174,8 @@ impl TwilightClient {
             session: RefCell::default(),
             sequence_at_hello: Cell::new(0.0),
             run: RefCell::default(),
-            queue: RefCell::default(),
             next_identify: Cell::new(0.0),
+            throttled: Cell::new(false),
             awaited_guilds: RefCell::default(),
             guild_timer: RefCell::default(),
             held: RefCell::default(),
@@ -157,7 +204,7 @@ impl TwilightClient {
     /// `ws.connect()`.
     async fn open(&self, token: &str) -> Result<(), AppError> {
         let shared = &self.0;
-        let address = self.address().await?;
+        let address = address(shared).await?;
         let last = shared.run.take();
         if let Some(last) = last {
             gateway::stop(shared, &last).await;
@@ -175,49 +222,6 @@ impl TwilightClient {
         shared.run.replace(Some(run.clone()));
         detach("discord gateway", gateway::run(shared.clone(), run));
         logged_in.await
-    }
-
-    /// `fetchGatewayInformation`.
-    async fn address(&self) -> Result<Address, AppError> {
-        let shared = &self.0;
-        let kept = shared.address.borrow().clone();
-        if let Some(kept) = kept.filter(|a| a.expires_at > date_now()) {
-            return Ok(kept);
-        }
-        let rest = shared.rest()?;
-        let found = rest.request(Method::GET, "gateway/bot".to_owned(), None, Auth::Token);
-        let found = found.await.map_err(|error| {
-            if matches!(
-                error.class,
-                Some(sb_contracts::ErrorClass::HttpStatus { status, .. }) if status == 401.0
-            ) {
-                AppError::new(INVALID_TOKEN)
-            } else {
-                error
-            }
-        })?;
-        let Some(url) = text(&found, "url") else {
-            return Err(AppError::new("Invalid URL"));
-        };
-        let limit = |key| {
-            found
-                .get("session_start_limit")
-                .and_then(|l| number(l, key))
-        };
-        let reset_after = limit("reset_after").unwrap_or_default();
-        let kept_for = if reset_after == 0.0 {
-            GATEWAY_KEPT_MS
-        } else {
-            reset_after
-        };
-        let address = Address {
-            url,
-            remaining: limit("remaining").unwrap_or(1.0),
-            reset_after,
-            expires_at: date_now() + kept_for,
-        };
-        shared.address.replace(Some(address.clone()));
-        Ok(address)
     }
 
     async fn disconnect(&self) {

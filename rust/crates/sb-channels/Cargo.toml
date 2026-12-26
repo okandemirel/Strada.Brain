@@ -36,9 +36,6 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
-# twilight's gateway and rate limiter, with the workspace's TLS provider.
-tokio-websockets = { version = "0.13", default-features = false, features = ["aws_lc_rs", "rustls-tls12"] }
-twilight-gateway = { version = "0.18", default-features = false, features = ["rustls-webpki-roots"] }
 twilight-http-ratelimiting = "0.18"
 webpki-roots = "1"
 

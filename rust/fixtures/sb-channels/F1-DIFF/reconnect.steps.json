@@ -1,0 +1,4 @@
+{
+  "logs": true,
+  "steps": [["connect"], ["frame", { "op": 7, "d": null }], ["wait", 6000], ["health"], ["disconnect"]]
+}

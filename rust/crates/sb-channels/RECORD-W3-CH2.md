@@ -12,7 +12,7 @@
 | `commands.ts` (384) | `commands.rs` |
 | `formatters.ts` (254) | `formatters.rs` |
 | `rate-limiter.ts` (327) | `rate_limiter.rs` |
-| `discord.js` 14.27.0, `@discordjs/rest`, `@discordjs/ws` (what `bot.ts` can tell of them) | `twilight/{mod,gateway,cache,objects,rest,raw}.rs` over `twilight-gateway` and `twilight-http` 0.18 |
+| `discord.js` 14.27.0, `@discordjs/rest`, `@discordjs/ws` (what `bot.ts` can tell of them) | `twilight/{mod,gateway,socket,cache,objects,rest,raw}.rs` over `tokio-tungstenite` and `reqwest` |
 
 `DiscordChannel::new(token, auth, options, deps)` is called on the spine. `DiscordDeps::process(None)` is the
 product's set; `process(Some(host))` sends REST (and so learns the gateway's address) to a stand-in.
@@ -26,8 +26,8 @@ Only `bot.ts` and `core/bootstrap-channels.ts` import the Discord modules.
   `execute()` stubs: no caller outside the directory; `bot.ts` registers itself and switches on `commandName`.
   `reloadCommand` is kept (owner list).
 - A9: `PerChannelRateLimiter`, `tryAcquire`, `reportSuccess`, `getStatus`: no caller. The claim that the library
-  keeps per-route limits holds for twilight: `twilight-http` has the rate limiter on by default and sends a
-  request again after a 429 (`response/future.rs`); the frames test has one such 429.
+  keeps per-route limits holds here: `rest.rs` asks `twilight-http-ratelimiting` for each route's turn and sends
+  a request again after a 429; the frames test has one such 429.
 - A10: `sendRichEmbed` (with the `embed` queue item), `getClient`, the `retryTimers` and `processMessageQueue`
   accessors: no caller. `retry_timer_count` and `process_message_queue` exist under `test-hooks` for the ported tests.
 - Also not there: the `typing` queue item type (nothing enqueues it); `extractRoleIds`' shape tests, which become
@@ -109,19 +109,15 @@ Numbers are lines of `bot.ts` and `rate-limiter.ts`. "=" means the Rust function
 
 ## Where the client over twilight is not `discord.js`
 
-The channel's own code is the same whichever client it has; these are the library's edges.
+The channel's own code is the same whichever client it has; these are the library's edges. Since F1-DIFF
+the REST calls go over `reqwest` (limits by `twilight-http-ratelimiting`) and the gateway over
+`tokio-tungstenite` with `@discordjs/ws`'s rules; `twilight-gateway` and `twilight-http` are not used.
+`fixtures/sb-channels/F1-DIFF/discord-*` holds what was recorded for that.
 
-- An error whose body is not JSON loses its status in `twilight-http`, a 4xx too: it is retried like a server error
-  and ends as `Internal Server Error` whatever the status was.
-- A request that fails below HTTP has twilight's error text, not undici's, and is not retried (`discord.js` retries
-  a reset connection). A socket error of the gateway has twilight's text too.
-- The `User-Agent` is twilight's; `@original` is not written as `%40original`.
-- Where `discord.js` closes a connection to resume it, its code is 4200 and here 4000. The fake logs both as 4000.
-- After op 9 with `true`, `discord.js` resumes on the connection it has; here a new one is opened, and the channel is
-  told of neither.
-- A hello that does not come is not timed out (`discord.js`: 60 s).
+- A request that fails below HTTP other than by a reset or a closed connection, and a socket error of the
+  gateway, are not worded as `undici` and `ws` word them.
+- The `User-Agent` names no Node version; `@original` is not written as `%40original`.
 - An interaction without a `channel` has an empty chat id, not `null`.
-- Interaction callbacks go out one after another; `discord.js` sends them side by side.
 - The client events `warn` and `invalidated` are never emitted: `discord.js` raises them from its own internals.
 - Only the cache the channel can observe is kept (channels and their threads, roles, members, users, messages).
 
