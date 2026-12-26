@@ -91,9 +91,9 @@ fn message(value: &Value) -> ConversationMessage {
             list(value, "tool_calls")
                 .iter()
                 .map(|call| ToolCall {
-                    id: text(call, "id").unwrap(),
+                    id: text(call, "id").unwrap().into(),
                     name: text(call, "name").unwrap(),
-                    input: record(call, "input"),
+                    input: record(call, "input").into(),
                     provider_metadata: call
                         .get("providerMetadata")
                         .and_then(Value::as_object)
@@ -134,7 +134,7 @@ fn block(value: &Value) -> MessageContent {
             }
         }
         _ => MessageContent::ToolResult {
-            tool_use_id: text(value, "tool_use_id").unwrap(),
+            tool_use_id: text(value, "tool_use_id").unwrap().into(),
             content: js(value, "content"),
             is_error: value.get("is_error").map(|v| *v == Value::Bool(true)),
         },
@@ -177,9 +177,9 @@ fn response(r: ProviderResponse) -> Value {
         .into_iter()
         .map(|c| {
             obj(vec![
-                ("id", c.id.as_str().into()),
+                ("id", c.id.clone()),
                 ("name", c.name.as_str().into()),
-                ("input", Value::Object(c.input)),
+                ("input", c.input),
                 (
                     "providerMetadata",
                     c.provider_metadata.map_or(Value::Undefined, Value::Object),
@@ -531,37 +531,6 @@ async fn call(
     }
 }
 
-/// `ToolCall.input` is an object in the port's contract: arguments that are some other JSON
-/// value arrive as `_rawArguments`.
-fn contract_inputs(value: Value) -> Value {
-    let mut value = value;
-    // The two outcomes of a provider that is asked twice.
-    if let Value::Array(outcomes) = &mut value {
-        for outcome in outcomes {
-            if let Value::Object(o) = outcome
-                && let Some(ok) = o.remove("ok")
-            {
-                o.insert("ok", contract_inputs(ok));
-            }
-        }
-        return value;
-    }
-    if let Value::Object(o) = &mut value
-        && let Some(Value::Array(calls)) = o.get_mut("toolCalls")
-    {
-        for call in calls {
-            if let Value::Object(call) = call
-                && let Some(input) = call.get("input")
-                && !matches!(input, Value::Object(_))
-            {
-                let raw = json::stringify(input).unwrap();
-                call.insert("input", obj(vec![("_rawArguments", raw.as_str().into())]));
-            }
-        }
-    }
-    value
-}
-
 /// An error's text holds whole characters in the port: half of one is U+FFFD.
 fn whole_characters(value: &Value) -> Value {
     match value {
@@ -874,7 +843,6 @@ async fn replay(
     ] {
         let mut want = case.get(key).cloned();
         match key {
-            "ok" => want = want.map(contract_inputs),
             "err" | "logs" => want = want.as_ref().map(whole_characters),
             "capabilities" => {
                 if let Some(Value::Object(shown)) = &mut want

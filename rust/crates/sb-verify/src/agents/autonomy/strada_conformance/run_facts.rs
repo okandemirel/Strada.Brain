@@ -94,7 +94,7 @@ impl StradaConformanceGuard {
             return Ok(());
         }
         let result = ToolResult {
-            tool_call_id: "strada-conformance".to_owned(),
+            tool_call_id: "strada-conformance".into(),
             content: output.clone(),
             is_error: Some(is_error),
             metadata: metadata.cloned(),

@@ -296,6 +296,13 @@ impl SelfVerification {
         self.clean_verdicts
     }
 
+    /// The unrun-test debt and the last test run's redness, which the original's tests read off
+    /// the private members.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_run_debts(&self) -> (bool, bool) {
+        (self.has_unrun_tests(), self.failing_test_run)
+    }
+
     /// Whether verification is needed before exit.
     pub fn needs_verification(&self) -> bool {
         (self.has_compilable_changes

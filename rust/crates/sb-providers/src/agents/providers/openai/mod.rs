@@ -285,7 +285,7 @@ impl IAIProvider for OpenAiProvider {
             let call = self.call(system_prompt, messages, tools, None, options);
             return self.via_responses(call).await;
         }
-        let wire = inner.build_messages(system_prompt, &messages);
+        let wire = inner.build_messages(system_prompt, &messages)?;
         let wire_tools = convert_tool_definitions(&tools);
         let mut meta = Meta::new();
         meta.insert("model", inner.model.as_str());
@@ -368,15 +368,15 @@ impl Inner {
         &self,
         system_prompt: &JsString,
         messages: &[ConversationMessage],
-    ) -> Vec<Value> {
+    ) -> Result<Vec<Value>, AppError> {
         let prompt = self
             .dialect
             .system_prompt(system_prompt, self.disable_thinking.get());
         let mut wire = history::build_messages(&prompt, messages, |msg: &AssistantMessage| {
             self.dialect.assistant_tool_call_message(msg, &self.model)
         });
-        self.dialect.adapt_messages(&mut wire);
-        wire
+        self.dialect.adapt_messages(&mut wire)?;
+        Ok(wire)
     }
 }
 
@@ -388,17 +388,16 @@ pub(crate) fn set_header(headers: &mut Vec<(String, String)>, name: &str, value:
     }
 }
 
-/// `JSON.parse(arguments)`, else `{ _rawArguments: arguments }`.
-pub(crate) fn parse_tool_arguments(raw: Option<&Value>) -> JsonObject {
-    if let Some(Value::String(text)) = raw
-        && let Ok(parsed) = sb_js::json::parse_js(text)
-        && let Some(object) = parsed.as_object()
+/// `JSON.parse(arguments)`, which reads `String(arguments)`, else `{ _rawArguments: arguments }`.
+pub(crate) fn parse_tool_arguments(raw: Option<&Value>) -> Value {
+    if let Some(raw) = raw.filter(|raw| !matches!(raw, Value::Undefined))
+        && let Ok(parsed) = sb_js::json::parse_js(&jsv::text_of(raw))
     {
-        return object.clone();
+        return parsed;
     }
     let mut kept = Object::new();
     kept.insert("_rawArguments", raw.cloned().unwrap_or(Value::Undefined));
-    kept
+    Value::Object(kept)
 }
 
 /// One entry of a reply's `tool_calls`.
@@ -406,9 +405,7 @@ pub(crate) fn tool_call_of(tc: &Value, metadata: Option<JsonObject>) -> Result<T
     let function = prop(Some(tc), "function")?;
     let arguments = prop(function, "arguments")?;
     Ok(ToolCall {
-        id: opt(Some(tc), "id")
-            .map(|id| jsv::text_of(id).to_string_lossy())
-            .unwrap_or_default(),
+        id: opt(Some(tc), "id").cloned().unwrap_or(Value::Undefined),
         name: opt(function, "name")
             .map(|name| jsv::text_of(name).to_string_lossy())
             .unwrap_or_default(),
@@ -424,7 +421,7 @@ pub(crate) fn streamed_tool_call(call: StreamedToolCall, metadata: Option<JsonOb
             .unwrap_or_default()
     };
     ToolCall {
-        id: text(call.id.as_ref()),
+        id: call.id.unwrap_or_else(|| "".into()),
         name: text(call.name.as_ref()),
         input: parse_tool_arguments(Some(&Value::String(call.arguments))),
         provider_metadata: metadata,

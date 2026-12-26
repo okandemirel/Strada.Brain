@@ -9,7 +9,7 @@ sends the configured dashboard token as a bearer, and none when unset	daemon_das
 posts JSON to the URL the credential names, with the token in its header only, and the dashboard bearer when set	daemon_dashboard_client_test::posts_json_to_the_url_the_credential_names_with_the_token_in_its_header_only
 keeps a refusal's JSON body, so a 409 or 404 can say more than its error line	daemon_dashboard_client_test::keeps_a_refusals_json_body_so_a_409_or_404_can_say_more_than_its_error_line
 reads a job from the same runtime through the read gates: the bearer, never the operator token	daemon_dashboard_client_test::reads_a_job_from_the_same_runtime_through_the_read_gates
-never sends its tokens through the environment's proxy, whatever host the credential names	left: the direct agent is the default transport, which this crate takes as an argument (no allowed crate has a direct client); belongs to the unit that wires it
+never sends its tokens through the environment's proxy, whatever host the credential names	left: asserts the default transport (a fetch with a direct agent of its own); the port has none, `FetchLike` is passed in and no crate wires it yet
 names the file and what its absence can mean	daemon_dashboard_client_test::names_the_file_and_what_its_absence_can_mean
 refuses a credential it cannot read or use	daemon_dashboard_client_test::refuses_a_credential_it_cannot_read_or_use
 

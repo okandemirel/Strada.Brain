@@ -173,16 +173,16 @@ pub fn execution_result_value(r: &ToolExecutionResult) -> Value {
 
 pub fn tool_call(v: &Value) -> ToolCall {
     ToolCall {
-        id: string(v, "id"),
+        id: string(v, "id").into(),
         name: string(v, "name"),
-        input: object_of(v, "input"),
+        input: object_of(v, "input").into(),
         provider_metadata: None,
     }
 }
 
 pub fn tool_result(v: &Value) -> ToolResult {
     ToolResult {
-        tool_call_id: string(v, "toolCallId"),
+        tool_call_id: string(v, "toolCallId").into(),
         content: js(v, "content").unwrap_or_default(),
         is_error: flag(v, "isError"),
         metadata: match v.get("metadata") {
@@ -194,7 +194,7 @@ pub fn tool_result(v: &Value) -> ToolResult {
 
 pub fn tool_result_value(r: &ToolResult) -> Value {
     of(vec![
-        ("toolCallId", Some(s(r.tool_call_id.as_str()))),
+        ("toolCallId", Some(r.tool_call_id.clone())),
         ("content", Some(Value::String(r.content.clone()))),
         ("isError", r.is_error.map(Value::Bool)),
         ("metadata", r.metadata.clone().map(Value::Object)),

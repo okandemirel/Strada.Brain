@@ -91,7 +91,7 @@ fn passes_a_short_memory_through_untouched_and_cuts_a_long_one_with_a_note_that_
     assert!(out.encode_utf16().count() < long.len());
 }
 
-// Only the clamp half: `memoryDedupKey` belongs to the context builder, which is not ported.
+// The clamp half; `memoryDedupKey` with it is in sb-prompt (tests/ported/small.rs).
 #[test]
 fn keys_on_the_clamped_text_when_the_entry_was_cut_on_the_entry_when_it_was_shown_whole() {
     let long = JsString::from("decision: ".repeat(300));

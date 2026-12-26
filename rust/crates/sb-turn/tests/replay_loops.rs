@@ -129,9 +129,9 @@ fn calls(v: &Value, key: &str) -> Vec<ToolCall> {
         .unwrap_or_default()
         .iter()
         .map(|c| ToolCall {
-            id: lossy(c, "id").unwrap(),
+            id: lossy(c, "id").unwrap().into(),
             name: lossy(c, "name").unwrap(),
-            input: c.get("input").and_then(Value::as_object).cloned().unwrap(),
+            input: c.get("input").cloned().unwrap(),
             provider_metadata: c
                 .get("providerMetadata")
                 .and_then(Value::as_object)
@@ -145,7 +145,7 @@ fn results(v: &Value, key: &str) -> Vec<ToolResult> {
         .unwrap_or_default()
         .iter()
         .map(|r| ToolResult {
-            tool_call_id: lossy(r, "toolCallId").unwrap(),
+            tool_call_id: lossy(r, "toolCallId").unwrap().into(),
             content: text(r, "content").unwrap(),
             is_error: r.get("isError").and_then(Value::as_bool),
             metadata: None,
@@ -221,9 +221,9 @@ async fn execute(stage: &Rc<Stage>, session: &SessionRef) -> Result<Value, AppEr
             Box::pin(async move {
                 let made = calls.iter().map(|c| {
                     obj([
-                        ("id", c.id.as_str().into()),
+                        ("id", c.id.clone()),
                         ("name", c.name.as_str().into()),
-                        ("input", Value::Object(c.input.clone())),
+                        ("input", c.input.clone()),
                         (
                             "providerMetadata",
                             c.provider_metadata
@@ -267,7 +267,7 @@ async fn execute(stage: &Rc<Stage>, session: &SessionRef) -> Result<Value, AppEr
     .await?;
     Ok(list(out.into_iter().map(|r| {
         list([
-            r.tool_call_id.as_str().into(),
+            r.tool_call_id.clone(),
             Value::String(r.content),
             r.is_error.map_or(Value::Undefined, Value::Bool),
         ])
@@ -489,12 +489,7 @@ impl Consulting for Manager {
                 .tool_calls
                 .iter()
                 .flatten()
-                .map(|c| {
-                    obj([
-                        ("name", c.name.as_str().into()),
-                        ("input", Value::Object(c.input.clone())),
-                    ])
-                })
+                .map(|c| obj([("name", c.name.as_str().into()), ("input", c.input.clone())]))
                 .collect::<Vec<_>>();
             self.0.push(&format!(
                 "verify {}",

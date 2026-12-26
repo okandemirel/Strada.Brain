@@ -23,6 +23,7 @@ pub(super) fn decode_playthrough(value: &Value) -> PlaythroughEvidence {
         allowance_note: string(value, "allowanceNote"),
         ok: flag(value, "ok"),
         reasons: js_strings(value, "reasons"),
+        scenarios: value.get("scenarios").cloned(),
         scene: js(value, "scene"),
         session: number(value, "session"),
         outcome: js(value, "outcome"),
@@ -101,6 +102,7 @@ pub(super) fn encode_playthrough(e: &PlaythroughEvidence) -> Value {
         .opt("bytesSha256", e.bytes_sha256.as_deref())
         .opt("ok", e.ok)
         .opt("reasons", e.reasons.clone())
+        .opt("scenarios", e.scenarios.clone())
         .opt("outcome", e.outcome.clone())
         .opt("autoStarted", e.auto_started)
         .opt("actions", e.actions)

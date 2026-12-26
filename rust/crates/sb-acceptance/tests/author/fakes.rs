@@ -50,6 +50,7 @@ pub fn row(
         last: None,
         gdd_sha256: "e".repeat(64),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

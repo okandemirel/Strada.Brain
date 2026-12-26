@@ -276,9 +276,9 @@ pub(crate) async fn execute_loop_recovery_delegation(
     );
     input.insert("mode", "sync");
     let tool_call = ToolCall {
-        id: format!("loop-recovery-{}", deps.random_uuid()),
+        id: format!("loop-recovery-{}", deps.random_uuid()).into(),
         name: tool_name.to_owned(),
-        input,
+        input: input.into(),
         provider_metadata: None,
     };
     let options = ToolExecutionOptions {

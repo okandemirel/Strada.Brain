@@ -1,6 +1,7 @@
 //! The requirement ledger.
 
 use sb_js::JsString;
+use sb_js::json::Value;
 
 use crate::campaign::gdd_claims::ClaimKind;
 use crate::campaign::model::text_enum;
@@ -161,6 +162,17 @@ pub struct RowSpan {
     pub end: f64,
 }
 
+/// The value a row was read from, or the last one its key order was kept in. The original's row is that object, so its key order (and the
+/// keys nothing here reads) is part of what it writes again. It does not take part in equality.
+#[derive(Clone, Debug, Default)]
+pub struct StoredRow(pub Option<Box<Value>>);
+
+impl PartialEq for StoredRow {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RequirementRow {
     /// The requirement's identity (`req-<ordinal>-<fingerprint>`).
@@ -194,6 +206,7 @@ pub struct RequirementRow {
     pub last: Option<RowResult>,
     pub gdd_sha256: String,
     pub gdd_revision: f64,
+    pub stored: StoredRow,
 }
 
 /// A numbered series the GDD defines only in part.

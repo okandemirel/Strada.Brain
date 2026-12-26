@@ -31,7 +31,7 @@ fn still_leads_with_its_label_once_sanitized_alone_and_inside_a_batch() {
     let mut document = Object::new();
     document.insert("results", Value::Array(vec![Value::Object(entry)]));
     let batch = model_facing_result(
-        "b",
+        &"b".into(),
         "batch_execute",
         &ToolExecutionResult {
             content: JsString::from(stringify(&Value::Object(document)).unwrap().as_str()),

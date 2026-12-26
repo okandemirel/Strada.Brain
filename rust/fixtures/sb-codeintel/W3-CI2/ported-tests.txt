@@ -211,16 +211,16 @@ MCP section lists tool NAMES only — descriptions and params live in the tool s
 MCP section includes resources	provider_test::mcp_section_includes_resources
 MCP section includes prompts	provider_test::mcp_section_includes_prompts
 combines all three package sections	provider_test::combines_all_three_package_sections
-STRADA_MODULES_SEEDS has 3 entries	learning/seeds, another unit: not part of this port
-all seeds have confidence 0.60	learning/seeds, another unit: not part of this port
-all seeds have correct structure	learning/seeds, another unit: not part of this port
-contains expected patterns	learning/seeds, another unit: not part of this port
-STRADA_MCP_SEEDS has 3 entries	learning/seeds, another unit: not part of this port
-all seeds have confidence 0.60	learning/seeds, another unit: not part of this port
-all seeds have correct structure	learning/seeds, another unit: not part of this port
-contains expected patterns	learning/seeds, another unit: not part of this port
-seedAllFrameworkConventions is a function	learning/seeds, another unit: not part of this port
-seedAllFrameworkConventions accepts storage and optional deps	learning/seeds, another unit: not part of this port
+STRADA_MODULES_SEEDS has 3 entries	sb-learning/tests/lrn2_framework_provider_test.rs::strada_modules_seeds::strada_modules_seeds_has_3_entries
+all seeds have confidence 0.60	sb-learning/tests/lrn2_framework_provider_test.rs::strada_modules_seeds::all_seeds_have_confidence_0_60
+all seeds have correct structure	sb-learning/tests/lrn2_framework_provider_test.rs::strada_modules_seeds::all_seeds_have_correct_structure
+contains expected patterns	sb-learning/tests/lrn2_framework_provider_test.rs::strada_modules_seeds::contains_expected_patterns
+STRADA_MCP_SEEDS has 3 entries	sb-learning/tests/lrn2_framework_provider_test.rs::strada_mcp_seeds::strada_mcp_seeds_has_3_entries
+all seeds have confidence 0.60	sb-learning/tests/lrn2_framework_provider_test.rs::strada_mcp_seeds::all_seeds_have_confidence_0_60
+all seeds have correct structure	sb-learning/tests/lrn2_framework_provider_test.rs::strada_mcp_seeds::all_seeds_have_correct_structure
+contains expected patterns	sb-learning/tests/lrn2_framework_provider_test.rs::strada_mcp_seeds::contains_expected_patterns
+seedAllFrameworkConventions is a function	sb-learning/tests/lrn2_framework_provider_test.rs::framework_seeds::seed_all_framework_conventions_is_a_function
+seedAllFrameworkConventions accepts storage and optional deps	sb-learning/tests/lrn2_framework_provider_test.rs::framework_seeds::seed_all_framework_conventions_accepts_storage_and_optional_deps
 
 # src/intelligence/strada-analyzer.test.ts
 finds modules from ModuleConfig base class	analyzer_test::finds_modules_from_module_config_base_class
