@@ -38,7 +38,8 @@ const pick = <T>(items: readonly T[]): T => items[int(items.length)]!;
 const chance = (p: number): boolean => rand() < p;
 const many = <T>(max: number, make: (i: number) => T, min = 0): T[] => Array.from({ length: min + int(max - min + 1) }, (_, i) => make(i));
 
-const START = 1_800_000_000_000;
+// Far ahead, so that the port's virtual clock, which only goes forward, can reach it.
+const START = 4_000_000_000_000;
 let now = START;
 Date.now = () => now;
 
@@ -58,6 +59,13 @@ for (const level of ["debug", "info", "warn", "error"] as const) {
 function capture(): () => any[] {
   const from = lines.length;
   return () => lines.slice(from);
+}
+
+/** A roster row with its members in one order: the order of an object held in memory is nobody's. */
+const ROW = ["seat", "model", "state", "failedCheck", "reason", "responseFormat", "attempts", "failures", "firstSeenAt", "probedAt", "nextAttemptAt", "goneAt"];
+function rowOf(row: any): any {
+  if (row === undefined) return null;
+  return plain(Object.fromEntries(ROW.filter((k) => row[k] !== undefined).map((k) => [k, row[k]])));
 }
 
 const TEXTS = ["", " ", "a", "gpt-5.2", "deepseek-chat", "openai/gpt-5.2", "claude-sonnet-5", "Kimi K2", "model-free", "x:free", "o3-mini", "gemini-2.5-pro", "a b  c", "\u{1F600} model", "embed-large", "gpt-image-2", "opencode/big-pickle", "A/B/C", ":x", "y:", "Ωmega"];
@@ -99,13 +107,13 @@ for (let i = 0; i < 60; i += 1) {
     const declared = pick([undefined, 200_000, 128_000, 0, -5, NaN]);
     const observed = pick([1000, 64_000, 150_000, 500, 0, -1, NaN, 9999.7, 1e9]);
     const step = pick(["record", "record", "answered", "window"]);
-    now = START + i * pick([1, 3_600_000, 86_400_000]);
+    now += pick([1, 3_600_000, 86_400_000]);
     const done = capture();
     out.case(`ceiling ${i}`, "ceiling", { step, provider, model, declared, observed, now }, () => {
       let result: any = null;
       if (step === "record") result = plain(recordContextCeiling(provider, observed, now, { model, declaredWindow: declared }));
       else if (step === "answered") noteContextAnswered(provider, observed, { model, declaredWindow: declared });
-      else result = plain(effectiveContextWindow(provider, declared, model));
+      else result = plain(effectiveContextWindow(provider, declared ?? Number.NaN, { model }));
       let stored = "";
       try { stored = readFileSync(file, "utf8"); } catch { /* not written yet */ }
       return { result, stored, read: plain(readContextCeilings(file)), logs: done() };
@@ -122,7 +130,7 @@ async function preferences(): Promise<void> {
   const chats = ["a", "b", "c", "__strada_global_default__", "d ", ""];
   const steps: any[] = [];
   for (let i = 0; i < 60; i += 1) {
-    now = START + int(5) * 1000;
+    now += int(3) * 1000;
     const chat = pick(chats);
     const op = pick(["set", "set", "get", "recent", "delete", "claim"]);
     const args = { op, chat, provider: pick(SEATS), model: pick([undefined, null, "gpt-5.2", "", "m \u{1F600}"]), mode: pick([undefined, "strada-preference-bias", "strada-hard-pin"]), now };
@@ -183,10 +191,10 @@ function roster(): void {
     else if (op === "bench") { args.ms = pick([1000, DAY_MS]); result = tried(() => store.bench(seat, model, args.ms, "why", now)); }
     else if (op === "strike") result = tried(() => store.strike(seat, model, "silent", now));
     else if (op === "clear") result = tried(() => store.clearStrikes(seat, model));
-    else result = tried(() => ({ row: plain(store.get(seat, model)) ?? null, until: store.benchedUntil(seat, model, now) ?? null, attempts: store.attemptsSince(now - DAY_MS) }));
+    else result = tried(() => ({ row: rowOf(store.get(seat, model)), until: store.benchedUntil(seat, model, now) ?? null, attempts: store.attemptsSince(now - DAY_MS) }));
     steps.push({ ...args, result });
   }
-  out.case("roster story", "roster", { steps: plain(steps) }, () => ({ list: plain(store.list()), logs: done() }));
+  out.case("roster story", "roster", { steps: plain(steps) }, () => ({ list: store.list().map(rowOf), logs: done() }));
   store.close();
   out.case("roster database", "roster-db", { db: readFileSync(path).toString("base64"), now }, () => {
     const again = new ModelRoster(path);
@@ -200,7 +208,7 @@ function roster(): void {
 const MODELS = ["gpt-5.2", "gpt-5.2-mini", "claude-sonnet-5", "deepseek-chat", "big-pickle-free", "opencode/big-pickle-free", "text-embedding-3", "kimi-k2", "o3", "gpt-image-2", "cheap-1", "dear-1"];
 const priceTable = (): Array<[string, { input: number; output: number } | null]> => MODELS.map((m) => [m, chance(0.2) ? null : { input: pick([0, 0.5, 2, 20]), output: pick([0, 1, 8, 80]) }]);
 const settingsOf = () => ({
-  mode: pick(["assisted", "auto"]),
+  mode: pick(["auto", "off"]),
   exclude: many(2, () => pick(["*mini", "openai:*", "claude-*", "opencode/*", "*.2", "anthropic:claude-sonnet-5"])),
   pins: chance(0.25) ? [{ seat: pick(["openai", "claude", "anthropic"]), model: pick(MODELS) }] : [],
   priceCeiling: pick([undefined, undefined, 0, 5, 50]),
@@ -375,7 +383,7 @@ async function scheduler(): Promise<void> {
         await probe.runOnce();
         views.push(plain(probe.view()));
       }
-      return { seen, views, rows: plain(roster.list()), logs: done() };
+      return { seen, views, rows: roster.list().map(rowOf), logs: done() };
     });
     roster.close();
   }
@@ -396,7 +404,7 @@ function routing(): void {
     const phaseScores = many(2, () => ({ provider: provider(), phase: phase(), role: role(), score: num(), sampleSize: num(), verifierCleanRate: num(), rollbackRate: num(), avgRetryCount: num(), avgTokenCost: num(), repeatedFailureCount: int(3), approvedCount: int(3), continuedCount: int(3), replannedCount: int(3), failedCount: int(3), latestTimestamp: 1 }));
     const artifacts: any[] = [];
     const candidates = many(6, () => ({ seat: "openai", model: "m", state: pick(["configured", "found", "passed", "rejected", "unmeasured", "gone"]), price: "unknown", ...(chance(0.3) ? { benchedUntil: 5 } : {}) }));
-    const roster = chance(0.5) ? { mode: pick(["assisted", "auto"]), priceCeiling: pick([0, 1.5, 1e21, 0.0000001]), ceilingFrom: pick(["MODEL_PRICE_CEILING", "configured models"]), probesPerDay: 1, probesLastDay: 0, pins: many(2, () => "openai:m"), seats: [], candidates } : undefined;
+    const roster = chance(0.5) ? { mode: pick(["auto", "off"]), priceCeiling: pick([0, 1.5, 1e21, 0.0000001]), ceilingFrom: pick(["MODEL_PRICE_CEILING", "configured models"]), probesPerDay: 1, probesLastDay: 0, pins: many(2, () => "openai:m"), seats: [], candidates } : undefined;
     const active = pick([undefined, { providerName: provider(), model: model(), selectionMode: pick(["strada-hard-pin", "strada-preference-bias"]) }, { selectionMode: "strada-hard-pin" }]);
     const available = chance(0.7) ? many(3, () => ({ name: provider(), defaultModel: model() })) : null;
     const input = { identityKey: "u1", active: active ?? null, available, decisions, executionTraces, phaseOutcomes, phaseScores, roster: roster ?? null };
@@ -452,7 +460,7 @@ async function manager(): Promise<void> {
     const ollama = chance(0.3);
     const dir = join(work, `manager-${i}`);
     const credentials = Object.fromEntries(keyed.map((n) => [n, { apiKey: KEY }]));
-    const official = names.filter(() => chance(0.3)).map((n) => [n, { provider: n, lastUpdated: START - pick([0, 3_600_000, 9e8]), sourceUrls: ["https://docs.invalid/x"], signals: [{ kind: "model", value: pick(["gpt-5.2", "official-1"]), title: "t", sourceUrl: "https://docs.invalid/x" }], featureTags: many(3, () => pick(["tool calling", "Reasoning", "multimodal", "streaming", "other_tag"])) }] as const);
+    const official = names.filter(() => chance(0.3)).map((n) => [n, { provider: n, lastUpdated: START - pick([0, 3_600_000, 9e8]), sourceUrls: ["https://docs.invalid/x"], signals: [{ kind: "model", value: pick(["gpt-5.2", "official-1"]), title: "t", url: "https://docs.invalid/x", sourceLabel: "Docs", tags: ["a"] }], featureTags: many(3, () => pick(["tool calling", "Reasoning", "multimodal", "streaming", "other_tag"])) }] as const);
     const health = names.filter(() => chance(0.2)).map((n) => [n, { refreshIntervalMs: pick([1000, 86_400_000]), stale: chance(0.5), ...(chance(0.5) ? { snapshotAgeMs: pick([0, 5_000_000]) } : {}) }] as const);
     const listed = names.filter(() => chance(0.4)).map((n) => [n, many(2, () => pick(["gpt-5.2", `${n}/own-model`, "picked", "official-1"]), 1)] as const);
     const failing = names.filter(() => chance(0.15));
