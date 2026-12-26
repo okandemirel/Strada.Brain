@@ -28,7 +28,10 @@ fn serve(answers: Value) -> u16 {
                 let Some(path) = line.split(' ').nth(1) else {
                     return;
                 };
-                let name = path[1..].replace("%20", " ").replace("%2C", ",");
+                let name = path
+                    .trim_start_matches('/')
+                    .replace("%20", " ")
+                    .replace("%2C", ",");
                 let Some(answer) = answers.get(&name) else {
                     return;
                 };
@@ -163,7 +166,12 @@ fn an_abort_before_the_end_of_a_body_was_read_fails_the_read() {
                     stop();
                 }
                 "after it arrived" => {
-                    sleep(if name.starts_with("half") { 100.0 } else { 10.0 }).await;
+                    sleep(if name.starts_with("half") {
+                        100.0
+                    } else {
+                        10.0
+                    })
+                    .await;
                     stop();
                 }
                 _ => {}

@@ -122,10 +122,10 @@ fn error_value(error: &Thrown, depth: u8) -> Value {
         o.insert("errno", errno);
     }
     if let Some(syscall) = &info.syscall {
-        o.insert("syscall", syscall.as_str());
+        o.insert("syscall", syscall.clone());
     }
     if let Some(hostname) = &info.hostname {
-        o.insert("hostname", hostname.as_str());
+        o.insert("hostname", hostname.clone());
     }
     if let Some(cause) = info.cause.as_ref().filter(|_| depth < 4) {
         o.insert("cause", error_value(cause, depth + 1));
