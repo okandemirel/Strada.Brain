@@ -190,8 +190,8 @@ fn changed(kept: &Value, was: Option<&Value>, now: &Value) -> Value {
     }
 }
 
-/// Keeps the row's key order as it now stands. Called where a key is first assigned, so that
-/// one assigned later goes behind it.
+/// Keeps the row's key order as it now stands. Called after a key is first assigned, so that one
+/// assigned later goes behind it, and before, where one [`new_row`] puts later may be unkept.
 pub(crate) fn keep_order(row: &mut RequirementRow) {
     row.stored = StoredRow(Some(Box::new(encode_row(row))));
 }

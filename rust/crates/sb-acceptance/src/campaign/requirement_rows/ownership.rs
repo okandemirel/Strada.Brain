@@ -208,6 +208,7 @@ pub fn assign_owners(
                     && exclusion_of(&row, &exclusions)?.is_none()
                     && let Some(owner) = owner_of(&row, &planned, final_id.as_deref())?
                 {
+                    keep_order(&mut row);
                     row.owner = Some(owner.milestone_id.clone());
                     row.ownership.push(owner.entry(options.at_ms));
                     keep_order(&mut row);
@@ -222,10 +223,12 @@ pub fn assign_owners(
                     let mut because = units(PLAN_EXCLUSION_PREFIX);
                     because.extend_from_slice(item.units());
                     row.status = RequirementStatus::Excluded;
+                    keep_order(&mut row);
                     row.excluded_because = Some(JsString::from_units(because));
                     keep_order(&mut row);
                 } else if let Some(owner) = owner_of(&row, &planned, final_id.as_deref())? {
                     file_under(&mut by_milestone, &owner.milestone_id, &row.rid);
+                    keep_order(&mut row);
                     row.owner = Some(owner.milestone_id.clone());
                     row.ownership.push(owner.entry(options.at_ms));
                     keep_order(&mut row);

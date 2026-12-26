@@ -11,7 +11,7 @@ use sb_acceptance::campaign::model::Campaign;
 use sb_acceptance::campaign::requirement_ledger::{
     GddRef, LedgerReadOptions, reown_ledger, reread_ledger,
 };
-use sb_acceptance::campaign::requirement_rows::OwnerCandidate;
+use sb_acceptance::campaign::requirement_rows::{AssignOptions, OwnerCandidate, assign_owners};
 use sb_acceptance::campaign::review_findings::{
     ApplyOptions, ReviewFindings, ReviewWeakCheck, apply_review_findings,
 };
@@ -198,14 +198,10 @@ fn a_read_row_keeps_the_originals_key_order() {
 
 fn step(name: &str, campaign: &mut Campaign, read: &RequirementLedger, n: f64) {
     let at_ms = 10.0 + n;
-    let milestones = [
-        ("m1", "Build the Ferry section"),
-        ("m2", "Build the Scores section"),
-    ]
-    .map(|(id, prompt)| OwnerCandidate {
+    let milestones = [("m1", "Ferry"), ("m2", "Scores")].map(|(id, section)| OwnerCandidate {
         id: id.into(),
-        covered_sections: None,
-        prompt: Some(prompt.into()),
+        covered_sections: Some(vec![section.into()]),
+        prompt: None,
     });
     let mut options = LedgerReadOptions {
         at_ms,
@@ -275,6 +271,22 @@ fn step(name: &str, campaign: &mut Campaign, read: &RequirementLedger, n: f64) {
             apply_review_findings(&ledger, &findings, options)
                 .unwrap()
                 .ledger
+        }
+        "own" | "own-excluding" => {
+            let excluded = if name == "own" {
+                Vec::new()
+            } else {
+                vec!["Ferry: later".into()]
+            };
+            let assign = AssignOptions {
+                excluded,
+                final_id: None,
+                at_ms,
+            };
+            ledger.rows = assign_owners(&ledger.rows, &milestones, &assign)
+                .unwrap()
+                .rows;
+            ledger
         }
         "reown" => reown_ledger(&ledger, &milestones, &options).unwrap(),
         "exclude" => {

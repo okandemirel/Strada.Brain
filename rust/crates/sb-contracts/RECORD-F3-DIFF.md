@@ -54,9 +54,9 @@ a key deleted and assigned again goes last (`reown`, the review's dropped `last`
 reread keeps the old row's objects and the original's `waiver`-before-`last` order. The ledger's `rows` are
 saved as written, not merged back into the stored order.
 Keys assigned to one row within one process follow the order of assignment (`keep_order`, called where the
-port assigns `owner`, `excludedBecause` and `waiver`). Code that assigns `last` itself needs no call: the next
-of those assignments, or the save, puts it behind what was there.
-Guard: `sb-acceptance/tests/f3_diff_ledger_order.rs` (40 and 55 cases,
+port assigns `owner`, `excludedBecause` and `waiver`). Code that assigns `last` itself needs no call: those
+places keep the order before `owner` and `excludedBecause` are set too, and `waiver` goes behind `last` anyway.
+Guard: `sb-acceptance/tests/f3_diff_ledger_order.rs` (40 and 70 cases,
 `fixtures/sb-acceptance/F3-DIFF/record-ledger.ts` and `record-ledger-steps.ts`).
 
 ## 3. Trajectory retriever against the real store: tests added, no difference found
@@ -123,17 +123,22 @@ Open although the named code exists (`left` rows and `partial` notes):
 
 Inputs of the check's own, run through Node and the port (throwaway unless a file is named):
 
-- Item 6: every sequence of up to three of ten changes (waive, carry waivers, measure, review, own again with
-  and without an exclusion, reread with the same, reworded, cosmetically changed and moved text) on five stored
-  ledgers: 5550 cases, hash and saved ledger equal after the repair
-  (`SB_SEED=1` with `record-ledger-steps.ts` records them; 55 are kept).
+- Item 6: every sequence of up to three of twelve changes (waive, carry waivers, measure, review, assign
+  owners and own again, each with and without an exclusion, reread with the same, reworded, cosmetically changed
+  and moved text) on five stored ledgers: 9420 cases, hash and saved ledger equal after the repair
+  (`SB_SEED=1` with `record-ledger-steps.ts` records them; 70 are kept). The milestones of `record-ledger.ts`
+  claim no row, so only the new cases drop an owner and assign one again.
 - Item 5: 48 cases of odd stored verdicts (stale, unknown status, `null` and empty rows, other key order) and
   odd new files: equal.
 - Item 1: 1646 cases over the 15 client kinds (list, object, boolean, fractional and non-ASCII ids; nested,
-  empty and number-keyed inputs; streams whose id is late, changes, or is `null`): equal.
-- Item 7: 48 of 294 rows with a new test name read against the original case; every named test looked up.
-- Items 2 and 4: no second `log10` under `src`; no crate this work touched has a dependency its sources do not
-  name.
+  empty and number-keyed inputs; streams whose id is late, changes, or is `null`): equal. The same histories
+  read back from their JSON: 56 differ, see below.
+- Item 7: 48 of 294 rows with a new test name read against the original case: each asserts what the case does,
+  except that the row of `agentdb_gate_test` has no counterpart of `isExactSearch()` (the port has only the
+  exact index). Every named test was looked up.
+- Items 2 and 4: no second `log10` under `src`. A text search of every crate's sources for its dependencies
+  leaves `libsqlite3-sys` in `sb-sqlite`, which pins the version, and `serde_json` in `sb-turn`'s
+  dev-dependencies, unused before this work and not removed because only item 1 may change that crate.
 
 Repaired:
 
@@ -142,5 +147,11 @@ Repaired:
 - A check retired by a review lost its own key order and the keys nothing reads.
 - One test name in `sb-unity/W7-UNI3/ported-tests.txt` was cut short.
 
-Left: a stored row whose `owner`, `waiver` or `last` is `null` reads as one without it (the original writes no
-such row). The other rows of item 7 were not read case by case.
+Left:
+
+- A call whose `id` is a list or an object, in a history parsed from stored JSON: the original pairs a call and
+  its result by identity, so the two parsed values do not match and the result is sent as text; the port
+  compares by value and pairs them. Within one process both pair them.
+- A stored row whose `owner`, `waiver` or `last` is `null` (11 of 42 cases differ after a change; unchanged rows
+  are written as stored). The port reads `null` as absent. No code of the original writes such a row.
+- The other rows of item 7 were not read case by case.

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { CampaignStorage } from "../../../../src/campaign/campaign-storage.js";
 import { rereadLedger, reownLedger } from "../../../../src/campaign/requirement-ledger.js";
-import { requirementLedgerFrom } from "../../../../src/campaign/requirement-rows.js";
+import { assignOwners, requirementLedgerFrom } from "../../../../src/campaign/requirement-rows.js";
 import { applyReviewFindings } from "../../../../src/campaign/review-findings.js";
 import { applyWaiver, carryWaivers } from "../../../../src/campaign/scope-report.js";
 import { pin, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
@@ -17,7 +17,7 @@ const record = recorder("sb-acceptance/F3-DIFF-ledger-steps");
 pin({ now: 1_800_000_000_000, seed: 1 });
 
 const GDD = "# Harbour\n\n## Ferry\n- The ferry must dock in 30 seconds.\n- The lantern must light at night.\n\n## Scores\n- The score must reach 100.\n\nA bell rings.\n";
-const milestones = [{ id: "m1", prompt: "Build the Ferry section" }, { id: "m2", prompt: "Build the Scores section" }];
+const milestones = [{ id: "m1", coveredSections: ["Ferry"] }, { id: "m2", coveredSections: ["Scores"] }];
 const extracted = requirementLedgerFrom({ gddText: GDD, gddSha256: "a".repeat(64), gddRevision: 1 }, { atMs: 1 })!;
 const own = (row: any) => ({ ...row, owner: "m1", ownership: [...row.ownership, { milestoneId: "m1", reason: "covered-section", atMs: 2 }] });
 const last = { revision: "r1", runId: "run", atMs: 3, outcome: "pass", detail: "docked", checkSha: "s" };
@@ -50,6 +50,11 @@ const step = (name: string, ledger: any, stored: any, n: number): any => {
       return { ...ledger, rows: ledger.rows.map((r: any) => ({ ...r, last: { revision: "r2", atMs, outcome: "pass", detail: "ok" }, status: "passing" })) };
     case "review":
       return applyReviewFindings(ledger, { found: true, weakChecks: ledger.rows.map((r: any) => ({ rid: r.rid, why: "thin" })), missing: [], unreadable: [] }, { gddText: GDD, atMs }).ledger;
+    // What the add-only pass ends with: owners for the rows that have none.
+    case "own":
+      return { ...ledger, rows: assignOwners(ledger.rows, milestones, { atMs }).rows };
+    case "own-excluding":
+      return { ...ledger, rows: assignOwners(ledger.rows, milestones, { atMs, excluded: ["Ferry: later"] }).rows };
     case "reown":
       return reownLedger(ledger, milestones, { atMs });
     case "exclude":
@@ -59,12 +64,12 @@ const step = (name: string, ledger: any, stored: any, n: number): any => {
   }
 };
 
-const NAMES = ["waive", "carry", "measure", "review", "reown", "exclude", ...Object.keys(GDDS)];
+const NAMES = ["waive", "carry", "measure", "review", "own", "own-excluding", "reown", "exclude", ...Object.keys(GDDS)];
 const SEQUENCES: string[][] = process.env["SB_SEED"] !== undefined
   ? NAMES.flatMap((a) => [[a], ...NAMES.flatMap((b) => [[a, b], ...NAMES.map((c) => [a, b, c])])])
   : [
       ["review"], ["waive", "measure"], ["waive", "reown"], ["carry", "reown", "measure"], ["measure", "reown"], ["measure", "exclude", "reown"],
-      ["review", "measure"], ["exclude", "waive", "reown"], ["cosmetic", "waive", "measure"], ["moved", "measure", "reown"], ["reworded", "review", "reread"],
+      ["review", "measure"], ["exclude", "waive", "reown"], ["cosmetic", "waive", "measure"], ["moved", "measure", "reown"], ["measure", "own"], ["review", "own-excluding", "measure"], ["carry", "own", "measure"], ["reworded", "review", "reread"],
     ];
 
 for (const [historyName, history] of Object.entries(HISTORIES)) {
