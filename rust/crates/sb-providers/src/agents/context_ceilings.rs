@@ -48,10 +48,13 @@ fn alias(provider: &str) -> &str {
 
 /// Ceilings are per provider and model; a call without a model uses the provider's key.
 pub fn ceiling_key(provider: &str, model: Option<&str>) -> String {
-    let canonical = canonicalize_provider_name(Some(provider))
-        .unwrap_or_else(|| to_lower_case(trim(provider)));
+    let canonical =
+        canonicalize_provider_name(Some(provider)).unwrap_or_else(|| to_lower_case(trim(provider)));
     let provider_key = alias(&canonical);
-    match model.map(|m| to_lower_case(trim(m))).filter(|m| !m.is_empty()) {
+    match model
+        .map(|m| to_lower_case(trim(m)))
+        .filter(|m| !m.is_empty())
+    {
         Some(model) => format!("{provider_key}/{model}"),
         None => provider_key.to_owned(),
     }

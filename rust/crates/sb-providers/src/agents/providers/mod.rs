@@ -46,5 +46,5 @@ pub mod selection;
 pub mod subscription_credential;
 pub mod together;
 pub mod tool_pairing;
-pub mod validate_configured_model;
 mod uuid;
+pub mod validate_configured_model;

@@ -267,7 +267,11 @@ impl ModelRosterStore {
     }
 
     pub fn list(&self) -> Vec<RosterRow> {
-        self.rows.borrow().iter().map(|(_, row)| row.clone()).collect()
+        self.rows
+            .borrow()
+            .iter()
+            .map(|(_, row)| row.clone())
+            .collect()
     }
 
     /// Whether a probe established that this (seat, model) takes `response_format`.
@@ -338,7 +342,13 @@ impl ModelRosterStore {
             meta.insert("count", models.len() as f64);
             meta.insert(
                 "models",
-                Value::Array(models.iter().take(20).map(|m| Value::from(m.as_str())).collect()),
+                Value::Array(
+                    models
+                        .iter()
+                        .take(20)
+                        .map(|m| Value::from(m.as_str()))
+                        .collect(),
+                ),
             );
             let _ = get_logger_safe().info(message, Some(meta));
         }
@@ -579,9 +589,7 @@ impl ModelRosterStore {
                 optional_number(row.gone_at),
             ],
         )?;
-        self.rows
-            .borrow_mut()
-            .set(key(&row.seat, &row.model), row);
+        self.rows.borrow_mut().set(key(&row.seat, &row.model), row);
         Ok(())
     }
 }

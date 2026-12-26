@@ -30,10 +30,7 @@ pub struct UnresponsiveModels {
 }
 
 impl UnresponsiveModels {
-    pub fn new(
-        preferences: Rc<ProviderPreferenceStore>,
-        global_key: impl Into<String>,
-    ) -> Self {
+    pub fn new(preferences: Rc<ProviderPreferenceStore>, global_key: impl Into<String>) -> Self {
         Self {
             strikes: RefCell::default(),
             preferences,
@@ -54,15 +51,18 @@ impl UnresponsiveModels {
             return Ok(());
         }
 
-        let matches = self.preferences.get(&self.global_key)?.is_some_and(|global| {
-            global.selection_mode == ProviderSelectionMode::StradaPreferenceBias
+        let matches = self
+            .preferences
+            .get(&self.global_key)?
+            .is_some_and(|global| {
+                global.selection_mode == ProviderSelectionMode::StradaPreferenceBias
                 && canonicalize_provider_name(Some(&global.provider_name))
                     .unwrap_or_else(|| global.provider_name.clone())
                     == canonical
                 // The model, bare against bare, or a default that names only the provider.
                 && (to_bare_model_id(global.model.as_deref()) == to_bare_model_id(Some(model))
                     || global.model.as_deref().is_none_or(str::is_empty))
-        });
+            });
         if matches {
             self.preferences.delete(&self.global_key)?;
             self.strikes.borrow_mut().remove(&key);

@@ -220,7 +220,11 @@ async fn is_tally_class(code: String) -> Result<bool, AppError> {
     .await
 }
 
-re::fixed!(NOT_THE_MODEL, r"quota|balance|billing|credit|rate.?limit", "iu");
+re::fixed!(
+    NOT_THE_MODEL,
+    r"quota|balance|billing|credit|rate.?limit",
+    "iu"
+);
 
 /// Whether a failed call says something about the model.
 fn is_about_the_model(error: &AppError) -> Result<bool, AppError> {
@@ -307,7 +311,12 @@ impl Probe {
 
     async fn checks(self: Rc<Self>) -> Result<(), Halt> {
         let ask = |messages, tools, schema| start(self.clone().ask(messages, tools, schema));
-        let ready = ask(vec![say("Reply with the single word: ready")], Vec::new(), None).await?;
+        let ready = ask(
+            vec![say("Reply with the single word: ready")],
+            Vec::new(),
+            None,
+        )
+        .await?;
         if answer_of(&ready)?.is_empty() {
             return Err(Halt::Failed("the reply was empty"));
         }
@@ -390,11 +399,7 @@ impl Probe {
         // The field sent and honoured must give bare JSON; without it a fence is normal.
         let field_sent = self.target.sends_schema && !refused;
         let answer = answer_of(&reply)?;
-        let valid = valid_summary(&if field_sent {
-            answer
-        } else {
-            fenced(&answer)?
-        });
+        let valid = valid_summary(&if field_sent { answer } else { fenced(&answer)? });
         self.response_format.set(if refused {
             Some(false)
         } else {
@@ -443,8 +448,8 @@ pub async fn probe_model(target: ProbeTarget) -> Result<ProbeOutcome, AppError> 
             response_format,
         }),
         Err(Halt::Thrown(error)) => {
-            let clean = sanitize_secrets(error.message.as_str())
-                .map_err(|e| AppError::new(e.message))?;
+            let clean =
+                sanitize_secrets(error.message.as_str()).map_err(|e| AppError::new(e.message))?;
             let units = clean.units();
             let kept = units.get(..units.len().min(200)).unwrap_or_default();
             let reason = JsString::from_units(kept.to_vec());

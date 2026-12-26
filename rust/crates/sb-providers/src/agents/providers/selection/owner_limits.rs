@@ -8,12 +8,12 @@ use sb_values::common::cost_model::{ModelRates, is_free_model_id};
 
 use super::model_facts::feed_model_id;
 use super::probe_seats::ProbeSeats;
-use sb_contracts::agents::providers::provider_core_interface::ServedModel;
 use crate::agents::multi::delegation::tier_resolution::{
     blended_price, is_never_auto_selected, parse_tier_spec,
 };
 use crate::agents::providers::provider_identity::provider_record_key;
 use crate::re;
+use sb_contracts::agents::providers::provider_core_interface::ServedModel;
 
 re::fixed!(
     NON_CHAT_TYPE,

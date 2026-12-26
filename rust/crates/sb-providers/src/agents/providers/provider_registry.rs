@@ -19,13 +19,13 @@ use crate::agents::providers::openai::{
 };
 use crate::agents::providers::provider_health::ProviderHealthRegistry;
 use crate::agents::providers::selection::model_pins::pin_for;
+use crate::agents::providers::selection::model_shape::CapabilityCell;
 use crate::agents::providers::selection::model_shape::overlay_model_shape;
 use crate::agents::providers::selection::seat_price::record_seat_endpoint;
 use crate::agents::providers::subscription_credential::{
     SubscriptionCredentialFields, has_anthropic_subscription_credential,
     has_open_ai_subscription_credential,
 };
-use crate::agents::providers::selection::model_shape::CapabilityCell;
 use crate::agents::providers::{
     deepseek, fireworks, gemini, groq, kimi, minimax, mistral, opencode, openrouter, qwen, together,
 };

@@ -334,8 +334,7 @@ impl ModelVerdicts {
         }
         for kind in kinds {
             let result = self.remembered.borrow().results.get(run).copied();
-            let passed =
-                success && judged_success(&kind, result.as_ref()).unwrap_or(true);
+            let passed = success && judged_success(&kind, result.as_ref()).unwrap_or(true);
             self.file(
                 &Filed {
                     kind,
