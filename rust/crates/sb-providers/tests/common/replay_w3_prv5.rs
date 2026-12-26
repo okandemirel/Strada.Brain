@@ -9,6 +9,7 @@
 )]
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Mutex;
@@ -34,7 +35,7 @@ use sb_providers::agents::providers::selection::model_facts::{ModelFactRow, Mode
 use sb_providers::agents::providers::selection::model_feeds::*;
 use sb_providers::agents::providers::selection::model_shape::stated_facts;
 use sb_replay::{Case, Outcome, TempDir, replay};
-use sb_rt::{Task, date_now, run, sleep, start, use_virtual_time, yield_now};
+use sb_rt::{Task, date_now, run, set_immediate, sleep, start, use_virtual_time};
 use sb_values::common::cost_model::{ModelRates, resolve_cost_rates};
 
 /// The recorder's `START`.
@@ -74,7 +75,7 @@ impl World {
             ));
         }
         if x.is_finite() {
-            Value::Number(if x == 0.0 { 0.0 } else { x })
+            Value::Number(x)
         } else {
             s(sb_js::number::number_to_string(x))
         }
@@ -259,11 +260,11 @@ fn logs_value(w: &World, mark: &str) -> Value {
 
 // ── Faked `fetch` ──────────────────────────────────────────────────────────
 
-struct Chunks(RefCell<Option<Vec<u8>>>);
+struct Chunks(RefCell<VecDeque<Vec<u8>>>);
 
 impl BodyStream for Chunks {
     fn read(&self) -> Task<Result<Option<Vec<u8>>, Thrown>> {
-        let next = self.0.borrow_mut().take();
+        let next = self.0.borrow_mut().pop_front();
         start(async move { Ok(next) })
     }
 
@@ -277,6 +278,8 @@ struct Wire {
     routes: RefCell<Value>,
     mark: RefCell<String>,
     fetched: RefCell<Vec<Value>>,
+    /// When delayed replies are due.
+    taken: RefCell<Vec<f64>>,
 }
 
 impl Wire {
@@ -294,6 +297,27 @@ impl Wire {
     fn take(&self) -> Value {
         Value::Array(std::mem::take(&mut self.fetched.borrow_mut()))
     }
+}
+
+/// The body of a reply: one text, or `hex` chunks and then `pad` spaces.
+fn reply_body(reply: &Value) -> Option<Rc<dyn BodyStream>> {
+    let chunks: VecDeque<Vec<u8>> = match opt_text(reply, "body") {
+        Some(body) if body.is_empty() => VecDeque::new(),
+        Some(body) => [body.into_bytes()].into(),
+        None if reply.get("hex").is_some() => list(reply, "hex")
+            .iter()
+            .map(|chunk| from_hex(&string_of(chunk)))
+            .chain(number(reply, "pad").map(|n| vec![b' '; n as usize]))
+            .collect(),
+        None => return None,
+    };
+    Some(Rc::new(Chunks(RefCell::new(chunks))))
+}
+
+fn from_hex(text: &str) -> Vec<u8> {
+    let digits: Vec<u32> = text.chars().filter_map(|c| c.to_digit(16)).collect();
+    let (pairs, _) = digits.as_chunks::<2>();
+    pairs.iter().map(|[a, b]| (a * 16 + b) as u8).collect()
 }
 
 struct Faked(Rc<Wire>);
@@ -317,11 +341,7 @@ impl Fetch for Faked {
                 if let Some(length) = opt_text(reply, "length") {
                     headers.push("content-length", length);
                 }
-                let body = opt_text(reply, "body").map(|body| {
-                    let bytes = (!body.is_empty()).then(|| body.into_bytes());
-                    Rc::new(Chunks(RefCell::new(bytes))) as Rc<dyn BodyStream>
-                });
-                Ok(Response::new(status, headers, body))
+                Ok(Response::new(status, headers, reply_body(reply)))
             }
             other => {
                 let why = other.as_ref().and_then(|r| opt_text(r, "reject"));
@@ -331,7 +351,24 @@ impl Fetch for Faked {
                 ))
             }
         };
-        start(async move { answered })
+        let delay = reply.as_ref().and_then(|r| number(r, "delay"));
+        // No two answers in one millisecond, as in the recorder.
+        let wait = delay.filter(|ms| *ms > 0.0).map(|ms| {
+            let mut taken = self.0.taken.borrow_mut();
+            let now = date_now();
+            let mut wait = ms;
+            while taken.contains(&(now + wait)) {
+                wait += 1.0;
+            }
+            taken.push(now + wait);
+            wait
+        });
+        start(async move {
+            if let Some(ms) = wait {
+                sleep(ms).await;
+            }
+            answered
+        })
     }
 }
 
@@ -811,6 +848,9 @@ async fn catalog_case(w: World, input: Value) -> Outcome {
             )]));
             let step = next.borrow().clone();
             start(async move {
+                if let Some(ms) = number(&step, "delay").filter(|ms| *ms > 0.0) {
+                    sleep(ms).await;
+                }
                 match opt_text(&step, "fail") {
                     Some(why) => Err(AppError::new(why)),
                     None => Ok(loaded_of(&step)),
@@ -877,6 +917,18 @@ async fn catalog_case(w: World, input: Value) -> Outcome {
                 })
                 .await;
             result = refresh_value(&refreshed);
+        } else if let Some(begin) = step.get("begin") {
+            *next.borrow_mut() = step.clone();
+            let refreshing = start(catalog.clone().refresh(RefreshOptions {
+                only_due: flag(begin, "onlyDue") == Some(true),
+                seat: None,
+            }));
+            let events = events.clone();
+            drop(start(async move {
+                let done = refresh_value(&refreshing.await);
+                events.borrow_mut().push(obj(vec![("done", done)]));
+            }));
+            settle().await;
         } else if let Some(ms) = number(step, "advance") {
             advance(ms).await;
         } else if let Some(ms) = number(step, "start") {
@@ -1264,15 +1316,18 @@ fn view(service: &ModelIntelligenceService) -> Value {
 
 /// Lets what was started run.
 async fn settle() {
-    for _ in 0..50 {
-        yield_now().await;
+    for _ in 0..3 {
+        set_immediate().await;
     }
 }
 
 async fn advance(ms: f64) {
     settle().await;
     sleep(ms).await;
-    settle().await;
+    // What falls due in the same millisecond is fired too.
+    for _ in 0..3 {
+        settle().await;
+    }
 }
 
 fn seed(db_path: &str, rows: &[Value]) {
@@ -1315,8 +1370,8 @@ fn seed(db_path: &str, rows: &[Value]) {
 }
 
 async fn service_case(w: World, input: Value) -> Outcome {
-    let db_path = w.folder.join("db").join("models.db");
-    let db_path = db_path.to_string_lossy().into_owned();
+    let db_name = opt_text(&input, "dbName").unwrap_or_else(|| "db/models.db".to_owned());
+    let db_path = format!("{}/{db_name}", w.folder.display());
     let sources_path = w.folder.join("sources.json");
     if let Some(sources) = opt_text(&input, "sources") {
         std::fs::write(&sources_path, sources).unwrap();
@@ -1341,7 +1396,9 @@ async fn service_case(w: World, input: Value) -> Outcome {
     };
     let mut service = make();
     let mut results = Vec::new();
-    for step in list(&input, "steps") {
+    // What a `begin` started and has ended since: `[step, result]`.
+    let ended = Rc::new(RefCell::new(Vec::<Value>::new()));
+    for (at, step) in list(&input, "steps").iter().enumerate() {
         let mark = wire.step();
         if let Some(world) = step.get("world") {
             wire.routes(world);
@@ -1357,6 +1414,28 @@ async fn service_case(w: World, input: Value) -> Outcome {
             "refresh" => service.clone().refresh().await.map(|r| {
                 result = refresh_value(&r);
             }),
+            "begin" => {
+                let (service, options, path) = (service.clone(), options(step), db_path.clone());
+                let (ended, init) = (ended.clone(), text(step, "what") == "init");
+                let running = start(async move {
+                    if init {
+                        service.initialize(path, options).await.unwrap();
+                        Value::Null
+                    } else {
+                        refresh_value(&service.refresh().await.unwrap())
+                    }
+                });
+                drop(start(async move {
+                    let result = running.await;
+                    let entry = Value::Array(vec![n(at as f64), result]);
+                    ended.borrow_mut().push(entry);
+                }));
+                Ok(())
+            }
+            "sources" => {
+                std::fs::write(&sources_path, text(step, "text")).unwrap();
+                Ok(())
+            }
             "advance" => {
                 advance(number(step, "ms").unwrap()).await;
                 Ok(())
@@ -1382,6 +1461,9 @@ async fn service_case(w: World, input: Value) -> Outcome {
             return thrown(e);
         }
         settle().await;
+        if input.get("dbName").is_some() {
+            result = w.plain(&Value::Array(std::mem::take(&mut *ended.borrow_mut())));
+        }
         let logs = logs_value(&w, &mark);
         results.push(obj(vec![
             ("result", result),
@@ -1537,6 +1619,10 @@ async fn run_case(
                 "default" => None,
                 "legacy" => Some(DEFAULT_PROVIDER_SOURCE_REGISTRY_PATH.to_owned()),
                 "missing" => Some(work.join("none.json").to_string_lossy().into_owned()),
+                "given" => {
+                    std::fs::write(work.join("registry-0.json"), "{}").unwrap();
+                    Some(format!("{}{}", work.display(), text(&input, "path")))
+                }
                 _ => Some(work.to_string_lossy().into_owned()),
             };
             registry_case(&w, path.as_deref())
@@ -1580,13 +1666,27 @@ async fn run_case(
     }
 }
 
-pub fn run_fixture(name: &str) {
-    // The log is the process's: one fixture at a time.
+/// Runs `f` with a log. The log is the process's: one user at a time.
+pub fn with_log(f: impl FnOnce()) {
     static SERIAL: Mutex<()> = Mutex::new(());
     let _serial = SERIAL
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     logger();
+    f();
+}
+
+/// A response of 200 with this text.
+pub fn text_response(text: &str) -> Response {
+    let reply = obj(vec![("body", s(text))]);
+    Response::new(200.0, Headers::new(), reply_body(&reply))
+}
+
+pub fn run_fixture(name: &str) {
+    with_log(|| replay_fixture(name));
+}
+
+fn replay_fixture(name: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/sb-providers/W3-PRV5")
         .join(name);
