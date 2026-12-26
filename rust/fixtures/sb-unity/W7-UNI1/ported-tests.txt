@@ -5,7 +5,7 @@ A row without `::` names why there is none.
 reads the Core checkout's API, not its test suites or build tools	needs a real Strada.Core checkout (the original skips here too) and checks no code of this unit
 the static framework block and the code conventions	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
 the learning seeds	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
-what Brain says about when [Inject] runs	strada_core_api_fidelity::what_brain_says_about_when_inject_runs
+what Brain says about when [Inject] runs	strada_core_api_fidelity::what_brain_says_about_when_inject_runs	narrower: without a Strada.Core checkout it runs against a stand-in Core, where the original skips
 when the framework block says an EntityCommandBuffer plays back	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
 the way the deps context and the FILE TOO LONG gate divide work	needs a real Strada.Core checkout (the original skips here too); the text is sb-values' STRADA_WORK_DIVISION, not this unit's
 the STRADA_API reference	needs a real Strada.Core checkout (the original skips here too); STRADA_API belongs to sb-values, not this unit

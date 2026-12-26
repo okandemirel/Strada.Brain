@@ -91,19 +91,18 @@ reads a lock written before pins had an origin, and keeps each pin's origin as w
 keepExisting never replaces an entry, not even one recorded for another repo	weights_lock::keep_existing_never_replaces_an_entry
 only a full commit sha can be pinned	weights_lock::only_a_full_commit_sha_can_be_pinned
 # src/tests/unit/live-verify-weights.test.ts
-picks the catalog model that costs least to fetch	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-installs only what the runner's fetch imports, never the inference stack	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-reaches the runner's private fetch by names that still exist on the class	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit (it checks the script reaches TypeScript's private fetch by name)
-parses its flags, and refuses what it does not know	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-accepts a download pin only as a full commit, from a download, for this repo	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-accepts adoption only as the same commit, from disk, with no network or process attempt	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-passes only when all six checks passed	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-fails on a failed check and names the checks that never ran after it	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-never reports an unrun check as a pass, even with no failure	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-keeps a detail with a pipe from breaking the summary table	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-blocks and records every network and process route, including an ESM import of child_process	tests only scripts/ci/live-verify-weights.mjs, which is not part of this unit
-# Narrower than the original: the script's process and network guard and its verdict function are not ported; adoption runs in the test's process, and no check of network or process attempts stands in for the guard (the adoption call is given no spawn).
-re-pins the cached commit from disk under HF_HUB_OFFLINE=1, with no network or process attempt	live_verify_weights::re_pins_the_cached_commit_from_disk
+picks the catalog model that costs least to fetch	sb-devtools/tests/live_verify_weights_test.rs::picks_the_catalog_model_that_costs_least_to_fetch
+installs only what the runner's fetch imports, never the inference stack	sb-devtools/tests/live_verify_weights_test.rs::installs_only_what_the_runner_s_fetch_imports_never_the_inference_stack
+reaches the runner's private fetch by names that still exist on the class	left: the command calls LocalModelRunner::fetch_weights_only (sb-devtools): a missing method does not compile
+parses its flags, and refuses what it does not know	sb-devtools/tests/live_verify_weights_test.rs::parses_its_flags_and_refuses_what_it_does_not_know
+accepts a download pin only as a full commit, from a download, for this repo	sb-devtools/tests/live_verify_weights_test.rs::accepts_a_download_pin_only_as_a_full_commit_from_a_download_for_this_repo
+accepts adoption only as the same commit, from disk, with no network or process attempt	sb-devtools/tests/live_verify_weights_test.rs::accepts_adoption_only_as_the_same_commit_from_disk_with_no_network_or_process_attempt
+passes only when all six checks passed	sb-devtools/tests/live_verify_weights_test.rs::passes_only_when_all_six_checks_passed
+fails on a failed check and names the checks that never ran after it	sb-devtools/tests/live_verify_weights_test.rs::fails_on_a_failed_check_and_names_the_checks_that_never_ran_after_it
+never reports an unrun check as a pass, even with no failure	sb-devtools/tests/live_verify_weights_test.rs::never_reports_an_unrun_check_as_a_pass_even_with_no_failure
+keeps a detail with a pipe from breaking the summary table	sb-devtools/tests/live_verify_weights_test.rs::keeps_a_detail_with_a_pipe_from_breaking_the_summary_table
+blocks and records every network and process route, including an ESM import of child_process	sb-devtools/tests/live_verify_weights_test.rs::blocks_and_records_every_network_and_process_route_including_an_esm_import_of_child_process	the guard is the system's (seccomp on Linux, the sandbox on macOS), so the names recorded are system calls; Linux checks the list, macOS records none
+re-pins the cached commit from disk under HF_HUB_OFFLINE=1, with no network or process attempt	sb-devtools/tests/live_verify_weights_test.rs::re_pins_the_cached_commit_from_disk_under_hf_hub_offline_1_with_no_network_or_process_attempt
 
 # src/agents/tools/unity/generated-asset-guard.test.ts
 classifies the BYTES, not the backup's filename (Codex 2026-09-11 N#5)	generated_asset_guard::classifies_the_bytes_not_the_backups_filename

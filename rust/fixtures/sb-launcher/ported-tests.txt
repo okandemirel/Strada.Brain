@@ -51,17 +51,17 @@ generates Windows launchers in %LOCALAPPDATA%\\Strada\\bin and keeps PATH update
 
 # src/tests/integration/entry-guard-symlink.test.ts
 # The launcher's own symlink cases are the last two of source-launcher.test.ts above.
-left	scripts/restore.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
-left	src/core/database-backup.ts runs when started by a symlinked path	a script or module of another unit, not the launcher
-left	src/core/backup-roots.ts runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/restore.mjs runs when started by a symlinked path	the port is a library function (`run_restore_cli`, sb-backup) that no binary calls: nothing to start through a link
+left	src/core/database-backup.ts runs when started by a symlinked path	the port is a library function (`run_backup_cli`, sb-backup) that no binary calls: nothing to start through a link
+left	src/core/backup-roots.ts runs when started by a symlinked path	the port is sb-backup, which no binary calls: nothing to start through a link
 scripts/audit-env-coverage.mjs runs when started by a symlinked path	sb-devtools/tests/original_cases_test.rs::the_env_audit_runs_when_started_by_a_symlinked_path
-scripts/ci/live-verify-weights.mjs runs when started by a symlinked path	sb-devtools/tests/live_verify_weights_test.rs::scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path
-scripts/ci/live-verify-providers.mjs runs when started by a symlinked path	sb-devtools/tests/live_verify_providers_test.rs::scripts_ci_live_verify_providers_mjs_runs_when_started_by_a_symlinked_path
+scripts/ci/live-verify-weights.mjs runs when started by a symlinked path	sb-devtools/tests/live_verify_weights_test.rs::scripts_ci_live_verify_weights_mjs_runs_when_started_by_a_symlinked_path	unix; the direct-execution check itself is left out (W11-09)
+scripts/ci/live-verify-providers.mjs runs when started by a symlinked path	sb-devtools/tests/live_verify_providers_test.rs::scripts_ci_live_verify_providers_mjs_runs_when_started_by_a_symlinked_path	unix; the direct-execution check itself is left out (W11-09)
 scripts/ci/release-acceptance.mjs runs when started by a symlinked path	sb-devtools/tests/original_cases_test.rs::the_release_acceptance_runs_when_started_by_a_symlinked_path
-left	scripts/eval/learning-eval.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
-left	scripts/eval/requirement-evidence-eval.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
-left	scripts/eval/compaction-replay.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
-left	scripts/repo-map-doctor.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
-left	scripts/ci/check-publish-lock.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
-left	scripts/build-package.mjs runs when started by a symlinked path	a script or module of another unit, not the launcher
+left	scripts/eval/learning-eval.mjs runs when started by a symlinked path	the script is not ported
+left	scripts/eval/requirement-evidence-eval.mjs runs when started by a symlinked path	the script is not ported
+left	scripts/eval/compaction-replay.mjs runs when started by a symlinked path	the script is not ported
+left	scripts/repo-map-doctor.mjs runs when started by a symlinked path	the script is not ported
+left	scripts/ci/check-publish-lock.mjs runs when started by a symlinked path	the script is not ported
+left	scripts/build-package.mjs runs when started by a symlinked path	the script is not ported
 left	no entry guard compares process.argv[1] by its spelling	a scan of the TypeScript sources; the Rust program has no import-or-run guard

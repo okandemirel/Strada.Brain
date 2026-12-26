@@ -126,7 +126,7 @@ a session holding only system turns reads empty	manager_turns_test::a_session_ho
 the mark survives a restart	manager_turns_test::the_system_mark_survives_a_restart
 the mark survives compaction, the turn kept whole or cut	manager_turns_test::the_system_mark_survives_compaction
 a gate after a call that never answered is not folded into the repaired answer	manager_turns_test::a_gate_after_an_unanswered_call_is_not_folded_into_the_answer
-the mark never reaches a provider's request	manager_turns_test::the_system_mark_never_reaches_a_provider (partial: asserts on the typed to_contract result only, see the record)
+the mark never reaches a provider's request	manager_turns_test::the_system_mark_never_reaches_a_provider
 # src/agents/orchestrator-session-manager.task-turn.test.ts
 soft trim: a plain-text gate after the task does not become the head	manager_turns_test::soft_trim_a_gate_after_the_task_does_not_become_the_head
 hard cap: after an old chat turn and an image task with 60 tool pairs, the head is the task	manager_turns_test::hard_cap_the_head_is_the_image_task
@@ -138,7 +138,7 @@ a history with no task turn trims as before: the first safe boundary after the o
 is set on the turns a person writes and on a background run's request	manager_turns_test::the_task_mark_is_set_on_a_persons_turn_and_a_run_request
 survives a restart	manager_turns_test::the_task_mark_survives_a_restart
 survives compaction, the task turn kept whole or cut	manager_turns_test::the_task_mark_survives_compaction
-never reaches a provider's request	manager_turns_test::the_task_mark_never_reaches_a_provider (partial: asserts on the typed to_contract result only, see the record)
+never reaches a provider's request	manager_turns_test::the_task_mark_never_reaches_a_provider
 normalizing answers the call and keeps the request as its own marked turn	manager_turns_test::normalizing_keeps_the_request_as_its_own_marked_turn
 the mark survives a restart of the interrupted session	manager_turns_test::the_mark_survives_a_restart_of_the_interrupted_session
 normalized before every call and trimmed at 40 over 60 tool pairs, the current request leads	manager_turns_test::normalized_and_trimmed_over_60_pairs_the_current_request_leads

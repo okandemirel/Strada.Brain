@@ -120,7 +120,11 @@ fn seat(server: &Server, name: &str, model: &str) -> Rc<dyn IAIProvider> {
     let config = ProviderConfig {
         name: name.to_owned(),
         credential: ProviderCredential {
-            api_key: Some(key()),
+            api_key: Some(if name == "claude" {
+                ["sk-ant-", "model-shape"].concat()
+            } else {
+                key()
+            }),
             ..ProviderCredential::default()
         },
         model: Some(model.to_owned()),
