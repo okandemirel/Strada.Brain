@@ -92,13 +92,10 @@ impl DiscordRateLimiter {
         let permit: Task<()> = Task::pending();
         self.state.borrow_mut().queue.push_back(permit.clone());
         self.run_queue();
-        // An `async` function returning a promise looks at it a tick after the call, and one
-        // that is settled by then takes a tick more than one that settles later.
+        // An `async` function returning a promise looks at it a tick after the call. `.await`
+        // then takes one more tick if it is settled, as the adoption does.
         async move {
             yield_now().await;
-            if permit.is_settled() {
-                yield_now().await;
-            }
             permit.await;
         }
     }

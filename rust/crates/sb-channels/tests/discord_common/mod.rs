@@ -16,6 +16,7 @@ use sb_contracts::{AppError, ErrorClass, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_net::utils::media_processor::{DownloadedMedia, MediaValidationResult};
+use sb_rt::yield_now;
 use sb_security::security::auth::{AuthManager, AuthOptions};
 
 use crate::common::*;
@@ -146,6 +147,8 @@ impl World {
             .and_then(VecDeque::pop_front);
         let held = matches!(step, Some(Step::Hang)).then(|| self.gates.wait(&key));
         Box::pin(async move {
+            // The stand-in awaits its plan, so no answer is there at the call.
+            yield_now().await;
             match step {
                 Some(Step::Fail(error)) => Err(error),
                 Some(Step::Hang) => match held {

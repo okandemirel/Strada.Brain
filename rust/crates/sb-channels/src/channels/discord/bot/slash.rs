@@ -144,9 +144,13 @@ impl DiscordChannel {
 
         let text = match command_name.as_str() {
             "ask" => {
-                let question = get_string(options, "question", true)?.unwrap_or_default();
+                let raw = option(options, "question", STRING, true)?;
                 self.defer(&interaction).await?;
-                question
+                match raw {
+                    Some(value @ Value::String(_)) => written(value),
+                    // `limitIncomingText` cuts what only a string can be cut as.
+                    _ => return Err(AppError::new("text.slice is not a function")),
+                }
             }
             "analyze" => {
                 self.defer(&interaction).await?;
@@ -437,8 +441,11 @@ impl DiscordChannel {
         log(Level::Info, "Registering Discord slash commands...", [])?;
 
         let registered = async {
-            // `await import("discord.js")`.
-            yield_now().await;
+            // `await import("discord.js")`: a module that is already loaded comes seven ticks
+            // later.
+            for _ in 0..7 {
+                yield_now().await;
+            }
             let commands: Vec<Value> = self
                 .0
                 .options

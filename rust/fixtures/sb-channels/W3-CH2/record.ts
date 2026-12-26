@@ -338,8 +338,8 @@ async function scenario(input: any): Promise<string[]> {
     }
     if (!step.now) await drain();
   }
-  // Nothing of one scenario runs into the next.
-  await bot.disconnect().catch(() => undefined);
+  // Nothing of one scenario runs into the next. A plan may hold the disconnect for good.
+  void bot.disconnect().catch(() => undefined);
   await drain();
   return events;
 }

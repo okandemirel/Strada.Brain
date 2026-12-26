@@ -8,7 +8,7 @@ use sb_contracts::channels::channel_core_interface::{ConfirmationRequest, SendMa
 use sb_contracts::learning::feedback::response_attribution::ResponseAttribution;
 use sb_js::JsString;
 use sb_log::Level;
-use sb_rt::{set_interval, start};
+use sb_rt::{set_interval, start, yield_now};
 
 use super::super::formatters::format_to_discord_markdown;
 use super::super::rate_limiter::DiscordRateLimiter;
@@ -319,7 +319,10 @@ impl DiscordChannel {
             name: name.clone(),
             auto_archive_duration,
         };
-        let created = self.enqueue(channel_id, kind).await?;
+        let queued = self.enqueue(channel_id, kind);
+        // The queue's promise is returned, not awaited: it is looked at a tick after the call.
+        yield_now().await;
+        let created = queued.await?;
         // Only a thread's send settles with an id.
         Ok(created.unwrap_or_default())
     }

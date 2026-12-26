@@ -114,13 +114,9 @@ impl DiscordChannel {
             }
         }
 
-        // A promise returned from an `async` function: a settled one is adopted a tick later.
-        let settled = answer.is_settled();
-        let value = answer.await;
-        if settled {
-            yield_now().await;
-        }
-        Ok(value)
+        // A promise returned from an `async` function is looked at a tick later.
+        yield_now().await;
+        Ok(answer.await)
     }
 
     /// Sends the prompt for an already registered id. It does not wait for the answer.

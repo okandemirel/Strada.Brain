@@ -453,12 +453,11 @@ async fn scenario(input: Value) -> Vec<String> {
             drain().await;
         }
     }
-    // Nothing of one scenario runs into the next.
+    // Nothing of one scenario runs into the next. A plan may hold the disconnect for good.
     let _ = start({
         let bot = bot.clone();
         async move { bot.disconnect().await }
-    })
-    .await;
+    });
     drain().await;
     events().into_iter().map(bare_errors).collect()
 }
@@ -562,4 +561,5 @@ fn replays_the_recorded_discord_channel() {
     init_logger();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-channels/W3-CH2");
     assert_replay(&folder.join("scenarios.json"), run);
+    assert_replay(&folder.join("heldout.json"), run);
 }
