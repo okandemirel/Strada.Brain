@@ -123,6 +123,8 @@ pub struct DiscordDeps {
     pub media: Rc<dyn Media>,
     /// `crypto.randomUUID`.
     pub random_uuid: Rc<dyn Fn() -> String>,
+    /// `process.uptime`.
+    pub uptime: Rc<dyn Fn() -> f64>,
 }
 
 impl DiscordDeps {
@@ -135,6 +137,7 @@ impl DiscordDeps {
             }),
             media: Rc::new(ProcessMedia::default()),
             random_uuid: Rc::new(random_uuid),
+            uptime: Rc::new(sb_rt::process_uptime),
         }
     }
 }
@@ -194,6 +197,7 @@ struct Inner {
     client: Rc<dyn DiscordClient>,
     media: Rc<dyn Media>,
     random_uuid: Rc<dyn Fn() -> String>,
+    uptime: Rc<dyn Fn() -> f64>,
     rate_limiter: DiscordRateLimiter,
     queue: Queue,
     state: RefCell<State>,
@@ -228,6 +232,7 @@ impl DiscordChannel {
                 client,
                 media: deps.media,
                 random_uuid: deps.random_uuid,
+                uptime: deps.uptime,
                 rate_limiter,
                 queue,
                 state: RefCell::default(),

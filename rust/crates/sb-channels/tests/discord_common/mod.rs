@@ -194,6 +194,8 @@ impl World {
                 ids.set(ids.get() + 1);
                 format!("{:08}-0000-4000-8000-000000000000", ids.get())
             }),
+            // As the recorder pins it.
+            uptime: Rc::new(|| 0.0),
         }
     }
 }

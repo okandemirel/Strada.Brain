@@ -11,7 +11,7 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::number::number_to_string;
 use sb_log::Level;
-use sb_rt::{date_now, process_uptime, start, yield_now};
+use sb_rt::{date_now, start, yield_now};
 
 use super::client::{CommandOption, DiscordInteraction, InteractionKind};
 use super::confirmations::ephemeral;
@@ -256,7 +256,7 @@ impl DiscordChannel {
     async fn status(&self, interaction: &DiscordInteraction) -> Result<(), AppError> {
         let tag = self.0.client.user().and_then(|u| u.tag);
         let latency = format!("{}ms", number_to_string(self.0.client.ping()));
-        let uptime = format!("{}m", number_to_string((process_uptime() / 60.0).floor()));
+        let uptime = format!("{}m", number_to_string(((self.0.uptime)() / 60.0).floor()));
         let queued = number_to_string(self.0.queue.size() as f64);
         let fields = vec![
             field("Bot", tag.as_deref().unwrap_or("Unknown"), true),
