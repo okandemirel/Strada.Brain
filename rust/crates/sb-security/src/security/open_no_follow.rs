@@ -47,6 +47,15 @@ pub mod observers {
     }
 }
 
+/// `fs.constants.O_NOFOLLOW`, for a caller that opens a file itself.
+pub fn nofollow_flag() -> i32 {
+    #[cfg(not(any(test, feature = "test-hooks")))]
+    let flag = libc::O_NOFOLLOW;
+    #[cfg(any(test, feature = "test-hooks"))]
+    let flag = observers::nofollow();
+    flag
+}
+
 fn refused(full_path: &str) -> Error {
     Error::FollowRefusal {
         path: full_path.to_owned(),

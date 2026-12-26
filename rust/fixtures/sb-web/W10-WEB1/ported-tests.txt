@@ -1,0 +1,223 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+# src/channels/web/web-attachment-store.test.ts
+keeps bytes and paths across a restart of the process	web_attachment_store_test::keeps_bytes_and_paths_across_a_restart_of_the_process
+forgets a record once its time is up (guard)	web_attachment_store_test::forgets_a_record_once_its_time_is_up_guard
+keeps at most the bound, dropping the oldest first (guard)	web_attachment_store_test::keeps_at_most_the_bound_dropping_the_oldest_first_guard
+issues unguessable, distinct tokens	web_attachment_store_test::issues_unguessable_distinct_tokens
+keeps the bytes of a small file, so deleting the original changes nothing	web_attachment_store_test::keeps_the_bytes_of_a_small_file_so_deleting_the_original_changes_nothing
+never serves a replacement file left at the same path	web_attachment_store_test::never_serves_a_replacement_file_left_at_the_same_path
+never follows a symlink swapped in after registration	web_attachment_store_test::never_follows_a_symlink_swapped_in_after_registration
+retains an immutable private copy of a large file instead of pointing at the source	web_attachment_store_test::retains_an_immutable_private_copy_of_a_large_file_instead_of_pointing_at_the_source
+a symlink at the source path cannot redirect a retained token	web_attachment_store_test::a_symlink_at_the_source_path_cannot_redirect_a_retained_token
+refuses a retained copy that was tampered with, whatever the tamper	web_attachment_store_test::refuses_a_retained_copy_that_was_tampered_with_whatever_the_tamper
+streams the verified inode, not the path: a replacement after opening is not served	web_attachment_store_test::streams_the_verified_inode_not_the_path_a_replacement_after_opening_is_not_served
+survives a restart: the retained copy is next to the database, not in the process	web_attachment_store_test::survives_a_restart_the_retained_copy_is_next_to_the_database_not_in_the_process
+deletes the retained copy when the token expires, with nobody calling in	web_attachment_store_test::deletes_the_retained_copy_when_the_token_expires_with_nobody_calling_in
+deletes the retained copy when the entry bound evicts the row	web_attachment_store_test::deletes_the_retained_copy_when_the_entry_bound_evicts_the_row
+sweeps a copy whose row is gone (a crash between the copy and the insert)	web_attachment_store_test::sweeps_a_copy_whose_row_is_gone_a_crash_between_the_copy_and_the_insert
+falls back to a checksummed reference when the private copy cannot be made	web_attachment_store_test::falls_back_to_a_checksummed_reference_when_the_private_copy_cannot_be_made
+survives a restart: the snapshot is in the database, not in the process	web_attachment_store_test::survives_a_restart_the_snapshot_is_in_the_database_not_in_the_process
+does not resurrect an expired copy across a restart	web_attachment_store_test::does_not_resurrect_an_expired_copy_across_a_restart
+removes the temporary spool it owns when an in-memory store closes	web_attachment_store_test::removes_the_temporary_spool_it_owns_when_an_in_memory_store_closes
+stops sweeping once closed, so no timer fires against a closed database	web_attachment_store_test::stops_sweeping_once_closed_so_no_timer_fires_against_a_closed_database
+a sweep that fires after close does nothing rather than throwing	web_attachment_store_test::a_sweep_that_fires_after_close_does_nothing_rather_than_throwing
+derives the idle sweep interval from the TTL, within bounds (guard)	web_attachment_store_test::derives_the_idle_sweep_interval_from_the_ttl_within_bounds_guard
+leaves nothing behind over repeated in-memory create/close	web_attachment_store_test::leaves_nothing_behind_over_repeated_in_memory_create_close
+keeps another database's copies when a second store opens in the same directory	web_attachment_store_test::keeps_another_databases_copies_when_a_second_store_opens_in_the_same_directory
+does not sweep a copy staged while its row is being inserted	web_attachment_store_test::does_not_sweep_a_copy_staged_while_its_row_is_being_inserted
+sweeps a staged copy a crash abandoned, and keeps one still in flight	web_attachment_store_test::sweeps_a_staged_copy_a_crash_abandoned_and_keeps_one_still_in_flight
+publishes where the exported contract says it does, so a backup can find it	web_attachment_store_test::publishes_where_the_exported_contract_says_it_does_so_a_backup_can_find_it
+keeps the owning identity across a restart	web_attachment_store_test::keeps_the_owning_identity_across_a_restart
+names no owner once the row has expired	web_attachment_store_test::names_no_owner_once_the_row_has_expired
+keeps the link-scoping key across a restart, and it is per database	web_attachment_store_test::keeps_the_link_scoping_key_across_a_restart_and_it_is_per_database
+opens a database written before the owner column and serves its rows	web_attachment_store_test::opens_a_database_written_before_the_owner_column_and_serves_its_rows
+# src/channels/web/web-attachment-store-nofollow.test.ts
+still refuses a symlink where a retained copy was, even to the registered bytes	web_attachment_store_nofollow_test::still_refuses_a_symlink_where_a_retained_copy_was_even_to_the_registered_bytes
+# src/channels/web/ws-protocol.test.ts
+accepts the chat socket on the portal's path and answers session_init	ws_protocol_test::accepts_the_chat_socket_on_the_portals_path_and_answers_session_init
+# src/channels/web/channel.test.ts
+does not let an unauthenticated legacy request take over an existing profile	channel_sessions_test::does_not_let_an_unauthenticated_legacy_request_take_over_an_existing_profile
+requires the reconnect token to reclaim a recently disconnected chatId	channel_sessions_test::requires_the_reconnect_token_to_reclaim_a_recently_disconnected_chatid
+rejects reconnect attempts with the wrong token even if the chatId is known	channel_sessions_test::rejects_reconnect_attempts_with_the_wrong_token_even_if_the_chatid_is_known
+reclaims the live session during a refresh race when the active token matches	channel_sessions_test::reclaims_the_live_session_during_a_refresh_race_when_the_active_token_matches
+waits for the resolved session before emitting the post-setup welcome	channel_sessions_test::waits_for_the_resolved_session_before_emitting_the_post_setup_welcome
+emits exactly one Strada welcome across duplicate session_init handshakes	channel_sessions_test::emits_exactly_one_strada_welcome_across_duplicate_session_init_handshakes
+does not deliver one profile's monitor frame to another profile's socket	channel_sessions_test::does_not_deliver_one_profiles_monitor_frame_to_another_profiles_socket
+does not replay another profile's retained board on reconnect	channel_sessions_test::does_not_replay_another_profiles_retained_board_on_reconnect
+replays the profile's OWN retained board on reconnect	channel_sessions_test::replays_the_profiles_own_retained_board_on_reconnect
+still broadcasts a frame that carries no origin to every profile	channel_sessions_test::still_broadcasts_a_frame_that_carries_no_origin_to_every_profile
+leaks nothing of a 201-node DAG to another profile, live or on replay	left: it drives the monitor bridge (src/dashboard/monitor-bridge.ts), which is not ported
+keeps one profile's task activity and goal suggestion from another profile, live or on replay	left: it drives the monitor, task and learning workspace bridges, which are not ported
+keeps one profile's supervisor run from another profile, live or on replay	left: it drives SupervisorBrain and the monitor bridge, which are not ported
+still shows another CHANNEL's activity (an origin that is not a web profile)	channel_sessions_test::still_shows_another_channels_activity_an_origin_that_is_not_a_web_profile
+refuses a mutable proxy request from another loopback PORT	channel_proxy_test::refuses_a_mutable_proxy_request_from_another_loopback_port
+round 12 #10 forwards a VERIFIED identity to the dashboard, and never a claimed one	channel_proxy_test::round_12_10_forwards_a_verified_identity_to_the_dashboard_and_never_a_claimed_one
+round 12 #11 refuses a write whose path is not the path that would act	channel_proxy_test::round_12_11_refuses_a_write_whose_path_is_not_the_path_that_would_act
+round 12 #11 only the decisions route under change-review may be written	channel_proxy_test::round_12_11_only_the_decisions_route_under_change_review_may_be_written
+refuses a mutable proxy request whose only credential is a foreign-port Referer	channel_proxy_test::refuses_a_mutable_proxy_request_whose_only_credential_is_a_foreign_port_referer
+refuses a read-only proxy GET from another loopback PORT	channel_proxy_test::refuses_a_read_only_proxy_get_from_another_loopback_port
+never forwards a foreign-port Origin/Referer to the dashboard	channel_proxy_test::never_forwards_a_foreign_port_origin_referer_to_the_dashboard
+refuses a chat WebSocket whose Origin is another loopback port	channel_proxy_test::refuses_a_chat_websocket_whose_origin_is_another_loopback_port
+refuses a header-only mutable proxy request that has the token but no identity	channel_proxy_test::refuses_a_header_only_mutable_proxy_request_that_has_the_token_but_no_identity
+still accepts the portal's own origin on its own port	channel_proxy_test::still_accepts_the_portals_own_origin_on_its_own_port
+still accepts a header-less non-browser GET and a same-port chat WebSocket	channel_proxy_test::still_accepts_a_header_less_non_browser_get_and_a_same_port_chat_websocket
+accepts the token path when it carries an identity this server issued	channel_proxy_test::accepts_the_token_path_when_it_carries_an_identity_this_server_issued
+refuses a forged identity on the token path	channel_proxy_test::refuses_a_forged_identity_on_the_token_path
+forwards a same-origin POST of change-review decisions to the dashboard	channel_proxy_test::forwards_a_same_origin_post_of_change_review_decisions_to_the_dashboard
+still refuses a change-review POST from another loopback port	channel_proxy_test::still_refuses_a_change_review_post_from_another_loopback_port
+keeps the rest of /api/workspace read-only	channel_proxy_test::keeps_the_rest_of_api_workspace_read_only
+serves the portal through its documented Vite dev proxy origin	channel_proxy_test::serves_the_portal_through_its_documented_vite_dev_proxy_origin
+serves an HTTPS reverse proxy origin on its own port	channel_proxy_test::serves_an_https_reverse_proxy_origin_on_its_own_port
+reads the configured origins from WEB_TRUSTED_ORIGINS when the option is absent	channel_proxy_test::reads_the_configured_origins_from_web_trusted_origins_when_the_option_is_absent
+still refuses an unrelated loopback port, and the neighbours of the configured one	channel_proxy_test::still_refuses_an_unrelated_loopback_port_and_the_neighbours_of_the_configured_one
+keeps the bound port trusted even with a configured list	channel_proxy_test::keeps_the_bound_port_trusted_even_with_a_configured_list
+drops a configured entry that is not a complete origin instead of widening the check	channel_proxy_test::drops_a_configured_entry_that_is_not_a_complete_origin_instead_of_widening_the_check
+forwards the portal's own origin, never the trusted proxy origin, to the dashboard	channel_proxy_test::forwards_the_portals_own_origin_never_the_trusted_proxy_origin_to_the_dashboard
+invents no origin for a header-less read	channel_proxy_test::invents_no_origin_for_a_header_less_read
+injects the configured dashboard bearer token for proxied requests	channel_proxy_test::injects_the_configured_dashboard_bearer_token_for_proxied_requests
+rejects mutable proxy requests from untrusted origins	channel_proxy_test::rejects_mutable_proxy_requests_from_untrusted_origins
+forwards trusted origin metadata for mutable proxied requests	channel_proxy_test::forwards_trusted_origin_metadata_for_mutable_proxied_requests
+proxies POST /api/vaults (register) for trusted origins	channel_proxy_test::proxies_post_api_vaults_register_for_trusted_origins
+proxies DELETE /api/vaults/:id (unregister) for trusted origins	channel_proxy_test::proxies_delete_api_vaults_id_unregister_for_trusted_origins
+rejects POST /api/vaults from untrusted origins	channel_proxy_test::rejects_post_api_vaults_from_untrusted_origins
+rejects cross-chat monitor retry actions	channel_messaging_test::rejects_cross_chat_monitor_retry_actions
+allows owned monitor retry actions	channel_messaging_test::allows_owned_monitor_retry_actions
+rejects cross-chat monitor:move_task actions	channel_messaging_test::rejects_cross_chat_monitor_move_task_actions
+rejects cross-chat monitor:resume_task actions	channel_messaging_test::rejects_cross_chat_monitor_resume_task_actions
+rejects cross-chat monitor:cancel_task actions	channel_messaging_test::rejects_cross_chat_monitor_cancel_task_actions
+rejects cross-chat monitor:skip_task actions	channel_messaging_test::rejects_cross_chat_monitor_skip_task_actions
+rejects cross-chat monitor:approve_gate actions	channel_messaging_test::rejects_cross_chat_monitor_approve_gate_actions
+rejects cross-chat monitor:reject_gate actions	channel_messaging_test::rejects_cross_chat_monitor_reject_gate_actions
+uses the verified web profile identity as the message user id	channel_messaging_test::uses_the_verified_web_profile_identity_as_the_message_user_id
+acknowledges inbound websocket messages as soon as they are accepted	channel_messaging_test::acknowledges_inbound_websocket_messages_as_soon_as_they_are_accepted
+restores the same durable web identity after a process restart	channel_messaging_test::restores_the_same_durable_web_identity_after_a_process_restart
+truncates oversized websocket text before routing it	channel_messaging_test::truncates_oversized_websocket_text_before_routing_it
+accepts codec-qualified recorder audio and normalizes the MIME type	channel_messaging_test::accepts_codec_qualified_recorder_audio_and_normalizes_the_mime_type
+does not route placeholder-only messages when every attachment is rejected	channel_messaging_test::does_not_route_placeholder_only_messages_when_every_attachment_is_rejected
+falls back to index.html for a client-side route that has no file on disk (audited 2026-09-02)	channel_http_test::falls_back_to_index_html_for_a_client_side_route_that_has_no_file_on_disk
+still serves a real static asset with its MIME type (audited 2026-09-02)	channel_http_test::still_serves_a_real_static_asset_with_its_mime_type
+answers 404 when the portal build (index.html) is missing instead of tearing the socket (audited 2026-09-02)	channel_http_test::answers_404_when_the_portal_build_index_html_is_missing_instead_of_tearing_the_socket
+serves /health without requiring the static app or dashboard proxy	channel_http_test::serves_health_without_requiring_the_static_app_or_dashboard_proxy
+strips stale setup handoff query params from the root URL	channel_http_test::strips_stale_setup_handoff_query_params_from_the_root_url
+preserves unrelated query params and hashes when removing stale setup mode	channel_http_test::preserves_unrelated_query_params_and_hashes_when_removing_stale_setup_mode
+returns null when no stale setup query is present	channel_http_test::returns_null_when_no_stale_setup_query_is_present
+keeps the setup-link redirect for "//x//other.example/page?strada-setup=1" on this origin	channel_http_test::keeps_the_setup_link_redirect_for_x_other_example_page_strada_setup_1_on_this_origin
+keeps the setup-link redirect for "//other.example/page?strada-setup=1" on this origin	channel_http_test::keeps_the_setup_link_redirect_for_other_example_page_strada_setup_1_on_this_origin
+keeps the setup-link redirect for "///other.example?strada-setup=1" on this origin	channel_http_test::keeps_the_setup_link_redirect_for_three_slashes_other_example_strada_setup_1_on_this_origin
+keeps the setup-link redirect for "/\\other.example/page?strada-setup=1" on this origin	channel_http_test::keeps_the_setup_link_redirect_for_backslash_other_example_page_strada_setup_1_on_this_origin
+keeps the setup-link redirect for "http://other.example/page?strada-setup=1" on this origin	channel_http_test::keeps_the_setup_link_redirect_for_http_other_example_page_strada_setup_1_on_this_origin
+pings live clients and terminates one that stops responding to pongs	channel_messaging_test::pings_live_clients_and_terminates_one_that_stops_responding_to_pongs
+resolves immediately as timeout when no live socket exists (does not block for 5 min)	channel_messaging_test::resolves_immediately_as_timeout_when_no_live_socket_exists_does_not_block_for_5_min
+registers a pending confirmation when a live socket is present	channel_messaging_test::registers_a_pending_confirmation_when_a_live_socket_is_present
+keeps the pending confirmation through a disconnect and resolves it with the answer given after reconnect	channel_messaging_test::keeps_the_pending_confirmation_through_a_disconnect_and_resolves_it_with_the_answer_given_after_reconnect
+answers an unknown/expired confirmation id with an explicit 'unknown' ack instead of ignoring it	channel_messaging_test::answers_an_unknown_expired_confirmation_id_with_an_explicit_unknown_ack_instead_of_ignoring_it
+still resolves 'timeout' when the 5-minute window expires with no answer (guard)	channel_messaging_test::still_resolves_timeout_when_the_5_minute_window_expires_with_no_answer_guard
+acks a duplicate reply for an already-settled id as accepted and settles the promise once	channel_messaging_test::acks_a_duplicate_reply_for_an_already_settled_id_as_accepted_and_settles_the_promise_once
+sends a terminal 'unknown' ack to the client when the 5-minute window expires	channel_messaging_test::sends_a_terminal_unknown_ack_to_the_client_when_the_5_minute_window_expires
+buffers the expiry ack for an offline client and replays it on reconnect	channel_messaging_test::buffers_the_expiry_ack_for_an_offline_client_and_replays_it_on_reconnect
+a first reply still settles the confirmation normally with a single accepted ack (guard)	channel_messaging_test::a_first_reply_still_settles_the_confirmation_normally_with_a_single_accepted_ack_guard
+acks the owner re-sending the same option as accepted, with one settlement (round 3 #5)	channel_messaging_test::acks_the_owner_re_sending_the_same_option_as_accepted_with_one_settlement_round_3_5
+acks the owner re-sending a different option as unknown and keeps the settlement (round 3 #5)	channel_messaging_test::acks_the_owner_re_sending_a_different_option_as_unknown_and_keeps_the_settlement_round_3_5
+acks another chat replying to a settled id as unknown (round 3 #5)	channel_messaging_test::acks_another_chat_replying_to_a_settled_id_as_unknown_round_3_5
+says whether the markdown actually LEFT, not merely that it was queued	channel_messaging_test::says_whether_the_markdown_actually_left_not_merely_that_it_was_queued	adapted: reads the pending-delivery buffer
+buffers an answer frame dropped while offline and replays it on reconnect with the same messageId	channel_messaging_test::buffers_an_answer_frame_dropped_while_offline_and_replays_it_on_reconnect_with_the_same_messageid	adapted: reads the pending-delivery buffer
+replays the supervisor's failure, escalation, wave and abort frames on reconnect — a replayed board is never greener than the live one (audited 2026-09-02)	channel_messaging_test::replays_the_supervisors_failure_escalation_wave_and_abort_frames_on_reconnect_a_replayed_board_is_never_greener_than_the_live_one
+replays EVERY retained DAG root's board on reconnect (BUG#5 P1 — not just the newest)	channel_messaging_test::replays_every_retained_dag_roots_board_on_reconnect_bug_5_p1_not_just_the_newest
+does NOT buffer when the frame is delivered to a live socket	channel_messaging_test::does_not_buffer_when_the_frame_is_delivered_to_a_live_socket	adapted: reads the pending-delivery buffer
+does NOT buffer transient frames (typing) for an offline chat	channel_messaging_test::does_not_buffer_transient_frames_typing_for_an_offline_chat	adapted: reads the pending-delivery buffer
+bounds the per-chat buffer, evicting oldest frames beyond the cap	channel_messaging_test::bounds_the_per_chat_buffer_evicting_oldest_frames_beyond_the_cap	adapted: reads the pending-delivery buffer
+forwards an owned gate decision onto the workspace bus and acks it as enforced	channel_messaging_test::forwards_an_owned_gate_decision_onto_the_workspace_bus_and_acks_it_as_enforced
+does not ack an approve as enforced when the bus has an emitter but no consumer (audited 2026-09-02)	channel_messaging_test::does_not_ack_an_approve_as_enforced_when_the_bus_has_an_emitter_but_no_consumer
+treats an emitter that does not report consumer delivery as not enforced (audited 2026-09-02)	channel_messaging_test::treats_an_emitter_that_does_not_report_consumer_delivery_as_not_enforced
+does not ack an approve as accepted when no bus consumer is wired (not yet enforced)	channel_messaging_test::does_not_ack_an_approve_as_accepted_when_no_bus_consumer_is_wired_not_yet_enforced
+rejects an attachment that declares mimeType/name but carries no data (no raw.size trust)	channel_messaging_test::rejects_an_attachment_that_declares_mimetype_name_but_carries_no_data_no_raw_size_trust
+runs per-chat cleanup (no per-stream state leak) when a rate-limited client closes	channel_messaging_test::runs_per_chat_cleanup_no_per_stream_state_leak_when_a_rate_limited_client_closes
+records a final response under the messageId the client receives, and a plain send not at all	channel_messaging_test::records_a_final_response_under_the_messageid_the_client_receives_and_a_plain_send_not_at_all
+attributes a feedback button through the message it names, ignoring client instinct ids	channel_messaging_test::attributes_a_feedback_button_through_the_message_it_names_ignoring_client_instinct_ids
+does not repopulate recentlyDisconnected when an async ws 'close' fires after disconnect()	channel_messaging_test::does_not_repopulate_recentlydisconnected_when_an_async_ws_close_fires_after_disconnect
+script-src contains the correct inline-script hash and no unsafe-inline	channel_http_test::script_src_contains_the_correct_inline_script_hash_and_no_unsafe_inline
+worker-src admits the portal's same-origin module workers	channel_http_test::worker_src_admits_the_portals_same_origin_module_workers
+allows no third-party script or font origin	channel_http_test::allows_no_third_party_script_or_font_origin
+answers 503 (not a proxy 403 or an empty object) when no provider is registered	channel_http_test::answers_503_not_a_proxy_403_or_an_empty_object_when_no_provider_is_registered
+serves the provider's JSON and passes ?measure=1 through	channel_http_test::serves_the_providers_json_and_passes_measure_1_through
+reports a provider failure as 500 with the cause	channel_http_test::reports_a_provider_failure_as_500_with_the_cause
+broadcastBuildStatus pushes a campaign:status frame to connected clients	channel_http_test::broadcastbuildstatus_pushes_a_campaign_status_frame_to_connected_clients
+claims UUID-shaped ids and ids of live or recently disconnected clients	channel_http_test::claims_uuid_shaped_ids_and_ids_of_live_or_recently_disconnected_clients	adapted: reads the pending-delivery buffer
+registers bytes under a token, tells the chat with a markdown image, and serves them once asked	channel_http_test::registers_bytes_under_a_token_tells_the_chat_with_a_markdown_image_and_serves_them_once_asked
+serves a local file by path and refuses a remote URL as a source	channel_http_test::serves_a_local_file_by_path_and_refuses_a_remote_url_as_a_source
+serves the attachment it registered after the path is deleted, replaced, or symlinked (round 9 #24)	channel_http_test::serves_the_attachment_it_registered_after_the_path_is_deleted_replaced_or_symlinked_round_9_24
+serves a 9 MiB recording after its temp source is deleted (round 10 #2)	channel_http_test::serves_a_9_mib_recording_after_its_temp_source_is_deleted_round_10_2
+serves the verified bytes when the file is replaced between verification and the stream (round 10 #2)	channel_http_test::serves_the_verified_bytes_when_the_file_is_replaced_between_verification_and_the_stream_round_10_2
+makes the FIRST identity the instance owner and every later one a guest	channel_shared_instance_test::makes_the_first_identity_the_instance_owner_and_every_later_one_a_guest
+delivers each identity's monitor frames, chat frames and confirmations only to its own socket	channel_shared_instance_test::delivers_each_identitys_monitor_frames_chat_frames_and_confirmations_only_to_its_own_socket
+refuses a guest the owner's attachment, by bare token and with its own identity	channel_shared_instance_test::refuses_a_guest_the_owners_attachment_by_bare_token_and_with_its_own_identity
+refuses a guest's setup write through the dashboard proxy and lets the owner's through	channel_shared_instance_test::refuses_a_guests_setup_write_through_the_dashboard_proxy_and_lets_the_owners_through
+keeps the single OWNER working — with the pair the portal now attaches	channel_shared_instance_test::keeps_the_single_owner_working_with_the_pair_the_portal_now_attaches
+refuses a guest cancelling or inspecting the owner's task, and names it	channel_shared_instance_test::refuses_a_guest_cancelling_or_inspecting_the_owners_task_and_names_it
+refuses a guest instance control (pause the run, switch provider, autonomous mode)	channel_shared_instance_test::refuses_a_guest_instance_control_pause_the_run_switch_provider_autonomous_mode
+does not let an unauthenticated client claim an existing profileId and inherit its history	channel_shared_instance_test::does_not_let_an_unauthenticated_client_claim_an_existing_profileid_and_inherit_its_history
+does not hand one identity's chat to another identity that reconnects into it	channel_shared_instance_test::does_not_hand_one_identitys_chat_to_another_identity_that_reconnects_into_it
+serves the owner's own link and refuses a second identity AFTER a restart	channel_shared_instance_test::serves_the_owners_own_link_and_refuses_a_second_identity_after_a_restart
+refuses an attachment nobody can be shown to own on a shared instance	channel_shared_instance_test::refuses_an_attachment_nobody_can_be_shown_to_own_on_a_shared_instance	adapted: reads the pending-delivery buffer
+serves the owner's signed link on a single-identity instance and refuses the bare token	channel_shared_instance_test::serves_the_owners_signed_link_on_a_single_identity_instance_and_refuses_the_bare_token
+refuses instance control to a socket that never completed session_init	channel_shared_instance_test::refuses_instance_control_to_a_socket_that_never_completed_session_init
+refuses a frame that acts before session_init even with no owner recorded yet	channel_shared_instance_test::refuses_a_frame_that_acts_before_session_init_even_with_no_owner_recorded_yet
+refuses /daemon stop typed before session_init, even with no owner recorded	channel_shared_instance_test::refuses_daemon_stop_typed_before_session_init_even_with_no_owner_recorded
+refuses a guest cancelling the owner's task through /goal cancel	channel_shared_instance_test::refuses_a_guest_cancelling_the_owners_task_through_goal_cancel
+refuses a guest's plain-language budget change that never reached the portal's gate as /token	left: it wires CommandHandler and MessageRouter (src/tasks), which are not ported
+refuses an unattributed settings write once an owner is recorded, even with one identity	channel_shared_instance_test::refuses_an_unattributed_settings_write_once_an_owner_is_recorded_even_with_one_identity
+refuses a guest the privileged chat commands and lets the owner type them	channel_shared_instance_test::refuses_a_guest_the_privileged_chat_commands_and_lets_the_owner_type_them
+refuses a guest cancelling the owner's task by typing it	channel_shared_instance_test::refuses_a_guest_cancelling_the_owners_task_by_typing_it
+refuses a canvas:save frame that names another identity's session	left: the port deliberately has no canvas:save frame (W10-11, W10-30)
+refuses a guest a task whose owner cannot be resolved, and lets the owner drive it	channel_shared_instance_test::refuses_a_guest_a_task_whose_owner_cannot_be_resolved_and_lets_the_owner_drive_it
+keeps a resolvable task working for the identity that owns it	channel_shared_instance_test::keeps_a_resolvable_task_working_for_the_identity_that_owns_it
+does not let another identity reclaim a live chat whose binding was evicted	channel_shared_instance_test::does_not_let_another_identity_reclaim_a_live_chat_whose_binding_was_evicted	adapted: the filler sockets are closed as they go
+shows each replacement status line exactly, longer or shorter	channel_limits_test::shows_each_replacement_status_line_exactly_longer_or_shorter
+still sends an appending stream as deltas (guard)	channel_limits_test::still_sends_an_appending_stream_as_deltas_guard
+sends the whole text after the client was away, instead of a delta it cannot apply	channel_limits_test::sends_the_whole_text_after_the_client_was_away_instead_of_a_delta_it_cannot_apply
+keeps the portal's per-type caps equal to the server's media gate (drift guard)	channel_limits_test::keeps_the_portals_per_type_caps_equal_to_the_servers_media_gate_drift_guard
+fits a message's whole attachment budget, base64 encoded, in one frame	channel_limits_test::fits_a_messages_whole_attachment_budget_base64_encoded_in_one_frame
+names the size limit a too-large document hit	channel_limits_test::names_the_size_limit_a_too_large_document_hit
+replays every card of a root and the updates of the earlier ones	channel_limits_test::replays_every_card_of_a_root_and_the_updates_of_the_earlier_ones
+still lets a restructure reset the root's board (guard)	channel_limits_test::still_lets_a_restructure_reset_the_roots_board_guard	adapted: reads the pending-delivery buffer
+forwards a 200 KB canvas save	channel_proxy_test::forwards_a_200_kb_canvas_save
+answers an over-limit canvas save with a real 413 before the connection closes	channel_proxy_test::answers_an_over_limit_canvas_save_with_a_real_413_before_the_connection_closes
+keeps the 64 KB cap for other proxied routes (guard)	channel_proxy_test::keeps_the_64_kb_cap_for_other_proxied_routes_guard
+serves a Turkish file name with an ASCII fallback and the exact UTF-8 name	channel_limits_test::serves_a_turkish_file_name_with_an_ascii_fallback_and_the_exact_utf_8_name
+serves an emoji file name	channel_limits_test::serves_an_emoji_file_name
+limits how many new identities one address is issued, never a returning one	channel_limits_test::limits_how_many_new_identities_one_address_is_issued_never_a_returning_one
+marks an identity that sends a message so it is never pruned as abandoned	channel_limits_test::marks_an_identity_that_sends_a_message_so_it_is_never_pruned_as_abandoned
+# src/channels/web/channel.campaign-gate.test.ts
+runs one measurement for a burst of concurrent measure=1 requests	channel_campaign_gate_test::runs_one_measurement_for_a_burst_of_concurrent_measure_1_requests
+refuses a request from a foreign origin before touching the provider	channel_campaign_gate_test::refuses_a_request_from_a_foreign_origin_before_touching_the_provider
+# src/channels/web/channel.host-header.test.ts
+refuses a foreign Host before the proxy — the dashboard token is never used	channel_host_header_test::refuses_a_foreign_host_before_the_proxy_the_dashboard_token_is_never_used
+refuses a foreign Host on the static routes too	channel_host_header_test::refuses_a_foreign_host_on_the_static_routes_too
+still proxies the portal's own loopback request, token included	channel_host_header_test::still_proxies_the_portals_own_loopback_request_token_included
+serves an operator-configured host and a trusted origin's hostname	channel_host_header_test::serves_an_operator_configured_host_and_a_trusted_origins_hostname
+refuses the chat WebSocket handshake for a foreign Host	channel_host_header_test::refuses_the_chat_websocket_handshake_for_a_foreign_host
+never adds the dashboard token to a request whose Host is not verified	channel_host_header_test::never_adds_the_dashboard_token_to_a_request_whose_host_is_not_verified
+# src/channels/web/channel.link-signature.test.ts
+keeps channel.ts free of raw control bytes	channel_link_signature_test::keeps_channel_ts_free_of_raw_control_bytes
+signs token NUL profileId — the bytes links were always minted with	channel_link_signature_test::signs_token_nul_profileid_the_bytes_links_were_always_minted_with
+# src/channels/web/channel.proxy-trusted-origin.test.ts
+a mutation from the trusted origin http://localhost:5173 reaches the dashboard's handler	channel_proxy_trusted_origin_test::a_mutation_from_the_trusted_origin_vite_reaches_the_dashboards_handler	adapted: the dashboard is a stand-in with the same origin gate
+a mutation from the trusted origin https://portal.example reaches the dashboard's handler	channel_proxy_trusted_origin_test::a_mutation_from_the_trusted_origin_reverse_proxy_reaches_the_dashboards_handler	adapted: the dashboard is a stand-in with the same origin gate
+a mutation whose only header is the trusted origin's Referer reaches it too	channel_proxy_trusted_origin_test::a_mutation_whose_only_header_is_the_trusted_origins_referer_reaches_it_too
+still serves the portal's own page, as before	channel_proxy_trusted_origin_test::still_serves_the_portals_own_page_as_before
+the portal still refuses a mutation from http://localhost:9999	channel_proxy_trusted_origin_test::the_portal_still_refuses_a_mutation_from_another_local_process
+the portal still refuses a mutation from http://localhost:5174	channel_proxy_trusted_origin_test::the_portal_still_refuses_a_mutation_from_the_next_vite_instance
+the portal still refuses a mutation from https://evil.example	channel_proxy_trusted_origin_test::the_portal_still_refuses_a_mutation_from_a_foreign_site
+the portal still refuses a mutation from null	channel_proxy_trusted_origin_test::the_portal_still_refuses_a_mutation_from_a_sandboxed_frame
+the portal does not vouch for a header-less mutation (no token is configured)	channel_proxy_trusted_origin_test::the_portal_does_not_vouch_for_a_header_less_mutation_no_token_is_configured
+the dashboard itself still trusts no proxy origin: only the portal's vouching gets through	left: it tests DashboardServer alone, which is not ported
+# src/channels/web/channel.verify-spawn.test.ts
+runs in the configured project directory	channel_verify_spawn_test::runs_in_the_configured_project_directory
+uses npm.cmd through a shell on Windows	left: sb-web is unix-only (#![cfg(unix)]) and its spawn has no shell option
+# src/core/bind-host.test.ts (the one case rust/fixtures/sb-config/W2-CFG1 leaves for the web channel)
+the web channel binds the configured host	bind_host_test::the_web_channel_binds_the_configured_host
+# src/agents/orchestrator.test.ts (the cases that construct a WebChannel or a monitor bridge)
+keeps one portal identity's tool output, files and commands from another	left: it runs the Orchestrator with the monitor bridge; there is no sb-agent crate on this base
+# src/tasks/background-executor.test.ts (the cases that construct a WebChannel or a monitor bridge)
+draws the board and its completion for the owner only	left: it runs BackgroundExecutor with the monitor bridge; there is no sb-tasks crate on this base
+draws a failed board for the owner only	left: it runs BackgroundExecutor with the monitor bridge; there is no sb-tasks crate on this base

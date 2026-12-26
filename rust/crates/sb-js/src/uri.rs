@@ -177,6 +177,11 @@ impl SearchParams {
             .map(|(_, v)| v.as_str())
     }
 
+    /// `.delete(name)`.
+    pub fn delete(&mut self, name: &str) {
+        self.pairs.retain(|(k, _)| k != name);
+    }
+
     /// `.getAll(name)`.
     pub fn get_all<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> {
         self.pairs

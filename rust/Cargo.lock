@@ -2727,6 +2727,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-web"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
+ "icu_normalizer",
+ "rusqlite",
+ "sb-channels",
+ "sb-config",
+ "sb-contracts",
+ "sb-goals",
+ "sb-js",
+ "sb-log",
+ "sb-net",
+ "sb-proc",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-values",
+ "sb-web",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "sb-workspace"
 version = "0.1.0"
 dependencies = [
