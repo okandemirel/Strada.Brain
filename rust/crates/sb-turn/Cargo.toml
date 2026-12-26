@@ -36,6 +36,7 @@ async-trait = "0.1"
 sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
 sb-turn = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+tempfile = "3"
 sb-sqlite.workspace = true
 serde_json.workspace = true
 
