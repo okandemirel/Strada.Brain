@@ -1,0 +1,63 @@
+Every test of writer A's four test files and its Rust counterpart (`it` title, then test binary::function).
+The five coarse-clock cases are unit tests of the library (they use the test hooks of `artifact/digest.rs`).
+
+# src/campaign/evidence-ledger-coarse-clock.test.ts
+an expansion file rewritten at the same size inside one tick is read again (windows-test 2f8041bc)	campaign::artifact::digest::coarse_clock_tests::an_expansion_file_rewritten_at_the_same_size_inside_one_tick_is_read_again
+a player's data file rewritten inside one tick is read again, first through the async walk	campaign::artifact::digest::coarse_clock_tests::a_players_data_file_rewritten_inside_one_tick_is_read_again_first_through_the_async_walk
+a file whose copy kept an old mtime is fresh by its ctime, and is read again	campaign::artifact::digest::coarse_clock_tests::a_file_whose_copy_kept_an_old_mtime_is_fresh_by_its_ctime_and_is_read_again
+an artifact that settled long before it was hashed is still served from memory (CMP-11)	campaign::artifact::digest::coarse_clock_tests::an_artifact_that_settled_long_before_it_was_hashed_is_still_served_from_memory
+a digest stopped as its last read finished is neither answered nor remembered, and an unstopped one still is	campaign::artifact::digest::coarse_clock_tests::a_digest_stopped_as_its_last_read_finished_is_neither_answered_nor_remembered
+
+# src/campaign/evidence-ledger.test.ts
+records a dispatch BEFORE the producer runs, and a run nobody settled stays visible	evidence_ledger::records_a_dispatch_before_the_producer_runs_and_a_run_nobody_settled_stays_visible
+keeps the decision the receiver made on the bytes that came back	evidence_ledger::keeps_the_decision_the_receiver_made_on_the_bytes_that_came_back
+is idempotent on the same bytes and refuses to be overwritten by different ones	evidence_ledger::is_idempotent_on_the_same_bytes_and_refuses_to_be_overwritten_by_different_ones
+keeps each milestone's runs apart, oldest first	evidence_ledger::keeps_each_milestones_runs_apart_oldest_first
+tells two artifacts of the SAME SIZE apart	evidence_ledger::tells_two_artifacts_of_the_same_size_apart
+reads a large artifact in pieces and without blocking the event loop, to the same digest (CMP-11)	evidence_ledger::reads_a_large_artifact_in_pieces_and_without_blocking_the_event_loop_to_the_same_digest
+a remembered digest is not reused once the bytes change, even at the same size and mtime (CMP-11)	evidence_ledger::a_remembered_digest_is_not_reused_once_the_bytes_change_even_at_the_same_size_and_mtime
+is stable for the same bytes and absent for an artifact that is not there	evidence_ledger::is_stable_for_the_same_bytes_and_absent_for_an_artifact_that_is_not_there
+names its scheme, so a digest written under an older one cannot pass as this	evidence_ledger::names_its_scheme_so_a_digest_written_under_an_older_one_cannot_pass_as_this
+moves when the data folder changes, with the executable untouched	evidence_ledger::moves_when_the_data_folder_changes_with_the_executable_untouched
+adopts only a layout it can recognise	evidence_ledger::adopts_only_a_layout_it_can_recognise
+tells two players shipped side by side apart	evidence_ledger::tells_two_players_shipped_side_by_side_apart
+measures the listed files, and ignores runtime output beside them	evidence_ledger::measures_the_listed_files_and_ignores_runtime_output_beside_them
+a manifest that leaves the GAME out is not adopted: the executable's BYTES stay in the identity (D78)	evidence_ledger::a_manifest_that_leaves_the_game_out_is_not_adopted_the_executables_bytes_stay_in_the_identity
+a manifest lists the WHOLE game beside a player, or it is not adopted (Codex D78 review #1)	evidence_ledger::a_manifest_lists_the_whole_game_beside_a_player_or_it_is_not_adopted
+native plugins beside a player are runtime too, and a data folder in any case is the data folder (Codex on 04dd905d #8, #9)	evidence_ledger::native_plugins_beside_a_player_are_runtime_too_and_a_data_folder_in_any_case_is_the_data_folder
+a declared file that is missing means no digest whatever its position in the list (Codex on 04dd905d #10)	evidence_ledger::a_declared_file_that_is_missing_means_no_digest_whatever_its_position_in_the_list
+membership is by resolved identity: a case-twin does not stand in for the executable (Codex round 3 #3)	evidence_ledger::membership_is_by_resolved_identity_a_case_twin_does_not_stand_in_for_the_executable
+an Android player is its .apk WITH the expansion file beside it (Codex round 3 #4)	evidence_ledger::an_android_player_is_its_apk_with_the_expansion_file_beside_it
+nothing outside the layout: a symlink to another build refuses the manifest	evidence_ledger::nothing_outside_the_layout_a_symlink_to_another_build_refuses_the_manifest
+a declared file the tree does not have means NO digest, not a walk of what is left (Codex D78 review #5)	evidence_ledger::a_declared_file_the_tree_does_not_have_means_no_digest_not_a_walk_of_what_is_left
+a bundle's manifest lists the bundle in full: a decoy beside the binary is not the binary (Codex D78 review #2)	evidence_ledger::a_bundles_manifest_lists_the_bundle_in_full_a_decoy_beside_the_binary_is_not_the_binary
+a WebGL player is index.html WITH its Build folder (Codex D78 review #3)	evidence_ledger::a_webgl_player_is_index_html_with_its_build_folder
+a REFORMATTED manifest is the same artifact, and a dropped file is not	evidence_ledger::a_reformatted_manifest_is_the_same_artifact_and_a_dropped_file_is_not
+a manifest that drops a file is a different manifest	evidence_ledger::a_manifest_that_drops_a_file_is_a_different_manifest
+a manifest it cannot use is no manifest: the layout answers instead	evidence_ledger::a_manifest_it_cannot_use_is_no_manifest_the_layout_answers_instead
+a file the manifest names and the tree does not have has no digest	evidence_ledger::a_file_the_manifest_names_and_the_tree_does_not_have_has_no_digest
+
+# src/campaign/negative-controls.test.ts
+shows the registration gate catching a project whose registrations are gone	negative_controls::shows_the_registration_gate_catching_a_project_whose_registrations_are_gone
+shows the identity gate catching a handheld build with nobody's name on it	negative_controls::shows_the_identity_gate_catching_a_handheld_build_with_nobodys_name_on_it
+says a control is not applicable rather than counting it as passed	negative_controls::says_a_control_is_not_applicable_rather_than_counting_it_as_passed
+does not run a control it cannot set up, and says which	negative_controls::does_not_run_a_control_it_cannot_set_up_and_says_which
+does not call a gate dead for a defect that never applied to this game	negative_controls::does_not_call_a_gate_dead_for_a_defect_that_never_applied_to_this_game
+changes nothing on disk	negative_controls::changes_nothing_on_disk
+counts what ran, and says so in one line	negative_controls::counts_what_ran_and_says_so_in_one_line
+says plainly when no control could run	negative_controls::says_plainly_when_no_control_could_run
+
+# src/campaign/project-identity.test.ts
+reads the fields a store submission needs	project_identity::reads_the_fields_a_store_submission_needs
+reads Unity's own default company as nobody having set one	project_identity::reads_unitys_own_default_company_as_nobody_having_set_one
+says it could not read rather than reporting empty fields	project_identity::says_it_could_not_read_rather_than_reporting_empty_fields
+names no orientation for a code Unity does not define	project_identity::names_no_orientation_for_a_code_unity_does_not_define
+reads an unambiguous statement	project_identity::reads_an_unambiguous_statement
+reads nothing from a document that names both, or neither	project_identity::reads_nothing_from_a_document_that_names_both_or_neither
+refuses a handheld delivery with no company name and no identifier	project_identity::refuses_a_handheld_delivery_with_no_company_name_and_no_identifier
+discloses the same gap without refusing when no handheld platform is asked for	project_identity::discloses_the_same_gap_without_refusing_when_no_handheld_platform_is_asked_for
+refuses an orientation the document states and the project contradicts	project_identity::refuses_an_orientation_the_document_states_and_the_project_contradicts
+takes auto-rotation as answering a portrait document	project_identity::takes_auto_rotation_as_answering_a_portrait_document
+calls an orientation the document never states an assumption, not a defect	project_identity::calls_an_orientation_the_document_never_states_an_assumption_not_a_defect
+refuses nothing it could not measure, and says the measurement did not happen	project_identity::refuses_nothing_it_could_not_measure_and_says_the_measurement_did_not_happen
+says it measured whenever the file was read, refusal or not	project_identity::says_it_measured_whenever_the_file_was_read_refusal_or_not
