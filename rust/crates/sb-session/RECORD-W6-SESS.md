@@ -17,7 +17,7 @@
 | `session-memory-transcript.ts` | 42 | `session_memory_transcript.rs` |
 | `turn-context.ts` | 67 | `turn_context.rs` |
 
-The original files hold 3567 lines; the crate's sources hold 5584 and its tests 9560.
+The original files hold 3567 lines; the crate's sources hold 5584 and its tests 9557.
 
 Shared helpers: `message.rs` (a message is the ordered JSON object the original holds, so marks,
 unknown members and key order survive), `log.rs`, `src/error.rs`.
@@ -56,6 +56,29 @@ The per-session `reflectionOverrideCount` is ported as it is.
   by the same process. The answer the normalizer puts in on restore shares that `id` with its call;
   the original knows it again by identity, while `sb_js::json::Value` has none, so the port's second
   pass adds another answer and turns the first into text. String ids are not affected.
+
+## Cases that cannot close here
+
+Ported, marked `partial` in `ported-tests.txt`:
+
+- The two "never reaches a provider's request" cases check the typed `to_contract` result, which
+  has no field for the mark. The request builders are private to `sb-providers`.
+- The `session-compaction.task-turn.live` case runs against a stand-in for the orchestrator, with
+  a copy of the continuation gate's text.
+- A hard-cap case whose original also asserts that the list is trimmed in place: the Rust test
+  cannot compare list identity; callers hold the shared session.
+
+The two leave-out candidates were both re-pointed, not dropped: the `reset` case of
+`memory-refresher.test.ts` uses a new refresher, and the once-per-process notice case of
+`orchestrator-session-manager.test.ts` uses the `test-hooks` seam, in a test binary of its own.
+
+## Depends on the system
+
+- `manager_disk_test::a_write_that_fails_part_way_leaves_the_previous_file_intact` runs a child
+  under `sh` with `ulimit -f` (unix only).
+- `life.json` holds the system's `ENOTDIR: not a directory` text.
+- The depth at which a chain of shell wrappers overflows (`MAX_WRAPPER_DEPTH`, 1310) is measured on
+  the original; runs varied between 1306 and 1311.
 
 ## Await points
 
@@ -97,11 +120,12 @@ take to settle, all without a sessions folder: with one, the disk decides.
 
 ## Gates
 
-On Linux, after the last merge of `origin/feat/rust-port`, with Node 26.15.0 and `npm ci`:
+On Linux, after the last merge of `origin/feat/rust-port` (74eb620a), with Node 26.15.0 and `npm ci`:
 
 - `cargo fmt --all --check`: clean.
 - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
-- `cargo test --workspace --no-fail-fast`: 10345 passed, none failed. Built without debug
+- `cargo test --workspace --no-fail-fast`: 10345 passed, none failed. Changes made after that run are confined to this crate, where
+  `fmt`, `clippy` and its tests (243 passed) were run again. Built without debug
   information and incremental state, for disk space.
 - `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
 

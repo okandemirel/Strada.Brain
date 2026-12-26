@@ -751,9 +751,6 @@ fn the_recorded_scenarios_replay() {
     }
     assert_replay(&path, |case: &Case| {
         let value = ran.borrow().get(&case.name).cloned().expect("it ran");
-        if std::env::var("SB_SHOW").is_ok_and(|v| v == case.name) {
-            println!("GOT {}", value.as_str().expect("text").to_string_lossy());
-        }
         Outcome::Ok(value)
     });
 }

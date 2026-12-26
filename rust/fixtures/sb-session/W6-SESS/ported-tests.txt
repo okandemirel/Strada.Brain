@@ -8,7 +8,7 @@ text only, both pinned turns long: neither takes the other's share	compaction_te
 a small summary stays whole while the pinned turns take the rest	compaction_test::a_small_summary_stays_whole
 a summary that really fills the budget still keeps half of it	compaction_test::a_full_summary_keeps_half
 # src/agents/session-compaction.task-turn.live.test.ts
-keeps the task verbatim, not the max_tokens continuation gate, once the history is compacted	compaction_test::the_run_keeps_the_task_not_the_continuation_gate
+keeps the task verbatim, not the max_tokens continuation gate, once the history is compacted	compaction_test::the_run_keeps_the_task_not_the_continuation_gate (partial: the orchestrator is a stand-in, see the record)
 # src/agents/session-compaction.task-turn.test.ts
 stage 2 keeps the TaskTurn verbatim, not the plain-text gate after it	compaction_test::stage_two_keeps_the_task_turn
 stage 3 (sliding window) keeps the TaskTurn verbatim	left: exercises only the sliding-window stage, which is not ported (every production caller of compactSession passes maxGroups 20 with preserveRecent 4 or 2); task-turn pinning is covered by the stage 2 and stage 4 cases
@@ -90,7 +90,7 @@ trimSession returns empty array when under limit	manager_core_test::trim_session
 trimSession removes oldest messages when exceeding max	manager_core_test::trim_session_removes_the_oldest_messages
 repairs the head when the hard-cap fallback force-trims	manager_core_test::repairs_the_head_when_the_hard_cap_force_trims
 never leaves an assistant turn leading the history	manager_core_test::never_leaves_an_assistant_turn_leading_the_history
-a hard-cap trim of a pure tool loop keeps the task turn and the newest tool pairs	manager_core_test::a_hard_cap_trim_of_a_tool_loop_keeps_the_task_turn_and_newest_pairs
+a hard-cap trim of a pure tool loop keeps the task turn and the newest tool pairs	manager_core_test::a_hard_cap_trim_of_a_tool_loop_keeps_the_task_turn_and_newest_pairs (partial: list identity is not asserted, see the record)
 keeps a legitimate multimodal user turn as a valid head	manager_core_test::keeps_a_multimodal_user_turn_as_a_valid_head
 removed messages are also dropped from the visible transcript	manager_core_test::removed_messages_leave_the_visible_transcript
 a hard-cap trim drops the removed messages, before and after the task turn, from the visible transcript	manager_core_test::a_hard_cap_trim_drops_both_removed_spans_from_the_visible_transcript
@@ -126,7 +126,7 @@ a session holding only system turns reads empty	manager_turns_test::a_session_ho
 the mark survives a restart	manager_turns_test::the_system_mark_survives_a_restart
 the mark survives compaction, the turn kept whole or cut	manager_turns_test::the_system_mark_survives_compaction
 a gate after a call that never answered is not folded into the repaired answer	manager_turns_test::a_gate_after_an_unanswered_call_is_not_folded_into_the_answer
-the mark never reaches a provider's request	manager_turns_test::the_system_mark_never_reaches_a_provider
+the mark never reaches a provider's request	manager_turns_test::the_system_mark_never_reaches_a_provider (partial: asserts on the typed to_contract result only, see the record)
 # src/agents/orchestrator-session-manager.task-turn.test.ts
 soft trim: a plain-text gate after the task does not become the head	manager_turns_test::soft_trim_a_gate_after_the_task_does_not_become_the_head
 hard cap: after an old chat turn and an image task with 60 tool pairs, the head is the task	manager_turns_test::hard_cap_the_head_is_the_image_task
@@ -138,7 +138,7 @@ a history with no task turn trims as before: the first safe boundary after the o
 is set on the turns a person writes and on a background run's request	manager_turns_test::the_task_mark_is_set_on_a_persons_turn_and_a_run_request
 survives a restart	manager_turns_test::the_task_mark_survives_a_restart
 survives compaction, the task turn kept whole or cut	manager_turns_test::the_task_mark_survives_compaction
-never reaches a provider's request	manager_turns_test::the_task_mark_never_reaches_a_provider
+never reaches a provider's request	manager_turns_test::the_task_mark_never_reaches_a_provider (partial: asserts on the typed to_contract result only, see the record)
 normalizing answers the call and keeps the request as its own marked turn	manager_turns_test::normalizing_keeps_the_request_as_its_own_marked_turn
 the mark survives a restart of the interrupted session	manager_turns_test::the_mark_survives_a_restart_of_the_interrupted_session
 normalized before every call and trimmed at 40 over 60 tool pairs, the current request leads	manager_turns_test::normalized_and_trimmed_over_60_pairs_the_current_request_leads
