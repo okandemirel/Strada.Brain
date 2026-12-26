@@ -2520,6 +2520,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-toolset"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-browser",
+ "sb-config",
+ "sb-contracts",
+ "sb-extensions",
+ "sb-js",
+ "sb-log",
+ "sb-memory",
+ "sb-nodehost",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-security",
+ "sb-speech",
+ "sb-tools",
+ "sb-toolset",
+ "sb-unity",
+ "sb-values",
+ "sb-verify",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-unity"
 version = "0.1.0"
 dependencies = [

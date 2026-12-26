@@ -1,0 +1,40 @@
+[package]
+name = "sb-toolset"
+description = "The built-in tool catalogue and the tool registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The seams the crate's own tests use. No product build enables it.
+test-hooks = []
+
+[dependencies]
+async-trait = "0.1"
+sb-browser = { path = "../sb-browser" }
+sb-config.workspace = true
+sb-contracts.workspace = true
+sb-extensions = { path = "../sb-extensions" }
+sb-js.workspace = true
+sb-log.workspace = true
+sb-memory = { path = "../sb-memory" }
+sb-nodehost = { path = "../sb-nodehost" }
+sb-records = { path = "../sb-records" }
+sb-retrieval = { path = "../sb-retrieval" }
+sb-rt.workspace = true
+sb-security.workspace = true
+sb-speech = { path = "../sb-speech" }
+sb-tools = { path = "../sb-tools" }
+sb-unity = { path = "../sb-unity" }
+sb-values.workspace = true
+sb-verify = { path = "../sb-verify" }
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-toolset = { path = ".", features = ["test-hooks"] }
+sb-replay.workspace = true
+
+[lints]
+workspace = true
