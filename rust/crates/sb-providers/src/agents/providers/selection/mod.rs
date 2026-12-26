@@ -4,6 +4,7 @@ pub mod chain_model_failure;
 pub mod conversation_hold;
 pub mod model_chooser;
 pub mod model_facts;
+pub mod model_feeds;
 pub mod model_pins;
 pub mod model_roster;
 pub mod model_selector;
