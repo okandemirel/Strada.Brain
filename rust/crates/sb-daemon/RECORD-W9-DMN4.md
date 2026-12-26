@@ -103,3 +103,13 @@ Differences that remain:
   environment names without regard to case. None of the tests of this unit runs there.
 - macOS: the run of the tests and replays. If `system.json` differs there, its own outcomes go
   into `system.macos.json`.
+
+## Gates
+
+On Linux with Node 26.15.0, after merging `origin/feat/rust-next`:
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- `cargo test --no-fail-fast`, whole workspace: 6461 passed, 0 failed, 8 ignored.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+- Under 50 busy loops on 4 cores: `deploy.json`, `system.json` and `edges.json` re-recorded from
+  the original byte for byte, and `deploy_replay` passed (3 tests).
