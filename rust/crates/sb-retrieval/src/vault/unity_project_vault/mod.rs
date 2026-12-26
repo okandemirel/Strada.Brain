@@ -30,6 +30,8 @@ use super::watcher::WatchBackend;
 use super::write_hook::ReindexingVault;
 
 pub(crate) use canvas_projection::{publish, read_canvas, serialized_canvas};
+#[cfg(any(test, feature = "test-hooks"))]
+pub use canvas_projection::fail_canvas_writes;
 pub(crate) use file_reindexer::{chunks_to_embed, embed_chunks, extract_lang, file_kind};
 pub(crate) use graph_queries::list_backlinks;
 pub(crate) use hybrid_query::{query, stats};
