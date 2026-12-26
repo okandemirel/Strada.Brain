@@ -8,7 +8,10 @@ use std::rc::Rc;
 
 use sb_channels::channels::discord::bot::client::Reaction;
 use sb_channels::channels::discord::bot::client::*;
-use sb_channels::channels::discord::bot::{DiscordDeps, Media, ProcessMedia};
+use sb_channels::channels::discord::bot::{
+    DiscordChannel, DiscordDeps, DiscordOptions, Media, ProcessMedia,
+};
+use sb_contracts::channels::channel_messages_interface::IncomingMessage;
 use sb_contracts::{AppError, ErrorClass, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -527,4 +530,213 @@ pub fn object_of(value: Option<&Value>) -> Object {
         Some(Value::Object(object)) => object.clone(),
         _ => Object::new(),
     }
+}
+
+// ─── the ported tests ────────────────────────────────────────────────────────
+
+/// Runs a test of the original on the spine, with timers that do not wait.
+pub fn run_test<F: std::future::Future<Output = ()> + 'static>(test: F) {
+    reset_events();
+    let hooks = sb_rt::Hooks {
+        rejection: Box::new(|_, thrown| log(format!("unhandled {}", thrown.0))),
+        uncaught: Box::new(|thrown| panic!("uncaught {}", thrown.0)),
+    };
+    let ended = Rc::new(Cell::new(false));
+    let done = ended.clone();
+    sb_rt::run_with(hooks, async move {
+        sb_rt::use_virtual_time();
+        test.await;
+        done.set(true);
+    })
+    .unwrap();
+    assert!(ended.get(), "the test did not end");
+}
+
+/// Everything that is ready has run.
+pub async fn turns() {
+    for _ in 0..10 {
+        sb_rt::set_immediate().await;
+    }
+}
+
+pub async fn pass(ms: f64) {
+    turns().await;
+    sb_rt::sleep(ms).await;
+    turns().await;
+}
+
+/// A world with these channels (`id`, kind); everyone's sends succeed unless planned otherwise.
+pub fn world(channels: &[(&str, &str)]) -> Rc<World> {
+    let world = World::new(&Value::Object(Object::new()));
+    for (id, kind) in channels {
+        world
+            .channels
+            .borrow_mut()
+            .insert((*id).to_owned(), (*kind).to_owned());
+    }
+    world
+}
+
+pub fn allow(ids: &[&str], roles: &[&str]) -> AuthManager {
+    let set = |items: &[&str]| items.iter().map(|s| (*s).to_owned()).collect();
+    AuthManager::new(
+        &[],
+        AuthOptions {
+            allowed_discord_ids: set(ids),
+            allowed_discord_roles: set(roles),
+        },
+    )
+}
+
+/// `new DiscordChannel("fake-token", auth, { guildId: "guild123" })`.
+pub fn channel(
+    world: &Rc<World>,
+    auth: AuthManager,
+    media: Option<Rc<dyn Media>>,
+) -> DiscordChannel {
+    let options = DiscordOptions {
+        guild_id: Some("guild123".to_owned()),
+        slash_commands: Vec::new(),
+    };
+    DiscordChannel::new("fake-token", auth, options, world.deps(media))
+}
+
+/// The lines of the stand-in's calls, without the logger's.
+pub fn calls() -> Vec<String> {
+    events()
+        .into_iter()
+        .filter(|line| !line.starts_with("log ") && !line.starts_with("new "))
+        .collect()
+}
+
+pub fn calls_of(what: &str) -> Vec<String> {
+    let lead = format!("{what} ");
+    calls()
+        .into_iter()
+        .filter(|line| line.starts_with(&lead))
+        .collect()
+}
+
+/// A handler that keeps what it is given.
+pub fn keeping(bot: &DiscordChannel) -> Rc<RefCell<Vec<IncomingMessage>>> {
+    let kept: Rc<RefCell<Vec<IncomingMessage>>> = Rc::default();
+    let into = kept.clone();
+    bot.on_message(Rc::new(move |message| {
+        into.borrow_mut().push(message);
+        Box::pin(async { Ok(()) })
+    }));
+    kept
+}
+
+pub fn attached(name: Option<&str>, url: &str, mime: Option<&str>, size: f64) -> MessageAttachment {
+    MessageAttachment {
+        name: name.map(str::to_owned),
+        content_type: mime.map(str::to_owned),
+        url: url.to_owned(),
+        size,
+    }
+}
+
+/// `messageCreate` in channel `ch1`.
+pub fn say(
+    world: &Rc<World>,
+    author: &str,
+    roles: Option<&[&str]>,
+    content: &str,
+    attachments: Vec<MessageAttachment>,
+) {
+    world.emit(ClientEvent::Message(Rc::new(DiscordMessage {
+        author_bot: false,
+        author_id: author.to_owned(),
+        member_roles: roles.map(|r| r.iter().map(|s| (*s).to_owned()).collect()),
+        content: content.into(),
+        channel_id: "ch1".to_owned(),
+        attachments,
+        reference_message_id: None,
+        created_at: 0.0,
+        actions: Rc::new(FakeMessage {
+            world: world.clone(),
+            id: "in1".to_owned(),
+            channel: "ch1".to_owned(),
+            text_based: true,
+            typing: true,
+        }),
+    })));
+}
+
+pub fn interact(
+    world: &Rc<World>,
+    channel: &str,
+    user: &str,
+    roles: Option<&[&str]>,
+    kind: InteractionKind,
+) {
+    world.emit(ClientEvent::Interaction(Rc::new(DiscordInteraction {
+        id: "interaction-1".to_owned(),
+        channel_id: channel.to_owned(),
+        user_id: user.to_owned(),
+        member_roles: roles.map(|r| r.iter().map(|s| (*s).to_owned()).collect()),
+        kind,
+        actions: Rc::new(FakeInteraction {
+            world: world.clone(),
+            id: "i1".to_owned(),
+        }),
+    })));
+}
+
+/// `/ask question:<question>`.
+pub fn ask(question: &str) -> InteractionKind {
+    InteractionKind::ChatInput {
+        command_name: "ask".to_owned(),
+        options: vec![CommandOption {
+            name: "question".to_owned(),
+            kind: 3.0,
+            value: text(question),
+        }],
+    }
+}
+
+/// The downloads answer, and the validation takes everything.
+pub struct Permissive(pub Rc<World>);
+
+impl Media for Permissive {
+    fn mime_to_attachment_type(&self, mime_type: Option<&str>) -> String {
+        FakeMedia(self.0.clone()).mime_to_attachment_type(mime_type)
+    }
+    fn validate_media_attachment(
+        &self,
+        _mime_type: Option<&str>,
+        _size: f64,
+        _attachment_type: &str,
+    ) -> MediaValidationResult {
+        MediaValidationResult {
+            valid: true,
+            reason: None,
+        }
+    }
+    fn download_media<'a>(
+        &'a self,
+        url: &'a str,
+    ) -> LocalFuture<'a, Result<Option<DownloadedMedia>, AppError>> {
+        let world = self.0.clone();
+        Box::pin(async move { FakeMedia(world).download_media(url).await })
+    }
+    fn validate_magic_bytes(&self, _data: &[u8], _mime_type: &str) -> Result<bool, AppError> {
+        Ok(true)
+    }
+}
+
+/// The meta of each line logged with this message, read from the logger's ring: another test of
+/// the same binary writes there too.
+pub fn logged(message: &str) -> Vec<String> {
+    sb_log::get_log_ring_buffer()
+        .iter()
+        .filter(|e| e.message.to_string_lossy() == message)
+        .map(|e| {
+            e.meta
+                .as_ref()
+                .map(|m| js(&Value::Object(m.clone())))
+                .unwrap_or_default()
+        })
+        .collect()
 }
