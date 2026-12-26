@@ -115,3 +115,8 @@ Fixtures in `rust/fixtures/sb-engine/W7-ENG1/`, recorded with Node 26.15.0.
   a checking recording adds: the request parts setup hands on, a task token cancelled for any
   reason, named errors, a rejecting rollover, a throwing channel, and `exact`, for a recording
   whose original folds the acknowledgement race too and so keeps every turn number.
+
+## Not this unit's
+
+The runner does not wire the phase router, so no `ReplayStorage` for `LearningStorage` is
+implemented here.
