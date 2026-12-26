@@ -32,7 +32,8 @@ pub use cancel::{
 };
 pub use emitter::{Bus, BusListener, Emit, Event, Handled, ListenerError, NodeEmitter};
 pub use exec::{
-    Hooks, date_now, detach, idle, process_uptime, run, run_with, start, uncaught, use_virtual_time,
+    Hooks, date_now, detach, idle, pass_virtual_time, process_uptime, run, run_with, start,
+    uncaught, use_virtual_time,
 };
 pub use owned::Owned;
 pub use race::{Won, race};

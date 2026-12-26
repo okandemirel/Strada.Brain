@@ -2186,6 +2186,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "getrandom 0.3.4",
+ "hashlink 0.12.3",
  "sb-budget",
  "sb-config",
  "sb-contracts",
@@ -2289,6 +2290,28 @@ dependencies = [
  "sb-rt",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "sb-prompt"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-learning",
+ "sb-log",
+ "sb-memory",
+ "sb-prompt",
+ "sb-records",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-values",
+ "sb-verify",
+ "thiserror",
 ]
 
 [[package]]
@@ -2485,6 +2508,7 @@ dependencies = [
  "sb-contracts",
  "sb-js",
  "sb-log",
+ "sb-net",
  "sb-proc",
  "sb-replay",
  "sb-rt",

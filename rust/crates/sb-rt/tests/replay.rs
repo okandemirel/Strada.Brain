@@ -7,6 +7,7 @@ mod interpret;
 
 use std::path::Path;
 
+use interpret::Clock;
 use sb_replay::{Case, Outcome, assert_replay, load};
 
 fn fixture() -> std::path::PathBuf {
@@ -19,11 +20,26 @@ fn lines(trace: Vec<String>) -> Outcome {
     ))
 }
 
+/// The clock that a loaded machine cannot disturb, except where another thread takes part: virtual
+/// time does not wait for it.
+fn clock_of(case: &Case) -> Clock {
+    let steps = case.input.get("main").and_then(|main| main.as_array());
+    let outside = steps.unwrap_or_default().iter().any(|step| {
+        let op = step.as_array().and_then(|step| step.first());
+        op.is_some_and(|op| *op == "outside".into())
+    });
+    if outside {
+        Clock::Machine
+    } else {
+        Clock::Virtual
+    }
+}
+
 fn run(case: &Case) -> Outcome {
     match case.op.as_str() {
         "reason" => interpret::reason(&case.input),
         "cancel" => lines(interpret::cancel(&case.input)),
-        "async" => lines(interpret::program(&case.input, false)),
+        "async" => lines(interpret::program(&case.input, false, clock_of(case))),
         "emitter" => lines(interpret::emitter(&case.input)),
         "bus" => lines(interpret::bus(&case.input)),
         "window" => lines(interpret::window(&case.input)),
@@ -37,6 +53,20 @@ fn every_recorded_order_is_kept() {
     assert_eq!(report.total, 933);
 }
 
+/// The same programs on the machine's clock, where a loaded machine may hold one up past a deadline:
+/// each has to give the recorded order within a few runs. The test above allows none.
+#[test]
+fn every_recorded_order_is_kept_on_the_machines_clock() {
+    let cases = load(&fixture()).unwrap();
+    let programs: Vec<_> = cases.iter().filter(|c| c.op == "async").collect();
+    assert!(!programs.is_empty());
+    for case in programs {
+        let kept = (0..8)
+            .any(|_| lines(interpret::program(&case.input, false, Clock::Machine)) == case.expect);
+        assert!(kept, "{}", case.name);
+    }
+}
+
 /// Awaiting an async function's future directly is a tick shorter than Node: the porting rule is
 /// `start(f()).await`, which the other test holds against the recording.
 #[test]
@@ -46,6 +76,12 @@ fn an_inlined_await_does_not_keep_nodes_order() {
         .iter()
         .find(|c| c.name == "an inlined await skips the tick")
         .unwrap();
-    assert_eq!(lines(interpret::program(&case.input, false)), case.expect);
-    assert_ne!(lines(interpret::program(&case.input, true)), case.expect);
+    assert_eq!(
+        lines(interpret::program(&case.input, false, Clock::Virtual)),
+        case.expect
+    );
+    assert_ne!(
+        lines(interpret::program(&case.input, true, Clock::Virtual)),
+        case.expect
+    );
 }
