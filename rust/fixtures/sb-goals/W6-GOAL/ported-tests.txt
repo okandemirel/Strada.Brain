@@ -24,18 +24,15 @@ plans against the framework as it actually is, not as remembered	decomposer_game
 says nothing extra when no snapshot has been taken yet	decomposer_game_rules_test::says_nothing_extra_when_no_snapshot_has_been_taken_yet
 is what bootstrap actually supplies	no counterpart: reads the boot wiring (core/bootstrap.ts), which is not ported
 the mesh tool says a project of primitives is refused at delivery	decomposer_game_rules_test::the_mesh_tool_says_a_project_of_primitives_is_refused_at_delivery
-
 # src/goals/decomposition-failure-archive.test.ts
 keeps the whole reply, never overwrites, and stops at the cap	decomposition_failure_archive_test::keeps_the_whole_reply_never_overwrites_and_stops_at_the_cap
 returns undefined instead of throwing when the root cannot be created	decomposition_failure_archive_test::returns_undefined_instead_of_throwing_when_the_root_cannot_be_created
 lives under STRADA_HOME/.strada/analysis, under the temp root while vitest runs, or where the env says	decomposition_failure_archive_test::lives_under_strada_home_strada_analysis_under_the_temp_root_while_vitest_runs_or_where_the_env_says
-
 # src/goals/gate-askers.test.ts
 every [STRADA …] refusal in the source has a ledger row	gate_askers_test::every_strada_refusal_in_the_source_has_a_ledger_row
 every ledger row still names a gate the source raises	gate_askers_test::every_ledger_row_still_names_a_gate_the_source_raises
 every asker sentence is still in the prompt or tool text it is credited to	gate_askers_test::every_asker_sentence_is_still_in_the_prompt_or_tool_text_it_is_credited_to
 rows without an asker stay few and visible	gate_askers_test::rows_without_an_asker_stay_few_and_visible
-
 # src/goals/goal-decomposer-node-cap.test.ts
 never writes a child whose dependsOn points at a node that was not written	goal_decomposer_node_cap_test::never_writes_a_child_whose_depends_on_points_at_a_node_that_was_not_written
 skips the expansion entirely (all-or-nothing) when the children do not fit	goal_decomposer_node_cap_test::skips_the_expansion_entirely_all_or_nothing_when_the_children_do_not_fit
@@ -46,7 +43,6 @@ does not issue the depth-2 LLM call when only one slot remains	goal_decomposer_n
 warns with the slots it actually counted and claims no answer it never asked for	goal_decomposer_node_cap_test::warns_with_the_slots_it_actually_counted_and_claims_no_answer_it_never_asked_for
 still issues the depth-2 call as soon as two slots remain	goal_decomposer_node_cap_test::still_issues_the_depth_2_call_as_soon_as_two_slots_remain
 leaves a two-slot expansion that fits fully intact	goal_decomposer_node_cap_test::leaves_a_two_slot_expansion_that_fits_fully_intact
-
 # src/goals/goal-decomposer-usage.test.ts
 a non-streamed plan call reaches the sink once, with the tokens the provider billed	goal_decomposer_usage_test::a_non_streamed_plan_call_reaches_the_sink_once_with_the_tokens_the_provider_billed
 a streamed plan call reaches the sink once, with the tokens the provider billed	goal_decomposer_usage_test::a_streamed_plan_call_reaches_the_sink_once_with_the_tokens_the_provider_billed
@@ -60,7 +56,6 @@ a reactive re-plan is billed too	goal_decomposer_usage_test::a_reactive_re_plan_
 a reply with no usage field is logged as not measured and writes no zero	goal_decomposer_usage_test::a_reply_with_no_usage_field_is_logged_as_not_measured_and_writes_no_zero
 a reply whose usage reads 0 in and 0 out is not measured either (the parsers' default for a missing field)	goal_decomposer_usage_test::a_reply_whose_usage_reads_0_in_and_0_out_is_not_measured_either_the_parsers_default_for_a_missing_field
 bills each usageBy part under its own provider and model, not the chain's name	goal_decomposer_usage_test::bills_each_usage_by_part_under_its_own_provider_and_model_not_the_chains_name
-
 # src/goals/goal-decomposer.test.ts
 returns false for short prompts (< 60 chars)	goal_decomposer_test::returns_false_for_short_prompts_60_chars
 returns true for any prompt >= 60 chars regardless of language	goal_decomposer_test::returns_true_for_any_prompt_60_chars_regardless_of_language
@@ -71,7 +66,7 @@ with simple result produces linear DAG (sequential deps)	goal_decomposer_test::w
 respects maxDepth (no nodes beyond depth limit)	goal_decomposer_test::respects_max_depth_no_nodes_beyond_depth_limit
 retries once on invalid LLM output, falls back to a single executable child on second failure	goal_decomposer_test::retries_once_on_invalid_llm_output_falls_back_to_a_single_executable_child_on_second_failure
 rejects an exploration-only plan and tells the retry why	goal_decomposer_test::rejects_an_exploration_only_plan_and_tells_the_retry_why
-a review/audit request keeps its exploration plan — reading IS the work (Codex review 2026-09-09)	goal_decomposer_test::a_review_audit_request_keeps_its_exploration_plan_reading_is_the_work_codex_review_2026_09_09
+a review/audit request keeps its exploration plan — reading IS the work (Codex review 2026-09-09)	goal_decomposer_test::a_review_audit_request_keeps_its_exploration_plan_reading_is_the_work_review_2026_09_09
 a depth-2 expansion is not judged for exploration — one node's sub-plan is legitimately narrow	goal_decomposer_test::a_depth_2_expansion_is_not_judged_for_exploration_one_nodes_sub_plan_is_legitimately_narrow
 calls LLM recursively for depth-2 nodes flagged with needsFurtherDecomposition	goal_decomposer_test::calls_llm_recursively_for_depth_2_nodes_flagged_with_needs_further_decomposition
 a stream the endpoint dropped mid-way is retried with HALF the output cap (measured 2026-09-08/09: every 16k decomposition died 'terminated')	goal_decomposer_test::a_stream_the_endpoint_dropped_mid_way_is_retried_with_half_the_output_cap_measured_2026_09_08_09_every_16k_decomposition_died_terminated
@@ -94,12 +89,10 @@ refuses a document about the deliverable as a substitute for it	goal_decomposer_
 allows a deliverable to be scheduled late but not dropped	goal_decomposer_test::allows_a_deliverable_to_be_scheduled_late_but_not_dropped
 makes no further provider call once cancelled during the outage backoff	goal_decomposer_test::makes_no_further_provider_call_once_cancelled_during_the_outage_backoff
 aborts the call in flight and neither retries nor throws	goal_decomposer_test::aborts_the_call_in_flight_and_neither_retries_nor_throws
-
 # src/goals/goal-feedback.test.ts
 builds a Turkish execution narrative for Turkish prompts	goal_feedback_test::builds_a_turkish_execution_narrative_for_turkish_prompts
 formats a chat-friendly markdown plan without raw ASCII tree artifacts	goal_feedback_test::formats_a_chat_friendly_markdown_plan_without_raw_ascii_tree_artifacts
 falls back to English when the prompt is not Turkish	goal_feedback_test::falls_back_to_english_when_the_prompt_is_not_turkish
-
 # src/goals/goal-progress.test.ts
 returns correct counts for tree with 3/5 non-root nodes completed	goal_progress_test::returns_correct_counts_for_tree_with_3_5_non_root_nodes_completed
 returns { completed: 0, total: 0, percentage: 0 } for root-only tree	goal_progress_test::returns_completed_0_total_0_percentage_0_for_root_only_tree
@@ -113,7 +106,6 @@ renders "[######....] 3/5 (60%)" for 3 of 5	goal_progress_test::renders_3_5_60_f
 renders "[..........] 0/0 (0%)" for 0 of 0	goal_progress_test::renders_0_0_0_for_0_of_0
 renders "[##########] 5/5 (100%)" for 5 of 5	goal_progress_test::renders_5_5_100_for_5_of_5
 renders "[..........] 0/5 (0%)" for 0 of 5	goal_progress_test::renders_0_5_0_for_0_of_5
-
 # src/goals/goal-renderer.test.ts
 produces ASCII tree with status icons for a simple tree	goal_renderer_test::produces_ascii_tree_with_status_icons_for_a_simple_tree
 status icons are correct for all statuses	goal_renderer_test::status_icons_are_correct_for_all_statuses
@@ -129,7 +121,6 @@ with annotateParallelizable=true marks parallelizable pending nodes	goal_rendere
 with annotateParallelizable=false (or omitted) does not annotate	goal_renderer_test::with_annotate_parallelizable_false_or_omitted_does_not_annotate
 returns correct summary format with multiple statuses	goal_renderer_test::returns_correct_summary_format_with_multiple_statuses
 omits zero-count statuses from the summary string	goal_renderer_test::omits_zero_count_statuses_from_the_summary_string
-
 # src/goals/goal-resume.test.ts
 delegates to goalStorage.getInterruptedTrees	goal_resume_test::delegates_to_goal_storage_get_interrupted_trees
 resets executing nodes to pending	goal_resume_test::resets_executing_nodes_to_pending
@@ -145,7 +136,6 @@ renders tree with progress bar and Resume/Discard options for single tree	goal_r
 shows staleness warning for old trees	goal_resume_test::shows_staleness_warning_for_old_trees
 handles multiple trees with numbered options	goal_resume_test::handles_multiple_trees_with_numbered_options
 returns empty string for no trees	goal_resume_test::returns_empty_string_for_no_trees
-
 # src/goals/goal-storage.test.ts
 initialize() creates goals.db with goal_trees and goal_nodes tables	goal_storage_test::initialize_creates_goals_db_with_goal_trees_and_goal_nodes_tables
 saveTree() persists a GoalTree and all its nodes	dropped: saveTree has no caller in the product
@@ -166,13 +156,11 @@ saves and retrieves startedAt, completedAt, retryCount	goal_storage_test::saves_
 defaults retryCount to 0 when not provided	goal_storage_test::defaults_retry_count_to_0_when_not_provided
 migrates existing goal_trees table to add plan_summary column	goal_storage_test::migrates_existing_goal_trees_table_to_add_plan_summary_column
 prunes old executing and paused trees, keeping recent, retained and settled ones	goal_storage_test::prunes_old_executing_and_paused_trees_keeping_recent_retained_and_settled_ones
-
 # src/supervisor/__tests__/supervisor-types.test.ts
 CapabilityProfile has required fields	supervisor_types_test::capability_profile_has_required_fields
 NodeResult captures execution outcome	supervisor_types_test::node_result_captures_execution_outcome
 SupervisorConfig has defaults	supervisor_types_test::supervisor_config_has_defaults
 CapabilityTag union covers all values	supervisor_types_test::capability_tag_union_covers_all_values
-
 # src/supervisor/supervisor-feedback.test.ts
 returns 'en' for a plain English task	supervisor_feedback_test::returns_en_for_a_plain_english_task
 returns 'tr' when task contains Turkish letter 'ğ'	supervisor_feedback_test::returns_tr_when_task_contains_turkish_letter_g_breve
@@ -221,7 +209,6 @@ no tone → default color '#89b4fa'	supervisor_feedback_test::no_tone_default_co
 returns update action with a task-card shape for the node	supervisor_feedback_test::returns_update_action_with_a_task_card_shape_for_the_node
 pending status includes w/h dimensions in shape props	supervisor_feedback_test::pending_status_includes_w_h_dimensions_in_shape_props
 non-pending status does NOT include w/h dimensions	supervisor_feedback_test::non_pending_status_does_not_include_w_h_dimensions
-
 # src/tasks/checkpoint-replay.test.ts
 /continue reports the running task instead	checkpoint_replay_test::continue_reports_the_running_task_instead
 /retry reports the running task instead	checkpoint_replay_test::retry_reports_the_running_task_instead
@@ -250,7 +237,6 @@ as it was, beside a checkpoint of other work	checkpoint_replay_test::as_it_was_b
 by the sentence alone, without touching the budget	no counterpart: only judges command-handler's reading of a sentence (parseRecoveryIntent), a later unit
 a blocked one	checkpoint_replay_test::a_blocked_one
 a failed one	checkpoint_replay_test::a_failed_one
-
 # src/tasks/command-detector.test.ts
 "/goal build a REST API" returns goal command with args	command_detector_test::goal_build_a_rest_api_returns_goal_command_with_args
 "/hedef REST API olustur" returns goal command (Turkish)	command_detector_test::hedef_rest_api_olustur_returns_goal_command_turkish

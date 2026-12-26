@@ -27,17 +27,20 @@ const SUB_THREE_WITH_FORWARD_DEP: &str = r#"{"nodes":[
 const TASK: &str =
     "Build the whole service with infrastructure, models, controllers, views, tests and docs";
 
-fn run(replies: &[&str], cap: f64, task: &str) -> (std::rc::Rc<Mock>, GoalTree) {
+/// One capped run. It hands back the log lock it ran under: the log is process-global, and most
+/// of these runs warn.
+fn run(replies: &[&str], cap: f64, task: &str) -> (std::rc::Rc<Mock>, GoalTree, Logs) {
+    let logs = Logs::start();
     let provider = Mock::chat_of(replies);
     let decomposer = planner(provider.clone(), 3.0);
     let mut context = DecompositionContext::new(1.0);
     context.max_total_nodes = Some(cap);
     decomposer.set_decomposition_context(context);
     let tree = propose(&decomposer, "s", task, DecomposeOptions::default()).unwrap();
-    (provider, tree)
+    (provider, tree, logs)
 }
 
-fn six(cap: f64) -> (std::rc::Rc<Mock>, GoalTree) {
+fn six(cap: f64) -> (std::rc::Rc<Mock>, GoalTree, Logs) {
     run(
         &[DEPTH1_SIX_ONE_FLAGGED, SUB_THREE_WITH_FORWARD_DEP],
         cap,
@@ -57,7 +60,7 @@ fn meta_text(meta: &Value, key: &str) -> Option<String> {
 
 #[test]
 fn never_writes_a_child_whose_depends_on_points_at_a_node_that_was_not_written() {
-    let (_, tree) = six(8.0);
+    let (_, tree, _logs) = six(8.0);
     assert!(tree.nodes.len() <= 8);
     for (_, node) in tree.nodes.iter() {
         for dep in &node.depends_on {
@@ -72,7 +75,7 @@ fn never_writes_a_child_whose_depends_on_points_at_a_node_that_was_not_written()
 
 #[test]
 fn skips_the_expansion_entirely_all_or_nothing_when_the_children_do_not_fit() {
-    let (_, tree) = six(8.0);
+    let (_, tree, _logs) = six(8.0);
     assert_eq!(tasks_at(&tree, 2.0).len(), 0);
     let parent = tree
         .nodes
@@ -84,8 +87,7 @@ fn skips_the_expansion_entirely_all_or_nothing_when_the_children_do_not_fit() {
 
 #[test]
 fn warns_naming_the_parent_how_many_children_were_wanted_and_how_many_slots_remained() {
-    let logs = Logs::start();
-    six(9.0);
+    let (_, _, logs) = six(9.0);
     let meta = logs.warning("node cap").unwrap().meta;
     assert_eq!(
         meta_text(&meta, "parentTask").as_deref(),
@@ -98,8 +100,7 @@ fn warns_naming_the_parent_how_many_children_were_wanted_and_how_many_slots_rema
 
 #[test]
 fn still_expands_fully_when_the_children_fit_under_the_cap() {
-    let logs = Logs::start();
-    let (_, tree) = six(12.0);
+    let (_, tree, logs) = six(12.0);
     assert_eq!(tasks_at(&tree, 2.0).len(), 3);
     assert_eq!(tree.nodes.len(), 10);
     assert!(logs.warning("node cap").is_none());
@@ -107,14 +108,13 @@ fn still_expands_fully_when_the_children_fit_under_the_cap() {
 
 #[test]
 fn warns_when_flagged_parents_are_left_unexpanded_because_the_cap_is_already_full() {
-    let logs = Logs::start();
     let two_flagged = r#"{"nodes":[
       {"id":"s1","task":"Part A","dependsOn":[],"needsFurtherDecomposition":true},
       {"id":"s2","task":"Part B","dependsOn":[],"needsFurtherDecomposition":true}]}"#;
     let two_children = r#"{"nodes":[
       {"id":"a1","task":"A step 1","dependsOn":[]},
       {"id":"a2","task":"A step 2","dependsOn":["a1"]}]}"#;
-    let (_, tree) = run(
+    let (_, tree, logs) = run(
         &[two_flagged, two_children],
         5.0,
         "Do part A and part B, each of which is a multi-step piece of work",
@@ -134,7 +134,7 @@ fn warns_when_flagged_parents_are_left_unexpanded_because_the_cap_is_already_ful
 
 #[test]
 fn does_not_issue_the_depth_2_llm_call_when_only_one_slot_remains() {
-    let (provider, tree) = six(8.0);
+    let (provider, tree, _logs) = six(8.0);
     assert_eq!(provider.chats(), 1);
     assert_eq!(tasks_at(&tree, 2.0).len(), 0);
     assert_eq!(tree.nodes.len(), 7);
@@ -142,8 +142,7 @@ fn does_not_issue_the_depth_2_llm_call_when_only_one_slot_remains() {
 
 #[test]
 fn warns_with_the_slots_it_actually_counted_and_claims_no_answer_it_never_asked_for() {
-    let logs = Logs::start();
-    six(8.0);
+    let (_, _, logs) = six(8.0);
     let meta = logs.warning("not attempted").unwrap().meta;
     assert_eq!(
         meta_text(&meta, "parentTask").as_deref(),
@@ -156,8 +155,7 @@ fn warns_with_the_slots_it_actually_counted_and_claims_no_answer_it_never_asked_
 
 #[test]
 fn still_issues_the_depth_2_call_as_soon_as_two_slots_remain() {
-    let logs = Logs::start();
-    let (provider, _) = six(9.0);
+    let (provider, _, logs) = six(9.0);
     assert_eq!(provider.chats(), 2);
     assert!(logs.warning("not attempted").is_none());
 }
@@ -167,7 +165,7 @@ fn leaves_a_two_slot_expansion_that_fits_fully_intact() {
     let two_children = r#"{"nodes":[
       {"id":"c1","task":"Provision the host","dependsOn":[]},
       {"id":"c2","task":"Install the runtime","dependsOn":["c1"]}]}"#;
-    let (_, tree) = run(&[DEPTH1_SIX_ONE_FLAGGED, two_children], 9.0, TASK);
+    let (_, tree, _logs) = run(&[DEPTH1_SIX_ONE_FLAGGED, two_children], 9.0, TASK);
     assert_eq!(tasks_at(&tree, 2.0).len(), 2);
     assert_eq!(tree.nodes.len(), 9);
 }

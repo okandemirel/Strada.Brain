@@ -269,12 +269,11 @@ impl Rig {
         running.is_some()
     }
 
-    async fn resume(&self, task_id: &str) {
+    async fn resume(self: &Rc<Self>, task_id: &str) {
         let answer = self.next.take();
-        self.continued
-            .borrow_mut()
-            .push((CHAT.to_owned(), task_id.to_owned()));
+        let (rig, id) = (self.clone(), task_id.to_owned());
         replay_by_hand(self.tasks(), task_id.to_owned(), move || async move {
+            rig.continued.borrow_mut().push((CHAT.to_owned(), id));
             Ok(match answer {
                 Some(Answer::Refused(reason)) => ReplayStart::Error {
                     reason: Some(reason.to_owned()),
@@ -294,7 +293,7 @@ impl Rig {
     }
 
     /// `/continue` and `/retry`: `replayLastCheckpoint`.
-    async fn command(&self) {
+    async fn command(self: &Rc<Self>) {
         let Some(task_id) = self.latest().await else {
             let Some(blocked) = self.manager.blocked() else {
                 self.say("No pending checkpoint found. Use /tasks to see recent activity.");
@@ -311,7 +310,7 @@ impl Rig {
     }
 
     /// `tryHandleImplicitRecovery` for a sentence that asks to go on.
-    async fn plain_sentence(&self) -> bool {
+    async fn plain_sentence(self: &Rc<Self>) -> bool {
         let Some(task_id) = self.latest().await else {
             return false;
         };
@@ -324,7 +323,7 @@ impl Rig {
         true
     }
 
-    async fn ask(&self, by: By) {
+    async fn ask(self: &Rc<Self>, by: By) {
         match by {
             By::Command => self.command().await,
             By::Sentence => {
@@ -344,8 +343,8 @@ enum By {
     Sentence,
 }
 
-fn run(test: impl AsyncFnOnce(Rig) + 'static) {
-    sb_rt::run(async move { test(Rig::new()).await }).unwrap();
+fn run(test: impl AsyncFnOnce(Rc<Rig>) + 'static) {
+    sb_rt::run(async move { test(Rc::new(Rig::new())).await }).unwrap();
 }
 
 fn reports_the_running_task_instead(by: By) {

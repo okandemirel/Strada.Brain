@@ -285,7 +285,7 @@ fn rejects_an_exploration_only_plan_and_tells_the_retry_why() {
 }
 
 #[test]
-fn a_review_audit_request_keeps_its_exploration_plan_reading_is_the_work_codex_review_2026_09_09() {
+fn a_review_audit_request_keeps_its_exploration_plan_reading_is_the_work_review_2026_09_09() {
     let provider = mock(&[plan(&[
         (
             "s1",
@@ -752,6 +752,7 @@ fn aborts_the_call_in_flight_and_neither_retries_nor_throws() {
     let at_call = controller.clone();
     let provider = cancelling(Box::new(move |signal| {
         abort_soon(&at_call);
+        assert!(!signal.as_ref().unwrap().aborted());
         let call = sb_rt::Task::pending();
         let failed = call.clone();
         signal.unwrap().add_listener(move |_| {
