@@ -125,6 +125,6 @@ pub async fn run_interactive_loop_recovery(
     };
     let title = title_of(&core.prompt)?;
     let params = shared_params(&core, tracker, progress_assessment_enabled, title, call);
-    let recovery = sb_rt::start(run_bg_loop_recovery(params, core));
-    Ok(Some(recovery.await?))
+    // It returns the recovery's promise itself, as the background call does.
+    Ok(Some(run_bg_loop_recovery(params, core).await?))
 }

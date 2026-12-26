@@ -343,14 +343,17 @@ fn visible_draft_params(
     }
 }
 
-/// `handleInteractiveReflectionDone`, and `handleInteractiveEndTurn` up to its empty response.
-/// `None` is that case: an end-turn without a response reaches no visibility decision.
+/// What an end-turn without a response answers; a reflecting turn has no such case.
+pub(crate) type EmptyResponse<'a> = &'a dyn Fn(AgentState) -> HandlerResult;
+
+/// `handleInteractiveReflectionDone` and `handleInteractiveEndTurn`.
 pub(crate) async fn complete_interactive(
     agent_state: &AgentState,
     core: &HandlerCore,
     interactive: &InteractiveHandlerContext,
     mode: CompletionMode,
-) -> Result<Option<LoopAction>, InterventionError> {
+    empty_response: Option<EmptyResponse<'_>>,
+) -> HandlerResult {
     let touched_files = core.self_verification.borrow().get_state().touched_files;
     let clarification = sb_rt::start(resolve_draft_clarification_intervention(
         DraftClarificationParams {
@@ -386,23 +389,23 @@ pub(crate) async fn complete_interactive(
             recovery.as_ref(),
             &REPLAN_REQUESTED.into(),
         )? {
-            return Ok(Some(answer));
+            return Ok(answer);
         }
         let new_state = continued_state(mode, core, agent_state)?;
         push(core, gate_or(recovery.as_ref(), gate));
-        return Ok(Some(LoopAction::Continue { new_state }));
+        return Ok(LoopAction::Continue { new_state });
     }
     if matches!(
         clarification.kind,
         ClarificationKind::AskUser | ClarificationKind::Blocked
     ) && let Some(message) = non_empty(clarification.message.as_ref())
     {
-        return Ok(Some(LoopAction::Done {
+        return Ok(LoopAction::Done {
             visible_text: message.clone(),
             new_state: agent_state.clone(),
             status: Some(ActionStatus::Blocked),
             awaits_answer: None,
-        }));
+        });
     }
 
     let verifier = sb_rt::start(resolve_verifier_intervention(
@@ -475,13 +478,13 @@ pub(crate) async fn complete_interactive(
         )?;
         if let Some(answer) = recovery_answer(mode, core, agent_state, recovery.as_ref(), &summary)?
         {
-            return Ok(Some(answer));
+            return Ok(answer);
         }
         push(core, gate_or(recovery.as_ref(), gate));
         if !mode.is_reflection() {
             log_debug("Verification gate triggered", &core.chat_id)?;
         }
-        return Ok(Some(LoopAction::Continue { new_state }));
+        return Ok(LoopAction::Continue { new_state });
     }
 
     if verifier.kind == VerifierInterventionKind::Replan
@@ -509,11 +512,13 @@ pub(crate) async fn complete_interactive(
         if !mode.is_reflection() {
             log_debug("Verifier pipeline triggered replan", &core.chat_id)?;
         }
-        return Ok(Some(LoopAction::Continue { new_state }));
+        return Ok(LoopAction::Continue { new_state });
     }
 
-    if !mode.is_reflection() && non_empty(core.response_text.as_ref()).is_none() {
-        return Ok(None);
+    if let Some(answer) = empty_response
+        && non_empty(core.response_text.as_ref()).is_none()
+    {
+        return answer(agent_state.clone());
     }
 
     let terminal_failure = is_terminal_failure_report(core.response_text.as_ref(), false)?;
@@ -540,14 +545,14 @@ pub(crate) async fn complete_interactive(
         .await?;
         if let Some(answer) = recovery_answer(mode, core, agent_state, recovery.as_ref(), &reason)?
         {
-            return Ok(Some(answer));
+            return Ok(answer);
         }
         push(core, gate_or(recovery.as_ref(), &gate));
         let new_state = continued_state(mode, core, agent_state)?;
-        return Ok(Some(LoopAction::Continue { new_state }));
+        return Ok(LoopAction::Continue { new_state });
     }
 
-    settle_decision(agent_state, core, mode, decision).map(Some)
+    settle_decision(agent_state, core, mode, decision)
 }
 
 /// The boundary kinds that stop an interactive turn, the not-delivered answer and the approval.
@@ -624,17 +629,14 @@ pub async fn handle_interactive_reflection_done(
     agent_state: AgentState,
     ctx: InteractiveReflectionContext,
 ) -> HandlerResult {
-    let action = complete_interactive(
+    complete_interactive(
         &agent_state,
         &ctx.core,
         &ctx.interactive,
         CompletionMode::Reflection,
+        None,
     )
-    .await?;
-    // Only an end-turn answers nothing here.
-    Ok(action.unwrap_or(LoopAction::Continue {
-        new_state: agent_state,
-    }))
+    .await
 }
 
 /// State transition only. The caller pushes messages and records telemetry after goal

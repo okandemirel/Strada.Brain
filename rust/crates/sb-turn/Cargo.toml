@@ -33,6 +33,7 @@ thiserror.workspace = true
 async-trait = "0.1"
 
 [dev-dependencies]
+sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
 sb-turn = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 sb-sqlite.workspace = true

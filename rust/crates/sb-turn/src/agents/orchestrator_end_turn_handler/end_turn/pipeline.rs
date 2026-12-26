@@ -108,27 +108,31 @@ pub async fn handle_interactive_end_turn(
 ) -> Result<EndTurnLoopAction, InterventionError> {
     let logger = get_logger()?;
     let mode = CompletionMode::EndTurn { daemon_mode: false };
-    if let Some(action) =
-        complete_interactive(&agent_state, &ctx.core, &ctx.interactive, mode).await?
-    {
-        return Ok(action);
-    }
-
-    let language = ctx
-        .profile_language
-        .as_deref()
-        .unwrap_or(&ctx.default_language);
-    let mut meta = Meta::new();
-    meta.insert("chatId", ctx.core.chat_id.as_str());
-    meta.insert(
-        "provider",
-        ctx.core.current_assignment.provider_name.as_str(),
-    );
-    logger.warn("LLM returned empty response", Some(meta))?;
-    Ok(LoopAction::Done {
-        visible_text: empty_response_fallback(language).into(),
-        new_state: agent_state,
-        status: None,
-        awaits_answer: None,
-    })
+    let InteractiveEndTurnContext {
+        core,
+        interactive,
+        default_language,
+        profile_language,
+    } = ctx;
+    let empty_response = |new_state: AgentState| -> Result<LoopAction, InterventionError> {
+        let language = profile_language.as_deref().unwrap_or(&default_language);
+        let mut meta = Meta::new();
+        meta.insert("chatId", core.chat_id.as_str());
+        meta.insert("provider", core.current_assignment.provider_name.as_str());
+        logger.warn("LLM returned empty response", Some(meta))?;
+        Ok(LoopAction::Done {
+            visible_text: empty_response_fallback(language).into(),
+            new_state,
+            status: None,
+            awaits_answer: None,
+        })
+    };
+    complete_interactive(
+        &agent_state,
+        &core,
+        &interactive,
+        mode,
+        Some(&empty_response),
+    )
+    .await
 }
