@@ -1947,7 +1947,9 @@ pub fn run_fixture(name: &str) {
         .join(name);
     // The log buffer is the process's: one fixture at a time.
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _one = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     logger();
     std::thread::spawn(move || {
         let mut cases = sb_replay::load(&path).unwrap();
