@@ -10,7 +10,7 @@ use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
 use sb_log::MetaValue;
 use sb_net::net::{Fetch, RequestInit, Response};
-use sb_rt::start;
+use sb_rt::{start, yield_now};
 use sb_security::security::browser_security::FetchBody;
 
 use super::{logged, logger, numbers, response_json};
@@ -111,7 +111,10 @@ impl OllamaEmbeddingProvider {
                     meta([("error", error.message.as_str().into())]),
                 ))?;
                 let provider = self.clone();
-                start(async move { provider.embed_via_sequential_endpoint(texts).await }).await
+                let sequential =
+                    start(async move { provider.embed_via_sequential_endpoint(texts).await });
+                yield_now().await;
+                sequential.await
             }
         }
     }

@@ -12,7 +12,7 @@ use sb_contracts::rag::types::{
 };
 use sb_js::JsString;
 use sb_js::number::number_to_string;
-use sb_rt::{all, start};
+use sb_rt::{Task, all, start, yield_now};
 
 use super::chunk_members::{framework_members, member_text};
 use super::doc_rag_pipeline::DocRAGPipeline;
@@ -130,14 +130,26 @@ impl CompositeRAGPipeline {
         }))
     }
 
-    /// The code pipeline's `search`, as a promise.
-    async fn search_code(
+    /// The code pipeline's `search`, as a promise: it runs from the call.
+    fn search_code(
+        &self,
+        query: &JsString,
+        options: Option<SearchOptions>,
+    ) -> Task<Result<Vec<SearchResult>, AppError>> {
+        let (code, query) = (self.0.code.clone(), query.clone());
+        start(async move { code.search(&query, options).await })
+    }
+
+    /// `return this.codePipeline.search(..)`: an async function takes a returned promise up a
+    /// tick later.
+    async fn pass_search(
         &self,
         query: &JsString,
         options: Option<SearchOptions>,
     ) -> Result<Vec<SearchResult>, AppError> {
-        let (code, query) = (self.0.code.clone(), query.clone());
-        start(async move { code.search(&query, options).await }).await
+        let found = self.search_code(query, options);
+        yield_now().await;
+        found.await
     }
 
     /// `search` with the options that name a source. Through the trait there are none.
@@ -167,12 +179,12 @@ impl CompositeRAGPipeline {
                 match start(async move { provider.embed(texts).await }).await {
                     Ok(result) => result.embeddings.into_iter().next(),
                     // The code pipeline is left to do the whole search.
-                    Err(_) => return self.search_code(query, options).await,
+                    Err(_) => return self.pass_search(query, options).await,
                 }
             }
         };
         let Some(query_embedding) = query_embedding.filter(|v| !v.is_empty()) else {
-            return self.search_code(query, options).await;
+            return self.pass_search(query, options).await;
         };
 
         let mut merged = Vec::new();
@@ -356,12 +368,16 @@ impl IRAGPipeline for CompositeRAGPipeline {
             file_path.to_owned(),
             content.to_owned(),
         );
-        start(async move { code.index_file(&path, &content).await }).await
+        let indexed = start(async move { code.index_file(&path, &content).await });
+        yield_now().await;
+        indexed.await
     }
 
     async fn remove_file(&self, file_path: &str) -> Result<(), AppError> {
         let (code, path) = (self.0.code.clone(), file_path.to_owned());
-        start(async move { code.remove_file(&path).await }).await
+        let removed = start(async move { code.remove_file(&path).await });
+        yield_now().await;
+        removed.await
     }
 
     async fn index_project(

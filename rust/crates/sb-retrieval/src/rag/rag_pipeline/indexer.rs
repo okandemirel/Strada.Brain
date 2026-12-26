@@ -13,7 +13,7 @@ use sb_js::glob::{Glob, Ignore, glob};
 use sb_js::json::{Object, Value};
 use sb_js::path;
 use sb_log::{MetaValue, node_fs, runtime_paths};
-use sb_rt::{Task, date_now, set_immediate, start};
+use sb_rt::{Task, date_now, set_immediate, start, yield_now};
 
 use super::{RAGPipeline, logged, logger};
 use crate::rag::chunker::{chunk_csharp_file, compute_content_hash};
@@ -68,10 +68,12 @@ impl RAGPipeline {
         }
         let (pipeline, path) = (self.clone(), file_path.to_owned());
         let content = JsString::from(content);
-        self.in_turn(file_path, move || async move {
+        let run = self.in_turn(file_path, move || async move {
             pipeline.index_content(&path, &content).await
-        })
-        .await
+        });
+        // `return this.inTurn(..)`: an async function takes a returned promise up a tick later.
+        yield_now().await;
+        run.await
     }
 
     /// Runs `update` once every update of `file_path` asked for before it has settled.

@@ -17,6 +17,10 @@ for (const transport of logger.transports) {
   if ((transport as any).name === "console" || transport.constructor.name === "Console") transport.silent = true;
 }
 
+// The ring takes the logger's first line late.
+logger.debug("recording");
+await new Promise(setImmediate);
+
 const rec = recorder("W4-RET2");
 const seed = process.env.SB_SEED;
 const rnd = random(Number(seed ?? 11));
@@ -32,6 +36,8 @@ if (seed === undefined) {
   }
 }
 const worlds = seed === undefined ? [...fixedWorlds(), ...randomWorlds(rnd, 8)] : randomWorlds(rnd, 40);
+// The pure cases' log lines are still on their way to the ring.
+await new Promise((resolve) => setTimeout(resolve, 50));
 for (const [name, op, input] of worlds) {
   await rec.caseAsync(`${seed ?? "s"}-${name}`, op, input, () => (world as any)[op](input, getLogRingBuffer));
 }

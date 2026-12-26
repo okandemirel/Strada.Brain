@@ -137,6 +137,24 @@ fn mask(value: &str, root: &str) -> String {
     }
 }
 
+/// `mask` of text that may hold a lone surrogate.
+fn mask_js(value: &JsString, root: &str) -> Value {
+    let root: Vec<u16> = root.encode_utf16().collect();
+    let masked: Vec<u16> = "<root>".encode_utf16().collect();
+    let units = value.units();
+    let (mut out, mut at) = (Vec::new(), 0);
+    while let Some(&unit) = units.get(at) {
+        if !root.is_empty() && units[at..].starts_with(&root) {
+            out.extend_from_slice(&masked);
+            at += root.len();
+        } else {
+            out.push(unit);
+            at += 1;
+        }
+    }
+    Value::String(JsString::from_units(out))
+}
+
 fn failure(e: &AppError, root: &str) -> String {
     mask(&format!("{}: {}", e.name, e.message), root)
 }
@@ -883,7 +901,7 @@ impl World {
                 start_line,
                 near(r.vector_score),
                 near(r.final_score),
-                text(&mask(&r.chunk.base.content.to_string_lossy(), &self.root)),
+                mask_js(&r.chunk.base.content, &self.root),
             ])
         }))
     }
@@ -998,7 +1016,7 @@ impl World {
                 let same = target.format_context(&found, budget.as_ref())? == out.text;
                 self.event([
                     text("context"),
-                    text(&mask(&out.text.to_string_lossy(), &self.root)),
+                    mask_js(&out.text, &self.root),
                     num(out.included.len() as f64),
                     num(out.dropped.len() as f64),
                     Value::Bool(same),
@@ -1032,13 +1050,17 @@ impl World {
     }
 }
 
+/// A folder under `base` whose path is 180 units long: a context budget counts file paths, so
+/// their length is part of the result.
+fn pinned(base: &str) -> String {
+    let root = format!("{base}/{}", "w".repeat(180 - base.len() - 1));
+    fs::create_dir(&root).unwrap();
+    root
+}
+
 async fn pipeline(input: Value) -> Value {
     let temp = TempDir::new().unwrap();
-    let root = fs::canonicalize(temp.path())
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .to_owned();
+    let root = pinned(fs::canonicalize(temp.path()).unwrap().to_str().unwrap());
     let mut logs = Logs::new(&root);
     let events: Events = Rc::default();
     fs::create_dir_all(format!("{root}/project")).unwrap();

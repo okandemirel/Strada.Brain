@@ -15,7 +15,7 @@ use sb_js::JsString;
 use sb_js::glob::{Glob, Ignore, glob};
 use sb_js::path;
 use sb_log::{get_logger_safe, node_fs, runtime_paths};
-use sb_rt::{date_now, set_immediate, start};
+use sb_rt::{date_now, set_immediate, start, yield_now};
 
 use super::doc_chunker::{chunk_csharp_example, chunk_markdown, chunk_xml_docs};
 use crate::rag::chunker::compute_content_hash;
@@ -227,7 +227,9 @@ impl DocRAGPipeline {
         top_k: f64,
     ) -> Result<Vec<VectorSearchHit>, AppError> {
         let (store, query) = (self.0.vector_store.clone(), query_embedding.to_vec());
-        start(async move { store.search(&query, top_k).await }).await
+        let found = start(async move { store.search(&query, top_k).await });
+        yield_now().await;
+        found.await
     }
 
     /// `indexMarkdownFile`, `indexXmlDocFile` and `indexExampleFile`.

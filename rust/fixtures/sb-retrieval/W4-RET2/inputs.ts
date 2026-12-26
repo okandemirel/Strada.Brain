@@ -263,7 +263,8 @@ export function randomWorlds(r: Rnd, count: number): Case[] {
       const file = pick(r, files);
       return pick(r, [
         ["write", file, pick(r, bodies)], ["delete", file], ["indexProject"], change(),
-        ["together", many(r, 4, change)],
+        // Two walks at once read the disk in whatever order it answers, in the original too.
+        ["together", many(r, 4, change).filter((c, i, all) => c[0] !== "indexProject" || all.findIndex((o) => o[0] === "indexProject") === i)],
         ["search", words(r, 4) + " water", { minScore: pick(r, [-1, 0.15, 0.5]), topK: pick(r, [1, 3, 8]) }],
         ["format", "seed tray damage", { minScore: -1 }, budget(r)],
         ["reopen"],

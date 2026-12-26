@@ -164,6 +164,14 @@ function put(root: string, files: Record<string, string>) {
   }
 }
 
+/** A folder under `base` whose path is 180 units long: a context budget counts file paths, so
+ *  their length is part of the result. */
+function pinned(base: string): string {
+  const root = join(base, "w".repeat(180 - base.length - 1));
+  mkdirSync(root);
+  return root;
+}
+
 // ─── the pipelines ───────────────────────────────────────────────────────────
 
 const VOCAB = ["seed", "tray", "water", "litre", "compost", "trellis", "vine", "damage", "pool"];
@@ -227,7 +235,7 @@ function memoryStore(name: string, events: unknown[], listing: boolean, mask: (s
 }
 
 export async function pipeline(input: any, ring: Ring) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "ret2-world-")));
+  const root = pinned(realpathSync(mkdtempSync(join(tmpdir(), "ret2-world-"))));
   const mask = (s: string) => s.split(root).join("<root>");
   const logs = logReader(ring, mask);
   const events: any[] = [];
@@ -283,6 +291,8 @@ export async function pipeline(input: any, ring: Ring) {
   }
   for (const s of input.steps) {
     await step(s);
+    // The ring takes a line a turn late now and then.
+    await new Promise(setImmediate);
     events.push(["logs", logs()]);
   }
   rmSync(root, { recursive: true, force: true });
