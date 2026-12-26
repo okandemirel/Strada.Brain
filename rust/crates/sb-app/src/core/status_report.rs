@@ -164,7 +164,9 @@ async fn probe_health(url: Option<&str>, fetch: &dyn Fetch) -> HealthProbe {
         let res = fetch.fetch(url, init).await.map_err(|e| e.message_js())?;
         if !res.ok() {
             return Ok(unreachable(
-                format!("HTTP {}", number_to_string(res.status)).as_str().into(),
+                format!("HTTP {}", number_to_string(res.status))
+                    .as_str()
+                    .into(),
             ));
         }
         // The deadline covers the body too.
@@ -307,9 +309,8 @@ fn load_campaigns_from_db(db_path: &str) -> Result<CampaignLists, String> {
     let storage = CampaignStorage::new(db, db_path, CampaignStorageOptions { read_only: true })
         .map_err(|e| e.to_string())?;
     let lists = (|| {
-        let snapshots = |found: Vec<StoredCampaign>| {
-            found.iter().map(|c| snapshot_of(c)).collect::<Vec<_>>()
-        };
+        let snapshots =
+            |found: Vec<StoredCampaign>| found.iter().map(|c| snapshot_of(c)).collect::<Vec<_>>();
         Ok(CampaignLists {
             active: snapshots(storage.list_active()?),
             awaiting_revive: snapshots(storage.list_awaiting_auto_revive()?),
@@ -343,7 +344,12 @@ pub fn snapshot_of(c: &Campaign) -> CampaignSnapshot {
 
 /// A line made of texts.
 fn line(parts: &[&JsString]) -> JsString {
-    JsString::from_units(parts.iter().flat_map(|p| p.units().iter().copied()).collect())
+    JsString::from_units(
+        parts
+            .iter()
+            .flat_map(|p| p.units().iter().copied())
+            .collect(),
+    )
 }
 
 fn text(s: impl AsRef<str>) -> JsString {

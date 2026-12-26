@@ -6,5 +6,6 @@ pub(crate) mod crash;
 pub mod launcher;
 pub mod provider_config;
 pub mod response_provider_preflight;
+pub mod setup_wizard;
 pub mod status_report;
 pub mod update_history;

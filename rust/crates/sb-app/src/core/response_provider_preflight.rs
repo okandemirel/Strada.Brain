@@ -1,8 +1,11 @@
 //! `core/response-provider-preflight.ts`: a health probe of every provider of a chain.
 
 use std::collections::HashSet;
+use std::future::Future;
+use std::pin::Pin;
 use std::rc::Rc;
 
+use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenAiAuthMode};
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_js::{JsString, to_lower_case, trim};
@@ -17,7 +20,6 @@ use sb_providers::common::claude_subscription_auth::{
 use sb_providers::common::openai_subscription_auth::{
     InspectOpenAiSubscriptionAuthOptions, inspect_open_ai_subscription_auth,
 };
-use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenAiAuthMode};
 
 use super::provider_config::ProviderCredentialMap;
 
@@ -47,6 +49,34 @@ impl PreflightDeps {
             create: Rc::new(create_provider),
         }
     }
+}
+
+/// `preflightResponseProviders` as setup and the doctor call it: names, credentials, models and
+/// base URLs. A test hands in another.
+pub type Preflight = Rc<
+    dyn Fn(
+        Vec<String>,
+        ProviderCredentialMap,
+        Vec<(String, String)>,
+        Vec<(String, String)>,
+    ) -> Pin<Box<dyn Future<Output = Result<ResponseProviderPreflightResult, AppError>>>>,
+>;
+
+/// [`preflight_response_providers`] over `deps`.
+pub fn preflight_with(deps: Rc<PreflightDeps>) -> Preflight {
+    Rc::new(move |names, credentials, models, base_urls| {
+        let deps = deps.clone();
+        Box::pin(async move {
+            preflight_response_providers(
+                &names,
+                &credentials,
+                Some(&models),
+                Some(&base_urls),
+                &deps,
+            )
+            .await
+        })
+    })
 }
 
 fn provider_label(provider_id: &str) -> String {
@@ -111,7 +141,8 @@ fn openai_subscription_failure_detail(
     let text = |t: &String| JsString::from(t.as_str());
     let inspection = inspect_open_ai_subscription_auth(&InspectOpenAiSubscriptionAuthOptions {
         auth_file: credential.and_then(|c| c.openai_chatgpt_auth_file.clone()),
-        access_token: credential.and_then(|c| c.openai_subscription_access_token.as_ref().map(text)),
+        access_token: credential
+            .and_then(|c| c.openai_subscription_access_token.as_ref().map(text)),
         account_id: credential.and_then(|c| c.openai_subscription_account_id.as_ref().map(text)),
         env: Some(deps.env.clone()),
         now_ms: None,
@@ -134,7 +165,9 @@ fn generic_failure_detail(provider_id: &str, provider_name: &str) -> String {
         "openai" => format!(
             "{provider_name} health check failed. Verify the configured API key or subscription session."
         ),
-        _ => format!("{provider_name} health check failed. Verify the credential and network access."),
+        _ => format!(
+            "{provider_name} health check failed. Verify the credential and network access."
+        ),
     }
 }
 
@@ -225,13 +258,8 @@ pub async fn preflight_response_providers(
             }
             Ok(Some(failed)) => failed,
             Err(_) => {
-                let detail = safe_failure_detail(
-                    &provider_id,
-                    &label,
-                    credential,
-                    None,
-                    &deps.providers,
-                )?;
+                let detail =
+                    safe_failure_detail(&provider_id, &label, credential, None, &deps.providers)?;
                 (label, detail)
             }
         };
