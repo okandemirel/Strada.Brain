@@ -31,6 +31,14 @@ const held = new Set<{ due: number; run: () => void }>();
 (globalThis as any).clearTimeout = (timer: any) => (held.delete(timer) ? undefined : realClearTimeout(timer));
 Date.now = () => now;
 const sleep = (ms: number) => new Promise((resolve) => realSetTimeout(resolve, ms));
+/** How long a step waits for the state it asks for. */
+const PATIENCE = 60_000;
+// The streams of this process, made now so that they are not taken for a child's pipes later.
+void process.stdout, process.stderr;
+const pipes = () => process.getActiveResourcesInfo().filter((r) => r === "PipeWrap").length;
+const PIPES = pipes();
+/** Whether a child process or a file request of the gate is still under way. */
+const working = () => pipes() > PIPES || process.getActiveResourcesInfo().some((r) => /^(ProcessWrap|FSReq|FileHandle)/.test(r));
 
 const gate = await import("../../../../src/agents/orchestrator-write-gate.js");
 const { ChatWorkStore, keepChatWorkIn, releaseChatWork } = await import("../../../../src/tasks/chat-work-store.js");
@@ -184,6 +192,7 @@ export async function runWorld(world: any): Promise<string[]> {
   };
 
   const settleQuestion = async (index: number, how: () => void) => {
+    await rest();
     const before = finished;
     questions[index]!.open = false;
     how();
@@ -192,12 +201,27 @@ export async function runWorld(world: any): Promise<string[]> {
       trace.push("t");
       await null;
     }
+    await rest();
   };
   const until = async (what: string, ready: () => boolean) => {
-    for (let i = 0; !ready(); i++) {
-      if (i > 1000) throw new Error(`world ${world.name}: never ${what}`);
+    const since = performance.now();
+    while (!ready()) {
+      if (performance.now() - since > PATIENCE) throw new Error(`world ${world.name}: never ${what}`);
       await sleep(3);
     }
+  };
+  /**
+   * Waits until nothing moves without the script: no child process, no file request and no new
+   * line of the trace, three looks in a row. What is left waits for an answer or for another call.
+   */
+  const rest = async () => {
+    let quiet = 0;
+    let seen = -1;
+    await until("at rest", () => {
+      quiet = working() || trace.length !== seen ? 0 : quiet + 1;
+      seen = trace.length;
+      return quiet > 3;
+    });
   };
 
   for (const step of world.steps) {
@@ -208,9 +232,11 @@ export async function runWorld(world: any): Promise<string[]> {
         break;
       case "wait":
         await until(`done ${a[0]}`, () => calls.get(a[0])!.done);
+        await rest();
         break;
       case "asked":
         await until(`asked ${a[0]}`, () => questions.length >= a[0]);
+        await rest();
         break;
       case "answer":
         await settleQuestion(a[0], () => questions[a[0]]!.resolve(a[1]));
@@ -222,7 +248,9 @@ export async function runWorld(world: any): Promise<string[]> {
         // Waits for the calls, answering each question as it comes.
         const [names, answers] = a;
         let used = 0;
-        while (!names.every((n: string) => calls.get(n)!.done)) {
+        for (;;) {
+          await rest();
+          if (names.every((n: string) => calls.get(n)!.done)) break;
           const open = questions.findIndex((q) => q.open);
           if (open < 0) {
             await until("a call moved", () => questions.some((q) => q.open) || names.every((n: string) => calls.get(n)!.done));
@@ -233,10 +261,11 @@ export async function runWorld(world: any): Promise<string[]> {
         }
         break;
       }
-      case "pause":
-        await sleep(150);
+      case "rest":
+        await rest();
         break;
       case "abort":
+        await rest();
         push(`abort ${a[0]}`);
         abortOf(a[0]).abort();
         break;
@@ -246,13 +275,14 @@ export async function runWorld(world: any): Promise<string[]> {
         for (const timer of [...held].filter((t) => t.due <= now).sort((x, y) => x.due - y.due)) {
           if (held.delete(timer)) timer.run();
         }
-        await sleep(20);
+        await rest();
         break;
       }
       case "ran": {
         const ran = calls.get(a[0])!.ruling?.ran;
         push(`ran ${a[0]} ${a[1]} ${ran === undefined ? "-" : "booked"}`);
         await ran?.(a[1]);
+        await rest();
         break;
       }
       case "put":
@@ -284,6 +314,7 @@ export async function runWorld(world: any): Promise<string[]> {
         const [from, to, wrap] = a;
         await wrapped(wrap ?? [], async () => gate.inheritWriteHold(from ?? undefined, to));
         push(`inherit ${from} ${to}`);
+        await rest();
         break;
       }
       case "dump":
@@ -298,11 +329,10 @@ export async function runWorld(world: any): Promise<string[]> {
   push("end");
   // Nothing may stay in the gate's queue for the next world.
   const traced = trace.length;
-  for (let i = 0; [...calls.values()].some((c) => !c.done); i++) {
+  await until("the end of every call", () => {
     for (const q of questions) if (q.open) (q.open = false), q.resolve("No");
-    if (i > 1000) throw new Error(`world ${world.name}: a call never ended`);
-    await sleep(3);
-  }
+    return [...calls.values()].every((c) => c.done);
+  });
   trace.length = traced;
   releaseChatWork(store);
   db.close();
