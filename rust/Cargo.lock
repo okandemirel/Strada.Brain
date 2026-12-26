@@ -2104,6 +2104,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-daemon"
+version = "0.1.0"
+dependencies = [
+ "sb-budget",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-sqlite",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-devtools"
 version = "0.1.0"
 dependencies = [

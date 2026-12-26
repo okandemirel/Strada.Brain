@@ -1,0 +1,28 @@
+[package]
+name = "sb-daemon"
+description = "The daemon core: heartbeat loop, triggers, dedup, circuit breakers and approvals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sb-js.workspace = true
+sb-rt.workspace = true
+sb-log.workspace = true
+sb-contracts.workspace = true
+sb-budget = { path = "../sb-budget" }
+sb-providers = { path = "../sb-providers" }
+sb-records = { path = "../sb-records" }
+
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sb-replay.workspace = true
+sb-sqlite.workspace = true
+sb-retrieval = { path = "../sb-retrieval" }
+
+[lints]
+workspace = true
