@@ -32,6 +32,7 @@ sb-door.workspace = true
 sb-providers = { path = "../sb-providers" }
 sb-retrieval = { path = "../sb-retrieval" }
 sb-acceptance = { path = "../sb-acceptance" }
+sb-sqlite.workspace = true
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"

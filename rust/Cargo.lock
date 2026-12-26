@@ -1957,6 +1957,7 @@ dependencies = [
  "sb-retrieval",
  "sb-rt",
  "sb-security",
+ "sb-sqlite",
  "sb-values",
  "thiserror",
  "tokio",
