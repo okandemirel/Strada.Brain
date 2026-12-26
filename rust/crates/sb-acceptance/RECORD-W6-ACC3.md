@@ -228,3 +228,5 @@ After merging `origin/feat/rust-port`, with Node 26.15.0: `cargo fmt --all --che
 The gates ran as root. `a_folder_the_system_will_not_let_go_is_worded_as_rm_words_it`
 (`acceptance_files_disk`) and `a_previous_record_the_system_will_not_let_go_is_worded_as_rm_words_it`
 (`acceptance_gate`) return early there; both were run and passed as an unprivileged user on the final tree.
+
+- End: Sat Dec 26 01:36:20 UTC 2026
