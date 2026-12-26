@@ -427,7 +427,12 @@ async fn socket(input: Value, all: Log) {
             web,
             None,
             Rc::new(move |envelope: Envelope| {
-                log.line(format!("envelope {}", shown(&envelope.body)));
+                let shown = shown(&envelope.body);
+                log.line(if shown.len() > 200 {
+                    format!("envelope {}", shown.len())
+                } else {
+                    format!("envelope {shown}")
+                });
                 acks.borrow_mut().push(envelope.ack);
             }),
         )
@@ -442,6 +447,11 @@ async fn socket(input: Value, all: Log) {
             settled("start", client.start());
         } else if step.get("stop").is_some() {
             client.disconnect();
+        } else if let Some(length) = num_of(step, "big") {
+            let long = "x".repeat(length as usize);
+            order(Order::Send(format!(
+                r#"{{"type":"slash_commands","payload":"{long}"}}"#
+            )));
         } else if let Some(line) = str_of(step, "send") {
             order(Order::Send(line));
         } else if step.get("drop").is_some() {

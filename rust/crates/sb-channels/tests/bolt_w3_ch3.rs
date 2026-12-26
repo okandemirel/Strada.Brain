@@ -23,7 +23,7 @@ use sb_channels::channels::slack::bolt::{
     SlackError, Upload, WebApi,
 };
 use sb_contracts::channels::channel_core_interface::{
-    ConfirmationRequest, IChannelCore, IChannelInteractive, IChannelReceiver,
+    ConfirmationRequest, IChannelCore, IChannelInteractive, IChannelReceiver, IChannelStreaming,
 };
 use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_contracts::channels::channel_messages_interface::IncomingMessage;
@@ -340,6 +340,8 @@ async fn route(input: Value, clock: Clock) {
     channel.connect().await.unwrap();
     drain().await;
     let asking = channel.clone();
+    let asker = channel.clone();
+    let follows = flag(&input, "next");
     let asked = start(async move {
         let request = ConfirmationRequest {
             chat_id: "C1".to_owned(),
@@ -352,12 +354,22 @@ async fn route(input: Value, clock: Clock) {
     });
     drop(start(async move {
         let answer = asked.await.unwrap();
+        // What the one who asked calls next, behind the update of the buttons.
+        if follows {
+            drop(start(
+                async move { asker.start_streaming_message("C1").await },
+            ));
+        }
         // The call that follows goes out some ticks later in the original.
         set_immediate().await;
         log(format!("answer {answer}"));
     }));
     drain().await;
+    // Of the start, only what nobody handled.
+    let started = events();
     reset_events();
+    let unhandled = started.iter().filter(|line| line.starts_with("unhandled"));
+    unhandled.for_each(log);
     planned.plan(&input);
     let app = made.borrow().clone().unwrap();
     let fails = str_of(&input, "ackFails");
@@ -387,7 +399,7 @@ fn run(case: &Case) -> Outcome {
     reset_events();
     let (op, input) = (case.op.clone(), case.input.clone());
     let hooks = Hooks {
-        rejection: Box::new(|_, _| {}),
+        rejection: Box::new(|_, thrown| log(format!("unhandled {}", thrown.0))),
         ..Hooks::default()
     };
     sb_rt::run_with(hooks, async move {

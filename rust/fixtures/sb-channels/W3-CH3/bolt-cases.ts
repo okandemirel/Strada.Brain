@@ -17,7 +17,7 @@ web("argument kinds", {
     post({ a: "x y+z", b: true, c: false, d: 1.5, e: -0, f: 1e21, g: null, h: undefined, i: [], j: {}, k: [1, "é", null], l: { m: "&=", n: null } }),
     post({}),
     post(undefined),
-    post({ "k&=é": "", token: "another" }),
+    post({ "k&=é": "", team_id: "T9", token: "another" }),
     post({ token: "" }),
   ],
 });
@@ -147,8 +147,6 @@ function paths(value: any, at: string[] = []): string[][] {
 for (const [name, payload] of Object.entries(base))
   for (const path of paths(payload))
     for (const [kind, value] of kinds) {
-      // The contract's `chatId` is composed of text: a thread that is truthy and yet reads as "".
-      if (path.at(-1) === "thread_ts" && kind === "[]") continue;
       const body = structuredClone(payload);
       const last = path.at(-1)!;
       const holder = path.slice(0, -1).reduce((v, key) => v[key], body);
@@ -223,6 +221,8 @@ for (const name of Object.keys(base)) {
   route(`${name} without bot ids`, { identity: { ok: true }, bodies: [base[name]] });
   route(`${name} with null bot ids`, { identity: { ok: true, user_id: null, bot_id: null }, bodies: [base[name]] });
 }
+route("click and what the one who asked does next", { next: true, bodies: [base["click"]] });
+route("a token refused before any payload", { identity: { ok: false, error: "invalid_auth" }, bodies: [] });
 for (const [name, planned] of [
   ["answers 404", [{ status: 404 }]],
   ["answers 204", [{ status: 204, body: "" }]],

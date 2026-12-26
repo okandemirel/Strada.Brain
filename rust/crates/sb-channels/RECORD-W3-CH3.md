@@ -9,13 +9,13 @@ Node 26.15.0 after `npm ci`. Slack has only ever been a fake here: a real worksp
 
 | Original | lines | Port, `src/channels/slack/` | lines |
 | --- | ---: | --- | ---: |
-| app.ts | 1197 | app/{mod,chat_id,config,auth,lifecycle,outbound,confirmations,streaming,feedback,inbound}.rs | 1987 |
+| app.ts | 1197 | app/{mod,chat_id,config,auth,lifecycle,outbound,confirmations,streaming,feedback,inbound}.rs | 1990 |
 | blocks.ts | 531 | blocks.rs | 273 |
 | commands.ts | 542 | commands.rs | 532 |
 | formatters.ts | 376 | formatters.rs | 119 |
 | rate-limiter.ts | 443 | rate_limiter.rs | 266 |
 | index.ts | 57 | none (A3) | 0 |
-| (libraries: @slack/bolt 4.6.0, web-api 7.14.1, socket-mode 2.0.5) | | bolt/{mod,app,web,socket,http,encode,tls,value}.rs | 2391 |
+| (libraries: @slack/bolt 4.6.0, web-api 7.14.1, socket-mode 2.0.5) | | bolt/{mod,app,web,socket,http,encode,tls,value}.rs | 2408 |
 
 `mod.rs` holds the module lines and `returned`, the tick rule of `return promise` from an
 `async` function.
@@ -85,6 +85,8 @@ point of its own.
 - A request to a host name that refuses the connection names the host, where Node names each
   address the name resolved to.
 - `respond` follows no redirect.
+- A request leaves in the turn it is made in; the original's leaves some ticks later. The order
+  of the requests is the same.
 - A command's listener is given no `client`: no command here uses one.
 - The contracts' ids are text, so a channel, thread or message id that Slack sent as another kind
   of value reaches the handler as `String(id)`.
@@ -105,9 +107,9 @@ point of its own.
 | Recorded at the Bolt boundary | `scenarios.json` (`record.ts`), `tests/replay_w3_ch3.rs` | 203 |
 | Held out, generated after the port | `heldout.json` (`heldout.ts`, SB_SEED=550217) | 520 |
 | On the wire, the original with the real Bolt | `frames.json` (`frames.ts`), `tests/frames_w3_ch3.rs` | 23 steps |
-| Under the channel: the Web API client on planned answers, Bolt's routing of payloads of every shape | `bolt.json` (`bolt.ts`, `bolt-cases.ts`), `tests/bolt_w3_ch3.rs` | 552 |
-| The HTTP receiver, the Socket Mode client and the Web API's connection by themselves | `edges.json` (`edges.ts`, `edges-cases.ts`), `tests/edges_w3_ch3.rs` | 66 |
-| The original's tests by name | `ported-tests.txt`, `tests/ported_w3_ch3.rs` | 107, 67 left out |
+| Under the channel: the Web API client on planned answers, Bolt's routing of payloads of every shape | `bolt.json` (`bolt.ts`, `bolt-cases.ts`), `tests/bolt_w3_ch3.rs` | 555 |
+| The HTTP receiver, the Socket Mode client and the Web API's connection by themselves | `edges.json` (`edges.ts`, `edges-cases.ts`), `tests/edges_w3_ch3.rs` | 67 |
+| The original's tests by name | `ported-tests.txt`, `tests/ported_w3_ch3.rs` | 111, 63 left out |
 
 Fixtures are under `rust/fixtures/sb-channels/W3-CH3/`. `frames.ts` and
 `edges.ts` are not run by `record.mjs`, whose sandbox refuses to listen: they let connections to

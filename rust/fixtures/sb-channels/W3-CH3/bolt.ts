@@ -119,9 +119,14 @@ async function route(input: any): Promise<void> {
   slack.setFeedbackHandler({ recordResponse: () => {}, react: (type: string, target: any, user: string) => log(`react ${type} ${json(String(target.chatId))} ${json(String(target.messageRef))} ${user}`) });
   await slack.connect();
   await drain();
-  void slack.requestConfirmation({ chatId: "C1", question: "Go?", options: ["Approve", "Deny"] }).then((v: string) => setImmediate(() => log(`answer ${v}`)));
+  void slack.requestConfirmation({ chatId: "C1", question: "Go?", options: ["Approve", "Deny"] }).then((v: string) => {
+    // What the one who asked calls next, behind the update of the buttons.
+    if (input.next) void slack.startStreamingMessage("C1");
+    setImmediate(() => log(`answer ${v}`));
+  });
   await drain();
-  events.length = 0;
+  // Of the start, only what nobody handled.
+  events.splice(0, events.length, ...events.filter((line) => line.startsWith("unhandled")));
   answers = structuredClone(input.answers ?? []);
   for (const body of input.bodies) {
     const ack = async (response: unknown) => {

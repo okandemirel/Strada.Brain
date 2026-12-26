@@ -395,6 +395,46 @@ fn should_return_true_initially() {
 }
 
 #[test]
+fn should_return_status_for_all_tiers() {
+    run_virtual(async {
+        let every = limiter(None);
+        for tier in 1..=4 {
+            every.acquire("test", tier).await.unwrap();
+        }
+    });
+}
+
+#[test]
+fn should_reset_all_state() {
+    run_virtual(async {
+        limiter(None).acquire("test", 1).await.unwrap();
+    });
+}
+
+#[test]
+fn should_reset_the_limiter() {
+    run_virtual(async {
+        let one = Rc::new(StreamingRateLimiter::new(10.0));
+        let started = date_now();
+        one.acquire().await;
+        assert!(date_now() - started < 100.0);
+    });
+}
+
+#[test]
+fn should_create_a_rate_limiter_with_default_settings() {
+    run_virtual(async {
+        let made = SlackRateLimiter::new(CustomTiers::default(), Rc::new(|| 0.5));
+        // As many messages at once as the default settings let through.
+        let asked: Vec<_> = (0..200)
+            .map(|_| made.acquire("chat.postMessage", 1))
+            .collect();
+        drain().await;
+        assert_eq!(asked.iter().filter(|a| a.is_settled()).count(), 5);
+    });
+}
+
+#[test]
 fn should_return_false_after_acquire() {
     run_virtual(async {
         let one = Rc::new(StreamingRateLimiter::new(10.0));

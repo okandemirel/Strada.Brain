@@ -226,7 +226,7 @@ impl HttpReceiver {
             return empty(StatusCode::BAD_REQUEST);
         };
         if body == Value::Null {
-            // Reading `ssl_check` throws where nobody catches it, and the request is never answered.
+            // Reading `ssl_check` throws.
             detach("Bolt's HTTP receiver", async {
                 Err(Thrown(reading(&Value::Null, "ssl_check").message))
             });
@@ -315,7 +315,7 @@ impl HttpReceiver {
             return false;
         }
         let base = format!("v0:{}:{body}", sb_js::number::number_to_string(seconds));
-        // What follows a second `=` is not looked at.
+        // `const [version, hash] = signature.split("=")`.
         let mut parts = signature.split('=');
         parts.next() == Some("v0")
             && parts.next() == Some(&hmac_hex(self.0.signing_secret.as_bytes(), &base))

@@ -1,5 +1,5 @@
-//! What JavaScript does with a value of any kind, for payloads that are not of the shape they
-//! should be: the libraries read them unchecked, and what they throw is seen.
+//! JavaScript's conversions and member reads for a value of any kind, with the words of the
+//! errors they throw.
 
 use sb_js::json::Value;
 use sb_js::number::number_to_string;

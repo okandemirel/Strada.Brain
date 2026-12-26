@@ -77,7 +77,7 @@ socket("envelopes", {
   ],
 });
 socket("acks", {
-  steps: [start, ...["", "t", {}, { a: { b: [null] } }, null, 5, false, undefined].flatMap((response, i) => [envelope({ envelope_id: i || null }), { ack: i, response }]), envelope({ envelope_id: undefined }), { ack: 8 }],
+  steps: [start, ...["", "t", {}, { a: { b: [null] } }, null, 5, [1, 2], false, undefined].flatMap((response, i) => [envelope({ envelope_id: i || null }), { ack: i, response }]), envelope({ envelope_id: undefined }), { ack: 9 }],
 });
 socket("an ack after the server asks to reconnect", { steps: [start, envelope(), { hold: true }, send({ type: "disconnect" }), { ack: 0 }, { release: true }] });
 socket("an ack while there is no connection", { steps: [start, envelope(), { drop: true }, { ack: 0 }] });
@@ -93,6 +93,8 @@ socket("a refusal that passes", { answers: ['{"ok":false,"error":"internal_error
 socket("no url", { answers: ['{"ok":true}'], steps: [{ ...start, wait: 5600 }] });
 socket("stopped while it waits to ask again", { answers: ['{"ok":true}'], steps: [start, { stop: true, wait: 5600 }] });
 socket("a refusal at the reconnect", { answers: [null, '{"ok":false,"error":"invalid_auth"}'], steps: [start, { drop: true, wait: 5600 }] });
+// Longer than the port's WebSocket library takes unless told.
+socket("a long envelope", { steps: [start, { big: 17 * 1024 * 1024, wait: 5000 }] });
 socket("a server that answers no ping", { silent: true, steps: [{ ...start, wait: 7300 }] });
 
 // ---- the Web API client -------------------------------------------------------

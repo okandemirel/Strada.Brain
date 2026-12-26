@@ -174,12 +174,14 @@ async function socket(input: any, all: Log, name: string): Promise<void> {
   const client = new SocketModeClient({ appToken: "xa" + "pp-invented", clientOptions: { slackApiUrl: `http://${host}/api/` } });
   const acks: ((response?: unknown) => Promise<void>)[] = [];
   client.on("slack_event", ({ ack, body }: any) => {
-    log(`envelope ${json(body) ?? "undefined"}`);
+    const shown = json(body) ?? "undefined";
+    log(`envelope ${shown.length > 200 ? shown.length : shown}`);
     acks.push(ack);
   });
   for (const step of input.steps) {
     if (step.start) void settled(log, "start", client.start());
     else if (step.stop) void client.disconnect();
+    else if (step.big) latest.send(json({ type: "slash_commands", payload: "x".repeat(step.big) }));
     else if (step.send !== undefined) latest.send(step.send);
     else if (step.drop) latest.terminate();
     // The server reads nothing for a while.

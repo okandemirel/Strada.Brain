@@ -408,7 +408,18 @@ impl WebClient {
     }
 
     /// `apiCall(method, args)`.
-    async fn api_call(self, method: String, args: Value) -> Result<Value, SlackError> {
+    async fn api_call(self, method: String, mut args: Value) -> Result<Value, SlackError> {
+        // `{ team_id, ...options }`.
+        if let Value::Object(given) = &args
+            && let Some(team) = given.get("team_id")
+        {
+            let mut first = Object::new();
+            first.insert("team_id", team.clone());
+            for (key, value) in given.iter() {
+                first.insert(key.clone(), value.clone());
+            }
+            args = Value::Object(first);
+        }
         let token = member(&args, "token").as_str().map(|t| t.to_string_lossy());
         let headers = self.headers(
             "application/x-www-form-urlencoded".to_owned(),

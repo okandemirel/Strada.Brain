@@ -94,10 +94,10 @@ mentions are byte-identical to the Discord formatter's output	left out (A1: the 
 should allow request when under limit	ported_w3_ch3::should_allow_request_when_under_limit
 should track method tier correctly	left out (A6: getMethodTier is left out)
 does not phantom-consume a slot after acquisition timeout (L7)	ported_w3_ch3::does_not_phantom_consume_a_slot_after_acquisition_timeout_l7; the private recordRequest spy is replaced by the next request being let through at once
-should return status for all tiers	left out (A6: getStatus is left out)
+should return status for all tiers	ported_w3_ch3::should_return_status_for_all_tiers; getStatus is left out: each tier lets a request through
 should track used requests	ported_w3_ch3::should_track_used_requests; getStatus is left out: a one-slot tier shows the use by the next request waiting
 should calculate wait time with buffer	left out (A6: what it tests is left out)
-should reset all state	left out (A6: what it tests is left out)
+should reset all state	ported_w3_ch3::should_reset_all_state; reset is left out: only the request before it is made
 should resolve when queue is empty	left out (A6: what it tests is left out)
 should accept custom tier configuration	ported_w3_ch3::should_accept_custom_tier_configuration; getStatus is left out: ten of eleven requests are let through
 should allow first request immediately	left out (A6: FileUploadRateLimiter is left out)
@@ -106,8 +106,8 @@ should reset the limiter	left out (A6: what it tests is left out)
 should return true initially	ported_w3_ch3::should_return_true_initially
 should return false after acquire	ported_w3_ch3::should_return_false_after_acquire
 should enforce rate limit	ported_w3_ch3::should_enforce_rate_limit
-should reset the limiter	left out (A6: what it tests is left out)
-should create a rate limiter with default settings	left out (A6: what it tests is left out)
+should reset the limiter	ported_w3_ch3::should_reset_the_limiter; reset is left out: only the request before it is made
+should create a rate limiter with default settings	ported_w3_ch3::should_create_a_rate_limiter_with_default_settings; createDefaultRateLimiter (A6) is `new SlackRateLimiter()`, which is made here
 
 # src/channels/slack/app.health.test.ts
 recovers on the next successful probe after a failed one	ported_w3_ch3::recovers_on_the_next_successful_probe_after_a_failed_one

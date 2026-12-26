@@ -215,10 +215,13 @@ impl SlackChannel {
         };
         let incoming = IncomingMessage {
             channel_type: ChannelType::Slack,
-            chat_id: compose_slack_chat_id(
-                &channel_id,
-                thread_ts.as_deref().filter(|_| is_truthy(&thread)),
-            ),
+            chat_id: match thread_ts.as_deref() {
+                // An empty list is a thread, and its text is empty.
+                Some("") if is_truthy(&thread) => format!("{channel_id}:"),
+                thread_ts => {
+                    compose_slack_chat_id(&channel_id, thread_ts.filter(|_| is_truthy(&thread)))
+                }
+            },
             conversation_id: Some(thread_ts.clone().unwrap_or_else(|| channel_id.clone())),
             monitor_scope: None,
             user_id: user_id.clone(),

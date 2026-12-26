@@ -507,6 +507,12 @@ impl SocketModeClient {
                 Value::Object(wrapped)
             }
             Value::Object(object) => Value::Object(object.clone()),
+            Value::Array(items) => Value::Object(
+                (0..)
+                    .zip(items)
+                    .map(|(i, item): (u32, _)| (i.to_string(), item.clone()))
+                    .collect(),
+            ),
             _ => Value::Object(Object::new()),
         };
         let mut message = Object::new();
