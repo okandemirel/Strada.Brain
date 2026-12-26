@@ -36,6 +36,12 @@ pub trait ITool: IToolBase {
         None
     }
 
+    /// Whether the declared metadata has no boolean `isReadOnly`: a tool the Node helper runs
+    /// may declare metadata without one, which [`ToolMetadata::is_read_only`] cannot say.
+    fn read_only_undeclared(&self) -> bool {
+        false
+    }
+
     /// `getMetadata?()`; `Ok(None)` when the tool has none.
     fn get_metadata(&self) -> Result<Option<ToolMetadata>, AppError> {
         Ok(None)
@@ -89,6 +95,10 @@ impl ITool for NamespacedTool {
 
     fn metadata(&self) -> Option<ToolMetadata> {
         self.metadata.clone()
+    }
+
+    fn read_only_undeclared(&self) -> bool {
+        self.inner.read_only_undeclared()
     }
 }
 

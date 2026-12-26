@@ -1,0 +1,66 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. A note in brackets says how a case was re-pointed.
+
+# src/core/tool-registry-degraded.test.ts
+does not throw — a broken submodule must not take the session down	tool_registry_degraded_test::does_not_throw_a_broken_submodule_must_not_take_the_session_down
+still registers the built-in tools it does have	tool_registry_degraded_test::still_registers_the_built_in_tools_it_does_have
+survives a caller that never passed a notice sink	tool_registry_degraded_test::survives_a_caller_that_never_passed_a_notice_sink
+names the capabilities that are gone, not just the error	tool_registry_degraded_test::names_the_capabilities_that_are_gone_not_just_the_error
+carries the underlying cause through, so it can be acted on	tool_registry_degraded_test::carries_the_underlying_cause_through_so_it_can_be_acted_on
+says what to actually do about it	tool_registry_degraded_test::says_what_to_actually_do_about_it
+offers the opt-in, not npm install, when the location was refused	tool_registry_degraded_test::offers_the_opt_in_not_npm_install_when_the_location_was_refused
+keeps a load that threw, as not refused, for the boot report	tool_registry_degraded_test::keeps_a_load_that_threw_as_not_refused_for_the_boot_report
+
+# src/core/tool-registry-plugins.test.ts
+registers a plugin file writer as a write tool, not read-only	tool_registry_plugins_test::registers_a_plugin_file_writer_as_a_write_tool_not_read_only
+classifies skill-shaped tools by the same heuristic (the default-on sibling)	tool_registry_plugins_test::classifies_skill_shaped_tools_by_the_same_heuristic
+honors a tool's own intrinsic isReadOnly declaration over the name heuristic	tool_registry_plugins_test::honors_a_tools_own_intrinsic_is_read_only_declaration_over_the_name_heuristic
+registers a writer declared through getMetadata() as a write that needs confirmation	tool_registry_plugins_test::registers_a_writer_declared_through_get_metadata_as_a_write_that_needs_confirmation
+one tool that cannot be registered does not drop the plugin tools after it	tool_registry_plugins_test::one_tool_that_cannot_be_registered_does_not_drop_the_plugin_tools_after_it
+
+# src/core/tool-registry.test.ts
+registers shell_exec when SHELL_ENABLED is true	tool_registry_test::registers_shell_exec_when_shell_enabled_is_true
+does NOT register shell_exec when SHELL_ENABLED is false	tool_registry_test::does_not_register_shell_exec_when_shell_enabled_is_false
+still registers other tools when shell is disabled	tool_registry_test::still_registers_other_tools_when_shell_is_disabled
+registers git_branch as a non-read-only, dangerous tool like git_commit	tool_registry_test::registers_git_branch_as_a_non_read_only_dangerous_tool_like_git_commit (the getReadOnlyTools line is left out; the metadata it read is asserted)
+is in the name-based WRITE_OPERATIONS allowlist so every policy layer agrees	tool_registry_test::git_branch_is_in_the_name_based_write_operations_allowlist
+offers branch LISTING as its own read-only tool (audited 2026-09-02)	tool_registry_test::offers_branch_listing_as_its_own_read_only_tool (the getReadOnlyTools line is left out; the metadata it read is asserted)
+registers a tool and retrieves it by name	tool_registry_test::registers_a_tool_and_retrieves_it_by_name
+returns undefined for an unregistered tool	tool_registry_test::returns_undefined_for_an_unregistered_tool
+throws ValidationError on duplicate registration	tool_registry_test::throws_validation_error_on_duplicate_registration
+registers a tool without metadata	tool_registry_test::registers_a_tool_without_metadata
+stores and retrieves full metadata	tool_registry_test::stores_and_retrieves_full_metadata
+applies defaults for omitted metadata fields	tool_registry_test::applies_defaults_for_omitted_metadata_fields
+returns undefined metadata for unregistered tool	tool_registry_test::returns_undefined_metadata_for_unregistered_tool
+exposes a read-only metadata map	tool_registry_test::exposes_a_read_only_metadata_map
+returns tools belonging to a specific category	only exercises getToolsByCategory, left out (W7-05)
+returns empty array for category with no tools	only exercises getToolsByCategory, left out (W7-05)
+returns only tools marked as dangerous	only exercises getDangerousTools, left out (W7-05)
+returns tools that are read-only	only exercises getReadOnlyTools, left out (W7-05)
+treats tools without metadata as read-only by default	only exercises getReadOnlyTools, left out (W7-05)
+getAllTools returns all registered tools	tool_registry_test::get_all_tools_returns_all_registered_tools
+getToolNames returns names in insertion order	tool_registry_test::get_tool_names_returns_names_in_insertion_order (read through get_all_tools instead of getToolNames)
+count returns the number of tools	tool_registry_test::count_returns_the_number_of_tools
+excludes tools where available is false	tool_registry_test::excludes_tools_where_available_is_false
+returns inventory entries for every tool	tool_registry_test::returns_inventory_entries_for_every_tool
+defaults category/type to 'custom'/'builtin' when metadata is absent	tool_registry_test::defaults_category_and_type_to_custom_and_builtin_when_metadata_is_absent
+removes a registered tool and returns true	tool_registry_test::removes_a_registered_tool_and_returns_true (the getToolsByCategory line is left out)
+returns false when tool does not exist	tool_registry_test::returns_false_when_tool_does_not_exist
+removes tool without metadata gracefully	tool_registry_test::removes_tool_without_metadata_gracefully
+registers a new tool when none exists	tool_registry_test::registers_a_new_tool_when_none_exists
+replaces an existing tool without throwing	tool_registry_test::replaces_an_existing_tool_without_throwing
+returns a new registry with only the allowed tools	only exercises createFiltered, left out (W7-05)
+silently ignores names that do not exist	only exercises createFiltered, left out (W7-05)
+delegates to the tool's execute method	tool_registry_test::delegates_to_the_tools_execute_method
+returns an error result when the tool is not found	tool_registry_test::returns_an_error_result_when_the_tool_is_not_found
+removes all tools, metadata, and categories	tool_registry_test::removes_all_tools_metadata_and_categories (the getToolsByCategory line is left out)
+returns null when no MCP runtime is loaded	tool_registry_test::returns_null_when_no_mcp_runtime_is_loaded
+withholds every tool whose metadata is not read-only and refuses it at dispatch	tool_registry_test::withholds_every_tool_whose_metadata_is_not_read_only_and_refuses_it_at_dispatch (names read through get_all_tools)
+keeps the genuinely read-only tools, and the name list still blocks what it names	tool_registry_test::keeps_the_genuinely_read_only_tools_and_the_name_list_still_blocks_what_it_names (names read through get_all_tools)
+classifies unity_my_assets_cloud as a write: its 'download' action writes packages to disk	tool_registry_test::classifies_unity_my_assets_cloud_as_a_write
+does not trust omitted or guessed read-only metadata	tool_registry_test::does_not_trust_omitted_or_guessed_read_only_metadata
+changes nothing when read-only mode is off	tool_registry_test::changes_nothing_when_read_only_mode_is_off
+passes on whether a Unity bridge reconnect was asked for by a person	tool_registry_test::passes_on_whether_a_unity_bridge_reconnect_was_asked_for_by_a_person
+
+# src/core/tool-registry.vault.test.ts
+registers vault and obsidian tools before initialize resolves	tool_registry_vault_test::registers_vault_and_obsidian_tools_before_initialize_resolves

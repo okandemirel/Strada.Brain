@@ -9,12 +9,14 @@ use sb_js::json::{Object, Value};
 use sb_log::{Meta, MetaValue, get_logger_safe};
 use sb_rt::{Task, start};
 
+use super::brain::BrainTools;
 use super::client::{Helper, LOST_MESSAGE};
 use crate::core::strada_mcp_router_watch::{ListedEditor, RetargetRequest, WatchedEditorRouter};
 use crate::core::strada_mcp_tool_loader::{
     BootstrapParts, Bootstrapped, BridgeAware, BridgeCapabilities, BridgeClient, BridgeManager,
     Built, EditorRouter, EditorRouterAware, ImportedStradaMcp, McpCallContext, McpRawTool,
-    McpThrown, McpToolMetadata, McpToolResult, RouteStatus, StradaModules, module_candidates,
+    McpThrown, McpToolMetadata, McpToolResult, RouteStatus, StradaModules, ToolResolver,
+    module_candidates,
 };
 
 type Reply<T> = Result<T, McpThrown>;
@@ -56,21 +58,21 @@ pub(super) fn args<const N: usize>(members: [(&str, Value); N]) -> Value {
 
 /// An order to an object of a lost helper: there is no such object any more, and the next helper
 /// is given the state it was to have.
-fn done(reply: Reply<Value>) -> Reply<()> {
+pub(super) fn done(reply: Reply<Value>) -> Reply<()> {
     match reply {
         Err(error) if error.message.to_string_lossy() != LOST_MESSAGE => Err(error),
         _ => Ok(()),
     }
 }
 
-fn string_of(object: &Object, key: &str) -> Option<String> {
+pub(super) fn string_of(object: &Object, key: &str) -> Option<String> {
     object
         .get(key)
         .and_then(Value::as_str)
         .map(JsString::to_string_lossy)
 }
 
-fn strings_of(value: Option<&Value>) -> Option<Vec<String>> {
+pub(super) fn strings_of(value: Option<&Value>) -> Option<Vec<String>> {
     match value {
         Some(Value::Array(items)) => Some(
             items
@@ -143,7 +145,7 @@ fn context_members(
     out
 }
 
-fn paths_value(paths: &[String]) -> Value {
+pub(super) fn paths_value(paths: &[String]) -> Value {
     Value::from(
         paths
             .iter()
@@ -202,6 +204,10 @@ struct Tool {
     description: String,
     input_schema: Object,
     metadata: McpToolMetadata,
+    /// It has a `setToolResolver`.
+    resolves: bool,
+    /// The registry's tools, once it has been given them.
+    brain: RefCell<Option<Rc<BrainTools>>>,
 }
 
 impl McpRawTool for Tool {
@@ -227,6 +233,11 @@ impl McpRawTool for Tool {
             Some(context.unity_bridge_connected),
             context.allowed_paths.as_deref(),
         );
+        let call = self.helper.next_id();
+        let brain = self.brain.borrow().clone();
+        if let Some(brain) = &brain {
+            brain.enter(call, &context.base);
+        }
         let reply = execute_in_helper(
             &self.helper,
             "execute",
@@ -236,6 +247,9 @@ impl McpRawTool for Tool {
             &context.base,
             members,
         );
+        if let Some(brain) = brain {
+            reply.react(move |_| brain.leave(call));
+        }
         mapped(reply, |value| {
             let mut value = object_of(value);
             McpToolResult {
@@ -245,6 +259,14 @@ impl McpRawTool for Tool {
                 content: value.remove("content").unwrap_or(Value::Undefined),
             }
         })
+    }
+
+    fn set_tool_resolver(&self, resolver: Rc<dyn ToolResolver>) -> Reply<bool> {
+        if self.resolves {
+            let brain = BrainTools::give(&self.helper, self.handle, self.index, resolver)?;
+            self.brain.replace(Some(brain));
+        }
+        Ok(self.resolves)
     }
 }
 
@@ -582,6 +604,8 @@ fn tool_of(helper: &Helper, handle: u64, index: usize, value: Value) -> Rc<dyn M
                 .unwrap_or(Value::Undefined),
             absent: string_of(&metadata, "absent"),
         },
+        resolves: tool.get("resolves").and_then(Value::as_bool) == Some(true),
+        brain: RefCell::default(),
     })
 }
 

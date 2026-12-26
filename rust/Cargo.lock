@@ -1934,12 +1934,21 @@ dependencies = [
 name = "sb-app"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
  "libc",
+ "sb-app",
  "sb-config",
+ "sb-contracts",
  "sb-door",
+ "sb-instance",
  "sb-js",
  "sb-log",
+ "sb-net",
+ "sb-proc",
  "sb-replay",
+ "sb-rt",
+ "sb-security",
  "sb-values",
  "thiserror",
  "tokio",
@@ -2002,8 +2011,12 @@ name = "sb-channels"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "futures-util",
  "getrandom 0.3.4",
  "hashlink 0.12.3",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "reqwest",
  "rustls",
  "rustls-pki-types",
@@ -2018,8 +2031,11 @@ dependencies = [
  "sb-security",
  "sb-sqlite",
  "sb-values",
+ "sha2",
  "thiserror",
  "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
  "webpki-roots",
 ]
 
@@ -2520,6 +2536,36 @@ dependencies = [
  "stacker",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "sb-toolset"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "libc",
+ "sb-browser",
+ "sb-config",
+ "sb-contracts",
+ "sb-extensions",
+ "sb-js",
+ "sb-learning",
+ "sb-log",
+ "sb-net",
+ "sb-nodehost",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-security",
+ "sb-speech",
+ "sb-sqlite",
+ "sb-tools",
+ "sb-toolset",
+ "sb-unity",
+ "sb-values",
+ "sb-verify",
+ "thiserror",
 ]
 
 [[package]]

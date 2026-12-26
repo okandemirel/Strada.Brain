@@ -1,0 +1,4 @@
+{"unit":"sb-channels/W3-CH3","cases":[
+{"name":"network reset without an answer","op":"network","in":{"end":"reset"},"ok":["call err A request error occurred: read ECONNRESET slack_webapi_request_error"]},
+{"name":"network reset inside the body","op":"network","in":{"answer":"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 50\r\n\r\n{","end":"reset"},"ok":["call err A request error occurred: read ECONNRESET slack_webapi_request_error"]}
+]}
