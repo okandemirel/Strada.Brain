@@ -58,8 +58,15 @@ performGitUpdate 28, performNpmUpdate 11, init 0, requestImmediateCheck 1, runUp
 
 - `rust/fixtures/sb-app/W10-UPD1/updater.json` (`record-updater.ts`, `drive.ts`): 290 scripted runs on git, npm-global and
   npm-local installs; replayed by `tests/upd_replay.rs`.
-- `system.json` (`record-system.ts`): 174 cases of process listings, the death marker and Telegram notice, a real crash
-  loop under the supervisor, boot reports; replayed by `tests/upd_replay_system.rs`.
+- `system.json` (`record-system.ts`): 193 cases of process listings, the death marker and Telegram notice, a real crash
+  loop under the supervisor, a child ended by each signal, boot reports; replayed by `tests/upd_replay_system.rs`.
+- `edges.json` (`record-edges.ts`): 453 cases of locks of every shape, copied packages with links and modes, odd git output,
+  delayed commands under a fake clock, and really spawned commands with deadlines; replayed by `tests/upd_edges.rs`.
+- `around.json` (`record-around.ts`): 698 cases of the daemon over a scripted `fork`, the launcher's choices, menu and
+  prompt, boot reports with a dependency scan and a connected bridge, versions and update sentences; replayed by
+  `tests/upd_around.rs`.
+- Each recorder takes `SB_SEED` for other random inputs. Node orders timers of different delays that fall due in the same
+  millisecond by its own lists; the clock of `record-edges.ts` orders them by age, so a seed that makes two meet can differ.
 - `tests/upd_crash.rs`: the updater killed before each durable write of six runs (63 kills), then started again by the
   port and by the original on the same files.
 - Ported test cases: `ported-tests-updater.txt`, `ported-tests-rest.txt`, indexed by `ported-tests.txt`.

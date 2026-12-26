@@ -957,9 +957,13 @@ pub fn take_supervisor_death_marker(marker_path: &str) -> Option<String> {
         Some(Value::Bool(b)) => number::number_to_string(f64::from(u8::from(*b)) + 1.0),
         Some(other) => format!("{}1", js::text(other).to_string_lossy()),
     };
+    let at = match raw {
+        // Text and arrays have an `at` of their own.
+        Value::String(_) | Value::Array(_) => "function at() { [native code] }".to_owned(),
+        _ => or("at", "time unknown"),
+    };
     Some(format!(
-        "The supervisor gave up before this boot ({}): the daemon exited {restarts} times (limit {}), last with {exit}. Whatever crashed it may still be there — read the log from that time before trusting this boot.",
-        or("at", "time unknown"),
+        "The supervisor gave up before this boot ({at}): the daemon exited {restarts} times (limit {}), last with {exit}. Whatever crashed it may still be there — read the log from that time before trusting this boot.",
         or("maxRestarts", "?")
     ))
 }

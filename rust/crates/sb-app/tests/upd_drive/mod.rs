@@ -65,8 +65,8 @@ fn days(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn relative(at_ms: i64, t0: f64) -> String {
-    format!("T{}", ((at_ms as f64 - t0) / 1000.0).round() as i64)
+fn relative(at_ms: i64, t0: f64, unit: f64) -> String {
+    format!("T{}", ((at_ms as f64 - t0) / unit).round() as i64)
 }
 
 /// The length of `shape` at the front of `rest`, where `0` stands for any digit.
@@ -78,7 +78,7 @@ fn matches(rest: &[u8], shape: &[u8]) -> bool {
         })
 }
 
-fn mask_times(text: &str, t0: f64) -> String {
+fn mask_times(text: &str, t0: f64, unit: f64) -> String {
     let bytes = text.as_bytes();
     let mut out: Vec<u8> = Vec::new();
     let mut at = 0;
@@ -92,7 +92,7 @@ fn mask_times(text: &str, t0: f64) -> String {
                 + n(17, 19))
                 * 1000
                 + n(20, 23);
-            out.extend(relative(ms, t0).bytes());
+            out.extend(relative(ms, t0, unit).bytes());
             at += 24;
             continue;
         }
@@ -100,7 +100,7 @@ fn mask_times(text: &str, t0: f64) -> String {
             let len = rest.iter().take_while(|c| c.is_ascii_digit()).count();
             let run = &text[at..at + len];
             if len == 13 && run.starts_with('1') {
-                out.extend(relative(run.parse().unwrap(), t0).bytes());
+                out.extend(relative(run.parse().unwrap(), t0, unit).bytes());
             } else {
                 out.extend(run.bytes());
             }
@@ -150,9 +150,14 @@ fn mask_field(text: &str, key: &str, mark: &str, quoted: bool) -> String {
 }
 
 fn mask(text: &str, root: &str, t0: f64) -> String {
+    mask_in(text, root, t0, 1000.0)
+}
+
+/// `mask`, its times rounded to `unit` milliseconds.
+pub fn mask_in(text: &str, root: &str, t0: f64, unit: f64) -> String {
     let text = text.replace(root, "$S");
     let text = mask_field(&text, "startTime", "S", false);
-    let text = mask_times(&text, t0);
+    let text = mask_times(&text, t0, unit);
     let text = mask_field(&text, "pid", "P", false);
     let text = mask_field(&text, "bootStart", "B", true);
     mask_field(&text, "token", "K", true)
@@ -182,7 +187,7 @@ fn walk(dir: &Path, base: &str, out: &mut Vec<(String, String)>) {
 }
 
 /// The state folders are keyed by a hash of the (temporary) install root.
-fn keyed(rel: &str) -> String {
+pub fn keyed(rel: &str) -> String {
     rel.split('/')
         .map(|part| {
             let hex = part.bytes().take_while(u8::is_ascii_hexdigit).count();

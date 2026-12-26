@@ -5,10 +5,10 @@ use std::fs;
 use sb_js::json::{self, Value};
 use sb_js::{DepthGuard, JsString, number, template_string};
 
-/// `JSON.parse(fs.readFileSync(file, "utf-8"))`, or nothing when either throws.
 /// Arrays inside arrays beyond this read as the empty text.
 const TEMPLATE_DEPTH: usize = 10_000;
 
+/// `JSON.parse(fs.readFileSync(file, "utf-8"))`, or nothing when either throws.
 pub(crate) fn read_json(file: &str) -> Option<Value> {
     json::parse(&read_text(file).ok()?).ok()
 }

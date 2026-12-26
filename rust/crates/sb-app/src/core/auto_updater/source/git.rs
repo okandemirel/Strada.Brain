@@ -193,7 +193,7 @@ impl AutoUpdater {
                 // "XY path", or "XY old -> new" for a rename.
                 .map(|line| {
                     let named = slice16(line, 3, None);
-                    let file = named.rsplit(" -> ").next().unwrap_or_default();
+                    let file = named.split(" -> ").last().unwrap_or_default();
                     let unquoted = file
                         .strip_prefix('"')
                         .and_then(|f| f.strip_suffix('"'))

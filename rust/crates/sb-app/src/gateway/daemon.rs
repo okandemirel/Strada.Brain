@@ -92,11 +92,18 @@ pub struct DaemonSurroundings {
     pub fetch: Rc<dyn Fetch>,
 }
 
+/// The `once("exit")` listeners of one child, which hear it after the daemon's own.
+type ExitListeners = Rc<RefCell<Vec<Box<dyn FnOnce()>>>>;
+
+#[derive(Clone)]
+struct Watched {
+    child: Rc<dyn DaemonChild>,
+    on_exit: ExitListeners,
+}
+
 struct Inner {
     around: DaemonSurroundings,
-    child: RefCell<Option<Rc<dyn DaemonChild>>>,
-    /// The `once("exit")` listeners of the current child, after the daemon's own.
-    on_exit: RefCell<Vec<Box<dyn FnOnce()>>>,
+    child: RefCell<Option<Watched>>,
     running: Cell<bool>,
     restart_count: Cell<f64>,
     max_restarts: f64,
@@ -134,12 +141,6 @@ fn warn(message: &str, meta: Option<Meta>) {
     }
 }
 
-fn resolved() -> Task<()> {
-    let task = Task::pending();
-    task.settle(());
-    task
-}
-
 impl Daemon {
     pub fn new(options: DaemonOptions, around: DaemonSurroundings) -> Self {
         let platform = options
@@ -155,7 +156,6 @@ impl Daemon {
         Self(Rc::new(Inner {
             around,
             child: RefCell::default(),
-            on_exit: RefCell::default(),
             running: Cell::new(false),
             restart_count: Cell::new(0.0),
             max_restarts: options.max_restarts.unwrap_or(10.0),
@@ -193,51 +193,54 @@ impl Daemon {
     }
 
     /// Stops the child gracefully, and the daemon with it.
-    pub fn stop(&self) -> Task<()> {
+    pub fn stop(&self) -> Task<Result<(), String>> {
+        let done = Task::pending();
+        if let Err(not_initialized) = logger() {
+            done.settle(Err(not_initialized.to_string()));
+            return done;
+        }
         self.0.running.set(false);
         if let Some(timer) = self.0.restart_timer.take() {
             timer.clear();
         }
-        let Some(child) = self.0.child.borrow().clone() else {
-            return resolved();
+        let Some(Watched { child, on_exit }) = self.0.child.borrow().clone() else {
+            done.settle(Ok(()));
+            return done;
         };
         info("Daemon stopping child process...", None);
-        let done = Task::pending();
         let me = self.clone();
         let forced = done.clone();
         let force_kill = set_timeout(10_000.0, move || {
-            let child = me.0.child.borrow().clone();
-            if let Some(child) = child {
-                child.kill("SIGKILL");
-            }
-            if !forced.is_settled() {
-                forced.settle(());
-            }
+            me.kill_current("SIGKILL");
+            forced.settle(Ok(()));
         });
         let me = self.clone();
         let exited = done.clone();
-        self.0.on_exit.borrow_mut().push(Box::new(move || {
+        on_exit.borrow_mut().push(Box::new(move || {
             force_kill.clear();
             me.0.child.take();
-            if !exited.is_settled() {
-                exited.settle(());
-            }
+            exited.settle(Ok(()));
         }));
         // On Windows every kill is a termination, so the IPC channel carries the request.
         if self.0.platform == "win32" && child.connected() {
             let me = self.clone();
             child.send_shutdown(Box::new(move |failed| {
                 if failed {
-                    let child = me.0.child.borrow().clone();
-                    if let Some(child) = child {
-                        child.kill("SIGTERM");
-                    }
+                    me.kill_current("SIGTERM");
                 }
             }));
         } else {
             child.kill("SIGTERM");
         }
         done
+    }
+
+    /// `this.child?.kill(signal)`.
+    fn kill_current(&self, signal: &str) {
+        let current = self.0.child.borrow().clone();
+        if let Some(current) = current {
+            current.child.kill(signal);
+        }
     }
 
     /// Whether the daemon is running or restarting.
@@ -251,7 +254,8 @@ impl Daemon {
         // The uptime resets the restart counter after a stable run.
         let spawn_time = date_now();
         let me = self.clone();
-        self.0.on_exit.borrow_mut().clear();
+        let on_exit: ExitListeners = Rc::default();
+        let waiters = on_exit.clone();
         let child = self.0.around.process.fork(
             &self.0.entry_point,
             &self.0.args,
@@ -259,7 +263,7 @@ impl Daemon {
             Rc::new(move |event| match event {
                 DaemonChildEvent::Exit { code, signal } => {
                     me.on_child_exit(spawn_time, code, signal);
-                    let waiting = std::mem::take(&mut *me.0.on_exit.borrow_mut());
+                    let waiting = std::mem::take(&mut *waiters.borrow_mut());
                     for waiter in waiting {
                         waiter();
                     }
@@ -274,7 +278,7 @@ impl Daemon {
         let pid = child
             .pid()
             .map_or(Value::Undefined, |p| Value::Number(f64::from(p)));
-        *self.0.child.borrow_mut() = Some(child);
+        *self.0.child.borrow_mut() = Some(Watched { child, on_exit });
         let mut meta = Meta::new();
         meta.insert("pid", pid);
         info("Child process spawned", Some(meta));
@@ -404,7 +408,8 @@ impl Daemon {
                     let stopped = me.stop();
                     let process = me.0.around.process.clone();
                     drop(start(async move {
-                        stopped.await;
+                        // It fails only without a logger, and this one was started with one.
+                        let _ = stopped.await;
                         process.exit(0);
                     }));
                 }),

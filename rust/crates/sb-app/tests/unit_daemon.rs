@@ -173,7 +173,9 @@ fn accepts_custom_constructor_options() {
 }
 
 /// A started daemon on `platform`, its child's IPC channel open, and `stop()` called.
-async fn stop_with_child(platform: &str) -> (Rc<FakeChild>, DaemonListener, Task<()>) {
+async fn stop_with_child(
+    platform: &str,
+) -> (Rc<FakeChild>, DaemonListener, Task<Result<(), String>>) {
     let process = Rc::new(FakeProcess::default());
     let options = DaemonOptions {
         platform: Some(platform.to_owned()),
@@ -195,7 +197,7 @@ fn asks_the_child_over_ipc_on_windows_where_a_signal_is_an_immediate_terminate_p
         assert_eq!(SHUTDOWN_IPC_MESSAGE, r#"{"type":"strada:shutdown"}"#);
         assert!(child.kills.borrow().is_empty());
         listener(EXIT_CLEAN);
-        stopped.await;
+        stopped.await.unwrap();
     })
     .unwrap();
 }
@@ -207,7 +209,7 @@ fn keeps_sigterm_on_posix() {
         assert_eq!(*child.kills.borrow(), ["SIGTERM"]);
         assert_eq!(child.sends.get(), 0);
         listener(EXIT_CLEAN);
-        stopped.await;
+        stopped.await.unwrap();
     })
     .unwrap();
 }

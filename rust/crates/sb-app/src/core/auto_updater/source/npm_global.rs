@@ -55,27 +55,48 @@ fn remove_tree(target: &str) -> Result<(), UpdateError> {
     }
 }
 
-/// `cpSync(from, to, { recursive: true })`: modes are kept, a link is copied as a link, and a
-/// relative link target is made absolute.
-fn copy_tree(from: &Path, to: &Path) -> Result<(), UpdateError> {
+/// `std::filesystem::weakly_canonical` of an absolute path: what is there of it with its links
+/// resolved, then the rest as it is written.
+fn weakly_canonical(target: &Path) -> io::Result<PathBuf> {
+    let text = target.to_string_lossy();
+    let mut there = PathBuf::from("/");
+    let mut parts = text.split('/').filter(|p| !p.is_empty()).peekable();
+    while let Some(part) = parts.peek() {
+        let next = there.join(part);
+        if !next.exists() {
+            break;
+        }
+        there = next;
+        parts.next();
+    }
+    let there = fs::canonicalize(&there)?;
+    let rest: Vec<&str> = parts.collect();
+    let Some(last) = rest.last() else {
+        return Ok(there);
+    };
+    let mut whole = path::join(&[&there.to_string_lossy(), &rest.join("/")]);
+    // A path that ends in a folder's name says so.
+    if (matches!(*last, "." | "..") || text.ends_with('/')) && !whole.ends_with('/') {
+        whole.push('/');
+    }
+    Ok(whole.into())
+}
+
+/// `cpSync(from, to, { recursive: true })`: the modes of files are kept, a link is copied as a
+/// link, and what it points to is made absolute.
+fn copy_tree(from: &Path, to: &Path, below: bool) -> Result<(), UpdateError> {
     let fail =
         |e: io::Error| UpdateError::fs2(&e, "cp", &from.to_string_lossy(), &to.to_string_lossy());
     let found = fs::symlink_metadata(from).map_err(fail)?;
     if found.is_symlink() {
         let target = fs::read_link(from).map_err(fail)?;
-        let target: PathBuf = if target.is_absolute() {
-            target
+        let folder = from.parent().unwrap_or(Path::new("."));
+        // Node resolves the link it is handed itself; those below it, the C++ library does.
+        let target = if below {
+            weakly_canonical(&folder.join(target)).map_err(fail)?
         } else {
-            let folder = from.parent().unwrap_or(Path::new("."));
-            path::resolve(
-                &[&folder.to_string_lossy(), &target.to_string_lossy()],
-                || {
-                    std::env::current_dir()
-                        .map(|d| d.to_string_lossy().into_owned())
-                        .unwrap_or_default()
-                },
-            )
-            .into()
+            let texts = [folder.to_string_lossy(), target.to_string_lossy()];
+            path::resolve(&[&texts[0], &texts[1]], String::new).into()
         };
         #[cfg(unix)]
         std::os::unix::fs::symlink(target, to).map_err(fail)?;
@@ -87,9 +108,8 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), UpdateError> {
         fs::create_dir_all(to).map_err(fail)?;
         for entry in fs::read_dir(from).map_err(fail)? {
             let name = entry.map_err(fail)?.file_name();
-            copy_tree(&from.join(&name), &to.join(&name))?;
+            copy_tree(&from.join(&name), &to.join(&name), true)?;
         }
-        fs::set_permissions(to, found.permissions()).map_err(fail)?;
         return Ok(());
     }
     crate::core::crash::point("copy", &to.to_string_lossy());
@@ -317,7 +337,7 @@ impl AutoUpdater {
             // Copied, not renamed: it is the folder this process runs from.
             let backup = at(BACKUP_MODULES);
             remove_tree(&backup)?;
-            copy_tree(Path::new(&modules), Path::new(&backup))?;
+            copy_tree(Path::new(&modules), Path::new(&backup), false)?;
         }
         Ok(())
     }

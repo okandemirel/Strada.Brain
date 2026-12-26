@@ -106,12 +106,17 @@ for (let i = 0; i < 30; i += 1) {
 }
 
 // A child that keeps dying, under the real supervisor.
-const crashers = {
+const crashers: Record<string, string> = {
   exit: "require('fs').appendFileSync(process.argv[2], `${process.argv[3]} ${process.env.STRADA_DAEMON}\\n`); process.exit(3);",
   killed: "require('fs').appendFileSync(process.argv[2], `${process.argv[3]} ${process.env.STRADA_DAEMON}\\n`); process.kill(process.pid, 'SIGKILL');",
 };
+// Every signal that can end a child, one Node has no name for among them.
+for (const signal of ["SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGBUS", "SIGFPE", "SIGUSR2", "SIGALRM", "SIGTERM",
+  "SIGSTKFLT", "SIGXCPU", "SIGVTALRM", "SIGPROF", "SIGIO", "SIGPWR", "SIGSYS", 40]) {
+  crashers[`signal ${signal}`] = crashers["killed"]!.replace("'SIGKILL'", JSON.stringify(signal)) + " setInterval(() => {}, 1000);";
+}
 for (const [kind, script] of Object.entries(crashers)) {
-  for (const maxRestarts of [0, 2]) {
+  for (const maxRestarts of kind.startsWith("signal") ? [0] : [0, 2]) {
     await record.caseAsync(`daemon ${kind} ${maxRestarts}`, "daemon", { script, maxRestarts }, async () => {
       const root = tmp();
       process.env["STRADA_HOME"] = path.join(root, "home");

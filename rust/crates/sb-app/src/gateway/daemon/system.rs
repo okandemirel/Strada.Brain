@@ -49,8 +49,8 @@ struct SystemChild {
     listener: DaemonListener,
 }
 
-/// The names of the signals a child can end with.
-fn signal_name(number: i32) -> String {
+/// The name of a signal a child can end with; `None` for a number Node has no name for.
+fn signal_name(number: i32) -> Option<String> {
     const NAMES: &[(i32, &str)] = &[
         (libc::SIGHUP, "SIGHUP"),
         (libc::SIGINT, "SIGINT"),
@@ -69,12 +69,19 @@ fn signal_name(number: i32) -> String {
         (libc::SIGTERM, "SIGTERM"),
         (libc::SIGXCPU, "SIGXCPU"),
         (libc::SIGXFSZ, "SIGXFSZ"),
+        (libc::SIGVTALRM, "SIGVTALRM"),
+        (libc::SIGPROF, "SIGPROF"),
         (libc::SIGSYS, "SIGSYS"),
+        (libc::SIGIO, "SIGIO"),
+        #[cfg(target_os = "linux")]
+        (libc::SIGSTKFLT, "SIGSTKFLT"),
+        #[cfg(target_os = "linux")]
+        (libc::SIGPWR, "SIGPWR"),
     ];
     NAMES
         .iter()
         .find(|(n, _)| *n == number)
-        .map_or_else(|| number.to_string(), |(_, name)| (*name).to_owned())
+        .map(|(_, name)| (*name).to_owned())
 }
 
 impl DaemonChild for SystemChild {
@@ -188,10 +195,12 @@ impl DaemonProcess for SystemProcess {
                     let status = child.wait().await.map_err(|e| Thrown(e.to_string()))?;
                     heard.reaped.set(true);
                     heard.channel.take();
-                    (heard.listener)(super::DaemonChildEvent::Exit {
-                        code: status.code(),
-                        signal: status.signal().map(signal_name),
-                    });
+                    let signal = status.signal().and_then(signal_name);
+                    // A signal without a name reads as an exit with code 0.
+                    let code = status
+                        .code()
+                        .or(if signal.is_none() { Some(0) } else { None });
+                    (heard.listener)(super::DaemonChildEvent::Exit { code, signal });
                     Ok(())
                 });
                 handle
