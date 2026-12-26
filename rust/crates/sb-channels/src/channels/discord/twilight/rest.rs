@@ -123,7 +123,7 @@ impl Rest {
                     }
                     let status = response.status().as_u16();
                     if status == 429 {
-                        sleep(retry_after(response.headers())).await;
+                        sleep(wait_of(response.headers(), endpoint.is_some())).await;
                         continue;
                     }
                     if (500..600).contains(&status) {
@@ -212,15 +212,21 @@ fn limits(headers: &HeaderMap) -> Option<RateLimitHeaders> {
     }
 }
 
-/// How long a 429 is waited for, in milliseconds.
-fn retry_after(headers: &HeaderMap) -> f64 {
-    match header(headers, RETRY_AFTER.as_str()) {
-        Some(seconds) => {
-            let wait = sb_js::number::to_number(seconds) * 1000.0 + RETRY_OFFSET_MS;
-            if wait.is_finite() { wait } else { 0.0 }
-        }
-        None => 0.0,
-    }
+/// How long a 429 is waited for, in milliseconds. A queued route (`SequentialHandler`) whose
+/// bucket the answer shows as spent waits for the bucket's reset; else `Retry-After` is waited, as
+/// by `BurstHandler`.
+fn wait_of(headers: &HeaderMap, queued: bool) -> f64 {
+    let number = |name: &str| header(headers, name).map(sb_js::number::to_number);
+    let spent = queued
+        && !headers.contains_key("x-ratelimit-global")
+        && number(RateLimitHeaders::REMAINING).is_some_and(|left| left <= 0.0);
+    let name = if spent {
+        RateLimitHeaders::RESET_AFTER
+    } else {
+        RETRY_AFTER.as_str()
+    };
+    let wait = number(name).map_or(0.0, |seconds| seconds * 1000.0 + RETRY_OFFSET_MS);
+    if wait.is_finite() { wait } else { 0.0 }
 }
 
 /// A request that got no whole answer: the error where it may be sent again, else the end.

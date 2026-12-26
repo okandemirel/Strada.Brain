@@ -184,7 +184,11 @@ async fn play(case: Value) {
     assert_eq!(results, expected, "{name}: what is told");
     let waited = date_now() - began;
     let least = case["atLeastMs"].as_f64().unwrap();
-    assert!(waited >= least, "{name}: {waited} ms of {least}");
+    // The recording keeps whole seconds.
+    assert!(
+        (least..least + 1000.0).contains(&waited),
+        "{name}: {waited} ms of {least}"
+    );
     // The fixture writes the path as the server got it, with the API's prefix.
     let expected: Vec<String> = serde_json::from_value(case["lines"].clone()).unwrap();
     assert_eq!(*fake.lines.borrow(), expected, "{name}: what is asked");
@@ -278,5 +282,13 @@ fn a_server_error_is_asked_again_and_told_by_its_status() {
         "a page for 520",
         "nothing for 505",
         "a page for 500 and then an answer",
+    ]);
+}
+
+#[test]
+fn a_message_told_to_wait_waits_as_long_as_the_library() {
+    same(&[
+        "a message told to wait with its bucket spent",
+        "a message told to wait with turns left",
     ]);
 }

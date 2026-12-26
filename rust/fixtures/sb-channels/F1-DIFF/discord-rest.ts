@@ -34,6 +34,15 @@ const one = (name: string, ...acts: Act[]): Case => ({ name, acts, asks: [get] }
 const html = "<html><body>no</body></html>";
 const json = "application/json";
 
+/** A 429 whose bucket is reset in 0.2 s. */
+function limit(retryAfter: number, remaining: number): Act {
+  const headers = {
+    "retry-after": String(retryAfter), "x-ratelimit-limit": "5", "x-ratelimit-remaining": String(remaining),
+    "x-ratelimit-reset-after": "0.2", "x-ratelimit-bucket": "b", "x-ratelimit-scope": "user",
+  };
+  return { status: 429, type: json, body: '{"message":"wait","retry_after":0.1,"global":false}', headers };
+}
+
 const cases: Case[] = [
   one("reset once", "reset", ok),
   one("reset three times", "reset", "reset", "reset", ok),
@@ -71,6 +80,16 @@ const cases: Case[] = [
     together: true,
     acts: [ok, ok, ok],
     asks: [post, post, post],
+  },
+  {
+    name: "a message told to wait with its bucket spent",
+    acts: [limit(3, 0), ok],
+    asks: [post],
+  },
+  {
+    name: "a message told to wait with turns left",
+    acts: [limit(1, 4), ok],
+    asks: [post],
   },
   {
     name: "a callback told to wait",

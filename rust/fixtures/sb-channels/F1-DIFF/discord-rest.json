@@ -845,6 +845,90 @@
   "atLeastMs": 0
  },
  {
+  "name": "a message told to wait with its bucket spent",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{\"message\":\"wait\",\"retry_after\":0.1,\"global\":false}",
+    "headers": {
+     "retry-after": "3",
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "0.2",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 1",
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 2"
+  ],
+  "results": [
+   "ok"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "a message told to wait with turns left",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{\"message\":\"wait\",\"retry_after\":0.1,\"global\":false}",
+    "headers": {
+     "retry-after": "1",
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "4",
+     "x-ratelimit-reset-after": "0.2",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 1",
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 2"
+  ],
+  "results": [
+   "ok"
+  ],
+  "atLeastMs": 1000
+ },
+ {
   "name": "a callback told to wait",
   "acts": [
    {
