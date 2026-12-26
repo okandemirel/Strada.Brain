@@ -26,7 +26,7 @@ The other direction of goals.db was run once by hand: the original opened the 75
 ## Differences that remain
 
 - `GoalNode.review_status` is an enum of sb-contracts: a stored string outside it reads as absent and a later upsert writes "none"; the original keeps the string.
-- A stored `depends_on` that is not an array of strings keeps only its strings.
+- A stored `depends_on` that is not an array of strings keeps only its strings, and a lone surrogate in one becomes U+FFFD.
 - `detect_command` answers `Detection::ObjectMember` where the original's object lookup finds an inherited member.
 - Replay holds live on the task manager (`ReplayTasks::replay_holds`), not in a WeakMap.
 - The decomposer is given the health registry and the environment; the original reads the process's.
