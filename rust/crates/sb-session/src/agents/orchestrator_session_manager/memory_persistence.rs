@@ -118,9 +118,13 @@ impl SessionManager {
                 user_id: owner.filter(|o| !o.is_empty()),
                 ..Default::default()
             };
-            let result = memory
-                .store_conversation(&chat_id, &sanitized, Some(options))
-                .await?;
+            let (chat, store) = (chat_id.clone(), memory.clone());
+            let result = start(async move {
+                store
+                    .store_conversation(&chat, &sanitized, Some(options))
+                    .await
+            })
+            .await?;
             if let Err(error) = result {
                 log::warn(
                     "Memory storeConversation failed",

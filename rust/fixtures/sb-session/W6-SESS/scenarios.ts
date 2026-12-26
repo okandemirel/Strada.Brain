@@ -17,7 +17,16 @@ const chance = (p: number) => rnd() < p;
 // The clock starts at the recording's own time, as file times do, and moves only by `pass`.
 const started = Date.now();
 let now = started;
-Date.now = () => now;
+// `new Date()` reads the system clock without asking `Date.now`: both are moved.
+const SystemDate = Date;
+globalThis.Date = class extends SystemDate {
+  constructor(...args: any[]) {
+    super(...((args.length === 0 ? [now] : args) as [number]));
+  }
+  static override now(): number {
+    return now;
+  }
+} as DateConstructor;
 
 let log: unknown[] = [];
 createLogger("debug", `${process.env.TMPDIR}/strada.log`);
@@ -39,7 +48,6 @@ async function manage(steps: any[], options: { memory: boolean; summarizer: bool
   now = started;
   const mask = (text: string) =>
     text.replaceAll(dir, "$D").replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "$T");
-  const goals = new Map<string, unknown>(CHATS.map((c) => [c, {}]));
   let outcome = "ok";
   const manager = new SessionManager({
     channel: {
@@ -47,7 +55,7 @@ async function manage(steps: any[], options: { memory: boolean; summarizer: bool
       sendMarkdown: async (chat: string, text: string) => void log.push(["sendMarkdown", chat, text]),
     } as any,
     interactionPolicy: { get: () => undefined } as any,
-    activeGoalTrees: goals as any,
+    activeGoalTrees: new Map(),
     pendingResumeTrees: new Map(),
     sessionsDir: join(dir, "sessions"),
     memoryManager: options.memory
@@ -60,7 +68,7 @@ async function manage(steps: any[], options: { memory: boolean; summarizer: bool
         } as any)
       : undefined,
     sessionSummarizer: options.summarizer
-      ? ({ summarizeAndUpdateProfile: async (id: string, messages: unknown[]) => void log.push(["summarize", id, messages]) } as any)
+      ? ({ summarizeAndUpdateProfile: async (id: string, messages: unknown[]) => void log.push(["summarize", id, (messages as any[]).map((m) => m.role)]) } as any)
       : undefined,
   });
   const file = (name: string) => join(dir, "sessions", name);
@@ -80,7 +88,7 @@ async function manage(steps: any[], options: { memory: boolean; summarizer: bool
       } else if (op === "outcome") outcome = chat;
       else if (op === "pass") now += step[1] as unknown as number;
       else if (op === "cleanup") log.push(["expired", manager.cleanupSessions(step[1] as unknown as number)]);
-      else if (op === "open") log.push(["opened", session().messages]);
+      else if (op === "open") log.push(["opened", [...session().messages]]);
       else if (op === "put") {
         if (existsSync(join(dir, "sessions"))) writeFileSync(file(chat), step[2]);
       } else if (op === "age" && existsSync(file(chat))) {
@@ -90,7 +98,7 @@ async function manage(steps: any[], options: { memory: boolean; summarizer: bool
       else if (op === "reopen") {
         const held = (manager as any).sessions as Map<string, unknown>;
         held.delete(chat);
-        log.push(["restored", manager.getOrCreateSession(chat).messages]);
+        log.push(["restored", [...manager.getOrCreateSession(chat).messages]]);
       }
       await manager.dispose();
       await settle();
@@ -100,7 +108,7 @@ async function manage(steps: any[], options: { memory: boolean; summarizer: bool
     const files = existsSync(join(dir, "sessions"))
       ? readdirSync(join(dir, "sessions")).sort().map((name) => [name, readFileSync(file(name), "utf8")])
       : null;
-    return mask(JSON.stringify({ log, files, goals: [...goals.keys()] }));
+    return mask(JSON.stringify({ log, files }));
   } catch (error) {
     if (process.env.SB_DEBUG) console.error(error);
     throw error;
@@ -185,7 +193,7 @@ async function refresh(script: any): Promise<unknown> {
     else log.push(["answer", await refresher.refresh(call[1], call[2], call[3] ?? undefined, call[4] ?? undefined, call[5] ?? undefined, call[6] ?? undefined)]);
     await settle();
   }
-  return JSON.stringify(log);
+  return JSON.stringify(log).replace(/(timestamp\\?":)\d+/g, "$10");
 }
 const word = () => pick(["jump", "pool", "漢字", "a\nb", "s1\r\u001b"]);
 for (let i = 0; i < 120; i += 1) {

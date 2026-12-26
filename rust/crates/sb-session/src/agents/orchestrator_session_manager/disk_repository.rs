@@ -23,6 +23,12 @@ use super::{Session, SessionManager, SessionRef, Write};
 const SESSION_EXPIRY_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 const MAX_SESSION_FILE_BYTES: u64 = 512 * 1024;
 
+/// `fs.mkdir(dir, { recursive: true, mode: 0o700 })`, failing with Node's text.
+fn made_dirs(dir: &str) -> Result<(), String> {
+    node_fs::make_dirs_promised(dir, 0o700)
+        .map_err(|(error, at)| format!("{}, mkdir '{at}'", node_fs::reason(&error)))
+}
+
 /// `path.join(dir, name)`.
 fn join(dir: &str, name: &str) -> String {
     sb_js::path::join(&[dir, name])
@@ -95,11 +101,9 @@ impl SessionManager {
     ) -> Result<(), SessionError> {
         let json = json?;
         if !Path::new(&dir).exists() {
-            std::future::ready(node_fs::make_dirs_promised(&dir, 0o700))
+            start(std::future::ready(made_dirs(&dir)))
                 .await
-                .map_err(|(error, at)| {
-                    SessionError::Fs(format!("{}, mkdir '{at}'", node_fs::reason(&error)))
-                })?;
+                .map_err(SessionError::Fs)?;
         }
         // Temp file and rename, so a crash mid-write leaves the previous file.
         let options = AtomicWriteOptions { mode: Some(0o600) };

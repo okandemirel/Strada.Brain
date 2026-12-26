@@ -1,10 +1,14 @@
 //! The visible transcript, what the person last said, and the sends that are recorded.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use sb_contracts::channels::channel_core_interface::SendMarkdownOptions;
 use sb_contracts::learning::feedback::response_attribution::ResponseAttribution;
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_learning::learning::feedback::response_attribution::append_warning_footer_js;
+use sb_rt::start;
 use sb_values::agents::orchestrator_text_utils::strip_visible_provider_artifacts;
 
 use crate::SessionError;
@@ -77,7 +81,8 @@ impl SessionManager {
     ) -> Result<(), SessionError> {
         let sanitized = strip_visible_provider_artifacts(content);
         self.append_visible_assistant_message(session, &sanitized);
-        self.deps.channel.send_text(chat_id, &sanitized).await?;
+        let (channel, chat_id) = (self.deps.channel.clone(), chat_id.to_owned());
+        start(async move { channel.send_text(&chat_id, &sanitized).await }).await?;
         Ok(())
     }
 
@@ -90,22 +95,28 @@ impl SessionManager {
     ) -> Result<(), SessionError> {
         let sanitized = strip_visible_provider_artifacts(content);
         self.append_visible_assistant_message(session, &sanitized);
-        let Some(last) = final_response else {
-            self.deps
-                .channel
-                .send_markdown(chat_id, &sanitized, None)
-                .await?;
-            return Ok(());
+        let (text, options) = match final_response {
+            // The footer is for the person: sent, and kept out of the transcript the model reads.
+            Some(last) => (
+                append_warning_footer_js(&sanitized, &last.footer),
+                Some(SendMarkdownOptions {
+                    response_attribution: Some(last.response_attribution),
+                }),
+            ),
+            None => (sanitized, None),
         };
-        // The footer is for the person: sent, and kept out of the transcript the model reads.
-        let options = SendMarkdownOptions {
-            response_attribution: Some(last.response_attribution),
-        };
-        let text = append_warning_footer_js(&sanitized, &last.footer);
-        self.deps
-            .channel
-            .send_markdown(chat_id, &text, Some(options))
-            .await?;
+        self.send_markdown(chat_id, text, options).await
+    }
+
+    /// `await channel.sendMarkdown(...)`.
+    async fn send_markdown(
+        &self,
+        chat_id: &str,
+        text: JsString,
+        options: Option<SendMarkdownOptions>,
+    ) -> Result<(), SessionError> {
+        let (channel, chat_id) = (self.deps.channel.clone(), chat_id.to_owned());
+        start(async move { channel.send_markdown(&chat_id, &text, options).await }).await?;
         Ok(())
     }
 
@@ -117,14 +128,24 @@ impl SessionManager {
         content: &JsString,
     ) -> Result<(), SessionError> {
         let sanitized = strip_visible_provider_artifacts(content);
-        if let Some(sent) = self.deps.channel.send_system_message(chat_id, &sanitized) {
-            sent.await?;
+        let channel = self.deps.channel.clone();
+        let (chat, text) = (chat_id.to_owned(), sanitized.clone());
+        // Whether there is such a send is known at the call, which starts it.
+        let has_pill = Rc::new(Cell::new(false));
+        let found = has_pill.clone();
+        let pill = start(async move {
+            match channel.send_system_message(&chat, &text) {
+                Some(sent) => {
+                    found.set(true);
+                    sent.await
+                }
+                None => Ok(()),
+            }
+        });
+        if has_pill.get() {
+            pill.await?;
             return Ok(());
         }
-        self.deps
-            .channel
-            .send_markdown(chat_id, &sanitized, None)
-            .await?;
-        Ok(())
+        self.send_markdown(chat_id, sanitized, None).await
     }
 }

@@ -244,7 +244,8 @@ impl MemoryRefresher {
         if config.topic_shift_enabled
             && let Some(provider) = self.0.deps.embedding_provider.clone()
         {
-            match provider.embed(vec![recent_context.clone()]).await {
+            let (provider, texts) = (provider.clone(), vec![recent_context.clone()]);
+            match start(async move { provider.embed(texts).await }).await {
                 Ok(batch) => {
                     let current = batch.embeddings.into_iter().next().unwrap_or_default();
                     if !current.is_empty() {
