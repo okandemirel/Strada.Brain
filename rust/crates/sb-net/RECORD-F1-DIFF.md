@@ -19,6 +19,13 @@ Test paths are under `rust/crates/`, fixtures under `rust/fixtures/<crate>/F1-DI
 | 6 `AbortSignal::timeout` | open | closed | `sb-rt/tests/f1_diff_timeout.rs` |
 | 7 `make_dirs` loop | closed | unchanged | `sb-log/tests/make_dirs.rs` |
 | 8 numeric `version` | open | closed | `sb-app/tests/upd_replay.rs`, `a_remote_version_is_handed_out_as_the_manifest_holds_it` |
+| 9 Discord: answers that are no JSON | open | closed | `sb-channels/tests/discord_rest_f1_diff.rs` |
+| 9 Discord: reset connection | open | closed | `sb-channels/tests/discord_rest_f1_diff.rs` |
+| 9 Discord: no gateway hello | open | closed | `sb-channels/tests/wire_w3_ch2.rs`, the hello scripts |
+| 9 Discord: resume close code | open | closed | `sb-channels/tests/wire_w3_ch2.rs`, `reconnect`, `zombie` |
+| 9 Discord: interaction callbacks | open | closed | `sb-channels/tests/discord_rest_f1_diff.rs` |
+| 10 Slack: `respond` redirects | open | closed | `sb-channels/tests/slack_http_f1_diff.rs` |
+| 10 Slack: refused connection | open | closed, but for mixed failures | `sb-channels/tests/slack_http_f1_diff.rs` |
 | 11 folder error of `skill_config.rs` | open | closed | `sb-extensions/tests/f1_diff_skill_config.rs` |
 
 ## Item 1: what wins
@@ -50,6 +57,18 @@ a parallel unit. The port's side is `sb-providers`, `openai/mod.rs` (`tool_call_
 `cargo test -p sb-log --test make_dirs` passes (4 tests, those under `/proc` on Linux only).
 The records of W4-REC1 and W2-LAUNCH still describe the old loop.
 
+## Items 9 and 10
+
+- `twilight-gateway` and `twilight-http` are gone: the gateway is the port's own code over
+  `tokio-tungstenite`, REST runs over `reqwest`. Twilight fixes the resume code at 4000 and loses
+  the status of an answer that is no JSON. `twilight-http-ratelimiting` stays.
+- Addresses of one name that fail in different ways are all still called `ECONNREFUSED`; Node words
+  each one. Through a proxy, and on Socket Mode's own socket, the host is still named.
+- From the libraries' source, not recorded: a 4200 close sent by the gateway, a reset in the middle
+  of a gateway connection, the order of mixed IPv4 and IPv6 addresses.
+- The hello test waits 7 s through a test hook; the 60 s are checked as a constant.
+- `wire_w3_ch2.rs` reads 4200 as 4000 in the older scripts, as `wire.mjs` does.
+
 ## Changed outside the named crates
 
 - `sb-contracts`: `ErrorClass::DomException { code }` (item 2); `latest_version` is a JSON value
@@ -58,3 +77,4 @@ The records of W4-REC1 and W2-LAUNCH still describe the old loop.
 ## System-specific
 
 - `sb-log/tests/make_dirs.rs`: the `/proc` tests are Linux only.
+- `sb-channels/tests/slack_http_f1_diff.rs`: the case with two addresses is Linux only.
