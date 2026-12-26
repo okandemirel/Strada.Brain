@@ -163,18 +163,18 @@ the in-run refresher recalls the current user's memory, not the other user's	man
 the session manager hands the run's identity to the refresher it builds	manager_identity_test::the_session_manager_hands_the_runs_identity_to_its_refresher
 a refresher with no identity still recalls the chat's shared memory	manager_identity_test::a_refresher_with_no_identity_still_recalls_shared_memory
 # src/tests/integration/mock-kimi-hook-scripts.test.ts
-fails the first approach twice, replans, writes the proof, runs the project check, then concludes	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-verifies with a command the verifier pipeline counts as a test run	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+fails the first approach twice, replans, writes the proof, runs the project check, then concludes	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::fails_the_first_approach_twice_replans_writes_the_proof_runs_the_project_check_then_concludes
+verifies with a command the verifier pipeline counts as a test run	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::verifies_with_a_command_the_verifier_pipeline_counts_as_a_test_run
 knows the agent loop's turn context header	manager_identity_test::the_hook_knows_the_turn_context_header
-answers the user's request when the last user turn holds only the turn context	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers the words before the turn context on the same turn, not the plan inside it	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-reads the replanning phase from the turn context	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-reads the planning phase from the turn context: the autonomy scenario plans before it writes	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-reads the planning phase from the turn context: the delegation scenario plans before it delegates	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers the shell safety review with the JSON decision it parses	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers the supervisor's node review with a verdict, not prose	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers an OpenAI-compatible embeddings request with one unit vector per input	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-fails a request to any other host the way an offline machine does	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+answers the user's request when the last user turn holds only the turn context	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_users_request_when_the_last_user_turn_holds_only_the_turn_context
+answers the words before the turn context on the same turn, not the plan inside it	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_words_before_the_turn_context_on_the_same_turn_not_the_plan_inside_it
+reads the replanning phase from the turn context	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::reads_the_replanning_phase_from_the_turn_context
+reads the planning phase from the turn context: the autonomy scenario plans before it writes	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::reads_the_planning_phase_from_the_turn_context_the_autonomy_scenario_plans_before_it_writes
+reads the planning phase from the turn context: the delegation scenario plans before it delegates	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::reads_the_planning_phase_from_the_turn_context_the_delegation_scenario_plans_before_it_delegates
+answers the shell safety review with the JSON decision it parses	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_shell_safety_review_with_the_json_decision_it_parses
+answers the supervisor's node review with a verdict, not prose	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_supervisors_node_review_with_a_verdict_not_prose
+answers an OpenAI-compatible embeddings request with one unit vector per input	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_an_openai_compatible_embeddings_request_with_one_unit_vector_per_input
+fails a request to any other host the way an offline machine does	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::fails_a_request_to_any_other_host_the_way_an_offline_machine_does
 # src/agents/conversation-normalizer.test.ts
 a tool_use left dangling by a throw gets an interrupted result (ORC-2)	normalizer_test::a_tool_use_left_dangling_by_a_throw_gets_an_interrupted_result
 gate text between tool_use and tool_result is moved behind the result (ORC-5)	normalizer_test::gate_text_between_tool_use_and_tool_result_is_moved_behind_the_result

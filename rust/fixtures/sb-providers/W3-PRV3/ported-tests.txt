@@ -365,18 +365,18 @@ the lookup goes with the service	w3_prv3_registry_price_test::the_lookup_goes_wi
 a flat-fee account costs nothing whatever its model lists at, under its label too	w3_prv3_registry_price_test::a_flat_fee_account_costs_nothing_whatever_its_model_lists_at_under_its_label_too
 
 # src/tests/unit/live-verify-providers.test.ts
-without OPENCODE_API_KEY reports NOT RUN with a warning, exits 0, and never says pass	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-passes only when all three checks passed	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-fails the job when a configured check failed, and names it	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-never exits 0 when a secret was set and a check did not run	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-redacts a thrown provider error that contains the key before it is stored or printed	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-redacts a key that surfaces while the provider is being built	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-removes the value raw and URL-encoded, and any authorization header or key parameter	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-filters every write to the process streams, strings and buffers alike	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-covers OpenCode only, with the variable names .env.example documents, and never an Anthropic key	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-runs on the cheapest OpenCode model the project's catalog prices, sent bare	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-honours OPENCODE_DEFAULT_MODEL, and falls back to the preset default without a priced model	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-targets OpenCode Zen by default and refuses to send the key over plain http to a remote host	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
-passes all three checks through the compiled OpenCode provider, with the cap and the key it was given	w3_prv3_registry_test::passes_all_three_checks_through_the_compiled_opencode_provider	partial: the three calls go to the opencode provider over a stand-in fetch; the script, its report and the tool-result turn are not ported
-fails with exit 1 when the endpoint rejects the key, and never prints the key it echoed	w3_prv3_registry_test::fails_with_exit_1_when_the_endpoint_rejects_the_key	partial: only that the provider's error carries the 401; exit code and redaction are the script's
-without the secret sends nothing, warns NOT RUN and exits 0	left: tests scripts/ci/live-verify-providers.mjs, a CI script that is not ported
+without OPENCODE_API_KEY reports NOT RUN with a warning, exits 0, and never says pass	sb-devtools/tests/live_verify_providers_test.rs::without_opencode_api_key_reports_not_run_with_a_warning_exits_0_and_never_says_pass
+passes only when all three checks passed	sb-devtools/tests/live_verify_providers_test.rs::passes_only_when_all_three_checks_passed
+fails the job when a configured check failed, and names it	sb-devtools/tests/live_verify_providers_test.rs::fails_the_job_when_a_configured_check_failed_and_names_it
+never exits 0 when a secret was set and a check did not run	sb-devtools/tests/live_verify_providers_test.rs::never_exits_0_when_a_secret_was_set_and_a_check_did_not_run
+redacts a thrown provider error that contains the key before it is stored or printed	sb-devtools/tests/live_verify_providers_test.rs::redacts_a_thrown_provider_error_that_contains_the_key_before_it_is_stored_or_printed
+redacts a key that surfaces while the provider is being built	sb-devtools/tests/live_verify_providers_test.rs::redacts_a_key_that_surfaces_while_the_provider_is_being_built
+removes the value raw and URL-encoded, and any authorization header or key parameter	sb-devtools/tests/live_verify_providers_test.rs::removes_the_value_raw_and_url_encoded_and_any_authorization_header_or_key_parameter
+filters every write to the process streams, strings and buffers alike	sb-devtools/tests/live_verify_providers_test.rs::filters_every_write_to_the_process_streams_strings_and_buffers_alike
+covers OpenCode only, with the variable names .env.example documents, and never an Anthropic key	sb-devtools/tests/live_verify_providers_test.rs::covers_opencode_only_with_the_variable_names_env_example_documents_and_never_an_anthropic_key
+runs on the cheapest OpenCode model the project's catalog prices, sent bare	sb-devtools/tests/live_verify_providers_test.rs::runs_on_the_cheapest_opencode_model_the_project_s_catalog_prices_sent_bare
+honours OPENCODE_DEFAULT_MODEL, and falls back to the preset default without a priced model	sb-devtools/tests/live_verify_providers_test.rs::honours_opencode_default_model_and_falls_back_to_the_preset_default_without_a_priced_model
+targets OpenCode Zen by default and refuses to send the key over plain http to a remote host	sb-devtools/tests/live_verify_providers_test.rs::targets_opencode_zen_by_default_and_refuses_to_send_the_key_over_plain_http_to_a_remote_host
+passes all three checks through the compiled OpenCode provider, with the cap and the key it was given	sb-devtools/tests/live_verify_providers_test.rs::passes_all_three_checks_through_the_compiled_opencode_provider_with_the_cap_and_the_key_it_was_given
+fails with exit 1 when the endpoint rejects the key, and never prints the key it echoed	sb-devtools/tests/live_verify_providers_test.rs::fails_with_exit_1_when_the_endpoint_rejects_the_key_and_never_prints_the_key_it_echoed
+without the secret sends nothing, warns NOT RUN and exits 0	sb-devtools/tests/live_verify_providers_test.rs::without_the_secret_sends_nothing_warns_not_run_and_exits_0

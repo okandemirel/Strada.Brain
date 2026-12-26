@@ -199,8 +199,8 @@ ClaudeProvider's offline fallback list contains only real ids	w3_prv2_claude_str
 lists only Anthropic ids that exist in the seed catalog	w3_prv2_claude_stream_test::offered_claude_options_exist
 offers no date-suffixed Anthropic alias to the user	w3_prv2_claude_stream_test::offered_claude_options_have_no_date_suffix
 # src/tests/integration/mock-kimi-hook-stream.test.ts
-streams a text reply the Kimi provider parses	w3_prv2_claude_stream_test::hook_text_reply_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; the hook itself is not run
-streams a tool call with its arguments	w3_prv2_claude_stream_test::hook_tool_call_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; the hook itself is not run
+streams a text reply the Kimi provider parses	w3_prv2_claude_stream_test::hook_text_reply_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; sb-devtools holds the port's hook to the same bytes
+streams a tool call with its arguments	w3_prv2_claude_stream_test::hook_tool_call_parses	partial: replays the stream recorded from mock-kimi-hook.mjs; sb-devtools holds the port's hook to the same bytes
 
 # src/agents/providers/deepseek.test.ts
 has correct name and capabilities	w3_prv2_vendors_test::deepseek_name_and_capabilities
