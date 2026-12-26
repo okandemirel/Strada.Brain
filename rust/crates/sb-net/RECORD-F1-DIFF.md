@@ -81,6 +81,15 @@ The records of W4-REC1 and W2-LAUNCH still describe the old loop.
 - The hello test waits 7 s through a test hook; the 60 s are checked as a constant.
 - `wire_w3_ch2.rs` reads 4200 as 4000 in the older scripts, as `wire.mjs` does.
 
+## Other differences the check left
+
+- Item 6: a main future that waits only for the timeout signal still goes on after it fires, where
+  Node ends. Nothing in the product calls `idle` yet.
+- Item 8: a version holding half a surrogate pair shows as U+FFFD in the notice text.
+- Item 9: gateway socket errors are not worded as `ws` words them; the User-Agent has no Node
+  version; the library's own limit for deleting old messages is not ported (the port sends no
+  DELETE); a shard that closes while it waits to identify was not examined.
+
 ## Changed outside the named crates
 
 - `sb-contracts`: `ErrorClass::DomException { code }` (item 2); `latest_version` is a JSON value
