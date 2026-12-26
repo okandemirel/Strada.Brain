@@ -65,12 +65,8 @@ fn a_whole_setup() {
         match request.split_once("Content-Length: ") {
             Some((before, after)) => {
                 let (_, rest) = after.split_once("\r\n").unwrap();
-                let body = rest.split_once("\r\n\r\n").map_or("", |(_, b)| b);
-                let body = if rest.starts_with("\r\n") {
-                    &rest[2..]
-                } else {
-                    body
-                };
+                // It is the last header, so what follows its line is the blank one.
+                let body = rest.strip_prefix("\r\n").unwrap();
                 format!("{before}Content-Length: {}\r\n{rest}", body.len())
             }
             None => request,
