@@ -8,9 +8,9 @@
 |---|---|---|---|
 | `agent-core/model/model-gateway.ts` | 241 | `model/model_gateway.rs` | 142 |
 | `agent-core/routing/confidence-estimator.ts` | 94 | `routing/confidence_estimator.rs` | 106 |
-| `agent-core/routing/consensus-manager.ts` | 564 | `routing/consensus_manager.rs`, `routing/consensus/{policy,strategy,reviewer,verdict}.rs` | 149 + 690 |
+| `agent-core/routing/consensus-manager.ts` | 564 | `routing/consensus_manager.rs`, `routing/consensus/{policy,strategy,reviewer,verdict}.rs` | 192 + 692 |
 | `agent-core/routing/phase-verdict.ts` | 42 | `routing/phase_verdict.rs` | 54 |
-| `agent-core/routing/provider-router.ts` | 1186 | `routing/provider_router/{mod,candidate_pool,scoring,signals,scoreboard,history,reason}.rs` | 1484 |
+| `agent-core/routing/provider-router.ts` | 1186 | `routing/provider_router/{mod,candidate_pool,scoring,signals,scoreboard,history,reason}.rs` | 1515 |
 | `agent-core/routing/routing-presets.ts` | 22 | `routing/routing_presets.rs` | 18 |
 | `agent-core/routing/task-classifier.ts` | 191 | `routing/task_classifier.rs` | 136 |
 | `agent-core/routing/trajectory-phase-signal-retriever.ts` | 244 | `routing/trajectory_phase_signal_retriever.rs` | 318 |
@@ -69,7 +69,7 @@ Equal in number and order.
 ## Proof
 
 - `tests/replay_w5_krn2.rs` replays `rust/fixtures/sb-kernel/W5-KRN2/cases.json` (1124 cases) and
-  `heldout.json` (another seed, drawn after the port), recorded with Node 26.15.0 by `record.ts`.
+  `heldout.json` (seed 77314159, drawn after the port), recorded with Node 26.15.0 by `record.ts`.
 - `edges.json` (341 cases, by `edges.ts`) covers what those do not draw: odd text and numbers, full
   buffers, deadlines out of range, replies that settle early or late, and the router over the real
   `ProviderManager` and `ProviderHealthRegistry`. Both scripts share `harness.ts`.
@@ -79,3 +79,5 @@ Equal in number and order.
 
 - The retriever's cases run over a mock `ReplayStorage`; closing them over the real learning storage
   waits for W5-LRN1.
+- `sb-providers`' private `log10` (`provider_knowledge.rs`) differs from Node in the last bit for some
+  inputs (4591 and 5427, for example). It is another unit's code; `sb_js::log10` answers as Node does.
