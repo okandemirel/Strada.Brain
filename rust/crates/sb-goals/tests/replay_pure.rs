@@ -38,7 +38,7 @@ use sb_goals::visualization::mermaid_renderer::{
 };
 use sb_js::JsError;
 use sb_js::json::Value;
-use sb_replay::{Case, Outcome, assert_replay};
+use sb_replay::{Case, Outcome, assert_replay, object};
 use support::*;
 
 fn thrown(error: JsError) -> Outcome {

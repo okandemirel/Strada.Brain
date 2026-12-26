@@ -2,10 +2,10 @@
 
 #![allow(dead_code, clippy::unwrap_used)]
 
-use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree};
+use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree, ReviewStatus};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-pub use sb_replay::{number, object};
+pub use sb_replay::number;
 
 pub fn fixture(name: &str) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -83,10 +83,10 @@ pub fn node(value: &Value, now: f64) -> GoalNode {
         updated_at: now + num(value, "updatedAt"),
         started_at: opt_num(value, "startedAt"),
         completed_at: opt_num(value, "completedAt"),
-        retry_count: None,
-        redecomposition_count: None,
-        review_status: None,
-        review_iterations: None,
+        retry_count: opt_num(value, "retryCount"),
+        redecomposition_count: opt_num(value, "redecompositionCount"),
+        review_status: opt_text(value, "reviewStatus").and_then(|s| ReviewStatus::parse(&s)),
+        review_iterations: opt_num(value, "reviewIterations"),
     }
 }
 
