@@ -41,6 +41,7 @@ fn row(rid: &str) -> RequirementRow {
         last: None,
         gdd_sha256: "a".repeat(64),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

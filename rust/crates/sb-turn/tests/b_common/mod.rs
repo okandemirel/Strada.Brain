@@ -70,13 +70,13 @@ pub fn run_call(
     metadata: Option<Object>,
 ) {
     let calls = [ToolCall {
-        id: id.to_owned(),
+        id: id.into(),
         name: name.to_owned(),
-        input,
+        input: input.into(),
         provider_metadata: None,
     }];
     let mut results = [ToolResult {
-        tool_call_id: id.to_owned(),
+        tool_call_id: id.into(),
         content: JsString::from(content),
         is_error: Some(false),
         metadata,

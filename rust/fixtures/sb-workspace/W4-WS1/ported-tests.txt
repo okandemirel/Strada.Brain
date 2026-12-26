@@ -21,7 +21,7 @@ drops nothing while a Unity editor may hold the lease open	kept_lease::drops_not
 never follows a symlink out of the lease	kept_lease::never_follows_a_symlink_out_of_the_lease
 ignores a name that is not a single path segment	kept_lease::ignores_a_name_that_is_not_a_single_path_segment
 touches nothing outside its lease root	kept_lease::touches_nothing_outside_its_lease_root
-still publishes the work, and reports no deletion, in %s	left: both rows commit a shed lease through the lease manager, which is W4-WS2; shedKeptLease itself is covered above
+still publishes the work, and reports no deletion, in %s	sb-workspace/tests/lease_kept_and_salvaged.rs::still_publishes_the_work_and_reports_no_deletion_in_a_temp_copy_and_a_git_worktree
 
 # src/agents/multi/lease-code-index.test.ts
 # The lease manager, file tools, generators and pipeline are later units: each case calls the point as they do, against a fake index.
@@ -31,7 +31,7 @@ a lease that publishes into another lease leaves the index alone; the outer leas
 a deletion the commit applied leaves the index; a deletion it left in place keeps the file indexed	lease_code_index::a_deletion_the_commit_applied_leaves_the_index_and_one_left_in_place_stays
 an index update that fails leaves the publication standing and says so in one warning	lease_code_index::an_index_update_that_fails_says_so_in_one_warning
 an undo of a publication takes the index back with the checkout: the added file is gone, the changed one answers with its old content	lease_code_index::an_undo_of_a_publication_takes_the_index_back_with_the_checkout
-a crashed run's lease that the next start salvages is in code_search as soon as the salvage is over	left: the boot salvage is the lease manager (W4-WS2)
+a crashed run's lease that the next start salvages is in code_search as soon as the salvage is over	sb-workspace/tests/lease_kept_and_salvaged.rs::a_crashed_run_s_lease_that_the_next_start_salvages_is_in_code_search_as_soon_as_the_salvage_is_over
 a run's milestone branch merged into the checkout is in code_search as soon as the merge is over (board task #142)	lease_code_index::a_milestone_branch_merged_into_the_checkout_reaches_the_index
 a run without a lease: what file_write writes is in code_search as soon as the tool returns, under the checkout's path	lease_code_index::a_run_without_a_lease_what_file_write_writes_is_indexed_under_the_checkouts_path
 a run without a lease: a file_edit answers with the new content as soon as the tool returns	lease_code_index::a_run_without_a_lease_a_file_edit_answers_with_the_new_content

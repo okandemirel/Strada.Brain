@@ -76,7 +76,7 @@ pub fn message_of(v: &Value) -> ConversationMessage {
             },
         },
         _ => MessageContent::ToolResult {
-            tool_use_id: text(b, "tool_use_id"),
+            tool_use_id: text(b, "tool_use_id").into(),
             content: js(b, "content"),
             is_error: None,
         },
@@ -99,7 +99,7 @@ fn message_json(m: &ConversationMessage) -> Value {
             ..
         } => obj([
             ("type", s("tool_result")),
-            ("tool_use_id", s(tool_use_id)),
+            ("tool_use_id", tool_use_id.clone()),
             ("content", Value::String(content.clone())),
         ]),
         _ => obj([

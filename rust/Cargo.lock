@@ -1980,7 +1980,6 @@ dependencies = [
  "sb-contracts",
  "sb-js",
  "sb-log",
- "sb-proc",
  "sb-providers",
  "sb-records",
  "sb-replay",
@@ -2166,6 +2165,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-daemon"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "sb-budget",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-log",
+ "sb-providers",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-sqlite",
+ "sb-turn",
+ "sb-verify",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-devtools"
 version = "0.1.0"
 dependencies = [
@@ -2248,7 +2269,6 @@ dependencies = [
  "async-trait",
  "getrandom 0.3.4",
  "sb-budget",
- "sb-config",
  "sb-contracts",
  "sb-js",
  "sb-log",
@@ -2433,9 +2453,11 @@ dependencies = [
  "sb-log",
  "sb-nodehost",
  "sb-proc",
+ "sb-records",
  "sb-replay",
  "sb-rt",
  "sb-values",
+ "sb-verify",
  "serde_json",
  "sha2",
  "thiserror",
@@ -2484,7 +2506,6 @@ dependencies = [
  "async-trait",
  "getrandom 0.3.4",
  "hashlink 0.12.3",
- "libm",
  "sb-budget",
  "sb-codeintel",
  "sb-config",
@@ -2607,6 +2628,9 @@ dependencies = [
  "sb-learning",
  "sb-log",
  "sb-memory",
+ "sb-net",
+ "sb-providers",
+ "sb-records",
  "sb-replay",
  "sb-retrieval",
  "sb-rt",
@@ -2772,6 +2796,7 @@ dependencies = [
  "sb-log",
  "sb-net",
  "sb-proc",
+ "sb-prompt",
  "sb-replay",
  "sb-rt",
  "sb-security",

@@ -145,11 +145,11 @@ defaults to loopback so a local run is unchanged	bind_host_test::defaults_to_loo
 returns a configured wildcard address	bind_host_test::returns_a_configured_wildcard_address
 rejects a value that is not a host (validated, not trusted)	bind_host_test::rejects_a_value_that_is_not_a_host
 is what the config exposes	bind_host_test::is_what_the_config_exposes
-the dashboard server binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
-the WebSocket dashboard binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
-the Prometheus exporter binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
-the web channel binds the configured host	left: starts a channel, dashboard or metrics server, which a later wave ports
-still binds loopback when BIND_HOST is unset	left: starts a channel, dashboard or metrics server, which a later wave ports
+the dashboard server binds the configured host	left: starts the dashboard or metrics server (src/dashboard), which is not ported
+the WebSocket dashboard binds the configured host	left: starts the dashboard or metrics server (src/dashboard), which is not ported
+the Prometheus exporter binds the configured host	left: starts the dashboard or metrics server (src/dashboard), which is not ported
+the web channel binds the configured host	sb-web/tests/bind_host_test.rs::the_web_channel_binds_the_configured_host
+still binds loopback when BIND_HOST is unset	left: starts the dashboard or metrics server (src/dashboard), which is not ported
 # src/tests/unit/auto-update-config.test.ts
 should parse AUTO_UPDATE_ENABLED as boolean	auto_update_config_test::should_parse_auto_update_enabled_as_boolean
 should default AUTO_UPDATE_ENABLED to true	auto_update_config_test::should_default_auto_update_enabled_to_true

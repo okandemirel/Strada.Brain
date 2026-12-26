@@ -112,6 +112,73 @@ pub struct PlaythroughScenarioResult {
     pub reason: Option<JsString>,
 }
 
+/// The rows as the original's objects hold them: its key order, absent fields left out.
+pub fn encode_scenarios(results: &[PlaythroughScenarioResult]) -> Value {
+    Value::Array(results.iter().map(encode_result).collect())
+}
+
+fn encode_result(result: &PlaythroughScenarioResult) -> Value {
+    let mut out = Object::new();
+    out.insert("id", Value::from(result.id.as_str()));
+    out.insert("status", Value::from(result.status.as_str()));
+    if let Some(e) = &result.evidence {
+        out.insert("evidence", encode_evidence(e));
+    }
+    if let Some(reason) = &result.reason {
+        out.insert("reason", Value::String(reason.clone()));
+    }
+    Value::Object(out)
+}
+
+fn encode_evidence(e: &PlaythroughScenarioEvidence) -> Value {
+    let mut out = Object::new();
+    let texts = [
+        ("reason", &e.reason),
+        ("missing", &e.missing),
+        ("outcome", &e.outcome),
+        ("fromState", &e.from_state),
+        ("toState", &e.to_state),
+        ("fromScene", &e.from_scene),
+        ("toScene", &e.to_scene),
+        ("artifact", &e.artifact),
+        ("saveId", &e.save_id),
+        ("loadedSaveId", &e.loaded_save_id),
+        ("savedStateHash", &e.saved_state_hash),
+        ("loadedStateHash", &e.loaded_state_hash),
+    ];
+    for (key, value) in texts {
+        if let Some(value) = value {
+            out.insert(key, Value::String(value.clone()));
+        }
+    }
+    let flags = [
+        ("startAccepted", e.start_accepted),
+        ("reached", e.reached),
+        ("reachedOutcome", e.reached_outcome),
+        ("transitionCompleted", e.transition_completed),
+        ("saveCompleted", e.save_completed),
+        ("loadCompleted", e.load_completed),
+    ];
+    for (key, value) in flags {
+        if let Some(value) = value {
+            out.insert(key, Value::Bool(value));
+        }
+    }
+    if let Some(actions) = e.actions {
+        out.insert("actions", Value::Number(actions));
+    }
+    if let Some(frames) = &e.frames {
+        let mut seen = Object::new();
+        for (key, value) in [("before", frames.before), ("after", frames.after)] {
+            if let Some(value) = value {
+                seen.insert(key, Value::Number(value));
+            }
+        }
+        out.insert("frames", Value::Object(seen));
+    }
+    Value::Object(out)
+}
+
 /// The play-through evidence with its named scenarios.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ScenarioPlaythroughEvidence {

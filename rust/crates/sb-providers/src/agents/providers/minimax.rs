@@ -39,8 +39,9 @@ impl Dialect for MiniMaxDialect {
     }
 
     /// `reasoning_details` must not be sent back.
-    fn adapt_messages(&self, messages: &mut Vec<Value>) {
+    fn adapt_messages(&self, messages: &mut Vec<Value>) -> Result<(), AppError> {
         strip_reasoning_blocks(messages);
+        Ok(())
     }
 
     /// With thinking off, the output is capped to discourage long reasoning.

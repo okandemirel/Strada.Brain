@@ -17,7 +17,8 @@ permissions:
 
 concurrency:
   group: rust-macos-${{ github.ref }}
-  cancel-in-progress: true
+  # Machines are scarce: a run that got them ends, and only the newest push waits behind it.
+  cancel-in-progress: false
 
 env:
   CARGO_INCREMENTAL: "0"

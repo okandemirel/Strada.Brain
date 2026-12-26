@@ -279,6 +279,7 @@ fn stored(v: &Value) -> RequirementRow {
         last: None,
         gdd_sha256: text(field(v, "gddSha256")),
         gdd_revision: to_number(field(v, "gddRevision")),
+        stored: Default::default(),
     }
 }
 

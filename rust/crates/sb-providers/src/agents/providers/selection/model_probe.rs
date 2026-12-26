@@ -329,10 +329,7 @@ impl Probe {
         let Some(tool_call) = called.tool_calls.iter().find(|c| c.name == PROBE_TOOL_NAME) else {
             return Err(Halt::Failed("no tool call"));
         };
-        if TOOL_ARGUMENTS
-            .safe_parse(Value::Object(tool_call.input.clone()))
-            .is_err()
-        {
+        if TOOL_ARGUMENTS.safe_parse(tool_call.input.clone()).is_err() {
             return Err(Halt::Failed("the tool arguments do not match the schema"));
         }
         let results = called

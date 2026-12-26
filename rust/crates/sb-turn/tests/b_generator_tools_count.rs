@@ -303,7 +303,7 @@ mod what_a_generator_wrote_arms_the_compile_gate {
 
     fn result(content: &str, is_error: bool, metadata: Option<Object>) -> ToolResult {
         ToolResult {
-            tool_call_id: "tc".to_owned(),
+            tool_call_id: "tc".into(),
             content: JsString::from(content),
             is_error: Some(is_error),
             metadata,

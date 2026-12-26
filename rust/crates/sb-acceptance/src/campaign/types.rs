@@ -28,6 +28,9 @@ pub struct PlaythroughEvidence {
     pub allowance_note: Option<String>,
     pub ok: Option<bool>,
     pub reasons: Option<Vec<JsString>>,
+    /// The named scenario rows as they are stored, names and keys this version does not know
+    /// included.
+    pub scenarios: Option<sb_js::json::Value>,
     pub scene: Option<JsString>,
     pub session: Option<f64>,
     /// PlaythroughOutcome name the driver reported: Won, Lost, Ended (None while unfinished).

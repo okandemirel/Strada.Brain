@@ -63,7 +63,7 @@ fn metadata_object(metadata: &ToolResultMetadata) -> Object {
 /// A tool's own result as the run hands it on: the text sanitized and cut for the model, with
 /// what the cut would hide from the trackers kept beside it.
 pub fn model_facing_result(
-    tool_call_id: &str,
+    tool_call_id: &Value,
     tool_name: &str,
     result: &ToolExecutionResult,
     notes: &ResultNotes,
@@ -115,7 +115,7 @@ pub fn model_facing_result(
         out
     };
     Ok(ToolResult {
-        tool_call_id: tool_call_id.to_owned(),
+        tool_call_id: tool_call_id.clone(),
         content,
         is_error: result.is_error,
         metadata,

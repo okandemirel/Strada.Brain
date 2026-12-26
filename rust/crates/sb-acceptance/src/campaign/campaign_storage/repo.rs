@@ -155,7 +155,16 @@ fn ledger_value(campaign: &StoredCampaign) -> Option<Value> {
     Some(match campaign.raw.requirements.as_ref() {
         Some(stored) => {
             let base = codec::encode_ledger(&codec::decode_ledger(stored));
-            codec::merge(stored, &base, &mine)
+            let mut out = codec::merge(stored, &base, &mine);
+            // Each row already is what the original would write, key order included, and the
+            // merge above would put the stored order back.
+            let rows = |v: &Value| v.get("rows").map(json::stringify);
+            if let (Value::Object(out), Some(now)) = (&mut out, mine.get("rows"))
+                && rows(&base) != rows(&mine)
+            {
+                out.insert("rows", now.clone());
+            }
+            out
         }
         None => mine,
     })

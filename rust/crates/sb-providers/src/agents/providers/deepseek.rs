@@ -67,8 +67,9 @@ impl Dialect for DeepSeekDialect {
     }
 
     /// Old chain of thought is not replayed as visible assistant text.
-    fn adapt_messages(&self, messages: &mut Vec<Value>) {
+    fn adapt_messages(&self, messages: &mut Vec<Value>) -> Result<(), AppError> {
         strip_reasoning_blocks(messages);
+        Ok(())
     }
 
     /// Thinking mode rejects a replayed tool-call message without its reasoning.

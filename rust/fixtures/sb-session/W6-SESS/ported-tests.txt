@@ -126,7 +126,7 @@ a session holding only system turns reads empty	manager_turns_test::a_session_ho
 the mark survives a restart	manager_turns_test::the_system_mark_survives_a_restart
 the mark survives compaction, the turn kept whole or cut	manager_turns_test::the_system_mark_survives_compaction
 a gate after a call that never answered is not folded into the repaired answer	manager_turns_test::a_gate_after_an_unanswered_call_is_not_folded_into_the_answer
-the mark never reaches a provider's request	manager_turns_test::the_system_mark_never_reaches_a_provider (partial: asserts on the typed to_contract result only, see the record)
+the mark never reaches a provider's request	manager_turns_test::the_system_mark_never_reaches_a_provider
 # src/agents/orchestrator-session-manager.task-turn.test.ts
 soft trim: a plain-text gate after the task does not become the head	manager_turns_test::soft_trim_a_gate_after_the_task_does_not_become_the_head
 hard cap: after an old chat turn and an image task with 60 tool pairs, the head is the task	manager_turns_test::hard_cap_the_head_is_the_image_task
@@ -138,7 +138,7 @@ a history with no task turn trims as before: the first safe boundary after the o
 is set on the turns a person writes and on a background run's request	manager_turns_test::the_task_mark_is_set_on_a_persons_turn_and_a_run_request
 survives a restart	manager_turns_test::the_task_mark_survives_a_restart
 survives compaction, the task turn kept whole or cut	manager_turns_test::the_task_mark_survives_compaction
-never reaches a provider's request	manager_turns_test::the_task_mark_never_reaches_a_provider (partial: asserts on the typed to_contract result only, see the record)
+never reaches a provider's request	manager_turns_test::the_task_mark_never_reaches_a_provider
 normalizing answers the call and keeps the request as its own marked turn	manager_turns_test::normalizing_keeps_the_request_as_its_own_marked_turn
 the mark survives a restart of the interrupted session	manager_turns_test::the_mark_survives_a_restart_of_the_interrupted_session
 normalized before every call and trimmed at 40 over 60 tool pairs, the current request leads	manager_turns_test::normalized_and_trimmed_over_60_pairs_the_current_request_leads
@@ -155,26 +155,26 @@ stale-session cleanup also removes an interrupted write's temp file	manager_disk
 writes no session file and says so once at startup	manager_persistence_off_notice_test::writes_no_session_file_and_says_so_once_at_startup
 with memory enabled there is no such notice	manager_persistence_off_notice_test::with_memory_enabled_there_is_no_such_notice
 # src/agents/automatic-recall-identity-scope.test.ts
-the per-turn context build recalls the current user's memory, not the other user's	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
-the per-turn context build names the identity scope in the retrieve call	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
-project knowledge and an explicitly shared note still reach the prompt	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
-project knowledge crossing chats is still not a way past the user or the project	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
+the per-turn context build recalls the current user's memory, not the other user's	sb-prompt/tests/recall_identity_scope_test.rs::the_per_turn_context_build_recalls_the_current_users_memory_not_the_other_users	the stub classifier answers "debugging" where the original's answers "general", which TaskType does not have
+the per-turn context build names the identity scope in the retrieve call	sb-prompt/tests/recall_identity_scope_test.rs::the_per_turn_context_build_names_the_identity_scope_in_the_retrieve_call	the stub classifier answers "debugging" where the original's answers "general", which TaskType does not have
+project knowledge and an explicitly shared note still reach the prompt	sb-prompt/tests/recall_identity_scope_test.rs::project_knowledge_and_an_explicitly_shared_note_still_reach_the_prompt	the stub classifier answers "debugging" where the original's answers "general", which TaskType does not have
+project knowledge crossing chats is still not a way past the user or the project	sb-prompt/tests/recall_identity_scope_test.rs::project_knowledge_crossing_chats_is_still_not_a_way_past_the_user_or_the_project	the stub classifier answers "debugging" where the original's answers "general", which TaskType does not have
 the in-run refresher recalls the current user's memory, not the other user's	manager_identity_test::the_in_run_refresher_recalls_the_current_users_memory
 the session manager hands the run's identity to the refresher it builds	manager_identity_test::the_session_manager_hands_the_runs_identity_to_its_refresher
 a refresher with no identity still recalls the chat's shared memory	manager_identity_test::a_refresher_with_no_identity_still_recalls_shared_memory
 # src/tests/integration/mock-kimi-hook-scripts.test.ts
-fails the first approach twice, replans, writes the proof, runs the project check, then concludes	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-verifies with a command the verifier pipeline counts as a test run	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+fails the first approach twice, replans, writes the proof, runs the project check, then concludes	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::fails_the_first_approach_twice_replans_writes_the_proof_runs_the_project_check_then_concludes
+verifies with a command the verifier pipeline counts as a test run	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::verifies_with_a_command_the_verifier_pipeline_counts_as_a_test_run
 knows the agent loop's turn context header	manager_identity_test::the_hook_knows_the_turn_context_header
-answers the user's request when the last user turn holds only the turn context	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers the words before the turn context on the same turn, not the plan inside it	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-reads the replanning phase from the turn context	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-reads the planning phase from the turn context: the autonomy scenario plans before it writes	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-reads the planning phase from the turn context: the delegation scenario plans before it delegates	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers the shell safety review with the JSON decision it parses	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers the supervisor's node review with a verdict, not prose	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-answers an OpenAI-compatible embeddings request with one unit vector per input	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
-fails a request to any other host the way an offline machine does	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+answers the user's request when the last user turn holds only the turn context	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_users_request_when_the_last_user_turn_holds_only_the_turn_context
+answers the words before the turn context on the same turn, not the plan inside it	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_words_before_the_turn_context_on_the_same_turn_not_the_plan_inside_it
+reads the replanning phase from the turn context	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::reads_the_replanning_phase_from_the_turn_context
+reads the planning phase from the turn context: the autonomy scenario plans before it writes	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::reads_the_planning_phase_from_the_turn_context_the_autonomy_scenario_plans_before_it_writes
+reads the planning phase from the turn context: the delegation scenario plans before it delegates	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::reads_the_planning_phase_from_the_turn_context_the_delegation_scenario_plans_before_it_delegates
+answers the shell safety review with the JSON decision it parses	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_shell_safety_review_with_the_json_decision_it_parses
+answers the supervisor's node review with a verdict, not prose	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_the_supervisors_node_review_with_a_verdict_not_prose
+answers an OpenAI-compatible embeddings request with one unit vector per input	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::answers_an_openai_compatible_embeddings_request_with_one_unit_vector_per_input
+fails a request to any other host the way an offline machine does	sb-devtools/tests/ported_mock_kimi_scripts_test.rs::fails_a_request_to_any_other_host_the_way_an_offline_machine_does
 # src/agents/conversation-normalizer.test.ts
 a tool_use left dangling by a throw gets an interrupted result (ORC-2)	normalizer_test::a_tool_use_left_dangling_by_a_throw_gets_an_interrupted_result
 gate text between tool_use and tool_result is moved behind the result (ORC-5)	normalizer_test::gate_text_between_tool_use_and_tool_result_is_moved_behind_the_result
@@ -190,9 +190,9 @@ holds for 2 000 seeded random sessions	normalizer_test::holds_for_2000_seeded_ra
 holds for 2 000 seeded random sessions with person turns anywhere, and keeps each one as it was	normalizer_test::holds_for_2000_seeded_random_sessions_with_person_turns_anywhere
 # src/agents/conversation-normalizer.providers.test.ts
 the session holds the answer and then the person's turn	normalizer_test::the_session_holds_the_answer_and_then_the_persons_turn
-Anthropic: the result turn and the person's turn go out as two user messages; the session is untouched	needs a private request builder of an adapter in sb-providers, which is not a dependency of this crate
-OpenAI-compatible: the tool message, the gate note and the person's text are three messages; the session is untouched	needs a private request builder of an adapter in sb-providers, which is not a dependency of this crate
-Gemini: the tool message, the gate note and the person's text are three messages; the session is untouched	needs a private request builder of an adapter in sb-providers, which is not a dependency of this crate
+Anthropic: the result turn and the person's turn go out as two user messages; the session is untouched	normalizer_providers_test::anthropic_the_result_turn_and_the_persons_turn_go_out_as_two_user_messages
+OpenAI-compatible: the tool message, the gate note and the person's text are three messages; the session is untouched	normalizer_providers_test::openai_compatible_the_tool_message_the_gate_note_and_the_persons_text_are_three_messages
+Gemini: the tool message, the gate note and the person's text are three messages; the session is untouched	normalizer_providers_test::gemini_the_tool_message_the_gate_note_and_the_persons_text_are_three_messages
 # src/agents/memory-refresher.test.ts
 parses defaults from env	refresher_test::parses_defaults_from_env
 overrides via env vars	refresher_test::overrides_via_env_vars

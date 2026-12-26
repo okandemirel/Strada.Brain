@@ -871,7 +871,7 @@ async fn end_turns_until_delegated(parent: Rc<dyn ParentRun>, deps: Rc<Deps>) {
             "file_write",
             &input,
             &ToolResult {
-                tool_call_id: "w".to_owned(),
+                tool_call_id: "w".to_owned().into(),
                 content: "ok".into(),
                 is_error: Some(false),
                 metadata: None,

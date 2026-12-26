@@ -1,6 +1,7 @@
 //! `agents/providers/provider-core.interface.ts`.
 
 use sb_js::JsString;
+use sb_js::json::Value;
 
 use crate::AppError;
 use crate::str_union::str_union;
@@ -15,12 +16,13 @@ pub enum MessageContent {
         source: ImageSource,
     },
     ToolUse {
-        id: String,
+        id: Value,
         name: String,
-        input: JsonObject,
+        input: Value,
     },
     ToolResult {
-        tool_use_id: String,
+        /// The call's `id`, as [`ToolCall::id`] holds it.
+        tool_use_id: Value,
         content: JsString,
         is_error: Option<bool>,
     },
@@ -78,15 +80,27 @@ pub struct ToolDefinition {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolCall {
-    pub id: String,
+    /// What the provider's answer had: a text as a rule, [`Value::Undefined`] where it had none
+    /// (the field is then left out wherever the call is written), or any other JSON value.
+    pub id: Value,
     pub name: String,
-    pub input: JsonObject,
+    /// The arguments: an object as a rule, else whatever the answer had; [`Value::Undefined`]
+    /// where it had none.
+    pub input: Value,
     pub provider_metadata: Option<JsonObject>,
+}
+
+/// The members `input.key` reads from a call's arguments: an object's own, none for another value.
+pub fn input_fields(input: &Value) -> std::borrow::Cow<'_, JsonObject> {
+    match input.as_object() {
+        Some(object) => std::borrow::Cow::Borrowed(object),
+        None => std::borrow::Cow::Owned(JsonObject::new()),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolResult {
-    pub tool_call_id: String,
+    pub tool_call_id: Value,
     pub content: JsString,
     pub is_error: Option<bool>,
     pub metadata: Option<JsonObject>,

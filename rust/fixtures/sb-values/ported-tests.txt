@@ -54,9 +54,9 @@ finds the quota notice with its provider and reply filled in	terminal_outcome_te
 finds a stamp that a line wrap broke	terminal_outcome_test::finds_a_stamp_that_a_line_wrap_broke
 names every stamp in a result, worst first	terminal_outcome_test::names_every_stamp_in_a_result_worst_first
 reads a worker's own words as nothing	terminal_outcome_test::reads_a_workers_own_words_as_nothing
-is not read off the stamp by default — carrying the key changes no decision	left: it tests the text patterns of isTerminalFailureReport (agents/autonomy/verifier-pipeline.ts, a later wave)
-is a failure report in every locale when the caller asks for the stamps	terminal_outcome_test::is_a_failure_report_in_every_locale_when_the_caller_asks_for_the_stamps	(the systemStamps branch of isTerminalFailureReport stands in)
-still reads a worker's description of the game as no failure	terminal_outcome_test::still_reads_a_workers_description_of_the_game_as_no_failure	(the systemStamps branch of isTerminalFailureReport stands in)
+is not read off the stamp by default — carrying the key changes no decision	sb-verify/tests/ported_terminal_report_test.rs::is_not_read_off_the_stamp_by_default
+is a failure report in every locale when the caller asks for the stamps	sb-verify/tests/ported_terminal_report_test.rs::is_a_failure_report_in_every_locale_when_the_caller_asks_for_the_stamps
+still reads a worker's description of the game as no failure	sb-verify/tests/ported_terminal_report_test.rs::still_reads_a_workers_description_of_the_game_as_no_failure
 # src/agents/resilience-messages.test.ts
 returns English message by default	resilience_messages_test::returns_english_message_by_default
 returns Turkish message for TR language	resilience_messages_test::returns_turkish_message_for_tr_language

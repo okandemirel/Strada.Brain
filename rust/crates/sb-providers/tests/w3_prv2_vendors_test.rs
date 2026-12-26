@@ -129,7 +129,7 @@ fn results(pairs: &[(&str, &str)]) -> ConversationMessage {
             pairs
                 .iter()
                 .map(|(id, content)| MessageContent::ToolResult {
-                    tool_use_id: (*id).to_owned(),
+                    tool_use_id: (*id).into(),
                     content: (*content).into(),
                     is_error: None,
                 })
@@ -160,9 +160,9 @@ fn parsed(text: &str) -> Value {
 
 fn call(id: &str, name: &str, input: &str, metadata: Option<&str>) -> ToolCall {
     ToolCall {
-        id: id.to_owned(),
+        id: id.into(),
         name: name.to_owned(),
-        input: object(input),
+        input: object(input).into(),
         provider_metadata: metadata.map(object),
     }
 }
@@ -1451,7 +1451,10 @@ fn ollama_parses_a_tool_call() {
             .unwrap();
         assert_eq!(result.tool_calls.len(), 1);
         assert_eq!(result.tool_calls[0].name, "file_read");
-        assert_eq!(result.tool_calls[0].input, object(r#"{"path":"/test.cs"}"#));
+        assert_eq!(
+            result.tool_calls[0].input,
+            object(r#"{"path":"/test.cs"}"#).into()
+        );
         assert_eq!(result.stop_reason, StopReason::ToolUse);
     });
 }

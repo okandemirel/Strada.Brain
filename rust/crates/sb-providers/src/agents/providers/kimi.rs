@@ -96,7 +96,7 @@ impl Dialect for KimiDialect {
     }
 
     /// Thinking mode needs `reasoning_content` on every tool-call message.
-    fn adapt_messages(&self, messages: &mut Vec<Value>) {
+    fn adapt_messages(&self, messages: &mut Vec<Value>) -> Result<(), AppError> {
         for msg in messages {
             let Value::Object(object) = msg else {
                 continue;
@@ -125,6 +125,7 @@ impl Dialect for KimiDialect {
                 }
             }
         }
+        Ok(())
     }
 
     fn assistant_tool_call_message(&self, msg: &AssistantMessage, _model: &str) -> Object {

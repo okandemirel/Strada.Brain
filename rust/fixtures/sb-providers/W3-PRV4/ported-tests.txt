@@ -180,7 +180,7 @@ is sent once a probe established it, and not otherwise	w3_prv4_probe_test::is_se
 is dropped, once, when the endpoint refuses it, and the roster is told	w3_prv4_probe_test::is_dropped_once_when_the_endpoint_refuses_it_and_the_roster_is_told
 stays on when the endpoint complains about one caller's schema: %s	w3_prv4_probe_test::stays_on_when_the_endpoint_complains_about_one_callers_schema
 is turned off by: %s	w3_prv4_probe_test::is_turned_off_by_a_message_saying_the_field_is_not_taken
-covers every JSON Schema construct the built-in tools use	w3_prv4_probe_test::covers_every_json_schema_construct_the_built_in_tools_use	the built-in tools' constructs are recorded from the original (core/tool-registry.ts is a later unit)
+covers every JSON Schema construct the built-in tools use	w3_prv4_probe_test::covers_every_json_schema_construct_the_built_in_tools_use	the built-in tools' constructs are recorded from the original (core/tool-registry.ts is ported in a crate that depends on this one)
 
 # src/agents/providers/selection/model-roster.test.ts
 keeps what it learned across a restart and through a model leaving the list	w3_prv4_limits_test::keeps_what_it_learned_across_a_restart_and_through_a_model_leaving_the_list
@@ -206,7 +206,7 @@ records nothing when who did the work is not known	w3_prv4_verdicts_test::record
 files its verdicts under the kind it was chosen for, not the one its prompt reads as	w3_prv4_verdicts_test::files_its_verdicts_under_the_kind_it_was_chosen_for_not_the_one_its_prompt_reads_as
 an answer that admits it is a failure, whatever kind of work: %s	w3_prv4_verdicts_test::an_answer_that_admits_it_is_a_failure_whatever_kind_of_work
 an admission beside a change and other work reported done is not one	w3_prv4_verdicts_test::an_admission_beside_a_change_and_other_work_reported_done_is_not_one
-an explanation that says what cannot be done admits nothing	w3_prv4_verdicts_test::an_explanation_that_says_what_cannot_be_done_admits_nothing	asserted on the evidence recorded from the original (run-evidence.ts is a later unit)
+an explanation that says what cannot be done admits nothing	w3_prv4_verdicts_test::an_explanation_that_says_what_cannot_be_done_admits_nothing	asserted on the evidence recorded from the original (`run_evidence` is sb-verify's, which depends on this crate; sb-verify holds it to its own recorded cases)
 work claimed as its own with nothing changed is a failure: %s	w3_prv4_verdicts_test::work_claimed_as_its_own_with_nothing_changed_is_a_failure
 an answer about the project claims nothing: %s	w3_prv4_verdicts_test::an_answer_about_the_project_claims_nothing
 what stands undone fails work that should change something, not a finding that says so	w3_prv4_verdicts_test::what_stands_undone_fails_work_that_should_change_something_not_a_finding_that_says_so
