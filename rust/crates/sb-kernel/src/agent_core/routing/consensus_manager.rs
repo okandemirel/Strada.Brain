@@ -147,3 +147,46 @@ impl ConsensusManager {
         }
     }
 }
+
+/// The private strategy methods, which the original's tests call past `verify`.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_hooks {
+    use sb_contracts::AppError;
+
+    use super::*;
+
+    fn parts(manager: &ConsensusManager, params: VerifyParams) -> (Reviewer, Rc<Review>, Spent) {
+        (
+            Reviewer {
+                health: manager.health.clone(),
+                review_timeout_ms: manager.config.review_timeout_ms,
+            },
+            Rc::new(Review {
+                original_output: params.original_output,
+                original_provider: params.original_provider,
+                review_provider: params.review_provider,
+                prompt: params.prompt,
+                task: params.task,
+            }),
+            Rc::new(RefCell::new(Vec::new())),
+        )
+    }
+
+    /// `reviewStrategy(params)`.
+    pub async fn review(
+        manager: &ConsensusManager,
+        params: VerifyParams,
+    ) -> Result<ConsensusResult, AppError> {
+        let (reviewer, review, spent) = parts(manager, params);
+        start(review_strategy(reviewer, review, spent)).await
+    }
+
+    /// `reExecuteStrategy(params)`.
+    pub async fn re_execute(
+        manager: &ConsensusManager,
+        params: VerifyParams,
+    ) -> Result<ConsensusResult, AppError> {
+        let (reviewer, review, spent) = parts(manager, params);
+        start(re_execute_strategy(reviewer, review, spent)).await
+    }
+}

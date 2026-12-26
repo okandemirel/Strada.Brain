@@ -16,6 +16,8 @@
 | `agent-core/routing/trajectory-phase-signal-retriever.ts` | 244 | `routing/trajectory_phase_signal_retriever.rs` | 318 |
 
 `src/host.rs` (28 lines) is the clock read, with a test-only hook behind `test-hooks`.
+`consensus_manager::test_hooks` (same gate) runs one strategy, as the original's tests call the
+private methods.
 
 ## Left out
 
@@ -37,7 +39,8 @@
 - `sb-contracts`: `IAIProvider::model()`, default `None`.
 - `sb-providers`: the OpenAI, Claude and Ollama providers override it.
 - `sb-log`: `NotInitialized` is re-exported.
-- `sb-kernel/Cargo.toml`: `sb-config`, `sb-providers`, `sb-records`; dev `sb-records/test-hooks`, `async-trait`.
+- `sb-kernel/Cargo.toml`: `sb-config`, `sb-providers`, `sb-records`; dev `sb-records/test-hooks`,
+  `sb-sqlite`, `async-trait`.
 
 ## Await points
 

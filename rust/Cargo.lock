@@ -2205,6 +2205,7 @@ dependencies = [
  "sb-records",
  "sb-replay",
  "sb-rt",
+ "sb-sqlite",
  "sb-values",
  "thiserror",
 ]
