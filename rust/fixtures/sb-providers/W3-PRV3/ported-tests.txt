@@ -122,16 +122,16 @@ does not re-ask a provider that answered with a 429	w3_prv3_chain_more_test::doe
 does not re-ask a provider that threw outright	w3_prv3_chain_more_test::does_not_re_ask_a_provider_that_threw_outright
 does not re-ask a call the caller cancelled mid-stall	w3_prv3_chain_more_test::does_not_re_ask_a_call_the_caller_cancelled_mid_stall
 # src/agents/providers/strict-chain-doors.test.ts
-the vision door picks a seeing provider inside the chain, never the excluded account	left: provider-manager.ts, a later unit
-the by-name primary door refuses an excluded provider	left: provider-manager.ts, a later unit
-the by-name chain door refuses an excluded provider instead of answering with the chain under its name	left: provider-manager.ts, a later unit
-a stored preference for an excluded provider is reported as what actually runs	left: provider-manager.ts, a later unit
-the model catalog does not list the chain's models under an excluded provider's name	left: provider-manager.ts, a later unit
-an unpinned deployment still reaches every credentialed provider	left: provider-manager.ts, a later unit
-PROVIDER_CHAIN=%s opens every door to the Claude seat and none to openai	left: provider-manager.ts, a later unit
-a preference under the other spelling is what runs, reported and pooled as itself	left: provider-manager.ts, a later unit
-a %s row stored under a label keeps its model in the pool	left: provider-manager.ts, a later unit
-a chain built for the other spelling holds the seat once and keeps the requested model	left: provider-manager.ts, a later unit
+the vision door picks a seeing provider inside the chain, never the excluded account	w3_prv4_strict_chain_doors_test::the_vision_door_picks_a_seeing_provider_inside_the_chain_never_the_excluded_account
+the by-name primary door refuses an excluded provider	w3_prv4_strict_chain_doors_test::the_by_name_primary_door_refuses_an_excluded_provider
+the by-name chain door refuses an excluded provider instead of answering with the chain under its name	w3_prv4_strict_chain_doors_test::the_by_name_chain_door_refuses_an_excluded_provider_instead_of_answering_with_the_chain
+a stored preference for an excluded provider is reported as what actually runs	w3_prv4_strict_chain_doors_test::a_stored_preference_for_an_excluded_provider_is_reported_as_what_actually_runs
+the model catalog does not list the chain's models under an excluded provider's name	w3_prv4_strict_chain_doors_test::the_model_catalog_does_not_list_the_chains_models_under_an_excluded_providers_name
+an unpinned deployment still reaches every credentialed provider	w3_prv4_strict_chain_doors_test::an_unpinned_deployment_still_reaches_every_credentialed_provider
+PROVIDER_CHAIN=%s opens every door to the Claude seat and none to openai	w3_prv4_strict_chain_doors_test::either_claude_spelling_opens_every_door_to_the_claude_seat_and_none_to_openai
+a preference under the other spelling is what runs, reported and pooled as itself	w3_prv4_strict_chain_doors_test::a_preference_under_the_other_spelling_is_what_runs_reported_and_pooled_as_itself
+a %s row stored under a label keeps its model in the pool	w3_prv4_strict_chain_doors_test::a_row_stored_under_a_label_keeps_its_model_in_the_pool
+a chain built for the other spelling holds the seat once and keeps the requested model	w3_prv4_strict_chain_doors_test::a_chain_built_for_the_other_spelling_holds_the_seat_once_and_keeps_the_requested_model
 # src/agents/providers/free-tier-limit.test.ts
 waits far longer than an overload, and far less than a paid quota block	w3_prv3_chain_more_test::waits_far_longer_than_an_overload_and_far_less_than_a_paid_quota_block
 never shortens a longer cooldown already in place	w3_prv3_chain_more_test::never_shortens_a_longer_cooldown_already_in_place
@@ -351,7 +351,7 @@ names the turn context apart from the system prompt and the stored history	w3_pr
 # src/agents/providers/selection/model-pins.test.ts
 is what a provider built for another model on the seat sends	w3_prv3_registry_test::is_what_a_provider_built_for_another_model_on_the_seat_sends
 is what the seat sends when a chain falls back to it	w3_prv3_registry_test::is_what_the_seat_sends_when_a_chain_falls_back_to_it
-is what the manager says the seat runs	left: provider-manager.ts, a later unit
+is what the manager says the seat runs	w3_prv4_strict_chain_doors_test::a_model_pin_is_what_the_manager_says_the_seat_runs
 keeps a request for one of a seat's pins, and leaves other seats alone	w3_prv3_registry_test::keeps_a_request_for_one_of_a_seat_s_pins_and_leaves_other_seats_alone
 
 # src/agents/providers/selection/seat-price.test.ts

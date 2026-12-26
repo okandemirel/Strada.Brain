@@ -9,13 +9,13 @@ a call outside any chat keeps the provider's own id: stable per instance, differ
 the orchestrator's task scope names its chat to the provider, and a nested scope's chat wins inside it	chat_scope_test::the_task_scope_names_its_chat_and_a_nested_scopes_chat_wins_inside_it	partial: a task context in ChatScopedStorage stands for Orchestrator.withTaskExecutionContext (agents/orchestrator.ts)
 
 # src/agents/providers/claude-subscription-auth.test.ts
-carry the OAuth beta header and only the bearer credential	left: claude.ts, a later unit
-api-key requests send only the key, without the OAuth beta	left: claude.ts, a later unit
+carry the OAuth beta header and only the bearer credential	w3_prv2_claude_test::carry_the_oauth_beta_header_and_only_the_bearer_credential
+api-key requests send only the key, without the OAuth beta	w3_prv2_claude_test::api_key_requests_send_only_the_key_without_the_oauth_beta
 
 # src/agents/providers/codex-refresh-on-401.test.ts
-refreshes after a 401 and answers with the renewed token	left: openai.ts, a later unit
-surfaces the 401 when the refresh fails, without retrying	left: openai.ts, a later unit
-retries at most once when the renewed token is rejected too	left: openai.ts, a later unit
+refreshes after a 401 and answers with the renewed token	w3_prv2_openai_test::refreshes_after_a_401_and_answers_with_the_renewed_token
+surfaces the 401 when the refresh fails, without retrying	w3_prv2_openai_test::surfaces_the_401_when_the_refresh_fails_without_retrying
+retries at most once when the renewed token is rejected too	w3_prv2_openai_test::retries_at_most_once_when_the_renewed_token_is_rejected_too
 
 # src/agents/providers/reasoning-effort-rejection.test.ts
 recognises the live ox-alpha-free 400	reasoning_effort_rejection_test::recognises_the_live_ox_alpha_free_400
@@ -44,15 +44,15 @@ a fact can switch structured output off and cannot switch it on	model_shape_test
 # src/agents/providers/selection/served-list.test.ts
 changes nothing for a seat whose list fails or is empty, and drops a model a good list no longer names	served_list_test::leaves_out_a_seat_whose_list_fails_or_is_empty_and_answers_a_good_list_as_it_is	partial: what the loader answers; keeping the previous entry is the catalog (later unit)
 reloads on the tick only the entries older than 6 h, and every one when asked	served_list_test::loads_only_the_seats_that_are_due	partial: the loader asks only due seats; the 6 h clock is the catalog (later unit)
-discards an unmarked snapshot, which mixed in names no account listed	left: the catalog store, a later unit
-keeps what a list said about a model across a restart	left: the catalog store, a later unit
-answers with exactly what the account lists	left: openai.ts listServedModels, a later unit (parse_model_list is held by the recorded cases)
+discards an unmarked snapshot, which mixed in names no account listed	served_list_test::discards_an_unmarked_snapshot_which_mixed_in_names_no_account_listed
+keeps what a list said about a model across a restart	served_list_test::keeps_what_a_list_said_about_a_model_across_a_restart
+answers with exactly what the account lists	served_list_test::answers_with_exactly_what_the_account_lists
 %s is a failure, never the configured model	served_list_test::a_body_with_no_list_or_entries_with_no_id_is_a_failure	partial: the two body cases; the refused request and listModels are openai.ts
 reads a bare array too	served_list_test::reads_a_bare_array_too
 a subscription models cache that is %s throws	served_list_test::a_subscription_models_cache_that_is_missing_broken_or_names_no_model_throws	partial: read_codex_cache_models, not through OpenAIProvider
 a good subscription cache is the account's list, without the configured model	served_list_test::a_good_subscription_cache_is_the_accounts_list	partial: read_codex_cache_models, not through OpenAIProvider
 reads every page of the Claude list, and treats zeros and the epoch as not stated	served_list_test::reads_a_claude_row_and_treats_zeros_and_the_epoch_as_not_stated	partial: the rows; paging is claude.ts
-gives Gemini ids without the models/ prefix	left: gemini.ts, a later unit
+gives Gemini ids without the models/ prefix	served_list_test::gives_gemini_ids_without_the_models_prefix
 
 # src/agents/providers/subscription-credential.test.ts
 a ChatGPT/Codex re-login (new token in the auth file) is a new seat identity	subscription_credential_test::a_chatgpt_re_login_is_a_new_seat_identity	partial: compares the secret; the seat identity made of it (ProviderHealthRegistry.seatIdentity) is a later unit
@@ -67,8 +67,8 @@ adds the answer turn when the call was the last thing in the history	tool_pairin
 folds a result whose call is gone into text, keeping what it said	tool_pairing_test::folds_a_result_whose_call_is_gone_into_text_keeping_what_it_said
 puts results first, in call order, ahead of the user's text in the same turn	tool_pairing_test::puts_results_first_in_call_order_ahead_of_the_users_text_in_the_same_turn
 leaves a history with no tool calls untouched	tool_pairing_test::leaves_a_history_with_no_tool_calls_untouched
-Claude: a dangling tool_use gets a synthetic is_error tool_result	left: claude.ts, a later unit
-Codex /responses: every function_call has a function_call_output	left: openai.ts, a later unit
+Claude: a dangling tool_use gets a synthetic is_error tool_result	w3_prv2_claude_test::claude_a_dangling_tool_use_gets_a_synthetic_is_error_tool_result
+Codex /responses: every function_call has a function_call_output	w3_prv2_openai_test::codex_responses_every_function_call_has_a_function_call_output
 
 # src/common/claude-cli-login.test.ts
 returns true when `claude --version` exits 0	claude_cli_login_test::returns_true_when_claude_version_exits_0

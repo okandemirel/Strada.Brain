@@ -109,7 +109,7 @@ claude: without a per-call cap the configured one is sent	w3_prv2_openai_test::c
 ollama: chat() sends num_predict 123	w3_prv2_openai_test::ollama_chat_sends_num_predict_123
 gemini: its own chatStream reports a 429 backoff	w3_prv2_openai_test::gemini_its_own_chat_stream_reports_a_429_backoff
 codex subscription: chat() reports a 429 backoff	w3_prv2_openai_test::codex_subscription_chat_reports_a_429_backoff
-the fallback chain still tells its caller about a backoff it handled	left: exercises FallbackChainProvider (fallback-chain.ts, another unit, not a provider client)
+the fallback chain still tells its caller about a backoff it handled	w3_prv2_openai_test::the_fallback_chain_still_tells_its_caller_about_a_backoff_it_handled
 
 # src/agents/providers/claude.test.ts
 returns correct text, empty toolCalls, and end_turn for a simple text response	w3_prv2_claude_test::simple_text_response
@@ -161,39 +161,39 @@ a stream that opens and then only pings is still aborted	w3_prv2_claude_stream_t
 a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::completions_slow_tool_arguments_are_not_aborted	partial: FallbackChainProvider (later unit) is a stand-in in the test
 an opening chunk with an empty tool-call list is not proof of life	w3_prv2_claude_stream_test::completions_empty_tool_call_list_is_not_life	partial: FallbackChainProvider (later unit) is a stand-in in the test
 # src/agents/providers/claude-seat-review.test.ts
-PROVIDER_CHAIN=anthropic strict: no other seat exists, so no cross-provider reviewer is claimed	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-PROVIDER_CHAIN=anthropic,openai (strict=%s): the alternate reviewer is openai	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a reviewer on another seat is kept as the strategy chose it	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-the alternate reviewer: openai fails at call time, and the review fails closed instead of falling over	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-the strategy's reviewer on another seat: the chain resolveSupervisorAssignment built is not what reviews	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a healthy openai reviews on its own and its approval stands	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a benched openai is not picked: a bare reviewer has no chain to step past the bench	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-an openai that cannot be built gives no reviewer, not a chain of the seats that remain	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a seat that cannot be built does not end the search while another seat can review	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-%s: its own failure benches it, so the next critical steps do not call it again	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-its outage is reported as no review, not as a second model's objection	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a reviewer that answers is healthy again: an old blip does not count toward a bench	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-%s: benched as long as the executor's chain benches its member, since consensus only runs beside another seat	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-%s is no review, and repeated ones bench the seat as a chain would	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-is not benched for it: the caller's deadline is not the seat's failure	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a seat that refuses inside the budget is still recorded (guard)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a bare reviewer named by its display label is booked under its canonical seat, which the cost table knows	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a chain's servedBy stamp still names the member that answered (guard)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-PROVIDER_CHAIN=anthropic strict: a %s node is reviewed by its own seat and says so	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-PROVIDER_CHAIN=anthropic,openai: a %s node is verified by openai (strict=%s)	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-an openai that cannot be built bare is not the verifier: the chain of the seats that remain answered under its name	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-the worker's own seat that cannot be built bare does not review under its name	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a verifier that fails at call time is benched, so the next node is not sent to it	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-a verifier that answers with nothing is benched after repeated empties, as a chain benches its member	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-an independent verifier's 503 earns the chain's bench; the only seat reviewing itself keeps the short one	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
-an openai node on the same chain is verified by the Claude seat	left: drives ProviderManager, consensus or the node verifier (later units) over mock providers; no provider client is exercised
+PROVIDER_CHAIN=anthropic strict: no other seat exists, so no cross-provider reviewer is claimed	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+PROVIDER_CHAIN=anthropic,openai (strict=%s): the alternate reviewer is openai	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a reviewer on another seat is kept as the strategy chose it	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+the alternate reviewer: openai fails at call time, and the review fails closed instead of falling over	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+the strategy's reviewer on another seat: the chain resolveSupervisorAssignment built is not what reviews	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a healthy openai reviews on its own and its approval stands	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a benched openai is not picked: a bare reviewer has no chain to step past the bench	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+an openai that cannot be built gives no reviewer, not a chain of the seats that remain	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a seat that cannot be built does not end the search while another seat can review	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+%s: its own failure benches it, so the next critical steps do not call it again	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+its outage is reported as no review, not as a second model's objection	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a reviewer that answers is healthy again: an old blip does not count toward a bench	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+%s: benched as long as the executor's chain benches its member, since consensus only runs beside another seat	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+%s is no review, and repeated ones bench the seat as a chain would	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+is not benched for it: the caller's deadline is not the seat's failure	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a seat that refuses inside the budget is still recorded (guard)	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a bare reviewer named by its display label is booked under its canonical seat, which the cost table knows	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a chain's servedBy stamp still names the member that answered (guard)	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+PROVIDER_CHAIN=anthropic strict: a %s node is reviewed by its own seat and says so	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+PROVIDER_CHAIN=anthropic,openai: a %s node is verified by openai (strict=%s)	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+an openai that cannot be built bare is not the verifier: the chain of the seats that remain answered under its name	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+the worker's own seat that cannot be built bare does not review under its name	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a verifier that fails at call time is benched, so the next node is not sent to it	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+a verifier that answers with nothing is benched after repeated empties, as a chain benches its member	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+an independent verifier's 503 earns the chain's bench; the only seat reviewing itself keeps the short one	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+an openai node on the same chain is verified by the Claude seat	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
 # src/config/model-catalog-contract.test.ts
 contains no fabricated date-suffixed Anthropic alias	w3_prv2_claude_stream_test::seed_has_no_date_suffixed_alias
 has at least one Anthropic model so the offline fallback is usable	w3_prv2_claude_stream_test::seed_has_an_anthropic_model
 gives every seed model a sane context window and price	w3_prv2_claude_stream_test::seed_claude_rows_have_sane_window_and_price	partial: Claude rows only; HARDCODED_MODELS (model-intelligence, later unit) is not ported
 %s: providerModels claude id exists in the seed catalog	w3_prv2_claude_stream_test::preset_claude_provider_models_exist
-%s: every delegation tier spec parses	left: its subject is parseTierSpec (delegation tier resolution, later unit)
-%s: claude delegation tiers point at a real model	w3_prv2_claude_stream_test::preset_claude_tiers_point_at_real_models	partial: parseTierSpec (later unit) is a split in the test
+%s: every delegation tier spec parses	w3_prv2_claude_stream_test::every_delegation_tier_spec_parses
+%s: claude delegation tiers point at a real model	w3_prv2_claude_stream_test::preset_claude_tiers_point_at_real_models
 ClaudeProvider's default model exists in the catalog	w3_prv2_claude_stream_test::claude_default_model_is_in_the_catalog
 ClaudeProvider's offline fallback list contains only real ids	w3_prv2_claude_stream_test::claude_offline_fallback_ids_are_real
 lists only Anthropic ids that exist in the seed catalog	w3_prv2_claude_stream_test::offered_claude_options_exist

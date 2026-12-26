@@ -870,3 +870,99 @@ fn mixed_blocks_put_tool_results_first() {
         assert_eq!(kinds, ["tool_result", "text", "image"]);
     });
 }
+
+// ─── `claude-subscription-auth.test.ts` ──────────────────────────────────────
+
+/// The headers of one request made with `auth`, the ambient credentials set.
+fn headers_sent(auth: ClaudeAuth) -> Vec<(String, String)> {
+    let kept = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sent = kept.clone();
+    run(|| async move {
+        let server = Server::new(vec![message_response()]);
+        let env: Env = [
+            ("ANTHROPIC_BASE_URL".to_owned(), server.origin()),
+            (
+                "ANTHROPIC_API_KEY".to_owned(),
+                ["sk-ant", "-ambient-env-key"].concat(),
+            ),
+            (
+                "ANTHROPIC_AUTH_TOKEN".to_owned(),
+                "ambient-env-bearer".to_owned(),
+            ),
+        ]
+        .into_iter()
+        .collect();
+        let provider = ClaudeProvider::new(auth, None, server.http(), &env);
+        chat(&provider, "sys", vec![user("hi")], Vec::new(), None)
+            .await
+            .unwrap();
+        *sent.lock().unwrap() = server.requests()[0].headers.clone();
+    });
+    kept.lock().unwrap().clone()
+}
+
+fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    headers
+        .iter()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
+}
+
+#[test]
+fn carry_the_oauth_beta_header_and_only_the_bearer_credential() {
+    let token = ["sk-ant-oat01-", "subscription"].concat();
+    let headers = headers_sent(ClaudeAuth::Subscription(token.clone()));
+    assert_eq!(
+        header(&headers, "authorization"),
+        Some(format!("Bearer {token}").as_str())
+    );
+    assert!(
+        header(&headers, "anthropic-beta")
+            .unwrap_or_default()
+            .contains("oauth-2025-04-20")
+    );
+    assert_eq!(header(&headers, "x-api-key"), None);
+}
+
+#[test]
+fn api_key_requests_send_only_the_key_without_the_oauth_beta() {
+    let key = ["sk-ant", "-api-key"].concat();
+    let headers = headers_sent(ClaudeAuth::ApiKey(key.clone()));
+    assert_eq!(header(&headers, "x-api-key"), Some(key.as_str()));
+    assert_eq!(header(&headers, "authorization"), None);
+    assert!(
+        !header(&headers, "anthropic-beta")
+            .unwrap_or_default()
+            .contains("oauth-2025-04-20")
+    );
+}
+
+// ─── `tool-pairing.test.ts`, the Claude adapter ──────────────────────────────
+
+#[test]
+fn claude_a_dangling_tool_use_gets_a_synthetic_is_error_tool_result() {
+    run(|| async {
+        let server = Server::new(vec![message_response()]);
+        let provider = provider_for(&server, None);
+        let read = |id: &str| call(id, "file_read", &format!(r#"{{"path":"{id}.cs"}}"#));
+        // A dangling call: the run aborted before its result was recorded.
+        let dangling = vec![
+            user("read both"),
+            assistant("", Some(vec![read("a"), read("b")])),
+            blocks(vec![tool_result("a", "ok", None)]),
+            user("and then?"),
+        ];
+
+        chat(&provider, "sys", dangling, Vec::new(), None)
+            .await
+            .unwrap();
+
+        let body = server.bodies().remove(0);
+        let answer = items(get(&items(get(&body, "messages"))[2], "content"));
+        assert!(answer.iter().any(|block| {
+            str_of(get(block, "type")) == "tool_result"
+                && str_of(get(block, "tool_use_id")) == "b"
+                && block.get("is_error") == Some(&Value::Bool(true))
+        }));
+    });
+}

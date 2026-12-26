@@ -1,9 +1,13 @@
-//! `src/agents/providers/selection/served-list.test.ts`, the parts that are these files'. The
-//! catalog, its store and the OpenAI, Claude and Gemini adapters are later units'.
+//! `src/agents/providers/selection/served-list.test.ts`. A server on this machine stands where
+//! the originals stub `fetch`.
 #![allow(clippy::unwrap_used)]
+
+mod common;
 
 use std::fs;
 use std::rc::Rc;
+
+use common::wire::{Server, json_reply};
 
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::*;
@@ -11,7 +15,13 @@ use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderC
 use sb_js::JsString;
 use sb_js::json;
 use sb_providers::agents::providers::chatgpt_subscription_models::read_codex_cache_models;
-use sb_providers::agents::providers::provider_model_catalog::{LoadedModel, LoadedProviders};
+use sb_providers::agents::providers::gemini;
+use sb_providers::agents::providers::openai::OpenAiProvider;
+use sb_providers::agents::providers::provider_model_catalog::{
+    CatalogPersist, Load, LoadedModel, LoadedProvider, LoadedProviders, ProviderModelCatalog,
+    ProviderModelCatalogOptions, RefreshOptions,
+};
+use sb_providers::agents::providers::provider_model_catalog_store::create_provider_model_catalog_store;
 use sb_providers::agents::providers::selection::served_list::*;
 use sb_replay::TempDir;
 use sb_rt::run;
@@ -180,4 +190,129 @@ fn reads_a_claude_row_and_treats_zeros_and_the_epoch_as_not_stated() {
             ..served("claude-old")
         }
     );
+}
+
+// ─── the served catalog over its store ───────────────────────────────────────
+
+/// `createProviderModelCatalogStore(path)`, and `catalogOver(lists, () => now, path)`'s load.
+fn catalog_at(path: String, now: f64, load: Load) -> Rc<ProviderModelCatalog> {
+    ProviderModelCatalog::new(ProviderModelCatalogOptions {
+        load,
+        now: Rc::new(move || now),
+        ttl_ms: 6.0 * 3_600_000.0,
+        persist: Some(Rc::new(create_provider_model_catalog_store(Some(&path)))),
+        set_interval: None,
+    })
+}
+
+fn no_load() -> Load {
+    Rc::new(|_| sb_rt::start(async { Ok(Vec::new()) }))
+}
+
+#[test]
+fn discards_an_unmarked_snapshot_which_mixed_in_names_no_account_listed() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.join("unioned").to_owned();
+    common::wire::run(|| async move {
+        let store = create_provider_model_catalog_store(Some(&path));
+        let snapshot =
+            json::parse(r#"{"providers":{"alpha":{"models":[{"id":"feed-only"}],"fetchedAt":1}}}"#)
+                .unwrap();
+        store.save(snapshot).await.unwrap();
+        let catalog = catalog_at(path, 2.0, no_load());
+        catalog.clone().init().await.unwrap();
+        assert!(catalog.get_provider_models("alpha").is_empty());
+    });
+}
+
+#[test]
+fn keeps_what_a_list_said_about_a_model_across_a_restart() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.join("served").to_owned();
+    common::wire::run(|| async move {
+        let entry = ServedModel {
+            r#type: Some("image".to_owned()),
+            created_at: Some(5_000.0),
+            context_window: Some(10.0),
+            max_output: Some(4.0),
+            status: Some("deprecated".to_owned()),
+            ..served("a")
+        };
+        let listed = entry.clone();
+        let load: Load = Rc::new(move |_| {
+            let listed = listed.clone();
+            sb_rt::start(async move {
+                Ok(vec![LoadedProvider {
+                    name: "alpha".to_owned(),
+                    models: vec![LoadedModel::Served(listed)],
+                    label: None,
+                    default_model: None,
+                }])
+            })
+        });
+        catalog_at(path.clone(), 1.0, load)
+            .refresh(RefreshOptions {
+                only_due: false,
+                seat: None,
+            })
+            .await;
+        let catalog = catalog_at(path, 2.0, no_load());
+        catalog.clone().init().await.unwrap();
+        assert_eq!(catalog.get_provider_models("alpha"), [entry]);
+    });
+}
+
+// ─── the adapters ────────────────────────────────────────────────────────────
+
+#[test]
+fn answers_with_exactly_what_the_account_lists() {
+    common::wire::run(|| async {
+        let server = Server::new(vec![json_reply(
+            200,
+            r#"{"data":[{"id":"z","created":7,"context_length":100},{"id":"a","type":"speech"}]}"#,
+        )]);
+        let openai = OpenAiProvider::new(
+            ["test-", "key"].concat().as_str(),
+            "configured-model",
+            &server.origin(),
+            "OpenAI",
+            server.deps(),
+        )
+        .unwrap();
+        let models = openai.list_served_models().unwrap().await.unwrap();
+        assert_eq!(
+            models,
+            [
+                ServedModel {
+                    created_at: Some(7_000.0),
+                    context_window: Some(100.0),
+                    ..served("z")
+                },
+                ServedModel {
+                    r#type: Some("speech".to_owned()),
+                    ..served("a")
+                },
+            ]
+        );
+    });
+}
+
+#[test]
+fn gives_gemini_ids_without_the_models_prefix() {
+    common::wire::run(|| async {
+        let server = Server::new(vec![json_reply(
+            200,
+            r#"{"data":[{"id":"models/gemini-x"}]}"#,
+        )]);
+        let provider = gemini::new(
+            "test-key",
+            "gemini-3-flash-preview",
+            &server.origin(),
+            server.deps(),
+        )
+        .unwrap();
+        let models = provider.list_served_models().unwrap().await.unwrap();
+        let ids: Vec<&str> = models.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids, ["gemini-x"]);
+    });
 }

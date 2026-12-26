@@ -19,6 +19,7 @@ use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_log::runtime_paths::Env;
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
+use sb_providers::agents::multi::delegation::tier_resolution::parse_tier_spec;
 use sb_providers::agents::providers::claude::{ClaudeAuth, ClaudeProvider};
 use sb_providers::agents::providers::claude_model_catalog::CLAUDE_MODEL_CATALOG;
 use sb_providers::agents::providers::http::Http;
@@ -805,16 +806,21 @@ fn tiers(preset: &SystemPreset) -> impl Iterator<Item = &'static str> {
 }
 
 #[test]
+fn every_delegation_tier_spec_parses() {
+    for preset in SYSTEM_PRESETS {
+        for spec in tiers(preset) {
+            assert!(parse_tier_spec(spec).is_some(), "{}: {spec}", preset.name);
+        }
+    }
+}
+
+#[test]
 fn preset_claude_tiers_point_at_real_models() {
     for preset in SYSTEM_PRESETS {
         for spec in tiers(preset) {
-            // `parseTierSpec` (a later unit): provider up to the first colon, the model after.
-            let (provider, model) = spec
-                .split_once(':')
-                .filter(|(p, m)| !p.is_empty() && !m.is_empty())
-                .unwrap();
-            if provider == "claude" {
-                assert!(seed_ids().contains(&model), "{spec}");
+            let parsed = parse_tier_spec(spec).unwrap();
+            if parsed.provider == "claude" {
+                assert!(seed_ids().contains(&parsed.model.as_str()), "{spec}");
             }
         }
     }

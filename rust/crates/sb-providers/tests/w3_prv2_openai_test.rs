@@ -23,10 +23,16 @@ use sb_log::runtime_paths::Env;
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
 use sb_providers::agents::providers::claude::{ClaudeAuth, ClaudeProvider};
 use sb_providers::agents::providers::claude_model_catalog::CLAUDE_NONSTREAMING_MAX_TOKENS;
+use sb_providers::agents::providers::fallback_chain::{
+    FallbackChainOptions, FallbackChainProvider,
+};
 use sb_providers::agents::providers::http::Http;
 use sb_providers::agents::providers::ollama::OllamaProvider;
 use sb_providers::agents::providers::openai::{
     ChatGptSubscriptionAuth, OpenAiProvider, OpenAiProviderAuth, ProviderDeps,
+};
+use sb_providers::agents::providers::provider_health::{
+    PartialHealthConfig, ProviderHealthRegistry,
 };
 use sb_providers::agents::providers::{
     deepseek, fireworks, gemini, groq, kimi, minimax, mistral, opencode, openrouter, qwen, together,
@@ -2410,5 +2416,190 @@ fn codex_subscription_chat_reports_a_429_backoff() {
         assert_eq!(text_of(&result), "ok");
         assert!(statuses.borrow().contains(&429.0));
         assert!(stub.body(1).get("max_output_tokens").is_none());
+    });
+}
+
+// ═══ tool-pairing.test.ts, the Codex adapter ═════════════════════════════════
+
+#[test]
+fn codex_responses_every_function_call_has_a_function_call_output() {
+    run(|| async {
+        let stub = Stub::one(completed("ok", ONE_ONE));
+        let read = |id: &str| call_of(id, "file_read", &format!(r#"{{"path":"{id}.cs"}}"#), None);
+        // A dangling call: the run aborted before its result was recorded.
+        let dangling = vec![
+            user("read both"),
+            assistant("", Some(vec![read("a"), read("b")])),
+            tool_result("a", "ok"),
+            user("and then?"),
+        ];
+        chat_with(&subscription(&stub), dangling, Vec::new(), None)
+            .await
+            .unwrap();
+
+        let body = stub.body(0);
+        let input = match body.get("input") {
+            Some(Value::Array(items)) => items.clone(),
+            other => panic!("no input: {other:?}"),
+        };
+        let ids = |kind: &str| -> Vec<String> {
+            input
+                .iter()
+                .filter(|item| item.get("type").and_then(Value::as_str) == Some(&kind.into()))
+                .filter_map(|item| item.get("call_id").and_then(Value::as_str))
+                .map(JsString::to_string_lossy)
+                .collect()
+        };
+        assert_eq!(ids("function_call"), ["a", "b"]);
+        assert_eq!(ids("function_call_output"), ["a", "b"]);
+    });
+}
+
+// ═══ codex-refresh-on-401.test.ts ════════════════════════════════════════════
+// The original mocks the two calls of the auth module. Here a real auth file is read, and the
+// token endpoint is one more URL of the stub.
+
+const ISSUER: &str = "https://auth.openai.com";
+
+fn access_token(tag: &str) -> String {
+    jwt(
+        3600,
+        &format!(r#","iss":"{ISSUER}","client_id":"app_TESTclient","jti":"{tag}""#),
+    )
+}
+
+/// The provider's calls without the token endpoint's: the bearer of each.
+fn bearers(stub: &Stub) -> Vec<String> {
+    stub.calls
+        .borrow()
+        .iter()
+        .filter(|c| c.url == RESPONSES_URL)
+        .filter_map(|c| c.header("Authorization").map(str::to_owned))
+        .collect()
+}
+
+fn refreshes(stub: &Stub) -> usize {
+    stub.calls
+        .borrow()
+        .iter()
+        .filter(|c| c.url.starts_with(ISSUER))
+        .count()
+}
+
+/// A seat on an auth file holding the old token, and a server that answers the chat calls with
+/// `answers` in order and the token endpoint with `renewal`.
+fn refresh_case(
+    renewal: Canned,
+    answers: Vec<Canned>,
+) -> (sb_replay::TempDir, Rc<Stub>, OpenAiProvider, String) {
+    let dir = sb_replay::TempDir::new().unwrap();
+    let auth_file = dir.join("auth.json");
+    let old = access_token("old");
+    std::fs::write(
+        &auth_file,
+        format!(
+            r#"{{"tokens":{{"access_token":"{old}","account_id":"acct","refresh_token":"rt_original"}}}}"#
+        ),
+    )
+    .unwrap();
+    let asked = Cell::new(0_usize);
+    let stub = Stub::answering(move |_, call| {
+        if call.url.starts_with(ISSUER) {
+            return renewal.clone();
+        }
+        let n = asked.replace(asked.get() + 1);
+        answers[n.min(answers.len() - 1)].clone()
+    });
+    let auth = ChatGptSubscriptionAuth {
+        auth_file: Some(auth_file),
+        ..ChatGptSubscriptionAuth::default()
+    };
+    let provider = subscribed(auth, "gpt-5.2", deps(&stub));
+    (dir, stub, provider, old)
+}
+
+fn renewed(token: &str) -> Canned {
+    ok(&format!(r#"{{"access_token":"{token}"}}"#))
+}
+
+fn unauthorized() -> Canned {
+    reply(401, r#"{"detail":"token invalidated"}"#)
+}
+
+#[test]
+fn refreshes_after_a_401_and_answers_with_the_renewed_token() {
+    run(|| async {
+        let new = access_token("new");
+        let pong = sse(&[
+            "event: response.output_text.delta",
+            r#"data: {"delta":"pong"}"#,
+            "",
+            "event: response.completed",
+            r#"data: {"response":{"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2},"output":[]}}"#,
+            "",
+        ]);
+        let (_dir, stub, provider, old) = refresh_case(renewed(&new), vec![unauthorized(), pong]);
+
+        let result = chat(&provider, "ping").await.unwrap();
+
+        assert_eq!(text_of(&result), "pong");
+        assert_eq!(refreshes(&stub), 1);
+        assert_eq!(
+            bearers(&stub),
+            [format!("Bearer {old}"), format!("Bearer {new}")]
+        );
+    });
+}
+
+#[test]
+fn surfaces_the_401_when_the_refresh_fails_without_retrying() {
+    run(|| async {
+        let revoked = reply(400, r#"{"error":"refresh_token revoked"}"#);
+        let (_dir, stub, provider, _) = refresh_case(revoked, vec![unauthorized()]);
+
+        let error = chat(&provider, "ping").await.unwrap_err();
+
+        assert!(error.to_string().contains("401"), "{error}");
+        assert_eq!(bearers(&stub).len(), 1);
+    });
+}
+
+#[test]
+fn retries_at_most_once_when_the_renewed_token_is_rejected_too() {
+    run(|| async {
+        let (_dir, stub, provider, _) =
+            refresh_case(renewed(&access_token("new")), vec![unauthorized()]);
+
+        let error = chat(&provider, "ping").await.unwrap_err();
+
+        assert!(error.to_string().contains("401"), "{error}");
+        assert_eq!(refreshes(&stub), 1);
+        assert_eq!(bearers(&stub).len(), 2);
+    });
+}
+
+// ═══ call-options-contract.test.ts, the fallback chain ═══════════════════════
+
+#[test]
+fn the_fallback_chain_still_tells_its_caller_about_a_backoff_it_handled() {
+    run(|| async {
+        let stub = Stub::replies(vec![rate_limited(), plain()]);
+        let health =
+            ProviderHealthRegistry::new(PartialHealthConfig::default(), Default::default());
+        let chain = FallbackChainProvider::new(
+            vec![Rc::new(vendor("Mistral", "k", &stub)) as Rc<dyn IAIProvider>],
+            FallbackChainOptions::default(),
+            &health,
+        )
+        .unwrap();
+        let (options, statuses) = watching(Some(123.0));
+
+        let result = chat_with(&chain, vec![user("hi")], Vec::new(), options)
+            .await
+            .unwrap();
+
+        assert_eq!(text_of(&result), "ok");
+        assert!(statuses.borrow().contains(&429.0));
+        assert_eq!(stub.body(1).get("max_tokens"), Some(&Value::Number(123.0)));
     });
 }
