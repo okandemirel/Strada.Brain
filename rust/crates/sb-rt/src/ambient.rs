@@ -23,19 +23,14 @@ impl Ambient {
 
     /// Calls `run` under this chain; what it starts keeps it.
     pub fn run<R>(&self, run: impl FnOnce() -> R) -> R {
-        let _outer = Restore(Some(enter(self.clone())));
-        run()
-    }
-}
-
-/// Puts the chain it holds back when dropped.
-struct Restore(Option<Ambient>);
-
-impl Drop for Restore {
-    fn drop(&mut self) {
-        if let Some(outer) = self.0.take() {
-            enter(outer);
+        struct Restore(Ambient);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                enter(std::mem::take(&mut self.0));
+            }
         }
+        let _outer = Restore(enter(self.clone()));
+        run()
     }
 }
 
@@ -97,5 +92,15 @@ pub fn without_ambient<T: 'static, F: Future>(future: F) -> impl Future<Output =
 
 /// `run(value, fn)` for a `fn` that is not awaited here: it, and what it starts, have the value.
 pub fn ambient_scope<T: 'static, R>(value: T, run: impl FnOnce() -> R) -> R {
-    with_value(TypeId::of::<T>(), Some(Rc::new(value))).run(run)
+    struct Restore(Option<Ambient>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            if let Some(outer) = self.0.take() {
+                enter(outer);
+            }
+        }
+    }
+    let chain = with_value(TypeId::of::<T>(), Some(Rc::new(value)));
+    let _outer = Restore(Some(enter(chain)));
+    run()
 }

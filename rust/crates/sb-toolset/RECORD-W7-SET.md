@@ -21,7 +21,8 @@ The line counts include comments and two unit tests. The crate is not wired into
 
 The static name lists, `getToolsByCategory`, `getDangerousTools`, `getReadOnlyTools`,
 `getToolNames`, `createFiltered` and the categories index with its upkeep in `unregister` and
-`clear`: lines 161, 346-352, 404-413, 415-423, 425-433, 453-458, 505-518, 1073-1129.
+`clear`: lines 161, 346-352, 374-382, 404-413, 415-423, 425-433, 453-458, 505-518, 599,
+1073-1129.
 
 Proof, run on this base:
 
@@ -81,7 +82,8 @@ result or the error goes back. A helper that is started anew is given the tools 
   passes on.
 - A deferred registration that fails is an unhandled rejection when nothing has called
   `waitForRegistrations` by the next turn of the loop; the original's rule is the runtime's own.
-- The closures given to `AgentStatusTool` hold the registry weakly, to avoid a cycle.
+- The closures given to `AgentStatusTool` hold the registry weakly, to avoid a cycle: a tool kept
+  after its registry was dropped lists no tools.
 - `isDotnetCliAvailable` sends SIGTERM through `libc` on unix.
 
 ## Proof
@@ -98,3 +100,16 @@ result or the error goes back. A helper that is started anew is given the tools 
   after the registry is dropped, and the case of `strada-mcp-lease-bridge.test.ts` that goes
   through a registry.
 - Not run on macOS.
+
+## Independent check
+
+Compared line by line with the original, and tested with held-out calls that are now part of the
+recording (the lives and "plugins that declare oddly"). Repaired:
+
+- `waitForRegistrations` took one tick for each registration; it takes the original's number.
+- `setToolResolver` did not reach a tool in the Node helper, so a batch ran Strada.MCP's own
+  tools; see "The batch resolver".
+- The replay read the log by its length, which stops growing at 500 lines.
+
+The recorder run again with `SB_SEED=31337`: all cases equal. The leave-out proofs hold, and the
+seven cases that are not ported assert nothing but what is left out.
