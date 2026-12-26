@@ -212,10 +212,15 @@ impl From<ErrorInfo> for Thrown {
 
 impl From<AppError> for Thrown {
     fn from(error: AppError) -> Self {
+        let number = match error.class {
+            Some(ErrorClass::DomException { code }) => Some(Value::Number(code)),
+            _ => None,
+        };
         Thrown::from(ErrorInfo {
             name: error.name,
             message: error.message.into(),
-            code: error.code.map(Value::from),
+            dom: number.is_some(),
+            code: number.or_else(|| error.code.map(Value::from)),
             ..ErrorInfo::default()
         })
     }
@@ -228,6 +233,12 @@ impl From<Thrown> for AppError {
             error.name = thrown.name().to_owned();
         }
         error.code = thrown.code();
+        if let Thrown::Error(info) = &thrown
+            && info.dom
+            && let Some(Value::Number(code)) = info.code
+        {
+            error.class = Some(ErrorClass::DomException { code });
+        }
         if let Thrown::Quota(quota) = &thrown {
             error.class = Some(ErrorClass::QuotaExhausted {
                 retry_after_ms: quota.retry_after_ms,
