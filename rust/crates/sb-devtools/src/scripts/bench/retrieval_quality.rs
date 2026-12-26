@@ -295,8 +295,11 @@ fn measure(places: &Places, env: &Env, err: &mut dyn FnMut(&str)) -> Result<Meas
     let store =
         SqliteVaultStore::new(&db, &path::join(&[&dir, "index.db"])).map_err(|e| e.to_string())?;
     let measured = fill_and_score(&store, &corpus, &chunks_by_file, err);
-    // `process.exit` runs no `finally`.
-    if !matches!(measured, Err(Stop::Exit(_))) {
+    // `process.exit` runs no `finally`, and leaves the database as it is.
+    if matches!(measured, Err(Stop::Exit(_))) {
+        std::mem::forget(store);
+        std::mem::forget(db);
+    } else {
         store.close().map_err(|e| e.to_string())?;
         remove_all(&dir);
     }

@@ -7,7 +7,8 @@ use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-/// Linux: a seccomp filter traps the system calls, and each trap is written down and refused.
+/// Linux: a seccomp filter hands each of the calls to a thread the filter does not bind, which
+/// writes it down and refuses it. (A signal could not: glibc blocks every one around a spawn.)
 #[cfg(all(
     target_os = "linux",
     any(target_arch = "x86_64", target_arch = "aarch64")
@@ -16,11 +17,10 @@ mod system {
     #![allow(unsafe_code)]
 
     use std::io;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
+    use std::sync::{Mutex, PoisonError};
 
-    const KEPT: usize = 64;
-    static CALLS: [AtomicUsize; KEPT] = [const { AtomicUsize::new(0) }; KEPT];
-    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    static CALLS: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 
     fn refused() -> Vec<(libc::c_long, &'static str)> {
         let mut calls = vec![
@@ -36,28 +36,39 @@ mod system {
         calls
     }
 
-    /// Writes down the call and makes it return `EPERM`. Only atomics: this is a signal handler.
-    extern "C" fn on_trap(_: libc::c_int, _: *mut libc::siginfo_t, context: *mut libc::c_void) {
-        // SAFETY: the kernel passes the handler of an `SA_SIGINFO` signal a `ucontext_t`.
-        let context = unsafe { &mut *context.cast::<libc::ucontext_t>() };
-        #[cfg(target_arch = "x86_64")]
-        let call = {
-            let registers = &mut context.uc_mcontext.gregs;
-            let rax = libc::REG_RAX as usize;
-            let call = registers[rax];
-            registers[rax] = -i64::from(libc::EPERM);
-            call
-        };
-        #[cfg(target_arch = "aarch64")]
-        let call = {
-            let registers = &mut context.uc_mcontext.regs;
-            let call = registers[8];
-            registers[0] = (-i64::from(libc::EPERM)) as u64;
-            call
-        };
-        let at = COUNT.fetch_add(1, Ordering::SeqCst);
-        if let Some(slot) = CALLS.get(at) {
-            slot.store(call as usize, Ordering::SeqCst);
+    fn calls() -> std::sync::MutexGuard<'static, Vec<&'static str>> {
+        CALLS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Answers every call the filter of `listener` holds back with `EPERM`.
+    fn supervise(listener: libc::c_int) {
+        let names = refused();
+        loop {
+            // SAFETY: all zeroes is a `seccomp_notif`, as the kernel asks of the one passed.
+            let mut asked: libc::seccomp_notif = unsafe { std::mem::zeroed() };
+            // SAFETY: the request names the type of `asked`, which lives through the call.
+            if unsafe { libc::ioctl(listener, libc::SECCOMP_IOCTL_NOTIF_RECV, &raw mut asked) } != 0
+            {
+                if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return;
+            }
+            let number = libc::c_long::from(asked.data.nr);
+            calls().push(
+                names
+                    .iter()
+                    .find(|(n, _)| *n == number)
+                    .map_or("system call", |(_, name)| name),
+            );
+            let mut answer = libc::seccomp_notif_resp {
+                id: asked.id,
+                val: 0,
+                error: -libc::EPERM,
+                flags: 0,
+            };
+            // SAFETY: the request names the type of `answer`, which lives through the call.
+            unsafe { libc::ioctl(listener, libc::SECCOMP_IOCTL_NOTIF_SEND, &raw mut answer) };
         }
     }
 
@@ -86,7 +97,7 @@ mod system {
                 libc::BPF_RET | libc::BPF_K,
                 0,
                 0,
-                libc::SECCOMP_RET_TRAP,
+                libc::SECCOMP_RET_USER_NOTIF,
             ));
         }
         filter.push(statement(
@@ -99,51 +110,46 @@ mod system {
             len: filter.len() as u16,
             filter: filter.as_mut_ptr(),
         };
-        // SAFETY: `action` is a full `sigaction` whose handler has the `SA_SIGINFO` signature,
-        // and `program` points at `filter`, which lives through the call that copies it.
-        unsafe {
-            let mut action: libc::sigaction = std::mem::zeroed();
-            action.sa_sigaction = on_trap as *const () as usize;
-            action.sa_flags = libc::SA_SIGINFO;
-            libc::sigemptyset(&raw mut action.sa_mask);
-            if libc::sigaction(libc::SIGSYS, &raw const action, std::ptr::null_mut()) != 0
-                || libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0
-                || libc::prctl(
-                    libc::PR_SET_SECCOMP,
-                    libc::SECCOMP_MODE_FILTER,
-                    &raw const program,
-                ) != 0
-            {
+        // The supervisor starts before the filter, which would hold back its start.
+        let (give, listener) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("network-guard".to_owned())
+            .spawn(move || {
+                if let Ok(listener) = listener.recv() {
+                    supervise(listener);
+                }
+            })?;
+        // SAFETY: `program` points at `filter`, which lives through the call that copies it.
+        let made = unsafe {
+            if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 {
                 return Err(io::Error::last_os_error());
             }
+            libc::syscall(
+                libc::SYS_seccomp,
+                libc::SECCOMP_SET_MODE_FILTER,
+                libc::SECCOMP_FILTER_FLAG_NEW_LISTENER,
+                &raw const program,
+            )
+        };
+        let made = libc::c_int::try_from(made).unwrap_or(-1);
+        if made < 0 {
+            return Err(io::Error::last_os_error());
         }
-        Ok(())
+        give.send(made).map_err(io::Error::other)
     }
 
     pub(super) fn attempts() -> Vec<String> {
-        let names = refused();
-        CALLS
-            .iter()
-            .take(COUNT.load(Ordering::SeqCst))
-            .map(|slot| {
-                let call = slot.load(Ordering::SeqCst);
-                names
-                    .iter()
-                    .find(|(number, _)| *number as usize == call)
-                    .map_or("system call", |(_, name)| name)
-                    .to_owned()
-            })
-            .collect()
+        calls().iter().map(|name| (*name).to_owned()).collect()
     }
 
     pub(super) fn clear() {
-        COUNT.store(0, Ordering::SeqCst);
+        calls().clear();
     }
 
     /// The guard itself refused the probe: it saw the call and the probe failed.
     pub(super) fn blocked(probe: impl FnOnce() -> io::Result<()>) -> bool {
-        let before = COUNT.load(Ordering::SeqCst);
-        probe().is_err() && COUNT.load(Ordering::SeqCst) > before
+        let before = calls().len();
+        probe().is_err() && calls().len() > before
     }
 }
 
