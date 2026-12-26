@@ -3,7 +3,6 @@
 
 use std::rc::Rc;
 
-use hashlink::LinkedHashSet;
 use sb_contracts::AppError;
 use sb_contracts::rag::docs::doc_rag_interface::{FrameworkSearchOptions, PackageRoot};
 use sb_contracts::rag::traits::{IEmbeddingProvider, IRAGPipeline, IndexProjectOptions};
@@ -228,7 +227,13 @@ impl CompositeRAGPipeline {
         }
 
         let max_tokens = budget.map_or_else(|| self.0.code.context_max_tokens(), |b| b.max_tokens);
-        let sources: LinkedHashSet<ContextSource> = results.iter().map(source_of).collect();
+        // In the order each first appears.
+        let mut sources: Vec<ContextSource> = Vec::new();
+        for source in results.iter().map(source_of) {
+            if !sources.contains(&source) {
+                sources.push(source);
+            }
+        }
         let count = sources.len() as f64;
         // One slice for each source beyond the first; the greedy pass spends the rest in rank
         // order.

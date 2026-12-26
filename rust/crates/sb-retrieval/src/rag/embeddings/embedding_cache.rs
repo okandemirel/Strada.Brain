@@ -138,8 +138,11 @@ impl CachedEmbeddingProvider {
                 Value::Number(payload.dimensions),
             ),
             Persisted::Legacy(value) => (
-                value.get("providerName").cloned().unwrap_or_default(),
-                value.get("dimensions").cloned().unwrap_or_default(),
+                value
+                    .get("providerName")
+                    .cloned()
+                    .unwrap_or(Value::Undefined),
+                value.get("dimensions").cloned().unwrap_or(Value::Undefined),
             ),
         };
         let same_name = cached_name.as_str().is_some_and(|n| *n == *name.as_str());
@@ -192,7 +195,7 @@ impl CachedEmbeddingProvider {
         for item in items {
             if let Value::Null = item {
                 return Err(type_error(
-                    "Cannot destructure property 'key' of 'object null' as it is null.",
+                    "Cannot destructure property 'key' of '.for' as it is null.",
                 ));
             }
             if self.size() >= self.max_cache_size {

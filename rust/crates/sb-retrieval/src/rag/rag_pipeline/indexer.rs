@@ -1,6 +1,6 @@
 //! Keeping the index in step with the files.
 
-use std::future::{Future, ready};
+use std::future::Future;
 use std::path::Path;
 
 use hashlink::LinkedHashSet;
@@ -13,7 +13,7 @@ use sb_js::glob::{Glob, Ignore, glob};
 use sb_js::json::{Object, Value};
 use sb_js::path;
 use sb_log::{MetaValue, node_fs, runtime_paths};
-use sb_rt::{Task, date_now, start};
+use sb_rt::{Task, date_now, set_immediate, start};
 
 use super::{RAGPipeline, logged, logger};
 use crate::rag::chunker::{chunk_csharp_file, compute_content_hash};
@@ -34,7 +34,8 @@ fn cwd() -> String {
 }
 
 /// `await glob(extensions.map(ext => `**/*${ext}`), { cwd, absolute: true, ignore })`.
-fn walk(project_path: &str) -> Result<Vec<String>, AppError> {
+async fn walk(project_path: &str) -> Result<Vec<String>, AppError> {
+    set_immediate().await;
     let root = path::resolve(&[project_path], cwd);
     // The glob hands its root to `readdir`, which refuses a NUL.
     if root.contains('\0') {
@@ -52,9 +53,10 @@ fn walk(project_path: &str) -> Result<Vec<String>, AppError> {
     glob(&patterns, &options).map_err(|error| AppError::from(StoreError::from(error)))
 }
 
-/// `await readFile(file, "utf8")`. The call is ready at once, as the file system calls of the
-/// other crates are.
-fn read_file(file: &str) -> Result<String, AppError> {
+/// `await readFile(file, "utf8")`. Like the glob it takes a turn of the loop: calls made
+/// meanwhile go ahead of it.
+async fn read_file(file: &str) -> Result<String, AppError> {
+    set_immediate().await;
     fsx::read_text(file).map_err(AppError::from)
 }
 
@@ -238,7 +240,7 @@ impl RAGPipeline {
             state.asked
         };
 
-        let files = ready(walk(project_path)).await?;
+        let files = walk(project_path).await?;
 
         logged(logger.info(
             "[RAGPipeline] Indexing project",
@@ -256,7 +258,7 @@ impl RAGPipeline {
             let (pipeline, path) = (self.clone(), file_path.clone());
             let indexed = self
                 .in_turn(file_path, move || async move {
-                    let content = ready(read_file(&path)).await?;
+                    let content = read_file(&path).await?;
                     pipeline
                         .index_content(&path, &JsString::from(content.as_str()))
                         .await

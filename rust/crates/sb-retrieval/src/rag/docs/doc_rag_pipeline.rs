@@ -3,7 +3,6 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::future::ready;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -16,7 +15,7 @@ use sb_js::JsString;
 use sb_js::glob::{Glob, Ignore, glob};
 use sb_js::path;
 use sb_log::{get_logger_safe, node_fs, runtime_paths};
-use sb_rt::{date_now, start};
+use sb_rt::{date_now, set_immediate, start};
 
 use super::doc_chunker::{chunk_csharp_example, chunk_markdown, chunk_xml_docs};
 use crate::rag::chunker::compute_content_hash;
@@ -38,7 +37,8 @@ fn js_error(error: sb_js::JsError) -> AppError {
 }
 
 /// `await glob(pattern, { cwd, absolute: true, ignore })`.
-fn find(root: &str, pattern: &str, ignore: &[&str]) -> Result<Vec<String>, AppError> {
+async fn find(root: &str, pattern: &str, ignore: &[&str]) -> Result<Vec<String>, AppError> {
+    set_immediate().await;
     let root = path::resolve(&[root], || {
         runtime_paths::safe_current_working_directory("/")
     });
@@ -57,7 +57,8 @@ fn find(root: &str, pattern: &str, ignore: &[&str]) -> Result<Vec<String>, AppEr
 }
 
 /// `await readFile(file, "utf-8")`.
-fn read_file(file: &str) -> Result<String, AppError> {
+async fn read_file(file: &str) -> Result<String, AppError> {
+    set_immediate().await;
     fsx::read_text(file).map_err(AppError::from)
 }
 
@@ -140,7 +141,7 @@ impl DocRAGPipeline {
             ),
         ];
         for (kind, pattern, ignore, label) in sources {
-            let files = ready(find(&package.path, pattern, ignore)).await?;
+            let files = find(&package.path, pattern, ignore).await?;
             for file_path in files {
                 let (pipeline, path, of) = (self.clone(), file_path.clone(), package.clone());
                 let indexed =
@@ -236,7 +237,7 @@ impl DocRAGPipeline {
         file_path: String,
         package: PackageRoot,
     ) -> Result<f64, AppError> {
-        let content = ready(read_file(&file_path)).await?;
+        let content = read_file(&file_path).await?;
         let key = match kind {
             SourceKind::XmlDocs => format!("xml:{file_path}"),
             _ => file_path.clone(),
