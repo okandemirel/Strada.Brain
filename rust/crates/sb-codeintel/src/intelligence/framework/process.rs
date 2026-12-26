@@ -93,7 +93,7 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> mpsc::Receiver<Vec<u8>> {
 /// What the timeout sends.
 #[cfg(unix)]
 #[allow(unsafe_code)]
-fn terminate(child: &mut Child) {
+pub fn terminate(child: &mut Child) {
     if let Ok(pid) = libc::pid_t::try_from(child.id()) {
         // SAFETY: the child has not been waited for, so the pid is still its own.
         unsafe { libc::kill(pid, libc::SIGTERM) };
@@ -101,6 +101,6 @@ fn terminate(child: &mut Child) {
 }
 
 #[cfg(not(unix))]
-fn terminate(child: &mut Child) {
+pub fn terminate(child: &mut Child) {
     let _ = child.kill();
 }

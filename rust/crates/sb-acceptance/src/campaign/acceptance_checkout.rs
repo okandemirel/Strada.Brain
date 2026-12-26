@@ -4,6 +4,7 @@
 //! (`lease_code_index::index_changed_files`), after the write and after any project write lock is
 //! let go; [`AcceptanceFolderWrites`] names the files.
 
+use sb_codeintel::intelligence::framework::terminate;
 use std::collections::HashSet;
 use std::fs;
 use std::io::{Read as _, Write as _};
@@ -136,7 +137,7 @@ fn committed_files(project_root: &str) -> Option<Vec<u8>> {
         }
     }
     if status.is_none() {
-        let _ = child.kill();
+        terminate(&mut child);
         let _ = child.wait();
     }
     output.filter(|_| status.is_some_and(|s| s.success()))

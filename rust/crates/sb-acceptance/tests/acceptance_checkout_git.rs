@@ -54,3 +54,30 @@ fn a_git_that_floods_a_stream_leaves_it_to_the_folder_on_disk() {
         assert!(ran.status.success(), "stream {stream}");
     }
 }
+
+const TIMED: &str = "a_git_past_its_time_is_asked_to_end";
+const TIMED_PROJECT: &str = "SB_ACCEPTANCE_TIMED_PROJECT";
+
+/// The timeout of `execFileSync` sends SIGTERM, which git may still act on.
+#[test]
+fn a_git_past_its_time_is_asked_to_end() {
+    if let Ok(project) = std::env::var(TIMED_PROJECT) {
+        return restore_in(&project);
+    }
+    let root = Project::new();
+    root.put("Assets/StradaAcceptance/More.cs", "class More {}\n");
+    root.put(
+        "bin/git",
+        "#!/bin/sh\ntrap ': > \"$0.ended\"; exit 1' TERM\nsleep 30 >/dev/null 2>&1 &\nwait\n",
+    );
+    let bin = format!("{}/bin", root.path);
+    fs::set_permissions(format!("{bin}/git"), fs::Permissions::from_mode(0o755)).unwrap();
+    let ran = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", TIMED])
+        .env(TIMED_PROJECT, &root.path)
+        .env("PATH", format!("{bin}:{}", std::env::var("PATH").unwrap()))
+        .output()
+        .unwrap();
+    assert!(ran.status.success());
+    assert!(fs::exists(format!("{bin}/git.ended")).unwrap());
+}
