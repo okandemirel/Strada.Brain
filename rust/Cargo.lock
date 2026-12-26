@@ -2690,6 +2690,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-testkit"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
+ "libc",
+ "sb-budget",
+ "sb-contracts",
+ "sb-js",
+ "sb-net",
+ "sb-records",
+ "sb-replay",
+ "sb-retrieval",
+ "sb-rt",
+ "sb-security",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-tools"
 version = "0.1.0"
 dependencies = [
