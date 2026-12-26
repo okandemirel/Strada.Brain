@@ -354,7 +354,8 @@ fn code_in(body: &str) -> Option<String> {
         .filter(|m| text(m, "role").as_deref() == Some("tool"))
         .find_map(|m| {
             let content = text(m, "content")?;
-            (content.len() == 6 && content.bytes().all(|b| b.is_ascii_digit())).then_some(content)
+            (sb_js::len16(&content) == 6 && content.bytes().all(|b| b.is_ascii_digit()))
+                .then_some(content)
         })
 }
 

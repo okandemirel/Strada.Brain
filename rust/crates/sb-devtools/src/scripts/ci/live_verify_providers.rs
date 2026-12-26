@@ -27,7 +27,7 @@ use sb_providers::agents::providers::provider_registry::{
 };
 use sb_rt::AbortSignal;
 
-use crate::scripts::support::{exists, fs_error, make_temp, remove_all, thrown, uncaught};
+use crate::scripts::support::{exists, fs_error, make_temp, remove_all, uncaught};
 
 const REQUIRED_DIST: [&str; 5] = [
     "agents/providers/provider-registry.js",
@@ -349,7 +349,8 @@ impl Verify<'_> {
         Ok(Some(ProviderCallOptions {
             max_tokens: Some(self.max_tokens),
             signal: Some(
-                AbortSignal::timeout(self.timeout_ms).map_err(|e| AppError::new(thrown(&e)))?,
+                AbortSignal::timeout(self.timeout_ms)
+                    .map_err(|e| AppError::new(e.message.to_string()))?,
             ),
             ..ProviderCallOptions::default()
         }))
@@ -371,7 +372,7 @@ async fn check_completion(
     let text = visible_text(&response.text);
     let says_pong = Regex::new(r"\bpong\b", "iu")
         .and_then(|mut re| re.test_js(&text))
-        .map_err(|e| AppError::new(thrown(&e)))?;
+        .map_err(|e| AppError::new(e.message.to_string()))?;
     let stop = response.stop_reason.as_str();
     must(says_pong, || {
         format!(
@@ -434,7 +435,7 @@ async fn check_stream(
     }
     let counts = Regex::new(r"1\D+2\D+3\D+4\D+5", "u")
         .and_then(|mut re| re.test_js(&assembled))
-        .map_err(|e| AppError::new(thrown(&e)))?;
+        .map_err(|e| AppError::new(e.message.to_string()))?;
     must(counts, || {
         format!(
             "the assembled chunks do not count 1 to 5: {}",
@@ -531,8 +532,8 @@ async fn check_tool(
             )
         },
     )?;
-    let input =
-        stringify(&Value::Object(call.input.clone())).map_err(|e| AppError::new(thrown(&e)))?;
+    let input = stringify(&Value::Object(call.input.clone()))
+        .map_err(|e| AppError::new(e.message.to_string()))?;
     Ok(format!(
         "called {PROBE_TOOL_NAME}({input}), answered {} with the tool's per-run value",
         snippet(&answer)
@@ -762,7 +763,9 @@ fn emit(env: &Env, run: &Run, secrets: &[String], out: &mut dyn FnMut(&str)) -> 
     Ok(exit_code_for_run(run))
 }
 
-fn catalog() -> Vec<CatalogEntry> {
+/// `[...HARDCODED_MODELS.values()]`, as far as [`choose_model`] reads it.
+#[must_use]
+pub fn catalog() -> Vec<CatalogEntry> {
     hardcoded_models()
         .values()
         .map(|m| CatalogEntry {

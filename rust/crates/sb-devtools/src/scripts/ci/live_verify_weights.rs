@@ -88,14 +88,14 @@ fn truthy(value: &Value) -> bool {
 }
 
 fn shown(value: &Value) -> Result<String, String> {
-    sb_js::template_string(value, &mut DepthGuard::new(512)).map_err(|e| thrown(&e))
+    sb_js::template_string(value, &mut DepthGuard::new(512)).map_err(|e| e.message.to_string())
 }
 
 /// `${JSON.stringify(value)}`.
 fn json_of(value: &Value) -> Result<String, String> {
     match value {
         Value::Undefined => Ok("undefined".to_owned()),
-        value => stringify(value).map_err(|e| thrown(&e)),
+        value => stringify(value).map_err(|e| e.message.to_string()),
     }
 }
 
@@ -142,9 +142,12 @@ pub fn evaluate_download_pin(lock: &Value, id: &str, weights_ref: &str) -> Resul
     }
     let mut problems = Vec::new();
     let revision = member(pin, "revision");
-    let commit = Regex::new("^[0-9a-f]{40}$", "").map_err(|e| thrown(&e))?;
+    let commit = Regex::new("^[0-9a-f]{40}$", "").map_err(|e| e.message.to_string())?;
     let is_commit = match revision {
-        Value::String(s) => commit.clone().test_js(s).map_err(|e| thrown(&e))?,
+        Value::String(s) => commit
+            .clone()
+            .test_js(s)
+            .map_err(|e| e.message.to_string())?,
         _ => false,
     };
     if !is_commit {
@@ -250,7 +253,7 @@ pub fn evaluate_adoption(
     let tried = match attempts {
         Value::Array(items) if !items.is_empty() => Some(join(items)?),
         Value::String(s) if !s.is_empty() => {
-            return Err("TypeError: child.attempts.join is not a function".to_owned());
+            return Err("child.attempts.join is not a function".to_owned());
         }
         _ => None,
     };
@@ -645,7 +648,7 @@ fn run_tool(command: &str, args: &[&str], env: &Env, timeout_ms: u64) -> Result<
 }
 
 fn read_json(file: &str) -> Result<Value, String> {
-    parse(&read_text(file)?).map_err(|e| thrown(&e))
+    parse(&read_text(file)?).map_err(|e| e.message.to_string())
 }
 
 fn format_bytes(bytes: u64) -> String {
@@ -671,7 +674,7 @@ fn snapshot_bytes(dir: &str, depth: &mut DepthGuard) -> Result<u64, String> {
         if stat.is_dir() {
             total += depth
                 .enter(|depth| snapshot_bytes(&full, depth))
-                .map_err(|e| thrown(&e))??;
+                .map_err(|e| e.message.to_string())??;
         } else {
             total += stat.len();
         }
@@ -1026,7 +1029,7 @@ fn perform(
 }
 
 fn read_pin(lock_path: &str, id: &str) -> Result<WeightsPin, String> {
-    let missing = || format!("TypeError: Cannot read properties of undefined (reading '{id}')");
+    let missing = || format!("Cannot read properties of undefined (reading '{id}')");
     let pins = read_weights_lock(lock_path).map_err(|_| missing())?;
     let wanted = JsString::from(id);
     pins.iter()
@@ -1092,13 +1095,13 @@ fn adoption(
                 models.remove(spec.id.as_str());
             }
             Some(Value::Null | Value::Undefined) | None => {
-                return Err("TypeError: Cannot convert undefined or null to object".to_owned());
+                return Err("Cannot convert undefined or null to object".to_owned());
             }
             Some(_) => {}
         },
-        _ => return Err("TypeError: Cannot convert undefined or null to object".to_owned()),
+        _ => return Err("Cannot convert undefined or null to object".to_owned()),
     }
-    let text = stringify_pretty(&lock, "  ").map_err(|e| thrown(&e))? + "\n";
+    let text = stringify_pretty(&lock, "  ").map_err(|e| e.message.to_string())? + "\n";
     fs::write(lock_path, text).map_err(|e| fs_error(&e, "open", lock_path))?;
 
     let mut child_env = env.clone();
@@ -1127,7 +1130,7 @@ fn adoption(
     } else {
         Value::Undefined
     };
-    let report = parse(line).map_err(|e| thrown(&e))?;
+    let report = parse(line).map_err(|e| e.message.to_string())?;
     let verdict = evaluate_adoption(&spec.id, &spec.weights_ref, downloaded, &lock, &report)?;
     must(verdict.ok, || verdict.detail.clone())?;
     Ok(verdict.detail)

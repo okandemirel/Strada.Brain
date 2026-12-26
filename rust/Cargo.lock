@@ -2090,6 +2090,7 @@ dependencies = [
 name = "sb-devtools"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "getrandom 0.3.4",
  "hashlink 0.12.3",
  "libc",

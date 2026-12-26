@@ -33,6 +33,7 @@ libc.workspace = true
 
 [dev-dependencies]
 sb-config.workspace = true
+async-trait = "0.1"
 
 [lints]
 workspace = true
