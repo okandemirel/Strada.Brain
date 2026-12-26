@@ -36,6 +36,27 @@ fn produces_a_valid_png_with_the_right_dimensions() {
     assert!(includes(&png, b"IEND"));
 }
 
+/// A shaded disc of 128 pixels: Node's `deflateSync(raw, { level: 9 })` gives 803 bytes and its
+/// level 1 gives 1194. The streams are not the same, but the file is no larger than such a one.
+#[test]
+fn compresses_a_picture_about_as_well_as_node_does() {
+    let mut rgba = Vec::new();
+    for y in 0_i32..128 {
+        for x in 0_i32..128 {
+            let inside = (x - 64).pow(2) + (y - 64).pow(2) < 3600;
+            rgba.extend(if inside {
+                [200, 90, y as u8, 255]
+            } else {
+                [0; 4]
+            });
+        }
+    }
+    // The signature, the header chunk, the end chunk and the frame of the data chunk.
+    let around = 8 + 25 + 12 + 12;
+    let data = encode_png(128, 128, &rgba).unwrap().len() - around;
+    assert!(data < 803 * 5 / 4, "{data}");
+}
+
 #[test]
 fn rejects_a_mismatched_buffer() {
     let error = encode_png(4, 4, &[0; 10]).unwrap_err();
