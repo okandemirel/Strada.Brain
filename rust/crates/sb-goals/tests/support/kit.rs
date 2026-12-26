@@ -14,7 +14,10 @@ use sb_contracts::agents::providers::provider_interface::{
     IAIProvider, IStreamingProvider, ProviderCallOptions,
 };
 use sb_contracts::goals::types::{GoalNode, GoalNodes, GoalStatus, GoalTree};
-use sb_goals::goals::decompose::decomposer::{DecomposerSettings, GoalDecomposer};
+use sb_goals::goals::decompose::decomposer::{
+    DecomposeError, DecomposeOptions, DecomposerSettings, GoalDecomposer,
+};
+use sb_goals::goals::decomposition_usage::DecompositionUsageSink;
 use sb_js::JsString;
 use sb_js::json::{self, Value};
 use sb_log::logger::{create_logger, get_log_ring_buffer};
@@ -390,4 +393,34 @@ pub fn planner_backoff(provider: Rc<dyn IAIProvider>, max_depth: f64, backoff: &
             streaming_enabled: None,
         },
     )
+}
+
+/// `await decomposer.decomposeProactive(session, task, options)`.
+pub fn propose(
+    decomposer: &Rc<GoalDecomposer>,
+    session: &str,
+    task: &str,
+    options: DecomposeOptions,
+) -> Result<GoalTree, Rc<DecomposeError>> {
+    let future = decomposer
+        .clone()
+        .decompose_proactive(session.to_owned(), task.into(), options);
+    sb_rt::run(async move { future.await.map_err(Rc::new) }).unwrap()
+}
+
+/// `await decomposer.decomposeReactive(tree, node, reflection, options)`.
+pub fn replan(
+    decomposer: &Rc<GoalDecomposer>,
+    tree: GoalTree,
+    node: &str,
+    reflection: &str,
+    on_usage: Option<DecompositionUsageSink>,
+) -> Option<GoalTree> {
+    let future =
+        decomposer
+            .clone()
+            .decompose_reactive(tree, node.to_owned(), reflection.into(), on_usage);
+    sb_rt::run(async move { future.await.map_err(Rc::new) })
+        .unwrap()
+        .unwrap()
 }
