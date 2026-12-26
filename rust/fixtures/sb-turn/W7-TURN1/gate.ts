@@ -137,7 +137,7 @@ for (const answers of [["Yes", "Yes", "Yes"], ["No"], ["Yes", "No"], ["__confirm
   world(`side by side ${answers.join(" ")}`, {}, [
     call("a", "git_push", { branch: "a" }, { runId: "r" }),
     call("b", "git_push", { branch: "b" }, { runId: "r" }),
-    ["pause"],
+    ["rest"],
     call("c", "git_push", { branch: "c" }, { runId: "r" }),
     ["drive", ["a", "b", "c"], answers],
     ...one("later", "git_push", {}, ["Yes"], { runId: "r" }),
@@ -155,7 +155,7 @@ world("side by side, two roots", {}, [
 ]);
 world("eight nodes deleting at once", { files: files(96), git: files(96).map(([p]) => p), tasks: [["t", "executing"]] }, [
   ["note", "t", null, null, "u1"],
-  ...some(8, (n) => [call(`n${n}`, "batch_execute", {}, { mode: "background", runId: `t:n${n}`, wrap: [task(`t:n${n}`)], steps: del(files(96).slice(n * 12, n * 12 + 12)) }), ["pause"]]).flat(),
+  ...some(8, (n) => [call(`n${n}`, "batch_execute", {}, { mode: "background", runId: `t:n${n}`, wrap: [task(`t:n${n}`)], steps: del(files(96).slice(n * 12, n * 12 + 12)) }), ["rest"]]).flat(),
   ["drive", some(8, (n) => `n${n}`), ["No"]],
 ]);
 
@@ -164,7 +164,7 @@ world("abort while open", {}, [
   call("a", "git_push", {}, { runId: "r", signal: "s" }),
   call("b", "git_push", {}, { runId: "r", signal: "s" }),
   ["asked", 1],
-  ["pause"],
+  ["rest"],
   ["abort", "s"],
   ["wait", "a"],
   ["wait", "b"],
@@ -176,7 +176,7 @@ world("abort of the one in the queue", {}, [
   call("a", "git_push", {}, { runId: "r" }),
   call("b", "git_push", {}, { runId: "r", signal: "s" }),
   ["asked", 1],
-  ["pause"],
+  ["rest"],
   ["abort", "s"],
   ["answer", 0, "Yes"],
   ["wait", "a"],
@@ -197,7 +197,7 @@ for (const budget of [100_000, 1_000_000]) {
     call("a", "git_push", {}, { runId: "r", budget }),
     call("b", "git_push", {}, { runId: "r", budget }),
     ["asked", 1],
-    ["pause"],
+    ["rest"],
     ["advance", 1_500_000],
     ["answer", 0, "Yes"],
     ["asked", 2],
