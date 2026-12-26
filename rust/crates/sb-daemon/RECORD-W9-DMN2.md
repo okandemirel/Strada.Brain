@@ -19,7 +19,9 @@ The V8 stack of a logged error is not recorded: the port has none.
 `sb-contracts`, `traits.rs`: `TaskControl::cancel`, a provided method that answers `Ok(())`. An
 implementer over a real task manager has to override it. None exists yet outside test fakes.
 
-Dev-dependency added: `async-trait` (for the fakes of the async contracts).
+Dev-dependencies added: `async-trait` (for the fakes of the async contracts) and `sb-channels`,
+which is not on the unit's list of workspace dependencies: one router test routes through the
+real `HubChannel`.
 
 ## Left out
 
