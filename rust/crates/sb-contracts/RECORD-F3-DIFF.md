@@ -2,7 +2,7 @@
 
 # F3-DIFF: differences between port and original
 
-Base: `feat/rust-next` at c8db7d7b, last merged at c13b8a09. Recorded under Node 26.15.0.
+Base: `feat/rust-next` at c8db7d7b, last merged at 1ba089cb. Recorded under Node 26.15.0.
 
 ## 1. Tool calls without `id`, arguments that are no object: open on the base, repaired
 
