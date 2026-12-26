@@ -1,6 +1,6 @@
 //! Fakes and fixtures the updater's ported cases share.
 
-#![allow(dead_code)]
+#![allow(dead_code, clippy::type_complexity)]
 
 use std::cell::{Cell, RefCell};
 use std::future::Future;

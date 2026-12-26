@@ -1,5 +1,7 @@
 //! `tests/unit/auto-updater.test.ts`.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 mod updater_common;
 
 use std::rc::Rc;
@@ -497,7 +499,7 @@ fn runs_health_check_after_successful_git_update_and_rolls_back_on_failure() {
 }
 
 #[test]
-fn skips_health_check_when_health_checker_is_not_provided_and_dist_index_js_is_absent() {
+fn skips_health_check_when_healthchecker_is_not_provided_and_dist_index_js_is_absent() {
     let folders = checkout();
     run(async move {
         let calls = Calls::default();
@@ -606,7 +608,7 @@ fn notifies_to_restart_manually_when_not_under_daemon() {
 }
 
 #[test]
-fn uses_configurable_restart_delay_when_auto_restart_delay_ms_is_set() {
+fn uses_configurable_restart_delay_when_autorestartdelayms_is_set() {
     let folders = checkout();
     run(async move {
         use_virtual_time();

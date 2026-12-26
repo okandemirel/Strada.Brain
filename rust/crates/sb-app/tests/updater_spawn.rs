@@ -1,5 +1,7 @@
 //! `core/auto-updater-spawn.test.ts`: real `node` processes under the real deadline.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 mod updater_common;
 
 use std::rc::Rc;

@@ -1,5 +1,7 @@
 //! `core/auto-updater-npm-local.test.ts`.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 mod updater_common;
 
 use std::cell::RefCell;

@@ -1,6 +1,8 @@
 //! `core/auto-updater-rollback.test.ts`. The cases about uncommitted work run real `git` in
 //! scratch folders, against a bare repository there.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 mod updater_common;
 
 use std::cell::{Cell, RefCell};
@@ -420,7 +422,10 @@ fn keeps_an_edit_made_while_the_build_ran_and_says_the_rollback_was_refused() {
         assert_eq!(repo.git(&repo.checkout, &["rev-parse", "HEAD"]), repo.next);
         let said = made.rig.said();
         let refused = said.find("rollback REFUSED").expect("no refusal");
-        assert!(said[refused..].contains("README.md"), "{said}");
+        assert!(
+            said.get(refused..).is_some_and(|s| s.contains("README.md")),
+            "{said}"
+        );
         let event = last(&repo.checkout);
         assert_eq!(field(&event, "kind"), "rollback-refused");
         let hold = read_update_hold(&repo.checkout).unwrap();
@@ -768,7 +773,8 @@ fn a_dirty_tree_defers_the_update_by_default_no_stash_no_pull_unattended_safety_
 }
 
 #[test]
-fn stashes_real_changes_only_when_the_operator_opts_in_and_leaves_the_lock_out_of_the_stash() {
+fn stashes_real_changes_only_when_the_operator_opts_in_strada_auto_update_stash_1_and_leaves_the_lock_out_of_the_stash()
+ {
     update_with_status(" M src/a.ts\n?? .strada-update.lock\n", true, |dirty| {
         assert!(dirty.stashes[0].contains("push -u"));
         assert!(dirty.stashes[0].contains(":(exclude).strada-update.lock"));

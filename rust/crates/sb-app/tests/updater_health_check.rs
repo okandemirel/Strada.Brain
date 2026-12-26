@@ -1,5 +1,7 @@
 //! `core/auto-updater-health-check.test.ts`.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 mod updater_common;
 
 use sb_js::json::{self, Value};

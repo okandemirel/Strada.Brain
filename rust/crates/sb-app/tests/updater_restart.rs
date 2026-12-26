@@ -1,5 +1,8 @@
 //! `core/auto-updater-restart.test.ts`.
 
+// `string_slice`: the commit ids are ASCII constants.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::string_slice)]
+
 mod updater_common;
 
 use std::cell::{Cell, RefCell};

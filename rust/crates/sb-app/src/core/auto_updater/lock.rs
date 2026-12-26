@@ -177,8 +177,7 @@ impl AutoUpdater {
             .map_err(|e| UpdateError::fs(&e, "mkdir", &path::dirname(&lock_path)));
         #[cfg(feature = "test-hooks")]
         let made = super::hooks::refused("mkdir", &path::dirname(&lock_path)).and(made);
-        let claimed = made
-            .and_then(|()| self.claim_lock_at(&lock_path, &body));
+        let claimed = made.and_then(|()| self.claim_lock_at(&lock_path, &body));
         match claimed {
             Ok(Claim::Held) => return Ok(self.lock_out()),
             Ok(Claim::Claimed) => {}

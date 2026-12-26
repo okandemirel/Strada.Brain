@@ -1,5 +1,8 @@
 //! `core/auto-updater-build-failure.test.ts`.
 
+// `string_slice`: the commit ids are ASCII constants.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::string_slice)]
+
 mod updater_common;
 
 use std::cell::RefCell;
@@ -82,10 +85,11 @@ impl Repo {
         call: &Call,
     ) -> sb_rt::Task<Result<String, sb_app::core::auto_updater::UpdateError>> {
         let sub = call.args.join(" ");
-        if call.cmd == "npm" && sub.starts_with("run") {
-            if let Some(words) = &self.opts.npm_run_says {
-                return fail(words);
-            }
+        if call.cmd == "npm"
+            && sub.starts_with("run")
+            && let Some(words) = &self.opts.npm_run_says
+        {
+            return fail(words);
         }
         if call.cmd == "npm" && sub.starts_with("run build") {
             if self
