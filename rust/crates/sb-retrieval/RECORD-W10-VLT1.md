@@ -91,7 +91,8 @@ Done by someone who did not write the unit. New inputs, drawn after the port, ru
 |---|---|---|
 | Unity, Self, DevKnowledge and Obsidian vaults over an invented tree (CRLF, byte order marks, other letters, broken sources, files over the chunk size): every result, event and log line | 392 scenarios (8 seeds of 49) | 0 |
 | `src/vault`'s pure functions: chunker, ppr, fusion, packing, canvas, globs, path policy, redaction | 5130 | 0 |
-| File checks, discovery, write hook, embedding adapter, registry, scripted watcher | 389 | 0 |
+| File checks, vault roots, discovery, write preparation, over a new tree (bytes around the binary limits, a character over the end of the sample, chained and looping links, folder names in other case, partial Unity roots) | 503 | 0 |
+| Write hook, embedding adapter, summarizer, registry, scripted watcher | 440 (2 seeds) | 0 |
 | Symbol extractors and the C# parsers beside them | 11742 | 0 |
 | SQLite store | 90 scenarios (2 seeds) | 0 |
 | `VAULT_MAX_CHUNKS_PER_FILE`, `VAULT_EMBED_BATCH_SIZE`: 20 values each, in child processes | 40 | 0 |
@@ -103,7 +104,8 @@ the 38 credited to earlier units included; each left case's proof was searched a
 Nothing in product code changed. `fail_canvas_writes` stays: a write that fails while the old file
 stays needs it (permissions do not bind root), and no normal dependency turns `test-hooks` on.
 
-Changed in the tests:
+Changed in the tests (only the first has a mutation that the old test missed; the others put back
+what the original case states):
 
 - `w10_vault_obsidian_test`: the `obsidian-vault.test.ts` cases use a store that is not semantic, as
   the original's. With a semantic one the query case passed on vector hits alone: with `search_fts`
@@ -112,3 +114,7 @@ Changed in the tests:
   the query that fills the edge cache has the original's default `topK`, and the home folder comes
   from `home_dir`.
 - `w10_vault_file_read_test`: the read without a registry passes `offset` too, as the original.
+
+Left as they are, as no assertion depends on them: the vector stores of the phase 2 cases (they do
+not query) and the score the store of the ppr cases gives, the model name and size of the adapter
+cases' provider, and the name of the file outside the vault in the telemetry cases. Not run on macOS.
