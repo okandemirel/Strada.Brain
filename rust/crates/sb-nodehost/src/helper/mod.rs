@@ -1,5 +1,6 @@
 //! The Node helper: the one process that runs the JavaScript of Strada.MCP and of plugins.
 
+mod brain;
 mod client;
 mod frame;
 mod plugins;

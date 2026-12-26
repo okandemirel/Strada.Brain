@@ -60,7 +60,7 @@ does not send a write to the Editor	lease_bridge_test::does_not_send_a_write_to_
 does not run the tests of another tree, and that refusal is no failed test run	lease_bridge_test::does_not_run_the_tests_of_another_tree (the refusal; what SelfVerification makes of it is left: agents/autonomy/self-verification.ts is a later wave)
 answers a read through the Editor and says whose tree it describes	lease_bridge_test::answers_a_read_through_the_editor_and_says_whose_tree_it_describes (the answer; what SelfVerification makes of it is left: agents/autonomy/self-verification.ts is a later wave)
 answers a file-readable question from the leased copy	lease_bridge_test::answers_a_file_readable_question_from_the_leased_copy
-holds the same for an operation inside a batch, as the host's registry loads the tools	left: core/tool-registry.ts (later wave) sets the batch resolver
+holds the same for an operation inside a batch, as the host's registry loads the tools	sb-toolset batch_resolver_test::holds_the_same_for_an_operation_inside_a_batch_as_the_hosts_registry_loads_the_tools
 changes nothing for an Editor open on the lease, or for a run with no lease	lease_bridge_test::changes_nothing_for_an_editor_open_on_the_lease_or_for_a_run_with_no_lease
 does not fail a node for a tool it was refused this way	left: core/bootstrap.ts is a later wave
 still leads with its label once sanitized, alone and inside a batch	left: agents/orchestrator-runtime-utils.ts is a later wave
