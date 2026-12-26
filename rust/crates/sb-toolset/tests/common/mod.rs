@@ -33,7 +33,7 @@ use sb_security::security::browser_security::{
 };
 use sb_speech::agents::tools::speech_to_text::SpeechNet;
 use sb_sqlite::Db;
-use sb_toolset::core::tool_registry::{ToolHost, strada_mcp_load};
+use sb_toolset::core::tool_registry::{ToolHost, ToolRegistry, strada_mcp_load};
 
 /// A folder of its own under the system's, links resolved.
 pub struct TempDir(PathBuf);
@@ -267,5 +267,48 @@ pub fn declares(is_read_only: bool) -> IntrinsicMetadata {
         author: None,
         dependencies: None,
         tags: None,
+    }
+}
+
+/// The process-wide logger, set up once in a folder that lives as long as the binary.
+pub fn logger() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let path = std::env::temp_dir().join(format!("sb-toolset-log-{}", std::process::id()));
+        sb_log::create_logger("error", path.to_str().unwrap()).unwrap();
+    });
+}
+
+/// A folder, a helper and a registry that reaches nothing of this machine.
+pub struct Rig {
+    pub temp: TempDir,
+    pub helper: Helper,
+}
+
+impl Rig {
+    pub fn new(label: &str) -> Self {
+        logger();
+        Rig {
+            temp: TempDir::new(label),
+            helper: helper(),
+        }
+    }
+
+    pub fn host(&self) -> ToolHost {
+        host(&self.temp, &self.helper, Choice::default())
+    }
+
+    pub fn registry(&self) -> ToolRegistry {
+        ToolRegistry::new(&[], self.host())
+    }
+
+    pub fn config(&self) -> Config {
+        config(&self.temp, &self.temp.dir("project"))
+    }
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        self.helper.stop();
     }
 }

@@ -19,7 +19,6 @@ sb-contracts.workspace = true
 sb-extensions = { path = "../sb-extensions" }
 sb-js.workspace = true
 sb-log.workspace = true
-sb-memory = { path = "../sb-memory" }
 sb-nodehost = { path = "../sb-nodehost" }
 sb-records = { path = "../sb-records" }
 sb-retrieval = { path = "../sb-retrieval" }

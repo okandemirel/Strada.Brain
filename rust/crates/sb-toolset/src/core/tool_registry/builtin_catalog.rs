@@ -442,3 +442,51 @@ pub(super) fn runs(program: &str, timeout: Duration) -> bool {
     let _ = child.wait();
     false
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    #[test]
+    fn a_missing_optional_dependency_is_told_by_its_text_in_any_case() {
+        assert!(missing_dependency("Cannot find module 'playwright'"));
+        assert!(missing_dependency(
+            "CANNOT FIND PACKAGE 'ws' imported from x"
+        ));
+        assert!(missing_dependency("code: module_not_found"));
+        assert!(!missing_dependency("Cannot find the browser"));
+        assert!(!missing_dependency(
+            "Tool 'browser_automation' is already registered"
+        ));
+    }
+
+    /// `--version` of a script of the test's own, never of an installed tool.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_runs_when_it_ends_well_in_time_and_within_the_buffer() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!("sb-toolset-runs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = |name: &str, body: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path.to_str().unwrap().to_owned()
+        };
+        let long = Duration::from_secs(20);
+
+        assert!(runs(&script("good", r#"test "$1" = --version"#), long));
+        assert!(runs(&script("loud", "echo warning >&2"), long));
+        assert!(!runs(&script("bad", "exit 1"), long));
+        assert!(!runs(
+            &script("slow", "exec sleep 30"),
+            Duration::from_millis(200)
+        ));
+        assert!(!runs(&script("big", "head -c 2000000 /dev/zero"), long));
+        assert!(!runs(dir.join("absent").to_str().unwrap(), long));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

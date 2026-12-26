@@ -2532,7 +2532,6 @@ dependencies = [
  "sb-js",
  "sb-learning",
  "sb-log",
- "sb-memory",
  "sb-net",
  "sb-nodehost",
  "sb-records",
