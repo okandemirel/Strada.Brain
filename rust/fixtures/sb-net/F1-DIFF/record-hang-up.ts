@@ -59,7 +59,8 @@ async function record() {
   }
   for (const { mode, server } of origins) {
     const error = await fetch(`https://127.0.0.1:${(server.address() as AddressInfo).port}/`).catch((e: Error) => e);
-    cases.push({ mode, message: ((error as Error).cause as Error).message });
+    const { message, syscall = null } = (error as Error).cause as Error & { syscall?: string };
+    cases.push({ mode, message, syscall });
     server.close();
   }
   writeFileSync(process.argv[2]!, `${JSON.stringify(cases, null, 2)}\n`);

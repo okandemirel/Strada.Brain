@@ -6,12 +6,24 @@
 #![allow(clippy::unwrap_used)]
 
 use std::io::{Read, Write};
-use std::net::{Shutdown, TcpListener};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::time::Duration;
 
 use sb_js::json::{self, Value};
 use sb_net::common::env_proxy::env_proxy_agent;
 use sb_net::net::{Client, Fetch as _, RequestInit, Thrown, TlsTrust};
+
+/// Ends the connection with a reset. The standard library cannot ask for one, tokio can.
+fn reset(socket: TcpStream) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_io()
+        .build()
+        .unwrap();
+    let _guard = runtime.enter();
+    socket.set_nonblocking(true).unwrap();
+    let socket = tokio::net::TcpStream::from_std(socket).unwrap();
+    socket.set_zero_linger().unwrap();
+}
 
 fn proxy(mode: String) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -25,8 +37,8 @@ fn proxy(mode: String) -> u16 {
                 let _ = socket.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n");
             }
             if mode.contains("reset") {
-                // Closed with the rest of the hello unread, which sends a reset.
-                let _ = socket.read(&mut [0; 16]);
+                let _ = socket.read(&mut data);
+                reset(socket);
                 continue;
             }
             match mode.as_str() {
@@ -42,6 +54,18 @@ fn proxy(mode: String) -> u16 {
         }
     });
     port
+}
+
+/// The message, and where the error has them its `syscall` and whether its `errno` is negative.
+fn said(error: &Thrown) -> (String, Option<(String, bool)>) {
+    let system = match error {
+        Thrown::Error(info) => info.syscall.as_ref().map(|syscall| {
+            let negative = info.errno.is_some_and(|errno| errno < 0.0);
+            (syscall.to_string_lossy(), negative)
+        }),
+        _ => None,
+    };
+    (error.to_string(), system)
 }
 
 #[test]
@@ -68,7 +92,7 @@ fn a_hang_up_is_worded_by_when_it_is_seen() {
                     let Err(Thrown::Error(error)) = error else {
                         return None;
                     };
-                    return error.cause.as_ref().map(ToString::to_string);
+                    return error.cause.as_ref().map(said);
                 }
                 let env = |name: &str| {
                     (name == "HTTPS_PROXY").then(|| format!("http://127.0.0.1:{port}"))
@@ -76,10 +100,16 @@ fn a_hang_up_is_worded_by_when_it_is_seen() {
                 let agent = env_proxy_agent(&env).unwrap();
                 let socket =
                     agent.connect("origin.test".to_owned(), 443, None, TlsTrust::default());
-                socket.await.err().map(|error| error.to_string())
+                socket.await.err().map(|error| said(&error))
             })
             .unwrap();
-            assert_eq!(message.as_deref(), Some(wanted.as_str()), "{mode}");
+            let (message, system) = message.unwrap();
+            assert_eq!(message, wanted, "{mode}");
+            if let Some(expected) = case.get("syscall") {
+                // The number differs between systems.
+                let expected = expected.as_str().map(|text| text.to_string_lossy());
+                assert_eq!(system, expected.map(|syscall| (syscall, true)), "{mode}");
+            }
         }
     }
 }

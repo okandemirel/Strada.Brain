@@ -55,8 +55,8 @@ own event loop: an end 1 ms later mostly has the other text there. Ends at once 
 ## Item 4: why it was left
 
 `ToolCall` in `sb-contracts` has `id: String` and an object for `input`. Matching the original needs
-`id` optional and `input` any JSON value. `sb-kernel` builds `ToolCall`, and that crate belonged to
-a parallel unit. The port's side is `sb-providers`, `openai/mod.rs` (`tool_call_of`,
+`id` optional and `input` any JSON value. `sb-kernel` works on `ToolCall`s
+and its tests build them, and that crate belonged to a parallel unit. The port's side is `sb-providers`, `openai/mod.rs` (`tool_call_of`,
 `parse_tool_arguments`) and `openai/history.rs` (`function_call`).
 
 ## Item 7: proof it was closed

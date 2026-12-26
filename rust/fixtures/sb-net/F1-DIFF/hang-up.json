@@ -29,10 +29,12 @@
   },
   {
     "mode": "fetch, reset after the hello",
-    "message": "read ECONNRESET"
+    "message": "read ECONNRESET",
+    "syscall": "read"
   },
   {
     "mode": "fetch, end after the hello",
-    "message": "Client network socket disconnected before secure TLS connection was established"
+    "message": "Client network socket disconnected before secure TLS connection was established",
+    "syscall": null
   }
 ]
