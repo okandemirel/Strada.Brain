@@ -104,3 +104,5 @@ towards "scenarios not measured".
   a value of another type through.
 - A lone surrogate inside a nested list in a rendered field becomes U+FFFD.
 - A piece state that names a built-in property (`constructor`, `toString`) renders `undefined`.
+
+- End: Sat Dec 26 12:11:21 UTC 2026
