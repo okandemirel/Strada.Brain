@@ -9,7 +9,7 @@ use std::rc::Rc;
 use sb_channels::channels::discord::twilight::RestUnderTest;
 use sb_contracts::{AppError, ErrorClass};
 use sb_js::json;
-use sb_rt::{Task, TimerHandle, date_now, detach, set_timeout, start};
+use sb_rt::{Task, TimerHandle, date_now, detach, set_timeout, sleep, start};
 use serde_json::Value;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
@@ -94,10 +94,10 @@ async fn serve(mut stream: TcpStream, fake: Rc<Fake>) {
         if let Some(kind) = act["type"].as_str() {
             answer += &format!("content-type: {kind}\r\n");
         }
-        if status != 204 {
+        if status != 204 && act["open"] != true {
             // HTTP counts bytes.
             #[allow(clippy::disallowed_methods)]
-            let bytes = body.len();
+            let bytes = body.len() + if act["cut"].is_null() { 0 } else { 9 };
             answer += &format!("content-length: {bytes}\r\n");
         }
         for (name, value) in act["headers"].as_object().into_iter().flatten() {
@@ -108,17 +108,34 @@ async fn serve(mut stream: TcpStream, fake: Rc<Fake>) {
             answer += "connection: close\r\n";
         }
         answer += "\r\n";
-        answer += body;
         fake.lines.borrow_mut().push(format!("answered {}", at + 1));
+        if let Some(late) = act["late"].as_f64() {
+            stream.write_all(answer.as_bytes()).await.unwrap();
+            answer.clear();
+            sleep(late).await;
+        }
+        answer += body;
         stream.write_all(answer.as_bytes()).await.unwrap();
+        if let Some(cut) = act["cut"].as_str() {
+            // The head is read before the end comes.
+            sleep(100.0).await;
+            if cut == "reset" {
+                stream.set_zero_linger().unwrap();
+            }
+            return;
+        }
         if !keep {
             return;
         }
     }
 }
 
-fn told(result: Result<sb_js::json::Value, AppError>) -> String {
+fn told(result: Result<sb_js::json::Value, AppError>, values: bool) -> String {
     match result {
+        Ok(value) if values => {
+            let id = value.get("id").and_then(sb_js::json::Value::as_str);
+            format!("ok {}", id.map_or("undefined".into(), ToString::to_string))
+        }
         Ok(_) => "ok".to_owned(),
         Err(error) => {
             let status = match error.class {
@@ -130,13 +147,14 @@ fn told(result: Result<sb_js::json::Value, AppError>) -> String {
     }
 }
 
-async fn ask(rest: Rc<RestUnderTest>, ask: Value) -> String {
+async fn ask(rest: Rc<RestUnderTest>, ask: Value, values: bool) -> String {
     let body = ask
         .get("body")
         .map(|b| json::parse(&b.to_string()).unwrap());
     let method = ask["method"].as_str().unwrap();
     let path = ask["path"].as_str().unwrap();
-    told(rest.request(method, path, body, ask["open"] != true).await)
+    let asked = rest.request(method, path, body, ask["open"] != true);
+    told(asked.await, values)
 }
 
 async fn play(case: Value) {
@@ -163,21 +181,22 @@ async fn play(case: Value) {
             });
         }
     });
-    let rest = Rc::new(RestUnderTest::new("tok", &host).unwrap());
+    let rest = Rc::new(RestUnderTest::new("tok", &host));
+    let values = case["values"] == true;
     let began = date_now();
     let mut results = Vec::new();
     let asks = case["asks"].as_array().unwrap().clone();
     if case["together"] == true {
         let asked: Vec<_> = asks
             .into_iter()
-            .map(|a| start(ask(rest.clone(), a)))
+            .map(|a| start(ask(rest.clone(), a, values)))
             .collect();
         for one in asked {
             results.push(one.await);
         }
     } else {
         for a in asks {
-            results.push(ask(rest.clone(), a).await);
+            results.push(ask(rest.clone(), a, values).await);
         }
     }
     let expected: Vec<String> = serde_json::from_value(case["results"].clone()).unwrap();
@@ -291,4 +310,70 @@ fn a_message_told_to_wait_waits_as_long_as_the_library() {
         "a message told to wait with its bucket spent",
         "a message told to wait with turns left",
     ]);
+}
+
+#[test]
+fn an_answer_is_read_by_the_type_it_names() {
+    same(&[
+        "an answer",
+        "json told as text",
+        "json told as nothing",
+        "a page told as json",
+        "an empty answer told as json",
+        "json for 302",
+    ]);
+}
+
+#[test]
+fn an_answer_that_breaks_off_is_not_asked_again() {
+    same(&[
+        "an answer reset in its body",
+        "an answer closed in its body",
+        "an answer without a length that ends in a reset",
+        "a kept answer reset in its body",
+        "a kept answer closed in its body",
+        "an error reset in its body",
+    ]);
+}
+
+#[test]
+fn the_body_has_no_part_in_the_time_an_answer_may_take() {
+    same(&["a body that takes its time"]);
+}
+
+#[test]
+fn a_request_sent_again_keeps_its_place() {
+    same(&[
+        "an edit asked again keeps its place",
+        "an edit reset keeps its place",
+        "an edit told to wait and another",
+        "an edit told to wait and two others",
+        "two edits told to wait",
+    ]);
+}
+
+#[test]
+fn routes_of_one_channel_do_not_wait_for_each_other() {
+    same(&["typing beside a message"]);
+}
+
+#[test]
+fn a_spent_bucket_is_waited_for_as_by_the_library() {
+    same(&[
+        "a bucket spent at the first answer",
+        "a bucket spent with edits waiting",
+        "a bucket two routes share",
+        "a 429 for all routes",
+        "a 429 that names no time",
+    ]);
+}
+
+#[test]
+fn fifty_requests_go_out_in_a_second() {
+    same(&["many messages of one second"]);
+}
+
+#[test]
+fn the_errors_of_a_body_are_told_line_by_line() {
+    same(&["errors in the body"]);
 }

@@ -12,7 +12,7 @@
 | `commands.ts` (384) | `commands.rs` |
 | `formatters.ts` (254) | `formatters.rs` |
 | `rate-limiter.ts` (327) | `rate_limiter.rs` |
-| `discord.js` 14.27.0, `@discordjs/rest`, `@discordjs/ws` (what `bot.ts` can tell of them) | `twilight/{mod,gateway,socket,cache,objects,rest,raw}.rs` over `tokio-tungstenite` and `reqwest` |
+| `discord.js` 14.27.0, `@discordjs/rest`, `@discordjs/ws` (what `bot.ts` can tell of them) | `twilight/{mod,gateway,socket,cache,objects,rest,limits,raw}.rs` over `tokio-tungstenite` and sb-net's client |
 
 `DiscordChannel::new(token, auth, options, deps)` is called on the spine. `DiscordDeps::process(None)` is the
 product's set; `process(Some(host))` sends REST (and so learns the gateway's address) to a stand-in.
@@ -26,7 +26,7 @@ Only `bot.ts` and `core/bootstrap-channels.ts` import the Discord modules.
   `execute()` stubs: no caller outside the directory; `bot.ts` registers itself and switches on `commandName`.
   `reloadCommand` is kept (owner list).
 - A9: `PerChannelRateLimiter`, `tryAcquire`, `reportSuccess`, `getStatus`: no caller. The claim that the library
-  keeps per-route limits holds here: `rest.rs` asks `twilight-http-ratelimiting` for each route's turn and sends
+  keeps per-route limits holds here: `limits.rs` is the library's `SequentialHandler`, and `rest.rs` sends
   a request again after a 429; the frames test has one such 429.
 - A10: `sendRichEmbed` (with the `embed` queue item), `getClient`, the `retryTimers` and `processMessageQueue`
   accessors: no caller. `retry_timer_count` and `process_message_queue` exist under `test-hooks` for the ported tests.
@@ -110,12 +110,11 @@ Numbers are lines of `bot.ts` and `rate-limiter.ts`. "=" means the Rust function
 ## Where the client over twilight is not `discord.js`
 
 The channel's own code is the same whichever client it has; these are the library's edges. Since F1-DIFF
-the REST calls go over `reqwest` (limits by `twilight-http-ratelimiting`) and the gateway over
+the REST calls go over sb-net's undici (limits by `limits.rs`) and the gateway over
 `tokio-tungstenite` with `@discordjs/ws`'s rules; `twilight-gateway` and `twilight-http` are not used.
 `fixtures/sb-channels/F1-DIFF/discord-*` holds what was recorded for that.
 
-- A request that fails below HTTP other than by a reset or a closed connection, and a socket error of the
-  gateway, are not worded as `undici` and `ws` word them.
+- A socket error of the gateway is not worded as `ws` words it.
 - The `User-Agent` names no Node version; `@original` is not written as `%40original`.
 - An interaction without a `channel` has an empty chat id, not `null`.
 - The client events `warn` and `invalidated` are never emitted: `discord.js` raises them from its own internals.

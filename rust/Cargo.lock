@@ -2038,7 +2038,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
- "twilight-http-ratelimiting",
  "webpki-roots",
 ]
 

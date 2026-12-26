@@ -435,6 +435,8 @@ struct Hop {
     method: String,
     headers: Headers,
     body: Option<Rc<[u8]>>,
+    /// Sent by `undici.request`, which adds no header of its own.
+    plain: bool,
     /// A string body brings its `content-type`.
     text_body: bool,
 }
@@ -700,6 +702,9 @@ impl Client {
                 headers.push(name, value);
             }
         };
+        if hop.plain {
+            return self.framed(hop, headers, forwarding);
+        }
         if hop.text_body {
             add(&mut headers, "content-type", "text/plain;charset=UTF-8");
         }
@@ -735,6 +740,13 @@ impl Client {
             _ => "gzip, deflate",
         };
         add(&mut headers, "accept-encoding", encodings);
+        self.framed(hop, headers, forwarding)
+    }
+
+    /// The request with these headers, in the bytes that go out.
+    fn framed(&self, hop: &Hop, mut headers: Headers, forwarding: Option<&ProxyTarget>) -> Vec<u8> {
+        let url = &hop.url;
+        let node = matches!(self.0.kind, Kind::Global(_));
         let connection = if asks_close(hop) {
             "close"
         } else {
@@ -916,6 +928,49 @@ impl Client {
         Ok((head, conn, key))
     }
 
+    /// npm undici's `request` over the dispatcher `fetch` uses: one request with the headers given
+    /// and no others, its answer as it came, and an error as it was thrown.
+    pub async fn request(&self, url: &str, init: RequestInit) -> Result<Response, Thrown> {
+        let url = Parts::of(&parse_url(url, None).ok_or_else(invalid_url)?);
+        let method = method_of(init.method.as_deref())?;
+        let headers = Headers::from_init(&init.headers)?;
+        let body = init.body.map(|body| match body {
+            FetchBody::Bytes(bytes) => bytes,
+            FetchBody::Text(text) => Rc::from(text.into_bytes()),
+        });
+        if let Some(reason) = init.signal.as_ref().and_then(AbortSignal::reason) {
+            return Err(Thrown::from_reason(&reason));
+        }
+        let stop = Stop::new();
+        let following = Following::new(init.signal.as_ref(), &stop);
+        let active = self.track(&stop);
+        let hop = Hop {
+            url,
+            method,
+            headers,
+            body,
+            plain: true,
+            text_body: false,
+        };
+        let (head, conn, key) = self.exchange(&hop, &stop).await.map_err(|error| {
+            // `fetch` alone words a tunnel that was refused as a request that was cancelled.
+            match error.cause() {
+                Some(refused) if refused.code().as_deref() == Some("UND_ERR_ABORTED") => {
+                    refused.clone()
+                }
+                _ => error,
+            }
+        })?;
+        let answer = Answer {
+            keep: self.keep(&head, &hop),
+            head,
+            conn,
+            key,
+            decoder: Decoder::none(),
+        };
+        Ok(self.respond(answer, &hop, false, false, stop, following, active))
+    }
+
     async fn run(self, input: String, init: RequestInit) -> Result<Response, Thrown> {
         byte_string(init.method.as_deref().unwrap_or_default())?;
         for (name, value) in &init.headers {
@@ -961,6 +1016,7 @@ impl Client {
             method,
             headers,
             body,
+            plain: false,
             text_body,
         };
         let mut redirects = 0;
@@ -1105,11 +1161,13 @@ impl Client {
     ) -> Response {
         let Answer {
             head,
-            conn,
+            mut conn,
             key,
             decoder,
             keep,
         } = answer;
+        // undici takes a reset for the end where the answer is its connection's last.
+        conn.reset_ends = !head.keep_alive;
         let framing = Framing::of(&head, &hop.method);
         if cut && framing.arrived(&conn).is_none() {
             let aborted = Thrown::dom("AbortError", "The operation was aborted.", 20.0);
@@ -1127,6 +1185,7 @@ impl Client {
             })),
             stop,
             url: hop.url.clone(),
+            plain: hop.plain,
             over: Cell::new(false),
             following: RefCell::new(Some(following)),
             last: RefCell::default(),
@@ -1234,6 +1293,8 @@ struct Reading {
     state: RefCell<Option<State>>,
     stop: Stop,
     url: Parts,
+    /// The body fails with its error as it is, as that of `undici.request` does.
+    plain: bool,
     /// The connection has been dealt with: the body ended, failed or was given up.
     over: Cell<bool>,
     /// Follows the caller's signal until the body's end has been read: an abort before that
@@ -1341,7 +1402,7 @@ impl Reading {
                     // The signal's reason as it is; anything else ends a body as `terminated`.
                     let error = match (&error, self.stop.why()) {
                         (_, Some(why)) => why,
-                        (e, None) if e.name() == "TypeError" => error,
+                        (e, None) if self.plain || e.name() == "TypeError" => error,
                         (_, None) => Thrown::caused("terminated", error),
                     };
                     if error.name() == "BodyTimeoutError" {

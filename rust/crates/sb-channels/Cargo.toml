@@ -36,7 +36,6 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "sync"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
-twilight-http-ratelimiting = "0.18"
 webpki-roots = "1"
 
 [dev-dependencies]

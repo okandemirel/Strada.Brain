@@ -40,9 +40,10 @@ even when empty, loopback is not exempt, and a bare `host:port` stops the start.
 - With a value Node would not start with, every `fetch` fails and nothing is sent. The port has no
   startup step that could end the process as Node does.
 - `http` and `https` of `node:http` are proxied by Node too. The product's own code makes no request
-  through their global agent (`app.ts` of Slack sets `proxy: false` and its own agent); only
-  third-party SDKs could, and the port's clients of those services are not SDK ports of that kind.
-  Nothing was changed for them.
+  through their global agent: Slack has its own agent, and the bot library of Telegram too.
+- `@discordjs/rest` sends through npm undici's global dispatcher, which on Node 26 is the one `fetch`
+  uses. Its requests go through the proxy with `1` and by the product's route alike, and so do the
+  port's (`Client::request`; `sb-channels/tests/discord_route_f1_diff.rs`). The gateway goes direct.
 
 ## Item 4: why it was left
 
@@ -60,8 +61,10 @@ The records of W4-REC1 and W2-LAUNCH still describe the old loop.
 ## Items 9 and 10
 
 - `twilight-gateway` and `twilight-http` are gone: the gateway is the port's own code over
-  `tokio-tungstenite`, REST runs over `reqwest`. Twilight fixes the resume code at 4000 and loses
-  the status of an answer that is no JSON. `twilight-http-ratelimiting` stays.
+  `tokio-tungstenite`, REST runs over sb-net's undici. Twilight fixes the resume code at 4000 and
+  loses the status of an answer that is no JSON. `twilight-http-ratelimiting` is gone too: it lets
+  another request go before one that is sent again, and makes the routes of a channel wait for each
+  other. `twilight/limits.rs` is the library's `SequentialHandler`.
 - Addresses of one name that fail in different ways are all still called `ECONNREFUSED`; Node words
   each one. Through a proxy, and on Socket Mode's own socket, the host is still named.
 - From the libraries' source, not recorded: a 4200 close sent by the gateway, a reset in the middle

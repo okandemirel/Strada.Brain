@@ -3,7 +3,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use reqwest::Method;
 use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -49,9 +48,7 @@ async fn create_message(
     let path = format!("channels/{channel_id}/messages");
     let rest = shared.rest()?;
     let body = Value::Object(body);
-    let made = rest
-        .request(Method::POST, path, Some(&body), Auth::Token)
-        .await?;
+    let made = rest.request("POST", path, Some(&body), Auth::Token).await?;
     shared.cache.borrow_mut().put_message(channel_id, &made);
     Ok(text(&made, "id"))
 }
@@ -59,7 +56,7 @@ async fn create_message(
 async fn typing(shared: &Shared, channel_id: &str) -> Result<(), AppError> {
     let path = format!("channels/{channel_id}/typing");
     let rest = shared.rest()?;
-    rest.request(Method::POST, path, None, Auth::Token).await?;
+    rest.request("POST", path, None, Auth::Token).await?;
     Ok(())
 }
 
@@ -74,7 +71,7 @@ pub(super) async fn fetch_channel(
         None => {
             let rest = shared.rest()?;
             let path = format!("channels/{id}");
-            let data = rest.request(Method::GET, path, None, Auth::Token).await?;
+            let data = rest.request("GET", path, None, Auth::Token).await?;
             // `createChannel` makes nothing of a guild's channel whose guild it does not have.
             let Some(kind) = shared.cache.borrow_mut().put_channel(&data, None) else {
                 return Ok(None);
@@ -147,9 +144,7 @@ impl TextChannel for Channel {
             ]);
             let path = format!("channels/{}/threads", self.id);
             let rest = self.shared.rest()?;
-            let made = rest
-                .request(Method::POST, path, Some(&body), Auth::Token)
-                .await?;
+            let made = rest.request("POST", path, Some(&body), Auth::Token).await?;
             self.shared.cache.borrow_mut().put_channel(&made, None);
             Ok(text(&made, "id").unwrap_or_default())
         })
@@ -174,7 +169,7 @@ impl SentMessage for Sent {
             let body = Value::Object(payload(&self.shared, Some(&content), None));
             let rest = self.shared.rest()?;
             let edited = rest
-                .request(Method::PATCH, path, Some(&body), Auth::Token)
+                .request("PATCH", path, Some(&body), Auth::Token)
                 .await?;
             let mut cache = self.shared.cache.borrow_mut();
             cache.put_message(&self.channel_id, &edited);
@@ -304,8 +299,7 @@ impl Interaction {
         );
         let body = object([("type", Value::Number(kind)), ("data", Value::Object(data))]);
         let rest = self.shared.rest()?;
-        rest.request(Method::POST, path, Some(&body), Auth::Open)
-            .await?;
+        rest.request("POST", path, Some(&body), Auth::Open).await?;
         Ok(())
     }
 }
@@ -347,9 +341,7 @@ impl InteractionActions for Interaction {
             );
             let body = Value::Object(payload(&self.shared, Some(&content), None));
             let rest = self.shared.rest()?;
-            let edited = rest
-                .request(Method::PATCH, path, Some(&body), Auth::Open)
-                .await?;
+            let edited = rest.request("PATCH", path, Some(&body), Auth::Open).await?;
             if let Some(channel) = text(&edited, "channel_id") {
                 let mut cache = self.shared.cache.borrow_mut();
                 cache.put_message(&channel, &edited);
@@ -458,7 +450,7 @@ impl Reaction for Reacted {
         Box::pin(async move {
             let path = format!("channels/{}/messages/{}", self.channel_id, self.message_id);
             let rest = self.shared.rest()?;
-            let message = rest.request(Method::GET, path, None, Auth::Token).await?;
+            let message = rest.request("GET", path, None, Auth::Token).await?;
             let mut cache = self.shared.cache.borrow_mut();
             cache.put_message(&self.channel_id, &message);
             self.partial.set(false);
@@ -509,7 +501,7 @@ impl Guild for ReactedGuild {
             }
             let path = format!("guilds/{}/members/{user_id}", self.id);
             let rest = self.shared.rest()?;
-            let member = rest.request(Method::GET, path, None, Auth::Token).await?;
+            let member = rest.request("GET", path, None, Auth::Token).await?;
             let mut cache = self.shared.cache.borrow_mut();
             cache.put_member(&self.id, &member, None);
             Ok(cache.member_roles(&self.id, user_id).unwrap_or_default())

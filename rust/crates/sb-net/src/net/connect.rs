@@ -33,6 +33,8 @@ impl<T: AsyncRead + AsyncWrite + Unpin> IoStream for T {}
 pub(crate) struct Conn {
     pub io: Box<dyn IoStream>,
     pub buffer: Vec<u8>,
+    /// A reset of the connection counts as its end.
+    pub reset_ends: bool,
 }
 
 impl Conn {
@@ -40,6 +42,7 @@ impl Conn {
         Self {
             io: Box::new(io),
             buffer: Vec::new(),
+            reset_ends: false,
         }
     }
 
@@ -62,7 +65,10 @@ impl Conn {
     /// Reads more into the buffer; `false` at the end of the stream.
     pub(crate) async fn fill(&mut self) -> Result<bool, Thrown> {
         let mut chunk = vec![0; 64 * 1024];
-        let read = self.io.read(&mut chunk).await.map_err(socket_error)?;
+        let read = match self.io.read(&mut chunk).await {
+            Err(e) if self.reset_ends && e.kind() == io::ErrorKind::ConnectionReset => 0,
+            read => read.map_err(socket_error)?,
+        };
         self.buffer.extend(chunk.into_iter().take(read));
         Ok(read > 0)
     }

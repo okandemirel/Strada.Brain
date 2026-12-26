@@ -963,5 +963,1511 @@
    "ok"
   ],
   "atLeastMs": 1000
+ },
+ {
+  "name": "an answer",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "ok 1"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "json told as text",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "text/plain",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "ok undefined"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "json told as nothing",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "ok undefined"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "a page told as json",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "<html><body>no</body></html>"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err SyntaxError: Unexpected token '<', \"<html><bod\"... is not valid JSON"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "an empty answer told as json",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": ""
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err SyntaxError: Unexpected end of JSON input"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "json for 302",
+  "values": true,
+  "acts": [
+   {
+    "status": 302,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "location": "/elsewhere"
+    }
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "ok 1"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "an answer reset in its body",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\"",
+    "cut": "reset"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err ResponseContentLengthMismatchError: Response body length does not match content-length header"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "an answer closed in its body",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\"",
+    "cut": "close"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err ResponseContentLengthMismatchError: Response body length does not match content-length header"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "an answer without a length that ends in a reset",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "cut": "reset",
+    "open": true
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "ok 1"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "a kept answer reset in its body",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\"",
+    "cut": "reset",
+    "keep": true
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err Error: read ECONNRESET"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "a kept answer closed in its body",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\"",
+    "cut": "close",
+    "keep": true
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err SocketError: other side closed"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "an error reset in its body",
+  "values": true,
+  "acts": [
+   {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"id\"",
+    "cut": "reset"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err ResponseContentLengthMismatchError: Response body length does not match content-length header"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "a body that takes its time",
+  "values": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "late": 16000
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "ok 1"
+  ],
+  "atLeastMs": 16000
+ },
+ {
+  "name": "an edit asked again keeps its place",
+  "together": true,
+  "acts": [
+   {
+    "status": 500
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "an edit reset keeps its place",
+  "together": true,
+  "acts": [
+   "reset",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "typing beside a message",
+  "together": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/typing"
+   },
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "POST /api/v10/channels/100000000000000001/typing",
+   "POST /api/v10/channels/100000000000000001/messages",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "answered 2",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "an edit told to wait and another",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{\"message\":\"wait\",\"retry_after\":0.1,\"global\":false}",
+    "headers": {
+     "retry-after": "1",
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "4",
+     "x-ratelimit-reset-after": "0.2",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "together": true,
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 1000
+ },
+ {
+  "name": "an edit told to wait and two others",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{\"message\":\"wait\",\"retry_after\":0.1,\"global\":false}",
+    "headers": {
+     "retry-after": "1",
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "0.2",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000003",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "together": true,
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 3",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000003",
+   "answered 4"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 1000
+ },
+ {
+  "name": "two edits told to wait",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{\"message\":\"wait\",\"retry_after\":0.1,\"global\":false}",
+    "headers": {
+     "retry-after": "1",
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "4",
+     "x-ratelimit-reset-after": "0.2",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{\"message\":\"wait\",\"retry_after\":0.1,\"global\":false}",
+    "headers": {
+     "retry-after": "1",
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "4",
+     "x-ratelimit-reset-after": "0.2",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000003",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "together": true,
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 3",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 4",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000003",
+   "answered 5"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 3000
+ },
+ {
+  "name": "a bucket spent at the first answer",
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000003",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000003",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 1000
+ },
+ {
+  "name": "a bucket spent with edits waiting",
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000003",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "together": true,
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000003",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 3000
+ },
+ {
+  "name": "a bucket two routes share",
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "1",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "1",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "headers": {
+     "x-ratelimit-limit": "5",
+     "x-ratelimit-remaining": "0",
+     "x-ratelimit-reset-after": "1",
+     "x-ratelimit-bucket": "b",
+     "x-ratelimit-scope": "user"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000002",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 2",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000002",
+   "answered 3",
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 4"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 1000
+ },
+ {
+  "name": "a 429 for all routes",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{}",
+    "headers": {
+     "retry-after": "1",
+     "x-ratelimit-global": "true",
+     "x-ratelimit-scope": "global"
+    }
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/typing"
+   }
+  ],
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 2",
+   "POST /api/v10/channels/100000000000000001/typing",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 1000
+ },
+ {
+  "name": "a 429 that names no time",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "PATCH",
+    "path": "/channels/100000000000000001/messages/200000000000000001",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 1",
+   "PATCH /api/v10/channels/100000000000000001/messages/200000000000000001",
+   "answered 2"
+  ],
+  "results": [
+   "ok"
+  ],
+  "atLeastMs": 0
+ },
+ {
+  "name": "many messages of one second",
+  "acts": [],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 3",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 4",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 5",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 6",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 7",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 8",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 9",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 10",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 11",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 12",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 13",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 14",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 15",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 16",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 17",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 18",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 19",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 20",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 21",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 22",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 23",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 24",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 25",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 26",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 27",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 28",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 29",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 30",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 31",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 32",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 33",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 34",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 35",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 36",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 37",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 38",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 39",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 40",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 41",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 42",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 43",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 44",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 45",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 46",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 47",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 48",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 49",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 50",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 51",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 52"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "ok"
+  ],
+  "atLeastMs": 1000
+ },
+ {
+  "name": "errors in the body",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"code\":50035,\"message\":\"Invalid\",\"errors\":{\"a\":{\"0\":{\"b\":{\"_errors\":[{\"code\":\"X\",\"message\":\"no\"}]}}},\"_errors\":[{\"code\":\"Y\",\"message\":\"top\"}]}}"
+   },
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"invalid_x\",\"error_description\":\"why\"}"
+   },
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"code\":null}"
+   },
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"code\":0,\"message\":\"\",\"errors\":{\"a\":\"text\"}}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 3",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 4"
+  ],
+  "results": [
+   "err DiscordAPIError[50035]: Invalid\na[0].b[X]: no\n0[Y]: top (400)",
+   "err DiscordAPIError[invalid_x]: why (400)",
+   "err DiscordAPIError[null]: Unknown Error (400)",
+   "err DiscordAPIError[0]: text (400)"
+  ],
+  "atLeastMs": 0
  }
 ]

@@ -20,19 +20,42 @@ const { REST } = createRequire(require.resolve("discord.js"))("@discordjs/rest")
 
 /** What the server does with a request: an answer, or the end of the connection. */
 type Act =
-  | { status: number; type?: string; body?: string; headers?: Record<string, string>; keep?: boolean }
+  | {
+      status: number; type?: string; body?: string; headers?: Record<string, string>; keep?: boolean;
+      /** The body stays short of its length, and the connection ends so. */
+      cut?: "reset" | "close";
+      /** How long the body comes after the head, in milliseconds. */
+      late?: number;
+      /** No length is told: the body goes on to the end of the connection. */
+      open?: boolean;
+    }
   | "reset"
   | "close";
 /** A request the case makes. */
 type Ask = { method: string; path: string; open?: boolean; body?: unknown };
-type Case = { name: string; acts: Act[]; asks: Ask[]; together?: boolean };
+/** With `values`, what is told holds the `id` of the answer. */
+type Case = { name: string; acts: Act[]; asks: Ask[]; together?: boolean; values?: boolean };
 
 const ok: Act = { status: 200, type: "application/json", body: '{"id":"1"}' };
 const get: Ask = { method: "GET", path: "/channels/100000000000000001" };
 const post: Ask = { method: "POST", path: "/channels/100000000000000001/messages", body: { content: "a" } };
 const one = (name: string, ...acts: Act[]): Case => ({ name, acts, asks: [get] });
+const value = (name: string, ...acts: Act[]): Case => ({ name, values: true, acts, asks: [get] });
+const edit = (n: number): Ask => ({
+  method: "PATCH", path: `/channels/100000000000000001/messages/20000000000000000${n}`, body: { content: "a" },
+});
+const typing: Ask = { method: "POST", path: "/channels/100000000000000001/typing" };
 const html = "<html><body>no</body></html>";
 const json = "application/json";
+
+/** An answer that tells of its bucket, which is reset in a second. */
+function bucket(status: number, remaining: number, name = "b"): Act {
+  const headers = {
+    "x-ratelimit-limit": "5", "x-ratelimit-remaining": String(remaining), "x-ratelimit-reset-after": "1",
+    "x-ratelimit-bucket": name, "x-ratelimit-scope": "user",
+  };
+  return { status, type: "application/json", body: '{"id":"1"}', headers };
+}
 
 /** A 429 whose bucket is reset in 0.2 s. */
 function limit(retryAfter: number, remaining: number): Act {
@@ -99,6 +122,48 @@ const cases: Case[] = [
     ],
     asks: [{ method: "POST", path: "/interactions/300000000000000001/tok/callback", open: true, body: { type: 5 } }],
   },
+  value("an answer", ok),
+  value("json told as text", { status: 200, type: "text/plain", body: '{"id":"1"}' }),
+  value("json told as nothing", { status: 200, body: '{"id":"1"}' }),
+  value("a page told as json", { status: 200, type: json, body: html }),
+  value("an empty answer told as json", { status: 200, type: json, body: "" }),
+  value("json for 302", { status: 302, type: json, body: '{"id":"1"}', headers: { location: "/elsewhere" } }),
+  value("an answer reset in its body", { status: 200, type: json, body: '{"id"', cut: "reset" }, ok),
+  value("an answer closed in its body", { status: 200, type: json, body: '{"id"', cut: "close" }, ok),
+  value("an answer without a length that ends in a reset", { status: 200, type: json, body: '{"id":"1"}', cut: "reset", open: true }, ok),
+  value("a kept answer reset in its body", { status: 200, type: json, body: '{"id"', cut: "reset", keep: true }, ok),
+  value("a kept answer closed in its body", { status: 200, type: json, body: '{"id"', cut: "close", keep: true }, ok),
+  value("an error reset in its body", { status: 404, type: json, body: '{"id"', cut: "reset" }, ok),
+  value("a body that takes its time", { status: 200, type: json, body: '{"id":"1"}', late: 16_000 }, ok),
+  { name: "an edit asked again keeps its place", together: true, acts: [{ status: 500 }, ok, ok], asks: [edit(1), edit(2)] },
+  { name: "an edit reset keeps its place", together: true, acts: ["reset", ok, ok], asks: [edit(1), edit(2)] },
+  { name: "typing beside a message", together: true, acts: [ok, ok, ok], asks: [typing, post, get] },
+  { name: "an edit told to wait and another", acts: [limit(1, 4), ok, ok], asks: [edit(1), edit(2)], together: true },
+  { name: "an edit told to wait and two others", acts: [limit(1, 0), ok, ok, ok], asks: [edit(1), edit(2), edit(3)], together: true },
+  { name: "two edits told to wait", acts: [limit(1, 4), limit(1, 4), ok, ok, ok], asks: [edit(1), edit(2), edit(3)], together: true },
+  { name: "a bucket spent at the first answer", acts: [bucket(200, 0), bucket(200, 0), bucket(200, 0)], asks: [edit(1), edit(2), edit(3)] },
+  { name: "a bucket spent with edits waiting", acts: [bucket(200, 0), bucket(200, 0), bucket(200, 0)], asks: [edit(1), edit(2), edit(3)], together: true },
+  { name: "a bucket two routes share", acts: [bucket(200, 1), bucket(200, 1), bucket(200, 0), ok], asks: [edit(1), post, edit(2), post] },
+  {
+    name: "a 429 for all routes",
+    acts: [
+      { status: 429, type: json, body: "{}", headers: { "retry-after": "1", "x-ratelimit-global": "true", "x-ratelimit-scope": "global" } },
+      ok, ok,
+    ],
+    asks: [edit(1), typing],
+  },
+  { name: "a 429 that names no time", acts: [{ status: 429, type: json, body: "{}" }, ok], asks: [edit(1)] },
+  { name: "many messages of one second", acts: [], asks: Array.from({ length: 52 }, () => ({ ...get })) },
+  {
+    name: "errors in the body",
+    acts: [
+      { status: 400, type: json, body: '{"code":50035,"message":"Invalid","errors":{"a":{"0":{"b":{"_errors":[{"code":"X","message":"no"}]}}},"_errors":[{"code":"Y","message":"top"}]}}' },
+      { status: 400, type: json, body: '{"error":"invalid_x","error_description":"why"}' },
+      { status: 400, type: json, body: '{"code":null}' },
+      { status: 400, type: json, body: '{"code":0,"message":"","errors":{"a":"text"}}' },
+    ],
+    asks: [get, get, get, get],
+  },
 ];
 
 async function play(c: Case) {
@@ -134,12 +199,22 @@ async function play(c: Case) {
           const fields = [
             `HTTP/1.1 ${act.status} X`,
             ...(act.type ? [`content-type: ${act.type}`] : []),
-            ...(act.status === 204 ? [] : [`content-length: ${Buffer.byteLength(body)}`]),
+            ...(act.status === 204 || act.open ? [] : [`content-length: ${Buffer.byteLength(body) + (act.cut ? 9 : 0)}`]),
             ...Object.entries(act.headers ?? {}).map(([k, v]) => `${k}: ${v}`),
             ...(act.keep ? [] : ["connection: close"]),
           ];
           lines.push(`answered ${at + 1}`);
-          socket.write(`${fields.join("\r\n")}\r\n\r\n${body}`);
+          const head = `${fields.join("\r\n")}\r\n\r\n`;
+          if (act.cut) {
+            socket.write(head + body);
+            // The head is read before the end comes.
+            return void setTimeout(() => (act.cut === "reset" ? socket.resetAndDestroy() : socket.end()), 100);
+          }
+          if (act.late) {
+            socket.write(head);
+            return void setTimeout(() => socket.end(body), act.late);
+          }
+          socket.write(head + body);
           if (!act.keep) socket.end();
         };
         if (!c.together) return give();
@@ -154,7 +229,7 @@ async function play(c: Case) {
   const rest = new REST({ api: `http://127.0.0.1:${port}/api` }).setToken("tok");
   const ask = (a: Ask) =>
     rest[a.method.toLowerCase()](a.path, { body: a.body, auth: !a.open }).then(
-      () => "ok",
+      (v: any) => (c.values ? `ok ${v?.id}` : "ok"),
       (e: any) => `err ${e.name}: ${e.message}${e.status === undefined ? "" : ` (${e.status})`}`,
     );
   const results: string[] = [];
