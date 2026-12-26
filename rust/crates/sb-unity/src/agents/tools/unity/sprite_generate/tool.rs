@@ -1,5 +1,6 @@
 //! `unity_generate_sprite`: what it asks of its input, and which path draws.
 
+pub(crate) use sb_js::js_concat as joined;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -45,15 +46,6 @@ pub(crate) fn failed(content: impl Into<JsString>) -> ToolExecutionResult {
         is_error: Some(true),
         ..said(content)
     }
-}
-
-/// The strings one after another.
-pub(crate) fn joined(parts: &[&JsString]) -> JsString {
-    let mut out = JsString::new();
-    for part in parts {
-        out.push(part);
-    }
-    out
 }
 
 pub(crate) fn js(text: &str) -> JsString {

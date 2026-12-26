@@ -72,6 +72,29 @@ impl JsString {
     }
 }
 
+/// The parts one after another.
+#[must_use]
+pub fn js_concat(parts: &[&JsString]) -> JsString {
+    let mut out = JsString::new();
+    for part in parts {
+        out.push(part);
+    }
+    out
+}
+
+/// `parts.join(separator)`.
+#[must_use]
+pub fn js_join(parts: &[JsString], separator: &str) -> JsString {
+    let mut out = JsString::new();
+    for (at, part) in parts.iter().enumerate() {
+        if at > 0 {
+            out.push_str(separator);
+        }
+        out.push(part);
+    }
+    out
+}
+
 impl From<&str> for JsString {
     fn from(s: &str) -> Self {
         Self(s.encode_utf16().collect())

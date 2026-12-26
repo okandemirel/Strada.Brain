@@ -4,6 +4,7 @@
 //! The overlay is live. The original redefines the provider's `capabilities` property; here a
 //! provider keeps a [`CapabilityCell`] and answers `capabilities` from it.
 
+use sb_js::number::js_min as min;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -227,17 +228,6 @@ pub fn force_response_format(provider: &CapabilityCell) -> Result<(), AppError> 
     *provider.live.borrow_mut() = None;
     *provider.base.borrow_mut() = forced;
     Ok(())
-}
-
-/// `Math.min`, which keeps NaN and puts -0 under 0.
-fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if b < a || (b == a && b.is_sign_negative()) {
-        b
-    } else {
-        a
-    }
 }
 
 /// `efforts && !efforts.includes(effort)`: a list is searched, text is searched as text, and

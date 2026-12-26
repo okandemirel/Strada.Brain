@@ -1,6 +1,7 @@
 //! `vault/dev-knowledge-writer.ts`: the notes the living vault is given. The
 //! `DevKnowledgeNoteWriter` interface is in `sb-contracts`.
 
+use sb_js::js_concat as concat;
 use std::future::ready;
 use std::rc::Rc;
 
@@ -80,14 +81,6 @@ pub struct CompletionNoteInput {
 pub struct CompletionNote {
     pub rel_path: String,
     pub content: JsString,
-}
-
-fn concat(parts: &[&JsString]) -> JsString {
-    let mut out = JsString::new();
-    for part in parts {
-        out.push(part);
-    }
-    out
 }
 
 fn cap(text: &JsString, max: i64) -> JsString {

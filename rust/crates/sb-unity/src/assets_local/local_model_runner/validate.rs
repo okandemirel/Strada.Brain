@@ -2,25 +2,19 @@
 
 use std::sync::LazyLock;
 
-use sb_js::jsre::RegExp;
+use sb_js::jsre::{RegExp, fixed};
 
 const NUMBER: &str = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?";
 
-fn fixed(source: &str) -> RegExp {
-    match RegExp::from_str(source, "m") {
-        Ok(re) => re,
-        Err(e) => panic!(
-            "a fixed expression does not compile: {source}: {}",
-            e.message
-        ),
-    }
-}
-
 static VERTEX: LazyLock<RegExp> =
-    LazyLock::new(|| fixed(&format!(r"^v\s+{NUMBER}\s+{NUMBER}\s+{NUMBER}")));
+    LazyLock::new(|| fixed(&format!(r"^v\s+{NUMBER}\s+{NUMBER}\s+{NUMBER}"), "m"));
 /// A face names vertices: indices, optionally with texture and normal parts.
-static FACE: LazyLock<RegExp> =
-    LazyLock::new(|| fixed(r"^f\s+-?\d+(?:\/\d*(?:\/\d*)?)?(?:\s+-?\d+(?:\/\d*(?:\/\d*)?)?){2,}"));
+static FACE: LazyLock<RegExp> = LazyLock::new(|| {
+    fixed(
+        r"^f\s+-?\d+(?:\/\d*(?:\/\d*)?)?(?:\s+-?\d+(?:\/\d*(?:\/\d*)?)?){2,}",
+        "m",
+    )
+});
 
 /// `bytes.subarray(0, n).toString("ascii")`: the high bit of each byte is dropped.
 fn ascii(bytes: &[u8], n: usize) -> Vec<u8> {

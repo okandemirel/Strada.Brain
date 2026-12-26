@@ -1,5 +1,6 @@
 //! `channels/discord/rate-limiter.ts`: a token bucket for the global limit of the Discord API.
 
+use sb_js::number::{js_max as max, js_min as min};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::future::Future;
@@ -26,23 +27,6 @@ impl Default for RateLimitConfig {
             burst_size: 5.0,
             cooldown_ms: 1000.0,
         }
-    }
-}
-
-/// `Math.min` and `Math.max`, which keep a NaN.
-fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
-}
-
-fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
     }
 }
 

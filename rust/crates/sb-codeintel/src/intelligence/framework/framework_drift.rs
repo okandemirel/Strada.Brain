@@ -1,6 +1,7 @@
 //! `intelligence/framework/framework-drift.ts`, and the legacy Core report shape
 //! (`coreSnapshotToFramework` of `strada-drift-validator.ts`).
 
+pub(crate) use sb_js::{js_concat as concat, js_join as join};
 use std::collections::HashSet;
 
 use sb_js::json::{Object, Value};
@@ -81,26 +82,6 @@ pub(crate) fn or_text(value: &Value, fallback: &str) -> Result<JsString, JsError
             .as_str()
             .into(),
     })
-}
-
-pub(crate) fn join(parts: &[JsString], separator: &str) -> JsString {
-    let mut out = JsString::new();
-    for (i, part) in parts.iter().enumerate() {
-        if i > 0 {
-            out.push_str(separator);
-        }
-        out.push(part);
-    }
-    out
-}
-
-/// The text of the parts one after another.
-pub(crate) fn concat(parts: &[&JsString]) -> JsString {
-    let mut out = JsString::new();
-    for part in parts {
-        out.push(part);
-    }
-    out
 }
 
 fn text(s: &str) -> JsString {

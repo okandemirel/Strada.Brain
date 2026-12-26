@@ -4,6 +4,7 @@
 //! made at that moment.
 
 use super::memory_store::js_thrown;
+pub(super) use sb_js::number::{js_max, js_min};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -97,24 +98,6 @@ pub(crate) fn slice_to<T>(mut list: Vec<T>, end: Option<f64>) -> Vec<T> {
     };
     list.truncate(end as usize);
     list
-}
-
-/// `Math.max`, which keeps a NaN.
-pub(super) fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
-}
-
-/// `Math.min`, which keeps a NaN.
-pub(super) fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
 }
 
 /// Every hit is sanitized whatever its length; an entry that needs no change stays the live one.

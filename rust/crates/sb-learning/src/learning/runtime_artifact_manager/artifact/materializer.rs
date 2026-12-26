@@ -1,5 +1,6 @@
 //! An instinct made into a shadow artifact, or the live one brought up to date.
 
+use sb_js::js_concat as text;
 use std::cell::RefCell;
 
 use sb_contracts::agent_core::routing::routing_types::TaskType;
@@ -285,14 +286,6 @@ fn required_capabilities(kind: &RuntimeArtifactKind) -> Vec<String> {
         _ => &["reasoning"],
     };
     names.iter().map(|n| (*n).to_owned()).collect()
-}
-
-fn text(parts: &[&JsString]) -> JsString {
-    let mut out = JsString::new();
-    for part in parts {
-        out.push(part);
-    }
-    out
 }
 
 fn build_description(instinct: &Instinct, kind: &RuntimeArtifactKind) -> JsString {

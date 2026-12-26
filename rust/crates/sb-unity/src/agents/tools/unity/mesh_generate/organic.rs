@@ -1,5 +1,7 @@
 //! Metaball fields and marching tetrahedra: blended blobs.
 
+use sb_js::number::js_max as math_max;
+pub(super) use sb_js::number::js_min as math_min;
 use std::collections::HashMap;
 
 use sb_js::number::to_fixed;
@@ -11,24 +13,6 @@ use super::geometry::{Mesh, Vec3, field_normal, make_field, vec3};
 pub struct OrganicField {
     pub pos: [f64; 3],
     pub radii: [f64; 3],
-}
-
-/// `Math.min`, which a `NaN` wins.
-pub(super) fn math_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
-}
-
-/// `Math.max`, which a `NaN` wins.
-fn math_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
 }
 
 fn fixed(value: f64) -> String {

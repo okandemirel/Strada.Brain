@@ -3,6 +3,7 @@
 //! Catalog search needs no sign-in. Purchases and download information need the refresh
 //! token that the one-time Unity Link step wrote (see [`super::unity_link_runner`]).
 
+use sb_js::number::{js_max as max, js_min as min};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -261,23 +262,6 @@ fn component(value: &JsString) -> Result<String, AppError> {
         name: "URIError".to_owned(),
         ..AppError::new(error.to_string())
     })
-}
-
-/// `Math.max(a, b)`: `NaN` when either is.
-fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
-}
-
-fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
 }
 
 fn timeout(ms: f64) -> Result<Option<AbortSignal>, AppError> {

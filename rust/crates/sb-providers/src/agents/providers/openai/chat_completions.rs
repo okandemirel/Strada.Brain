@@ -1,5 +1,6 @@
 //! `POST /chat/completions`: the request, the endpoint's corrections, and the base stream.
 
+use sb_js::number::js_min as min;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -553,15 +554,6 @@ fn recover_effort(message: &str, rejected: &str) -> Result<Option<ReasoningEffor
     match ReasoningEffort::parse(rejected) {
         Some(effort) => recover(effort),
         None => Ok(recover(ReasoningEffort::High)?.or(recover(ReasoningEffort::Minimal)?)),
-    }
-}
-
-/// `Math.min`.
-fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
     }
 }
 

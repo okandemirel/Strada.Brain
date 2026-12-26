@@ -5,6 +5,7 @@ use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::ToolExecutionResult;
 use sb_js::json::{Object, Value, parse};
 use sb_js::{DepthGuard, ErrorKind, JsError, JsString};
+pub use sb_js::{js_concat as join, js_join as join_with};
 use sb_rt::start;
 use sb_security::security::path_guard::{PathValidationResult, ValidatePathOptions, validate_path};
 
@@ -96,27 +97,6 @@ pub fn fail(content: impl Into<JsString>) -> ToolExecutionResult {
         is_error: Some(true),
         metadata: None,
     }
-}
-
-/// Text made of pieces, some of which hold lone surrogates.
-pub fn join(parts: &[&JsString]) -> JsString {
-    let mut out = JsString::from("");
-    for part in parts {
-        out.push(part);
-    }
-    out
-}
-
-/// `list.join(separator)`.
-pub fn join_with(list: &[JsString], separator: &str) -> JsString {
-    let mut out = JsString::from("");
-    for (i, item) in list.iter().enumerate() {
-        if i > 0 {
-            out.push_str(separator);
-        }
-        out.push(item);
-    }
-    out
 }
 
 /// A schema literal of the original, as its JSON text.

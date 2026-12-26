@@ -51,18 +51,7 @@ pub struct AgentBudgetEvent {
 pub fn create_agent_id() -> Result<AgentId, getrandom::Error> {
     let mut b = [0_u8; 16];
     getrandom::fill(&mut b)?;
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
-    let part = |from: usize, to: usize| hex.get(from..to).unwrap_or_default();
-    Ok(format!(
-        "{}-{}-{}-{}-{}",
-        part(0, 8),
-        part(8, 12),
-        part(12, 16),
-        part(16, 20),
-        part(20, 32)
-    ))
+    Ok(sb_js::uuid_v4(b))
 }
 
 /// The composite key for a channel and a stable conversation identity.
