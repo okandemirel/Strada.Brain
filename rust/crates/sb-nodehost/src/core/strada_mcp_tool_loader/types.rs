@@ -1,5 +1,6 @@
 //! The shapes of Strada.MCP's objects, as this program reads them.
 
+use sb_contracts::agents::tools::tool_interface::ITool;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
@@ -91,6 +92,17 @@ pub trait McpRawTool {
         input: Object,
         context: McpCallContext,
     ) -> Task<Result<McpToolResult, McpThrown>>;
+    /// `setToolResolver(resolver)`; `Ok(false)` where the tool has no such method. A tool that
+    /// runs in the Node helper has none here: the helper cannot call back.
+    fn set_tool_resolver(&self, resolver: Rc<dyn ToolResolver>) -> Result<bool, McpThrown> {
+        let _ = resolver;
+        Ok(false)
+    }
+}
+
+/// `{ get(name) }`, as `batch_execute` is handed it to look its operations up.
+pub trait ToolResolver {
+    fn get(&self, name: &str) -> Option<Rc<dyn ITool>>;
 }
 
 /// The answer of `bridge.getCapabilities`.

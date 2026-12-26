@@ -32,6 +32,9 @@ sb-values.workspace = true
 sb-verify = { path = "../sb-verify" }
 thiserror.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
 [dev-dependencies]
 sb-toolset = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true

@@ -2524,6 +2524,7 @@ name = "sb-toolset"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "libc",
  "sb-browser",
  "sb-config",
  "sb-contracts",
