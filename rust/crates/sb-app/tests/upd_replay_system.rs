@@ -301,3 +301,15 @@ fn the_recorded_system_cases_replay_equal() {
     let report = assert_replay(&fixture, |case: &Case| Outcome::ok(answer(case)));
     assert!(report.total >= 150, "{report}");
 }
+
+/// Which signals there are is the system's own.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_recorded_signals_of_linux_replay_equal() {
+    let logs = TempDir::new().unwrap();
+    create_logger("error", &format!("{}/log.txt", logs.path())).unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-app/W10-UPD1/signals-linux.json");
+    let report = assert_replay(&fixture, |case: &Case| Outcome::ok(answer(case)));
+    assert!(report.total >= 19, "{report}");
+}

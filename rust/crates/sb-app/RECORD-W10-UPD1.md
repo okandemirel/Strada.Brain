@@ -6,12 +6,12 @@
 
 | Original | Port (`rust/crates/sb-app/src`) |
 | --- | --- |
-| `core/auto-updater.ts` (2126) | `core/auto_updater/{mod,process,runtime_inspect,lock,records,scheduler,error,js,hooks}.rs`, `source/{git,npm_global,npm_local}.rs` (about 3540) |
+| `core/auto-updater.ts` (2126) | `core/auto_updater/{mod,process,runtime_inspect,lock,records,scheduler,error,js,hooks}.rs`, `source/{git,npm_global,npm_local}.rs` (about 3560) |
 | `core/update-history.ts` | `core/update_history.rs` (281) |
 | `core/channel-activity-registry.ts` | `core/channel_activity_registry.rs` (113) |
 | `core/launcher.ts` | `core/launcher.rs` (220) |
-| `core/boot-report.ts` | `core/boot_report.rs` (1190) |
-| `gateway/daemon.ts` | `gateway/daemon.rs` (414), `gateway/daemon/system.rs` (242) |
+| `core/boot-report.ts` | `core/boot_report.rs` (1194) |
+| `gateway/daemon.ts` | `gateway/daemon.rs` (419), `gateway/daemon/system.rs` (251) |
 | `gateway/supervisor-death.ts` | `gateway/supervisor_death.rs` (178) |
 
 `core/crash.rs` holds the named points of the crash proof; without the `test-hooks` feature they are empty.
@@ -31,7 +31,6 @@
 
 - `UpdateCheckResult` (`sb-contracts`) holds text: a `version` in the remote `package.json` that is not a string is
   handed out as its text, where the original hands out the value.
-- `npm root -g` on Windows answers "none": Node refuses to run `npm.cmd` without a shell, so the original gets an error there.
 - `ChannelActivityRegistry`'s `maxEntries` is an integer.
 
 ## Not done
@@ -58,8 +57,11 @@ performGitUpdate 28, performNpmUpdate 11, init 0, requestImmediateCheck 1, runUp
 
 - `rust/fixtures/sb-app/W10-UPD1/updater.json` (`record-updater.ts`, `drive.ts`): 290 scripted runs on git, npm-global and
   npm-local installs; replayed by `tests/upd_replay.rs`.
-- `system.json` (`record-system.ts`): 193 cases of process listings, the death marker and Telegram notice, a real crash
-  loop under the supervisor, a child ended by each signal, boot reports; replayed by `tests/upd_replay_system.rs`.
+- `system.json` (`record-system.ts`): 174 cases of process listings, the death marker and Telegram notice, a real crash
+  loop under the supervisor, boot reports; replayed by `tests/upd_replay_system.rs`.
+- `signals-linux.json`: a real child ended by each signal (19 cases). The signals and their names are the system's own,
+  so it is replayed on Linux only. `tests/upd_edges.rs` is Linux only too: file modes, links and process identity.
+- One ported lock case (wall clock stepped) reads `/proc` and is Linux only.
 - `edges.json` (`record-edges.ts`): 453 cases of locks of every shape, copied packages with links and modes, odd git output,
   delayed commands under a fake clock, and really spawned commands with deadlines; replayed by `tests/upd_edges.rs`.
 - `around.json` (`record-around.ts`): 698 cases of the daemon over a scripted `fork`, the launcher's choices, menu and

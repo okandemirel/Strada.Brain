@@ -16,6 +16,8 @@ import { createLogger } from "../../../../src/utils/logger.js";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const record = recorder("sb-app/system");
+// Which signals there are, and their names, are the system's own: those cases are Linux's.
+const signals = recorder("sb-app/signals");
 const rand = random(Number(process.env.SB_SEED ?? 20261227));
 const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]!;
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "sys-")));
@@ -117,7 +119,8 @@ for (const signal of ["SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGAB
 }
 for (const [kind, script] of Object.entries(crashers)) {
   for (const maxRestarts of kind.startsWith("signal") ? [0] : [0, 2]) {
-    await record.caseAsync(`daemon ${kind} ${maxRestarts}`, "daemon", { script, maxRestarts }, async () => {
+    const into = kind.startsWith("signal") ? signals : record;
+    await into.caseAsync(`daemon ${kind} ${maxRestarts}`, "daemon", { script, maxRestarts }, async () => {
       const root = tmp();
       process.env["STRADA_HOME"] = path.join(root, "home");
       process.env["LOG_FILE"] = "the-log";
@@ -222,4 +225,5 @@ for (let i = 0; i < 90; i += 1) {
   });
 }
 record.write();
+signals.write(path.join(path.dirname(process.env.SB_REPLAY_OUT!), "signals-linux.json"));
 process.exit(0);
