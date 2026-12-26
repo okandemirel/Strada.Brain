@@ -39,6 +39,11 @@ Nothing.
 
 - Objects the original hands out live (`User`, `Session`, permission arrays, the role matrix) are
   `Rc<RefCell<..>>`, so writing on one changes what the manager holds, as in the original.
+- So are the objects a caller hands in and may write on later: a pin, `allowedOrigins`,
+  `cipherSuites`. A caller lets go of its borrow of a `User` or `Session` before it calls the
+  manager (`let id = s.borrow().id.clone();` on a line of its own): the manager writes on it.
+- `SecureWebSocketManager` takes `&self`, so a validator can call the manager that asks it, as in
+  the original. The validator only reads the request.
 - `AuthResult.user` is an enum: the whole user, or the four fields of an MFA-pending answer.
 - `authManager`, the deprecated proxy, is `get_auth_manager()`. `tlsSecurity` and `wsSecurity`
   are `tls_security()` and `ws_security()`, made at the first use (the original makes them at
@@ -75,6 +80,8 @@ Nothing.
 
 ## Proof
 
+- `tests/w2_sec3_shared_test.rs`: later changes of what a caller handed in, a validator that calls
+  its manager, and a path with a NUL.
 - `rust/fixtures/sb-security/W2-SEC3/record.ts` records `cases.json` (727 cases) and, with
   `SB_SEED=887766` after the port was written, `heldout.json` (727). Both replay equal
   (`tests/w2_sec3_replay.rs`). Each step keeps its result or error and the log lines and random

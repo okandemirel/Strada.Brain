@@ -31,7 +31,7 @@ use crate::Error;
 
 thread_local! {
     static TLS_SECURITY: OnceCell<Rc<RefCell<TlsSecurityManager>>> = const { OnceCell::new() };
-    static WS_SECURITY: OnceCell<Rc<RefCell<SecureWebSocketManager>>> = const { OnceCell::new() };
+    static WS_SECURITY: OnceCell<Rc<SecureWebSocketManager>> = const { OnceCell::new() };
 }
 
 /// `tlsSecurity`, the module's own manager, made at the first use.
@@ -48,14 +48,12 @@ pub fn tls_security() -> Result<Rc<RefCell<TlsSecurityManager>>, Error> {
 }
 
 /// `wsSecurity`, the module's own manager, made at the first use.
-pub fn ws_security() -> Result<Rc<RefCell<SecureWebSocketManager>>, Error> {
+pub fn ws_security() -> Result<Rc<SecureWebSocketManager>, Error> {
     WS_SECURITY.with(|cell| {
         if let Some(manager) = cell.get() {
             return Ok(Rc::clone(manager));
         }
         let manager = SecureWebSocketManager::new(WebSocketSecurityConfig::default())?;
-        Ok(Rc::clone(
-            cell.get_or_init(|| Rc::new(RefCell::new(manager))),
-        ))
+        Ok(Rc::clone(cell.get_or_init(|| Rc::new(manager))))
     })
 }

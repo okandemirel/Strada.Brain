@@ -98,10 +98,7 @@ pub(super) fn to_number(value: Option<&Value>) -> Result<f64, ()> {
             sb_js::number::to_number(&joined(array, &mut sb_js::DepthGuard::new(2000))?)
         }
         Some(Value::Object(object)) => {
-            // Own `toString` and `valueOf` from JSON are not functions; with both there is none.
-            if object.get("toString").is_some() && object.get("valueOf").is_some() {
-                return Err(());
-            }
+            // An own `toString` from JSON is not a function, and `valueOf` gives no primitive.
             if object.get("toString").is_some() {
                 return Err(());
             }

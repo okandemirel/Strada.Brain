@@ -1,5 +1,8 @@
 //! Certificate pins: of one certificate, and of the hosts a `TlsSecurityManager` knows.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use openssl::sha::sha256;
 use sb_js::json::Value;
 use sb_log::{Meta, MetaValue, logger::date_value};
@@ -64,8 +67,9 @@ fn parse_certificate(cert: &[u8]) -> CertificateInfo {
 }
 
 impl TlsSecurityManager {
-    /// Pin a certificate for a hostname.
-    pub fn pin_certificate(&mut self, cert: PinnedCertificate) {
+    /// Pin a certificate for a hostname. The pin stays the caller's: a later change of it counts.
+    pub fn pin_certificate(&mut self, pin: Rc<RefCell<PinnedCertificate>>) {
+        let cert = pin.borrow();
         let meta: Meta = [
             ("hostname", cert.hostname.as_str()),
             ("fingerprint", cert.fingerprint.as_str()),
@@ -74,7 +78,7 @@ impl TlsSecurityManager {
         .map(|(k, v)| (k, MetaValue::from(v)))
         .collect();
         self.pinned_certificates
-            .replace(cert.hostname.clone(), cert);
+            .replace(cert.hostname.clone(), Rc::clone(&pin));
         self.info("Certificate pinned", Some(meta));
     }
 
@@ -104,6 +108,7 @@ impl TlsSecurityManager {
             };
         };
 
+        let pinned = pinned.borrow();
         if pinned.fingerprint != fingerprint {
             let meta: Meta = [
                 ("hostname", hostname),

@@ -1,5 +1,6 @@
 //! `SecureWebSocketManager`: who may connect, how much may be sent and when a connection dies.
 
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -27,7 +28,7 @@ pub struct WebSocketConnectionRequest {
     pub headers: Vec<(String, HeaderValue)>,
 }
 
-/// `authTokenValidator`; an `Err` is what it throws.
+/// `authTokenValidator`; an `Err` is what it throws. It may call the manager that asks it.
 pub type AuthTokenValidator = Rc<dyn Fn(&str, &WebSocketConnectionRequest) -> Result<bool, Error>>;
 
 /// `Partial<WebSocketSecurityConfig>`: a field that is `None` takes the default.
@@ -35,7 +36,8 @@ pub type AuthTokenValidator = Rc<dyn Fn(&str, &WebSocketConnectionRequest) -> Re
 pub struct WebSocketSecurityConfig {
     /// Require wss://.
     pub require_secure: Option<bool>,
-    pub allowed_origins: Option<Vec<String>>,
+    /// The caller's own list: what it adds later counts.
+    pub allowed_origins: Option<Rc<RefCell<Vec<String>>>>,
     /// Bytes.
     pub max_message_size: Option<f64>,
     /// Messages per minute and connection.
@@ -95,7 +97,7 @@ pub enum Message<'a> {
 
 pub struct SecureWebSocketManager {
     config: WebSocketSecurityConfig,
-    connections: LinkedHashMap<String, Connection>,
+    connections: RefCell<LinkedHashMap<String, Connection>>,
     logger: &'static Logger,
 }
 
@@ -118,7 +120,7 @@ impl SecureWebSocketManager {
         let logger = get_logger()?;
         Ok(Self {
             config,
-            connections: LinkedHashMap::new(),
+            connections: RefCell::new(LinkedHashMap::new()),
             logger,
         })
     }
@@ -138,7 +140,7 @@ impl SecureWebSocketManager {
 
     /// Validate a connection request.
     pub fn validate_connection(
-        &mut self,
+        &self,
         request: &WebSocketConnectionRequest,
         auth_token: Option<&str>,
     ) -> Result<ConnectionDecision, Error> {
@@ -148,10 +150,10 @@ impl SecureWebSocketManager {
         }
 
         // Validate origin.
-        let allowed_origins = self.config.allowed_origins.as_deref().unwrap_or_default();
-        if !allowed_origins.is_empty() {
+        if let Some(allowed_origins) = &self.config.allowed_origins {
+            let allowed_origins = allowed_origins.borrow();
             let origin = request.origin.as_deref().unwrap_or_default();
-            if !allowed_origins.iter().any(|allowed| allowed == origin) {
+            if !allowed_origins.is_empty() && !allowed_origins.iter().any(|a| a == origin) {
                 let mut meta = Meta::new();
                 meta.insert("origin", MetaValue::from(origin));
                 self.warn("WebSocket connection from unauthorized origin", meta);
@@ -182,7 +184,7 @@ impl SecureWebSocketManager {
         now();
         let last_activity = now();
         let rate_limit_window = now();
-        self.connections.replace(
+        self.connections.borrow_mut().replace(
             connection_id.clone(),
             Connection {
                 last_activity,
@@ -205,11 +207,7 @@ impl SecureWebSocketManager {
     }
 
     /// Validate an incoming message.
-    pub fn validate_message(
-        &mut self,
-        connection_id: &str,
-        message: Message<'_>,
-    ) -> MessageDecision {
+    pub fn validate_message(&self, connection_id: &str, message: Message<'_>) -> MessageDecision {
         let refuse = |error| MessageDecision {
             allowed: false,
             error: Some(error),
@@ -218,7 +216,7 @@ impl SecureWebSocketManager {
             .config
             .max_message_size
             .unwrap_or(10.0 * 1024.0 * 1024.0);
-        if !self.connections.contains_key(connection_id) {
+        if !self.connections.borrow().contains_key(connection_id) {
             return refuse("Connection not found");
         }
 
@@ -241,7 +239,8 @@ impl SecureWebSocketManager {
         let now = now();
         let window_start = (now / 60000.0).floor() * 60000.0; // The current minute.
         let limit = self.config.rate_limit_per_minute.unwrap_or(60.0);
-        let Some(connection) = self.connections.get_mut(connection_id) else {
+        let mut connections = self.connections.borrow_mut();
+        let Some(connection) = connections.get_mut(connection_id) else {
             return refuse("Connection not found");
         };
 
@@ -270,12 +269,12 @@ impl SecureWebSocketManager {
     }
 
     /// Check if a connection is still valid (timeout check).
-    pub fn check_connection_health(&mut self, connection_id: &str) -> Health {
+    pub fn check_connection_health(&self, connection_id: &str) -> Health {
         let gone = Health {
             valid: false,
             should_ping: None,
         };
-        let Some(connection) = self.connections.get(connection_id).copied() else {
+        let Some(connection) = self.connections.borrow().get(connection_id).copied() else {
             return gone;
         };
 
@@ -287,7 +286,7 @@ impl SecureWebSocketManager {
                 "WebSocket connection timed out",
                 connection_meta(connection_id),
             );
-            self.connections.remove(connection_id);
+            self.connections.borrow_mut().remove(connection_id);
             return gone;
         }
 
@@ -299,8 +298,8 @@ impl SecureWebSocketManager {
     }
 
     /// Close a connection.
-    pub fn close_connection(&mut self, connection_id: &str) {
-        self.connections.remove(connection_id);
+    pub fn close_connection(&self, connection_id: &str) {
+        self.connections.borrow_mut().remove(connection_id);
         self.info(
             "WebSocket connection closed",
             connection_meta(connection_id),
@@ -309,18 +308,14 @@ impl SecureWebSocketManager {
 
     /// Connection statistics.
     pub fn get_stats(&self) -> Stats {
-        let total = self.connections.len();
-        let messages: f64 = self
-            .connections
+        let connections = self.connections.borrow();
+        let total = connections.len();
+        let messages: f64 = connections
             .values()
             .fold(0.0, |sum, c| sum + c.message_count);
         Stats {
             total_connections: total,
-            authenticated_connections: self
-                .connections
-                .values()
-                .filter(|c| c.is_authenticated)
-                .count(),
+            authenticated_connections: connections.values().filter(|c| c.is_authenticated).count(),
             average_message_rate: if total > 0 {
                 messages / total as f64
             } else {
@@ -330,15 +325,16 @@ impl SecureWebSocketManager {
     }
 
     /// Remove stale connections; how many.
-    pub fn cleanup(&mut self) -> usize {
+    pub fn cleanup(&self) -> usize {
         let now = now();
         let stale_after = self.connection_timeout() * 2.0;
-        let before = self.connections.len();
+        let mut connections = self.connections.borrow_mut();
+        let before = connections.len();
 
-        self.connections.retain(|_, c| {
+        connections.retain(|_, c| {
             (now - c.last_activity).partial_cmp(&stale_after) != Some(Ordering::Greater)
         });
-        let removed = before - self.connections.len();
+        let removed = before - connections.len();
 
         if removed > 0 {
             let mut meta = Meta::new();

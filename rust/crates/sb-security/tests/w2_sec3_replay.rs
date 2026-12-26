@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
@@ -355,6 +356,10 @@ fn purpose(value: &Value) -> JwtPurpose {
     } else {
         JwtPurpose::Access
     }
+}
+
+fn shared<T>(value: T) -> Rc<RefCell<T>> {
+    Rc::new(RefCell::new(value))
 }
 
 fn unit(result: ()) -> Result<Value, Error> {
@@ -788,7 +793,8 @@ fn tls(case: &Case) -> Value {
         min_version: version("minVersion"),
         max_version: version("maxVersion"),
         cipher_suites: field(config, "cipherSuites")
-            .map(|v| v.as_array().unwrap_or_default().iter().map(text).collect()),
+            .map(|v| v.as_array().unwrap_or_default().iter().map(text).collect())
+            .map(shared),
         request_cert: opt_bool(config, "requestCert"),
         reject_unauthorized: opt_bool(config, "rejectUnauthorized"),
         hsts_enabled: opt_bool(config, "hstsEnabled"),
@@ -823,13 +829,13 @@ fn tls(case: &Case) -> Value {
             "cipher" => Value::Bool(manager.is_cipher_secure(&a)),
             "pin" => {
                 let cert = at(step, 1);
-                return unit(manager.pin_certificate(PinnedCertificate {
+                return unit(manager.pin_certificate(shared(PinnedCertificate {
                     fingerprint: cert.get("fingerprint").map(text).unwrap_or_default(),
                     hostname: cert.get("hostname").map(text).unwrap_or_default(),
                     expires_at: cert.get("expiresAt").map_or(f64::NAN, num),
                     issuer: None,
                     subject: None,
-                }));
+                })));
             }
             "unpin" => Value::Bool(manager.unpin_certificate(&a)),
             _ => {
@@ -897,10 +903,11 @@ fn ws(case: &Case) -> Value {
         });
         check
     });
-    let mut manager = SecureWebSocketManager::new(WebSocketSecurityConfig {
+    let manager = SecureWebSocketManager::new(WebSocketSecurityConfig {
         require_secure: opt_bool(config, "requireSecure"),
         allowed_origins: field(config, "allowedOrigins")
-            .map(|v| v.as_array().unwrap_or_default().iter().map(text).collect()),
+            .map(|v| v.as_array().unwrap_or_default().iter().map(text).collect())
+            .map(shared),
         max_message_size: opt_num(config, "maxMessageSize"),
         rate_limit_per_minute: opt_num(config, "rateLimitPerMinute"),
         connection_timeout: opt_num(config, "connectionTimeout"),
@@ -981,7 +988,7 @@ fn exports(case: &Case) -> Value {
             }
             _ => {
                 let ws = comm::ws_security()?;
-                let r = ws.borrow_mut().validate_connection(
+                let r = ws.validate_connection(
                     &WebSocketConnectionRequest {
                         secure: true,
                         ..WebSocketConnectionRequest::default()
@@ -1040,7 +1047,11 @@ fn run(case: &Case) -> Outcome {
     Outcome::Ok(value)
 }
 
+/// One file at a time: the process has one logger, and `since` reads its ring.
+static ONE_FILE: Mutex<()> = Mutex::new(());
+
 fn replay_file(path: PathBuf) {
+    let _turn = ONE_FILE.lock().unwrap_or_else(PoisonError::into_inner);
     pin_world();
     assert_replay(&path, run);
 }

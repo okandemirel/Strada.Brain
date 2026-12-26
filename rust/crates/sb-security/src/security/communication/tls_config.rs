@@ -1,10 +1,12 @@
 //! `TlsSecurityManager`: server options, response headers and what counts as secure.
 
+use std::cell::RefCell;
 use std::fs;
+use std::rc::Rc;
 
 use hashlink::LinkedHashMap;
 use sb_js::number::number_to_string;
-use sb_log::{Logger, Meta, get_logger, logger::error_value};
+use sb_log::{Logger, Meta, get_logger, logger::error_value, node_fs};
 use sb_rt::common::rename::FsError;
 
 use super::cert_pinning::PinnedCertificate;
@@ -59,8 +61,8 @@ pub struct TlsConfig {
     pub cert_chain_path: Option<String>,
     pub min_version: Option<TlsVersion>,
     pub max_version: Option<TlsVersion>,
-    /// OpenSSL format.
-    pub cipher_suites: Option<Vec<String>>,
+    /// OpenSSL format. The caller's own list: what it adds later counts.
+    pub cipher_suites: Option<Rc<RefCell<Vec<String>>>>,
     pub request_cert: Option<bool>,
     pub reject_unauthorized: Option<bool>,
     pub hsts_enabled: Option<bool>,
@@ -85,7 +87,7 @@ pub struct HttpsOptions {
 
 pub struct TlsSecurityManager {
     config: TlsConfig,
-    pub(super) pinned_certificates: LinkedHashMap<String, PinnedCertificate>,
+    pub(super) pinned_certificates: LinkedHashMap<String, Rc<RefCell<PinnedCertificate>>>,
     logger: &'static Logger,
 }
 
@@ -98,8 +100,17 @@ fn path(option: &Option<String>) -> Option<&str> {
     option.as_deref().filter(|p| !p.is_empty())
 }
 
+/// The code of the `TypeError` for a path with a NUL in it.
+const NULL_BYTE: &str = "ERR_INVALID_ARG_VALUE";
+
 /// `readFileSync(path)`, with what Node's error says.
 fn read_file(path: &str) -> Result<Vec<u8>, FsError> {
+    if path.contains('\0') {
+        return Err(FsError {
+            code: NULL_BYTE.to_owned(),
+            message: node_fs::null_byte_path("path", path),
+        });
+    }
     fs::read(path).map_err(|error| {
         // A directory opens; it is the read that fails, and Node names no path then.
         if error.kind() == std::io::ErrorKind::IsADirectory {
@@ -111,11 +122,16 @@ fn read_file(path: &str) -> Result<Vec<u8>, FsError> {
 }
 
 fn failure(error: &FsError) -> Meta {
+    let name = if error.code == NULL_BYTE {
+        "TypeError"
+    } else {
+        "Error"
+    };
     let mut meta = Meta::new();
     meta.insert(
         "error",
         error_value(
-            "Error",
+            name,
             error.message.as_str(),
             None,
             Some(error.code.as_str().into()),
@@ -186,7 +202,7 @@ impl TlsSecurityManager {
 
         // Set secure cipher suites.
         options.ciphers = match &self.config.cipher_suites {
-            Some(suites) => suites.join(":"),
+            Some(suites) => suites.borrow().join(":"),
             None => default_ciphers().collect::<Vec<_>>().join(":"),
         };
 
@@ -263,7 +279,7 @@ impl TlsSecurityManager {
 
         // Check against the allowed list if specified.
         if let Some(suites) = &self.config.cipher_suites {
-            return suites.iter().any(|s| s == cipher);
+            return suites.borrow().iter().any(|s| s == cipher);
         }
 
         // Check against secure defaults.
