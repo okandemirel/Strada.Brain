@@ -9,7 +9,7 @@ use std::rc::Rc;
 use sb_channels::channels::discord::twilight::RestUnderTest;
 use sb_contracts::{AppError, ErrorClass};
 use sb_js::json;
-use sb_rt::{Task, TimerHandle, detach, set_timeout, start};
+use sb_rt::{Task, TimerHandle, date_now, detach, set_timeout, start};
 use serde_json::Value;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
@@ -95,7 +95,10 @@ async fn serve(mut stream: TcpStream, fake: Rc<Fake>) {
             answer += &format!("content-type: {kind}\r\n");
         }
         if status != 204 {
-            answer += &format!("content-length: {}\r\n", body.as_bytes().len());
+            // HTTP counts bytes.
+            #[allow(clippy::disallowed_methods)]
+            let bytes = body.len();
+            answer += &format!("content-length: {bytes}\r\n");
         }
         for (name, value) in act["headers"].as_object().into_iter().flatten() {
             answer += &format!("{name}: {}\r\n", value.as_str().unwrap());
@@ -160,7 +163,8 @@ async fn play(case: Value) {
             });
         }
     });
-    let rest = Rc::new(RestUnderTest::new("tok", &host));
+    let rest = Rc::new(RestUnderTest::new("tok", &host).unwrap());
+    let began = date_now();
     let mut results = Vec::new();
     let asks = case["asks"].as_array().unwrap().clone();
     if case["together"] == true {
@@ -178,6 +182,9 @@ async fn play(case: Value) {
     }
     let expected: Vec<String> = serde_json::from_value(case["results"].clone()).unwrap();
     assert_eq!(results, expected, "{name}: what is told");
+    let waited = date_now() - began;
+    let least = case["atLeastMs"].as_f64().unwrap();
+    assert!(waited >= least, "{name}: {waited} ms of {least}");
     // The fixture writes the path as the server got it, with the API's prefix.
     let expected: Vec<String> = serde_json::from_value(case["lines"].clone()).unwrap();
     assert_eq!(*fake.lines.borrow(), expected, "{name}: what is asked");
@@ -221,4 +228,55 @@ fn a_connection_that_is_always_reset_is_told_in_node_s_words() {
 #[test]
 fn a_connection_closed_without_an_answer_is_not_asked_again() {
     same(&["closed without an answer"]);
+}
+
+#[test]
+fn interaction_callbacks_go_out_side_by_side() {
+    same(&["interaction callbacks side by side"]);
+}
+
+#[test]
+fn the_messages_of_a_channel_go_out_one_after_another() {
+    same(&["messages of one channel one after another"]);
+}
+
+#[test]
+fn a_callback_told_to_wait_is_sent_again() {
+    same(&["a callback told to wait"]);
+}
+
+#[test]
+fn an_error_that_is_no_json_keeps_its_status() {
+    same(&[
+        "a page for 404",
+        "a page for 400",
+        "nothing for 403",
+        "json for 404 told as text",
+        "json for 404",
+        "a page for 401",
+    ]);
+}
+
+#[test]
+fn a_body_that_cannot_be_read_as_an_error_is_told_as_the_library_tells_it() {
+    same(&[
+        "a broken body told as json",
+        "nothing told as json",
+        "a string for 400",
+        "a number for 400",
+        "true for 400",
+        "null for 400",
+        "a list for 400",
+    ]);
+}
+
+#[test]
+fn a_server_error_is_asked_again_and_told_by_its_status() {
+    same(&[
+        "a page for 502",
+        "a page for 503",
+        "a page for 520",
+        "nothing for 505",
+        "a page for 500 and then an answer",
+    ]);
 }

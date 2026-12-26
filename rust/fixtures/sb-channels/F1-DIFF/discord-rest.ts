@@ -139,12 +139,15 @@ async function play(c: Case) {
       (e: any) => `err ${e.name}: ${e.message}${e.status === undefined ? "" : ` (${e.status})`}`,
     );
   const results: string[] = [];
+  const began = Date.now();
   if (c.together) results.push(...(await Promise.all(c.asks.map(ask))));
   else for (const a of c.asks) results.push(await ask(a));
   clearTimeout(timer);
   for (const socket of sockets) socket.destroy();
   server.close();
-  return { ...c, lines, results };
+  // Whole seconds only: what a `Retry-After` is waited for.
+  const atLeastMs = Math.floor((Date.now() - began) / 1000) * 1000;
+  return { ...c, lines, results, atLeastMs };
 }
 
 const played = [];

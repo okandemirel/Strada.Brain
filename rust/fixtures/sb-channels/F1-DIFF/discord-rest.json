@@ -22,7 +22,8 @@
   ],
   "results": [
    "ok"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "reset three times",
@@ -51,7 +52,8 @@
   ],
   "results": [
    "ok"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "reset on a connection that was kept",
@@ -89,7 +91,8 @@
   "results": [
    "ok",
    "ok"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "reset four times",
@@ -118,7 +121,8 @@
   ],
   "results": [
    "err Error: read ECONNRESET"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "closed without an answer",
@@ -141,7 +145,8 @@
   ],
   "results": [
    "err SocketError: other side closed"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a page for 404",
@@ -169,7 +174,8 @@
   ],
   "results": [
    "err DiscordAPIError[undefined]: No Description (404)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a page for 400",
@@ -197,7 +203,8 @@
   ],
   "results": [
    "err DiscordAPIError[undefined]: No Description (400)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "nothing for 403",
@@ -223,7 +230,8 @@
   ],
   "results": [
    "err DiscordAPIError[undefined]: No Description (403)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "json for 404 told as text",
@@ -251,7 +259,8 @@
   ],
   "results": [
    "err DiscordAPIError[undefined]: No Description (404)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "json for 404",
@@ -279,7 +288,8 @@
   ],
   "results": [
    "err DiscordAPIError[10003]: m (404)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a broken body told as json",
@@ -307,7 +317,8 @@
   ],
   "results": [
    "err SyntaxError: Unexpected token '<', \"<html><bod\"... is not valid JSON"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "nothing told as json",
@@ -335,7 +346,8 @@
   ],
   "results": [
    "err SyntaxError: Unexpected end of JSON input"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a string for 400",
@@ -363,7 +375,8 @@
   ],
   "results": [
    "err TypeError: Cannot use 'in' operator to search for 'code' in text"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a number for 400",
@@ -391,7 +404,8 @@
   ],
   "results": [
    "err TypeError: Cannot use 'in' operator to search for 'code' in 5"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "true for 400",
@@ -419,7 +433,8 @@
   ],
   "results": [
    "err TypeError: Cannot use 'in' operator to search for 'code' in true"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "null for 400",
@@ -447,7 +462,8 @@
   ],
   "results": [
    "err TypeError: Cannot use 'in' operator to search for 'code' in null"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a list for 400",
@@ -475,7 +491,8 @@
   ],
   "results": [
    "err DiscordAPIError[undefined]: No Description (400)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a page for 401",
@@ -508,7 +525,8 @@
   "results": [
    "err DiscordAPIError[undefined]: No Description (401)",
    "err Error: Expected token to be set for this request, but none was present"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a page for 502",
@@ -552,7 +570,8 @@
   ],
   "results": [
    "err HTTPError: Bad Gateway (502)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a page for 503",
@@ -596,7 +615,8 @@
   ],
   "results": [
    "err HTTPError: Service Unavailable (503)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a page for 520",
@@ -640,7 +660,8 @@
   ],
   "results": [
    "err HTTPError:  (520)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "nothing for 505",
@@ -676,7 +697,8 @@
   ],
   "results": [
    "err HTTPError: HTTP Version Not Supported (505)"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a page for 500 and then an answer",
@@ -706,7 +728,8 @@
   ],
   "results": [
    "ok"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "interaction callbacks side by side",
@@ -760,7 +783,8 @@
    "ok",
    "ok",
    "ok"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "messages of one channel one after another",
@@ -817,7 +841,8 @@
    "ok",
    "ok",
    "ok"
-  ]
+  ],
+  "atLeastMs": 0
  },
  {
   "name": "a callback told to wait",
@@ -852,6 +877,7 @@
   ],
   "results": [
    "ok"
-  ]
+  ],
+  "atLeastMs": 1000
  }
 ]

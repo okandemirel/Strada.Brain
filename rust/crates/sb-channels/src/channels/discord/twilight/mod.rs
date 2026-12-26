@@ -1,5 +1,5 @@
 //! The process's `discord.js`: the client the channel asks for, over `twilight-gateway` and
-//! `twilight-http`. What the channel cannot tell apart from `discord.js` is not built.
+//! `reqwest`. What the channel cannot tell apart from `discord.js` is not built.
 
 mod cache;
 mod gateway;
@@ -11,11 +11,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+use reqwest::Method;
 use sb_contracts::AppError;
 use sb_js::json::Value;
 use sb_rt::{Task, TimerHandle, date_now, detach};
 use twilight_gateway::queue::InMemoryQueue;
-use twilight_http::request::Method;
 
 use self::cache::Cache;
 use self::gateway::{Run, Session};
@@ -146,7 +146,7 @@ impl TwilightClient {
         let token = bare(token);
         shared
             .rest
-            .replace(Some(Rest::new(token, shared.host.as_deref())));
+            .replace(Some(Rest::new(token, shared.host.as_deref())?));
         let connected = self.open(token).await;
         if connected.is_err() {
             self.disconnect().await;
@@ -185,7 +185,7 @@ impl TwilightClient {
             return Ok(kept);
         }
         let rest = shared.rest()?;
-        let found = rest.request(Method::Get, "gateway/bot".to_owned(), None, Auth::Token);
+        let found = rest.request(Method::GET, "gateway/bot".to_owned(), None, Auth::Token);
         let found = found.await.map_err(|error| {
             if matches!(
                 error.class,
@@ -277,14 +277,14 @@ impl DiscordClient for TwilightClient {
     ) -> Call<'a> {
         Box::pin(async move {
             // A `REST` of its own, as the original makes one.
-            let rest = Rest::new(token, self.0.host.as_deref());
+            let rest = Rest::new(token, self.0.host.as_deref())?;
             let path = match guild_id {
                 Some(guild) => {
                     format!("applications/{application_id}/guilds/{guild}/commands")
                 }
                 None => format!("applications/{application_id}/commands"),
             };
-            rest.request(Method::Put, path, Some(&body), Auth::Token)
+            rest.request(Method::PUT, path, Some(&body), Auth::Token)
                 .await?;
             Ok(())
         })
@@ -297,8 +297,8 @@ pub struct RestUnderTest(Rest);
 
 #[cfg(any(test, feature = "test-hooks"))]
 impl RestUnderTest {
-    pub fn new(token: &str, host: &str) -> Self {
-        Self(Rest::new(token, Some(host)))
+    pub fn new(token: &str, host: &str) -> Result<Self, AppError> {
+        Rest::new(token, Some(host)).map(Self)
     }
 
     /// `rest[method](path, { body, auth })`.
@@ -310,10 +310,10 @@ impl RestUnderTest {
         with_token: bool,
     ) -> Result<Value, AppError> {
         let method = match method {
-            "POST" => Method::Post,
-            "PUT" => Method::Put,
-            "PATCH" => Method::Patch,
-            _ => Method::Get,
+            "POST" => Method::POST,
+            "PUT" => Method::PUT,
+            "PATCH" => Method::PATCH,
+            _ => Method::GET,
         };
         let auth = if with_token { Auth::Token } else { Auth::Open };
         let path = path.trim_start_matches('/').to_owned();

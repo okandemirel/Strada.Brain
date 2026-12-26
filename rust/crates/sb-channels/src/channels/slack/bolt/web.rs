@@ -67,7 +67,7 @@ pub struct HttpTransport {
 }
 
 /// What Node says of a request that got no answer.
-fn node_message(error: &reqwest::Error, url: &str) -> String {
+pub(crate) fn node_message(error: &reqwest::Error, url: &str) -> String {
     let parsed = reqwest::Url::parse(url).ok();
     let host = parsed
         .as_ref()
