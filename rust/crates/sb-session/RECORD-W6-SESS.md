@@ -17,6 +17,8 @@
 | `session-memory-transcript.ts` | 42 | `session_memory_transcript.rs` |
 | `turn-context.ts` | 67 | `turn_context.rs` |
 
+The original files hold 3567 lines; the crate's sources hold 5584 and its tests 9560.
+
 Shared helpers: `message.rs` (a message is the ordered JSON object the original holds, so marks,
 unknown members and key order survive), `log.rs`, `src/error.rs`.
 
@@ -91,6 +93,16 @@ take to settle, all without a sessions folder: with one, the disk decides.
   timeout, topic shifts, microtask counts), replayed by `tests/replay_life.rs`.
 - All recorded with Node 26.15.0; `SB_SEED` draws other inputs and `SB_FIXTURE`, `SB_ODD_FIXTURE`
   and `SB_LIFE_FIXTURE` replay them.
-- `ported-tests.txt`: each test of the unit's test
-  files with its Rust counterpart, or why it has none.
+- `ported-tests.txt`: each test of the unit's test files with its Rust counterpart, or why it has none.
 
+## Gates
+
+On Linux, after the last merge of `origin/feat/rust-port`, with Node 26.15.0 and `npm ci`:
+
+- `cargo fmt --all --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo test --workspace --no-fail-fast`: 10345 passed, none failed. Built without debug
+  information and incremental state, for disk space.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+Nothing was run on macOS.
