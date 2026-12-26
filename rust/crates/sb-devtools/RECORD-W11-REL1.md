@@ -61,7 +61,7 @@ Only the boot smoke waits on a runtime (sb-rt); the other four tools are synchro
 - Env audit: reads of the Rust sources under rust/crates/*/src count too (not sb-devtools, sb-replay,
   `_test.rs`, `_tests.rs` and `tests.rs` files or `#[cfg(test)]` items). Names only Rust reads and that do not belong in
   .env.example are listed in RUST_ONLY_NOT_FOR_ENV_FILE. "Read by src/" now counts more names
-  (394 where the original counts 379 on this tree); the verdict is the same.
+  (396 where the original counts 379 on this tree); the verdict is the same.
 
 The file-set copy (`cpSync`) follows Node 26.15.0 as probed: modes, links and the error texts.
 
@@ -89,12 +89,11 @@ recorded. The reading of a child's pipes where there is no `poll` was built and 
 
 ## Gates
 
-After the merge of origin/feat/rust-port at b991cee29: `cargo fmt --check` and
-`cargo clippy --all-targets -- -D warnings` clean; `cargo test --no-fail-fast` 337 suites, 4072
-passed, 3 failed, 7 ignored. All three were this crate's: two env audit cases (two names the merge
-brought into the Rust reads) and the acceptance replay (a test port inside Linux's ephemeral range
-was taken). Both causes are repaired and `cargo test -p sb-devtools` passes; the other crates were
-not run again. provider-key-literals: 3 passed.
+On the merge of origin/feat/rust-port at 653bffd22: `cargo fmt --check` and
+`cargo clippy --all-targets -- -D warnings` clean; `cargo test --no-fail-fast` 768 suites, 8701
+passed, 0 failed, 11 ignored; provider-key-literals 3 passed; original and port env audit both pass.
+An earlier merge (b991cee29) had brought two names into the Rust reads that the env audit then
+reported, and a run there also hit a taken test port inside Linux's ephemeral range; both repaired.
 
 Outside the unit's proof: `scripts/ci/check-fix-guarded.mjs --base origin/feat/rust-port` names two
 pushed fix commits (9d31156c7, 6cdf288af) because they change record.ts and no vitest file; cargo
@@ -105,3 +104,5 @@ src/tests/fix-guarded.test.ts fail here and, the same three, on origin/feat/rust
 
 - Packaging checks on macOS and Windows. The tests are Unix only; on macOS the tar and cp messages
   inside acceptance output may differ and would need a recording there.
+
+- End: Sat Dec 26 01:16:58 UTC 2026
