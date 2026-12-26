@@ -13,48 +13,63 @@ use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_js::json::Value;
-use sb_rt::{Task, TimerHandle, detach, set_timeout};
-use twilight_gateway::{CloseFrame, ConfigBuilder, Intents, MessageSender, Shard, ShardId};
+use sb_rt::{Task, TimerHandle, date_now, detach};
+use twilight_gateway::queue::InMemoryQueue;
 use twilight_http::request::Method;
 
 use self::cache::Cache;
-use self::raw::text;
-use self::rest::Rest;
+use self::gateway::{Run, Session};
+use self::raw::{number, text};
+use self::rest::{Auth, Rest, no_token};
 use super::bot::client::{
     Call, ClientEvent, ClientOptions, ClientUser, DiscordClient, TextChannel,
 };
 
 /// The message of a token Discord does not take.
 const INVALID_TOKEN: &str = "An invalid token was provided.";
-/// How long `destroy` waits for the gateway to close.
-const CLOSE_WAIT_MS: f64 = 5000.0;
+/// How long the gateway's address is kept when the answer does not say.
+const GATEWAY_KEPT_MS: f64 = 5000.0;
 
 type Listener = Rc<dyn Fn(ClientEvent)>;
 
-/// What one login holds. A new one takes its place.
-#[derive(Default)]
-struct Session {
-    rest: Option<Rest>,
-    sender: Option<MessageSender>,
-    cache: Cache,
-    user: Option<ClientUser>,
-    application_id: Option<String>,
-    /// Guilds `READY` named that have not come.
-    awaited_guilds: Vec<String>,
-    /// Dispatches that wait for the client to be ready.
-    held: VecDeque<(String, Value)>,
-    guild_timer: Option<TimerHandle>,
-    /// Settled when the gateway's task ends.
-    closed: Option<Task<()>>,
+/// The answer of `/gateway/bot`, as far as it is used.
+#[derive(Clone)]
+struct Address {
+    url: String,
+    /// Sessions that may still be started, and when that number is reset.
+    remaining: f64,
+    reset_after: f64,
+    expires_at: f64,
 }
 
+/// What a client keeps from one login to the next.
 struct Shared {
     options: ClientOptions,
     /// Stands in for `discord.com`, over plain HTTP.
     host: Option<String>,
     listener: RefCell<Option<Listener>>,
-    session: RefCell<Session>,
+    rest: RefCell<Option<Rest>>,
+    cache: RefCell<Cache>,
+    /// `client.user`.
+    user_id: RefCell<Option<String>>,
+    address: RefCell<Option<Address>>,
+    /// The session a shard resumes.
+    session: RefCell<Option<Session>>,
+    /// Its sequence when the shard connected again.
+    sequence_at_hello: Cell<f64>,
+    /// The connection of the last login. `destroy` takes it away.
+    run: RefCell<Option<Rc<Run>>>,
+    /// One identify in five seconds, whichever connection it is on.
+    queue: RefCell<Option<InMemoryQueue>>,
+    next_identify: Cell<f64>,
+    /// Guilds `READY` named that have not come, while the shard waits for them.
+    awaited_guilds: RefCell<Option<Vec<String>>>,
+    guild_timer: RefCell<Option<TimerHandle>>,
+    /// Dispatches that wait for the client to be ready.
+    held: RefCell<VecDeque<(String, Value)>>,
+    /// Set once, by the first login that gets this far.
     ready: Cell<bool>,
+    /// Set by the first `destroy`, which a failed login calls too. No login takes it back.
     destroyed: Cell<bool>,
     /// `client.ws.ping`: -1 until a heartbeat is answered.
     ping: Cell<f64>,
@@ -69,10 +84,7 @@ impl Shared {
     }
 
     fn rest(&self) -> Result<Rest, AppError> {
-        let rest = self.session.borrow().rest.clone();
-        rest.ok_or_else(|| {
-            AppError::new("Expected token to be set for this request, but none was present")
-        })
+        self.rest.borrow().clone().ok_or_else(no_token)
     }
 
     /// `allowedMentions` of the client, as the API names it.
@@ -88,6 +100,15 @@ impl Shared {
     }
 }
 
+/// `token.replace(/^(Bot|Bearer)\s*/i, '')`.
+fn bare(token: &str) -> &str {
+    let lower = sb_js::to_lower_case(token);
+    let named = ["bot", "bearer"].into_iter().find(|p| lower.starts_with(p));
+    named
+        .and_then(|p| token.get(sb_js::len16(p)..))
+        .map_or(token, sb_js::trim_start)
+}
+
 /// One `new Client(options)`.
 pub struct TwilightClient(Rc<Shared>);
 
@@ -98,8 +119,19 @@ impl TwilightClient {
         Self(Rc::new(Shared {
             options,
             host,
-            listener: RefCell::new(None),
+            listener: RefCell::default(),
+            rest: RefCell::default(),
+            cache: RefCell::default(),
+            user_id: RefCell::default(),
+            address: RefCell::default(),
             session: RefCell::default(),
+            sequence_at_hello: Cell::new(0.0),
+            run: RefCell::default(),
+            queue: RefCell::default(),
+            next_identify: Cell::new(0.0),
+            awaited_guilds: RefCell::default(),
+            guild_timer: RefCell::default(),
+            held: RefCell::default(),
             ready: Cell::new(false),
             destroyed: Cell::new(false),
             ping: Cell::new(-1.0),
@@ -108,28 +140,52 @@ impl TwilightClient {
 
     async fn connect(&self, token: &str) -> Result<(), AppError> {
         let shared = &self.0;
-        // `token.replace(/^(Bot|Bearer)\s*/i, '')`.
-        let lower = sb_js::to_lower_case(token);
-        let token = ["bot", "bearer"]
-            .iter()
-            .find(|p| lower.starts_with(**p))
-            .map_or(token, |p| {
-                token
-                    .get(sb_js::len16(p)..)
-                    .map_or(token, sb_js::trim_start)
-            });
         if token.is_empty() {
             return Err(AppError::new(INVALID_TOKEN));
         }
-        let rest = Rest::new(token, shared.host.as_deref());
-        shared.destroyed.set(false);
-        shared.ready.set(false);
-        *shared.session.borrow_mut() = Session {
-            rest: Some(rest.clone()),
-            ..Session::default()
-        };
+        let token = bare(token);
+        shared
+            .rest
+            .replace(Some(Rest::new(token, shared.host.as_deref())));
+        let connected = self.open(token).await;
+        if connected.is_err() {
+            self.disconnect().await;
+        }
+        connected
+    }
 
-        let found = rest.request(Method::Get, "gateway/bot".to_owned(), None);
+    /// `ws.connect()`.
+    async fn open(&self, token: &str) -> Result<(), AppError> {
+        let shared = &self.0;
+        let address = self.address().await?;
+        let last = shared.run.take();
+        if let Some(last) = last {
+            gateway::stop(shared, &last).await;
+        }
+        if address.remaining < 1.0 {
+            let at = sb_js::date::to_iso_string(date_now() + address.reset_after);
+            return Err(AppError::new(format!(
+                "Not enough sessions remaining to spawn 1 shards; only {} remaining; resets at {}",
+                sb_js::number::number_to_string(address.remaining),
+                at.unwrap_or_default()
+            )));
+        }
+        let logged_in: Task<Result<(), AppError>> = Task::pending();
+        let run = Rc::new(Run::new(token, address.url, logged_in.clone()));
+        shared.run.replace(Some(run.clone()));
+        detach("discord gateway", gateway::run(shared.clone(), run));
+        logged_in.await
+    }
+
+    /// `fetchGatewayInformation`.
+    async fn address(&self) -> Result<Address, AppError> {
+        let shared = &self.0;
+        let kept = shared.address.borrow().clone();
+        if let Some(kept) = kept.filter(|a| a.expires_at > date_now()) {
+            return Ok(kept);
+        }
+        let rest = shared.rest()?;
+        let found = rest.request(Method::Get, "gateway/bot".to_owned(), None, Auth::Token);
         let found = found.await.map_err(|error| {
             if matches!(
                 error.class,
@@ -143,50 +199,38 @@ impl TwilightClient {
         let Some(url) = text(&found, "url") else {
             return Err(AppError::new("Invalid URL"));
         };
-
-        let intents = Intents::from_bits_truncate(shared.options.intents);
-        let config = ConfigBuilder::new(token.to_owned(), intents)
-            .proxy_url(url)
-            .build();
-        let shard = Shard::with_config(ShardId::ONE, config);
-        let logged_in: Task<Result<(), AppError>> = Task::pending();
-        let closed: Task<()> = Task::pending();
-        {
-            let mut session = shared.session.borrow_mut();
-            session.sender = Some(shard.sender());
-            session.closed = Some(closed.clone());
-        }
-        let run = gateway::run(shared.clone(), shard, logged_in.clone(), closed);
-        detach("discord gateway", run);
-        logged_in.await
+        let limit = |key| {
+            found
+                .get("session_start_limit")
+                .and_then(|l| number(l, key))
+        };
+        let reset_after = limit("reset_after").unwrap_or_default();
+        let kept_for = if reset_after == 0.0 {
+            GATEWAY_KEPT_MS
+        } else {
+            reset_after
+        };
+        let address = Address {
+            url,
+            remaining: limit("remaining").unwrap_or(1.0),
+            reset_after,
+            expires_at: date_now() + kept_for,
+        };
+        shared.address.replace(Some(address.clone()));
+        Ok(address)
     }
 
-    async fn disconnect(&self) -> Result<(), AppError> {
+    async fn disconnect(&self) {
         let shared = &self.0;
-        shared.destroyed.set(true);
-        shared.ready.set(false);
-        let (sender, closed, timer) = {
-            let mut session = shared.session.borrow_mut();
-            (
-                session.sender.take(),
-                session.closed.take(),
-                session.guild_timer.take(),
-            )
-        };
-        if let Some(timer) = timer {
-            timer.clear();
+        if !shared.destroyed.replace(true) {
+            let run = shared.run.take();
+            if let Some(run) = run {
+                gateway::stop(shared, &run).await;
+            }
         }
-        let (Some(sender), Some(closed)) = (sender, closed) else {
-            return Ok(());
-        };
-        // A channel that is gone has nothing left to close.
-        if sender.close(CloseFrame::NORMAL).is_ok() {
-            let give_up = closed.clone();
-            let timer = set_timeout(CLOSE_WAIT_MS, move || give_up.settle(()));
-            closed.await;
-            timer.clear();
+        if let Some(rest) = &*shared.rest.borrow() {
+            rest.clear_token();
         }
-        Ok(())
     }
 }
 
@@ -200,7 +244,10 @@ impl DiscordClient for TwilightClient {
     }
 
     fn destroy(&self) -> Call<'_> {
-        Box::pin(self.disconnect())
+        Box::pin(async move {
+            self.disconnect().await;
+            Ok(())
+        })
     }
 
     fn is_ready(&self) -> bool {
@@ -208,7 +255,9 @@ impl DiscordClient for TwilightClient {
     }
 
     fn user(&self) -> Option<ClientUser> {
-        self.0.session.borrow().user.clone()
+        let id = self.0.user_id.borrow().clone()?;
+        let tag = self.0.cache.borrow().user_tag(&id);
+        Some(ClientUser { id, tag })
     }
 
     fn ping(&self) -> f64 {
@@ -235,7 +284,8 @@ impl DiscordClient for TwilightClient {
                 }
                 None => format!("applications/{application_id}/commands"),
             };
-            rest.request(Method::Put, path, Some(&body)).await?;
+            rest.request(Method::Put, path, Some(&body), Auth::Token)
+                .await?;
             Ok(())
         })
     }

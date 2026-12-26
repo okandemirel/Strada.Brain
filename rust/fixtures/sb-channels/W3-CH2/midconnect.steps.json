@@ -1,0 +1,9 @@
+{
+  "logs": true, "refuse": [0],
+  "steps": [
+    ["connecting"],
+    ["disconnecting"],
+    ["wait", 3000],
+    ["health"]
+  ]
+}

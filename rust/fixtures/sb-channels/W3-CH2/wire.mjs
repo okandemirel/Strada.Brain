@@ -1,5 +1,6 @@
 // Records what the original bot.ts, on the real discord.js, sends to a fake Discord on loopback.
-// Run with plain node (record.mjs refuses to listen): node wire.mjs > wire.json
+// Run with plain node (record.mjs refuses to listen): node --import tsx wire.mjs [name] > <name>.json
+// plays <name>.steps.json, "wire" without a name.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire, registerHooks } from "node:module";
@@ -9,7 +10,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const require = createRequire(here + "../../../../package.json");
 const { WebSocketServer } = require("ws");
 const logger = "data:text/javascript," + encodeURIComponent(
-  "const n = () => {}; const l = { info: n, warn: n, error: n, debug: n }; export const getLogger = () => l; export const getLoggerSafe = () => l;",
+  "const n = (level) => (message, meta) => globalThis.__log(level, message, meta); const l = { info: n('info'), warn: n('warn'), error: n('error'), debug: n('debug') }; export const getLogger = () => l; export const getLoggerSafe = () => l;",
 );
 registerHooks({
   resolve(specifier, context, next) {
@@ -25,9 +26,16 @@ registerHooks({
   },
 });
 
-const script = JSON.parse(readFileSync(here + "wire.steps.json", "utf8"));
+const script = JSON.parse(readFileSync(here + (process.argv[2] ?? "wire") + ".steps.json", "utf8"));
 const lines = [];
 const log = (line) => lines.push(line);
+globalThis.__log = (level, message, meta) => {
+  if (script.logs) log(`log ${level} ${message}${meta === undefined ? "" : " " + JSON.stringify(meta, (_, v) => (v instanceof Error ? {} : v))}`);
+};
+/** What a script has some requests answered with: ["<method> <path>", status, body, times]. */
+const answers = [];
+/** What the gateway does with each identify, in turn: { close }, { silent } or { guilds, resumeAt }. */
+const identifies = script.identify ?? [];
 let port = 0;
 let socket;
 let sequence = 0;
@@ -46,6 +54,8 @@ const channels = {
   100: textChannel("100"),
   101: { id: "101", type: 4, guild_id: "900", name: "cat", position: 0, permission_overwrites: [] },
   200: { id: "200", type: 1, recipients: [user("77")] },
+  300: { ...textChannel("300"), guild_id: "910" },
+  301: { ...textChannel("301"), guild_id: "920" },
   996: textChannel("996"),
   997: textChannel("997"),
   998: textChannel("998"),
@@ -70,7 +80,7 @@ const message = (id, channel, content, extra = {}) => ({
 
 /** Ids the fake made and the client's random ones, made the same on every run. */
 const masked = (text) =>
-  text.replace(/confirm_[0-9a-f]{12}/g, "confirm_<id>").replace(/"timestamp":"[^"]*"/g, '"timestamp":"<time>"')
+  text.replace(/confirm_[0-9a-f]{12}/g, "confirm_<id>").replace(/"timestamp":"[^"]*"/g, '"timestamp":"<time>"').replace(/resets at \S+/, "resets at <time>")
     // The latency is that of a heartbeat sent at a random moment, if one has been by then.
     .replace(/("name":"Latency","value":")[^"]*/g, "$1<ms>");
 
@@ -85,12 +95,21 @@ function rest(request, response) {
   request.on("data", (chunk) => (body += chunk));
   request.on("end", () => {
     const path = request.url.split("?")[0].replace("/api/v10", "");
-    log(masked(`${request.method} ${path}${body ? " " + body : ""}`));
+    const query = request.url.includes("?") ? "?" + request.url.split("?")[1] : "";
+    const open = request.headers.authorization === undefined ? " (no token)" : "";
+    log(masked(`${request.method} ${path}${query}${open}${body ? " " + body : ""}`));
     const json = body ? JSON.parse(body) : {};
+    const given = answers.find((a) => a[0] === `${request.method} ${path}` && a[3] !== 0);
+    if (given) {
+      given[3]--;
+      if (typeof given[2] !== "string") return reply(response, given[1], given[2] ?? undefined);
+      response.writeHead(given[1], { "content-type": "text/html" });
+      return response.end(given[2]);
+    }
     if (path === "/gateway/bot") {
       return reply(response, 200, {
         url: `ws://127.0.0.1:${port}`, shards: 1,
-        session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 },
+        session_start_limit: { total: 1000, remaining: script.remaining ?? 999, reset_after: 0, max_concurrency: 1 },
       });
     }
     if (request.method === "PUT") return reply(response, 200, []);
@@ -143,18 +162,26 @@ function gateway(connection) {
     if (payload.op === 1) send({ op: 11, d: null });
     if (payload.op === 2) {
       log(`identify ${payload.d.intents}`);
+      const { close, silent, guilds, resumeAt } = identifies.shift() ?? {};
+      if (close) return connection.close(close);
+      if (silent) return;
       dispatch("READY", {
-        v: 10, user: bot, guilds: [{ id: "900", unavailable: true }], session_id: "session",
-        resume_gateway_url: `ws://127.0.0.1:${port}`, application: { id: "1000", flags: 0 },
+        v: 10, user: bot, guilds: (guilds ?? ["900"]).map((id) => ({ id, unavailable: true })), session_id: "session",
+        resume_gateway_url: resumeAt ?? `ws://127.0.0.1:${port}`, application: { id: "1000", flags: 0 },
       });
-      dispatch("GUILD_CREATE", guild);
+      // Apart from READY, so that what follows the login does so on both sides.
+      setTimeout(() => dispatch("GUILD_CREATE", guild), 100);
     }
     if (payload.op === 6) {
       log(`resume ${payload.d.session_id}`);
       dispatch("RESUMED", {});
     }
   });
-  connection.on("close", (code) => log(`closed ${code}`));
+  // discord.js closes with 4200 to resume, twilight with 4000. Told that a session is invalid but
+  // may be resumed, discord.js does so without a close; such a script has "closes": false.
+  connection.on("close", (code) => {
+    if (script.closes !== false && code !== 1006) log(`closed ${code === 4200 ? 4000 : code}`);
+  });
 }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -168,7 +195,10 @@ async function quiet() {
 }
 
 const server = createServer(rest);
-new WebSocketServer({ server }).on("connection", gateway);
+/** The first upgrades a script has refused, by their status; 0 gets no answer. */
+const refused = script.refuse ?? [];
+const admit = (_, take) => (refused[0] === 0 ? refused.shift() : take(refused.length === 0, refused.shift(), ""));
+new WebSocketServer({ server, verifyClient: admit }).on("connection", gateway);
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 port = server.address().port;
 require("@discordjs/rest").DefaultRestOptions.api = `http://127.0.0.1:${port}/api`;
@@ -190,7 +220,7 @@ channel.setFeedbackHandler({
 const done = (name, promise) =>
   promise.then(
     (value) => log(`${name} ok ${value === undefined ? "" : JSON.stringify(value)}`.trim()),
-    (error) => log(`${name} failed ${error.message}`),
+    (error) => log(masked(`${name} failed ${error.message}`)),
   );
 
 let interaction = 3000;
@@ -205,6 +235,8 @@ const interact = (extra) =>
 for (const [kind, ...args] of script.steps) {
   log(`> ${kind} ${typeof args[0] === "string" ? args[0] : ""}`.trim());
   if (kind === "connect") await done("connect", channel.connect());
+  else if (kind === "connecting") void done("connect", channel.connect());
+  else if (kind === "disconnecting") void done("disconnect", channel.disconnect());
   else if (kind === "disconnect") await done("disconnect", channel.disconnect());
   else if (kind === "sendText") await done(kind, channel.sendText(args[0], args[1]));
   else if (kind === "sendMarkdown") await done(kind, channel.sendMarkdown(args[0], args[1], { responseAttribution: { instinctIds: [], warnedRules: [], runId: "run1" } }));
@@ -241,11 +273,26 @@ for (const [kind, ...args] of script.steps) {
       user_id: who, channel_id: "100", message_id: id, guild_id: "900", member: member(who, ["901"]),
       emoji: { id: null, name: emoji }, burst: false, type: 0,
     });
+  } else if (kind === "dispatch") dispatch(args[0], args[1]);
+  else if (kind === "frame") send(args[0]);
+  else if (kind === "answer") answers.push([...args]);
+  else if (kind === "health") log(`health ${channel.isHealthy()}`);
+  else if (kind === "wait") await wait(args[0]);
+  else if (kind === "drop") {
+    socket.terminate();
+    await wait(6000);
+  } else if (kind === "dropping") {
+    socket.terminate();
+    await wait(30);
+  } else if (kind === "close") {
+    socket.close(args[0]);
+    await wait(6000);
   } else if (kind === "resume") {
     socket.close(4000);
     await wait(6000);
   }
-  await quiet();
+  // The next step comes while the client waits to connect again.
+  if (kind !== "dropping") await quiet();
 }
 console.log(JSON.stringify(lines, null, 1));
 process.exit(0);

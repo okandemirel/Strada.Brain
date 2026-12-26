@@ -1,5 +1,6 @@
 //! Channel frames against a fake Discord on loopback: the port over twilight must ask what
-//! `fixtures/sb-channels/W3-CH2/wire.mjs` saw the original ask over `discord.js`.
+//! `fixtures/sb-channels/W3-CH2/wire.mjs` saw the original ask over `discord.js`. Each test plays
+//! one `<name>.steps.json` and expects `<name>.json`.
 
 // The slices are cut at places `find` gave.
 #![allow(clippy::unwrap_used, clippy::string_slice)]
@@ -7,11 +8,13 @@
 mod common;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
+use std::future::IntoFuture as _;
 use std::rc::Rc;
 
 use bytes::Bytes;
+use futures_util::future::{Either, select};
 use futures_util::{SinkExt as _, StreamExt as _};
 use http_body_util::{BodyExt as _, Full};
 use hyper::body::Incoming;
@@ -28,10 +31,11 @@ use sb_contracts::learning::feedback::response_attribution::{
     ReactionSource, ReactionTarget, ReactionType, ResponseAttribution, ResponseFeedbackPort,
 };
 use sb_js::JsString;
-use sb_rt::{Hooks, Thrown, detach, sleep, start};
+use sb_rt::{Hooks, Task, Thrown, detach, sleep, start};
 use sb_security::security::auth::{AuthManager, AuthOptions};
 use serde_json::{Value, json};
-use tokio::net::TcpListener;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
@@ -40,8 +44,15 @@ const BOT: &str = "1000";
 
 #[derive(Default)]
 struct Fake {
-    lines: RefCell<Vec<String>>,
-    socket: RefCell<Option<UnboundedSender<Message>>>,
+    script: Value,
+    /// What a script has some requests answered with: `[request, status, body, times]`.
+    answers: RefCell<Vec<Value>>,
+    /// What the gateway does with each identify, in turn.
+    identifies: RefCell<VecDeque<Value>>,
+    /// The first upgrades a script has refused, by their status; 0 gets no answer.
+    refused: RefCell<VecDeque<u16>>,
+    last_interaction: Cell<u64>,
+    socket: RefCell<Option<UnboundedSender<Down>>>,
     gateway_url: RefCell<String>,
     sequence: Cell<u64>,
     message_id: Cell<u64>,
@@ -50,6 +61,11 @@ struct Fake {
 }
 
 type Heard = Rc<Fake>;
+
+enum Down {
+    Frame(Message),
+    Drop,
+}
 
 fn thrown(error: impl std::fmt::Display) -> Thrown {
     Thrown(error.to_string())
@@ -70,6 +86,10 @@ fn masked(line: &str) -> String {
     }
     out.push_str(rest);
     let out = blanked(&out, "\"timestamp\":\"", "<time>");
+    let out = match out.split_once("resets at ") {
+        Some((head, _)) => format!("{head}resets at <time>"),
+        None => out,
+    };
     // The latency is that of a heartbeat sent at a random moment, if one has been by then.
     blanked(&out, "\"name\":\"Latency\",\"value\":\"", "<ms>")
 }
@@ -90,12 +110,27 @@ fn blanked(line: &str, lead: &str, with: &str) -> String {
 
 impl Fake {
     fn log(&self, line: impl AsRef<str>) {
-        self.lines.borrow_mut().push(masked(line.as_ref()));
+        common::log(masked(line.as_ref()));
+    }
+
+    /// What has been written, with the channel's log lines where the script asks for them.
+    fn lines(&self) -> Vec<String> {
+        let mut lines = common::events();
+        if self.script["logs"] != true {
+            lines.retain(|line| !line.starts_with("log "));
+        }
+        lines
     }
 
     fn send(&self, message: Message) {
         let socket = self.socket.borrow();
-        socket.as_ref().unwrap().send(message).unwrap();
+        // A connection that has ended takes no more.
+        let _ = socket.as_ref().unwrap().send(Down::Frame(message));
+    }
+
+    /// Ends the connection without a close.
+    fn drop_connection(&self) {
+        let _ = self.socket.borrow().as_ref().unwrap().send(Down::Drop);
     }
 
     fn dispatch(&self, name: &str, data: Value) {
@@ -129,6 +164,11 @@ fn channel(id: &str) -> Option<Value> {
         "100" | "996" | "997" | "998" => text_channel(id),
         "101" => json!({ "id": "101", "type": 4, "guild_id": "900", "name": "cat", "position": 0,
                          "permission_overwrites": [] }),
+        "300" | "301" => {
+            let mut other = text_channel(id);
+            other["guild_id"] = json!(if id == "300" { "910" } else { "920" });
+            other
+        }
         "200" => json!({ "id": "200", "type": 1, "recipients": [user("77", false)] }),
         _ => return None,
     })
@@ -175,7 +215,8 @@ fn route(fake: &Fake, method: &str, path: &str, body: &Value) -> Response<Full<B
             200,
             Some(json!({
                 "url": *fake.gateway_url.borrow(), "shards": 1,
-                "session_start_limit": { "total": 1000, "remaining": 999, "reset_after": 0,
+                "session_start_limit": { "total": 1000,
+                                         "remaining": fake.script["remaining"].as_u64().unwrap_or(999), "reset_after": 0,
                                          "max_concurrency": 1 },
             })),
         ),
@@ -264,11 +305,31 @@ async fn answer(
         .path()
         .replace("/api/v10", "")
         .replace('@', "%40");
+    let query = request.uri().query().map(|q| format!("?{q}"));
+    let query = query.unwrap_or_default();
+    let open = if request.headers().contains_key("authorization") {
+        ""
+    } else {
+        " (no token)"
+    };
     let body = request.into_body().collect().await;
     let body = body.map(|b| b.to_bytes()).unwrap_or_default();
     let body = String::from_utf8_lossy(&body).into_owned();
     let space = if body.is_empty() { "" } else { " " };
-    fake.log(format!("{method} {path}{space}{body}"));
+    fake.log(format!("{method} {path}{query}{open}{space}{body}"));
+    let asked = format!("{method} {path}");
+    let given = {
+        let mut answers = fake.answers.borrow_mut();
+        let left = |a: &Value| a[0] == *asked && a[3] != 0;
+        answers.iter_mut().find(|a| left(a)).map(|answer| {
+            answer[3] = json!(answer[3].as_u64().unwrap() - 1);
+            answer.clone()
+        })
+    };
+    if let Some(given) = given {
+        let status = given[1].as_u64().unwrap() as u16;
+        return Ok(answer_with(status, Some(given[2].clone())));
+    }
     let body = serde_json::from_str(&body).unwrap_or(Value::Null);
     Ok(route(&fake, &method, &path, &body))
 }
@@ -288,19 +349,52 @@ async fn rest(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
     }
 }
 
+/// The first line of a request, whose upgrade is not to be answered as such.
+async fn refuse(mut stream: TcpStream, status: u16) {
+    if status == 0 {
+        // The other side gives up.
+        let _ = stream.read_to_end(&mut Vec::new()).await;
+        return;
+    }
+    let mut asked = [0; 4096];
+    let _ = stream.read(&mut asked).await;
+    let line =
+        format!("HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    let _ = stream.write_all(line.as_bytes()).await;
+}
+
 async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
     loop {
         let (stream, _) = listener.accept().await.map_err(thrown)?;
-        let socket = tokio_tungstenite::accept_async(stream)
-            .await
-            .map_err(thrown)?;
+        let refused = fake.refused.borrow_mut().pop_front();
+        if let Some(status) = refused {
+            detach("gateway refusal", async move {
+                refuse(stream, status).await;
+                Ok(())
+            });
+            continue;
+        }
+        // A connection that is given up before its upgrade is none.
+        let Ok(socket) = tokio_tungstenite::accept_async(stream).await else {
+            continue;
+        };
         let (mut sink, mut frames) = socket.split();
-        let (sender, mut outgoing) = unbounded_channel::<Message>();
+        let (sender, mut outgoing) = unbounded_channel::<Down>();
         *fake.socket.borrow_mut() = Some(sender);
+        let dropped: Task<()> = Task::pending();
+        let drop_it = dropped.clone();
         detach("gateway writer", async move {
-            while let Some(message) = outgoing.recv().await {
-                if sink.send(message).await.is_err() {
-                    break;
+            while let Some(down) = outgoing.recv().await {
+                match down {
+                    Down::Frame(message) => {
+                        if sink.send(message).await.is_err() {
+                            break;
+                        }
+                    }
+                    Down::Drop => {
+                        drop_it.settle(());
+                        break;
+                    }
                 }
             }
             Ok(())
@@ -310,52 +404,92 @@ async fn gateway(listener: TcpListener, fake: Heard) -> Result<(), Thrown> {
         ));
         let fake = fake.clone();
         detach("gateway reader", async move {
-            while let Some(Ok(frame)) = frames.next().await {
-                if let Message::Close(Some(close)) = &frame {
-                    fake.log(format!("closed {}", u16::from(close.code)));
-                    continue;
-                }
-                let Ok(text) = frame.to_text() else { continue };
-                let Ok(payload) = serde_json::from_str::<Value>(text) else {
-                    continue;
+            let mut dropped = Box::pin(dropped.into_future());
+            let closes = fake.script["closes"] != false;
+            loop {
+                let frame = match select(frames.next(), dropped.as_mut()).await {
+                    Either::Left((Some(Ok(frame)), _)) => frame,
+                    _ => break,
                 };
-                match payload["op"].as_u64() {
-                    Some(1) => fake.send(Message::text(json!({ "op": 11, "d": null }).to_string())),
-                    Some(2) => {
-                        fake.log(format!("identify {}", payload["d"]["intents"]));
-                        let url = fake.gateway_url.borrow().clone();
-                        fake.dispatch(
-                            "READY",
-                            json!({
-                                "v": 10, "user": bot_user(),
-                                "guilds": [{ "id": "900", "unavailable": true }],
-                                "session_id": "session", "resume_gateway_url": url,
-                                "application": { "id": BOT, "flags": 0 },
-                            }),
-                        );
-                        fake.dispatch("GUILD_CREATE", guild());
+                if let Message::Close(close) = &frame {
+                    if let Some(close) = close
+                        && closes
+                    {
+                        fake.log(format!("closed {}", u16::from(close.code)));
                     }
-                    Some(6) => {
-                        let session = payload["d"]["session_id"].as_str().unwrap_or_default();
-                        fake.log(format!("resume {session}"));
-                        fake.dispatch("RESUMED", json!({}));
-                    }
-                    _ => {}
+                    continue;
                 }
+                heard_frame(&fake, &frame);
             }
             Ok(())
         });
     }
 }
 
+fn heard_frame(fake: &Heard, frame: &Message) {
+    let Ok(text) = frame.to_text() else { return };
+    let Ok(payload) = serde_json::from_str::<Value>(text) else {
+        return;
+    };
+    match payload["op"].as_u64() {
+        Some(1) => fake.send(Message::text(json!({ "op": 11, "d": null }).to_string())),
+        Some(2) => {
+            fake.log(format!("identify {}", payload["d"]["intents"]));
+            let plan = fake.identifies.borrow_mut().pop_front().unwrap_or_default();
+            if let Some(code) = plan["close"].as_u64() {
+                return fake.send(close(code));
+            }
+            if plan["silent"] == true {
+                return;
+            }
+            let url = match plan["resumeAt"].as_str() {
+                Some(url) => url.to_owned(),
+                None => fake.gateway_url.borrow().clone(),
+            };
+            let guilds = plan["guilds"].as_array().cloned();
+            let guilds = guilds.unwrap_or_else(|| vec![json!("900")]);
+            let guilds = guilds
+                .iter()
+                .map(|id| json!({ "id": id, "unavailable": true }));
+            fake.dispatch(
+                "READY",
+                json!({
+                    "v": 10, "user": bot_user(), "guilds": guilds.collect::<Vec<_>>(),
+                    "session_id": "session", "resume_gateway_url": url,
+                    "application": { "id": BOT, "flags": 0 },
+                }),
+            );
+            let fake = fake.clone();
+            detach("guild", async move {
+                sleep(100.0).await;
+                fake.dispatch("GUILD_CREATE", guild());
+                Ok(())
+            });
+        }
+        Some(6) => {
+            let session = payload["d"]["session_id"].as_str().unwrap_or_default();
+            fake.log(format!("resume {session}"));
+            fake.dispatch("RESUMED", json!({}));
+        }
+        _ => {}
+    }
+}
+
+fn close(code: u64) -> Message {
+    Message::Close(Some(CloseFrame {
+        code: (code as u16).into(),
+        reason: "".into(),
+    }))
+}
+
 /// Until nothing has been written for a while.
 async fn quiet(fake: &Fake) {
     let mut seen = usize::MAX;
     for _ in 0..100 {
-        if seen == fake.lines.borrow().len() {
+        if seen == fake.lines().len() {
             break;
         }
-        seen = fake.lines.borrow().len();
+        seen = fake.lines().len();
         sleep(400.0).await;
     }
 }
@@ -415,14 +549,14 @@ fn quoted(text: &str) -> String {
     Value::from(text).to_string()
 }
 
-async fn step(fake: &Heard, bot: &DiscordChannel, interaction: &Cell<u64>, step: &Value) {
+async fn step(fake: &Heard, bot: &DiscordChannel, step: &Value) {
     let kind = step[0].as_str().unwrap();
     let a = |i: usize| step[i].as_str().unwrap().to_owned();
     let units = |i: usize| JsString::from(step[i].as_str().unwrap());
     let interact = |extra: Value| {
-        interaction.set(interaction.get() + 1);
+        fake.last_interaction.set(fake.last_interaction.get() + 1);
         let mut data = json!({
-            "id": interaction.get().to_string(), "application_id": BOT, "token": "itok",
+            "id": fake.last_interaction.get().to_string(), "channel": text_channel("100"), "application_id": BOT, "token": "itok",
             "version": 1, "channel_id": "100", "guild_id": "900",
             "member": member("77", &json!(["901"]), false),
         });
@@ -434,6 +568,33 @@ async fn step(fake: &Heard, bot: &DiscordChannel, interaction: &Cell<u64>, step:
     match kind {
         "connect" => done(fake, "connect", bot.connect().await, nothing),
         "disconnect" => done(fake, "disconnect", bot.disconnect().await, nothing),
+        "connecting" | "disconnecting" => {
+            let (bot, fake) = (bot.clone(), fake.clone());
+            let connects = kind == "connecting";
+            let _ = start(async move {
+                if connects {
+                    done(&fake, "connect", bot.connect().await, nothing);
+                } else {
+                    done(&fake, "disconnect", bot.disconnect().await, nothing);
+                }
+            });
+        }
+        "dispatch" => fake.dispatch(&a(1), step[2].clone()),
+        "frame" => fake.send(Message::text(step[1].to_string())),
+        "answer" => {
+            let answer = Value::from(step.as_array().unwrap()[1..].to_vec());
+            fake.answers.borrow_mut().push(answer);
+        }
+        "health" => fake.log(format!("health {}", bot.is_healthy())),
+        "wait" => sleep(step[1].as_f64().unwrap()).await,
+        "drop" | "dropping" => {
+            fake.drop_connection();
+            sleep(if kind == "drop" { 6000.0 } else { 30.0 }).await;
+        }
+        "close" => {
+            fake.send(close(step[1].as_u64().unwrap()));
+            sleep(6000.0).await;
+        }
         "sendText" => done(fake, kind, bot.send_text(&a(1), &units(2)).await, nothing),
         "sendMarkdown" => {
             let options = SendMarkdownOptions {
@@ -528,10 +689,7 @@ async fn step(fake: &Heard, bot: &DiscordChannel, interaction: &Cell<u64>, step:
             );
         }
         "resume" => {
-            fake.send(Message::Close(Some(CloseFrame {
-                code: 4000.into(),
-                reason: "".into(),
-            })));
+            fake.send(close(4000));
             sleep(6000.0).await;
         }
         other => panic!("no step {other}"),
@@ -546,8 +704,53 @@ fn spine(run: impl std::future::Future<Output = ()> + 'static) {
     sb_rt::run_with(hooks, run).unwrap();
 }
 
-#[test]
-fn the_frames_of_a_session_are_those_of_the_original() {
+/// Plays a script in a process of its own: the logger, whose lines count, is the process's.
+fn same(test: &str, name: &str) {
+    const PLAYS: &str = "SB_WIRE_SCRIPT";
+    if std::env::var(PLAYS).is_ok_and(|playing| playing == name) {
+        return play(name);
+    }
+    let played = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([test, "--exact", "--nocapture"])
+        .env(PLAYS, name)
+        .output()
+        .unwrap();
+    assert!(
+        played.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&played.stdout),
+        String::from_utf8_lossy(&played.stderr)
+    );
+}
+
+macro_rules! scripts {
+    ($($test:ident $name:literal)*) => {
+        $(#[test]
+        fn $test() {
+            same(stringify!($test), $name);
+        })*
+    };
+}
+
+scripts! {
+    the_frames_of_a_session_are_those_of_the_original "wire"
+    a_connection_ends_and_comes_back "session"
+    a_session_is_invalid_and_may_be_resumed "invalid"
+    a_login_is_refused "login"
+    a_gateway_refuses_the_connection "refused"
+    no_sessions_are_left "sessions"
+    a_client_logs_in_again_after_destroy "relogin"
+    disconnect_before_the_gateway_answers "midconnect"
+    disconnect_before_ready "midlogin"
+    disconnect_between_two_connections "backoff"
+    ready_does_not_come "timeout"
+    a_guild_does_not_come "guilds"
+    what_is_kept_of_the_dispatches "cache"
+    a_direct_channel_is_asked_for_until_its_last_message_is_known "echo"
+    what_a_failed_request_says "errors"
+}
+
+fn play(name: &str) {
     let folder = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/sb-channels/W3-CH2"
@@ -556,17 +759,33 @@ fn the_frames_of_a_session_are_those_of_the_original() {
         let text = std::fs::read_to_string(format!("{folder}/{name}")).unwrap();
         serde_json::from_str(&text).unwrap()
     };
-    let script = read("wire.steps.json");
-    let expected: Vec<String> = serde_json::from_value(read("wire.json")).unwrap();
+    let script = read(&format!("{name}.steps.json"));
+    let expected: Vec<String> = serde_json::from_value(read(&format!("{name}.json"))).unwrap();
 
-    let fake: Heard = Rc::default();
+    let numbers = |v: &Value| -> VecDeque<u16> {
+        let list = v.as_array().into_iter().flatten();
+        list.map(|n| n.as_u64().unwrap() as u16).collect()
+    };
+    let fake: Heard = Rc::new(Fake {
+        identifies: RefCell::new(
+            script["identify"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into(),
+        ),
+        refused: RefCell::new(numbers(&script["refuse"])),
+        script: script.clone(),
+        ..Fake::default()
+    });
+    fake.last_interaction.set(3000);
     fake.message_id.set(7000);
     for (id, status) in [("997", 429), ("996", 500)] {
         fake.failures
             .borrow_mut()
             .insert(id.to_owned(), vec![status]);
     }
-    common::init_logger();
+    common::reset_events();
     let heard = fake.clone();
     spine(async move {
         let gateway_at = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -601,16 +820,18 @@ fn the_frames_of_a_session_are_those_of_the_original() {
         }));
         bot.set_feedback_handler(Some(Rc::new(Feedback(fake.clone()))));
 
-        let interaction = Cell::new(3000);
         for one in script["steps"].as_array().unwrap() {
             let named = one[1].as_str().unwrap_or_default();
             fake.log(format!("> {} {named}", one[0].as_str().unwrap()).trim());
-            step(&fake, &bot, &interaction, one).await;
-            quiet(&fake).await;
+            step(&fake, &bot, one).await;
+            // The next step comes while the client waits to connect again.
+            if one[0] != "dropping" {
+                quiet(&fake).await;
+            }
         }
     });
 
-    let lines = heard.lines.borrow();
+    let lines = heard.lines();
     let shown = lines.join("\n");
     for (i, (got, want)) in lines.iter().zip(&expected).enumerate() {
         assert_eq!(got, want, "line {i}\n{shown}");

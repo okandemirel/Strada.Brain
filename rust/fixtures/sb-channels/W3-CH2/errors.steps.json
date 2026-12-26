@@ -1,0 +1,32 @@
+{
+  "steps": [
+    ["connect"],
+    ["answer", "POST /channels/100/messages", 400, {"code": 50035, "message": "Invalid Form Body", "errors": {"content": {"_errors": [{"code": "BASE_TYPE_MAX_LENGTH", "message": "Must be 2000 or fewer in length."}]}}}, 3],
+    ["sendText", "100", "e0"],
+    ["answer", "POST /channels/100/messages", 400, {"code": 50035, "message": "Invalid Form Body", "errors": {"embeds": {"0": {"fields": {"1": {"value": {"_errors": [{"code": "R", "message": "required"}, {"code": "T", "message": "twice"}]}}}}}}}, 3],
+    ["sendText", "100", "e1"],
+    ["answer", "POST /channels/100/messages", 400, {"code": 50035, "message": "Invalid Form Body", "errors": {"_errors": [{"code": "A", "message": "top"}]}}, 3],
+    ["sendText", "100", "e2"],
+    ["answer", "POST /channels/100/messages", 400, {"code": 50035, "message": "", "errors": {"a": {"message": "plain"}, "b": "words", "1e1": {"c": {"_errors": [{"code": "N", "message": "numeric"}]}}, "_x": {"y": {"_errors": [{"code": "U", "message": "under"}]}}}}, 3],
+    ["sendText", "100", "e3"],
+    ["answer", "POST /channels/100/messages", 400, {"code": 50035, "message": "Both", "errors": {"k": {"_errors": [{"code": "A", "message": "one"}], "z": {"_errors": [{"code": "B", "message": "left"}]}}}}, 3],
+    ["sendText", "100", "e4"],
+    ["answer", "POST /channels/100/messages", 400, {"code": 7}, 3],
+    ["sendText", "100", "e5"],
+    ["answer", "POST /channels/100/messages", 403, {"message": "no code"}, 3],
+    ["sendText", "100", "e6"],
+    ["answer", "POST /channels/100/messages", 400, {"error": "invalid_request", "error_description": "described"}, 3],
+    ["sendText", "100", "e7"],
+    ["answer", "POST /channels/100/messages", 500, {"message": "trouble", "code": 0}, 12],
+    ["sendText", "100", "e8"],
+    ["answer", "POST /channels/100/messages", 503, {"message": "away", "code": 0}, 12],
+    ["sendText", "100", "e10"],
+    ["answer", "POST /channels/100/messages", 401, {"message": "401: Unauthorized", "code": 0}, 1],
+    ["sendText", "100", "last"],
+    ["sendText", "100", "no more"],
+    ["typing", "100"],
+    ["command", "help", []],
+    ["command", "ask", [{"name": "question", "type": 3, "value": "q"}]],
+    ["disconnect"]
+  ]
+}

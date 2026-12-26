@@ -9,22 +9,15 @@ use sb_js::json::{Object, Value};
 use twilight_http::request::Method;
 
 use super::Shared;
+use super::cache::{Cache, has_threads, is_thread, text_based};
 use super::gateway::created_at;
 use super::raw::{flag, list, number, object, string, text, texts};
+use super::rest::Auth;
 use crate::channels::discord::bot::client::{
     Call, ClientEvent, CommandOption, DiscordInteraction, DiscordMessage, Guild,
     InteractionActions, InteractionKind, MessageActions, MessageAttachment, Outgoing, Reaction,
     SentMessage, TextChannel,
 };
-
-/// `ChannelType`s whose class has messages.
-fn text_based(kind: f64) -> bool {
-    [0.0, 1.0, 2.0, 3.0, 5.0, 10.0, 11.0, 12.0, 13.0].contains(&kind)
-}
-
-fn thread(kind: f64) -> bool {
-    [10.0, 11.0, 12.0].contains(&kind)
-}
 
 /// `MessagePayload.resolveBody()`, in its order of members.
 fn payload(shared: &Shared, content: Option<&JsString>, rich: Option<&Value>) -> Object {
@@ -56,21 +49,17 @@ async fn create_message(
     let path = format!("channels/{channel_id}/messages");
     let rest = shared.rest()?;
     let body = Value::Object(body);
-    let made = rest.request(Method::Post, path, Some(&body)).await?;
-    let id = text(&made, "id");
-    if let Some(id) = &id {
-        shared
-            .session
-            .borrow_mut()
-            .cache
-            .put_message(channel_id, id);
-    }
-    Ok(id)
+    let made = rest
+        .request(Method::Post, path, Some(&body), Auth::Token)
+        .await?;
+    shared.cache.borrow_mut().put_message(channel_id, &made);
+    Ok(text(&made, "id"))
 }
 
 async fn typing(shared: &Shared, channel_id: &str) -> Result<(), AppError> {
     let path = format!("channels/{channel_id}/typing");
-    shared.rest()?.request(Method::Post, path, None).await?;
+    let rest = shared.rest()?;
+    rest.request(Method::Post, path, None, Auth::Token).await?;
     Ok(())
 }
 
@@ -79,21 +68,17 @@ pub(super) async fn fetch_channel(
     shared: Rc<Shared>,
     id: &str,
 ) -> Result<Option<Rc<dyn TextChannel>>, AppError> {
-    let kept = shared.session.borrow().cache.channel(id);
+    let kept = shared.cache.borrow().whole_channel(id);
     let kind = match kept {
         Some(kind) => kind,
         None => {
             let rest = shared.rest()?;
-            let data = rest
-                .request(Method::Get, format!("channels/{id}"), None)
-                .await?;
-            let Some(kind) = number(&data, "type") else {
+            let path = format!("channels/{id}");
+            let data = rest.request(Method::Get, path, None, Auth::Token).await?;
+            // `createChannel` makes nothing of a guild's channel whose guild it does not have.
+            let Some(kind) = shared.cache.borrow_mut().put_channel(&data, None) else {
                 return Ok(None);
             };
-            // `createChannel` makes nothing of a guild's channel whose guild it does not have.
-            if !shared.session.borrow_mut().cache.put_channel(&data, None) {
-                return Ok(None);
-            }
             kind
         }
     };
@@ -121,11 +106,11 @@ impl TextChannel for Channel {
     }
 
     fn is_thread(&self) -> bool {
-        thread(self.kind)
+        is_thread(self.kind)
     }
 
     fn has_threads(&self) -> bool {
-        [0.0, 5.0, 15.0, 16.0].contains(&self.kind)
+        has_threads(self.kind)
     }
 
     fn send(&self, message: Outgoing) -> Call<'_, Rc<dyn SentMessage>> {
@@ -162,12 +147,10 @@ impl TextChannel for Channel {
             ]);
             let path = format!("channels/{}/threads", self.id);
             let rest = self.shared.rest()?;
-            let made = rest.request(Method::Post, path, Some(&body)).await?;
-            self.shared
-                .session
-                .borrow_mut()
-                .cache
-                .put_channel(&made, None);
+            let made = rest
+                .request(Method::Post, path, Some(&body), Auth::Token)
+                .await?;
+            self.shared.cache.borrow_mut().put_channel(&made, None);
             Ok(text(&made, "id").unwrap_or_default())
         })
     }
@@ -190,7 +173,11 @@ impl SentMessage for Sent {
             let path = format!("channels/{}/messages/{id}", self.channel_id);
             let body = Value::Object(payload(&self.shared, Some(&content), None));
             let rest = self.shared.rest()?;
-            rest.request(Method::Patch, path, Some(&body)).await?;
+            let edited = rest
+                .request(Method::Patch, path, Some(&body), Auth::Token)
+                .await?;
+            let mut cache = self.shared.cache.borrow_mut();
+            cache.put_message(&self.channel_id, &edited);
             Ok(())
         })
     }
@@ -201,8 +188,7 @@ struct Received {
     shared: Rc<Shared>,
     channel_id: String,
     id: String,
-    /// The channel's type, where it is kept. A channel that is not is a direct one.
-    kind: Option<f64>,
+    kind: f64,
 }
 
 impl MessageActions for Received {
@@ -220,11 +206,11 @@ impl MessageActions for Received {
     }
 
     fn channel_is_text_based(&self) -> bool {
-        self.kind.is_none_or(text_based)
+        text_based(self.kind)
     }
 
     fn channel_has_send_typing(&self) -> bool {
-        self.kind.is_none_or(text_based)
+        text_based(self.kind)
     }
 
     fn send_typing(&self) -> Call<'_> {
@@ -232,22 +218,40 @@ impl MessageActions for Received {
     }
 }
 
+/// `getChannel` with `Partials.Channel`: the type of the channel an event is of, which is made
+/// where the event tells enough of it. A channel without messages takes no part.
+fn meet_channel(cache: &mut Cache, data: &Value, id: &str, kind: Option<&Value>) -> Option<f64> {
+    let mut told = Object::new();
+    told.insert("id", string(id));
+    for (key, value) in [("guild_id", data.get("guild_id")), ("type", kind)] {
+        if let Some(value) = value {
+            told.insert(key, value.clone());
+        }
+    }
+    cache
+        .put_channel(&Value::Object(told), None)
+        .filter(|k| text_based(*k))
+}
+
 pub(super) fn message(shared: &Rc<Shared>, data: &Value) -> Option<ClientEvent> {
     let id = text(data, "id")?;
     let channel_id = text(data, "channel_id")?;
     let author = data.get("author")?;
     let author_id = text(author, "id")?;
-    let mut session = shared.session.borrow_mut();
-    session.cache.put_message(&channel_id, &id);
-    session.cache.put_user(&author_id);
-    let guild_id = text(data, "guild_id");
-    let mut member_roles = None;
-    if let (Some(guild), Some(member)) = (&guild_id, data.get("member")) {
-        session.cache.put_member(guild, member, Some(&author_id));
-        member_roles = session.cache.roles_of(guild, &texts(member, "roles"));
+    let mut cache = shared.cache.borrow_mut();
+    let kind = meet_channel(&mut cache, data, &channel_id, data.get("channel_type"))?;
+    // A message that is known already is no news, unless it is the bot's own.
+    let own = shared.user_id.borrow().as_ref() == Some(&author_id);
+    match cache.message(&channel_id, &id) {
+        Some(whole) if !(whole && own) => return None,
+        _ => {}
     }
-    let kind = session.cache.channel(&channel_id);
-    drop(session);
+    cache.put_message(&channel_id, data);
+    cache.told_message(&channel_id);
+    let guild_id = text(data, "guild_id").or_else(|| cache.guild_of(&channel_id));
+    let member_roles = guild_id.and_then(|guild| cache.member_roles(&guild, &author_id));
+    let author_bot = cache.user_bot(&author_id);
+    drop(cache);
     let attachments = list(data, "attachments")
         .iter()
         .map(|a| MessageAttachment {
@@ -266,7 +270,7 @@ pub(super) fn message(shared: &Rc<Shared>, data: &Value) -> Option<ClientEvent> 
     };
     let content = data.get("content").and_then(Value::as_str);
     Some(ClientEvent::Message(Rc::new(DiscordMessage {
-        author_bot: flag(author, "bot"),
+        author_bot: author_bot.unwrap_or_else(|| flag(author, "bot")),
         author_id,
         member_roles,
         content: content.cloned().unwrap_or_else(|| JsString::from("")),
@@ -294,10 +298,14 @@ impl Interaction {
                 "The reply to this interaction has already been sent or deferred.",
             ));
         }
-        let path = format!("interactions/{}/{}/callback", self.id, self.token);
+        let path = format!(
+            "interactions/{}/{}/callback?with_response=false",
+            self.id, self.token
+        );
         let body = object([("type", Value::Number(kind)), ("data", Value::Object(data))]);
         let rest = self.shared.rest()?;
-        rest.request(Method::Post, path, Some(&body)).await?;
+        rest.request(Method::Post, path, Some(&body), Auth::Open)
+            .await?;
         Ok(())
     }
 }
@@ -339,7 +347,13 @@ impl InteractionActions for Interaction {
             );
             let body = Value::Object(payload(&self.shared, Some(&content), None));
             let rest = self.shared.rest()?;
-            rest.request(Method::Patch, path, Some(&body)).await?;
+            let edited = rest
+                .request(Method::Patch, path, Some(&body), Auth::Open)
+                .await?;
+            if let Some(channel) = text(&edited, "channel_id") {
+                let mut cache = self.shared.cache.borrow_mut();
+                cache.put_message(&channel, &edited);
+            }
             self.replied.set(true);
             Ok(())
         })
@@ -358,24 +372,34 @@ impl InteractionActions for Interaction {
 pub(super) fn interaction(shared: &Rc<Shared>, data: &Value) -> Option<ClientEvent> {
     let id = text(data, "id")?;
     let token = text(data, "token")?;
-    let channel_id = text(data, "channel_id").unwrap_or_default();
     let member = data.get("member");
     let user = member
         .and_then(|m| m.get("user"))
         .or_else(|| data.get("user"))?;
     let user_id = text(user, "id")?;
-    let mut session = shared.session.borrow_mut();
-    session.cache.put_user(&user_id);
+    let mut cache = shared.cache.borrow_mut();
+    let channel = data.get("channel");
+    let channel_id = channel.and_then(|c| text(c, "id")).unwrap_or_default();
+    let channel_kind = channel.and_then(|c| cache.put_channel(c, None));
+    if number(data, "type") == Some(3.0) {
+        if channel_kind.is_some_and(|k| !text_based(k)) {
+            return None;
+        }
+        if let Some(message) = data.get("message") {
+            cache.put_message(&channel_id, message);
+        }
+    }
+    cache.put_user(user);
     let guild_id = text(data, "guild_id");
     let member_roles = member.map(|member| {
         let raw = texts(member, "roles");
         let Some(guild) = &guild_id else {
             return raw;
         };
-        session.cache.put_member(guild, member, Some(&user_id));
-        session.cache.roles_of(guild, &raw).unwrap_or(raw)
+        cache.put_member(guild, member, None);
+        cache.member_roles(guild, &user_id).unwrap_or(raw)
     });
-    drop(session);
+    drop(cache);
     let command = data.get("data");
     let kind = match (number(data, "type"), command) {
         // A button of a message.
@@ -433,11 +457,10 @@ impl Reaction for Reacted {
     fn fetch(&self) -> Call<'_> {
         Box::pin(async move {
             let path = format!("channels/{}/messages/{}", self.channel_id, self.message_id);
-            self.shared.rest()?.request(Method::Get, path, None).await?;
-            let mut session = self.shared.session.borrow_mut();
-            session
-                .cache
-                .put_message(&self.channel_id, &self.message_id);
+            let rest = self.shared.rest()?;
+            let message = rest.request(Method::Get, path, None, Auth::Token).await?;
+            let mut cache = self.shared.cache.borrow_mut();
+            cache.put_message(&self.channel_id, &message);
             self.partial.set(false);
             Ok(())
         })
@@ -457,7 +480,7 @@ impl Reaction for Reacted {
 
     fn guild(&self) -> Option<Rc<dyn Guild>> {
         let id = self.guild_id.clone()?;
-        if !self.shared.session.borrow().cache.has_guild(&id) {
+        if !self.shared.cache.borrow().has_guild(&id) {
             return None;
         }
         let guild = ReactedGuild {
@@ -475,8 +498,8 @@ struct ReactedGuild {
 
 impl Guild for ReactedGuild {
     fn cached_member(&self, user_id: &str) -> Option<Vec<String>> {
-        let session = self.shared.session.borrow();
-        session.cache.member_roles(&self.id, user_id)
+        let cache = self.shared.cache.borrow();
+        cache.member_roles(&self.id, user_id)
     }
 
     fn fetch_member<'a>(&'a self, user_id: &'a str) -> Call<'a, Vec<String>> {
@@ -486,13 +509,10 @@ impl Guild for ReactedGuild {
             }
             let path = format!("guilds/{}/members/{user_id}", self.id);
             let rest = self.shared.rest()?;
-            let member = rest.request(Method::Get, path, None).await?;
-            let mut session = self.shared.session.borrow_mut();
-            session.cache.put_member(&self.id, &member, Some(user_id));
-            Ok(session
-                .cache
-                .member_roles(&self.id, user_id)
-                .unwrap_or_default())
+            let member = rest.request(Method::Get, path, None, Auth::Token).await?;
+            let mut cache = self.shared.cache.borrow_mut();
+            cache.put_member(&self.id, &member, None);
+            Ok(cache.member_roles(&self.id, user_id).unwrap_or_default())
         })
     }
 }
@@ -501,30 +521,32 @@ pub(super) fn reaction(shared: &Rc<Shared>, data: &Value) -> Option<ClientEvent>
     let user_id = text(data, "user_id")?;
     let channel_id = text(data, "channel_id")?;
     let message_id = text(data, "message_id")?;
+    let emoji = data.get("emoji")?;
+    let mut cache = shared.cache.borrow_mut();
     let guild_id = text(data, "guild_id");
-    let member = data.get("member");
-    let mut session = shared.session.borrow_mut();
-    if let (Some(guild), Some(member)) = (&guild_id, member) {
-        session.cache.put_member(guild, member, Some(&user_id));
+    if let (Some(guild), Some(member)) = (&guild_id, data.get("member"))
+        && let Some(user) = member.get("user")
+    {
+        cache.put_user(user);
+        cache.put_member(guild, member, None);
     }
     // Without `Partials.User` a reaction of a user that is not known is dropped.
-    if !session.cache.has_user(&user_id) {
-        return None;
-    }
-    let partial = !session.cache.has_message(&channel_id, &message_id);
-    drop(session);
-    let user = member.and_then(|m| m.get("user"));
+    let user_bot = cache.user_bot(&user_id)?;
+    meet_channel(&mut cache, data, &channel_id, None)?;
+    let partial = !cache.meet_message(&channel_id, &message_id);
+    let guild_id = guild_id.or_else(|| cache.guild_of(&channel_id));
+    drop(cache);
     let reacted = Reacted {
         shared: shared.clone(),
         channel_id,
         message_id,
         guild_id,
-        emoji: data.get("emoji").and_then(|e| text(e, "name")),
+        emoji: text(emoji, "name"),
         partial: Cell::new(partial),
     };
     Some(ClientEvent::ReactionAdd {
         reaction: Rc::new(reacted),
-        user_bot: user.is_some_and(|u| flag(u, "bot")),
+        user_bot,
         user_id,
     })
 }
