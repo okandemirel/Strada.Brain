@@ -101,6 +101,8 @@ Done by someone who did not write the unit. New inputs, drawn after the port, ru
 
 All 175 cases (and the 2 of `src/vault/vault-registry.test.ts`) were read against their Rust tests,
 the 38 credited to earlier units included; each left case's proof was searched again and holds.
+The checker was stopped before reading the originals of `hash`; the writer read them: the three
+properties are asserted by the W4-RET3 tests, "differs for different inputs" on other inputs.
 Nothing in product code changed. `fail_canvas_writes` stays: a write that fails while the old file
 stays needs it (permissions do not bind root), and no normal dependency turns `test-hooks` on.
 
