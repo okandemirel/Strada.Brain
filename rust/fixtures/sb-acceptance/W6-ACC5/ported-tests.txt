@@ -1,0 +1,106 @@
+Every it/test of the unit's seven test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. An `it.each` title is one Rust test that holds all of its rows.
+
+# src/campaign/batch-plan.test.ts
+discovers an unknown catalogue with ONE session — never 'all', never a range guessed from time (AK#4, round 5 #1)	batch_plan::discovers_an_unknown_catalogue_with_one_session
+clips a known catalogue to itself and to what fits, and walks it across runs (AJ#11)	batch_plan::clips_a_known_catalogue_and_walks_it_across_runs
+a legal 1800 s round whose headroom overshoots the budget is trimmed to what fits, and disclosed (AK#5)	batch_plan::a_legal_round_whose_headroom_overshoots_the_budget_is_trimmed_and_disclosed
+a round that itself exceeds one run's budget is refused by name — never the same request again (AK#5)	batch_plan::a_round_that_exceeds_one_runs_budget_is_refused_by_name
+# src/campaign/build-status.test.ts
+does not measure unless asked, and says so with null rather than zeros	build_status::does_not_measure_unless_asked
+summarizes the delivery-gate report when asked	build_status::summarizes_the_delivery_gate_report_when_asked
+reports a measurement failure instead of hiding it	build_status::reports_a_measurement_failure_instead_of_hiding_it
+carries the stored delivery package — and null when no campaign layer answered	build_status::carries_the_stored_delivery_package_and_null_without_a_campaign_layer
+measures a real project without holding the event loop (CHN-8)	build_status::measures_a_real_project_without_holding_the_event_loop
+# src/campaign/campaign-status.test.ts
+copies milestone measurements and resolves the current task and the chat's active tasks	campaign_status::copies_milestone_measurements_and_resolves_the_current_and_active_tasks
+carries a requirement's closure, which is not the sprint's outcome (Codex 2026-09-12 V#7)	campaign_status::carries_a_requirements_closure
+marks failed, cancelled, and structurally refused campaigns as revivable	campaign_status::marks_failed_cancelled_and_structurally_refused_campaigns_as_revivable
+renders the measured numbers: attempts, time box left, compile errors, placeholder count, progress age	campaign_status::renders_the_measured_numbers
+renders the delivery evidence: play-through, player build, GDD numbers and the proofs still owed (2026-09-10)	campaign_status::renders_the_delivery_evidence
+says when the compile verdict was not measured and when a campaign can be revived	campaign_status::says_when_the_compile_verdict_was_not_measured_and_when_revival_is_possible
+a settled current task 'lasted', it is not 'running' (seen live 2026-09-09: cancelled · running 8h 37m)	campaign_status::a_settled_current_task_lasted_it_is_not_running
+reports whether a done campaign's delivery report reached the channel	campaign_status::reports_whether_the_delivery_report_reached_the_channel
+never calls an unverified tree green	campaign_status::never_calls_an_unverified_tree_green
+shows the red verdict with its count, the fix task, and the escalation	campaign_status::shows_the_red_verdict_with_its_count_fix_task_and_escalation
+states a blind verifier as not watching, with the streak and reason	campaign_status::states_a_blind_verifier_as_not_watching
+prints every gate count verbatim	campaign_status::prints_every_gate_count_verbatim
+refuses to print counts for an unmeasured project	campaign_status::refuses_to_print_counts_for_an_unmeasured_project
+rounds down to minutes, hours, and days	campaign_status::rounds_down_to_minutes_hours_and_days
+# src/campaign/delivery-package.test.ts
+emits every piece as a row even when nothing at all was measured	delivery_package::emits_every_piece_as_a_row_even_when_nothing_was_measured
+names the unmeasured PARTS of a piece that is otherwise present	delivery_package::names_the_unmeasured_parts_of_a_piece_that_is_otherwise_present
+keeps an absent play-through apart from a failed one	delivery_package::keeps_an_absent_play_through_apart_from_a_failed_one
+keeps a build that FAILED apart from a build nobody ran, and from an artifact that is gone	delivery_package::keeps_a_failed_build_apart_from_one_nobody_ran_and_from_a_gone_artifact
+says so when no HOW_TO_RUN was written, and still hands over the command it has	delivery_package::says_so_when_no_how_to_run_was_written_and_still_hands_over_the_command
+refuses to attribute a dollar to work no ledger keys, and still reports the duration	delivery_package::refuses_to_attribute_a_dollar_no_ledger_keys_and_still_reports_the_duration
+an unreadable commit history is not an empty one	delivery_package::an_unreadable_commit_history_is_not_an_empty_one
+carries the unproven part of a green sprint on the item itself	delivery_package::carries_the_unproven_part_of_a_green_sprint_on_the_item
+a green sprint whose compile FAILED is not a met requirement either (round 11 #11)	delivery_package::a_green_sprint_whose_compile_failed_is_not_a_met_requirement
+states a repair sprint's requirement as the AUDIT closed it, not as the sprint ended	delivery_package::states_a_repair_sprints_requirement_as_the_audit_closed_it
+prints the requirement, never the plan-6.2 identity tail (the reader is a person)	delivery_package::prints_the_requirement_never_the_identity_tail
+…and a PENDING gap is a person's row too (Codex round 13 #30)	delivery_package::a_pending_gap_is_a_persons_row_too
+lists the GDD's own numbers with the state the claim check gave them	delivery_package::lists_the_gdds_own_numbers_with_the_state_the_claim_check_gave
+names BOTH missing halves of the checklist, not just the last one	delivery_package::names_both_missing_halves_of_the_checklist
+an empty gap list says it is the absence of a record, not a proof	delivery_package::an_empty_gap_list_says_it_is_the_absence_of_a_record
+lists a build that was not run clean on a device as open, and one that ran as nothing	delivery_package::lists_a_build_not_run_clean_on_a_device_as_open_and_one_that_ran_as_nothing
+drains the audit queue, the missing proofs and the refused structural check into the gaps	delivery_package::drains_the_audit_queue_missing_proofs_and_refused_structure_into_the_gaps
+counts the items it did not list rather than truncating silently	delivery_package::counts_the_items_it_did_not_list
+records the absent proof under each green, naming the record it read	delivery_package::records_the_absent_proof_under_each_green_naming_the_record_it_read
+records a refused receipt and a dispatch nobody settled	delivery_package::records_a_refused_receipt_and_a_dispatch_nobody_settled
+says a delivery rests on NO dispatch at all, rather than showing an empty list	delivery_package::says_a_delivery_rests_on_no_dispatch_at_all
+records a done campaign whose sprints never landed green	delivery_package::records_a_done_campaign_whose_sprints_never_landed_green
+reads the commits from the project's own history and offers a command that can run	delivery_package::reads_the_commits_from_the_history_and_offers_a_command_that_can_run
+offers `show` instead of a range when the oldest commit has no parent	delivery_package::offers_show_instead_of_a_range_when_the_oldest_commit_has_no_parent
+marks the history unreadable — never empty — when git cannot answer	delivery_package::marks_the_history_unreadable_never_empty_when_git_cannot_answer
+names a command only for an artifact a command can run	delivery_package::names_a_command_only_for_an_artifact_a_command_can_run
+copies the campaign's own records and probes nothing it was not given	delivery_package::copies_the_campaigns_records_and_probes_nothing_it_was_not_given
+prints every piece, its source and what it could not measure	delivery_package::prints_every_piece_its_source_and_what_it_could_not_measure
+answers for the same campaign from a NEW store instance — a restart keeps the package	delivery_package::answers_for_the_same_campaign_from_a_new_store_instance
+does not multiply revisions for an unchanged assembly, and keeps the old one when it changes	delivery_package::does_not_multiply_revisions_for_an_unchanged_assembly
+a report assembled again at another moment is the same revision (CMP-14)	delivery_package::a_report_assembled_again_at_another_moment_is_the_same_revision
+an unreadable newest row does not stop the next package from being stored (CMP-14)	delivery_package::an_unreadable_newest_row_does_not_stop_the_next_package
+has nothing to say about a campaign it never stored	delivery_package::has_nothing_to_say_about_a_campaign_it_never_stored
+refuses a row it cannot parse instead of hydrating half a package	delivery_package::refuses_a_row_it_cannot_parse_instead_of_hydrating_half_a_package
+keeps each campaign's newest package in the index	delivery_package::keeps_each_campaigns_newest_package_in_the_index
+reports the ledger's own total for this campaign, with the entries behind it	delivery_package::reports_the_ledgers_own_total_with_the_entries_behind_it
+a total with no entries behind it is UNATTRIBUTED, never zero dollars	delivery_package::a_total_with_no_entries_behind_it_is_unattributed_never_zero_dollars
+one entry reads as one entry (guard)	delivery_package::one_entry_reads_as_one_entry
+reads the campaign's OWN commits and never asks the clock	delivery_package::reads_the_campaigns_own_commits_and_never_asks_the_clock
+says UNATTRIBUTED when it had to fall back to the sprint's clock	delivery_package::says_unattributed_when_it_had_to_fall_back_to_the_sprints_clock
+a recorded commit this repository does not have is named, not silently dropped	delivery_package::a_recorded_commit_the_repository_does_not_have_is_named
+# src/campaign/scene-hygiene-entry.test.ts
+counts a prefab-composed scene as content, not as empty	scene_hygiene::counts_a_prefab_composed_scene_as_content
+an unreadable or empty first scene does not let a later scene claim index 0, and does not erase the rest (Codex 2026-09-11 D#19, D#20)	scene_hygiene::an_empty_first_scene_neither_claims_index_0_nor_erases_the_rest
+names the scene the BUILD opens, and the richer one beside it (Codex 2026-09-11 C#26)	scene_hygiene::names_the_scene_the_build_opens_and_the_richer_one_beside_it
+# src/campaign/scene-hygiene.test.ts
+names the entry scene and discloses every other enabled scene	scene_hygiene::names_the_entry_scene_and_discloses_every_other_enabled_scene
+discloses nothing extra when one scene is enabled and it is the game	scene_hygiene::discloses_nothing_extra_when_one_scene_is_enabled_and_it_is_the_game
+refuses when the build has no enabled scene at all	scene_hygiene::refuses_when_the_build_has_no_enabled_scene_at_all
+refuses when no enabled scene can be read, so no entry can be named	scene_hygiene::refuses_when_no_enabled_scene_can_be_read
+refuses when every enabled scene is empty — there is nothing to open	scene_hygiene::refuses_when_every_enabled_scene_is_empty
+does not refuse when build settings cannot be measured — it says so	scene_hygiene::does_not_refuse_when_build_settings_cannot_be_measured
+names one entry deterministically when two scenes tie, and says they tie	scene_hygiene::names_one_entry_deterministically_when_two_scenes_tie
+reads a scene path containing spaces	scene_hygiene::reads_a_scene_path_containing_spaces
+writes the object counts the assessment reads back	scene_hygiene::writes_the_object_counts_the_assessment_reads_back
+calls %s scaffolding, on the word a developer wrote	scene_hygiene::calls_it_scaffolding_on_the_word_a_developer_wrote
+still catches Unity's own generated InitTestScene<guid>	scene_hygiene::still_catches_unitys_own_generated_init_test_scene
+leaves %s unclassified: the word alone is not a verdict	scene_hygiene::leaves_it_unclassified_when_the_word_alone_is_not_a_verdict
+leaves %s unclassified: the token is part of another word	scene_hygiene::leaves_it_unclassified_when_the_token_is_part_of_another_word
+# src/campaign/visual-acceptance.test.ts
+a look the model accepted is ACCEPTED, with the frame and provider it was judged from	visual_acceptance::a_look_the_model_accepted_is_accepted_with_its_frame_and_provider
+a MISMATCH is REFUSED — never downgraded to 'not measured' (the mismatch IS the measurement)	visual_acceptance::a_mismatch_is_refused_never_downgraded_to_not_measured
+a refusal that outlived its bounce is marked unresolved, and the report says the refusal STANDS	visual_acceptance::a_refusal_that_outlived_its_bounce_is_unresolved_and_stands
+no vision provider is NOT MEASURED with a machine-readable reason, never a pass	visual_acceptance::no_vision_provider_is_not_measured_with_a_reason
+an answer with no MATCH line is not a verdict, and the model's sentence is kept verbatim	visual_acceptance::an_answer_with_no_match_line_is_not_a_verdict
+the truncated frame walk is disclosed on the verdict	visual_acceptance::the_truncated_frame_walk_is_disclosed_on_the_verdict
+a mismatch the vision provider ACTUALLY reported survives the whole path (reason tokens do not swallow it)	visual_acceptance::a_mismatch_the_provider_reported_survives_the_whole_path
+an accepted look adds nothing; every other state names itself	visual_acceptance::an_accepted_look_adds_nothing_and_every_other_state_names_itself
+a refusal the sprint was sent back to fix is not a delivery caveat yet	visual_acceptance::a_refusal_the_sprint_was_sent_back_to_fix_is_not_a_delivery_caveat_yet
+says NOT MEASURED when no milestone ever judged the look	visual_acceptance::says_not_measured_when_no_milestone_ever_judged_the_look
+renders the NEWEST verdict, not the first one	visual_acceptance::renders_the_newest_verdict_not_the_first_one
+a row written before the verdict existed keeps its disclosure and says the verdict was not recorded	visual_acceptance::a_row_older_than_the_verdict_keeps_its_disclosure_and_says_so
+carries the visual verdict for every milestone — 'not measured' included	visual_acceptance::carries_the_visual_verdict_for_every_milestone_not_measured_included
+a delivery nobody looked at SAYS SO — silence used to read as a pass (6.12)	left: drives CampaignManager (campaign/campaign-manager.ts, W9)
+a REFUSED look that outlived its bounce is delivered with the refusal in the report, not as 'not measured'	left: drives CampaignManager (campaign/campaign-manager.ts, W9)
+an accepted look neither hides nor caveats itself	left: drives CampaignManager (campaign/campaign-manager.ts, W9)
