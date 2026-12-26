@@ -16,10 +16,16 @@ sb-js.workspace = true
 sb-kernel = { path = "../sb-kernel" }
 sb-log.workspace = true
 sb-providers = { path = "../sb-providers" }
+sb-security = { path = "../sb-security" }
+sb-records = { path = "../sb-records" }
+sb-prompt = { path = "../sb-prompt" }
+sb-learning = { path = "../sb-learning" }
+sb-memory = { path = "../sb-memory" }
 sb-rt.workspace = true
 sb-session = { path = "../sb-session" }
 sb-turn = { path = "../sb-turn" }
 sb-verify = { path = "../sb-verify" }
+sb-values = { path = "../sb-values" }
 getrandom.workspace = true
 thiserror.workspace = true
 
