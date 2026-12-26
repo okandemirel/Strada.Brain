@@ -662,3 +662,32 @@ fn a_file_the_manifest_names_and_the_tree_does_not_have_has_no_digest() {
     b.manifest(&["Game.x86_64", "Game_Data/absent"]);
     assert_eq!(b.digest(), None);
 }
+
+#[test]
+fn a_data_folder_nested_as_deep_as_a_path_allows_is_walked_to_the_bottom() {
+    let dir = TempDir::new().unwrap();
+    let exe = player(&dir, "deep", "level one");
+    // A path is 1024 bytes on macOS and 4096 on Linux.
+    let levels = if cfg!(target_os = "macos") { 300 } else { 1900 };
+    let mut at = dir.join("deep/Game_Data");
+    let mut made = Vec::new();
+    for _ in 0..levels {
+        at.push_str("/a");
+        fs::create_dir(&at).unwrap();
+        made.push(at.clone());
+    }
+    put(&format!("{at}/f"), "bottom");
+    let walked = digest(&exe);
+    assert!(hex64(&walked));
+    let ask = exe.clone();
+    let streamed =
+        sb_rt::run(async move { artifact_digest_async(Some(&ask), None).await }).unwrap();
+    assert_eq!(streamed, walked);
+    write_manifest(&exe, &["Game.x86_64"]);
+    assert_eq!(listed(&exe), None);
+    // Bottom up: removing the tree at once holds a descriptor a level.
+    fs::remove_file(format!("{at}/f")).unwrap();
+    for folder in made.iter().rev() {
+        fs::remove_dir(folder).unwrap();
+    }
+}

@@ -3,15 +3,18 @@
 
 use std::cell::RefCell;
 use std::fs::{self, File};
+use std::future::{Future, poll_fn};
 use std::io::{self, Read};
 use std::os::unix::fs::MetadataExt;
+use std::pin::Pin;
+use std::task::Poll;
 
-use sb_js::{JsString, path};
+use sb_js::{DepthGuard, JsString, path};
 use sb_rt::AbortSignal;
 use sha2::{Digest, Sha256};
 
 use super::layout::{
-    artifact_manifest, is_companion_obb, is_directory, player_layout_root, read_names,
+    WALK_DEPTH, artifact_manifest, is_companion_obb, is_directory, player_layout_root, read_names,
 };
 
 /// The digest scheme, mixed into every artifact digest. Strada.MCP uses the same string.
@@ -168,27 +171,39 @@ fn artifact_files(artifact: &str) -> io::Result<Vec<DigestFile>> {
         }
         return Ok(out);
     }
-    fn walk(at: String, rel: String, out: &mut Vec<DigestFile>) -> io::Result<()> {
+    fn walk(
+        at: String,
+        rel: String,
+        out: &mut Vec<DigestFile>,
+        depth: &mut DepthGuard,
+    ) -> io::Result<()> {
         let (dir, file) = digest_file(at, rel)?;
         if dir {
             for entry in read_names(&file.at)? {
-                walk(
-                    path::join(&[&file.at, &entry]),
-                    format!("{}/{entry}", file.rel),
-                    out,
-                )?;
+                let at = path::join(&[&file.at, &entry]);
+                let rel = format!("{}/{entry}", file.rel);
+                depth
+                    .enter(|depth| walk(at, rel, out, depth))
+                    .map_err(io::Error::other)??;
             }
             return Ok(());
         }
         out.push(file);
         Ok(())
     }
-    walk(player_layout_root(artifact), String::new(), &mut out)?;
+    let mut depth = DepthGuard::new(WALK_DEPTH);
+    walk(
+        player_layout_root(artifact),
+        String::new(),
+        &mut out,
+        &mut depth,
+    )?;
     if has_no_layout(artifact, &player_layout_root(artifact))? {
         let dir = path::dirname(artifact);
         for entry in read_names(&dir)? {
             if is_companion_obb(&entry, path::basename(artifact)) {
-                walk(path::join(&[&dir, &entry]), format!("/{entry}"), &mut out)?;
+                let at = path::join(&[&dir, &entry]);
+                walk(at, format!("/{entry}"), &mut out, &mut depth)?;
             }
         }
     }
@@ -282,6 +297,17 @@ async fn artifact_files_async(
     Ok(out)
 }
 
+/// One level of an async recursion: each poll of it gets stack to run on, as [`DepthGuard`]
+/// gives a level of a synchronous one.
+async fn grown(mut level: Pin<Box<dyn Future<Output = io::Result<()>> + '_>>) -> io::Result<()> {
+    poll_fn(|cx| {
+        DepthGuard::new(1)
+            .enter(|_| level.as_mut().poll(cx))
+            .unwrap_or_else(|e| Poll::Ready(Err(io::Error::other(e))))
+    })
+    .await
+}
+
 async fn walk_async(
     at: String,
     rel: String,
@@ -293,12 +319,12 @@ async fn walk_async(
     let (dir, file) = io_turn(digest_file(at, rel)).await?;
     if dir {
         for entry in io_turn(read_names(&file.at)).await? {
-            Box::pin(walk_async(
+            grown(Box::pin(walk_async(
                 path::join(&[&file.at, &entry]),
                 format!("{}/{entry}", file.rel),
                 signal,
                 out,
-            ))
+            )))
             .await?;
         }
         return Ok(());

@@ -436,7 +436,7 @@ fn run(case: &Case, db: &Db) -> Outcome {
 }
 
 fn check(path: &Path) {
-    let cases = sb_replay::load(path).unwrap();
+    let cases = sb_replay::load_here(path).unwrap();
     assert!(!cases.is_empty());
     let db = Db::spawn().unwrap();
     let report = sb_replay::replay(&cases, |case| run(case, &db));
@@ -538,6 +538,14 @@ fn port_writes(ledger: &EvidenceLedger) {
         b.medium = AskedMedium::One(EvidenceMedium::Editor);
         b.kind = EvidenceKind::Compile;
     });
+    let big = [
+        ("run-d", "y".repeat(262_144)),
+        ("run-e", "y".repeat(262_145)),
+        ("run-f", "😀".repeat(131_072)),
+    ];
+    for (run, _) in &big {
+        issue(run, 4.0, &|_| {});
+    }
     issue("run-c", 2.0, &|b| {
         b.generation = 2.5;
         b.attempt_id = String::new();
@@ -550,6 +558,10 @@ fn port_writes(ledger: &EvidenceLedger) {
         detail: JsString::from(format!("{}😀tail", "d".repeat(499)).as_str()),
     };
     ledger.settle("run-b", None, &refused).unwrap();
+    for (run, bytes) in big {
+        let bytes = JsString::from(bytes.as_str());
+        ledger.settle(run, Some(&bytes), &admitted).unwrap();
+    }
 }
 
 fn port_rows(ledger: &EvidenceLedger) -> Value {

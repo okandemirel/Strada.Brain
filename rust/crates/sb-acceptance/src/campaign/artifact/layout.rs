@@ -6,7 +6,7 @@ use std::fs;
 use std::io;
 
 use sb_js::json::{self, Value};
-use sb_js::{JsString, cmp16, path, to_lower_case};
+use sb_js::{DepthGuard, JsString, cmp16, path, to_lower_case};
 
 pub const ARTIFACT_MANIFEST_SUFFIX: &str = ".strada-artifact.json";
 pub const ARTIFACT_MANIFEST_VERSION: &str = "strada-manifest-v1";
@@ -142,12 +142,22 @@ fn manifest_covers_the_game(artifact: &str, files: &[JsString]) -> io::Result<bo
         }))
 }
 
-fn walk_required(at: &str, rel: &str, required: &mut Vec<String>) -> io::Result<()> {
+/// Deeper than a path the system takes can nest.
+pub(crate) const WALK_DEPTH: usize = 4096;
+
+fn walk_required(
+    at: &str,
+    rel: &str,
+    required: &mut Vec<String>,
+    depth: &mut DepthGuard,
+) -> io::Result<()> {
     for entry in read_names(at)? {
         let child = path::join(&[at, &entry]);
         let child_rel = format!("{rel}/{entry}");
         if is_directory(&child)? {
-            walk_required(&child, &child_rel, required)?;
+            depth
+                .enter(|depth| walk_required(&child, &child_rel, required, depth))
+                .map_err(io::Error::other)??;
         } else {
             required.push(child_rel);
         }
@@ -164,7 +174,12 @@ fn required_runtime_files(
 ) -> io::Result<Vec<String>> {
     let mut required = Vec::new();
     if directory {
-        walk_required(artifact, name, &mut required)?;
+        walk_required(
+            artifact,
+            name,
+            &mut required,
+            &mut DepthGuard::new(WALK_DEPTH),
+        )?;
         return Ok(required);
     }
     required.push(name.to_owned());
@@ -175,7 +190,7 @@ fn required_runtime_files(
         };
         if is_dir {
             if is_data_dir(&entry) || is_runtime_dir(&entry) {
-                walk_required(&at, &entry, &mut required)?;
+                walk_required(&at, &entry, &mut required, &mut DepthGuard::new(WALK_DEPTH))?;
             }
         } else if is_runtime_file(&entry) || is_companion_obb(&entry, name) {
             required.push(entry);

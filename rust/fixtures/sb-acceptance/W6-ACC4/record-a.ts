@@ -158,6 +158,17 @@ for (let i = 0; i < 420; i++) {
   rmSync(root, { recursive: true, force: true });
 }
 
+// A data folder nested a long way down.
+{
+  const world: World = { files: [["p/Game.x86_64", "the executable"], [`p/Game_Data/${"a/".repeat(200)}f`, "bottom"]], links: [] };
+  const root = build(world);
+  const at = join(root, "p/Game.x86_64");
+  const digest = artifactDigest(at) ?? null;
+  const again = (await artifactDigestAsync(at)) ?? null;
+  record.case("artifact-deep", "artifact", [world, "p/Game.x86_64"], () => ({ digest, again, manifest: null, layout: masked(root, playerLayoutRoot(at)) }));
+  rmSync(root, { recursive: true, force: true });
+}
+
 // ---- negative controls ---------------------------------------------------------------------------
 const HEADER = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
 const CAMERA = "--- !u!20 &20\nCamera:\n  m_Enabled: 1\n";
@@ -240,6 +251,8 @@ for (let i = 0; i < 70; i++) {
     if (k < 8) return { settle: { runId: pick([...ids, "nobody"]), bytes: receipt(), decision: decision() } };
     return { list: { campaignId: pick(["c1", "c2"]), milestoneId: pick(["m1", "m2"]) } };
   })];
+  const settled = ops.filter((op) => op.settle);
+  if (settled.length > 0) ops.push(pick(settled), pick(settled));
   ops.push({ list: { campaignId: "c1", milestoneId: "m1" } });
   const dir = mkdtempSync(join(tmpdir(), "acc4-ledger-"));
   const ledger = new EvidenceLedger(join(dir, "sub", "evidence.db"));

@@ -35,9 +35,13 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (request.do === "write") {
     ledger.issue({ issuedAt: 3, binding: binding("run-a", { target: "Android" }) } as never);
     ledger.issue({ issuedAt: 1.5, binding: binding("run-b", { medium: "editor", kind: "compile" }) } as never);
+    // The receipt at the cap, one past it, and under it in code units but over it in bytes.
+    const big = [["run-d", "y".repeat(262144)], ["run-e", "y".repeat(262145)], ["run-f", "😀".repeat(131072)]] as const;
+    for (const [run] of big) ledger.issue({ issuedAt: 4, binding: binding(run) } as never);
     ledger.issue({ issuedAt: 2, binding: binding("run-c", { generation: 2.5, attemptId: "" }) } as never);
     ledger.settle("run-a", "{\"a\":\"😀\"}", { admitted: true } as never);
     ledger.settle("run-b", undefined, { admitted: false, refusal: "EVIDENCE_MISSING", detail: `${"d".repeat(499)}😀tail` } as never);
+    for (const [run, bytes] of big) ledger.settle(run, bytes, { admitted: true } as never);
   }
   const rows = ledger.forMilestone("c1", "m1").map((row) => ({ says: describeLedgerRow(row), state: row.state }));
   ledger.close();
