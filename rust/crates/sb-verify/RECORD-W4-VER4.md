@@ -16,7 +16,8 @@
 
 Changed outside the unit's own files: sb-verify's `agents/mod.rs` and `agents/autonomy/mod.rs`
 (module lines), its `Cargo.toml` (sb-providers, getrandom; async-trait for tests) and
-`Cargo.lock`. No lower crate changed. src/ and scripts/ are unchanged. No recovery/pattern_memory
+`Cargo.lock`. One lower crate changed, additively: the billed-call tripwire of sb-budget has the
+original's allowlist entry for the progress assessment. src/ and scripts/ are unchanged. No recovery/pattern_memory
 module exists: all of it is left out.
 
 ## Left out or folded, with the proof checked
