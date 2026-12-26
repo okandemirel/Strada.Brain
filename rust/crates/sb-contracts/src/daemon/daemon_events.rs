@@ -113,6 +113,10 @@ pub struct FileChangeEvent {
 pub struct ChecklistDueItem {
     pub text: JsString,
     pub priority: String,
+    /// The event carries the whole checklist item; its declared type names only the two above.
+    pub checked: bool,
+    pub schedule: Option<String>,
+    pub multiline_description: Option<JsString>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

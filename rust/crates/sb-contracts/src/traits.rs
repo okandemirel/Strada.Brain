@@ -61,6 +61,25 @@ pub trait TaskControl {
     ) -> Result<Vec<crate::tasks::types::Task>, crate::AppError>;
     fn list_all_active_tasks(&self) -> Result<Vec<crate::tasks::types::Task>, crate::AppError>;
     fn fail(&self, task_id: String, error: String) -> Result<(), crate::AppError>;
+    /// `hasActiveForegroundTasks?.()`: false where the manager has no such method.
+    fn has_active_foreground_tasks(&self) -> Result<bool, crate::AppError> {
+        Ok(false)
+    }
+    /// `on?.(event, listener)` for the events that carry a task id. Nothing where the manager
+    /// is not an emitter.
+    fn on(&self, _event: &'static str, _listener: TaskListener) {}
+    /// `off?.(event, listener)`: the listener is told by its `Rc`.
+    fn off(&self, _event: &'static str, _listener: &TaskListener) {}
+}
+
+/// A listener of one task event; an `Err` is what it threw.
+pub type TaskListener = std::rc::Rc<dyn Fn(&str) -> Result<(), crate::AppError>>;
+
+/// What the heartbeat takes from `AgentCore` (`agent-core/agent-core.ts`).
+pub trait AgentCoreLoop {
+    /// `tick()`: the work before the first await is done by the call.
+    fn tick(&self) -> crate::LocalFuture<'static, Result<(), crate::AppError>>;
+    fn on_user_activity(&self, chat_id: Option<&str>);
 }
 
 #[async_trait::async_trait(?Send)]

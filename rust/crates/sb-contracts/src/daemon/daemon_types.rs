@@ -67,6 +67,15 @@ pub trait ITrigger {
     fn attach_state_store(&self, _store: Rc<dyn TriggerStateStore>) -> Result<(), AppError> {
         Ok(())
     }
+    /// `getPendingEvents()` as (path, event), for a file-watch trigger; `None` when the
+    /// trigger has no such method.
+    fn pending_file_events(&self) -> Option<Vec<(String, String)>> {
+        None
+    }
+    /// `getDueItems()`, for a checklist trigger; `None` when the trigger has no such method.
+    fn due_items(&self) -> Option<Vec<ChecklistItem>> {
+        None
+    }
     fn get_next_run(&self) -> Result<Option<f64>, AppError>;
     fn get_state(&self) -> TriggerState;
     /// `None` when the trigger has no `dispose`.

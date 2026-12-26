@@ -65,12 +65,16 @@ pub(super) struct Pattern {
 /// `replace(/word/gi, with)` for an ASCII word: no other letter folds to one of ASCII's.
 fn replace_word(text: &str, word: &str, with: &str) -> String {
     let lower = text.to_ascii_lowercase();
-    let mut out = String::with_capacity(text.len());
+    let mut out = String::new();
     let mut from = 0;
     for (at, _) in lower.match_indices(word) {
         out.push_str(text.get(from..at).unwrap_or_default());
         out.push_str(with);
-        from = at + word.len();
+        // A byte offset into the text, to cut it at.
+        #[allow(clippy::disallowed_methods)]
+        {
+            from = at + word.len();
+        }
     }
     out.push_str(text.get(from..).unwrap_or_default());
     out
@@ -266,13 +270,7 @@ impl Pattern {
         }
     }
 
-    fn number(
-        &mut self,
-        text: &str,
-        field: Field,
-        offset: f64,
-        mark: u8,
-    ) -> Result<(), CronError> {
+    fn number(&mut self, text: &str, field: Field, offset: f64, mark: u8) -> Result<(), CronError> {
         let (value, nth) = extract_nth(text, field)?;
         let weekday = to_upper_case(text).contains('W');
         if field != Field::Day && weekday {

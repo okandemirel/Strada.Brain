@@ -206,9 +206,8 @@ impl CronDate {
                 "Invalid ISO8601 passed to timezone parser.",
             ));
         }
-        let after: String = String::from_utf16_lossy(
-            &text.encode_utf16().skip(9).collect::<Vec<u16>>(),
-        );
+        let after: String =
+            String::from_utf16_lossy(&text.encode_utf16().skip(9).collect::<Vec<u16>>());
         // With a `Z` or a sign past the date the time is absolute, else its fields are read
         // here and taken as fields of the zone.
         let instant = if after.contains(['Z', '+', '-']) {
