@@ -1,7 +1,6 @@
 //! `agents/context/strada-core-api-fidelity.test.ts`, the cases this unit's generators can be
-//! held to. The static framework block, the preamble and the learning seeds belong to other
-//! units, so what is checked of the `[Inject]` claims is the `inject_services` description of
-//! `strada_create_system` and the service-locator advice.
+//! held to. What the whole framework block, the preamble and the learning seeds name is not checked
+//! here; their `[Inject]` lines are.
 //!
 //! As in the original, the checkout comes from `STRADA_CORE_PATH`, else a sibling
 //! `../Strada.Core`, else `/tmp/Strada.Core-ci`. The original skips without one; here the texts
@@ -22,6 +21,9 @@ use sb_js::JsString;
 use sb_js::glob::{Glob, Ignore, glob};
 use sb_js::json::Value;
 use sb_js::jsre::{RegExp, match_all};
+use sb_prompt::agents::context::strada_knowledge::{
+    STRADA_AGENT_PREAMBLE, STRADA_STATIC_FRAMEWORK_KNOWLEDGE,
+};
 use sb_replay::TempDir;
 use sb_unity::agents::tools::strada::system_create::SystemCreateTool;
 use sb_verify::agents::autonomy::scene_wiring::assess_framework_bypass;
@@ -352,10 +354,21 @@ fn what_brain_says_about_when_inject_runs() {
         .and_then(Value::as_str)
         .unwrap()
         .to_string_lossy();
-    let texts = [
-        ("strada_create_system inject_services", described),
-        ("the service-locator advice", locator),
-    ];
+    let lines = |place: &'static str, block: &str| -> Vec<(&'static str, String)> {
+        block
+            .split('\n')
+            .filter(|line| line.contains("[Inject]"))
+            .map(|line| (place, line.to_owned()))
+            .collect()
+    };
+    let mut texts = lines("STRADA_AGENT_PREAMBLE", STRADA_AGENT_PREAMBLE);
+    texts.extend(lines(
+        "STRADA_STATIC_FRAMEWORK_KNOWLEDGE",
+        STRADA_STATIC_FRAMEWORK_KNOWLEDGE,
+    ));
+    texts.push(("strada_create_system inject_services", described));
+    texts.push(("the service-locator advice", locator));
+    assert!(texts.len() >= 4, "{texts:?}");
 
     let stand_in = small_core(false);
     let root = core_root().unwrap_or_else(|| stand_in.path());

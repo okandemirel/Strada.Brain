@@ -79,6 +79,6 @@ should allow creating different observation types	learning_types_test::should_al
 should allow creating a valid error pattern	learning_types_test::should_allow_creating_a_valid_error_pattern
 
 # src/learning/instinct-provenance.test.ts
-records the run that learned it and the campaign it served	left: runs LearningPipeline.createInstinct with run provenance into LearningStorage, all of a later unit; this unit's part is the Instinct type
-records the run alone when the run serves no campaign	left: runs LearningPipeline.createInstinct with run provenance into LearningStorage, all of a later unit; this unit's part is the Instinct type
-records no origin at all outside a run, rather than inventing one	left: runs LearningPipeline.createInstinct with run provenance into LearningStorage, all of a later unit; this unit's part is the Instinct type
+records the run that learned it and the campaign it served	sb-learning/tests/ported_pipeline_evidence_test.rs::records_the_run_that_learned_it_and_the_campaign_it_served
+records the run alone when the run serves no campaign	sb-learning/tests/ported_pipeline_evidence_test.rs::records_the_run_alone_when_the_run_serves_no_campaign
+records no origin at all outside a run, rather than inventing one	sb-learning/tests/ported_pipeline_evidence_test.rs::records_no_origin_at_all_outside_a_run_rather_than_inventing_one

@@ -15,7 +15,8 @@ use sb_workspace::agents::multi::system_owned_path::{
     LEASE_WRITTEN_LEDGER, system_owned_deletion_reason,
 };
 use sb_workspace::agents::multi::workspace_lease_manager::{
-    WorkspaceCommandResult, WorkspaceCommandRunner,
+    WorkspaceCommandResult, WorkspaceCommandRunner, WorkspaceLeaseManager,
+    WorkspaceLeaseManagerOptions, WorkspaceLeaseRequest,
 };
 use support::*;
 
@@ -203,6 +204,89 @@ fn a_lease_never_deletes_a_manifest_that_carries_strada_lines_even_one_a_lease_w
             .await
             .unwrap();
         assert!(reason.unwrap().contains("system's own"));
+    })
+    .unwrap();
+}
+
+// ─── "a lease never publishes a manifest whose Strada lines changed" ──────────
+
+const MODULES_FILE: &str = "Packages/Submodules/Strada.Modules/package.json";
+
+/// A temp-copy lease manager over the project.
+fn lease_manager(project: &TempDir, lease_root: &TempDir) -> WorkspaceLeaseManager {
+    WorkspaceLeaseManager::new(WorkspaceLeaseManagerOptions {
+        project_root: project.0.clone(),
+        lease_root: Some(lease_root.0.clone()),
+        prefer_git_worktree: Some(false),
+        ..Default::default()
+    })
+    .unwrap()
+}
+
+fn forced() -> WorkspaceLeaseRequest {
+    WorkspaceLeaseRequest {
+        label: Some("t".to_owned()),
+        force_temp_copy: true,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn the_package_is_quarantined_and_so_is_the_manifest_line_that_would_point_at_it() {
+    let project = setup();
+    let lease_root = TempDir::new("manifest-lines-lease-");
+    let manager = lease_manager(&project, &lease_root);
+    let source = project.0.clone();
+    sb_rt::run(async move {
+        let lease = manager.acquire_lease(forced()).await.unwrap();
+        // What a worker following a hand-install recipe does through the shell.
+        let at = lease.path();
+        mkdir(&join(&at, &["Packages", "Submodules", "Strada.Modules"]));
+        write(
+            &join(&at, &[MODULES_FILE]),
+            "{\"name\":\"com.strada.modules\"}\n",
+        );
+        write(&join(&at, &[MANIFEST]), &with_modules());
+        mkdir(&join(&at, &["Assets", "Scripts"]));
+        write(
+            &join(&at, &["Assets", "Scripts", "Weathervane.cs"]),
+            "// weathervane\n",
+        );
+
+        let result = lease.commit().await.unwrap();
+        lease.release().await.unwrap();
+
+        assert_eq!(read(&join(&source, &[MANIFEST])), ORIGINAL);
+        assert!(!exists(&join(&source, &[MODULES_FILE])));
+        assert_eq!(result.written, ["Assets/Scripts/Weathervane.cs"]);
+        let mut refused = result.refused_framework_package.unwrap_or_default();
+        refused.sort();
+        assert_eq!(refused, [MODULES_FILE, MANIFEST]);
+        let kept = result.conflicts_quarantined_under.unwrap();
+        assert_eq!(read(&join(&kept, &[MANIFEST])), with_modules());
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_manifest_change_that_leaves_the_strada_lines_alone_is_published_guard() {
+    let project = setup();
+    let lease_root = TempDir::new("manifest-lines-lease-");
+    let manager = lease_manager(&project, &lease_root);
+    let source = project.0.clone();
+    sb_rt::run(async move {
+        let lease = manager.acquire_lease(forced()).await.unwrap();
+        let bumped = ORIGINAL.replace(
+            r#""com.unity.ugui": "2.0.0""#,
+            r#""com.unity.ugui": "2.1.0""#,
+        );
+        write(&join(&lease.path(), &[MANIFEST]), &bumped);
+
+        let result = lease.commit().await.unwrap();
+        lease.release().await.unwrap();
+
+        assert_eq!(result.written, [MANIFEST]);
+        assert_eq!(read(&join(&source, &[MANIFEST])), bumped);
     })
     .unwrap();
 }

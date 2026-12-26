@@ -12,6 +12,7 @@ use sb_budget::agents::providers::billed_call::{
 };
 use sb_budget::budget::budget_types::{BudgetSource, CostMetadata};
 use sb_budget::budget::cost_model::{CacheableTokenUsage, estimate_cost_with_cache};
+use sb_budget::campaign::campaign_billing::for_campaign;
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ProviderCapabilities, ProviderResponse, StopReason, StreamCallback,
@@ -70,6 +71,7 @@ impl ProviderUsageLedger for Harness {
                     tokens_in: Some(usage.input_tokens),
                     tokens_out: Some(usage.output_tokens),
                     trigger_name: Some(owner.purpose.clone()),
+                    campaign_id: owner.campaign_id.clone(),
                     ..CostMetadata::default()
                 },
             });
@@ -80,6 +82,7 @@ impl ProviderUsageLedger for Harness {
 
 /// A scripted provider: the replies in order, the last one repeating.
 struct Scripted {
+    text: &'static str,
     replies: Vec<Option<(f64, f64)>>,
     streaming: bool,
     calls: Cell<usize>,
@@ -89,6 +92,7 @@ struct Scripted {
 impl Scripted {
     fn new(replies: Vec<Option<(f64, f64)>>, streaming: bool) -> Rc<Self> {
         Rc::new(Scripted {
+            text: PROFILE,
             replies,
             streaming,
             calls: Cell::new(0),
@@ -101,7 +105,7 @@ impl Scripted {
         self.calls.set(at + 1);
         let usage = self.replies[at.min(self.replies.len() - 1)];
         ProviderResponse {
-            text: JsString::from(PROFILE),
+            text: JsString::from(self.text),
             tool_calls: Vec::new(),
             stop_reason: StopReason::EndTurn,
             usage: usage.map(|(input, output)| TokenUsage {
@@ -273,4 +277,35 @@ fn a_reply_with_no_usage_books_nothing_and_says_so() {
                 .and_then(Value::as_str)
                 .is_some_and(|p| p.to_string_lossy() == PURPOSE)
     }));
+}
+
+/// `campaign-billing.test.ts`, "the real callers bill the campaign in scope".
+#[test]
+fn a_style_analysis_inside_forcampaign_books_its_row_to_that_campaign() {
+    const STYLE: &str = r##"{"family":"painterly","pipeline":"sprite-native","proportions":{"widthScale":1,"headScale":1},"palette":["#204060","#e0c080","#f0f0f0"],"outline":{"width":0,"color":"#000000"},"shading":"flat","references":[],"notes":"Watercolour sea."}"##;
+    const BUOY_GDD: &str = "# Tide Courier\n## Sailing\nThe courier boat sails between buoys; its speed stays between 3 and 6 knots.\n## Storms\nA storm wave knocks one parcel overboard.";
+    logger();
+    let harness = Rc::new(Harness::default());
+    install_provider_usage_ledger(Some(harness.clone()));
+    let provider = Rc::new(Scripted {
+        text: STYLE,
+        replies: vec![Some((900.0, 120.0))],
+        streaming: false,
+        calls: Cell::new(0),
+        chats: Cell::new(0),
+    });
+    let analysis = StyleAnalysis::new(Some(provider), Some(false));
+    sb_rt::run(async move {
+        for_campaign("cmp_reef", || {
+            sb_rt::start(async move { analysis.analyze(&JsString::from(BUOY_GDD)).await.unwrap() })
+        })
+        .await;
+    })
+    .unwrap();
+    install_provider_usage_ledger(None);
+
+    let booked = harness.booked.borrow();
+    assert_eq!(booked.len(), 1);
+    assert_eq!(booked[0].metadata.trigger_name.as_deref(), Some(PURPOSE));
+    assert_eq!(booked[0].metadata.campaign_id.as_deref(), Some("cmp_reef"));
 }

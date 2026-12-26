@@ -625,7 +625,7 @@ fn bundle(v: &Value, dirs: &(sb_replay::TempDir, sb_replay::TempDir)) -> Value {
                 "file_write",
                 &input,
                 &ToolResult {
-                    tool_call_id: "c".to_owned(),
+                    tool_call_id: "c".into(),
                     content: "ok".into(),
                     is_error: None,
                     metadata: None,

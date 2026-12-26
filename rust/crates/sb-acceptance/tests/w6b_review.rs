@@ -143,6 +143,7 @@ fn row(rid: &str, label: Option<&str>, text: &str) -> RequirementRow {
         last: Some(result(RowOutcome::Pass, 5.0, "passed in run r1")),
         gdd_sha256: sha(),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

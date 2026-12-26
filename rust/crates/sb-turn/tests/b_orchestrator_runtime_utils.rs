@@ -77,9 +77,9 @@ mod check_provider_failure_circuit_breaker {
     fn treats_a_tool_call_response_with_empty_text_as_ok_not_empty() {
         let res = ProviderResponse {
             tool_calls: vec![ToolCall {
-                id: "t1".to_owned(),
+                id: "t1".into(),
                 name: "do".to_owned(),
-                input: Object::new(),
+                input: Object::new().into(),
                 provider_metadata: None,
             }],
             ..response("", 0.0, 0.0)

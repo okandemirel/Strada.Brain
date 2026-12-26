@@ -178,16 +178,13 @@ fn content_or_null(content: &JsString) -> Value {
 fn function_call(
     call: &sb_contracts::agents::providers::provider_core_interface::ToolCall,
 ) -> Object {
-    let arguments = jsv::json_stringify(&Value::Object(call.input.clone())).unwrap_or_default();
+    let arguments = jsv::json_stringify_field(&call.input).unwrap_or_default();
     jsv::object([
-        ("id", call.id.clone().into()),
+        ("id", call.id.clone()),
         ("type", "function".into()),
         (
             "function",
-            jsv::value([
-                ("name", call.name.clone().into()),
-                ("arguments", arguments.into()),
-            ]),
+            jsv::value([("name", call.name.clone().into()), ("arguments", arguments)]),
         ),
     ])
 }
@@ -244,7 +241,7 @@ fn append_user_message(result: &mut Vec<Value>, content: &UserContent) {
                 ..
             } => result.push(jsv::value([
                 ("role", "tool".into()),
-                ("tool_call_id", tool_use_id.clone().into()),
+                ("tool_call_id", tool_use_id.clone()),
                 ("content", content.clone().into()),
             ])),
             MessageContent::Text { text } => parts.push(jsv::value([

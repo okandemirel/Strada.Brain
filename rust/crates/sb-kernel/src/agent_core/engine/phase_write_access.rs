@@ -3,6 +3,7 @@
 
 use sb_contracts::agents::agent_state::AgentPhase;
 use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
+use sb_js::json::Value;
 
 /// The phases in which a write may run.
 pub const PHASES_ALLOWING_WRITES: [AgentPhase; 3] = [
@@ -24,9 +25,9 @@ pub fn phase_write_refusal(phase: AgentPhase) -> String {
 }
 
 /// The error result the model reads in place of the call's.
-pub fn phase_write_refusal_result(tool_call_id: &str, phase: AgentPhase) -> ToolResult {
+pub fn phase_write_refusal_result(tool_call_id: &Value, phase: AgentPhase) -> ToolResult {
     ToolResult {
-        tool_call_id: tool_call_id.to_owned(),
+        tool_call_id: tool_call_id.clone(),
         content: phase_write_refusal(phase).into(),
         is_error: Some(true),
         metadata: None,
@@ -50,10 +51,10 @@ pub struct PhaseCallSplit {
 
 impl PhaseCallSplit {
     /// `refusals.get`.
-    pub fn refusal(&self, tool_call_id: &str) -> Option<&ToolResult> {
+    pub fn refusal(&self, tool_call_id: &Value) -> Option<&ToolResult> {
         self.refusals
             .iter()
-            .find(|r| r.tool_call_id == tool_call_id)
+            .find(|r| r.tool_call_id == *tool_call_id)
     }
 }
 

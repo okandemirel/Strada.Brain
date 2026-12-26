@@ -88,7 +88,7 @@ fn maybe_object(v: &Value) -> Option<Object> {
 
 fn tool_result(content: &Value, is_error: Option<bool>, metadata: Option<Object>) -> ToolResult {
     ToolResult {
-        tool_call_id: "t".to_owned(),
+        tool_call_id: "t".into(),
         content: content.as_str().cloned().unwrap_or_default(),
         is_error,
         metadata,

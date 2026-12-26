@@ -114,6 +114,7 @@ pub fn row_of(v: &Value) -> RequirementRow {
         last: None,
         gdd_sha256: string(v, "gddSha256"),
         gdd_revision: number(v, "gddRevision").unwrap(),
+        stored: Default::default(),
     }
 }
 

@@ -183,14 +183,11 @@ fn document(campaign: &StoredCampaign, index: usize, m: &CampaignMilestone) -> V
     }
 }
 
-/// The named scenarios a stored verdict carries, which the typed milestone has no field for.
+/// The named scenarios a verdict carries.
 /// Only what the status text reads is taken: the first row of each name, and whether every row,
 /// of a known name or not, says `not-measured`.
-fn stored_scenarios(document: &Value) -> Option<Vec<PlaythroughScenarioResult>> {
-    let rows = document
-        .get("playthroughVerdict")?
-        .get("scenarios")?
-        .as_array()?;
+fn read_scenarios(stored: &Value) -> Option<Vec<PlaythroughScenarioResult>> {
+    let rows = stored.as_array()?;
     let known = || PLAYTHROUGH_SCENARIOS.iter().map(|&(id, _)| id);
     let mut results: Vec<PlaythroughScenarioResult> = Vec::new();
     let mut unnamed = None;
@@ -272,7 +269,7 @@ fn milestone_snapshot(
         playthrough: e.playthrough_verdict.as_ref().map(|evidence| {
             describe_playthrough(Some(&ScenarioPlaythroughEvidence {
                 evidence: evidence.clone(),
-                scenarios: stored_scenarios(&document),
+                scenarios: evidence.scenarios.as_ref().and_then(read_scenarios),
             }))
         }),
         build: e.build_verdict.as_ref().map(describe_build),

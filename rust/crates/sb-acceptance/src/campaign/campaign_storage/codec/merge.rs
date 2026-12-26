@@ -1,5 +1,6 @@
 //! Writing a changed campaign over the JSON it was read from.
 
+use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
 /// `raw` as a save writes it back once the campaign says `mine` where reading `raw` gave
@@ -30,6 +31,11 @@ fn merge_object(raw: &Object, base: &Object, mine: &Object) -> Object {
             (was, now) if was == now => {
                 out.insert(key.clone(), stored.clone());
             }
+            // A new play-through verdict is assigned whole, never written into: nothing of
+            // the old one stays.
+            (Some(_), Some(now)) if is_play_verdict(key) => {
+                out.insert(key.clone(), now.clone());
+            }
             (Some(was), Some(now)) => {
                 out.insert(key.clone(), merge(stored, was, now));
             }
@@ -46,6 +52,12 @@ fn merge_object(raw: &Object, base: &Object, mine: &Object) -> Object {
         }
     }
     out
+}
+
+fn is_play_verdict(key: &JsString) -> bool {
+    ["playthroughVerdict", "playerPlaythrough"]
+        .iter()
+        .any(|name| key.units().iter().copied().eq(name.encode_utf16()))
 }
 
 fn identity(value: &Value) -> Option<&Value> {

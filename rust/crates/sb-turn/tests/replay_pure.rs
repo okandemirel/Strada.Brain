@@ -51,7 +51,7 @@ fn run(case: &Case) -> Result<Value, JsError> {
                 archived_failure: js(notes, "archivedFailure"),
             };
             tool_result_value(&model_facing_result(
-                &string(v, "id"),
+                &string(v, "id").into(),
                 &string(v, "toolName"),
                 &execution_result(v.get("result").unwrap()),
                 &notes,

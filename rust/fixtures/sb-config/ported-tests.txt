@@ -83,4 +83,4 @@ embeddingBaseUrl is only set when embeddingProvider is gemini	presets_test::embe
 # src/config/preset-cli.test.ts
 replaces SYSTEM_PRESET and keeps every other line	preset_cli_test::replaces_system_preset_and_keeps_every_other_line
 leaves the .env readable by its owner only	preset_cli_test::leaves_the_env_readable_by_its_owner_only
-rejects a prototype key instead of loading a preset of undefined fields	not ported: asks loadConfig, which belongs to the unit that ports config.ts
+rejects a prototype key instead of loading a preset of undefined fields	sb-config/tests/config_test.rs::rejects_a_prototype_key_instead_of_loading_a_preset_of_undefined_fields

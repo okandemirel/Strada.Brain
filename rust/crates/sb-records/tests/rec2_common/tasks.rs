@@ -41,9 +41,9 @@ fn block(value: &Value) -> MessageContent {
             }
         }
         "tool_use" => MessageContent::ToolUse {
-            id: word(o, "id").unwrap(),
+            id: word(o, "id").unwrap().into(),
             name: word(o, "name").unwrap(),
-            input: fields(o.get("input").unwrap()).clone(),
+            input: fields(o.get("input").unwrap()).clone().into(),
         },
         other => panic!("no block {other}"),
     }
@@ -133,9 +133,9 @@ fn block_value(block: &MessageContent) -> Value {
         }
         MessageContent::ToolUse { id, name, input } => object(vec![
             ("type", "tool_use".into()),
-            ("id", id.as_str().into()),
+            ("id", id.clone()),
             ("name", name.as_str().into()),
-            ("input", Value::Object(input.clone())),
+            ("input", input.clone()),
         ]),
         MessageContent::ToolResult {
             tool_use_id,
@@ -143,7 +143,7 @@ fn block_value(block: &MessageContent) -> Value {
             is_error,
         } => object(vec![
             ("type", "tool_result".into()),
-            ("tool_use_id", tool_use_id.as_str().into()),
+            ("tool_use_id", tool_use_id.clone()),
             ("content", content.clone().into()),
             ("is_error", maybe(*is_error)),
         ]),
