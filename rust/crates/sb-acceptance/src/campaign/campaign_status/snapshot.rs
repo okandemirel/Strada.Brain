@@ -158,8 +158,8 @@ pub fn snapshot_task(task: &Task) -> TaskStatusSnapshot {
 }
 
 /// The milestone as the original holds it: the stored object with what changed since written
-/// over it.
-fn document(campaign: &StoredCampaign, m: &CampaignMilestone) -> Value {
+/// over it. Ids repeat only in a hand-edited ladder, so the one at the same place is tried first.
+fn document(campaign: &StoredCampaign, index: usize, m: &CampaignMilestone) -> Value {
     let mine = encode_milestone(m);
     let stored = campaign
         .raw
@@ -167,11 +167,15 @@ fn document(campaign: &StoredCampaign, m: &CampaignMilestone) -> Value {
         .as_ref()
         .and_then(Value::as_array)
         .and_then(|items| {
-            items.iter().find(|item| {
+            let same = |item: &&Value| {
                 item.get("id")
                     .and_then(Value::as_str)
                     .is_some_and(|id| id.units().iter().copied().eq(m.spec.id.encode_utf16()))
-            })
+            };
+            items
+                .get(index)
+                .filter(same)
+                .or_else(|| items.iter().find(same))
         });
     match stored {
         Some(raw) => merge(raw, &encode_milestone(&decode_milestone(raw)), &mine),
@@ -225,12 +229,13 @@ fn stored_scenarios(document: &Value) -> Option<Vec<PlaythroughScenarioResult>> 
 
 fn milestone_snapshot(
     campaign: &StoredCampaign,
+    index: usize,
     m: &CampaignMilestone,
     max_attempts: f64,
 ) -> MilestoneStatusSnapshot {
     let e = &m.evidence;
     let ledger = campaign.requirements.as_ref();
-    let document = document(campaign, m);
+    let document = document(campaign, index, m);
     MilestoneStatusSnapshot {
         id: m.spec.id.clone(),
         title: m.spec.title.clone(),
@@ -287,7 +292,8 @@ pub fn build_campaign_status(
     let milestones = campaign
         .milestones
         .iter()
-        .map(|m| milestone_snapshot(campaign, m, opts.max_milestone_attempts))
+        .enumerate()
+        .map(|(i, m)| milestone_snapshot(campaign, i, m, opts.max_milestone_attempts))
         .collect();
     let gate_seen = ledger.is_some() || campaign.requirements_unreadable == Some(true);
     // `campaign.milestones[campaign.currentMilestone]`: only a whole index names an item.
