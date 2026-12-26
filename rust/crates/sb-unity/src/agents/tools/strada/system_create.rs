@@ -10,17 +10,12 @@ use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::number::number_to_string;
-use sb_rt::start;
-use sb_security::security::path_guard::{ValidatePathOptions, validate_path};
-use sb_workspace::agents::multi::lease_code_index::{
-    FILE_TOOL_INDEX_WAIT_MS, index_run_file_changes,
-};
 
 use super::component_create::with_suffix;
-use super::generated_file::{Outcome, already_exists, create_generated_file, not_cs_file};
+use super::generated_file::{generate_file, not_cs_file};
 use super::input::{
     array, failed, given, is_identifier, iterate, join, js, length, name_value, schema, string_of,
-    string_or_empty, succeeded, text, thrown, truthy, type_error,
+    string_or_empty, succeeded, text, truthy, type_error,
 };
 use super::namespaces::{namespace_of, system_base_classes};
 
@@ -212,26 +207,6 @@ impl IToolBase for SystemCreateTool {
             ])));
         }
 
-        // Missing parents are accepted: the write lays down its own folder chain.
-        let project = context.project_path.clone();
-        let asked = rel_path.to_string_lossy();
-        let path_check = {
-            let project = project.clone();
-            start(async move {
-                let options = ValidatePathOptions {
-                    write: true,
-                    allow_missing_parents: true,
-                };
-                validate_path(&project, &asked, options).await
-            })
-            .await
-            .map_err(thrown)?
-        };
-        if !path_check.valid {
-            let error = path_check.error.unwrap_or_default();
-            return Ok(failed(js(format!("Error: {error}"))));
-        }
-
         let options = Options {
             name,
             namespace,
@@ -245,30 +220,17 @@ impl IToolBase for SystemCreateTool {
             run_after,
             requires_system,
         };
-        let code = generate_system_code(&options)?;
-
-        let full_path = path_check.full_path;
-        let written = start(create_generated_file(
-            project.clone(),
-            full_path.clone(),
-            code.to_string_lossy(),
-        ))
-        .await;
-        match written {
-            Ok(Outcome::Kept) => Ok(failed(already_exists("system", &rel_path))),
-            Err(_) => Ok(failed("Error: could not create system")),
-            Ok(Outcome::Created) => {
-                start(index_run_file_changes(
-                    project,
-                    vec![full_path],
-                    FILE_TOOL_INDEX_WAIT_MS,
-                ))
-                .await;
-                // Inside the original's `try`: what throws here is the generic refusal.
-                Ok(report(&options, &rel_path)
-                    .unwrap_or_else(|_| failed("Error: could not create system")))
-            }
+        let code = || generate_system_code(&options);
+        if let Some(refusal) =
+            generate_file("system", context.project_path, &rel_path, code).await?
+        {
+            return Ok(refusal);
         }
+        // Inside the original's `try`: what throws here is the generic refusal.
+        Ok(
+            report(&options, &rel_path)
+                .unwrap_or_else(|_| failed("Error: could not create system")),
+        )
     }
 }
 

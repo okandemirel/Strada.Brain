@@ -8,17 +8,12 @@ use sb_contracts::agents::tools::tool_core_interface::{
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_rt::start;
-use sb_security::security::path_guard::{ValidatePathOptions, validate_path};
-use sb_workspace::agents::multi::lease_code_index::{
-    FILE_TOOL_INDEX_WAIT_MS, index_run_file_changes,
-};
 
 use super::component_create::with_suffix;
-use super::generated_file::{Outcome, already_exists, create_generated_file, not_cs_file};
+use super::generated_file::{generate_file, not_cs_file};
 use super::input::{
     array, failed, given, is_identifier, is_type, iterate, join, js, length, name_value, property,
-    schema, string_of, string_or_empty, succeeded, text, thrown,
+    schema, string_of, string_or_empty, succeeded, text,
 };
 use super::namespaces::namespace_of;
 
@@ -106,117 +101,85 @@ impl IToolBase for MediatorCreateTool {
             }
         }
 
-        let project = context.project_path.clone();
-        let asked = rel_path.to_string_lossy();
-        let path_check = {
-            let project = project.clone();
-            start(async move {
-                let options = ValidatePathOptions {
-                    write: true,
-                    allow_missing_parents: true,
-                };
-                validate_path(&project, &asked, options).await
-            })
-            .await
-            .map_err(thrown)?
-        };
-        if !path_check.valid {
-            let error = path_check.error.unwrap_or_default();
-            return Ok(failed(js(format!("Error: {error}"))));
-        }
-
-        // Generate binding code.
-        let mut blocks = Vec::new();
         let mut listed = Vec::new();
-        for binding in array(&bindings, "bindings", "map")? {
-            let of = |key: &str| string_of(&property(binding, key)?);
-            let component = of("component")?;
-            let property_type = of("property_type")?;
-            let member = of("property")?;
-            let method = of("view_method")?;
-            blocks.push(text(&[
-                &js("            Bind<"),
-                &component,
-                &js(", "),
-                &property_type,
-                &js(">(\n                c => c."),
-                &member,
-                &js(",\n                value => View."),
-                &method,
-                &js("(value));"),
-            ]));
-            listed.push(text(&[
-                &js("  "),
-                &component,
-                &js("."),
-                &member,
-                &js(" -> View."),
-                &method,
-                &js("()"),
-            ]));
-        }
-        let mut binding_lines = join(&blocks, "\n\n");
-        if binding_lines.is_empty() {
-            binding_lines = js("            // Add component bindings here");
-        }
-
-        let code = text(&[
-            &js(format!(
-                "using {};\nusing {};\n\nnamespace ",
-                namespace_of("sync")?,
-                namespace_of("ecs")?
-            )),
-            &namespace,
-            &js("\n{\n    public class "),
-            &name,
-            &js(" : EntityMediator<"),
-            &view_type,
-            &js(">\n    {\n        protected override void OnBind()\n        {\n"),
-            &binding_lines,
-            &js(
-                "\n        }\n\n        protected override void OnUnbind()\n        {\n            \
-                 // Cleanup if needed\n        }\n\n    }\n}\n",
-            ),
-        ]);
-
-        let full_path = path_check.full_path;
-        let written = start(create_generated_file(
-            project.clone(),
-            full_path.clone(),
-            code.to_string_lossy(),
-        ))
-        .await;
-        Ok(match written {
-            Ok(Outcome::Kept) => failed(already_exists("mediator", &rel_path)),
-            Err(_) => failed("Error: could not create mediator"),
-            Ok(Outcome::Created) => {
-                start(index_run_file_changes(
-                    project,
-                    vec![full_path],
-                    FILE_TOOL_INDEX_WAIT_MS,
-                ))
-                .await;
-                let count = match length(&bindings) {
-                    super::input::Length::Own(n) => n,
-                    super::input::Length::Other(_) => 0,
-                };
-                let summary: JsString = if count > 0 {
-                    text(&[&js("Bindings:\n"), &join(&listed, "\n")])
-                } else {
-                    js("No bindings configured. Add them in OnBind().")
-                };
-                succeeded(join(
-                    &[
-                        text(&[&js("Mediator '"), &name, &js("' created at: "), &rel_path]),
-                        text(&[&js("  View: "), &view_type]),
-                        js(format!("  Bindings: {count}")),
-                        js(""),
-                        summary,
-                    ],
-                    "\n",
-                ))
+        let code = || {
+            // Generate binding code.
+            let mut blocks = Vec::new();
+            for binding in array(&bindings, "bindings", "map")? {
+                let of = |key: &str| string_of(&property(binding, key)?);
+                let component = of("component")?;
+                let property_type = of("property_type")?;
+                let member = of("property")?;
+                let method = of("view_method")?;
+                blocks.push(text(&[
+                    &js("            Bind<"),
+                    &component,
+                    &js(", "),
+                    &property_type,
+                    &js(">(\n                c => c."),
+                    &member,
+                    &js(",\n                value => View."),
+                    &method,
+                    &js("(value));"),
+                ]));
+                listed.push(text(&[
+                    &js("  "),
+                    &component,
+                    &js("."),
+                    &member,
+                    &js(" -> View."),
+                    &method,
+                    &js("()"),
+                ]));
             }
-        })
+            let mut binding_lines = join(&blocks, "\n\n");
+            if binding_lines.is_empty() {
+                binding_lines = js("            // Add component bindings here");
+            }
+
+            Ok(text(&[
+                &js(format!(
+                    "using {};\nusing {};\n\nnamespace ",
+                    namespace_of("sync")?,
+                    namespace_of("ecs")?
+                )),
+                &namespace,
+                &js("\n{\n    public class "),
+                &name,
+                &js(" : EntityMediator<"),
+                &view_type,
+                &js(">\n    {\n        protected override void OnBind()\n        {\n"),
+                &binding_lines,
+                &js(
+                    "\n        }\n\n        protected override void OnUnbind()\n        {\n            \
+                     // Cleanup if needed\n        }\n\n    }\n}\n",
+                ),
+            ]))
+        };
+        if let Some(refusal) =
+            generate_file("mediator", context.project_path, &rel_path, code).await?
+        {
+            return Ok(refusal);
+        }
+        let count = match length(&bindings) {
+            super::input::Length::Own(n) => n,
+            super::input::Length::Other(_) => 0,
+        };
+        let summary: JsString = if count > 0 {
+            text(&[&js("Bindings:\n"), &join(&listed, "\n")])
+        } else {
+            js("No bindings configured. Add them in OnBind().")
+        };
+        Ok(succeeded(join(
+            &[
+                text(&[&js("Mediator '"), &name, &js("' created at: "), &rel_path]),
+                text(&[&js("  View: "), &view_type]),
+                js(format!("  Bindings: {count}")),
+                js(""),
+                summary,
+            ],
+            "\n",
+        )))
     }
 }
 
