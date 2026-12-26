@@ -111,3 +111,5 @@ Linux, Node 26.15.0: `cargo fmt --check` and `cargo clippy --all-targets -- -D w
 - macOS: the sandbox guard module was type-checked for `aarch64-apple-darwin` on its own, never linked or
   run; the recorded and ported tests are to be run
   there.
+
+- End: Sat Dec 26 07:15:26 UTC 2026
