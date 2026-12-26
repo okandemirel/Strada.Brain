@@ -116,3 +116,31 @@ git_branch refuses the checkout in a lease, before any file moves	left: exercise
 git_branch still checks out in the project itself	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
 publishes nothing	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
 still publishes a commit made on top of the recorded one	left: exercises the workspace lease manager and git_branch, no vault or Obsidian tool
+
+# tests/vault/vault-search-tool.test.ts
+rejects empty query	w6t2_vault_tools_outer_test::rejects_empty_query
+rejects query shorter than minimum length	w6t2_vault_tools_outer_test::rejects_query_shorter_than_minimum_length
+accepts valid query of exactly minimum length	w6t2_vault_tools_outer_test::accepts_valid_query_of_exactly_minimum_length
+coerces unknown mode values to hybrid	w6t2_vault_tools_outer_test::coerces_unknown_mode_values_to_hybrid
+passes documented search filters through to the vault query	w6t2_vault_tools_outer_test::passes_documented_search_filters_through_to_the_vault_query
+returns top-K hits with file:start-end citation format and itemsAffected metadata	w6t2_vault_tools_outer_test::returns_top_k_hits_with_the_citation_format_and_items_affected_metadata
+fts mode drops hits with no FTS score	w6t2_vault_tools_outer_test::fts_mode_drops_hits_with_no_fts_score
+semantic mode drops hits with no HNSW score	w6t2_vault_tools_outer_test::semantic_mode_drops_hits_with_no_hnsw_score
+hybrid mode fuses everything via RRF	w6t2_vault_tools_outer_test::hybrid_mode_fuses_everything_via_rrf
+returns a graceful (non-throwing) result when no vault registry on ctx and no fallback	w6t2_vault_tools_outer_test::returns_a_graceful_result_when_there_is_no_vault_registry_on_the_context
+reports no vaults registered when registry is empty	w6t2_vault_tools_outer_test::reports_no_vaults_registered_when_registry_is_empty
+reports vault not found when vaultId targets a missing vault	w6t2_vault_tools_outer_test::reports_vault_not_found_when_vault_id_targets_a_missing_vault
+queries only the targeted vault when vaultId is provided	w6t2_vault_tools_outer_test::queries_only_the_targeted_vault_when_vault_id_is_provided
+queries all registered vaults when vaultId is omitted	w6t2_vault_tools_outer_test::queries_all_registered_vaults_when_vault_id_is_omitted
+
+# tests/vault/vault-search-tool.scoping.test.ts
+(a) no vaultId + project vault exists → queries ONLY the project vault	w6t2_vault_tools_outer_test::a_no_vault_id_and_a_project_vault_queries_only_the_project_vault
+(b) explicit vaultId 'self' → queries ONLY the self vault (crosses roots)	w6t2_vault_tools_outer_test::b_explicit_vault_id_self_queries_only_the_self_vault
+(c) no vaultId + projectPath has no indexed vault → falls back to all vaults and emits a hint	w6t2_vault_tools_outer_test::c_a_project_without_an_indexed_vault_falls_back_to_all_vaults_and_emits_a_hint
+(d) no projectPath on context → falls back to all vaults (legacy behavior)	w6t2_vault_tools_outer_test::d_no_project_path_on_context_falls_back_to_all_vaults
+
+# tests/vault/vault-tools.test.ts
+VaultInitTool reports initialization	w6t2_vault_tools_outer_test::vault_init_tool_reports_initialization
+VaultInitTool registers and initializes a vault from rootPath	w6t2_vault_tools_outer_test::vault_init_tool_registers_and_initializes_a_vault_from_root_path
+VaultSyncTool shows changed-count	w6t2_vault_tools_outer_test::vault_sync_tool_shows_changed_count
+VaultStatusTool shows stats	w6t2_vault_tools_outer_test::vault_status_tool_shows_stats
