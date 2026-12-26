@@ -1,0 +1,153 @@
+Every test of the unit's fifteen test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. Text after a `;` in the second column says which assertions are left.
+An `it.each` title is one Rust test that holds all of its rows.
+
+# src/agents/orchestrator-intervention-pipeline.test.ts
+delegates immediately when progress assessment marks the loop as stuck	w7t2_intervention::delegates_immediately_when_assessment_marks_the_loop_stuck
+does not act on a 'stuck' verdict the step log contradicts	w7t2_intervention::does_not_act_on_a_stuck_verdict_the_step_log_contradicts
+delegates on stale-analysis safety-net triggers instead of only replanning locally	w7t2_intervention::delegates_on_stale_analysis_safety_net_triggers
+uses delegation on hard-cap replans when a helper tool is available	w7t2_intervention::uses_delegation_on_hard_cap_replans
+keeps stuck progress assessments internal until max recovery episodes are exhausted	w7t2_intervention::keeps_stuck_assessments_internal_until_recovery_episodes_are_exhausted
+ARBITER: a block with an edit since the last intervention becomes a replan; with none it stands	w7t2_intervention::arbiter_a_block_with_an_edit_since_the_last_intervention_becomes_a_replan
+preserves blocked decisions for repeated internal review loops in daemon mode	w7t2_intervention::preserves_blocked_decisions_for_repeated_internal_review_loops_in_daemon_mode
+still allows daemon-mode replan overrides for generic reflection-continue loops	w7t2_intervention::still_allows_daemon_mode_replan_overrides_for_reflection_continue_loops
+still replans, and says the replan was not reviewed	w7t2_intervention::a_loop_review_that_cannot_be_reached_still_replans_and_says_so
+uses visibility review to keep multilingual handoff drafts internal	w7t2_intervention::visibility_review_keeps_multilingual_handoff_drafts_internal
+shell_exec is not progress; the new Unity writers are; a same-ms edit counts	w7t2_intervention::shell_exec_is_not_progress_the_unity_writers_are_a_same_ms_edit_counts
+an environmental block (license, credentials) is not withdrawn by progress	w7t2_intervention::an_environmental_block_is_not_withdrawn_by_progress
+parks the plan review for the identity that asked for the plan (AUT-9)	w7t2_intervention::parks_the_plan_review_for_the_identity_that_asked_for_the_plan
+# src/agents/orchestrator-intervention-pipeline.parent-run.test.ts
+records the recovery delegate's task metric as a subtask of the run that looped	w7t2_intervention::the_recovery_delegate_is_handed_the_run_that_looped; left: the MetricsStorage rows (parent 'background' row, one delegated 'subtask' row with parentTaskId and completionStatus success, taskDescription) and the delegate's own tool run (scriptDelegateToolRan): DelegationManager, AgentBudgetTracker, runner-factory and metrics are later units; the port asserts delegate_code_review, the EXECUTING phase, the brief's 'Review the touched files' and the parent_run handed to execute_tool_calls. Added input: an unverified file_write of Station.cs (without it the port's direct handle_bg_end_turn loop never delegates). The mock gate refuses nothing and only the end-turn route runs, so the reflecting-route refusal is not exercised
+stops the recovery delegate when the run is cancelled, before it can act	w7t2_intervention::cancelling_the_run_aborts_the_recovery_delegate_it_is_waiting_on; left: delegateCalls == 1, delegateToolRan false and no 'success' metric row (the delegate's own orchestrator, later units); the port asserts the delegate's signal aborts with the run and execute_tool_calls ran once. Added input: an unverified file_write of Station.cs (without it the port's direct handle_bg_end_turn loop never delegates). The mock gate refuses nothing and only the end-turn route runs, so the reflecting-route refusal is not exercised
+# src/agents/orchestrator-loop-shared.test.ts
+pushes assistant message, executes tools, and tracks results	w7t2_loop_shared::pushes_the_assistant_message_executes_tools_and_tracks_results; left: the executeOptions argument {mode:'interactive'} (the port's caller binds options into the RunToolCalls closure; execute_and_track_tools never sees them)
+logs one 'Tool call' line per call, successes included	w7t2_loop_shared::logs_one_tool_call_line_per_call_successes_included
+passes tracking params through to trackAndRecordToolResults	w7t2_loop_shared::passes_tracking_params_through_to_track_and_record_tool_results
+answers every call id with a failed tool_result when execution throws, then rethrows	w7t2_loop_shared::answers_every_call_id_with_a_failed_tool_result_when_execution_throws_then_rethrows
+answers a refused call with its refusal, in the model's order, when the calls that ran throw	w7t2_loop_shared::answers_a_refused_call_with_its_refusal_in_the_models_order_when_the_run_calls_throw; left: the {} executeOptions argument (bound into the closure by the port's caller)
+keeps the real results when tracking throws after the tools ran	w7t2_loop_shared::keeps_the_real_results_when_tracking_throws_after_the_tools_ran; (substituted input: the throw comes from self_verification.track, the port's PlanTracking::track_tool_call cannot fail by type)
+returns the state unchanged and recalls nothing when refresher is null	w7t2_loop_shared::returns_the_state_unchanged_and_recalls_nothing_when_the_refresher_is_null
+recalls nothing when shouldRefresh returns false	w7t2_loop_shared::recalls_nothing_when_should_refresh_returns_false
+returns the new memory and code context as one block for the history when refresh triggers	w7t2_loop_shared::returns_the_new_memory_and_code_context_as_one_block_when_refresh_triggers
+returns each refresh's own recall, and accumulates insights (ORC-12)	w7t2_loop_shared::returns_each_refreshs_own_recall_and_accumulates_insights
+bounds what one refresh adds to the history, keeping its head and its tail	w7t2_loop_shared::bounds_what_one_refresh_adds_keeping_its_head_and_its_tail
+updates agentState insights when refresh provides them	w7t2_loop_shared::updates_agent_state_insights_when_refresh_provides_them
+calls onNewInstinctIds when refresh provides instinct IDs	w7t2_loop_shared::calls_on_new_instinct_ids_when_refresh_provides_instinct_ids
+does not call onNewInstinctIds when callback is not provided	w7t2_loop_shared::does_not_call_on_new_instinct_ids_when_no_callback_is_provided
+swallows errors from shouldRefresh	w7t2_loop_shared::swallows_errors_from_should_refresh
+returns immediately when consensusManager is falsy	w7t2_loop_shared::returns_immediately_when_the_consensus_manager_is_absent
+returns immediately when confidenceEstimator is falsy	w7t2_loop_shared::returns_immediately_when_the_confidence_estimator_is_absent
+calls classify, estimate, and runConsensusVerification	w7t2_loop_shared::calls_classify_estimate_and_run_consensus_verification
+skips consensus for non-critical tool batches	w7t2_loop_shared::skips_consensus_for_non_critical_tool_batches
+a destructive call is reviewed as one, whatever the prompt says	w7t2_loop_shared::a_destructive_call_is_reviewed_as_one_whatever_the_prompt_says
+a turn with no destructive call is not reviewed, even under 'always'	w7t2_loop_shared::a_turn_with_no_destructive_call_is_not_reviewed_even_under_always
+the default 'auto' and 'disabled' leave a destructive turn as it was: no review	w7t2_loop_shared::auto_and_disabled_leave_a_destructive_turn_unreviewed
+swallows errors from consensus verification	w7t2_loop_shared::swallows_errors_from_consensus_verification; (substituted input: available_provider_count fails in place of shouldConsult, which cannot fail by type)
+
+# src/agents/orchestrator-reflection-handler.test.ts
+returns { flow: 'continue' } with REPLANNING state	w7t2_reflection_handler::replan_returns_continue_with_replanning_state
+pushes assistant message and 'Please create a new plan.' to session	w7t2_reflection_handler::replan_pushes_assistant_message_and_create_new_plan
+does not push assistant message when responseText is undefined	w7t2_reflection_handler::replan_without_response_text_pushes_no_assistant_message
+calls recordPhaseOutcome with status 'replanned'	w7t2_reflection_handler::replan_records_phase_outcome_replanned
+calls emitProgress with replanning kind	w7t2_reflection_handler::replan_emits_progress_with_replanning_kind
+passes daemonMode=true into background loop recovery	w7t2_reflection_handler::done_passes_daemon_mode_into_background_loop_recovery
+the background handler hands the run's scope to loop recovery	w7t2_reflection_handler::the_background_handler_hands_the_runs_scope_to_loop_recovery
+the interactive handler hands the run's scope to loop recovery	w7t2_reflection_handler::the_interactive_handler_hands_the_runs_scope_to_loop_recovery
+returns { flow: 'continue' } with EXECUTING state (skipLastReflection)	w7t2_reflection_handler::bg_continue_returns_continue_with_executing_state_skip_last_reflection
+pushes assistant message and 'Please continue.' when no tool calls	w7t2_reflection_handler::bg_continue_pushes_assistant_message_and_please_continue
+does not push any messages when there are tool calls	left (W7-16): its only subject is a reflecting turn that carries tool calls
+does not push assistant message when responseText is undefined and no tool calls	w7t2_reflection_handler::bg_continue_without_response_text_pushes_no_assistant_message
+finishes when a text-only continue draft is already finalizable	w7t2_reflection_handler::bg_continue_finishes_when_a_text_only_draft_is_already_finalizable
+returns { flow: 'continue' } with state transitioned by handleReplanDecision	w7t2_reflection_handler::ix_replan_returns_continue_with_state_transitioned_by_handle_replan_decision
+does NOT push any session messages	w7t2_reflection_handler::ix_replan_pushes_no_session_messages
+does NOT call recordPhaseOutcome	w7t2_reflection_handler::ix_replan_does_not_record_a_phase_outcome
+returns { flow: 'continue' } when there are tool calls — no messages pushed	left (W7-16): its only subject is a reflecting turn that carries tool calls
+pushes 'Please continue.' when no tool calls and no terminal failure	w7t2_reflection_handler::ix_continue_pushes_please_continue_without_tool_calls_or_terminal_failure
+routes text-only reflection continue through loop recovery when tracker is present	w7t2_reflection_handler::ix_continue_routes_text_only_continue_through_loop_recovery
+does not push assistant message when responseText is undefined and no tool calls	w7t2_reflection_handler::ix_continue_without_response_text_pushes_no_assistant_message
+returns EXECUTING state with skipLastReflection applied	w7t2_reflection_handler::ix_continue_returns_executing_state_with_skip_last_reflection
+with reviewUnavailable=%s the turn is recorded %s	w7t2_reflection_handler::done_a_replan_nobody_reviewed_is_recorded_as_such
+records a finished reflection (%s) with whether it waits on the owner	w7t2_reflection_handler::records_a_finished_reflection_with_whether_it_waits_on_the_owner
+records a failure report turned %s with whether it waits on the owner	w7t2_reflection_handler::records_a_failure_report_turned_boundary_with_whether_it_waits_on_the_owner
+# src/agents/reflection-not-delivered.test.ts
+does not report completion	w7t2_reflection_not_delivered::bg_does_not_report_completion
+names the condition in what the user reads, keeping the work reported	w7t2_reflection_not_delivered::bg_names_the_condition_keeping_the_work_reported
+records the phase as blocked with the reason, not approved	w7t2_reflection_not_delivered::bg_records_the_phase_as_blocked_with_the_reason_not_approved
+completes exactly as before when nothing is outstanding	w7t2_reflection_not_delivered::bg_completes_as_before_when_nothing_is_outstanding
+does not report completion and names the condition	w7t2_reflection_not_delivered::ix_does_not_report_completion_and_names_the_condition
+completes as before when nothing is outstanding	w7t2_reflection_not_delivered::ix_completes_as_before_when_nothing_is_outstanding
+# src/agents/synthesis-had-tools.test.ts
+synthesizes after the 50-step window is full, exactly as it did before	w7t2_reflection_synthesis::synthesizes_after_the_50_step_window_is_full
+still bypasses synthesis for a clean direct answer with no tool use	w7t2_reflection_synthesis::still_bypasses_synthesis_for_a_clean_direct_answer_with_no_tool_use
+synthesizes a tool-using run's draft after 50 tool calls too	w7t2_reflection_synthesis::the_interactive_decision_synthesizes_a_tool_using_runs_draft_after_50_tool_calls_too
+# src/agents/terminal-failure-after-synthesis.test.ts
+settles the run as failed, not approved	w7t2_reflection_terminal::background_end_turn_settles_the_run_as_failed_not_approved
+settles the run as failed, not approved	w7t2_reflection_terminal::background_reflection_done_settles_the_run_as_failed_not_approved
+# src/agents/orchestrator-consensus-auto-default.test.ts
+never calls the reviewer at the lowest confidence: "${prompt.slice(0, 30)}…"	w7t2_reflection_consensus::auto_never_calls_the_reviewer_at_the_lowest_confidence
+CONSENSUS_MODE=${mode} calls the reviewer on the same destructive tool turn	w7t2_reflection_consensus::critical_only_and_always_call_the_reviewer_on_the_same_destructive_tool_turn
+a non-destructive tool turn is not reviewed even in always	w7t2_reflection_consensus::a_non_destructive_tool_turn_is_not_reviewed_even_in_always
+
+# src/agents/orchestrator-end-turn-handler.test.ts
+returns done with clarification ask_user message	w7t2_end_turn_handler::returns_done_with_clarification_ask_user_message
+passes daemonMode=true into background loop recovery	w7t2_end_turn_handler::passes_daemon_mode_true_into_background_loop_recovery
+routes final visibility rejection through background loop recovery	w7t2_end_turn_handler::routes_final_visibility_rejection_through_background_loop_recovery
+is recorded as waiting on the owner, which a failure report is not	w7t2_end_turn_handler::is_recorded_as_waiting_on_the_owner_which_a_failure_report_is_not
+at %s	w7t2_end_turn_handler::a_plan_review_at_either_boundary_waits_on_a_person
+a failure report does not (%s)	w7t2_end_turn_handler::a_failure_report_does_not
+records a %s surfaced to the user with whether it waits on the owner	w7t2_end_turn_handler::records_a_surfaced_stop_with_whether_it_waits_on_the_owner
+returns done with empty response fallback when responseText is undefined	w7t2_end_turn_handler::returns_done_with_empty_response_fallback_when_response_text_is_undefined
+returns done with fallback in Turkish when profileLanguage is tr	w7t2_end_turn_handler::returns_done_with_fallback_in_turkish_when_profile_language_is_tr
+returns continue when clarification returns internal continue gate	w7t2_end_turn_handler::returns_continue_when_clarification_returns_internal_continue_gate
+routes clarification internal-continue through loop recovery when tracker is present	w7t2_end_turn_handler::routes_clarification_internal_continue_through_loop_recovery_when_tracker_is_present
+hands the run's scope to loop recovery, so its delegate runs inside the run	w7t2_end_turn_handler::hands_the_runs_scope_to_loop_recovery_so_its_delegate_runs_inside_the_run
+with reviewUnavailable=%s the turn is recorded %s	w7t2_end_turn_handler::a_replan_is_recorded_by_whether_anyone_reviewed_it
+# src/agents/orchestrator-end-turn-handler.system-turn.test.ts
+the visibility boundary's internal continue (4a)	w7t2_end_turn_system_turn::the_visibility_boundarys_internal_continue_4a
+a clarification gate (pushContinuationMessages)	w7t2_end_turn_system_turn::a_clarification_gate_push_continuation_messages
+# src/agents/end-turn-exact-output.test.ts
+surfaces only the requested literal	w7t2_end_turn_exact_output::surfaces_only_the_requested_literal
+leaves an ordinary trivial reply as drafted	w7t2_end_turn_exact_output::leaves_an_ordinary_trivial_reply_as_drafted
+# src/agents/end-turn-not-delivered.test.ts
+does not report completion	w7t2_end_turn_not_delivered::does_not_report_completion
+names the condition in what the user reads	w7t2_end_turn_not_delivered::names_the_condition_in_what_the_user_reads
+keeps the work the run did report	w7t2_end_turn_not_delivered::keeps_the_work_the_run_did_report
+records the phase as blocked, with the reason	w7t2_end_turn_not_delivered::records_the_phase_as_blocked_with_the_reason
+lists every condition when more than one is outstanding	w7t2_end_turn_not_delivered::lists_every_condition_when_more_than_one_is_outstanding; left: toContain("no playable level exists") (the real guard cannot say it; its own GameBootstrapper wiring condition is asserted instead)
+completes exactly as before	w7t2_end_turn_not_delivered::a_run_with_nothing_outstanding_completes_exactly_as_before
+# src/agents/failure-report-settlement.test.ts
+settles a report that names no user blocker as failed	w7t2_end_turn_failure_report::settles_a_report_that_names_no_user_blocker_as_failed
+leaves a completion report completed	w7t2_end_turn_failure_report::leaves_a_completion_report_completed
+work reported done over files the compile gate gave up on is failed	w7t2_end_turn_failure_report::work_reported_done_over_files_the_compile_gate_gave_up_on_is_failed
+a report that says it was not able to do the work is failed	w7t2_end_turn_failure_report::a_report_that_says_it_was_not_able_to_do_the_work_is_failed
+finished work that mentions one thing it could not do is not refused	w7t2_end_turn_failure_report::finished_work_that_mentions_one_thing_it_could_not_do_is_not_refused
+a diagnosis that says what failed is an answer, not a failed task	w7t2_end_turn_failure_report::a_diagnosis_that_says_what_failed_is_an_answer_not_a_failed_task
+a conversational limit is not a failed task	w7t2_end_turn_failure_report::a_conversational_limit_is_not_a_failed_task
+is completed when the inability is an aside: %s	w7t2_end_turn_failure_report::is_completed_when_the_inability_is_an_aside
+is failed when the work itself was not done: %s	w7t2_end_turn_failure_report::is_failed_when_the_work_itself_was_not_done
+is failed: %s	w7t2_end_turn_failure_report::an_honest_failure_report_in_any_of_its_usual_shapes_is_failed
+# src/agents/interactive-terminal-failure.test.ts
+settles as failed with the blocker as the visible text	w7t2_end_turn_terminal_failure::end_turn_settles_as_failed_with_the_blocker_as_the_visible_text
+records the phase as failed, not approved	w7t2_end_turn_terminal_failure::end_turn_records_the_phase_as_failed_not_approved
+settles as failed, not approved	w7t2_end_turn_terminal_failure::reflection_done_settles_as_failed_not_approved
+settles as failed with the blocker as the visible text	w7t2_end_turn_terminal_failure::reflection_continue_settles_as_failed_with_the_blocker_as_the_visible_text
+still answers the turn when the boundary surfaces no text	w7t2_end_turn_terminal_failure::reflection_continue_still_answers_the_turn_when_the_boundary_surfaces_no_text
+# src/agents/write-rejection-report.test.ts
+reports it once	w7t2_write_rejection::reports_it_once
+tells the run what it can do instead of naming a machine that does not exist	w7t2_write_rejection::tells_the_run_what_it_can_do_instead_of_naming_a_machine_that_does_not_exist
+says nothing when the turn produced real work	w7t2_write_rejection::says_nothing_when_the_turn_produced_real_work
+is resolved by a later successful write — the safer bounded replacement the review asked for (Codex 2026-09-17)	w7t2_write_rejection::is_resolved_by_a_later_successful_write
+is resolved in a session the run's own tool turns built (orchestrator#2: resolution never ran in production)	w7t2_write_rejection::is_resolved_in_a_session_the_runs_own_tool_turns_built
+…but a later READ does not resolve it, and neither does a failed write	w7t2_write_rejection::a_later_read_does_not_resolve_it_and_neither_does_a_failed_write
+uses the caller's tool metadata when given (a tool named like a read can still write)	w7t2_write_rejection::uses_the_callers_tool_metadata_when_given
+an INSPECTION through a write-capable tool is not the replacement (Codex 2026-09-17 #3)	w7t2_write_rejection::an_inspection_through_a_write_capable_tool_is_not_the_replacement
+only POSITIVE mutation evidence resolves it; unknown and inspecting commands do not (Codex 2026-09-17 #4/#5)	w7t2_write_rejection::only_positive_mutation_evidence_resolves_it
+counts only the shell segments that PROVABLY ran, and reads inline interpreter bodies (Codex wave 0-A review 2026-09-17 finding #5)	w7t2_write_rejection::counts_only_the_shell_segments_that_provably_ran_and_reads_inline_interpreter_bodies
+infers only what exit 0 proves: the last statement, the succeeded segments, the flat grammar (Codex 2026-09-17 on 2df6170e #3-#7)	w7t2_write_rejection::infers_only_what_exit_0_proves
+reads comments, background, wrapper arguments, option operands and the || tail as the shell does (Codex 2026-09-17 round 3 #10-#15)	w7t2_write_rejection::reads_comments_background_wrapper_arguments_option_operands_and_the_or_tail
+strips the exact (trimmed) command echo before reading the footer, refuses a mismatched echo, and reads $'…', tee's redirections and command/exec options (Codex 2026-09-17 round 4 #3, #6, #8, #9; round 5 #5)	w7t2_write_rejection::strips_the_exact_trimmed_command_echo_before_reading_the_footer
+the metadata-less default treats an unknown name as NOT a writer (Codex 2026-09-17 #4)	w7t2_write_rejection::the_metadata_less_default_treats_an_unknown_name_as_not_a_writer
+says nothing for an empty draft, which is a boundary and not an acknowledgement	w7t2_write_rejection::says_nothing_for_an_empty_draft
+reports the same refusal text in each session that got it (ORC-15)	w7t2_write_rejection::reports_the_same_refusal_text_in_each_session_that_got_it
+a restored session does not re-report a refusal it already reported (ORC-15)	w7t2_write_rejection::a_restored_session_does_not_re_report_a_refusal_it_already_reported
+keeps the per-session report marker bounded (ORC-15)	w7t2_write_rejection::keeps_the_per_session_report_marker_bounded
