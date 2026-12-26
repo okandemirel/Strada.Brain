@@ -1,0 +1,197 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none; text after a `;` in the second column says which
+assertions are left or differ. Shared stand-ins are tests/common/mod.rs and tests/slack/mod.rs.
+
+# src/channels/slack/__tests__/blocks.test.ts
+should create help blocks with default bot name	ported_w3_ch3::should_create_help_blocks_with_default_bot_name
+should create help blocks with custom bot name	ported_w3_ch3::should_create_help_blocks_with_custom_bot_name
+should create confirmation blocks with question and buttons	ported_w3_ch3::should_create_confirmation_blocks_with_question_and_buttons
+should create confirmation blocks without details	ported_w3_ch3::should_create_confirmation_blocks_without_details
+renders one button per caller-supplied option with the option as the value	ported_w3_ch3::renders_one_button_per_caller_supplied_option_with_the_option_as_the_value
+defaults to Approve/Deny when no options are supplied	ported_w3_ch3::defaults_to_approve_deny_when_no_options_are_supplied
+should create code block with language	left out (A2: the builder is left out)
+should create code block with filename	left out (A2: the builder is left out)
+should truncate long code	left out (A2: the builder is left out)
+escapes embedded triple backticks so content can't break out of the fence (L5)	left out (A2: the builder is left out)
+should create success block with message	left out (A2: the builder is left out)
+should create success block with details	left out (A2: the builder is left out)
+should create error block with message	left out (A2: the builder is left out)
+should create error block with error details	left out (A2: the builder is left out)
+should create info block with default emoji	left out (A2: the builder is left out)
+should create info block with custom emoji	left out (A2: the builder is left out)
+should create processing block	ported_w3_ch3::should_create_processing_block
+should create streaming block with text	ported_w3_ch3::should_create_streaming_block_with_text
+should handle empty text	ported_w3_ch3::should_handle_empty_text
+should return single chunk for short text	ported_w3_ch3::should_return_single_chunk_for_short_text
+should split long text into multiple chunks	ported_w3_ch3::should_split_long_text_into_multiple_chunks
+should create divider block	left out (A2: the builder is left out)
+should create context block with elements	left out (A2: the builder is left out)
+
+# src/channels/slack/__tests__/commands.test.ts
+should parse command with arguments	left out (A4: parseCommand is left out)
+should parse command without arguments	left out (A4: parseCommand is left out)
+should handle empty string	left out (A4: parseCommand is left out)
+should handle whitespace	left out (A4: parseCommand is left out)
+should allow valid workspace	ported_w3_ch3::should_allow_valid_workspace
+should deny invalid workspace	ported_w3_ch3::should_deny_invalid_workspace
+should deny all when no restrictions configured (closed by default)	ported_w3_ch3::should_deny_all_when_no_restrictions_configured_closed_by_default
+should allow valid user	ported_w3_ch3::should_allow_valid_user
+should deny invalid user	ported_w3_ch3::should_deny_invalid_user
+should deny all when no restrictions configured (closed by default)	ported_w3_ch3::should_deny_all_users_when_no_restrictions_configured_closed_by_default
+
+# src/channels/slack/__tests__/formatters.test.ts
+should convert headers to bold	ported_w3_ch3::should_convert_headers_to_bold
+should convert bold syntax	ported_w3_ch3::should_convert_bold_syntax
+should convert bullet lists	ported_w3_ch3::should_convert_bullet_lists
+should convert links	ported_w3_ch3::should_convert_links
+should preserve code blocks	ported_w3_ch3::should_preserve_code_blocks
+escapes literal angle brackets and ampersands so content can't inject mrkdwn control syntax	ported_w3_ch3::escapes_literal_angle_brackets_and_ampersands_so_content_cant_inject_mrkdwn_control_syntax
+should not truncate short text	ported_w3_ch3::should_not_truncate_short_text
+should truncate long text	ported_w3_ch3::should_truncate_long_text
+should escape angle brackets	ported_w3_ch3::should_escape_angle_brackets
+should escape ampersand	ported_w3_ch3::should_escape_ampersand
+should handle plain text	ported_w3_ch3::should_handle_plain_text
+should escape special characters	left out (A1: the function is left out)
+should format short path	left out (A1: the function is left out)
+should truncate long path	left out (A1: the function is left out)
+should format code without language	left out (A1: the function is left out)
+should format code with language	left out (A1: the function is left out)
+escapes embedded triple backticks (L5)	left out (A1: the function is left out)
+should format error string	left out (A1: the function is left out)
+should format Error object	left out (A1: the function is left out)
+should include context	left out (A1: the function is left out)
+should format success message	left out (A1: the function is left out)
+should include details	left out (A1: the function is left out)
+should format unordered list	left out (A1: the function is left out)
+should format ordered list	left out (A1: the function is left out)
+should format user mention	left out (A1: the function is left out)
+should format channel mention	left out (A1: the function is left out)
+should format link with text	left out (A1: the function is left out)
+should format link without text	left out (A1: the function is left out)
+should format quote	left out (A1: the function is left out)
+should remove bold formatting	left out (A1: the function is left out)
+should remove code blocks	left out (A1: the function is left out)
+should remove links	left out (A1: the function is left out)
+should unescape HTML entities	left out (A1: the function is left out)
+should detect code blocks	left out (A1: the function is left out)
+should extract code blocks	left out (A1: the function is left out)
+should extract multiple code blocks	left out (A1: the function is left out)
+should format bytes	left out (A1: the function is left out)
+should format kilobytes	left out (A1: the function is left out)
+should format megabytes	left out (A1: the function is left out)
+should format gigabytes	left out (A1: the function is left out)
+should format milliseconds	left out (A1: the function is left out)
+should format seconds	left out (A1: the function is left out)
+should format minutes	left out (A1: the function is left out)
+truncateForSlack cuts at a paragraph boundary and appends the marker	ported_w3_ch3::truncate_for_slack_cuts_at_a_paragraph_boundary_and_appends_the_marker; the limit argument is gone, so the input is longer and the length 916 is not asserted here (the recorded cases compare the cut)
+splitIntoBlocks chunks >3000-char input at a paragraph break past 50%	left out (A1: splitIntoBlocks is left out)
+formatCodeBlock NEUTRALIZES inner fences, adds surrounding newlines, no trim	left out (A1: formatCodeBlock is left out)
+truncates multi-byte text by UTF-16 length	ported_w3_ch3::truncates_multi_byte_text_by_utf_16_length; at the channel limit instead of 100
+formatQuote prefixes '>' and HTML-escapes each line	left out (A1: formatQuote is left out)
+mentions are byte-identical to the Discord formatter's output	left out (A1: the mention formatters are left out)
+
+# src/channels/slack/__tests__/rate-limiter.test.ts
+should allow request when under limit	ported_w3_ch3::should_allow_request_when_under_limit
+should track method tier correctly	left out (A6: getMethodTier is left out)
+does not phantom-consume a slot after acquisition timeout (L7)	ported_w3_ch3::does_not_phantom_consume_a_slot_after_acquisition_timeout_l7; the private recordRequest spy is replaced by the next request being let through at once
+should return status for all tiers	left out (A6: getStatus is left out)
+should track used requests	ported_w3_ch3::should_track_used_requests; getStatus is left out: a one-slot tier shows the use by the next request waiting
+should calculate wait time with buffer	left out (A6: what it tests is left out)
+should reset all state	left out (A6: what it tests is left out)
+should resolve when queue is empty	left out (A6: what it tests is left out)
+should accept custom tier configuration	ported_w3_ch3::should_accept_custom_tier_configuration; getStatus is left out: ten of eleven requests are let through
+should allow first request immediately	left out (A6: FileUploadRateLimiter is left out)
+should enforce minimum interval	left out (A6: FileUploadRateLimiter is left out)
+should reset the limiter	left out (A6: what it tests is left out)
+should return true initially	ported_w3_ch3::should_return_true_initially
+should return false after acquire	ported_w3_ch3::should_return_false_after_acquire
+should enforce rate limit	ported_w3_ch3::should_enforce_rate_limit
+should reset the limiter	left out (A6: what it tests is left out)
+should create a rate limiter with default settings	left out (A6: what it tests is left out)
+
+# src/channels/slack/app.health.test.ts
+recovers on the next successful probe after a failed one	ported_w3_ch3::recovers_on_the_next_successful_probe_after_a_failed_one
+stays unhealthy after disconnect even if a probe succeeds	ported_w3_ch3::stays_unhealthy_after_disconnect_even_if_a_probe_succeeds
+
+# src/channels/slack/app.listen.test.ts
+binds loopback by default instead of every interface	ported_w3_ch3::binds_loopback_by_default_instead_of_every_interface
+follows BIND_HOST and a configured port	ported_w3_ch3::follows_bind_host_and_a_configured_port
+an explicit host wins (bootstrap passes config.bindHost)	ported_w3_ch3::an_explicit_host_wins_bootstrap_passes_config_bind_host
+socket mode binds no HTTP port at all	ported_w3_ch3::socket_mode_binds_no_http_port_at_all
+defaults to 3000 and reads SLACK_HTTP_PORT	ported_w3_ch3::defaults_to_3000_and_reads_slack_http_port
+refuses %j rather than falling back	ported_w3_ch3::refuses_j_rather_than_falling_back
+
+# src/channels/slack/app.proxy.test.ts
+sends the Socket Mode handshake and the bot's API calls through the proxy	ported_w3_ch3::sends_the_socket_mode_handshake_and_the_bots_api_calls_through_the_proxy; three tunnels, not two: Bolt's own auth.test at construction is not switched off here, and it goes through the proxy too
+sends the Socket Mode WebSocket through the proxy under NODE_USE_ENV_PROXY too	ported_w3_ch3::sends_the_socket_mode_web_socket_through_the_proxy_under_node_use_env_proxy_too; apps.connections.open is answered by a loopback server named in NO_PROXY, instead of a spy on apiCall
+hands Bolt no agent when no proxy is named, so Slack connects as it always has	ported_w3_ch3::hands_bolt_no_agent_when_no_proxy_is_named_so_slack_connects_as_it_always_has
+
+# src/channels/slack/app.test.ts
+rejects still-queued messages so awaiting callers don't hang	ported_w3_ch3::rejects_still_queued_messages_so_awaiting_callers_dont_hang
+priority insertion: lower-priority-number items come before higher	ported_w3_ch3::priority_insertion_lower_priority_number_items_come_before_higher
+HOL-skip: backed-off first item is skipped; second item is processed	ported_w3_ch3::hol_skip_backed_off_first_item_is_skipped_second_item_is_processed; the first is backed off by a failed send, instead of retryAfter set by hand
+retry with jitter: retryAfter is set beyond now after a transient failure	ported_w3_ch3::retry_with_jitter_retry_after_is_set_beyond_now_after_a_transient_failure; retryAfter is read through the queue holding the entry back and sending it later
+
+# src/channels/slack/__tests__/app.test.ts
+should create channel with config	ported_w3_ch3::should_create_channel_with_config
+should connect successfully	ported_w3_ch3::should_connect_successfully
+should handle connection errors	ported_w3_ch3::should_handle_connection_errors
+should disconnect cleanly	ported_w3_ch3::should_disconnect_cleanly
+should handle disconnect without connection	ported_w3_ch3::should_handle_disconnect_without_connection
+should register message handler	ported_w3_ch3::should_register_message_handler
+should throw if not connected	ported_w3_ch3::should_throw_if_not_connected_send_text
+should send text message when connected	ported_w3_ch3::should_send_text_message_when_connected
+should truncate long messages	ported_w3_ch3::should_truncate_long_messages
+should throw if not connected	ported_w3_ch3::should_throw_if_not_connected_send_markdown
+should send markdown message when connected	ported_w3_ch3::should_send_markdown_message_when_connected
+should throw if not connected	left out (A5: the method is left out)
+should send block message when connected	left out (A5: the method is left out)
+should throw if not connected	left out (A5: the method is left out)
+should send ephemeral message when connected	left out (A5: the method is left out)
+should throw if not connected	left out (A5: the method is left out)
+should send thread reply when connected	left out (A5: the method is left out)
+should send typing indicator	ported_w3_ch3::should_send_typing_indicator
+should throw if not connected	ported_w3_ch3::should_throw_if_not_connected_open_modal
+should open modal when connected	ported_w3_ch3::should_open_modal_when_connected
+should throw if not connected	ported_w3_ch3::should_throw_if_not_connected_upload_file
+should upload file when connected	ported_w3_ch3::should_upload_file_when_connected
+should start streaming message	ported_w3_ch3::should_start_streaming_message
+should throw when starting stream if not connected	ported_w3_ch3::should_throw_when_starting_stream_if_not_connected
+should update streaming message	ported_w3_ch3::should_update_streaming_message
+should finalize streaming message	ported_w3_ch3::should_finalize_streaming_message
+cleans up and keeps posting chunks when a thread post fails (L6)	ported_w3_ch3::cleans_up_and_keeps_posting_chunks_when_a_thread_post_fails_l6; the private map is read through a later update doing nothing
+splits oversized text into multiple postMessage calls instead of truncating	ported_w3_ch3::splits_oversized_text_into_multiple_post_message_calls_instead_of_truncating; through sendText instead of the private processQueuedMessage
+should throw if not connected	ported_w3_ch3::should_throw_if_not_connected_request_confirmation
+should send confirmation request when connected	ported_w3_ch3::should_send_confirmation_request_when_connected
+binds confirmation buttons to the original requester when userId is provided	ported_w3_ch3::binds_confirmation_buttons_to_the_original_requester_when_user_id_is_provided
+resolves with the exact option label the user selected (honors req.options)	ported_w3_ch3::resolves_with_the_exact_option_label_the_user_selected_honors_req_options
+CHN-7: a click naming no option is ignored, never read as the first option	ported_w3_ch3::chn_7_a_click_naming_no_option_is_ignored_never_read_as_the_first_option
+refuses a click from outside the allowlists, even on a prompt that pins no requester	ported_w3_ch3::refuses_a_click_from_outside_the_allowlists_even_on_a_prompt_that_pins_no_requester
+clears the timeout timer when the confirmation is answered (no leak)	ported_w3_ch3::clears_the_timeout_timer_when_the_confirmation_is_answered_no_leak; the clearTimeout spy is replaced by no timer being waited for
+should return false when not connected	ported_w3_ch3::should_return_false_when_not_connected
+should return true when connected	ported_w3_ch3::should_return_true_when_connected
+should return false after disconnect	ported_w3_ch3::should_return_false_after_disconnect
+treats two threads in one channel as two conversations and replies inside each thread	ported_w3_ch3::treats_two_threads_in_one_channel_as_two_conversations_and_replies_inside_each_thread
+should check workspace authorization	ported_w3_ch3::should_check_workspace_authorization
+should check user authorization	ported_w3_ch3::should_check_user_authorization
+denies inbound Slack messages when no workspace or user allowlists are configured (closed by default)	ported_w3_ch3::denies_inbound_slack_messages_when_no_workspace_or_user_allowlists_are_configured_closed_by_default
+rejects Slack messages from unauthorized workspaces	ported_w3_ch3::rejects_slack_messages_from_unauthorized_workspaces
+should extract image files from message events	ported_w3_ch3::should_extract_image_files_from_message_events
+should classify video, audio, and document types correctly	ported_w3_ch3::should_classify_video_audio_and_document_types_correctly; media validation is not mocked, so each download has a real file header
+should route audio-only file messages without text	ported_w3_ch3::should_route_audio_only_file_messages_without_text
+should use downloadMedia with Bearer token auth	ported_w3_ch3::should_use_download_media_with_bearer_token_auth
+should handle download failures gracefully	ported_w3_ch3::should_handle_download_failures_gracefully
+ignores edited messages (subtype message_changed) instead of processing them as new	ported_w3_ch3::ignores_edited_messages_subtype_message_changed_instead_of_processing_them_as_new
+ignores messages carrying a bot_id (other bots) even without the bot_message subtype	ported_w3_ch3::ignores_messages_carrying_a_bot_id_other_bots_even_without_the_bot_message_subtype
+refuses a message whose files Slack did not describe, and names them	ported_w3_ch3::refuses_a_message_whose_files_slack_did_not_describe_and_names_them
+advances past backed-off heads to process ready messages behind them	ported_w3_ch3::advances_past_backed_off_heads_to_process_ready_messages_behind_them; the heads are backed off by failed sends and the ready one is an upload, instead of entries pushed by hand over a stubbed worker
+records a final response under the bare channel id and the posted ts	ported_w3_ch3::records_a_final_response_under_the_bare_channel_id_and_the_posted_ts; through sendMarkdown
+reports a thumbs reaction by the reacted-to message's ts	ported_w3_ch3::reports_a_thumbs_reaction_by_the_reacted_to_messages_ts
+counts a reaction only from someone the channel takes messages from	ported_w3_ch3::counts_a_reaction_only_from_someone_the_channel_takes_messages_from
+
+# src/channels/slack/__tests__/app.attachments.test.ts
+a plain-text GDD arrives with its bytes and is the document the campaign builds	ported_w3_ch3::a_plain_text_gdd_arrives_with_its_bytes_and_is_the_document_the_campaign_builds; detectCampaignIntent belongs to the campaign unit: the attachment it reads (name, type, bytes) is asserted instead
+a .docx GDD the validator refuses is reported to the user and the caption is not forwarded	ported_w3_ch3::a_docx_gdd_the_validator_refuses_is_reported_to_the_user_and_the_caption_is_not_forwarded
+a document whose download fails is reported, not forwarded without its bytes	ported_w3_ch3::a_document_whose_download_fails_is_reported_not_forwarded_without_its_bytes
+a file-only message whose file is refused gets a reply instead of silence	ported_w3_ch3::a_file_only_message_whose_file_is_refused_gets_a_reply_instead_of_silence
+the reply stays in the thread the file was shared in	ported_w3_ch3::the_reply_stays_in_the_thread_the_file_was_shared_in
