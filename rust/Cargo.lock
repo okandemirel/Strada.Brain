@@ -2011,8 +2011,12 @@ name = "sb-channels"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "futures-util",
  "getrandom 0.3.4",
  "hashlink 0.12.3",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "reqwest",
  "rustls",
  "rustls-pki-types",
@@ -2027,8 +2031,11 @@ dependencies = [
  "sb-security",
  "sb-sqlite",
  "sb-values",
+ "sha2",
  "thiserror",
  "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
  "webpki-roots",
 ]
 

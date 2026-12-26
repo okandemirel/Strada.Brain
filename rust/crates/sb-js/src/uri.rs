@@ -92,10 +92,10 @@ pub struct SearchParams {
     pairs: Vec<(String, String)>,
 }
 
-/// How `URLSearchParams` reads a name or a value. `+` is a space. Without one whole `%XX` the
+/// How `URLSearchParams` and `querystring.parse` read a name or a value. `+` is a space. Without one whole `%XX` the
 /// text is taken as it is; with one it is decoded as `decodeURIComponent` does, and where that
 /// refuses, unit by unit into bytes: a character that was not escaped keeps only its low byte.
-fn form_decode(text: &str) -> String {
+pub fn form_decode(text: &str) -> String {
     let units: Vec<u16> = text
         .encode_utf16()
         .map(|u| {
