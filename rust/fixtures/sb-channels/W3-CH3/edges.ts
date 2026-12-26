@@ -4,6 +4,9 @@
 //
 //   SB_REPLAY_OUT=rust/fixtures/sb-channels/W3-CH3/edges.json \
 //     node --import tsx rust/fixtures/sb-channels/W3-CH3/edges.ts
+//
+// The cases whose expected words are the system's own (a reset connection) go to a file of
+// their own, `edges-system.json`, recorded by the same command with `SB_SYSTEM=1` added.
 import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import net from "node:net";
@@ -217,14 +220,15 @@ async function network(input: any, log: Log): Promise<void> {
 
 const record = recorder("sb-channels/W3-CH3");
 const runners: Record<string, (input: any, log: Log, name: string) => Promise<void>> = { receive, serving, socket, network };
+const system = process.env["SB_SYSTEM"] === "1";
 const done = await Promise.all(
-  cases.map(async ([name, op, input]) => {
+  cases.filter(([, , input]) => (input?.end === "reset") === system).map(async ([name, op, input]) => {
     const lines: string[] = [];
     await runners[op]!(input, (line) => void lines.push(line), name);
     return [name, op, input, lines] as const;
   }),
 );
 for (const [name, op, input, lines] of done) record.case(name, op, input, () => lines);
-record.case("rejections nobody handles", "unhandled", null, () => unhandled.sort());
+if (!system) record.case("rejections nobody handles", "unhandled", null, () => unhandled.sort());
 record.write();
 process.exit(0);

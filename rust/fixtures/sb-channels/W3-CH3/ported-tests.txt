@@ -8,7 +8,7 @@ should create help blocks with custom bot name	ported_w3_ch3::should_create_help
 should create confirmation blocks with question and buttons	ported_w3_ch3::should_create_confirmation_blocks_with_question_and_buttons
 should create confirmation blocks without details	ported_w3_ch3::should_create_confirmation_blocks_without_details
 renders one button per caller-supplied option with the option as the value	ported_w3_ch3::renders_one_button_per_caller_supplied_option_with_the_option_as_the_value
-defaults to Approve/Deny when no options are supplied	ported_w3_ch3::defaults_to_approve_deny_when_no_options_are_supplied
+defaults to Approve/Deny when no options are supplied	ported_w3_ch3::defaults_to_approve_deny_when_no_options_are_supplied; through requestConfirmation, where the port puts the default
 should create code block with language	left out (A2: the builder is left out)
 should create code block with filename	left out (A2: the builder is left out)
 should truncate long code	left out (A2: the builder is left out)

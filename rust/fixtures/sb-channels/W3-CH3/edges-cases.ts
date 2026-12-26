@@ -82,7 +82,8 @@ socket("acks", {
 socket("an ack after the server asks to reconnect", { steps: [start, envelope(), { hold: true }, send({ type: "disconnect" }), { ack: 0 }, { release: true }] });
 socket("an ack while there is no connection", { steps: [start, envelope(), { drop: true }, { ack: 0 }] });
 socket("an ack on the next connection", { steps: [start, envelope(), { drop: true, wait: 5400 }, { ack: 0 }] });
-socket("an ack after the end", { steps: [start, envelope(), envelope(), { hold: true }, { stop: true }, { ack: 0 }, { release: true }, { ack: 1 }] });
+// Short waits: the close must fall well inside the first second, which is what is recorded of it.
+socket("an ack after the end", { steps: [start, { ...envelope(), wait: 60 }, { ...envelope(), wait: 60 }, { hold: true, wait: 30 }, { stop: true, wait: 60 }, { ack: 0, wait: 60 }, { release: true, wait: 60 }, { ack: 1, wait: 60 }] });
 socket("stopped before hello", { connections: [{ quiet: true }], steps: [start, { stop: true }] });
 socket("stopped between two connections before hello", { connections: [{ drop: true }], steps: [start, { stop: true, wait: 6000 }] });
 socket("stopped between two connections", { steps: [start, { drop: true }, { stop: true, wait: 6000 }] });

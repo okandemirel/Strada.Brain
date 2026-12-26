@@ -116,6 +116,10 @@ Fixtures are under `rust/fixtures/sb-channels/W3-CH3/`. `frames.ts` and
 loopback through and no others, and use the real clock. In the two connect steps of `frames.ts` the requests are compared as a set,
 since two are in flight at once.
 
+`edges-system.json` (`SB_SYSTEM=1` with `edges.ts`, a test of its own in `edges_w3_ch3.rs`)
+holds the two reset connections, whose expected words are the system's own; recorded on Linux.
+The other 65 of the 67 cases are in `edges.json`.
+
 In the frames: 429 with Retry-After, the three requests of an upload, socket hello,
 acknowledgements, a server's disconnect and the reconnection, the HTTP receiver's signature and
 age checks, `url_verification`, `ssl_check` and the 404 after three seconds without an ack.

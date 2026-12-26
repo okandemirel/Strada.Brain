@@ -557,10 +557,10 @@ fn run_all(cases: Vec<Case>) -> HashMap<String, Vec<String>> {
         .collect()
 }
 
-#[test]
-fn the_edges_are_the_originals() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-channels/W3-CH3/edges.json");
+fn replay(file: &str) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-channels/W3-CH3")
+        .join(file);
     let mut got = run_all(load(&path).unwrap());
     assert_replay(&path, |case: &Case| {
         let lines = got.remove(&case.name).unwrap_or_default();
@@ -572,4 +572,15 @@ fn the_edges_are_the_originals() {
                 .into(),
         )
     });
+}
+
+#[test]
+fn the_edges_are_the_originals() {
+    replay("edges.json");
+}
+
+/// What is expected here is the system's own wording of a reset connection.
+#[test]
+fn a_reset_connection_is_reported_as_the_originals_system_does() {
+    replay("edges-system.json");
 }

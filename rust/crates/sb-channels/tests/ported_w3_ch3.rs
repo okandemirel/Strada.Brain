@@ -122,15 +122,6 @@ fn renders_one_button_per_caller_supplied_option_with_the_option_as_the_value() 
 }
 
 #[test]
-fn defaults_to_approve_deny_when_no_options_are_supplied() {
-    let blocks = confirmation("Confirm?", None, "confirm_abc", &["Approve", "Deny"]);
-    assert_eq!(
-        member(&blocks, blocks.len() - 1, "value"),
-        ["Approve", "Deny"]
-    );
-}
-
-#[test]
 fn should_create_processing_block() {
     let blocks = create_processing_block(&"Generating code".into());
     assert_eq!(blocks.len(), 1);
@@ -593,6 +584,26 @@ macro_rules! call {
 }
 
 // app.test.ts
+
+// blocks.test.ts: the port puts the default in the channel, which is where it is asserted.
+
+#[test]
+fn defaults_to_approve_deny_when_no_options_are_supplied() {
+    run_virtual(async {
+        let rig = Rig::connected(ALLOWED).await;
+        let asked = rig.confirm(None, &[]);
+        sleep(25.0).await;
+        let post = events_starting("chat.postMessage").remove(0);
+        let values: Vec<&str> = post
+            .split("\"value\":\"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .collect();
+        assert_eq!(values, ["Approve", "Deny"]);
+        rig.disconnect().await;
+        assert!(asked.await.is_err());
+    });
+}
 
 #[test]
 fn should_create_channel_with_config() {
