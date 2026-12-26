@@ -1,0 +1,195 @@
+The cases of `v2-agent-runner{,.run-budget,.text-consensus}.test.ts`. An `it.each` has one row per row.
+The port does not call `deliverFinal` and has no intent-ack race (`classifyIntent`): cases assert the rest.
+`engine/accounting.ts` is not ported: the mock `recordProviderUsage` debits through the kernel's
+`debit_run_budget`, so the free-model case prices through that funnel, not through accounting.ts.
+`accumulatedSilentMs` is read through `silence_ceiling_exceeded` after a probe call. The two
+task-inactivity stop cases use the original's `drive` (time passes while a call is open).
+Run-budget: the real Orchestrator, GoalDecomposer, shell reviewer and ConsensusManager are not wired;
+each auxiliary call is made by the mock port and booked through the run's Budget scope. Still open
+until the orchestrator port exists: that those calls are booked at all.
+Text consensus: `shouldConsult` / `verify` / the second seat's `chat` belong to the orchestrator and
+stay open; the case asserts the classifier, the status and what the spine calls.
+
+# src/agent-core/runner/v2-agent-runner.test.ts
+a thrown provider error that carries usage is still debited (Codex 2026-09-17 #5)	ported_runner::a_thrown_provider_error_that_carries_usage_is_still_debited
+a thrown error's usageBy is billed under the member that spent it, not the assigned provider (task #90)	ported_runner::a_thrown_errors_usage_by_is_billed_under_the_member_that_spent_it
+a thrown error's spend is debited from the run's Budget once, through the port's record (task #87)	ported_runner::a_thrown_errors_spend_is_debited_from_the_budget_once
+auxiliaryUsage on the served response is debited and reported with the run's usage	ported_runner::auxiliary_usage_on_the_served_response_is_debited_and_reported
+end_turn terminal → completed, deliverFinal called, run.ended emitted, persistTerminal joined	ported_runner::end_turn_terminal_completes_the_run
+budget-exhausted stop persists the real spend, the cap, and the touched files (not used:0 / budget:<=0 / [])	ported_runner::budget_exhausted_stop_persists_the_real_spend_the_cap_and_the_touched_files
+a running tool is not silence: the spine heartbeats every 30 s while a tool batch is in flight (measured 2026-09-09 01:38)	ported_runner::a_running_tool_is_not_silence
+a pending model call is not silence: the spine heartbeats every 30 s while a call has produced no byte (measured 2026-09-09 06:20)	ported_runner::a_pending_model_call_is_not_silence
+the spine never re-emits model.call.* (exactly one finished PER call, terminates without spinning)	ported_runner::the_spine_never_re_emits_model_call_events
+hands a REPLANNING turn to the plan port, so the run can return to EXECUTING	ported_runner::hands_a_replanning_turn_to_the_plan_port
+PLANNING → EXECUTING(tool) → REFLECTING → done; tool.started/finished emitted; toolTrace projected	ported_runner::planning_executing_reflecting_done_projects_the_tool_trace
+D1: a parsed DONE reflection terminates AND dispatchReflection receives the parsed decision (not a hardcoded CONTINUE)	ported_runner::d1_a_parsed_done_reflection_terminates_and_is_dispatched
+hands the reflection dispatch the same run scope its tool turns get (loop recovery's delegate runs inside the run)	ported_runner::hands_the_reflection_dispatch_the_same_run_scope
+hands the end-turn dispatch the run's scope	ported_runner::hands_the_end_turn_dispatch_the_runs_scope
+a reflection settled as blocked ends a background run blocked, not completed (audit 01.1)	ported_runner::a_reflection_settled_as_blocked_ends_a_background_run_blocked
+a write rejected at the REFLECTING boundary ends the run blocked too (Codex 2026-09-17 #1)	ported_runner::a_write_rejected_at_the_reflecting_boundary_ends_the_run_blocked
+…while an interactive run keeps completed (the person read the notice)	ported_runner::an_interactive_run_settled_as_blocked_keeps_completed
+an end-turn dispatch that carries terminalStatus blocked ends the run blocked	ported_runner::an_end_turn_that_carries_terminal_status_blocked_ends_the_run_blocked
+a blocked end turn that asked a question says so in the run's reason	ported_runner::a_blocked_end_turn_that_asked_a_question_says_so
+a question settled at the REFLECTING boundary names the background run's reason blocked:question	ported_runner::a_question_at_reflecting_names_the_background_reason
+a question settled at the REFLECTING boundary names the interactive run's reason blocked	ported_runner::a_question_at_reflecting_names_the_interactive_reason
+D1: a parsed CONTINUE reflection continues the loop instead of force-terminating	ported_runner::d1_a_parsed_continue_reflection_continues_the_loop
+D2: the assistant pre-tool text (response.text) is threaded to executeToolCalls	ported_runner::d2_the_assistant_pre_tool_text_is_threaded_to_execute_tool_calls
+a provider THROW → failure recorded → retry verdict → guardedSleep backoff → recovery continues	ported_runner::a_provider_throw_backs_off_and_recovers
+one failure is backed off once: one backoff event, one 10 s wait before the next call	ported_runner::one_failure_is_backed_off_once
+a background run spending past the interactive output-token budget is not stopped by it	ported_runner::the_interactive_token_budget_does_not_cap_non_interactive_runs
+a worker run spending past the interactive output-token budget is not stopped by it	ported_runner::the_interactive_token_budget_does_not_cap_non_interactive_runs
+a supervisor-node run spending past the interactive output-token budget is not stopped by it	ported_runner::the_interactive_token_budget_does_not_cap_non_interactive_runs
+rolls the interactive run into a second epoch	ported_runner::rolls_the_interactive_run_into_a_second_epoch
+a delegated run capped at one epoch takes exactly its iteration limit of steps	ported_runner::a_delegated_run_capped_at_one_epoch_takes_its_iteration_limit_of_steps
+is a user-cancel: no model call, no health failure	ported_runner::a_signal_already_aborted_is_a_user_cancel
+a cancel during a provider backoff ends the run without sitting out the backoff	ported_runner::a_cancel_during_a_provider_backoff_ends_the_run_at_once
+removes its abort listener when the run ends	ported_runner::removes_its_abort_listener_when_the_run_ends
+a tool turn carries the run's cancel signal: a /cancel mid-tool reaches the tool, and no further turn runs	ported_runner::a_tool_turn_carries_the_runs_cancel_signal
+opens a delegated run inside its parent's clock and budget, and lends its own to its tools	ported_runner::opens_a_delegated_run_inside_its_parents_clock_and_budget
+health shouldAbort → stop hard → AgentRunResult failed	ported_runner::health_should_abort_stops_hard_and_fails
+background ask_user (health) → run yields blocked	ported_runner::background_ask_user_yields_blocked
+interactive ask_user (health) → emits ask_user, continues, does NOT block	ported_runner::interactive_ask_user_continues_and_does_not_block
+a success is never answered with ask_user, even while the health window still asks	ported_runner::a_success_is_never_answered_with_ask_user
+interactive deliverFinal renders; background deliverFinal is a no-op sink (still called, strategy differs)	ported_runner::interactive_and_background_end_on_the_same_call_site
+worker mode maps to the delegate policy and still completes by value	ported_runner::worker_mode_completes_by_value
+every guardedSleep advances headSeq before sleeping (no silent spin across the retry wait)	ported_runner::every_guarded_sleep_advances_head_seq_before_sleeping
+intent.ack is emitted within the prologue (the ≤2s ack contract)	ported_runner::intent_ack_is_emitted_within_the_prologue
+a long-but-productive 2-step stream COMPLETES (re-arm keeps silent ms ~0) — no task-inactivity	ported_runner::a_long_but_productive_two_step_stream_completes
+CONTROL (proves the assertion bites): the SAME stream withOUT the re-arm commits the full duration as silent	ported_runner::control_the_same_stream_without_the_rearm_commits_its_duration_as_silent
+a worker stopped by task-inactivity reports failed with the reason — not completed	ported_runner::a_worker_stopped_by_task_inactivity_reports_failed
+a background run stopped the same way reports failed too; an interactive one keeps completed (the person read the notice)	ported_runner::a_background_run_stopped_the_same_way_reports_failed_an_interactive_one_completed
+an opencode '-free' model debits $0, while the same provider's paid model debits the table rate	ported_runner::an_opencode_free_model_debits_nothing
+3 consecutive failures → ask_user → the run still calls the provider and recovers on call #4	ported_runner::three_failures_ask_once_and_the_fourth_call_recovers
+hard finalize is failed everywhere; interactive keeps its status	ported_runner::hard_finalize_is_failed_everywhere_interactive_keeps_its_status
+a worker/background graceful stop on a provider reason is failed; a benign cancel is not; a budget stop is blocked	ported_runner::a_graceful_stop_of_a_worker_or_background_run_by_its_reason
+a policy-none request is set up as a policy-none run	ported_runner::a_policy_none_request_is_set_up_as_a_policy_none_run
+a request without the policy sets up without it	ported_runner::a_request_without_the_policy_sets_up_without_it
+
+# src/agent-core/runner/v2-agent-runner.run-budget.test.ts
+a goal decomposition's reply counts against the run's output-token spend	ported_runner::a_goal_decompositions_reply_counts_against_the_output_token_spend
+a reviewer's call on a shell command counts against the run's output-token spend	ported_runner::a_reviewers_call_on_a_shell_command_counts_against_the_output_token_spend
+a consensus verification's calls count against the run's output-token spend	ported_runner::a_consensus_verifications_calls_count_against_the_output_token_spend
+a model turn's auxiliaryUsage and an auxiliary call are each debited exactly once	ported_runner::auxiliary_usage_and_an_auxiliary_call_are_each_debited_exactly_once
+on an interactive run the finite output-token cap shrinks by the consensus spend too	ported_runner::on_an_interactive_run_the_output_token_cap_shrinks_by_the_consensus_spend
+a delegated run's decomposition reaches the parent Budget through the child's debits	ported_runner::a_delegated_runs_decomposition_reaches_the_parent_budget
+
+# src/agent-core/runner/v2-agent-runner.text-consensus.test.ts
+never consults the second seat, however eager the consensus mode	ported_runner::a_text_only_end_turn_never_consults_the_second_seat
+has no consensus hook on the interactive end-turn context	engine/reflection.ts (buildInteractiveEndTurnContext) is not ported; no runner code is involved
+
+Every test of these test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. An `it.each` or a looped `it` has one row for each of its rows.
+Left units: W7-ENG2 = agent-core/engine/port.ts, W8 = agents/orchestrator.ts, W10 = core/bootstrap.ts and
+dashboard/monitor-lifecycle.ts, W5-LRN3 = learning pipeline, W7-06 = folded flag matrix.
+Integration rows run over a scripted port: they assert what the runner decides. What the real port did
+(handlers, tools, metric mapping, transcript, checkpoint clearing) is W7-ENG2. `deliverFinal` is not ported
+(W7-17). D3: `silentStream` is not ported, so its stall reasons and fallback call are not asserted.
+The supervisor budget row asserts `supervisor_run_budget`; the admission path around it is W8.
+The two factory `lacks` rows are one `None` host: the two hooks are one `agent_core_hooks` in Rust.
+Flags: the production-default row asserts the id only, the streaming row `capability_registry` only (W7-06).
+`every catalogued set resolves to itself` and `error message enumerates the legal set ids` are re-pointed
+from `resolveLegalFlagSet` to `resolve_flag_set_by_id`.
+
+# src/agent-core/engine/budget.test.ts
+does not continue unless it was switched on	ported_surfaces::does_not_continue_unless_switched_on
+continues when it was	ported_surfaces::continues_when_it_was
+still honours the epoch cap	ported_surfaces::still_honours_the_epoch_cap
+treats a cap of zero as no cap	ported_surfaces::treats_a_cap_of_zero_as_no_cap
+is independent of the background switch	ported_surfaces::is_independent_of_the_background_switch
+is unbounded when no manager is wired (historical behavior)	ported_surfaces::unbounded_when_no_manager
+is unbounded when no global limits are configured	ported_surfaces::unbounded_when_no_global_limits
+is the remaining headroom of the binding window	ported_surfaces::remaining_headroom_of_the_binding_window
+takes the tighter of daily and monthly	ported_surfaces::takes_the_tighter_of_daily_and_monthly
+floors at zero once a limit is already exceeded — the next gate tick stops the run	ported_surfaces::floors_at_zero_once_exceeded
+seeds the control plane so an exhausted budget stops the run before further spend	ported_surfaces::seeds_the_control_plane_with_the_headroom
+the unreserved headroom subtracts live reservations, not dead owners' leftovers	ported_surfaces::unreserved_headroom_subtracts_live_reservations
+
+# src/agent-core/runner/flags.test.ts
+PRODUCTION_DEFAULT_FLAG_SET_ID is v2-all-routes + full-control-plane (THE FLIP)	ported_surfaces::the_production_default_id
+contains NO v1-routed set (the v1 engine is deleted)	left (W7-06): the field it reads is not ported
+every set carries the FULL control plane (V2 consumes it)	left (W7-06): the field it reads is not ported
+has unique set ids	ported_surfaces::has_unique_set_ids
+every catalogued set resolves to itself	ported_surfaces::every_catalogued_set_resolves_to_itself
+streaming only appears on top of the full Phase-3 stack	ported_surfaces::streaming_only_on_top_of_the_capability_registry
+rejects a v1-routed combination (the engine is gone)	left (W7-06): RequestedFlagSet v1 route
+rejects a partial control-plane bundle	left (W7-06): RequestedFlagSet partial bundle
+rejects streaming without the full Phase-3 stack	left (W7-06): RequestedFlagSet streaming
+rejects scoring without capability (they ship together in Phase 3)	left (W7-06): RequestedFlagSet scoring
+error message enumerates the legal set ids	ported_surfaces::the_refusal_enumerates_the_legal_ids
+undefined/empty/whitespace → the production default (V2 on every route)	ported_surfaces::a_blank_id_is_the_production_default
+a valid id resolves to that legal set	ported_surfaces::a_valid_id_resolves_to_that_set
+DEPRECATED rollout-era ids resolve to the production default — never a boot crash	ported_surfaces::deprecated_ids_resolve_to_the_production_default
+an UNKNOWN id still rejects at boot (typo guard)	ported_surfaces::an_unknown_id_is_refused
+
+# src/agent-core/runner/runner-factory.test.ts
+constructs V2AgentRunner for the worker mode	ported_surfaces::constructs_the_runner_for_worker
+constructs V2AgentRunner for the supervisor-node mode	ported_surfaces::constructs_the_runner_for_supervisor_node
+constructs V2AgentRunner for the background mode	ported_surfaces::constructs_the_runner_for_background
+constructs V2AgentRunner for the interactive mode	ported_surfaces::constructs_the_runner_for_interactive
+throws a descriptive error when the host lacks createAgentCorePort	ported_surfaces::a_host_without_create_agent_core_port_is_refused
+throws a descriptive error when the host lacks getAgentCoreClock	ported_surfaces::a_host_without_get_agent_core_clock_is_refused
+constructs a fresh runner per call (per-call construction is the contract)	ported_surfaces::constructs_a_fresh_runner_per_call
+
+# src/agents/orchestrator-supervisor-budget.test.ts
+seeds the supervisor run's budget from the headroom other in-flight work has not reserved	ported_surfaces::the_supervisor_budget_is_the_unreserved_headroom
+
+# src/agent-core/runner/v2-agent-runner.integration.test.ts
+A: clean single-step run → completed, deliverFinal once, real synthesizeFinal	ported_integration::a_clean_single_step_run
+B: multi-step with a real tool exec → completed + edit_file executed + phases transitioned	ported_integration::b_multi_step_with_a_tool
+B2: a tool call made during PLANNING is executed, not discarded	ported_integration::b2_a_planning_call_is_executed
+B3: every worker call of a run sends one tool list, through planning, executing, reflecting and replanning	ported_integration::b3_one_tool_list_in_every_phase
+B4: a write called in the planning turn is refused by the gate, and the read beside it runs	ported_integration::b4_a_planning_write_is_refused
+B5: a write refused while planning and written while executing leaves nothing to verify, and no extra reflection	ported_integration::b5_a_refused_write_leaves_nothing_behind
+B6: a write called in the replanning turn is refused at the spine like one called while planning	ported_integration::b6_a_replanning_write_is_refused
+B7: a planning turn's calls are recorded in the planning phase, so failing reads there ask for no reflection	ported_integration::b7_planning_calls_are_recorded_as_planning
+C: interactive renders to the channel (real divergence)	ported_integration::c_interactive_returns_the_visible_answer
+D: provider-failure retry through the REAL ledger (verdict bridge end-to-end)	ported_integration::d_a_provider_failure_is_retried
+D2 (livelock guard): persistent provider failure ABORTS via rule 5 — not a background livelock	ported_integration::d2_persistent_failure_aborts
+D3 (provider stall): a stalled call is judged by the health rule — backoff, then the run recovers	ported_integration::d3_a_stalled_call_backs_off_and_recovers
+H2 (decompose idempotency): proactive goal decomposition runs at most once per run	left (W7-ENG2): once-per-run guard in the port binding
+a policy-none run (real-tree repair) is set up with the conformance guard off	left (W7-ENG2): conformance guard in the prologue
+after a repeated read-only streak the port offers only progress tools for ONE turn	left (W7-ENG2): tool restriction in prepareIteration
+a sub-goal worker (goalContext set) never re-decomposes its own task	left (W7-ENG2): decomposition guard
+a policy-none run (real-tree repair) never plans itself into nodes — one agent	left (W7-ENG2): decomposition guard
+the provider's reported input tokens reach the next compaction check, with the turn's tool-schema chars (turns past the window must compact)	ported_integration::input_tokens_reach_the_next_compaction_check
+a sub-goal worker's run never settles a goal tree — the tree under its scope is the PARENT's	left (W7-ENG2): goal tree settling
+GAP3 (epoch-rollover side effects): the bg epoch boundary records phase-outcome + persists memory + resets the planner budget window	ported_integration::gap3_the_epoch_boundary_reaches_the_port
+drops the rolling checkpoint of a run that finished	ported_integration::a_finished_run_reports_completion_for_its_rolling_checkpoint
+keeps the rolling checkpoint of a run that ran out of epochs	ported_integration::a_run_out_of_epochs_reports_it_for_its_rolling_checkpoint
+the rolling epoch checkpoint records the owner's channel and conversation for the resume	ported_integration::the_rolling_checkpoint_records_the_owners_channel
+E (P-E): reaches the REAL REFLECTING boundary → real parseReflectionDecision drives termination	ported_integration::e_the_reflecting_boundary_drives_termination
+metric: an epoch-budget-exhausted run is recorded as iteration-budget-terminated, not as a completion	ported_integration::metric_an_exhausted_epoch_budget_is_persisted_as_such
+metric: a run that ends blocked on a verdict (max-tokens runaway) is recorded FAILED, not COMPLETE	ported_integration::metric_a_blocked_runaway_is_persisted_blocked
+metric: the INTERACTIVE max-tokens runaway abort is recorded FAILED even though the run's terminal stays 'completed'	ported_integration::metric_an_interactive_runaway_keeps_its_reason
+metric: a genuinely clean end_turn run is still recorded COMPLETE (the correction does not over-reach)	ported_integration::metric_a_clean_run_is_persisted_completed
+E (P-E): 3 consecutive no-tool max_tokens turns → runaway guard aborts (worker → blocked)	ported_integration::e_three_truncated_turns_abort
+a worker verdict-stop renders its terminal text in the user's PROFILE language, not the daemon default	left (W7-ENG2): profile language in the prologue
+GAP4 (verdict-stop fallback): a worker that STOPS on a verdict returns the reason text, NOT a false 'Task completed.'	ported_integration::gap4_a_verdict_stop_hands_its_reason_to_the_final_text
+GAP4 (happy-path verbatim): a clean end_turn completion still returns the real visible answer	ported_integration::gap4_a_clean_end_turn_returns_the_answer
+F (P-E): workspaceLease scopes the V2 tool turn to the worktree (isolation — the flip prerequisite)	ported_integration::f_the_workspace_lease_reaches_the_prologue
+USERID (flip trio catch): the interactive tool turn threads the run's userId into executeOptions (v1 parity @ :6350)	left (W7-ENG2): userId into executeOptions
+USERID (worker parity): the worker tool turn does NOT thread userId (v1 background parity @ :4642)	left (W7-ENG2): userId into executeOptions
+CANCEL (P1): a mid-run external /cancel is a BENIGN cancel — no health failure, not a COMPLETE metric	ported_integration::cancel_a_mid_run_cancel_is_benign
+HEALTH: a background run recovering from F,F,S,F,S is not blocked by the sliding-window rate	ported_integration::health_a_recovering_background_run_is_not_blocked
+HEALTH: the port's success path resets the backoff the ledger replays	left (W7-ENG2): recordHealthSuccess of the real port
+G1: live mcp:strada → the bridge tool runs through guardExecute (ok path)	left (W7-ENG2): guardExecute in the tool turn
+G2: down mcp:strada + no adapter → BLOCKED contract, tool NEVER executed	ported_integration::g2_a_blocked_end_turn_blocks_the_run
+G3: down mcp:strada + an adapter that revives → recovers and the tool runs	left (W7-ENG2): capability revive in the tool turn
+gap #5: the run identity is resolved via resolveIdentityKey — userId wins over chatId	left (W7-ENG2): resolveIdentityKey in the prologue
+gap #1: the run establishes v1's task-execution ALS scope (identity + taskRunId)	ported_integration::gap1_the_whole_run_is_inside_the_task_context
+gap #3: a worker run builds a FRESH session — the shared persistent session is untouched	left (W7-ENG2): worker session in the prologue
+gap #6: the worker prologue runs personalization — instinct retrieval is invoked (v1 parity)	left (W7-ENG2): personalization in the prologue
+GAP1: v2 attributes the retrieved instincts — tool:result carries appliedInstinctIds, cleared after	left (W7-ENG2): instinct attribution in emitToolResult
+LRN-20b: a background run stages its final response with the run's instincts, run id and requester	left (W5-LRN3): response attribution staging
+r12 #9: the exposure is dated from the prologue's prompt, not from the tool event or its processing	left (W5-LRN3): guidance exposure ledger
+two concurrent runs on ONE chatId each keep their OWN retrieved instincts	left (W7-ENG2): per-run instinct sets
+PLAIN run (no decomposition) EMITS a step DAG: dag_init + per-batch task_update with ALIGNED ids	left (W10): monitor-lifecycle step DAG
+DECOMPOSED run (goalDecomposed re-rooted the board) EMITS NO step nodes — stepBatch no-ops	left (W10): monitor-lifecycle step DAG
+SCOPE-KEY DIFFERENTIAL (conversationId !== chatId): a REAL decomposition suppresses step nodes end-to-end	left (W10): monitor-lifecycle scope key
+retires this run's red compile so a live worker's green one wins again	left (W7-ENG2): verifier disposal on teardown
+a delegated run (the request DelegationManager opens): the plan call's billed tokens reach its usage record, the rate limiter and the metrics	left (W7-ENG2): decomposition usage billing
+the root run: the plan call's billed tokens reach its usage record, the rate limiter and the metrics	left (W7-ENG2): decomposition usage billing
+accepts the call that used the argument	left (W10): bootstrap node gate
+still rejects a call that used a different one	left (W10): bootstrap node gate
+keeps a declared value longer than sixty characters whole	left (W10): bootstrap node gate
+reads a call with no arguments as a call that filtered nothing	left (W10): bootstrap node gate
