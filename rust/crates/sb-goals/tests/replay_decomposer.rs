@@ -415,48 +415,50 @@ async fn run(input: Value, trace: Rc<Trace>, archive: String) -> Value {
 fn decomposer_replays() {
     let temp = TempDir::new().unwrap();
     let logger = create_logger("debug", &format!("{}/log.log", temp.path())).unwrap();
-    let path = fixture("decomposer.json");
-    let table: HashMap<String, usize> = load_here(&path)
-        .unwrap()
-        .into_iter()
-        .find_map(|case| match &case.expect {
-            Outcome::Ok(Value::Array(lines)) if case.op == "table" => Some(lines.clone()),
-            _ => None,
-        })
-        .unwrap()
-        .iter()
-        .enumerate()
-        .map(|(at, line)| (line.as_str().unwrap().to_string_lossy(), at))
-        .collect();
-    let lines: Vec<Value> = {
-        let mut ordered = vec![String::new(); table.len()];
-        for (line, at) in &table {
-            ordered[*at].clone_from(line);
-        }
-        ordered.iter().map(|l| l.as_str().into()).collect()
-    };
-    let table = Rc::new(table);
     let cases = Cell::new(0);
-    assert_replay(&path, |case: &Case| match case.op.as_str() {
-        "table" => Outcome::ok(Value::Array(lines.clone())),
-        "reasoning" => Outcome::ok(or_null(
-            extract_reasoning(&js(&case.input, "text")),
-            Value::String,
-        )),
-        _ => {
-            cases.set(cases.get() + 1);
-            let marker = format!("case {}", cases.get());
-            logger
-                .log(sb_log::Level::Info, marker.as_str(), None)
-                .unwrap();
-            let trace = Rc::new(Trace {
-                events: RefCell::default(),
-                marker,
-                logged: Cell::new(0),
-                table: table.clone(),
-            });
-            let archive = format!("{}/case-{}", temp.path(), cases.get());
-            Outcome::ok(sb_rt::run(run(case.input.clone(), trace, archive)).unwrap())
-        }
-    });
+    for file in ["decomposer.json", "decomposer-heldout.json"] {
+        let path = fixture(file);
+        let table: HashMap<String, usize> = load_here(&path)
+            .unwrap()
+            .into_iter()
+            .find_map(|case| match &case.expect {
+                Outcome::Ok(Value::Array(lines)) if case.op == "table" => Some(lines.clone()),
+                _ => None,
+            })
+            .unwrap()
+            .iter()
+            .enumerate()
+            .map(|(at, line)| (line.as_str().unwrap().to_string_lossy(), at))
+            .collect();
+        let lines: Vec<Value> = {
+            let mut ordered = vec![String::new(); table.len()];
+            for (line, at) in &table {
+                ordered[*at].clone_from(line);
+            }
+            ordered.iter().map(|l| l.as_str().into()).collect()
+        };
+        let table = Rc::new(table);
+        assert_replay(&path, |case: &Case| match case.op.as_str() {
+            "table" => Outcome::ok(Value::Array(lines.clone())),
+            "reasoning" => Outcome::ok(or_null(
+                extract_reasoning(&js(&case.input, "text")),
+                Value::String,
+            )),
+            _ => {
+                cases.set(cases.get() + 1);
+                let marker = format!("case {}", cases.get());
+                logger
+                    .log(sb_log::Level::Info, marker.as_str(), None)
+                    .unwrap();
+                let trace = Rc::new(Trace {
+                    events: RefCell::default(),
+                    marker,
+                    logged: Cell::new(0),
+                    table: table.clone(),
+                });
+                let archive = format!("{}/case-{}", temp.path(), cases.get());
+                Outcome::ok(sb_rt::run(run(case.input.clone(), trace, archive)).unwrap())
+            }
+        });
+    }
 }

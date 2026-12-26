@@ -48,7 +48,7 @@ fn shown(tree: &GoalTree, base: f64) -> Value {
                 record(vec![
                     ("key", string(key.as_str())),
                     ("id", string(n.id.as_str())),
-                    ("parentId", or_null(n.parent_id.as_deref(), |p| string(p))),
+                    ("parentId", or_null(n.parent_id.as_deref(), string)),
                     ("task", string(n.task.clone())),
                     (
                         "dependsOn",
@@ -188,9 +188,10 @@ fn step(store: &mut GoalStorage, op: &Value, base: f64) -> Result<Value, Storage
 /// Reads the database file the original wrote.
 fn read(input: &Value, dir: &std::path::Path) -> Outcome {
     let hex = text(input, "file");
-    let bytes: Vec<u8> = (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+    let bytes: Vec<u8> = hex
+        .as_bytes()
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
         .collect();
     let path = dir.join("from-the-original.db");
     std::fs::write(&path, bytes).unwrap();
@@ -251,10 +252,17 @@ fn storage_replays() {
     let temp = TempDir::new().unwrap();
     let dir = std::env::var_os("SB_GOALS_KEEP")
         .map_or_else(|| temp.path().into(), std::path::PathBuf::from);
-    assert_replay(&fixture("storage.json"), move |case: &Case| {
-        if case.op == "read" {
-            return read(&case.input, &dir);
-        }
-        sb_rt::run(scenario(case.name.clone(), case.input.clone(), dir.clone())).unwrap()
-    });
+    for (file, part) in [
+        ("storage.json", "main"),
+        ("storage-heldout.json", "heldout"),
+    ] {
+        let dir = dir.join(part);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_replay(&fixture(file), |case: &Case| {
+            if case.op == "read" {
+                return read(&case.input, &dir);
+            }
+            sb_rt::run(scenario(case.name.clone(), case.input.clone(), dir.clone())).unwrap()
+        });
+    }
 }
