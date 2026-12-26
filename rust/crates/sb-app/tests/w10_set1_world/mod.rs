@@ -14,11 +14,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use sb_app::core::response_provider_preflight::{PreflightDeps, preflight_with};
+use sb_app::core::setup_doctor::DoctorDeps;
 use sb_app::core::setup_wizard::{SetupWizard, SetupWizardOptions, WizardDeps};
 use sb_config::config::strada_deps::DepsHost;
 use sb_contracts::AppError;
 use sb_log::runtime_paths::{Env, Platform};
 use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
+use sb_proc::host::SystemHost;
+use sb_providers::agents::providers::openai::ProviderDeps;
 use sb_providers::common::cli_process::{SpawnSync, SyncOptions, SyncResult};
 use sb_replay::TempDir;
 use sb_rt::Task;
@@ -169,16 +173,40 @@ impl World {
         deps.home_dir.clone_from(&self.home);
         deps.spawn_sync = Rc::new(NoPrograms);
         deps.use_providers(self.sink.clone());
-        deps.deps_host = Rc::new(DepsHost {
-            env: self.env.clone(),
-            cwd: self.home.clone(),
-            install_root: format!("{}/install", self.home),
-            platform: Platform::Posix,
-        });
+        deps.deps_host = self.deps_host();
         deps.uuid = Rc::new(|| TOKEN.to_owned());
         let printed = self.printed.clone();
         deps.log = Rc::new(move |line| printed.borrow_mut().push(line.to_owned()));
         deps
+    }
+
+    pub fn doctor_deps(&self, node: &str, printed: Rc<RefCell<Vec<String>>>) -> DoctorDeps {
+        let providers = ProviderDeps {
+            http: self.sink.clone(),
+            env: self.env.clone(),
+            spawn_sync: Rc::new(NoPrograms),
+        };
+        DoctorDeps {
+            env: self.env.clone(),
+            module_dir: module_dir(),
+            node_version: node.to_owned(),
+            host: Rc::new(SystemHost::default()),
+            pid: f64::from(std::process::id()),
+            preflight: preflight_with(Rc::new(PreflightDeps::new(providers))),
+            deps_host: self.deps_host(),
+            spawn_sync: Rc::new(NoPrograms),
+            fetch: self.sink.clone(),
+            log: Rc::new(move |line| printed.borrow_mut().push(line.to_string_lossy())),
+        }
+    }
+
+    pub fn deps_host(&self) -> Rc<DepsHost> {
+        Rc::new(DepsHost {
+            env: self.env.clone(),
+            cwd: self.home.clone(),
+            install_root: format!("{}/install", self.home),
+            platform: Platform::Posix,
+        })
     }
 
     pub fn wizard(&self, deps: WizardDeps, port: u16) -> SetupWizard {
