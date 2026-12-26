@@ -1,0 +1,168 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/agents/tools/unity/asset-store-cloud.test.ts
+refreshes the token once and reuses it across calls	unity_assets::the_token_is_refreshed_once
+sends the packman refresh grant with the stored secret	unity_assets::the_refresh_grant_carries_the_stored_secret
+maps a 401 on purchases to UnityLinkExpiredError	unity_assets::a_401_on_purchases_is_an_expired_link
+searches the kharma catalog with the q parameter	unity_assets::searches_the_catalog_with_q
+a 403 on download-info with a fresh token is about the product, not the link	unity_assets::a_403_on_download_info_is_about_the_product
+a 401 on download-info still means the link is dead	unity_assets::a_401_on_download_info_is_an_expired_link
+reads the signed url out of download-info	unity_assets::reads_the_signed_url
+flags owned packages present in the local cache, tolerating punctuation drift	unity_assets::flags_packages_present_in_the_cache
+search action lists catalog hits	unity_assets::the_search_action_lists_hits
+purchases action merges with the local cache flag	unity_assets::the_purchases_action_merges_the_cache_flag
+rejects bad actions and missing params cleanly	unity_assets::rejects_bad_actions_and_missing_params
+
+# src/agents/tools/unity/audio-generate.test.ts
+every sfx preset renders a distinct, non-silent cue of its stated length	unity_audio::every_sfx_preset_renders_a_distinct_cue
+is deterministic per seed and differs across seeds	unity_audio::a_cue_is_deterministic_per_seed
+a music loop is whole bars long and not a blip	unity_audio::a_music_loop_is_whole_bars_long
+writes a WAV the delivery measurement reads back, with an AudioImporter meta	unity_audio::writes_a_wav_the_delivery_measurement_reads_back
+writes a music loop and says it is procedural	unity_audio::writes_a_music_loop_and_says_it_is_procedural
+keeps the guid on regeneration so bindings survive	unity_audio::keeps_the_guid_on_regeneration
+refuses bad names, kinds, presets and paths outside Assets/	unity_audio::refuses_bad_names_kinds_presets_and_outside_paths
+loadType and forceToMono set in the Inspector survive a re-generation	unity_audio::an_authored_audio_importer_survives_a_regeneration
+guard: a DefaultImporter meta on the clip path is replaced by the audio template, guid kept	unity_audio::a_default_importer_meta_is_replaced_and_its_guid_kept
+
+# src/agents/tools/unity/delivery-measure.test.ts
+reports the delivery gate's own inventory: counts, refusal, and the placeholder paths	unity_audio::reports_the_delivery_gates_own_inventory
+refuses to hand back numbers for a directory it could not measure, and says why and where	unity_audio::refuses_numbers_for_a_directory_it_could_not_measure
+
+# src/agents/tools/unity/generator-auto-provider.test.ts
+sprite: with a local model available, AUTO goes local — and falls back WITH a note when that fails	unity_generator_auto::auto_goes_local_and_falls_back_with_a_note
+sprite: with nothing installed, AUTO is procedural and SAYS it is a placeholder	unity_generator_auto::auto_with_nothing_installed_says_placeholder
+sprite: a knowing 'procedural' is refused while a local model is installed — unless accepted	unity_generator_auto::a_knowing_procedural_sprite_is_refused_unless_accepted
+mesh: a knowing 'procedural' is refused while a local model is installed	unity_generator_auto::a_knowing_procedural_mesh_is_refused
+sprite: a batch draws every name through one runner call and reports each file	unity_generator_auto::a_batch_is_one_runner_call
+sprite: a blank draw is retried once with another seed, and reported ✗ when still blank	unity_generator_auto::a_blank_draw_is_retried_once
+sprite: a kept background is said, not hidden	unity_generator_auto::a_kept_background_is_said
+sprite: a batch over the limit is refused with the limit named	unity_generator_auto::a_batch_over_the_limit_is_refused
+sprite: an accepted explicit placeholder is honoured and carries no placeholder note	unity_generator_auto::an_accepted_placeholder_carries_no_note
+sprite: explicit local does NOT silently fall back	unity_generator_auto::explicit_local_does_not_fall_back
+mesh: AUTO with a local model falls back WITH a note when it fails	unity_generator_auto::mesh_auto_falls_back_with_a_note
+mesh: AUTO with nothing installed says it is a placeholder	unity_generator_auto::mesh_auto_with_nothing_installed_says_placeholder
+answers from the markers on disk, gated by the device — not from a restatement of the selection (Codex 2026-09-17)	unity_generator_auto::availability_is_read_from_the_markers_and_the_device
+the module holds no require() call	unity_generator_auto::the_availability_module_holds_no_require_call
+sprite: a procedural batch keeps every PLACEHOLDER note whole	unity_generator_auto::a_procedural_batch_keeps_every_note
+cuts at the first | and drops verification/config sentences	unity_generator_auto::style_notes_keep_the_look_and_drop_the_report
+the default prompt handed to the runner carries no verification note	unity_generator_auto::the_default_prompt_carries_no_verification_note
+a failed regeneration keeps the previous sprite AND its .meta (the guid every prefab references)	unity_generator_auto::a_failed_regeneration_keeps_the_sprite_and_meta
+AUTO does not overwrite drawn art with a placeholder when the model fails	unity_generator_auto::auto_does_not_overwrite_drawn_art
+a blank-twice regeneration restores the previous good sprite instead of deleting it	unity_generator_auto::a_blank_twice_regeneration_restores_the_sprite
+a cut-out that removed the subject (alpha specks) is not a usable sprite	unity_generator_auto::alpha_specks_are_not_a_sprite
+a batch that drew nothing over earlier files reports 0 written, not 3	unity_generator_auto::a_batch_that_drew_nothing_reports_none
+a runner that throws mid-batch does not escape the tool or leave orphan metas	unity_generator_auto::a_batch_that_throws_leaves_no_orphan_meta
+a path that resolves outside Assets/ is refused by every generator	unity_generator_auto::every_generator_refuses_a_path_outside_assets
+repeated names in a batch are refused up front	unity_generator_auto::repeated_batch_names_are_refused
+two subjects may not share ONE image, and a runner that wrote nothing did not draw (Codex 2026-09-11 N#10, N#11)	unity_generator_auto::one_image_is_not_two_sprites_and_nothing_written_is_not_drawn
+a redraw that changed nothing is not three sprites (Codex 2026-09-11 O#18)	unity_generator_auto::a_redraw_that_changed_nothing_is_not_three_sprites
+the local batch job is aimed at the placeholder's real path, not the default directory	unity_generator_auto::a_batch_job_is_aimed_at_the_placeholders_path
+realLocalAvailability: only sdxl installed is 'available' (root isolated from ~/.strada)	unity_generator_auto::only_sdxl_installed_is_available
+single sprite: the spec handed to the runner is sdxl when only sdxl is installed	unity_generator_auto::a_single_sprite_asks_for_the_installed_model
+batch: every batch call to the runner asks for sdxl	unity_generator_auto::every_batch_call_asks_for_the_installed_model
+mesh concept stage: the 2D model drawn with is sdxl, the lift uses the installed 3D model	unity_generator_auto::the_mesh_concept_stage_uses_the_installed_models
+guard: with sd15 AND sdxl installed the smallest installed (sd15) is used	unity_generator_auto::the_smallest_installed_model_wins
+guard: only sd15 installed keeps drawing with sd15	unity_generator_auto::only_sd15_keeps_drawing_with_sd15
+guard: an explicit model id is not swapped for the installed one	unity_generator_auto::an_explicit_model_is_not_swapped
+guard: nothing installed names the smallest supported model in the setup hint	unity_generator_auto::nothing_installed_names_the_smallest_model
+
+# src/agents/tools/unity/mesh-generate.test.ts
+writes a valid OBJ and a model .meta under Assets/	unity_mesh::writes_a_valid_obj_and_a_model_meta
+every shape produces a well-formed mesh	unity_mesh::every_shape_produces_a_well_formed_mesh
+OBJ face indices stay inside the vertex range	unity_mesh::obj_face_indices_stay_inside_the_vertex_range
+rounded-box roundness moves vertices from cube toward sphere	unity_mesh::roundness_moves_vertices_toward_a_sphere
+rejects bad names, bad shapes, and escapes	unity_mesh::rejects_bad_names_shapes_and_escapes
+honours read-only mode	unity_mesh::mesh_honours_read_only_mode
+organic: fuses metaball fields into one smooth closed mesh	unity_mesh::organic_fuses_fields_into_one_mesh
+organic: keeps vertices inside the padded field bounding box	unity_mesh::organic_keeps_vertices_inside_the_padded_box
+organic: rejects missing fields, bad field shape, and empty surfaces	unity_mesh::organic_rejects_missing_and_bad_fields
+keeps a usable mesh and says so instead of writing a placeholder over it	unity_mesh::a_failed_lift_keeps_a_usable_mesh
+still falls back when there is nothing to lose, and still replaces on a DELIBERATE request	unity_mesh::a_failed_lift_still_falls_back_or_replaces_on_request
+keeps existing art when there is no local model at all (Codex 2026-09-13 AF#10)	unity_mesh::existing_art_is_kept_with_no_local_model
+does not treat unusable bytes as art worth keeping	unity_mesh::unusable_bytes_are_not_art
+globalScale and addCollider set in the Inspector survive a re-generation	unity_mesh::an_authored_model_importer_survives_a_regeneration
+guard: a TextureImporter meta on a mesh path is replaced by the model template, guid kept	unity_mesh::a_texture_importer_meta_is_replaced_and_its_guid_kept
+
+# src/agents/tools/unity/my-assets-cloud-download.test.ts
+writes the package into Unity's cache layout and hands back the path	unity_assets::the_package_lands_in_the_cache_layout
+never sends the bearer token to the CDN	unity_assets::the_cdn_never_sees_the_bearer_token
+refuses an empty body and writes nothing	unity_assets::an_empty_body_writes_nothing
+reports a failed download with its status	unity_assets::a_failed_download_names_its_status
+
+# src/agents/tools/unity/prerender-frames.test.ts
+no profile means no styling: no squash, no body tint, matte material (Codex 2026-09-11 B#21)	unity_prerender::no_profile_means_no_styling
+embeds the lighting, the stylize stage, and the synchronous RT capture	unity_prerender::the_script_embeds_lighting_stylize_and_capture
+lights the scene neutrally: white lights and a grey ambient, so the render shows the model's own colours	unity_prerender::the_scene_is_lit_neutrally
+outlines in the colour the profile asked for, and in black when it asked for none	unity_prerender::outlines_in_the_profiles_colour_or_black
+gives every skinned renderer the profile's own material — no renderer gets a second, built-in one	unity_prerender::every_skinned_renderer_gets_the_profiles_material
+can disable the outline shell	unity_prerender::the_outline_shell_can_be_disabled
+keeps an explicit no-outline, and asks for none when nothing does	unity_prerender::an_explicit_no_outline_is_kept
+honours read-only mode	unity_prerender::prerender_honours_read_only_mode
+rejects non-prefab inputs and missing prefabs	unity_prerender::rejects_non_prefabs_and_missing_prefabs
+looks for the Unity CLI under the current user's home, not a hardcoded one	unity_prerender::the_cli_is_looked_for_under_the_users_home
+names the path it checked and the override when the CLI is missing	unity_prerender::a_missing_cli_names_the_path_and_the_override
+rejects output outside Assets/	unity_prerender::rejects_output_outside_assets
+keeps waiting for frames when the CLI wrapper exits nonzero after handing off	unity_prerender::a_nonzero_wrapper_exit_keeps_waiting_for_frames
+a frame meta with PPU 16, a custom pivot and two slices survives a re-render; a wrong-importer one is replaced	unity_prerender::an_authored_frame_meta_survives_a_re_render
+
+# src/agents/tools/unity/scene-binding.test.ts
+adds a SpriteRenderer to an object that has none, registers it, and fixes the importer	unity_scene::adds_a_sprite_renderer_and_fixes_the_importer
+replaces the sprite of an existing renderer	unity_scene::replaces_the_sprite_of_an_existing_renderer
+refuses a texture without a .meta, naming the way in	unity_scene::refuses_a_texture_without_a_meta
+places the prefab as a scene root the delivery measurement counts	unity_scene::places_a_prefab_the_delivery_measurement_counts
+quotes an instance name YAML would misread, and keeps a plain one plain	unity_scene::quotes_a_name_yaml_would_misread
+registers the root in an empty scene's inline `m_Roots: []`	unity_scene::registers_the_root_in_an_inline_empty_list
+gives a RectTransform root a stripped RectTransform, not a Transform	unity_scene::a_rect_transform_root_stays_a_rect_transform
+keeps a sprite sheet's slices (spriteMode 2) instead of flattening it	unity_scene::keeps_a_sprite_sheets_slices
+finds a GameObject whose serialized name is quoted	unity_scene::finds_an_object_with_a_quoted_name
+binds a named sheet sprite to ITS fileID, not the 21300000 literal	unity_scene::binds_a_sheet_sprite_to_its_own_file_id
+still binds 21300000 for a single-sprite texture, named or not	unity_scene::a_single_sprite_texture_binds_the_single_id
+refuses a sprite name the sheet does not hold, listing the names it does	unity_scene::refuses_a_name_the_sheet_does_not_hold
+re-reads the fileID from the meta on every call — a re-slice renumbers the ids	unity_scene::a_re_slice_is_re_read
+reads the table itself: inline `first: {213: n}`, an empty table, and a quoted name	unity_scene::reads_the_sprite_table
+
+# src/agents/tools/unity/shape-vocabulary.test.ts
+sprite: a mesh shape is drawn as its flat equivalent and says so	unity_mesh::a_mesh_shape_is_drawn_as_its_flat_equivalent
+sprite: a shape known to neither names the other tool	unity_mesh::an_unknown_sprite_shape_names_the_mesh_tool
+mesh: a sprite shape is built as its nearest solid and says so	unity_mesh::a_sprite_shape_is_built_as_its_nearest_solid
+mesh: a shape known to neither names the other tool	unity_mesh::an_unknown_mesh_shape_names_the_sprite_tool
+a native shape carries no note	unity_mesh::a_native_shape_carries_no_note
+
+# src/agents/tools/unity/unity-link-runner.test.ts
+reports when no Unity install can be found	unity_link::reports_when_no_unity_install_is_found
+runs the Hub-session flow, exchanges the code in Node, stores the link	unity_link::runs_the_flow_and_stores_the_link
+refuses to write the REAL link store under test	unity_link::refuses_the_real_store_under_test
+refuses BEFORE building the scratch project under the real home (2026-09-17)	unity_link::refuses_before_building_a_scratch_project_under_home
+lists the installed versions newest first, by number and not by text	unity_link::installed_versions_are_listed_by_number
+pins the newest editor actually installed	unity_link::pins_the_newest_installed_editor
+prefers the configured project's own version over what is installed	unity_link::prefers_the_configured_projects_version
+writes no ProjectVersion.txt when no editor is installed, and lets the Hub choose	unity_link::no_editor_means_no_pinned_version
+rejects a malformed authorization-code file instead of exchanging	unity_link::a_malformed_code_is_not_exchanged
+surfaces an abandoned/failed consent as did-not-complete	unity_link::an_abandoned_consent_did_not_complete
+carries the proven packman flow markers (code step only — exchange lives in Node)	unity_link::the_consent_script_carries_the_code_step_only
+keeps the token exchange in the Node runner with the Hub's config	unity_link::the_runner_keeps_the_token_exchange_and_the_hub_config
+
+# src/goals/decomposer-game-rules.test.ts
+plans the play-through driver the delivery gate resolves, with the work it drives	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+says a handheld design's build is installed and watched at delivery	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+plans a requirement a ready module already covers as a use of that module	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+plans the registration with the service, and forbids finding things by name	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+carries what the project already holds into the plan, when there is something to carry	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+says nothing about an inventory it has none of	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+treats a design document plus 'build it' as a complete instruction	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+never makes a measurement, check or commit its own goal, even when the task lists it as a step (measured 2026-09-09: whole 60-minute node budgets on 'Run unity_delivery_measure')	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+requires the plan to reach something playable, not something that compiles	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+has the plan decide which modules render, before planning them	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+asks for art for everything the design names, with or without a schedule section	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+says nothing renders by itself, and names the framework's bridge	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+asks for the framework to be used, without demanding every subsystem	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+does not let a plan end at writing code	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+knows a prefab nothing references is invisible	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+refuses to call a scene holding only a bootstrapper a scene	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+plans levels as work when the design has levels	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+does not accept a green suite as proof that anything was drawn	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+plans against the framework as it actually is, not as remembered	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+says nothing extra when no snapshot has been taken yet	left: the planner (goals/goal-decomposer.ts) is unit W6-GOAL
+is what bootstrap actually supplies	left: reads src/core/bootstrap.ts, the boot wiring, which is not on this base
+the mesh tool says a project of primitives is refused at delivery	unity_mesh::the_mesh_tool_says_primitives_are_refused_at_delivery

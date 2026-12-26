@@ -1,0 +1,1 @@
+Measure the project the way the delivery gate does: shipped scenes and what they render, the art inventory (prefabs, models, sprites, how many sprites are placeholder-grade and which), unbound prefabs/models/sprites, and the structural refusal if any. Read-only. Use it for any count you would otherwise estimate; report its numbers verbatim.
