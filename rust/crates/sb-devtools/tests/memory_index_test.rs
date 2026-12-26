@@ -120,3 +120,13 @@ fn refuses_a_contradiction_recorded_on_one_side_only_no_silent_conflicts() {
         ["2026-01-02-a.md: conflict with b is not recorded on both sides"]
     );
 }
+
+/// A prototype with a `__proto__` key of its own shadows the setter: the next line does not
+/// replace the prototype.
+#[test]
+fn a_prototype_with_its_own_proto_key_is_not_replaced() {
+    let text = "---\n__proto__: {\"__proto__\": 1, \"id\": \"first\"}\n__proto__: {\"id\": \"second\"}\n---\nb";
+    let entry = mi::parse_entry(text, "f.md").unwrap();
+    let id = entry.fields.get("id").as_str().unwrap().to_string_lossy();
+    assert_eq!(id, "first");
+}

@@ -39,8 +39,14 @@ impl Fields {
     fn set(&mut self, key: &str, value: Value) {
         if key != "__proto__" {
             self.own.insert(key, value);
-        } else if matches!(self.proto, Some(Value::Null)) {
-            // Without a prototype the name is a key like any other, and none reads it.
+        } else if matches!(self.proto, Some(Value::Null))
+            || self
+                .proto
+                .as_ref()
+                .is_some_and(|p| p.as_object().is_some_and(|o| o.get("__proto__").is_some()))
+        {
+            // Without a prototype, or with one that has a `__proto__` of its own, the name is a
+            // key like any other, and none reads it.
         } else if matches!(value, Value::Object(_) | Value::Array(_) | Value::Null) {
             self.proto = Some(value);
         }
