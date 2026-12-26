@@ -11,6 +11,10 @@ publish.workspace = true
 name = "strada"
 path = "src/main.rs"
 
+[features]
+# What only tests need. No product build enables it.
+test-hooks = []
+
 [dependencies]
 libc.workspace = true
 async-trait = "0.1"
@@ -30,6 +34,7 @@ sb-values.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
 
 [dev-dependencies]
+sb-app = { path = ".", features = ["test-hooks"] }
 libc.workspace = true
 sb-replay.workspace = true
 

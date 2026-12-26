@@ -19,6 +19,8 @@ use crate::core::channel_activity_registry::ChannelActivityRegistry;
 use crate::core::update_history::clear_update_hold;
 
 mod error;
+#[cfg(feature = "test-hooks")]
+mod hooks;
 pub(crate) mod js;
 mod lock;
 mod process;
@@ -28,6 +30,8 @@ mod scheduler;
 mod source;
 
 pub use error::UpdateError;
+#[cfg(feature = "test-hooks")]
+pub use hooks::refuse_writes_under;
 pub use process::{CommandRunner, SpawnWithTimeoutOptions, spawn_with_timeout};
 pub use runtime_inspect::{
     ProcessLine, parse_lsof_cwd, parse_ps_runtime_processes, parse_windows_runtime_processes,

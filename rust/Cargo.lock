@@ -1932,6 +1932,7 @@ dependencies = [
  "async-trait",
  "getrandom 0.3.4",
  "libc",
+ "sb-app",
  "sb-config",
  "sb-contracts",
  "sb-door",

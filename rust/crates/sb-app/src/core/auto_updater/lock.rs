@@ -35,6 +35,8 @@ fn pid_alive(pid: Option<&Value>) -> bool {
 
 /// `writeFileSync(path, body, { encoding: "utf-8", flag: "wx" })`.
 fn create_exclusive(lock_path: &str, body: &str) -> Result<(), UpdateError> {
+    #[cfg(feature = "test-hooks")]
+    super::hooks::refused("open", lock_path)?;
     let open_error = |e| UpdateError::fs(&e, "open", lock_path);
     let mut file = OpenOptions::new()
         .write(true)
@@ -168,8 +170,11 @@ impl AutoUpdater {
         }
 
         let lock_path = self.get_lock_path();
-        let claimed = sb_log::node_fs::make_dirs(Path::new(&path::dirname(&lock_path)))
-            .map_err(|e| UpdateError::fs(&e, "mkdir", &path::dirname(&lock_path)))
+        let made = sb_log::node_fs::make_dirs(Path::new(&path::dirname(&lock_path)))
+            .map_err(|e| UpdateError::fs(&e, "mkdir", &path::dirname(&lock_path)));
+        #[cfg(feature = "test-hooks")]
+        let made = super::hooks::refused("mkdir", &path::dirname(&lock_path)).and(made);
+        let claimed = made
             .and_then(|()| self.claim_lock_at(&lock_path, &body));
         match claimed {
             Ok(Claim::Held) => return Ok(self.lock_out()),

@@ -136,7 +136,7 @@ impl AutoUpdater {
         })
     }
 
-    fn run_update_check(&self, resuming: bool) -> Task<()> {
+    pub(super) fn run_update_check(&self, resuming: bool) -> Task<()> {
         let me = self.clone();
         start(async move {
             let found = me.check().await;
@@ -206,7 +206,7 @@ impl AutoUpdater {
         }
     }
 
-    fn start_idle_monitoring(&self) {
+    pub(super) fn start_idle_monitoring(&self) {
         if self.0.idle_check.borrow().is_some() || self.must_not_start_update() {
             return;
         }
@@ -364,7 +364,7 @@ impl AutoUpdater {
 
     /// `SIGTERM`s this process once nothing is running, so that it shuts down gracefully and
     /// the daemon starts it again on the new code.
-    fn restart_when_idle(&self, delay_ms: f64) {
+    pub(super) fn restart_when_idle(&self, delay_ms: f64) {
         // One restart.
         if let Some(handle) = self.0.restart.borrow_mut().take() {
             handle.clear();
