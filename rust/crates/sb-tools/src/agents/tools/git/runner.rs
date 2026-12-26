@@ -127,7 +127,8 @@ macro_rules! git_tool {
                 }
             }
 
-            /// The tool running git on `host`.
+            /// On a stand-in for the machine.
+            #[cfg(any(test, feature = "test-hooks"))]
             pub fn with_host(host: std::rc::Rc<dyn sb_proc::host::Host>) -> Self {
                 Self { host }
             }
