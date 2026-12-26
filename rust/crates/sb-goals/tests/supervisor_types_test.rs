@@ -58,7 +58,20 @@ fn supervisor_config_has_defaults() {
 
 #[test]
 fn capability_tag_union_covers_all_values() {
-    let tags: Vec<&str> = CapabilityTag::ALL.iter().map(|t| t.as_str()).collect();
+    let tags: Vec<&str> = [
+        CapabilityTag::Reasoning,
+        CapabilityTag::Vision,
+        CapabilityTag::CodeGen,
+        CapabilityTag::ToolUse,
+        CapabilityTag::LongContext,
+        CapabilityTag::Speed,
+        CapabilityTag::Cost,
+        CapabilityTag::Quality,
+        CapabilityTag::Creative,
+    ]
+    .iter()
+    .map(|t| t.as_str())
+    .collect();
     assert_eq!(tags.len(), 9);
     assert_eq!(
         tags,

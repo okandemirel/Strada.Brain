@@ -12,7 +12,7 @@ pub use sb_contracts::supervisor::supervisor_types::{
     VerificationReport,
 };
 
-/// A union of string literals: its values and their text.
+/// A union of string literals and the text of each.
 macro_rules! text_union {
     ($(#[$meta:meta])* $name:ident { $($variant:ident = $text:literal),+ $(,)? }) => {
         $(#[$meta])*
@@ -22,8 +22,6 @@ macro_rules! text_union {
         }
 
         impl $name {
-            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
-
             pub fn as_str(self) -> &'static str {
                 match self {
                     $(Self::$variant => $text),+
