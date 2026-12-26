@@ -2,7 +2,7 @@
 
 - Start: Sat Dec 26 14:13:48 UTC 2026
 
-Base: `feat/rust-next` at c8db7d7b. Recorded under Node 26.15.0.
+Base: `feat/rust-next` at c8db7d7b, last merged at c13b8a09. Recorded under Node 26.15.0.
 
 ## 1. Tool calls without `id`, arguments that are no object: open on the base, repaired
 
@@ -35,6 +35,39 @@ Left: where the original reads a member of an `input` that is `null` or absent i
 those collaborators stringify `{}` for another non-object. That is the engine's typed interface
 (`&Object`), not what is sent. A call without a `name` is still sent with `"name":""`.
 
+After the base was merged again: the engine code that had arrived with it (`orchestrator_loop_shared`,
+loop recovery's delegation) was adapted the same way, and `OriginalToolCall.input` is a value too, so the
+consensus review shows the reviewer any arguments as the original does, and fails as it does when there
+are none. Guard: `sb-kernel/tests/f3_diff_consensus.rs` (9 cases, `fixtures/sb-kernel/F3-DIFF/record.ts`).
+
+## 2. `log10` of the provider scoring: open on the base, repaired
+
+The two were not equal: of about 50 million inputs 34005 differed; against Node on 3,490,847 inputs
+`sb_js::log10` differed on none and the provider's own on 1747 (4591, 5268, 5427, 5888 among them), which
+moved scores for windows such as 21298 and 44000. The provider's function is removed and
+`normalize_context_window` uses `sb_js::log10`.
+Guard: `sb-providers/tests/f3_diff_context_score.rs` (30 cases, `fixtures/sb-providers/F3-DIFF/record-score.ts`);
+it failed before the change.
+
+## 3. Trajectory retriever against the real store: tests added, no difference found
+
+RECORD-W4-RET2.md names no trajectory retriever and `sb-retrieval` holds none. Two exist: the replay
+retriever of `sb-learning`, whose tests already use the real `LearningStorage`, and the phase-signal
+retriever of `sb-kernel` (RECORD-W5-KRN2.md), whose tests use a stand-in. The new test is for the second,
+in `sb-session`, the crate below `sb-turn` that sees both `sb-kernel` and `sb-learning`. No product code
+implements `ReplayStorage` for `LearningStorage` yet (the unit that wires the router has to); the test
+does it with a wrapper. The port's signal has no `successCount` / `failureCount` (nothing in `src` reads
+them), so they are not compared.
+Test: `sb-session/tests/f3_diff_trajectory_store.rs` (30 worlds, `fixtures/sb-session/F3-DIFF/record.ts`).
+
+## 4. Unused dependencies: closed
+
+Removed: `sb-proc` from `sb-acceptance`, `libm` from `sb-providers`, `sb-config` from `sb-goals`.
+`async-trait` moved to the dev-dependencies of `sb-prompt` and `sb-session`. Kept: `libsqlite3-sys` in
+`sb-sqlite` (the direct entry is the version pin, see the comment in `rust/Cargo.toml`). Left: `serde_json`
+in `sb-turn`'s dev-dependencies is unused; only item 1 may change that crate.
+Guard: `cargo check --workspace --all-targets` and the workspace tests.
+
 ## 5. Play-through `scenarios` on the typed milestone: closed
 
 Was open on the base (RECORD-W6-ACC5.md, "Differences that remain"). `PlaythroughEvidence` now
@@ -58,17 +91,6 @@ port assigns `owner`, `excludedBecause` and `waiver`). Code that assigns `last` 
 places keep the order before `owner` and `excludedBecause` are set too, and `waiver` goes behind `last` anyway.
 Guard: `sb-acceptance/tests/f3_diff_ledger_order.rs` (40 and 70 cases,
 `fixtures/sb-acceptance/F3-DIFF/record-ledger.ts` and `record-ledger-steps.ts`).
-
-## 3. Trajectory retriever against the real store: tests added, no difference found
-
-RECORD-W4-RET2.md names no trajectory retriever and `sb-retrieval` holds none. Two exist: the replay
-retriever of `sb-learning`, whose tests already use the real `LearningStorage`, and the phase-signal
-retriever of `sb-kernel` (RECORD-W5-KRN2.md), whose tests use a stand-in. The new test is for the second,
-in `sb-session`, the crate below `sb-turn` that sees both `sb-kernel` and `sb-learning`. No product code
-implements `ReplayStorage` for `LearningStorage` yet (the unit that wires the router has to); the test
-does it with a wrapper. The port's signal has no `successCount` / `failureCount` (nothing in `src` reads
-them), so they are not compared.
-Test: `sb-session/tests/f3_diff_trajectory_store.rs` (30 worlds, `fixtures/sb-session/F3-DIFF/record.ts`).
 
 ## 7. ported-tests.txt: partly open
 
@@ -155,3 +177,17 @@ Left:
 - A stored row whose `owner`, `waiver` or `last` is `null` (11 of 42 cases differ after a change; unchanged rows
   are written as stored). The port reads `null` as absent. No code of the original writes such a row.
 - The other rows of item 7 were not read case by case.
+
+## Gates
+
+Linux, Node 26.15.0, `npm ci`, on the merged base:
+
+| command | result |
+|---|---|
+| `cargo fmt --all --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace --no-fail-fast` | 12613 passed, 0 failed, 13 ignored |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 3 passed |
+
+`sb-turn --test replay_gate the_recorded_worlds_replay_equal` passed in this run, but it was seen to fail
+now and then on the untouched base (3 of 5 runs). Nothing was run on macOS.
