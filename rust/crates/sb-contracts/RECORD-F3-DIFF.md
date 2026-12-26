@@ -118,3 +118,29 @@ Open although the named code exists (`left` rows and `partial` notes):
   `sb-backup` that no binary calls; the eval, repo-map, publish-lock and package scripts are not ported.
 - The `runEvidence` cases of `model-verdicts.test.ts` still read recorded evidence: the real function is in
   `sb-verify`, which depends on `sb-providers`.
+
+## Independent check
+
+Inputs of the check's own, run through Node and the port (throwaway unless a file is named):
+
+- Item 6: every sequence of up to three of ten changes (waive, carry waivers, measure, review, own again with
+  and without an exclusion, reread with the same, reworded, cosmetically changed and moved text) on five stored
+  ledgers: 5550 cases, hash and saved ledger equal after the repair
+  (`SB_SEED=1` with `record-ledger-steps.ts` records them; 55 are kept).
+- Item 5: 48 cases of odd stored verdicts (stale, unknown status, `null` and empty rows, other key order) and
+  odd new files: equal.
+- Item 1: 1646 cases over the 15 client kinds (list, object, boolean, fractional and non-ASCII ids; nested,
+  empty and number-keyed inputs; streams whose id is late, changes, or is `null`): equal.
+- Item 7: 48 of 294 rows with a new test name read against the original case; every named test looked up.
+- Items 2 and 4: no second `log10` under `src`; no crate this work touched has a dependency its sources do not
+  name.
+
+Repaired:
+
+- Keys first assigned to a read row in one process were written in a fixed order, so waived and then measured
+  gave another hash than Node's.
+- A check retired by a review lost its own key order and the keys nothing reads.
+- One test name in `sb-unity/W7-UNI3/ported-tests.txt` was cut short.
+
+Left: a stored row whose `owner`, `waiver` or `last` is `null` reads as one without it (the original writes no
+such row). The other rows of item 7 were not read case by case.
