@@ -14,6 +14,26 @@ type Store = (TypeId, Option<Rc<dyn Any>>);
 #[derive(Clone, Default)]
 pub struct Ambient(Option<Rc<[Store]>>);
 
+impl Ambient {
+    /// `AsyncLocalStorage.snapshot()`: the chain of the caller, for work that comes back later
+    /// from outside it.
+    pub fn snapshot() -> Self {
+        current()
+    }
+
+    /// Calls `run` under this chain; what it starts keeps it.
+    pub fn run<R>(&self, run: impl FnOnce() -> R) -> R {
+        struct Restore(Ambient);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                enter(std::mem::take(&mut self.0));
+            }
+        }
+        let _outer = Restore(enter(self.clone()));
+        run()
+    }
+}
+
 thread_local! {
     static CHAIN: RefCell<Ambient> = RefCell::default();
 }

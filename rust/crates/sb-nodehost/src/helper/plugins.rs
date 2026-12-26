@@ -44,6 +44,8 @@ struct RawTool {
     description: String,
     input_schema: Object,
     metadata: Result<Option<ToolMetadata>, AppError>,
+    /// The declared metadata has no boolean `isReadOnly`.
+    read_only_undeclared: bool,
 }
 
 fn text(object: &Object, key: &str) -> Option<String> {
@@ -156,6 +158,10 @@ impl ITool for RawTool {
     fn get_metadata(&self) -> Result<Option<ToolMetadata>, AppError> {
         self.metadata.clone()
     }
+
+    fn read_only_undeclared(&self) -> bool {
+        self.read_only_undeclared
+    }
 }
 
 impl PluginModule for Module {
@@ -175,6 +181,10 @@ impl PluginModule for Module {
         let Value::Object(copy) = &mut reply else {
             return Err(McpThrown::new("could not run: unreadable answer"));
         };
+        let read_only_undeclared = copy.get("failed").is_none()
+            && copy.get("metadata").is_some_and(|metadata| {
+                !matches!(metadata, Value::Object(m) if matches!(m.get("isReadOnly"), Some(Value::Bool(_))))
+            });
         let metadata = match (copy.get("failed"), copy.get("metadata")) {
             (Some(failed), _) => Err(rejected(&thrown_of(failed))),
             (None, Some(Value::Object(metadata))) => Ok(Some(metadata_of(metadata))),
@@ -191,6 +201,7 @@ impl PluginModule for Module {
                 _ => Object::new(),
             },
             metadata,
+            read_only_undeclared,
         }))
     }
 }

@@ -511,6 +511,11 @@ fn parse_no_proxy(no_proxy: &str) -> Vec<AgentNoProxy> {
 }
 
 impl EnvProxyAgent {
+    /// The proxy's URL, for a client of its own that does the tunnelling.
+    pub fn proxy_href(&self) -> &str {
+        &self.proxy.href
+    }
+
     /// Whether this host and port connect directly.
     pub fn bypasses(&self, host: &str, port: u16) -> bool {
         // Entries hold IPv6 in brackets; request options do not.
