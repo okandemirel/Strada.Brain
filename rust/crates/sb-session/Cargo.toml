@@ -29,6 +29,8 @@ hashlink.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-learning = { path = "../sb-learning", features = ["test-hooks"] }
+sb-records = { path = "../sb-records", features = ["test-hooks"] }
 async-trait = "0.1"
 sb-sqlite.workspace = true
 sb-replay.workspace = true

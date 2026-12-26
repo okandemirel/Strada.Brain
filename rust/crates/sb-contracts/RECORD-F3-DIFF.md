@@ -57,3 +57,14 @@ Left: several keys first assigned to one row within one process are written in t
 `owner`, `last`, `waiver`, whatever order they were assigned in.
 Guard: `sb-acceptance/tests/f3_diff_ledger_order.rs` (40 cases,
 `fixtures/sb-acceptance/F3-DIFF/record-ledger.ts`).
+
+## 3. Trajectory retriever against the real store: tests added, no difference found
+
+RECORD-W4-RET2.md names no trajectory retriever and `sb-retrieval` holds none. Two exist: the replay
+retriever of `sb-learning`, whose tests already use the real `LearningStorage`, and the phase-signal
+retriever of `sb-kernel` (RECORD-W5-KRN2.md), whose tests use a stand-in. The new test is for the second,
+in `sb-session`, the crate below `sb-turn` that sees both `sb-kernel` and `sb-learning`. No product code
+implements `ReplayStorage` for `LearningStorage` yet (the unit that wires the router has to); the test
+does it with a wrapper. The port's signal has no `successCount` / `failureCount` (nothing in `src` reads
+them), so they are not compared.
+Test: `sb-session/tests/f3_diff_trajectory_store.rs` (30 worlds, `fixtures/sb-session/F3-DIFF/record.ts`).

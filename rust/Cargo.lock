@@ -2516,6 +2516,7 @@ dependencies = [
  "sb-learning",
  "sb-log",
  "sb-memory",
+ "sb-records",
  "sb-replay",
  "sb-retrieval",
  "sb-rt",
