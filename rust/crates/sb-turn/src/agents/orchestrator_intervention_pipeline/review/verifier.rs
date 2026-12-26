@@ -263,6 +263,13 @@ pub async fn resolve_verifier_intervention(
     params: VerifierInterventionParams,
     deps: Rc<dyn InterventionDeps>,
 ) -> Result<VerifierIntervention, InterventionError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(out) = crate::agents::test_hooks::hooks()
+        .verifier
+        .and_then(|hook| hook(&params))
+    {
+        return out;
+    }
     let params = Rc::new(params);
     let verification_state = params.self_verification.borrow().get_state();
     let log_entries: Vec<ReviewLogEntry> = deps

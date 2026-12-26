@@ -45,6 +45,13 @@ pub async fn resolve_draft_clarification_intervention(
     params: DraftClarificationParams,
     deps: Rc<dyn InterventionDeps>,
 ) -> Result<ClarificationIntervention, InterventionError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(out) = crate::agents::test_hooks::hooks()
+        .draft_clarification
+        .and_then(|hook| hook(&params))
+    {
+        return out;
+    }
     let cleaned_draft = deps.strip_internal_decision_markers(&params.draft);
     if cleaned_draft.is_empty() || !should_run_clarification_review(&cleaned_draft)? {
         return Ok(ClarificationIntervention::of(ClarificationKind::None));
@@ -116,6 +123,13 @@ pub async fn resolve_visible_draft_decision(
     params: VisibleDraftParams,
     deps: Rc<dyn InterventionDeps>,
 ) -> Result<InteractionBoundaryDecision, InterventionError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(out) = crate::agents::test_hooks::hooks()
+        .visible_draft
+        .and_then(|hook| hook(&params))
+    {
+        return out;
+    }
     let cleaned_draft = trim(&deps.strip_internal_decision_markers(&params.draft));
     let explicit_plan_review = user_explicitly_asked_for_plan(&params.prompt)?;
 

@@ -178,6 +178,13 @@ pub fn decide_user_visible_boundary(
     ctx: &ClarificationContext,
     params: &UserVisibleBoundaryParams<'_>,
 ) -> Result<InteractionBoundaryDecision, JsError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(out) = crate::agents::test_hooks::hooks()
+        .boundary
+        .and_then(|hook| hook(params))
+    {
+        return out;
+    }
     let evidence = collect_interaction_boundary_evidence(
         params.chat_id,
         params.state,

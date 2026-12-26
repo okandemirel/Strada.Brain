@@ -18,4 +18,6 @@ pub mod orchestrator_supervisor_routing;
 pub mod orchestrator_tool_execution;
 pub mod orchestrator_write_gate;
 pub mod providers;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_hooks;
 pub mod tool_args_record;

@@ -248,6 +248,13 @@ pub async fn handle_background_loop_recovery(
     mut params: LoopRecoveryParams,
     deps: Rc<dyn InterventionDeps>,
 ) -> Result<LoopRecoveryIntervention, InterventionError> {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(out) = crate::agents::test_hooks::hooks()
+        .loop_recovery
+        .and_then(|hook| hook(&params))
+    {
+        return out;
+    }
     // It delegates now, with `params.state`: only to a tool the gate runs in that phase.
     params.available_tool_names = delegation_candidates_in(
         params.available_tool_names.as_deref(),
