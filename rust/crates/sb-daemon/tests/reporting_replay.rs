@@ -27,8 +27,8 @@ use sb_daemon::daemon::reporting::digest_formatter::{
     truncate_for_channel,
 };
 use sb_daemon::daemon::reporting::digest_reporter::{
-    DigestAggregation, DigestBudgetUsage, DigestLearningStats, DigestLogger, DigestReporter,
-    DigestReporterDeps, DigestSource,
+    DigestAggregation, DigestBudgetUsage, DigestDelivery, DigestLearningStats, DigestLogger,
+    DigestReporter, DigestReporterDeps, DigestSource,
 };
 use sb_daemon::daemon::reporting::notification_router::{
     NotificationRouter, NotificationRouterDeps,
@@ -114,6 +114,8 @@ fn quiet_config(v: &Value) -> QuietHoursConfig {
 struct Sender {
     sends: Rc<RefCell<Vec<Value>>>,
     fails: Rc<Cell<bool>>,
+    /// Set where the script's sender waits, be it for nothing.
+    delay: Option<Rc<Cell<f64>>>,
     bind: Option<String>,
 }
 
@@ -133,7 +135,11 @@ impl IChannelSender for Sender {
             "send",
             pair(text(chat_id), Value::String(markdown.clone())),
         ));
-        if self.fails.get() {
+        let fails = self.fails.get();
+        if let Some(delay) = &self.delay {
+            sb_rt::start(wait(delay.get())).await;
+        }
+        if fails {
             return Err(AppError::new("403: blocked"));
         }
         Ok(())
@@ -148,18 +154,32 @@ impl IChannelSender for Sender {
     }
 }
 
+/// How late an answer comes: below 0 that many turns of the microtask queue, above 0 that many
+/// milliseconds.
+async fn wait(delay: f64) {
+    if delay > 0.0 {
+        sb_rt::sleep(delay).await;
+    }
+    for _ in 0..(-delay).max(0.0) as usize {
+        sb_rt::yield_now().await;
+    }
+}
+
 struct Run {
+    /// The script keeps one list of everything that happened, sends among it.
+    late: bool,
     log: Rc<(String, Cell<usize>)>,
     storage: Rc<DaemonStorage>,
     trace: Rc<RefCell<Vec<Value>>>,
     sends: Rc<RefCell<Vec<Value>>>,
     fails: Rc<Cell<bool>>,
+    delay: Rc<Cell<f64>>,
     bus: Bus<DaemonEvent>,
     _dir: TempDir,
 }
 
 impl Run {
-    fn new(log: &Rc<(String, Cell<usize>)>, name: &str) -> Run {
+    fn new(log: &Rc<(String, Cell<usize>)>, name: &str, late: bool) -> Run {
         let dir = TempDir::new().unwrap();
         let storage = Rc::new(DaemonStorage::new(
             sb_sqlite::Db::spawn().unwrap(),
@@ -199,9 +219,11 @@ impl Run {
         Run {
             log: log.clone(),
             storage,
+            sends: if late { trace.clone() } else { Rc::default() },
             trace,
-            sends: Rc::default(),
+            late,
             fails: Rc::default(),
+            delay: Rc::default(),
             bus,
             _dir: dir,
         }
@@ -211,6 +233,7 @@ impl Run {
         Rc::new(Sender {
             sends: self.sends.clone(),
             fails: self.fails.clone(),
+            delay: self.late.then(|| self.delay.clone()),
             bind: string(spec, "bindOwner"),
         })
     }
@@ -235,16 +258,54 @@ impl Run {
         )
     }
 
-    fn seen(&self) -> [(&'static str, Value); 3] {
-        [
-            ("trace", Value::Array(self.trace.borrow().clone())),
-            ("sends", Value::Array(self.sends.borrow().clone())),
-            ("logs", self.lines()),
-        ]
+    fn seen(&self) -> Vec<(&'static str, Value)> {
+        let mut seen = vec![("trace", Value::Array(self.trace.borrow().clone()))];
+        if !self.late {
+            seen.push(("sends", Value::Array(self.sends.borrow().clone())));
+        }
+        seen.push(("logs", self.lines()));
+        seen
+    }
+
+    /// Counts the microtask turns, beside calls that overlap.
+    fn turns(&self) {
+        let trace = self.trace.clone();
+        sb_rt::start(async move {
+            for turn in 0..16 {
+                sb_rt::yield_now().await;
+                let entry = one("turn", number(f64::from(turn)));
+                trace.borrow_mut().push(entry);
+            }
+        });
+    }
+
+    /// Starts a call nobody waits for and notes how it ends.
+    fn watch(&self, k: usize, call: impl Future<Output = Result<Option<Value>, String>> + 'static) {
+        let trace = self.trace.clone();
+        let call = sb_rt::start(call);
+        sb_rt::start(async move {
+            let (value, error) = match call.await {
+                Ok(value) => (value, None),
+                Err(error) => (None, Some(text(error))),
+            };
+            trace.borrow_mut().push(some([
+                ("settled", Some(number(k as f64))),
+                ("value", value),
+                ("error", error),
+            ]));
+        });
     }
 }
 
-fn step_value(mut got: Vec<(&'static str, Value)>, seen: [(&'static str, Value); 3]) -> Value {
+fn delivery(delivery: DigestDelivery) -> Value {
+    some([
+        ("markdown", Some(Value::String(delivery.markdown))),
+        ("delivered", Some(delivery.delivered.into())),
+        ("reason", delivery.reason.map(text)),
+    ])
+}
+
+fn step_value(mut got: Vec<(&'static str, Value)>, seen: Vec<(&'static str, Value)>) -> Value {
     got.extend(seen);
     let mut out = sb_js::json::Object::new();
     for (key, value) in got {
@@ -377,7 +438,7 @@ async fn router_world(spec: Value, run: Run) -> Value {
     logged(&run.log.0, &run.log.1);
     let options = member(&spec, "options");
     let config = member(options, "config");
-    let routing = match member(config, "routing") {
+    let routing: Vec<(UrgencyLevel, Vec<String>)> = match member(config, "routing") {
         Value::Object(o) => o
             .iter()
             .map(|(key, channels)| {
@@ -397,20 +458,22 @@ async fn router_world(spec: Value, run: Run) -> Value {
     };
     let sender = member(options, "sender");
     let has_sender = matches!(sender, Value::Object(_));
-    let router = NotificationRouter::new(NotificationRouterDeps {
-        config: NotificationConfig {
-            min_level: level(&string(config, "minLevel").unwrap()),
-            routing,
-            grouping_window_ms: num(config, "groupingWindowMs").unwrap(),
-        },
-        quiet_hours_config: quiet_config(member(options, "quiet")),
-        event_bus: run.bus.clone(),
-        storage: run.storage.clone(),
-        channel_sender: has_sender.then(|| run.sender(sender)),
-        channel_name: has_sender.then(|| string(sender, "name")).flatten(),
-        chat_id: string(options, "chatId"),
-    });
-    let router = match router {
+    let make = || {
+        NotificationRouter::new(NotificationRouterDeps {
+            config: NotificationConfig {
+                min_level: level(&string(config, "minLevel").unwrap()),
+                routing: routing.clone(),
+                grouping_window_ms: num(config, "groupingWindowMs").unwrap(),
+            },
+            quiet_hours_config: quiet_config(member(options, "quiet")),
+            event_bus: run.bus.clone(),
+            storage: run.storage.clone(),
+            channel_sender: has_sender.then(|| run.sender(sender)),
+            channel_name: has_sender.then(|| string(sender, "name")).flatten(),
+            chat_id: string(options, "chatId"),
+        })
+    };
+    let mut router = match make() {
         Ok(router) => router,
         Err(error) => return one("error", text(error.to_string())),
     };
@@ -421,6 +484,38 @@ async fn router_world(spec: Value, run: Run) -> Value {
         match string(step, "op").unwrap().as_str() {
             "start" => router.start(),
             "stop" => router.stop(),
+            "restart" => {
+                router.stop();
+                router = make().unwrap();
+                router.start();
+            }
+            "overlap" => {
+                run.turns();
+                for (k, call) in array(step, "calls").iter().enumerate() {
+                    let router = router.clone();
+                    let now = sb_rt::date_now();
+                    let at = |key| num(call, key).map(|ahead| now + ahead);
+                    let kind = (at("maintenance"), at("flush"), at("drain"));
+                    if let notified @ Value::Object(_) = member(call, "notify") {
+                        let payload = payload(notified);
+                        run.watch(k, async move {
+                            let sent = router.notify(payload).await;
+                            sent.map(|o| Some(outcome(&o))).map_err(|e| e.to_string())
+                        });
+                        continue;
+                    }
+                    run.watch(k, async move {
+                        match kind {
+                            (Some(at), _, _) => router.run_maintenance(Some(at)).await,
+                            (_, Some(at), _) => router.flush_expired_groups(Some(at)).await,
+                            (_, _, at) => router.drain_buffered_notifications(at).await,
+                        }
+                        .map(|()| None)
+                        .map_err(|e| e.to_string())
+                    });
+                }
+            }
+            "sendDelay" => run.delay.set(num(step, "value").unwrap()),
             "notify" => {
                 let router = router.clone();
                 let payload = payload(member(step, "payload"));
@@ -565,40 +660,43 @@ async fn reporter_world(spec: Value, run: Run) -> Value {
     let config = member(options, "config");
     let data = Rc::new(RefCell::new(Value::Null));
     let has = |key| flag(options, key) == Some(true);
-    let reporter = DigestReporter::new(DigestReporterDeps {
-        config: DigestConfig {
-            enabled: flag(config, "enabled").unwrap(),
-            schedule: string(config, "schedule").unwrap(),
-            timezone: string(config, "timezone").unwrap(),
-            dashboard_history_depth: 10.0,
-        },
-        daemon_timezone: string(options, "daemonTimezone").unwrap(),
-        storage: run.storage.clone(),
-        channel_sender: has("sender").then(|| run.sender(&Value::Null)),
-        chat_id: string(options, "chatId"),
-        channel_type: string(options, "channelType"),
-        event_bus: Rc::new(run.bus.clone()),
-        metrics_storage: has("metrics").then(|| {
-            source(&data, "metrics", |v| DigestAggregation {
-                success_count: num(v, "successCount").unwrap(),
-                failure_count: num(v, "failureCount").unwrap(),
-            })
-        }),
-        learning_storage: has("learning").then(|| {
-            source(&data, "learning", |v| DigestLearningStats {
-                instinct_count: num(v, "instinctCount").unwrap(),
-                active_instinct_count: num(v, "activeInstinctCount").unwrap(),
-            })
-        }),
-        budget_tracker: has("budget").then(|| {
-            source(&data, "budget", |v| DigestBudgetUsage {
-                used_usd: num(v, "usedUsd").unwrap(),
-                limit_usd: num(v, "limitUsd"),
-            })
-        }),
-        dashboard_port: num(options, "dashboardPort"),
-        logger: Rc::new(ProcessLogger),
-    });
+    let make = || {
+        DigestReporter::new(DigestReporterDeps {
+            config: DigestConfig {
+                enabled: flag(config, "enabled").unwrap(),
+                schedule: string(config, "schedule").unwrap(),
+                timezone: string(config, "timezone").unwrap(),
+                dashboard_history_depth: 10.0,
+            },
+            daemon_timezone: string(options, "daemonTimezone").unwrap(),
+            storage: run.storage.clone(),
+            channel_sender: has("sender").then(|| run.sender(&Value::Null)),
+            chat_id: string(options, "chatId"),
+            channel_type: string(options, "channelType"),
+            event_bus: Rc::new(run.bus.clone()),
+            metrics_storage: has("metrics").then(|| {
+                source(&data, "metrics", |v| DigestAggregation {
+                    success_count: num(v, "successCount").unwrap(),
+                    failure_count: num(v, "failureCount").unwrap(),
+                })
+            }),
+            learning_storage: has("learning").then(|| {
+                source(&data, "learning", |v| DigestLearningStats {
+                    instinct_count: num(v, "instinctCount").unwrap(),
+                    active_instinct_count: num(v, "activeInstinctCount").unwrap(),
+                })
+            }),
+            budget_tracker: has("budget").then(|| {
+                source(&data, "budget", |v| DigestBudgetUsage {
+                    used_usd: num(v, "usedUsd").unwrap(),
+                    limit_usd: num(v, "limitUsd"),
+                })
+            }),
+            dashboard_port: num(options, "dashboardPort"),
+            logger: Rc::new(ProcessLogger),
+        })
+    };
+    let mut reporter = make();
     let mut out = Vec::new();
     for step in array(&spec, "steps") {
         run.clear();
@@ -612,14 +710,7 @@ async fn reporter_world(spec: Value, run: Run) -> Value {
                         async move { reporter.send_digest().await.map_err(|e| e.to_string()) },
                     );
                 match task.await {
-                    Ok(delivery) => got.push((
-                        "delivery",
-                        some([
-                            ("markdown", Some(Value::String(delivery.markdown))),
-                            ("delivered", Some(delivery.delivered.into())),
-                            ("reason", delivery.reason.map(text)),
-                        ]),
-                    )),
+                    Ok(sent) => got.push(("delivery", delivery(sent))),
                     Err(e) => got.push(("error", text(e))),
                 }
             }
@@ -635,6 +726,23 @@ async fn reporter_world(spec: Value, run: Run) -> Value {
                 }
             }
             "stop" => reporter.stop(),
+            "restart" => {
+                reporter.stop();
+                reporter = make();
+                reporter.start().unwrap();
+            }
+            "overlap" => {
+                run.turns();
+                for k in 0..array(step, "calls").len() {
+                    let reporter = reporter.clone();
+                    run.watch(k, async move {
+                        let sent = reporter.send_digest().await;
+                        sent.map(|sent| Some(delivery(sent)))
+                            .map_err(|e| e.to_string())
+                    });
+                }
+            }
+            "sendDelay" => run.delay.set(num(step, "value").unwrap()),
             "state" => run
                 .storage
                 .set_daemon_state(
@@ -667,6 +775,10 @@ async fn reporter_world(spec: Value, run: Run) -> Value {
 
 #[test]
 fn the_recorded_digests_and_notifications() {
+    replay(&["reporting.json", "reporting-late.json"]);
+}
+
+fn replay(files: &[&str]) {
     let logs = TempDir::new().unwrap();
     let file = logs.join("daemon.log");
     sb_log::logger::create_logger_with_console("debug", &file, Box::new(std::io::sink())).unwrap();
@@ -676,7 +788,7 @@ fn the_recorded_digests_and_notifications() {
         logs.join("quiet.db"),
     ));
 
-    sb_replay::assert_replay(&fixture("reporting.json"), |case: &Case| {
+    let answer = |case: &Case| {
         let v = &case.input;
         match case.op.as_str() {
             "format" => Outcome::Ok(Value::String(format_digest(
@@ -699,12 +811,14 @@ fn the_recorded_digests_and_notifications() {
             "router" | "reporter" => {
                 let (spec, log) = (v.clone(), log.clone());
                 let router = case.op == "router";
+                let base = num(v, "base").unwrap_or(BASE);
+                let late = flag(v, "late") == Some(true);
                 Outcome::Ok(
                     sb_rt::run(async move {
                         sb_rt::use_virtual_time();
-                        sb_records::host::test_hooks::set_now(Some(BASE));
-                        sb_rt::pass_virtual_time((BASE - sb_rt::date_now()) as u64);
-                        let run = Run::new(&log, "daemon.db");
+                        sb_records::host::test_hooks::set_now(Some(base));
+                        sb_rt::pass_virtual_time((base - sb_rt::date_now()) as u64);
+                        let run = Run::new(&log, "daemon.db", late);
                         if router {
                             router_world(spec, run).await
                         } else {
@@ -716,5 +830,8 @@ fn the_recorded_digests_and_notifications() {
             }
             other => panic!("unknown op {other}"),
         }
-    });
+    };
+    for file in files {
+        sb_replay::assert_replay(&fixture(file), answer);
+    }
 }
