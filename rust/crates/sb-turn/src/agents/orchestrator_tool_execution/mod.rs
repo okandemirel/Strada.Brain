@@ -173,7 +173,7 @@ fn log_call(chat_id: &str, call: &ToolCall, result: &ToolResult) -> Result<(), A
         meta.insert("tool", call.name.as_str());
         meta.insert("chatId", chat_id);
         if let Some(target) = &target {
-            meta.insert("target", target.to_string_lossy());
+            meta.insert("target", target.clone());
         }
         meta
     };
@@ -189,9 +189,7 @@ fn log_call(chat_id: &str, call: &ToolCall, result: &ToolResult) -> Result<(), A
         let mut meta = base();
         meta.insert(
             "detail",
-            first_meaningful_line(&result.content)
-                .map_err(range_error)?
-                .to_string_lossy(),
+            first_meaningful_line(&result.content).map_err(range_error)?,
         );
         if let Some(archived) = result
             .metadata
@@ -199,7 +197,7 @@ fn log_call(chat_id: &str, call: &ToolCall, result: &ToolResult) -> Result<(), A
             .and_then(|m| m.get("archivedFailure"))
             .and_then(Value::as_str)
         {
-            meta.insert("archived", archived.to_string_lossy());
+            meta.insert("archived", archived.clone());
         }
         logger
             .info("Tool failed", Some(meta))

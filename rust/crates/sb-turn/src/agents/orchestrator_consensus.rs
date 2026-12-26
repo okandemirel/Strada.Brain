@@ -215,7 +215,7 @@ pub async fn run_consensus_verification(
         }
         meta.insert("strategy", result.strategy.as_str());
         if let Some(reasoning) = &result.reasoning {
-            meta.insert("reasoning", reasoning.slice(0, Some(200)).to_string_lossy());
+            meta.insert("reasoning", reasoning.slice(0, Some(200)));
         }
         logger
             .warn(label.as_str(), Some(meta))

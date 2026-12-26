@@ -26,6 +26,9 @@ use super::orchestrator_runtime_utils::{
     merge_learned_insights, parse_reflection_decision, validate_reflection_decision,
 };
 
+/// What `import()` of a module that is already loaded takes in Node 26 (RECORD-W4-RET1).
+const IMPORT_TICKS: usize = 7;
+
 /// Failures worth a reflection round-trip on their first occurrence.
 fn is_blocking_category(category: StepErrorCategory) -> bool {
     use StepErrorCategory as C;
@@ -93,7 +96,9 @@ pub async fn process_reflection_preamble(
     }
 
     // `await import("../learning/learning-metrics.js")`.
-    sb_rt::yield_now().await;
+    for _ in 0..IMPORT_TICKS {
+        sb_rt::yield_now().await;
+    }
     let metrics = LearningMetrics::get_instance();
     metrics.record_reflection_done();
     if validated.override_reason.is_some() {

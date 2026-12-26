@@ -101,7 +101,10 @@ where
     detach("write confirmation", async move {
         // `Promise.resolve().then(question)`.
         yield_now().await;
-        match start(question()).await {
+        // The promise `question` returns is adopted by the one `then` made.
+        let pending = start(question());
+        yield_now().await;
+        match pending.await {
             Ok(answer) => settle(answer),
             Err(error) => {
                 let mut meta = Meta::new();

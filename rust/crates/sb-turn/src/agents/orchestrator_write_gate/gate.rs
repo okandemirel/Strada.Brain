@@ -98,7 +98,10 @@ async fn one_at_a_time(root: String, work: impl Future<Output = Ruled> + 'static
             }
             None => yield_now().await,
         }
-        work.await
+        // `then` adopts the promise `work` returns.
+        let pending = start(work);
+        yield_now().await;
+        pending.await
     });
     QUESTIONS.with_borrow_mut(|q| q.insert(root.clone(), (id, mine.clone())));
     let ruled = mine.await;
@@ -582,9 +585,10 @@ pub async fn rule_on_chat_write(call: ChatWriteCall) -> Result<Option<ChatWriteR
         chain,
         signal: call.signal,
     };
-    start(while_asking_a_person(move || {
+    // `return whileAskingAPerson(...)`: the async function takes over the promise it returns.
+    let pending = start(while_asking_a_person(move || {
         one_at_a_time(root, question.put())
-    }))
-    .await
-    .map(Some)
+    }));
+    yield_now().await;
+    pending.await.map(Some)
 }
