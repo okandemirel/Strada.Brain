@@ -21,6 +21,10 @@
 - `sb-unity`: `assets_local::set_env` is built into the product (it was a test hook). The weights
   check uses it where the script writes `process.env`, which the workspace does not allow.
 
+- `sb-budget`: `tests/billed_call_tripwire_test.rs` allows the four provider calls of
+  `live_verify_providers.rs`. The TypeScript tripwire scans `src/` only, so the script was never
+  under it.
+
 ## Left out
 
 - [W11-09] The direct-execution check (`live-verify-providers.mjs` 479-488, `live-verify-weights.mjs`
@@ -73,6 +77,11 @@ Differences that remain, in lower crates this unit does not change:
   out.
 - `sb-providers`: tool arguments that are not an object become `_rawArguments` (recorded in
   `RECORD-W3-PRV2.md`).
+
+## Gates, after merging `origin/feat/rust-port`
+
+`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` (Linux, Node
+26.15.0). The one failure of the full run was the billing tripwire above; it passes with the entry.
 
 ## Not done here
 
