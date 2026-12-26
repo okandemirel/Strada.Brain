@@ -40,6 +40,8 @@ private methods.
 - `sb-providers`: the OpenAI, Claude and Ollama providers override it.
 - `sb-log`: `NotInitialized` is re-exported.
 - `sb-js`: `log10`, `Math.log10` as V8 computes it; the router's context-window score uses it.
+- `sb-budget`: the billed-call tripwire test allows the reviewer's one `chat` call, as the original's
+  allows `consensus-manager.ts`.
 - `sb-kernel/Cargo.toml`: `sb-config`, `sb-providers`, `sb-records`; dev `sb-records/test-hooks`,
   `sb-sqlite`, `async-trait`.
 

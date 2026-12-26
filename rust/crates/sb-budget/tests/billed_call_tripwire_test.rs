@@ -31,7 +31,13 @@ const PROVIDER_METHODS: [&str; 3] = ["chat", "chat_stream", "chat_stream_structu
 const STREAM_OR_CHAT: &str = "stream_or_chat_text";
 
 /// Files (under `rust/crates/`) allowed to call a provider directly, with their exact count.
-const ALLOWED: [(&str, usize, &str); 5] = [
+const ALLOWED: [(&str, usize, &str); 6] = [
+    (
+        "sb-kernel/src/agent_core/routing/consensus/reviewer.rs",
+        1,
+        "reviewer spend collected per call (usage_entry_of / the error's usage) and billed by \
+         the consumer through its consensus usage sink",
+    ),
     (
         "sb-budget/src/agents/providers/billed_call.rs",
         2,
