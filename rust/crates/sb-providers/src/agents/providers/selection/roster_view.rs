@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use sb_config::config::model_selection_settings::ModelSelectionMode;
+use sb_contracts::AppError;
 use sb_js::JsString;
 
 use super::conversation_hold::seat_model_key;
@@ -54,7 +55,7 @@ pub struct RosterView {
     pub records: Option<Vec<ModelRecord>>,
 }
 
-type Reader = Rc<dyn Fn() -> RosterView>;
+type Reader = Rc<dyn Fn() -> Result<RosterView, AppError>>;
 
 thread_local! {
     static READER: RefCell<Option<Reader>> = const { RefCell::new(None) };
@@ -72,8 +73,12 @@ pub fn install_roster_view(read: Reader) -> Box<dyn Fn()> {
     })
 }
 
-pub fn read_roster_view() -> Option<RosterView> {
-    READER.with_borrow(Clone::clone).map(|read| read())
+/// What the reader throws reaches the one who asks.
+pub fn read_roster_view() -> Result<Option<RosterView>, AppError> {
+    READER
+        .with_borrow(Clone::clone)
+        .map(|read| read())
+        .transpose()
 }
 
 /// The view an operator reads: each candidate carries its own record.

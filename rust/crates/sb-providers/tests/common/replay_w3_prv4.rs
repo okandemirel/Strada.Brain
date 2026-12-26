@@ -59,7 +59,7 @@ use sb_values::common::cost_model::ModelRates;
 
 // ── Reading a case ─────────────────────────────────────────────────────────
 
-fn opt<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+pub fn opt<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     v.get(key).filter(|v| {
         !matches!(v, Value::Null)
             && v.get("$js").is_none_or(|s| {
@@ -69,19 +69,19 @@ fn opt<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     })
 }
 
-fn js(v: &Value, key: &str) -> Option<JsString> {
+pub fn js(v: &Value, key: &str) -> Option<JsString> {
     opt(v, key).and_then(Value::as_str).cloned()
 }
 
-fn text(v: &Value, key: &str) -> String {
+pub fn text(v: &Value, key: &str) -> String {
     js(v, key).map(|s| s.to_string_lossy()).unwrap_or_default()
 }
 
-fn opt_text(v: &Value, key: &str) -> Option<String> {
+pub fn opt_text(v: &Value, key: &str) -> Option<String> {
     js(v, key).map(|s| s.to_string_lossy())
 }
 
-fn num_of(v: &Value) -> f64 {
+pub fn num_of(v: &Value) -> f64 {
     if let Value::Number(n) = v {
         return *n;
     }
@@ -98,23 +98,23 @@ fn num_of(v: &Value) -> f64 {
     }
 }
 
-fn opt_num(v: &Value, key: &str) -> Option<f64> {
+pub fn opt_num(v: &Value, key: &str) -> Option<f64> {
     opt(v, key).map(num_of)
 }
 
-fn num(v: &Value, key: &str) -> f64 {
+pub fn num(v: &Value, key: &str) -> f64 {
     opt_num(v, key).unwrap_or(f64::NAN)
 }
 
-fn flag(v: &Value, key: &str) -> bool {
+pub fn flag(v: &Value, key: &str) -> bool {
     v.get(key).and_then(Value::as_bool) == Some(true)
 }
 
-fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
+pub fn list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
     v.get(key).and_then(Value::as_array).unwrap_or_default()
 }
 
-fn strings(v: &Value, key: &str) -> Vec<String> {
+pub fn strings(v: &Value, key: &str) -> Vec<String> {
     list(v, key)
         .iter()
         .filter_map(|v| v.as_str().map(JsString::to_string_lossy))
@@ -124,7 +124,7 @@ fn strings(v: &Value, key: &str) -> Vec<String> {
 // ── Writing an answer ──────────────────────────────────────────────────────
 
 /// An object of the members that are there.
-fn object(members: Vec<(&str, Option<Value>)>) -> Value {
+pub fn object(members: Vec<(&str, Option<Value>)>) -> Value {
     let mut out = Object::new();
     for (key, value) in members {
         if let Some(value) = value {
@@ -134,15 +134,15 @@ fn object(members: Vec<(&str, Option<Value>)>) -> Value {
     Value::Object(out)
 }
 
-fn s(value: impl AsRef<str>) -> Value {
+pub fn s(value: impl AsRef<str>) -> Value {
     Value::from(value.as_ref())
 }
 
-fn j(value: &JsString) -> Value {
+pub fn j(value: &JsString) -> Value {
     Value::String(value.clone())
 }
 
-fn n(value: f64) -> Value {
+pub fn n(value: f64) -> Value {
     if value.is_finite() {
         Value::from(value)
     } else {
@@ -150,24 +150,24 @@ fn n(value: f64) -> Value {
     }
 }
 
-fn b(value: bool) -> Value {
+pub fn b(value: bool) -> Value {
     Value::from(value)
 }
 
-fn arr(values: impl IntoIterator<Item = Value>) -> Value {
+pub fn arr(values: impl IntoIterator<Item = Value>) -> Value {
     Value::Array(values.into_iter().collect())
 }
 
-fn words(values: &[String]) -> Value {
+pub fn words(values: &[String]) -> Value {
     arr(values.iter().map(s))
 }
 
-fn or_null(value: Option<Value>) -> Value {
+pub fn or_null(value: Option<Value>) -> Value {
     value.unwrap_or(Value::Null)
 }
 
 /// What the recorder's `tried` holds.
-fn tried(result: Result<Option<Value>, AppError>) -> Value {
+pub fn tried(result: Result<Option<Value>, AppError>) -> Value {
     match result {
         Ok(value) => object(vec![("ok", Some(or_null(value)))]),
         Err(error) => object(vec![("err", Some(s(error.message)))]),
@@ -176,7 +176,7 @@ fn tried(result: Result<Option<Value>, AppError>) -> Value {
 
 // ── The logger ─────────────────────────────────────────────────────────────
 
-fn logger() -> &'static sb_log::Logger {
+pub fn logger() -> &'static sb_log::Logger {
     static DIR: OnceLock<sb_replay::TempDir> = OnceLock::new();
     let dir = DIR.get_or_init(|| sb_replay::TempDir::new().unwrap());
     sb_log::create_logger("debug", &dir.join("replay.log")).unwrap()
@@ -187,7 +187,7 @@ thread_local! {
 }
 
 /// Marks the ring buffer; what is logged after it is what [`since`] gives.
-fn mark() -> String {
+pub fn mark() -> String {
     let name = MARKS.with(|m| {
         m.set(m.get() + 1);
         format!("-- mark {}", m.get())
@@ -196,7 +196,7 @@ fn mark() -> String {
     name
 }
 
-fn since(mark: &str) -> Value {
+pub fn since(mark: &str) -> Value {
     let entries = logger().ring_buffer();
     let from = entries
         .iter()
@@ -225,14 +225,14 @@ fn since(mark: &str) -> Value {
 }
 
 /// The virtual clock, moved forward to `now`.
-fn at(now: f64) {
+pub fn at(now: f64) {
     let ahead = now - sb_rt::date_now();
     if ahead > 0.0 {
         sb_rt::pass_virtual_time(ahead as u64);
     }
 }
 
-const START: f64 = 4_000_000_000_000.0;
+pub const START: f64 = 4_000_000_000_000.0;
 
 // ── Pure parts ─────────────────────────────────────────────────────────────
 
@@ -614,7 +614,7 @@ fn roster_db(input: &Value, dir: &Path) -> Value {
 
 // ── The owner's limits ─────────────────────────────────────────────────────
 
-fn settings(v: &Value) -> ModelSelectionConfig {
+pub fn settings(v: &Value) -> ModelSelectionConfig {
     ModelSelectionConfig {
         mode: if text(v, "mode") == "off" {
             ModelSelectionMode::Off
@@ -634,7 +634,7 @@ fn settings(v: &Value) -> ModelSelectionConfig {
     }
 }
 
-struct Seats(Vec<ConfiguredSeat>);
+pub struct Seats(pub Vec<ConfiguredSeat>);
 
 impl ProbeSeats for Seats {
     fn list(&self) -> Vec<ConfiguredSeat> {
@@ -648,7 +648,7 @@ impl ProbeSeats for Seats {
     }
 }
 
-fn seats_of(input: &Value) -> Vec<ConfiguredSeat> {
+pub fn seats_of(input: &Value) -> Vec<ConfiguredSeat> {
     list(input, "seats")
         .iter()
         .map(|v| ConfiguredSeat {
@@ -658,7 +658,7 @@ fn seats_of(input: &Value) -> Vec<ConfiguredSeat> {
         .collect()
 }
 
-fn price_of(input: &Value) -> PriceOf {
+pub fn price_of(input: &Value) -> PriceOf {
     let table: HashMap<String, ModelRates> = list(input, "prices")
         .iter()
         .filter_map(|entry| {
@@ -742,7 +742,7 @@ fn served(v: &Value) -> ServedModel {
     }
 }
 
-fn served_lists(input: &Value) -> HashMap<String, Vec<ServedModel>> {
+pub fn served_lists(input: &Value) -> HashMap<String, Vec<ServedModel>> {
     list(input, "served")
         .iter()
         .filter_map(|entry| {
@@ -772,7 +772,7 @@ fn verdict_record(v: &Value) -> VerdictRecord {
     }
 }
 
-fn model_record(v: &Value) -> ModelRecord {
+pub fn model_record(v: &Value) -> ModelRecord {
     ModelRecord {
         seat: text(v, "seat"),
         model: text(v, "model"),
@@ -790,7 +790,7 @@ fn model_record(v: &Value) -> ModelRecord {
     }
 }
 
-fn pick_of(pick: ModelPick) -> Value {
+pub fn pick_of(pick: ModelPick) -> Value {
     object(vec![
         ("seat", Some(s(pick.seat))),
         ("model", Some(s(pick.model))),
@@ -1142,7 +1142,7 @@ impl ProbeSeats for Probed {
     }
 }
 
-fn record_members(record: &VerdictRecord) -> Value {
+pub fn record_members(record: &VerdictRecord) -> Value {
     object(vec![
         ("n", Some(n(record.n))),
         ("successes", Some(n(record.successes))),
@@ -1543,7 +1543,7 @@ fn render(input: &Value) -> Value {
 
 // ── The manager ────────────────────────────────────────────────────────────
 
-struct Default_;
+pub struct Default_;
 
 #[async_trait::async_trait(?Send)]
 impl IAIProvider for Default_ {
@@ -1588,7 +1588,7 @@ impl ModelCatalogLookup for Lookup {
     }
 }
 
-fn pairs(v: &Value, key: &str) -> Vec<(String, Value)> {
+pub fn pairs(v: &Value, key: &str) -> Vec<(String, Value)> {
     list(v, key)
         .iter()
         .filter_map(|entry| {

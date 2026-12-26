@@ -12,7 +12,7 @@ use sb_proc::host::{
     ChildEnv, ChildEvent, Host, SpawnOptions, Stdio, refused_argument, spawn, win32_dirname,
     win32_join,
 };
-use sb_rt::{Task, date_now, set_timeout, start};
+use sb_rt::{Task, date_now, set_timeout};
 
 use crate::common::cli_process::{SpawnSync, SyncOptions, SyncStdio};
 use crate::re;
@@ -161,12 +161,20 @@ pub fn make_codex_spawn(
         });
         *resolved.borrow_mut() = Some(resolved_now.clone());
 
-        if let Some(error) = refused_argument(&args) {
+        // Node looks at the command first, then at every argument, the script's path included.
+        let mut full: Vec<JsString> = resolved_now
+            .prefix_args
+            .iter()
+            .map(|arg| arg.as_str().into())
+            .collect();
+        full.extend(args);
+        if !resolved_now.command.contains('\0')
+            && let Some(error) = refused_argument(&full)
+        {
             task.settle(Err(AppError::new(error.to_string())));
             return task;
         }
-        let mut full = resolved_now.prefix_args;
-        full.extend(args.iter().map(JsString::to_string_lossy));
+        let full: Vec<String> = full.iter().map(JsString::to_string_lossy).collect();
 
         let output = Rc::new(RefCell::new(Output::default()));
         let timer = Rc::new(RefCell::new(None::<sb_rt::TimerHandle>));
@@ -469,15 +477,6 @@ fn judge(
         ms,
         error: None,
     }
-}
-
-/// [`run_codex_second_opinion`] as a promise.
-pub fn second_opinion(
-    options: CodexRunOptions,
-    spawn_impl: CodexSpawn,
-    host: Rc<dyn Host>,
-) -> Task<SecondOpinion> {
-    start(run_codex_second_opinion(options, spawn_impl, host))
 }
 
 /// How much of a GDD that is not in the project the review prompt quotes.

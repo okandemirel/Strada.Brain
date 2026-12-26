@@ -91,10 +91,12 @@ pub fn all_providers_cooling_down_ms(registry: &ProviderHealthRegistry) -> f64 {
         // Every member is down with no timer to wait for.
         return 60_000.0;
     }
-    let left = soonest_active - now;
-    // `Math.max(0, x)`, which keeps a NaN.
-    let left = if left.is_nan() { left } else { left.max(0.0) };
-    left + 1_000.0
+    at_least_zero(soonest_active - now) + 1_000.0
+}
+
+/// `Math.max(0, x)`, which keeps a NaN.
+fn at_least_zero(x: f64) -> f64 {
+    if x.is_nan() { x } else { x.max(0.0) }
 }
 
 /// `Math.min`, which keeps a NaN.
@@ -132,7 +134,7 @@ pub fn ms_since_newest_provider_failure(
         }
     }
     if newest > 0.0 {
-        (now - newest).max(0.0)
+        at_least_zero(now - newest)
     } else {
         f64::INFINITY
     }
@@ -150,12 +152,7 @@ pub fn describe_provider_outage(registry: &ProviderHealthRegistry, now: Option<f
         .filter(|(name, _)| is_current_chain_member_name(name))
         .map(|(name, entry)| {
             let status = entry.status();
-            let left_ms = entry.cooldown_until() - now;
-            let left_ms = if left_ms.is_nan() {
-                left_ms
-            } else {
-                left_ms.max(0.0)
-            };
+            let left_ms = at_least_zero(entry.cooldown_until() - now);
             if left_ms == 0.0 {
                 return format!("{name} {status}");
             }

@@ -11,7 +11,7 @@ use sb_log::{Meta, get_logger};
 use crate::agents::providers::claude::{ClaudeAuth, ClaudeProvider, DEFAULT_CLAUDE_MODEL};
 use crate::agents::providers::claude_model_catalog::is_listed_claude_model;
 use crate::agents::providers::fallback_chain::{
-    ChainAttemptMeta, FallbackChainOptions, FallbackChainProvider, ModelNotice,
+    ChainAttemptMeta, FallbackChainOptions, FallbackChainProvider, ModelNotice, SilenceNotice,
 };
 use crate::agents::providers::ollama::OllamaProvider;
 use crate::agents::providers::openai::{
@@ -378,7 +378,7 @@ pub struct ChainOverrides {
     pub base_urls: Vec<(String, String)>,
     /// Per-attempt first-response timeout (ms).
     pub attempt_timeout_ms: Option<f64>,
-    pub on_model_unresponsive: Option<ModelNotice>,
+    pub on_model_unresponsive: Option<SilenceNotice>,
     pub on_model_responsive: Option<ModelNotice>,
     pub on_member_failure: Option<ModelNotice>,
     /// The chain position by position, in place of the names.

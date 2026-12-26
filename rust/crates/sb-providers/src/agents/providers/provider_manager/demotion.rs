@@ -6,7 +6,7 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 
 use super::ProviderManager;
-use crate::agents::providers::fallback_chain::ModelNotice;
+use crate::agents::providers::fallback_chain::{ModelNotice, SilenceNotice};
 
 impl ProviderManager {
     pub fn record_model_unresponsive(
@@ -22,15 +22,12 @@ impl ProviderManager {
         self.unresponsive.responsive(provider_name, model);
     }
 
-    /// The two notices every chain built here reports to. A notice returns nothing, so a
-    /// failing preference store stays here.
-    pub(super) fn model_notices(&self) -> (ModelNotice, ModelNotice) {
+    /// The two notices every chain built here reports to.
+    pub(super) fn model_notices(&self) -> (SilenceNotice, ModelNotice) {
         let unresponsive = self.unresponsive.clone();
         let responsive = self.unresponsive.clone();
         (
-            Rc::new(move |provider: &str, model: &str| {
-                let _ = unresponsive.unresponsive(provider, model);
-            }),
+            Rc::new(move |provider: &str, model: &str| unresponsive.unresponsive(provider, model)),
             Rc::new(move |provider: &str, model: &str| {
                 responsive.responsive(provider, model);
             }),

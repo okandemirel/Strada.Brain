@@ -1,6 +1,6 @@
 //! `agents/providers/provider-preferences.ts`: each chat's chosen provider and model, in SQLite.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use sb_contracts::AppError;
 pub use sb_contracts::agents::providers::provider_preferences::ProviderSelectionMode;
@@ -83,6 +83,8 @@ pub struct ProviderPreferenceStore {
     db: Db,
     db_path: String,
     connection: RefCell<Option<Handle>>,
+    /// Whether the original's statements exist: they outlive `close`.
+    prepared: Cell<bool>,
 }
 
 impl ProviderPreferenceStore {
@@ -91,6 +93,7 @@ impl ProviderPreferenceStore {
             db,
             db_path: db_path.into(),
             connection: RefCell::new(None),
+            prepared: Cell::new(false),
         }
     }
 
@@ -110,23 +113,31 @@ impl ProviderPreferenceStore {
             return Err(db_error(error));
         }
         *self.connection.borrow_mut() = Some(connection);
+        self.prepared.set(true);
         Ok(())
     }
 
+    /// `method` is what the original calls on its statement, which is `undefined` before
+    /// `initialize`.
     fn with<R: Send + 'static>(
         &self,
+        method: &str,
         run: impl FnOnce(&Connection) -> Result<R, DbError> + Send + 'static,
     ) -> Result<R, AppError> {
         let connection = self.connection.borrow();
         let Some(connection) = connection.as_ref() else {
-            return Err(type_error("The database connection is not open"));
+            return Err(type_error(&if self.prepared.get() {
+                "The database connection is not open".to_owned()
+            } else {
+                format!("Cannot read properties of undefined (reading '{method}')")
+            }));
         };
         self.db.with(connection, run).map_err(db_error)
     }
 
     fn one(&self, sql: &'static str, id: &str) -> Result<Option<ChatProviderPreference>, AppError> {
         let id = [Value::from(id)];
-        let row = self.with(move |c| sb_sqlite::get(c, sql, &id))?;
+        let row = self.with("get", move |c| sb_sqlite::get(c, sql, &id))?;
         Ok(row.as_ref().map(preference_of))
     }
 
@@ -156,13 +167,13 @@ impl ProviderPreferenceStore {
             Value::from(selection_mode.as_str()),
             Value::Number(sb_rt::date_now()),
         ];
-        self.with(move |c| sb_sqlite::run(c, SET, &row))?;
+        self.with("run", move |c| sb_sqlite::run(c, SET, &row))?;
         Ok(())
     }
 
     pub fn delete(&self, chat_id: &str) -> Result<(), AppError> {
         let id = [Value::from(chat_id)];
-        self.with(move |c| sb_sqlite::run(c, DELETE, &id))?;
+        self.with("run", move |c| sb_sqlite::run(c, DELETE, &id))?;
         Ok(())
     }
 
@@ -174,7 +185,7 @@ impl ProviderPreferenceStore {
             ));
         }
         let mark = [Value::from(mark)];
-        Ok(self.with(move |c| sb_sqlite::run(c, CLAIM, &mark))? > 0)
+        Ok(self.with("run", move |c| sb_sqlite::run(c, CLAIM, &mark))? > 0)
     }
 
     pub fn close(&self) {

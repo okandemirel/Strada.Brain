@@ -59,6 +59,9 @@ Every other function of the unit is synchronous on both sides.
 
 - sb-codeintel `vault/symbol_extractor`: `Source` and `Source::units` public, new
   `with_csharp_tree`, re-exported with `Node`.
+- In this crate, fallback_chain and provider_registry: `on_model_unresponsive` is a new
+  `SilenceNotice`, which returns a `Result`, in place of a `ModelNotice` (not additive: what it
+  throws has to end the call). Three test helpers of W3-PRV3 were adapted to the type.
 - In this crate, earlier units' files: `ProbeProvider`, `HasCapabilityCell` and
   `create_probe_provider` in provider_registry.rs; `re::replace_all`; the `uuid` module is now
   `pub(crate)`.
@@ -66,12 +69,17 @@ Every other function of the unit is synchronous on both sides.
 
 ## Differences
 
-- A model notice whose preference store fails is dropped; a failure of the logger is ignored.
+- A failure of the logger is ignored.
 - The manager reads the free catalog functions at revision 1.
 - The context and status code of a `ProviderError` are not carried.
 - `describeAvailable` returns the five members the contract's `ProviderDescriptor` names. The
-  original also spreads in the other members of the available entry, which no reader of
-  `describeAvailable` can reach: the router asks `listExecutionCandidates` first.
+  original also spreads in the other members of the available entry. Nothing reads them: the
+  router and the catalog ask `listExecutionCandidates` first, and command-handler.ts:1070 and
+  server-provider-routes.ts:235 and 278 use only these five.
+- `getActiveInfo` gives an unknown status word of a hand-edited health file as `degraded`, where
+  the original passes the word on: the contract's status is a closed set.
+- `tmpdir()` in codex_second_opinion.rs follows the POSIX rule on every platform; Windows has
+  another order of variables. There is no Windows build yet.
 - Roster rows held in memory keep no particular member order; nothing persists or sends it.
 
 ## Proof
@@ -80,4 +88,25 @@ Every other function of the unit is synchronous on both sides.
   clock pinned. `cases.json` (680 cases) and `heldout.json` (680 more, `SB_SEED=73104`, drawn
   after the port) replay equal in `tests/w3_prv4_replay.rs`. They include the preference and
   roster databases written by Node, and probe and scheduler timelines.
+- `record-checker.ts` records what `record.ts` leaves out: verdicts, outages, unresponsive models,
+  worker turns, run choices, gone and local models in the chooser, the installed roster reader,
+  artifacts in `/routing info`, whole second opinions, the process behind one, and managers whose
+  chains, model lists, base URLs and Ollama seat are used against a stand-in `fetch` on a clock of
+  its own. `checker.json` (722 cases) replays equal in `tests/w3_prv4_checker_replay.rs`.
 - Not done here: a live run of the codex CLI and probes against real providers.
+
+## Independent check
+
+Differences found, each repaired and held by `checker.json` (cases that failed before):
+
+- `msSinceNewestProviderFailure` lost a NaN `now` and gave 0 (outage, 57).
+- The preference store before `initialize` reported a closed database; the original reads a member
+  of `undefined` (unresponsive, 40).
+- The spawn of codex numbered a refused argument without the npm shim's script, and looked at the
+  arguments before the command (process, 1; shim, 1).
+- A failing preference store during a demotion was swallowed; the original ends the call with that
+  error (used, 6).
+- `readRosterView` could not pass on what its reader throws (reader; the old type had no way to
+  say it).
+
+Removed: `second_opinion`, a wrapper nothing called.

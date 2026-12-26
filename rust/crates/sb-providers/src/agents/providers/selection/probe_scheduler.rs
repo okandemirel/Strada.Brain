@@ -46,10 +46,10 @@ impl ServedCatalog for ProviderModelCatalog {
     }
 }
 
-/// `budget.canSpend(estimate, "daemon")`.
 /// The release date of one seat's model, where it is known.
 pub type ReleaseDateOf = Box<dyn Fn(&str, &str) -> Option<String>>;
 
+/// `budget.canSpend(estimate, "daemon")`.
 pub type CanSpend = Rc<dyn Fn(f64) -> Result<bool, AppError>>;
 
 pub struct ProbeSchedulerDeps {
