@@ -64,7 +64,10 @@ fn plan(input: &Value) -> Outcome {
             of([
                 ("kind", kind),
                 ("sessions", Some(s(r.sessions.as_str()))),
-                ("deadlineSeconds", Some(sb_replay::number(r.deadline_seconds))),
+                (
+                    "deadlineSeconds",
+                    Some(sb_replay::number(r.deadline_seconds)),
+                ),
                 ("trimmed", r.trimmed.as_deref().map(s)),
             ])
         }
@@ -118,17 +121,26 @@ fn hygiene_value(r: &SceneHygieneReport) -> Value {
         ("enabled", Some(many(&r.enabled))),
         ("entry", r.entry.as_ref().map(counted)),
         ("richest", r.richest.as_ref().map(counted)),
-        ("buildOpensInstead", r.build_opens_instead.as_ref().map(counted)),
+        (
+            "buildOpensInstead",
+            r.build_opens_instead.as_ref().map(counted),
+        ),
         ("entryTied", Some(strings(&r.entry_tied))),
-        ("otherEnabled", Some(sb_replay::number(r.other_enabled as f64))),
+        (
+            "otherEnabled",
+            Some(sb_replay::number(r.other_enabled as f64)),
+        ),
         ("scaffolding", Some(many(&r.scaffolding))),
         ("unclassified", Some(many(&r.unclassified))),
         ("unreadable", Some(strings(&r.unreadable))),
         (
             "refusal",
-            r.refusal
-                .as_ref()
-                .map(|x| object([("kind", s(x.kind.as_str())), ("detail", s(x.detail.as_str()))])),
+            r.refusal.as_ref().map(|x| {
+                object([
+                    ("kind", s(x.kind.as_str())),
+                    ("detail", s(x.detail.as_str())),
+                ])
+            }),
         ),
     ]))
 }
@@ -141,7 +153,12 @@ fn sorted(value: Value) -> Value {
         .iter()
         .map(|(k, v)| (k.to_string_lossy(), v.clone()))
         .collect();
-    Value::Object(by_key.iter().map(|(k, v)| (k.as_str(), v.clone())).collect())
+    Value::Object(
+        by_key
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.clone()))
+            .collect(),
+    )
 }
 
 fn hygiene(input: &Value) -> Outcome {
@@ -615,7 +632,8 @@ impl World {
             "status" => status(input),
             "describeBuild" => Outcome::Ok(s(describe_build(&verdict(at(input, "b"))))),
             "claims" => {
-                let c = summarize_claims(&list(at(input, "lines")).iter().map(js).collect::<Vec<_>>());
+                let c =
+                    summarize_claims(&list(at(input, "lines")).iter().map(js).collect::<Vec<_>>());
                 Outcome::Ok(claims_value(&c))
             }
             "duration" => Outcome::Ok(s(format_duration(number(at(input, "ms"))))),

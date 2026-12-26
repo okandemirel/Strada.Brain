@@ -66,3 +66,26 @@ Not compared: the key order of the scene hygiene report and of the facts the gat
   `placeholderArtAtStart` through as stored, and reads the named `scenarios` of a stored
   play-through, which the typed milestone of W6-ACC4 has no field for.
 - The delivery package is held as its ordered JSON document, so a stored row reads back as written.
+
+## The independent check
+
+`check-odd.ts` with `check-odd.json` (274 cases of other shapes, the default reader and measurer
+included), replayed by `tests/check_w6e.rs`. It found four differences, all for stored data of
+other shapes, now repaired: the renderer iterates, measures and throws as the original does for
+lists of another type; a piece state that is not a string is looked up by its text; blob columns
+of the package database are decoded; a play-through scenario of an unknown name still counts
+towards "scenarios not measured".
+
+## Differences that remain
+
+- The typed `PlaythroughEvidence` (W6-ACC4) has no `scenarios`. A milestone loaded with stored
+  scenarios and then given a new verdict in memory keeps the stored ones, in the status text and in
+  a save, where the original replaces the whole object. **W9 has to close this** with a field in
+  the model and codec.
+- A milestone or campaign field that is absent or of another type reads as the default the W6-ACC4
+  codec gives it, as that record states, before this unit sees it: an unknown `status` reads
+  `pending`, a missing `attempts` reads 0, a compile verdict with no `ok` reads as not ok.
+- `revision`, `stored_at` and `document_sha256` of a stored package are typed; the original passes
+  a value of another type through.
+- A lone surrogate inside a nested list in a rendered field becomes U+FFFD.
+- A piece state that names a built-in property (`constructor`, `toString`) renders `undefined`.

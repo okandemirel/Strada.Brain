@@ -184,47 +184,62 @@ fn document(campaign: &StoredCampaign, index: usize, m: &CampaignMilestone) -> V
 }
 
 /// The named scenarios a stored verdict carries, which the typed milestone has no field for.
-/// Only what the status text reads is taken.
+/// Only what the status text reads is taken: the first row of each name, and whether every row,
+/// of a known name or not, says `not-measured`.
 fn stored_scenarios(document: &Value) -> Option<Vec<PlaythroughScenarioResult>> {
     let rows = document
         .get("playthroughVerdict")?
         .get("scenarios")?
         .as_array()?;
-    Some(
-        rows.iter()
-            .filter_map(|row| {
-                let text = |key: &str| row.get(key).and_then(Value::as_str);
-                let id = text("id")?.to_string_lossy();
-                let id = PLAYTHROUGH_SCENARIOS
-                    .iter()
-                    .map(|&(known, _)| known)
-                    .find(|known| known.as_str() == id)?;
-                // A status that is none of the four words reads as `NOT REACHED` does.
-                let status = match text("status").map(JsString::to_string_lossy).as_deref() {
-                    Some("reached") => PlaythroughScenarioStatus::Reached,
-                    Some("refused") => PlaythroughScenarioStatus::Refused,
-                    Some("not-measured") => PlaythroughScenarioStatus::NotMeasured,
-                    _ => PlaythroughScenarioStatus::NotReached,
-                };
-                let frames =
-                    row.get("evidence")
-                        .and_then(|e| e.get("frames"))
-                        .map(|f| ScenarioFrames {
-                            before: f.get("before").and_then(Value::as_number),
-                            after: f.get("after").and_then(Value::as_number),
-                        });
-                Some(PlaythroughScenarioResult {
-                    id,
-                    status,
-                    evidence: Some(PlaythroughScenarioEvidence {
-                        frames,
-                        ..PlaythroughScenarioEvidence::default()
-                    }),
-                    reason: text("reason").cloned(),
-                })
-            })
-            .collect(),
-    )
+    let known = || PLAYTHROUGH_SCENARIOS.iter().map(|&(id, _)| id);
+    let mut results: Vec<PlaythroughScenarioResult> = Vec::new();
+    let mut unnamed = None;
+    for row in rows {
+        let text = |key: &str| row.get(key).and_then(Value::as_str);
+        // A status that is none of the four words reads as `NOT REACHED` does.
+        let status = match text("status").map(JsString::to_string_lossy).as_deref() {
+            Some("reached") => PlaythroughScenarioStatus::Reached,
+            Some("refused") => PlaythroughScenarioStatus::Refused,
+            Some("not-measured") => PlaythroughScenarioStatus::NotMeasured,
+            _ => PlaythroughScenarioStatus::NotReached,
+        };
+        let id = text("id").map(JsString::to_string_lossy);
+        let Some(id) = known().find(|known| Some(known.as_str()) == id.as_deref()) else {
+            if status != PlaythroughScenarioStatus::NotMeasured {
+                unnamed = Some(status);
+            }
+            continue;
+        };
+        let frames = row
+            .get("evidence")
+            .and_then(|e| e.get("frames"))
+            .map(|f| ScenarioFrames {
+                before: f.get("before").and_then(Value::as_number),
+                after: f.get("after").and_then(Value::as_number),
+            });
+        results.push(PlaythroughScenarioResult {
+            id,
+            status,
+            evidence: Some(PlaythroughScenarioEvidence {
+                frames,
+                ..PlaythroughScenarioEvidence::default()
+            }),
+            reason: text("reason").cloned(),
+        });
+    }
+    // A name this version does not know has no line. It is put behind a row of every known name,
+    // where only the question whether anything was measured reads it.
+    if let Some(status) = unnamed {
+        let blank = |id, status| PlaythroughScenarioResult {
+            id,
+            status,
+            evidence: None,
+            reason: None,
+        };
+        results.extend(known().map(|id| blank(id, PlaythroughScenarioStatus::NotMeasured)));
+        results.extend(known().take(1).map(|id| blank(id, status)));
+    }
+    Some(results)
 }
 
 fn milestone_snapshot(

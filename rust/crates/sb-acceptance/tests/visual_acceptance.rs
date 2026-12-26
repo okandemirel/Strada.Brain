@@ -114,7 +114,10 @@ fn judge(
 
 #[test]
 fn a_look_the_model_accepted_is_accepted_with_its_frame_and_provider() {
-    let a = accept(&checked(Some(true), "low-poly cliffs in grey-blue, as described"));
+    let a = accept(&checked(
+        Some(true),
+        "low-poly cliffs in grey-blue, as described",
+    ));
     assert_eq!(a.status.as_str(), "accepted");
     assert_eq!(a.frame_path.as_deref(), Some(FRAME_PATH));
     assert_eq!(a.provider.as_deref(), Some("anthropic"));
@@ -238,8 +241,8 @@ fn a_refusal_the_sprint_was_sent_back_to_fix_is_not_a_delivery_caveat_yet() {
 
 #[test]
 fn says_not_measured_when_no_milestone_ever_judged_the_look() {
-    let block = delivery_visual_block(&[LookRecord::default(), LookRecord::default()])
-        .to_string_lossy();
+    let block =
+        delivery_visual_block(&[LookRecord::default(), LookRecord::default()]).to_string_lossy();
     assert!(block.contains("Does it look like the GDD?"));
     assert!(block.contains("VISUAL ACCEPTANCE NOT MEASURED"));
     assert!(!block.contains('✅'));

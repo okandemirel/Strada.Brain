@@ -71,7 +71,9 @@ fn at(value: &Value, key: &str) -> Value {
 }
 
 fn text(value: &Value) -> String {
-    value.as_str().map_or_else(String::new, |s| s.to_string_lossy())
+    value
+        .as_str()
+        .map_or_else(String::new, |s| s.to_string_lossy())
 }
 
 fn list(value: &Value) -> Vec<Value> {
@@ -222,7 +224,9 @@ fn keeps_an_absent_play_through_apart_from_a_failed_one() {
     assert!(summary(&failed).contains("the player never booted"));
 
     let stale = piece(
-        &of_campaign(one(r#"{"playthroughVerdict":{"found":false,"stale":true}}"#)),
+        &of_campaign(one(
+            r#"{"playthroughVerdict":{"found":false,"stale":true}}"#,
+        )),
         "playthrough",
     );
     assert_eq!(state(&stale), "missing");
@@ -235,7 +239,9 @@ const APP: &str = r#"{"ran":true,"ok":true,"artifactPath":"/tmp/Game/Build/Game.
 #[test]
 fn keeps_a_failed_build_apart_from_one_nobody_ran_and_from_a_gone_artifact() {
     let not_run = piece(
-        &of_campaign(one(r#"{"buildVerdict":{"ran":false,"detail":"no builder"}}"#)),
+        &of_campaign(one(
+            r#"{"buildVerdict":{"ran":false,"detail":"no builder"}}"#,
+        )),
         "artifact",
     );
     assert_eq!(state(&not_run), "not-measured");
@@ -373,7 +379,10 @@ fn states_a_repair_sprints_requirement_as_the_audit_closed_it() {
         "b".repeat(40)
     )));
     let first = items(&piece(&pkg, "checklist")).remove(0);
-    assert_eq!(text(&at(&first, "text")), "The lighthouse lamp turns at dusk");
+    assert_eq!(
+        text(&at(&first, "text")),
+        "The lighthouse lamp turns at dusk"
+    );
     assert_eq!(state(&first), "met");
     assert_eq!(text(&at(&first, "source")), "the evidence audit");
     assert!(text(&at(&first, "cause")).contains("the sprint ended failed"));
@@ -404,7 +413,10 @@ fn prints_the_requirement_never_the_identity_tail() {
         quoted(&gap)
     )));
     let first = items(&piece(&pkg, "checklist")).remove(0);
-    assert_eq!(text(&at(&first, "text")), "The lighthouse lamp turns at dusk");
+    assert_eq!(
+        text(&at(&first, "text")),
+        "The lighthouse lamp turns at dusk"
+    );
     assert!(!rendered(&pkg).contains("rid:"));
 }
 
@@ -597,7 +609,9 @@ fn records_a_refused_receipt_and_a_dispatch_nobody_settled() {
 fn says_a_delivery_rests_on_no_dispatch_at_all() {
     let pkg = of_campaign(campaign("{}"));
     assert!(list(&at(&document(&pkg), "receipts")).is_empty());
-    assert!(text(&at(&document(&pkg), "receiptsNote")).contains("No producer dispatch was recorded"));
+    assert!(
+        text(&at(&document(&pkg), "receiptsNote")).contains("No producer dispatch was recorded")
+    );
 }
 
 #[test]
@@ -725,7 +739,12 @@ fn names_a_command_only_for_an_artifact_a_command_can_run() {
         run(Some("/b/Game.exe")).command.as_deref(),
         Some("\"/b/Game.exe\"")
     );
-    assert!(run(Some("/b/Game.apk")).command.unwrap().contains("adb install"));
+    assert!(
+        run(Some("/b/Game.apk"))
+            .command
+            .unwrap()
+            .contains("adb install")
+    );
     let web = run(Some("/b/webgl/index.html"));
     assert_eq!(web.command, None);
     assert!(web.note.unwrap().contains("served over HTTP"));
@@ -763,7 +782,12 @@ fn copies_the_campaigns_records_and_probes_nothing_it_was_not_given() {
         "open \"/tmp/Game/Build/Game.app\""
     );
     let suite = found.how_to_run.as_ref().unwrap().suite_command.as_ref();
-    assert!(suite.unwrap().to_string_lossy().contains("-testPlatform PlayMode"));
+    assert!(
+        suite
+            .unwrap()
+            .to_string_lossy()
+            .contains("-testPlatform PlayMode")
+    );
     let recording = found.recording.as_ref().unwrap();
     assert_eq!(recording.path, None);
     assert!(
@@ -937,7 +961,12 @@ fn has_nothing_to_say_about_a_campaign_it_never_stored() {
     let f = Fixture::new();
     assert!(f.store.latest("campaign_missing").unwrap().is_none());
     assert!(f.store.get("campaign_missing", 1.0).unwrap().is_none());
-    assert!(f.store.history("campaign_missing", None).unwrap().is_empty());
+    assert!(
+        f.store
+            .history("campaign_missing", None)
+            .unwrap()
+            .is_empty()
+    );
     assert!(f.store.index(None).unwrap().is_empty());
 }
 
@@ -992,7 +1021,14 @@ fn reports_the_ledgers_own_total_with_the_entries_behind_it() {
     let spend = found.spend.as_ref().unwrap();
     assert!((spend.usd.unwrap() - 1.2345).abs() < 5e-7);
     assert_eq!(spend.usd_note, None);
-    assert!(spend.source.as_ref().unwrap().to_string_lossy().contains("7 entries"));
+    assert!(
+        spend
+            .source
+            .as_ref()
+            .unwrap()
+            .to_string_lossy()
+            .contains("7 entries")
+    );
     let cost = piece(&assemble(&found), "cost");
     assert_eq!(state(&cost), "present");
     assert!(summary(&cost).contains("1.23"));
@@ -1035,7 +1071,10 @@ fn recorded_git(log: &RefCell<Vec<String>>, args: &[String]) -> Result<String, S
     Ok(match args[0].as_str() {
         "show" if has(args, "--pretty=format:%H%x09%s") => {
             let sha = args.last().unwrap();
-            format!("{sha}\tcampaign work {}", &sha[..4])
+            format!(
+                "{sha}\tcampaign work {}",
+                sha.chars().take(4).collect::<String>()
+            )
         }
         "show" if has(args, "--name-only") => "Assets/A.cs\nAssets/B.cs\n".to_owned(),
         "rev-parse" => "parent-ok".to_owned(),
@@ -1063,7 +1102,11 @@ fn reads_the_campaigns_own_commits_and_never_asks_the_clock() {
     let found = gathered(&log, Some(vec![own("a"), own("b")]));
     let diff = found.diff.as_ref().unwrap();
     assert_eq!(diff.attribution, Some(DeliveryDiffAttribution::Campaign));
-    let shas: Vec<String> = diff.commits.iter().map(|c| c.sha.to_string_lossy()).collect();
+    let shas: Vec<String> = diff
+        .commits
+        .iter()
+        .map(|c| c.sha.to_string_lossy())
+        .collect();
     assert_eq!(shas, [own("a"), own("b")]);
     assert!(
         diff.commits

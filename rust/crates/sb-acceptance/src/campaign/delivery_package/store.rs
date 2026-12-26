@@ -130,13 +130,31 @@ impl DeliveryPackageView {
     }
 }
 
+/// The text of a blob column, which a row holds as `JSON.stringify` shows a `Buffer`.
+fn buffer_text(column: &Value) -> Option<String> {
+    let bytes: Vec<u8> = column
+        .get("data")?
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_number)
+        .map(|b| {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a byte
+            let b = b as u8;
+            b
+        })
+        .collect();
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// `String(value)` and `Number(value)` of a column.
 fn text_of(row: &Object, key: &str) -> JsString {
     match row.get(key) {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Number(n)) => sb_js::number::number_to_string(*n).into(),
         Some(Value::Null) => "null".into(),
-        _ => "undefined".into(),
+        other => other
+            .and_then(buffer_text)
+            .map_or_else(|| "undefined".into(), JsString::from),
     }
 }
 
@@ -145,7 +163,9 @@ fn number_of(row: &Object, key: &str) -> f64 {
         Some(Value::Number(n)) => *n,
         Some(Value::String(s)) => to_number(&s.to_string_lossy()),
         Some(Value::Null) => 0.0,
-        _ => f64::NAN,
+        other => other
+            .and_then(buffer_text)
+            .map_or(f64::NAN, |text| to_number(&text)),
     }
 }
 
@@ -172,7 +192,7 @@ fn to_summary(row: &Object) -> DeliveryPackageSummary {
 
 /// A document this process cannot read as a package is not one.
 fn hydrate(row: &Object) -> Option<StoredDeliveryPackage> {
-    let parsed = json::parse_js(row.get("document_json")?.as_str()?).ok()?;
+    let parsed = json::parse_js(&text_of(row, "document_json")).ok()?;
     let document = parsed.as_object()?.clone();
     let schema = document.get("schemaVersion").and_then(Value::as_number);
     let campaign = document.get("campaignId").and_then(Value::as_str);

@@ -1,5 +1,7 @@
 //! `campaign/campaign-status.test.ts`.
 
+#![allow(clippy::unwrap_used)]
+
 #[allow(dead_code)]
 #[path = "w6e/inputs.rs"]
 mod inputs;

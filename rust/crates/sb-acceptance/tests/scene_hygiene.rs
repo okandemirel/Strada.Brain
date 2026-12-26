@@ -1,5 +1,7 @@
 //! `campaign/scene-hygiene.test.ts` and `campaign/scene-hygiene-entry.test.ts`.
 
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 
 use sb_acceptance::campaign::scene_hygiene::*;
@@ -165,10 +167,7 @@ const CLUTTERED_DELIVERY: [(&str, usize); 10] = [
     ),
     ("Assets/Scenes/Ballroom.unity", 2),
     ("Assets/Scenes/DockSmokeTest.unity", 5),
-    (
-        "Assets/Modules/AtlasModule/Scenes/AtlasPreview.unity",
-        1,
-    ),
+    ("Assets/Modules/AtlasModule/Scenes/AtlasPreview.unity", 1),
     ("Assets/Scenes/Greenhouse.unity", 5),
     ("Assets/Scenes/ReefTestScene.unity", 3),
     ("Assets/Scenes/Planetarium.unity", 21),

@@ -1,5 +1,7 @@
 //! `campaign/build-status.test.ts`.
 
+#![allow(clippy::unwrap_used)]
+
 use std::cell::Cell;
 use std::fs;
 use std::rc::Rc;
@@ -102,7 +104,7 @@ fn summarizes_the_delivery_gate_report_when_asked() {
     assert_eq!(m.incomplete, ["Assets/Big.unity skipped: over size cap"]);
     let measured_at = summarize_measurement(&report(), None).unwrap().measured_at;
     assert_eq!(measured_at.as_bytes()[4], b'-');
-    assert!(measured_at[..4].bytes().all(|b| b.is_ascii_digit()));
+    assert!(measured_at.bytes().take(4).all(|b| b.is_ascii_digit()));
 }
 
 #[test]
@@ -116,7 +118,12 @@ fn reports_a_measurement_failure_instead_of_hiding_it() {
 
     let no_root = build(measuring(None));
     assert!(no_root.measurement.is_none());
-    assert!(no_root.measurement_error.unwrap().contains("No project path"));
+    assert!(
+        no_root
+            .measurement_error
+            .unwrap()
+            .contains("No project path")
+    );
 }
 
 #[test]
