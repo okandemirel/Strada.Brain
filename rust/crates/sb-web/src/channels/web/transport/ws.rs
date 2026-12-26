@@ -1,6 +1,7 @@
 //! The server side of `ws` 8.23.1 as the web channel configures it: no compression, a payload
 //! limit, UTF-8 checked, pings answered.
 
+use super::super::node_bytes::byte_len;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -51,7 +52,7 @@ fn abort_handshake(sock: &Sock, code: u16, message: Option<&str>, extra: &[(&str
     let mut out = format!(
         "HTTP/1.1 {code} {}\r\nConnection: close\r\nContent-Type: text/html\r\nContent-Length: {}\r\n",
         status_text(code),
-        message.len()
+        byte_len(message)
     );
     for (name, value) in extra {
         out.push_str(&format!("{name}: {value}\r\n"));
@@ -100,7 +101,7 @@ pub fn handle_upgrade(
         return refuse(400, "Invalid Upgrade header");
     }
     let key = request.header("sec-websocket-key").filter(|key| {
-        key.len() == 24
+        byte_len(key) == 24
             && key.ends_with("==")
             && key
                 .bytes()
@@ -219,8 +220,7 @@ impl WsSocket {
         match self.0.state.get() {
             ReadyState::Closed => {}
             ReadyState::Closing => {
-                if self.0.frame_sent.get()
-                    && (self.0.frame_received.get() || self.0.errored.get())
+                if self.0.frame_sent.get() && (self.0.frame_received.get() || self.0.errored.get())
                 {
                     self.0.sock.end();
                 }

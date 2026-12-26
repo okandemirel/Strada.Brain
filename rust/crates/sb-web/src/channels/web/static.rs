@@ -1,3 +1,3 @@
-//! `channels/web/static/index.html`: the placeholder served when the portal is not built.
+//! `channels/web/static/`.
 
-pub const INDEX_HTML: &[u8] = include_bytes!("static/index.html");
+pub mod index;

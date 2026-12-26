@@ -17,8 +17,8 @@ use sb_js::path;
 use sb_log::node_fs;
 use sb_rt::{TimerHandle, date_now, set_interval};
 use sb_security::security::open_no_follow::nofollow_flag;
-use sb_sqlite::{SqliteProfile, configure_sqlite_pragmas};
 use sb_sqlite::{Db, DbError, Handle};
+use sb_sqlite::{SqliteProfile, configure_sqlite_pragmas};
 pub use sb_values::spool::{PENDING_ATTACHMENT_DIR, RETAINED_ATTACHMENT_DIR};
 use sha2::{Digest, Sha256};
 
@@ -48,8 +48,7 @@ pub fn attachment_sweep_interval_ms(ttl_ms: f64) -> f64 {
 /// The directory holding every attachment spool next to `db_path`; `None` for an in-memory
 /// database.
 pub fn attachment_spool_root(db_path: &str) -> Option<String> {
-    (db_path != ":memory:")
-        .then(|| path::join(&[&path::dirname(db_path), RETAINED_ATTACHMENT_DIR]))
+    (db_path != ":memory:").then(|| path::join(&[&path::dirname(db_path), RETAINED_ATTACHMENT_DIR]))
 }
 
 /// Where the retained copies of this database live.
@@ -613,8 +612,10 @@ impl WebAttachmentStore {
 
     fn count(&self) -> Result<f64, DbError> {
         self.with(|c| {
-            Ok(c.prepare_cached("SELECT COUNT(*) AS n FROM web_attachments")?
-                .query_row([], |row| row.get::<_, f64>(0))?)
+            Ok(
+                c.prepare_cached("SELECT COUNT(*) AS n FROM web_attachments")?
+                    .query_row([], |row| row.get::<_, f64>(0))?,
+            )
         })
     }
 

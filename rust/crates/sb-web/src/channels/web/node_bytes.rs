@@ -114,3 +114,9 @@ pub(crate) fn random_uuid() -> String {
         part(20, 32)
     )
 }
+
+/// The length of a text in bytes, where the original measures a `Buffer`.
+#[allow(clippy::needless_as_bytes)]
+pub(crate) fn byte_len(text: &str) -> usize {
+    text.as_bytes().len()
+}

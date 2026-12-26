@@ -5,9 +5,7 @@ use std::net::ToSocketAddrs;
 use std::rc::Rc;
 
 use sb_js::date;
-use sb_rt::{
-    AbortController, AbortReason, Task, abortable, date_now, race, sleep, start,
-};
+use sb_rt::{AbortController, AbortReason, Task, abortable, date_now, race, sleep, start};
 
 use super::sock::Sock;
 
@@ -19,10 +17,41 @@ const HEADERS_TIMEOUT_MS: f64 = 60_000.0;
 const KEEP_ALIVE_TIMEOUT_MS: f64 = 6_000.0;
 
 const METHODS: [&str; 35] = [
-    "DELETE", "GET", "HEAD", "POST", "PUT", "CONNECT", "OPTIONS", "TRACE", "COPY", "LOCK",
-    "MKCOL", "MOVE", "PROPFIND", "PROPPATCH", "SEARCH", "UNLOCK", "BIND", "REBIND", "UNBIND",
-    "ACL", "REPORT", "MKACTIVITY", "CHECKOUT", "MERGE", "M-SEARCH", "NOTIFY", "SUBSCRIBE",
-    "UNSUBSCRIBE", "PATCH", "PURGE", "MKCALENDAR", "LINK", "UNLINK", "SOURCE", "QUERY",
+    "DELETE",
+    "GET",
+    "HEAD",
+    "POST",
+    "PUT",
+    "CONNECT",
+    "OPTIONS",
+    "TRACE",
+    "COPY",
+    "LOCK",
+    "MKCOL",
+    "MOVE",
+    "PROPFIND",
+    "PROPPATCH",
+    "SEARCH",
+    "UNLOCK",
+    "BIND",
+    "REBIND",
+    "UNBIND",
+    "ACL",
+    "REPORT",
+    "MKACTIVITY",
+    "CHECKOUT",
+    "MERGE",
+    "M-SEARCH",
+    "NOTIFY",
+    "SUBSCRIBE",
+    "UNSUBSCRIBE",
+    "PATCH",
+    "PURGE",
+    "MKCALENDAR",
+    "LINK",
+    "UNLINK",
+    "SOURCE",
+    "QUERY",
 ];
 
 /// `http.STATUS_CODES`.
@@ -727,7 +756,8 @@ async fn connection(
     let mut buffer = Vec::new();
     let mut first = true;
     loop {
-        let Some((mut request, framing)) = next_head(&sock, &mut buffer, &state, first).await else {
+        let Some((mut request, framing)) = next_head(&sock, &mut buffer, &state, first).await
+        else {
             break;
         };
         first = false;
