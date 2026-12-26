@@ -5,8 +5,6 @@ use sb_js::jsre::{self, RegExp};
 use sb_js::trim_units;
 use sb_values::text_formatting::{TruncateOptions, truncate_text};
 
-const DISCORD_MAX_MESSAGE_LENGTH: f64 = 2000.0;
-
 fn regex(source: &str, flags: &str) -> RegExp {
     match RegExp::from_str(source, flags) {
         Ok(regex) => regex,
@@ -55,11 +53,6 @@ pub fn format_to_discord_markdown(text: &JsString) -> JsString {
     apply(r"\n{3,}", "g", "\n\n");
 
     JsString::from_units(trim_units(&formatted).to_vec())
-}
-
-/// `truncateForDiscord` with both defaults.
-pub fn truncate_for_discord_default(text: &JsString) -> JsString {
-    truncate_for_discord(text, DISCORD_MAX_MESSAGE_LENGTH, true)
 }
 
 /// `truncateForDiscord`.
