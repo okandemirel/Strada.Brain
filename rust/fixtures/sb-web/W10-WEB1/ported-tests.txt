@@ -217,7 +217,7 @@ uses npm.cmd through a shell on Windows	left: sb-web is unix-only (#![cfg(unix)]
 # src/core/bind-host.test.ts (the one case rust/fixtures/sb-config/W2-CFG1 leaves for the web channel)
 the web channel binds the configured host	bind_host_test::the_web_channel_binds_the_configured_host
 # src/agents/orchestrator.test.ts (the cases that construct a WebChannel or a monitor bridge)
-keeps one portal identity's tool output, files and commands from another	left: it runs the Orchestrator with the monitor bridge; there is no sb-agent crate on this base
+keeps one portal identity's tool output, files and commands from another	left: it runs the Orchestrator (the engine, sb-turn) with the monitor bridge, which is not ported
 # src/tasks/background-executor.test.ts (the cases that construct a WebChannel or a monitor bridge)
-draws the board and its completion for the owner only	left: it runs BackgroundExecutor with the monitor bridge; there is no sb-tasks crate on this base
-draws a failed board for the owner only	left: it runs BackgroundExecutor with the monitor bridge; there is no sb-tasks crate on this base
+draws the board and its completion for the owner only	left: it runs BackgroundExecutor (the task system) with the monitor bridge, which is not ported
+draws a failed board for the owner only	left: it runs BackgroundExecutor (the task system) with the monitor bridge, which is not ported
