@@ -127,3 +127,4 @@ shows as a differing number.
   recorded `cut reason` worlds that fail without the repair.
 - Gates: Node 26.15.0, Linux. `cargo test --workspace` and clippy ran with
   `CARGO_INCREMENTAL=0` and no debug info, to fit the disk. macOS was not run.
+- End: Sat Dec 26 17:52:34 UTC 2026
