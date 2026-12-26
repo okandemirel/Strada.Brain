@@ -58,6 +58,12 @@ const ALLOWED: [(&str, usize, &str); 5] = [
         1,
         "the assessment bills record_auxiliary_usage",
     ),
+    (
+        "sb-devtools/src/scripts/ci/live_verify_providers.rs",
+        4,
+        "scripts/ci/live-verify-providers.mjs, outside the src/ the TS scans: a developer check \
+         with no ledger, whose probes are what it runs",
+    ),
 ];
 
 /// The engine's own billing calls: a file that also bills through billed_call.rs would count one
