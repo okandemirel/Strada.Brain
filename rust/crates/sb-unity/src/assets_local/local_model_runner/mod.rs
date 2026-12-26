@@ -159,6 +159,21 @@ impl LocalModelRunner {
         }
     }
 
+    /// The weights half of `install` on its own, for the live check against the real hub
+    /// (`scripts/ci/live-verify-weights.mjs` reaches the two private methods by name).
+    ///
+    /// # Errors
+    ///
+    /// What a step of the fetch threw.
+    pub async fn fetch_weights_only(
+        &self,
+        spec: &crate::assets_local::model_catalog::LocalModelSpec,
+        on_progress: &Progress,
+    ) -> Result<Outcome, RunnerError> {
+        self.fetch_weights(spec, &env::env_with_weights(), on_progress)
+            .await
+    }
+
     /// For tests: every model is installed and no script is written, as the original's tests
     /// put their own `isModelInstalled` and `writeScripts` over a runner's.
     #[cfg(any(test, feature = "test-hooks"))]

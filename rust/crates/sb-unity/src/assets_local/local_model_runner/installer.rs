@@ -396,7 +396,7 @@ impl LocalModelRunner {
     }
 
     /// Downloads the weights into the HF cache as part of the install.
-    async fn fetch_weights(
+    pub(super) async fn fetch_weights(
         &self,
         spec: &LocalModelSpec,
         env: &[(String, String)],

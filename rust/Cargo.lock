@@ -2090,14 +2090,22 @@ dependencies = [
 name = "sb-devtools"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.3.4",
+ "hashlink 0.12.3",
  "libc",
+ "libm",
  "sb-config",
+ "sb-contracts",
  "sb-js",
  "sb-log",
  "sb-net",
+ "sb-providers",
  "sb-replay",
+ "sb-retrieval",
  "sb-rt",
  "sb-sqlite",
+ "sb-unity",
+ "sha2",
  "thiserror",
 ]
 

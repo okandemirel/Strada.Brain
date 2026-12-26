@@ -13,9 +13,17 @@ path = "src/main.rs"
 
 [dependencies]
 sb-net = { path = "../sb-net" }
+sb-contracts.workspace = true
+sb-unity = { path = "../sb-unity" }
+sb-providers = { path = "../sb-providers" }
+getrandom.workspace = true
+sb-retrieval = { path = "../sb-retrieval" }
+hashlink.workspace = true
+libm = "0.2"
 sb-rt.workspace = true
 thiserror.workspace = true
 sb-js.workspace = true
+sha2.workspace = true
 sb-log.workspace = true
 sb-sqlite.workspace = true
 sb-replay.workspace = true
