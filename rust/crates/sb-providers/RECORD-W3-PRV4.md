@@ -10,9 +10,9 @@
 | agents/context-ceilings.ts (207) | agents/context_ceilings.rs (316) |
 | agents/multi/delegation/tier-resolution.ts (blendedPrice, isNeverAutoSelected, parseTierSpec) | agents/multi/delegation/tier_resolution.rs (57) |
 | agents/providers/provider-catalog.ts (198) | agents/providers/provider_catalog.rs (282) |
-| agents/providers/provider-manager.ts (1037) | agents/providers/provider_manager/{mod 129, selection 265, demotion 39, chain_factory 299, chain_policy 103, inventory 340, telemetry 313, ports 142}.rs |
-| agents/providers/provider-outage.ts (202) | agents/providers/provider_outage.rs (187) |
-| agents/providers/provider-preferences.ts (153) | agents/providers/provider_preferences.rs (185) |
+| agents/providers/provider-manager.ts (1037) | agents/providers/provider_manager/{mod 129, selection 265, demotion 36, chain_factory 299, chain_policy 103, inventory 340, telemetry 313, ports 142}.rs |
+| agents/providers/provider-outage.ts (202) | agents/providers/provider_outage.rs (184) |
+| agents/providers/provider-preferences.ts (153) | agents/providers/provider_preferences.rs (196) |
 | agents/providers/validate-configured-model.ts (100) | agents/providers/validate_configured_model.rs (76) |
 | selection/model-chooser.ts (300) | agents/providers/selection/model_chooser.rs (665) |
 | selection/model-probe.ts (237) | selection/model_probe.rs (474) |
@@ -22,11 +22,11 @@
 | selection/owner-limits.ts (124) | selection/owner_limits.rs (266) |
 | selection/probe-scheduler.ts (240) | selection/probe_scheduler.rs (518) |
 | selection/probe-seats.ts (41) | selection/probe_seats.rs (107) |
-| selection/roster-view.ts (66) | selection/roster_view.rs (106) |
+| selection/roster-view.ts (66) | selection/roster_view.rs (111) |
 | selection/routing-info.ts (110) | selection/routing_info.rs (312) |
 | selection/run-choice.ts (33) | selection/run_choice.rs (40) |
 | selection/task-aware-provider.ts (113) | selection/task_aware_provider.rs (147) |
-| agents/review/codex-second-opinion.ts (425) | agents/review/codex_second_opinion.rs (917) |
+| agents/review/codex-second-opinion.ts (425) | agents/review/codex_second_opinion.rs (916) |
 
 ## Left out or folded
 
