@@ -115,7 +115,7 @@ fn step_of(body: &Value) -> Result<ProbeStep, Thrown> {
         .filter(|content| !matches!(content, Value::Null))
         .cloned()
         .unwrap_or_else(|| "".into());
-    let last = stringify(&content).map_err(|e| Thrown::named("RangeError", e.to_string()))?;
+    let last = stringify(&content).map_err(|e| Thrown::named("RangeError", e.message))?;
     Ok(if last.contains("JSON object") {
         ProbeStep::Structured
     } else if last.contains("C# static class") {
@@ -162,7 +162,7 @@ impl BodyStream for Whole {
 }
 
 fn response(status: f64, content_type: &str, body: &Value) -> Result<Response, Thrown> {
-    let text = stringify(body).map_err(|e| Thrown::named("RangeError", e.to_string()))?;
+    let text = stringify(body).map_err(|e| Thrown::named("RangeError", e.message))?;
     let mut headers = Headers::new();
     headers.push("content-type", content_type);
     let stream = Whole(RefCell::new(Some(text.into_bytes())), Cell::new(false));
@@ -192,7 +192,7 @@ impl FakeProbeEndpoint {
                 .collect::<Vec<_>>()
                 .join(","),
         };
-        let body = parse(&sent).map_err(|e| Thrown::named("SyntaxError", e.to_string()))?;
+        let body = parse(&sent).map_err(|e| Thrown::named("SyntaxError", e.message))?;
         self.bodies.borrow_mut().push(body.clone());
         let step = step_of(&body)?;
         let reply = (self.behave)(step, &body).unwrap_or_else(|| passing(step));
@@ -211,7 +211,7 @@ impl FakeProbeEndpoint {
             None => None,
             Some(arguments) => {
                 let arguments =
-                    stringify(arguments).map_err(|e| Thrown::named("RangeError", e.to_string()))?;
+                    stringify(arguments).map_err(|e| Thrown::named("RangeError", e.message))?;
                 Some(Value::Array(vec![object([
                     ("id", "call-1".into()),
                     ("type", "function".into()),
