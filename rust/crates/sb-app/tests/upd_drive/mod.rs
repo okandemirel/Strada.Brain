@@ -149,8 +149,19 @@ fn mask_field(text: &str, key: &str, mark: &str, quoted: bool) -> String {
     out
 }
 
+fn without_boot_start(text: &str) -> String {
+    let mut out = text.to_owned();
+    while let Some(at) = out.find("\"bootStart\":") {
+        let value = at + "\"bootStart\":\"".len();
+        let end = value + out[value..].find('"').unwrap() + 2;
+        out.replace_range(at..end, "");
+    }
+    out
+}
+
 fn mask(text: &str, root: &str, t0: f64) -> String {
-    mask_in(text, root, t0, 1000.0)
+    // The boot start is Linux only, so `updater.json` leaves the key out.
+    without_boot_start(&mask_in(text, root, t0, 1000.0))
 }
 
 /// `mask`, its times rounded to `unit` milliseconds.

@@ -1,4 +1,233 @@
-The lists of the original test cases of unit W10-UPD1:
+# Unit W10-UPD1: the updater's original cases. `original case -> Rust test` (rust/crates/sb-app/tests/<file>.rs).
 
-- ported-tests-updater.txt: the auto-updater files
-- ported-tests-rest.txt: boot report, activity registry, launcher, daemon, supervisor death
+## src/core/auto-updater-build-failure.test.ts -> updater_build_failure.rs (25 cases)
+ported: defaults to well above the 5 minutes the September builds overran -> defaults_to_well_above_the_5_minutes_the_september_builds_overran
+ported: takes the operator's AUTO_UPDATE_BUILD_TIMEOUT_MIN for the install and build steps -> takes_the_operators_auto_update_build_timeout_min_for_the_install_and_build_steps
+ported: skips both installs when both trees hold what their lockfiles ask for -> skips_both_installs_when_both_trees_hold_what_their_lockfiles_ask_for
+ported: does not reinstall the root for a version bump that changes no dependency -> does_not_reinstall_the_root_for_a_version_bump_that_changes_no_dependency
+ported: installs the portal when its node_modules lag its lockfile, though this pull did not touch it -> installs_the_portal_when_its_node_modules_lag_its_lockfile_though_this_pull_did_not_touch_it
+ported: installs the root's dependencies when the pull changed one -> installs_the_roots_dependencies_when_the_pull_changed_one
+ported: installs the root when package.json names a dependency node_modules does not have -> installs_the_root_when_package_json_names_a_dependency_node_modules_does_not_have
+ported: installs the portal when web-portal/node_modules holds only the .tmp a failed `tsc -b` leaves -> installs_the_portal_when_web_portal_node_modules_holds_only_the_tmp_a_failed_tsc_b_leaves
+ported: a rollback reinstalls the trees the update reinstalled -> a_rollback_reinstalls_the_trees_the_update_reinstalled
+ported: the scheduled check does not attempt the same failed commit again -> the_scheduled_check_does_not_attempt_the_same_failed_commit_again
+ported: a webhook-triggered check is held back too, and says so in its result -> a_webhook_triggered_check_is_held_back_too_and_says_so_in_its_result
+ported: the failed commit stays held after the backoff runs out: same code, same failure -> the_failed_commit_stays_held_after_the_backoff_runs_out_same_code_same_failure
+ported: a newer commit waits out the backoff after a failure, then is attempted -> a_newer_commit_waits_out_the_backoff_after_a_failure_then_is_attempted
+ported: the backoff grows with consecutive failures -> the_backoff_grows_with_consecutive_failures
+ported: a successful update clears what the failures held back -> a_successful_update_clears_what_the_failures_held_back
+ported: the failure notice names the commit, the step and the cause, and does not promise a retry every check -> the_failure_notice_names_the_commit_the_step_and_the_cause_and_does_not_promise_a_retry_every_check
+ported: holds back the remote commit, not the merge a pull over local commits made -> holds_back_the_remote_commit_not_the_merge_a_pull_over_local_commits_made
+ported: forgets the hold once the checkout has caught up some other way -> forgets_the_hold_once_the_checkout_has_caught_up_some_other_way
+ported: does not say the update was rolled back when the rollback was refused -> does_not_say_the_update_was_rolled_back_when_the_rollback_was_refused
+ported: does not claim a hold it could not write -> does_not_claim_a_hold_it_could_not_write
+ported: is logged with what the check saw, rolled back and held back -> is_logged_with_what_the_check_saw_rolled_back_and_held_back
+ported: drops a pending update saved before a restart when the checkout already has it -> drops_a_pending_update_saved_before_a_restart_when_the_checkout_already_has_it
+ported: a checkout updated by hand after the check is neither rebuilt nor reported as updated -> a_checkout_updated_by_hand_after_the_check_is_neither_rebuilt_nor_reported_as_updated
+ported: the success notice names the version the update installed -> the_success_notice_names_the_version_the_update_installed
+ported: keeps the compiler's error after a long run of npm warnings -> keeps_the_compilers_error_after_a_long_run_of_npm_warnings
+
+## src/core/auto-updater-health-check.test.ts -> updater_health_check.rs (5 cases)
+ported: runs the real boot smoke when the script is there -> runs_the_real_boot_smoke_when_the_script_is_there
+ported: fails the update when the boot smoke fails -> fails_the_update_when_the_boot_smoke_fails
+ported: falls back to --version only when no boot smoke ships with the install -> falls_back_to_version_only_when_no_boot_smoke_ships_with_the_install
+ported: does nothing when there is no build to check -> does_nothing_when_there_is_no_build_to_check
+ported: ships the boot smoke in the published package, so npm installs get the real check -> ships_the_boot_smoke_in_the_published_package_so_npm_installs_get_the_real_check
+
+## src/core/auto-updater-lock.test.ts -> updater_lock.rs (8 cases)
+ported: a live holder that started long before the checker keeps its lock -> a_live_holder_that_started_long_before_the_checker_keeps_its_lock
+ported: a live holder it cannot identify keeps its lock for as long as a failing update can run -> a_live_holder_it_cannot_identify_keeps_its_lock_for_as_long_as_a_failing_update_can_run
+ported: a live holder keeps its lock after the wall clock stepped (Linux) -> a_live_holder_keeps_its_lock_after_the_wall_clock_stepped_linux
+ported: release leaves a lock that is no longer ours alone -> release_leaves_a_lock_that_is_no_longer_ours_alone
+ported: an update runs from a read-only install root: the lock lives under the config root -> an_update_runs_from_a_read_only_install_root_the_lock_lives_under_the_config_root
+ported: a lock that cannot be created is an error naming it, not 'another update is running' -> a_lock_that_cannot_be_created_is_an_error_naming_it_not_another_update_is_running
+ported: mirrors the claim where older updaters look when the install root is writable -> mirrors_the_claim_where_older_updaters_look_when_the_install_root_is_writable
+ported: two new-style updaters exclude each other through the config-root lock -> two_new_style_updaters_exclude_each_other_through_the_config_root_lock
+
+## src/core/auto-updater-npm-local.test.ts -> updater_npm_local.rs (16 cases)
+ported: walks up past node_modules to the package that owns the install -> walks_up_past_node_modules_to_the_package_that_owns_the_install
+ported: stops at the nearest owner for a nested install -> stops_at_the_nearest_owner_for_a_nested_install
+ported: keeps a plain project root (no node_modules in the path) as its own owner -> keeps_a_plain_project_root_no_node_modules_in_the_path_as_its_own_owner
+ported: returns null when no package.json owns the tree -> returns_null_when_no_package_json_owns_the_tree
+ported: installs with the owner's directory as cwd, not the installed package's -> installs_with_the_owners_directory_as_cwd_not_the_installed_packages
+ported: leaves no backup directory behind after a SUCCESSFUL update (round 10 #21) -> leaves_no_backup_directory_behind_after_a_successful_update_round_10_21
+ported: copies the package tree into the backup while the update runs, then removes it -> copies_the_package_tree_into_the_backup_while_the_update_runs_then_removes_it
+ported: rolls the OWNER's manifest back when the install fails -> rolls_the_owners_manifest_back_when_the_install_fails
+ported: compares versions first and does not reinstall what the owner already has -> compares_versions_first_and_does_not_reinstall_what_the_owner_already_has
+ported: still updates when the owner's installed version is behind -> still_updates_when_the_owners_installed_version_is_behind
+ported: records a successful update in the history `strada status` reads -> records_a_successful_update_in_the_history_strada_status_reads
+ported: records a failed install's rollback -> records_a_failed_installs_rollback
+ported: holds a version whose health check failed back under the writable state root, and records the rollback -> holds_a_version_whose_health_check_failed_back_under_the_writable_state_root_and_records_the_rollback
+ported: gives the package install the operator's AUTO_UPDATE_BUILD_TIMEOUT_MIN, not a fixed 5 minutes -> gives_the_package_install_the_operators_auto_update_build_timeout_min_not_a_fixed_5_minutes
+ported: gives the rollback's reinstall the same budget -> gives_the_rollbacks_reinstall_the_same_budget
+ported: keeps the history and hold of installs that share a config root apart -> keeps_the_history_and_hold_of_installs_that_share_a_config_root_apart
+
+## src/core/auto-updater-restart.test.ts -> updater_restart.rs (8 cases)
+ported: restarts the daemon after a successful update even with notices off -> restarts_the_daemon_after_a_successful_update_even_with_notices_off
+ported: waits for work that started during the update before restarting -> waits_for_work_that_started_during_the_update_before_restarting
+ported: starts no update while a restart onto the last one is pending, and leaves it to the restarted process -> starts_no_update_while_a_restart_onto_the_last_one_is_pending_and_leaves_it_to_the_restarted_process
+ported: keeps an update queued during the last one for the restarted process -> keeps_an_update_queued_during_the_last_one_for_the_restarted_process
+ported: arms one restart however often it is asked for -> arms_one_restart_however_often_it_is_asked_for
+ported: does not restart while this process's update is still running -> does_not_restart_while_this_processs_update_is_still_running
+ported: starts no update once the updater has shut down -> starts_no_update_once_the_updater_has_shut_down
+ported: keeps saying a restart waits, and asks for one by hand after two hours, without forcing it -> keeps_saying_a_restart_waits_and_asks_for_one_by_hand_after_two_hours_without_forcing_it
+
+## src/core/auto-updater-rollback.test.ts -> updater_rollback.rs (19 cases)
+ported: REFUSES to reset when the branch moved after the pull -> refuses_to_reset_when_the_branch_moved_after_the_pull
+ported: rebuilds the rolled-back source after a failed build (COR-4) -> rebuilds_the_rolled_back_source_after_a_failed_build_cor_4
+ported: still rolls back when nothing else committed -> still_rolls_back_when_nothing_else_committed
+ported: records a rollback whose rebuild fails as failed, not rolled-back -> records_a_rollback_whose_rebuild_fails_as_failed_not_rolled_back
+ported: records a reset that throws as a failed rollback -> records_a_reset_that_throws_as_a_failed_rollback
+ported: keeps an edit made while the build ran, and says the rollback was refused -> keeps_an_edit_made_while_the_build_ran_and_says_the_rollback_was_refused
+ported: keeps the hold of a refused rollback until the checkout moves past the failed commit -> keeps_the_hold_of_a_refused_rollback_until_the_checkout_moves_past_the_failed_commit
+ported: keeps an edit made during the health check to a file the update itself changed -> keeps_an_edit_made_during_the_health_check_to_a_file_the_update_itself_changed
+ported: does not reset after a pull that never landed, so the edit the pull refused to overwrite survives -> does_not_reset_after_a_pull_that_never_landed_so_the_edit_the_pull_refused_to_overwrite_survives
+ported: undoes the merge a conflicting pull left behind, without a reset -> undoes_the_merge_a_conflicting_pull_left_behind_without_a_reset
+ported: still rolls back over the lockfile its own npm install rewrote -> still_rolls_back_over_the_lockfile_its_own_npm_install_rewrote
+ported: keeps the compiler's error text when the build fails -> keeps_the_compilers_error_text_when_the_build_fails
+ported: blames npm install, not the build, when the dependencies fail -> blames_npm_install_not_the_build_when_the_dependencies_fail
+ported: does not stash when the only untracked path is .strada-update.lock -> does_not_stash_when_the_only_untracked_path_is_strada_update_lock
+ported: a dirty tree DEFERS the update by default: no stash, no pull (unattended safety 2026-09-10) -> a_dirty_tree_defers_the_update_by_default_no_stash_no_pull_unattended_safety_2026_09_10
+ported: stashes real changes only when the operator opts in (STRADA_AUTO_UPDATE_STASH=1), and leaves the lock out of the stash -> stashes_real_changes_only_when_the_operator_opts_in_strada_auto_update_stash_1_and_leaves_the_lock_out_of_the_stash
+ported: passes --no-rebase -> passes_no_rebase
+ported: stashes and restores local changes when the operator opts in, and the checkout ignores the lock the update holds -> stashes_and_restores_local_changes_when_the_operator_opts_in_and_the_checkout_ignores_the_lock_the_update_holds
+ported: stashes and restores local changes when the operator opts in, and the checkout does not ignore the lock the update holds -> stashes_and_restores_local_changes_when_the_operator_opts_in_and_the_checkout_does_not_ignore_the_lock_the_update_holds
+
+## src/core/auto-updater-spawn.test.ts -> updater_spawn.rs (5 cases)
+ported: rejects a timed-out command only after it has exited, even when it ignores SIGTERM -> rejects_a_timed_out_command_only_after_it_has_exited_even_when_it_ignores_sigterm
+ported: still returns stdout of a command that finishes in time -> still_returns_stdout_of_a_command_that_finishes_in_time
+ported: reports a non-zero exit with its stderr -> reports_a_non_zero_exit_with_its_stderr
+ported: keeps the end of stdout too, where tsc writes its diagnostics -> keeps_the_end_of_stdout_too_where_tsc_writes_its_diagnostics
+ported: a timed-out command says what budget it had and what it printed last -> a_timed_out_command_says_what_budget_it_had_and_what_it_printed_last
+
+## src/tests/unit/auto-updater.test.ts -> updater_unit.rs (39 cases)
+ported: should detect git when .git directory exists -> should_detect_git_when_git_directory_exists
+ported: should detect npm-local when install root is outside the global npm root -> should_detect_npm_local_when_install_root_is_outside_the_global_npm_root
+ported: should detect npm-global when install root lives under the global npm root -> should_detect_npm_global_when_install_root_lives_under_the_global_npm_root
+ported: should parse semver from npm view output -> should_parse_semver_from_npm_view_output
+ported: should return null for invalid output -> should_return_null_for_invalid_output
+ported: parses Strada runtime candidates from ps output -> parses_strada_runtime_candidates_from_ps_output
+ported: parses cwd from lsof output -> parses_cwd_from_lsof_output
+ported: should parse Windows PowerShell JSON output -> should_parse_windows_powershell_json_output
+ported: should handle single process output -> should_handle_single_process_output
+ported: should handle invalid JSON gracefully -> should_handle_invalid_json_gracefully
+ported: should correctly compare semver versions -> should_correctly_compare_semver_versions
+ported: should acquire and release lock -> should_acquire_and_release_lock
+ported: should not acquire lock when held by live process -> should_not_acquire_lock_when_held_by_live_process
+ported: should detect stale lock from dead process -> should_detect_stale_lock_from_dead_process
+ported: should detect stale lock older than the longest update can run -> should_detect_stale_lock_older_than_the_longest_update_can_run
+ported: should detect PID reuse and remove stale lock -> should_detect_pid_reuse_and_remove_stale_lock
+ported: should shutdown cleanly without errors -> should_shutdown_cleanly_without_errors
+ported: should persist pending version across restarts -> should_persist_pending_version_across_restarts
+ported: should clear pending version file after successful update -> should_clear_pending_version_file_after_successful_update
+ported: surfaces git update-check failures instead of pretending the install is current -> surfaces_git_update_check_failures_instead_of_pretending_the_install_is_current
+ported: refreshes installed launcher bindings after a successful git update -> refreshes_installed_launcher_bindings_after_a_successful_git_update
+ported: uses dynamically resolved upstream remote and branch -> uses_dynamically_resolved_upstream_remote_and_branch
+ported: falls back to origin/main when upstream detection fails -> falls_back_to_origin_main_when_upstream_detection_fails
+ported: keeps the update successful when launcher refresh fails -> keeps_the_update_successful_when_launcher_refresh_fails
+ported: installs web-portal dependencies when web-portal/package.json exists -> installs_web_portal_dependencies_when_web_portal_package_json_exists
+ported: restores web-portal dependencies when rollback follows a build failure -> restores_web_portal_dependencies_when_rollback_follows_a_build_failure
+ported: runs health check after successful git update and rolls back on failure -> runs_health_check_after_successful_git_update_and_rolls_back_on_failure
+ported: skips health check when healthChecker is not provided and dist/index.js is absent -> skips_health_check_when_healthchecker_is_not_provided_and_dist_index_js_is_absent
+ported: reports when the currently updated checkout still has a running runtime -> reports_when_the_currently_updated_checkout_still_has_a_running_runtime
+ported: reports both the matching and foreign runtimes when both are active -> reports_both_the_matching_and_foreign_runtimes_when_both_are_active
+ported: reports when a different checkout owns the active runtime -> reports_when_a_different_checkout_owns_the_active_runtime
+ported: returns no notice when no active runtime is detected -> returns_no_notice_when_no_active_runtime_is_detected
+ported: notifies to restart manually when not under daemon -> notifies_to_restart_manually_when_not_under_daemon
+ported: uses configurable restart delay when autoRestartDelayMs is set -> uses_configurable_restart_delay_when_autorestartdelayms_is_set
+ported: rolls back npm-local install on failure and restores package files -> rolls_back_npm_local_install_on_failure_and_restores_package_files
+ported: performs health check after npm update and rolls back on failure -> performs_health_check_after_npm_update_and_rolls_back_on_failure
+ported: triggers idle monitoring when update is available -> triggers_idle_monitoring_when_update_is_available
+ported: does not start idle monitoring when already up to date -> does_not_start_idle_monitoring_when_already_up_to_date
+ported: keeps a pending update alive when idle auto-update hits lock contention -> keeps_a_pending_update_alive_when_idle_auto_update_hits_lock_contention
+
+Cases of the boot report, activity registry, launcher, daemon and supervisor death tests.
+Rust tests are in rust/crates/sb-app/tests/<file>.rs.
+
+## src/core/boot-report.test.ts -> unit_boot_report (30)
+ported: "marks protected surfaces active while keeping multi-agent opt-in" -> marks_protected_surfaces_active_while_keeping_multi_agent_opt_in
+ported: "keeps delegation inactive when multi-agent orchestration is disabled" -> keeps_delegation_inactive_when_multi_agent_orchestration_is_disabled
+ported: "warns when deployment is enabled but not wired into the runtime" -> warns_when_deployment_is_enabled_but_not_wired_into_the_runtime
+ported: "degrades the provider stage when the health probe fails" -> degrades_the_provider_stage_when_the_health_probe_fails
+ported: "warns when streaming is enabled but primary provider does not support it" -> warns_when_streaming_is_enabled_but_primary_provider_does_not_support_it
+ported: "does not warn about streaming when provider supports it" -> does_not_warn_about_streaming_when_provider_supports_it
+ported: "the provider stage says when STREAMING_ENABLED=false turned provider streaming off (N-3)" -> the_provider_stage_says_when_streaming_enabled_false_turned_provider_streaming_off_n_3
+ported: "does not warn about streaming when streaming is disabled" -> does_not_warn_about_streaming_when_streaming_is_disabled
+ported: "warns when RAG is enabled but using hash fallback embeddings" -> warns_when_rag_is_enabled_but_using_hash_fallback_embeddings
+ported: "does not warn about RAG when embeddings are healthy" -> does_not_warn_about_rag_when_embeddings_are_healthy
+ported: "warns when memory is disabled" -> warns_when_memory_is_disabled
+ported: "does not warn when memory is enabled" -> does_not_warn_when_memory_is_enabled
+ported: "returns no warnings when config is well-matched" -> returns_no_warnings_when_config_is_well_matched
+ported: "includes config warnings in boot report startupNotices" -> includes_config_warnings_in_boot_report_startup_notices
+ported: "reads degraded — not clean — when the supervisor is enabled but was not wired" -> reads_degraded_not_clean_when_the_supervisor_is_enabled_but_was_not_wired
+ported: "separates 'a boot lost it' from 'nothing measured it' (audited 2026-09-02)" -> separates_a_boot_lost_it_from_nothing_measured_it_audited_2026_09_02
+ported: "reads active when the brain was constructed, inactive when disabled by config" -> reads_active_when_the_brain_was_constructed_inactive_when_disabled_by_config
+ported: "is protected only while every member is local (web/cli); a Telegram member makes it extended" -> is_protected_only_while_every_member_is_local_web_cli_a_telegram_member_makes_it_extended
+ported: "says LEXICAL ONLY when the boot wired a non-semantic store" -> says_lexical_only_when_the_boot_wired_a_non_semantic_store
+ported: "says semantic once vectors really are queried, and warns about nothing (guard)" -> says_semantic_once_vectors_really_are_queried_and_warns_about_nothing_guard
+ported: "does not claim a mode nobody measured, and reports an empty registry as inactive" -> does_not_claim_a_mode_nobody_measured_and_reports_an_empty_registry_as_inactive
+ported: "says the mode is not settled yet instead of claiming no vault, and warns about nothing" -> says_the_mode_is_not_settled_yet_instead_of_claiming_no_vault_and_warns_about_nothing
+ported: "reads inactive, and names the daemon, when the daemon-off boot never built them" -> reads_inactive_and_names_the_daemon_when_the_daemon_off_boot_never_built_them
+ported: "reads active when the boot built them, and stays config-read when nothing measured" -> reads_active_when_the_boot_built_them_and_stays_config_read_when_nothing_measured
+ported: "says REFUSED, with the reason and the opt-in, for a copy the trust gate turned away" -> says_refused_with_the_reason_and_the_opt_in_for_a_copy_the_trust_gate_turned_away
+ported: "says it failed to load, not that it is missing, for a copy that threw" -> says_it_failed_to_load_not_that_it_is_missing_for_a_copy_that_threw
+ported: "says not installed only when nothing was found (guard)" -> says_not_installed_only_when_nothing_was_found_guard
+ported: "names the copy it loaded and the copy it refused when it fell back" -> names_the_copy_it_loaded_and_the_copy_it_refused_when_it_fell_back
+ported: "reports Strada.Modules as available beside the install, not installed in the project" -> reports_strada_modules_as_available_beside_the_install_not_installed_in_the_project
+ported: "reports Strada.Modules installed, absent, or not looked for — three different lines" -> reports_strada_modules_installed_absent_or_not_looked_for_three_different_lines
+
+## src/core/channel-activity-registry.test.ts -> unit_channel_activity_registry (20)
+ported: "records activity for a channel and chat" -> records_activity_for_a_channel_and_chat
+ported: "updates timestamp when same channel+chat is recorded again" -> updates_timestamp_when_same_channel_chat_is_recorded_again
+ported: "tracks multiple channels independently" -> tracks_multiple_channels_independently
+ported: "tracks multiple chats on the same channel" -> tracks_multiple_chats_on_the_same_channel
+ported: "returns 0 when no activity has been recorded" -> returns_0_when_no_activity_has_been_recorded
+ported: "returns the most recent activity timestamp" -> returns_the_most_recent_activity_timestamp
+ported: "reflects updated timestamps after re-recording" -> reflects_updated_timestamps_after_re_recording
+ported: "returns an empty array when no activity exists" -> returns_an_empty_array_when_no_activity_exists
+ported: "returns all recorded chat activities" -> returns_all_recorded_chat_activities
+ported: "returns a new array each time (not the internal reference)" -> returns_a_new_array_each_time_not_the_internal_reference
+ported: "filters out entries older than the explicit recency window" -> filters_out_entries_older_than_the_explicit_recency_window
+ported: "drops entries older than the default activity window" -> drops_entries_older_than_the_default_activity_window
+ported: "prunes stale entries on recordActivity so the Map stays bounded" -> prunes_stale_entries_on_record_activity_so_the_map_stays_bounded
+ported: "enforces the max-entries cap by evicting oldest-first" -> enforces_the_max_entries_cap_by_evicting_oldest_first
+ported: "returns true when no activity has been recorded" -> returns_true_when_no_activity_has_been_recorded
+ported: "returns false when last activity is within timeout" -> returns_false_when_last_activity_is_within_timeout
+ported: "returns true when last activity exceeds timeout" -> returns_true_when_last_activity_exceeds_timeout
+ported: "returns false at exact boundary (elapsed equals timeout)" -> returns_false_at_exact_boundary_elapsed_equals_timeout
+ported: "respects the most recent activity across all channels" -> respects_the_most_recent_activity_across_all_channels
+ported: "handles zero timeout (always idle unless activity is at exact same ms)" -> handles_zero_timeout_always_idle_unless_activity_is_at_exact_same_ms
+
+## src/tests/unit/channel-activity-registry.test.ts -> unit_channel_activity_registry (6)
+ported: "should record activity and return last activity time" -> unit_should_record_activity_and_return_last_activity_time
+ported: "should return 0 when no activity recorded" -> unit_should_return_0_when_no_activity_recorded
+ported: "should track multiple channels independently" -> unit_should_track_multiple_channels_independently
+ported: "should update existing chat activity time" -> unit_should_update_existing_chat_activity_time
+ported: "should detect idle state based on timeout" -> unit_should_detect_idle_state_based_on_timeout
+ported: "should be idle when no activity ever recorded" -> unit_should_be_idle_when_no_activity_ever_recorded
+
+## src/core/launcher.test.ts -> unit_launcher (6)
+ported: "uses DEFAULT_CHANNEL when it is valid" -> uses_default_channel_when_it_is_valid
+ported: "falls back to web when DEFAULT_CHANNEL is missing or invalid" -> falls_back_to_web_when_default_channel_is_missing_or_invalid
+ported: "resolves a single quick-launch flag into a start action" -> resolves_a_single_quick_launch_flag_into_a_start_action
+ported: "combines several quick-launch flags into one multi-channel start (2026-09-09)" -> combines_several_quick_launch_flags_into_one_multi_channel_start_2026_09_09
+ported: "accepts a multi-channel DEFAULT_CHANNEL and labels it in the menu" -> accepts_a_multi_channel_default_channel_and_labels_it_in_the_menu
+ported: "builds a launcher menu that includes default, setup, and doctor actions" -> builds_a_launcher_menu_that_includes_default_setup_and_doctor_actions
+
+## src/gateway/daemon.test.ts -> unit_daemon (8)
+ported: "sets running to true after start()" -> sets_running_to_true_after_start
+ported: "stop() resolves immediately when no child is present and sets isRunning to false" -> stop_resolves_immediately_when_no_child_is_present_and_sets_is_running_to_false
+left: "getRestartCount() starts at 0" -- getRestartCount is left out (W10-21): only tests call it
+ported: "uses default constructor values (maxRestarts=10, baseDelay=1000, maxDelay=60000)" -> uses_default_constructor_values_max_restarts_10_base_delay_1000_max_delay_60000 (its getRestartCount assertion goes with the left-out method)
+ported: "accepts custom constructor options" -> accepts_custom_constructor_options (its getRestartCount assertion goes with the left-out method)
+ported: "asks the child over IPC on Windows, where a signal is an immediate TerminateProcess" -> asks_the_child_over_ipc_on_windows_where_a_signal_is_an_immediate_terminate_process
+ported: "keeps SIGTERM on POSIX" -> keeps_sigterm_on_posix
+ported: "is surfaced by the next boot, whichever directory the supervisor and the boot ran from" -> is_surfaced_by_the_next_boot_whichever_directory_the_supervisor_and_the_boot_ran_from
+
+## src/gateway/supervisor-death.test.ts -> unit_supervisor_death (4)
+ported: "writes the marker atomically and messages every allowed Telegram user, counting what landed" -> writes_the_marker_atomically_and_messages_every_allowed_telegram_user_counting_what_landed
+ported: "with no Telegram configured, only the marker is written" -> with_no_telegram_configured_only_the_marker_is_written
+ported: "reads the token and allowlist from the environment, and names a signal when there was one" -> reads_the_token_and_allowlist_from_the_environment_and_names_a_signal_when_there_was_one
+ported: "turns the marker into one warning sentence and removes the file" -> turns_the_marker_into_one_warning_sentence_and_removes_the_file
+
+Total 74: 73 ported, 1 left.

@@ -38,7 +38,8 @@ function mask(text: string, root: string): string {
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, (iso) => rel(Date.parse(iso)))
     .replace(/(?<!\d)1\d{12}(?!\d)/g, (n) => rel(Number(n)))
     .replace(/"pid":\s*\d+/g, '"pid":"P"')
-    .replace(/"bootStart":\s*"[^"]*"/g, '"bootStart":"B"')
+    // Linux only, so the key is left out here; `edges.json` holds whole lock bodies.
+    .replace(/"bootStart":\s*"[^"]*",/g, "")
     .replace(/"token":\s*"[^"]*"/g, '"token":"K"');
 }
 

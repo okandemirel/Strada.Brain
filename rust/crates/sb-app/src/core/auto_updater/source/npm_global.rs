@@ -122,7 +122,7 @@ impl AutoUpdater {
         if let Some(resolver) = &self.0.options.global_npm_root_resolver {
             return resolver();
         }
-        // Node refuses to run a `.cmd` without a shell, so Windows has no answer.
+        // As the original, whose call of `npm.cmd` without a shell gets no answer on Windows.
         if self.0.machine.host.platform() == "win32" {
             return None;
         }

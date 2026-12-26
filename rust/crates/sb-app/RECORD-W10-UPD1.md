@@ -38,6 +38,10 @@
 - The launcher's menu takes a `Prompt`; the adapter over the real standard input belongs to composition.
 - The crate is not wired into the binary. Composition gives `SystemHost` the path of `node` as `exec_path`.
 
+## Removed from a recorder
+
+- `record-updater.ts` has no case with a numeric remote `version` (the first difference above).
+
 ## Waits for other machines
 
 - launchd and systemd restarts.
@@ -45,13 +49,34 @@
   (its text is parsed in the recorded cases, never produced), and `gateway/daemon/system.rs` is Unix only.
 - macOS: the tests are to be run again there.
 
-## Await points (the original's; the port keeps them)
+## Await points
 
-`auto-updater.ts`: fetchPublishedVersion 2, runPostUpdateHealthCheck 3, installProjectDependencies 1, resolveProcessCwd 3,
-detectRunningLocalRuntimes 3, inspectLocalRuntimes 1, getPostUpdateNotice 1, refreshSourceLauncherBindings 2,
-resolveGitUpstream 1, checkForUpdate 8, performUpdate 2, pulledRevision 1, uncommittedEdits 1, abortUnfinishedMerge 2,
-performGitUpdate 28, performNpmUpdate 11, init 0, requestImmediateCheck 1, runUpdateCheck 1.
-`launcher.ts`: promptLauncherAction 1. `daemon.ts`: start 0, stop 0. `supervisor-death.ts`: announceSupervisorDeath 1.
+Counted in the original, closures on their own, and compared with the port by reading both. An `.await` of the port on a
+body it calls inline (`check_body`, `apply_git`, a `try` block) is not one of them.
+
+| Function | Awaits | Port |
+| --- | --- | --- |
+| `fetchPublishedVersion` | 2 | `fetch_published_version` |
+| `runPostUpdateHealthCheck` | 3 | `run_post_update_health_check` |
+| `installProjectDependencies` | 1 | `install_project_dependencies` |
+| `resolveProcessCwd` | 3 | `resolve_process_cwd` |
+| `detectRunningLocalRuntimes` | 3 | `detect_running_local_runtimes`; also awaits the inspector the original returns |
+| `inspectLocalRuntimes`, `getPostUpdateNotice` | 1 each | same names |
+| `refreshSourceLauncherBindings` | 2 | `refresh_source_launcher_bindings` |
+| `resolveGitUpstream` | 1 | `resolve_git_upstream` |
+| `checkForUpdate` | 8 | 6 in `check_git`, 2 in `check_npm` |
+| `performUpdate` | 2 | `perform_update` |
+| `pulledRevision`, `uncommittedEdits` | 1 each | same names |
+| `abortUnfinishedMerge` | 2 | `abort_unfinished_merge` |
+| `performGitUpdate` | 20 | `perform_git_update` and `apply_git` |
+| its `popStash`, `rollbackTo`, `rollBack` | 2, 3, 3 | `pop_stash`, `rollback_to`, `roll_back_git` |
+| `performNpmUpdate` | 8 | `perform_npm_update` |
+| its `rollbackCommand`, `rollBack` | 2, 1 | `roll_back_install`, `roll_back_npm` |
+| `requestImmediateCheck`, `runUpdateCheck` | 1 each | `request_immediate_check`, `run_update_check` |
+| `init` | 0 | `init` |
+| `promptLauncherAction` | 1 | `prompt_launcher_action` |
+| `Daemon.start`, `Daemon.stop` | 0 | `start`, `stop` |
+| `announceSupervisorDeath` | 1 | `announce_supervisor_death` |
 
 ## Proof
 
@@ -68,7 +93,8 @@ performGitUpdate 28, performNpmUpdate 11, init 0, requestImmediateCheck 1, runUp
   prompt, boot reports with a dependency scan and a connected bridge, versions and update sentences; replayed by
   `tests/upd_around.rs`.
 - Each recorder takes `SB_SEED` for other random inputs. Node orders timers of different delays that fall due in the same
-  millisecond by its own lists; the clock of `record-edges.ts` orders them by age, so a seed that makes two meet can differ.
+  millisecond by its own lists; the clock of `record-edges.ts` orders them by age. Seed 7 differed in one case, which is
+  taken to be that (not confirmed against real Node timers).
 - `tests/upd_crash.rs`: the updater killed before each durable write of six runs (63 kills), then started again by the
   port and by the original on the same files.
-- Ported test cases: `ported-tests-updater.txt`, `ported-tests-rest.txt`, indexed by `ported-tests.txt`.
+- Every original test case, ported or left with the reason: `ported-tests.txt` (198 ported, 1 left).
