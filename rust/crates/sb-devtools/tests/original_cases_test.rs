@@ -462,7 +462,7 @@ fn the_boot_smoke_accepts_the_overrides_the_runner_drives_it_with() {
     let mut env = common::pairs(case.get("env"));
     // Another free port than the recorded case, which may be running beside this one.
     env.retain(|(name, _)| name != "BOOT_SMOKE_PORT");
-    env.push(("BOOT_SMOKE_PORT".into(), "39990".into()));
+    env.push(("BOOT_SMOKE_PORT".into(), "21990".into()));
     let ran = world.tool(&["boot-smoke".to_owned()], &env);
     assert_eq!(ran.code, Some(0.0), "{}", ran.err);
     // An overridden home survives the smoke: the upgrade scenario reads it.

@@ -94,7 +94,7 @@ pub const NOT_FOR_ENV_FILE: [(&str, &str); 34] = [
 
 /// Names only the Rust sources read, which the TypeScript scan never sees: what the runtime,
 /// the libraries and the launcher script read for the original.
-pub const RUST_ONLY_NOT_FOR_ENV_FILE: [(&str, &str); 13] = [
+pub const RUST_ONLY_NOT_FOR_ENV_FILE: [(&str, &str); 15] = [
     (
         "ANTHROPIC_BASE_URL",
         "read by the Anthropic SDK in the original",
@@ -123,6 +123,14 @@ pub const RUST_ONLY_NOT_FOR_ENV_FILE: [(&str, &str); 13] = [
     ("TZ", "OS"),
     ("XDG_BIN_HOME", "OS"),
     ("ZDOTDIR", "shell"),
+    (
+        "PROVIDER_HEALTH_MAX_QUOTA_COOLDOWN_MS",
+        "read through parseEnvIntMs in the original's provider-health.ts",
+    ),
+    (
+        "PROVIDER_HEALTH_RECOVERY_WAIT_MS",
+        "read through parseEnvIntMs in the original's provider-health.ts",
+    ),
 ];
 
 /// What `audit` returns.

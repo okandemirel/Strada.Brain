@@ -211,7 +211,7 @@ async function holdPort(port: number) {
 
 async function boots() {
   const cases = [];
-  let port = 39600;
+  let port = 21600;
   for (const boot of BOOTS) {
     port += 10;
     const root = makeWorld(boot.recipe ?? {});
@@ -330,7 +330,7 @@ function report(file: string, root: string) {
 
 async function acceptances() {
   const cases = [];
-  let port = 40000;
+  let port = 22000;
   for (const c of ACCEPTANCES) {
     port += 10;
     const root = makeWorld(c.recipe ?? {});
