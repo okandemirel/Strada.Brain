@@ -136,6 +136,7 @@ function bootstrap({ handle, config }) {
       description: tool.description,
       inputSchema: tool.inputSchema,
       metadata: metadataOf(tool.metadata),
+      resolves: typeof tool.setToolResolver === "function",
     })),
     resources: entry.resources.length,
     prompts: prompts.length,
@@ -249,7 +250,11 @@ async function capabilities({ handle, source, client: number }) {
   return answer ?? null;
 }
 
+/** The call a context was made for. A copy of the context keeps it. */
+const CALL = Symbol("call");
+
 function contextFor(id, { context, hasSignal, aborted }) {
+  context[CALL] = id;
   if (hasSignal) {
     const controller = new AbortController();
     if (aborted) controller.abort();
@@ -257,6 +262,44 @@ function contextFor(id, { context, hasSignal, aborted }) {
     context.signal = controller.signal;
   }
   return context;
+}
+
+/** What settles the calls of the Rust side's tools, by the number each call was given. */
+const awaited = new Map();
+let calls = 0;
+
+/** A tool of the Rust side as a module sees it: its members, and an `execute` that runs there. */
+function brainTool(handle, index, { number, ...members }) {
+  return {
+    ...members,
+    execute(input, context) {
+      const call = ++calls;
+      const signal = context?.signal;
+      const own = signal !== undefined && signal !== null && signal === aborts.get(context[CALL])?.signal;
+      const abort = () => emit(`brain.abort:${index}`, handle, { call });
+      return new Promise((resolve, reject) => {
+        emit(`brain.execute:${index}`, handle, {
+          call,
+          number,
+          input,
+          within: context?.[CALL],
+          context: { ...context, signal: undefined },
+          signal: own ? "own" : signal ? (signal.aborted ? "aborted" : "other") : undefined,
+        });
+        awaited.set(call, { resolve, reject });
+        if (signal && !own) signal.addEventListener("abort", abort, { once: true });
+      }).finally(() => signal?.removeEventListener?.("abort", abort));
+    },
+  };
+}
+
+/** The Rust side's tools that the resolver of one tool answers with, by name. */
+function brainTools(handle, index) {
+  const entry = held.get(handle);
+  if (!entry) return new Map();
+  entry.brain ??= new Map();
+  if (!entry.brain.has(index)) entry.brain.set(index, new Map());
+  return entry.brain.get(index);
 }
 
 let validators;
@@ -291,6 +334,15 @@ const operations = {
     const entry = held.get(handle);
     const aware = list === "tools" ? entry.bridgeAwareTools : entry.bridgeAwareResources;
     aware[index].setBridgeClient(client === null ? null : (entry.clients?.get(client) ?? clientOf(entry) ?? null));
+  },
+  brainTool({ handle, index, name, tool }) {
+    const tools = brainTools(handle, index);
+    if (tool) tools.set(name, brainTool(handle, index, tool));
+    else tools.delete(name);
+  },
+  setToolResolver({ handle, index }) {
+    const tools = brainTools(handle, index);
+    held.get(handle).tools[index].setToolResolver({ get: (name) => tools.get(name) });
   },
   clearRouter({ handle, index }) {
     held.get(handle).editorRouterAwareTools[index].setEditorRouter(null);
@@ -414,6 +466,13 @@ function handle(message) {
   const { id, op, args } = message;
   if (id === undefined) {
     if (op === "abort") aborts.get(args.call)?.abort();
+    if (op === "brainAnswer") {
+      const { resolve, reject } = awaited.get(args.call);
+      awaited.delete(args.call);
+      const { message, ...members } = args.error ?? {};
+      if (args.error) reject(Object.assign(new Error(message), members));
+      else resolve(args.ok);
+    }
     return;
   }
   const failed = (error) => {

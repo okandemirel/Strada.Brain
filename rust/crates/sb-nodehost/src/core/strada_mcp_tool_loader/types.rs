@@ -1,6 +1,7 @@
 //! The shapes of Strada.MCP's objects, as this program reads them.
 
-use std::rc::Rc;
+use sb_contracts::agents::tools::tool_interface::ITool;
+use std::rc::{Rc, Weak};
 
 use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::ToolContext;
@@ -91,6 +92,29 @@ pub trait McpRawTool {
         input: Object,
         context: McpCallContext,
     ) -> Task<Result<McpToolResult, McpThrown>>;
+    /// `setToolResolver(resolver)`; `Ok(false)` where the tool has no such method.
+    fn set_tool_resolver(&self, resolver: Rc<dyn ToolResolver>) -> Result<bool, McpThrown> {
+        let _ = resolver;
+        Ok(false)
+    }
+}
+
+/// `{ get(name) }`, as `batch_execute` is handed it to look its operations up.
+///
+/// `get` answers at once, and the tool that asks may run in the Node helper. So the helper keeps
+/// the tools by name, and hears of every change before it hears of anything after it.
+pub trait ToolResolver {
+    fn get(&self, name: &str) -> Option<Rc<dyn ITool>>;
+    /// The names `get` answers.
+    fn names(&self) -> Vec<String>;
+    /// Tells `watcher` of each change to come, for as long as it lives.
+    fn watch(&self, watcher: Weak<dyn ToolWatcher>);
+}
+
+/// Hears that `get(name)` answers something else now. The tool it answered before still lives
+/// during the call.
+pub trait ToolWatcher {
+    fn changed(&self, name: &str);
 }
 
 /// The answer of `bridge.getCapabilities`.
