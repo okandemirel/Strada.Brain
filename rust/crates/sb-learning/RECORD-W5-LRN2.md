@@ -67,7 +67,7 @@ original is a plain `fn` that does its work at the call.
 | function | original | port |
 |---|---|---|
 | `embedderFromProvider().embed` | provider.embed | the same |
-| `PatternMatcher.findSimilarInstincts` | import(vector-math), embedder.embed (with an embedder) | `yield_now`, embed |
+| `PatternMatcher.findSimilarInstincts` | import(vector-math), embedder.embed (with an embedder) | 7 `yield_now` (the count of RECORD-W4-RET1.md), embed |
 | `EmbeddingQueue.flush` | provider.embed | the same |
 | `LearningQueue` drain | item.fn(); on a throw import(logger) | work; `yield_now` |
 | `LearningQueue.shutdown` | raceDeadline | the same |

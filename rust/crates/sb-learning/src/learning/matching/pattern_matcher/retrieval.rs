@@ -22,6 +22,9 @@ use crate::learning::storage::learning_storage::{
 };
 use crate::text::slice_end;
 
+/// What `import()` of a module that is already loaded takes in Node 26 (RECORD-W4-RET1).
+const IMPORT_TICKS: usize = 7;
+
 /// The scope a filtered retrieval happens in.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScopeContext {
@@ -213,8 +216,11 @@ impl PatternMatcher {
         }
 
         if let Some(embedder) = self.embedder.clone() {
-            // `await import("../../rag/vector-math.js")`.
-            yield_now().await;
+            // `await import("../../rag/vector-math.js")`: node's loader settles the import of a
+            // loaded module in this many microtasks, and calls under way pass one another here.
+            for _ in 0..IMPORT_TICKS {
+                yield_now().await;
+            }
             // A failure here is not fatal: the lexical results are returned.
             if let Ok(query) = embedder.embed(trigger_pattern).await {
                 for instinct in &candidates {

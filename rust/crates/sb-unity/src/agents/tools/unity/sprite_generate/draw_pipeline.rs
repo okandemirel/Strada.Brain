@@ -34,6 +34,7 @@ use crate::agents::tools::unity::generated_asset_guard::{
     PreviousAsset, outside_assets_error, unusable_sprite_reason,
 };
 use crate::agents::tools::unity::procedural_overwrite::{kept_art_refusal, stamp_procedural};
+use crate::agents::tools::unity::tool_input::target_path;
 use crate::assets_local::local_model_runner::{BatchJob, ImageOptions, LocalModelRunner};
 use crate::assets_local::machine::math_random;
 use crate::assets_local::model_catalog::{
@@ -57,7 +58,7 @@ impl Request {
 }
 
 /// `dir.replace(/[/\\]+$/, "")`.
-pub(super) fn strip_trailing_slashes(dir: &JsString) -> JsString {
+pub(crate) fn strip_trailing_slashes(dir: &JsString) -> JsString {
     let mut units = dir.units();
     while let [rest @ .., last] = units {
         if *last != u16::from(b'/') && *last != u16::from(b'\\') {
@@ -1110,16 +1111,11 @@ impl SpriteGenerateTool {
         };
 
         let relative = rel_file(dir_rel, name);
-        let checked = check_path(context, &relative).await?;
-        if !checked.valid {
-            return Ok(failed(format!("Error: {}", checked.refusal()).as_str()));
-        }
-        if let Some(outside) =
-            outside_assets_error(&context.project_path, &checked.full_path, dir_rel)
-        {
-            return Ok(failed(outside));
-        }
-        if let Some(kept) = kept_art_refusal(&checked.full_path, &relative) {
+        let full_path = match target_path(context, &relative, dir_rel).await? {
+            Ok(full_path) => full_path,
+            Err(refusal) => return Ok(refusal),
+        };
+        if let Some(kept) = kept_art_refusal(&full_path, &relative) {
             return Ok(failed(kept));
         }
 
@@ -1132,10 +1128,10 @@ impl SpriteGenerateTool {
             let mut grid = render_shape(&shape, size as usize, base, accent);
             finish_grid(&mut grid, base, style);
             let png = encode_png(size, size, &grid_to_rgba(&grid)).map_err(|e| e.to_string())?;
-            fsx::mkdirs(&path::dirname(&checked.full_path)).map_err(|e| e.message)?;
+            fsx::mkdirs(&path::dirname(&full_path)).map_err(|e| e.message)?;
             // The existing guid is reused on regeneration, and an authored sprite meta kept.
-            let meta = write_meta(&checked.full_path, size).map_err(|e| e.to_string())?;
-            fsx::write(&checked.full_path, &stamp_procedural(&png)).map_err(|e| e.message)?;
+            let meta = write_meta(&full_path, size).map_err(|e| e.to_string())?;
+            fsx::write(&full_path, &stamp_procedural(&png)).map_err(|e| e.message)?;
             Ok(meta)
         })();
         Ok(match written {

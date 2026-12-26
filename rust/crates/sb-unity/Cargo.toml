@@ -21,6 +21,7 @@ sb-config.workspace = true
 sb-contracts.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true
+sb-net = { path = "../sb-net" }
 sb-proc = { path = "../sb-proc" }
 sb-rt.workspace = true
 sb-security.workspace = true

@@ -120,3 +120,14 @@ pub(crate) fn math_random() -> f64 {
     // 53 random bits.
     (u64::from_le_bytes(bytes) >> 11) as f64 / (1_u64 << 53) as f64
 }
+
+/// `os.homedir()`: the environment's `HOME`, else the account's.
+pub(crate) fn homedir() -> String {
+    var("HOME").unwrap_or_else(sb_log::runtime_paths::home_dir)
+}
+
+/// `resolveStradaHomeEntry(name)` in this process's environment.
+pub(crate) fn strada_home_entry(name: &str) -> String {
+    let env: sb_log::runtime_paths::Env = env().into_iter().collect();
+    sb_rt::common::strada_home_entry::resolve_strada_home_entry_in(&env, &homedir(), &[name])
+}
