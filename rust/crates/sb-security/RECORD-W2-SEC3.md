@@ -90,3 +90,10 @@ Nothing.
   letter of two of them is a `\u` escape for the key-literal check.
 - `ported-tests.txt`: all 94 `it` cases, 88 in `w2_sec3_auth_hardened_test.rs`, 6 in
   `w2_sec3_communication_test.rs`.
+- Gates on Linux (Node 26.15.0): `cargo fmt --all --check` and `cargo clippy --workspace
+  --all-targets -- -D warnings` pass. `cargo test --workspace --no-fail-fast`, run without debug
+  info or incremental files to fit the disk: 498 test binaries, 5960 passed, 11 failed, 8 ignored.
+  The 11 were in `sb-launcher` and came from a stand-in `npm` on PATH that refused
+  `npm --version`; with one that answers it, `cargo test -p sb-launcher` passes.
+  `src/tests/provider-key-literals.test.ts` passes. macOS was not run.
+- End: Sat Dec 26 15:53:33 UTC 2026
