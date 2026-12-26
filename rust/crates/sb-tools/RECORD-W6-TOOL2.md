@@ -339,3 +339,18 @@ played machine replaces `spawn`.
   these tools: `src/tests/integration/error-recovery.test.ts`,
   `src/tests/integration/file-build-flow.test.ts` and
   `src/agents/multi/delegation/delegation-run-deps.test.ts`. They belong to those units.
+
+## Gates on the merged tree
+
+Node 26.15.0 after `npm ci`.
+
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`: pass.
+- `cargo test --workspace`: 4334 passed, 1 failed, 7 ignored. The failure was
+  `sb-app`, `front_door`, `a_signal_sent_to_the_process_reaches_node` ("Text file busy"), a
+  crate this unit does not change; that test file then passed 14 of 14 three times alone.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+## Still to be run elsewhere
+
+macOS (shell differences and the recordings), Windows, and the dotnet tools against a real .NET
+SDK.
