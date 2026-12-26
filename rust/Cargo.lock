@@ -1935,12 +1935,21 @@ dependencies = [
 name = "sb-app"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "getrandom 0.3.4",
  "libc",
+ "sb-app",
  "sb-config",
+ "sb-contracts",
  "sb-door",
+ "sb-instance",
  "sb-js",
  "sb-log",
+ "sb-net",
+ "sb-proc",
  "sb-replay",
+ "sb-rt",
+ "sb-security",
  "sb-values",
  "thiserror",
  "tokio",
