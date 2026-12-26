@@ -67,9 +67,9 @@ helper and the `Math.max`/`min`, join and concat finds.
 
 ## Gates
 
-On the tree with `origin/feat/rust-port` merged (43a9bdd3), Node 26.15.0: `cargo fmt --all --check`;
+On the tree with `origin/feat/rust-port` merged (fa1243495), Node 26.15.0: `cargo fmt --all --check`;
 `cargo clippy --workspace --all-targets -- -D warnings`; `cargo test --workspace --no-fail-fast`
-(10869 passed, 0 failed, 12 ignored); `npx vitest run src/tests/provider-key-literals.test.ts`
+(11520 passed, 0 failed, 12 ignored); `npx vitest run src/tests/provider-key-literals.test.ts`
 (3 passed).
 
 ## Code lines, without tests and comments
@@ -175,3 +175,5 @@ On the tree with `origin/feat/rust-port` merged (43a9bdd3), Node 26.15.0: `cargo
 | 4 | `sb-workspace/src/agents/multi/workspace_lease_manager/manager.rs` | 489 | 477 |
 | 4 | `sb-workspace/src/re.rs` | 22 | 14 |
 | all | 98 files | 25207 | 23707 |
+
+- End: Sat Dec 26 11:05:14 UTC 2026
