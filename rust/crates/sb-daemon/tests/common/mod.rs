@@ -1,5 +1,8 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::string_slice)]
 
+#[allow(dead_code)]
+pub mod world;
+
 use std::path::PathBuf;
 
 /// A file of the recorded fixtures of this unit.
