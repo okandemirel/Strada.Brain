@@ -1,0 +1,124 @@
+{
+ "now": 1800000000000,
+ "cases": [
+  {
+   "name": "nothing on disk",
+   "files": {},
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "benches, ceilings and updates",
+   "files": {
+    "provider-health.json": "{\"entries\":[[\"openai\",{\"status\":\"down\",\"consecutiveFailures\":1,\"cooldownUntil\":1800003600000,\"lastError\":\"quota\\n  exhausted\"}],[\"kimi\",{\"status\":\"down\",\"consecutiveFailures\":40,\"cooldownUntil\":1799999999000,\"lastError\":\"401\"}],[\"deepseek\",{\"status\":7,\"consecutiveFailures\":\"2\",\"cooldownUntil\":1800090000000,\"lastError\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail\"}],[\"groq\",{\"status\":\"degraded\",\"consecutiveFailures\":2,\"cooldownUntil\":1800003600000}],[\"qwen\",{}]]}",
+    "context-ceilings.json": "{\"7\":{\"ceiling\":7,\"learnedAt\":1800000000005},\"zeta\":{\"ceiling\":45600,\"observedTokens\":57000,\"learnedAt\":1799999400000},\"alpha\":{\"ceiling\":100.5},\"broken\":{\"ceiling\":\"9\"}}",
+    "auto-update.json": "[{\"at\":1799995000000,\"kind\":\"installed\",\"from\":\"1.0.0\",\"to\":\"1.1.0\"},{\"at\":1799999940000,\"kind\":\"failed\",\"from\":\"1.1.0\",\"to\":\"1.2.0\",\"detail\":\"build failed\"}]",
+    "auto-update-hold.json": "{\"version\":\"1.2.0\",\"reason\":\"rolled back\",\"at\":1799999970000,\"until\":1800086400000}"
+   },
+   "health": {
+    "url": "http://127.0.0.1:1/health",
+    "status": 200,
+    "body": "{\"status\":\"ok\",\"uptime\":5400}"
+   },
+   "lines": [
+    "Health: ok (up 1 h 30 min)",
+    "Providers benched (3 of 5):",
+    "- deepseek: unknown, 0 failures, retry in 1 d 1 h — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "- openai: down, 1 failure, retry in 1 h — quota exhausted",
+    "- groq: degraded, 2 failures, retry in 1 h",
+    "Context ceiling learned: 7 answers below 7 tokens — planning at 7 (in 0 s)",
+    "Context ceiling learned: zeta answers below 57000 tokens — planning at 45600 (10 min ago)",
+    "Context ceiling learned: alpha answers below 100.5 tokens — planning at 100.5 (20833 d 8 h ago)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "unreadable files",
+   "files": {
+    "provider-health.json": "{",
+    "context-ceilings.json": "[",
+    "campaigns.db": "not a database",
+    "auto-update.json": "{}"
+   },
+   "health": {
+    "url": "http://x/health",
+    "status": 503,
+    "body": ""
+   },
+   "lines": [
+    "Health: unreachable — HTTP 503",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health is not json",
+   "files": {
+    "provider-health.json": "{}"
+   },
+   "health": {
+    "url": "http://x/health",
+    "status": 200,
+    "body": "<html>"
+   },
+   "lines": [
+    "Health: unreachable — Unexpected token '<', \"<html>\" is not valid JSON",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health refused",
+   "files": {
+    "provider-health.json": "{\"entries\":[]}"
+   },
+   "health": {
+    "url": "http://x/health",
+    "refuse": "connect ECONNREFUSED yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "lines": [
+    "Health: unreachable — connect ECONNREFUSED yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "Providers: no bench in effect (0 tracked)",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "health body without fields",
+   "files": {},
+   "health": {
+    "url": "http://x/health",
+    "status": 200,
+    "body": "{}"
+   },
+   "lines": [
+    "Health: unknown",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign: <DIR>/campaigns.db not readable",
+    "Last auto-update: none recorded"
+   ]
+  },
+  {
+   "name": "campaigns",
+   "files": {},
+   "database": true,
+   "health": {},
+   "lines": [
+    "Health: unreachable — no web port configured",
+    "Providers: <DIR>/provider-health.json not readable — no bench record",
+    "Campaign cmp_active: executing, milestone 2/2 \"Trade caravans\" (running), updated 2 min ago",
+    "Campaign cmp_empty: executing, no milestones yet, updated 2 d 7 h ago",
+    "Campaign cmp_failed: failed, auto-revive in 15 min — NOT DELIVERED zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "Last auto-update: none recorded"
+   ]
+  }
+ ]
+}

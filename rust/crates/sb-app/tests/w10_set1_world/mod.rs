@@ -32,7 +32,14 @@ pub fn settled<T: Clone + 'static>(value: T) -> Task<T> {
     task
 }
 
-struct Once(RefCell<Option<Vec<u8>>>);
+pub struct Once(RefCell<Option<Vec<u8>>>);
+
+impl Once {
+    /// A body of one chunk.
+    pub fn of(text: &str) -> Rc<Self> {
+        Rc::new(Self(RefCell::new(Some(text.as_bytes().to_vec()))))
+    }
+}
 
 impl BodyStream for Once {
     fn read(&self) -> Task<Result<Option<Vec<u8>>, Thrown>> {
@@ -65,7 +72,7 @@ impl Fetch for Sink {
                 r#"{"data":[{"id":"kimi-for-coding"},{"id":"live-only-model"}]}"#,
             )
         };
-        let body = Rc::new(Once(RefCell::new(Some(body.as_bytes().to_vec()))));
+        let body = Once::of(body);
         settled(Ok(Response::new(status, Headers::new(), Some(body))))
     }
 }
