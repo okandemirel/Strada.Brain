@@ -2288,6 +2288,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-prompt"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sb-config",
+ "sb-contracts",
+ "sb-js",
+ "sb-learning",
+ "sb-log",
+ "sb-memory",
+ "sb-prompt",
+ "sb-records",
+ "sb-replay",
+ "sb-rt",
+ "sb-security",
+ "sb-sqlite",
+ "sb-values",
+ "sb-verify",
+ "thiserror",
+]
+
+[[package]]
 name = "sb-providers"
 version = "0.1.0"
 dependencies = [
