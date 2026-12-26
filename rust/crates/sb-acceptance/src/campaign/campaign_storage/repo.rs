@@ -1,0 +1,430 @@
+//! The campaigns table: saving and finding campaigns.
+
+use sb_js::JsString;
+use sb_js::json::{self, Object, Value};
+
+use super::StorageError;
+use super::codec;
+use super::records::StoredCampaign;
+use super::row::row_to_campaign;
+use super::schema::CampaignStorage;
+use crate::campaign::model::{
+    ACTIVE_CAMPAIGN_STATES, ArtifactPerf, CampaignState, IndependentReview, PlanCoverage,
+    VerifiedSessions,
+};
+
+const SAVE_SQL: &str = include_str!("save.sql");
+
+/// `followRequester`'s argument.
+#[derive(Clone, Copy, Debug)]
+pub struct Requester<'a> {
+    pub chat_id: &'a str,
+    pub channel_type: &'a str,
+    pub user_id: &'a str,
+    pub conversation_id: Option<&'a str>,
+}
+
+/// Which campaign of a chat a caller takes: the same project is a comparison of resolved paths
+/// the caller owns.
+pub type Belongs<'a> = Option<&'a dyn Fn(&StoredCampaign) -> bool>;
+
+fn stringify(value: &Value) -> Result<Value, StorageError> {
+    json::stringify(value)
+        .map(Value::from)
+        .map_err(|e| StorageError::Refused(e.to_string()))
+}
+
+fn optional<T>(value: Option<T>) -> Value
+where
+    Value: From<T>,
+{
+    value.map_or(Value::Null, Value::from)
+}
+
+fn object<const N: usize>(entries: [(&str, Value); N]) -> Object {
+    entries
+        .into_iter()
+        .filter(|(_, v)| *v != Value::Undefined)
+        .collect()
+}
+
+fn list<T: Clone + Into<Value>>(items: &[T]) -> Value {
+    Value::Array(items.iter().cloned().map(Into::into).collect())
+}
+
+fn plan_coverage_value(p: &PlanCoverage) -> Value {
+    Value::Object(object([
+        ("covered", p.covered.into()),
+        ("total", p.total.into()),
+        ("uncovered", list(&p.uncovered)),
+        ("excluded", list(&p.excluded)),
+        ("minMilestones", p.min_milestones.into()),
+        ("maxMilestones", p.max_milestones.into()),
+    ]))
+}
+
+fn independent_review_value(r: &IndependentReview) -> Value {
+    let gate = r.gate.as_ref().map(|g| {
+        Value::Object(object([
+            ("reopened", list(&g.reopened)),
+            ("added", list(&g.added)),
+            ("disclosed", list(&g.disclosed)),
+            (
+                "mode",
+                g.mode.map_or(Value::Undefined, |m| m.as_str().into()),
+            ),
+        ]))
+    });
+    Value::Object(object([
+        ("ok", r.ok.into()),
+        ("model", r.model.as_str().into()),
+        ("text", r.text.clone().into()),
+        ("ms", r.ms.into()),
+        (
+            "error",
+            r.error.clone().map_or(Value::Undefined, Value::from),
+        ),
+        ("gate", gate.unwrap_or(Value::Undefined)),
+    ]))
+}
+
+fn perf_value(p: &ArtifactPerf) -> Value {
+    let number = |v: Option<f64>| v.map_or(Value::Undefined, Value::from);
+    Value::Object(object([
+        ("avgFps", number(p.avg_fps)),
+        ("worstFrameMs", number(p.worst_frame_ms)),
+        ("bootSeconds", number(p.boot_seconds)),
+    ]))
+}
+
+fn by_digest<T>(entries: Option<&Vec<(String, T)>>, value: impl Fn(&T) -> Value) -> Value {
+    entries.map_or(Value::Undefined, |entries| {
+        Value::Object(
+            entries
+                .iter()
+                .map(|(digest, v)| (digest.as_str(), value(v)))
+                .collect(),
+        )
+    })
+}
+
+fn verified_sessions_value(v: &VerifiedSessions) -> Value {
+    Value::Object(object([
+        ("artifact", v.artifact.as_str().into()),
+        ("indices", list(&v.indices)),
+        (
+            "byArtifact",
+            by_digest(v.by_artifact.as_ref(), |indices| list(indices)),
+        ),
+        (
+            "catalogueByArtifact",
+            by_digest(v.catalogue_by_artifact.as_ref(), |n| (*n).into()),
+        ),
+        (
+            "perfByArtifact",
+            by_digest(v.perf_by_artifact.as_ref(), perf_value),
+        ),
+    ]))
+}
+
+/// The ladder as it is written: the stored JSON where the campaign has not changed what it says.
+fn milestones_value(campaign: &StoredCampaign) -> Value {
+    let mine = Value::Array(
+        campaign
+            .milestones
+            .iter()
+            .map(codec::encode_milestone)
+            .collect(),
+    );
+    match campaign.raw.milestones.as_ref().and_then(Value::as_array) {
+        Some(stored) => {
+            let base = Value::Array(
+                stored
+                    .iter()
+                    .map(|v| codec::encode_milestone(&codec::decode_milestone(v)))
+                    .collect(),
+            );
+            codec::merge(&Value::Array(stored.to_vec()), &base, &mine)
+        }
+        None => mine,
+    }
+}
+
+fn ledger_value(campaign: &StoredCampaign) -> Option<Value> {
+    let mine = codec::encode_ledger(campaign.requirements.as_ref()?);
+    Some(match campaign.raw.requirements.as_ref() {
+        Some(stored) => {
+            let base = codec::encode_ledger(&codec::decode_ledger(stored));
+            codec::merge(stored, &base, &mine)
+        }
+        None => mine,
+    })
+}
+
+impl CampaignStorage {
+    pub fn save(&self, campaign: &StoredCampaign) -> Result<(), StorageError> {
+        // A ledger this process could not read is kept as stored, not overwritten with NULL; a
+        // rebuilt ledger replaces it.
+        let keep_stored_ledger =
+            campaign.requirements.is_none() && campaign.requirements_unreadable == Some(true);
+        let delivery = &campaign.delivery;
+        let text = |v: &Option<JsString>| optional(v.clone());
+        let string = |v: &Option<String>| optional(v.as_deref());
+        let flag = |on: bool| if on { Value::from(1.0) } else { Value::Null };
+        let params: Vec<Value> = vec![
+            campaign.id.as_str().into(),
+            campaign.chat_id.as_str().into(),
+            campaign.channel_type.as_str().into(),
+            campaign.user_id.as_str().into(),
+            string(&campaign.conversation_id),
+            campaign.project_root.as_str().into(),
+            campaign.state.as_str().into(),
+            text(&campaign.idea_text),
+            string(&campaign.gdd_path),
+            text(&campaign.gdd_text),
+            string(&campaign.draft_task_id),
+            campaign.draft_attempts.into(),
+            stringify(&milestones_value(campaign))?,
+            campaign.current_milestone.into(),
+            campaign.created_at.into(),
+            campaign.updated_at.into(),
+            text(&campaign.last_error),
+            optional(campaign.auto_revive_at),
+            text(&delivery.coverage_audit_note),
+            optional(campaign.draft_deferred_since),
+            f64::from(u8::from(delivery.delivery_reported == Some(true))).into(),
+            match &campaign.plan_coverage {
+                Some(p) => stringify(&plan_coverage_value(p))?,
+                None => Value::Null,
+            },
+            match &delivery.independent_review {
+                Some(r) => stringify(&independent_review_value(r))?,
+                None => Value::Null,
+            },
+            flag(delivery.coverage_queue_unreadable == Some(true)),
+            match delivery
+                .verified_sessions
+                .as_ref()
+                .filter(|v| !v.indices.is_empty())
+            {
+                Some(v) => stringify(&verified_sessions_value(v))?,
+                None => Value::Null,
+            },
+            optional(delivery.unmeasurable_revives),
+            optional(delivery.implementation_revives),
+            match delivery
+                .pending_coverage_gaps
+                .as_ref()
+                .filter(|g| !g.is_empty())
+            {
+                Some(gaps) => stringify(&list(gaps))?,
+                None => Value::Null,
+            },
+            optional(delivery.delivery_revives),
+            text(&delivery.delivery_proofs_signature),
+            optional(delivery.delivery_rounds_total),
+            optional(campaign.stop_requested_at),
+            optional(campaign.stop_generation),
+            string(&campaign.gdd_sha256),
+            optional(campaign.gdd_revision),
+            match ledger_value(campaign) {
+                Some(ledger) => stringify(&ledger)?,
+                None => Value::Null,
+            },
+            optional(campaign.scope_gate_since),
+            flag(campaign.gdd_to_confirm == Some(true)),
+            optional(campaign.started_from.map(|s| s.as_str())),
+            // Binds the `?` in the CASE of the statement, which follows every VALUES one.
+            f64::from(u8::from(keep_stored_ledger)).into(),
+        ];
+        self.with(move |c| sb_sqlite::run(c, SAVE_SQL, &params).map(|_| ()))
+    }
+
+    fn query(&self, sql: String, params: Vec<Value>) -> Result<Vec<Object>, StorageError> {
+        self.with(move |c| sb_sqlite::all(c, &sql, &params))
+    }
+
+    fn campaigns(
+        &self,
+        sql: &str,
+        params: Vec<Value>,
+    ) -> Result<Vec<StoredCampaign>, StorageError> {
+        Ok(self
+            .query(sql.to_owned(), params)?
+            .iter()
+            .map(row_to_campaign)
+            .collect())
+    }
+
+    pub fn get(&self, id: &str) -> Result<Option<StoredCampaign>, StorageError> {
+        let params = vec![Value::from(id)];
+        let row =
+            self.with(move |c| sb_sqlite::get(c, "SELECT * FROM campaigns WHERE id = ?", &params))?;
+        Ok(row.as_ref().map(row_to_campaign))
+    }
+
+    /// Campaigns that a fresh boot must re-attach to.
+    pub fn list_active(&self) -> Result<Vec<StoredCampaign>, StorageError> {
+        let (placeholders, states) = active_states();
+        self.campaigns(
+            &format!(
+                "SELECT * FROM campaigns WHERE state IN ({placeholders}) ORDER BY created_at ASC"
+            ),
+            states,
+        )
+    }
+
+    /// Recently finished campaigns, for the boot sweep that stops their stragglers.
+    pub fn list_recent_terminal(
+        &self,
+        limit: Option<f64>,
+        include_failed: bool,
+    ) -> Result<Vec<StoredCampaign>, StorageError> {
+        let failed = if include_failed { ", 'failed'" } else { "" };
+        self.campaigns(
+            &format!(
+                "SELECT * FROM campaigns WHERE state IN ('done', 'cancelled'{failed}) ORDER BY updated_at DESC LIMIT ?"
+            ),
+            vec![limit.unwrap_or(10.0).into()],
+        )
+    }
+
+    /// Delivered campaigns whose delivery report was never sent.
+    pub fn list_unreported_deliveries(&self) -> Result<Vec<StoredCampaign>, StorageError> {
+        self.campaigns(
+            "SELECT * FROM campaigns WHERE (state = 'done' AND (delivery_reported IS NULL OR delivery_reported = 0)) \
+             OR (state = 'failed' AND delivery_reported = 0 AND last_error LIKE 'NOT DELIVERED%') ORDER BY updated_at ASC",
+            Vec::new(),
+        )
+    }
+
+    /// Failed campaigns holding a self-revival appointment.
+    pub fn list_awaiting_auto_revive(&self) -> Result<Vec<StoredCampaign>, StorageError> {
+        let mut failed = self.campaigns(
+            "SELECT * FROM campaigns WHERE state = 'failed' ORDER BY updated_at DESC",
+            Vec::new(),
+        )?;
+        failed.retain(|c| c.auto_revive_at.is_some());
+        Ok(failed)
+    }
+
+    /// Moves one person's campaigns to the chat they are writing from.
+    pub fn follow_requester(&self, from: Requester<'_>) -> Result<usize, StorageError> {
+        let conversation = from.conversation_id.filter(|c| !c.is_empty());
+        let Some(conversation) = conversation.filter(|_| !from.user_id.is_empty()) else {
+            return Ok(0);
+        };
+        let params: Vec<Value> = [
+            from.chat_id,
+            from.chat_id,
+            from.channel_type,
+            from.user_id,
+            conversation,
+        ]
+        .into_iter()
+        .map(Value::from)
+        .collect();
+        self.with(move |c| {
+            sb_sqlite::run(
+                c,
+                "UPDATE campaigns SET chat_id = ? WHERE chat_id <> ? AND channel_type = ? AND user_id = ? AND conversation_id = ?",
+                &params,
+            )
+        })
+    }
+
+    /// The newest campaign on this chat that "kampanya devam" may revive.
+    pub fn find_latest_revivable(
+        &self,
+        chat_id: &str,
+        belongs: Belongs<'_>,
+    ) -> Result<Option<StoredCampaign>, StorageError> {
+        self.first_matching(
+            "SELECT * FROM campaigns WHERE chat_id = ? AND (\
+             state IN ('failed', 'cancelled') OR \
+             (state = 'done' AND milestones_json LIKE '%\"structureRefused\":true%')\
+             ) ORDER BY updated_at DESC",
+            vec![chat_id.into()],
+            belongs,
+        )
+    }
+
+    /// The campaign parked with a self-revival appointment: a person's stop must reach it.
+    pub fn find_parked_for_chat(
+        &self,
+        chat_id: &str,
+        belongs: Belongs<'_>,
+    ) -> Result<Option<StoredCampaign>, StorageError> {
+        self.first_matching(
+            "SELECT * FROM campaigns WHERE chat_id = ? AND state = 'failed' AND auto_revive_at IS NOT NULL ORDER BY updated_at DESC",
+            vec![chat_id.into()],
+            belongs,
+        )
+    }
+
+    /// The campaign awaiting an approval reply on this conversation.
+    pub fn find_awaiting_approval(
+        &self,
+        chat_id: &str,
+        belongs: Belongs<'_>,
+    ) -> Result<Option<StoredCampaign>, StorageError> {
+        let state = CampaignState::AwaitingApproval.as_str();
+        self.first_matching(
+            &format!(
+                "SELECT * FROM campaigns WHERE chat_id = ? AND state = '{state}' ORDER BY created_at DESC"
+            ),
+            vec![chat_id.into()],
+            belongs,
+        )
+    }
+
+    /// The non-terminal campaign this chat is running, the newest.
+    pub fn find_active_for_chat(
+        &self,
+        chat_id: &str,
+        belongs: Belongs<'_>,
+    ) -> Result<Option<StoredCampaign>, StorageError> {
+        let (placeholders, states) = active_states();
+        let mut params = vec![Value::from(chat_id)];
+        params.extend(states);
+        self.first_matching(
+            &format!(
+                "SELECT * FROM campaigns WHERE chat_id = ? AND state IN ({placeholders}) ORDER BY updated_at DESC"
+            ),
+            params,
+            belongs,
+        )
+    }
+
+    pub fn has_active_for_chat(
+        &self,
+        chat_id: &str,
+        belongs: Belongs<'_>,
+    ) -> Result<bool, StorageError> {
+        Ok(self.find_active_for_chat(chat_id, belongs)?.is_some())
+    }
+
+    /// The first row, in the query's order, that `belongs` accepts. One database can hold
+    /// several projects' campaigns.
+    fn first_matching(
+        &self,
+        sql: &str,
+        params: Vec<Value>,
+        belongs: Belongs<'_>,
+    ) -> Result<Option<StoredCampaign>, StorageError> {
+        Ok(self
+            .query(sql.to_owned(), params)?
+            .iter()
+            .map(row_to_campaign)
+            .find(|campaign| belongs.is_none_or(|accepts| accepts(campaign))))
+    }
+}
+
+fn active_states() -> (String, Vec<Value>) {
+    let placeholders = ACTIVE_CAMPAIGN_STATES.map(|_| "?").join(", ");
+    let states = ACTIVE_CAMPAIGN_STATES
+        .iter()
+        .map(|s| Value::from(s.as_str()))
+        .collect();
+    (placeholders, states)
+}
