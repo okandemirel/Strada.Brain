@@ -46,7 +46,7 @@ ported: "returns all recorded chat activities" -> returns_all_recorded_chat_acti
 ported: "returns a new array each time (not the internal reference)" -> returns_a_new_array_each_time_not_the_internal_reference
 ported: "filters out entries older than the explicit recency window" -> filters_out_entries_older_than_the_explicit_recency_window
 ported: "drops entries older than the default activity window" -> drops_entries_older_than_the_default_activity_window
-ported: "prunes stale entries on recordActivity so the Map stays bounded" -> MISSING prunes_stale_entries_on_recordactivity_so_the_map_stays_bounded
+ported: "prunes stale entries on recordActivity so the Map stays bounded" -> prunes_stale_entries_on_record_activity_so_the_map_stays_bounded
 ported: "enforces the max-entries cap by evicting oldest-first" -> enforces_the_max_entries_cap_by_evicting_oldest_first
 ported: "returns true when no activity has been recorded" -> returns_true_when_no_activity_has_been_recorded
 ported: "returns false when last activity is within timeout" -> returns_false_when_last_activity_is_within_timeout
@@ -75,7 +75,7 @@ ported: "builds a launcher menu that includes default, setup, and doctor actions
 ported: "sets running to true after start()" -> sets_running_to_true_after_start
 ported: "stop() resolves immediately when no child is present and sets isRunning to false" -> stop_resolves_immediately_when_no_child_is_present_and_sets_is_running_to_false
 left: "getRestartCount() starts at 0" -- getRestartCount is left out (W10-21): only tests call it
-ported: "uses default constructor values (maxRestarts=10, baseDelay=1000, maxDelay=60000)" -> MISSING uses_default_constructor_values_maxrestarts_10_basedelay_1000_maxdelay_60000 (its getRestartCount assertion goes with the left-out method)
+ported: "uses default constructor values (maxRestarts=10, baseDelay=1000, maxDelay=60000)" -> uses_default_constructor_values_max_restarts_10_base_delay_1000_max_delay_60000 (its getRestartCount assertion goes with the left-out method)
 ported: "accepts custom constructor options" -> accepts_custom_constructor_options (its getRestartCount assertion goes with the left-out method)
 ported: "asks the child over IPC on Windows, where a signal is an immediate TerminateProcess" -> asks_the_child_over_ipc_on_windows_where_a_signal_is_an_immediate_terminate_process
 ported: "keeps SIGTERM on POSIX" -> keeps_sigterm_on_posix
