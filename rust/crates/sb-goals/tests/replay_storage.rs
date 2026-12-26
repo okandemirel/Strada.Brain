@@ -48,10 +48,7 @@ fn shown(tree: &GoalTree, base: f64) -> Value {
                 record(vec![
                     ("key", string(key.as_str())),
                     ("id", string(n.id.as_str())),
-                    (
-                        "parentId",
-                        or_null(n.parent_id.as_deref(), |p| string(p)),
-                    ),
+                    ("parentId", or_null(n.parent_id.as_deref(), |p| string(p))),
                     ("task", string(n.task.clone())),
                     (
                         "dependsOn",
@@ -108,10 +105,7 @@ fn dump(db: &Db, path: &str, base: f64) -> Value {
             let journal = sb_sqlite::pragma(c, "journal_mode")?;
             Ok::<_, sb_sqlite::DbError>(record(vec![
                 ("schema", array(schema, Value::Object)),
-                (
-                    "journal",
-                    journal[0].get("journal_mode").cloned().unwrap(),
-                ),
+                ("journal", journal[0].get("journal_mode").cloned().unwrap()),
                 ("trees", rows("goal_trees")?),
                 ("nodes", rows("goal_nodes")?),
             ]))

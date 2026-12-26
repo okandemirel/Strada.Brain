@@ -29,9 +29,7 @@ use sb_goals::tasks::checkpoint_replay::{
 };
 use sb_goals::tasks::command_detector::{Detection, detect_command};
 use sb_goals::tasks::message_bursting::{build_batched_prompt, build_burst_or_queue_notice};
-use sb_goals::tasks::progress_signals::{
-    Milestone, ProgressLanguage, build_task_progress_summary,
-};
+use sb_goals::tasks::progress_signals::{Milestone, ProgressLanguage, build_task_progress_summary};
 use sb_goals::visualization::mermaid_renderer::{
     ChainStep, get_mermaid_ink_url, render_chain_mermaid, render_goal_tree_mermaid,
     wrap_mermaid_for_web,
@@ -373,9 +371,9 @@ fn run_case(case: &Case) -> Outcome {
                 nodes: &tagged_list(input),
             },
         ))),
-        "verification" => Outcome::ok(canvas(
-            feedback::build_supervisor_verification_narrative(&js(input, "task")),
-        )),
+        "verification" => Outcome::ok(canvas(feedback::build_supervisor_verification_narrative(
+            &js(input, "task"),
+        ))),
         "completion" => {
             let r = input.get("result").unwrap();
             let result = SupervisorResult {
@@ -448,12 +446,7 @@ fn run_case(case: &Case) -> Outcome {
                 .and_then(Value::as_object)
                 .unwrap()
                 .iter()
-                .map(|(k, v)| {
-                    (
-                        k.to_string_lossy(),
-                        v.as_str().unwrap().to_string_lossy(),
-                    )
-                })
+                .map(|(k, v)| (k.to_string_lossy(), v.as_str().unwrap().to_string_lossy()))
                 .collect();
             Outcome::ok(decomposition_failure_root(&env).as_str())
         }
