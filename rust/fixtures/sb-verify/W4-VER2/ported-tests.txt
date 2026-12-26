@@ -142,9 +142,9 @@ names the three pieces a spec needs, since naming the tool was not enough	confor
 says where a runtime-spawned object goes	conformance_game_gates::gate_names_the_spec::says_where_a_runtime_spawned_object_goes
 
 # src/agents/autonomy/gate-scope-and-budget.test.ts
-finds a test in an attribute list and not in a comment or a string	exercises csharp-source (sb-codeintel) only
-ends interpolated and verbatim strings where C# ends them	exercises csharp-source (sb-codeintel) only
-treats Assets/Plugins and packages as vendor code, and nothing else under Assets	exercises csharp-source (sb-codeintel) only
+finds a test in an attribute list and not in a comment or a string	sb-codeintel/tests/ported_csharp_source_test.rs::finds_a_test_in_an_attribute_list_and_not_in_a_comment_or_a_string
+ends interpolated and verbatim strings where C# ends them	sb-codeintel/tests/ported_csharp_source_test.rs::ends_interpolated_and_verbatim_strings_where_csharp_ends_them
+treats Assets/Plugins and packages as vendor code, and nothing else under Assets	sb-codeintel/tests/ported_csharp_source_test.rs::treats_assets_plugins_and_packages_as_vendor_code_and_nothing_else_under_assets
 a test declared beside another attribute is a test; a commented-out one is not	conformance_game_gates::gate_scope_and_budget::a_test_declared_beside_another_attribute_is_a_test_a_commented_out_one_is_not
 a vendor plugin's logging is not the run's reimplementation	conformance_game_gates::gate_scope_and_budget::a_vendor_plugins_logging_is_not_the_runs_reimplementation
 an untouched legacy file's logging is not the run's reimplementation either	conformance_game_gates::gate_scope_and_budget::an_untouched_legacy_files_logging_is_not_the_runs_reimplementation_either

@@ -139,8 +139,8 @@ file_write that adds a Strada package line is refused, naming the installer	fram
 file_edit that adds, repoints or removes one is refused	framework_manifest_lines_test::file_edit_that_adds_repoints_or_removes_one_is_refused
 file_delete of the manifest, and a rename onto it, are refused	framework_manifest_lines_test::file_delete_of_the_manifest_and_a_rename_onto_it_are_refused
 an edit that leaves the Strada lines alone still lands (guard)	framework_manifest_lines_test::an_edit_that_leaves_the_strada_lines_alone_still_lands_guard
-the package is quarantined and so is the manifest line that would point at it	left: needs WorkspaceLeaseManager's lease and commit (agents/multi/workspace-lease-manager.ts), of which the port has only the command types. No ported code copies a lease back or decides written/refused/quarantined; the test-hooks of the lease redirect only watch how the owner file is read
-a manifest change that leaves the Strada lines alone is published (guard)	left: needs WorkspaceLeaseManager's lease and commit (agents/multi/workspace-lease-manager.ts), of which the port has only the command types. No ported code copies a lease back or decides written/refused/quarantined; the test-hooks of the lease redirect only watch how the owner file is read
+the package is quarantined and so is the manifest line that would point at it	framework_manifest_lines_test::the_package_is_quarantined_and_so_is_the_manifest_line_that_would_point_at_it
+a manifest change that leaves the Strada lines alone is published (guard)	framework_manifest_lines_test::a_manifest_change_that_leaves_the_strada_lines_alone_is_published_guard
 a lease never deletes a manifest that carries Strada lines, even one a lease wrote	framework_manifest_lines_test::a_lease_never_deletes_a_manifest_that_carries_strada_lines_even_one_a_lease_wrote
 
 Every test of these test files and its Rust counterpart (`it` title as vitest lists it, then test
@@ -148,7 +148,7 @@ binary::function). A row without `::` names why there is none. The helpers of th
 tests/misc_support/mod.rs.
 An `it.each` has one row per case.
 
-rag-pipeline.ts, AgentDBAdapter, AgentDBMemory and WorkspaceLeaseManager are not ported. Their cases run
+rag-pipeline.ts, AgentDBAdapter, AgentDBMemory and WorkspaceLeaseManager were not ported when this unit was. Their cases run
 against stand-ins: memory-search.isolation over the ported matches_retrieval_filters and vector store
 (storage and the adapter are not exercised); the code-search file_pattern cases and rag-index-lease over
 StandInRag (ported chunker, vector store, file pattern filter, reranker); the lease is a copied folder

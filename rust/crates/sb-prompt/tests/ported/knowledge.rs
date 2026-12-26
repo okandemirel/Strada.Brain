@@ -280,6 +280,7 @@ mod build_project_world_memory_section {
 
 mod build_deps_context {
     use super::*;
+    use sb_values::agents::context::strada_work_division::STRADA_WORK_DIVISION;
 
     fn status() -> StradaDepsStatus {
         StradaDepsStatus {
@@ -304,6 +305,27 @@ mod build_deps_context {
             vault_named: Some(named),
         };
         sk::build_deps_context(Some(status), &options).unwrap()
+    }
+
+    /// `agents/context/strada-core-api-fidelity.test.ts`, the work division.
+    #[test]
+    fn the_work_division_is_the_one_copy_in_the_deps_contexts_item_7() {
+        let status = StradaDepsStatus {
+            core_installed: true,
+            core_path: Some("/core".into()),
+            modules_installed: false,
+            modules_path: None,
+            mcp_installed: true,
+            mcp_path: Some("/mcp".to_owned()),
+            ..StradaDepsStatus::default()
+        };
+        let deps = build(&status);
+        let item7 = deps
+            .split('\n')
+            .find(|line| line.starts_with("7. "))
+            .unwrap_or_default();
+
+        assert!(item7.contains(STRADA_WORK_DIVISION), "{item7}");
     }
 
     #[test]

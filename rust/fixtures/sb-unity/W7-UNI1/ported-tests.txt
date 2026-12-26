@@ -3,22 +3,22 @@ A row without `::` names why there is none.
 
 # src/agents/context/strada-core-api-fidelity.test.ts
 reads the Core checkout's API, not its test suites or build tools	needs a real Strada.Core checkout (the original skips here too) and checks no code of this unit
-the static framework block and the code conventions	checks strada-knowledge.ts, which belongs to another unit and is not ported
-the learning seeds	checks learning/seeds/strada-core-seeds.ts, which belongs to another unit and is not ported
+the static framework block and the code conventions	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
+the learning seeds	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
 what Brain says about when [Inject] runs	strada_core_api_fidelity::what_brain_says_about_when_inject_runs
-when the framework block says an EntityCommandBuffer plays back	checks strada-knowledge.ts, which belongs to another unit and is not ported
+when the framework block says an EntityCommandBuffer plays back	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
 the way the deps context and the FILE TOO LONG gate divide work	needs a real Strada.Core checkout (the original skips here too); the text is sb-values' STRADA_WORK_DIVISION, not this unit's
 the STRADA_API reference	needs a real Strada.Core checkout (the original skips here too); STRADA_API belongs to sb-values, not this unit
 sync:check finds no drift between STRADA_API and the checkout	needs a real Strada.Core checkout (the original skips here too); the drift validator and extractor are sb-codeintel's
-holds a namespace with a wildcard to the namespaces Core declares	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
-accepts the namespace Core's module generator gives game code, and no other	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
-holds a module tree's folders to Core's module layout and its notes to Core's types	tests only the original test file's own reader of prompt blocks, which checks strada-knowledge.ts (another unit, not ported); no product code of this unit
+holds a namespace with a wildcard to the namespaces Core declares	tests only the original test file's own reader of prompt blocks (test code); no product code
+accepts the namespace Core's module generator gives game code, and no other	tests only the original test file's own reader of prompt blocks (test code); no product code
+holds a module tree's folders to Core's module layout and its notes to Core's types	tests only the original test file's own reader of prompt blocks (test code); no product code
 holds each piece of a work division to what Core lets a module register	tests only the original test file's own work-division reader over sb-values' text; no product code of this unit
-# Narrower than the original: the preamble and framework-block texts (strada-knowledge.ts, not ported) and the
+# Narrower than the original: the preamble and framework-block texts (sb-prompt, not this unit) and the
 # "at least 4 texts" assertion are left out, and without STRADA_CORE_PATH it runs against a stand-in Core.
 holds what a text says about [Inject] to the registrations whose body runs it	strada_core_api_fidelity::holds_inject_claims_to_the_registrations_whose_body_runs_it
-reads when a job system plays back its command buffer from the order of its update	tests only the original test file's own reader, which serves the framework block check (strada-knowledge.ts, not ported)
-is the one copy, in the deps context's item 7	needs buildDepsContext of strada-knowledge.ts, which is not ported
+reads when a job system plays back its command buffer from the order of its update	tests only the original test file's own reader (test code); no product code
+is the one copy, in the deps context's item 7	sb-prompt/tests/ported.rs::knowledge::build_deps_context::the_work_division_is_the_one_copy_in_the_deps_contexts_item_7
 is written with / on Windows too, where glob answers with \	sb-js glob takes a platform but no filesystem to walk a fake Windows drive with, and the extractor's file list is internal to sb-codeintel
 skips the root Tests/ and Tools/ trees and keeps an Editor/Tools folder	strada_core_api_fidelity::the_core_extractor_skips_the_root_tests_and_tools_trees
 # src/agents/style/style-analysis-usage.test.ts

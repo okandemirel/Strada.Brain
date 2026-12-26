@@ -52,8 +52,8 @@ keeps the class open over %s	csharp_deep_parser_members_test::keeps_the_class_op
 reads %s	csharp_deep_parser_members_test::reads_a_primary_constructor_and_a_record_with_a_body
 reads %s	csharp_deep_parser_members_test::reads_variant_and_attributed_generic_parameters
 reads an interface's generic methods	csharp_deep_parser_members_test::reads_an_interfaces_generic_methods
-lists a variant interface's methods and the namespace of the type after it	intelligence/framework/framework-extractor-csharp, another unit: it runs CSharpFrameworkExtractor
-lists a generic method of an interface and the namespace of the type after a generic class	intelligence/framework/framework-extractor-csharp, another unit: it runs CSharpFrameworkExtractor
+lists a variant interface's methods and the namespace of the type after it	ported_framework_interface_members_test::lists_a_variant_interfaces_methods_and_the_namespace_of_the_type_after_it
+lists a generic method of an interface and the namespace of the type after a generic class	ported_framework_interface_members_test::lists_a_generic_method_of_an_interface_and_the_namespace_after_a_generic_class
 
 # src/intelligence/csharp-deep-parser.test.ts
 returns empty AST for oversized files	csharp_deep_parser_test::returns_empty_ast_for_oversized_files

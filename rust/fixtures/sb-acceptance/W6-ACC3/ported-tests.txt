@@ -145,7 +145,7 @@ with only the worker's model healthy, writes with it as same-model and says so	a
 when the milestone's models were not recorded, no writer can be shown independent: same-model	acceptance_author::when_the_milestones_models_were_not_recorded_no_writer_can_be_shown_independent
 with no healthy model, calls nothing and faults every row as no-writer	acceptance_author::with_no_healthy_model_calls_nothing_and_faults_every_row_as_no_writer
 a reply served by a worker's model is recorded as same-model, whatever was picked	acceptance_author::a_reply_served_by_a_workers_model_is_recorded_as_same_model
-takes the production provider manager as its source	left: a type check against `ProviderManager`, which no Rust crate declares yet (`grep -rn "struct ProviderManager\b" rust/crates/*/src` finds nothing); the trait it must fit is `WriterProviderSource`
+takes the production provider manager as its source	left: a type check that `ProviderManager` fits the source: the manager exists (sb-providers) but nothing implements `WriterProviderSource` for it yet; that adapter is the wiring of whatever builds the author (the campaign manager)
 describe() names the configured writer, or auto	acceptance_author::describe_names_the_configured_writer_or_auto
 never spends more calls than the caller's budget; rows past it are faulted as budget	acceptance_author::never_spends_more_calls_than_the_callers_budget
 an unreadable budget spends nothing	acceptance_author::an_unreadable_budget_spends_nothing
