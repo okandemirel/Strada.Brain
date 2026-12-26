@@ -1,7 +1,10 @@
 pub mod access_policy;
 pub mod auth;
+pub mod auth_hardened;
 pub mod browser_security;
+pub mod communication;
 pub mod dm_policy;
+pub mod entropy;
 pub mod framework_package_path;
 pub mod host_validation;
 pub mod open_no_follow;

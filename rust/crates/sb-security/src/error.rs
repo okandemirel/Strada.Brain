@@ -20,11 +20,20 @@ pub enum Error {
     /// `getLogger()` before there is one.
     #[error("{0}")]
     Logger(String),
+    /// What OpenSSL itself refused.
+    #[error("{0}")]
+    Crypto(String),
 }
 
 impl From<sb_log::logger::NotInitialized> for Error {
     fn from(error: sb_log::logger::NotInitialized) -> Self {
         Error::Logger(error.to_string())
+    }
+}
+
+impl From<openssl::error::ErrorStack> for Error {
+    fn from(error: openssl::error::ErrorStack) -> Self {
+        Error::Crypto(error.to_string())
     }
 }
 
