@@ -136,3 +136,10 @@ pub fn task(id: &str, status: TaskStatus) -> Task {
         orchestrator: None,
     }
 }
+
+/// Lets `ms` pass, as the script's clock does: the timers that fall due at the end have fired
+/// too.
+pub async fn advance(ms: f64) {
+    sb_rt::sleep(ms).await;
+    sb_rt::set_immediate().await;
+}

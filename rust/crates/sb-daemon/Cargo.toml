@@ -21,6 +21,7 @@ sha2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
 sb-turn = { path = "../sb-turn" }
 sb-verify = { path = "../sb-verify" }
 sb-config = { path = "../sb-config" }

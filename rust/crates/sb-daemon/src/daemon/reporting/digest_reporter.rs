@@ -87,8 +87,6 @@ pub struct DigestDelivery {
 /// One `new Cron(schedule, { timezone }, fn)`.
 struct Job {
     cron: Cron,
-    /// The zone is a named one: `CronDate.getTime` then drops the milliseconds.
-    zoned: bool,
     current_run: Cell<Option<f64>>,
     killed: Cell<bool>,
     timer: RefCell<Option<TimerHandle>>,
@@ -150,7 +148,6 @@ impl DigestReporter {
 
         let job = Rc::new(Job {
             cron: Cron::new(&deps.config.schedule, zone.map(String::as_str))?,
-            zoned: zone.is_some(),
             current_run: Cell::new(None),
             killed: Cell::new(false),
             timer: RefCell::new(None),
@@ -170,12 +167,7 @@ impl DigestReporter {
         let Some(next_from_now) = job.cron.next_run(now)? else {
             return Ok(());
         };
-        let from = if job.zoned {
-            (now / 1000.0).floor() * 1000.0
-        } else {
-            now
-        };
-        let delay = next_from_now - from;
+        let delay = next_from_now - now;
         // `nextRun(currentRun)`: the occurrence the timer waits for.
         let Some(target) = job.cron.next_run(job.current_run.get().unwrap_or(now))? else {
             return Ok(());

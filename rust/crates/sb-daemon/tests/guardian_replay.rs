@@ -8,7 +8,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_contracts::tasks::types::{Task, TaskStatus};
-use sb_contracts::traits::{TaskControl, TaskControlSubmitOptions, TaskControlSubmitOptionsSupervisorMode};
+use sb_contracts::traits::{
+    TaskControl, TaskControlSubmitOptions, TaskControlSubmitOptionsSupervisorMode,
+};
 use sb_contracts::{AppError, LocalFuture};
 use sb_daemon::daemon::real_tree_guardian::{
     GuardianMessenger, RealTreeGuardian, RealTreeGuardianOptions, RealTreeVerifier, VerifierAnswer,
@@ -18,8 +20,8 @@ use sb_js::JsString;
 use sb_js::json::Value;
 use sb_replay::{Case, Outcome, TempDir, number, object};
 use w9dmn2::{
-    BASE, array, flag, fixture, logged, member, num, number_or_null, one, pair, some, string, task,
-    text,
+    BASE, advance, array, fixture, flag, logged, member, num, number_or_null, one, pair, some,
+    string, task, text,
 };
 
 #[derive(Default)]
@@ -144,7 +146,10 @@ fn verifier(shared: &Rc<Shared>, kind: &'static str) -> RealTreeVerifier {
             }
             Ok(VerifierAnswer {
                 ok: flag(&answer, "ok").unwrap_or(false),
-                detail: member(&answer, "detail").as_str().cloned().unwrap_or_default(),
+                detail: member(&answer, "detail")
+                    .as_str()
+                    .cloned()
+                    .unwrap_or_default(),
                 ran: flag(&answer, "ran"),
             })
         });
@@ -154,24 +159,25 @@ fn verifier(shared: &Rc<Shared>, kind: &'static str) -> RealTreeVerifier {
 
 fn guardian(spec: &Value, shared: &Rc<Shared>, start: f64) -> RealTreeGuardian {
     let options = member(spec, "options");
-    let messenger: Option<GuardianMessenger> = (flag(options, "messenger") == Some(true)).then(|| {
-        let shared = shared.clone();
-        let out: GuardianMessenger = Rc::new(move |chat: String, note: JsString| {
-            shared
-                .trace
-                .borrow_mut()
-                .push(one("note", pair(text(chat), Value::String(note))));
-            let fails = shared.messenger_fails.get();
-            let sent: LocalFuture<'static, Result<(), AppError>> = Box::pin(async move {
-                if fails {
-                    return Err(AppError::new("send failed"));
-                }
-                Ok(())
+    let messenger: Option<GuardianMessenger> =
+        (flag(options, "messenger") == Some(true)).then(|| {
+            let shared = shared.clone();
+            let out: GuardianMessenger = Rc::new(move |chat: String, note: JsString| {
+                shared
+                    .trace
+                    .borrow_mut()
+                    .push(one("note", pair(text(chat), Value::String(note))));
+                let fails = shared.messenger_fails.get();
+                let sent: LocalFuture<'static, Result<(), AppError>> = Box::pin(async move {
+                    if fails {
+                        return Err(AppError::new("send failed"));
+                    }
+                    Ok(())
+                });
+                sent
             });
-            sent
+            out
         });
-        out
-    });
     RealTreeGuardian::new(RealTreeGuardianOptions {
         task_manager: Rc::new(Manager(shared.clone())),
         verify: verifier(shared, "verify"),
@@ -203,7 +209,10 @@ fn snapshot(guardian: &RealTreeGuardian) -> Value {
         ("fixAttempts", Some(number(s.fix_attempts))),
         ("maxFixAttempts", Some(number(s.max_fix_attempts))),
         ("bestErrorCount", s.best_error_count.map(number)),
-        ("attemptsWithoutProgress", Some(number(s.attempts_without_progress))),
+        (
+            "attemptsWithoutProgress",
+            Some(number(s.attempts_without_progress)),
+        ),
         ("escalated", Some(s.escalated.into())),
         ("blindStreak", Some(number(s.blind_streak))),
         ("nextVerifyAt", Some(number(s.next_verify_at))),
@@ -252,9 +261,10 @@ async fn world(spec: Value, log: Rc<(String, Cell<usize>)>) -> Value {
             "tick" => {
                 let ignore = flag(step, "ignoreForeground") == Some(true);
                 let ticking = current.clone();
-                let tick = sb_rt::start(async move {
-                    ticking.tick(ignore).await.map_err(|e| e.to_string())
-                });
+                let tick =
+                    sb_rt::start(
+                        async move { ticking.tick(ignore).await.map_err(|e| e.to_string()) },
+                    );
                 error = tick.await.err();
             }
             "status" => {
@@ -263,7 +273,7 @@ async fn world(spec: Value, log: Rc<(String, Cell<usize>)>) -> Value {
                     Manager(shared.clone()).set(&id, string(step, "status").map(|s| status(&s)));
                 }
             }
-            "advance" => sb_rt::sleep(num(step, "ms").unwrap()).await,
+            "advance" => advance(num(step, "ms").unwrap()).await,
             "writeBack" => current.note_write_back(&string(step, "source").unwrap()),
             "foreground" => shared.foreground.set(flag(step, "value").unwrap()),
             "messengerFails" => shared.messenger_fails.set(flag(step, "value").unwrap()),

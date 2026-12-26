@@ -490,7 +490,7 @@ impl NotificationRouter {
         if self.0.was_quiet.get() && !quiet {
             let this = self.clone();
             start(async move {
-                this.drain_buffered_notifications(Some(now))
+                this.drain_buffered_notifications(None)
                     .await
                     .map_err(AppError::from)
             })
