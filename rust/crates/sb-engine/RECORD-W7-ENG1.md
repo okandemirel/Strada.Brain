@@ -162,3 +162,5 @@ could not close is named row by row in `ported-tests.txt`: integration cases who
 W7-ENG2, W5-LRN3 or W10; six flag cases (W7-06); one text-consensus case
 (`engine/reflection.ts`); and, in part, the run-budget cases and the other text-consensus case,
 whose auxiliary calls a mock port makes.
+
+- End: Sat Dec 26 22:28:58 UTC 2026
