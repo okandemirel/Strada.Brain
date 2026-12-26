@@ -136,6 +136,13 @@ fn wall(zone: &Zone, at: f64) -> CronDate {
     }
 }
 
+/// `new CronDate(date).getTime()` with no zone: the instant `Date` reads the wall clock of the
+/// process as.
+pub(super) fn read_locally(at: f64) -> f64 {
+    let zone = date::system_zone().1;
+    date::from_local(zone, date::to_local(zone, at))
+}
+
 impl CronDate {
     /// `T`: `Date.UTC` of the fields.
     fn as_utc(&self) -> f64 {
@@ -230,6 +237,10 @@ impl CronDate {
 
     /// `getDate(false).getTime()`.
     pub(super) fn time(&self, zoned: &Zoned) -> Result<f64, CronError> {
+        // With no zone `Date` itself reads the fields.
+        if zoned.named.is_none() {
+            return Ok(date::from_local(date::system_zone().1, self.as_utc()));
+        }
         Ok(self.instant(zoned.zone()?))
     }
 

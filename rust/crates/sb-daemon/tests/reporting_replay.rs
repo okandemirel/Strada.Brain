@@ -3,6 +3,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod common;
 mod w9dmn2;
 
 use std::cell::{Cell, RefCell};
@@ -776,6 +777,22 @@ async fn reporter_world(spec: Value, run: Run) -> Value {
 #[test]
 fn the_recorded_digests_and_notifications() {
     replay(&["reporting.json", "reporting-late.json"]);
+}
+
+#[test]
+fn the_digests_of_a_process_in_new_york() {
+    let name = "the_digests_of_a_process_in_new_york";
+    if common::in_zone("America/New_York", name) {
+        replay(&["digest-new-york.json"]);
+    }
+}
+
+#[test]
+fn the_digests_of_a_process_on_lord_howe() {
+    let name = "the_digests_of_a_process_on_lord_howe";
+    if common::in_zone("Australia/Lord_Howe", name) {
+        replay(&["digest-lord-howe.json"]);
+    }
 }
 
 fn replay(files: &[&str]) {

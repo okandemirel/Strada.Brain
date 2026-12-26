@@ -162,12 +162,10 @@ impl DigestReporter {
         if job.killed.get() {
             return Ok(());
         }
-        // `msToNext()`: from now to the occurrence after now.
         let now = date_now();
-        let Some(next_from_now) = job.cron.next_run(now)? else {
+        let Some(delay) = job.cron.ms_to_next(now)? else {
             return Ok(());
         };
-        let delay = next_from_now - now;
         // `nextRun(currentRun)`: the occurrence the timer waits for.
         let Some(target) = job.cron.next_run(job.current_run.get().unwrap_or(now))? else {
             return Ok(());
