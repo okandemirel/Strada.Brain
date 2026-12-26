@@ -1,0 +1,699 @@
+//! The reading half of the ledger.
+
+use sb_contracts::learning::types::{
+    Instinct, InstinctStatus, InstinctType, RuntimeArtifactState, ScopeType,
+};
+use sb_js::{ErrorKind, JsError, JsString, sort_by};
+
+use crate::host::date_now;
+use crate::learning::storage::learning_storage::{
+    CreditFilter, CreditSplit, ExposureFilter, InstinctCreditRecord, InstinctFilter, InstinctScope,
+    LearningStorage, LearningStorageError, LifecycleFilter,
+};
+use crate::text::{includes, lower, slice_end, trimmed};
+
+/// What a ledger call throws.
+#[derive(Debug, thiserror::Error)]
+pub enum LedgerError {
+    #[error("{0}")]
+    Storage(#[from] LearningStorageError),
+    #[error("{}", .0.message)]
+    Js(#[from] JsError),
+}
+
+impl LedgerError {
+    /// `error.name`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Storage(e) => e.name(),
+            Self::Js(e) => match e.kind {
+                ErrorKind::SyntaxError => "SyntaxError",
+                ErrorKind::TypeError => "TypeError",
+                ErrorKind::RangeError => "RangeError",
+            },
+        }
+    }
+}
+
+/// The statuses a run can still be shown.
+const RETRIEVABLE: [&str; 3] = ["active", "proposed", "permanent"];
+
+/// Feedback types that count against a piece of guidance.
+fn negative_feedback(kind: &str) -> bool {
+    kind == "thumbs_down" || kind == "correction"
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LedgerOrigin {
+    pub created_at: f64,
+    /// The session the rule was learned in, when it was recorded.
+    pub origin_session_id: Option<String>,
+    /// The trajectories it was generalised from.
+    pub source_trajectory_ids: Vec<String>,
+    /// Who owns a user-scoped rule.
+    pub owner: Option<String>,
+    pub scope_type: Option<ScopeType>,
+    /// True when it was seeded at startup rather than learned.
+    pub seeded: bool,
+    pub scopes: Vec<InstinctScope>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LedgerFeedback {
+    pub thumbs_up: f64,
+    pub thumbs_down: f64,
+    pub teaching: f64,
+    pub correction: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LedgerEvidence {
+    /// Runs/outcomes that went its way, and against it.
+    pub r#for: f64,
+    pub against: f64,
+    /// Runs shown the rule that did not use it: not in `against`.
+    pub shown_not_applied: f64,
+    pub confidence: f64,
+    pub bayesian_alpha: f64,
+    pub bayesian_beta: f64,
+    pub feedback: LedgerFeedback,
+    /// Earliest dated evidence against it.
+    pub first_negative_at: Option<f64>,
+    pub last_negative_at: Option<f64>,
+    /// Negative evidence is counted but nothing is dated.
+    pub negative_evidence_undated: bool,
+    /// Nothing has been measured either way.
+    pub unmeasured: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LedgerTransition {
+    pub from_status: InstinctStatus,
+    pub to_status: InstinctStatus,
+    pub reason: JsString,
+    pub confidence_at_transition: f64,
+    pub at: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LiveArtifact {
+    pub id: String,
+    pub name: JsString,
+    pub state: RuntimeArtifactState,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LedgerEffect {
+    /// Can a run still be shown this guidance right now?
+    pub in_effect: bool,
+    /// Why it is (or is no longer) in effect.
+    pub why: JsString,
+    pub retired_at: Option<f64>,
+    pub retired_reason: Option<JsString>,
+    /// Generated artifacts still carrying the guidance.
+    pub live_artifacts: Vec<LiveArtifact>,
+    /// First dated evidence against it to the status change.
+    pub ms_from_first_negative_to_retirement: Option<f64>,
+    /// First dated evidence against it to the moment every carrier stopped.
+    pub ms_from_first_negative_to_no_effect: Option<f64>,
+    /// When the last carrier stopped.
+    pub no_effect_at: Option<f64>,
+    /// Why the time-to-no-effect measure could not be completed.
+    pub no_effect_pending_reason: Option<JsString>,
+    /// Still in effect with evidence against it: for how long.
+    pub ms_wrong_and_still_in_effect: Option<f64>,
+    /// Runs shown the guidance after the retirement.
+    pub runs_after_retirement: f64,
+    /// Shown before the retirement, settled after.
+    pub runs_settled_after_retirement_exposed_before: f64,
+    /// Settled after the retirement with no recorded exposure time.
+    pub runs_after_retirement_exposure_unknown: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct InstinctLedgerEntry {
+    pub id: String,
+    pub name: JsString,
+    pub r#type: InstinctType,
+    pub status: InstinctStatus,
+    pub trigger: JsString,
+    pub action: JsString,
+    pub origin: LedgerOrigin,
+    pub evidence: LedgerEvidence,
+    /// The runs that applied it, newest first (bounded).
+    pub runs: Vec<InstinctCreditRecord>,
+    /// The runs shown it that did not use it.
+    pub shown_not_applied: Vec<InstinctCreditRecord>,
+    /// Every status change, oldest first.
+    pub timeline: Vec<LedgerTransition>,
+    pub effect: LedgerEffect,
+}
+
+/// Is this status one a run can still be shown?
+pub fn is_retrievable_status(status: &str) -> bool {
+    RETRIEVABLE.contains(&status)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LedgerOptions {
+    pub run_limit: Option<f64>,
+    pub now: Option<f64>,
+}
+
+fn non_empty(text: &Option<String>) -> Option<String> {
+    text.clone().filter(|t| !t.is_empty())
+}
+
+fn ascending(a: &f64, b: &f64) -> f64 {
+    a - b
+}
+
+/// `a.map((x) => `${x.name} (${x.state})`).join(", ")`.
+fn carriers(artifacts: &[LiveArtifact]) -> JsString {
+    let mut out = JsString::new();
+    for (i, a) in artifacts.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        out.push(&a.name);
+        out.push_str(&format!(" ({})", a.state));
+    }
+    out
+}
+
+fn live_artifacts(
+    storage: &LearningStorage,
+    instinct_id: &str,
+) -> Result<Vec<LiveArtifact>, LearningStorageError> {
+    Ok(storage
+        .get_runtime_artifacts_by_source_instinct(instinct_id)?
+        .into_iter()
+        .filter(|a| matches!(a.state.as_str(), "active" | "shadow"))
+        .map(|a| LiveArtifact {
+            id: a.id.to_string(),
+            name: a.name,
+            state: a.state,
+        })
+        .collect())
+}
+
+/// The whole record for one piece of guidance.
+pub fn build_instinct_ledger(
+    storage: &LearningStorage,
+    instinct_id: &str,
+    options: LedgerOptions,
+) -> Result<Option<InstinctLedgerEntry>, LedgerError> {
+    let Some(instinct) = storage.get_instinct(instinct_id)? else {
+        return Ok(None);
+    };
+    let now = options.now.unwrap_or_else(date_now);
+    let run_limit = options.run_limit.unwrap_or(50.0);
+    let of_instinct = |limit| CreditFilter {
+        instinct_id: Some(instinct_id.to_owned()),
+        limit,
+        ..CreditFilter::default()
+    };
+
+    let credits = storage.get_instinct_credits(&of_instinct(Some(run_limit)))?;
+    // A failed application and a misfire are different facts.
+    let all_credits = storage.get_instinct_credits(&of_instinct(None))?;
+    let all_failures: Vec<_> = all_credits
+        .iter()
+        .filter(|c| !c.success && c.applied)
+        .collect();
+    let all_misfires: Vec<_> = all_credits.iter().filter(|c| !c.applied).collect();
+    let feedback = storage.get_feedback_by_instinct(instinct_id)?;
+    let mut logs = storage.get_lifecycle_logs(&LifecycleFilter {
+        instinct_id: Some(instinct_id.to_owned()),
+        ..LifecycleFilter::default()
+    })?;
+    sort_by(&mut logs, |a, b| a.timestamp - b.timestamp);
+
+    let mut counts = LedgerFeedback::default();
+    for row in &feedback {
+        match row.r#type.as_str() {
+            "thumbs_up" => counts.thumbs_up += 1.0,
+            "thumbs_down" => counts.thumbs_down += 1.0,
+            "teaching" => counts.teaching += 1.0,
+            "correction" => counts.correction += 1.0,
+            _ => {}
+        }
+    }
+
+    let mut negative_dates: Vec<f64> = all_failures
+        .iter()
+        .chain(&all_misfires)
+        .map(|c| c.timestamp)
+        .chain(
+            feedback
+                .iter()
+                .filter(|f| negative_feedback(&f.r#type))
+                .map(|f| f.created_at),
+        )
+        .collect();
+    sort_by(&mut negative_dates, ascending);
+
+    let against = instinct.stats.times_failed;
+    let for_count = instinct.stats.times_applied;
+    let counted_against = against
+        .max(all_failures.len() as f64)
+        .max(counts.thumbs_down + counts.correction);
+    let evidence = LedgerEvidence {
+        r#for: for_count,
+        against: counted_against,
+        shown_not_applied: all_misfires.len() as f64,
+        confidence: instinct.confidence,
+        bayesian_alpha: instinct.bayesian_alpha.unwrap_or(1.0),
+        bayesian_beta: instinct.bayesian_beta.unwrap_or(1.0),
+        feedback: counts,
+        first_negative_at: negative_dates.first().copied(),
+        last_negative_at: negative_dates.last().copied(),
+        negative_evidence_undated: counted_against > 0.0 && negative_dates.is_empty(),
+        unmeasured: for_count == 0.0 && counted_against == 0.0 && credits.is_empty(),
+    };
+
+    let artifacts = live_artifacts(storage, instinct_id)?;
+
+    let retirement = logs
+        .iter()
+        .rev()
+        .find(|l| matches!(l.to_status.as_str(), "deprecated" | "quarantined"));
+    let status = instinct.status.clone();
+    let status_retrievable = is_retrievable_status(status.as_str());
+    let retired_at =
+        (!status_retrievable).then(|| retirement.map_or(instinct.updated_at, |r| r.timestamp));
+    // A run shown the guidance after the retirement is a leak; one shown before and settled
+    // after is a queue hop; one with no exposure time cannot be placed.
+    let across = match retired_at {
+        None => CreditSplit::default(),
+        Some(at) => storage.count_instinct_credits_across(instinct_id, at)?,
+    };
+
+    let in_effect = status_retrievable || !artifacts.is_empty();
+    let why = if status_retrievable {
+        JsString::from(format!("status '{status}' is still offered to runs").as_str())
+    } else if !artifacts.is_empty() {
+        let mut why = JsString::from(
+            format!(
+                "the rule is '{status}', but {} generated artifact(s) still carry its guidance: ",
+                artifacts.len()
+            )
+            .as_str(),
+        );
+        why.push(&carriers(&artifacts));
+        why
+    } else {
+        JsString::from(format!("status '{status}' is never offered to a run").as_str())
+    };
+
+    let no_effect = measure_no_effect(storage, instinct_id, &status, retired_at, &artifacts)?;
+
+    let first = evidence.first_negative_at;
+    let since_first = |at: Option<f64>| match (at, first) {
+        (Some(at), Some(first)) if at >= first => Some(at - first),
+        _ => None,
+    };
+    let effect = LedgerEffect {
+        in_effect,
+        why,
+        retired_at,
+        retired_reason: retirement
+            .map(|r| r.reason.clone())
+            .filter(|r| !r.is_empty()),
+        ms_from_first_negative_to_retirement: since_first(retired_at),
+        no_effect_at: no_effect.at,
+        no_effect_pending_reason: no_effect.pending_reason,
+        ms_from_first_negative_to_no_effect: since_first(no_effect.at),
+        ms_wrong_and_still_in_effect: first.filter(|_| in_effect).map(|f| (now - f).max(0.0)),
+        live_artifacts: artifacts,
+        runs_after_retirement: across.exposed_after,
+        runs_settled_after_retirement_exposed_before: across.settled_after_exposed_before,
+        runs_after_retirement_exposure_unknown: across.exposure_unknown,
+    };
+
+    let (runs, shown_not_applied): (Vec<_>, Vec<_>) = credits.into_iter().partition(|c| c.applied);
+    let origin = LedgerOrigin {
+        created_at: instinct.created_at,
+        origin_session_id: non_empty(&instinct.origin_session_id),
+        source_trajectory_ids: instinct
+            .source_trajectory_ids
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        owner: non_empty(&instinct.user_id),
+        scope_type: instinct
+            .scope_type
+            .clone()
+            .filter(|s| !s.as_str().is_empty()),
+        seeded: instinct.seed == Some(true),
+        scopes: storage.get_instinct_scopes(instinct_id)?,
+    };
+    Ok(Some(InstinctLedgerEntry {
+        id: instinct.id.to_string(),
+        name: instinct.name,
+        r#type: instinct.r#type,
+        status,
+        trigger: instinct.trigger_pattern,
+        action: instinct.action,
+        origin,
+        evidence,
+        runs,
+        shown_not_applied,
+        timeline: logs
+            .into_iter()
+            .map(|l| LedgerTransition {
+                from_status: l.from_status,
+                to_status: l.to_status,
+                reason: l.reason,
+                confidence_at_transition: l.confidence_at_transition,
+                at: l.timestamp,
+            })
+            .collect(),
+        effect,
+    }))
+}
+
+struct NoEffect {
+    at: Option<f64>,
+    pending_reason: Option<JsString>,
+}
+
+/// When the last carrier of the guidance (its status, or a generated artifact) stopped; while one
+/// is live, why there is no such moment.
+fn measure_no_effect(
+    storage: &LearningStorage,
+    instinct_id: &str,
+    status: &InstinctStatus,
+    retired_at: Option<f64>,
+    artifacts: &[LiveArtifact],
+) -> Result<NoEffect, LearningStorageError> {
+    let pending = |reason: JsString| {
+        Ok(NoEffect {
+            at: None,
+            pending_reason: Some(reason),
+        })
+    };
+    if is_retrievable_status(status.as_str()) {
+        return pending(
+            format!("the rule's status '{status}' is still offered to runs")
+                .as_str()
+                .into(),
+        );
+    }
+    if !artifacts.is_empty() {
+        let mut reason = JsString::from(
+            format!(
+                "{} generated artifact(s) still carry the guidance: ",
+                artifacts.len()
+            )
+            .as_str(),
+        );
+        reason.push(&carriers(artifacts));
+        return pending(reason);
+    }
+    let Some(retired_at) = retired_at else {
+        return pending("the moment the rule stopped being offered is not recorded".into());
+    };
+    let mut last = retired_at;
+    for artifact in storage.get_runtime_artifacts_by_source_instinct(instinct_id)? {
+        let stopped = artifact
+            .retired_at
+            .or(artifact.rejected_at)
+            .unwrap_or(artifact.updated_at);
+        if stopped > last {
+            last = stopped;
+        }
+    }
+    Ok(NoEffect {
+        at: Some(last),
+        pending_reason: None,
+    })
+}
+
+/// One rule's share of the exposure coverage.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExposureCoverageRow {
+    pub instinct_id: String,
+    /// Exposures recorded in the window.
+    pub shown: f64,
+    /// How many of them anything ever judged.
+    pub judged: f64,
+    pub unjudged: f64,
+    pub first_shown_at: f64,
+    pub last_shown_at: f64,
+}
+
+/// How much of the guidance this installation shows is ever judged.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExposureCoverage {
+    /// False when no exposure was recorded in the window.
+    pub measured: bool,
+    pub shown: f64,
+    pub judged: f64,
+    pub unjudged: f64,
+    /// Window start; `None` for everything on record.
+    pub since: Option<f64>,
+    pub until: f64,
+    /// How long exposure rows are kept.
+    pub retention_days: Option<f64>,
+    /// The requested window starts before retention keeps rows.
+    pub window_exceeds_retention: bool,
+    pub per_instinct: Vec<ExposureCoverageRow>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CoverageOptions {
+    pub since_ms: Option<f64>,
+    pub now: Option<f64>,
+    pub retention_days: Option<f64>,
+}
+
+/// The denominator of the misfire measurement: exposures, and how many were judged.
+pub fn exposure_coverage(
+    storage: &LearningStorage,
+    options: CoverageOptions,
+) -> Result<ExposureCoverage, LedgerError> {
+    let now = options.now.unwrap_or_else(date_now);
+    let rows: Vec<ExposureCoverageRow> = storage
+        .get_exposure_coverage(&ExposureFilter {
+            since: options.since_ms,
+            until: Some(now),
+            instinct_id: None,
+        })?
+        .into_iter()
+        .map(|r| ExposureCoverageRow {
+            unjudged: r.shown - r.judged,
+            instinct_id: r.instinct_id,
+            shown: r.shown,
+            judged: r.judged,
+            first_shown_at: r.first_shown_at,
+            last_shown_at: r.last_shown_at,
+        })
+        .collect();
+    let shown = rows.iter().fold(0.0, |sum, r| sum + r.shown);
+    let judged = rows.iter().fold(0.0, |sum, r| sum + r.judged);
+    // A window is only as long as retention.
+    let retained_from = options.retention_days.map(|days| now - days * 86_400_000.0);
+    let window_exceeds_retention =
+        retained_from.is_some_and(|from| options.since_ms.is_none_or(|since| since < from));
+    Ok(ExposureCoverage {
+        measured: shown > 0.0,
+        shown,
+        judged,
+        unjudged: shown - judged,
+        since: options.since_ms,
+        until: now,
+        retention_days: options.retention_days,
+        window_exceeds_retention,
+        per_instinct: rows,
+    })
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SuspectGuidance {
+    pub id: String,
+    pub name: JsString,
+    pub status: InstinctStatus,
+    pub confidence: f64,
+    /// Runs it influenced that failed, and how many in all.
+    pub failed_runs: f64,
+    pub total_runs: f64,
+    /// Runs shown it that did not use it.
+    pub shown_not_applied: f64,
+    pub negative_feedback: f64,
+    pub last_failure_at: Option<f64>,
+    pub ms_wrong_and_still_in_effect: Option<f64>,
+    /// Why it is on this list.
+    pub why: String,
+    /// Ranking score: higher is more suspect.
+    pub score: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SuspectOptions {
+    pub limit: Option<f64>,
+    pub now: Option<f64>,
+    pub include_retired: Option<bool>,
+}
+
+fn all_instincts(storage: &LearningStorage) -> Result<Vec<Instinct>, LearningStorageError> {
+    storage.get_instincts(&InstinctFilter::default())
+}
+
+/// The guidance most likely to be wrong and still in effect, ranked by the runs it influenced
+/// that failed.
+pub fn find_suspect_guidance(
+    storage: &LearningStorage,
+    options: SuspectOptions,
+) -> Result<Vec<SuspectGuidance>, LedgerError> {
+    let now = options.now.unwrap_or_else(date_now);
+    let limit = options.limit.unwrap_or(10.0);
+    let mut rows = Vec::new();
+
+    for instinct in all_instincts(storage)? {
+        let id = instinct.id.to_string();
+        let retrievable = is_retrievable_status(instinct.status.as_str());
+        let artifacts = live_artifacts(storage, &id)?;
+        let in_effect = retrievable || !artifacts.is_empty();
+        if !in_effect && options.include_retired != Some(true) {
+            continue;
+        }
+
+        let credits = storage.get_instinct_credits(&CreditFilter {
+            instinct_id: Some(id.clone()),
+            ..CreditFilter::default()
+        })?;
+        // A failed application and a misfire are different facts.
+        let failed: Vec<_> = credits.iter().filter(|c| !c.success && c.applied).collect();
+        let misfired: Vec<_> = credits.iter().filter(|c| !c.applied).collect();
+        let feedback = storage.get_feedback_by_instinct(&id)?;
+        let negative: Vec<f64> = feedback
+            .iter()
+            .filter(|f| negative_feedback(&f.r#type))
+            .map(|f| f.created_at)
+            .collect();
+        let counted_failures = instinct.stats.times_failed;
+        if failed.is_empty()
+            && misfired.is_empty()
+            && negative.is_empty()
+            && counted_failures == 0.0
+        {
+            continue;
+        }
+
+        let last_failure_at = failed.first().map(|c| c.timestamp);
+        let mut dates: Vec<f64> = failed
+            .iter()
+            .map(|c| c.timestamp)
+            // A misfire is dated evidence too.
+            .chain(misfired.iter().map(|c| c.exposed_at.unwrap_or(c.timestamp)))
+            .chain(negative.iter().copied())
+            .collect();
+        sort_by(&mut dates, ascending);
+        let first_negative = dates.first().copied();
+        let score = failed.len() as f64 * 10.0
+            + negative.len() as f64 * 5.0
+            + misfired.len() as f64 * 3.0
+            + counted_failures
+            + instinct.confidence;
+        let mut parts: Vec<String> = Vec::new();
+        if !failed.is_empty() {
+            parts.push(format!(
+                "{} of the {} run(s) it influenced failed",
+                failed.len(),
+                credits.len()
+            ));
+        }
+        if !negative.is_empty() {
+            parts.push(format!(
+                "{} negative correction(s)/thumbs-down",
+                negative.len()
+            ));
+        }
+        if !misfired.is_empty() {
+            parts.push(format!(
+                "shown to {} run(s) that did not use it (wasted attempts, action never tried)",
+                misfired.len()
+            ));
+        }
+        if failed.is_empty() && counted_failures > 0.0 {
+            parts.push(format!(
+                "{} failure(s) counted before the credit ledger existed (undated)",
+                sb_js::number::number_to_string(counted_failures)
+            ));
+        }
+        if !retrievable && !artifacts.is_empty() {
+            parts.push(format!(
+                "retired, but {} generated artifact(s) still carry it",
+                artifacts.len()
+            ));
+        }
+        rows.push(SuspectGuidance {
+            id,
+            name: instinct.name,
+            status: instinct.status,
+            confidence: instinct.confidence,
+            failed_runs: failed.len() as f64,
+            total_runs: credits.len() as f64,
+            shown_not_applied: misfired.len() as f64,
+            negative_feedback: negative.len() as f64,
+            last_failure_at,
+            ms_wrong_and_still_in_effect: first_negative.map(|f| (now - f).max(0.0)),
+            why: parts.join("; "),
+            score,
+        });
+    }
+
+    sort_by(&mut rows, |a, b| {
+        let by_score = b.score - a.score;
+        // `||` takes the second comparison when the first is 0 or NaN.
+        if by_score != 0.0 && !by_score.is_nan() {
+            by_score
+        } else {
+            b.failed_runs - a.failed_runs
+        }
+    });
+    rows.truncate(slice_end(limit, rows.len()));
+    Ok(rows)
+}
+
+/// What `searchGuidance` returns of a rule.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuidanceMatch {
+    pub id: String,
+    pub name: JsString,
+    pub status: InstinctStatus,
+    pub confidence: f64,
+    pub trigger: JsString,
+    pub action: JsString,
+}
+
+/// Find guidance by a substring of its name, trigger or action.
+pub fn search_guidance(
+    storage: &LearningStorage,
+    query: &JsString,
+    limit: Option<f64>,
+) -> Result<Vec<GuidanceMatch>, LedgerError> {
+    let needle = lower(&trimmed(query));
+    if needle.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut found: Vec<GuidanceMatch> = all_instincts(storage)?
+        .into_iter()
+        .filter(|i| {
+            includes(&lower(&i.name), &needle)
+                || includes(&lower(&i.trigger_pattern), &needle)
+                || includes(&lower(&i.action), &needle)
+        })
+        .map(|i| GuidanceMatch {
+            id: i.id.to_string(),
+            name: i.name,
+            status: i.status,
+            confidence: i.confidence,
+            trigger: i.trigger_pattern,
+            action: i.action,
+        })
+        .collect();
+    found.truncate(slice_end(limit.unwrap_or(20.0), found.len()));
+    Ok(found)
+}

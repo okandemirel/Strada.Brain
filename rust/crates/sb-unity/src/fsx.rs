@@ -40,6 +40,30 @@ pub(crate) fn write(path: &str, data: &[u8]) -> Result<(), FsError> {
     file.write_all(data).map_err(|e| FsError::new(&e, "write"))
 }
 
+/// `writeFileSync(path, data, { mode })`: the mode is that of a file this creates.
+pub(crate) fn write_mode(path: &str, data: &[u8], mode: u32) -> Result<(), FsError> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, mode);
+    let mut file = options.open(path).map_err(|e| at(&e, "open", path))?;
+    file.write_all(data).map_err(|e| FsError::new(&e, "write"))
+}
+
+/// `chmodSync(path, mode)`.
+pub(crate) fn chmod(path: &str, mode: u32) -> Result<(), FsError> {
+    #[cfg(unix)]
+    {
+        let permissions = std::os::unix::fs::PermissionsExt::from_mode(mode);
+        fs::set_permissions(path, permissions).map_err(|e| at(&e, "chmod", path))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (path, mode);
+        Ok(())
+    }
+}
+
 /// `mkdirSync(path, { recursive: true })`.
 pub(crate) fn mkdirs(path: &str) -> Result<(), FsError> {
     sb_log::node_fs::make_dirs(Path::new(path)).map_err(|e| at(&e, "mkdir", path))
