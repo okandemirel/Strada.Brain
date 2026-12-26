@@ -13,13 +13,21 @@ path = "src/main.rs"
 
 [dependencies]
 libc.workspace = true
+async-trait = "0.1"
+getrandom.workspace = true
 sb-config.workspace = true
+sb-contracts.workspace = true
+sb-instance = { path = "../sb-instance" }
+sb-net.workspace = true
+sb-proc = { path = "../sb-proc" }
+sb-security.workspace = true
+sb-rt.workspace = true
 thiserror.workspace = true
 sb-door.workspace = true
 sb-js.workspace = true
 sb-log.workspace = true
 sb-values.workspace = true
-tokio = { workspace = true, features = ["rt", "time"] }
+tokio = { workspace = true, features = ["io-util", "net", "process", "rt", "signal", "time"] }
 
 [dev-dependencies]
 libc.workspace = true
