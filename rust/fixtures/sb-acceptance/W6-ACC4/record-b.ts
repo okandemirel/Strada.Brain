@@ -263,7 +263,7 @@ async function main() {
       frames: pick([[], ["frame_00000.png", "frame_00001.png"], ["frame_00000.PNG", "frame_1.jpg", "frame_2.jpeg", "frame_.png", "notes.txt", "frame_3.gif"], ["frame_00098.png"]]),
       frameDirs: chance(5) ? ["frame_00009.png"] : [],
       save: SAVE,
-      sinceMs: NOW - 5_000,
+      sinceMs: pick([NOW - 5_000, NOW - 5_000, NOW, NOW + 20]),
       expect: pick([undefined, "run-1", ""]),
     };
     const root = join(scratch, `p${i}`);

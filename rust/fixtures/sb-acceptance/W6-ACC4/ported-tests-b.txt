@@ -2,6 +2,9 @@ Writer B's part of W6-ACC4: each it of the original test files and its Rust coun
 (tests of rust/crates/sb-acceptance). A row with no "::" says why it has none.
 
 # src/campaign/judged-rows-rule.test.ts
+# The second case is reshaped: the original swaps the judge's predicate under the block and the report
+# and sees them follow it. The port has no seam to swap it, so it holds both to the judge's own answer
+# over every kind and status.
 the judge exports its rule, and it keeps look and feel, aspirations, waived and excluded rows out	w6b_judged_rows::the_judge_keeps_what_cannot_decide_out
 the ACCEPTANCE block and the scope report follow the judge's rule when it changes	w6b_judged_rows::the_block_and_the_report_follow_the_judges_rule
 
@@ -77,7 +80,7 @@ one review reopens at most REVIEW_MAX_REOPENED_ROWS rows; the rest are disclosed
 lists the rows that can block, with their current test only	w6b_review::lists_the_rows_that_can_block
 
 # src/campaign/scope-settle-manager.test.ts
-# Every case settles tasks through CampaignManager (campaign-manager.ts, unit W9), which is not ported.
+# None of the 41 is ported: each needs campaign-manager.ts (unit W9), which is not ported.
 a typed task_stuck with failing owned rows: a free bounce, a charged bounce, then parked with its rows queued and the next sprint submitted	left: drives CampaignManager (W9)
 stuck, but every owned row passed checks written by a different model: green, with the scope-proven caveat	left: drives CampaignManager (W9)
 the same rows written by a worker's own model do not prove scope: a stuck run is not green	left: drives CampaignManager (W9)
@@ -117,5 +120,5 @@ off calls no writer and no runner, writes no verdict, and settles a stuck comple
 splits the open rows: half stay, in GDD order, the rest move to a split sprint, and the directive names the kept rows	left: drives CampaignManager (W9)
 a third overrun parks a milestone that owns rows instead of stopping the campaign, and the ladder moves on	left: drives CampaignManager (W9)
 never splits the last planned milestone into one after it: its rows stay, half of them first	left: drives CampaignManager (W9)
-the check-fault wording revives twice and then asks a person	left: drives CampaignManager (W9)
+the check-fault wording revives twice and then asks a person	left: tests UNMEASURABLE_PROOF_RE, an export of campaign-manager.ts (W9)
 the writer's write and repair calls and the planner's ledger and coverage calls run in the campaign's billing scope	left: drives CampaignManager (W9)
