@@ -32,6 +32,9 @@ struct Shared {
     foreground: Cell<bool>,
     messenger_fails: Cell<bool>,
     cancel_throws: Cell<bool>,
+    messenger_delay: Cell<f64>,
+    /// The call of the task manager that throws.
+    throwing: RefCell<String>,
     verdict: RefCell<Value>,
     play_verdict: RefCell<Value>,
 }
@@ -39,6 +42,13 @@ struct Shared {
 struct Manager(Rc<Shared>);
 
 impl Manager {
+    fn guard(&self, call: &str) -> Result<(), AppError> {
+        if *self.0.throwing.borrow() == call {
+            return Err(AppError::new(format!("{call} refused")));
+        }
+        Ok(())
+    }
+
     fn status(&self, id: &str) -> Option<TaskStatus> {
         self.0
             .tasks
@@ -70,6 +80,7 @@ impl TaskControl for Manager {
         prompt: String,
         options: Option<TaskControlSubmitOptions>,
     ) -> Result<Task, AppError> {
+        self.guard("submit")?;
         let id = format!("task-{}", self.0.tasks.borrow().len() + 1);
         *self.0.last.borrow_mut() = Some(id.clone());
         self.set(&id, Some(TaskStatus::Pending));
@@ -100,6 +111,7 @@ impl TaskControl for Manager {
 
     fn get_status(&self, id: String) -> Result<Option<Task>, AppError> {
         self.0.trace.borrow_mut().push(one("getStatus", text(&id)));
+        self.guard("getStatus")?;
         Ok(self.status(&id).map(|status| task(&id, status)))
     }
 
@@ -127,6 +139,7 @@ impl TaskControl for Manager {
     }
 
     fn has_active_foreground_tasks(&self) -> Result<bool, AppError> {
+        self.guard("foreground")?;
         Ok(self.0.foreground.get())
     }
 }
@@ -141,6 +154,7 @@ fn verifier(shared: &Rc<Shared>, kind: &'static str) -> RealTreeVerifier {
             shared.play_verdict.borrow().clone()
         };
         let out: LocalFuture<'static, Result<VerifierAnswer, AppError>> = Box::pin(async move {
+            sb_rt::start(wait(num(&answer, "delay").unwrap_or(0.0))).await;
             if let Some(error) = string(&answer, "throws") {
                 return Err(AppError::new(error));
             }
@@ -168,7 +182,9 @@ fn guardian(spec: &Value, shared: &Rc<Shared>, start: f64) -> RealTreeGuardian {
                     .borrow_mut()
                     .push(one("note", pair(text(chat), Value::String(note))));
                 let fails = shared.messenger_fails.get();
+                let delay = shared.messenger_delay.get();
                 let sent: LocalFuture<'static, Result<(), AppError>> = Box::pin(async move {
+                    sb_rt::start(wait(delay)).await;
                     if fails {
                         return Err(AppError::new("send failed"));
                     }
@@ -223,6 +239,47 @@ fn status(name: &str) -> TaskStatus {
     TaskStatus::parse(name).unwrap()
 }
 
+/// How late an answer comes: below 0 that many turns of the microtask queue, above 0 that many
+/// milliseconds.
+async fn wait(delay: f64) {
+    if delay > 0.0 {
+        sb_rt::sleep(delay).await;
+    }
+    for _ in 0..(-delay).max(0.0) as usize {
+        sb_rt::yield_now().await;
+    }
+}
+
+/// Looks that nobody waits for, beside a count of the microtask turns.
+async fn looks(step: &Value, guardian: &RealTreeGuardian, shared: &Rc<Shared>) {
+    let counted = shared.clone();
+    sb_rt::start(async move {
+        for turn in 0..12 {
+            sb_rt::yield_now().await;
+            let entry = one("turn", number(f64::from(turn)));
+            counted.trace.borrow_mut().push(entry);
+        }
+    });
+    for (k, ignore) in array(step, "ignore").iter().enumerate() {
+        let (guardian, shared) = (guardian.clone(), shared.clone());
+        let ignore = *ignore == Value::Bool(true);
+        let look =
+            sb_rt::start(async move { guardian.tick(ignore).await.map_err(|e| e.to_string()) });
+        sb_rt::start(async move {
+            let error = look.await.err();
+            shared.trace.borrow_mut().push(some([
+                ("looked", Some(number(k as f64))),
+                ("error", error.map(text)),
+            ]));
+        });
+    }
+    for _ in 0..num(step, "turns").unwrap() as usize {
+        sb_rt::yield_now().await;
+    }
+    let seen = one("snapshot", text(guardian.snapshot().last_verdict.as_str()));
+    shared.trace.borrow_mut().push(seen);
+}
+
 async fn flush() {
     for _ in 0..60 {
         sb_rt::yield_now().await;
@@ -267,6 +324,13 @@ async fn world(spec: Value, log: Rc<(String, Cell<usize>)>) -> Value {
                     );
                 error = tick.await.err();
             }
+            "looks" => {
+                looks(step, &current, &shared).await;
+                let last = shared.last.borrow().clone();
+                if let (Some(id), Some(name)) = (last, string(step, "status")) {
+                    Manager(shared.clone()).set(&id, Some(status(&name)));
+                }
+            }
             "status" => {
                 let last = shared.last.borrow().clone();
                 if let Some(id) = last {
@@ -277,6 +341,10 @@ async fn world(spec: Value, log: Rc<(String, Cell<usize>)>) -> Value {
             "writeBack" => current.note_write_back(&string(step, "source").unwrap()),
             "foreground" => shared.foreground.set(flag(step, "value").unwrap()),
             "messengerFails" => shared.messenger_fails.set(flag(step, "value").unwrap()),
+            "messengerDelay" => shared.messenger_delay.set(num(step, "value").unwrap()),
+            "managerThrows" => {
+                *shared.throwing.borrow_mut() = string(step, "value").unwrap();
+            }
             "cancelThrows" => shared.cancel_throws.set(flag(step, "value").unwrap()),
             other => panic!("unknown step {other}"),
         }
@@ -294,12 +362,16 @@ async fn world(spec: Value, log: Rc<(String, Cell<usize>)>) -> Value {
 
 #[test]
 fn the_recorded_lives_of_the_guardian() {
+    replay(&["guardian.json", "guardian-late.json"]);
+}
+
+fn replay(files: &[&str]) {
     let dir = TempDir::new().unwrap();
     let file = dir.join("daemon.log");
     sb_log::logger::create_logger_with_console("debug", &file, Box::new(std::io::sink())).unwrap();
     let log = Rc::new((file, Cell::new(0)));
 
-    sb_replay::assert_replay(&fixture("guardian.json"), |case: &Case| {
+    let answer = |case: &Case| {
         let detail = || match member(&case.input, "detail") {
             Value::String(s) => s.clone(),
             _ => JsString::new(),
@@ -326,5 +398,8 @@ fn the_recorded_lives_of_the_guardian() {
             }
             other => panic!("unknown op {other}"),
         }
-    });
+    };
+    for file in files {
+        sb_replay::assert_replay(&fixture(file), answer);
+    }
 }
