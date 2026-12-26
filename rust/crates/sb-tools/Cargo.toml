@@ -18,6 +18,9 @@ stacker.workspace = true
 sb-codeintel = { path = "../sb-codeintel" }
 sb-contracts.workspace = true
 sb-js.workspace = true
+sb-learning = { path = "../sb-learning" }
+sb-proc = { path = "../sb-proc" }
+sb-records = { path = "../sb-records" }
 sb-log.workspace = true
 sb-memory = { path = "../sb-memory" }
 sb-retrieval = { path = "../sb-retrieval" }
@@ -25,6 +28,7 @@ sb-rt.workspace = true
 sb-security.workspace = true
 sb-values.workspace = true
 sb-workspace = { path = "../sb-workspace" }
+sha2.workspace = true
 
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
@@ -33,9 +37,12 @@ tokio = { workspace = true, features = ["sync"] }
 libc.workspace = true
 
 [dev-dependencies]
+sb-sqlite = { path = "../sb-sqlite" }
 sb-tools = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+sb-net = { path = "../sb-net" }
 sb-workspace = { path = "../sb-workspace", features = ["test-hooks"] }
+sb-verify = { path = "../sb-verify" }
 
 [lints]
 workspace = true
