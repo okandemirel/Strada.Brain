@@ -8,7 +8,7 @@ Test paths are under `rust/crates/`, fixtures under `rust/fixtures/<crate>/F1-DI
 |---|---|---|---|
 | 1 `NODE_USE_ENV_PROXY` | open | closed for `fetch`; see below | `sb-net/tests/f1_diff_node_env_proxy.rs` |
 | 2 deflate text | open | closed | `sb-net/tests/f1_diff_inflate.rs` |
-| 2 proxy hang-up text | open | closed | `sb-net/tests/f1_diff_hang_up.rs` |
+| 2 proxy hang-up text, a reset during the handshake | open | closed, but see item 2 | `sb-net/tests/f1_diff_hang_up.rs` |
 | 2 lone surrogates | open | closed | `sb-net/tests/f1_diff_thrown.rs` |
 | 2 numeric error codes | open | closed | `sb-net/tests/f1_diff_pinned_code.rs` |
 | 2 extra connection | open | closed | `sb-net/tests/f1_diff_spare.rs` |
@@ -24,6 +24,8 @@ Test paths are under `rust/crates/`, fixtures under `rust/fixtures/<crate>/F1-DI
 | 9 Discord: no gateway hello | open | closed | `sb-channels/tests/wire_w3_ch2.rs`, the hello scripts |
 | 9 Discord: resume close code | open | closed | `sb-channels/tests/wire_w3_ch2.rs`, `reconnect`, `zombie` |
 | 9 Discord: interaction callbacks | open | closed | `sb-channels/tests/discord_rest_f1_diff.rs` |
+| 9 Discord: order, waits and route of the REST requests | open | closed | `sb-channels/tests/discord_rest_f1_diff.rs`, `discord_route_f1_diff.rs` |
+| 9 Discord: gateway after a reset, a broken frame, a 4200 | open | closed | `sb-channels/tests/wire_w3_ch2.rs`, `reset`, `broken`, `close-4200` |
 | 10 Slack: `respond` redirects | open | closed | `sb-channels/tests/slack_http_f1_diff.rs` |
 | 10 Slack: refused connection | open | closed, but for mixed failures | `sb-channels/tests/slack_http_f1_diff.rs` |
 | 11 folder error of `skill_config.rs` | open | closed | `sb-extensions/tests/f1_diff_skill_config.rs` |
@@ -44,6 +46,11 @@ even when empty, loopback is not exempt, and a bare `host:port` stops the start.
 - `@discordjs/rest` sends through npm undici's global dispatcher, which on Node 26 is the one `fetch`
   uses. Its requests go through the proxy with `1` and by the product's route alike, and so do the
   port's (`Client::request`; `sb-channels/tests/discord_route_f1_diff.rs`). The gateway goes direct.
+
+## Item 2: the hang-up
+
+An end that comes within 2 ms of the proxy's 200 is `socket hang up` here. Node draws the line at its
+own event loop: an end 1 ms later mostly has the other text there. Ends at once and from 3 ms on agree.
 
 ## Item 4: why it was left
 

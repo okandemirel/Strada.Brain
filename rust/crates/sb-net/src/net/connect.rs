@@ -360,6 +360,7 @@ pub(crate) async fn tls(
                 .and_then(|inner| inner.downcast_ref::<rustls::Error>())
             {
                 Some(tls) => tls_error(tls, host),
+                None if error.kind() != io::ErrorKind::UnexpectedEof => socket_error(error),
                 None => Thrown::coded(
                     "Error",
                     "Client network socket disconnected before secure TLS connection was \

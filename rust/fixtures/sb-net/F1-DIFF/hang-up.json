@@ -22,5 +22,17 @@
   {
     "mode": "destroy at once",
     "message": "socket hang up"
+  },
+  {
+    "mode": "reset after the hello",
+    "message": "read ECONNRESET"
+  },
+  {
+    "mode": "fetch, reset after the hello",
+    "message": "read ECONNRESET"
+  },
+  {
+    "mode": "fetch, end after the hello",
+    "message": "Client network socket disconnected before secure TLS connection was established"
   }
 ]

@@ -1,5 +1,6 @@
 // What an `https.request` over `envProxyAgent` fails with when the proxy closes after its 200, by
-// when it closes. It listens, so it is not run through `record.mjs`:
+// when it closes, and what that request and a `fetch` fail with when the connection is reset during
+// the handshake. It listens, so it is not run through `record.mjs`:
 //
 //   env -i PATH="$PATH" node --import tsx rust/fixtures/sb-net/F1-DIFF/record-hang-up.ts <fixture>
 import { writeFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { fence } from "../../../crates/sb-replay/node/fence.mjs";
 
 async function record() {
   const servers = [];
-  const modes = ["one write", "end call", "a tick later", "10ms later", "after the hello", "destroy at once"];
+  const modes = ["one write", "end call", "a tick later", "10ms later", "after the hello", "destroy at once", "reset after the hello"];
   for (const mode of modes) {
     const server = createServer((s) => {
       s.on("error", () => {});
@@ -21,11 +22,21 @@ async function record() {
         else if (mode === "a tick later") s.write(ok), setImmediate(() => s.end());
         else if (mode === "10ms later") s.write(ok), setTimeout(() => s.end(), 10);
         else if (mode === "destroy at once") s.write(ok), s.destroy();
+        else if (mode === "reset after the hello") s.write(ok), s.once("data", () => s.resetAndDestroy());
         else s.write(ok), s.once("data", () => s.end());
       });
     });
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
     servers.push({ mode, server });
+  }
+  const origins = [];
+  for (const mode of ["fetch, reset after the hello", "fetch, end after the hello"]) {
+    const server = createServer((s) => {
+      s.on("error", () => {});
+      s.once("data", () => (mode.includes("reset") ? s.resetAndDestroy() : s.end()));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    origins.push({ mode, server });
   }
   fence((what: string) => new Error(`no network while recording (${what})`), ({ host }: { host?: string }) => host === "127.0.0.1");
   const cases = [];
@@ -44,6 +55,11 @@ async function record() {
     if (said.size !== 1) throw new Error(`${mode}: ${[...said].join(" | ")}`);
     cases.push({ mode, message: [...said][0] });
     agent.destroy();
+    server.close();
+  }
+  for (const { mode, server } of origins) {
+    const error = await fetch(`https://127.0.0.1:${(server.address() as AddressInfo).port}/`).catch((e: Error) => e);
+    cases.push({ mode, message: ((error as Error).cause as Error).message });
     server.close();
   }
   writeFileSync(process.argv[2]!, `${JSON.stringify(cases, null, 2)}\n`);
