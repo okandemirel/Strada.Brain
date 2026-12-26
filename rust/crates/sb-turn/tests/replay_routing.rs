@@ -505,8 +505,12 @@ async fn chosen(v: Value, trace: Rc<Trace>) {
         .map(Some),
         "vision" => chosen_vision_provider(manager.clone()).map(|found| {
             trace.push(format!(
-                "vision {}",
-                found.as_ref().map_or("-", |f| f.name.as_str())
+                "vision {} {}",
+                found.as_ref().map_or("-", |f| f.name.as_str()),
+                found
+                    .as_ref()
+                    .and_then(|f| f.model.as_deref())
+                    .unwrap_or("-")
             ));
             found.map(|f| f.provider)
         }),

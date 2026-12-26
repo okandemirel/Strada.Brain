@@ -466,6 +466,18 @@ impl Trace {
     }
 }
 
+/// The error a send or a report throws, without its name or its message where the case says so.
+fn failing(spec: &Value, name: &str, message: &str) -> AppError {
+    let mut error = AppError::new(message);
+    error.name = name.to_owned();
+    match text(spec, "failure").as_deref() {
+        Some("nameless") => error.name.clear(),
+        Some("silent") => error.message.clear(),
+        _ => {}
+    }
+    error
+}
+
 struct Chan {
     spec: Value,
     trace: Rc<Trace>,
@@ -476,7 +488,7 @@ impl Chan {
         self.trace
             .push(format!("{kind} {chat} {}", json(&js_value(text))));
         if string(&self.spec, "send") == "throws" {
-            return Err(AppError::new("channel down"));
+            return Err(failing(&self.spec, "Error", "channel down"));
         }
         Ok(())
     }
@@ -516,17 +528,12 @@ async fn fallback(v: Value) -> Value {
     let report: Option<ReportUpdate> = match string(&v, "report").as_str() {
         "none" => None,
         how => {
-            let (trace, throws) = (Rc::clone(&trace), how == "throws");
+            let trace = Rc::clone(&trace);
+            let thrown = (how == "throws").then(|| failing(&v, "TypeError", "no store"));
             Some(Rc::new(move |markdown: JsString| {
                 trace.push(format!("report {}", json(&js_value(&markdown))));
-                Box::pin(async move {
-                    if throws {
-                        let mut error = AppError::new("no store");
-                        error.name = "TypeError".into();
-                        return Err(error);
-                    }
-                    Ok(())
-                })
+                let done = thrown.clone().map_or(Ok(()), Err);
+                Box::pin(async move { done })
             }))
         }
     };

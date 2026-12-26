@@ -7,7 +7,7 @@ use sb_contracts::channels::channel_core_interface::{IChannelSender, send_channe
 use sb_contracts::{AppError, LocalFuture};
 use sb_goals::supervisor::supervisor_feedback::build_supervisor_fallback_notice;
 use sb_js::{JsError, JsString};
-use sb_log::{Meta, get_logger_safe};
+use sb_log::{Meta, NotInitialized, get_logger};
 use sb_rt::{AbortSignal, start};
 
 /// `reportUpdate`: the supervisor's report sink. It returns a ready value where the original's
@@ -21,9 +21,22 @@ pub struct SupervisorFallbackTarget {
     pub report_update: Option<ReportUpdate>,
 }
 
+/// What stops the notice itself; `getLogger()` throws when no logger was created.
+#[derive(Debug, thiserror::Error)]
+pub enum SupervisorFallbackError {
+    #[error(transparent)]
+    Js(#[from] JsError),
+    #[error(transparent)]
+    Logger(#[from] NotInitialized),
+}
+
 /// `String(error)`.
 fn error_text(error: &AppError) -> String {
-    format!("{}: {}", error.name, error.message)
+    match (error.name.is_empty(), error.message.is_empty()) {
+        (true, _) => error.message.clone(),
+        (false, true) => error.name.clone(),
+        (false, false) => format!("{}: {}", error.name, error.message),
+    }
 }
 
 /// Writes the failure into the task record and tells the user in one sentence that one agent
@@ -33,7 +46,7 @@ pub async fn announce_supervisor_fallback(
     channel: Rc<dyn IChannelSender>,
     target: SupervisorFallbackTarget,
     error: AppError,
-) -> Result<(), JsError> {
+) -> Result<(), SupervisorFallbackError> {
     if target.signal.as_ref().is_some_and(AbortSignal::aborted) {
         return Ok(());
     }
@@ -50,7 +63,7 @@ pub async fn announce_supervisor_fallback(
     if let Err(err) = recorded {
         let mut meta = Meta::new();
         meta.insert("error", error_text(&err));
-        let _ = get_logger_safe().debug("Supervisor fallback note was not recorded", Some(meta));
+        get_logger()?.debug("Supervisor fallback note was not recorded", Some(meta))?;
     }
     let chat_id = target.chat_id;
     let sentence = notice.sentence;
@@ -62,7 +75,7 @@ pub async fn announce_supervisor_fallback(
         let mut meta = Meta::new();
         meta.insert("chatId", chat_id.as_str());
         meta.insert("error", error_text(&err));
-        let _ = get_logger_safe().warn("Supervisor fallback notice was not delivered", Some(meta));
+        get_logger()?.warn("Supervisor fallback notice was not delivered", Some(meta))?;
     }
     Ok(())
 }

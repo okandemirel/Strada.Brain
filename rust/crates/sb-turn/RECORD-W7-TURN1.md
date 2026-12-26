@@ -52,7 +52,7 @@ holder of `Rc<dyn IAIProvider>` can reach `chatStreamStructured`.
 | ruleOnChatWrite | isAutonomousSender, canonical, judge, return of whileAskingAPerson | `start(..)`, `start(canonical)`, `judge()`, `start`+`yield_now`+await |
 | the question (closure in whileAskingAPerson) | judge, requestWriteConfirmation | `judge()`, `start(request_write_confirmation)` |
 | oneAtATime | `mine` (`then(work, work)`) | previous or one tick, `start(work)`+`yield_now`, await |
-| answerOrNone | `Promise.resolve().then(question)` | `yield_now`, `start(question)`+`yield_now`+await |
+| answerOrNone | `Promise.resolve().then(question).then(settle, ..)` | `yield_now`, `start(question)`+`yield_now`+await, `yield_now` |
 | `ran` of a ruling | ownedContent | `start(owned_content)` |
 | canonical | `realpath` | ready value (below) |
 | isAutonomousSender | resolveAutonomousModeWithDefault, isAutonomousMode | the same two |
@@ -62,6 +62,10 @@ The other ported functions await nothing.
 
 ## Choices a reader should know
 
+- `processReflectionPreamble` and `announceSupervisorFallback` log through `getLogger()`: with
+  no logger created they return `NotInitialized` where the original throws (`tests/no_logger.rs`).
+- `with_chat_work` and `in_chat_lineage` poll what `run` returns inside their own task, which
+  stands for the one async function `run` calls. A `run` that hands back a `Task` adds a tick.
 - `ChatWriteHost` carries `chat_work` (`chatWorkStore()`, a closure, since sb-turn does not
   depend on sb-sqlite), `random_uuid` and `can_request_confirmation` (the hub's per-chat answer);
   its channel is `Rc<dyn Channel>`.

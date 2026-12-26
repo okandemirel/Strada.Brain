@@ -12,6 +12,7 @@ use sb_contracts::agents::supervisor::supervisor_types::{
 };
 use sb_js::{to_lower_case, trim};
 use sb_providers::agents::providers::provider_identity::canonicalize_provider_name;
+use sb_providers::agents::providers::selection::model_selector::ActiveInfo;
 
 use super::types::{
     RoutedProvider, RoutingRequest, SupervisorAssignment, SupervisorRole, SupervisorRoutingContext,
@@ -25,6 +26,20 @@ pub(crate) fn canonical_or_lower(name: &str) -> String {
 /// `canonicalizeProviderName(name) ?? name`.
 pub(crate) fn canonical_or_same(name: &str) -> String {
     canonicalize_provider_name(Some(name)).unwrap_or_else(|| name.to_owned())
+}
+
+/// `canonicalizeProviderName(info.providerName) ?? info.providerName` of a hard pin, as
+/// `buildCatalogAssignmentMetadata` first reads it: a pin without a name throws there.
+pub(crate) fn pinned_provider_name(active: &ActiveInfo) -> Result<String, AppError> {
+    active
+        .provider_name
+        .as_deref()
+        .map(canonical_or_same)
+        .ok_or_else(|| {
+            let mut error = AppError::new("Cannot read properties of undefined (reading 'trim')");
+            error.name = "TypeError".to_owned();
+            error
+        })
 }
 
 /// Records a selection the router did not score, so the routing history names the provider
@@ -257,11 +272,11 @@ pub fn resolve_supervisor_assignment(
     if let Some(active) = &active
         && active.selection_mode.as_deref() == Some("strada-hard-pin")
     {
-        let pinned_name = canonical_or_same(active.provider_name.as_deref().unwrap_or_default());
         // `getProvider` throws when the pinned provider can no longer be built; that degrades
         // to the fallback worker.
         let pinned = || -> Result<SupervisorAssignment, AppError> {
             let provider = ctx.provider_manager.get_provider(identity_key)?;
+            let pinned_name = pinned_provider_name(active)?;
             let metadata = build_catalog_assignment_metadata(
                 ctx,
                 &pinned_name,

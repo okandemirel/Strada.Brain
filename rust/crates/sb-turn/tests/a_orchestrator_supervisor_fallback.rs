@@ -141,6 +141,9 @@ fn says_nothing_and_records_nothing_when_the_run_was_cancelled() {
 
 #[test]
 fn still_tells_the_user_when_the_record_write_throws_and_never_rejects_when_the_send_fails() {
+    // The original stands a logger in: the two failures are logged.
+    let logs = sb_replay::TempDir::new().unwrap();
+    sb_log::create_logger("error", &logs.join("fallback.log")).unwrap();
     run(async {
         let channel = Rc::new(Chat::default());
         let (_, report) = reporting(true);

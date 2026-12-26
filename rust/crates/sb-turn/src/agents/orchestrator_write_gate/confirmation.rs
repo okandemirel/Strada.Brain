@@ -104,7 +104,10 @@ where
         // The promise `question` returns is adopted by the one `then` made.
         let pending = start(question());
         yield_now().await;
-        match pending.await {
+        let answered = pending.await;
+        // The one `then` made settles, then the listener after it runs.
+        yield_now().await;
+        match answered {
             Ok(answer) => settle(answer),
             Err(error) => {
                 let mut meta = Meta::new();

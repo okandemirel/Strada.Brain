@@ -20,7 +20,7 @@ use sb_providers::agents::providers::selection::model_verdicts::task_type_to_wor
 
 use super::assign::{
     CatalogAssignmentMetadata, SupervisorAssignmentRequest, build_catalog_assignment_metadata,
-    build_static_supervisor_assignment, canonical_or_same, get_provider_by_name_or_fallback,
+    build_static_supervisor_assignment, get_provider_by_name_or_fallback, pinned_provider_name,
     record_unscored_selection, resolve_supervisor_assignment,
 };
 use super::types::{SupervisorAssignment, SupervisorExecutionStrategy, SupervisorRoutingContext};
@@ -132,7 +132,7 @@ pub fn build_supervisor_execution_strategy(
     if let Some(active) = &active
         && active.selection_mode.as_deref() == Some("strada-hard-pin")
     {
-        let pinned_name = canonical_or_same(active.provider_name.as_deref().unwrap_or_default());
+        let pinned_name = pinned_provider_name(active)?;
         let metadata = build_catalog_assignment_metadata(
             ctx,
             &pinned_name,

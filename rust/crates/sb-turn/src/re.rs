@@ -33,7 +33,6 @@ pub(crate) use fixed;
 
 /// `text.replace(re, replacement)` of a global expression; the text itself where the match
 /// gives up.
-#[allow(dead_code)]
 pub(crate) fn replace_all(re: &RegExp, text: &str, replacement: &str) -> String {
     let mut re = re.clone();
     sb_js::jsre::replace_all(&units(text), &mut re, &units(replacement)).map_or_else(

@@ -580,7 +580,7 @@ async fn loop_steps(v: Value) -> Value {
                 row.push(("decision", Some(s(r.decision.as_str()))));
                 row.push(("wasOverride", Some(Value::Bool(r.was_override))));
             })
-            .map_err(|e| e.message),
+            .map_err(|e| e.to_string()),
             "continuation" => apply_reflection_continuation(
                 &state,
                 reply.as_ref(),

@@ -147,21 +147,23 @@ for (let i = 0; i < 90; i++) {
 // ─── the supervisor fallback notice ──────────────────────────────────────────
 for (let i = 0; i < 60; i++) {
   const spec = clean({ prompt: pick(["Fix it", "Hatayı düzelt lütfen, derleme başarısız", "修复构建错误", "", soup(6)]), error: failureText(), aborted: chance(0.15), report: pick(["ok", "none", "throws"]), system: chance(0.5), send: pick(["ok", "ok", "throws"]) });
+  if (i % 3 === 1) spec.failure = pick(["nameless", "silent"]);
   await turn();
   await rec.caseAsync(`fallback ${i}`, "fallback", spec, async () => {
     const s: any = JSON.parse(J(spec));
     const trace: string[] = [];
     const push = (line: string) => { for (const l of logs()) trace.push(`log ${l}`); trace.push(line); };
     logs();
+    const failing = (error: Error) => Object.assign(error, s.failure === "nameless" ? { name: "" } : s.failure === "silent" ? { message: "" } : {});
     const send = (kind: string) => async (chat: string, text: string) => {
       push(`${kind} ${chat} ${J(text)}`);
-      if (s.send === "throws") throw new Error("channel down");
+      if (s.send === "throws") throw failing(new Error("channel down"));
     };
     const controller = new AbortController();
     if (s.aborted) controller.abort();
     await announceSupervisorFallback(
       { sendText: send("sendText"), sendMarkdown: send("sendMarkdown"), ...(s.system ? { sendSystemMessage: send("sendSystem") } : {}) } as any,
-      { chatId: "chat-1", prompt: s.prompt, signal: controller.signal, ...(s.report === "none" ? {} : { reportUpdate: async (markdown: string) => { push(`report ${J(markdown)}`); if (s.report === "throws") throw new TypeError("no store"); } }) },
+      { chatId: "chat-1", prompt: s.prompt, signal: controller.signal, ...(s.report === "none" ? {} : { reportUpdate: async (markdown: string) => { push(`report ${J(markdown)}`); if (s.report === "throws") throw failing(new TypeError("no store")); } }) },
       new Error(s.error),
     );
     await turn();

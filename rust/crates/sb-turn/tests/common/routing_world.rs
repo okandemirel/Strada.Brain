@@ -371,6 +371,23 @@ async fn supervisor(v: Value, trace: Rc<Trace>) -> Value {
     if let Err(e) = done {
         result.push(("thrown", Some(s(e.message.as_str()))));
     }
+    let fallback_name = string(&v, "fallback");
+    let alone = resolve_supervisor_assignment(
+        &ctx,
+        &SupervisorAssignmentRequest {
+            role: SupervisorRole::Reviewer,
+            task: task_of(v.get("task").unwrap()),
+            phase: Some("reflecting"),
+            identity_key: &identity,
+            fallback_name: &fallback_name,
+            fallback_provider: &stub("fallback", &fallback_name, &trace),
+            task_description: Some(&string(&v, "prompt")),
+            project_world_fingerprint: text(&v, "fingerprint").as_deref(),
+        },
+    )
+    .unwrap();
+    result.push(("alone", Some(assignment_value(&alone))));
+    use_provider(alone.provider, &["chat".to_owned()], &trace).await;
     if let Some(remove) = installed {
         remove();
     }

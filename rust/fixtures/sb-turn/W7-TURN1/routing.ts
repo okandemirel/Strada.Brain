@@ -127,7 +127,7 @@ for (let i = 0; i < 160; i++) {
       else if (s.fn === "tier") result = chosen.chosenTierProvider(manager, s.spec, s.pinned, s.kind);
       else if (s.fn === "vision") {
         const found = chosen.chosenVisionProvider(manager);
-        push(`vision ${found?.name ?? "-"}`);
+        push(`vision ${found?.name ?? "-"} ${(found as any)?.model ?? "-"}`);
         result = found?.provider;
       } else {
         if (s.assigned) {
@@ -155,7 +155,6 @@ const routed = () => chance(0.12) ? { throws: "router broke" } : clean({ provide
 for (let i = 0; i < 220; i++) {
   const spec = clean({
     prompt: soup(5), identityKey: pick(["id-1", ""]), fingerprint: maybe(0.3, () => "fp"), task: { type: pick(TASK_TYPES), complexity: pick(["trivial", "moderate", "complex"]), criticality: pick(["low", "high"]) },
-    // `getActiveInfo` always names a provider under a hard pin.
     info: maybe(0.75, () => { const selectionMode = maybe(0.35, () => pick(["strada-hard-pin", "strada-preference-bias"])); return clean({ providerName: selectionMode === "strada-hard-pin" ? pick(SEATS) : maybe(0.85, () => pick(SEATS)), model: maybe(0.6, () => pick(MODELS)), selectionMode }); }),
     fallback: pick(["claude", " Claude ", "OpenAI", "anthropic", "custom Name"]),
     known: some(int(5), () => pick(["openai", "claude", "kimi", "deepseek", "zed"])),
@@ -183,6 +182,7 @@ for (let i = 0; i < 220; i++) {
     if (spec.router.answers.length === 0) spec.router.answers = [{ provider: "kimi", reason: "r", model: "m1" }];
     spec.selector = { picks: [{ seat: pick(seats), model: pick(["m1", "m2"]), why: "better" }] };
   }
+  if (i % 2 === 1 && spec.info?.selectionMode === "strada-hard-pin") delete spec.info.providerName;
   await turn();
   await rec.caseAsync(`routing ${i}`, "routing", spec, async () => {
     const s: any = JSON.parse(J(spec));
@@ -247,6 +247,11 @@ for (let i = 0; i < 220; i++) {
       routing.recordProviderUsage(ctx, strategy.executor.providerName, s.usage, (u: any) => push(`usage ${J([u.provider, u.model ?? null, u.inputTokens, u.outputTokens, u.cacheCreationInputTokens ?? null, u.cacheReadInputTokens ?? null])}`), strategy.executor.modelId);
     } catch (error: any) {
       result.thrown = error.message;
+    }
+    try {
+      const alone = routing.resolveSupervisorAssignment(ctx, "reviewer", s.task, "reflecting", s.identityKey, s.fallback, stub("fallback", s.fallback), s.prompt, s.fingerprint);
+      result.alone = out(alone);
+      await use(alone.provider, ["chat"], push);
     } finally {
       remove();
     }

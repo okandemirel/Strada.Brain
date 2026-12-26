@@ -80,9 +80,9 @@ export async function runWorld(world: any): Promise<string[]> {
   const spec = world.host ?? {};
   const channel: any = { sendText: async () => {}, sendMarkdown: async () => {} };
   if (spec.interactive !== false) {
-    channel.requestConfirmation = (req: any) => {
+    channel.requestConfirmation = async (req: any) => {
       push(`ask ${questions.length} ${JSON.stringify({ chatId: req.chatId, userId: req.userId ?? null, question: req.question, options: req.options, details: req.details })}`);
-      return new Promise<string>((resolve, reject) => questions.push({ resolve, reject, open: true }));
+      return await new Promise<string>((resolve, reject) => questions.push({ resolve, reject, open: true }));
     };
   }
   if (spec.canRequest) {

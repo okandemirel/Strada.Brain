@@ -11,7 +11,7 @@ use sb_contracts::agents::providers::provider_core_interface::{
 use sb_js::json::Value;
 use sb_js::{JsError, JsString};
 use sb_kernel::agents::failure_classifier::should_force_replan;
-use sb_log::{Meta, get_logger_safe};
+use sb_log::{Meta, NotInitialized, get_logger};
 use sb_prompt::agents::paor_prompts::{
     build_execution_context, build_planning_prompt, build_reflection_prompt,
     build_replanning_prompt,
@@ -44,6 +44,9 @@ pub enum LoopError {
     Contract(#[from] ContractError),
     #[error(transparent)]
     Js(#[from] JsError),
+    /// `getLogger()` before a logger was created.
+    #[error(transparent)]
+    Logger(#[from] NotInitialized),
     /// `toolResults[i]` past the end of the results.
     #[error("Cannot read properties of undefined (reading 'isError')")]
     MissingToolResult,
@@ -80,7 +83,7 @@ pub async fn process_reflection_preamble(
     execution_journal: &mut ExecutionJournal,
     response_text: Option<&JsString>,
     log_label: Option<&str>,
-) -> Result<ReflectionPreambleResult, JsError> {
+) -> Result<ReflectionPreambleResult, LoopError> {
     let validated =
         validate_reflection_decision(parse_reflection_decision(response_text)?, agent_state)?;
     let decision = validated.decision;
@@ -92,7 +95,7 @@ pub async fn process_reflection_preamble(
         };
         let mut meta = Meta::new();
         meta.insert("overrideReason", reason.as_str());
-        get_logger_safe().warn(label.as_str(), Some(meta))?;
+        get_logger()?.warn(label.as_str(), Some(meta))?;
     }
 
     // `await import("../learning/learning-metrics.js")`.

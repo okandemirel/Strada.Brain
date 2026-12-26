@@ -286,7 +286,6 @@ pub fn chosen_vision_provider(
         return Ok(None);
     };
     let name = own.name.clone();
-    let model = own.model.clone();
     let face = Rc::clone(&own.provider);
     let current: Current = Box::new(move || {
         let mut request = SubstitutionRequest::new(WorkloadType::Analysis, own.name.clone());
@@ -309,7 +308,8 @@ pub fn chosen_vision_provider(
     Ok(Some(VisionSeat {
         provider: substituting(face, current),
         name,
-        model,
+        // The original names the seat only.
+        model: None,
     }))
 }
 

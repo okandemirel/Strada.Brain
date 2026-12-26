@@ -2655,7 +2655,6 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "sb-sqlite",
- "sb-turn",
  "sb-values",
  "sb-verify",
  "serde_json",
