@@ -180,6 +180,7 @@ impl Case {
         self.trigger
             .on_approval_decided(decision, "proposal-1".to_owned(), by.map(str::to_owned))
             .await
+            .unwrap()
     }
     async fn approve(&self) -> Option<DeployResult> {
         self.decide(ApprovalStatus::Approved, None).await

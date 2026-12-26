@@ -4,13 +4,16 @@
 // Each test file uses what it needs.
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod masks;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::future::Future;
 use std::rc::Rc;
 
 use sb_contracts::config::subsystem_config_types::{DeploymentConfig, DeploymentUrgency};
-use sb_daemon::daemon::deployment::logger::DeployLogger;
+use sb_daemon::daemon::deployment::deployment_types::DeployError;
+use sb_daemon::daemon::deployment::logger::{DeployLogger, Logged};
 use sb_js::JsString;
 use sb_js::json::Value;
 use sb_log::{Meta, MetaValue};
@@ -200,16 +203,63 @@ impl Host for FakeHost {
     }
 }
 
+/// Microtask turns since the last [`Turns::restart`], and `None` once they are over.
+#[derive(Default)]
+pub struct Turns {
+    counting: Cell<u64>,
+    turn: Cell<Option<u32>>,
+}
+
+impl Turns {
+    pub fn restart(self: &Rc<Self>) {
+        self.turn.set(Some(0));
+        let mine = self.counting.get() + 1;
+        self.counting.set(mine);
+        let this = Rc::clone(self);
+        sb_rt::detach("turns", async move {
+            for turn in 1..=60 {
+                sb_rt::yield_now().await;
+                if this.counting.get() != mine {
+                    return Ok(());
+                }
+                this.turn.set(Some(turn));
+            }
+            this.turn.set(None);
+            Ok(())
+        });
+    }
+
+    pub fn stop(&self) {
+        self.counting.set(self.counting.get() + 1);
+        self.turn.set(None);
+    }
+
+    pub fn value(&self) -> Value {
+        self.turn
+            .get()
+            .map_or_else(|| text("later"), |turn| Value::Number(f64::from(turn)))
+    }
+}
+
 #[derive(Default)]
 pub struct Logs {
     pub lines: RefCell<Vec<(&'static str, JsString, Option<Meta>)>>,
-    count: Cell<usize>,
+    /// The turn each line came in.
+    pub heard: RefCell<Vec<Value>>,
+    pub turns: Rc<Turns>,
+    /// Parts of messages the logger throws at, once it has the line.
+    pub refuses: RefCell<Vec<String>>,
 }
 
 impl Logs {
-    fn keep(&self, level: &'static str, message: JsString, meta: Option<Meta>) {
-        self.count.set(self.count.get() + 1);
+    fn keep(&self, level: &'static str, message: JsString, meta: Option<Meta>) -> Logged {
+        let said = message.to_string_lossy();
+        self.heard.borrow_mut().push(self.turns.value());
         self.lines.borrow_mut().push((level, message, meta));
+        if self.refuses.borrow().iter().any(|part| said.contains(part)) {
+            return Err(DeployError::new("the log is full"));
+        }
+        Ok(())
     }
 
     /// The meta of the first `level` line saying `message`.
@@ -230,20 +280,20 @@ impl Logs {
 }
 
 impl DeployLogger for Logs {
-    fn debug(&self, message: &str, meta: Option<Meta>) {
-        self.keep("debug", message.into(), meta);
+    fn debug(&self, message: &str, meta: Option<Meta>) -> Logged {
+        self.keep("debug", message.into(), meta)
     }
-    fn info(&self, message: &str, meta: Option<Meta>) {
-        self.keep("info", message.into(), meta);
+    fn info(&self, message: &str, meta: Option<Meta>) -> Logged {
+        self.keep("info", message.into(), meta)
     }
-    fn warn(&self, message: &str, meta: Option<Meta>) {
-        self.keep("warn", message.into(), meta);
+    fn warn(&self, message: &str, meta: Option<Meta>) -> Logged {
+        self.keep("warn", message.into(), meta)
     }
-    fn error(&self, message: &str, meta: Option<Meta>) {
-        self.keep("error", message.into(), meta);
+    fn error(&self, message: &str, meta: Option<Meta>) -> Logged {
+        self.keep("error", message.into(), meta)
     }
-    fn warn_units(&self, message: JsString) {
-        self.keep("warn", message, None);
+    fn warn_units(&self, message: JsString) -> Logged {
+        self.keep("warn", message, None)
     }
 }
 

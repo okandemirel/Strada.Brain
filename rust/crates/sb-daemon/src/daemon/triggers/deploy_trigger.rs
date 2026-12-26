@@ -134,7 +134,7 @@ impl DeployTrigger {
         decision: ApprovalStatus,
         proposal_id: String,
         decided_by: Option<String>,
-    ) -> LocalFuture<'static, Option<DeployResult>> {
+    ) -> LocalFuture<'static, Result<Option<DeployResult>, DeployError>> {
         let this = self.clone();
         Box::pin(async move {
             let inner = &this.0;
@@ -153,13 +153,13 @@ impl DeployTrigger {
                 this.settle_proposal(date_now());
                 inner
                     .logger
-                    .info("Deployment denied", decided(&proposal_id));
-                return None;
+                    .info("Deployment denied", decided(&proposal_id))?;
+                return Ok(None);
             }
 
             inner
                 .logger
-                .info("Deployment approved, executing", decided(&proposal_id));
+                .info("Deployment approved, executing", decided(&proposal_id))?;
 
             let executed = start(inner.executor.execute(Proposal {
                 id: proposal_id.clone(),
@@ -176,7 +176,7 @@ impl DeployTrigger {
                         inner.circuit_breaker.record_failure();
                     }
                     this.spend_readiness();
-                    Some(result)
+                    Ok(Some(result))
                 }
                 Err(error) => {
                     inner.circuit_breaker.record_failure();
@@ -187,8 +187,8 @@ impl DeployTrigger {
                             ("proposalId", text(&proposal_id)),
                             ("error", text(&error.to_js_string())),
                         ]),
-                    );
-                    None
+                    )?;
+                    Ok(None)
                 }
             }
         })
@@ -262,10 +262,7 @@ impl ITrigger for DeployTrigger {
 
     fn on_fired(&self, _now: f64) -> Result<(), AppError> {
         let inner = &self.0;
-        let proposal_id = inner
-            .executor
-            .log_proposal()
-            .map_err(|error| AppError::new(error.message))?;
+        let proposal_id = inner.executor.log_proposal()?;
         let readiness = inner.cached_readiness.borrow().clone();
         let readiness = readiness.as_ref();
         let mut params = Object::new();
@@ -284,7 +281,7 @@ impl ITrigger for DeployTrigger {
         inner.logger.info(
             "Deployment proposed",
             meta([("proposalId", text(&proposal_id))]),
-        );
+        )?;
         Ok(())
     }
 
@@ -307,12 +304,10 @@ impl LoopDeployTrigger for DeployTrigger {
     fn trigger_readiness_check(&self) -> LocalFuture<'static, Result<DeployReadiness, AppError>> {
         let check = DeployTrigger::trigger_readiness_check(self);
         Box::pin(async move {
-            match check.await {
-                Ok(result) => Ok(DeployReadiness {
-                    ready: result.ready,
-                }),
-                Err(error) => Err(AppError::new(error.message)),
-            }
+            let result = check.await?;
+            Ok(DeployReadiness {
+                ready: result.ready,
+            })
         })
     }
 }
@@ -326,7 +321,7 @@ impl DeployApprovalHandler for DeployTrigger {
     ) -> LocalFuture<'static, Result<(), AppError>> {
         let decided = DeployTrigger::on_approval_decided(self, decision, proposal_id, decided_by);
         Box::pin(async move {
-            decided.await;
+            decided.await?;
             Ok(())
         })
     }

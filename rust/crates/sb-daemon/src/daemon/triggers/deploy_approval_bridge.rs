@@ -9,6 +9,7 @@ use sb_contracts::daemon::daemon_types::ApprovalStatus;
 use sb_js::json::Value;
 use sb_rt::{Bus, BusListener, Handled, Thrown, detach, start};
 
+use crate::daemon::deployment::deployment_types::DeployError;
 use crate::daemon::deployment::logger::{DeployLogger, meta};
 use crate::daemon::security::approval_queue::ApprovalQueue;
 
@@ -20,6 +21,10 @@ pub trait DeployApprovalHandler {
         proposal_id: String,
         decided_by: Option<String>,
     ) -> LocalFuture<'static, Result<(), AppError>>;
+}
+
+fn thrown(error: DeployError) -> Thrown {
+    Thrown(error.message)
 }
 
 /// Forwards decisions on deployment approvals to `trigger`; the returned function takes the
@@ -54,14 +59,14 @@ pub fn register_deploy_approval_bridge(
         let proposal_id = match approval.params.get("proposalId") {
             Some(Value::String(id)) if !id.is_empty() => id.to_string_lossy(),
             _ => {
-                logger.warn(
+                let warned = logger.warn(
                     "Deployment approval decision missing proposalId",
                     meta([(
                         "approvalId",
                         Value::String(event.approval_id.as_str().into()),
                     )]),
                 );
-                return Handled::Done(Ok(()));
+                return Handled::Done(warned.map_err(thrown));
             }
         };
 
@@ -74,14 +79,16 @@ pub fn register_deploy_approval_bridge(
         let logger = Rc::clone(&logger);
         detach("deployment approval decision", async move {
             if let Err(error) = decided.await {
-                logger.error(
-                    "Failed to process deployment approval decision",
-                    meta([
-                        ("approvalId", Value::String(approval_id.as_str().into())),
-                        ("proposalId", Value::String(proposal_id.as_str().into())),
-                        ("error", Value::String(error.message.as_str().into())),
-                    ]),
-                );
+                return logger
+                    .error(
+                        "Failed to process deployment approval decision",
+                        meta([
+                            ("approvalId", Value::String(approval_id.as_str().into())),
+                            ("proposalId", Value::String(proposal_id.as_str().into())),
+                            ("error", Value::String(error.message.as_str().into())),
+                        ]),
+                    )
+                    .map_err(thrown);
             }
             Ok(())
         });

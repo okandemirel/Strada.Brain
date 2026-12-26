@@ -171,30 +171,41 @@ impl DeploymentExecutor {
             *inner.active_proposal_id.borrow_mut() = Some(proposal.id.clone());
             let start_time = date_now();
 
-            let outcome = this.deploy(&proposal, script_path, start_time).await;
-            if let Err(error) = &outcome {
-                // Whatever threw after the approval still ends the row.
-                if let Err(log_error) = this.update_log_entry(
-                    &proposal.id,
-                    "failed",
-                    None,
-                    Some(date_now() - start_time),
-                    Some(&error.message.as_str().into()),
-                ) {
-                    inner.logger.error(
-                        "Could not record the failed deployment",
-                        meta([
-                            ("proposalId", text(proposal.id.as_str())),
-                            ("error", text(log_error.message)),
-                        ]),
-                    );
-                }
-            }
+            let outcome = this
+                .deploy(&proposal, script_path, start_time)
+                .await
+                .or_else(|error| Err(this.end_thrown(&proposal, start_time, error)?));
             inner.deployment_in_progress.set(false);
             inner.active_process.borrow_mut().take();
             inner.active_proposal_id.borrow_mut().take();
             outcome
         })
+    }
+
+    /// The `catch` of `execute`: whatever threw after the approval still ends the row, and is
+    /// thrown on, unless the logger throws in its place.
+    fn end_thrown(
+        &self,
+        proposal: &Proposal,
+        start_time: f64,
+        error: DeployError,
+    ) -> Result<DeployError, DeployError> {
+        if let Err(log_error) = self.update_log_entry(
+            &proposal.id,
+            "failed",
+            None,
+            Some(date_now() - start_time),
+            Some(&error.message.as_str().into()),
+        ) {
+            self.0.logger.error(
+                "Could not record the failed deployment",
+                meta([
+                    ("proposalId", text(proposal.id.as_str())),
+                    ("error", text(log_error.message)),
+                ]),
+            )?;
+        }
+        Ok(error)
     }
 
     /// The body of `execute`'s `try`.
@@ -240,7 +251,7 @@ impl DeploymentExecutor {
                     inner.logger.error(
                         "Post-verify script failed",
                         meta([("proposalId", text(proposal.id.as_str()))]),
-                    );
+                    )?;
                     // The new version is live and failed its health check.
                     start(
                         self.clone()
@@ -266,7 +277,7 @@ impl DeploymentExecutor {
                     ("proposalId", text(proposal.id.as_str())),
                     ("durationMs", Value::Number(duration_ms)),
                 ]),
-            );
+            )?;
         } else {
             let ended = result.signal.clone().unwrap_or_else(|| {
                 let code = result
@@ -300,7 +311,7 @@ impl DeploymentExecutor {
                     ),
                     ("signal", optional_text(result.signal.as_deref())),
                 ]),
-            );
+            )?;
             start(
                 self.clone()
                     .run_rollback(proposal.clone(), duration_ms, failure),
@@ -355,7 +366,7 @@ impl DeploymentExecutor {
                     ("proposalId", text(proposal.id.as_str())),
                     ("rollbackPath", text(path.as_str())),
                 ]),
-            );
+            )?;
             let run = start(self.clone().run_script(path, proposal.clone())).await?;
             // The rollback's output is added to the deploy's, not put in its place.
             let with_rollback = |output: &JsString| {
@@ -374,7 +385,7 @@ impl DeploymentExecutor {
                 inner.logger.info(
                     "Rollback completed",
                     meta([("proposalId", text(proposal.id.as_str()))]),
-                );
+                )?;
                 self.update_log_entry(
                     &proposal.id,
                     "rollback_completed",
@@ -389,7 +400,7 @@ impl DeploymentExecutor {
                         ("proposalId", text(proposal.id.as_str())),
                         ("stderr", text(run.stderr.clone())),
                     ]),
-                );
+                )?;
                 self.update_log_entry(
                     &proposal.id,
                     "rollback_failed",
@@ -413,7 +424,7 @@ impl DeploymentExecutor {
                 ("proposalId", text(proposal.id.as_str())),
                 ("error", text(error.message.as_str())),
             ]),
-        );
+        )?;
         self.update_log_entry(
             &proposal.id,
             "rollback_failed",
@@ -439,7 +450,7 @@ impl DeploymentExecutor {
                     vec![text("cancelled"), text(id)],
                 )?;
             }
-            self.0.logger.warn("Deployment cancelled", None);
+            self.0.logger.warn("Deployment cancelled", None)?;
         }
         Ok(())
     }
@@ -557,7 +568,7 @@ impl DeploymentExecutor {
             self.0.logger.warn(
                 "Ended deployments a stopped runtime left executing",
                 meta([("count", Value::Number(ended as f64))]),
-            );
+            )?;
         }
         Ok(())
     }

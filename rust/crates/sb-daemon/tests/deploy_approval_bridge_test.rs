@@ -10,7 +10,6 @@ use std::rc::Rc;
 use deploy_common::{Logs, logs, text, world};
 use sb_contracts::AppError;
 use sb_contracts::LocalFuture;
-use sb_contracts::core::event_bus::typed_event_bus;
 use sb_contracts::daemon::daemon_events::{ApprovalDecidedEvent, DaemonEvent};
 use sb_contracts::daemon::daemon_types::ApprovalStatus;
 use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
@@ -50,6 +49,8 @@ struct Case {
     queue: Rc<ApprovalQueue>,
     trigger: Rc<Trigger>,
     logs: Rc<Logs>,
+    /// What the bus says its listeners threw.
+    reported: Rc<RefCell<Vec<String>>>,
     _dir: TempDir,
 }
 
@@ -59,7 +60,12 @@ fn case(rejects: Option<&'static str>) -> (Case, impl Fn()) {
     let storage = Rc::new(DaemonStorage::new(db, dir.join("daemon.db")));
     storage.initialize().unwrap();
     let queue = Rc::new(ApprovalQueue::new(storage, 30.0, None));
-    let bus = Rc::new(typed_event_bus::<DaemonEvent>());
+    let reported: Rc<RefCell<Vec<String>>> = Rc::default();
+    let report = Rc::clone(&reported);
+    let bus = Rc::new(Bus::new(
+        move |error| report.borrow_mut().push(error.message.to_owned()),
+        sb_rt::date_now,
+    ));
     let trigger = Rc::new(Trigger {
         calls: RefCell::default(),
         rejects,
@@ -72,6 +78,7 @@ fn case(rejects: Option<&'static str>) -> (Case, impl Fn()) {
         queue,
         trigger,
         logs: log,
+        reported,
         _dir: dir,
     };
     (case, unsubscribe)
@@ -152,6 +159,17 @@ fn warns_and_skips_deployment_approvals_without_a_proposal_id() {
         c.decide(&id, ApprovalStatus::Approved, None);
         c.missing_id_warned(&id);
         assert!(c.calls().is_empty());
+    });
+}
+
+#[test]
+fn a_logger_that_throws_at_the_missing_id_fails_the_listener() {
+    world(async {
+        let (c, _) = case(None);
+        c.logs.refuses.borrow_mut().push("missing".to_owned());
+        let id = c.request("deployment", "deploy-readiness", Value::Undefined);
+        c.decide(&id, ApprovalStatus::Approved, None);
+        assert_eq!(*c.reported.borrow(), ["the log is full"]);
     });
 }
 

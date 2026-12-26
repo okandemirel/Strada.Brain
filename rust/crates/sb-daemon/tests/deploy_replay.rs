@@ -3,20 +3,21 @@
 //! returned, every spawn with its whole environment, the log lines and the events.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
-// The masking below cuts ASCII ids and digits out of its own text.
-#![allow(clippy::string_slice, clippy::disallowed_methods)]
 
 mod common;
 mod deploy_common;
+mod deploy_edges;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use common::world::{Ledger, Tasks, Trace, event};
-use deploy_common::{Logs, logs};
+use deploy_common::masks::{mask_ids, mask_summary_time};
+use deploy_common::{Logs, Turns, logs};
+use deploy_edges::EDGES;
 use sb_budget::daemon::budget::budget_tracker::BudgetTracker;
 use sb_contracts::config::subsystem_config_types::{
     DaemonBackoffConfig, DaemonBudgetConfig, DaemonConfig, DaemonHeartbeatConfig,
@@ -45,7 +46,7 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value, parse, stringify};
 use sb_log::MetaValue;
 use sb_log::runtime_paths::Env;
-use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec, Stdio, SystemHost};
+use sb_proc::host::{Child, ChildEvent, Host, Listener, ProcError, SpawnSpec, Stdio, SystemHost};
 use sb_providers::agents::providers::provider_health::{
     PartialHealthConfig, ProviderHealthRegistry,
 };
@@ -111,6 +112,7 @@ fn blank(value: &Value) -> Value {
 struct Recording {
     system: SystemHost,
     spawns: Rc<RefCell<Vec<Value>>>,
+    turns: Rc<Turns>,
 }
 
 impl Host for Recording {
@@ -141,7 +143,7 @@ impl Host for Recording {
             Stdio::Ignore => text("ignore"),
             Stdio::All => text("pipe"),
         };
-        self.spawns.borrow_mut().push(object([
+        let seen = object([
             ("file", text(&spec.file)),
             ("args", Value::Array(spec.args.iter().map(text).collect())),
             ("cwd", text(spec.cwd.as_deref().unwrap_or(""))),
@@ -149,8 +151,22 @@ impl Host for Recording {
             ("detached", Value::Bool(spec.detached)),
             ("windowsHide", Value::Bool(spec.windows_hide)),
             ("stdio", stdio),
-        ]));
-        self.system.spawn(spec, listener)
+        ]);
+        let turns = Rc::clone(&self.turns);
+        let child = self.system.spawn(
+            spec,
+            Rc::new(move |event| {
+                if let ChildEvent::Close(status) = &event
+                    && status.code.is_none_or(|code| code >= 0)
+                {
+                    turns.restart();
+                }
+                listener(event);
+            }),
+        )?;
+        // One the system refuses outright is not a spawn.
+        self.spawns.borrow_mut().push(seen);
+        Ok(child)
     }
     fn kill(&self, pid: f64, signal: &str) -> bool {
         self.system.kill(pid, signal)
@@ -273,6 +289,9 @@ struct World {
     registered: bool,
     deployment: RefCell<Option<Rc<Deployment>>>,
     ids: RefCell<Vec<String>>,
+    /// One of the worlds of `edges.ts`, whose turns are counted.
+    edges: bool,
+    me: Weak<World>,
     _listeners: Vec<BusListener<DaemonEvent>>,
 }
 
@@ -451,12 +470,20 @@ impl World {
             .map(string)
     }
 
-    fn sql(&self, sql: String) {
+    /// Nothing is being deployed any more.
+    async fn settled(&self) {
+        let deployment = self.deployment().unwrap();
+        until(|| !deployment.executor.is_in_progress()).await;
+        sleep(100.0).await;
+    }
+
+    fn sql(&self, sql: String) -> Attempt {
         let connection = self.storage.get_database().unwrap();
-        self.storage
+        let ran = self
+            .storage
             .db()
-            .with(&connection, move |c| sb_sqlite::exec(c, &sql))
-            .unwrap();
+            .with(&connection, move |c| sb_sqlite::exec(c, &sql));
+        attempt(ran.map_err(DeployError::from), |()| done())
     }
 
     async fn step(&self, step: &[Value]) -> Attempt {
@@ -466,9 +493,10 @@ impl World {
         match op.as_str() {
             "check" => {
                 let force = arg(1) == Value::Bool(true);
-                attempt(self.checker.check_readiness(force).await, |r| {
+                self.timed(self.checker.check_readiness(force), |r| {
                     ok(readiness_value(&r))
                 })
+                .await
             }
             "invalidate" => {
                 self.checker.invalidate_cache();
@@ -504,10 +532,11 @@ impl World {
                     ok(text(id))
                 })
             }
-            "execute" => attempt(execute(said(2)).await, |r| ok(result_value(&r))),
-            "history" => attempt(d.executor.get_history(number_of(&arg(1))), |rows| {
-                ok(Value::Array(rows.iter().map(|r| r.to_value()).collect()))
-            }),
+            "execute" => self.timed(execute(said(2)), |r| ok(result_value(&r))).await,
+            "history" => attempt(
+                d.executor.get_history(deploy_edges::limit(&arg(1))),
+                |rows| ok(Value::Array(rows.iter().map(|r| r.to_value()).collect())),
+            ),
             "stats" => {
                 let state = said(1).map(|s| match s.as_str() {
                     "OPEN" => CircuitState::Open,
@@ -546,33 +575,32 @@ impl World {
                     ("result", as_object(result)),
                 ]
             }
-            "interrupt" => {
-                self.sql(format!(
-                    "UPDATE deployment_log SET status = 'executing' WHERE id = '{}'",
-                    self.id(&arg(1))
-                ));
-                done()
-            }
+            "interrupt" => self.sql(format!(
+                "UPDATE deployment_log SET status = 'executing' WHERE id = '{}'",
+                self.id(&arg(1))
+            )),
             "reopen" => attempt(self.open(), |_| done()),
-            "ready" => attempt(d.trigger.trigger_readiness_check().await, |r| {
-                ok(readiness_value(&r))
-            }),
+            "ready" => {
+                self.timed(d.trigger.trigger_readiness_check(), |r| {
+                    ok(readiness_value(&r))
+                })
+                .await
+            }
             "shouldFire" => {
                 let offset = number_of(&arg(1)).unwrap_or(0.0);
                 match d.trigger.should_fire(date_now() + offset) {
                     Ok(fires) => ok(fires.into()),
-                    Err(error) => thrown("Error", &error.message),
+                    Err(error) => thrown(&error.name, &error.message),
                 }
             }
             "fire" => {
                 sleep(5.0).await;
                 match d.trigger.on_fired(date_now()) {
                     Ok(()) => {
-                        let made = self.pending_proposal().unwrap();
-                        self.ids.borrow_mut().push(made);
+                        self.ids.borrow_mut().extend(self.pending_proposal());
                         done()
                     }
-                    Err(error) => thrown("Error", &error.message),
+                    Err(error) => thrown(&error.name, &error.message),
                 }
             }
             "state" => ok(text(d.trigger.get_state().as_str())),
@@ -581,8 +609,7 @@ impl World {
                     .approve(&self.pending_id(), said(1).as_deref())
                     .unwrap();
                 sleep(50.0).await;
-                until(|| !d.executor.is_in_progress()).await;
-                sleep(100.0).await;
+                self.settled().await;
                 done()
             }
             "deny" => {
@@ -593,9 +620,9 @@ impl World {
                 done()
             }
             "expire" => {
-                self.sql("UPDATE approval_queue SET expires_at = 1".to_owned());
+                let ran = self.sql("UPDATE approval_queue SET expires_at = 1".to_owned());
                 self.queue.expire_stale().unwrap();
-                done()
+                ran
             }
             "enqueue" => {
                 let params = arg(3).as_object().cloned().unwrap_or_default();
@@ -648,13 +675,11 @@ impl World {
                 }
                 ok(outcome_value(outcome))
             }
-            "proposeWithout" => {
-                let readiness = self.checker.check_readiness(false).await.unwrap();
-                ok(outcome_value(
-                    propose_deployment(&d.heartbeat, None, readiness).unwrap(),
-                ))
-            }
-            other => panic!("unknown step {other}"),
+            "proposeWithout" => attempt(self.checker.check_readiness(false).await, |readiness| {
+                let outcome = propose_deployment(&d.heartbeat, None, readiness);
+                ok(outcome_value(outcome.unwrap()))
+            }),
+            _ => self.edge_step(step).await,
         }
     }
 
@@ -670,9 +695,11 @@ impl World {
     fn take_trace(&self) -> (Value, Value, Value) {
         let spawns = self.spawns.borrow_mut().split_off(0);
         let lines = self.logs.lines.borrow_mut().split_off(0);
+        let heard = self.logs.heard.borrow_mut().split_off(0);
         let lines = lines
             .into_iter()
-            .map(|(level, message, meta)| {
+            .zip(heard)
+            .map(|((level, message, meta), turn)| {
                 let meta = meta.map(|meta| {
                     let entries = meta.iter().filter_map(|(key, value)| match value {
                         MetaValue::Data(value) => Some((key.clone(), value.clone())),
@@ -684,6 +711,7 @@ impl World {
                     ("level", text(level)),
                     ("message", Value::String(message)),
                     ("meta", meta.unwrap_or(Value::Undefined)),
+                    ("tick", if self.edges { turn } else { Value::Undefined }),
                 ])
             })
             .collect();
@@ -705,53 +733,17 @@ fn outcome_value(outcome: DeployProposalOutcome) -> Value {
     }
 }
 
-/// The ids of the text in the order they appear, as `<id1>`, `<id2>`.
-fn mask_ids(text: &str) -> String {
-    let is_id = |s: &str| {
-        s.len() == 36
-            && s.bytes().enumerate().all(|(i, b)| match i {
-                8 | 13 | 18 | 23 => b == b'-',
-                _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
-            })
-    };
-    let mut seen: Vec<&str> = Vec::new();
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        if let Some(found) = rest.get(..36).filter(|s| is_id(s)) {
-            let at = seen.iter().position(|s| *s == found).unwrap_or_else(|| {
-                seen.push(found);
-                seen.len() - 1
-            });
-            out.push_str(&format!("<id{}>", at + 1));
-            rest = &rest[36..];
-        } else {
-            out.push(c);
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    out
-}
+/// What the bus and the process reported.
+type Reported = Rc<RefCell<Vec<Value>>>;
 
-/// `"readinessTimestamp":<number>` inside a summary's text.
-fn mask_summary_time(text: &str) -> String {
-    const KEY: &str = "readinessTimestamp\\\":";
-    let mut parts = text.split(KEY);
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let digits = part.len() - part.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        out.push_str(KEY);
-        if digits > 0 && !part.starts_with('0') {
-            out.push_str("\\\"T\\\"");
-            out.push_str(&part[digits..]);
-        } else {
-            out.push_str(part);
-        }
-    }
-    out
-}
-
-fn build(input: &Value, base_config: &Value, base_env: &Value, dir: &TempDir) -> World {
+fn build(
+    input: &Value,
+    base_config: &Value,
+    base_env: &Value,
+    dir: &TempDir,
+    events: Reported,
+    edges: bool,
+) -> Rc<World> {
     let root = dir.join("project");
     std::fs::create_dir_all(format!("{root}/home")).unwrap();
     let place = |s: &str| s.replace("$ROOT", &root);
@@ -790,18 +782,19 @@ fn build(input: &Value, base_config: &Value, base_env: &Value, dir: &TempDir) ->
     let config = configuration(input, base_config);
     let project_root = member(input, "root").map_or_else(|| root.clone(), |r| place(&string(r)));
     let spawns: Rc<RefCell<Vec<Value>>> = Rc::default();
+    let log = logs();
+    *log.refuses.borrow_mut() = deploy_edges::refuses(input);
     let host = Rc::new(Recording {
         system: SystemHost::default(),
         spawns: Rc::clone(&spawns),
+        turns: Rc::clone(&log.turns),
     });
-    let log = logs();
 
     let db = sb_sqlite::Db::spawn().unwrap();
     let storage = Rc::new(DaemonStorage::new(db, dir.join("daemon.db")));
     storage.initialize().unwrap();
     let bus = Rc::new(typed_event_bus::<DaemonEvent>());
-    let events: Rc<RefCell<Vec<Value>>> = Rc::default();
-    let listeners = [
+    let mut listeners: Vec<BusListener<DaemonEvent>> = [
         "daemon:approval_requested",
         "daemon:approval_decided",
         "daemon:trigger_fired",
@@ -832,6 +825,9 @@ fn build(input: &Value, base_config: &Value, base_env: &Value, dir: &TempDir) ->
         30.0,
         Some(emitter.clone()),
     ));
+    if member(input, "eager").is_some() {
+        listeners.push(deploy_edges::approve_at_once(&bus, &queue));
+    }
     let breaker = Rc::new(CircuitBreaker::new(2.0, 3_600_000.0, 3_600_000.0));
     let checker = ReadinessChecker::new(
         config.clone(),
@@ -848,7 +844,7 @@ fn build(input: &Value, base_config: &Value, base_env: &Value, dir: &TempDir) ->
             step.as_array()
                 .is_some_and(|s| string(&s[0]) == "unregistered")
         });
-    World {
+    Rc::new_cyclic(|me| World {
         root,
         project_root,
         config,
@@ -866,16 +862,22 @@ fn build(input: &Value, base_config: &Value, base_env: &Value, dir: &TempDir) ->
         registered,
         deployment: RefCell::new(None),
         ids: RefCell::default(),
+        edges,
+        me: Weak::clone(me),
         _listeners: listeners,
-    }
+    })
 }
 
-async fn play(input: Value, base_config: Value, base_env: Value) -> Value {
+async fn play(input: Value, events: Reported, edges: bool) -> Value {
+    let (base_config, base_env) = bases();
     let dir = TempDir::new().unwrap();
-    let world = build(&input, &base_config, &base_env, &dir);
+    let world = build(&input, &base_config, &base_env, &dir, events, edges);
     let mut steps = Vec::new();
     for step in member(&input, "steps").and_then(Value::as_array).unwrap() {
         world.take_trace();
+        world.logs.turns.stop();
+        // As after an `await` there.
+        sb_rt::yield_now().await;
         let step = step.as_array().unwrap();
         let found = world.step(step).await;
         let seen = world.seen(&string(&step[0]), found);
@@ -888,7 +890,9 @@ async fn play(input: Value, base_config: Value, base_env: Value) -> Value {
     }
     let deployment = world.deployment.borrow().clone();
     if let Some(deployment) = deployment {
-        deployment.heartbeat.clone().shutdown().await.unwrap();
+        let stopped = deployment.heartbeat.clone().shutdown().await;
+        // Some edge worlds end without a database.
+        assert!(edges || stopped.is_ok());
     }
     let trace = stringify(&blank(&Value::Array(steps))).unwrap();
     let trace = mask_summary_time(&trace.to_string())
@@ -920,11 +924,12 @@ fn replay(file: &str) {
         .join(file);
     assert_replay(&fixture, |case: &Case| {
         let input = case.input.clone();
-        let (config, env) = bases();
         let got = Rc::new(RefCell::new(Value::Null));
         let out = Rc::clone(&got);
-        sb_rt::run(async move {
-            *out.borrow_mut() = play(input, config, env).await;
+        let events: Reported = Rc::default();
+        let edges = file == EDGES;
+        sb_rt::run_with(deploy_edges::hooks(&events), async move {
+            *out.borrow_mut() = play(input, events, edges).await;
         })
         .unwrap();
         Outcome::Ok(got.borrow().clone())
@@ -939,4 +944,9 @@ fn the_deployment_behaves_as_the_original_did_in_every_recorded_world() {
 #[test]
 fn scripts_the_system_itself_refuses_or_reads() {
     replay("system.json");
+}
+
+#[test]
+fn what_throws_fails_or_meets_does_so_as_in_the_original() {
+    replay(EDGES);
 }

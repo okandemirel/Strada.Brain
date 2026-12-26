@@ -5,20 +5,20 @@ use std::rc::Rc;
 
 use sb_contracts::LocalFuture;
 use sb_js::JsString;
-use sb_js::{is_js_space, trim};
+use sb_js::{is_js_space, trim, trim_units};
 use sb_log::runtime_paths::Env;
 use sb_proc::daemon::deployment::bounded_process::{
     BoundedProcessOptions, run_bounded_process_with,
 };
 use sb_proc::host::{ChildEnv, ChildEvent, Host, SpawnOptions, Stdio, spawn};
-use sb_rt::{Task, TimerHandle, date_now, set_timeout, start};
+use sb_rt::{Task, Thrown, TimerHandle, date_now, set_timeout, start, uncaught};
 
 use super::deployment_types::{DeployError, DeploymentConfig, ReadinessResult};
 use super::logger::{DeployLogger, meta};
 use super::validate_script_path::{resolve, validate_script_path};
 
 /// `process.env` as an `env` option, the names sorted: the map has no order of its own.
-pub(crate) fn env_object(env: &Env) -> Vec<(String, Option<String>)> {
+fn env_object(env: &Env) -> Vec<(String, Option<String>)> {
     let mut entries: Vec<(String, Option<String>)> = env
         .iter()
         .map(|(key, value)| (key.clone(), Some(value.clone())))
@@ -123,7 +123,7 @@ impl ReadinessChecker {
                     ("gitClean", git_clean.into()),
                     ("branchMatch", branch_match.into()),
                 ]),
-            );
+            )?;
             Ok(result)
         })
     }
@@ -141,12 +141,12 @@ impl ReadinessChecker {
         let test_command = &inner.config.test_command;
         inner
             .logger
-            .debug(&format!("Running test command: {test_command}"), None);
+            .debug(&format!("Running test command: {test_command}"), None)?;
 
         let Some((command, args)) = parse_command(test_command) else {
             inner
                 .logger
-                .warn(&format!("Invalid test command: {test_command}"), None);
+                .warn(&format!("Invalid test command: {test_command}"), None)?;
             return Ok(false);
         };
 
@@ -167,7 +167,7 @@ impl ReadinessChecker {
         if let Some(error) = run.error {
             inner
                 .logger
-                .warn(&format!("Test command error: {error}"), None);
+                .warn(&format!("Test command error: {error}"), None)?;
             return Ok(false);
         }
         if run.timed_out || run.signal.is_some() {
@@ -178,7 +178,7 @@ impl ReadinessChecker {
                     if run.timed_out { " (timed out)" } else { "" }
                 ),
                 None,
-            );
+            )?;
             return Ok(false);
         }
         if run.exit_code != Some(0) {
@@ -188,7 +188,7 @@ impl ReadinessChecker {
                     .map_or_else(|| "null".to_owned(), |code| code.to_string())
             ));
             message.push(&run.stderr.slice(0, Some(200)));
-            inner.logger.warn_units(message);
+            inner.logger.warn_units(message)?;
         }
         Ok(run.exit_code == Some(0))
     }
@@ -199,7 +199,7 @@ impl ReadinessChecker {
             30_000.0,
             64 * 1024,
             "Git status error",
-            |stdout, _| trim(stdout).is_empty(),
+            |stdout, _| stdout.is_empty(),
         )
     }
 
@@ -209,27 +209,27 @@ impl ReadinessChecker {
             10_000.0,
             1024,
             "Git branch check error",
-            |stdout, config| trim(stdout) == config.target_branch,
+            |stdout, config| JsString::from(config.target_branch.as_str()).units() == stdout,
         )
     }
 
-    /// One `spawn("git", ...)` with Node's `timeout` option; `judge` reads the output of a
-    /// run that exited 0.
+    /// One `spawn("git", ...)` with Node's `timeout` option; `judge` reads the trimmed output of
+    /// a run that exited 0.
     fn git(
         &self,
         args: &[&str],
         timeout_ms: f64,
         cap: usize,
         failure: &'static str,
-        judge: fn(&str, &DeploymentConfig) -> bool,
+        judge: fn(&[u16], &DeploymentConfig) -> bool,
     ) -> Task<Result<bool, DeployError>> {
         let task: Task<Result<bool, DeployError>> = Task::pending();
         let stdout = RefCell::new(JsString::new());
         let timer: Rc<Cell<Option<TimerHandle>>> = Rc::default();
-        let child: Rc<RefCell<Option<Rc<dyn sb_proc::host::Child>>>> = Rc::default();
         let settle = task.clone();
         let inner = Rc::clone(&self.0);
         let armed = Rc::clone(&timer);
+        let broken = Cell::new(false);
         let listener = Rc::new(move |event: ChildEvent| match event {
             ChildEvent::Stdout(chunk) => {
                 let mut kept = stdout.borrow_mut();
@@ -241,17 +241,25 @@ impl ReadinessChecker {
                 }
             }
             ChildEvent::Error(error) => {
-                inner.logger.warn(&format!("{failure}: {error}"), None);
-                settle.settle(Ok(false));
+                match inner.logger.warn(&format!("{failure}: {error}"), None) {
+                    Ok(()) => settle.settle(Ok(false)),
+                    // Thrown out of the emitter: the `close` that follows a failed spawn is
+                    // never emitted then, and the check waits for good.
+                    Err(thrown) => {
+                        broken.set(true);
+                        uncaught(Thrown(thrown.message));
+                    }
+                }
             }
             ChildEvent::Exit(_) => {
                 if let Some(timer) = armed.take() {
                     timer.clear();
                 }
             }
+            ChildEvent::Close(_) if broken.get() => {}
             ChildEvent::Close(status) => {
                 let clean = status.code == Some(0)
-                    && judge(&stdout.borrow().to_string_lossy(), &inner.config);
+                    && judge(trim_units(stdout.borrow().units()), &inner.config);
                 settle.settle(Ok(clean));
             }
             ChildEvent::Stderr(_) | ChildEvent::StdoutEnd | ChildEvent::StderrEnd => {}
@@ -272,13 +280,10 @@ impl ReadinessChecker {
         );
         match spawned {
             Ok(spawned) => {
-                *child.borrow_mut() = Some(spawned);
-                let kill = Rc::clone(&child);
+                // Its stderr is a pipe nobody reads: a git that says too much there waits.
+                spawned.leave_stderr();
                 timer.set(Some(set_timeout(timeout_ms, move || {
-                    let child = kill.borrow().clone();
-                    if let Some(child) = child {
-                        child.kill("SIGTERM");
-                    }
+                    spawned.kill("SIGTERM");
                 })));
             }
             // A throw inside the promise executor rejects it.

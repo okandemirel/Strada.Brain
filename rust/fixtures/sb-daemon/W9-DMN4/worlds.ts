@@ -2,7 +2,7 @@
 // git, an environment, a configuration and the steps taken in it. `$ROOT` stands for the
 // project folder.
 
-type Json = Record<string, any>;
+export type Json = Record<string, any>;
 
 export const sh = (body: string) => `#!/bin/sh\n${body}\n`;
 
@@ -27,8 +27,8 @@ export function git(state: GitState = {}): Json[] {
   return files;
 }
 
-const script = (name: string, body: string, mode = 0o755): Json => ({ path: `scripts/${name}`, body: sh(body), mode });
-const test = (body: string, name = "bin/check"): Json => ({ path: name, body: sh(body), mode: 0o755 });
+export const script = (name: string, body: string, mode = 0o755): Json => ({ path: `scripts/${name}`, body: sh(body), mode });
+export const test = (body: string, name = "bin/check"): Json => ({ path: name, body: sh(body), mode: 0o755 });
 
 export const BASE_ENV = {
   PATH: "$ROOT/bin:/usr/bin:/bin",
@@ -52,7 +52,13 @@ export const BASE_CONFIG = {
   notificationUrgency: "high",
 };
 
-interface World { config?: Json; env?: Json; files?: Json[]; links?: Json[]; root?: string; steps: unknown[][] }
+export interface World {
+  config?: Json; env?: Json; files?: Json[]; links?: Json[]; root?: string; steps: unknown[][];
+  /** Parts of log messages the logger throws at. */
+  refuses?: string[];
+  /** Every approval request is approved as it is announced. */
+  eager?: boolean;
+}
 
 export const worlds: Record<string, World> = {};
 const world = (name: string, w: World) => {
@@ -64,8 +70,8 @@ const world = (name: string, w: World) => {
 export const systemWorlds: Record<string, World> = {};
 const system = (name: string, w: World) => { systemWorlds[name] = w; };
 
-const deploy = (body = "echo deployed") => [script("deploy.sh", body), test("exit 0"), ...git()];
-const once = [["propose"], ["execute", 0, "alice"], ["history"], ["stats"]];
+export const deploy = (body = "echo deployed") => [script("deploy.sh", body), test("exit 0"), ...git()];
+export const once = [["propose"], ["execute", 0, "alice"], ["history"], ["stats"]];
 
 // ── readiness ──
 world("ready", { files: deploy(), steps: [["check"], ["check"], ["check", true], ["invalidate"], ["check"]] });
@@ -111,6 +117,8 @@ world("deploy through a link", { files: deploy("echo \"$0\""), links: pathLinks,
 world("script outside", { files: deploy(), config: { scriptPath: "../outside.sh" }, steps: once });
 system("script is a directory", { files: deploy(), config: { scriptPath: "scripts" }, steps: once });
 system("script is the root", { files: deploy(), config: { scriptPath: "." }, steps: once });
+system("test command is the root folder", { files: deploy(), config: { testCommand: "/" }, steps: [["check"]] });
+system("project root is a file", { files: deploy(), root: "$ROOT/scripts/deploy.sh", steps: [["validate", "scripts/deploy.sh"], ["check"], ["propose"], ["execute", 0], ["history"]] });
 system("script has no shebang", { files: [...deploy(), { path: "scripts/bare.sh", body: "echo bare\n", mode: 0o755 }], config: { scriptPath: "scripts/bare.sh" }, steps: once });
 
 // ── execution ──
@@ -131,7 +139,7 @@ world("astral at the output cap", { files: [...deploy("cat big"), { path: "big",
 world("no script", { files: deploy(), config: { scriptPath: undefined }, steps: once });
 world("script not executable", { files: [script("deploy.sh", "exit 0", 0o644), test("exit 0"), ...git()], steps: once });
 
-const hooks = (deployBody: string, verify: string | null, rollback: string | null, verifyMode = 0o755, rollbackMode = 0o755): World => ({
+export const hooks = (deployBody: string, verify: string | null, rollback: string | null, verifyMode = 0o755, rollbackMode = 0o755): World => ({
   files: [
     ...deploy(deployBody),
     ...(verify === null ? [] : [script("verify.sh", verify, verifyMode)]),
@@ -159,7 +167,7 @@ world("unknown proposal", { files: deploy(), steps: [["execute", "no-such-id", "
 world("ledger", { files: [...deploy("exit 0")], steps: [["stats"], ["history"], ["propose", "one"], ["propose"], ["propose", ""], ["history", 2], ["history", 0], ["history", -1], ["history", 1.5], ["execute", 1, "frank"], ["interrupt", 0], ["stats", "HALF_OPEN"], ["reopen"], ["history"], ["stats"], ["reopen"]] });
 
 // ── the trigger, the bridge and propose ──
-const flow = (w: Partial<World>, steps: unknown[][]): World => ({ files: deploy(), ...w, steps });
+export const flow = (w: Partial<World>, steps: unknown[][]): World => ({ files: deploy(), ...w, steps });
 world("approved end to end", flow({}, [["state"], ["shouldFire"], ["ready"], ["shouldFire"], ["fire"], ["shouldFire"], ["state"], ["approve", "grace"], ["shouldFire"], ["state"], ["history"], ["stats"], ["audit"]]));
 world("denied", flow({}, [["ready"], ["fire"], ["deny", "heidi"], ["state"], ["ready"], ["shouldFire"], ["shouldFire", 1800000], ["shouldFire", 1860000], ["history"]]));
 world("expired", flow({ config: { cooldownMinutes: 0 } }, [["ready"], ["fire"], ["expire"], ["shouldFire"], ["shouldFire"], ["ready"], ["shouldFire", 5]]));

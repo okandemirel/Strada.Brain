@@ -1,5 +1,6 @@
 //! `src/daemon/deployment/deployment-types.ts`.
 
+use sb_contracts::AppError;
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
@@ -28,6 +29,24 @@ impl DeployError {
             (_, true) => self.name.clone(),
             (true, false) => self.message.clone(),
             (false, false) => format!("{}: {}", self.name, self.message),
+        }
+    }
+}
+
+impl From<sb_js::JsError> for DeployError {
+    fn from(error: sb_js::JsError) -> Self {
+        DeployError {
+            name: format!("{:?}", error.kind),
+            message: error.message,
+        }
+    }
+}
+
+impl From<DeployError> for AppError {
+    fn from(error: DeployError) -> Self {
+        AppError {
+            name: error.name,
+            ..AppError::new(error.message)
         }
     }
 }
