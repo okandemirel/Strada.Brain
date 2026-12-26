@@ -161,17 +161,16 @@ impl ProviderModelCatalog {
     }
 
     /// Refreshes the catalog every `interval_ms`, skipping a tick while the last is in flight.
-    pub fn start_auto_refresh(&self, interval_ms: f64) {
+    /// The timer keeps the catalog until [`Self::stop_auto_refresh`].
+    pub fn start_auto_refresh(self: &Rc<Self>, interval_ms: f64) {
         self.stop_auto_refresh();
-        let me = self.me.clone();
+        let catalog = self.clone();
         let timer = (self.set_interval)(
             Box::new(move || {
-                let Some(catalog) = me.upgrade() else {
-                    return;
-                };
                 if catalog.refresh_in_flight.replace(true) {
                     return;
                 }
+                let catalog = catalog.clone();
                 let refreshing = start(catalog.clone().refresh(RefreshOptions {
                     only_due: true,
                     seat: None,

@@ -62,10 +62,6 @@ impl ProviderModelCatalogStore {
             file_path: file_path.into(),
         }
     }
-
-    pub fn file_path(&self) -> &str {
-        &self.file_path
-    }
 }
 
 impl CatalogPersist for ProviderModelCatalogStore {

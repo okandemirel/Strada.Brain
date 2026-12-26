@@ -1,7 +1,7 @@
 //! `ModelIntelligenceService`.
 
 use std::cell::{Cell, RefCell};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_source_registry::ProviderOfficialSnapshot;
@@ -64,7 +64,6 @@ pub struct ModelIntelligenceService {
     /// Apart from the rest: the lookups it answers are asked while the registry is in use.
     facts: RefCell<ModelFactsStore>,
     last_refresh_timestamp: Cell<f64>,
-    me: Weak<ModelIntelligenceService>,
 }
 
 fn logger() -> Result<&'static sb_log::Logger, AppError> {
@@ -90,12 +89,11 @@ fn log_warn(message: &str, key: &str, value: MetaValue) {
 
 impl ModelIntelligenceService {
     pub fn new(options: ModelIntelligenceServiceOptions) -> Rc<Self> {
-        Rc::new_cyclic(|me| Self {
+        Rc::new(Self {
             options,
             state: RefCell::default(),
             facts: RefCell::default(),
             last_refresh_timestamp: Cell::new(0.0),
-            me: me.clone(),
         })
     }
 
@@ -178,15 +176,14 @@ impl ModelIntelligenceService {
     }
 
     /// The lookups are installed here, so no construction site can forget them. They read the
-    /// live facts.
-    fn install_lookups(&self) {
-        let me = self.me.clone();
+    /// live facts, and keep the service until [`Self::shutdown`].
+    fn install_lookups(self: &Rc<Self>) {
+        let me = self.clone();
         let uninstall_price = install_model_price_lookup(Rc::new(move |provider, model| {
-            me.upgrade()?.get_seat_price(provider, model)
+            me.get_seat_price(provider, model)
         }));
-        let me = self.me.clone();
+        let me = self.clone();
         let uninstall_shape = install_model_shape_lookup(Rc::new(move |seat, model| {
-            let me = me.upgrade()?;
             let facts = me.facts.borrow();
             seat_facts(seat, model, &|provider, id| facts.get(provider, id)).map(Into::into)
         }));
@@ -438,15 +435,14 @@ impl ModelIntelligenceService {
         self.close();
     }
 
-    fn start_refresh_timer(&self) {
+    /// The timer keeps the service until [`Self::shutdown`].
+    fn start_refresh_timer(self: &Rc<Self>) {
         if self.state.borrow().refresh_timer.is_some() {
             return;
         }
-        let me = self.me.clone();
+        let me = self.clone();
         let timer = set_interval(self.refresh_interval_ms(), move || {
-            if let Some(me) = me.upgrade() {
-                refresh_in_background(me, "ModelIntelligence periodic refresh failed");
-            }
+            refresh_in_background(me.clone(), "ModelIntelligence periodic refresh failed");
         });
         // The process may exit with the timer running.
         timer.unref();
