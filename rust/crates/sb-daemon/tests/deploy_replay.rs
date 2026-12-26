@@ -1,0 +1,942 @@
+//! Replays `rust/fixtures/sb-daemon/W9-DMN4`: the worlds of `worlds.ts` run here as
+//! `deploy.ts` runs them on the original, with real processes. Compared: what each step
+//! returned, every spawn with its whole environment, the log lines and the events.
+#![cfg(unix)]
+#![allow(clippy::unwrap_used)]
+// The masking below cuts ASCII ids and digits out of its own text.
+#![allow(clippy::string_slice, clippy::disallowed_methods)]
+
+mod common;
+mod deploy_common;
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::Path;
+use std::rc::Rc;
+
+use common::world::{Ledger, Tasks, Trace, event};
+use deploy_common::{Logs, logs};
+use sb_budget::daemon::budget::budget_tracker::BudgetTracker;
+use sb_contracts::config::subsystem_config_types::{
+    DaemonBackoffConfig, DaemonBudgetConfig, DaemonConfig, DaemonHeartbeatConfig,
+    DaemonSecurityConfig, DaemonTriggersConfig, DeploymentConfig, DeploymentUrgency,
+};
+use sb_contracts::core::event_bus::typed_event_bus;
+use sb_contracts::daemon::daemon_events::DaemonEvent;
+use sb_contracts::daemon::daemon_types::{CircuitState, ITrigger};
+use sb_daemon::daemon::deployment::deployment_executor::{
+    DeploymentExecutor, DeploymentExecutorOptions, Proposal,
+};
+use sb_daemon::daemon::deployment::deployment_types::{
+    DeployError, DeployResult, DeploymentStats, ReadinessResult,
+};
+use sb_daemon::daemon::deployment::readiness_checker::ReadinessChecker;
+use sb_daemon::daemon::deployment::validate_script_path::validate_script_path;
+use sb_daemon::daemon::heartbeat_loop::{HeartbeatLoop, HeartbeatParts};
+use sb_daemon::daemon::propose_deployment::{DeployProposalOutcome, propose_deployment};
+use sb_daemon::daemon::resilience::circuit_breaker::CircuitBreaker;
+use sb_daemon::daemon::security::approval_queue::ApprovalQueue;
+use sb_daemon::daemon::security::daemon_security_policy::DaemonSecurityPolicy;
+use sb_daemon::daemon::trigger_registry::TriggerRegistry;
+use sb_daemon::daemon::triggers::deploy_approval_bridge::register_deploy_approval_bridge;
+use sb_daemon::daemon::triggers::deploy_trigger::DeployTrigger;
+use sb_js::JsString;
+use sb_js::json::{Object, Value, parse, stringify};
+use sb_log::MetaValue;
+use sb_log::runtime_paths::Env;
+use sb_proc::host::{Child, Host, Listener, ProcError, SpawnSpec, Stdio, SystemHost};
+use sb_providers::agents::providers::provider_health::{
+    PartialHealthConfig, ProviderHealthRegistry,
+};
+use sb_records::daemon::daemon_storage::DaemonStorage;
+use sb_replay::{Case, Outcome, TempDir, assert_replay, object};
+use sb_rt::{Bus, BusListener, Emit, Handled, date_now, sleep, start};
+
+const TIMES: [&str; 9] = [
+    "proposedAt",
+    "approvedAt",
+    "duration",
+    "durationMs",
+    "timestamp",
+    "readinessTimestamp",
+    "createdAt",
+    "expiresAt",
+    "decidedAt",
+];
+
+fn text(value: impl AsRef<str>) -> Value {
+    Value::String(value.as_ref().into())
+}
+
+fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+    value.get(key)
+}
+
+fn string(value: &Value) -> String {
+    value
+        .as_str()
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_default()
+}
+
+fn number_of(value: &Value) -> Option<f64> {
+    match value {
+        Value::Number(n) => Some(*n),
+        _ => None,
+    }
+}
+
+/// Times differ on every run; `undefined` members are not there in JSON.
+fn blank(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(blank).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .filter(|(_, v)| **v != Value::Undefined)
+                .map(|(k, v)| {
+                    let key = k.to_string_lossy();
+                    let timed = (TIMES.contains(&key.as_str()) || key == "expiredAt")
+                        && number_of(v).is_some_and(|n| n != 0.0 || key.starts_with("duration"));
+                    let v = if timed { text("<time>") } else { blank(v) };
+                    (k.clone(), v)
+                })
+                .collect::<Object>(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// The real host, keeping what reaches `spawn`.
+struct Recording {
+    system: SystemHost,
+    spawns: Rc<RefCell<Vec<Value>>>,
+}
+
+impl Host for Recording {
+    fn platform(&self) -> String {
+        self.system.platform()
+    }
+    fn env(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+    fn exec_path(&self) -> String {
+        self.system.exec_path()
+    }
+    fn exists(&self, path: &str) -> bool {
+        self.system.exists(path)
+    }
+    fn now(&self) -> f64 {
+        self.system.now()
+    }
+    fn spawn(&self, spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {
+        let mut env = spec.env.clone().unwrap();
+        env.sort();
+        let env: Object = env
+            .into_iter()
+            .map(|(k, v)| (JsString::from(k.as_str()), text(v)))
+            .collect();
+        let stdio = match spec.stdio {
+            Stdio::Output => Value::Array(vec![text("ignore"), text("pipe"), text("pipe")]),
+            Stdio::Ignore => text("ignore"),
+            Stdio::All => text("pipe"),
+        };
+        self.spawns.borrow_mut().push(object([
+            ("file", text(&spec.file)),
+            ("args", Value::Array(spec.args.iter().map(text).collect())),
+            ("cwd", text(spec.cwd.as_deref().unwrap_or(""))),
+            ("env", Value::Object(env)),
+            ("detached", Value::Bool(spec.detached)),
+            ("windowsHide", Value::Bool(spec.windows_hide)),
+            ("stdio", stdio),
+        ]));
+        self.system.spawn(spec, listener)
+    }
+    fn kill(&self, pid: f64, signal: &str) -> bool {
+        self.system.kill(pid, signal)
+    }
+}
+
+fn result_value(result: &DeployResult) -> Value {
+    object([
+        ("success", result.success.into()),
+        (
+            "exitCode",
+            result
+                .exit_code
+                .map_or(Value::Null, |c| Value::Number(f64::from(c))),
+        ),
+        ("signal", result.signal.as_ref().map_or(Value::Null, text)),
+        ("stdout", Value::String(result.stdout.clone())),
+        ("stderr", Value::String(result.stderr.clone())),
+        ("durationMs", Value::Number(result.duration_ms)),
+    ])
+}
+
+fn readiness_value(result: &ReadinessResult) -> Value {
+    object([
+        ("ready", result.ready.into()),
+        (
+            "reason",
+            result.reason.as_ref().map_or(Value::Undefined, text),
+        ),
+        ("testPassed", result.test_passed.into()),
+        ("gitClean", result.git_clean.into()),
+        ("branchMatch", result.branch_match.into()),
+        ("timestamp", Value::Number(result.timestamp)),
+        ("cached", result.cached.into()),
+    ])
+}
+
+fn stats_value(stats: &DeploymentStats) -> Value {
+    object([
+        ("totalDeployments", Value::Number(stats.total_deployments)),
+        ("successful", Value::Number(stats.successful)),
+        ("failed", Value::Number(stats.failed)),
+        (
+            "lastDeployment",
+            stats
+                .last_deployment
+                .as_ref()
+                .map_or(Value::Undefined, |e| e.to_value()),
+        ),
+        (
+            "circuitBreakerState",
+            text(stats.circuit_breaker_state.as_str()),
+        ),
+    ])
+}
+
+/// What a step's call returned or threw.
+type Attempt = Vec<(&'static str, Value)>;
+
+fn ok(value: Value) -> Attempt {
+    vec![("ok", value)]
+}
+
+fn done() -> Attempt {
+    Vec::new()
+}
+
+fn thrown(name: &str, message: &str) -> Attempt {
+    vec![(
+        "err",
+        object([("name", text(name)), ("message", text(message))]),
+    )]
+}
+
+fn attempt<T>(result: Result<T, DeployError>, value: impl FnOnce(T) -> Attempt) -> Attempt {
+    match result {
+        Ok(found) => value(found),
+        Err(error) => thrown(&error.name, &error.message),
+    }
+}
+
+fn as_object(entries: Attempt) -> Value {
+    Value::Object(
+        entries
+            .into_iter()
+            .map(|(k, v)| (JsString::from(k), v))
+            .collect::<Object>(),
+    )
+}
+
+struct Events(Bus<DaemonEvent>);
+
+impl Emit<DaemonEvent> for Events {
+    fn emit(&self, event: &DaemonEvent) {
+        self.0.emit(event);
+    }
+}
+
+struct Deployment {
+    executor: DeploymentExecutor,
+    trigger: DeployTrigger,
+    heartbeat: HeartbeatLoop,
+}
+
+struct World {
+    root: String,
+    project_root: String,
+    config: DeploymentConfig,
+    env: Rc<Env>,
+    host: Rc<Recording>,
+    spawns: Rc<RefCell<Vec<Value>>>,
+    logs: Rc<Logs>,
+    events: Rc<RefCell<Vec<Value>>>,
+    bus: Rc<Bus<DaemonEvent>>,
+    emitter: Rc<Events>,
+    storage: Rc<DaemonStorage>,
+    queue: Rc<ApprovalQueue>,
+    breaker: Rc<CircuitBreaker>,
+    checker: ReadinessChecker,
+    registered: bool,
+    deployment: RefCell<Option<Rc<Deployment>>>,
+    ids: RefCell<Vec<String>>,
+    _listeners: Vec<BusListener<DaemonEvent>>,
+}
+
+fn configuration(input: &Value, base: &Value) -> DeploymentConfig {
+    let get = |key: &str| {
+        member(input, "config")
+            .and_then(|c| member(c, key))
+            .or_else(|| member(base, key))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    // `{ scriptPath: undefined }` is written as `$js`.
+    let optional = |key: &str| get(key).as_str().map(|s| s.to_string_lossy());
+    let num = |key: &str| number_of(&get(key)).unwrap();
+    DeploymentConfig {
+        enabled: true,
+        script_path: optional("scriptPath"),
+        test_command: string(&get("testCommand")),
+        target_branch: string(&get("targetBranch")),
+        require_clean_git: get("requireCleanGit") == Value::Bool(true),
+        test_timeout_ms: num("testTimeoutMs"),
+        execution_timeout_ms: num("executionTimeoutMs"),
+        cooldown_minutes: num("cooldownMinutes"),
+        notification_urgency: match string(&get("notificationUrgency")).as_str() {
+            "low" => DeploymentUrgency::Low,
+            "medium" => DeploymentUrgency::Medium,
+            "high" => DeploymentUrgency::High,
+            _ => DeploymentUrgency::Critical,
+        },
+        post_script_path: optional("postScriptPath"),
+        rollback_script_path: optional("rollbackScriptPath"),
+    }
+}
+
+fn daemon_config() -> DaemonConfig {
+    DaemonConfig {
+        heartbeat: DaemonHeartbeatConfig {
+            interval_ms: 2_000_000_000.0,
+            heartbeat_file: "HEARTBEAT.md".to_owned(),
+            idle_pause: false,
+        },
+        security: DaemonSecurityConfig {
+            approval_timeout_min: 30.0,
+            auto_approve_tools: Vec::new(),
+        },
+        budget: DaemonBudgetConfig {
+            daily_budget_usd: Some(10.0),
+            warn_pct: 0.8,
+            limit_scope: None,
+        },
+        backoff: DaemonBackoffConfig {
+            base_cooldown_ms: 300_000.0,
+            max_cooldown_ms: 3_600_000.0,
+            failure_threshold: 2.0,
+        },
+        timezone: String::new(),
+        triggers: DaemonTriggersConfig {
+            webhook_secret: None,
+            webhook_rate_limit: "10/min".to_owned(),
+            dedup_window_ms: 0.0,
+            default_debounce_ms: 0.0,
+            checklist_morning_hour: 9.0,
+            checklist_afternoon_hour: 14.0,
+            checklist_evening_hour: 18.0,
+        },
+        trigger_fire_retention_days: 30.0,
+    }
+}
+
+async fn until(state: impl Fn() -> bool) {
+    for _ in 0..3000 {
+        if state() {
+            return;
+        }
+        sleep(20.0).await;
+    }
+    panic!("the state never came");
+}
+
+impl World {
+    fn place(&self, template: &str) -> String {
+        template.replace("$ROOT", &self.root)
+    }
+
+    fn open(&self) -> Result<DeploymentExecutor, DeployError> {
+        let breaker = Rc::clone(&self.breaker);
+        DeploymentExecutor::new(
+            self.config.clone(),
+            &self.project_root,
+            self.logs.clone(),
+            self.storage.db().clone(),
+            self.storage.get_database().unwrap(),
+            DeploymentExecutorOptions {
+                circuit_state: Some(Box::new(move || breaker.get_state())),
+            },
+            self.host.clone(),
+            Rc::clone(&self.env),
+        )
+    }
+
+    fn deployment(&self) -> Result<Rc<Deployment>, DeployError> {
+        if let Some(deployment) = self.deployment.borrow().as_ref() {
+            return Ok(Rc::clone(deployment));
+        }
+        let executor = self.open()?;
+        let trigger = DeployTrigger::new(
+            Rc::new(self.checker.clone()),
+            self.queue.clone(),
+            self.breaker.clone(),
+            Rc::new(executor.clone()),
+            self.config.clone(),
+            self.logs.clone(),
+        );
+        let registry = Rc::new(TriggerRegistry::new());
+        if self.registered {
+            registry.register(Rc::new(trigger.clone())).unwrap();
+        }
+        // The loop never takes the listener off again in a world.
+        let _ = register_deploy_approval_bridge(
+            self.bus.clone(),
+            self.queue.clone(),
+            Rc::new(trigger.clone()),
+            self.logs.clone(),
+        );
+        let config = daemon_config();
+        let policy = Rc::new(DaemonSecurityPolicy::new(
+            Box::new(|_| Some(false)),
+            Rc::clone(&self.queue),
+            HashSet::new(),
+            false,
+        ));
+        let heartbeat = HeartbeatLoop::new(HeartbeatParts {
+            registry,
+            task_manager: Rc::new(Tasks::new(Rc::new(Trace::default()))),
+            budget_tracker: Rc::new(BudgetTracker::new(
+                Rc::new(Ledger(Rc::clone(&self.storage))),
+                config.budget.clone(),
+            )),
+            security_policy: policy,
+            approval_queue: Rc::clone(&self.queue),
+            storage: Rc::clone(&self.storage),
+            identity_manager: None,
+            event_bus: self.emitter.clone(),
+            config,
+            deduplicator: None,
+            provider_health: ProviderHealthRegistry::new(
+                PartialHealthConfig::default(),
+                Env::default(),
+            ),
+        });
+        let deployment = Rc::new(Deployment {
+            executor,
+            trigger,
+            heartbeat,
+        });
+        *self.deployment.borrow_mut() = Some(Rc::clone(&deployment));
+        Ok(deployment)
+    }
+
+    fn id(&self, reference: &Value) -> String {
+        match number_of(reference) {
+            Some(n) => self.ids.borrow()[n as usize].clone(),
+            None => string(reference),
+        }
+    }
+
+    fn pending_id(&self) -> String {
+        self.queue.get_pending().unwrap()[0].id.clone()
+    }
+
+    fn pending_proposal(&self) -> Option<String> {
+        let pending = self.queue.get_pending().unwrap();
+        pending
+            .first()
+            .and_then(|entry| entry.params.get("proposalId"))
+            .map(string)
+    }
+
+    fn sql(&self, sql: String) {
+        let connection = self.storage.get_database().unwrap();
+        self.storage
+            .db()
+            .with(&connection, move |c| sb_sqlite::exec(c, &sql))
+            .unwrap();
+    }
+
+    async fn step(&self, step: &[Value]) -> Attempt {
+        let op = string(&step[0]);
+        let arg = |i: usize| step.get(i).cloned().unwrap_or(Value::Null);
+        let said = |i: usize| arg(i).as_str().map(|s| s.to_string_lossy());
+        match op.as_str() {
+            "check" => {
+                let force = arg(1) == Value::Bool(true);
+                attempt(self.checker.check_readiness(force).await, |r| {
+                    ok(readiness_value(&r))
+                })
+            }
+            "invalidate" => {
+                self.checker.invalidate_cache();
+                done()
+            }
+            "validate" => attempt(
+                validate_script_path(&self.place(&said(1).unwrap()), &self.project_root),
+                |path| ok(text(path)),
+            ),
+            _ => match self.deployment() {
+                Ok(d) => self.deployment_step(&d, step).await,
+                Err(error) => thrown(&error.name, &error.message),
+            },
+        }
+    }
+
+    async fn deployment_step(&self, d: &Deployment, step: &[Value]) -> Attempt {
+        let op = string(&step[0]);
+        let arg = |i: usize| step.get(i).cloned().unwrap_or(Value::Null);
+        let said = |i: usize| arg(i).as_str().map(|s| s.to_string_lossy());
+        let execute = |approved_by: Option<String>| {
+            d.executor.execute(Proposal {
+                id: self.id(&arg(1)),
+                approved_by,
+                agent_id: None,
+            })
+        };
+        match op.as_str() {
+            "propose" => {
+                sleep(5.0).await;
+                attempt(d.executor.log_proposal(said(1).as_deref()), |id| {
+                    self.ids.borrow_mut().push(id.clone());
+                    ok(text(id))
+                })
+            }
+            "execute" => attempt(execute(said(2)).await, |r| ok(result_value(&r))),
+            "history" => attempt(d.executor.get_history(number_of(&arg(1))), |rows| {
+                ok(Value::Array(rows.iter().map(|r| r.to_value()).collect()))
+            }),
+            "stats" => {
+                let state = said(1).map(|s| match s.as_str() {
+                    "OPEN" => CircuitState::Open,
+                    "HALF_OPEN" => CircuitState::HalfOpen,
+                    _ => CircuitState::Closed,
+                });
+                attempt(d.executor.get_stats(state), |s| ok(stats_value(&s)))
+            }
+            "inProgress" => ok(d.executor.is_in_progress().into()),
+            "cancel" => attempt(d.executor.cancel(), |()| done()),
+            "cancelDuring" => {
+                let running = start(execute(None));
+                let marker = format!("{}/{}", self.root, said(2).unwrap());
+                until(|| Path::new(&marker).exists()).await;
+                let cancelled = attempt(d.executor.cancel(), |()| done());
+                let result = attempt(running.await, |r| ok(result_value(&r)));
+                vec![
+                    ("cancelled", as_object(cancelled)),
+                    ("result", as_object(result)),
+                ]
+            }
+            "while" => {
+                let running = start(execute(None));
+                let marker = format!("{}/{}", self.root, said(2).unwrap());
+                until(|| Path::new(&marker).exists()).await;
+                let mut inner = Vec::new();
+                for step in arg(4).as_array().unwrap() {
+                    let step = step.as_array().unwrap();
+                    let found = Box::pin(self.step(step)).await;
+                    inner.push(as_object(found));
+                }
+                std::fs::write(format!("{}/{}", self.root, said(3).unwrap()), "").unwrap();
+                let result = attempt(running.await, |r| ok(result_value(&r)));
+                vec![
+                    ("inner", Value::Array(inner)),
+                    ("result", as_object(result)),
+                ]
+            }
+            "interrupt" => {
+                self.sql(format!(
+                    "UPDATE deployment_log SET status = 'executing' WHERE id = '{}'",
+                    self.id(&arg(1))
+                ));
+                done()
+            }
+            "reopen" => attempt(self.open(), |_| done()),
+            "ready" => attempt(d.trigger.trigger_readiness_check().await, |r| {
+                ok(readiness_value(&r))
+            }),
+            "shouldFire" => {
+                let offset = number_of(&arg(1)).unwrap_or(0.0);
+                match d.trigger.should_fire(date_now() + offset) {
+                    Ok(fires) => ok(fires.into()),
+                    Err(error) => thrown("Error", &error.message),
+                }
+            }
+            "fire" => {
+                sleep(5.0).await;
+                match d.trigger.on_fired(date_now()) {
+                    Ok(()) => {
+                        let made = self.pending_proposal().unwrap();
+                        self.ids.borrow_mut().push(made);
+                        done()
+                    }
+                    Err(error) => thrown("Error", &error.message),
+                }
+            }
+            "state" => ok(text(d.trigger.get_state().as_str())),
+            "approve" => {
+                self.queue
+                    .approve(&self.pending_id(), said(1).as_deref())
+                    .unwrap();
+                sleep(50.0).await;
+                until(|| !d.executor.is_in_progress()).await;
+                sleep(100.0).await;
+                done()
+            }
+            "deny" => {
+                self.queue
+                    .deny(&self.pending_id(), said(1).as_deref())
+                    .unwrap();
+                sleep(50.0).await;
+                done()
+            }
+            "expire" => {
+                self.sql("UPDATE approval_queue SET expires_at = 1".to_owned());
+                self.queue.expire_stale().unwrap();
+                done()
+            }
+            "enqueue" => {
+                let params = arg(3).as_object().cloned().unwrap_or_default();
+                self.queue
+                    .enqueue(&said(1).unwrap(), &params, said(2).as_deref(), None)
+                    .unwrap();
+                done()
+            }
+            "audit" => {
+                let rows = self.queue.get_audit_log(None).unwrap();
+                ok(Value::Array(
+                    rows.into_iter()
+                        .map(|row| {
+                            object([
+                                ("toolName", text(&row.tool_name)),
+                                (
+                                    "paramsSummary",
+                                    row.params_summary.map_or(Value::Undefined, Value::String),
+                                ),
+                                ("decision", text(&row.decision)),
+                                ("decidedBy", row.decided_by.map_or(Value::Undefined, text)),
+                                (
+                                    "triggerName",
+                                    row.trigger_name.map_or(Value::Undefined, text),
+                                ),
+                                ("timestamp", Value::Number(row.timestamp)),
+                            ])
+                        })
+                        .collect(),
+                ))
+            }
+            "start" => {
+                d.heartbeat.start().unwrap();
+                done()
+            }
+            // The registry of this world never had it.
+            "unregistered" => done(),
+            "proposeNow" => {
+                let readiness = match self.checker.check_readiness(true).await {
+                    Ok(readiness) => readiness,
+                    Err(error) => return thrown(&error.name, &error.message),
+                };
+                sleep(5.0).await;
+                let outcome =
+                    propose_deployment(&d.heartbeat, Some(&d.trigger), readiness).unwrap();
+                if let Some(made) = self.pending_proposal()
+                    && !self.ids.borrow().contains(&made)
+                {
+                    self.ids.borrow_mut().push(made);
+                }
+                ok(outcome_value(outcome))
+            }
+            "proposeWithout" => {
+                let readiness = self.checker.check_readiness(false).await.unwrap();
+                ok(outcome_value(
+                    propose_deployment(&d.heartbeat, None, readiness).unwrap(),
+                ))
+            }
+            other => panic!("unknown step {other}"),
+        }
+    }
+
+    /// One entry of the trace: the step, what it returned and what it did.
+    fn seen(&self, op: &str, found: Attempt) -> Value {
+        let mut entries: Object = [(JsString::from("op"), text(op))].into_iter().collect();
+        for (key, value) in found {
+            entries.insert(key, value);
+        }
+        Value::Object(entries)
+    }
+
+    fn take_trace(&self) -> (Value, Value, Value) {
+        let spawns = self.spawns.borrow_mut().split_off(0);
+        let lines = self.logs.lines.borrow_mut().split_off(0);
+        let lines = lines
+            .into_iter()
+            .map(|(level, message, meta)| {
+                let meta = meta.map(|meta| {
+                    let entries = meta.iter().filter_map(|(key, value)| match value {
+                        MetaValue::Data(value) => Some((key.clone(), value.clone())),
+                        _ => None,
+                    });
+                    Value::Object(entries.collect::<Object>())
+                });
+                object([
+                    ("level", text(level)),
+                    ("message", Value::String(message)),
+                    ("meta", meta.unwrap_or(Value::Undefined)),
+                ])
+            })
+            .collect();
+        let events = self.events.borrow_mut().split_off(0);
+        (
+            Value::Array(spawns),
+            Value::Array(lines),
+            Value::Array(events),
+        )
+    }
+}
+
+fn outcome_value(outcome: DeployProposalOutcome) -> Value {
+    match outcome {
+        DeployProposalOutcome::Proposed => object([("proposed", true.into())]),
+        DeployProposalOutcome::NotProposed { reason } => {
+            object([("proposed", false.into()), ("reason", text(reason))])
+        }
+    }
+}
+
+/// The ids of the text in the order they appear, as `<id1>`, `<id2>`.
+fn mask_ids(text: &str) -> String {
+    let is_id = |s: &str| {
+        s.len() == 36
+            && s.bytes().enumerate().all(|(i, b)| match i {
+                8 | 13 | 18 | 23 => b == b'-',
+                _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
+            })
+    };
+    let mut seen: Vec<&str> = Vec::new();
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if let Some(found) = rest.get(..36).filter(|s| is_id(s)) {
+            let at = seen.iter().position(|s| *s == found).unwrap_or_else(|| {
+                seen.push(found);
+                seen.len() - 1
+            });
+            out.push_str(&format!("<id{}>", at + 1));
+            rest = &rest[36..];
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// `"readinessTimestamp":<number>` inside a summary's text.
+fn mask_summary_time(text: &str) -> String {
+    const KEY: &str = "readinessTimestamp\\\":";
+    let mut parts = text.split(KEY);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let digits = part.len() - part.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        out.push_str(KEY);
+        if digits > 0 && !part.starts_with('0') {
+            out.push_str("\\\"T\\\"");
+            out.push_str(&part[digits..]);
+        } else {
+            out.push_str(part);
+        }
+    }
+    out
+}
+
+fn build(input: &Value, base_config: &Value, base_env: &Value, dir: &TempDir) -> World {
+    let root = dir.join("project");
+    std::fs::create_dir_all(format!("{root}/home")).unwrap();
+    let place = |s: &str| s.replace("$ROOT", &root);
+    let at = |relative: &str| sb_js::path::resolve(&[&root, relative], String::new);
+    for file in member(input, "files")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let path = at(&string(member(file, "path").unwrap()));
+        std::fs::create_dir_all(sb_js::path::dirname(&path)).unwrap();
+        std::fs::write(&path, string(member(file, "body").unwrap())).unwrap();
+        let mode = member(file, "mode")
+            .and_then(number_of)
+            .unwrap_or(f64::from(0o644));
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode as u32)).unwrap();
+    }
+    for link in member(input, "links")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let target = place(&string(member(link, "target").unwrap()));
+        symlink(target, at(&string(member(link, "path").unwrap()))).unwrap();
+    }
+
+    let env = member(input, "env")
+        .unwrap_or(base_env)
+        .as_object()
+        .unwrap();
+    let env: Rc<Env> = Rc::new(
+        env.iter()
+            .map(|(k, v)| (k.to_string_lossy(), place(&string(v))))
+            .collect(),
+    );
+    let config = configuration(input, base_config);
+    let project_root = member(input, "root").map_or_else(|| root.clone(), |r| place(&string(r)));
+    let spawns: Rc<RefCell<Vec<Value>>> = Rc::default();
+    let host = Rc::new(Recording {
+        system: SystemHost::default(),
+        spawns: Rc::clone(&spawns),
+    });
+    let log = logs();
+
+    let db = sb_sqlite::Db::spawn().unwrap();
+    let storage = Rc::new(DaemonStorage::new(db, dir.join("daemon.db")));
+    storage.initialize().unwrap();
+    let bus = Rc::new(typed_event_bus::<DaemonEvent>());
+    let events: Rc<RefCell<Vec<Value>>> = Rc::default();
+    let listeners = [
+        "daemon:approval_requested",
+        "daemon:approval_decided",
+        "daemon:trigger_fired",
+        "daemon:trigger_failed",
+        "daemon:trigger_deduplicated",
+    ]
+    .into_iter()
+    .map(|name| {
+        let seen = Rc::clone(&events);
+        let listener: BusListener<DaemonEvent> = Rc::new(move |emitted| {
+            let mut entry: Object = [(JsString::from("event"), text(name))]
+                .into_iter()
+                .collect();
+            let recorded = event(emitted);
+            for (key, value) in recorded.get("payload").unwrap().as_object().unwrap().iter() {
+                entry.insert(key.clone(), value.clone());
+            }
+            seen.borrow_mut().push(Value::Object(entry));
+            Handled::Done(Ok(()))
+        });
+        bus.on(name, &listener);
+        listener
+    })
+    .collect();
+    let emitter = Rc::new(Events((*bus).clone()));
+    let queue = Rc::new(ApprovalQueue::new(
+        Rc::clone(&storage),
+        30.0,
+        Some(emitter.clone()),
+    ));
+    let breaker = Rc::new(CircuitBreaker::new(2.0, 3_600_000.0, 3_600_000.0));
+    let checker = ReadinessChecker::new(
+        config.clone(),
+        &project_root,
+        log.clone(),
+        host.clone(),
+        Rc::clone(&env),
+    );
+    let registered = !member(input, "steps")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .any(|step| {
+            step.as_array()
+                .is_some_and(|s| string(&s[0]) == "unregistered")
+        });
+    World {
+        root,
+        project_root,
+        config,
+        env,
+        host,
+        spawns,
+        logs: log,
+        events,
+        bus,
+        emitter,
+        storage,
+        queue,
+        breaker,
+        checker,
+        registered,
+        deployment: RefCell::new(None),
+        ids: RefCell::default(),
+        _listeners: listeners,
+    }
+}
+
+async fn play(input: Value, base_config: Value, base_env: Value) -> Value {
+    let dir = TempDir::new().unwrap();
+    let world = build(&input, &base_config, &base_env, &dir);
+    let mut steps = Vec::new();
+    for step in member(&input, "steps").and_then(Value::as_array).unwrap() {
+        world.take_trace();
+        let step = step.as_array().unwrap();
+        let found = world.step(step).await;
+        let seen = world.seen(&string(&step[0]), found);
+        let mut entry = seen.as_object().unwrap().clone();
+        let (spawns, lines, events) = world.take_trace();
+        entry.insert("spawns", spawns);
+        entry.insert("logs", lines);
+        entry.insert("events", events);
+        steps.push(Value::Object(entry));
+    }
+    let deployment = world.deployment.borrow().clone();
+    if let Some(deployment) = deployment {
+        deployment.heartbeat.clone().shutdown().await.unwrap();
+    }
+    let trace = stringify(&blank(&Value::Array(steps))).unwrap();
+    let trace = mask_summary_time(&trace.to_string())
+        .replace(&world.root, "$ROOT")
+        .replace(&dir.path(), "$BASE");
+    parse(&mask_ids(&trace)).unwrap()
+}
+
+/// `BASE_CONFIG` and `BASE_ENV` of `worlds.ts`.
+fn bases() -> (Value, Value) {
+    let value = |json: &str| parse(json).unwrap();
+    (
+        value(
+            r#"{"scriptPath":"scripts/deploy.sh","testCommand":"./bin/check","targetBranch":"main",
+            "requireCleanGit":true,"testTimeoutMs":600000,"executionTimeoutMs":600000,
+            "cooldownMinutes":30,"notificationUrgency":"high"}"#,
+        ),
+        value(
+            r#"{"PATH":"$ROOT/bin:/usr/bin:/bin","HOME":"$ROOT/home","SHELL":"/bin/invented-shell",
+            "LANG":"tr_TR.UTF-8","TERM":"dumb","NODE_ENV":"staging",
+            "UNRELATED_SETTING":"never for a deploy script"}"#,
+        ),
+    )
+}
+
+fn replay(file: &str) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/sb-daemon/W9-DMN4")
+        .join(file);
+    assert_replay(&fixture, |case: &Case| {
+        let input = case.input.clone();
+        let (config, env) = bases();
+        let got = Rc::new(RefCell::new(Value::Null));
+        let out = Rc::clone(&got);
+        sb_rt::run(async move {
+            *out.borrow_mut() = play(input, config, env).await;
+        })
+        .unwrap();
+        Outcome::Ok(got.borrow().clone())
+    });
+}
+
+#[test]
+fn the_deployment_behaves_as_the_original_did_in_every_recorded_world() {
+    replay("deploy.json");
+}
+
+#[test]
+fn scripts_the_system_itself_refuses_or_reads() {
+    replay("system.json");
+}

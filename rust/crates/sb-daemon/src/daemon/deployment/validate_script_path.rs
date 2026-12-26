@@ -72,9 +72,7 @@ pub fn validate_script_path(script_path: &str, project_root: &str) -> Result<Str
             Ok(real)
         }
         // The original tells its own error from a failed `realpathSync` by the message.
-        Err(message) if message.contains("traversal via symlink") => {
-            Err(DeployError::new(message))
-        }
+        Err(message) if message.contains("traversal via symlink") => Err(DeployError::new(message)),
         Err(_) => Ok(resolved),
     }
 }

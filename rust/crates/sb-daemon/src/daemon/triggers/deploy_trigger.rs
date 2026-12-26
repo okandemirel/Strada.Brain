@@ -4,11 +4,11 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_contracts::LocalFuture;
 use sb_contracts::config::subsystem_config_types::{DeploymentUrgency, UrgencyLevel};
 use sb_contracts::daemon::daemon_types::{
     ApprovalStatus, ITrigger, TriggerMetadata, TriggerState, TriggerType,
 };
-use sb_contracts::LocalFuture;
 use sb_js::json::{Object, Value};
 use sb_rt::{date_now, start};
 
@@ -273,10 +273,7 @@ impl ITrigger for DeployTrigger {
         params.insert("testPassed", readiness.is_some_and(|r| r.test_passed));
         params.insert("gitClean", readiness.is_some_and(|r| r.git_clean));
         params.insert("branchMatch", readiness.is_some_and(|r| r.branch_match));
-        params.insert(
-            "readinessTimestamp",
-            readiness.map_or(0.0, |r| r.timestamp),
-        );
+        params.insert("readinessTimestamp", readiness.map_or(0.0, |r| r.timestamp));
         inner.approval_queue.enqueue(
             "deployment",
             &params,

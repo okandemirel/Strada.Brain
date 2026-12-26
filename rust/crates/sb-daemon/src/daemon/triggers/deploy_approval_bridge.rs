@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_contracts::LocalFuture;
 use sb_contracts::daemon::daemon_events::DaemonEvent;
 use sb_contracts::daemon::daemon_types::ApprovalStatus;
-use sb_contracts::LocalFuture;
 use sb_js::json::Value;
 use sb_rt::{Bus, BusListener, Handled, Thrown, detach, start};
 
@@ -56,7 +56,10 @@ pub fn register_deploy_approval_bridge(
             _ => {
                 logger.warn(
                     "Deployment approval decision missing proposalId",
-                    meta([("approvalId", Value::String(event.approval_id.as_str().into()))]),
+                    meta([(
+                        "approvalId",
+                        Value::String(event.approval_id.as_str().into()),
+                    )]),
                 );
                 return Handled::Done(Ok(()));
             }

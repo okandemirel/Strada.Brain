@@ -182,15 +182,13 @@ impl ReadinessChecker {
             return Ok(false);
         }
         if run.exit_code != Some(0) {
-            inner.logger.warn(
-                &format!(
-                    "Test command failed with exit code {}: {}",
-                    run.exit_code
-                        .map_or_else(|| "null".to_owned(), |code| code.to_string()),
-                    run.stderr.slice(0, Some(200)).to_string_lossy()
-                ),
-                None,
-            );
+            let mut message = JsString::from(format!(
+                "Test command failed with exit code {}: ",
+                run.exit_code
+                    .map_or_else(|| "null".to_owned(), |code| code.to_string())
+            ));
+            message.push(&run.stderr.slice(0, Some(200)));
+            inner.logger.warn_units(message);
         }
         Ok(run.exit_code == Some(0))
     }

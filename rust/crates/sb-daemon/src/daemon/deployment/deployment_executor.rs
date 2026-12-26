@@ -477,11 +477,9 @@ impl DeploymentExecutor {
         &self,
         circuit_breaker_state: Option<CircuitState>,
     ) -> Result<DeploymentStats, DeployError> {
-        let count = |row: Option<Object>| {
-            match row.as_ref().and_then(|row| row.get("cnt")) {
-                Some(Value::Number(n)) => *n,
-                _ => 0.0,
-            }
+        let count = |row: Option<Object>| match row.as_ref().and_then(|row| row.get("cnt")) {
+            Some(Value::Number(n)) => *n,
+            _ => 0.0,
         };
         let total = self.get("SELECT COUNT(*) as cnt FROM deployment_log", vec![])?;
         let successful = self.get(
@@ -537,7 +535,9 @@ impl DeploymentExecutor {
 
     fn init_schema(&self) -> Result<(), DeployError> {
         self.exec(SCHEMA)?;
-        self.exec("CREATE INDEX IF NOT EXISTS idx_deployment_log_status ON deployment_log(status)")?;
+        self.exec(
+            "CREATE INDEX IF NOT EXISTS idx_deployment_log_status ON deployment_log(status)",
+        )?;
         self.exec(
             "CREATE INDEX IF NOT EXISTS idx_deployment_log_proposed ON deployment_log(proposed_at DESC)",
         )
