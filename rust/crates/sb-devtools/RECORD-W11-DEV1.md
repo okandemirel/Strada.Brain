@@ -49,13 +49,35 @@
 
 ## Await points
 
-- `verify_provider`: the three checks, one after another.
-- `check_completion`: `provider.chat`.
-- `check_stream`: `provider.chat_stream`.
-- `check_tool`: `provider.chat`, then `provider.chat` with the tool result.
-- The weights check's download: `LocalModelRunner::fetch_weights_only`, inside `sb_rt::run`.
-- `retrieval-quality`, `make-corpus`, `memory-index`: none. The script's only awaits in
-  `retrieval-quality.mjs` are the imports and the call of `measure`.
+| Original async function | In the port |
+|---|---|
+| `checkCompletion` | `check_completion`: awaits `provider.chat` |
+| `checkStream` | `check_stream`: awaits `provider.chat_stream` |
+| `checkTool` | `check_tool`: awaits `provider.chat`, then `provider.chat` with the tool result |
+| `verifyProvider` | `verify_provider`: awaits the three checks, one after another |
+| `importDist` (both live checks) | no counterpart: the code is linked in |
+| `main` (provider check) | a `fn`; its one wait, `verify_provider`, runs inside `sb_rt::run` |
+| `selfTest` | `network_guard::self_test`, a `fn`: the probes are synchronous calls |
+| `CheckRun.run` | a `fn`: of the six checks only the download waits |
+| the download check | `LocalModelRunner::fetch_weights_only` inside `sb_rt::run`, on a thread of its own so that progress lines print as they arrive; the caller waits for it |
+| `adoptPhase`, `main` (weights check) | `fn`s |
+| `measure` (`retrieval-quality`) | a `fn`: it awaits only imports |
+
+`make-corpus.mjs` and `memory-index.mjs` have no async function.
+
+## Unsafe code and new dependencies
+
+- `network_guard.rs` allows `unsafe_code` in its system modules: the seccomp filter and its
+  notifications on Linux, `sandbox_init` on macOS. The standard library offers neither.
+- `sb-devtools` gained `getrandom`, `hashlink`, `libm`, `sha2`, the workspace crates `sb-contracts`,
+  `sb-unity`, `sb-providers`, `sb-retrieval`, and `async-trait` for tests.
+
+## Platforms
+
+- The guard test lists the recorded calls on Linux; on macOS the list is empty.
+- The adoption cases (recorded and ported) need the guard: Linux x86_64 or aarch64, or macOS.
+- The held-out tests, the process tests in `live_verify_weights.rs` and the replay of the recording
+  are `cfg(unix)`.
 
 ## Proof
 
@@ -78,13 +100,14 @@ Differences that remain, in lower crates this unit does not change:
 - `sb-providers`: tool arguments that are not an object become `_rawArguments` (recorded in
   `RECORD-W3-PRV2.md`).
 
-## Gates, after merging `origin/feat/rust-port`
+## Gates, on the tree with `origin/feat/rust-port` merged
 
-`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` (Linux, Node
-26.15.0). The one failure of the full run was the billing tripwire above; it passes with the entry.
+Linux, Node 26.15.0: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass;
+`cargo test`: 887 test groups, 10489 passed, 0 failed. `provider-key-literals.test.ts` passes.
 
 ## Not done here
 
 - The live runs with real keys and the real Hugging Face hub.
-- macOS: the sandbox guard was neither compiled nor run; the recorded and ported tests are to be run
+- macOS: the sandbox guard module was type-checked for `aarch64-apple-darwin` on its own, never linked or
+  run; the recorded and ported tests are to be run
   there.
