@@ -8,7 +8,7 @@
 | --- | --- |
 | `orchestrator-clarification.ts` (345) | `orchestrator_clarification.rs` (523) |
 | `loop-recovery-delegation.ts` (43) | `loop_recovery_delegation.rs` (34) |
-| `orchestrator-intervention-pipeline.ts` (1731) | `orchestrator_intervention_pipeline/`: `mod.rs` (149), `deps.rs` (209), `loop_recovery/{state_machine (900), delegation (376), messages (82)}.rs`, `review/{verifier (411), clarification (308), visible_draft (200)}.rs` |
+| `orchestrator-intervention-pipeline.ts` (1731) | `orchestrator_intervention_pipeline/`: `mod.rs` (149), `deps.rs` (209), `loop_recovery/{state_machine (900), delegation (376), messages (82)}.rs`, `review/{verifier (399), clarification (308), visible_draft (200)}.rs` |
 | `orchestrator-loop-recovery-call.ts` (120) | `orchestrator_loop_recovery_call.rs` (130) |
 | `orchestrator-loop-shared.ts` (413) | `orchestrator_loop_shared.rs` (565) |
 | `orchestrator-end-turn-handler.ts` (930) | `orchestrator_end_turn_handler/`: `synthesis_routing.rs` (50), `end_turn/{pipeline (138), mode (39), outcome_recorder (45)}.rs` |
