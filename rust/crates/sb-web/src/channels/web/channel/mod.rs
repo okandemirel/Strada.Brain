@@ -8,7 +8,12 @@ mod inbound;
 mod monitor_cache;
 mod protocol;
 mod session;
+#[cfg(any(test, feature = "test-hooks"))]
+mod test_hooks;
 mod verify_runner;
+
+#[cfg(any(test, feature = "test-hooks"))]
+pub use test_hooks::TestListener;
 
 use super::node_bytes::byte_len;
 use std::cell::{Cell, RefCell};

@@ -120,6 +120,15 @@ impl HostRefusalResponse for Refusal<'_> {
 }
 
 impl WebChannel {
+    /// The original's test calls the private `proxyToDashboard` itself.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(super) fn serve_proxy_only(self, exchange: Exchange) {
+        let url = exchange.req.url.clone();
+        drop(start(async move {
+            let _ = self.proxy_to_dashboard(exchange, url).await;
+        }));
+    }
+
     /// The `request` listener of the server.
     pub(super) fn serve(self, exchange: Exchange) {
         let res = exchange.res.clone();

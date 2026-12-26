@@ -115,6 +115,16 @@ impl WebChannel {
         Ok(base64url(&hmac_sha256(&key, signed.as_bytes())))
     }
 
+    /// The original's test calls the private method.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_attachment_link_signature(
+        &self,
+        token: &str,
+        profile_id: &str,
+    ) -> Result<String, DbError> {
+        self.attachment_link_signature(token, profile_id)
+    }
+
     /// `?v=…`, which proves who owns the token: an `<img src>` cannot carry a header.
     fn attachment_link_suffix(&self, token: &str) -> Result<String, DbError> {
         let owner = self.0.attachment_store.owner_profile_id_of(token)?;
