@@ -872,3 +872,28 @@ fn says_when_no_input_can_be_injected_at_all() {
         "no input can be injected"
     ));
 }
+
+/// `rmSync` words a refusal in its own way. Root is refused nothing, so there is nothing to see.
+#[test]
+fn a_folder_the_system_will_not_let_go_is_worded_as_rm_words_it() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let root = Project::new();
+    root.put("Assets/StradaAcceptance/Kept/More.cs", "class More {}\n");
+    let kept = format!("{}/Assets/StradaAcceptance/Kept", root.path);
+    let mode = |bits| fs::set_permissions(&kept, fs::Permissions::from_mode(bits)).unwrap();
+    mode(0o500);
+    if fs::write(format!("{kept}/probe"), "").is_ok() {
+        return;
+    }
+    let refused = restore_acceptance(
+        &root.path,
+        &[],
+        AcceptanceMaterializeMode::Committed,
+        &AcceptanceHarness::default(),
+    );
+    mode(0o700);
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        format!("EACCES, Permission denied: '{kept}'")
+    );
+}

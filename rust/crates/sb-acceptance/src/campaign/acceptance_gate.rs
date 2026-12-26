@@ -22,7 +22,9 @@ use sb_js::number::number_to_string;
 use sb_js::{JsError, JsString, jsre};
 use sb_rt::{start, yield_now};
 
-use crate::campaign::acceptance_files::{AcceptanceMaterializeMode, AcceptanceSyncResult};
+use crate::campaign::acceptance_files::{
+    AcceptanceMaterializeMode, AcceptanceSyncResult, not_removed,
+};
 use crate::campaign::playmode_run::{PLAYMODE_RUN_RECORD_REL, PlaymodeRunEvidence};
 use crate::campaign::scope_settle::FAILED_NAMES_CAP;
 use crate::campaign::scope_types::*;
@@ -415,20 +417,18 @@ async fn run_once(project_root: String, run_batch: RunBatch, subset: Vec<JsStrin
 
 /// `rmSync(path, { force: true })`: its error's message.
 fn remove_forced(path: &str) -> Result<(), String> {
-    let failed = |e: &std::io::Error, call: &str| {
-        let reason = sb_log::node_fs::reason(e);
-        format!("{reason}, {call} '{path}'")
-    };
     match fs::symlink_metadata(path) {
         Ok(found) if found.is_dir() => Err(format!(
             "Path is a directory: rm returned EISDIR (is a directory) {path}"
         )),
         Ok(_) => match fs::remove_file(path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(failed(&e, "unlink")),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(not_removed(&e, path).message)
+            }
             _ => Ok(()),
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(failed(&e, "lstat")),
+        Err(e) => Err(format!("{}, lstat '{path}'", sb_log::node_fs::reason(&e))),
     }
 }
 

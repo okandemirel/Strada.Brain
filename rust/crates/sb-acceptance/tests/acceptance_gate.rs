@@ -533,3 +533,30 @@ fn an_admitted_receipt_binds_the_record_only_with_the_counts_and_the_very_filter
     );
     assert!(ask(None, &filter).unwrap().contains("states no counts"));
 }
+
+/// `rmSync` words a refusal in its own way. Root is refused nothing, so there is nothing to see.
+#[cfg(unix)]
+#[test]
+fn a_previous_record_the_system_will_not_let_go_is_worded_as_rm_words_it() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let fake = all_pass();
+    let folder = format!("{}/Recordings/tests", fake.deps.project_root);
+    std::fs::create_dir_all(&folder).unwrap();
+    let record = format!("{folder}/playmode-last.json");
+    std::fs::write(&record, "{}").unwrap();
+    let mode = |bits| {
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(bits)).unwrap();
+    };
+    mode(0o500);
+    if std::fs::write(format!("{folder}/probe"), "").is_ok() {
+        return;
+    }
+    let measured = measure(&fake.deps, 1);
+    mode(0o700);
+    assert_eq!(fake.runs.get(), 0);
+    let said = format!("{measured:?}");
+    let want = format!(
+        "the previous run record could not be removed (EACCES, Permission denied: '{record}')"
+    );
+    assert!(said.contains(&want), "{said}");
+}

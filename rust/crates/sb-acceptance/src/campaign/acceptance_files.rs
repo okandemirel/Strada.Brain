@@ -25,6 +25,7 @@ mod store_sync;
 mod surface;
 mod unity_project;
 
+pub(crate) use store_sync::not_removed;
 pub(crate) use unity_project::resolve_root;
 
 pub use crate::campaign::scope_types::ACCEPTANCE_DIR;

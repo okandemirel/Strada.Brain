@@ -97,6 +97,24 @@ fn mkdirs(path: &str) -> Result<(), AcceptanceFilesError> {
     node_fs::make_dirs(Path::new(path)).map_err(|e| fs_error(&e, "mkdir", path))
 }
 
+/// What `rmSync` says of a removal the system refused: words of its own, and no code for a
+/// failure it does not know.
+pub(crate) fn not_removed(error: &std::io::Error, path: &str) -> FsError {
+    let system = error.to_string();
+    let words = system.split(" (os error").next().unwrap_or_default();
+    let reason = node_fs::reason(error);
+    let (code, message) = match reason.split(':').next().unwrap_or_default() {
+        code @ ("EPERM" | "EACCES" | "ENOTEMPTY" | "ENOTDIR") => {
+            (code, format!("{code}, {words}: '{path}'"))
+        }
+        _ => ("", format!(", Unknown error: {words} '{path}'")),
+    };
+    FsError {
+        code: code.to_owned(),
+        message,
+    }
+}
+
 /// `rmSync(path, { recursive: true, force: true })`.
 fn rm_recursive(path: &str) -> Result<(), AcceptanceFilesError> {
     let removed = match fs::symlink_metadata(path) {
@@ -107,7 +125,7 @@ fn rm_recursive(path: &str) -> Result<(), AcceptanceFilesError> {
         Err(e) => Err(e),
     };
     match removed {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fs_error(&e, "rm", path)),
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(not_removed(&e, path).into()),
         _ => Ok(()),
     }
 }
@@ -380,4 +398,30 @@ pub fn remove_ephemeral(project_root: &str) -> Result<RemovedEphemeral, Acceptan
         removed,
         exclude_cleared: set_ephemeral_exclude(&root, false)?,
     })
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::not_removed;
+
+    #[test]
+    fn a_refused_removal_is_worded_by_rm() {
+        let said = |errno| {
+            let error = not_removed(&std::io::Error::from_raw_os_error(errno), "/a/f");
+            (error.code, error.message)
+        };
+        let pair = |code: &str, text: &str| (code.to_owned(), text.to_owned());
+        assert_eq!(
+            said(1),
+            pair("EPERM", "EPERM, Operation not permitted: '/a/f'")
+        );
+        assert_eq!(
+            said(13),
+            pair("EACCES", "EACCES, Permission denied: '/a/f'")
+        );
+        assert_eq!(
+            said(30),
+            pair("", ", Unknown error: Read-only file system '/a/f'")
+        );
+    }
 }
