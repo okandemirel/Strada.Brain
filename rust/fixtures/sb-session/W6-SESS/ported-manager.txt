@@ -1,0 +1,115 @@
+# src/agents/orchestrator-session-manager.test.ts
+creates a new session for unknown chatId	manager_core_test::creates_a_new_session_for_an_unknown_chat
+returns existing session and refreshes LRU order	manager_core_test::returns_the_existing_session_and_refreshes_lru_order
+an undisposed SessionManager can be collected: its cleanup timer holds it only weakly	manager_core_test::an_undisposed_manager_can_be_collected
+the cleanup timer never keeps the process alive	manager_core_test::the_cleanup_timer_never_keeps_the_process_alive
+LRU eviction never evicts a chat that holds a live lock	manager_core_test::lru_eviction_never_evicts_a_locked_chat
+a session restored from disk takes a slot under the cap	manager_core_test::a_restored_session_takes_a_slot_under_the_cap
+appendVisibleAssistantMessage adds to both messages and visibleMessages	manager_core_test::append_visible_assistant_message_adds_to_both
+getVisibleTranscript returns visible messages	manager_core_test::get_visible_transcript_returns_visible_messages
+sendVisibleAssistantMarkdown appends message and calls channel	manager_core_test::send_markdown_appends_and_calls_the_channel
+sendVisibleAssistantMarkdown sends a final response's footer and attribution, and records the answer alone	manager_core_test::a_final_response_sends_footer_and_attribution_and_records_the_answer_alone
+strips provider reasoning blocks before storing and sending visible markdown	manager_core_test::strips_reasoning_blocks_before_storing_and_sending_markdown
+sendVisibleAssistantNotice routes to sendSystemMessage (pill) and does NOT record to the transcript	manager_core_test::a_notice_goes_to_the_system_pill_and_is_not_recorded
+sendVisibleAssistantNotice falls back to sendMarkdown when sendSystemMessage is absent, still not recorded	manager_core_test::a_notice_falls_back_to_markdown_still_not_recorded
+sendVisibleAssistantNotice strips provider reasoning artifacts before sending the pill	manager_core_test::a_notice_is_stripped_of_reasoning_before_the_pill
+extractLastUserMessage returns last user string content	manager_core_test::extract_last_user_message_returns_the_last_user_string
+extractLastUserMessage returns empty string for empty session	manager_core_test::extract_last_user_message_is_empty_for_an_empty_session
+extractLastUserContent returns the raw last user content block array	manager_core_test::extract_last_user_content_returns_the_raw_block_array
+a recall on the last user turn is not what the user said (recall-ledger.ts)	manager_core_test::a_recall_on_the_last_user_turn_is_not_what_the_user_said
+the system's text on a tool-result turn is not what the user said (buildToolResultContentBlocks)	manager_core_test::the_systems_text_on_a_tool_result_turn_is_not_what_the_user_said
+a user message the normalizer folds into an interrupted call's answer is what the user said (conversation-normalizer.ts)	manager_core_test::a_message_folded_into_an_interrupted_calls_answer_is_what_the_user_said
+an interrupted answer with nothing folded into it is passed over for the user's words	manager_core_test::an_interrupted_answer_with_nothing_folded_in_is_passed_over
+a person's message in front of the follower that carries a result is what the user said (#69)	manager_core_test::a_persons_message_before_the_follower_with_a_result_is_what_the_user_said
+a saved session keeps the person's turn apart across a restart; one saved folded stays folded (#69)	manager_core_test::a_saved_session_keeps_the_persons_turn_apart_across_a_restart
+known limit: an unmarked user message folded in front of a recorded result is passed over (#69)	manager_core_test::known_limit_an_unmarked_message_folded_before_a_result_is_passed_over
+a user turn that holds only a recall is passed over for the user's words before it (recall-ledger.ts)	manager_core_test::a_user_turn_holding_only_a_recall_is_passed_over
+trimSession returns empty array when under limit	manager_core_test::trim_session_returns_nothing_under_the_limit
+trimSession removes oldest messages when exceeding max	manager_core_test::trim_session_removes_the_oldest_messages
+repairs the head when the hard-cap fallback force-trims	manager_core_test::repairs_the_head_when_the_hard_cap_force_trims
+never leaves an assistant turn leading the history	manager_core_test::never_leaves_an_assistant_turn_leading_the_history
+a hard-cap trim of a pure tool loop keeps the task turn and the newest tool pairs	manager_core_test::a_hard_cap_trim_of_a_tool_loop_keeps_the_task_turn_and_newest_pairs
+keeps a legitimate multimodal user turn as a valid head	manager_core_test::keeps_a_multimodal_user_turn_as_a_valid_head
+removed messages are also dropped from the visible transcript	manager_core_test::removed_messages_leave_the_visible_transcript
+a hard-cap trim drops the removed messages, before and after the task turn, from the visible transcript	manager_core_test::a_hard_cap_trim_drops_both_removed_spans_from_the_visible_transcript
+a safe-boundary trim drops the removed messages from the visible transcript	manager_core_test::a_safe_boundary_trim_drops_removed_messages_from_the_visible_transcript
+getPendingPlanReviewVisibleText returns null when no gate	manager_core_test::pending_plan_review_text_is_none_without_a_gate
+getPendingPlanReviewVisibleText returns formatted plan when gate has planText	manager_core_test::pending_plan_review_text_formats_the_plan
+getPendingSelfManagedWriteRejectionVisibleText surfaces the rejection on a low-signal ack	manager_core_test::surfaces_a_write_rejection_on_a_low_signal_ack
+getPendingSelfManagedWriteRejectionVisibleText returns null when the draft carries real content	manager_core_test::no_rejection_text_when_the_draft_carries_real_content
+getPendingSelfManagedWriteRejectionVisibleText returns null when there is no rejection block	manager_core_test::no_rejection_text_without_a_rejection_block
+cleanupSessions removes expired sessions	manager_core_test::cleanup_sessions_removes_expired_sessions
+cleanupSessions skips locked sessions	manager_core_test::cleanup_sessions_skips_locked_sessions
+round-trips a session through serialize/deserialize	manager_core_test::round_trips_a_session
+caps serialized messages at 50	manager_core_test::caps_serialized_messages_at_50
+a restored tool-heavy session opens with a valid head and every tool_result has its tool_use	manager_core_test::a_restored_tool_heavy_session_opens_with_a_valid_head
+repairs a session file written before the cut was made safe	manager_core_test::repairs_a_file_written_before_the_cut_was_safe
+returns null for expired sessions (>24h)	manager_core_test::returns_none_for_expired_sessions
+returns null for corrupt JSON	manager_core_test::returns_none_for_corrupt_json
+round-trips reflectionOverrideCount through serialize/deserialize	manager_core_test::round_trips_the_reflection_override_count
+defaults reflectionOverrideCount to 0 for legacy sessions missing the field	manager_core_test::a_legacy_file_has_reflection_override_count_zero
+coerces invalid reflectionOverrideCount values to 0	manager_core_test::an_invalid_reflection_override_count_becomes_zero
+round-trips compactionSummary through serialize/deserialize	manager_core_test::round_trips_the_compaction_summary
+leaves compactionSummary undefined for legacy sessions missing the field	manager_core_test::a_legacy_file_has_no_compaction_summary
+rejects a non-string compactionSummary	manager_core_test::rejects_a_non_string_compaction_summary
+truncates an over-long restored compactionSummary instead of discarding it (BUG 1)	manager_core_test::truncates_an_over_long_compaction_summary
+filters out messages with invalid roles	manager_core_test::filters_out_messages_with_invalid_roles
+restores session from disk when no in-memory session exists	manager_core_test::restores_a_session_from_disk
+with memory disabled, ignores existing session files without deleting them, and says so once	manager_ignored_files_notice_test::with_memory_disabled_ignores_session_files_and_says_so_once
+creates fresh session when disk file is expired	manager_core_test::creates_a_fresh_session_when_the_file_is_expired
+skips oversized session files	manager_core_test::skips_oversized_session_files
+# src/agents/orchestrator-session-manager.system-turn.test.ts
+the gate is the last user-role turn; both reads return the person's words	manager_turns_test::both_reads_return_the_persons_words_past_the_gate
+a session holding only system turns reads empty	manager_turns_test::a_session_holding_only_system_turns_reads_empty
+the mark survives a restart	manager_turns_test::the_system_mark_survives_a_restart
+the mark survives compaction, the turn kept whole or cut	manager_turns_test::the_system_mark_survives_compaction
+a gate after a call that never answered is not folded into the repaired answer	manager_turns_test::a_gate_after_an_unanswered_call_is_not_folded_into_the_answer
+the mark never reaches a provider's request	manager_turns_test::the_system_mark_never_reaches_a_provider
+# src/agents/orchestrator-session-manager.task-turn.test.ts
+soft trim: a plain-text gate after the task does not become the head	manager_turns_test::soft_trim_a_gate_after_the_task_does_not_become_the_head
+hard cap: after an old chat turn and an image task with 60 tool pairs, the head is the task	manager_turns_test::hard_cap_the_head_is_the_image_task
+a limit that drops from 80 to 40 keeps the current task in one trim	manager_turns_test::a_limit_that_drops_keeps_the_current_task_in_one_trim
+the task inside the window: the cut lands at the task at the latest, even an image task	manager_turns_test::the_task_inside_the_window_is_the_latest_cut
+the task inside the window: only the overflow goes, the turns before the task that fit stay	manager_turns_test::the_task_inside_the_window_only_the_overflow_goes
+keeping the task in front costs one slot: the kept history still fits the limit	manager_turns_test::keeping_the_task_in_front_costs_one_slot
+a history with no task turn trims as before: the first safe boundary after the overflow	manager_turns_test::a_history_with_no_task_turn_trims_at_the_first_safe_boundary
+is set on the turns a person writes and on a background run's request	manager_turns_test::the_task_mark_is_set_on_a_persons_turn_and_a_run_request
+survives a restart	manager_turns_test::the_task_mark_survives_a_restart
+survives compaction, the task turn kept whole or cut	manager_turns_test::the_task_mark_survives_compaction
+never reaches a provider's request	manager_turns_test::the_task_mark_never_reaches_a_provider
+normalizing answers the call and keeps the request as its own marked turn	manager_turns_test::normalizing_keeps_the_request_as_its_own_marked_turn
+the mark survives a restart of the interrupted session	manager_turns_test::the_mark_survives_a_restart_of_the_interrupted_session
+normalized before every call and trimmed at 40 over 60 tool pairs, the current request leads	manager_turns_test::normalized_and_trimmed_over_60_pairs_the_current_request_leads
+an orphaned tool result rewritten as text keeps the turn's mark	manager_turns_test::an_orphaned_result_rewritten_as_text_keeps_the_mark
+# src/agents/orchestrator-session-manager.task-turn.live.test.ts
+keeps the image task as the history head through a 60-call tool loop	left: drives Orchestrator.handleMessage and the run loop (orchestrator.ts, a later unit); the trim it observes is covered by manager_turns_test
+keeps it when the old turn's run was cut off mid-call before the task arrived	left: drives Orchestrator.handleMessage and the run loop (orchestrator.ts, a later unit); the trim it observes is covered by manager_turns_test
+# src/agents/session-disk-persistence.test.ts
+writes an expiring session's final state even though cleanup removes it from the map	manager_disk_test::writes_an_expiring_sessions_final_state
+a write that fails part-way leaves the previous session file intact	manager_disk_test::a_write_that_fails_part_way_leaves_the_previous_file_intact
+dispose() resolves only after a finished run's session write has landed	manager_disk_test::dispose_resolves_only_after_a_finished_runs_write_has_landed
+dispose() resolves only after an evicted session's memory and disk writes have landed	manager_disk_test::dispose_resolves_only_after_an_evicted_sessions_writes_have_landed
+stale-session cleanup also removes an interrupted write's temp file	manager_disk_test::stale_cleanup_also_removes_an_interrupted_writes_temp_file
+writes no session file and says so once at startup	manager_persistence_off_notice_test::writes_no_session_file_and_says_so_once_at_startup
+with memory enabled there is no such notice	manager_persistence_off_notice_test::with_memory_enabled_there_is_no_such_notice
+# src/agents/automatic-recall-identity-scope.test.ts
+the per-turn context build recalls the current user's memory, not the other user's	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
+the per-turn context build names the identity scope in the retrieve call	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
+project knowledge and an explicitly shared note still reach the prompt	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
+project knowledge crossing chats is still not a way past the user or the project	left: exercises buildContextLayers (orchestrator-context-builder.ts, a later unit)
+the in-run refresher recalls the current user's memory, not the other user's	manager_identity_test::the_in_run_refresher_recalls_the_current_users_memory
+the session manager hands the run's identity to the refresher it builds	manager_identity_test::the_session_manager_hands_the_runs_identity_to_its_refresher
+a refresher with no identity still recalls the chat's shared memory	manager_identity_test::a_refresher_with_no_identity_still_recalls_shared_memory
+# src/tests/integration/mock-kimi-hook-scripts.test.ts
+fails the first approach twice, replans, writes the proof, runs the project check, then concludes	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+verifies with a command the verifier pipeline counts as a test run	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+knows the agent loop's turn context header	manager_identity_test::the_hook_knows_the_turn_context_header
+answers the user's request when the last user turn holds only the turn context	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+answers the words before the turn context on the same turn, not the plan inside it	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+reads the replanning phase from the turn context	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+reads the planning phase from the turn context: the autonomy scenario plans before it writes	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+reads the planning phase from the turn context: the delegation scenario plans before it delegates	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+answers the shell safety review with the JSON decision it parses	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+answers the supervisor's node review with a verdict, not prose	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+answers an OpenAI-compatible embeddings request with one unit vector per input	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code
+fails a request to any other host the way an offline machine does	left: runs the Node hook script scripts/release/mock-kimi-hook.mjs (release tooling), not sb-session code

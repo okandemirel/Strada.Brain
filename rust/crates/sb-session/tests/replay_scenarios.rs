@@ -65,9 +65,7 @@ impl Journal {
             }
         }
         self.marks.set(self.marks.get() + 1);
-        logger
-            .debug(self.marker().as_str(), None)
-            .expect("a mark");
+        logger.debug(self.marker().as_str(), None).expect("a mark");
     }
 
     fn push(&self, items: Vec<Value>) {
@@ -117,7 +115,8 @@ impl IChannelSender for Channel {
         markdown: &JsString,
         _options: Option<SendMarkdownOptions>,
     ) -> Result<(), AppError> {
-        self.0.push(vec![s("sendMarkdown"), s(chat_id), js(markdown)]);
+        self.0
+            .push(vec![s("sendMarkdown"), s(chat_id), js(markdown)]);
         Ok(())
     }
 }
@@ -428,11 +427,8 @@ impl InsightSource for Script {
         task: JsString,
         user_id: Option<String>,
     ) -> LocalFuture<'static, Result<InsightResult, AppError>> {
-        self.journal.push(vec![
-            s("insights"),
-            js(&task),
-            optional(user_id.as_deref()),
-        ]);
+        self.journal
+            .push(vec![s("insights"), js(&task), optional(user_id.as_deref())]);
         let result = self.answers.fail("insights").map(|answer| InsightResult {
             insights: vec![
                 JsString::from(answer.as_str()),
@@ -523,7 +519,11 @@ async fn manage(journal: Rc<Journal>, input: &Value) -> Value {
     .expect("a manager");
     let file = |name: &str| format!("{sessions}/{name}");
 
-    for step in input.get("steps").and_then(Value::as_array).unwrap_or_default() {
+    for step in input
+        .get("steps")
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+    {
         let op = string_of(&item(step, 0));
         let chat = string_of(&item(step, 1));
         let third = item(step, 2);
@@ -601,7 +601,12 @@ async fn manage(journal: Rc<Journal>, input: &Value) -> Value {
     let files = match std::fs::read_dir(&sessions) {
         Ok(entries) => {
             let mut names: Vec<String> = entries
-                .map(|e| e.expect("an entry").file_name().to_string_lossy().into_owned())
+                .map(|e| {
+                    e.expect("an entry")
+                        .file_name()
+                        .to_string_lossy()
+                        .into_owned()
+                })
                 .collect();
             names.sort();
             Value::Array(
@@ -626,7 +631,10 @@ async fn manage(journal: Rc<Journal>, input: &Value) -> Value {
 fn mask_times(text: &str) -> String {
     let iso = sb_js::Regex::new(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", "g");
     let stamp = sb_js::Regex::new(r#"(timestamp\\?":)\d+"#, "g");
-    let out = iso.expect("a pattern").replace(text, "$$T").expect("replaced");
+    let out = iso
+        .expect("a pattern")
+        .replace(text, "$$T")
+        .expect("replaced");
     stamp
         .expect("a pattern")
         .replace(&out, "$10")
@@ -635,7 +643,12 @@ fn mask_times(text: &str) -> String {
 
 async fn refresh(journal: Rc<Journal>, script: &Value) -> Value {
     let config = script.get("config").expect("config");
-    let number = |key: &str| config.get(key).and_then(Value::as_number).unwrap_or_default();
+    let number = |key: &str| {
+        config
+            .get(key)
+            .and_then(Value::as_number)
+            .unwrap_or_default()
+    };
     let flag = |key: &str| config.get(key).and_then(Value::as_bool) == Some(true);
     let answers = Rc::new(Answers {
         given: script
@@ -685,7 +698,11 @@ async fn refresh(journal: Rc<Journal>, script: &Value) -> Value {
             event_bus: Some(collaborator),
         },
     );
-    for call in script.get("calls").and_then(Value::as_array).unwrap_or_default() {
+    for call in script
+        .get("calls")
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+    {
         let at = |i| item(call, i);
         let answer = if string_of(&at(0)) == "should" {
             let result = refresher
@@ -721,7 +738,10 @@ async fn refresh(journal: Rc<Journal>, script: &Value) -> Value {
             object(vec![
                 ("triggered", Some(Value::Bool(result.triggered))),
                 ("reason", Some(s(result.reason.as_str()))),
-                ("newMemoryContext", result.new_memory_context.map(Value::String)),
+                (
+                    "newMemoryContext",
+                    result.new_memory_context.map(Value::String),
+                ),
                 ("newRagContext", result.new_rag_context.map(Value::String)),
                 (
                     "newInsights",

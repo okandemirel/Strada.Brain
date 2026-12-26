@@ -30,6 +30,7 @@ hashlink.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-sqlite.workspace = true
 sb-replay.workspace = true
 sb-session = { path = ".", features = ["test-hooks"] }
 

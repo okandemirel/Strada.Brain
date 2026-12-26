@@ -33,7 +33,12 @@ pub fn parse(text: &str) -> Value {
 }
 
 pub fn listed(messages: &[Message]) -> Value {
-    Value::Array(messages.iter().map(|m| Value::Object((**m).clone())).collect())
+    Value::Array(
+        messages
+            .iter()
+            .map(|m| Value::Object((**m).clone()))
+            .collect(),
+    )
 }
 
 /// An object from the members that are there, as `JSON.stringify` leaves out the others.
@@ -108,4 +113,181 @@ pub fn deps() -> SessionManagerDeps {
 
 pub fn manager(deps: SessionManagerDeps) -> Rc<SessionManager> {
     SessionManager::new(deps).expect("a manager")
+}
+
+/// A memory manager that stores conversations after `store_delay_ms` and answers `retrieve`
+/// through the real retrieval filter over `entries`.
+#[derive(Default)]
+pub struct MemoryStub {
+    pub store_delay_ms: std::cell::Cell<f64>,
+    pub stored: RefCell<Vec<String>>,
+    pub entries: Vec<(
+        sb_memory::memory::retrieval_filters::FilterableEntry,
+        sb_contracts::memory::entry::MemoryEntry,
+    )>,
+    /// The `scope` of each `retrieve`.
+    pub scopes: RefCell<Vec<Option<sb_contracts::memory::entry::MemoryScope>>>,
+}
+
+mod memory_stub {
+    use super::MemoryStub;
+    use sb_contracts::AppError;
+    use sb_contracts::intelligence::strada_analyzer::StradaProjectAnalysis;
+    use sb_contracts::memory::entry::{ConversationMemoryEntry, MemoryEntry, NewMemoryEntry};
+    use sb_contracts::memory::manager::*;
+    use sb_contracts::memory::query::*;
+    use sb_js::JsString;
+    use sb_js::json::Object;
+    use sb_memory::memory::retrieval_filters::{matches_retrieval_filters, to_retrieval_filters};
+
+    fn unused<T>() -> Result<T, AppError> {
+        Err(AppError::new("not part of this test"))
+    }
+
+    #[async_trait::async_trait(?Send)]
+    impl IMemoryManager for MemoryStub {
+        async fn initialize(&self) -> Result<MemoryResult<()>, AppError> {
+            unused()
+        }
+        async fn shutdown(&self) -> Result<MemoryResult<()>, AppError> {
+            unused()
+        }
+        async fn cache_analysis(
+            &self,
+            _: StradaProjectAnalysis,
+            _: &str,
+            _: Option<CacheAnalysisOptions>,
+        ) -> Result<MemoryResult<()>, AppError> {
+            unused()
+        }
+        async fn get_cached_analysis(
+            &self,
+            _: &str,
+            _: Option<f64>,
+        ) -> Result<MemoryResult<Option<StradaProjectAnalysis>>, AppError> {
+            unused()
+        }
+        async fn invalidate_analysis(&self, _: &str) -> Result<MemoryResult<()>, AppError> {
+            unused()
+        }
+        async fn store_conversation(
+            &self,
+            chat_id: &str,
+            _: &JsString,
+            _: Option<StoreConversationOptions>,
+        ) -> Result<MemoryResult<String>, AppError> {
+            sb_rt::sleep(self.store_delay_ms.get()).await;
+            self.stored.borrow_mut().push(chat_id.to_owned());
+            Ok(Ok(String::new()))
+        }
+        async fn get_chat_history(
+            &self,
+            _: &str,
+            _: Option<ChatHistoryOptions>,
+        ) -> Result<MemoryResult<Vec<ConversationMemoryEntry>>, AppError> {
+            unused()
+        }
+        async fn store_note(
+            &self,
+            _: &JsString,
+            _: Option<StoreNoteOptions>,
+        ) -> Result<MemoryResult<String>, AppError> {
+            unused()
+        }
+        async fn store_error(
+            &self,
+            _: &AppError,
+            _: StoreErrorContext,
+            _: Option<StoreErrorOptions>,
+        ) -> Result<MemoryResult<String>, AppError> {
+            unused()
+        }
+        async fn resolve_error(&self, _: &str, _: &JsString) -> Result<MemoryResult<()>, AppError> {
+            unused()
+        }
+        async fn store_entry(
+            &self,
+            _: NewMemoryEntry,
+        ) -> Result<MemoryResult<MemoryEntry>, AppError> {
+            unused()
+        }
+        async fn get_entry(&self, _: &str) -> Result<MemoryResult<Option<MemoryEntry>>, AppError> {
+            unused()
+        }
+        async fn update_entry(
+            &self,
+            _: &str,
+            _: Object,
+        ) -> Result<MemoryResult<MemoryEntry>, AppError> {
+            unused()
+        }
+        async fn delete_entry(&self, _: &str) -> Result<MemoryResult<bool>, AppError> {
+            unused()
+        }
+        async fn retrieve(
+            &self,
+            options: RetrievalOptions,
+        ) -> Result<MemoryResult<Vec<RetrievalResult>>, AppError> {
+            self.scopes.borrow_mut().push(options.base.scope.clone());
+            let filters = to_retrieval_filters(&options);
+            let mut found = Vec::new();
+            for (filterable, entry) in &self.entries {
+                if matches_retrieval_filters(filterable, &filters, None)? {
+                    found.push(RetrievalResult {
+                        entry: entry.clone(),
+                        score: 0.9,
+                        match_reason: None,
+                        matched_terms: None,
+                    });
+                }
+            }
+            Ok(Ok(found))
+        }
+        async fn retrieve_paginated(
+            &self,
+            _: RetrievalOptions,
+            _: Pagination,
+        ) -> Result<MemoryResult<PaginatedRetrievalResult>, AppError> {
+            unused()
+        }
+        async fn retrieve_semantic(
+            &self,
+            _: &JsString,
+            _: Option<SemanticSearchOptions>,
+        ) -> Result<MemoryResult<Vec<RetrievalResult>>, AppError> {
+            unused()
+        }
+        async fn retrieve_from_chat(
+            &self,
+            _: &str,
+            _: Option<ChatSearchOptions>,
+        ) -> Result<MemoryResult<Vec<RetrievalResult<ConversationMemoryEntry>>>, AppError> {
+            unused()
+        }
+        async fn archive_old_entries(&self, _: f64) -> Result<MemoryResult<f64>, AppError> {
+            unused()
+        }
+        async fn compact(&self) -> Result<MemoryResult<Compaction>, AppError> {
+            unused()
+        }
+        fn get_stats(&self) -> Result<MemoryStats, AppError> {
+            unused()
+        }
+        fn get_health(&self) -> Result<MemoryHealth, AppError> {
+            unused()
+        }
+        async fn export(&self, _: Option<ExportOptions>) -> Result<MemoryResult<Object>, AppError> {
+            unused()
+        }
+        async fn import(&self, _: Object) -> Result<MemoryResult<f64>, AppError> {
+            unused()
+        }
+    }
+}
+
+/// The process's logger, writing into a directory that lives as long as the test binary.
+pub fn logger(level: &str) {
+    static LOGS: std::sync::OnceLock<sb_replay::TempDir> = std::sync::OnceLock::new();
+    let dir = LOGS.get_or_init(|| sb_replay::TempDir::new().expect("a directory"));
+    sb_log::create_logger(level, &format!("{}/test.log", dir.path())).expect("a logger");
 }

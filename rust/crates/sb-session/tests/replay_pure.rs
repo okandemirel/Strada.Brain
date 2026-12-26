@@ -7,8 +7,8 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use sb_js::json::Value;
 use sb_js::JsString;
+use sb_js::json::Value;
 use sb_replay::{Case, Outcome, assert_replay};
 use sb_session::SessionError;
 use sb_session::agents::conversation_normalizer::normalize_conversation;
@@ -87,7 +87,10 @@ fn restored(session: Option<Session>) -> Value {
         ("conversationScope", s.conversation_scope),
         ("profileKey", s.profile_key),
         ("lastJournalSnapshot", s.last_journal_snapshot),
-        ("reflectionOverrideCount", s.reflection_override_count.map(n)),
+        (
+            "reflectionOverrideCount",
+            s.reflection_override_count.map(n),
+        ),
         ("compactionSummary", s.compaction_summary.map(Value::String)),
         (
             "consumedWriteRejections",
@@ -140,7 +143,10 @@ fn call(manager: &SessionManager, op: &str, input: &Value) -> Result<Value, Outc
                 .collect();
             let mut persons = Vec::new();
             for m in &messages {
-                let user = m.get("role").and_then(Value::as_str).is_some_and(|r| r == "user");
+                let user = m
+                    .get("role")
+                    .and_then(Value::as_str)
+                    .is_some_and(|r| r == "user");
                 let content = if user { persons_content(m)? } else { None };
                 persons.push(content.unwrap_or(Value::Null));
             }
@@ -251,7 +257,10 @@ fn call(manager: &SessionManager, op: &str, input: &Value) -> Result<Value, Outc
                 ("trigger", Some(Value::Bool(d.trigger))),
                 ("maxTokens", Some(n(d.max_tokens))),
                 ("toolShare", Some(n(d.tool_share))),
-                ("toolShareExceeded", Some(Value::Bool(d.tool_share_exceeded))),
+                (
+                    "toolShareExceeded",
+                    Some(Value::Bool(d.tool_share_exceeded)),
+                ),
                 ("schema", Some(n(tool_schema_tokens(estimated - 100_000.0)))),
             ])
         }
@@ -310,9 +319,7 @@ fn call(manager: &SessionManager, op: &str, input: &Value) -> Result<Value, Outc
         }
         "notice" => {
             let mut session = Session {
-                messages: vec![
-                    message(&parse(r#"{"role":"user","content":"hi"}"#)),
-                ],
+                messages: vec![message(&parse(r#"{"role":"user","content":"hi"}"#))],
                 ..Session::default()
             };
             replace_provider_failure_notice(&mut session, "old", &JsString::from("gone"))?;
@@ -332,9 +339,7 @@ fn call(manager: &SessionManager, op: &str, input: &Value) -> Result<Value, Outc
                 last_journal_snapshot: present("lastJournalSnapshot"),
                 reflection_override_count: number(input, "reflectionOverrideCount"),
                 compaction_summary: field(input, "compactionSummary").as_str().cloned(),
-                consumed_write_rejections: input
-                    .get("consumedWriteRejections")
-                    .map(strings),
+                consumed_write_rejections: input.get("consumedWriteRejections").map(strings),
                 ..Session::default()
             };
             let written = SessionManager::serialize_session(&session).map_err(thrown)?;
