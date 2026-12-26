@@ -1,1 +1,68 @@
 - Start: Sat Dec 26 10:25:07 UTC 2026
+
+# W6-ACC5: delivery package and campaign status
+
+## Files and lines
+
+| Original, src/campaign | lines |
+| --- | ---: |
+| delivery-package.ts | 1421 |
+| campaign-status.ts | 447 |
+| build-status.ts | 103 |
+| batch-plan.ts | 101 |
+| scene-hygiene.ts | 361 |
+| total | 2433 |
+
+| Port, src/campaign | holds |
+| --- | --- |
+| delivery_package.rs, delivery_package/{model,pieces,verdicts,gather,assemble,render,store}.rs | delivery-package.ts, split as the unit proposes |
+| campaign_status.rs, campaign_status/{snapshot,format,to_value}.rs | campaign-status.ts |
+| build_status.rs | build-status.ts |
+| batch_plan.rs | batch-plan.ts |
+| scene_hygiene.rs | scene-hygiene.ts |
+
+Changes to files of other units, all additive: `campaign/mod.rs` (five module lines);
+`campaign/campaign_storage.rs` (`repo` is `pub(crate)`); `campaign/campaign_storage/repo.rs`
+(`plan_coverage_value` and `independent_review_value` are `pub(crate)`). No lower crate changed.
+
+## Left out
+
+| What | Proof |
+| --- | --- |
+| `planSessionBatch`'s `budgetMs` and `cap` inputs (batch-plan.ts 38-39) | `grep -rn "planSessionBatch\|budgetMs" src/campaign`: the two callers, in campaign-manager.ts, pass `catalogue`, `played`, `roundSeconds`, `deadlineSeconds` and `bootSeconds` only. `largestDeadlineThatFits` keeps its own `budgetMs`. |
+
+`renderDeliveryPackage` is ported as it is.
+
+## Await points
+
+Of the five files only `buildBuildStatus` is async; every other function is synchronous on both
+sides.
+
+| Function | Original | Port |
+| --- | --- | --- |
+| buildBuildStatus / build_build_status | 1. `await import(...)`, only when measuring a project with no `measurer` passed | 1. `yield_now().await`, on the same condition |
+| | 2. `await measurer(root)` | 2. `report.await` on the measurer's task |
+
+## Proof
+
+`fixtures/sb-acceptance/W6-ACC5/`, recorded with Node 26.15.0:
+
+- `cases.json` (`record.ts`) and `heldout.json` (the same recorder, `SB_SEED=90417`, drawn after
+  the port was written): 1541 cases each, replayed by `tests/replay_w6e.rs`, collaborator calls and
+  their order included. Documents and rendered text are compared as text.
+- The store cases run the same operations on a file each, damaged rows included, and compare the
+  results, the schema and every row.
+- `driver.ts` with `tests/interop_w6e.rs`: the database Node writes is read by the port, the port's
+  file and Node's own file after the port had it are read back by Node.
+- `ported-tests.txt`: every case of the seven test files; three of `visual-acceptance.test.ts` drive
+  `CampaignManager` (W9) and are left.
+
+Not compared: the key order of the scene hygiene report and of the facts the gatherer returns
+(neither is serialized anywhere; both sides are sorted).
+
+## How the port differs in shape
+
+- `build_campaign_status` takes a `StoredCampaign`: the snapshot passes `compileVerdict` and
+  `placeholderArtAtStart` through as stored, and reads the named `scenarios` of a stored
+  play-through, which the typed milestone of W6-ACC4 has no field for.
+- The delivery package is held as its ordered JSON document, so a stored row reads back as written.
