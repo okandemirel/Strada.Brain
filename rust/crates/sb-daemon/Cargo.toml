@@ -21,6 +21,9 @@ sha2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-turn = { path = "../sb-turn" }
+sb-verify = { path = "../sb-verify" }
+sb-config = { path = "../sb-config" }
 sb-records = { path = "../sb-records", features = ["test-hooks"] }
 sb-replay.workspace = true
 sb-sqlite.workspace = true
@@ -28,3 +31,8 @@ sb-retrieval = { path = "../sb-retrieval" }
 
 [lints]
 workspace = true
+
+# The test binary is also the port's side of the crash run.
+[[test]]
+name = "crash"
+harness = false
