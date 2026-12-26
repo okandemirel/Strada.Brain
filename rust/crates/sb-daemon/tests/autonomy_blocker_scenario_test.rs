@@ -73,7 +73,7 @@ fn call(guard: &StradaConformanceGuard, tool: &str, args: &Object, output: &str)
 
 fn verified(verification: &mut SelfVerification, tool: &str, args: &Object, id: &str, text: &str) {
     let result = ToolResult {
-        tool_call_id: id.to_owned(),
+        tool_call_id: id.into(),
         content: text.into(),
         is_error: Some(false),
         metadata: None,
