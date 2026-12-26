@@ -261,3 +261,4 @@ The names left out were searched for again over `src` and `scripts`: as recorded
   this file.
 - `campaign-status-failed` (3 of 4): they ask `CampaignManager` (W9).
 - Nothing has been run on macOS.
+- End: Sat Dec 26 09:17:42 UTC 2026
