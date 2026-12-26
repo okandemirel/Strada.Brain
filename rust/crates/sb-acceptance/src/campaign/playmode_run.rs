@@ -11,7 +11,7 @@ use sb_js::JsString;
 use sb_js::json::{Object, Value};
 use sb_js::number::number_to_string;
 
-use super::file_freshness::written_before;
+use super::file_freshness::{mtime_ms, written_before};
 
 /// `join("Recordings", "tests", "playmode-last.json")`.
 pub const PLAYMODE_RUN_RECORD_REL: &str = "Recordings/tests/playmode-last.json";
@@ -44,18 +44,6 @@ pub struct PlaymodeRunEvidence {
     pub measured_at: Option<JsString>,
     /// One sentence in the shape the gate and the report print.
     pub detail: Option<JsString>,
-}
-
-#[cfg(unix)]
-fn mtime_ms(meta: &fs::Metadata) -> Option<f64> {
-    use std::os::unix::fs::MetadataExt;
-    Some(meta.mtime() as f64 * 1000.0 + meta.mtime_nsec() as f64 / 1e6)
-}
-
-#[cfg(not(unix))]
-fn mtime_ms(meta: &fs::Metadata) -> Option<f64> {
-    let since = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH);
-    Some(since.ok()?.as_secs_f64() * 1000.0)
 }
 
 fn not_found() -> PlaymodeRunEvidence {

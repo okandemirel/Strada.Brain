@@ -66,7 +66,7 @@ impl<T: Piece + ?Sized> Piece for &T {
     }
 }
 
-fn join(parts: &[JsString], separator: &str) -> JsString {
+pub(crate) fn join(parts: &[JsString], separator: &str) -> JsString {
     let mut out = JsString::new();
     for (i, part) in parts.iter().enumerate() {
         if i > 0 {

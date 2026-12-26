@@ -8,7 +8,7 @@ use sb_js::dir::{Kind, read_dir_sorted};
 use sb_js::path::join;
 
 use crate::campaign::device_run::DEVICE_CAPTURE_DIR;
-use crate::campaign::file_freshness::written_before;
+use crate::campaign::file_freshness::{mtime_ms, written_before};
 
 /// Directory entries the frame scan will walk before disclosing truncation.
 const FRAME_SCAN_BUDGET: usize = 20_000;
@@ -20,19 +20,6 @@ pub struct FrameSelection {
     pub reason: Option<String>,
     /// True when the walk hit its budget, so "newest" may not be the newest.
     pub truncated: Option<bool>,
-}
-
-/// `stat.mtimeMs`.
-#[cfg(unix)]
-fn mtime_ms(meta: &fs::Metadata) -> Option<f64> {
-    use std::os::unix::fs::MetadataExt;
-    Some(meta.mtime() as f64 * 1000.0 + meta.mtime_nsec() as f64 / 1e6)
-}
-
-#[cfg(not(unix))]
-fn mtime_ms(meta: &fs::Metadata) -> Option<f64> {
-    let since = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH);
-    Some(since.ok()?.as_secs_f64() * 1000.0)
 }
 
 /// Only under `Recordings/`, and bounded by the sprint's own start.

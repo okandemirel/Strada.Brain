@@ -16,7 +16,7 @@ use super::scope_types::{
     ACCEPTANCE_DIR, AcceptanceCheckRef, GreenReasonCode, RequirementLedger, RequirementRow,
     RowOutcome, ScopeGateMode,
 };
-use super::scope_verdict::{clip, row_decides};
+use super::scope_verdict::{clip, join, row_decides};
 
 pub const ACCEPTANCE_BLOCK_OPEN: &str = "<<ACCEPTANCE — GDD rules this sprint is judged on>>";
 pub const ACCEPTANCE_BLOCK_CLOSE: &str = "<</ACCEPTANCE>>";
@@ -196,17 +196,6 @@ fn render_row(row: &RequirementRow, unbound: &[(String, JsString)], gdd_saved: b
     if let Some((_, expose)) = unbound.iter().find(|(rid, _)| *rid == row.rid) {
         out.push_str(" · expose: ");
         out.push(expose);
-    }
-    out
-}
-
-fn join(parts: &[JsString], separator: &str) -> JsString {
-    let mut out = JsString::new();
-    for (i, part) in parts.iter().enumerate() {
-        if i > 0 {
-            out.push_str(separator);
-        }
-        out.push(part);
     }
     out
 }
