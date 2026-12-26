@@ -22,6 +22,7 @@ sb-providers = { path = "../sb-providers" }
 sb-records = { path = "../sb-records" }
 sb-rt.workspace = true
 sb-security = { path = "../sb-security" }
+sb-session = { path = "../sb-session" }
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
 thiserror.workspace = true

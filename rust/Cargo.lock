@@ -2658,6 +2658,7 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-security",
+ "sb-session",
  "sb-sqlite",
  "sb-values",
  "sb-verify",
