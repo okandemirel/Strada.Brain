@@ -249,6 +249,7 @@ pub struct RefreshMemoryParams {
     pub on_new_instinct_ids: Option<NewInstinctIds>,
 }
 
+#[derive(Clone)]
 pub struct RefreshMemoryResult {
     pub agent_state: AgentState,
     /// What the refresh recalled that the run was never shown.

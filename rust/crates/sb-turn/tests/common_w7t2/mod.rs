@@ -160,6 +160,14 @@ pub fn lay_out_kiln(root: &std::path::Path) {
     }
 }
 
+/// FNV-1a over UTF-16 units, as the recording hashes a provider's texts.
+fn fnv(units: &[u16]) -> f64 {
+    let hash = units.iter().fold(0x811c_9dc5_u32, |h, &u| {
+        (h ^ u32::from(u)).wrapping_mul(0x0100_0193)
+    });
+    f64::from(hash)
+}
+
 pub fn start_logger() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
@@ -307,23 +315,25 @@ impl IAIProvider for Scripted {
         };
         let head = system_prompt.units();
         let head = JsString::from_units(head[..head.len().min(60)].to_vec());
+        let system_hash = fnv(system_prompt.units());
         let shapes = messages.iter().map(|m| {
-            let (role, len) = match m {
-                ConversationMessage::User(u) => (
-                    "user",
-                    match &u.content {
-                        UserContent::Text(t) => t.units().len(),
-                        UserContent::Blocks(b) => b.len(),
-                    },
-                ),
-                ConversationMessage::Assistant(a) => ("assistant", a.content.units().len()),
+            let (role, len, hash) = match m {
+                ConversationMessage::User(u) => match &u.content {
+                    UserContent::Text(t) => ("user", t.units().len(), fnv(t.units())),
+                    UserContent::Blocks(_) => panic!("no recorded world sends blocks"),
+                },
+                ConversationMessage::Assistant(a) => {
+                    let units = a.content.units();
+                    ("assistant", units.len(), fnv(units))
+                }
             };
-            list([s(role), Value::Number(len as f64)])
+            list([s(role), Value::Number(len as f64), Value::Number(hash)])
         });
         self.0.trace.push(&format!(
             "chat {}",
             json(&list([
                 Value::String(head),
+                Value::Number(system_hash),
                 list(shapes),
                 Value::Number(tools.len() as f64)
             ]))
@@ -1419,9 +1429,9 @@ async fn drive(spec: Value, project: String, kiln: String) -> Value {
     if let Some(collector) = &collector {
         let summary = collector
             .borrow()
-            .verifier_result
+            .verifier_summary
             .as_ref()
-            .map_or(Value::Undefined, |r| s(r.summary.clone()));
+            .map_or(Value::Undefined, |text| s(text.clone()));
         // `collector ${JSON.stringify(undefined)}`.
         let line = match summary {
             Value::Undefined => "undefined".to_owned(),

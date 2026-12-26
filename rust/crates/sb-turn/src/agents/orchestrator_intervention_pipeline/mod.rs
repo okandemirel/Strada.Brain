@@ -148,4 +148,6 @@ pub struct WorkerRunCollector {
     pub tool_trace: Vec<WorkerToolTrace>,
     pub child_worker_results: Vec<WorkerRunResult>,
     pub verifier_result: Option<VerifierPipelineResult>,
+    /// `verifierResult.summary` with any split surrogate pair kept.
+    pub verifier_summary: Option<JsString>,
 }

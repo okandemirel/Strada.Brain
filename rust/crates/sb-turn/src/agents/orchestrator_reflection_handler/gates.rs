@@ -205,7 +205,9 @@ pub(crate) async fn evaluate_bg_completion(
     .await?;
 
     if let Some(collector) = &bg.worker_collector {
-        collector.borrow_mut().verifier_result = Some(verifier.result.clone());
+        let mut collector = collector.borrow_mut();
+        collector.verifier_result = Some(verifier.result.clone());
+        collector.verifier_summary = Some(verifier.summary.clone());
     }
     core.execution_journal
         .borrow_mut()

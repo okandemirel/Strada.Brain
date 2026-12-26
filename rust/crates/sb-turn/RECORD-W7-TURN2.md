@@ -8,11 +8,11 @@
 | --- | --- |
 | `orchestrator-clarification.ts` (345) | `orchestrator_clarification.rs` (523) |
 | `loop-recovery-delegation.ts` (43) | `loop_recovery_delegation.rs` (34) |
-| `orchestrator-intervention-pipeline.ts` (1731) | `orchestrator_intervention_pipeline/`: `mod.rs` (149), `deps.rs` (209), `loop_recovery/{state_machine (900), delegation (376), messages (82)}.rs`, `review/{verifier (399), clarification (308), visible_draft (200)}.rs` |
+| `orchestrator-intervention-pipeline.ts` (1731) | `orchestrator_intervention_pipeline/`: `mod.rs` (153), `deps.rs` (209), `loop_recovery/{state_machine (900), delegation (376), messages (82)}.rs`, `review/{verifier (402), clarification (308), visible_draft (200)}.rs` |
 | `orchestrator-loop-recovery-call.ts` (120) | `orchestrator_loop_recovery_call.rs` (130) |
-| `orchestrator-loop-shared.ts` (413) | `orchestrator_loop_shared.rs` (565) |
+| `orchestrator-loop-shared.ts` (413) | `orchestrator_loop_shared.rs` (566) |
 | `orchestrator-end-turn-handler.ts` (930) | `orchestrator_end_turn_handler/`: `synthesis_routing.rs` (50), `end_turn/{pipeline (138), mode (39), outcome_recorder (45)}.rs` |
-| `orchestrator-reflection-handler.ts` (1117) | `orchestrator_reflection_handler/`: `decisions.rs` (742), `gates.rs` (301), `recovery.rs` (320), `finish.rs` (174), `types.rs` (158) |
+| `orchestrator-reflection-handler.ts` (1117) | `orchestrator_reflection_handler/`: `decisions.rs` (742), `gates.rs` (303), `recovery.rs` (320), `finish.rs` (174), `types.rs` (158) |
 
 `agents/test_hooks.rs` holds what the original's tests replace with `vi.spyOn`; it and its five
 call sites exist only under `cfg(any(test, feature = "test-hooks"))`.
@@ -29,7 +29,7 @@ split would have held.
   the decision text through unchecked, which the old signature could not carry.
 - `record_verifier_result_as(result, summary: &JsString)`: the visibility review's reason becomes
   the verifier's summary and is cut at 220 units, so it can end in half a surrogate pair.
-  `VerifierIntervention.summary` carries it in `sb-turn`.
+  `VerifierIntervention.summary` and `WorkerRunCollector.verifier_summary` carry it in `sb-turn`.
 
 `sb-budget`, `tests/billed_call_tripwire_test.rs`: one row added to the allowlist, for the
 reviewer call of the intervention pipeline. The original lists that file with 2 calls; here the
@@ -46,7 +46,10 @@ two reviews call through one helper, so the count is 1.
   records the verifier result in the journal; in the background pair only end-turn has the
   `shouldSynthesize` bypass and records an outcome for a final plan review or a terminal failure;
   a clarification question returns `done` and is saved in end-turn, and returns `blocked` in
-  reflection.
+  reflection. Cases in `handlers.json` per difference: end-turn answer awaited with `done` 7,
+  reflection question `blocked` 2; end-turn finished without synthesis 4, plan review 5,
+  terminal failure with an outcome 2; verifier in the journal in 224 interactive reflection cases
+  and absent from 164 interactive end-turn ones; phase `reflecting` recorded 421.
 - **W7-07**: end-turn 204-253 and reflection 685-708 are reflection 137-188
   (`recovery.rs::apply_bg_loop_recovery_result`), which takes the default continue state.
 - **W7-23**: the interactive blocked/replan arms are one path in `decisions.rs` (the fallback
@@ -101,13 +104,14 @@ shows as a differing number.
 
 ## Proof
 
-- `fixtures/sb-turn/W7-TURN2/handlers.ts` / `handlers.json` (1755 worlds): both loops' end-turn
+- `fixtures/sb-turn/W7-TURN2/handlers.ts` / `handlers.json` (1838 worlds): both loops' end-turn
   and reflection handlers, the intervention chain and loop recovery, over scripted providers. A
   trace is every call into a collaborator in order (provider requests, tool calls, gate
   messages), stamped with its microtask turn, then the result, the session, the journal and the
   collector. These are the unit's scripted-provider turns. Replayed by `tests/replay_handlers.rs`.
   The worlds from 1500 on go round after round through the recovery, ask for a plan, and break
-  each collaborator in turn; they also record the options each tool run gets.
+  each collaborator in turn; they also record the options each tool run gets. A provider request
+  is compared by a hash over the UTF-16 units of the system prompt and of every message.
 - `loops.ts` / `loops.json` (480 cases): `executeAndTrackTools`, `refreshMemoryIfNeeded` and
   `runConsensusIfAvailable`, traced the same way. Replayed by `tests/replay_loops.rs`.
 - `surfaces.ts` / `surfaces.json` (4407 cases): the exported clarification, delegation and
@@ -117,4 +121,9 @@ shows as a differing number.
 - Tests: `fixtures/sb-turn/W7-TURN2/ported-tests.txt`, 132 cases. Two are left (W7-16). Some
   `parent-run` assertions need units not yet ported (delegation manager, metrics storage) and are
   named there. The test binaries are `tests/w7t2_*.rs`.
-- Node 26.15.0.
+- Independent check (another writer, inputs of its own): it added the worlds from 1500 on and
+  `loops.ts`, and found one porting error, a surrogate pair split in the verifier's summary. A
+  later held-out seed found the same value lost in the worker's collector. Both are repaired, with
+  recorded `cut reason` worlds that fail without the repair.
+- Gates: Node 26.15.0, Linux. `cargo test --workspace` and clippy ran with
+  `CARGO_INCREMENTAL=0` and no debug info, to fit the disk. macOS was not run.

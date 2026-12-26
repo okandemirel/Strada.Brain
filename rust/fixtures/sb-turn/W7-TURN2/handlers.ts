@@ -76,12 +76,18 @@ export async function runWorld(world: any): Promise<string[]> {
   // `failAt` lets the first calls through.
   const thrown = (who: string) => { if (world.fail === who && ++failures > (world.failAt ?? 0)) throw new Error(`${who} broke`); };
 
+  // FNV-1a over UTF-16 units: the whole text is compared, a split pair included.
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h;
+  };
   const provider = {
     name: "scripted",
     capabilities: {},
     chat: async (system: string, messages: any[], tools: any[]) => {
       const reply = replies.shift() ?? "{}";
-      push(`chat ${J([system.slice(0, 60), messages.map((m) => [m.role, String(m.content).length]), tools.length])}`);
+      push(`chat ${J([system.slice(0, 60), fnv(system), messages.map((m) => [m.role, String(m.content).length, fnv(String(m.content))]), tools.length])}`);
       if (reply === "THROW") throw new Error("provider broke");
       return { text: reply, toolCalls: [], stopReason: "end_turn", usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 }, servedBy: world.served };
     },
@@ -529,5 +535,25 @@ const CUT = `a${"😀".repeat(109)}\ud83d`;
 for (const entry of ENTRIES) {
   const world = reviewed.find((w) => w.entry === entry);
   if (world) await play(`cut reason ${entry}`, { ...world, visibility: { decision: "internal_continue", reason: CUT } });
+  // The same, where a worker's collector keeps the verifier's summary.
+  if (world) await play(`cut reason collected ${entry}`, { ...world, collector: true, visibility: { decision: "internal_continue", reason: CUT } });
+}
+// The places where the two copies of the completion sequence differ, one world per entry each.
+const PLAN = "Plan:\n1. file_read Assets/Scripts/Spawner.cs\n2. file_write the timer change\n3. delegate_analysis of the result, then verify and run the tests";
+const DIFFERENCES: [string, string, string][] = [
+  ["plan review", "Show me your plan before you change anything", PLAN],
+  ["terminal failure", "build the game", "I could not compile this: the Unity license is not activated. I cannot proceed."],
+  ["question", "build the game", "Which target platform do you want, iOS or Android? I need your answer before I can go on."],
+  ["exact literal", "Reply with only \"OK\"", "OK"],
+  ["empty draft", "build the game", ""],
+];
+for (const [name, prompt, response] of DIFFERENCES) {
+  for (const entry of ENTRIES) {
+    const phase = /Done|Continue|Replan/.test(entry) ? "reflecting" : "executing";
+    const world = { entry, prompt, response, phase, iteration: 0, steps: 0, replies: [], built: true };
+    await play(`difference ${name} ${entry}`, world);
+    // With work behind it and a task no gate asks evidence of.
+    await play(`difference ${name} worked ${entry}`, { ...world, steps: 3, writes: ["Assets/Scripts/Spawner.cs"], classification: { type: "conversational", complexity: "trivial", criticality: "low" }, task: { type: "conversational", complexity: "trivial", criticality: "low" } });
+  }
 }
 rec.write();
