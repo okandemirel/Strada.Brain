@@ -71,34 +71,44 @@ Test: `sb-session/tests/f3_diff_trajectory_store.rs` (30 worlds, `fixtures/sb-se
 
 ## 7. ported-tests.txt: partly open
 
-Cases the lists under `rust/fixtures` gave as left because another unit's code was missing, taken up where
-that code exists now. Lists of `sb-turn` and `sb-security` were not edited.
+Cases the lists under `rust/fixtures` gave as left, or as covered only in part, because another unit's code
+was missing, taken up where that code exists now. Lists of `sb-turn` and `sb-security` were not edited.
 
-- Ported: 99 rows now point at a test written or extended for them.
-- Already covered: 97 rows now point at a case a later unit had ported.
-- Reason or note corrected, still not pointing at a test: 54 rows.
+- Left rows ported: 114 now point at a test written or extended for them.
+- Left rows already covered: 115 now point at a case a later unit had ported.
+- Partial counterparts completed: 36 rows that ran a stand-in now run the real code (OpenCode provider,
+  fallback chain, model intelligence service, served catalog, seat identity, static catalog, style
+  analysis, the script ports). Two more rows that used a stand-in of a value check now call the function.
+- About 50 more rows: reason or note corrected only.
 - Product behaviour fixes: none; no ported case failed on a difference from the original. The one change
   outside tests is a `test-hooks` observer, `SelfVerification::test_run_debts`.
+- New dev-dependencies: `sb-session` on `sb-net` and `sb-providers`, `sb-nodehost` on `sb-records` and
+  `sb-verify`, `sb-unity` on `sb-prompt`.
 
 What is still left, by reason (approximate: rows of the lists that name no test, sorted by a text match on
 the reason, the two excluded crates not counted):
 
 | Reason | Rows |
 |---|---|
-| Deliberately not ported (no production caller, dead members, dropped) | 290 |
-| Campaign manager, campaign planner, daemon approval queue | 90 |
-| Scripts, live checks, a real Strada.Core checkout, real external programs | 65 |
-| Engine (`sb-turn`) | 45 |
-| Reads source text, or the boot wiring | 20 |
-| Task system, delegation, daemon | 10 |
-| Other (Windows only, types or module structure only, the test file's own readers) | 35 |
+| Deliberately not ported (no production caller, dead members, dropped) | 278 |
+| Campaign manager, campaign planner, daemon approval queue | 89 |
+| Scripts, live checks, a real Strada.Core checkout, real external programs | 51 |
+| Engine (`sb-turn`) | 43 |
+| Reads source text, or the boot wiring | 22 |
+| Task system, delegation, daemon | 12 |
+| Other (Windows only, types or module structure only, the test file's own readers) | 43 |
 
-Open although the named code exists:
+Open although the named code exists (`left` rows and `partial` notes):
 
 - `claude-seat-review.test.ts` (26 rows): needs the consensus review (engine) or the supervisor node
   verifier, which no crate has.
 - "takes the production provider manager as its source" (`sb-acceptance`): nothing implements
   `WriterProviderSource` for `ProviderManager`; that is the wiring of whatever builds the author.
+- Rows that book to a stand-in of the process ledger (`sb-acceptance`, `sb-providers` chain probes, usage
+  cases of `sb-unity`): no crate implements `ProviderUsageLedger`.
+- The legacy budget-owner row (`sb-budget`): `DaemonStorage` does not implement `BudgetStorage`.
 - `strada-core-api-fidelity.test.ts`, the framework block, seed and playback cases (`sb-unity`): the
   original skips them without a Strada.Core checkout, and its reader of Core's surface is not ported.
-- The direct-agent case of `daemon-dashboard-client.test.ts` (`sb-instance`): belongs to the daemon's wiring.
+- The direct-agent case of `daemon-dashboard-client.test.ts` (`sb-instance`): the port has no default
+  transport and no crate wires one.
+- The entry-guard rows of scripts with no Rust command of their own (`sb-launcher`).
