@@ -227,6 +227,24 @@ fn parse_gap_queue(raw: Option<&JsString>) -> (Option<Vec<JsString>>, bool) {
     (Some(items), partial)
 }
 
+/// The number columns the original reads as they are.
+const NUMBER_COLUMNS: [&str; 14] = [
+    "draft_attempts",
+    "current_milestone",
+    "created_at",
+    "updated_at",
+    "auto_revive_at",
+    "draft_deferred_since",
+    "unmeasurable_revives",
+    "implementation_revives",
+    "delivery_revives",
+    "delivery_rounds_total",
+    "stop_requested_at",
+    "stop_generation",
+    "gdd_revision",
+    "scope_gate_since",
+];
+
 pub(super) fn row_to_campaign(row: &Object) -> StoredCampaign {
     // A corrupt ladder must not kill resume: it is read as empty.
     let stored_milestones = text(row, "milestones_json")
@@ -311,6 +329,13 @@ pub(super) fn row_to_campaign(row: &Object) -> StoredCampaign {
         raw: StoredRaw {
             milestones: stored_milestones,
             requirements: stored_ledger,
+            columns: NUMBER_COLUMNS
+                .iter()
+                .filter_map(|&name| {
+                    let value = row.get(name).filter(|v| v.as_str().is_some())?;
+                    Some((name, value.clone()))
+                })
+                .collect(),
         },
     }
 }

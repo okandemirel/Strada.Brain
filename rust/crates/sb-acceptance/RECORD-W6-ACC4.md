@@ -48,16 +48,18 @@ function; database work goes to the database thread through the synchronous hand
 - A `state` column holding a word nobody defined reads as `failed`.
 - A typed test reference drops keys it has no field for in a value built anew; a stored row keeps them.
 
-- A column of the wrong SQLite type (text in `draft_attempts`, say) reads as absent or 0, where the original
-  passes the value on.
+- Text a number column holds reads as absent or 0, where the original passes it to the caller. A save that
+  leaves the field so writes the text back, as the original does.
 - A stored field of the wrong JSON type reads as absent, so a change that removes it finds nothing to remove
   and the stored value stays; the original deletes the key.
 - Two milestones with the same id that read the same can trade the keys nothing reads when one save also
   moves them.
-- Order of keys in a stored ledger row, never its content: `rereadLedger` builds each row anew and Node writes
-  it in that order (`owner`, `waiver`, `last` after the extractor's keys); the port keeps the stored order of a
-  row it read and writes `owner`, `last`, `waiver` in a new one. A verdict's `input_sha256` is taken over the
-  text as written, so it can differ from Node's for such a row; each side reads the other's.
+- Order of keys in a stored ledger row, never its content. The original's order follows the row's history:
+  a key assigned later (`owner`, `last`, `waiver`, `excludedBecause`) lands at the end, and a reread builds
+  the row anew. `RequirementRow` keeps no history: the port keeps the stored order of a row it read and writes
+  `owner`, `waiver`, `last` in a new one. A verdict's `input_sha256` is taken over the text as written, so it
+  can differ from Node's for such a row; each side reads the other's. `check-s.ts` compares the later saves of
+  its ledger lives with keys sorted for this reason.
 
 ### Change to a lower crate
 
@@ -244,7 +246,10 @@ Repaired:
   did not count the verdicts, and the one on omitted session fields did not compare the whole session.
 - The five `rowsNamedBy` cases of `campaign-scope-report.test.ts` were in no unit's list
   (`tests/w6b_rows_named.rs`).
-- This record: line counts, the verdict input's extra fields, and the last four "Differences" of the storage part.
+- This record: line counts, the verdict input's extra fields, and the last "Differences" of the storage part.
+
+After the check: a save writes back text a number column held
+(`campaign_storage::text_a_number_column_holds_is_written_back_by_a_save`).
 
 The names left out were searched for again over `src` and `scripts`: as recorded.
 

@@ -168,6 +168,20 @@ impl CampaignStorage {
         let keep_stored_ledger =
             campaign.requirements.is_none() && campaign.requirements_unreadable == Some(true);
         let delivery = &campaign.delivery;
+        // Text a number column held goes back while the campaign still says what reading it gave.
+        let kept = |name: &str, value: Value| {
+            let stored = campaign
+                .raw
+                .columns
+                .iter()
+                .find(|(column, _)| *column == name);
+            match stored {
+                Some((_, stored)) if value == Value::Null || value == Value::from(0.0) => {
+                    stored.clone()
+                }
+                _ => value,
+            }
+        };
         let text = |v: &Option<JsString>| optional(v.clone());
         let string = |v: &Option<String>| optional(v.as_deref());
         let flag = |on: bool| if on { Value::from(1.0) } else { Value::Null };
@@ -183,15 +197,18 @@ impl CampaignStorage {
             string(&campaign.gdd_path),
             text(&campaign.gdd_text),
             string(&campaign.draft_task_id),
-            campaign.draft_attempts.into(),
+            kept("draft_attempts", campaign.draft_attempts.into()),
             stringify(&milestones_value(campaign))?,
-            campaign.current_milestone.into(),
-            campaign.created_at.into(),
-            campaign.updated_at.into(),
+            kept("current_milestone", campaign.current_milestone.into()),
+            kept("created_at", campaign.created_at.into()),
+            kept("updated_at", campaign.updated_at.into()),
             text(&campaign.last_error),
-            optional(campaign.auto_revive_at),
+            kept("auto_revive_at", optional(campaign.auto_revive_at)),
             text(&delivery.coverage_audit_note),
-            optional(campaign.draft_deferred_since),
+            kept(
+                "draft_deferred_since",
+                optional(campaign.draft_deferred_since),
+            ),
             f64::from(u8::from(delivery.delivery_reported == Some(true))).into(),
             match &campaign.plan_coverage {
                 Some(p) => stringify(&plan_coverage_value(p))?,
@@ -210,8 +227,14 @@ impl CampaignStorage {
                 Some(v) => stringify(&verified_sessions_value(v))?,
                 None => Value::Null,
             },
-            optional(delivery.unmeasurable_revives),
-            optional(delivery.implementation_revives),
+            kept(
+                "unmeasurable_revives",
+                optional(delivery.unmeasurable_revives),
+            ),
+            kept(
+                "implementation_revives",
+                optional(delivery.implementation_revives),
+            ),
             match delivery
                 .pending_coverage_gaps
                 .as_ref()
@@ -220,18 +243,21 @@ impl CampaignStorage {
                 Some(gaps) => stringify(&list(gaps))?,
                 None => Value::Null,
             },
-            optional(delivery.delivery_revives),
+            kept("delivery_revives", optional(delivery.delivery_revives)),
             text(&delivery.delivery_proofs_signature),
-            optional(delivery.delivery_rounds_total),
-            optional(campaign.stop_requested_at),
-            optional(campaign.stop_generation),
+            kept(
+                "delivery_rounds_total",
+                optional(delivery.delivery_rounds_total),
+            ),
+            kept("stop_requested_at", optional(campaign.stop_requested_at)),
+            kept("stop_generation", optional(campaign.stop_generation)),
             string(&campaign.gdd_sha256),
-            optional(campaign.gdd_revision),
+            kept("gdd_revision", optional(campaign.gdd_revision)),
             match ledger_value(campaign) {
                 Some(ledger) => stringify(&ledger)?,
                 None => Value::Null,
             },
-            optional(campaign.scope_gate_since),
+            kept("scope_gate_since", optional(campaign.scope_gate_since)),
             flag(campaign.gdd_to_confirm == Some(true)),
             optional(campaign.started_from.map(|s| s.as_str())),
             // Binds the `?` in the CASE of the statement, which follows every VALUES one.

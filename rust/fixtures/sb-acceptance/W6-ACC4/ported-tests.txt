@@ -1,4 +1,4 @@
-Every it/test of the unit's thirteen test files and its Rust counterpart (`it` title, then test binary::function).
+Every it/test of the unit's thirteen test files (and five of `campaign-scope-report`) and its Rust counterpart (`it` title, then test binary::function).
 A row without `::` names why there is none. Text after a `;` in the second column says which assertions are left
 or what stands in. An `it.each` title is one Rust test that holds all of its rows.
 

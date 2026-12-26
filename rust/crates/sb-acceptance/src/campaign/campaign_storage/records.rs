@@ -8,12 +8,14 @@ use sb_js::json::Value;
 use crate::campaign::model::Campaign;
 use crate::campaign::scope_types::{AcceptanceSource, GreenInput, Judgement};
 
-/// The JSON a stored row holds in the columns the original hands through unchecked. A save
+/// What a stored row holds in the columns the original hands through unchecked. A save
 /// writes it back where the campaign has not changed what it says.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StoredRaw {
     pub milestones: Option<Value>,
     pub requirements: Option<Value>,
+    /// Number columns that hold text, which only a hand edit writes.
+    pub columns: Vec<(&'static str, Value)>,
 }
 
 /// A campaign with the stored JSON it was read from. A campaign built in code has none.

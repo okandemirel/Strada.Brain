@@ -1140,3 +1140,35 @@ fn a_verdict_s_input_keeps_the_write_times_and_node_counts_the_judge_does_not_re
     );
     assert_eq!(listed[0].unreadable, None);
 }
+
+#[test]
+fn text_a_number_column_holds_is_written_back_by_a_save() {
+    let dir = TempDir::new().unwrap();
+    let db = Db::spawn().unwrap();
+    let path = format!("{}/campaigns.db", dir.path());
+    let store = CampaignStorage::new(db.clone(), &path, CampaignStorageOptions::default()).unwrap();
+    let raw = db.open(&path).unwrap();
+    db.with(&raw, |c| {
+        sb_sqlite::exec(
+            c,
+            "INSERT INTO campaigns (id, chat_id, channel_type, user_id, project_root, state, \
+             draft_attempts, milestones_json, current_milestone, created_at, updated_at, \
+             stop_generation) VALUES ('c1', 'chat', 'web', 'u', '/p', 'executing', 'abc', '[]', \
+             0, 1, 2, 'later')",
+        )
+    })
+    .unwrap();
+    let stored = || {
+        db.with(&raw, |c| {
+            let sql = "SELECT draft_attempts AS a, stop_generation AS g FROM campaigns";
+            sb_sqlite::all(c, sql, &[])
+        })
+        .unwrap()
+    };
+    let campaign = store.get("c1").unwrap().unwrap();
+    store.save(&campaign).unwrap();
+    assert_eq!(
+        sb_js::json::stringify(&sb_js::json::Value::Object(stored()[0].clone())).unwrap(),
+        r#"{"a":"abc","g":"later"}"#
+    );
+}
