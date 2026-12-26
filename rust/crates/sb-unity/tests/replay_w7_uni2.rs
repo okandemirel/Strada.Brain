@@ -13,7 +13,6 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use sha2::{Digest as _, Sha256};
 use sb_contracts::agents::tools::tool_core_interface::{IToolBase, ToolContext};
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
@@ -45,6 +44,7 @@ use sb_unity::assets_local::weights_lock::{
 use sb_unity::core::assets_local_setup::{
     AssetsLocalSetupOptions, SetupConsole, SetupWorld, run_assets_local_setup,
 };
+use sha2::{Digest as _, Sha256};
 
 // ---- values ----------------------------------------------------------------------------------------
 fn s(v: &str) -> Value {
