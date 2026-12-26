@@ -2,6 +2,7 @@
 //! the APPROVED text, completed by the add-only model pass once per revision, and read again when a
 //! person amends the GDD. Every function takes the text, the ladder and the clock from its caller.
 
+use super::campaign_storage::codec::carried_order;
 use std::collections::{HashMap, HashSet};
 
 use sb_js::number::number_to_string;
@@ -104,6 +105,7 @@ pub fn reown_ledger(
         .map(|row| {
             let mut row = row.clone();
             row.owner = None;
+            row.stored.forget("owner");
             if row.status == RequirementStatus::Excluded
                 && row
                     .excluded_because
@@ -111,6 +113,7 @@ pub fn reown_ledger(
                     .is_some_and(|w| w.units().starts_with(&prefix))
             {
                 row.excluded_because = None;
+                row.stored.forget("excludedBecause");
                 row.status = RequirementStatus::Open;
             }
             row
@@ -258,6 +261,7 @@ fn carried(mut row: RequirementRow, previous: &RequirementRow) -> RequirementRow
     if previous.last.is_some() {
         row.last.clone_from(&previous.last);
     }
+    row.stored = carried_order(&row, previous);
     row
 }
 
@@ -273,6 +277,7 @@ fn reopened_from(mut row: RequirementRow, previous: &RequirementRow, at_ms: f64)
             *superseded = Some(at_ms);
         }
     }
+    row.stored = carried_order(&row, previous);
     row
 }
 

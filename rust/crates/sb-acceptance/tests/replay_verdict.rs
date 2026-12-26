@@ -104,6 +104,7 @@ fn row(v: &Value) -> RequirementRow {
         last: has(v, "last").map(row_result),
         gdd_sha256: "s".into(),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

@@ -18,6 +18,7 @@ pub use judge::{
     decode_green_input, decode_test_ref, decode_writer, encode_green_input, encode_judgement,
     encode_test_ref, encode_writer,
 };
+pub(crate) use ledger::carried_order;
 pub use ledger::{decode_ledger, encode_ledger};
 pub use merge::merge;
 pub use milestone::{decode_milestone, encode_milestone};

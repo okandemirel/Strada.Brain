@@ -44,3 +44,16 @@ the codec reads and writes it after `reasons`, and the status text reads the fie
 assigns a new verdict, it never writes into one), so no key of the old verdict stays.
 Guard: `sb-acceptance/tests/f3_diff_scenarios.rs` (28 cases,
 `fixtures/sb-acceptance/F3-DIFF/record-scenarios.ts`).
+
+## 6. Key order of a ledger row: closed
+
+Was open on the base (RECORD-W6-ACC4.md, "Differences"). `RequirementRow` now has `stored`, the value the
+row was read from (it takes no part in equality). A row is written as that object with the changes written
+into it, so both `requirements_json` and a verdict's `input_json` / `input_sha256` follow the row's history:
+a key deleted and assigned again goes last (`reown`, the review's dropped `last`), and a row carried over a
+reread keeps the old row's objects and the original's `waiver`-before-`last` order. The ledger's `rows` are
+saved as written, not merged back into the stored order.
+Left: several keys first assigned to one row within one process are written in the order `excludedBecause`,
+`owner`, `last`, `waiver`, whatever order they were assigned in.
+Guard: `sb-acceptance/tests/f3_diff_ledger_order.rs` (40 cases,
+`fixtures/sb-acceptance/F3-DIFF/record-ledger.ts`).

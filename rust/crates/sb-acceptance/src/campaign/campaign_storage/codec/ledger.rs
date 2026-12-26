@@ -1,15 +1,15 @@
 //! The requirement ledger.
 
 use sb_js::JsString;
-use sb_js::json::Value;
+use sb_js::json::{Object, Value};
 
-use super::{Obj, array, flag, js, js_strings, list, number, object, string, strings, word};
+use super::{Obj, array, flag, js, js_strings, list, merge, number, object, string, strings, word};
 use crate::campaign::gdd_claims::ClaimKind;
 use crate::campaign::requirement_rows::PLAN_EXCLUSION_PREFIX;
 use crate::campaign::scope_types::{
     AcceptanceCheckRef, NumberingGap, OwnershipReason, RequirementBounds, RequirementKind,
     RequirementLedger, RequirementOverflow, RequirementRow, RequirementSource, RequirementStatus,
-    RowOutcome, RowOwnership, RowResult, RowSpan, RowWaiver,
+    RowOutcome, RowOwnership, RowResult, RowSpan, RowWaiver, StoredRow,
 };
 
 pub fn decode_ledger(value: &Value) -> RequirementLedger {
@@ -106,12 +106,104 @@ pub(super) fn decode_row(value: &Value) -> RequirementRow {
         last: object(value, "last").map(decode_result),
         gdd_sha256: string(value, "gddSha256").unwrap_or_default(),
         gdd_revision: number(value, "gddRevision").unwrap_or_default(),
+        stored: StoredRow(Some(Box::new(value.clone()))),
     }
+}
+
+/// The row as it is written. One that was read is that object with what changed since written
+/// into it: unchanged keys keep their value and place, a changed key keeps its place, a new one
+/// goes last.
+pub(super) fn encode_row(row: &RequirementRow) -> Value {
+    let mine = new_row(row);
+    let Some(stored) = row.stored.0.as_deref() else {
+        return mine;
+    };
+    let base = new_row(&decode_row(stored));
+    if base == mine {
+        return stored.clone();
+    }
+    let (Value::Object(stored), Value::Object(base), Value::Object(mine_keys)) =
+        (stored, &base, &mine)
+    else {
+        return mine;
+    };
+    let mut out = Object::new();
+    for (key, kept) in stored.iter() {
+        let (was, now) = (base.get(key.clone()), mine_keys.get(key.clone()));
+        if was == now {
+            out.insert(key.clone(), kept.clone());
+        } else if let Some(now) = now {
+            out.insert(key.clone(), changed(kept, was, now));
+        }
+    }
+    for (key, now) in mine_keys.iter() {
+        if !stored.contains_key(key.clone()) && base.get(key.clone()) != Some(now) {
+            out.insert(key.clone(), now.clone());
+        }
+    }
+    Value::Object(out)
+}
+
+/// The object the original has for a row it builds by spreading a fresh one and then taking over
+/// `ownership`, `waiver`, the checks and `last` from the row it replaces: those are the old
+/// objects, the waiver comes before the result, and what is assigned afterwards goes behind.
+pub(crate) fn carried_order(row: &RequirementRow, previous: &RequirementRow) -> StoredRow {
+    let written = new_row(row);
+    let Some(written) = written.as_object() else {
+        return StoredRow::default();
+    };
+    let (read, base) = (encode_row(previous), new_row(previous));
+    let taken = |key: &str, now: &Value| match (read.get(key), base.get(key)) {
+        (Some(read), Some(base)) => merge(read, base, now),
+        _ => now.clone(),
+    };
+    let mut out = Object::new();
+    for (key, value) in written.iter() {
+        if key == "waiver" {
+            continue;
+        }
+        if key == "last" {
+            if let Some(waiver) = written.get("waiver") {
+                out.insert("waiver", taken("waiver", waiver));
+            }
+            out.insert("last", taken("last", value));
+        } else if key == "ownership" || key == "checks" {
+            out.insert(key.clone(), taken(&key.to_string_lossy(), value));
+        } else {
+            out.insert(key.clone(), value.clone());
+        }
+    }
+    if let Some(waiver) = written.get("waiver")
+        && !out.contains_key("waiver")
+    {
+        out.insert("waiver", taken("waiver", waiver));
+    }
+    StoredRow(Some(Box::new(Value::Object(out))))
+}
+
+/// An object is assigned whole. A list is rebuilt around the elements it had, which stay as
+/// they were read.
+fn changed(kept: &Value, was: Option<&Value>, now: &Value) -> Value {
+    let (Some(kept), Some(was), Some(items)) = (
+        kept.as_array(),
+        was.and_then(Value::as_array),
+        now.as_array(),
+    ) else {
+        return now.clone();
+    };
+    let element = |item: &Value| {
+        was.iter()
+            .position(|w| w == item)
+            .and_then(|i| kept.get(i))
+            .unwrap_or(item)
+            .clone()
+    };
+    Value::Array(items.iter().map(element).collect())
 }
 
 /// The extractor's keys, then what is assigned later: the plan's own exclusion, `owner`, `last` and
 /// `waiver`.
-pub(super) fn encode_row(row: &RequirementRow) -> Value {
+fn new_row(row: &RequirementRow) -> Value {
     let prefix = JsString::from(PLAN_EXCLUSION_PREFIX);
     let (by_plan, by_extractor) = row
         .excluded_because

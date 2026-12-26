@@ -80,6 +80,7 @@ fn row(rid: &str) -> RequirementRow {
         last: None,
         gdd_sha256: "gdd-sha".into(),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

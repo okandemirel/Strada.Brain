@@ -107,6 +107,7 @@ fn row(v: &Value) -> RequirementRow {
         }),
         gdd_sha256: "sha".into(),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

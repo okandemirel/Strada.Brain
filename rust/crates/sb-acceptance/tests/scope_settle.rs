@@ -61,6 +61,7 @@ fn row(label: &str, start: u32, outcome: Option<RowOutcome>) -> RequirementRow {
         }),
         gdd_sha256: "sha".into(),
         gdd_revision: 1.0,
+        stored: Default::default(),
     }
 }
 

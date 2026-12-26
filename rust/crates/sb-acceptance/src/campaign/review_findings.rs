@@ -314,6 +314,7 @@ pub fn apply_review_findings(
         if row.status == RequirementStatus::Passing {
             row.status = RequirementStatus::Open;
             row.last = None;
+            row.stored.forget("last");
         }
         reopened.push(row.clone());
     }

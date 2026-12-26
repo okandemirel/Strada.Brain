@@ -132,6 +132,7 @@ pub fn row(v: &Value) -> RequirementRow {
         last: opt(v, "last", row_result),
         gdd_sha256: text(at(v, "gddSha256")),
         gdd_revision: num(at(v, "gddRevision")),
+        stored: Default::default(),
     }
 }
 

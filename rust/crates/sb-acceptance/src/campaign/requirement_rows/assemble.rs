@@ -210,6 +210,7 @@ pub(super) fn to_row(
         last: None,
         gdd_sha256: gdd_sha256.to_owned(),
         gdd_revision,
+        stored: Default::default(),
     }
 }
 
