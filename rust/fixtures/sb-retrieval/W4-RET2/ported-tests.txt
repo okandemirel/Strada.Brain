@@ -1,0 +1,226 @@
+Every test of the unit's test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none.
+
+# src/rag/embeddings/embedding-cache-codec.test.ts
+round-trips exactly at full double precision	w4_ret2_emb_cache_codec_test::round_trips_exactly_at_full_double_precision
+preserves non-ASCII provider names	w4_ret2_emb_cache_codec_test::preserves_non_ascii_provider_names
+rejects a foreign or truncated file instead of inventing vectors	w4_ret2_emb_cache_codec_test::rejects_a_foreign_or_truncated_file_instead_of_inventing_vectors
+refuses to encode a row of the wrong width	w4_ret2_emb_cache_codec_test::refuses_to_encode_a_row_of_the_wrong_width
+persists to the binary file and reloads without re-embedding	w4_ret2_emb_cache_codec_test::persists_to_the_binary_file_and_reloads_without_re_embedding
+still loads a cache left by the pre-binary build	w4_ret2_emb_cache_codec_test::still_loads_a_cache_left_by_the_pre_binary_build
+discards a cache written by a different provider	w4_ret2_emb_cache_codec_test::discards_a_cache_written_by_a_different_provider
+
+# src/rag/embeddings/embedding-cache.test.ts
+exposes the inner provider's name	w4_ret2_emb_cache_test::exposes_the_inner_providers_name
+exposes the inner provider's dimensions	w4_ret2_emb_cache_test::exposes_the_inner_providers_dimensions
+delegates to inner provider on cache miss	w4_ret2_emb_cache_test::delegates_to_inner_provider_on_cache_miss
+returns cached embedding on second call (cache hit)	w4_ret2_emb_cache_test::returns_cached_embedding_on_second_call_cache_hit
+only fetches uncached texts when some are already cached	w4_ret2_emb_cache_test::only_fetches_uncached_texts_when_some_are_already_cached
+returns empty result for empty input without calling inner provider	w4_ret2_emb_cache_test::returns_empty_result_for_empty_input_without_calling_inner_provider
+evicts oldest entries when cache exceeds maxCacheSize	w4_ret2_emb_cache_test::evicts_oldest_entries_when_cache_exceeds_maxcachesize
+tracks hits and misses in cache stats	w4_ret2_emb_cache_test::tracks_hits_and_misses_in_cache_stats
+marks cache as dirty after fetching new embeddings	w4_ret2_emb_cache_test::marks_cache_as_dirty_after_fetching_new_embeddings
+reports persistPath in stats	w4_ret2_emb_cache_test::reports_persistpath_in_stats
+reports undefined persistPath when none set	w4_ret2_emb_cache_test::reports_undefined_persistpath_when_none_set
+produces different cache keys for different provider names	w4_ret2_emb_cache_test::produces_different_cache_keys_for_different_provider_names
+produces different cache keys for different dimensions	w4_ret2_emb_cache_test::produces_different_cache_keys_for_different_dimensions
+handles batch of all-miss texts correctly	w4_ret2_emb_cache_test::handles_batch_of_all_miss_texts_correctly
+handles batch of all-hit texts (no inner provider call)	w4_ret2_emb_cache_test::handles_batch_of_all_hit_texts_no_inner_provider_call
+a hit is not evicted by a miss in the same embed() call (audited 2026-09-02)	w4_ret2_emb_cache_test::a_hit_is_not_evicted_by_a_miss_in_the_same_embed_call_audited_2026_09_02
+throws on a short/misaligned provider batch instead of poisoning the cache	w4_ret2_emb_cache_test::throws_on_a_short_misaligned_provider_batch_instead_of_poisoning_the_cache
+
+# src/rag/embeddings/embedding-resolver.test.ts
+auto mode: selects first embedding-capable provider from chain	w4_ret2_emb_resolver_test::auto_mode_selects_first_embedding_capable_provider_from_chain
+auto mode: falls back to Ollama when chain has only unsupported providers and no cloud key	w4_ret2_emb_resolver_test::auto_mode_falls_back_to_ollama_when_chain_has_only_unsupported_providers_and_no_cloud_key
+auto mode: falls back to configured embedding provider outside the response chain	w4_ret2_emb_resolver_test::auto_mode_falls_back_to_configured_embedding_provider_outside_the_response_chain
+explicit mode: openai returns OpenAIEmbeddingProvider	w4_ret2_emb_resolver_test::explicit_mode_openai_returns_openaiembeddingprovider
+explicit mode: ollama returns OllamaEmbeddingProvider	w4_ret2_emb_resolver_test::explicit_mode_ollama_returns_ollamaembeddingprovider
+explicit auto mode with kimi-only chain falls back when a supported provider key exists	w4_ret2_emb_resolver_test::explicit_auto_mode_with_kimi_only_chain_falls_back_when_a_supported_provider_key_exists
+returns null when API key is missing for explicit provider	w4_ret2_emb_resolver_test::returns_null_when_api_key_is_missing_for_explicit_provider
+EMBEDDING_MODEL override is applied	w4_ret2_emb_resolver_test::embedding_model_override_is_applied
+declares the configured model's size, not the preset model's	w4_ret2_emb_resolver_test::declares_the_configured_models_size_not_the_preset_models
+keeps the preset's size for a model the table does not list (the gemini preset's model)	w4_ret2_emb_resolver_test::keeps_the_presets_size_for_a_model_the_table_does_not_list_the_gemini_presets_model
+gemini uses gemini-embedding-2-preview with 3072 dimensions	w4_ret2_emb_resolver_test::gemini_uses_gemini_embedding_2_preview_with_3072_dimensions
+gemini respects EMBEDDING_DIMENSIONS override via Matryoshka	w4_ret2_emb_resolver_test::gemini_respects_embedding_dimensions_override_via_matryoshka
+ignores unsupported dimension override	w4_ret2_emb_resolver_test::ignores_unsupported_dimension_override
+auto mode without chain: falls back to any available key	w4_ret2_emb_resolver_test::auto_mode_without_chain_falls_back_to_any_available_key
+auto mode: skips claude in chain (no embedding support)	w4_ret2_emb_resolver_test::auto_mode_skips_claude_in_chain_no_embedding_support
+includes opencode so the provider is not dead by omission	w4_ret2_emb_resolver_test::includes_opencode_so_the_provider_is_not_dead_by_omission
+maps every configured provider key	w4_ret2_emb_resolver_test::maps_every_configured_provider_key
+
+# src/rag/embeddings/hash-embeddings.test.ts
+is deterministic: same text → identical vector	w4_ret2_emb_hash_test::is_deterministic_same_text_identical_vector
+produces vectors of the configured dimension	w4_ret2_emb_hash_test::produces_vectors_of_the_configured_dimension
+defaults to DEFAULT_HASH_EMBEDDING_DIMENSIONS and guards bad dims	w4_ret2_emb_hash_test::defaults_to_default_hash_embedding_dimensions_and_guards_bad_dims
+L2-normalizes non-empty text (norm ≈ 1)	w4_ret2_emb_hash_test::l2_normalizes_non_empty_text_norm_1
+returns a zero vector for token-less text	w4_ret2_emb_hash_test::returns_a_zero_vector_for_token_less_text
+texts sharing tokens are more similar than unrelated texts	w4_ret2_emb_hash_test::texts_sharing_tokens_are_more_similar_than_unrelated_texts
+reports token usage and model name	w4_ret2_emb_hash_test::reports_token_usage_and_model_name
+embedOne matches embed for a single text	left: exercises only HashEmbeddingProvider.embedOne, which is not ported
+
+# src/rag/embeddings/ollama-embeddings.test.ts
+uses default model and baseUrl when none are supplied	w4_ret2_emb_ollama_test::uses_default_model_and_baseurl_when_none_are_supplied
+resolves dimensions for mxbai-embed-large	w4_ret2_emb_ollama_test::resolves_dimensions_for_mxbai_embed_large
+resolves dimensions for all-minilm	w4_ret2_emb_ollama_test::resolves_dimensions_for_all_minilm
+resolves dimensions for bge-m3	w4_ret2_emb_ollama_test::resolves_dimensions_for_bge_m3
+strips ':tag' suffix when resolving dimensions (e.g. bge-m3:latest)	w4_ret2_emb_ollama_test::strips_tag_suffix_when_resolving_dimensions_e_g_bge_m3_latest
+falls back to 768 dimensions for an unknown model	w4_ret2_emb_ollama_test::falls_back_to_768_dimensions_for_an_unknown_model
+accepts a custom baseUrl	w4_ret2_emb_ollama_test::accepts_a_custom_baseurl
+returns empty embeddings and zero tokens for empty input	w4_ret2_emb_ollama_test::returns_empty_embeddings_and_zero_tokens_for_empty_input
+embeds a single text via the /api/embed endpoint	w4_ret2_emb_ollama_test::embeds_a_single_text_via_the_api_embed_endpoint
+embeds multiple texts via the /api/embed endpoint	w4_ret2_emb_ollama_test::embeds_multiple_texts_via_the_api_embed_endpoint
+sends the model and input array in the /api/embed request body	w4_ret2_emb_ollama_test::sends_the_model_and_input_array_in_the_api_embed_request_body
+uses a custom baseUrl for the /api/embed call	w4_ret2_emb_ollama_test::uses_a_custom_baseurl_for_the_api_embed_call
+returns zero totalTokens when prompt_eval_count is absent from the batch response	w4_ret2_emb_ollama_test::returns_zero_totaltokens_when_prompt_eval_count_is_absent_from_the_batch_response
+falls back to /api/embeddings when /api/embed returns a non-ok status	w4_ret2_emb_ollama_test::falls_back_to_api_embeddings_when_api_embed_returns_a_non_ok_status
+falls back to /api/embeddings when /api/embed throws a network error	w4_ret2_emb_ollama_test::falls_back_to_api_embeddings_when_api_embed_throws_a_network_error
+embeds multiple texts sequentially via /api/embeddings fallback	w4_ret2_emb_ollama_test::embeds_multiple_texts_sequentially_via_api_embeddings_fallback
+sends model and prompt fields in the /api/embeddings request body	w4_ret2_emb_ollama_test::sends_model_and_prompt_fields_in_the_api_embeddings_request_body
+returns zero totalTokens for the /api/embeddings sequential path	w4_ret2_emb_ollama_test::returns_zero_totaltokens_for_the_api_embeddings_sequential_path
+throws when both /api/embed and /api/embeddings fail	w4_ret2_emb_ollama_test::throws_when_both_api_embed_and_api_embeddings_fail
+throws on a sequential /api/embeddings failure mid-batch	w4_ret2_emb_ollama_test::throws_on_a_sequential_api_embeddings_failure_mid_batch
+
+# src/rag/embeddings/openai-embeddings.test.ts
+uses default model and dimensions when none are supplied	w4_ret2_emb_openai_test::uses_default_model_and_dimensions_when_none_are_supplied
+resolves dimensions from the known-models map for text-embedding-3-large	w4_ret2_emb_openai_test::resolves_dimensions_from_the_known_models_map_for_text_embedding_3_large
+respects an explicit dimensions override	w4_ret2_emb_openai_test::respects_an_explicit_dimensions_override
+falls back to 1536 for an unknown model	w4_ret2_emb_openai_test::falls_back_to_1536_for_an_unknown_model
+returns empty embeddings and zero tokens for empty input	w4_ret2_emb_openai_test::returns_empty_embeddings_and_zero_tokens_for_empty_input
+embeds a single text successfully	w4_ret2_emb_openai_test::embeds_a_single_text_successfully
+embeds multiple texts within a single batch	w4_ret2_emb_openai_test::embeds_multiple_texts_within_a_single_batch
+sends correct Authorization header and Content-Type	w4_ret2_emb_openai_test::sends_correct_authorization_header_and_content_type
+uses a custom baseUrl when provided	w4_ret2_emb_openai_test::uses_a_custom_baseurl_when_provided
+splits 150 texts into two batches of 100 and 50	w4_ret2_emb_openai_test::splits_150_texts_into_two_batches_of_100_and_50
+splits exactly 200 texts into two batches of 100 each	w4_ret2_emb_openai_test::splits_exactly_200_texts_into_two_batches_of_100_each
+retries on HTTP 429 and succeeds on the second attempt	w4_ret2_emb_openai_test::retries_on_http_429_and_succeeds_on_the_second_attempt
+retries on HTTP 429 and succeeds on the third attempt	w4_ret2_emb_openai_test::retries_on_http_429_and_succeeds_on_the_third_attempt
+retries on HTTP 500 and succeeds on the second attempt	w4_ret2_emb_openai_test::retries_on_http_500_and_succeeds_on_the_second_attempt
+throws after exhausting all retries on persistent HTTP 500	w4_ret2_emb_openai_test::throws_after_exhausting_all_retries_on_persistent_http_500
+throws after exhausting all retries on persistent HTTP 429	w4_ret2_emb_openai_test::throws_after_exhausting_all_retries_on_persistent_http_429
+throws immediately on HTTP 401 without retrying	w4_ret2_emb_openai_test::throws_immediately_on_http_401_without_retrying
+throws immediately on HTTP 400 without retrying	w4_ret2_emb_openai_test::throws_immediately_on_http_400_without_retrying
+preserves input order even when the API returns data out of order	w4_ret2_emb_openai_test::preserves_input_order_even_when_the_api_returns_data_out_of_order
+
+# src/rag/docs/composite-rag-pipeline.test.ts
+reports exactly the spans it rendered (D48)	w4_ret2_docs_composite_test::reports_exactly_the_spans_it_rendered_d48
+guarantees at least one span per contributing source (D48)	w4_ret2_docs_composite_test::guarantees_at_least_one_span_per_contributing_source_d48
+truncates the guaranteed span instead of blowing the budget (D48 guard)	w4_ret2_docs_composite_test::truncates_the_guaranteed_span_instead_of_blowing_the_budget_d48_guard
+counts the separator: a budget that fits two spans but not the joiner takes one (round 10 #18)	w4_ret2_docs_composite_test::counts_the_separator_a_budget_that_fits_two_spans_but_not_the_joiner_takes_one_round_10_18
+never exceeds the requested budget, separators included, down to a tiny one (round 10 #18)	w4_ret2_docs_composite_test::never_exceeds_the_requested_budget_separators_included_down_to_a_tiny_one_round_10_18
+returns nothing for no results	w4_ret2_docs_composite_test::returns_nothing_for_no_results
+keeps framework docs out of a search scoped by filePattern	w4_ret2_docs_composite_test::keeps_framework_docs_out_of_a_search_scoped_by_file_pattern
+
+# src/rag/docs/doc-chunker.test.ts
+chunks a simple markdown document by headings	w4_ret2_docs_chunker_test::chunks_a_simple_markdown_document_by_headings
+sets correct kind based on docSource	w4_ret2_docs_chunker_test::sets_correct_kind_based_on_doc_source
+sets packageName and packageVersion on each chunk	w4_ret2_docs_chunker_test::sets_package_name_and_package_version_on_each_chunk
+tracks heading hierarchy	w4_ret2_docs_chunker_test::tracks_heading_hierarchy
+splits large sections into multiple chunks by paragraph	w4_ret2_docs_chunker_test::splits_large_sections_into_multiple_chunks_by_paragraph
+returns empty array for empty input	w4_ret2_docs_chunker_test::chunk_markdown_returns_empty_array_for_empty_input
+returns empty array for whitespace-only input	w4_ret2_docs_chunker_test::returns_empty_array_for_whitespace_only_input
+handles content before any heading	w4_ret2_docs_chunker_test::handles_content_before_any_heading
+generates deterministic chunk IDs	w4_ret2_docs_chunker_test::chunk_markdown_generates_deterministic_chunk_ids
+generates different IDs for different file paths	w4_ret2_docs_chunker_test::generates_different_ids_for_different_file_paths
+sets docSource on every chunk	w4_ret2_docs_chunker_test::sets_doc_source_on_every_chunk
+handles H4 headings correctly	w4_ret2_docs_chunker_test::handles_h4_headings_correctly
+extracts XML doc comments with symbol names	w4_ret2_docs_chunker_test::extracts_xml_doc_comments_with_symbol_names
+handles param and returns tags	w4_ret2_docs_chunker_test::handles_param_and_returns_tags
+handles see cref references	w4_ret2_docs_chunker_test::handles_see_cref_references
+skips very short doc comments (< 10 chars)	w4_ret2_docs_chunker_test::skips_very_short_doc_comments_10_chars
+returns empty array for a file without XML docs	w4_ret2_docs_chunker_test::returns_empty_array_for_a_file_without_xml_docs
+returns empty array for empty input	w4_ret2_docs_chunker_test::chunk_xml_docs_returns_empty_array_for_empty_input
+extracts multiple doc comments from a single file	w4_ret2_docs_chunker_test::extracts_multiple_doc_comments_from_a_single_file
+sets package metadata on XML doc chunks	w4_ret2_docs_chunker_test::sets_package_metadata_on_xml_doc_chunks
+returns a single chunk for small files	w4_ret2_docs_chunker_test::returns_a_single_chunk_for_small_files
+splits large files by test methods	w4_ret2_docs_chunker_test::splits_large_files_by_test_methods
+falls back to single truncated chunk when no test methods found in large file	w4_ret2_docs_chunker_test::falls_back_to_single_truncated_chunk_when_no_test_methods_found_in_large_file
+returns empty array for empty input (treated as small file)	w4_ret2_docs_chunker_test::returns_empty_array_for_empty_input_treated_as_small_file
+extracts method names as chunk titles	w4_ret2_docs_chunker_test::extracts_method_names_as_chunk_titles
+handles [UnityTest] attribute	w4_ret2_docs_chunker_test::handles_unity_test_attribute
+sets package metadata on chunks	w4_ret2_docs_chunker_test::sets_package_metadata_on_chunks
+generates deterministic chunk IDs	w4_ret2_docs_chunker_test::chunk_csharp_example_generates_deterministic_chunk_ids
+
+# src/rag/docs/doc-rag-pipeline.test.ts
+drops the previous version's chunks after an upgrade	w4_ret2_docs_pipeline_test::drops_the_previous_version_s_chunks_after_an_upgrade
+removes the sections a shrunk document lost	w4_ret2_docs_pipeline_test::removes_the_sections_a_shrunk_document_lost
+retries a file whose embedding failed	w4_ret2_docs_pipeline_test::retries_a_file_whose_embedding_failed
+forgets the chunks of a file that was deleted	w4_ret2_docs_pipeline_test::forgets_the_chunks_of_a_file_that_was_deleted
+
+# src/rag/docs/doc-rag.test.ts
+splits by headings	w4_ret2_docs_rag_test::splits_by_headings
+preserves code fences within sections	w4_ret2_docs_rag_test::preserves_code_fences_within_sections
+splits large sections by paragraph	w4_ret2_docs_rag_test::splits_large_sections_by_paragraph
+assigns correct hierarchy	w4_ret2_docs_rag_test::assigns_correct_hierarchy
+uses correct docSource and chunk kind	w4_ret2_docs_rag_test::uses_correct_doc_source_and_chunk_kind
+extracts summary/param/returns	w4_ret2_docs_rag_test::extracts_summary_param_returns
+associates with following declaration	w4_ret2_docs_rag_test::associates_with_following_declaration
+ignores files without doc comments	w4_ret2_docs_rag_test::ignores_files_without_doc_comments
+small file becomes single chunk	w4_ret2_docs_rag_test::small_file_becomes_single_chunk
+splits by [Test] methods	w4_ret2_docs_rag_test::splits_by_test_methods
+fallback for files without test methods	w4_ret2_docs_rag_test::fallback_for_files_without_test_methods
+framework docs ranked above code	w4_ret2_docs_rag_test::framework_docs_ranked_above_code
+readme scored highest	w4_ret2_docs_rag_test::readme_scored_highest
+keyword matching boosts relevant results	w4_ret2_docs_rag_test::keyword_matching_boosts_relevant_results
+structural matching boosts title matches	w4_ret2_docs_rag_test::structural_matching_boosts_title_matches
+respects custom config weights	w4_ret2_docs_rag_test::respects_custom_config_weights
+finds installed packages	w4_ret2_docs_rag_test::finds_installed_packages
+skips uninstalled packages	w4_ret2_docs_rag_test::skips_uninstalled_packages
+detects version change	left: exercises only hasVersionChanged, which is not ported
+detects no change	left: exercises only hasVersionChanged, which is not ported
+returns true when stored version is null	left: exercises only hasVersionChanged, which is not ported
+returns true for framework doc chunks	w4_ret2_docs_rag_test::returns_true_for_framework_doc_chunks
+returns false for plain objects	w4_ret2_docs_rag_test::returns_false_for_plain_objects
+returns false for objects missing required fields	w4_ret2_docs_rag_test::returns_false_for_objects_missing_required_fields
+returns true for objects with both required fields	w4_ret2_docs_rag_test::returns_true_for_objects_with_both_required_fields
+framework_readme is highest (1.0)	w4_ret2_docs_rag_test::framework_readme_is_highest_1_0
+all doc source types have defined priority	w4_ret2_docs_rag_test::all_doc_source_types_have_defined_priority
+framework sources outrank project sources	w4_ret2_docs_rag_test::framework_sources_outrank_project_sources
+priorities are in expected descending order	w4_ret2_docs_rag_test::priorities_are_in_expected_descending_order
+
+# src/rag/hnsw/hnsw-integration.test.ts
+should index and search code chunks	w4_ret2_pipe_hnsw_test::should_index_and_search_code_chunks
+should handle multiple files	w4_ret2_pipe_hnsw_test::should_handle_multiple_files
+should support filtering by kind	w4_ret2_pipe_hnsw_test::should_support_filtering_by_kind
+should support file pattern filtering	w4_ret2_pipe_hnsw_test::should_support_file_pattern_filtering
+should respect minimum score threshold	w4_ret2_pipe_hnsw_test::should_respect_minimum_score_threshold
+leaves nothing of the file behind once it is removed, however often it was edited	w4_ret2_pipe_hnsw_test::leaves_nothing_of_the_file_behind_once_it_is_removed_however_often_it_was_edited
+should format search results as context	w4_ret2_pipe_hnsw_test::should_format_search_results_as_context
+should respect context budget	w4_ret2_pipe_hnsw_test::should_respect_context_budget
+should support drop_lowest truncation strategy	w4_ret2_pipe_hnsw_test::should_support_drop_lowest_truncation_strategy
+should not re-index unchanged files	w4_ret2_pipe_hnsw_test::should_not_re_index_unchanged_files
+should re-index changed files	w4_ret2_pipe_hnsw_test::should_re_index_changed_files
+should remove files from index	w4_ret2_pipe_hnsw_test::should_remove_files_from_index
+should provide indexing stats	w4_ret2_pipe_hnsw_test::should_provide_indexing_stats
+should handle large number of chunks efficiently	w4_ret2_pipe_hnsw_test::should_handle_large_number_of_chunks_efficiently
+
+# src/rag/rag-pipeline-concurrent-index.test.ts
+a file indexed after the walk's glob stays after its sweep, while a file deleted before the walk is still dropped	w4_ret2_pipe_concurrent_test::a_file_indexed_after_the_walk_s_glob_stays_after_its_sweep_while_a_file_deleted_before_the_walk_is_still_dropped
+a file the index had, missing when the walk globbed and published back while it runs, stays	w4_ret2_pipe_concurrent_test::a_file_the_index_had_missing_when_the_walk_globbed_and_published_back_while_it_runs_stays
+the walk's update of a file, read before a newer version was indexed, never lands over it	w4_ret2_pipe_concurrent_test::the_walk_s_update_of_a_file_read_before_a_newer_version_was_indexed_never_lands_over_it
+a file removed from the index while the walk is embedding it does not come back	w4_ret2_pipe_concurrent_test::a_file_removed_from_the_index_while_the_walk_is_embedding_it_does_not_come_back
+
+# src/rag/rag-pipeline.test.ts
+returns reranked results from the vector store	w4_ret2_pipe_rag_test::returns_reranked_results_from_the_vector_store
+filters out results below minScore	w4_ret2_pipe_rag_test::filters_out_results_below_min_score
+filters candidates by kinds before reranking	w4_ret2_pipe_rag_test::filters_candidates_by_kinds_before_reranking
+slices results to topK	w4_ret2_pipe_rag_test::slices_results_to_top_k
+is matched as a glob against the path relative to filePatternRoot	w4_ret2_pipe_rag_test::is_matched_as_a_glob_against_the_path_relative_to_file_pattern_root
+never matches a file outside the root	w4_ret2_pipe_rag_test::never_matches_a_file_outside_the_root
+searches past the unfiltered top-K window, so an in-scope hit is not lost behind out-of-scope ones	w4_ret2_pipe_rag_test::searches_past_the_unfiltered_top_k_window_so_an_in_scope_hit_is_not_lost_behind_out_of_scope_ones
+also matches against the root the index was built from	w4_ret2_pipe_rag_test::also_matches_against_the_root_the_index_was_built_from
+produces markdown with fenced code blocks for each result	w4_ret2_pipe_rag_test::produces_markdown_with_fenced_code_blocks_for_each_result
+respects token budget and drops lowest-scored chunks when over budget	w4_ret2_pipe_rag_test::respects_token_budget_and_drops_lowest_scored_chunks_when_over_budget
+falls back to the top result truncated when the single top chunk exceeds the budget (L1)	w4_ret2_pipe_rag_test::falls_back_to_the_top_result_truncated_when_the_single_top_chunk_exceeds_the_budget_l1
+reports the spans it actually included and the ones it dropped (D48)	w4_ret2_pipe_rag_test::reports_the_spans_it_actually_included_and_the_ones_it_dropped_d48
+reports the TRUNCATED content it rendered, not the span it was handed (D48)	w4_ret2_pipe_rag_test::reports_the_truncated_content_it_rendered_not_the_span_it_was_handed_d48
+returns an empty string for an empty results array	w4_ret2_pipe_rag_test::returns_an_empty_string_for_an_empty_results_array
+includes score annotation in the output header	w4_ret2_pipe_rag_test::includes_score_annotation_in_the_output_header
+budgets an unbudgeted call by RAG_CONTEXT_MAX_TOKENS, not a fixed 4000	w4_ret2_pipe_rag_test::budgets_an_unbudgeted_call_by_rag_context_max_tokens_not_a_fixed_4000
+counts only the files it can actually index, not every file it globbed (audited 2026-09-02)	w4_ret2_pipe_rag_test::counts_only_the_files_it_can_actually_index_not_every_file_it_globbed_audited_2026_09_02
+drops the vectors of files that are gone	w4_ret2_pipe_rag_test::drops_the_vectors_of_files_that_are_gone
+rebuilds the file-hash map from the store so a restart neither re-embeds nor keeps deleted files (D46)	w4_ret2_pipe_rag_test::rebuilds_the_file_hash_map_from_the_store_so_a_restart_neither_re_embeds_nor_keeps_deleted_files_d46
+re-embeds a file that CHANGED while the process was down (D46 guard)	w4_ret2_pipe_rag_test::re_embeds_a_file_that_changed_while_the_process_was_down_d46_guard
+skips non-C# files instead of feeding them through the C# chunker	w4_ret2_pipe_rag_test::skips_non_c_files_instead_of_feeding_them_through_the_c_chunker
+skips indexing when the file content has not changed (same hash)	w4_ret2_pipe_rag_test::skips_indexing_when_the_file_content_has_not_changed_same_hash
+re-indexes when the file content changes	w4_ret2_pipe_rag_test::re_indexes_when_the_file_content_changes
+drops a file's vectors when it now chunks to NOTHING	w4_ret2_pipe_rag_test::drops_a_file_s_vectors_when_it_now_chunks_to_nothing
