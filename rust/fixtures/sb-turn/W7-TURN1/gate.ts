@@ -335,6 +335,15 @@ world("booked while open", tracked, [
   ["wait", "big"],
   ...batch("then", del(big.slice(34, 40)), ["Yes"]),
 ]);
+world("granted, not yet booked", tracked, [
+  call("big", "batch_execute", {}, { runId: "r", steps: del(big.slice(0, 20)) }),
+  ["asked", 1],
+  ["answer", 0, "Yes"],
+  ["wait", "big"],
+  ...batch("small", del(big.slice(20, 34))),
+  ["ran", "big", true],
+  ...batch("then", del(big.slice(34, 40)), ["Yes"]),
+]);
 world("linked project and lease", { files: [["a.txt", "a"]], host: { linked: true } }, [
   ...one("push", "git_push", {}, ["Yes"], { runId: "a" }),
   ...one("through link", "file_write", { path: "<link>/a.txt" }, ["Yes"], { runId: "b" }),
