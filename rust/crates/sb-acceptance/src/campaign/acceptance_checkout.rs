@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Read as _;
+use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -105,29 +105,29 @@ impl AcceptanceFolderWrites {
 const MAX_BUFFER: usize = 1024 * 1024;
 
 /// `execFileSync("git", ["-C", root, "ls-files", "--", ACCEPTANCE_DIR], { timeout: 20_000 })`:
-/// its output, or nothing where the call would throw. What git writes to stderr goes to this
-/// process's.
+/// its output, or nothing where the call would throw. What git writes to stderr is passed on
+/// once it has ended, and counts against `maxBuffer` too.
 fn committed_files(project_root: &str) -> Option<Vec<u8>> {
     let deadline = Instant::now() + Duration::from_millis(20_000);
     let mut child = Command::new("git")
         .args(["-C", project_root, "ls-files", "--", ACCEPTANCE_DIR])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
+        .stderr(Stdio::piped())
         .spawn()
         .ok()?;
-    let pipe = child.stdout.take()?;
-    let (send, receive) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let read = pipe.take(MAX_BUFFER as u64 + 1).read_to_end(&mut bytes);
-        let _ = send.send(read.map(|_| bytes));
-    });
-    let output = receive
-        .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-        .ok()
-        .and_then(Result::ok)
-        .filter(|bytes| bytes.len() <= MAX_BUFFER);
+    let (output, errors) = (drain(child.stdout.take()?), drain(child.stderr.take()?));
+    let read = |pipe: mpsc::Receiver<Vec<u8>>| {
+        pipe.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .ok()
+    };
+    let (output, errors) = (read(output), read(errors));
+    if let Some(errors) = &errors {
+        let _ = std::io::stderr().write_all(&errors[..errors.len().min(MAX_BUFFER)]);
+    }
+    let output = output
+        .filter(|bytes| bytes.len() <= MAX_BUFFER)
+        .filter(|_| errors.is_some_and(|bytes| bytes.len() <= MAX_BUFFER));
     let mut status = None;
     while output.is_some() && status.is_none() && Instant::now() < deadline {
         status = child.try_wait().ok()?;
@@ -140,6 +140,17 @@ fn committed_files(project_root: &str) -> Option<Vec<u8>> {
         let _ = child.wait();
     }
     output.filter(|_| status.is_some_and(|s| s.success()))
+}
+
+/// Reads a pipe on a thread of its own, as far as one byte past `maxBuffer`.
+fn drain(pipe: impl std::io::Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
+    let (send, receive) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = pipe.take(MAX_BUFFER as u64 + 1).read_to_end(&mut bytes);
+        let _ = send.send(bytes);
+    });
+    receive
 }
 
 /// What `store` read: the stored checks, or why they could not be read.
