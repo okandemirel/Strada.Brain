@@ -36,4 +36,6 @@ The other direction of goals.db was run once by hand: the original opened the 75
 
 ## Lower crates
 
-Unchanged.
+No product code changed. One entry added to the allowlist of sb-budget's billed-call tripwire
+(`tests/billed_call_tripwire_test.rs`): `sb-goals/src/goals/decompose/llm_call.rs`, 1 call, as the original's
+tripwire allows `goals/goal-decomposer.ts`.

@@ -31,7 +31,7 @@ const PROVIDER_METHODS: [&str; 3] = ["chat", "chat_stream", "chat_stream_structu
 const STREAM_OR_CHAT: &str = "stream_or_chat_text";
 
 /// Files (under `rust/crates/`) allowed to call a provider directly, with their exact count.
-const ALLOWED: [(&str, usize, &str); 4] = [
+const ALLOWED: [(&str, usize, &str); 5] = [
     (
         "sb-budget/src/agents/providers/billed_call.rs",
         2,
@@ -41,6 +41,11 @@ const ALLOWED: [(&str, usize, &str); 4] = [
         "sb-contracts/src/agents/providers/provider_interface.rs",
         2,
         "stream_or_chat_text's own body: the unbilled primitive billed_call.rs wraps",
+    ),
+    (
+        "sb-goals/src/goals/decompose/llm_call.rs",
+        1,
+        "each reply billed through DecomposeOptions.on_usage",
     ),
     (
         "sb-providers/src/agents/providers/fallback_chain/attempt.rs",
