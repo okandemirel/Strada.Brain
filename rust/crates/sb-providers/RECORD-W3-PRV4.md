@@ -62,7 +62,7 @@ Every other function of the unit is synchronous on both sides.
 - In this crate, earlier units' files: `ProbeProvider`, `HasCapabilityCell` and
   `create_probe_provider` in provider_registry.rs; `re::replace_all`; the `uuid` module is now
   `pub(crate)`.
-- Dependencies of sb-providers: `sb-codeintel`; for tests only, `sb-verify`.
+- Dependencies of sb-providers: `sb-codeintel`.
 
 ## Differences
 
