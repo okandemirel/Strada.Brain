@@ -37,6 +37,8 @@ fn traced<F: Future<Output = ()> + 'static>(
 struct Timers {
     out: Trace,
     handles: RefCell<HashMap<String, TimerHandle>>,
+    /// Every time of the case is this many times as long: the order stays what it is.
+    slower: f64,
 }
 
 impl Timers {
@@ -61,7 +63,7 @@ fn timer_step(world: &Rc<Timers>, who: &str, step: &Value) {
             let (name, inner) = (text(&a), world.clone());
             let own = name.clone();
             let mut fired = 0;
-            let handle = set_interval(number(&b), move || {
+            let handle = set_interval(number(&b) * world.slower, move || {
                 fired += 1;
                 say(&inner.out, format!("{own} fire {fired}"));
                 for step in items(get(&c, &fired.to_string())) {
@@ -73,7 +75,7 @@ fn timer_step(world: &Rc<Timers>, who: &str, step: &Value) {
         "timeout" => {
             let (name, inner) = (text(&a), world.clone());
             let own = name.clone();
-            let handle = set_timeout(number(&b), move || {
+            let handle = set_timeout(number(&b) * world.slower, move || {
                 say(&inner.out, format!("{own} timeout"));
                 for step in items(&c) {
                     timer_step(&inner, &own, step);
@@ -97,22 +99,23 @@ fn timer_step(world: &Rc<Timers>, who: &str, step: &Value) {
                 say(&out, format!("{who} immediate"));
             });
         }
-        "busy" => busy(number(&a)),
+        "busy" => busy(number(&a) * world.slower),
         other => panic!("no such step: {other}"),
     }
 }
 
-pub fn interval(spec: &Value) -> Vec<String> {
+pub fn interval(spec: &Value, slower: f64) -> Vec<String> {
     let spec = spec.clone();
     traced(move |out| async move {
         let world = Rc::new(Timers {
             out,
             handles: RefCell::default(),
+            slower,
         });
         for step in items(get(&spec, "steps")) {
             timer_step(&world, "main", step);
         }
-        sleep(number(get(&spec, "wait"))).await;
+        sleep(number(get(&spec, "wait")) * slower).await;
         let handles: Vec<TimerHandle> = world.handles.borrow().values().cloned().collect();
         for handle in handles {
             handle.clear();

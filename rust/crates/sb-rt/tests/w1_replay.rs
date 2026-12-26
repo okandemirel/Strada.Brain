@@ -21,19 +21,23 @@ fn lines(trace: Vec<String>) -> Outcome {
 }
 
 /// A timer case plays in real milliseconds, a few of them between two events, and a busy machine
-/// wakes late. One that differs is played again: it must be the original's in one of five runs.
+/// wakes late. One that differs is played again, the last times with all its times longer by one
+/// factor: it must be the original's in one of five runs.
 fn run(case: &Case) -> Outcome {
-    let again = if case.op == "interval" { 4 } else { 0 };
-    (0..again)
-        .map(|_| play(case))
+    if case.op != "interval" {
+        return play(case);
+    }
+    let at = |slower| lines(w1_order::interval(&case.input, slower));
+    [1.0, 1.0, 4.0, 10.0]
+        .into_iter()
+        .map(at)
         .find(|got| *got == case.expect)
-        .unwrap_or_else(|| play(case))
+        .unwrap_or_else(|| at(20.0))
 }
 
 fn play(case: &Case) -> Outcome {
     let input = &case.input;
     match case.op.as_str() {
-        "interval" => lines(w1_order::interval(input)),
         "all" => lines(w1_order::all_of(input)),
         "locks" => lines(w1_order::locks(input)),
         "flight" => lines(w1_order::flight(input)),
