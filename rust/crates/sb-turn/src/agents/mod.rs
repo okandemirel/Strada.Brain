@@ -1,6 +1,7 @@
 //! `agents/`.
 
 pub mod orchestrator_autonomy_tracker;
+pub mod orchestrator_interaction_policy;
 pub mod orchestrator_loop_utils;
 pub mod orchestrator_phase_telemetry;
 pub mod orchestrator_runtime_utils;
