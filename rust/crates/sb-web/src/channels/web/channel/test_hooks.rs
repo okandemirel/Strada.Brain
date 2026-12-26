@@ -2,6 +2,7 @@
 
 use sb_security::channels::web::web_identity_store::WebIdentityStore;
 
+use super::super::identity_issue_limiter::IdentityIssueLimiter;
 use super::super::transport::http::Server;
 use super::super::web_attachment_store::WebAttachmentStore;
 use super::WebChannel;
@@ -28,6 +29,25 @@ impl WebChannel {
     /// `clients.has(chatId)`.
     pub fn test_has_client(&self, chat_id: &str) -> bool {
         self.0.clients.borrow().contains_key(chat_id)
+    }
+
+    /// `identityIssueLimiter = limiter`.
+    pub fn test_set_identity_issue_limiter(&self, limiter: IdentityIssueLimiter) {
+        *self.0.identity_issue_limiter.borrow_mut() = limiter;
+    }
+
+    /// `profileByChat.get(chatId)`.
+    pub fn test_profile_by_chat(&self, chat_id: &str) -> Option<String> {
+        let key = chat_id.to_owned();
+        self.0.profile_by_chat.borrow_mut().get(&key).cloned()
+    }
+
+    /// `clients.get(chatId)?.profileId`.
+    pub fn test_client_profile(&self, chat_id: &str) -> Option<String> {
+        let clients = self.0.clients.borrow();
+        clients
+            .get(chat_id)
+            .map(|client| client.profile_id.borrow().clone())
     }
 
     /// `attachmentStore`.

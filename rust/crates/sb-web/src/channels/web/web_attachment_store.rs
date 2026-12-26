@@ -210,8 +210,11 @@ struct Inner {
     #[cfg(any(test, feature = "test-hooks"))]
     before_insert: RefCell<Option<Box<dyn Fn()>>>,
     #[cfg(any(test, feature = "test-hooks"))]
-    after_open: RefCell<Option<Box<dyn Fn(&str)>>>,
+    after_open: RefCell<Option<AfterOpen>>,
 }
+
+#[cfg(any(test, feature = "test-hooks"))]
+type AfterOpen = Box<dyn Fn(&str)>;
 
 /// `WebAttachmentStore`. Clones are the same store.
 #[derive(Clone)]
@@ -398,7 +401,7 @@ impl WebAttachmentStore {
 
     /// The original's test wraps `openStoredFile` and `verifyStoredFile`.
     #[cfg(any(test, feature = "test-hooks"))]
-    pub fn set_after_open(&self, hook: Option<Box<dyn Fn(&str)>>) {
+    pub fn set_after_open(&self, hook: Option<AfterOpen>) {
         *self.0.after_open.borrow_mut() = hook;
     }
 
