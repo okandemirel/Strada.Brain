@@ -21,6 +21,11 @@ impl TestListener {
 }
 
 impl WebChannel {
+    /// `server.address().address`, once connected.
+    pub fn test_bound_address(&self) -> Option<std::net::IpAddr> {
+        self.0.server.borrow().as_ref().map(Server::address)
+    }
+
     /// `identityStore`.
     pub fn test_identity_store(&self) -> &WebIdentityStore {
         &self.0.identity_store

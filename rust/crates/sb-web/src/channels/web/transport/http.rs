@@ -513,6 +513,8 @@ struct State {
     open: Cell<usize>,
     closed: RefCell<Vec<Task<()>>>,
     port: u16,
+    #[cfg(any(test, feature = "test-hooks"))]
+    address: std::net::IpAddr,
 }
 
 impl State {
@@ -569,6 +571,8 @@ impl Server {
             open: Cell::new(0),
             closed: RefCell::default(),
             port,
+            #[cfg(any(test, feature = "test-hooks"))]
+            address: address.ip(),
         });
         let accepting = state.clone();
         drop(start(async move {
@@ -601,6 +605,12 @@ impl Server {
     /// The bound port: `server.address().port`.
     pub fn port(&self) -> u16 {
         self.0.port
+    }
+
+    /// `server.address().address`.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn address(&self) -> std::net::IpAddr {
+        self.0.address
     }
 
     /// `server.close()`: no more connections, idle ones end; settled when all are gone.
