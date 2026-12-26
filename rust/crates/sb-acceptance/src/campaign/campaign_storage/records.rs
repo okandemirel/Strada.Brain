@@ -61,6 +61,18 @@ pub struct JudgementEntry {
     pub at_ms: f64,
     pub input: GreenInput,
     pub judgement: Judgement,
+    pub unjudged: InputExtras,
+}
+
+/// What the original's input holds that the judge does not read and `GreenInput` has no place
+/// for. It is stored, and the input's hash covers it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InputExtras {
+    /// `writtenAtMs` of each of `input.sources`, in their order.
+    pub source_written_at_ms: Vec<f64>,
+    /// How many nodes the run had, and how many of them no verifier reviewed.
+    pub nodes: Option<f64>,
+    pub unverified_nodes: Option<f64>,
 }
 
 /// A stored verdict. The columns are read back unchecked, so the judgement and the input are the

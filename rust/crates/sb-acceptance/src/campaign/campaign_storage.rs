@@ -15,7 +15,9 @@ mod row;
 mod schema;
 
 pub use assumption_log::{Assumption, AssumptionEntry};
-pub use records::{JudgementEntry, StoredAcceptance, StoredCampaign, StoredJudgement, StoredRaw};
+pub use records::{
+    InputExtras, JudgementEntry, StoredAcceptance, StoredCampaign, StoredJudgement, StoredRaw,
+};
 pub use repo::Requester;
 pub use row::check_faults_of;
 pub use schema::{CampaignStorage, CampaignStorageOptions};

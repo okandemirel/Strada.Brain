@@ -6,12 +6,43 @@ use sb_js::json::{self, Object, Value};
 use super::StorageError;
 use super::acceptance_blobs::sha256_hex;
 use super::codec;
-use super::records::{JudgementEntry, StoredJudgement};
+use super::records::{InputExtras, JudgementEntry, StoredJudgement};
 use super::row::{number, string};
 use super::schema::CampaignStorage;
 
 fn stringify(value: &Value) -> Result<String, StorageError> {
     json::stringify(value).map_err(|e| StorageError::Refused(e.to_string()))
+}
+
+/// The encoded input with what `extras` adds, where the original's objects hold it: the node
+/// counts after the worker models, `writtenAtMs` after a source's tests.
+fn with_extras(mut input: Value, extras: &InputExtras) -> Value {
+    let Value::Object(object) = &mut input else {
+        return input;
+    };
+    if let Some(Value::Array(sources)) = object.get_mut("sources") {
+        for (source, at) in sources.iter_mut().zip(&extras.source_written_at_ms) {
+            if let Value::Object(source) = source {
+                source.insert("writtenAtMs", *at);
+            }
+        }
+    }
+    let counts = [
+        ("nodes", extras.nodes),
+        ("unverifiedNodes", extras.unverified_nodes),
+    ];
+    if let Some(Value::Object(integrity)) = object.get_mut("integrity") {
+        let errors = integrity.remove("infrastructureErrors");
+        for (key, count) in counts {
+            if let Some(count) = count {
+                integrity.insert(key, count);
+            }
+        }
+        if let Some(errors) = errors {
+            integrity.insert("infrastructureErrors", errors);
+        }
+    }
+    input
 }
 
 fn row_to_judgement(row: &Object) -> StoredJudgement {
@@ -76,7 +107,7 @@ impl CampaignStorage {
         &self,
         entry: &JudgementEntry,
     ) -> Result<StoredJudgement, StorageError> {
-        let input = codec::encode_green_input(&entry.input);
+        let input = with_extras(codec::encode_green_input(&entry.input), &entry.unjudged);
         let input_json = stringify(&input)?;
         let input_sha256 = sha256_hex(input_json.as_bytes());
         let judgement = codec::encode_judgement(&entry.judgement);

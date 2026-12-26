@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use sb_acceptance::campaign::campaign_storage::{
-    CampaignStorage, CampaignStorageOptions, JudgementEntry, StoredCampaign, codec,
+    CampaignStorage, CampaignStorageOptions, InputExtras, JudgementEntry, StoredCampaign, codec,
 };
 use sb_acceptance::campaign::model::*;
 use sb_acceptance::campaign::scope_types::*;
@@ -917,6 +917,7 @@ fn append(s: &CampaignStorage, campaign: &str, key: &str, at: f64, milestone: &s
         at_ms: at,
         input: input(milestone),
         judgement: j,
+        unjudged: InputExtras::default(),
     })
     .unwrap();
 }
@@ -932,6 +933,7 @@ fn keeps_every_verdict_with_the_whole_input_that_reached_it() {
             at_ms: 10.0,
             input: input("m1"),
             judgement: red(),
+            unjudged: InputExtras::default(),
         })
         .unwrap();
     append(&w.storage, "c1", "m1#2", 10.0, "m1", green());
@@ -1062,4 +1064,37 @@ fn a_read_only_open_of_an_older_database_reads_no_checks_and_no_verdicts_instead
     assert!(storage.list_acceptance("c_old", None).unwrap().is_empty());
     assert!(storage.list_judgements("c_old", None).unwrap().is_empty());
     assert_eq!(storage.get("c_old").unwrap().unwrap().requirements, None);
+}
+
+/// Not in the original's tests: what the judge does not read is stored where the original's
+/// objects hold it.
+#[test]
+fn a_verdict_s_input_keeps_the_write_times_and_node_counts_the_judge_does_not_read() {
+    let w = world();
+    let mut given = input("m1");
+    if let Some(integrity) = given.integrity.as_mut() {
+        integrity.infrastructure_errors = Some(0.0);
+    }
+    w.storage
+        .append_judgement(&JudgementEntry {
+            campaign_id: "c1".into(),
+            attempt_key: "m1#1".into(),
+            at_ms: 1.0,
+            input: given,
+            judgement: red(),
+            unjudged: InputExtras {
+                source_written_at_ms: vec![7.0],
+                nodes: Some(3.0),
+                unverified_nodes: Some(1.0),
+            },
+        })
+        .unwrap();
+    let listed = w.storage.list_judgements("c1", None).unwrap();
+    let text = json::stringify(listed[0].input.as_ref().unwrap()).unwrap();
+    assert!(text.contains(r#""writtenAtMs":7}]"#), "{text}");
+    assert!(
+        text.contains(r#""workerModels":["worker-model"],"nodes":3,"unverifiedNodes":1,"infrastructureErrors":0}"#),
+        "{text}"
+    );
+    assert_eq!(listed[0].unreadable, None);
 }
