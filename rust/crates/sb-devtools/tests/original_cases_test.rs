@@ -89,6 +89,7 @@ fn reports_drift_in_a_tree_that_has_it_and_the_cli_fails_on_it() {
     assert_eq!(code, Some(1), "{out}");
     let (code, out, _) = run(Command::new(tool)
         .arg("audit-env")
+        .env("STRADA_DEV_REPO_ROOT", repository())
         .current_dir(repository()));
     assert_eq!(code, Some(0), "{out}");
 }
@@ -112,14 +113,28 @@ fn a_rust_test_module_in_its_own_file_is_no_read() {
 
 /* ─── entry-guard-symlink.test.ts, the two cases of these scripts ────────── */
 
-/// `strada-dev` started by a symlink to it, in a folder of its own.
+/// `strada-dev` started by a symlink to it from another folder: it belongs to the checkout that
+/// holds the program, wherever this build's own folder is.
 fn by_symlink(args: &[&str]) -> String {
     let world = World::empty();
-    let link = world.root.join("linked");
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_strada-dev"), &link).unwrap();
+    let (checkout, elsewhere) = (world.root.join("checkout"), world.root.join("elsewhere"));
+    for dir in [
+        checkout.join("src"),
+        checkout.join("bin"),
+        elsewhere.clone(),
+    ] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    for name in ["package.json", ".env.example"] {
+        std::fs::copy(repository().join(name), checkout.join(name)).unwrap();
+    }
+    let program = checkout.join("bin/strada-dev");
+    std::fs::copy(env!("CARGO_BIN_EXE_strada-dev"), &program).unwrap();
+    let link = elsewhere.join("linked");
+    std::os::unix::fs::symlink(&program, &link).unwrap();
     let (_, out, err) = run(Command::new(link)
         .args(args)
-        .current_dir(&world.root)
+        .current_dir(&elsewhere)
         .env_remove("STRADA_DEV_REPO_ROOT"));
     out + &err
 }

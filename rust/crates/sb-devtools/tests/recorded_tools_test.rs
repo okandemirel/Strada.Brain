@@ -8,7 +8,7 @@ mod common;
 
 use std::io::{Read, Write};
 
-use common::{World, cases, each, pairs, recorded, same, strings, text};
+use common::{World, cases, each, pairs, recorded, same, strings, text, with_own_tar};
 use sb_js::json::{Object, Value, parse, stringify_pretty};
 
 fn code(case: &Value) -> Option<f64> {
@@ -145,7 +145,12 @@ fn the_acceptance_matrix_gives_the_original_verdicts() {
         );
         let mut out = Vec::new();
         same(&mut out, "code", ran.code, code(case));
-        same(&mut out, "stdout", ran.out, text(case, "out"));
+        same(
+            &mut out,
+            "stdout",
+            ran.out,
+            with_own_tar(&text(case, "out")),
+        );
         same(&mut out, "stderr", ran.err, text(case, "err"));
         same(
             &mut out,
@@ -153,7 +158,7 @@ fn the_acceptance_matrix_gives_the_original_verdicts() {
             report(&world),
             case.get("report")
                 .and_then(Value::as_str)
-                .map(|s| s.to_string_lossy()),
+                .map(|s| with_own_tar(&s.to_string_lossy())),
         );
         same(
             &mut out,

@@ -161,7 +161,16 @@ impl World {
             .env("TMPDIR", format!("{root}/tmp"))
             .env("STRADA_DEV_REPO_ROOT", root)
             .env("STRADA_DEV_BINARY", format!("{root}/bin/strada"))
-            .envs(env.iter().map(|(k, v)| (k, v.replace("<ROOT>", root))))
+            .envs(env.iter().map(|(k, v)| {
+                // The Node of the recording's machine stands for the one here.
+                let own = k == "STRADA_NODE_PATH";
+                let v = if own {
+                    format!("{}/node", node_folder())
+                } else {
+                    v.replace("<ROOT>", root)
+                };
+                (k, v)
+            }))
             .output()
             .unwrap();
         Ran {
@@ -265,6 +274,32 @@ pub fn node_folder() -> String {
         .expect("node on PATH")
         .to_string_lossy()
         .into_owned()
+}
+
+/// What GNU tar says of a file that is no archive, as the recording holds it.
+const GNU_TAR: &str = "\ngzip: stdin: not in gzip format\ntar: Child returned status 1\ntar: Error is not recoverable: exiting now\n";
+
+/// A recorded text with the words of this system's own `tar` in the place of GNU tar's.
+pub fn with_own_tar(recorded: &str) -> String {
+    if !recorded.contains("not in gzip format") {
+        return recorded.to_owned();
+    }
+    let world = World::empty();
+    let file = world.root.join("x.tgz");
+    std::fs::write(&file, "not a tarball").unwrap();
+    let ran = Command::new("/usr/bin/tar")
+        .arg("-xzOf")
+        .arg(&file)
+        .arg("package/package.json")
+        .output()
+        .unwrap();
+    assert!(!ran.status.success());
+    let own = String::from_utf8(ran.stderr).unwrap();
+    // As it stands in a text, and as it stands in a JSON string.
+    let escaped = |text: &str| text.replace('\n', "\\n");
+    recorded
+        .replace(GNU_TAR, &own)
+        .replace(&escaped(GNU_TAR), &escaped(&own))
 }
 
 /// Runs every case, a few at a time, and reports every one that differs.
