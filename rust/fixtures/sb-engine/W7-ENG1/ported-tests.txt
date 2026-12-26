@@ -2,8 +2,7 @@ The cases of `v2-agent-runner{,.run-budget,.text-consensus}.test.ts`. An `it.eac
 The port does not call `deliverFinal` and has no intent-ack race (`classifyIntent`): cases assert the rest.
 `engine/accounting.ts` is not ported: the mock `recordProviderUsage` debits through the kernel's
 `debit_run_budget`, so the free-model case prices through that funnel, not through accounting.ts.
-`accumulatedSilentMs` is read through `silence_ceiling_exceeded` after a probe call. The two
-task-inactivity stop cases use the original's `drive` (time passes while a call is open).
+The two task-inactivity stop cases use the original's `drive` (time passes while a call is open).
 Run-budget: the real Orchestrator, GoalDecomposer, shell reviewer and ConsensusManager are not wired;
 each auxiliary call is made by the mock port and booked through the run's Budget scope. Still open
 until the orchestrator port exists: that those calls are booked at all.

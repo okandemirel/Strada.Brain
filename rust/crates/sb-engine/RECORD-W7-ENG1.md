@@ -91,6 +91,12 @@ recording and the replay leave the turn number off the result line in that one s
 - A flag-set id is a Rust string: a lone surrogate, which an environment variable cannot hold,
   is not representable.
 
+- `withRunTaskContext`: the orchestrator's implementation goes through an `async` function
+  (`withTaskExecutionContext`), so the unit that implements the port owes the awaits of that
+  scope, on success and on a throw. The runner skips its own await only when the returned
+  task is already settled at the call and the prologue did not finish; a port that stands for
+  an `async` function must therefore not settle at the call.
+
 ## Left open by W7-TURN2
 
 Not closed here. The two parent-run cases need `DelegationManager` and metrics; the two
@@ -127,3 +133,32 @@ A tool call's id is a value. `tool.started` carries a text (`sb-contracts`, not 
 text id passes as it is, any other value is written as its JSON text and an absent one as empty.
 No reader of that event on this base looks at the id. The port's trace row id is a text too;
 filling it is for the unit that implements the port.
+
+## Differences that remain
+
+- A tool call id that is no text (null, a number, absent): the original puts it on
+  `tool.started` as it is; here it is written as text, as above. Closing it needs the id of the
+  event and of the trace row widened in `sb-contracts`, which is not an additive change.
+
+## Gates
+
+After the last merge of `feat/rust-next` (with F3-DIFF):
+
+- `cargo fmt --all --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: exit 0.
+- `cargo test --workspace --no-fail-fast`: 13030 passed, 0 failed, 13 ignored (built with
+  `CARGO_PROFILE_DEV_DEBUG=0` and `CARGO_PROFILE_TEST_DEBUG=0` to fit the disk).
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+
+Held-out recordings, all equal, replayed again after the merge: two other seeds (798 and 763
+runs, 507 surface cases each) and the checker's (1040 runs of its own worlds, 724 runs of a
+fresh seed, 507 surface cases). Both committed recorders gave byte-identical fixtures again
+under a load of 24.
+
+## Existing tests
+
+The cases that call `inputTokensSeen` and `accumulatedSilentMs` are ported, not dropped. What
+could not close is named row by row in `ported-tests.txt`: integration cases whose subject is
+W7-ENG2, W5-LRN3 or W10; six flag cases (W7-06); one text-consensus case
+(`engine/reflection.ts`); and, in part, the run-budget cases and the other text-consensus case,
+whose auxiliary calls a mock port makes.

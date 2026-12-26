@@ -27,7 +27,7 @@ use sb_engine::agent_core::runner::v2_agent_runner::stopped_status;
 use sb_kernel::agent_core::control::budget::create_budget;
 use sb_kernel::agent_core::control::control_plane::{ControlPlaneDeps, create_control_plane};
 use sb_kernel::agent_core::control::failure_ledger::{Finalize, HealthCore};
-use sb_kernel::agent_core::control::policy::{PolicySeed, RunMode, resolve_run_budget_policy};
+use sb_kernel::agent_core::control::policy::{PolicySeed, RunMode};
 use sb_kernel::agent_core::control::run_clock::{CallLimits, RunClock};
 use sb_kernel::agent_core::model::model_gateway::SilentStreamPort;
 use sb_kernel::agent_core::routing::task_classifier::TaskClassifier;
@@ -1103,22 +1103,9 @@ fn tiny_inactivity() -> Rc<Plane> {
     plane_with(Health::default(), tiny_seed())
 }
 
-/// `accumulatedSilentMs() >= ms`, read through the public ceiling: a silent call that makes up
-/// the difference is added, and the ceiling says whether it was reached. It adds to the clock,
-/// so it is asked once.
-fn silent_at_least(plane: &Plane, ms: f64) -> bool {
-    let ceiling = resolve_run_budget_policy(RunMode::Interactive, &tiny_seed())
-        .policy
-        .task_inactivity_ms;
-    let run_clock = plane.opened().run.clock.clone();
-    let probe = run_clock.enter_call(CallLimits {
-        first_response_ms: f64::INFINITY,
-        stall_ms: f64::INFINITY,
-        hard_ms: f64::INFINITY,
-    });
-    plane.clock.advance(ceiling - ms);
-    probe.leave();
-    run_clock.silence_ceiling_exceeded()
+/// `accumulatedSilentMs()` of the run's clock.
+fn silent_ms(plane: &Plane) -> f64 {
+    plane.opened().run.clock.accumulated_silent_ms()
 }
 
 /// Two replies, `ms` of clock before each, nothing re-armed.
@@ -1168,7 +1155,7 @@ fn a_long_but_productive_two_step_stream_completes() {
         assert_eq!(result.status, TerminalStatus::Completed);
         assert_ne!(result.reason.as_deref(), Some("task-inactivity"));
         assert_eq!(port.end_turns.borrow().len(), 1);
-        assert!(!silent_at_least(&plane, 100.0));
+        assert!(silent_ms(&plane) < 100.0);
     });
 }
 
@@ -1186,7 +1173,7 @@ fn control_the_same_stream_without_the_rearm_commits_its_duration_as_silent() {
             io(RunnerMode::Interactive),
         )
         .await;
-        assert!(silent_at_least(&plane, 100.0));
+        assert!(silent_ms(&plane) >= 100.0);
     });
 }
 

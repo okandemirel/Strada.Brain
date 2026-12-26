@@ -25,6 +25,8 @@ thiserror.workspace = true
 
 [dev-dependencies]
 async-trait = "0.1"
+# The clock's silence counter, which only tests read.
+sb-kernel = { path = "../sb-kernel", features = ["test-hooks"] }
 sb-replay.workspace = true
 tempfile = "3"
 
