@@ -105,11 +105,7 @@ fn with_model_selection(
 }
 
 /// A later role that reuses an earlier one's worker.
-fn reused(
-    role: ExecutionRole,
-    from: &SupervisorAssignment,
-    reason: &str,
-) -> SupervisorAssignment {
+fn reused(role: ExecutionRole, from: &SupervisorAssignment, reason: &str) -> SupervisorAssignment {
     build_static_supervisor_assignment(
         role,
         &from.provider_name,
@@ -136,8 +132,7 @@ pub fn build_supervisor_execution_strategy(
     if let Some(active) = &active
         && active.selection_mode.as_deref() == Some("strada-hard-pin")
     {
-        let pinned_name =
-            canonical_or_same(active.provider_name.as_deref().unwrap_or_default());
+        let pinned_name = canonical_or_same(active.provider_name.as_deref().unwrap_or_default());
         let metadata = build_catalog_assignment_metadata(
             ctx,
             &pinned_name,
@@ -311,8 +306,8 @@ pub fn get_pinned_tool_turn_assignment(
     pinned_provider: Option<&SupervisorAssignment>,
 ) -> SupervisorAssignment {
     let current = assignment_for_phase(strategy, phase);
-    let Some(pinned) = pinned_provider
-        .filter(|_| !matches!(phase, AgentPhase::Complete | AgentPhase::Failed))
+    let Some(pinned) =
+        pinned_provider.filter(|_| !matches!(phase, AgentPhase::Complete | AgentPhase::Failed))
     else {
         return current.clone();
     };

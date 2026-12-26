@@ -183,7 +183,9 @@ impl RoutingProviders for ProviderManager {
         name: &str,
         model: Option<&str>,
     ) -> Result<Option<ProviderCapabilities>, AppError> {
-        Ok(ProviderManager::get_provider_capabilities(self, name, model))
+        Ok(ProviderManager::get_provider_capabilities(
+            self, name, model,
+        ))
     }
 }
 

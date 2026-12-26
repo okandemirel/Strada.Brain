@@ -58,13 +58,8 @@ pub fn substituted_reviewer(
         return Ok(reviewer);
     };
     let pick = substitution.pick;
-    let metadata = build_catalog_assignment_metadata(
-        ctx,
-        &pick.seat,
-        Some(&pick.model),
-        identity_key,
-        None,
-    )?;
+    let metadata =
+        build_catalog_assignment_metadata(ctx, &pick.seat, Some(&pick.model), identity_key, None)?;
     Ok(build_static_supervisor_assignment(
         ExecutionRole::Reviewer,
         &pick.seat,

@@ -37,7 +37,11 @@ fixed!(
     r"\bplan rejected\b|\bplan approval is still required\b",
     "i"
 );
-fixed!(AUTH_RE, r"\b401\b|\b403\b|\bunauthorized\b|\bforbidden\b", "i");
+fixed!(
+    AUTH_RE,
+    r"\b401\b|\b403\b|\bunauthorized\b|\bforbidden\b",
+    "i"
+);
 // Failures caused by external abort signals.
 fixed!(ABORT_CAUSED_FAILURE, r"\bAborted\b|Task cancelled", "i");
 

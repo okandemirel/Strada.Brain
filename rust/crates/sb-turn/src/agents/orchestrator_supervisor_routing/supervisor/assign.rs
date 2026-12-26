@@ -257,8 +257,7 @@ pub fn resolve_supervisor_assignment(
     if let Some(active) = &active
         && active.selection_mode.as_deref() == Some("strada-hard-pin")
     {
-        let pinned_name =
-            canonical_or_same(active.provider_name.as_deref().unwrap_or_default());
+        let pinned_name = canonical_or_same(active.provider_name.as_deref().unwrap_or_default());
         // `getProvider` throws when the pinned provider can no longer be built; that degrades
         // to the fallback worker.
         let pinned = || -> Result<SupervisorAssignment, AppError> {
@@ -293,13 +292,7 @@ pub fn resolve_supervisor_assignment(
             Err(_) => {
                 let model = resolve_provider_model_id(ctx, fallback_name, identity_key)?;
                 let reason = "hard-pinned provider unavailable, reusing the current worker";
-                record_unscored_selection(
-                    ctx,
-                    task,
-                    identity_key,
-                    &canonical_fallback,
-                    reason,
-                )?;
+                record_unscored_selection(ctx, task, identity_key, &canonical_fallback, reason)?;
                 assigned(
                     ctx,
                     role,

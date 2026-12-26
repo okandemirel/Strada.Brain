@@ -60,7 +60,11 @@ fixed!(
     ""
 );
 fixed!(WHITESPACE_RUN, r"\s+", "g");
-fixed!(SED_FLAG, r"^-[nEr]+$|^--(?:quiet|silent|regexp-extended)$", "");
+fixed!(
+    SED_FLAG,
+    r"^-[nEr]+$|^--(?:quiet|silent|regexp-extended)$",
+    ""
+);
 fixed!(SED_PRINT, r"^(?:\d+|\$)(?:,(?:\d+|\$))?p$", "");
 fixed!(OPTION_GLOB, r"^[-*?[]", "");
 fixed!(FENCE_OPEN, r"^```json\s*", "i");
@@ -192,9 +196,9 @@ fn string_of(value: Option<&Value>) -> Result<JsString, JsError> {
     Ok(match value {
         None | Some(Value::Undefined | Value::Null) => JsString::new(),
         Some(Value::String(s)) => s.clone(),
-        Some(other) => JsString::from(
-            template_string(other, &mut sb_js::DepthGuard::new(MAX_DEPTH))?.as_str(),
-        ),
+        Some(other) => {
+            JsString::from(template_string(other, &mut sb_js::DepthGuard::new(MAX_DEPTH))?.as_str())
+        }
     })
 }
 
@@ -230,8 +234,7 @@ pub fn resolve_execution_policy(input: ResolveExecutionPolicyInput) -> ResolvedE
             ExecutionPolicyMode::SelfManaged,
             "write confirmation is disabled for this run",
         )
-    } else if input.execution_mode != ExecutionReviewMode::Interactive || input.autonomous_active
-    {
+    } else if input.execution_mode != ExecutionReviewMode::Interactive || input.autonomous_active {
         (
             ExecutionPolicyMode::SelfManaged,
             "autonomous or non-interactive execution owns write approval locally",
@@ -507,8 +510,7 @@ fn sed_only_prints(words: &[ShellWord]) -> Result<bool, JsError> {
 /// Only `&&` lists of plain commands are judged; a newline, a substitution, a redirection or a
 /// heredoc leaves the command unapproved.
 pub fn is_safe_shell_fallback(command: &str) -> Result<bool, JsError> {
-    let Some(commands) = plain_commands(sb_js::trim(command), &[ShellOperator::And], None)?
-    else {
+    let Some(commands) = plain_commands(sb_js::trim(command), &[ShellOperator::And], None)? else {
         return Ok(false);
     };
     for words in commands {

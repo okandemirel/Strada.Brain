@@ -120,7 +120,10 @@ pub fn create_autonomy_bundle(
         })
     });
     if let (Some(summary), Some(fingerprint)) = (
-        params.project_world_summary.as_ref().filter(|s| !s.is_empty()),
+        params
+            .project_world_summary
+            .as_ref()
+            .filter(|s| !s.is_empty()),
         params
             .project_world_fingerprint
             .as_ref()

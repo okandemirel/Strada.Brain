@@ -5,6 +5,7 @@
 use std::rc::Rc;
 
 use sb_contracts::AppError;
+use sb_contracts::LocalFuture;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ProviderCapabilities, ProviderResponse, StreamCallback,
     StructuredStreamCallback, ToolDefinition,
@@ -13,7 +14,6 @@ use sb_contracts::agents::providers::provider_interface::{
     IAIProvider, IStreamingProvider, IStructuredStreamingProvider, ProviderCallOptions,
     supports_streaming,
 };
-use sb_contracts::LocalFuture;
 use sb_js::JsString;
 use sb_providers::agents::providers::provider_behavioral_profiles::WorkloadType;
 use sb_providers::agents::providers::provider_identity::provider_record_key;
@@ -78,11 +78,13 @@ impl BootProviders for ProviderManager {
 
 impl VisionProviders for ProviderManager {
     fn get_vision_provider(&self) -> Result<Option<VisionSeat>, AppError> {
-        Ok(ProviderManager::get_vision_provider(self).map(|v| VisionSeat {
-            provider: v.provider,
-            name: v.name,
-            model: v.model,
-        }))
+        Ok(
+            ProviderManager::get_vision_provider(self).map(|v| VisionSeat {
+                provider: v.provider,
+                name: v.name,
+                model: v.model,
+            }),
+        )
     }
 
     fn get_primary_provider_by_name(
@@ -171,11 +173,7 @@ impl IStreamingProvider for Substituting {
                     .chat_stream(system_prompt, messages, tools, on_chunk, options)
                     .await
             }
-            None => {
-                provider
-                    .chat(system_prompt, messages, tools, options)
-                    .await
-            }
+            None => provider.chat(system_prompt, messages, tools, options).await,
         }
     }
 }

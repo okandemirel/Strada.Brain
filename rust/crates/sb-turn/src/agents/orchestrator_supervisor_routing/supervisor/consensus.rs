@@ -27,8 +27,14 @@ pub fn resolve_consensus_review_assignment(
     let Some(routed) = routed else {
         return Ok(None);
     };
-    substituted_reviewer(ctx, routed, current_assignment, identity_key, Apart::OtherSeat)
-        .map(Some)
+    substituted_reviewer(
+        ctx,
+        routed,
+        current_assignment,
+        identity_key,
+        Apart::OtherSeat,
+    )
+    .map(Some)
 }
 
 fn routed_consensus_reviewer(
@@ -42,10 +48,9 @@ fn routed_consensus_reviewer(
     // The reviewer runs bare: a chain's tail holds the executor's own seat.
     if provider_record_key(&preferred.provider_name) != current_seat
         && ctx.health.is_available(&preferred.provider_name)
-        && let Some(provider) = ctx.provider_manager.get_primary_provider_by_name(
-            &preferred.provider_name,
-            preferred.model_id.as_deref(),
-        )?
+        && let Some(provider) = ctx
+            .provider_manager
+            .get_primary_provider_by_name(&preferred.provider_name, preferred.model_id.as_deref())?
     {
         return Ok(Some(SupervisorAssignment {
             provider,
@@ -74,13 +79,8 @@ fn routed_consensus_reviewer(
         else {
             continue;
         };
-        let metadata = build_catalog_assignment_metadata(
-            ctx,
-            &name,
-            model.as_deref(),
-            identity_key,
-            None,
-        )?;
+        let metadata =
+            build_catalog_assignment_metadata(ctx, &name, model.as_deref(), identity_key, None)?;
         return Ok(Some(build_static_supervisor_assignment(
             ExecutionRole::Reviewer,
             &name,

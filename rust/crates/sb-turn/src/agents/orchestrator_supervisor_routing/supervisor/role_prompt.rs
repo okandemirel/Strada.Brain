@@ -13,10 +13,9 @@ pub fn build_supervisor_role_prompt(
     strategy: &SupervisorExecutionStrategy,
     assignment: &SupervisorAssignment,
 ) -> Result<String, AppError> {
-    let capabilities = ctx.provider_manager.get_provider_capabilities(
-        &assignment.provider_name,
-        assignment.model_id.as_deref(),
-    )?;
+    let capabilities = ctx
+        .provider_manager
+        .get_provider_capabilities(&assignment.provider_name, assignment.model_id.as_deref())?;
     let worker = |label: &str, a: &SupervisorAssignment| {
         format!("- {label}: {} ({})", a.provider_name, a.reason)
     };

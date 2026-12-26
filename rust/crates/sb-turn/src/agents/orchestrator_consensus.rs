@@ -8,12 +8,18 @@ use sb_contracts::agent_core::routing::routing_types::{
 };
 use sb_contracts::tasks::types::TaskUsageEvent;
 use sb_contracts::{AppError, LocalFuture};
-use sb_js::{JsString, trim_units};
+use sb_js::{JsError, JsString, trim_units};
 use sb_kernel::agent_core::routing::consensus_manager::{ConsensusManager, VerifyParams};
 use sb_log::{Meta, get_logger_safe, redact_sensitive_text};
 use sb_rt::start;
 
 use super::orchestrator_supervisor_routing::supervisor::types::SupervisorAssignment;
+
+fn range_error(error: JsError) -> AppError {
+    let mut out = AppError::new(error.message);
+    out.name = "RangeError".to_owned();
+    out
+}
 
 /// The two methods of `ConsensusManager` this flow calls.
 pub trait Consulting {
@@ -167,13 +173,12 @@ pub async fn run_consensus_verification(
 
     // The reviewer never answered: its phase failed, and there is no verdict to act on.
     if let Some(unanswered) = &result.unanswered {
-        let error = redact_sensitive_text(&unanswered.error).map_err(|e| {
-            let mut error = AppError::new(e.to_string());
-            error.name = "RangeError".to_owned();
-            error
-        })?;
+        let error = redact_sensitive_text(&unanswered.error).map_err(range_error)?;
         let reason = JsString::from(format!("Consensus reviewer did not answer: {error}").as_str());
-        (params.record_phase_outcome)(outcome(PhaseOutcomeStatus::Failed, reason.slice(0, Some(500))));
+        (params.record_phase_outcome)(outcome(
+            PhaseOutcomeStatus::Failed,
+            reason.slice(0, Some(500)),
+        ));
         return Ok(None);
     }
 
@@ -212,7 +217,9 @@ pub async fn run_consensus_verification(
         if let Some(reasoning) = &result.reasoning {
             meta.insert("reasoning", reasoning.slice(0, Some(200)).to_string_lossy());
         }
-        logger.warn(label.as_str(), Some(meta));
+        logger
+            .warn(label.as_str(), Some(meta))
+            .map_err(range_error)?;
     }
     Ok(Some(ConsensusVerdict {
         agreed: result.agreed,

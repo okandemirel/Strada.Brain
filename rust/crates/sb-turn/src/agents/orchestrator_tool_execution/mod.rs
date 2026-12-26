@@ -10,15 +10,15 @@ pub use worker_result::worker_result_from_value;
 pub use crate::agents::tool_args_record::summarize_tool_args;
 
 use sb_contracts::AppError;
+use sb_contracts::agents::agent_state::AgentPhase;
 use sb_contracts::agents::providers::provider_core_interface::{ToolCall, ToolResult};
 use sb_contracts::agents::supervisor::supervisor_types::{WorkerRunResult, WorkerToolTrace};
 use sb_contracts::learning::error_signature::ErrorSignature;
 use sb_js::json::{Object, Value};
 use sb_js::{JsError, JsString};
 use sb_log::{Meta, get_logger_safe};
-use sb_contracts::agents::agent_state::AgentPhase;
-use sb_verify::agents::autonomy::execution_journal::{ExecutionJournal, ToolBatch};
 use sb_verify::agents::autonomy::error_recovery::{ErrorAnalysis, ErrorRecoveryEngine};
+use sb_verify::agents::autonomy::execution_journal::{ExecutionJournal, ToolBatch};
 use sb_verify::agents::autonomy::self_verification::SelfVerification;
 use sb_verify::agents::autonomy::strada_conformance::StradaConformanceGuard;
 use sb_verify::agents::autonomy::task_planner::TaskPlanner;
@@ -140,6 +140,9 @@ pub struct WorkerCollector {
     pub tool_trace: Vec<WorkerToolTrace>,
 }
 
+/// `emitToolResult`.
+pub type EmitToolResult = dyn Fn(&str, &ToolCall, &ToolResult, Option<&ErrorSignature>);
+
 pub struct ToolTrackingParams<'a> {
     pub chat_id: &'a str,
     pub tool_calls: &'a [ToolCall],
@@ -155,7 +158,7 @@ pub struct ToolTrackingParams<'a> {
     pub model_id: Option<&'a str>,
     /// The signature is the error-recovery classification of the result, the only thing
     /// error-pattern learning may be fed.
-    pub emit_tool_result: &'a dyn Fn(&str, &ToolCall, &ToolResult, Option<&ErrorSignature>),
+    pub emit_tool_result: &'a EmitToolResult,
     pub worker_collector: Option<&'a mut WorkerCollector>,
     /// Workspace lease id for the tool trace.
     pub workspace_id: Option<&'a str>,
@@ -179,7 +182,7 @@ fn log_call(chat_id: &str, call: &ToolCall, result: &ToolResult) -> Result<(), A
     let mut meta = base();
     meta.insert("ok", !failed);
     meta.insert("bytes", result.content.len() as f64);
-    logger.info("Tool call", Some(meta));
+    logger.info("Tool call", Some(meta)).map_err(range_error)?;
 
     if failed {
         // The file the orchestrator archived from the untruncated result answers "why".
@@ -198,7 +201,9 @@ fn log_call(chat_id: &str, call: &ToolCall, result: &ToolResult) -> Result<(), A
         {
             meta.insert("archived", archived.to_string_lossy());
         }
-        logger.info("Tool failed", Some(meta));
+        logger
+            .info("Tool failed", Some(meta))
+            .map_err(range_error)?;
     }
     Ok(())
 }
@@ -284,9 +289,12 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
         let analysis = error_recovery.analyze(&call.name, result)?;
         if let Some(analysis) = &analysis {
             task_planner.record_error(analysis.summary.clone());
-            let content =
-                append_to_sanitized_tool_result(&result.content, &analysis.recovery_injection, None)
-                    .map_err(range_error)?;
+            let content = append_to_sanitized_tool_result(
+                &result.content,
+                &analysis.recovery_injection,
+                None,
+            )
+            .map_err(range_error)?;
             tool_results[i].content = content;
         }
 

@@ -7,7 +7,6 @@ use sb_js::{DepthGuard, JsString};
 
 use crate::re::fixed;
 
-
 /// As long as a declared evidence value may be, so one still compares whole.
 const MAX_VALUE_CHARS: usize = 200;
 
@@ -100,7 +99,7 @@ pub fn summarize_tool_args(input: Option<&Value>) -> Option<String> {
 
 /// `out[key] = text`: on a plain object a `__proto__` key sets no property.
 fn put(out: &mut Object, key: &JsString, text: JsString) {
-    if *key != JsString::from("__proto__") {
+    if !key.units().iter().copied().eq("__proto__".encode_utf16()) {
         out.insert(key.clone(), Value::String(text));
     }
 }
@@ -120,7 +119,9 @@ fn redact_secrets(text: &JsString) -> JsString {
 /// the original threw.
 fn stringify_safe(value: &Value) -> Option<JsString> {
     let cleaned = clean(value, &mut DepthGuard::new(MAX_DEPTH))?;
-    stringify(&cleaned).ok().map(|text| JsString::from(text.as_str()))
+    stringify(&cleaned)
+        .ok()
+        .map(|text| JsString::from(text.as_str()))
 }
 
 fn clean(value: &Value, depth: &mut DepthGuard) -> Option<Value> {
@@ -147,4 +148,3 @@ fn clean(value: &Value, depth: &mut DepthGuard) -> Option<Value> {
         })
         .ok()?
 }
-

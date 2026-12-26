@@ -8,7 +8,11 @@ use sb_js::{JsError, JsString, trim_units};
 
 use crate::re::{compile, fixed, units};
 
-fixed!(DETAIL_HEADINGS, r"^(problems?|errors?|failed|failures?):$", "i");
+fixed!(
+    DETAIL_HEADINGS,
+    r"^(problems?|errors?|failed|failures?):$",
+    "i"
+);
 fixed!(FAILED_OPERATION, r#""success"\s*:\s*false"#, "");
 fixed!(FAILED_OPERATIONS, r#""success"\s*:\s*false"#, "gu");
 fixed!(SUCCEEDED_OPERATIONS, r#""success"\s*:\s*true"#, "gu");
@@ -73,8 +77,7 @@ pub fn first_meaningful_line(content: &JsString) -> Result<JsString, JsError> {
 /// The failure a JSON result describes, or nothing when it is not JSON.
 fn json_failure_summary(content: &JsString) -> Result<Option<JsString>, JsError> {
     let text = trimmed(content.units());
-    if !matches!(text.units().first(), Some(&u) if u == u16::from(b'{') || u == u16::from(b'['))
-    {
+    if !matches!(text.units().first(), Some(&u) if u == u16::from(b'{') || u == u16::from(b'[')) {
         return Ok(None);
     }
 
@@ -106,7 +109,7 @@ fn json_failure_summary(content: &JsString) -> Result<Option<JsString>, JsError>
     Ok(None)
 }
 
-fn non_blank<'a>(value: Option<&'a Value>) -> Option<JsString> {
+fn non_blank(value: Option<&Value>) -> Option<JsString> {
     let text = trimmed(value?.as_str()?.units());
     (!text.is_empty()).then_some(text)
 }
@@ -166,10 +169,12 @@ fn verdict_summary(parsed: &Value) -> Option<JsString> {
 }
 
 fn count(re: &RegExp, text: &[u16]) -> Result<usize, JsError> {
-    Ok(try_match(text, &mut re.clone())?.map_or(0, |found| match found {
-        MatchResult::All(all) => all.len(),
-        MatchResult::Single(_) => 1,
-    }))
+    Ok(
+        try_match(text, &mut re.clone())?.map_or(0, |found| match found {
+            MatchResult::All(all) => all.len(),
+            MatchResult::Single(_) => 1,
+        }),
+    )
 }
 
 /// The first capture of the first match.

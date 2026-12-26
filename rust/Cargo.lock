@@ -2654,7 +2654,6 @@ dependencies = [
  "sb-replay",
  "sb-rt",
  "sb-security",
- "sb-session",
  "sb-turn",
  "sb-values",
  "sb-verify",

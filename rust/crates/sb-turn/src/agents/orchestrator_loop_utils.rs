@@ -1,5 +1,6 @@
 //! `agents/orchestrator-loop-utils.ts`: the steps both PAOR loops share.
 
+use sb_contracts::ContractError;
 use sb_contracts::agents::agent_state::{
     AgentPhase, AgentState, StepResult, step_input_signature, step_target_path, transition_phase,
 };
@@ -7,7 +8,6 @@ use sb_contracts::agents::orchestrator_runtime_utils::StepErrorCategory;
 use sb_contracts::agents::providers::provider_core_interface::{
     MessageContent, ToolCall, ToolResult,
 };
-use sb_contracts::ContractError;
 use sb_js::json::Value;
 use sb_js::{JsError, JsString};
 use sb_kernel::agents::failure_classifier::should_force_replan;
@@ -78,10 +78,8 @@ pub async fn process_reflection_preamble(
     response_text: Option<&JsString>,
     log_label: Option<&str>,
 ) -> Result<ReflectionPreambleResult, JsError> {
-    let validated = validate_reflection_decision(
-        parse_reflection_decision(response_text)?,
-        agent_state,
-    )?;
+    let validated =
+        validate_reflection_decision(parse_reflection_decision(response_text)?, agent_state)?;
     let decision = validated.decision;
 
     if let Some(reason) = &validated.override_reason {

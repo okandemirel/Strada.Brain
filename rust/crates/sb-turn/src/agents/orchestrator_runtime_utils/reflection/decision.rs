@@ -101,9 +101,7 @@ pub fn validate_reflection_decision(
         decision,
         override_reason: None,
     };
-    if decision != ReflectionDecision::Done
-        && decision != ReflectionDecision::DoneWithSuggestions
-    {
+    if decision != ReflectionDecision::Done && decision != ReflectionDecision::DoneWithSuggestions {
         return Ok(keep);
     }
     // When loop detection has already blocked this task, respect the DONE verdict.
@@ -200,7 +198,11 @@ pub fn merge_learned_insights(
 ) -> Vec<JsString> {
     let mut merged: Vec<JsString> = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    for value in base.unwrap_or_default().iter().chain(extra.unwrap_or_default()) {
+    for value in base
+        .unwrap_or_default()
+        .iter()
+        .chain(extra.unwrap_or_default())
+    {
         let normalized = JsString::from_units(trim_units(value.units()).to_vec());
         if !normalized.is_empty() && seen.insert(normalized.clone()) {
             merged.push(normalized);
@@ -228,9 +230,7 @@ pub struct QuotaHealthView {
 }
 
 /// Whether any provider is down because its quota ran out.
-pub fn is_quota_stop(
-    entries: impl IntoIterator<Item = QuotaHealthView>,
-) -> Result<bool, JsError> {
+pub fn is_quota_stop(entries: impl IntoIterator<Item = QuotaHealthView>) -> Result<bool, JsError> {
     for entry in entries {
         if entry.status == "down" {
             let error = entry.last_error.unwrap_or_default();

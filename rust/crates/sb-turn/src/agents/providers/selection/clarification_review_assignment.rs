@@ -13,7 +13,8 @@ use crate::agents::orchestrator_supervisor_routing::{
     build_static_supervisor_assignment, resolve_provider_model_id,
 };
 
-const REASON: &str = "reviewed whether clarification should stay internal or be surfaced to the user";
+const REASON: &str =
+    "reviewed whether clarification should stay internal or be surfaced to the user";
 
 pub fn clarification_review_assignment(
     ctx: &SupervisorRoutingContext,

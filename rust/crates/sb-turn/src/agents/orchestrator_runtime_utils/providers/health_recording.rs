@@ -108,8 +108,7 @@ impl HealthFailureRegistry for ProviderHealthRegistry {
         true
     }
     fn record_credential_rejected(&self, name: &str, error: &str) -> Result<(), AppError> {
-        ProviderHealthRegistry::record_credential_rejected(self, name, error, None)
-            .map_err(threw)
+        ProviderHealthRegistry::record_credential_rejected(self, name, error, None).map_err(threw)
     }
 }
 
@@ -136,9 +135,7 @@ fn is_model_mismatch(message: &str) -> Result<bool, AppError> {
 
 fn status_of(error: Option<&AppError>) -> Option<f64> {
     match error?.class {
-        Some(ErrorClass::ApiStatus(status) | ErrorClass::HttpStatus { status, .. }) => {
-            Some(status)
-        }
+        Some(ErrorClass::ApiStatus(status) | ErrorClass::HttpStatus { status, .. }) => Some(status),
         _ => None,
     }
 }
@@ -168,9 +165,8 @@ pub fn record_provider_health_failure(
     let error = options.error;
     let message = message.to_string_lossy();
     let message = message.as_str();
-    let reports = |codes: &[f64]| {
-        reports_http_status(status_of(error), message, codes).map_err(threw)
-    };
+    let reports =
+        |codes: &[f64]| reports_http_status(status_of(error), message, codes).map_err(threw);
     if registry.has_quota_hard_stop() && is_quota_hard_stop_message(message)? {
         let retry_after = options
             .retry_after_ms
