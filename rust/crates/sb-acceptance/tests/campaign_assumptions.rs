@@ -13,11 +13,7 @@ use sb_sqlite::Db;
 fn storage() -> (TempDir, Db, CampaignStorage) {
     let dir = TempDir::new().unwrap();
     let db = Db::spawn().unwrap();
-    let path = dir
-        .path()
-        .join("campaigns.db")
-        .to_string_lossy()
-        .into_owned();
+    let path = format!("{}/campaigns.db", dir.path());
     let store = CampaignStorage::new(db.clone(), &path, CampaignStorageOptions::default()).unwrap();
     (dir, db, store)
 }
@@ -79,11 +75,7 @@ fn records_the_same_assumption_once_however_many_rounds_re_measure_it() {
 fn is_append_only_like_the_judgements_beside_it() {
     let (dir, db, store) = storage();
     store.record_assumption(&row()).unwrap();
-    let path = dir
-        .path()
-        .join("campaigns.db")
-        .to_string_lossy()
-        .into_owned();
+    let path = format!("{}/campaigns.db", dir.path());
     let raw = db.open(&path).unwrap();
     for sql in [
         "UPDATE campaign_assumptions SET value = 'x'",

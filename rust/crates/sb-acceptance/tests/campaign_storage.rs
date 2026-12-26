@@ -92,10 +92,7 @@ struct World {
 }
 
 fn path_in(dir: &TempDir) -> String {
-    dir.path()
-        .join("campaigns.db")
-        .to_string_lossy()
-        .into_owned()
+    format!("{}/campaigns.db", dir.path())
 }
 
 fn open(db: &Db, path: &str) -> CampaignStorage {

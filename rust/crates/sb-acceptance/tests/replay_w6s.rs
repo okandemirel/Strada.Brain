@@ -58,8 +58,7 @@ impl World {
 
     fn path(&mut self) -> String {
         self.files += 1;
-        let dir = self.dir.path().join(format!("d{}", self.files));
-        dir.join("c.db").to_string_lossy().into_owned()
+        format!("{}/d{}/c.db", self.dir.path(), self.files)
     }
 
     fn open(&self, path: &str, read_only: bool) -> CampaignStorage {
