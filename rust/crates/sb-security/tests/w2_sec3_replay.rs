@@ -725,13 +725,18 @@ fn singleton(case: &Case) -> Value {
     .expect("a run")
 }
 
+/// The bytes of a hex string.
+fn from_hex(text: &str) -> Vec<u8> {
+    text.as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter_map(|pair| std::str::from_utf8(pair).ok())
+        .filter_map(|pair| u8::from_str_radix(pair, 16).ok())
+        .collect()
+}
+
 fn tokens(case: &Case) -> Value {
-    let bytes = |hex: &str| -> Vec<u8> {
-        (0..hex.len() / 2)
-            .filter_map(|i| hex.get(2 * i..2 * i + 2))
-            .filter_map(|pair| u8::from_str_radix(pair, 16).ok())
-            .collect()
-    };
     each_step(case, |what, step| {
         let a = text(at(step, 1));
         Ok(match what {
@@ -743,8 +748,8 @@ fn tokens(case: &Case) -> Value {
                     .map(num);
                 s(comm::generate_secure_token(length)?)
             }
-            "fingerprint" => s(comm::extract_public_key_fingerprint(&bytes(&a))),
-            _ => s(comm::generate_certificate_pin(&bytes(&a))),
+            "fingerprint" => s(comm::extract_public_key_fingerprint(&from_hex(&a))),
+            _ => s(comm::generate_certificate_pin(&from_hex(&a))),
         })
     })
 }
@@ -794,12 +799,6 @@ fn tls(case: &Case) -> Value {
     .expect("a logger");
 
     let hex = |b: &[u8]| s(b.iter().map(|b| format!("{b:02x}")).collect::<String>());
-    let bytes = |text: &str| -> Vec<u8> {
-        (0..text.len() / 2)
-            .filter_map(|i| text.get(2 * i..2 * i + 2))
-            .filter_map(|pair| u8::from_str_radix(pair, 16).ok())
-            .collect()
-    };
     let out = each_step(case, |what, step| {
         let a = text(at(step, 1));
         Ok(match what {
@@ -834,7 +833,7 @@ fn tls(case: &Case) -> Value {
             }
             "unpin" => Value::Bool(manager.unpin_certificate(&a)),
             _ => {
-                let r = manager.verify_certificate(&a, &bytes(&text(at(step, 2))));
+                let r = manager.verify_certificate(&a, &from_hex(&text(at(step, 2))));
                 present([
                     ("secure", Some(Value::Bool(r.secure))),
                     (
