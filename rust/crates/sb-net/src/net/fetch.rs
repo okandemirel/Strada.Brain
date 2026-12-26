@@ -807,6 +807,9 @@ impl Client {
         }
         let url = &hop.url;
         let node = matches!(self.0.kind, Kind::Global(_));
+        if node && global_dispatcher().is_some_and(|d| d.unusable) {
+            return Err(invalid_argument("Invalid URL"));
+        }
         let proxy = self.proxy_for(url);
         if proxy.is_some() && hop.headers.has("proxy-authorization") {
             return Err(invalid_argument(
