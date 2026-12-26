@@ -459,3 +459,20 @@ mod tests {
         assert_eq!((mode.unwrap(), text.unwrap().as_str()), (0o555, "text"));
     }
 }
+
+/// How a script that did not catch `error` names it.
+pub(crate) fn thrown(error: &sb_js::JsError) -> String {
+    format!("{:?}: {}", error.kind, error.message)
+}
+
+/// The line Node prints for what a script did not catch, without its stack.
+pub(crate) fn uncaught(message: &str) -> String {
+    let named = message
+        .split_once(": ")
+        .is_some_and(|(name, _)| name.contains("Error"));
+    if named {
+        message.to_owned()
+    } else {
+        format!("Error: {message}")
+    }
+}
