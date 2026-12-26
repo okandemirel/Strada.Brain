@@ -287,6 +287,10 @@ impl FileVectorStore {
         }))
     }
 
+    pub fn store_path(&self) -> &str {
+        &self.0.store_path
+    }
+
     /// Creates the folder, or loads what is in it. Files that do not fit together are moved
     /// aside and the store starts empty.
     pub fn initialize(&self) -> Result<(), StoreError> {

@@ -287,7 +287,9 @@ pub fn with_own_tar(recorded: &str) -> String {
     let world = World::empty();
     let file = world.root.join("x.tgz");
     std::fs::write(&file, "not a tarball").unwrap();
-    let ran = Command::new("/usr/bin/tar")
+    // By its bare name, as the tool calls it: GNU tar signs its messages with the name it was given.
+    let ran = Command::new("tar")
+        .env("PATH", "/usr/bin:/bin")
         .arg("-xzOf")
         .arg(&file)
         .arg("package/package.json")
