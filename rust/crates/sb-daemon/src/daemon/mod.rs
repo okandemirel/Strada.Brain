@@ -1,7 +1,9 @@
 pub mod dedup;
+pub mod deployment;
 pub mod error;
 pub mod heartbeat_loop;
 pub mod heartbeat_parser;
+pub mod propose_deployment;
 pub mod resilience;
 pub mod security;
 pub mod trigger_registry;

@@ -2170,11 +2170,13 @@ name = "sb-daemon"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
+ "libc",
  "sb-budget",
  "sb-config",
  "sb-contracts",
  "sb-js",
  "sb-log",
+ "sb-proc",
  "sb-providers",
  "sb-records",
  "sb-replay",

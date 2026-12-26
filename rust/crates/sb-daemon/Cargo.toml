@@ -15,7 +15,11 @@ sb-contracts.workspace = true
 sb-budget = { path = "../sb-budget" }
 sb-providers = { path = "../sb-providers" }
 sb-records = { path = "../sb-records" }
+sb-config = { path = "../sb-config" }
+sb-proc = { path = "../sb-proc" }
+sb-sqlite.workspace = true
 
+libc.workspace = true
 getrandom.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
@@ -23,10 +27,8 @@ thiserror.workspace = true
 [dev-dependencies]
 sb-turn = { path = "../sb-turn" }
 sb-verify = { path = "../sb-verify" }
-sb-config = { path = "../sb-config" }
 sb-records = { path = "../sb-records", features = ["test-hooks"] }
 sb-replay.workspace = true
-sb-sqlite.workspace = true
 sb-retrieval = { path = "../sb-retrieval" }
 
 [lints]
