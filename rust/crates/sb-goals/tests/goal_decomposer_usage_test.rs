@@ -73,7 +73,11 @@ fn plan(decomposer: &support::kit::Planner, on_usage: DecompositionUsageSink) ->
     propose(decomposer, "s1", TASK, options).unwrap()
 }
 
+/// A chain logs its failover through `getLogger`, which throws before a logger was made.
 fn chain(first: Rc<Mock>, second: Rc<Mock>) -> Rc<dyn IAIProvider> {
+    if sb_log::logger().is_none() {
+        drop(Logs::start());
+    }
     let members: Vec<Rc<dyn IAIProvider>> = vec![first, second];
     let options = FallbackChainOptions {
         attempt_timeout_ms: Some(5000.0),
