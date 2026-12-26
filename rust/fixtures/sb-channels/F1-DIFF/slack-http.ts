@@ -72,6 +72,7 @@ const redirects: { name: string; answers: Answer[] }[] = [
   { name: "another host", answers: [to(307, "THERE/b"), ok] },
   { name: "two in a row", answers: [to(307), to(303, "/c"), ok] },
   { name: "no location", answers: [{ status: 302 }] },
+  { name: "a location that is no address", answers: [to(302, "http://[")] },
   { name: "an answer that fails", answers: [to(302), { status: 404 }] },
   { name: "twenty one", answers: [...Array(21).fill(to(307)), ok] },
   { name: "twenty two", answers: [to(307)] },

@@ -338,7 +338,7 @@ impl Transport for HttpTransport {
                 }
                 url = reqwest::Url::parse(&url)
                     .and_then(|base| base.join(&location))
-                    .map_err(|_| format!("Redirected request failed: Invalid URL: {location}"))?
+                    .map_err(|_| "Redirected request failed: Invalid URL".to_owned())?
                     .into();
             }
         })

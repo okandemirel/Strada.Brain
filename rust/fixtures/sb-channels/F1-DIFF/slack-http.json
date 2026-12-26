@@ -311,6 +311,26 @@
    ]
   },
   {
+   "name": "a location that is no address",
+   "answers": [
+    {
+     "status": 302,
+     "location": "http://["
+    }
+   ],
+   "told": "err Redirected request failed: Invalid URL",
+   "asked": [
+    {
+     "request": "POST /a",
+     "host": "one.invalid",
+     "contentType": "application/json",
+     "contentLength": "41",
+     "referer": null,
+     "body": "{\"text\":\"hi\",\"response_type\":\"ephemeral\"}"
+    }
+   ]
+  },
+  {
    "name": "an answer that fails",
    "answers": [
     {
