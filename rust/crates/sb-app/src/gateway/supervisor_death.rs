@@ -119,7 +119,9 @@ fn write_marker(report: &SupervisorDeathReport, marker_path: &str) -> Option<()>
     fs::create_dir_all(path::dirname(marker_path)).ok()?;
     let text = json::stringify_pretty(&report.to_value(), "  ").ok()?;
     let tmp = format!("{marker_path}.{}.tmp", std::process::id());
+    crate::core::crash::point("write", &tmp);
     fs::write(&tmp, text).ok()?;
+    crate::core::crash::point("rename", marker_path);
     fs::rename(&tmp, marker_path).ok()
 }
 

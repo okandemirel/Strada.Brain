@@ -35,11 +35,13 @@ fn exists(path_text: &str) -> bool {
 }
 
 fn rename(from: &str, to: &str) -> Result<(), UpdateError> {
+    crate::core::crash::point("rename", to);
     fs::rename(from, to).map_err(|e| UpdateError::fs2(&e, "rename", from, to))
 }
 
 /// `rmSync(target, { recursive: true, force: true })`.
 fn remove_tree(target: &str) -> Result<(), UpdateError> {
+    crate::core::crash::point("remove", target);
     let removed = match fs::symlink_metadata(target) {
         Ok(found) if found.is_dir() => fs::remove_dir_all(target),
         Ok(_) => fs::remove_file(target),
@@ -90,6 +92,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), UpdateError> {
         fs::set_permissions(to, found.permissions()).map_err(fail)?;
         return Ok(());
     }
+    crate::core::crash::point("copy", &to.to_string_lossy());
     fs::copy(from, to).map(|_| ()).map_err(fail)
 }
 
@@ -305,6 +308,7 @@ impl AutoUpdater {
             (at("package-lock.json"), at(BACKUP_LOCKFILE)),
         ] {
             if exists(&file) {
+                crate::core::crash::point("copy", &backup);
                 fs::copy(&file, &backup)
                     .map_err(|e| UpdateError::fs2(&e, "copyfile", &file, &backup))?;
             }

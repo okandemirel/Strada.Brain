@@ -38,11 +38,13 @@ fn create_exclusive(lock_path: &str, body: &str) -> Result<(), UpdateError> {
     #[cfg(feature = "test-hooks")]
     super::hooks::refused("open", lock_path)?;
     let open_error = |e| UpdateError::fs(&e, "open", lock_path);
+    crate::core::crash::point("create", lock_path);
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(lock_path)
         .map_err(open_error)?;
+    crate::core::crash::point("write", lock_path);
     file.write_all(body.as_bytes())
         .map_err(|e| UpdateError::fs_write(&e))
 }
@@ -133,6 +135,7 @@ impl AutoUpdater {
         if self.is_live_lock(lock_path) {
             return Ok(Claim::Held);
         }
+        crate::core::crash::point("unlink", lock_path);
         if let Err(error) = fs::remove_file(lock_path) {
             let error = UpdateError::fs(&error, "unlink", lock_path);
             if error.code() != Some("ENOENT") {
@@ -212,6 +215,7 @@ impl AutoUpdater {
             let Some(body) = body else { continue };
             // A lock that is no longer ours is its new holder's to release.
             if js::read_text(&lock_path).is_ok_and(|found| found == body) {
+                crate::core::crash::point("release", &lock_path);
                 let _ = fs::remove_file(&lock_path);
             }
         }

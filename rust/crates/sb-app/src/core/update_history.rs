@@ -100,7 +100,9 @@ fn write_atomically(file: &str, value: &Value) -> Option<()> {
     fs::create_dir_all(Path::new(&path::dirname(file))).ok()?;
     let text = json::stringify_pretty(value, "  ").ok()?;
     let tmp = format!("{file}.{}.tmp", std::process::id());
+    crate::core::crash::point("write", &tmp);
     fs::write(&tmp, text).ok()?;
+    crate::core::crash::point("rename", file);
     fs::rename(&tmp, file).ok()
 }
 
@@ -151,6 +153,7 @@ pub fn write_update_hold(root: &str, hold: Object) -> bool {
 
 pub fn clear_update_hold(root: &str) {
     // `rmSync(file, { force: true })`: a directory there stays.
+    crate::core::crash::point("unlink", &update_hold_path(root));
     let _ = fs::remove_file(update_hold_path(root));
 }
 

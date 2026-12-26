@@ -53,9 +53,11 @@ impl AutoUpdater {
         if js::truthy(Some(&pending)) {
             // `writeFileSync` takes text only.
             if let Value::String(version) = &pending {
+                crate::core::crash::point("write", &pending_path);
                 let _ = fs::write(&pending_path, version.to_string_lossy());
             }
         } else if Path::new(&pending_path).exists() {
+            crate::core::crash::point("unlink", &pending_path);
             let _ = fs::remove_file(&pending_path);
         }
     }

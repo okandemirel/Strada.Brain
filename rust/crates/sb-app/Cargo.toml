@@ -13,9 +13,10 @@ path = "src/main.rs"
 
 [features]
 # What only tests need. No product build enables it.
-test-hooks = []
+test-hooks = ["dep:sb-replay"]
 
 [dependencies]
+sb-replay = { workspace = true, optional = true }
 libc.workspace = true
 async-trait = "0.1"
 getrandom.workspace = true
@@ -40,3 +41,8 @@ sb-replay.workspace = true
 
 [lints]
 workspace = true
+
+# The test binary is also the process the crash run kills.
+[[test]]
+name = "upd_crash"
+harness = false

@@ -928,6 +928,7 @@ pub fn take_supervisor_death_marker(marker_path: &str) -> Option<String> {
         return None;
     }
     let raw = js::read_json(marker_path)?;
+    crate::core::crash::point("unlink", marker_path);
     match fs::remove_file(marker_path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => return None,
         _ => {}
