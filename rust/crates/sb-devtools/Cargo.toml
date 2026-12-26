@@ -1,0 +1,30 @@
+[package]
+name = "sb-devtools"
+description = "Release tooling: release acceptance, the smokes and the environment audit (not shipped)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "strada-dev"
+path = "src/main.rs"
+
+[dependencies]
+sb-net = { path = "../sb-net" }
+sb-rt.workspace = true
+thiserror.workspace = true
+sb-js.workspace = true
+sb-log.workspace = true
+sb-sqlite.workspace = true
+sb-replay.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+sb-config.workspace = true
+
+[lints]
+workspace = true

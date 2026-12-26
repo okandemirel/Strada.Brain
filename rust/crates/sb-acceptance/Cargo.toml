@@ -16,6 +16,10 @@ sb-log.workspace = true
 sb-rt.workspace = true
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
+sb-codeintel = { path = "../sb-codeintel" }
+sb-proc = { path = "../sb-proc" }
+sb-providers = { path = "../sb-providers" }
+sb-workspace = { path = "../sb-workspace" }
 
 async-trait = "0.1"
 base64 = "0.22"
@@ -23,6 +27,7 @@ sha2.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sb-records = { path = "../sb-records" }
 sb-replay.workspace = true
 
 [lints]

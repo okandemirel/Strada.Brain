@@ -17,3 +17,4 @@ pub mod framework_sync_pipeline;
 pub mod framework_types;
 
 pub use framework_store as framework_knowledge_store;
+pub use process::terminate;

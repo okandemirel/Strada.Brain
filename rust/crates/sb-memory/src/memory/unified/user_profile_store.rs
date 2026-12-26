@@ -564,3 +564,17 @@ impl AutonomousModeStore for UserProfileStore {
         UserProfileStore::is_autonomous_mode(self, chat_id)
     }
 }
+
+impl sb_contracts::agents::tools::tool_core_interface::UserProfileStoreLike for UserProfileStore {
+    fn set_active_persona(
+        &self,
+        chat_id: &str,
+        persona: &str,
+    ) -> Result<(), sb_contracts::AppError> {
+        UserProfileStore::set_active_persona(self, chat_id, persona).map_err(|error| {
+            let mut thrown = sb_contracts::AppError::new(error.to_string());
+            thrown.name = error.name().to_owned();
+            thrown
+        })
+    }
+}

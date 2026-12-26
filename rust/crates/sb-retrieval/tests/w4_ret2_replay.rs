@@ -1,0 +1,29 @@
+//! The port against cases recorded from the original
+//! (`fixtures/sb-retrieval/W4-RET2/record.ts`). One test: the process has one logger.
+//! `SB_W4_RET2_CASES` names another recording of the same operations, for held-out inputs.
+
+#![allow(clippy::unwrap_used)]
+
+mod w4_ret2;
+
+use std::path::PathBuf;
+
+use sb_log::create_logger;
+use sb_replay::TempDir;
+
+#[test]
+fn replays_the_recorded_cases() {
+    let logs = TempDir::new().unwrap();
+    create_logger("debug", &format!("{}/replay.log", logs.path())).unwrap();
+    let fixture = std::env::var_os("SB_W4_RET2_CASES").map_or_else(
+        || {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../fixtures/sb-retrieval/W4-RET2/cases.json")
+        },
+        PathBuf::from,
+    );
+    sb_replay::assert_replay(&fixture, |case| {
+        w4_ret2::pure(&case.op, &case.input)
+            .unwrap_or_else(|| w4_ret2::world::run(&case.op, &case.input))
+    });
+}

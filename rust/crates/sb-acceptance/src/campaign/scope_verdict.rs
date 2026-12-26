@@ -66,7 +66,7 @@ impl<T: Piece + ?Sized> Piece for &T {
     }
 }
 
-fn join(parts: &[JsString], separator: &str) -> JsString {
+pub(crate) fn join(parts: &[JsString], separator: &str) -> JsString {
     let mut out = JsString::new();
     for (i, part) in parts.iter().enumerate() {
         if i > 0 {
@@ -78,7 +78,7 @@ fn join(parts: &[JsString], separator: &str) -> JsString {
 }
 
 /// `toLowerCase()`, half a surrogate pair kept where it stands.
-fn lower(units: &[u16]) -> Vec<u16> {
+pub(crate) fn lower(units: &[u16]) -> Vec<u16> {
     let mut out = Vec::with_capacity(units.len());
     let mut valid = String::new();
     let flush = |valid: &mut String, out: &mut Vec<u16>| {
@@ -144,7 +144,7 @@ pub fn row_decides(row: &RequirementRow) -> bool {
         && row.kind != RequirementKind::Judgement
 }
 
-fn clip(value: &JsString, max: usize) -> JsString {
+pub(crate) fn clip(value: &JsString, max: usize) -> JsString {
     let flat = re!(r"\s+", "g")
         .replace_u(value.units(), " ")
         .unwrap_or_else(|_| value.units().to_vec());

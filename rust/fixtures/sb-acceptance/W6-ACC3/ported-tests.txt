@@ -1,0 +1,173 @@
+Every test of the unit's eight test files and its Rust counterpart (`it` title, then test binary::function).
+A row without `::` names why there is none. Text after a `;` in the second column says which assertions are left
+or what stands in. An `it.each` title is one Rust test that holds all of its rows.
+
+# src/campaign/scope-settle.test.ts
+is true only for a complete list of acceptance names under the cap	scope_settle::is_true_only_for_a_complete_list_of_acceptance_names_under_the_cap
+the whole-suite line names nothing: the attempt's record of the same run decides	scope_settle::the_whole_suite_line_names_nothing_the_attempts_record_of_the_same_run_decides
+a red line with no counts is tied to no record, so no record of an acceptance-only run waives it	scope_settle::a_red_line_with_no_counts_is_tied_to_no_record_so_no_record_waives_it
+a line that names its tests decides by them; a name of any other test fails the sprint whatever the record says	scope_settle::a_line_that_names_its_tests_decides_by_them
+a line that names only acceptance tests and leaves some out: the record names the rest	scope_settle::a_line_that_names_only_acceptance_tests_and_leaves_some_out_the_record_names_the_rest
+recordFailsOnlyOnAcceptance: every failure named, each an acceptance test, and nothing else red	scope_settle::record_fails_only_on_acceptance_every_failure_named_and_nothing_else_red
+an error the node bridge threw is the machinery's; one of the worker's own, or a red key beside it, is not	scope_settle::an_error_the_node_bridge_threw_is_the_machinerys_one_of_the_workers_own_is_not
+a lost publication counts as the machinery's (the executor's own stamp)	scope_settle::a_lost_publication_counts_as_the_machinerys
+an outage is the worst key only when no red key is there	scope_settle::an_outage_is_the_worst_key_only_when_no_red_key_is_there
+workerIntegrity applies W01's rule: the machinery's errors give way to what sits beside them, and the count is made explicit	scope_settle::worker_integrity_gives_the_machinerys_errors_way_and_makes_the_count_explicit
+an outage of the writer is unmeasurable; every other cause is a check fault; neither is red	scope_settle::an_outage_of_the_writer_is_unmeasurable_every_other_cause_is_a_check_fault
+reads disputes from the end of the report, one per target	scope_settle::reads_disputes_from_the_end_of_the_report_one_per_target
+ignores a dispute buried before the last fifty lines	scope_settle::ignores_a_dispute_buried_before_the_last_fifty_lines
+keeps ⌈n/2⌉ of the rows that do not pass, in GDD order; passing rows stay out of it	scope_settle::keeps_half_of_the_rows_that_do_not_pass_in_gdd_order
+red: a free bounce, a charged one, then park	scope_settle::red_a_free_bounce_a_charged_one_then_park
+a check fault that survived its repair parks; an outage takes the outage path	scope_settle::a_check_fault_that_survived_its_repair_parks_an_outage_takes_the_outage_path
+unmeasurable: an unbound row's round is free and does not spend the resubmit; a machine reason resubmits once, then parks	scope_settle::unmeasurable_an_unbound_round_is_free_a_machine_reason_resubmits_once
+green advances	scope_settle::green_advances
+names each failing row, its test and what the check said, and how to dispute; one block per prompt	scope_settle::names_each_failing_row_its_test_and_what_the_check_said_and_how_to_dispute
+names the failing rows, the check faults and a refused run, in words the delivery budget can classify	scope_settle::names_the_failing_rows_the_check_faults_and_a_refused_run; left: the three UNMEASURABLE_PROOF_RE assertions run on a copy of the pattern until campaign-manager is ported
+a green final milestone holds nothing back but the check faults left elsewhere	scope_settle::a_green_final_milestone_holds_nothing_back_but_the_check_faults_left_elsewhere
+a restored system file and a worker's file outside the folder are two findings with two instructions	scope_settle::a_restored_system_file_and_a_workers_file_outside_are_two_findings_with_two_instructions
+only a worker's file: no sentence claims anything was restored	scope_settle::only_a_workers_file_no_sentence_claims_anything_was_restored
+
+# src/campaign/playmode-run.test.ts
+all-skipped is not green, a filter beside `unfiltered` wins, and counts that do not add up are not a run	playmode_run::all_skipped_is_not_green_a_filter_wins_and_counts_that_do_not_add_up_are_not_a_run
+is true only when the failures alone make the record red	playmode_run::red_only_by_failures_is_true_only_when_the_failures_alone_make_the_record_red
+reads the producer's own red record — Unity's tests-failed exit, a 'Failed(Child)' result — as red only by its failures	playmode_run::reads_the_producers_own_red_record_as_red_only_by_its_failures
+every other way the producer's record can end stays red on its own account	playmode_run::every_other_way_the_producers_record_can_end_stays_red_on_its_own_account
+absent and stale are not evidence	playmode_run::absent_and_stale_are_not_evidence
+a record whose mtime reads one kernel tick before the attempt is fresh; one older than the allowance is stale (X-7)	playmode_run::a_record_one_kernel_tick_before_the_attempt_is_fresh_and_one_past_the_allowance_is_stale
+green, unfiltered — the sentence the gate prints comes from the counts and the arguments	playmode_run::green_unfiltered_the_sentence_comes_from_the_counts_and_the_arguments
+red with names, and a filtered run says which filter	playmode_run::red_with_names_and_a_filtered_run_says_which_filter
+never throws on a malformed record, and says malformed rather than silent	playmode_run::never_throws_on_a_malformed_record_and_says_malformed_rather_than_silent
+a touched file does not refresh yesterday's run: the record's own stamp decides	playmode_run::a_touched_file_does_not_refresh_yesterdays_run_the_records_own_stamp_decides
+rejects a stamp from the future and reads counts and stamp from ONE read	playmode_run::rejects_a_stamp_from_the_future
+the file clock is exact and the record's own stamp carries the skew allowance	playmode_run::the_file_clock_is_exact_and_the_records_own_stamp_carries_the_skew_allowance
+refuses a record stamped with ANOTHER attempt's run id, and accepts one with none	playmode_run::refuses_a_record_stamped_with_another_attempts_run_id_and_accepts_one_with_none
+a run the runner itself calls Failed or Inconclusive is not green	playmode_run::a_run_the_runner_itself_calls_failed_or_inconclusive_is_not_green
+a run that threw is not green	playmode_run::a_run_that_threw_is_not_green
+a suite most of which never ran is not a whole-suite pass	playmode_run::a_suite_most_of_which_never_ran_is_not_a_whole_suite_pass
+is not green when the runner exited non-zero	playmode_run::is_not_green_when_the_runner_exited_non_zero
+
+# src/campaign/acceptance-constructs.test.ts
+names a framework type the body spells from the root	acceptance_constructs::names_a_framework_type_the_body_spells_from_the_root
+names a module's construct by the path the body wrote, member access included	acceptance_constructs::names_a_modules_construct_by_the_path_the_body_wrote_member_access_included
+records a type resolved through the framework's registration as the registration	acceptance_constructs::records_a_type_resolved_through_the_frameworks_registration_as_the_registration
+reads every part the writer returned, and repeats nothing	acceptance_constructs::reads_every_part_the_writer_returned_and_repeats_nothing
+names nothing for a check that only reads the game's own surface	acceptance_constructs::names_nothing_for_a_check_that_only_reads_the_games_own_surface
+does not take a game type for a framework one, nor a Strada-looking name that is not the framework	acceptance_constructs::does_not_take_a_game_type_for_a_framework_one_nor_a_strada_looking_name_that_is_not_the_framework
+reads the registered type up to its first generic argument	acceptance_constructs::reads_the_registered_type_up_to_its_first_generic_argument
+
+# src/campaign/acceptance-files.test.ts
+renders the exact file: the system's namespace, class, category, names, attributes and Boot()	acceptance_files::renders_the_exact_file
+asserts a constant or range row against the row's bounds — the model supplies only the observation	acceptance_files::asserts_a_constant_or_range_row_against_the_rows_bounds
+spells every name the system writes from the root, so no type a worker declares and no game namespace can answer for a check	acceptance_files::spells_every_name_the_system_writes_from_the_root
+closes the observation on its own line when it ends in a comment, so the comment cannot swallow the closing parenthesis	acceptance_files::closes_the_observation_on_its_own_line_when_it_ends_in_a_comment
+writes exact values with the row's tolerance and one-sided or exclusive bounds as NUnit constraints	acceptance_files::writes_exact_values_with_tolerance_and_one_sided_or_exclusive_bounds
+keeps a GDD line break, quote or backslash inside the comment and the message string	acceptance_files::keeps_a_gdd_line_break_quote_or_backslash_inside_the_comment_and_the_message_string
+chooses unique names in a file and names the file after the milestone, deterministically	acceptance_files::chooses_unique_names_in_a_file_and_names_the_file_after_the_milestone
+refuses to render what it cannot make honest: a numeric row with no observation, a mismatched id, a duplicate	acceptance_files::refuses_to_render_what_it_cannot_make_honest
+accepts a body that observes the game and asserts on it	acceptance_files::accepts_a_body_that_observes_the_game_and_asserts_on_it
+rejects a reflection-only guardrail: an assertion on a type's shape alone	acceptance_files::rejects_a_reflection_only_guardrail
+rejects reflection laundered through a local, a type-name comparison, and a literal-only assertion	acceptance_files::rejects_reflection_laundered_through_a_local_and_literal_only_assertions
+rejects %s	acceptance_files::rejects_each_forbidden_construct
+does not mistake a forbidden word inside a string or a comment for code	acceptance_files::does_not_mistake_a_forbidden_word_inside_a_string_or_a_comment_for_code
+rejects a body that escapes its method or does not assert at all	acceptance_files::rejects_a_body_that_escapes_its_method_or_does_not_assert_at_all
+rejects a harness coroutine that is called but not yielded (it would never run)	acceptance_files::rejects_a_harness_coroutine_that_is_called_but_not_yielded
+an input row must act through the harness's Tap/Drag/Press, and must not start the session itself	acceptance_files::an_input_row_must_act_through_the_harness_and_must_not_start_the_session_itself
+a numeric row takes an observation only; its observation must read the game	acceptance_files::a_numeric_row_takes_an_observation_only
+refuses a bare type or namespace — a worker's type or a game namespace could take the name — and accepts the check's own names	acceptance_files::refuses_a_bare_type_or_namespace_and_accepts_the_checks_own_names
+caps a body at 80 lines	acceptance_files::caps_a_body_at_80_lines
+checks a game namespace named %s: the surface prints it from the root, and nothing in the acceptance file can take the name	acceptance_files::checks_a_game_namespace_named_like_a_framework_type
+knows no game, and offers every member the writer is told about	acceptance_files::knows_no_game_and_offers_every_member_the_writer_is_told_about
+every conditional symbol the harness compiles on is one its assembly defines	acceptance_files::every_conditional_symbol_the_harness_compiles_on_is_one_its_assembly_defines
+routes injected input to the game though a test run has no focused Game View, and puts the project's settings back	acceptance_files::routes_injected_input_to_the_game_and_puts_the_projects_settings_back
+imports nothing and spells every type it names from the root, so no type outside the folder can answer for its verdicts or its data	acceptance_files::imports_nothing_and_spells_every_type_it_names_from_the_root
+stamps its own bytes, so the next Brain version's restore knows them for the system's	acceptance_files::stamps_its_own_bytes
+tags its own failures so a judge can tell a harness fault from a game failure	acceptance_files::tags_its_own_failures_so_a_judge_can_tell_a_harness_fault_from_a_game_failure
+references the game's runtime assemblies, Strada.Core and the test runner, and never an Editor or test assembly	acceptance_files_disk::references_the_games_runtime_assemblies_and_never_an_editor_or_test_assembly
+adds the Input System and uGUI assemblies only when the project has those packages	acceptance_files_disk::adds_the_input_system_and_ugui_assemblies_only_when_the_project_has_those_packages
+a project without Strada.Core cannot build the harness: no-assembly; a vendored copy under Assets counts	acceptance_files_disk::a_project_without_strada_core_cannot_build_the_harness_and_a_vendored_copy_counts
+a project whose code has no runtime assembly cannot be measured: no-assembly	acceptance_files_disk::a_project_whose_code_has_no_runtime_assembly_cannot_be_measured
+are sha256('strada-acceptance:' + path), the same on every machine and every write	acceptance_files_disk::meta_guids_are_the_same_on_every_machine_and_every_write
+finds nothing to restore when the folder holds exactly the stored bytes	acceptance_files_disk::finds_nothing_to_restore_when_the_folder_holds_exactly_the_stored_bytes
+restores a tampered file and reports it	acceptance_files_disk::restores_a_tampered_file_and_reports_it
+deletes a foreign file in the folder, and a whole foreign subfolder, and reports them	acceptance_files_disk::deletes_a_foreign_file_and_a_whole_foreign_subfolder_and_reports_them
+a deleted check is tamper when the checks are committed, and an expected absence when they are ephemeral	acceptance_files_disk::a_deleted_check_is_tamper_when_committed_and_an_expected_absence_when_ephemeral
+replaces a folder swapped for a symlink without writing through it	acceptance_files_disk::replaces_a_folder_swapped_for_a_symlink_without_writing_through_it
+refreshes what the system itself wrote before — an older harness, a check before its regeneration, an older plan — without calling it tamper	acceptance_files_disk::refreshes_what_the_system_itself_wrote_before_without_calling_it_tamper
+does not call a checkout's line endings tamper: CRLF copies of the system's bytes are rewritten, not reported	acceptance_files_disk::does_not_call_a_checkouts_line_endings_tamper
+still calls an edit tamper when the editor kept the stamp line, or hand-wrote an asmdef	acceptance_files_disk::still_calls_an_edit_tamper_when_the_stamp_line_was_kept_or_an_asmdef_hand_written
+without a harness, plans the assembly from the project as it is now: a module added since is referenced, not tamper	acceptance_files_disk::without_a_harness_plans_the_assembly_from_the_project_as_it_is_now
+reports what outside the folder could answer for a check as tamper on every restore, and leaves the worker's files where they are	acceptance_files_disk::reports_what_outside_the_folder_could_answer_for_a_check_on_every_restore
+restores a .meta Unity or a worker changed without calling it tamper	acceptance_files_disk::restores_a_meta_unity_or_a_worker_changed_without_calling_it_tamper
+refuses a stored file whose bytes do not match its sha256, or whose path leaves the folder	acceptance_files_disk::refuses_a_stored_file_whose_bytes_do_not_match_or_whose_path_leaves_the_folder
+are kept out of git while they exist, and removed with their exclude lines	acceptance_files_disk::ephemeral_checks_are_kept_out_of_git_and_removed_with_their_exclude_lines
+committed checks are never excluded	acceptance_files_disk::committed_checks_are_never_excluded
+finds the acceptance namespace declared outside the system's folder, and ignores mentions in comments	acceptance_files_disk::finds_the_acceptance_namespace_declared_outside_the_folder_and_ignores_comments
+finds a test named into the namespace from outside it (NUnit TestName on a global-namespace fixture)	acceptance_files_disk::finds_a_test_named_into_the_namespace_from_outside_it
+finds an assembly reference that compiles code from outside the folder into the acceptance assembly, by name or by GUID	acceptance_files_disk::finds_an_assembly_reference_into_the_acceptance_assembly_by_name_or_by_guid
+reads a namespace as C# does: a verbatim or escaped spelling of Strada.Acceptance is the same namespace	acceptance_files_disk::reads_a_verbatim_or_escaped_spelling_as_the_same_namespace
+drops a soft hyphen or a zero-width character inside a name, raw or escaped	acceptance_files_disk::drops_a_soft_hyphen_or_a_zero_width_character_inside_a_name
+finds a type named var, dynamic, nint or nuint: C# would give it every check's var locals	acceptance_files_disk::finds_a_type_named_var_dynamic_nint_or_nuint
+leaves a delegate's return type and a nested type alone: neither is a type a check's var could find	acceptance_files_disk::leaves_a_delegates_return_type_and_a_nested_type_alone
+does not let an #if branch's braces hide a later type so named: braces the compiler may not see fall back to the whole file	acceptance_files_disk::does_not_let_an_if_branchs_braces_hide_a_later_type_so_named
+lists public signatures of runtime code only, never bodies, tests or editor code	acceptance_files::lists_public_signatures_of_runtime_code_only
+ranks the types a row is about first, and discloses what the cap left out	acceptance_files::ranks_the_types_a_row_is_about_first_and_discloses_what_the_cap_left_out
+routes through the Input System when the package is present and the new input handling is on	acceptance_files_disk::routes_through_the_input_system_when_the_package_and_the_new_handling_are_on
+falls back to EventSystem pointer events when only the old input manager is on	acceptance_files_disk::falls_back_to_event_system_pointer_events_when_only_the_old_input_manager_is_on
+says when no input can be injected at all	acceptance_files_disk::says_when_no_input_can_be_injected_at_all
+
+# src/campaign/acceptance-author-paths.test.ts
+an error reported with %s is the file's, for the repair as for the judge	acceptance_author_paths::an_error_in_any_spelling_of_the_files_path_is_the_files_for_the_repair_as_for_the_judge
+
+# src/campaign/acceptance-author-usage.test.ts
+a batch books its tokens once on the streaming path: counters and one cost row, source chat, trigger acceptance-author	acceptance_author_usage::a_batch_books_its_tokens_once_on_the_streaming_path; a stand-in books what the process ledger (a later unit) books
+a batch written for a campaign books its row to that campaign (task #73)	acceptance_author_usage::a_batch_written_for_a_campaign_books_its_row_to_that_campaign; a stand-in books what the process ledger (a later unit) books
+with streaming off the chat() path bills the same way	acceptance_author_usage::with_streaming_off_the_chat_path_bills_the_same_way; a stand-in books what the process ledger (a later unit) books
+a request over several batches bills one row per provider call, each at its own reply's cost	acceptance_author_usage::a_request_over_several_batches_bills_one_row_per_provider_call; a stand-in books what the process ledger (a later unit) books
+a reply with no usage books nothing, counts nothing, and says it was not measured	acceptance_author_usage::a_reply_with_no_usage_books_nothing_and_says_it_was_not_measured; a stand-in books what the process ledger (a later unit) books
+
+# src/campaign/acceptance-author.test.ts
+carries each row's own words, section, line, kind and bounds, the harness and the surface — and nothing a worker wrote	acceptance_author::carries_each_rows_own_words_and_nothing_a_worker_wrote; the worker report, tests and code planted on the context have no field in `AcceptanceWriteContext`, so only what a row can carry is planted
+reads a project on disk through its public signatures only: no method body, no test file	acceptance_author::reads_a_project_on_disk_through_its_public_signatures_only
+asks about at most ${WRITER_BATCH_ROWS} rows per call	acceptance_author::asks_about_at_most_fifteen_rows_per_call
+reads the object, alone or in one json fence	acceptance_author::reads_the_object_alone_or_in_one_json_fence
+rejects prose, prose around the object, and every key the contract does not name	acceptance_author::rejects_prose_and_every_key_the_contract_does_not_name
+asks once more after a reply it cannot read, then reports the rows as unparseable — never a third call	acceptance_author::asks_once_more_after_a_reply_it_cannot_read_and_never_a_third_time
+an extra key costs a regeneration, and the corrected reply is taken	acceptance_author::an_extra_key_costs_a_regeneration_and_the_corrected_reply_is_taken
+returns only checks the lint accepts; a refused one is regenerated once with its problems	acceptance_author::a_refused_check_is_regenerated_once_with_its_problems
+a check still refused after its regeneration is a fault with the lint's problems, not a third call	acceptance_author::a_check_still_refused_after_its_regeneration_is_a_fault_not_a_third_call
+a row the reply leaves out is asked again, then reported missing	acceptance_author::a_row_the_reply_leaves_out_is_asked_again_then_reported_missing
+the checks it returns render into the system's file	acceptance_author::the_checks_it_returns_render_into_the_systems_file
+pass through with what would make them observable, and cost no regeneration	acceptance_author::unbound_rows_pass_through_and_cost_no_regeneration
+takes the configured writer when its model did not work on the milestone	acceptance_author::takes_the_configured_writer_when_its_model_did_not_work_on_the_milestone
+passes over a configured writer whose model is the worker's, and takes the next healthy candidate	acceptance_author::passes_over_a_configured_writer_whose_model_is_the_workers
+skips a candidate that is cooling down or outside the operator's chain	acceptance_author::skips_a_candidate_that_is_cooling_down_or_outside_the_operators_chain
+with only the worker's model healthy, writes with it as same-model and says so	acceptance_author::with_only_the_workers_model_healthy_writes_with_it_as_same_model_and_says_so
+when the milestone's models were not recorded, no writer can be shown independent: same-model	acceptance_author::when_the_milestones_models_were_not_recorded_no_writer_can_be_shown_independent
+with no healthy model, calls nothing and faults every row as no-writer	acceptance_author::with_no_healthy_model_calls_nothing_and_faults_every_row_as_no_writer
+a reply served by a worker's model is recorded as same-model, whatever was picked	acceptance_author::a_reply_served_by_a_workers_model_is_recorded_as_same_model
+takes the production provider manager as its source	left: a type check against `ProviderManager`, which no Rust crate declares yet (`grep -rn "struct ProviderManager\b" rust/crates/*/src` finds nothing); the trait it must fit is `WriterProviderSource`
+describe() names the configured writer, or auto	acceptance_author::describe_names_the_configured_writer_or_auto
+never spends more calls than the caller's budget; rows past it are faulted as budget	acceptance_author::never_spends_more_calls_than_the_callers_budget
+an unreadable budget spends nothing	acceptance_author::an_unreadable_budget_spends_nothing
+never spends more than ${MAX_WRITER_CALLS} calls in one request, and caps every call's output	acceptance_author::never_spends_more_than_ten_calls_in_one_request_and_caps_every_calls_output
+regenerate asks once for one row, with the problems it was given	acceptance_author::regenerate_asks_once_for_one_row_with_the_problems_it_was_given
+rebind writes against the new surface it is given, from the old check	acceptance_author::rebind_writes_against_the_new_surface_it_is_given_from_the_old_check
+revise shows the dispute as the worker's claim, clipped, beside the run's failure	acceptance_author::revise_shows_the_dispute_as_the_workers_claim_clipped_beside_the_runs_failure
+repairCompile asks only about the check a compile error sits in, and faults a test whose row it was not given	acceptance_author::repair_compile_asks_only_about_the_check_an_error_sits_in_and_faults_a_test_without_a_row
+
+# src/campaign/acceptance-gate.test.ts
+admits this run's record of exactly the tests asked for: every test passes	acceptance_gate::admits_this_runs_record_of_exactly_the_tests_asked_for
+refuses %s, and reads no pass from it	acceptance_gate::refuses_a_record_that_is_not_the_run_asked_for_and_reads_no_pass_from_it
+refuses a run the campaign did not bind to its ticket, and a record that is not there	acceptance_gate::refuses_a_run_not_bound_to_its_ticket_and_a_record_that_is_not_there
+no runner, no assembly, a tree no revision binds: never a pass, and nothing is run	acceptance_gate::no_runner_no_assembly_an_unbound_tree_never_a_pass_and_nothing_is_run
+a revision that moved while the run ran measured nothing	acceptance_gate::a_revision_that_moved_while_the_run_ran_measured_nothing
+attributes 60 failures past the 50-name cap by running the rest in chunks	acceptance_gate::attributes_sixty_failures_past_the_name_cap_by_running_the_rest_in_chunks
+a failure past the cap that no chunk names is never read as a pass	acceptance_gate::a_failure_past_the_cap_that_no_chunk_names_is_never_read_as_a_pass
+a failure that passes on its one re-run is flaky, not a fail and not a pass	acceptance_gate::a_failure_that_passes_on_its_one_rerun_is_flaky
+an acceptance file that does not compile: never compiled is a check fault, compiled before is a fail	acceptance_gate::a_file_that_does_not_compile_is_a_check_fault_unless_it_compiled_before
+restores before the run (tamper travels with the result) and takes ephemeral checks back out	acceptance_gate::restores_before_the_run_and_takes_ephemeral_checks_back_out
+committed checks stay; a runner that throws is a refusal, and ephemeral checks are still removed	acceptance_gate::committed_checks_stay_and_a_runner_that_throws_is_a_refusal
+what the run wrote is handed on after the lock is let go, and after ephemeral checks are removed (the code index, board #143)	acceptance_gate::what_the_run_wrote_is_handed_on_after_the_lock_is_let_go
+a lock nobody could take runs nothing	acceptance_gate::a_lock_nobody_could_take_runs_nothing
+failure messages under 'Failed:' and compile errors naming the acceptance folder	acceptance_gate::reads_failure_messages_and_compile_errors_naming_the_acceptance_folder
+an admitted receipt binds the record only when it states the counts and the very filter asked for	acceptance_gate::an_admitted_receipt_binds_the_record_only_with_the_counts_and_the_very_filter
