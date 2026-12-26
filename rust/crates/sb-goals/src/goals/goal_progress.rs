@@ -48,17 +48,24 @@ pub fn calculate_progress(tree: &GoalTree) -> ProgressInfo {
     }
 }
 
+/// V8's `String::kMaxLength`.
+const MAX_STRING_LENGTH: f64 = 536_870_888.0;
+
 /// `character.repeat(count)`.
 fn repeat(character: &str, count: f64) -> Result<String, JsError> {
-    let count = if count.is_nan() { 0.0 } else { count.trunc() };
-    // V8 caps a string below 2^29; no bar gets near it.
-    if count < 0.0 || count > f64::from(1_u32 << 28) {
-        return Err(JsError {
-            kind: ErrorKind::RangeError,
-            message: format!("Invalid count value: {}", number::number_to_string(count)),
-        });
+    let refused = |message| JsError {
+        kind: ErrorKind::RangeError,
+        message,
+    };
+    let whole = if count.is_nan() { 0.0 } else { count.trunc() };
+    if whole < 0.0 || whole == f64::INFINITY {
+        let count = number::number_to_string(count);
+        return Err(refused(format!("Invalid count value: {count}")));
     }
-    Ok(character.repeat(count as usize))
+    if whole > MAX_STRING_LENGTH {
+        return Err(refused("Invalid string length".to_owned()));
+    }
+    Ok(character.repeat(whole as usize))
 }
 
 /// `[######....] 3/5 (60%)`. The original's `width` is 10 when not given.

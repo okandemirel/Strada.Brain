@@ -468,3 +468,8 @@ fn replay(name: &'static str) {
 fn text_surface_replays() {
     replay("pure.json");
 }
+
+#[test]
+fn text_surface_edges_replay() {
+    replay("pure-edges.json");
+}

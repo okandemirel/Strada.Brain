@@ -10,8 +10,12 @@ use sb_log::runtime_paths::Env;
 
 pub const DECOMPOSITION_FAILURE_CAP: usize = 200;
 
-/// `os.homedir()` and `os.tmpdir()` read the process, whatever `env` holds.
+/// `os.homedir()` and `os.tmpdir()` read the process, whatever `env` holds. A `HOME` that is set
+/// and empty is the home.
 fn home_dir() -> String {
+    if !cfg!(windows) {
+        return sb_log::runtime_paths::home_dir();
+    }
     std::env::home_dir()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default()

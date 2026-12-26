@@ -45,6 +45,25 @@ pub(super) struct Statement {
     pub sql: &'static str,
 }
 
+/// Only prepared: its one user, `saveTree`, is left out. A table without one of its columns fails
+/// here first.
+const INSERT_TREE: Statement = Statement {
+    name: "insertTree",
+    sql: r#"
+        INSERT INTO goal_trees (root_id, session_id, task_description, status, created_at, updated_at, plan_summary)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      "#,
+};
+
+/// Only prepared, as [`INSERT_TREE`].
+const INSERT_NODE: Statement = Statement {
+    name: "insertNode",
+    sql: r#"
+        INSERT INTO goal_nodes (id, root_id, parent_id, task, depends_on, depth, status, result, error, created_at, updated_at, started_at, completed_at, retry_count, redecomposition_count, review_status, review_iterations)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      "#,
+};
+
 pub(super) const GET_TREE: Statement = Statement {
     name: "getTree",
     sql: r#"SELECT * FROM goal_trees WHERE root_id = ?"#,
@@ -126,7 +145,9 @@ pub(super) const SET_NODE_COMPLETED_AT: Statement = Statement {
 };
 
 /// In the order the original prepares them.
-pub(super) const PREPARED: [Statement; 13] = [
+pub(super) const PREPARED: [Statement; 15] = [
+    INSERT_TREE,
+    INSERT_NODE,
     GET_TREE,
     GET_NODES_BY_ROOT,
     UPDATE_NODE_STATUS,

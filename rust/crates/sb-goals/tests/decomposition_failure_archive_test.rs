@@ -74,3 +74,24 @@ fn lives_under_strada_home_strada_analysis_under_the_temp_root_while_vitest_runs
     );
     assert!(!std::path::Path::new("/x").exists());
 }
+
+/// The test runs itself again in a process whose `HOME` is empty.
+#[cfg(unix)]
+#[test]
+fn an_empty_home_is_the_home() {
+    if std::env::var("SB_GOALS_PRINT_ROOT").is_ok() {
+        println!("root={}", decomposition_failure_root(&Env::new()));
+        return;
+    }
+    let run = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "an_empty_home_is_the_home", "--nocapture"])
+        .envs([("HOME", ""), ("SB_GOALS_PRINT_ROOT", "1")])
+        .output()
+        .unwrap();
+    let out = String::from_utf8(run.stdout).unwrap();
+    // As the original answers with `HOME=""`.
+    assert!(
+        out.contains("root=.strada/analysis/decomposition-failures\n"),
+        "{out}"
+    );
+}

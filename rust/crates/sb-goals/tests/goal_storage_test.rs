@@ -438,3 +438,36 @@ fn prunes_old_executing_and_paused_trees_keeping_recent_retained_and_settled_one
     });
     assert_eq!(orphans[0].get("n"), Some(&Value::Number(0.0)));
 }
+
+/// What the original throws over tables that miss a column: it prepares `insertTree` and
+/// `insertNode` before the rest.
+#[test]
+fn a_table_that_misses_a_column_fails_at_the_first_statement_of_the_original() {
+    const TREES: &str = "CREATE TABLE goal_trees (root_id TEXT PRIMARY KEY, session_id TEXT, task_description TEXT, status TEXT, created_at INTEGER, updated_at INTEGER)";
+    const NODES: &str = "CREATE TABLE goal_nodes (id TEXT PRIMARY KEY, root_id TEXT, parent_id TEXT, task TEXT, depends_on TEXT, depth INTEGER, status TEXT, result TEXT, error TEXT, created_at INTEGER, updated_at INTEGER)";
+    for (trees, nodes, initialize, get) in [
+        (
+            TREES.replace(" created_at INTEGER,", ""),
+            NODES.to_owned(),
+            "table goal_trees has no column named created_at",
+            "Statement not found: getTree",
+        ),
+        (
+            TREES.to_owned(),
+            NODES.replace(" task TEXT,", ""),
+            "table goal_nodes has no column named task",
+            "Statement not found: getTree",
+        ),
+    ] {
+        let temp = TempDir::new().unwrap();
+        let path = format!("{}/goals.db", temp.path());
+        let db = Db::spawn().unwrap();
+        raw(&db, &path, move |c| {
+            sb_sqlite::exec(c, &trees).unwrap();
+            sb_sqlite::exec(c, &nodes).unwrap();
+        });
+        let mut storage = GoalStorage::new(db, path).with_strada_home(temp.path().to_string());
+        assert_eq!(storage.initialize().unwrap_err().to_string(), initialize);
+        assert_eq!(storage.get_tree("x").unwrap_err().to_string(), get);
+    }
+}
