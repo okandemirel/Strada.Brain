@@ -141,3 +141,7 @@ git_branch refuses the checkout in a lease, before any file moves	left: makes a 
 git_branch still checks out in the project itself	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
 publishes nothing	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
 still publishes a commit made on top of the recorded one	left: makes a lease, git commits and (two cases) git_branch; no case calls shell_exec, dotnet_build or dotnet_test, so it belongs to the units of the lease manager and the git tools
+
+# src/security/path-guard-credential-stores.test.ts (the two cases of the shell scan; the rest: sb-security, W2-SEC1)
+refuses a command that names one, however the home directory is written	w6t2_shell_credential_stores_test::refuses_a_command_that_names_one_however_the_home_directory_is_written
+refuses a glob into one, whether it is expanded against the disk or judged conservatively	w6t2_shell_credential_stores_test::refuses_a_glob_into_one_whether_expanded_against_the_disk_or_judged_conservatively
