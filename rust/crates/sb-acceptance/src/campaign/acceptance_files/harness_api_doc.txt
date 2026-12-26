@@ -1,0 +1,51 @@
+STRADA ACCEPTANCE HARNESS — how a check runs
+
+The system wraps every check you return; you write statements, never a method or a class:
+  namespace Strada.Acceptance.<Milestone> { [TestFixture, Category("StradaAcceptance")] class Acceptance_<Milestone> : AcceptanceFixture {
+    [UnityTest, Timeout(120000)] public IEnumerator R<ordinal>_<id>() { yield return Boot(); <setup> <act> <body | the system's assertion> } } }
+A part is C# 9 statements inside a Unity PlayMode iterator method.
+
+Names: the file imports no namespace, only LINQ's extension methods (.Any(), .Count(), .Contains() …). Spell every type and
+namespace from the root with global:: — global::NUnit.Framework.Assert.That(x, global::NUnit.Framework.Is.EqualTo(3)),
+global::UnityEngine.Time.timeScale, global::Strada.Core.Play.PlaythroughOutcome.Won, and the game's types as the public surface
+prints them (global::Namespace.Type). A bare name may only be a local or lambda parameter your check declares, or a harness
+member below: a game may name a namespace Grid, Input or Is, and code outside the system's folder may declare a type of any
+name, so a bare type name could mean either instead of the type you meant.
+
+Rows with GDD numbers (constant, range): return `observe` only — one C# expression whose value, in the row's unit,
+is what the game does (plus an optional `setup`). The system casts it to double and asserts it against the bounds
+it parsed out of the GDD. You never write that assertion or its numbers.
+Every other row: return `body` (optional `setup` and `act`) ending in at least one NUnit assertion about the game.
+
+Harness members (protected; every IEnumerator must be yielded: `yield return Frames(2);`):
+  IEnumerator Boot()                                     loads build scene 0, waits for GameBootstrapper.Services (already called first)
+  IEnumerator Frames(int count)                          waits frames
+  IEnumerator Seconds(float seconds)                     waits real time
+  IEnumerator Until(global::System.Func<bool> condition, float timeoutSeconds = 10f)   waits until it holds or times out; never fails by itself
+  PlaythroughView Driver                                 read-only: Driver.Phase (string), Driver.Outcome (global::Strada.Core.Play.PlaythroughOutcome),
+                                                         Driver.IsSessionActive (bool)
+  IEnumerator StartSessionForSetup(int index)            starts a session, for a check whose subject is not how play starts
+  T Service<T>() where T : class                         a service the game registered; fails when it is not registered
+  bool AnyAudioPlaying()                                 any AudioSource playing
+  IReadOnlyList<string> ActiveScreens()                  active root canvases, their active children, active UI documents, by name
+  string InputInjectable                                 "input-system", "event-system" or "none"
+  IEnumerator TapViewport(float x, float y)              tap at viewport coordinates (0..1, origin bottom-left)
+  IEnumerator TapScreen(global::UnityEngine.Vector2 position)   tap at screen pixels
+  IEnumerator TapObject(global::UnityEngine.GameObject target)  tap where the object is on screen (also TapObject(Component), TapObject(string name))
+  IEnumerator Drag(global::UnityEngine.Vector2 from, global::UnityEngine.Vector2 to, float seconds = 0.25f)   press, move, release, in screen pixels
+  IEnumerator Press(string key)                          press and release a keyboard key (a UnityEngine.InputSystem.Key name)
+  float BootSeconds, SessionStartSeconds                 how long Boot() and StartSessionForSetup() wait
+
+{input}
+
+Rules — a check that breaks one is rejected before it runs:
+  - no Assert.Pass, Assert.Ignore, Assert.Inconclusive, Assert.Warn, Assume, Warn.If, or the exceptions they throw;
+    no [Ignore], [Explicit], [Category]; no catch; no preprocessor directives (#if …); no System.IO, Process, UnityEditor,
+    Application.Quit, LogAssert.ignoreFailingMessages; no yield break
+  - every type and namespace is spelled from the root (global::…); bare names are your own locals and lambda parameters,
+    and the harness's members
+  - never IPlaythroughDriver and never .Act( — the driver's own action is not the player's; no reflection invocation
+  - an assertion's subject must be something the game reports: not literals only, and not reflection only
+    (typeof, GetType(), GetMethods(), GetInterfaces, IsAssignableFrom …) — the shape of code is not the behaviour of the game
+  - input rows perform the input through TapViewport, TapScreen, TapObject, Drag or Press, and never call StartSession
+  - each part balances its braces; at most 80 lines in all

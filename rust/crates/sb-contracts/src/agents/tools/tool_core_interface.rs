@@ -74,6 +74,34 @@ pub struct ToolContext {
         Rc<dyn Fn(String) -> LocalFuture<'static, Result<Option<SkillHotLoadVerdict>, AppError>>>,
     >,
     pub vault_registry: Option<Rc<dyn VaultDirectory>>,
+    /// The profiles the personality tools work on (`soulLoader`, `personality-context.ts`).
+    pub soul_loader: Option<Rc<dyn SoulLoaderLike>>,
+    /// Where a chat's active persona is kept (`userProfileStore`).
+    pub user_profile_store: Option<Rc<dyn UserProfileStoreLike>>,
+}
+
+/// A `soulLoader` that has `getProfiles`.
+pub trait SoulLoaderLike {
+    fn get_profiles(&self) -> Result<Vec<String>, AppError>;
+
+    /// The same loader where it has `saveProfile` and `getProfileContent` too; `None` where it
+    /// has only `getProfiles`.
+    fn persistence(self: Rc<Self>) -> Option<Rc<dyn SoulLoaderWithPersistence>> {
+        None
+    }
+}
+
+/// What a `soulLoader` that can also keep a profile does.
+#[async_trait::async_trait(?Send)]
+pub trait SoulLoaderWithPersistence {
+    async fn save_profile(&self, name: &str, content: JsString) -> Result<bool, AppError>;
+    /// `None` is `null`.
+    async fn get_profile_content(&self, name: &str) -> Result<Option<JsString>, AppError>;
+}
+
+/// A `userProfileStore` that has `setActivePersona`.
+pub trait UserProfileStoreLike {
+    fn set_active_persona(&self, chat_id: &str, persona: &str) -> Result<(), AppError>;
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -6,8 +6,8 @@ use sb_js::JsString;
 use sb_rt::AbortSignal;
 
 use super::types::{
-    ContextBudget, EmbeddingBatch, FormattedContext, IndexedFile, IndexingProgress, IndexingStats,
-    SearchOptions, SearchResult, VectorEntry, VectorSearchHit, VectorStoreStats,
+    ContextBudget, EmbeddingBatch, EmbeddingUsage, FormattedContext, IndexedFile, IndexingProgress,
+    IndexingStats, SearchOptions, SearchResult, VectorEntry, VectorSearchHit, VectorStoreStats,
 };
 use crate::{AppError, LocalFuture};
 
@@ -47,6 +47,15 @@ pub trait IVectorStore {
     }
 }
 
+/// A batch in which a vector, or the whole list, may be missing from the provider's answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EmbeddingReply {
+    /// Nothing for a text whose vector is missing. The error is what reading the length of a
+    /// missing list throws.
+    pub embeddings: Result<Vec<Option<Vec<f64>>>, AppError>,
+    pub usage: EmbeddingUsage,
+}
+
 #[async_trait::async_trait(?Send)]
 pub trait IEmbeddingProvider {
     fn name(&self) -> String;
@@ -58,6 +67,15 @@ pub trait IEmbeddingProvider {
     }
 
     async fn embed(&self, texts: Vec<JsString>) -> Result<EmbeddingBatch, AppError>;
+
+    /// `embed`, for a caller that tells a missing vector from an empty one.
+    async fn embed_reply(&self, texts: Vec<JsString>) -> Result<EmbeddingReply, AppError> {
+        let batch = self.embed(texts).await?;
+        Ok(EmbeddingReply {
+            embeddings: Ok(batch.embeddings.into_iter().map(Some).collect()),
+            usage: batch.usage,
+        })
+    }
 
     /// `embedOne?()`.
     fn embed_one(&self, text: JsString) -> Option<LocalFuture<'_, Result<Vec<f64>, AppError>>> {
