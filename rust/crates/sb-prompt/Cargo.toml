@@ -24,10 +24,10 @@ sb-security.workspace = true
 sb-values.workspace = true
 sb-verify = { path = "../sb-verify" }
 
-async-trait = "0.1"
 thiserror.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
 sb-retrieval = { path = "../sb-retrieval" }
 sb-sqlite.workspace = true
 sb-prompt = { path = ".", features = ["test-hooks"] }

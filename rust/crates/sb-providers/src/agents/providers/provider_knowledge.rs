@@ -184,26 +184,8 @@ fn clamp(value: f64) -> f64 {
     max(0.0, min(1.0, value))
 }
 
-/// V8's `Math.log10` (fdlibm), which the platform's `log10` differs from in the last bit. Only
-/// for a finite `x` of at least 1, or a `NaN` or infinity.
-fn log10(x: f64) -> f64 {
-    use std::f64::consts::LOG10_E as IVLN10;
-    const LOG10_2HI: f64 = 3.010_299_956_636_117_7e-1;
-    const LOG10_2LO: f64 = 3.694_239_077_158_932e-13;
-    if !x.is_finite() {
-        return x + x;
-    }
-    let bits = x.to_bits();
-    // The exponent of an `x` of at least 1 is not negative.
-    let exponent = (bits >> 52) as i64 - 1023;
-    let y = exponent as f64;
-    let mantissa = f64::from_bits((bits & 0x000f_ffff_ffff_ffff) | (1023 << 52));
-    let z = y * LOG10_2LO + IVLN10 * libm::log(mantissa);
-    z + y * LOG10_2HI
-}
-
 fn normalize_context_window(tokens: f64) -> f64 {
-    clamp(log10(max(tokens, 4_000.0)) / log10(1_000_000.0))
+    clamp(sb_js::log10(max(tokens, 4_000.0)) / sb_js::log10(1_000_000.0))
 }
 
 fn has_any(features: &[String], tags: &[&str]) -> bool {

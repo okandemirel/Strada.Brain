@@ -18,7 +18,6 @@ sb-sqlite.workspace = true
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
 sb-codeintel = { path = "../sb-codeintel" }
-sb-proc = { path = "../sb-proc" }
 sb-providers = { path = "../sb-providers" }
 sb-workspace = { path = "../sb-workspace" }
 
