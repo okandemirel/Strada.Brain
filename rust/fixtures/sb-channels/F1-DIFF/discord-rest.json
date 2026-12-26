@@ -1,0 +1,857 @@
+[
+ {
+  "name": "reset once",
+  "acts": [
+   "reset",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2"
+  ],
+  "results": [
+   "ok"
+  ]
+ },
+ {
+  "name": "reset three times",
+  "acts": [
+   "reset",
+   "reset",
+   "reset",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 4"
+  ],
+  "results": [
+   "ok"
+  ]
+ },
+ {
+  "name": "reset on a connection that was kept",
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}",
+    "keep": true
+   },
+   "reset",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok"
+  ]
+ },
+ {
+  "name": "reset four times",
+  "acts": [
+   "reset",
+   "reset",
+   "reset",
+   "reset",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001",
+   "GET /api/v10/channels/100000000000000001"
+  ],
+  "results": [
+   "err Error: read ECONNRESET"
+  ]
+ },
+ {
+  "name": "closed without an answer",
+  "acts": [
+   "close",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001"
+  ],
+  "results": [
+   "err SocketError: other side closed"
+  ]
+ },
+ {
+  "name": "a page for 404",
+  "acts": [
+   {
+    "status": 404,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err DiscordAPIError[undefined]: No Description (404)"
+  ]
+ },
+ {
+  "name": "a page for 400",
+  "acts": [
+   {
+    "status": 400,
+    "type": "text/html; charset=utf-8",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err DiscordAPIError[undefined]: No Description (400)"
+  ]
+ },
+ {
+  "name": "nothing for 403",
+  "acts": [
+   {
+    "status": 403
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err DiscordAPIError[undefined]: No Description (403)"
+  ]
+ },
+ {
+  "name": "json for 404 told as text",
+  "acts": [
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": "{\"code\":10003,\"message\":\"m\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err DiscordAPIError[undefined]: No Description (404)"
+  ]
+ },
+ {
+  "name": "json for 404",
+  "acts": [
+   {
+    "status": 404,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"code\":10003,\"message\":\"m\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err DiscordAPIError[10003]: m (404)"
+  ]
+ },
+ {
+  "name": "a broken body told as json",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err SyntaxError: Unexpected token '<', \"<html><bod\"... is not valid JSON"
+  ]
+ },
+ {
+  "name": "nothing told as json",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": ""
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err SyntaxError: Unexpected end of JSON input"
+  ]
+ },
+ {
+  "name": "a string for 400",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "\"text\""
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err TypeError: Cannot use 'in' operator to search for 'code' in text"
+  ]
+ },
+ {
+  "name": "a number for 400",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "5"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err TypeError: Cannot use 'in' operator to search for 'code' in 5"
+  ]
+ },
+ {
+  "name": "true for 400",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "true"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err TypeError: Cannot use 'in' operator to search for 'code' in true"
+  ]
+ },
+ {
+  "name": "null for 400",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "null"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err TypeError: Cannot use 'in' operator to search for 'code' in null"
+  ]
+ },
+ {
+  "name": "a list for 400",
+  "acts": [
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": "[1]"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err DiscordAPIError[undefined]: No Description (400)"
+  ]
+ },
+ {
+  "name": "a page for 401",
+  "acts": [
+   {
+    "status": 401,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   },
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1"
+  ],
+  "results": [
+   "err DiscordAPIError[undefined]: No Description (401)",
+   "err Error: Expected token to be set for this request, but none was present"
+  ]
+ },
+ {
+  "name": "a page for 502",
+  "acts": [
+   {
+    "status": 502,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 502,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 502,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 502,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 3",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 4"
+  ],
+  "results": [
+   "err HTTPError: Bad Gateway (502)"
+  ]
+ },
+ {
+  "name": "a page for 503",
+  "acts": [
+   {
+    "status": 503,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 503,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 503,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 503,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 3",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 4"
+  ],
+  "results": [
+   "err HTTPError: Service Unavailable (503)"
+  ]
+ },
+ {
+  "name": "a page for 520",
+  "acts": [
+   {
+    "status": 520,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 520,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 520,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 520,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 3",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 4"
+  ],
+  "results": [
+   "err HTTPError:  (520)"
+  ]
+ },
+ {
+  "name": "nothing for 505",
+  "acts": [
+   {
+    "status": 505
+   },
+   {
+    "status": 505
+   },
+   {
+    "status": 505
+   },
+   {
+    "status": 505
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 3",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 4"
+  ],
+  "results": [
+   "err HTTPError: HTTP Version Not Supported (505)"
+  ]
+ },
+ {
+  "name": "a page for 500 and then an answer",
+  "acts": [
+   {
+    "status": 500,
+    "type": "text/html",
+    "body": "<html><body>no</body></html>"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "GET",
+    "path": "/channels/100000000000000001"
+   }
+  ],
+  "lines": [
+   "GET /api/v10/channels/100000000000000001",
+   "answered 1",
+   "GET /api/v10/channels/100000000000000001",
+   "answered 2"
+  ],
+  "results": [
+   "ok"
+  ]
+ },
+ {
+  "name": "interaction callbacks side by side",
+  "together": true,
+  "acts": [
+   {
+    "status": 204
+   },
+   {
+    "status": 204
+   },
+   {
+    "status": 204
+   }
+  ],
+  "asks": [
+   {
+    "method": "POST",
+    "path": "/interactions/300000000000000001/tok1/callback",
+    "open": true,
+    "body": {
+     "type": 5
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/interactions/300000000000000002/tok2/callback",
+    "open": true,
+    "body": {
+     "type": 5
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/interactions/300000000000000003/tok3/callback",
+    "open": true,
+    "body": {
+     "type": 5
+    }
+   }
+  ],
+  "lines": [
+   "POST /api/v10/interactions/300000000000000001/tok1/callback",
+   "POST /api/v10/interactions/300000000000000002/tok2/callback",
+   "POST /api/v10/interactions/300000000000000003/tok3/callback",
+   "answered 1",
+   "answered 2",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok"
+  ]
+ },
+ {
+  "name": "messages of one channel one after another",
+  "together": true,
+  "acts": [
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   },
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"1\"}"
+   }
+  ],
+  "asks": [
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/channels/100000000000000001/messages",
+    "body": {
+     "content": "a"
+    }
+   }
+  ],
+  "lines": [
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 1",
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 2",
+   "POST /api/v10/channels/100000000000000001/messages",
+   "answered 3"
+  ],
+  "results": [
+   "ok",
+   "ok",
+   "ok"
+  ]
+ },
+ {
+  "name": "a callback told to wait",
+  "acts": [
+   {
+    "status": 429,
+    "type": "application/json",
+    "body": "{\"message\":\"wait\",\"retry_after\":0.1,\"global\":false}",
+    "headers": {
+     "retry-after": "1"
+    }
+   },
+   {
+    "status": 204
+   }
+  ],
+  "asks": [
+   {
+    "method": "POST",
+    "path": "/interactions/300000000000000001/tok/callback",
+    "open": true,
+    "body": {
+     "type": 5
+    }
+   }
+  ],
+  "lines": [
+   "POST /api/v10/interactions/300000000000000001/tok/callback",
+   "answered 1",
+   "POST /api/v10/interactions/300000000000000001/tok/callback",
+   "answered 2"
+  ],
+  "results": [
+   "ok"
+  ]
+ }
+]

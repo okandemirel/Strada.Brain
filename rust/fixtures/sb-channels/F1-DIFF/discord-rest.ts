@@ -1,0 +1,153 @@
+// Records what the installed @discordjs/rest makes of answers and of connections that end, against a
+// fake server on loopback that this script plays. `record.mjs` cannot run this (its sandbox refuses
+// to listen), so it runs by itself and lets connections to loopback through only:
+//
+//   env -i PATH="$PATH" node --import tsx rust/fixtures/sb-channels/F1-DIFF/discord-rest.ts \
+//     > rust/fixtures/sb-channels/F1-DIFF/discord-rest.json
+import net from "node:net";
+import { createRequire } from "node:module";
+
+const connect = net.Socket.prototype.connect;
+net.Socket.prototype.connect = function (this: net.Socket, ...args: unknown[]) {
+  const first = Array.isArray(args[0]) ? args[0][0] : args[0];
+  const to = typeof first === "object" ? first : { port: first, host: args[1] };
+  if (to.host !== "127.0.0.1") throw new Error(`no network: ${to.host}`);
+  return (connect as any).apply(this, args);
+} as never;
+
+const require = createRequire(import.meta.url);
+const { REST } = createRequire(require.resolve("discord.js"))("@discordjs/rest");
+
+/** What the server does with a request: an answer, or the end of the connection. */
+type Act =
+  | { status: number; type?: string; body?: string; headers?: Record<string, string>; keep?: boolean }
+  | "reset"
+  | "close";
+/** A request the case makes. */
+type Ask = { method: string; path: string; open?: boolean; body?: unknown };
+type Case = { name: string; acts: Act[]; asks: Ask[]; together?: boolean };
+
+const ok: Act = { status: 200, type: "application/json", body: '{"id":"1"}' };
+const get: Ask = { method: "GET", path: "/channels/100000000000000001" };
+const post: Ask = { method: "POST", path: "/channels/100000000000000001/messages", body: { content: "a" } };
+const one = (name: string, ...acts: Act[]): Case => ({ name, acts, asks: [get] });
+const html = "<html><body>no</body></html>";
+const json = "application/json";
+
+const cases: Case[] = [
+  one("reset once", "reset", ok),
+  one("reset three times", "reset", "reset", "reset", ok),
+  { name: "reset on a connection that was kept", acts: [{ ...(ok as object), keep: true } as Act, "reset", ok], asks: [get, get] },
+  one("reset four times", "reset", "reset", "reset", "reset", ok),
+  one("closed without an answer", "close", ok),
+  one("a page for 404", { status: 404, type: "text/html", body: html }, ok),
+  one("a page for 400", { status: 400, type: "text/html; charset=utf-8", body: html }, ok),
+  one("nothing for 403", { status: 403 }, ok),
+  one("json for 404 told as text", { status: 404, type: "text/plain", body: '{"code":10003,"message":"m"}' }, ok),
+  one("json for 404", { status: 404, type: "application/json; charset=utf-8", body: '{"code":10003,"message":"m"}' }, ok),
+  one("a broken body told as json", { status: 400, type: json, body: html }, ok),
+  one("nothing told as json", { status: 400, type: json, body: "" }, ok),
+  one("a string for 400", { status: 400, type: json, body: '"text"' }, ok),
+  one("a number for 400", { status: 400, type: json, body: "5" }, ok),
+  one("true for 400", { status: 400, type: json, body: "true" }, ok),
+  one("null for 400", { status: 400, type: json, body: "null" }, ok),
+  one("a list for 400", { status: 400, type: json, body: "[1]" }, ok),
+  { name: "a page for 401", acts: [{ status: 401, type: "text/html", body: html }, ok], asks: [get, get] },
+  one("a page for 502", ...Array(4).fill({ status: 502, type: "text/html", body: html })),
+  one("a page for 503", ...Array(4).fill({ status: 503, type: "text/html", body: html })),
+  one("a page for 520", ...Array(4).fill({ status: 520, type: "text/html", body: html })),
+  one("nothing for 505", ...Array(4).fill({ status: 505 })),
+  one("a page for 500 and then an answer", { status: 500, type: "text/html", body: html }, ok),
+  {
+    name: "interaction callbacks side by side",
+    together: true,
+    acts: [{ status: 204 }, { status: 204 }, { status: 204 }],
+    asks: [1, 2, 3].map((n) => ({
+      method: "POST", path: `/interactions/30000000000000000${n}/tok${n}/callback`, open: true, body: { type: 5 },
+    })),
+  },
+  {
+    name: "messages of one channel one after another",
+    together: true,
+    acts: [ok, ok, ok],
+    asks: [post, post, post],
+  },
+  {
+    name: "a callback told to wait",
+    acts: [
+      { status: 429, type: json, body: '{"message":"wait","retry_after":0.1,"global":false}', headers: { "retry-after": "1" } },
+      { status: 204 },
+    ],
+    asks: [{ method: "POST", path: "/interactions/300000000000000001/tok/callback", open: true, body: { type: 5 } }],
+  },
+];
+
+async function play(c: Case) {
+  const lines: string[] = [];
+  let next = 0;
+  /** The answers of a case whose requests come together, held until no more arrive. */
+  const held: (() => void)[] = [];
+  let timer: NodeJS.Timeout | undefined;
+  const release = () => {
+    for (const give of held.splice(0)) give();
+  };
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.on("error", () => {});
+    let read = Buffer.alloc(0);
+    socket.on("data", (chunk) => {
+      read = Buffer.concat([read, chunk]);
+      for (;;) {
+        const end = read.indexOf("\r\n\r\n");
+        if (end < 0) return;
+        const head = read.subarray(0, end).toString();
+        const length = Number(/\ncontent-length: (\d+)/i.exec(head)?.[1] ?? 0);
+        if (read.length < end + 4 + length) return;
+        read = read.subarray(end + 4 + length);
+        const at = next++;
+        lines.push(head.split("\r\n")[0].replace(" HTTP/1.1", ""));
+        const act = c.acts[at] ?? ok;
+        const give = () => {
+          if (act === "reset") return void socket.resetAndDestroy();
+          if (act === "close") return void socket.end();
+          const body = act.body ?? "";
+          const fields = [
+            `HTTP/1.1 ${act.status} X`,
+            ...(act.type ? [`content-type: ${act.type}`] : []),
+            ...(act.status === 204 ? [] : [`content-length: ${Buffer.byteLength(body)}`]),
+            ...Object.entries(act.headers ?? {}).map(([k, v]) => `${k}: ${v}`),
+            ...(act.keep ? [] : ["connection: close"]),
+          ];
+          lines.push(`answered ${at + 1}`);
+          socket.write(`${fields.join("\r\n")}\r\n\r\n${body}`);
+          if (!act.keep) socket.end();
+        };
+        if (!c.together) return give();
+        held.push(give);
+        clearTimeout(timer);
+        timer = setTimeout(release, 300);
+      }
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as net.AddressInfo;
+  const rest = new REST({ api: `http://127.0.0.1:${port}/api` }).setToken("tok");
+  const ask = (a: Ask) =>
+    rest[a.method.toLowerCase()](a.path, { body: a.body, auth: !a.open }).then(
+      () => "ok",
+      (e: any) => `err ${e.name}: ${e.message}${e.status === undefined ? "" : ` (${e.status})`}`,
+    );
+  const results: string[] = [];
+  if (c.together) results.push(...(await Promise.all(c.asks.map(ask))));
+  else for (const a of c.asks) results.push(await ask(a));
+  clearTimeout(timer);
+  for (const socket of sockets) socket.destroy();
+  server.close();
+  return { ...c, lines, results };
+}
+
+const played = [];
+for (const c of cases) played.push(await play(c));
+process.stdout.write(JSON.stringify(played, null, 1) + "\n");
+process.exit(0);

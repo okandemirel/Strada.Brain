@@ -290,3 +290,33 @@ impl DiscordClient for TwilightClient {
         })
     }
 }
+
+/// A `REST` by itself, against a stand-in for `discord.com`.
+#[cfg(any(test, feature = "test-hooks"))]
+pub struct RestUnderTest(Rest);
+
+#[cfg(any(test, feature = "test-hooks"))]
+impl RestUnderTest {
+    pub fn new(token: &str, host: &str) -> Self {
+        Self(Rest::new(token, Some(host)))
+    }
+
+    /// `rest[method](path, { body, auth })`.
+    pub async fn request(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        with_token: bool,
+    ) -> Result<Value, AppError> {
+        let method = match method {
+            "POST" => Method::Post,
+            "PUT" => Method::Put,
+            "PATCH" => Method::Patch,
+            _ => Method::Get,
+        };
+        let auth = if with_token { Auth::Token } else { Auth::Open };
+        let path = path.trim_start_matches('/').to_owned();
+        self.0.request(method, path, body.as_ref(), auth).await
+    }
+}

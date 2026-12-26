@@ -107,7 +107,11 @@ impl Rest {
                 // Its status is not told.
                 ErrorType::Parsing { .. } => server_error(500.0),
                 ErrorType::RequestTimedOut => AppError::new("This operation was aborted"),
-                _ => return Err(AppError::new(error.to_string())),
+                _ => match lost(&error) {
+                    Some(Lost::Reset) => AppError::new("read ECONNRESET"),
+                    Some(Lost::Closed) => return Err(closed()),
+                    None => return Err(AppError::new(error.to_string())),
+                },
             };
             if retries == RETRIES {
                 return Err(failure);
@@ -115,6 +119,35 @@ impl Rest {
             retries += 1;
         }
     }
+}
+
+/// How a connection ended before its answer.
+enum Lost {
+    Reset,
+    Closed,
+}
+
+fn lost(error: &(dyn std::error::Error + 'static)) -> Option<Lost> {
+    let mut cause = Some(error);
+    while let Some(this) = cause {
+        if let Some(io) = this.downcast_ref::<std::io::Error>() {
+            return (io.kind() == std::io::ErrorKind::ConnectionReset).then_some(Lost::Reset);
+        }
+        if let Some(http) = this.downcast_ref::<hyper::Error>()
+            && http.is_incomplete_message()
+        {
+            return Some(Lost::Closed);
+        }
+        cause = this.source();
+    }
+    None
+}
+
+/// undici's `SocketError`.
+fn closed() -> AppError {
+    let mut error = AppError::new("other side closed");
+    "SocketError".clone_into(&mut error.name);
+    error
 }
 
 /// What a request with the token says once there is none.
