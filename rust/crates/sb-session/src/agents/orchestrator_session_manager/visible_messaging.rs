@@ -113,6 +113,7 @@ impl SessionManager {
     pub async fn send_visible_assistant_notice(
         &self,
         chat_id: &str,
+        _session: &SessionRef,
         content: &JsString,
     ) -> Result<(), SessionError> {
         let sanitized = strip_visible_provider_artifacts(content);
