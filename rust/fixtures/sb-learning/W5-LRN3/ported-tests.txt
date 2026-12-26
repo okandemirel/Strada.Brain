@@ -237,7 +237,7 @@ a permanent instinct is not demoted by a penalty either	lrn3_error_learning_hook
 never shows a user's private rule to another user	lrn3_error_learning_hooks_test::error_learning_hooks::recovery_guidance_respects_who_owns_a_rule::never_shows_a_users_private_rule_to_another_user
 never shows a user's private rule to an unidentified caller	lrn3_error_learning_hooks_test::error_learning_hooks::recovery_guidance_respects_who_owns_a_rule::never_shows_a_users_private_rule_to_an_unidentified_caller
 still shows the owner their own rule, and everyone the shared one	lrn3_error_learning_hooks_test::error_learning_hooks::recovery_guidance_respects_who_owns_a_rule::still_shows_the_owner_their_own_rule_and_everyone_the_shared_one
-carries the run's user from the autonomy bundle through the recovery engine	left: the autonomy bundle and the recovery engine it drives are the engine's (sb-turn)
+carries the run's user from the autonomy bundle through the recovery engine	sb-turn/tests/b_error_learning_hooks.rs::carries_the_runs_user_from_the_autonomy_bundle_through_the_recovery_engine	the hooks there are a stand-in that answers by user
 a rule reinforced past 0.9 stays active and retrievable	lrn3_error_learning_hooks_test::error_learning_hooks::recovery_evidence_goes_through_the_pipelines_lifecycle::a_rule_reinforced_past_0_9_stays_active_and_retrievable
 one failed application does not demote an active rule	lrn3_error_learning_hooks_test::error_learning_hooks::recovery_evidence_goes_through_the_pipelines_lifecycle::one_failed_application_does_not_demote_an_active_rule
 reinforcing a retired rule leaves it retired	lrn3_error_learning_hooks_test::error_learning_hooks::recovery_evidence_goes_through_the_pipelines_lifecycle::reinforcing_a_retired_rule_leaves_it_retired

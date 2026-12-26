@@ -2,8 +2,8 @@ Every test of the unit's test files and its Rust counterpart (`it` title, then t
 An `it.each` has one row for each of its rows; the one Rust test loops over them.
 `recentFailureRetries` is not carried by the port (see the record): the rows that assert it count the
 kinds in `recentFailureAnswers` instead, `rerun` as run again and the rest as written again.
-The loop's `recordStepResultsAndCheckReflection` and the `file_write` tool are later units'; the
-unverifiable-failure rows make their steps with `tests/unverifiable_common`, which writes on the disk and
+The loop's `recordStepResultsAndCheckReflection` is the engine's and the `file_write` tool is
+sb-tools', which depends on this crate; the unverifiable-failure rows make their steps with `tests/unverifiable_common`, which writes on the disk and
 records the signature and target path with the contract's own functions.
 
 # src/agents/autonomy/clarification-review.test.ts

@@ -32,6 +32,7 @@ thiserror.workspace = true
 [dev-dependencies]
 sb-learning = { path = ".", features = ["test-hooks"] }
 sb-records = { path = "../sb-records", features = ["test-hooks"] }
+sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
 sb-replay.workspace = true
 
 [lints]

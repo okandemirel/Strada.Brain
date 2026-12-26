@@ -74,29 +74,31 @@ Test: `sb-session/tests/f3_diff_trajectory_store.rs` (30 worlds, `fixtures/sb-se
 Cases the lists under `rust/fixtures` gave as left, or as covered only in part, because another unit's code
 was missing, taken up where that code exists now. Lists of `sb-turn` and `sb-security` were not edited.
 
-- Left rows ported: 114 now point at a test written or extended for them.
-- Left rows already covered: 115 now point at a case a later unit had ported.
+- Left rows ported: about 115 now point at a test written or extended for them.
+- Left rows already covered: about 135 now point at a case a later unit had ported.
 - Partial counterparts completed: 36 rows that ran a stand-in now run the real code (OpenCode provider,
   fallback chain, model intelligence service, served catalog, seat identity, static catalog, style
-  analysis, the script ports). Two more rows that used a stand-in of a value check now call the function.
+  analysis, the script ports, the two marked-turn rows of `sb-session`, the recovery-correlation rows over the
+  real learning hooks). Two more rows that used a stand-in of a value check now call the function.
 - About 50 more rows: reason or note corrected only.
 - Product behaviour fixes: none; no ported case failed on a difference from the original. The one change
-  outside tests is a `test-hooks` observer, `SelfVerification::test_run_debts`.
+  under `src` is test-only: a `test-hooks` observer, `SelfVerification::test_run_debts`, and a
+  `#[cfg(test)]` module in `sb-learning`'s `knowledge_notes.rs`.
 - New dev-dependencies: `sb-session` on `sb-net` and `sb-providers`, `sb-nodehost` on `sb-records` and
-  `sb-verify`, `sb-unity` on `sb-prompt`.
+  `sb-verify`, `sb-unity` on `sb-prompt`, `sb-learning` on `sb-verify` with `test-hooks`.
 
 What is still left, by reason (approximate: rows of the lists that name no test, sorted by a text match on
-the reason, the two excluded crates not counted):
+the reason, the two excluded crates not counted; the reason of a row in the first line was not checked one by one):
 
 | Reason | Rows |
 |---|---|
-| Deliberately not ported (no production caller, dead members, dropped) | 278 |
+| Deliberately not ported (no production caller, dead members, dropped) | 284 |
 | Campaign manager, campaign planner, daemon approval queue | 89 |
-| Scripts, live checks, a real Strada.Core checkout, real external programs | 51 |
+| Scripts, live checks, a real Strada.Core checkout, real external programs | 31 |
 | Engine (`sb-turn`) | 43 |
 | Reads source text, or the boot wiring | 22 |
 | Task system, delegation, daemon | 12 |
-| Other (Windows only, types or module structure only, the test file's own readers) | 43 |
+| Other (Windows only, types or module structure only, the test file's own readers) | 46 |
 
 Open although the named code exists (`left` rows and `partial` notes):
 
@@ -111,4 +113,7 @@ Open although the named code exists (`left` rows and `partial` notes):
   original skips them without a Strada.Core checkout, and its reader of Core's surface is not ported.
 - The direct-agent case of `daemon-dashboard-client.test.ts` (`sb-instance`): the port has no default
   transport and no crate wires one.
-- The entry-guard rows of scripts with no Rust command of their own (`sb-launcher`).
+- The entry-guard rows (`sb-launcher`): restore, database backup and backup roots are library code in
+  `sb-backup` that no binary calls; the eval, repo-map, publish-lock and package scripts are not ported.
+- The `runEvidence` cases of `model-verdicts.test.ts` still read recorded evidence: the real function is in
+  `sb-verify`, which depends on `sb-providers`.

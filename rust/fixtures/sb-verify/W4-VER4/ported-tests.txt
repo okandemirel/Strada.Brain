@@ -7,11 +7,10 @@ Cases that stand a later wave's code in (the assertions on this unit's files are
 - completion-review-shell-check: the run loop's step recording (W7) is made by the test's `recorded`,
   and the recovery injection is appended without `appendToSanitizedToolResult`'s sanitizing and
   length cap (W7).
-- error-recovery, error-recovery-correlation: the learning hooks, pipeline, matcher, scorer and storage
-  (W5) are `FakeLessons` behind `ErrorLessons`. Not asserted: the hooks' `activeErrors` and
-  `unjudgedExposures` counts (W5-26), the stored credit rows, instincts and exposure coverage. The
-  engine's side of each is asserted as the calls it makes: before, after (with its correlation id and
-  derivation) and discard.
+- error-recovery, error-recovery-correlation: `FakeLessons` stands behind `ErrorLessons` here, and
+  the engine's side of each is asserted as the calls it makes. The correlation cases also run over the
+  real hooks and storage in sb-learning (their rows point there). `unjudgedExposures` is left out of
+  the port (W5-26).
 - task-planner: the pipeline and storage (W5) are a sink behind `LearningSink` that keeps what it is
   given; the recorded trajectory is read there.
 
@@ -121,12 +120,12 @@ a write between polls starts the count over	w4ver4_control_loop_tracker::a_write
 the same check with different input, or with no result reported, is not counted	w4ver4_control_loop_tracker::the_same_check_with_different_input_or_with_no_result_reported_is_not_counted
 
 # src/agents/autonomy/error-recovery-correlation.test.ts
-correlates with the exposure the same engine created	w4ver4_error_recovery_correlation::correlates_with_the_exposure_the_same_engine_created
-does not erase a newer error's correlation when an older resolution drains	w4ver4_error_recovery_correlation::does_not_erase_a_newer_errors_correlation_when_an_older_resolution_drains
-is reported by the runtime when the same tool succeeds afterwards	w4ver4_error_recovery_correlation::is_reported_by_the_runtime_when_the_same_tool_succeeds_afterwards
-failing the same tool three times, then succeeding, leaves nothing tracked	w4ver4_error_recovery_correlation::failing_the_same_tool_three_times_then_succeeding_leaves_nothing_tracked
-a repair outside the link window releases the exposure	w4ver4_error_recovery_correlation::a_repair_outside_the_link_window_releases_the_exposure
-a failure with no analysis is never recorded as shown guidance	w4ver4_error_recovery_correlation::a_failure_with_no_analysis_is_never_recorded_as_shown_guidance
+correlates with the exposure the same engine created	sb-learning/tests/lrn3_recovery_correlation_test.rs::a_resolution_recorded_through_the_recovery_engine::correlates_with_the_exposure_the_same_engine_created	over the real hooks and storage; the engine's calls are also asserted by w4ver4_error_recovery_correlation::correlates_with_the_exposure_the_same_engine_created
+does not erase a newer error's correlation when an older resolution drains	sb-learning/tests/lrn3_recovery_correlation_test.rs::a_resolution_recorded_through_the_recovery_engine::does_not_erase_a_newer_errors_correlation_when_an_older_resolution_drains	over the real hooks and storage; the engine's calls are also asserted by w4ver4_error_recovery_correlation::does_not_erase_a_newer_errors_correlation_when_an_older_resolution_drains
+is reported by the runtime when the same tool succeeds afterwards	sb-learning/tests/lrn3_recovery_correlation_test.rs::a_resolution_recorded_through_the_recovery_engine::is_reported_by_the_runtime_when_the_same_tool_succeeds_afterwards	over the real hooks and storage; the engine's calls are also asserted by w4ver4_error_recovery_correlation::is_reported_by_the_runtime_when_the_same_tool_succeeds_afterwards
+failing the same tool three times, then succeeding, leaves nothing tracked	sb-learning/tests/lrn3_recovery_correlation_test.rs::exposures_the_engine_can_no_longer_close::failing_the_same_tool_three_times_then_succeeding_leaves_nothing_tracked	over the real hooks and storage; the engine's calls are also asserted by w4ver4_error_recovery_correlation::failing_the_same_tool_three_times_then_succeeding_leaves_nothing_tracked
+a repair outside the link window releases the exposure	sb-learning/tests/lrn3_recovery_correlation_test.rs::exposures_the_engine_can_no_longer_close::a_repair_outside_the_link_window_releases_the_exposure	over the real hooks and storage; the engine's calls are also asserted by w4ver4_error_recovery_correlation::a_repair_outside_the_link_window_releases_the_exposure
+a failure with no analysis is never recorded as shown guidance	sb-learning/tests/lrn3_recovery_correlation_test.rs::exposures_the_engine_can_no_longer_close::a_failure_with_no_analysis_is_never_recorded_as_shown_guidance	over the real hooks and storage; the engine's calls are also asserted by w4ver4_error_recovery_correlation::a_failure_with_no_analysis_is_never_recorded_as_shown_guidance
 
 # src/agents/autonomy/error-recovery.test.ts
 should return null for successful tool result	w4ver4_error_recovery::should_return_null_for_successful_tool_result
