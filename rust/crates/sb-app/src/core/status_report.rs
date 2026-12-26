@@ -11,7 +11,7 @@ use sb_js::number::{number_to_string, to_number};
 use sb_js::{DepthGuard, JsError, JsString, is_js_space, path, template_string};
 use sb_net::net::{Client, Fetch, RequestInit};
 use sb_providers::agents::context_ceilings::{CONTEXT_CEILINGS_FILE, read_context_ceilings};
-use sb_rt::{AbortController, AbortReason, date_now, set_timeout};
+use sb_rt::{AbortController, AbortReason, date_now, set_timeout, start};
 use sb_sqlite::Db;
 
 use super::auto_updater::UpdateError;
@@ -124,7 +124,8 @@ pub async fn gather_status_report(opts: &GatherOptions) -> StatusReport {
         .fetch
         .clone()
         .unwrap_or_else(|| Rc::new(Client::global()));
-    let health = probe_health(opts.health_url.as_deref(), fetch.as_ref()).await;
+    let url = opts.health_url.clone();
+    let health = start(async move { probe_health(url.as_deref(), fetch.as_ref()).await }).await;
     let records_root = opts
         .update_records_root
         .as_deref()

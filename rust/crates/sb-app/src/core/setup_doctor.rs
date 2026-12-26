@@ -26,6 +26,7 @@ use sb_providers::common::openai_subscription_auth::{
 use sb_retrieval::rag::embeddings::embedding_resolver::{
     describe_embedding_resolution_failure, resolve_embedding_provider,
 };
+use sb_rt::start;
 use sb_values::common::launcher_guidance::{
     get_packaged_app_home_description, get_source_launcher_command, get_source_setup_command,
 };
@@ -682,12 +683,12 @@ async fn provider_check(
     } else {
         configured
     };
-    let preflight = (deps.preflight)(
+    let preflight = start((deps.preflight)(
         requested.clone(),
         collect_provider_credentials(config),
         config.provider_models.clone().unwrap_or_default(),
         config.provider_base_urls.clone().unwrap_or_default(),
-    )
+    ))
     .await
     .map_err(|e| failure(e.message))?;
     // The one readiness policy: a degraded chain warns, as boot does.
@@ -801,7 +802,9 @@ fn capability_check(
 
 /// `runDoctorCommand`: prints the report and gives the exit code.
 pub async fn run_doctor_command(deps: &DoctorDeps) -> Result<i32, DoctorError> {
-    let report = collect_doctor_report(DoctorOptions::default(), deps).await?;
+    let owned = deps.clone();
+    let report =
+        start(async move { collect_doctor_report(DoctorOptions::default(), &owned).await }).await?;
     let say = |s: JsString| (deps.log)(&s);
 
     say(text("\nStrada Doctor"));

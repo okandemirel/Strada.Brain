@@ -53,9 +53,15 @@ Nothing of the six files. The preflight has no dispose step: no provider of the 
 
 ## Await points of the async functions
 
+Where the original awaits an async method or function, the port awaits `start(..)` of it. Parts
+split off one original function (`configured_checks`, `provider_check`, `check_chain`, `persist`,
+`serve`, `respond`, `answer`) are awaited directly, so a split adds no turn.
+
 - `SetupWizard::start`: `listen`, then `wait_for_completion`.
 - `listen`: the bind. `shutdown`: the closed promise. `wait_for_completion`: the completion.
 - `serve`, `respond`, `answer`, `handle_request`: the connection, the body and the route handler.
+  `RequestBody::invited` waits one turn of the connection so that `100 Continue` is written first;
+  `RequestBody::read` waits for each frame.
 - `handle_setup_provider_models`: all probes started first, then awaited together.
   `handle_setup_provider_models_probe`: the body, one probe.
   `probe_provider_models`: a race of the listing and the 8 s timer.
@@ -63,10 +69,16 @@ Nothing of the six files. The preflight has no dispose step: no provider of the 
   The Claude status route awaits nothing.
 - `handle_install_mcp`, `handle_install_dep`: the body, the install.
 - `handle_save_config`: the body, the preflight (`check_chain`), then `persist`: the `.env` write.
-- `collect_doctor_report`: `configured_checks`, which awaits `provider_check`: the preflight, its
-  only wait. `run_doctor_command`: the report.
+- `collect_doctor_report`: its only wait is the preflight. `run_doctor_command`: the report.
 - `gather_status_report`: the health probe (the request, then the body).
 - `preflight_response_providers`: each provider's health check in turn.
+
+## Dependencies
+
+`sb-app` now uses `sb-acceptance`, `sb-providers`, `sb-retrieval`, `sb-sqlite` and the third-party
+`hyper`, `hyper-util` and `http-body-util`, which `sb-channels` already brought into the workspace;
+`Cargo.lock` gains only these lines under `sb-app`. No merged crate serves HTTP as Node's
+`http.createServer` does, so the server is this unit's own.
 
 ## Differences from the original that remain
 

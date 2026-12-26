@@ -59,15 +59,20 @@ pub fn build_setup_access_url(port: u16, cache_bust: Option<f64>) -> String {
 
 /// What the original's outer `catch` takes: the request gets a 500.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct InternalError;
+pub(super) enum InternalError {
+    Thrown,
+    /// The request is ended with no answer at all.
+    BodyTooLarge,
+}
 
 impl From<sb_js::JsError> for InternalError {
     fn from(_: sb_js::JsError) -> Self {
-        InternalError
+        InternalError::Thrown
     }
 }
 
 /// What a request is answered with.
+#[derive(Clone)]
 pub(super) struct Answer {
     status: u16,
     /// Besides the security headers.
@@ -295,22 +300,16 @@ impl RequestBody {
     pub(super) async fn read(mut self) -> Result<String, InternalError> {
         let mut bytes = Vec::new();
         while let Some(frame) = self.frame().await {
-            let frame = frame.map_err(|_| InternalError)?;
+            let frame = frame.map_err(|_| InternalError::Thrown)?;
             if let Ok(data) = frame.into_data() {
                 if bytes.len() + data.len() > MAX_BODY {
-                    TOO_LARGE.set(true);
-                    return Err(InternalError);
+                    return Err(InternalError::BodyTooLarge);
                 }
                 bytes.extend_from_slice(&data);
             }
         }
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
-}
-
-thread_local! {
-    /// Set by [`RequestBody::read`] and taken as the handler returns, with no await between.
-    static TOO_LARGE: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The connection is to be closed without an answer.
@@ -343,8 +342,10 @@ impl Server {
 impl SetupWizard {
     /// Listens, then waits until the person has saved a configuration.
     pub async fn start(&self) -> Result<(), ListenError> {
-        self.listen().await?;
-        self.wait_for_completion().await;
+        let wizard = self.clone();
+        start(async move { wizard.listen().await }).await?;
+        let wizard = self.clone();
+        start(async move { wizard.wait_for_completion().await }).await;
         Ok(())
     }
 
@@ -539,14 +540,15 @@ impl SetupWizard {
             return Ok(answer.response());
         }
         let answer = self.handle_request(&head, body).await;
-        if TOO_LARGE.replace(false) {
-            return Err(Destroyed);
-        }
-        let answer = answer.unwrap_or_else(|InternalError| {
-            let mut out = Object::new();
-            out.insert("error", "Internal server error");
-            Answer::json(500, &Value::Object(out))
-        });
+        let answer = match answer {
+            Ok(answer) => answer,
+            Err(InternalError::BodyTooLarge) => return Err(Destroyed),
+            Err(InternalError::Thrown) => {
+                let mut out = Object::new();
+                out.insert("error", "Internal server error");
+                Answer::json(500, &Value::Object(out))
+            }
+        };
         Ok(answer.response())
     }
 
@@ -595,6 +597,13 @@ impl SetupWizard {
         let get = method == Method::GET;
         let post = method == Method::POST;
 
+        // `await` of an async method: it starts at once and answers through a promise.
+        macro_rules! called {
+            ($wizard:ident => $call:expr) => {{
+                let $wizard = self.clone();
+                start(async move { $call.await }).await
+            }};
+        }
         macro_rules! guarded {
             ($guard:ident, $handler:expr) => {
                 match self.$guard(token) {
@@ -609,10 +618,10 @@ impl SetupWizard {
         }
         // The model list drives the providers step: never a 503.
         if (url == "/api/providers/models" || url.starts_with("/api/providers/models?")) && get {
-            return self.handle_setup_provider_models().await;
+            return called!(wizard => wizard.handle_setup_provider_models());
         }
         if url == "/api/providers/models" && post {
-            return self.handle_setup_provider_models_probe(body).await;
+            return called!(wizard => wizard.handle_setup_provider_models_probe(body));
         }
         if url.starts_with("/api/providers/") && get {
             let mut out = Object::new();
@@ -648,16 +657,28 @@ impl SetupWizard {
             return Ok(Answer::json(200, &Value::Object(out)).uncached());
         }
         if url == "/api/setup" && post {
-            return guarded!(guard_mutating, self.handle_save_config(body).await);
+            return guarded!(
+                guard_mutating,
+                called!(wizard => wizard.handle_save_config(body))
+            );
         }
         if url == "/api/setup/install-mcp" && post {
-            return guarded!(guard_mutating, self.handle_install_mcp(body).await);
+            return guarded!(
+                guard_mutating,
+                called!(wizard => wizard.handle_install_mcp(body))
+            );
         }
         if url == "/api/setup/install-dep" && post {
-            return guarded!(guard_mutating, self.handle_install_dep(body).await);
+            return guarded!(
+                guard_mutating,
+                called!(wizard => wizard.handle_install_dep(body))
+            );
         }
         if url == "/api/setup/openai/status" && get {
-            return guarded!(guard_read, self.handle_openai_subscription_status().await);
+            return guarded!(
+                guard_read,
+                called!(wizard => wizard.handle_openai_subscription_status())
+            );
         }
         // What the current configuration says, so that a re-run does not overwrite a choice.
         if url == "/api/setup/existing" && get {
@@ -678,7 +699,7 @@ impl SetupWizard {
         if url == "/api/setup/openai/signin" && post {
             return guarded!(
                 guard_mutating,
-                self.handle_openai_subscription_signin().await
+                called!(wizard => wizard.handle_openai_subscription_signin())
             );
         }
         if url == "/api/setup/claude/status" && get {
@@ -687,7 +708,7 @@ impl SetupWizard {
         if url == "/api/setup/claude/signin" && post {
             return guarded!(
                 guard_mutating,
-                self.handle_claude_subscription_signin().await
+                called!(wizard => wizard.handle_claude_subscription_signin())
             );
         }
         self.fall_back(&method, &url)

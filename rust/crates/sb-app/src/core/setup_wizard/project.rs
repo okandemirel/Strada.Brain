@@ -113,7 +113,7 @@ fn install_request(body: &str) -> Result<Result<InstallRequest, Answer>, Interna
     };
     // Reading a member of `null` throws.
     if matches!(body, Value::Null) {
-        return Err(InternalError);
+        return Err(InternalError::Thrown);
     }
     let mut request = InstallRequest {
         body,

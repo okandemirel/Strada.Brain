@@ -41,7 +41,7 @@ pub fn inject_setup_mode_marker(html: &str) -> String {
 
 /// `new URL(url, "http://127.0.0.1")`, with its `searchParams`.
 pub(super) fn request_url(url: &str) -> Result<(WhatwgUrl, SearchParams), InternalError> {
-    let parsed = parse_url(url, Some("http://127.0.0.1")).ok_or(InternalError)?;
+    let parsed = parse_url(url, Some("http://127.0.0.1")).ok_or(InternalError::Thrown)?;
     let without_hash = parsed.href.split('#').next().unwrap_or_default();
     let query = without_hash.split_once('?').map_or("", |(_, q)| q);
     let params = SearchParams::parse(query);

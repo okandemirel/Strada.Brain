@@ -13,6 +13,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU16, Ordering};
 
 use sb_app::core::response_provider_preflight::{
@@ -189,6 +190,9 @@ impl World {
         deps.use_providers(self.sink.clone());
         deps.deps_host = self.deps_host();
         deps.uuid = Rc::new(|| TOKEN.to_owned());
+        // A test that signs in says what the sign-in answers; none starts the real tool.
+        deps.start_codex_login = Rc::new(|| panic!("this test starts no codex sign-in"));
+        deps.start_claude_login = Rc::new(|| panic!("this test starts no claude sign-in"));
         let printed = self.printed.clone();
         deps.log = Rc::new(move |line| printed.borrow_mut().push(line.to_owned()));
         deps
@@ -243,10 +247,29 @@ pub fn free_port() -> u16 {
     let _ = NEXT.compare_exchange(0, seed, Ordering::SeqCst, Ordering::SeqCst);
     loop {
         let port = 4200 + (NEXT.fetch_add(1, Ordering::SeqCst) - 4200) % 5800;
-        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+        if !recorded(port) && std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
             return port;
         }
     }
+}
+
+/// Whether a recording holds these digits: the replays turn the port back into the recorded one,
+/// which must change nothing else.
+fn recorded(port: u16) -> bool {
+    static FIXTURES: OnceLock<String> = OnceLock::new();
+    let fixtures = FIXTURES.get_or_init(|| {
+        let folder = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/sb-app/W10-SET1"
+        );
+        fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|e| e == "json"))
+            .map(|path| fs::read_to_string(path).unwrap())
+            .collect()
+    });
+    fixtures.contains(&port.to_string())
 }
 
 /// Sends `request` and reads one response, its `date` header dropped.

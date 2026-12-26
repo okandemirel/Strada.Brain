@@ -11,6 +11,7 @@ use sb_js::number::number_to_string;
 use sb_js::{path, to_lower_case, trim};
 use sb_log::runtime_paths::Env;
 use sb_providers::agents::providers::provider_registry::ProviderCredential;
+use sb_rt::start;
 use sb_values::common::setup_contract::PostSetupBootstrap;
 
 use super::SetupWizard;
@@ -35,7 +36,7 @@ use crate::core::response_provider_preflight::{
 
 impl From<Thrown> for InternalError {
     fn from(_: Thrown) -> Self {
-        InternalError
+        InternalError::Thrown
     }
 }
 
@@ -47,8 +48,8 @@ fn chain_names(config: &Object) -> Result<Vec<String>, Thrown> {
         .collect())
 }
 
-/// The key of a provider that was given no text for one: it is taken for the provider's settings,
-/// whose `apiKey` it then sends. `absent` gives what that is where there is none, or a `null`.
+/// A key that is no text, read as the provider reads it: the `apiKey` of its settings. `absent`
+/// gives what stands where there is none, or a `null`.
 fn odd_key(value: &Value, absent: impl Fn(Option<&Value>) -> String) -> Result<String, Thrown> {
     match value
         .as_object()
@@ -68,7 +69,6 @@ fn request_credentials(config: &Object, env: &Env) -> Result<ProviderCredentialM
         Some(Value::String(text)) => Ok(Some(text.to_string_lossy())),
         Some(odd) => odd_key(odd, absent).map(Some),
     };
-    // It goes into a template of the header.
     let api_key = |key: &str| {
         key_of(key, &|inner| {
             inner.map_or("undefined", |_| "null").to_owned()
@@ -90,8 +90,6 @@ fn request_credentials(config: &Object, env: &Env) -> Result<ProviderCredentialM
         );
     }
     let claude = ProviderCredential {
-        // Its SDK reads the process's key in the place of a missing one, not of a `null`. A blank
-        // one is as good as none to it: the probe then fails before it asks.
         api_key: key_of("ANTHROPIC_API_KEY", &|inner| {
             let own = env.get("ANTHROPIC_API_KEY").filter(|_| inner.is_none());
             own.map(|k| trim(k).to_owned())
@@ -113,7 +111,6 @@ fn request_credentials(config: &Object, env: &Env) -> Result<ProviderCredentialM
     out.insert(
         "openai".to_owned(),
         ProviderCredential {
-            // The one that gets it as a member of its settings.
             api_key: string_set("OPENAI_API_KEY")?,
             openai_auth_mode: Some(
                 if is(member(config, "OPENAI_AUTH_MODE"), "chatgpt-subscription") {
@@ -129,7 +126,7 @@ fn request_credentials(config: &Object, env: &Env) -> Result<ProviderCredentialM
     Ok(out)
 }
 
-/// Whether the preflight of `openai` throws: a sign-in file that is no text is no path.
+/// Whether the preflight of `openai` throws on its sign-in file.
 fn odd_auth_file(config: &Object) -> bool {
     let file = member(config, "OPENAI_CHATGPT_AUTH_FILE");
     let subscription = is(member(config, "OPENAI_AUTH_MODE"), "chatgpt-subscription");
@@ -180,9 +177,9 @@ fn request_config(body: Value, daemon_opted_out: bool) -> Result<Object, Interna
     match &body {
         Value::Object(object) => Ok(object.clone()),
         Value::Array(_) => Ok(Object::new()),
-        Value::Null => Err(InternalError),
+        Value::Null => Err(InternalError::Thrown),
         // A primitive takes no new member.
-        _ if daemon_opted_out => Err(InternalError),
+        _ if daemon_opted_out => Err(InternalError::Thrown),
         _ => Ok(Object::new()),
     }
 }
@@ -246,10 +243,9 @@ impl SetupWizard {
             .map(|u| vec![("opencode".to_owned(), u)])
             .unwrap_or_default();
 
-        // The providers before the one that throws are still asked.
         let thrower = names.iter().position(|n| n == "openai");
         let thrower = thrower.filter(|_| odd_auth_file(config));
-        let preflight = (self.0.deps.preflight)(
+        let preflight = start((self.0.deps.preflight)(
             names
                 .iter()
                 .take(thrower.unwrap_or(usize::MAX))
@@ -258,11 +254,11 @@ impl SetupWizard {
             request_credentials(config, &self.0.deps.env)?,
             models,
             base_urls,
-        )
+        ))
         .await
-        .map_err(|_| InternalError)?;
+        .map_err(|_| InternalError::Thrown)?;
         if thrower.is_some() {
-            return Err(InternalError);
+            return Err(InternalError::Thrown);
         }
 
         // One readiness policy for save, doctor and boot.
@@ -324,7 +320,7 @@ impl SetupWizard {
             Some(Value::Array(items)) if items.iter().any(|i| is(Some(i), "..")) => {
                 return refuse(TRAVERSAL);
             }
-            _ => return Err(InternalError),
+            _ => return Err(InternalError::Thrown),
         };
         let project = match validate_project_path(&raw_path) {
             Ok(project) => project,
@@ -339,7 +335,7 @@ impl SetupWizard {
                 None | Some(Value::Null) => false,
                 Some(Value::String(chain)) => chain.to_string_lossy().contains("ollama"),
                 // `false`, `0` and `NaN` have no `includes`.
-                Some(_) => return Err(InternalError),
+                Some(_) => return Err(InternalError::Thrown),
             }
             || is(member(&config, "OPENAI_AUTH_MODE"), "chatgpt-subscription");
         if !has_provider {

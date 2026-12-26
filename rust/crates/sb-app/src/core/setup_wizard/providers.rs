@@ -109,7 +109,10 @@ impl SetupWizard {
 
         let mut found = Vec::new();
         if KNOWN_PROVIDERS.contains(&provider.as_str()) && !key.is_empty() {
-            let models = self.probe_provider_models(&provider, key, base_url).await;
+            let (wizard, probed) = (self.clone(), provider.clone());
+            let models =
+                start(async move { wizard.probe_provider_models(&probed, key, base_url).await })
+                    .await;
             if !models.is_empty() {
                 found.push((provider, models));
             }
@@ -172,7 +175,7 @@ impl SetupWizard {
             self.0.deps.auth_fetch.clone(),
         )
         .await
-        .map_err(|_| InternalError)?;
+        .map_err(|_| InternalError::Thrown)?;
         let available =
             is_codex_cli_available(self.0.deps.spawn_sync.as_ref(), &self.0.deps.platform);
         let mut out = Object::new();
@@ -218,7 +221,7 @@ impl SetupWizard {
             platform: Some(deps.platform.clone()),
             spawn_sync: Some(deps.spawn_sync.as_ref()),
         })
-        .map_err(|_| InternalError)?;
+        .map_err(|_| InternalError::Thrown)?;
         let available = is_claude_cli_available(deps.spawn_sync.as_ref(), &deps.platform);
         let mut out = Object::new();
         out.insert("ok", Value::Bool(inspection.ok));
