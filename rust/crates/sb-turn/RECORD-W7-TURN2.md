@@ -90,3 +90,19 @@ shows as a differing number.
 | `handleInteractiveReflectionContinue` | 2: visible draft, recovery | same |
 
 `orchestrator-clarification.ts` and `loop-recovery-delegation.ts` have no await.
+
+## Proof
+
+- `fixtures/sb-turn/W7-TURN2/handlers.ts` / `handlers.json` (1500 worlds): both loops' end-turn
+  and reflection handlers, the intervention chain and loop recovery, over scripted providers. A
+  trace is every call into a collaborator in order (provider requests, tool calls, gate
+  messages), stamped with its microtask turn, then the result, the session, the journal and the
+  collector. These are the unit's scripted-provider turns. Replayed by `tests/replay_handlers.rs`.
+- `surfaces.ts` / `surfaces.json` (4407 cases): the exported clarification, delegation and
+  shared-loop helpers. Replayed by `tests/replay_surfaces.rs`.
+- Held out: both recorders with another `SB_SEED`, generated after the port, replayed with
+  `SB_HELD_OUT_TURN2=<folder>`; all equal.
+- Tests: `fixtures/sb-turn/W7-TURN2/ported-tests.txt`, 132 cases. Two are left (W7-16). Some
+  `parent-run` assertions need units not yet ported (delegation manager, metrics storage) and are
+  named there. The test binaries are `tests/w7t2_*.rs`.
+- Node 26.15.0.
