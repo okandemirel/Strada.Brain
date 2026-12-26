@@ -16,3 +16,10 @@ fn recorded_cases_replay_equal() {
     let mut world = w6e::World::new();
     sb_replay::assert_replay(&fixture("cases.json"), |case| world.run(case));
 }
+
+/// Drawn after the port was written: `SB_SEED=90417` of `record.ts`.
+#[test]
+fn held_out_cases_replay_equal() {
+    let mut world = w6e::World::new();
+    sb_replay::assert_replay(&fixture("heldout.json"), |case| world.run(case));
+}
