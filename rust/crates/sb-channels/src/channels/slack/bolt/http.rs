@@ -13,14 +13,18 @@ use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use sb_js::json::{self, Object, Value};
-use sb_rt::{AbortController, AbortReason, Task, abortable, date_now, set_timeout, start};
+use sb_rt::{
+    AbortController, AbortReason, Task, Thrown, abortable, date_now, detach, set_timeout, start,
+};
 use sha2::{Digest, Sha256};
 
 use super::encode::parse_form;
+use super::value::{is_truthy, reading};
 use super::{Ack, Call, ListenOptions, SlackError, member};
 
 const ENDPOINT: &str = "/slack/events";
 const UNHANDLED_REQUEST_TIMEOUT_MS: f64 = 3001.0;
+const UNHANDLED_FUNCTION_TIMEOUT_MS: f64 = 5001.0;
 
 /// One verified request.
 pub struct ReceivedEvent {
@@ -28,7 +32,8 @@ pub struct ReceivedEvent {
     pub ack: Ack,
 }
 
-pub type OnEvent = Rc<dyn Fn(ReceivedEvent) -> Task<()>>;
+/// The app's `processEvent`.
+pub type OnEvent = Rc<dyn Fn(ReceivedEvent) -> Call<()>>;
 
 struct Server {
     /// Stops the accept loop.
@@ -105,20 +110,20 @@ impl HttpReceiver {
         let listener = match tokio::net::TcpListener::bind((address.as_str(), number)).await {
             Ok(listener) => listener,
             Err(error) => {
-                let reason = match error.kind() {
-                    std::io::ErrorKind::AddrInUse => "EADDRINUSE: address already in use",
-                    std::io::ErrorKind::AddrNotAvailable => "EADDRNOTAVAIL: address not available",
-                    std::io::ErrorKind::PermissionDenied => "EACCES: permission denied",
+                let (code, reason) = match error.kind() {
+                    std::io::ErrorKind::AddrInUse => ("EADDRINUSE", "address already in use"),
+                    std::io::ErrorKind::AddrNotAvailable => {
+                        ("EADDRNOTAVAIL", "address not available")
+                    }
+                    std::io::ErrorKind::PermissionDenied => ("EACCES", "permission denied"),
                     _ => {
-                        started.settle(Err(SlackError::new(format!(
-                            "getaddrinfo ENOTFOUND {address}"
-                        ))));
+                        let message = format!("getaddrinfo ENOTFOUND {address}");
+                        self.failed(&started, SlackError::coded(message, "ENOTFOUND"));
                         return;
                     }
                 };
-                started.settle(Err(SlackError::new(format!(
-                    "listen {reason} {address}:{number}"
-                ))));
+                let message = format!("listen {code}: {reason} {address}:{number}");
+                self.failed(&started, SlackError::coded(message, code));
                 return;
             }
         };
@@ -142,6 +147,12 @@ impl HttpReceiver {
         }
         drop(listener);
         server.settle_when_idle();
+    }
+
+    /// A server that could not listen is closed: the receiver has none to stop.
+    fn failed(&self, started: &Call<()>, error: SlackError) {
+        self.0.server.borrow_mut().take();
+        started.settle(Err(error));
     }
 
     async fn serve(&self, server: &Server, stream: tokio::net::TcpStream) {
@@ -175,14 +186,29 @@ impl HttpReceiver {
     }
 
     async fn handle(&self, request: Request<Incoming>) -> Response<Full<Bytes>> {
-        if request.method() != Method::POST || request.uri().path() != ENDPOINT {
+        // `new URL(req.url, "http://localhost")`.
+        let target = request.uri().to_string();
+        let Ok(url) = reqwest::Url::parse("http://localhost").and_then(|base| base.join(&target))
+        else {
+            return empty(StatusCode::INTERNAL_SERVER_ERROR);
+        };
+        if request.method() != Method::POST || url.path() != ENDPOINT {
             return empty(StatusCode::NOT_FOUND);
         }
+        // Node joins the values of a header that comes again; of `content-type` it keeps the first.
         let header = |name: &str| {
-            request
+            let values: Vec<_> = request
                 .headers()
-                .get(name)
+                .get_all(name)
+                .iter()
                 .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
+                .take(if name == "content-type" {
+                    1
+                } else {
+                    usize::MAX
+                })
+                .collect();
+            (!values.is_empty()).then(|| values.join(", "))
         };
         let signature = header("x-slack-signature");
         let timestamp = header("x-slack-request-timestamp");
@@ -192,14 +218,21 @@ impl HttpReceiver {
         };
         let raw = String::from_utf8_lossy(&raw.to_bytes()).into_owned();
         let is_form = content_type.as_deref() == Some("application/x-www-form-urlencoded");
-        let ssl_check = is_form && parse_form(&raw).get("ssl_check").is_some();
+        let ssl_check = is_form && is_truthy(member(&parse_form(&raw), "ssl_check"));
         if !ssl_check && !self.verified(signature.as_deref(), timestamp.as_deref(), &raw) {
             return empty(StatusCode::UNAUTHORIZED);
         }
         let Some(body) = parse_body(&raw, is_form) else {
             return empty(StatusCode::BAD_REQUEST);
         };
-        if body.get("ssl_check").is_some() {
+        if body == Value::Null {
+            // Reading `ssl_check` throws where nobody catches it, and the request is never answered.
+            detach("Bolt's HTTP receiver", async {
+                Err(Thrown(reading(&Value::Null, "ssl_check").message))
+            });
+            return std::future::pending().await;
+        }
+        if is_truthy(member(&body, "ssl_check")) {
             return empty(StatusCode::OK);
         }
         if member(&body, "type")
@@ -213,36 +246,62 @@ impl HttpReceiver {
         self.deliver(body).await
     }
 
-    /// Hands the event to the app and answers with its first `ack`, or with 404.
+    /// Hands the event to the app and answers with its first `ack`; with 404 where none comes in
+    /// time, and with 500 where the app throws first.
     async fn deliver(&self, body: Value) -> Response<Full<Bytes>> {
-        let answer: Task<Option<Value>> = Task::pending();
-        let acked = Rc::new(Cell::new(false));
-        let timer = {
+        let answer: Task<Response<Full<Bytes>>> = Task::pending();
+        let respond = {
             let answer = answer.clone();
-            set_timeout(UNHANDLED_REQUEST_TIMEOUT_MS, move || answer.settle(None))
+            // Whether nothing was answered before.
+            move |response: Response<Full<Bytes>>| {
+                let first = !answer.is_settled();
+                answer.settle(response);
+                first
+            }
         };
+        let function = member(member(&body, "event"), "type");
+        let timeout = if function.as_str().is_some_and(|t| *t == "function_executed") {
+            UNHANDLED_FUNCTION_TIMEOUT_MS
+        } else {
+            UNHANDLED_REQUEST_TIMEOUT_MS
+        };
+        let timer = {
+            let respond = respond.clone();
+            set_timeout(timeout, move || {
+                respond(empty(StatusCode::NOT_FOUND));
+            })
+        };
+        let acked = Cell::new(false);
         let ack: Ack = {
-            let answer = answer.clone();
+            let respond = respond.clone();
             Rc::new(move |response| {
                 let done: Call<()> = Task::pending();
-                if acked.replace(true) {
-                    done.settle(Err(SlackError::coded(
+                done.settle(if acked.replace(true) {
+                    Err(SlackError::coded(
                         "The receiver's `ack` function was called multiple times.",
                         "slack_bolt_receiver_ack_multiple_error",
-                    )));
+                    ))
                 } else {
                     timer.clear();
-                    answer.settle(Some(response));
-                    done.settle(Ok(()));
-                }
+                    if respond(content(&response)) {
+                        Ok(())
+                    } else {
+                        Err(SlackError::coded(
+                            "Cannot write headers after they are sent to the client",
+                            "ERR_HTTP_HEADERS_SENT",
+                        ))
+                    }
+                });
                 done
             })
         };
-        drop((self.0.on_event)(ReceivedEvent { body, ack }));
-        match answer.await {
-            Some(response) => content(&response),
-            None => empty(StatusCode::NOT_FOUND),
-        }
+        let processed = (self.0.on_event)(ReceivedEvent { body, ack });
+        processed.react(move |done| {
+            if done.is_err() {
+                respond(empty(StatusCode::INTERNAL_SERVER_ERROR));
+            }
+        });
+        answer.await
     }
 
     /// `verifySlackRequest`.
@@ -256,7 +315,10 @@ impl HttpReceiver {
             return false;
         }
         let base = format!("v0:{}:{body}", sb_js::number::number_to_string(seconds));
-        signature == format!("v0={}", hmac_hex(self.0.signing_secret.as_bytes(), &base))
+        // What follows a second `=` is not looked at.
+        let mut parts = signature.split('=');
+        parts.next() == Some("v0")
+            && parts.next() == Some(&hmac_hex(self.0.signing_secret.as_bytes(), &base))
     }
 }
 
@@ -304,7 +366,7 @@ fn empty(status: StatusCode) -> Response<Full<Bytes>> {
 /// `buildContentResponse`.
 fn content(body: &Value) -> Response<Full<Bytes>> {
     let text = match body {
-        Value::Undefined | Value::Null | Value::Bool(false) => String::new(),
+        body if !is_truthy(body) => String::new(),
         Value::String(text) => text.to_string_lossy(),
         other => {
             let json = json::stringify(other).unwrap_or_default();

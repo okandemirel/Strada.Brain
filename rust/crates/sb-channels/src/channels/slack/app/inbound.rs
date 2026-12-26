@@ -19,9 +19,9 @@ use sb_net::utils::media_processor::{
 use sb_rt::{start, try_all};
 
 use super::chat_id::compose_slack_chat_id;
-use super::confirmations::is_truthy;
 use super::lifecycle::{SlackChannel, error_meta, log};
 use crate::channels::slack::blocks::object;
+use crate::channels::slack::bolt::value::{is_truthy, read, to_text};
 use crate::channels::slack::bolt::{BoltApp, Listener, MessageArgs, Say, SlackError, member};
 use crate::channels::slack::commands::meta_of;
 use crate::channels::slack::formatters::escape_slack_text;
@@ -32,6 +32,14 @@ fn filled(value: &Value, key: &str) -> Option<String> {
         .as_str()
         .filter(|s| !s.is_empty())
         .map(JsString::to_string_lossy)
+}
+
+/// `file.name ?? file.id`.
+fn shown_name(file: &Value) -> &Value {
+    match member(file, "name") {
+        Value::Undefined | Value::Null => member(file, "id"),
+        name => name,
+    }
 }
 
 impl SlackChannel {
@@ -113,9 +121,8 @@ impl SlackChannel {
             return Ok(());
         }
 
-        let (Some(channel_id), Some(user_id)) =
-            (filled(&message, "channel"), filled(&message, "user"))
-        else {
+        let channel = member(&message, "channel").clone();
+        let Some(user_id) = filled(&message, "user").filter(|_| is_truthy(&channel)) else {
             log(
                 Level::Warn,
                 "Missing channel or user info in message",
@@ -124,9 +131,11 @@ impl SlackChannel {
             return Ok(());
         };
 
-        let thread_ts = member(&message, "thread_ts")
-            .as_str()
-            .map(JsString::to_string_lossy);
+        // The contracts carry text; the logs show what Slack sent.
+        let channel_id = to_text(&channel);
+        let thread = member(&message, "thread_ts").clone();
+        let thread_ts =
+            (!matches!(thread, Value::Undefined | Value::Null)).then(|| to_text(&thread));
         let mut text = match member(&message, "text") {
             Value::Undefined | Value::Null => JsString::new(),
             Value::String(text) => text.clone(),
@@ -144,6 +153,8 @@ impl SlackChannel {
 
         let mut attachments: Vec<Attachment> = Vec::new();
         let mut rejected: Vec<RejectedAttachment> = Vec::new();
+        // The names as the log has them: one that is undefined is left out.
+        let mut names: Vec<Value> = Vec::new();
 
         if let Value::Array(files) = member(&message, "files") {
             // `url_private` needs the bot token; the downloads run side by side.
@@ -153,36 +164,36 @@ impl SlackChannel {
                 .collect();
             let results = try_all(downloads).await?;
             for (file, data) in results {
+                let known = rejected.len();
                 self.judge(&file, data, &mut attachments, &mut rejected)?;
+                if rejected.len() > known {
+                    names.push(shown_name(&file).clone());
+                }
             }
         }
 
         if !rejected.is_empty() {
             let listed = rejected
                 .iter()
-                .map(|r| {
-                    object([
-                        ("name", r.name.clone().into()),
-                        ("reason", r.reason.clone().into()),
-                    ])
-                })
+                .zip(names)
+                .map(|(r, name)| object([("name", name), ("reason", r.reason.clone().into())]))
                 .collect();
             log(
                 Level::Warn,
                 "Slack: attachment rejected — message not forwarded",
                 meta_of([
                     ("userId", user_id.as_str().into()),
-                    ("channelId", channel_id.as_str().into()),
+                    ("channelId", channel.clone()),
                     ("rejected", Value::Array(listed)),
                     ("textLength", Value::from(text.len() as f64)),
                 ]),
             );
             let reply = escape_slack_text(&rejected_attachments_reply(&rejected));
-            let message = match thread_ts.as_deref().filter(|t| !t.is_empty()) {
+            let message = match Some(&thread).filter(|t| is_truthy(t)) {
                 Some(thread) => {
                     let mut out = Object::new();
                     out.insert("text", reply);
-                    out.insert("thread_ts", thread);
+                    out.insert("thread_ts", thread.clone());
                     Value::Object(out)
                 }
                 None => Value::String(reply),
@@ -197,14 +208,17 @@ impl SlackChannel {
 
         // A thread is its own conversation.
         let timestamp = match member(&message, "ts") {
-            Value::String(ts) => sb_js::number::to_number(&ts.to_string_lossy()) * 1000.0,
-            Value::Number(ts) => ts * 1000.0,
-            Value::Null => 0.0,
-            _ => f64::NAN,
+            Value::Undefined => f64::NAN,
+            Value::Null | Value::Bool(false) => 0.0,
+            Value::Bool(true) => 1000.0,
+            ts => sb_js::number::to_number(&to_text(ts)) * 1000.0,
         };
         let incoming = IncomingMessage {
             channel_type: ChannelType::Slack,
-            chat_id: compose_slack_chat_id(&channel_id, thread_ts.as_deref()),
+            chat_id: compose_slack_chat_id(
+                &channel_id,
+                thread_ts.as_deref().filter(|_| is_truthy(&thread)),
+            ),
             conversation_id: Some(thread_ts.clone().unwrap_or_else(|| channel_id.clone())),
             monitor_scope: None,
             user_id: user_id.clone(),
@@ -221,8 +235,8 @@ impl SlackChannel {
             "Received Slack message",
             meta_of([
                 ("userId", user_id.as_str().into()),
-                ("channelId", channel_id.as_str().into()),
-                ("threadTs", thread_ts.map_or(Value::Undefined, Value::from)),
+                ("channelId", channel.clone()),
+                ("threadTs", thread),
                 ("textLength", Value::from(text.len() as f64)),
             ]),
         );
@@ -244,6 +258,7 @@ impl SlackChannel {
     /// One file and, where Slack described it and it could be fetched, its bytes.
     async fn download(self, file: Value) -> Result<(Value, Option<Rc<[u8]>>), SlackError> {
         let token = &self.0.config.bot_token;
+        read(&file, "name")?;
         let url = filled(&file, "url_private");
         let mut data = None;
         if let (Some(_), Some(_), Some(url), false) = (
@@ -272,10 +287,7 @@ impl SlackChannel {
         let name = member(file, "name");
         let mime = filled(file, "mimetype");
         let (Some(named), Some(mime)) = (name.as_str().filter(|n| !n.is_empty()), mime) else {
-            let shown = match name {
-                Value::Undefined | Value::Null => member(file, "id"),
-                name => name,
-            };
+            let shown = shown_name(file);
             rejected.push(RejectedAttachment {
                 name: shown
                     .as_str()

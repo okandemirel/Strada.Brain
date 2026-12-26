@@ -4,6 +4,7 @@
 use sb_js::JsString;
 use sb_js::json::{Value, stringify};
 use sb_js::number::number_to_string;
+use sb_js::uri::form_decode;
 
 use super::SlackError;
 
@@ -16,7 +17,7 @@ fn escape(units: &[u16], out: &mut String) -> Result<(), SlackError> {
             0xd800..=0xdfff => {
                 let low = rest
                     .next()
-                    .ok_or_else(|| SlackError::new("URI malformed"))?;
+                    .ok_or_else(|| SlackError::coded("URI malformed", "ERR_INVALID_URI"))?;
                 0x10000 + ((u32::from(unit & 0x3ff) << 10) | u32::from(low & 0x3ff))
             }
             _ => u32::from(unit),
@@ -79,39 +80,12 @@ pub fn file_form(boundary: &str, data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn unescape(text: &str) -> String {
-    // Bytes are what is decoded here.
-    #[allow(clippy::disallowed_methods)]
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut rest = text.bytes();
-    let hex = |b: u8| char::from(b).to_digit(16);
-    while let Some(byte) = rest.next() {
-        match byte {
-            b'+' => bytes.push(b' '),
-            b'%' => {
-                let mut ahead = rest.clone();
-                let (high, low) = (ahead.next(), ahead.next());
-                match (high.and_then(hex), low.and_then(hex)) {
-                    (Some(high), Some(low)) => {
-                        bytes.push((high * 16 + low) as u8);
-                        rest = ahead;
-                    }
-                    // A `%` that starts no escape stays.
-                    _ => bytes.push(b'%'),
-                }
-            }
-            other => bytes.push(other),
-        }
-    }
-    String::from_utf8_lossy(&bytes).into_owned()
-}
-
 /// `querystring.parse`: a key that comes again gives an array.
 pub fn parse_form(body: &str) -> Value {
     let mut out = sb_js::json::Object::new();
     for pair in body.split('&').filter(|p| !p.is_empty()).take(1000) {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        let (key, value) = (unescape(key), Value::from(unescape(value)));
+        let (key, value) = (form_decode(key), Value::from(form_decode(value)));
         let merged = match out.get(key.as_str()) {
             None => value,
             Some(Value::Array(items)) => {

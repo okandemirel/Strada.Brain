@@ -450,7 +450,6 @@ async fn channel(input: Value, clock: Clock) {
                 let args = CommandArgs {
                     ack: ack.clone(),
                     respond: respond.clone(),
-                    client: Rc::new(world.clone()),
                     body: a(1),
                 };
                 watch(op, start(listener(args)), unit);

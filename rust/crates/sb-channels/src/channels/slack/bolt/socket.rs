@@ -11,16 +11,17 @@ use sb_js::json::{self, Object, Value};
 use sb_net::common::env_proxy::EnvProxyAgent;
 use sb_net::net::{IoStream, TlsTrust};
 use sb_rt::{
-    AbortController, AbortReason, Task, TimerHandle, abortable, date_now, set_interval,
-    set_timeout, sleep, start,
+    AbortController, AbortReason, Task, Thrown, TimerHandle, abortable, date_now, detach,
+    set_interval, set_timeout, sleep, start,
 };
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 
+use super::value::read;
 use super::web::WebClient;
 use super::{Call, SlackError, member};
 
@@ -37,11 +38,19 @@ const UNRECOVERABLE: [&str; 5] = [
     "team_disabled",
 ];
 
+/// A rejection nobody handles.
+fn unhandled(error: SlackError) {
+    detach("the Socket Mode client", async move {
+        Err(Thrown(error.message))
+    });
+}
+
+/// `ws`'s `maxPayload`.
+const MAX_PAYLOAD: usize = 100 * 1024 * 1024;
+
 /// One envelope from Slack.
 pub struct Envelope {
     pub body: Value,
-    pub retry_num: Value,
-    pub retry_reason: Value,
     /// `ack(response)`.
     pub ack: Rc<dyn Fn(Value) -> Call<()>>,
 }
@@ -125,6 +134,8 @@ struct Link {
     close_timeout: Option<TimerHandle>,
     last_pong: Option<f64>,
     unanswered: u32,
+    /// A close frame was sent or received: nothing more is sent.
+    closing: bool,
 }
 
 #[derive(Default)]
@@ -182,7 +193,20 @@ impl SocketModeClient {
 
     /// `disconnect()`, which the receiver does not wait for.
     pub fn disconnect(&self) {
-        self.0.state.borrow_mut().shutting_down = true;
+        let waiting = {
+            let mut state = self.0.state.borrow_mut();
+            state.shutting_down = true;
+            // Between two connections there is nothing to wait for: a `start()` still waiting for
+            // its `hello` fails at once.
+            if state.started && state.link.is_none() {
+                state.connected.take()
+            } else {
+                None
+            }
+        };
+        if let Some(waiting) = waiting {
+            waiting.settle(Err(SlackError::new("undefined")));
+        }
         self.close_socket();
     }
 
@@ -253,7 +277,10 @@ impl SocketModeClient {
             match start(self.clone().retrieve_url()).await {
                 Ok(next) => url = next,
                 // The reconnect's own promise rejects; nobody holds it.
-                Err(_) => return,
+                Err(error) => {
+                    unhandled(error);
+                    return;
+                }
             }
         }
     }
@@ -274,6 +301,7 @@ impl SocketModeClient {
                 close_timeout: None,
                 last_pong: None,
                 unanswered: 0,
+                closing: false,
             });
             state.generation
         };
@@ -301,7 +329,12 @@ impl SocketModeClient {
         let Ok(request) = url.as_str().into_client_request() else {
             return;
         };
-        let Ok((socket, _)) = tokio_tungstenite::client_async(request, stream.0).await else {
+        let limits = WebSocketConfig::default()
+            .max_message_size(Some(MAX_PAYLOAD))
+            .max_frame_size(Some(MAX_PAYLOAD));
+        let opened =
+            tokio_tungstenite::client_async_with_config(request, stream.0, Some(limits)).await;
+        let Ok((socket, _)) = opened else {
             return;
         };
         let (mut sink, mut source) = socket.split();
@@ -323,6 +356,7 @@ impl SocketModeClient {
                 Message::Pong(_) => {
                     self.with_link(generation, |link| link.last_pong = Some(date_now()));
                 }
+                Message::Close(_) => self.with_link(generation, |link| link.closing = true),
                 _ => {}
             }
         }
@@ -341,6 +375,7 @@ impl SocketModeClient {
         let Some(link) = state.link.as_mut() else {
             return;
         };
+        link.closing = true;
         match &link.writer {
             Some(writer) => {
                 let _ = writer.send(Message::Close(Some(CloseFrame {
@@ -406,7 +441,17 @@ impl SocketModeClient {
         let Ok(event) = json::parse(payload) else {
             return;
         };
-        let kind = member(&event, "type").as_str();
+        let read_type = read(&event, "type").and_then(|kind| {
+            if kind.as_str().is_some_and(|k| *k == "events_api") {
+                read(read(member(&event, "payload"), "event")?, "type")?;
+            }
+            Ok(kind.as_str())
+        });
+        let kind = match read_type {
+            Ok(kind) => kind,
+            // Thrown in an `async` listener.
+            Err(error) => return unhandled(error),
+        };
         if kind.is_some_and(|k| *k == "hello") {
             if let Some(waiting) = self.0.state.borrow_mut().connected.take() {
                 waiting.settle(Ok(()));
@@ -434,8 +479,6 @@ impl SocketModeClient {
         };
         (self.0.on_envelope)(Envelope {
             body: member(&event, "payload").clone(),
-            retry_num: member(&event, "retry_attempt").clone(),
-            retry_reason: member(&event, "retry_reason").clone(),
             ack,
         });
     }
@@ -443,16 +486,18 @@ impl SocketModeClient {
     /// `send(envelopeId, body)`.
     fn send(&self, envelope_id: &Value, body: Value) -> Result<(), SlackError> {
         let state = self.0.state.borrow();
+        let refused = |why: &str| {
+            let message = format!("Failed to send a WebSocket message as the client is {why}");
+            SlackError::coded(message, "slack_socket_mode_no_reply_received_error")
+        };
         if !state.started {
-            return Err(SlackError::new(
-                "Failed to send a WebSocket message as the client is not connected",
-            ));
+            return Err(refused("not connected"));
         }
-        let not_ready =
-            || SlackError::new("Failed to send a WebSocket message as the client is not ready");
+        let not_ready = || refused("not ready");
         let writer = state
             .link
             .as_ref()
+            .filter(|l| !l.closing)
             .and_then(|l| l.writer.as_ref())
             .ok_or_else(not_ready)?;
         let payload = match &body {

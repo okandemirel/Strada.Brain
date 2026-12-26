@@ -1,15 +1,16 @@
 //! `App` of `@slack/bolt` 4.6.0 as this channel configures it: one token, the default
 //! middleware, message, action, event and command listeners, and one of the two receivers.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use sb_js::json::{self, Object, Value};
 use sb_js::jsre::RegExp;
-use sb_rt::{Task, start};
+use sb_rt::{Task, Thrown, detach, start};
 
 use super::http::{HttpReceiver, ReceivedEvent};
 use super::socket::{Envelope, SocketModeClient};
+use super::value::{has, is_truthy, read, reading, to_text, type_of};
 use super::web::{
     HttpTransport, SLACK_API_URL, SOCKET_MODE_RETRIES, TEN_RETRIES_IN_ABOUT_THIRTY_MINUTES,
     Transport, WebClient, WebClientOptions,
@@ -74,6 +75,8 @@ struct Inner {
     transport: Rc<dyn Transport>,
     /// `auth.test` for the bot's own ids, made with the `App`.
     identity: Call,
+    /// Whether a payload has waited for `identity`.
+    identity_asked: Cell<bool>,
     listeners: RefCell<Listeners>,
     receiver: Receiver,
 }
@@ -97,65 +100,138 @@ fn defined(value: &Value) -> bool {
     !matches!(value, Value::Undefined)
 }
 
-fn id_of(value: &Value) -> Value {
-    member(value, "id").clone()
-}
-
 fn is_str(value: &Value, text: &str) -> bool {
     value.as_str().is_some_and(|s| *s == text)
 }
 
-/// `getTypeAndConversation`.
-fn kind_of(body: &Value) -> Option<(Kind, Value)> {
-    let event = member(body, "event");
+/// `getTypeAndConversation`: what the request is, and the conversation it names.
+fn kind_of(body: &Value) -> Result<Option<(Kind, Value)>, SlackError> {
+    let event = read(body, "event")?;
     if defined(event) {
         let mut conversation = Value::Undefined;
-        match member(event, "channel") {
-            channel @ Value::String(_) => conversation = channel.clone(),
-            channel @ Value::Object(_) if channel.get("id").is_some() => {
-                conversation = id_of(channel);
+        if has(event, "channel")? {
+            match member(event, "channel") {
+                channel @ Value::String(_) => conversation = channel.clone(),
+                channel @ (Value::Null | Value::Object(_) | Value::Array(_))
+                    if has(channel, "id")? =>
+                {
+                    conversation = member(channel, "id").clone();
+                }
+                _ => {}
             }
-            _ => {}
         }
-        if event.get("channel_id").is_some() {
+        if has(event, "channel_id")? {
             conversation = member(event, "channel_id").clone();
         }
-        if let Some(channel) = event.get("item").and_then(|item| item.get("channel")) {
-            conversation = channel.clone();
+        if has(event, "item")? && has(member(event, "item"), "channel")? {
+            conversation = member(member(event, "item"), "channel").clone();
         }
-        return Some((Kind::Event, conversation));
+        return Ok(Some((Kind::Event, conversation)));
     }
     let kind = member(body, "type");
     let channel = || match member(body, "channel") {
-        Value::Undefined => Value::Undefined,
-        channel => id_of(channel),
+        Value::Undefined => Ok(Value::Undefined),
+        channel => read(channel, "id").cloned(),
     };
-    if defined(member(body, "command")) {
-        return Some((Kind::Command, member(body, "channel_id").clone()));
-    }
-    if defined(member(body, "name")) || is_str(kind, "block_suggestion") {
-        return Some((Kind::Options, channel()));
-    }
-    if defined(member(body, "actions"))
+    Ok(if defined(member(body, "command")) {
+        Some((Kind::Command, member(body, "channel_id").clone()))
+    } else if defined(member(body, "name")) || is_str(kind, "block_suggestion") {
+        Some((Kind::Options, channel()?))
+    } else if defined(member(body, "actions"))
         || is_str(kind, "dialog_submission")
         || is_str(kind, "workflow_step_edit")
     {
-        return Some((Kind::Action, channel()));
+        Some((Kind::Action, channel()?))
+    } else if is_str(kind, "shortcut") {
+        Some((Kind::Shortcut, Value::Undefined))
+    } else if is_str(kind, "message_action") {
+        Some((Kind::Shortcut, channel()?))
+    } else if is_str(kind, "view_submission") || is_str(kind, "view_closed") {
+        Some((Kind::View, Value::Undefined))
+    } else {
+        None
+    })
+}
+
+/// `isBodyWithTypeEnterpriseInstall` and `buildSource`: nothing here uses the workspace and the
+/// user they find, but a payload in which they cannot be read goes no further.
+fn check_source(kind: Kind, body: &Value) -> Result<(), SlackError> {
+    let user_of = |body: &Value| read(member(body, "user"), "id").map(drop);
+    match kind {
+        Kind::Event => {
+            let first = member(body, "authorizations")
+                .as_array()
+                .and_then(<[Value]>::first);
+            if let Some(first) = first {
+                read(first, "is_enterprise_install")?;
+            }
+            let event = member(body, "event");
+            match member(event, "user") {
+                Value::String(_) => return Ok(()),
+                Value::Null | Value::Object(_) | Value::Array(_) => return user_of(event),
+                _ => {}
+            }
+            let channel = member(event, "channel");
+            if defined(channel) && channel.as_str().is_none() && has(channel, "creator")? {
+                return Ok(());
+            }
+            match member(event, "subteam") {
+                Value::Undefined => Ok(()),
+                subteam => read(subteam, "created_by").map(drop),
+            }
+        }
+        Kind::Command => Ok(()),
+        _ => {
+            let installed = kind == Kind::View
+                && is_truthy(read(member(body, "view"), "app_installed_team_id")?);
+            if !installed && !present(member(body, "team")) {
+                read(member(body, "user"), "team_id")?;
+            }
+            user_of(body)
+        }
     }
-    if is_str(kind, "shortcut") {
-        return Some((Kind::Shortcut, Value::Undefined));
-    }
-    if is_str(kind, "message_action") {
-        return Some((Kind::Shortcut, channel()));
-    }
-    if is_str(kind, "view_submission") || is_str(kind, "view_closed") {
-        return Some((Kind::View, Value::Undefined));
-    }
-    None
 }
 
 fn present(value: &Value) -> bool {
     !matches!(value, Value::Undefined | Value::Null)
+}
+
+/// `const [payload] = actions`; the body itself where it has none.
+fn action_of(body: &Value) -> Result<Value, SlackError> {
+    match member(body, "actions") {
+        Value::Undefined => Ok(body.clone()),
+        Value::Array(actions) => Ok(actions.first().cloned().unwrap_or(Value::Undefined)),
+        Value::String(text) => Ok(text
+            .to_string_lossy()
+            .chars()
+            .next()
+            .map_or(Value::Undefined, |first| Value::from(first.to_string()))),
+        other => {
+            let shown = match other {
+                Value::Object(_) => "object".to_owned(),
+                other => format!("{} {}", type_of(other), to_text(other)),
+            };
+            Err(SlackError::new(format!(
+                "{shown} is not iterable (cannot read property Symbol(Symbol.iterator))"
+            )))
+        }
+    }
+}
+
+/// The URL `respond` posts to; `None` where the listener is given no `respond`.
+fn response_url(body: &Value) -> Result<Option<Value>, SlackError> {
+    let url = member(body, "response_url");
+    if is_truthy(url) {
+        return Ok(Some(url.clone()));
+    }
+    Ok(match member(body, "response_urls") {
+        Value::Null => return Err(reading(&Value::Null, "length")),
+        Value::Array(urls) => match urls.first() {
+            Some(first) => Some(read(first, "response_url")?.clone()),
+            None => None,
+        },
+        _ => None,
+    })
 }
 
 impl App {
@@ -223,8 +299,9 @@ impl App {
                         Rc::new(move |event: ReceivedEvent| {
                             let app = app.upgrade();
                             start(async move {
-                                if let Some(app) = app {
-                                    App(app).process(event.body, event.ack).await;
+                                match app {
+                                    Some(app) => App(app).process(event.body, event.ack).await,
+                                    None => Ok(()),
                                 }
                             })
                         }),
@@ -236,18 +313,25 @@ impl App {
                 client,
                 transport,
                 identity,
+                identity_asked: Cell::new(false),
                 listeners: RefCell::default(),
                 receiver,
+            }
+        });
+        // A token refused before any payload has come is a rejection nobody handles.
+        let watched = app.clone();
+        detach("Bolt's auth.test", async move {
+            match watched.identity.clone().await {
+                Err(error) if !watched.identity_asked.get() => Err(Thrown(error.message)),
+                _ => Ok(()),
             }
         });
         Ok(Self(app))
     }
 
     fn take_envelope(&self, envelope: Envelope) {
-        let this = self.clone();
-        drop(start(async move {
-            this.process(envelope.body, envelope.ack).await
-        }));
+        // What it throws, the receiver writes to the console.
+        drop(start(self.clone().process(envelope.body, envelope.ack)));
     }
 
     /// `handleError`, with the handler `app.error` set.
@@ -258,18 +342,18 @@ impl App {
         }
     }
 
-    /// `processEvent`.
-    pub async fn process(self, body: Value, ack: Ack) {
-        let Some((kind, conversation)) = kind_of(&body) else {
-            return;
+    /// `processEvent`: what it throws is the receiver's to answer.
+    pub async fn process(self, body: Value, ack: Ack) -> Result<(), SlackError> {
+        let Some((kind, conversation)) = kind_of(&body)? else {
+            return Ok(());
         };
+        check_source(kind, &body)?;
         let event = member(&body, "event").clone();
-        let skips = kind == Kind::Event
-            && (is_str(member(&event, "type"), "app_uninstalled")
-                || is_str(member(&event, "type"), "tokens_revoked"));
+        let event_type = member(&event, "type");
         let mut bot_id = Value::Undefined;
         let mut bot_user_id = Value::Undefined;
-        if !skips {
+        if !is_str(event_type, "app_uninstalled") && !is_str(event_type, "tokens_revoked") {
+            self.0.identity_asked.set(true);
             match self.0.identity.clone().await {
                 Ok(identity) => {
                     bot_id = member(&identity, "bot_id").clone();
@@ -277,47 +361,47 @@ impl App {
                 }
                 Err(error) => {
                     self.handle_error(error).await;
-                    return;
+                    return Ok(());
                 }
             }
         }
 
-        // `ignoreSelf` runs after an event's acknowledgement.
-        let say: Option<Say> = conversation
-            .as_str()
-            .filter(|c| !c.is_empty())
-            .map(|channel| self.say(channel.to_string_lossy()));
-        if kind == Kind::Event
-            && let Err(error) = ack(Value::Undefined).await
-        {
-            self.handle_error(error).await;
-            return;
-        }
+        let action = match kind {
+            Kind::Action => action_of(&body)?,
+            _ => Value::Undefined,
+        };
+        let respond = self.respond_to(response_url(&body)?);
 
         if kind == Kind::Event {
-            let message_of_self = is_str(member(&event, "type"), "message")
+            // A function's step is acknowledged by whoever completes it.
+            if !is_str(event_type, "function_executed") {
+                ack(Value::Undefined).await?;
+            }
+            // `ignoreSelf`.
+            let message_of_self = is_str(event_type, "message")
                 && is_str(member(&event, "subtype"), "bot_message")
                 && member(&event, "bot_id") == &bot_id;
-            let kept = is_str(member(&event, "type"), "member_joined_channel")
-                || is_str(member(&event, "type"), "member_left_channel");
+            let kept = is_str(event_type, "member_joined_channel")
+                || is_str(event_type, "member_left_channel");
             let own = defined(&bot_user_id) && event.get("user") == Some(&bot_user_id) && !kept;
             if message_of_self || own {
-                return;
+                return Ok(());
             }
         }
 
-        let respond = self.respond_of(&body);
-        for matched in self.matching(kind, &body) {
+        let matched = match self.matching(kind, &body, &action) {
+            Ok(matched) => matched,
+            Err(error) => {
+                self.handle_error(error).await;
+                return Ok(());
+            }
+        };
+        for matched in matched {
             let done = match matched {
-                Matched::Message(listener) => {
-                    let Some(say) = say.clone() else {
-                        continue;
-                    };
-                    start(listener(MessageArgs {
-                        message: event.clone(),
-                        say,
-                    }))
-                }
+                Matched::Message(listener) => start(listener(MessageArgs {
+                    message: event.clone(),
+                    say: self.say(conversation.clone()),
+                })),
                 Matched::Event(listener) => start(listener(EventArgs {
                     event: event.clone(),
                     body: body.clone(),
@@ -325,16 +409,11 @@ impl App {
                 Matched::Action(listener) => start(listener(ActionArgs {
                     ack: ack.clone(),
                     body: body.clone(),
-                    action: member(&body, "actions")
-                        .as_array()
-                        .and_then(|a| a.first())
-                        .cloned()
-                        .unwrap_or(Value::Undefined),
+                    action: action.clone(),
                 })),
                 Matched::Command(listener) => start(listener(CommandArgs {
                     ack: ack.clone(),
                     respond: respond.clone(),
-                    client: self.client(),
                     body: body.clone(),
                 })),
             };
@@ -342,9 +421,15 @@ impl App {
                 self.handle_error(error).await;
             }
         }
+        Ok(())
     }
 
-    fn matching(&self, kind: Kind, body: &Value) -> Vec<Matched> {
+    fn matching(
+        &self,
+        kind: Kind,
+        body: &Value,
+        action: &Value,
+    ) -> Result<Vec<Matched>, SlackError> {
         let listeners = self.0.listeners.borrow();
         let mut matched = Vec::new();
         match kind {
@@ -361,19 +446,22 @@ impl App {
                         .map(|(_, l)| Matched::Event(l.clone())),
                 );
             }
-            Kind::Action => {
-                let action_id = member(body, "actions")
-                    .as_array()
-                    .and_then(|a| a.first())
-                    .and_then(|a| a.get("action_id"))
-                    .and_then(Value::as_str);
-                if let Some(action_id) = action_id {
-                    for (pattern, listener) in &listeners.actions {
-                        let found = RegExp::from_str(pattern, "")
-                            .is_ok_and(|mut re| re.test(action_id.units()));
-                        if found {
-                            matched.push(Matched::Action(listener.clone()));
-                        }
+            // `onlyActions`, then `matchConstraints`.
+            Kind::Action if is_truthy(action) => {
+                let has_id = has(action, "action_id")?;
+                let action_id = match member(action, "action_id") {
+                    Value::Undefined => return Ok(matched),
+                    Value::String(id) if has_id => id,
+                    other => {
+                        read(other, "match")?;
+                        return Err(SlackError::new("payload.action_id.match is not a function"));
+                    }
+                };
+                for (pattern, listener) in &listeners.actions {
+                    let found = RegExp::from_str(pattern, "")
+                        .is_ok_and(|mut re| re.test(action_id.units()));
+                    if found {
+                        matched.push(Matched::Action(listener.clone()));
                     }
                 }
             }
@@ -387,15 +475,21 @@ impl App {
                         .map(|(_, l)| Matched::Command(l.clone())),
                 );
             }
-            Kind::Options | Kind::Shortcut | Kind::View => {}
+            Kind::Action | Kind::Options | Kind::Shortcut | Kind::View => {}
         }
-        matched
+        Ok(matched)
     }
 
-    /// `say(message)`: `chat.postMessage` into the conversation.
-    fn say(&self, channel: String) -> Say {
+    /// `say(message)`: `chat.postMessage` into the conversation. A listener whose payload names
+    /// none is given no `say`, and its call throws.
+    fn say(&self, channel: Value) -> Say {
         let app = self.clone();
         Rc::new(move |message| {
+            if !is_truthy(&channel) {
+                let failed: Call = Task::pending();
+                failed.settle(Err(SlackError::new("say is not a function")));
+                return failed;
+            }
             let mut args = match &message {
                 Value::Object(object) => object.clone(),
                 text => {
@@ -406,7 +500,7 @@ impl App {
                 }
             };
             args.insert("token", app.0.token.as_str());
-            args.insert("channel", channel.as_str());
+            args.insert("channel", channel.clone());
             app.0
                 .client
                 .call_promise("chat.postMessage", Value::Object(args))
@@ -414,22 +508,13 @@ impl App {
     }
 
     /// `respond(message)`: a JSON POST to the request's `response_url`.
-    fn respond_of(&self, body: &Value) -> Respond {
-        let url = match member(body, "response_url") {
-            url if present(url) => url.as_str().cloned(),
-            _ => member(body, "response_urls")
-                .as_array()
-                .and_then(|a| a.first())
-                .and_then(|a| a.get("response_url"))
-                .and_then(Value::as_str)
-                .cloned(),
-        };
+    fn respond_to(&self, url: Option<Value>) -> Respond {
         let transport = self.0.transport.clone();
         Rc::new(move |message| {
             let (url, transport) = (url.clone(), transport.clone());
             start(async move {
                 let Some(url) = url else {
-                    return Err(SlackError::new("respond is not a function"));
+                    return Err(SlackError::new("ctx.respond is not a function"));
                 };
                 let message = match &message {
                     Value::String(text) => {
@@ -449,7 +534,7 @@ impl App {
                     ("content-type".to_owned(), "application/json".to_owned()),
                 ];
                 let answer = transport
-                    .post(url.to_string_lossy(), headers, body.into_bytes())
+                    .post(to_text(&url), headers, body.into_bytes())
                     .await
                     .map_err(SlackError::new)?;
                 if !(200..300).contains(&answer.status) {

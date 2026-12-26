@@ -7,10 +7,10 @@ use sb_log::Level;
 use sb_rt::start;
 
 use super::chat_id::parse_slack_chat_id;
-use super::confirmations::is_truthy;
 use super::lifecycle::{SlackChannel, error_meta, log};
 use super::outbound::optional;
 use crate::channels::slack::blocks::{create_streaming_block, object, split_long_text};
+use crate::channels::slack::bolt::value::is_truthy;
 use crate::channels::slack::bolt::{SlackError, member};
 use crate::channels::slack::formatters::format_to_slack_mrkdwn;
 use crate::channels::slack::returned;

@@ -7,6 +7,7 @@ pub mod encode;
 pub mod http;
 pub mod socket;
 pub mod tls;
+pub mod value;
 pub mod web;
 
 use std::rc::Rc;
@@ -108,7 +109,6 @@ pub struct EventArgs {
 pub struct CommandArgs {
     pub ack: Ack,
     pub respond: Respond,
-    pub client: Rc<dyn WebApi>,
     pub body: Value,
 }
 

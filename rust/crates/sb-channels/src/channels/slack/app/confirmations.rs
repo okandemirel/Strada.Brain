@@ -15,6 +15,7 @@ use super::chat_id::parse_slack_chat_id;
 use super::lifecycle::{SlackChannel, log};
 use super::outbound::optional;
 use crate::channels::slack::blocks::{create_confirmation_blocks, object};
+use crate::channels::slack::bolt::value::{self, is_truthy};
 use crate::channels::slack::bolt::{ActionArgs, BoltApp, Listener, SlackError, member};
 use crate::channels::slack::commands::meta_of;
 use crate::channels::slack::formatters::escape_slack_text;
@@ -144,27 +145,21 @@ impl SlackChannel {
         };
 
         let body = &args.body;
-        let id_of =
-            |value: &Value, key: &str| member(value, key).as_str().map(JsString::to_string_lossy);
+        let text_of = |value: &Value| value.as_str().map(JsString::to_string_lossy);
         let channel = member(body, "channel");
         let user = member(body, "user");
-        let channel_id = id_of(channel, "id");
-        let actor = id_of(user, "id");
+        let channel_id = member(channel, "id");
+        let actor = member(user, "id");
         // The clicker's own workspace in a shared channel.
         let team = match member(user, "team_id") {
-            Value::Undefined | Value::Null => id_of(member(body, "team"), "id"),
-            _ => id_of(user, "team_id"),
-        };
-        let both = || {
-            let channel = channel_id.as_deref().filter(|c| !c.is_empty())?;
-            let actor = actor.as_deref().filter(|a| !a.is_empty())?;
-            Some((channel, actor))
+            Value::Undefined | Value::Null => text_of(member(member(body, "team"), "id")),
+            team => text_of(team),
         };
         let tell = |text: &'static str| {
-            let told = both().map(|(channel, actor)| {
+            let told = (is_truthy(channel_id) && is_truthy(actor)).then(|| {
                 object([
-                    ("channel", channel.into()),
-                    ("user", actor.into()),
+                    ("channel", channel_id.clone()),
+                    ("user", actor.clone()),
                     ("text", text.into()),
                 ])
             });
@@ -176,24 +171,20 @@ impl SlackChannel {
             }
         };
 
-        if let Some(refusal) = self.refuse_actor(team.as_deref(), actor.as_deref()) {
+        if let Some(refusal) = self.refuse_actor(team.as_deref(), text_of(actor).as_deref()) {
             log(
                 Level::Warn,
                 "Unauthorized Slack confirmation click",
-                meta_of([
-                    ("userId", optional(actor.as_deref())),
-                    ("channelId", optional(channel_id.as_deref())),
-                ]),
+                meta_of([("userId", actor.clone()), ("channelId", channel_id.clone())]),
             );
             return tell(refusal).await;
         }
 
-        let elsewhere = channel_id
-            .as_deref()
-            .is_some_and(|c| !c.is_empty() && c != chat_id);
+        let elsewhere =
+            is_truthy(channel_id) && text_of(channel_id).as_deref() != Some(chat_id.as_str());
         let not_the_requester = requester
             .as_deref()
-            .is_some_and(|r| !r.is_empty() && actor.as_deref() != Some(r));
+            .is_some_and(|r| !r.is_empty() && text_of(actor).as_deref() != Some(r));
         if elsewhere || not_the_requester {
             return tell("Only the original requester can respond to this confirmation.").await;
         }
@@ -263,20 +254,8 @@ impl SlackChannel {
 
 /// What reading `key` of `value` throws.
 fn reading(value: &Value, key: &str) -> SlackError {
-    SlackError::new(match value {
-        Value::Undefined => format!("Cannot read properties of undefined (reading '{key}')"),
-        Value::Null => format!("Cannot read properties of null (reading '{key}')"),
-        _ => format!("actionId.{key} is not a function"),
-    })
-}
-
-/// JavaScript's truthiness.
-pub(super) fn is_truthy(value: &Value) -> bool {
     match value {
-        Value::Undefined | Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => *n != 0.0 && !n.is_nan(),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
+        Value::Undefined | Value::Null => value::reading(value, key),
+        _ => SlackError::new(format!("actionId.{key} is not a function")),
     }
 }

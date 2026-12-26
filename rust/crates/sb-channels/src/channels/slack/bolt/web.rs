@@ -1,7 +1,8 @@
 //! `WebClient` of `@slack/web-api` 7.14.1, what the channel and Bolt use of it: form-encoded
 //! POSTs, its retry policy, the wait of a 429, and `files.uploadV2`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use sb_js::json::{self, Object, Value};
@@ -10,6 +11,7 @@ use sb_net::common::env_proxy::EnvProxyAgent;
 use sb_rt::{Task, sleep, start};
 
 use super::encode::{file_form, form_body};
+use super::value::{is_truthy, reading, to_text, type_of};
 use super::{Call, SlackError, Upload, WebApi, member};
 
 pub const SLACK_API_URL: &str = "https://slack.com/api/";
@@ -44,7 +46,6 @@ pub const SOCKET_MODE_RETRIES: RetryPolicy = RetryPolicy {
 #[derive(Clone)]
 pub struct Answer {
     pub status: u16,
-    pub content_type: String,
     pub retry_after: Option<String>,
     pub body: Vec<u8>,
 }
@@ -140,16 +141,18 @@ impl Transport for HttpTransport {
                     .map(str::to_owned)
             };
             let status = response.status().as_u16();
-            let content_type = header("content-type").unwrap_or_default();
             let retry_after = header("retry-after");
             let body = response
                 .bytes()
                 .await
-                .map_err(|e| node_message(&e, &url))?
+                .map_err(|e| match node_message(&e, &url) {
+                    // An answer that ends early, in axios's words.
+                    ended if ended == "socket hang up" => "stream has been aborted".to_owned(),
+                    other => other,
+                })?
                 .to_vec();
             Ok(Answer {
                 status,
-                content_type,
                 retry_after,
                 body,
             })
@@ -165,8 +168,51 @@ struct Inner {
     retry: RetryPolicy,
     transport: Rc<dyn Transport>,
     random: Rc<dyn Fn() -> f64>,
-    /// Set while a 429 holds the request queue.
-    paused: RefCell<Option<Task<()>>>,
+    queue: RequestQueue,
+}
+
+/// `maxRequestConcurrency`.
+const MAX_REQUESTS: usize = 100;
+
+/// The client's `p-queue`: requests in the order they were asked for, a hundred at a time, none
+/// started while a 429 holds it.
+#[derive(Default)]
+struct RequestQueue {
+    paused: Cell<bool>,
+    running: Cell<usize>,
+    waiting: RefCell<VecDeque<Task<()>>>,
+}
+
+impl RequestQueue {
+    async fn enter(&self) {
+        let turn: Task<()> = Task::pending();
+        self.waiting.borrow_mut().push_back(turn.clone());
+        self.advance();
+        // One that starts at once waits no tick.
+        if !turn.is_settled() {
+            turn.await;
+        }
+    }
+
+    fn leave(&self) {
+        self.running.set(self.running.get() - 1);
+        self.advance();
+    }
+
+    fn resume(&self) {
+        self.paused.set(false);
+        self.advance();
+    }
+
+    fn advance(&self) {
+        while !self.paused.get() && self.running.get() < MAX_REQUESTS {
+            let Some(next) = self.waiting.borrow_mut().pop_front() else {
+                return;
+            };
+            self.running.set(self.running.get() + 1);
+            next.settle(());
+        }
+    }
 }
 
 /// `WebClient`. Clones are the same client.
@@ -178,8 +224,18 @@ pub struct WebClientOptions {
     pub base_url: String,
     pub retry: RetryPolicy,
     pub transport: Rc<dyn Transport>,
-    /// `Math.random`, for the retry's jitter and the form's boundary.
+    /// `Math.random`, for the retry's jitter.
     pub random: Rc<dyn Fn() -> f64>,
+}
+
+/// `form-data`'s boundary.
+fn boundary() -> String {
+    let mut bytes = [0_u8; 12];
+    if let Err(error) = getrandom::fill(&mut bytes) {
+        panic!("no random bytes for a boundary: {error}");
+    }
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!("--------------------------{hex}")
 }
 
 /// Why an attempt failed, and whether another is made.
@@ -195,6 +251,35 @@ fn again(error: SlackError) -> Failed {
     }
 }
 
+impl RetryPolicy {
+    /// `retry.timeouts`: every wait is drawn before the first attempt, and they are sorted.
+    fn waits(&self, random: &dyn Fn() -> f64) -> VecDeque<f64> {
+        let mut waits: Vec<f64> = (0..self.retries)
+            .map(|attempt| {
+                let spread = if self.randomize { random() + 1.0 } else { 1.0 };
+                (spread * self.min_timeout * self.factor.powf(f64::from(attempt)) + 0.5).floor()
+            })
+            .collect();
+        waits.sort_by(f64::total_cmp);
+        waits.into()
+    }
+}
+
+/// `mainError`: the message that came most often, the later one of two as frequent.
+fn main_error(errors: Vec<SlackError>) -> SlackError {
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    let (mut main, mut most) = (SlackError::default(), 0);
+    for error in errors {
+        let count = counts.entry(error.message.clone()).or_default();
+        *count += 1;
+        if *count >= most {
+            most = *count;
+            main = error;
+        }
+    }
+    main
+}
+
 impl WebClient {
     /// `new WebClient(token, options)`; `bearer` is the constructor's `Authorization` header.
     pub fn new(token: &str, bearer: Option<&str>, options: WebClientOptions) -> Self {
@@ -208,7 +293,7 @@ impl WebClient {
             retry: options.retry,
             transport: options.transport,
             random: options.random,
-            paused: RefCell::default(),
+            queue: RequestQueue::default(),
         }))
     }
 
@@ -222,13 +307,6 @@ impl WebClient {
         headers: &[(String, String)],
         body: &[u8],
     ) -> Result<Answer, Failed> {
-        loop {
-            let held = self.0.paused.borrow().clone();
-            match held {
-                Some(held) if !held.is_settled() => held.await,
-                _ => break,
-            }
-        }
         let answer = self
             .0
             .transport
@@ -255,10 +333,9 @@ impl WebClient {
                     abort: true,
                 });
             };
-            let held: Task<()> = Task::pending();
-            *self.0.paused.borrow_mut() = Some(held.clone());
+            self.0.queue.paused.set(true);
             sleep(wait * 1000.0).await;
-            held.settle(());
+            self.0.queue.resume();
             return Err(again(SlackError::new(format!(
                 "A rate limit was exceeded (url: {url}, retry-after: {})",
                 number_to_string(wait)
@@ -278,33 +355,31 @@ impl WebClient {
         Ok(answer)
     }
 
-    /// `makeRequest`: the attempts under the retry policy.
+    /// `makeRequest`: the attempts under the retry policy. A body that cannot be encoded fails each
+    /// of them, for the encoding is part of the attempt.
     async fn request(
         self,
         url: String,
         headers: Vec<(String, String)>,
-        body: Vec<u8>,
+        body: Result<Vec<u8>, SlackError>,
     ) -> Result<Answer, SlackError> {
-        let policy = self.0.retry;
-        let mut tried = 0;
+        let mut waits = self.0.retry.waits(&*self.0.random);
+        let mut errors = Vec::new();
         loop {
-            match self.attempt(&url, &headers, &body).await {
+            self.0.queue.enter().await;
+            let done = match &body {
+                Ok(body) => self.attempt(&url, &headers, body).await,
+                Err(error) => Err(again(error.clone())),
+            };
+            self.0.queue.leave();
+            match done {
                 Ok(answer) => return Ok(answer),
-                Err(failed) => {
-                    if failed.abort || tried >= policy.retries {
-                        return Err(failed.error);
-                    }
-                    let spread = if policy.randomize {
-                        (self.0.random)() + 1.0
-                    } else {
-                        1.0
-                    };
-                    let wait = (spread * policy.min_timeout * policy.factor.powf(f64::from(tried))
-                        + 0.5)
-                        .floor();
-                    tried += 1;
-                    sleep(wait).await;
-                }
+                Err(failed) if failed.abort => return Err(failed.error),
+                Err(failed) => errors.push(failed.error),
+            }
+            match waits.pop_front() {
+                Some(wait) => sleep(wait).await,
+                None => return Err(main_error(errors)),
             }
         }
     }
@@ -334,13 +409,12 @@ impl WebClient {
 
     /// `apiCall(method, args)`.
     async fn api_call(self, method: String, args: Value) -> Result<Value, SlackError> {
-        // `team_id` comes first, and an argument of that name replaces it.
         let token = member(&args, "token").as_str().map(|t| t.to_string_lossy());
         let headers = self.headers(
             "application/x-www-form-urlencoded".to_owned(),
             token.as_deref().filter(|t| !t.is_empty()),
         );
-        let body = form_body(&args)?.into_bytes();
+        let body = form_body(&args).map(String::into_bytes);
         let url = self.url(&method);
         let answer = start(self.clone().request(url, headers, body)).await?;
         result_of(&answer)
@@ -375,11 +449,10 @@ impl WebClient {
             )));
         };
 
-        let random = (self.0.random)();
-        let boundary = format!("--------------------------{:024}", (random * 1e18) as u64);
+        let boundary = boundary();
         let body = file_form(&boundary, &upload.file);
         let headers = self.headers(format!("multipart/form-data; boundary={boundary}"), None);
-        start(self.clone().request(upload_url, headers, body)).await?;
+        start(self.clone().request(upload_url, headers, Ok(body))).await?;
 
         if !file_id.as_str().is_some_and(|id| !id.is_empty()) {
             return Err(SlackError::new(
@@ -417,22 +490,30 @@ impl WebClient {
 /// `buildResult` and the checks of `apiCall`.
 fn result_of(answer: &Answer) -> Result<Value, SlackError> {
     let text = String::from_utf8_lossy(&answer.body);
-    let data = json::parse(&text).unwrap_or_else(|_| {
-        let mut failed = Object::new();
-        failed.insert("ok", false);
-        failed.insert("error", text.as_ref());
-        Value::Object(failed)
-    });
-    let ok = matches!(member(&data, "ok"), Value::Bool(true));
-    let gzip = answer.content_type == "application/gzip";
-    if !ok && (!gzip || matches!(member(&data, "ok"), Value::Bool(false))) {
-        let error = match member(&data, "error") {
-            Value::String(s) => s.to_string_lossy(),
-            Value::Undefined => "undefined".to_owned(),
-            other => json::stringify(other).unwrap_or_default(),
-        };
+    // axios parses the body, and `buildResult` parses what is still a string.
+    let mut data = json::parse(&text).unwrap_or_else(|_| Value::from(text.as_ref()));
+    if let Value::String(text) = &data {
+        data = json::parse(&text.to_string_lossy()).unwrap_or_else(|_| {
+            let mut failed = Object::new();
+            failed.insert("ok", false);
+            failed.insert("error", text.clone());
+            Value::Object(failed)
+        });
+    }
+    match &data {
+        Value::Object(_) | Value::Array(_) => {}
+        Value::Null => return Err(reading(&data, "response_metadata")),
+        other => {
+            return Err(SlackError::new(format!(
+                "Cannot create property 'response_metadata' on {} '{}'",
+                type_of(other),
+                to_text(other)
+            )));
+        }
+    }
+    if !is_truthy(member(&data, "ok")) {
         return Err(SlackError::coded(
-            format!("An API error occurred: {error}"),
+            format!("An API error occurred: {}", to_text(member(&data, "error"))),
             "slack_webapi_platform_error",
         ));
     }
