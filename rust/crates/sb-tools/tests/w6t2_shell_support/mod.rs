@@ -315,7 +315,7 @@ pub fn input(value: &Value) -> Object {
 }
 
 /// Every path under `dir`, in code-unit order, with what a file holds.
-fn tree(root: &str, under: &str, out: &mut Vec<Value>) {
+pub fn tree(root: &str, under: &str, out: &mut Vec<Value>) {
     let mut names: Vec<String> = fs::read_dir(path::join(&[root, under]))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

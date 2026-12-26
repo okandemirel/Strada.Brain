@@ -72,8 +72,10 @@ fn tmpdir(host: &dyn Host) -> String {
 fn mkdtemp(prefix: &str) -> Result<String, AppError> {
     let template = format!("{prefix}XXXXXX");
     let fail = |error: std::io::Error| {
-        let thrown = FsError::new(&error, &format!("mkdtemp '{template}'"));
-        AppError::new(thrown.message)
+        let error = FsError::new(&error, &format!("mkdtemp '{template}'"));
+        let mut thrown = AppError::new(error.message);
+        thrown.code = Some(error.code);
+        thrown
     };
     let mut bytes = CString::new(template.as_bytes())
         .map_err(|_| AppError::new("The argument 'prefix' must not contain null bytes"))?

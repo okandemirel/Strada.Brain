@@ -45,6 +45,7 @@ impl DotnetBuildTool {
 pub(crate) fn thrown_by_process(error: sb_proc::host::ProcError) -> AppError {
     let mut thrown = AppError::new(error.to_string());
     thrown.name = error.name().to_owned();
+    thrown.code = error.code().map(str::to_owned);
     thrown
 }
 
