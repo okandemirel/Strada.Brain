@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Resets and observers for tests. No product build enables it.
+test-hooks = []
+
 [dependencies]
 sb-codeintel = { path = "../sb-codeintel" }
 sb-config = { path = "../sb-config" }
@@ -22,13 +26,17 @@ sb-providers = { path = "../sb-providers" }
 sb-records = { path = "../sb-records" }
 sb-rt.workspace = true
 sb-security = { path = "../sb-security" }
+sb-session = { path = "../sb-session" }
 sb-values = { path = "../sb-values" }
 sb-verify = { path = "../sb-verify" }
 thiserror.workspace = true
 async-trait = "0.1"
 
 [dev-dependencies]
+sb-verify = { path = "../sb-verify", features = ["test-hooks"] }
+sb-turn = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
+tempfile = "3"
 sb-sqlite.workspace = true
 serde_json.workspace = true
 
